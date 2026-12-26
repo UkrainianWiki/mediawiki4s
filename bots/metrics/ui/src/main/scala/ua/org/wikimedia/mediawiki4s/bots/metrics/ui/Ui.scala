@@ -4,7 +4,7 @@ import java.net.URI
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, Outcome, RunEvent}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, Outcome, RunControl, RunEvent}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Server
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
@@ -19,7 +19,8 @@ object Ui:
     * fails is told as its class and code (`SafeError`), never its message.
     *
     * @param run
-    *   runs the engine, telling its events; an interrupt of its thread stops it
+    *   runs the engine with the control given, telling its events; an interrupt of its thread stops
+    *   it
     * @param cannotCount
     *   why no count can be started, when none can
     * @param tell
@@ -29,7 +30,7 @@ object Ui:
     */
   def start(
       project: ProjectFolder,
-      run: (Options, RunEvent => Unit) => Outcome,
+      run: (Options, RunControl, RunEvent => Unit) => Outcome,
       cannotCount: Option[String],
       tell: String => Unit,
       browse: URI => Unit

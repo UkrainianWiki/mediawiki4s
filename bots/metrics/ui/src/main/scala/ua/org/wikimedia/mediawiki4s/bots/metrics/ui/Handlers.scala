@@ -87,7 +87,17 @@ final class Handlers(
       case Vector("api", "runs", "current")     =>
         Some(Route(Method.Get, _ => answered(Ok, workspace.view)))
       case Vector("api", "runs", "current", "stop") => Some(Route(Method.Post, stop))
-      case Vector("api", "reports", year)           => Some(Route(Method.Get, _ => report(year)))
+      case Vector("api", "runs", "current", "skip") =>
+        Some(Route(Method.Post, ofActivity(workspace.skip)))
+      case Vector("api", "runs", "current", "later") =>
+        Some(Route(Method.Post, ofActivity(workspace.later)))
+      case Vector("api", "runs", "current", "continue") =>
+        Some(Route(Method.Post, ofActivity(workspace.resume)))
+      case Vector("api", "runs", "current", "finish")         => Some(Route(Method.Post, finish))
+      case Vector("api", "runs", "current", "report")         => Some(Route(Method.Get, _ => held))
+      case Vector("api", "runs", "current", "report", "save") =>
+        Some(Route(Method.Post, saveHeld))
+      case Vector("api", "reports", year) => Some(Route(Method.Get, _ => report(year)))
       case Vector("api", "reports", year, "files", name) =>
         Some(Route(Method.Get, _ => reportFile(year, name)))
       case Vector("api", "reports", year, "people", activity) =>
@@ -253,6 +263,40 @@ final class Handlers(
       else refused(Conflict, "no count runs, or its report is being written")
     }
 
+  /** Says something of the activity that the body names. Its id is no part of the address, as one
+    * may be any text.
+    */
+  private def ofActivity(act: String => Boolean)(request: Request): Response =
+    changing(request)(Api.activityAsked) { id =>
+      if act(id) then answered(Ok, workspace.view)
+      else refused(Conflict, "the activity is counted, or its lists are read, or no count runs")
+    }
+
+  private def finish(request: Request): Response =
+    changing(request)(Api.nothingAsked) { _ =>
+      if workspace.finish() then answered(Ok, workspace.view)
+      else refused(Conflict, "no count runs, or it has nothing left to skip")
+    }
+
+  /** The report that waits to be saved, beside how much the year's has now. */
+  private def held: Response =
+    workspace.held.fold(refused(NotFound, NoneHeld)) { data =>
+      val existing = yearOf(data.year.toString).flatMap(project.yearReport).flatMap(_.data)
+      val changed = project.changedSince(data.year, data)
+      val report = ReportView(ReportView.Ready, Some(data), changed, Vector.empty, Vector.empty)
+      answered(Ok, HeldReportView(report, existing.map(PartView.of)))
+    }
+
+  private def saveHeld(request: Request): Response =
+    changing(request)(Api.nothingAsked) { _ =>
+      workspace.saveHeld() match
+        case HeldSave.Saved      => answered(Ok, workspace.view)
+        case HeldSave.NoneHeld   => refused(NotFound, NoneHeld)
+        case HeldSave.Busy       => refused(Conflict, Busy)
+        case HeldSave.NotWritten =>
+          refused(Unprocessable, "the report cannot be written, and is still held")
+    }
+
   /** What `act` answers to the body that `read` takes of a changing request. */
   private def changing[A](request: Request)(read: Vector[Byte] => Option[A])(
       act: A => Response
@@ -277,6 +321,7 @@ object Handlers:
   private val JsonType = "application/json"
   private val TextType = "text/plain; charset=utf-8"
   private val NoReport = "there is no report of this year"
+  private val NoneHeld = "no report waits to be saved"
   private val Busy = "a count is running, or something is being saved"
 
   /** A route of the API: the one method it takes, and its answer. */

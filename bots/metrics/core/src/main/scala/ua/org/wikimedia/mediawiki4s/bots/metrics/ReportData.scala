@@ -74,12 +74,12 @@ enum Completeness(val id: String):
     */
   case Gaps extends Completeness("gaps")
 
-  /** Something failed, for which the run ended as [[Outcome.Incomplete]]. */
+  /** Something failed or was skipped, for which the run ended as [[Outcome.Incomplete]]. */
   case CountAgain extends Completeness("count-again")
 
 /** An activity that was not counted, or whose editors could not be followed: `why`, the name of an
-  * error, with the kind of the `failure`. Both are `None` for one that was not counted because it
-  * had not begun.
+  * error or that a person skipped it, with the kind of the `failure`. Both are `None` for one that
+  * was not counted because it had not begun.
   */
 final case class NotCountedData(
     id: String,

@@ -109,6 +109,12 @@ enum RunEvent:
   /** An activity cannot be counted, because of `failure`. */
   case NotCounted(activity: String, failure: Failure)
 
+  /** A person put an activity off: it is read only once it is [[Resumed]]. */
+  case PutOff(activity: String)
+
+  /** A person took up an activity again that was put off. */
+  case Resumed(activity: String)
+
   /** The lists of an activity counted for its retention alone, so not one of those [[Begun]], are
     * read.
     */
@@ -162,6 +168,8 @@ enum RunEvent:
     case Measured(_, _, _)    => None
     case ActivityBegun(_)     => None
     case ActivitySteps(_, _)  => None
+    case PutOff(_)            => None
+    case Resumed(_)           => None
     case Problem(error)       => Some(error.text)
     case HistoryUsed(version) =>
       Some(s"edits are read from the history files of version $version")

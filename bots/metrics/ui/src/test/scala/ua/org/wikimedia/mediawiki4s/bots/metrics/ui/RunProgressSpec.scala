@@ -113,6 +113,54 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     after(None, events*).view(at(1)).get.percent should (be > 15 and be < 26)
   }
 
+  private def skipped(id: String) = NotCounted(id, Failure.Skipped)
+
+  "A skipped activity" should "leave the work to be done, and the percent not fall" in {
+    val ids = Vector("a", "b", "c", "d")
+    val begun = Vector(
+      0L -> Stages(Vector(Counting, RunStage.Writing)),
+      0L -> StageBegun(Counting, Vector(ids)),
+      1L -> counted("a")
+    )
+    def told(events: (Long, RunEvent)*) =
+      val view = after(None, begun ++ events*).view(at(2)).get
+      (view.done, view.of)
+    told() shouldBe (1, 4)
+    told(2L -> skipped("b")) shouldBe (1, 3)
+    told(2L -> failed("b")) shouldBe (2, 4)
+    val all = begun ++ ids.drop(1).zipWithIndex.map((id, n) => (n + 2L) -> skipped(id))
+    val percents = views(None, all*).map(_.percent)
+    percents shouldBe percents.sorted
+    after(None, all*).timesToKeep shouldBe None
+  }
+
+  "An activity put off" should "leave the count without an estimate, and its times not kept" in {
+    val begun = Vector(
+      0L -> Stages(Vector(Counting, RunStage.Writing)),
+      0L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("c"))),
+      0L -> ActivityBegun("a"),
+      50L -> counted("a"),
+      50L -> ActivityBegun("b")
+    )
+    val times = timesOf(
+      Map("counting" -> 100, "writing" -> 1),
+      Map("counting" -> Map("a" -> 50.0, "b" -> 50.0, "c" -> 1.0))
+    )
+    after(Some(times), begun*).view(at(60)).get.secondsLeft should not be None
+    val off = begun :+ (60L -> PutOff("b"))
+    val waiting = after(Some(times), off :+ (60L -> counted("c"))*)
+    after(Some(times), off*).waits shouldBe false
+    waiting.waits shouldBe true
+    waiting.view(at(60)).get.secondsLeft shouldBe None
+    val again = off ++ Vector(60L -> counted("c"), 900L -> Resumed("b"), 900L -> ActivityBegun("b"))
+    after(Some(times), again*).waits shouldBe false
+    after(Some(times), again*).view(at(910)).get.secondsLeft shouldBe None
+    val whole = again ++ Vector(950L -> counted("b"), 950L -> RunEvent.Writing, 951L -> Written)
+    after(Some(times), whole*).timesToKeep shouldBe None
+    val percents = views(Some(times), whole*).map(_.percent)
+    percents shouldBe percents.sorted
+  }
+
   "The stage" should "be told with what is done of it, in activities or as a percentage" in {
     def told(until: Long) =
       val view = after(None, Whole.takeWhile((seconds, _) => seconds <= until)*).view(at(until)).get

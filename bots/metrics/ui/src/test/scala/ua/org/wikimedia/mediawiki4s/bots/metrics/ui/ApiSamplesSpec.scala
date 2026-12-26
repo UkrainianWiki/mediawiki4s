@@ -275,7 +275,68 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Places,
       None,
       false,
-      Vector.empty
+      Vector.empty,
+      false,
+      None
+    )
+  )
+
+  /** An activity without anything to tell but its `state`. */
+  private def bare(id: String, name: String, programme: String, state: String): RunActivity =
+    RunActivity(id, name, programme, state, None, None, None, None, false, Vector.empty, None)
+
+  sample(
+    "run-waits",
+    RunView(
+      RunView.Counting,
+      Some(2025),
+      Started,
+      Some(
+        ProgressView(
+          RunStage.Lists.id,
+          1,
+          2,
+          ProgressView.Activities,
+          45,
+          None,
+          false,
+          RunStage.values.toVector.map(_.id)
+        )
+      ),
+      Some(StepView(StepView.Lists, None, None)),
+      Vector(
+        CountedPhotos,
+        bare("contest", "Example contest", "contests", RunActivity.Skipped),
+        bare("training", "Example training", "training", RunActivity.PutOff)
+      ),
+      Places,
+      None,
+      false,
+      Vector.empty,
+      true,
+      None
+    )
+  )
+
+  sample(
+    "run-held",
+    RunView(
+      RunView.Ended,
+      Some(2025),
+      Started,
+      None,
+      None,
+      Vector(
+        CountedPhotos,
+        bare("contest", "Example contest", "contests", RunActivity.Skipped),
+        bare("training", "Example training", "training", RunActivity.Skipped)
+      ),
+      Places,
+      Some(RunView.Held),
+      false,
+      Vector.empty,
+      false,
+      Some(PartView(1, 3))
     )
   )
 
@@ -306,7 +367,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Places,
       Some(RunView.Incomplete),
       false,
-      Vector("the report cannot be written: AccessDeniedException")
+      Vector("the report cannot be written: AccessDeniedException"),
+      false,
+      None
     )
   )
 
@@ -700,6 +763,32 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   sample(
+    "report-held",
+    HeldReportView(
+      ReportView(
+        ReportView.Ready,
+        Some(
+          ActivitiesOnly.copy(
+            completeness = Completeness.CountAgain,
+            notCounted = Vector("contest", "training").map(id =>
+              NotCountedData(
+                id,
+                s"Example $id",
+                Some(Failure.Skipped.why),
+                Some(FailureKind.Skipped)
+              )
+            )
+          )
+        ),
+        Vector.empty,
+        Vector.empty,
+        Vector.empty
+      ),
+      Some(PartView(3, 3))
+    )
+  )
+
+  sample(
     "decisions-none",
     DecisionsView("", Vector.empty, 0, false, false, false, true, Vector.empty)
   )
@@ -753,7 +842,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunActivity.Counting,
         RunActivity.Listed,
         RunActivity.Counted,
-        RunActivity.Failed
+        RunActivity.Failed,
+        RunActivity.PutOff,
+        RunActivity.Skipped
       ),
       runStages = RunStage.values.toVector.map(_.id),
       progressUnits = Vector(ProgressView.Activities, ProgressView.Percent),
@@ -772,7 +863,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunView.Refused,
         RunView.NoHistory,
         RunView.Stopped,
-        RunView.Failed
+        RunView.Failed,
+        RunView.Held,
+        RunView.NothingCounted
       ),
       reportStates = Vector(ReportView.Ready, ReportView.Old),
       reportFiles = Engine.OpenFiles.filterNot(_ == ReportData.FileName),

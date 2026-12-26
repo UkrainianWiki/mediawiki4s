@@ -58,13 +58,16 @@ private[cli] object Counting:
     *   what the count is doing; it is called from several threads at once
     * @param warn
     *   what the wikis warn of
+    * @param control
+    *   by which a person skips activities or puts them off, for the page
     */
   def run(
       options: Options,
       env: Map[String, String],
       backend: () => Backend[Identity],
       tell: RunEvent => Unit,
-      warn: String => Unit
+      warn: String => Unit,
+      control: Option[RunControl]
   ): Outcome =
     // Said once, before anything is written.
     cannotCount(env).foreach(why => throw UsageError(why))
@@ -77,7 +80,9 @@ private[cli] object Counting:
       val history = HistorySource(HistoryFiles(http, store), store, tell)
       val reads =
         LiveReads(opening(credentials, userAgent, connected, warn), HashtagTool(http))
-      try Engine(reads, history, tell, () => Instant.now()).run(options)
+      try
+        val now = () => Instant.now()
+        Engine(reads, history, tell, now, Engine.SizesPatience, control).run(options)
       finally reads.close()
     finally connected.close()
 

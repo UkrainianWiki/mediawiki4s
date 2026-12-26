@@ -19,6 +19,7 @@
 	"metrics-intro-year-not-begun": "The year has not begun, so none of its activities was counted.",
 	"metrics-intro-not-known": "“$1”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.",
 	"metrics-intro-incomplete": "“$1”: the total lacks $3 {{PLURAL:$3|activity|activities}} that could not be counted: $2.",
+	"metrics-intro-skipped": "“$1”: the total lacks $3 {{PLURAL:$3|activity|activities}} that {{PLURAL:$3|was|were}} left out of this count on purpose: $2.",
 	"metrics-intro-objects": "“$1” also stands beside numbers of objects pictured that leave some contests out. For these activities the bot found no total of the objects on the contest’s page: $2.",
 	"metrics-intro-objects-first": "“$1” also stands beside numbers of objects pictured for the first time that leave some contests out. For these activities the bot found no such total on the contest’s page: $2.",
 	"metrics-intro-not-proofread": "“$1” also stands beside numbers of pages created on Wikisource that leave out pages proofread. The bot counts these only from Wikimedia’s files of edit history, which it did not read for these activities: $2.",

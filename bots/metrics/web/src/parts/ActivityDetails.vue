@@ -14,7 +14,12 @@ import TableBox from './TableBox.vue'
 import WithReason from './WithReason.vue'
 
 /** More about an activity. Whom it counted is held here alone, so that it goes when this is closed. */
-const props = defineProps<{ activity: ActivityData; report: ReportData }>()
+const props = defineProps<{
+  activity: ActivityData
+  report: ReportData
+  /** Whether the report is not saved, so that its people are nowhere to be read. */
+  held?: boolean
+}>()
 
 const notFound = 404
 
@@ -81,7 +86,8 @@ async function showPeople(): Promise<void> {
         <li v-for="(note, index) in activity.notes" :key="index"><note-text :note="note" /></li>
       </ul>
     </template>
-    <div v-if="people" ref="peopleBox" class="details__people" tabindex="-1">
+    <p v-if="held">{{ msg('people-once-saved') }}</p>
+    <div v-else-if="people" ref="peopleBox" class="details__people" tabindex="-1">
       <template v-if="people.length">
         <p>{{ msg('people-about') }}</p>
         <table-box :label="msg('people-of', activity.name)" low>

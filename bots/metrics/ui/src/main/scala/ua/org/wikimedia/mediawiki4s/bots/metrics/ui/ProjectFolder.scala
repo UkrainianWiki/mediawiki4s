@@ -417,7 +417,7 @@ final class ProjectFolder(folder: Path, cache: Path):
   /** The keys of what is not as when the year's `report` was counted. For a register that is no
     * table it is the register alone, as the files of accounts are not known then.
     */
-  private def changedSince(year: Int, report: ReportData): Vector[String] =
+  private[ui] def changedSince(year: Int, report: ReportData): Vector[String] =
     if ofRegister(file => Option.when(Register.isTable(file))(file)).isEmpty then
       Vector(Fingerprint.RegisterKey)
     else inputsSince(year, report)

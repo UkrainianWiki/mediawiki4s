@@ -1,20 +1,37 @@
 <script setup lang="ts">
 import { CdxButton, CdxMessage, CdxProgressBar } from '@wikimedia/codex'
-import { computed, onBeforeUpdate, onUpdated, ref, useId, useTemplateRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUpdate,
+  onUpdated,
+  provide,
+  ref,
+  useId,
+  useTemplateRef,
+  watch
+} from 'vue'
 
-import type { ProgressView, RunView, StepView } from '../api/types'
+import type { ActivityWord } from '../api/client'
+import type { ProgressView, RunActivity, RunView, StepView } from '../api/types'
 import { percentText } from '../i18n/formats'
 import { language, msg } from '../i18n/messages'
-import { isGoing } from '../state/useRun'
+import { isGoing, useRun } from '../state/useRun'
 import BotMessages from './BotMessages.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import GroupToggle from './GroupToggle.vue'
 import RunActivities from './RunActivities.vue'
 import RunGroups from './RunGroups.vue'
-import { endOf, leftText, runText, stageText } from './runTexts'
+import { controlKey } from './runControl'
+import { activityTexts, endOf, isOpen, leftText, runText, stageText } from './runTexts'
 
 /** A count that goes on or has ended. */
 const props = defineProps<{ run: RunView }>()
-const emit = defineEmits<{ stop: [] }>()
+const emit = defineEmits<{
+  stop: []
+  /** Something changed that a screen reader is to be told. */
+  told: [text: string]
+}>()
 
 const aMinute = 60_000
 const aMegabyte = 1_000_000
@@ -52,13 +69,91 @@ const activityNames = computed(
   () => new Map(props.run.activities.map((one) => [one.id, one.name]))
 )
 
-const failed = computed(() => props.run.activities.filter((one) => one.state === 'failed'))
+/** Those that failed or were skipped. */
+const notCounted = computed(() =>
+  props.run.activities.filter(({ state }) => state === 'failed' || state === 'skipped')
+)
 /** Those whose figures are nowhere but here, as the count ended without a report. */
 const notSaved = computed(() =>
-  going.value || props.run.written
+  going.value || props.run.written || props.run.held
     ? []
     : props.run.activities.filter((one) => one.state === 'counted')
 )
+
+const { run: latest, tell: tellOf, finish } = useRun()
+
+/** What a person is asked about before it is done: an activity, or the whole count without one. */
+const asked = ref<{ word: ActivityWord; activity: RunActivity } | 'finish'>()
+
+provide(controlKey, {
+  isOn: computed(() => props.run.state === 'counting'),
+  tell(word, activity) {
+    // Of one that is not read yet nothing is lost.
+    if (activity.state === 'counting') asked.value = { word, activity }
+    else void say(word, activity)
+  }
+})
+
+/** Those that finishing now leaves out; none when nothing would be left to report. */
+const leftOut = computed(() => {
+  const { state, activities } = props.run
+  const hasSome = activities.some((one) => one.state === 'counted' || one.listed !== null)
+  return state === 'counting' && hasSome ? activities.filter(isOpen) : []
+})
+
+/** None any more once the count has gone past what was asked. */
+const question = computed(() => {
+  if (asked.value === undefined || props.run.state !== 'counting') return undefined
+  if (asked.value === 'finish') {
+    if (!leftOut.value.length) return undefined
+    return {
+      title: msg('finish-title', year.value),
+      means: msg('finish-means', leftOut.value.length),
+      action: msg('finish')
+    }
+  }
+  const { word, activity } = asked.value
+  if (!props.run.activities.some((one) => one.id === activity.id && isOpen(one))) return undefined
+  return word === 'skip'
+    ? {
+        title: msg('skip-title', activity.name),
+        means: `${msg('list-lost')} ${msg('skip-means')}`,
+        action: msg('skip')
+      }
+    : {
+        title: msg('later-title', activity.name),
+        means: `${msg('list-lost')} ${msg('later-means')}`,
+        action: msg('later')
+      }
+})
+
+watch(question, async (now) => {
+  if (now || asked.value === undefined) return
+  asked.value = undefined
+  await keepFocus()
+})
+
+/** Gives the focus to the heading when what had it is gone. */
+async function keepFocus(): Promise<void> {
+  await nextTick()
+  if (document.activeElement === document.body) heading.value?.focus()
+}
+
+async function confirmed(): Promise<void> {
+  const what = asked.value
+  asked.value = undefined
+  // The dialog gives the focus back to the button first.
+  await nextTick()
+  if (what === 'finish') await finish()
+  else if (what) await say(what.word, what.activity)
+  await keepFocus()
+}
+
+async function say(word: ActivityWord, { id: of }: RunActivity): Promise<void> {
+  await tellOf(word, of)
+  const now = latest.value?.activities.find((one) => one.id === of)
+  if (now) emit('told', `${now.name}: ${msg(activityTexts[now.state])}`)
+}
 
 const end = computed(() => endOf(props.run))
 
@@ -117,6 +212,9 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ going ? runText(run) : msg('run-ended', year) }}
       </h2>
       <span v-if="going && times">{{ times }}</span>
+      <cdx-button v-if="leftOut.length" class="run__finish" @click="asked = 'finish'">
+        {{ msg('finish') }}
+      </cdx-button>
       <cdx-button
         v-if="going"
         ref="stopButton"
@@ -139,6 +237,10 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ stage }}
         <span class="run__percent">{{ msg('run-percent', percentText(run.progress.percent)) }}</span>
       </p>
+      <!-- The screen tells it in a live region of its own. -->
+      <cdx-message v-if="run.waits" type="warning" class="run__waits" aria-live="off">
+        {{ msg('run-waits') }}
+      </cdx-message>
       <p v-if="run.state === 'writing'" :id="`${id}-writing`">{{ msg('stop-off-writing') }}</p>
       <div v-else-if="details">
         <group-toggle
@@ -157,7 +259,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       :aria-live="end.type === 'error' ? undefined : 'off'"
     >
       <p>{{ msg(end.key, year) }}</p>
-      <p v-if="run.written"><a class="page__link" href="#results">{{ msg('see-results') }}</a></p>
+      <p v-if="run.written || run.held"><a class="page__link" href="#results">{{ msg('see-results') }}</a></p>
     </cdx-message>
     <template v-if="going && run.activities.length">
       <h3 :id="`${id}-activities`">{{ msg('activities') }}</h3>
@@ -169,9 +271,9 @@ defineExpose({ focus: () => heading.value?.focus() })
         :labelledby="`${id}-activities`"
       />
     </template>
-    <template v-if="!going && failed.length">
+    <template v-if="!going && notCounted.length">
       <h3 :id="`${id}-failed`">{{ msg('activities-failed') }}</h3>
-      <run-activities :activities="failed" :labelledby="`${id}-failed`" />
+      <run-activities :activities="notCounted" :labelledby="`${id}-failed`" />
     </template>
     <template v-if="notSaved.length">
       <h3 :id="`${id}-not-saved`">{{ msg('counted-not-saved') }}</h3>
@@ -184,6 +286,16 @@ defineExpose({ focus: () => heading.value?.focus() })
       />
     </template>
     <bot-messages v-if="run.messages.length" :messages="run.messages" />
+    <confirm-dialog
+      v-if="question"
+      :title="question.title"
+      :action="question.action"
+      destructive
+      @confirm="confirmed"
+      @close="asked = undefined"
+    >
+      {{ question.means }}
+    </confirm-dialog>
   </section>
 </template>
 
@@ -207,8 +319,13 @@ defineExpose({ focus: () => heading.value?.focus() })
   font-size: var(--font-size-large);
 }
 
-.run__stop {
+.run__finish,
+.run__stop:not(.run__finish + *) {
   margin-inline-start: auto;
+}
+
+.run__waits {
+  margin: 0.5rem 0;
 }
 
 .run__step {

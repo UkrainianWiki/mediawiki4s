@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import type { Failure } from '../api/types'
+import { msg } from '../i18n/messages'
 import NoteText from './NoteText.vue'
 import { failureTexts } from './reportTexts'
 import WithReason from './WithReason.vue'
@@ -16,6 +17,7 @@ const message = computed(() => props.failure && failureTexts[props.failure])
 </script>
 
 <template>
-  <with-reason v-if="message" :message="message" :why="why" />
+  <template v-if="failure === 'skipped'">{{ msg('reason-skipped') }}</template>
+  <with-reason v-else-if="message" :message="message" :why="why" />
   <span v-else lang="en"><note-text :note="why" /></span>
 </template>

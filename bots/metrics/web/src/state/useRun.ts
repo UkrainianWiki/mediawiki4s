@@ -1,6 +1,14 @@
 import { onScopeDispose, readonly, ref, watch, type InjectionKey, type Ref } from 'vue'
 
-import { getRun, startRun, stopRun } from '../api/client'
+import {
+  finishRun,
+  getRun,
+  saveHeldReport,
+  startRun,
+  stopRun,
+  tellOfActivity,
+  type ActivityWord
+} from '../api/client'
 import type { RunState, RunView } from '../api/types'
 import { inTurn, provided, type Bot } from './bot'
 
@@ -27,6 +35,12 @@ export interface Run {
     targetsOf?: number
   ): Promise<string | undefined>
   stop(): Promise<void>
+  /** Says something of an activity, by its id. When that came too late, `run` then shows it. */
+  tell(word: ActivityWord, activity: string): Promise<void>
+  /** Leaves out what is not listed or counted yet, so that the count comes to its end. */
+  finish(): Promise<void>
+  /** Saves the report that is held; `why` it was not, when the bot said so. */
+  saveHeld(): Promise<{ done: boolean; why?: string }>
   /** Asks for the count now, and each second from then on when one goes on. */
   refresh(): Promise<void>
   /** Whether no bot answered the last request. */
@@ -81,6 +95,22 @@ export function newRun(bot: Bot): Run {
     if (why !== undefined) await refresh()
   }
 
+  async function tell(word: ActivityWord, activity: string): Promise<void> {
+    const why = await take(() => tellOfActivity(word, activity))
+    if (why !== undefined) await refresh()
+  }
+
+  async function finish(): Promise<void> {
+    const why = await take(finishRun)
+    if (why !== undefined) await refresh()
+  }
+
+  async function saveHeld(): Promise<{ done: boolean; why?: string }> {
+    const why = await take(saveHeldReport)
+    if (why !== undefined) await refresh()
+    return { done: why === undefined && !bot.gone.value, why }
+  }
+
   // Any request may be the one that finds the bot again, and the count was asked about no more. At
   // once, as `gone` may turn twice before the page is drawn.
   watch(
@@ -96,5 +126,14 @@ export function newRun(bot: Bot): Run {
     clearTimeout(timer)
   })
 
-  return { run: readonly(run) as Run['run'], start, stop, refresh, gone: bot.gone }
+  return {
+    run: readonly(run) as Run['run'],
+    start,
+    stop,
+    tell,
+    finish,
+    saveHeld,
+    refresh,
+    gone: bot.gone
+  }
 }

@@ -18,7 +18,7 @@ enum Outcome:
   /** Every activity was counted and the report written. */
   case Done
 
-  /** An activity could not be counted, or the report could not be written. */
+  /** An activity could not be counted or was skipped, or the report could not be written. */
   case Incomplete
 
   /** Nothing was counted or written: the errors of the input files, each with its file's name. */
@@ -27,6 +27,14 @@ enum Outcome:
   /** The edit history files cannot be had or read, so nothing was written: `why`, and what to do.
     */
   case NoHistory(why: String)
+
+  /** A person skipped activities, and the year has a report already, so nothing was written: the
+    * `report` can still be.
+    */
+  case Held(report: HeldReport)
+
+  /** A person skipped activities and none was counted, so there is nothing to write. */
+  case NothingCounted
 
 /** A run of the bot over `wikis`: reads the input files, counts each activity of the year and
   * writes the report. The edits come from the files of `history` where it has them. It tells what
@@ -38,13 +46,23 @@ final class Engine(
     history: HistorySource,
     tell: RunEvent => Unit,
     now: () => Instant,
-    patience: Duration
+    patience: Duration,
+    control: Option[RunControl]
 ):
   import Engine.*
 
+  /** One in which nobody skips anything. */
+  def this(
+      wikis: Wikis,
+      history: HistorySource,
+      tell: RunEvent => Unit,
+      now: () => Instant,
+      patience: Duration
+  ) = this(wikis, history, tell, now, patience, None)
+
   /** One that waits for the sizes as long as [[Engine.SizesPatience]]. */
   def this(wikis: Wikis, history: HistorySource, tell: RunEvent => Unit, now: () => Instant) =
-    this(wikis, history, tell, now, Engine.SizesPatience)
+    this(wikis, history, tell, now, Engine.SizesPatience, None)
 
   def run(options: Options): Outcome =
     val started = now()
@@ -64,17 +82,20 @@ final class Engine(
       fingerprint: Map[String, String]
   ): Outcome =
     val (begun, later) = inputs.activities.partition(hasBegun(_, options, started))
+    val cohorts = Retention
+      .cohorts(inputs.register, options.year)
+      .filter(hasBegun(_, options, started))
+    // Those that the year does not count, or not whole: they are counted for their cohort alone.
+    val apart = cohorts.filterNot(begun.toSet)
+    val all = begun ++ apart
+    // Before they are told, so that a person who is shown one can skip it.
+    control.foreach(_.begin(all.map(_.id), apart.map(_.id).toSet, tell))
     tell(
       RunEvent.Begun(
         begun.map(activity => BegunActivity(activity.id, activity.name, activity.programme)),
         inputs.affiliate.fold(Vector.empty)(_.places)
       )
     )
-    val cohorts = Retention
-      .cohorts(inputs.register, options.year)
-      .filter(hasBegun(_, options, started))
-    // Those that the year does not count, or not whole: they are counted for their cohort alone.
-    val apart = cohorts.filterNot(begun.toSet)
     def stages(first: Option[RunStage], withFiles: Boolean): Unit =
       val ofFiles = if withFiles then Vector(RunStage.Lists, RunStage.History) else Vector.empty
       val later = Option.when(cohorts.nonEmpty)(RunStage.Later)
@@ -84,7 +105,6 @@ final class Engine(
         )
       )
     try
-      val all = begun ++ apart
       val needed = needs(all, options, started)(_.historyWikis)
       // Before any wiki is asked, so that a run that cannot have its files stops early.
       val plan = history.plan(
@@ -110,11 +130,30 @@ final class Engine(
         followed(cohorts.map(counts), apart, files, options, inputs, started, sizes)
       tell(RunEvent.AnswersUsed(sizes.saved, sizes.asked))
       val report = reported(options, inputs, plan, started, results, later, retention)
-      written(options, report, inputs, fingerprint)
+      ended(options, report, inputs, fingerprint)
     catch
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
         Outcome.NoHistory(refused.line)
+
+  /** Writes the report, unless a person skipped some of its activities: then a report that the year
+    * has already is left for the person to replace, and one of nothing is not made.
+    */
+  private def ended(
+      options: Options,
+      report: Counted,
+      inputs: Inputs,
+      fingerprint: Map[String, String]
+  ): Outcome =
+    if report.isPartial && report.counts.isEmpty then Outcome.NothingCounted
+    else if report.isPartial && hasReport(options.out) then
+      val (data, _) = dataAndYear(options, report, inputs, fingerprint)
+      Outcome.Held(HeldReport(data, written(options, report, inputs, fingerprint, _)))
+    else written(options, report, inputs, fingerprint, tell)
+
+  /** Tells an event of the activity, unless a person has skipped it or put it off. */
+  private def tellOf(activity: Activity)(event: RunEvent): Unit =
+    control.fold(tell(event))(_.told(activity.id, event))
 
   /** Tells that a stage begins that does not go by activities. */
   private def begin(stage: RunStage): Unit = tell(RunEvent.StageBegun(stage, Vector.empty))
@@ -171,7 +210,7 @@ final class Engine(
       categories: () => CategorySizes
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     def attempt[A](activity: Activity)(act: => A) = attempted(activity, apart(activity)) {
-      tell(RunEvent.ActivityBegun(activity.id))
+      tellOf(activity)(RunEvent.ActivityBegun(activity.id))
       act
     }
     def stepsOf(activity: Activity) =
@@ -179,7 +218,7 @@ final class Engine(
         activity,
         categories(),
         now,
-        steps => tell(RunEvent.ActivitySteps(activity.id, steps))
+        steps => tellOf(activity)(RunEvent.ActivitySteps(activity.id, steps))
       )
     def answers(steps: StepCounter) =
       CachedReads(wikis.tellingTo(steps), options.cache, now, options.keep, steps.kept, sizes)
@@ -198,7 +237,7 @@ final class Engine(
     def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
       val answered = Answered(counts, cached.oldestRead)
-      tell(
+      tellOf(activity)(
         if apart(activity) then RunEvent.CohortCounted(activity.id)
         else
           val notFinal = counts.isNotFinal(isOpen(answered, options, started))
@@ -212,7 +251,7 @@ final class Engine(
       val gathered =
         collector(cached, activity, steps)
           .gather(activity, files.covers(_, Period.of(activity, options.days)))
-      tell(
+      tellOf(activity)(
         if apart(activity) then RunEvent.CohortListsRead(activity.id)
         else RunEvent.ListsRead(activity.id, gathered.listed)
       )
@@ -230,7 +269,9 @@ final class Engine(
         period <- periods
       yield Map(wiki -> Wanted.editorsIn(period))
       val wanted = lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector
-      history.read(files, wanted ++ editors, options.cache)
+      // Nobody is left to count or to follow.
+      if control.exists(_.hasNothingLeft) then Map.empty
+      else history.read(files, wanted ++ editors, options.cache)
     }
 
     def one(activity: Activity): Either[Uncounted, Answered] =
@@ -285,7 +326,7 @@ final class Engine(
     catch
       case NonFatal(e) =>
         val failure = Failure.of(e)
-        tell(
+        tellOf(activity)(
           if apart then RunEvent.CohortNotCounted(activity.id, failure.why)
           else RunEvent.NotCounted(activity.id, failure)
         )
@@ -340,14 +381,28 @@ final class Engine(
     * share no wiki.
     */
   private def byActivity[A](stage: RunStage, activities: Vector[Activity])(
-      act: Activity => A
-  ): Map[Activity, A] =
+      act: Activity => Either[Uncounted, A]
+  ): Map[Activity, Either[Uncounted, A]] =
     val inTurn = sharingWikis(activities)
     tell(RunEvent.StageBegun(stage, inTurn.map(_.map(_.id))))
     FanOut
-      .each(inTurn, None)(_.map(activity => activity -> act(activity)))
+      .each(inTurn, None)(oneByOne(_)(act))
       .flatMap(_.fold(error => throw error, identity))
       .toMap
+
+  /** What `act` gives for each of the `activities`, one after another, in their order unless a
+    * person has changed it.
+    */
+  private def oneByOne[A](activities: Vector[Activity])(
+      act: Activity => Either[Uncounted, A]
+  ): Vector[(Activity, Either[Uncounted, A])] = control match
+    case None           => activities.map(activity => activity -> act(activity))
+    case Some(ofPerson) =>
+      val byId = activities.map(activity => activity.id -> activity).toMap
+      val found = ofPerson.inTurn(activities.map(_.id))(id => act(byId(id)))
+      activities.map(activity =>
+        activity -> found(activity.id).getOrElse(Left(Uncounted(activity, Failure.Skipped)))
+      )
 
   private def reported(
       options: Options,
@@ -397,15 +452,15 @@ final class Engine(
       retention.cohorts
     )
 
-  /** The text of the report as data, and the files of the year as a whole; none of these when the
-    * run was given no programmes.
+  /** The report as data, and the files of the year as a whole; none of these when the run was given
+    * no programmes.
     */
   private def dataAndYear(
       options: Options,
       report: Counted,
       inputs: Inputs,
       fingerprint: Map[String, String]
-  ): (String, Map[String, String]) =
+  ): (ReportData, Map[String, String]) =
     val today = LocalDate.ofInstant(report.countedOn, options.days)
     val year =
       inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
@@ -425,13 +480,14 @@ final class Engine(
         TotalsFile -> Report.totals(of)
       )
     )
-    (data.text, ofYear)
+    (data, ofYear)
 
   private def written(
       options: Options,
       report: Counted,
       inputs: Inputs,
-      fingerprint: Map[String, String]
+      fingerprint: Map[String, String],
+      tell: RunEvent => Unit
   ): Outcome =
     val out = options.out
     val differences = report.counts.flatMap(_.differences)
@@ -462,7 +518,7 @@ final class Engine(
       tell(RunEvent.Writing)
       val shared = SharedTable(name, table, seen, before, NewDifferences)
       val moved =
-        try Right(ReportFiles.write(out, files, ReportData.FileName -> data, shared))
+        try Right(ReportFiles.write(out, files, ReportData.FileName -> data.text, shared))
         catch case e: IOException => Left(unwritten(e, kept))
       moved match
         case Left(events) =>
@@ -583,6 +639,12 @@ object Engine:
 
   private def hasBegun(activity: Activity, options: Options, started: Instant): Boolean =
     !Period.of(activity, options.days).from.isAfter(started)
+
+  /** Whether the folder `out` has any file of a report. */
+  private def hasReport(out: Path): Boolean =
+    (OpenFiles ++ Vector(PeopleFile, DifferencesFile)).exists(name =>
+      Files.exists(out.resolve(name))
+    )
 
   /** What the differences in the report's folder hold; `None` when there is no such file. */
   private def earlierDifferences(out: Path): Option[ReportFiles.Content] =

@@ -1,0 +1,563 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, CyclicBarrier, TimeUnit}
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+import org.scalatest.concurrent.Eventually
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.{Seconds, Span}
+import ua.org.wikimedia.mediawiki4s.dumps.history.*
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+
+/** Runs in which a person skips activities, puts them off or finishes early. */
+class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
+
+  import EngineControlSpec.*
+  import HistorySite.November
+
+  private val LimitSeconds = 20L
+
+  override implicit val patienceConfig: PatienceConfig =
+    PatienceConfig(timeout = Span(LimitSeconds, Seconds))
+
+  private val Wikipedia = "uk.wikipedia"
+  private val Quotes = "uk.wikiquote"
+  private val Now = Instant.parse("2026-12-05T12:00:00Z")
+  private val Inside = Instant.parse("2026-03-15T12:00:00Z")
+
+  private val Header =
+    "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcounts\tcohort\twithin"
+
+  /** An activity that lists the category of its own id. */
+  private def lists(id: String, wiki: String, cohort: String = "", within: String = ""): String =
+    s"$id\t$id name\tcontests\t2026-03-10\t2026-03-20\t$wiki\tcategory\t$id\t\t$cohort\t$within"
+
+  private val One = lists("one", Wikipedia)
+  private val Two = lists("two", Wikipedia)
+  private val Three = lists("three", Wikipedia)
+  private val Quoted = lists("quoted", Quotes)
+
+  private val Ids = Vector("one", "two", "three", "quoted")
+
+  private def wikis: FakeReads =
+    val article = Example.facts(1, "Old", "ExampleFounder", Example.Before)
+    val listed = CategoryRead(Vector(PageRef(Namespace.Main, PageTitle("Old"))), 0)
+    val both = Vector(Wikipedia, Quotes)
+    FakeReads(
+      categories = (for
+        wiki <- both
+        id <- Ids
+      yield (wiki, id) -> listed).toMap,
+      pages = both.map(wiki => (wiki, article.page.title) -> article).toMap,
+      history = both
+        .map(wiki =>
+          (wiki, article.page.title) -> Vector(Example.edit("ExampleLive", 2000, Inside))
+        )
+        .toMap,
+      users = both
+        .map(wiki => (wiki, "ExampleLive") -> Example.account("ExampleLive", Some(Example.Before)))
+        .toMap
+    )
+
+  /** The folder of a register. */
+  private final class Project(register: String*):
+    val dir: Path = folder()
+    val out: Path = dir.resolve("report")
+    private def file(name: String, rows: String*): Path = write(dir.resolve(name), rows)
+
+    val options: Options = Options(
+      2026,
+      write(dir.resolve("activities.tsv"), Header +: register),
+      None,
+      None,
+      None,
+      None,
+      out,
+      dir.resolve("cache"),
+      keep = false,
+      Some(
+        AffiliateFiles(
+          file("p.tsv", "programme\tname\tdirection\toverlap", "contests\tC\tc\t"),
+          file(
+            "d.tsv",
+            "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+            "c\tC\t\t\t\t"
+          ),
+          None
+        )
+      ),
+      Labels.English,
+      HistoryChoice.Off
+    )
+
+    def data: ReportData = ReportData.read(Files.readString(out.resolve("report.json"))).get
+
+    /** What the report's folder holds, by the files' names. */
+    def files: Map[String, String] =
+      Using.resource(Files.walk(out))(
+        _.iterator.asScala
+          .filter(Files.isRegularFile(_))
+          .map(file => out.relativize(file).toString -> Files.readString(file, UTF_8))
+          .toMap
+      )
+
+  /** A run of `project` over `reads` on a thread of its own, with a control when `asked`. Each
+    * event is given to `watch` as it is told.
+    */
+  private final class Running(
+      project: Project,
+      reads: Wikis,
+      site: HistorySite = HistorySite(Map.empty),
+      options: Options => Options = identity,
+      watch: (RunControl, RunEvent) => Unit = (_, _) => ()
+  ):
+    val control: RunControl = RunControl()
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
+    private val result = AtomicReference(Option.empty[Either[Throwable, Outcome]])
+    private val over = CountDownLatch(1)
+    val thread: Thread = Thread.ofVirtual.start { () =>
+      def told(event: RunEvent): Unit =
+        heard.add(event): Unit
+        watch(control, event)
+      val store = HistoryStore(project.dir.resolve("history"))
+      val history = HistorySource(HistoryFiles(site.http, store), store, told)
+      val engine = Engine(reads, history, told, () => Now, Engine.SizesPatience, Some(control))
+      // Of any kind, an interrupt too: the spec reads how it ended.
+      try result.set(Some(Right(engine.run(options(project.options)))))
+      catch case error: Throwable => result.set(Some(Left(error)))
+      finally over.countDown()
+    }
+
+    def events: Vector[RunEvent] = heard.asScala.toVector
+
+    /** How it ended. */
+    def ended: Either[Throwable, Outcome] =
+      over.await(LimitSeconds, TimeUnit.SECONDS) shouldBe true
+      result.get.get
+
+    def isOver: Boolean = over.getCount == 0
+
+    /** The ids of the activities counted, in the order in which they were. */
+    def counted: Vector[String] = events.collect { case RunEvent.Counted(id, _, _) => id }
+
+    def notCounted: Vector[(String, Failure)] =
+      events.collect { case RunEvent.NotCounted(id, why) => id -> why }
+
+    /** Waits until so many groups have only activities left that were put off. */
+    def waits(groups: Int): Unit = eventually(control.waitingGroups shouldBe groups): Unit
+
+  private def skipped(id: String): NotCountedData =
+    NotCountedData(id, s"$id name", Some("skipped"), Some(FailureKind.Skipped))
+
+  "A skip" should "end the list that is being read, and let the wiki's next activity go on" in {
+    val project = Project(One, Two)
+    val reads = HeldReads(wikis, "one", "two")
+    val run = Running(project, reads)
+    reads.isAsked("one") shouldBe true
+    run.control.skip("one") shouldBe true
+    reads.isCut("one") shouldBe true
+    reads.isAsked("two") shouldBe true
+    reads.open("two")
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.counted shouldBe Vector("two")
+    run.notCounted shouldBe Vector("one" -> Failure.Skipped)
+    val data = project.data
+    data.notCounted shouldBe Vector(skipped("one"))
+    data.activities.map(_.id) shouldBe Vector("two")
+    data.completeness should not be Completeness.Complete
+    data.whole.get.marks should contain(Mark.Incomplete)
+    data.whole.get.people.flatMap(_.exact.marks) should contain(Mark.Incomplete)
+    data.whole.get.people.flatMap(_.method.marks) should contain(Mark.Incomplete)
+    project.files("report.wiki") should include(
+      "* “incomplete”: the total lacks 1 activity that was left out of this count on purpose: " +
+        "“one name”."
+    )
+    project.files("notes.txt") should include("one: one name\n- Not counted: skipped\n")
+  }
+
+  it should "leave the reading of another wiki alone" in {
+    val reads = HeldReads(wikis, "one", "quoted")
+    val run = Running(Project(One, Quoted), reads)
+    reads.isAsked("one") shouldBe true
+    reads.isAsked("quoted") shouldBe true
+    run.control.skip("one") shouldBe true
+    reads.isCut("one") shouldBe true
+    reads.open("quoted")
+    run.ended shouldBe Right(Outcome.Incomplete)
+    reads.left("quoted") shouldBe (0, 0)
+    run.counted shouldBe Vector("quoted")
+  }
+
+  it should "keep an activity that waits from being read at all" in {
+    val reads = HeldReads(wikis, "one", "two")
+    val run = Running(Project(One, Two), reads)
+    reads.isAsked("one") shouldBe true
+    run.control.skip("two") shouldBe true
+    run.control.skip("two") shouldBe true
+    reads.open("one")
+    run.ended shouldBe Right(Outcome.Incomplete)
+    reads.left("one") shouldBe (0, 0)
+    reads.left("two") shouldBe (0, 0)
+    run.notCounted shouldBe Vector("two" -> Failure.Skipped)
+  }
+
+  it should "change nothing once the activity is counted, nor for one that is not there" in {
+    val answers = AtomicReference(Vector.empty[Boolean])
+    val reads = HeldReads(wikis, "two")
+    val run = Running(Project(One, Two), reads)
+    reads.isAsked("two") shouldBe true
+    answers.set(
+      Vector(
+        run.control.skip("one"),
+        run.control.later("one"),
+        run.control.resume("one"),
+        run.control.resume("two"),
+        run.control.skip("absent")
+      )
+    )
+    reads.open("two")
+    run.ended shouldBe Right(Outcome.Done)
+    answers.get.distinct shouldBe Vector(false)
+    run.control.skip("two") shouldBe false
+    run.control.finish() shouldBe false
+  }
+
+  it should "either have come before the count or not, never both and never neither" in {
+    for _ <- 1 to Races do
+      val project = Project(One, Quoted)
+      val reads = HeldReads(wikis, "one")
+      val run = Running(project, reads)
+      reads.isAsked("one") shouldBe true
+      val both = CyclicBarrier(2)
+      val opener = Thread.ofVirtual.start { () =>
+        both.await(): Unit
+        reads.open("one")
+      }
+      both.await(): Unit
+      val isSkipped = run.control.skip("one")
+      opener.join()
+      run.ended shouldBe Right(if isSkipped then Outcome.Incomplete else Outcome.Done)
+      run.counted.count(_ == "one") shouldBe (if isSkipped then 0 else 1)
+      run.notCounted.size shouldBe (if isSkipped then 1 else 0)
+      project.data.notCounted.size shouldBe (if isSkipped then 1 else 0)
+  }
+
+  it should "find the activity counted when it comes as that is told" in {
+    val answer = AtomicReference(Option.empty[Boolean])
+    val run = Running(
+      Project(One),
+      wikis,
+      watch = (control, event) =>
+        event match
+          case RunEvent.Counted(id, _, _) => answer.set(Some(control.skip(id)))
+          case _                          => ()
+    )
+    run.ended shouldBe Right(Outcome.Done)
+    answer.get shouldBe Some(false)
+  }
+
+  it should "be told as a skip, and not as the failure that its interrupt makes" in {
+    val reads =
+      HeldReads(wikis, Set("one"))(error => throw IllegalStateException("example", error))
+    val run = Running(Project(One, Two), reads)
+    reads.isAsked("one") shouldBe true
+    run.control.skip("one") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.notCounted shouldBe Vector("one" -> Failure.Skipped)
+  }
+
+  it should "end also a reading that swallows the interrupt" in {
+    val reads = HeldReads(wikis, Set("one"))(_ => ())
+    val run = Running(Project(One, Two), reads)
+    reads.isAsked("one") shouldBe true
+    run.control.skip("one") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.counted shouldBe Vector("two")
+    run.notCounted shouldBe Vector("one" -> Failure.Skipped)
+  }
+
+  it should "leave the parts of a whole as they count when the whole fails" in {
+    val whole = lists("one", Quotes)
+    val part = lists("two", Wikipedia, within = "one")
+    def of(data: ReportData) =
+      (data.activities, data.whole.get.copy(notes = Vector.empty), data.completeness)
+    val (failing, skipping) = (Project(whole, part), Project(whole, part))
+    val inner = wikis
+    val broken = new Wikis:
+      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+      def apply(wiki: String): WikiReads =
+        if wiki == Quotes then throw IllegalStateException("example") else inner(wiki)
+    Running(failing, broken).ended shouldBe Right(Outcome.Incomplete)
+    val reads = HeldReads(wikis, "one")
+    val run = Running(skipping, reads)
+    reads.isAsked("one") shouldBe true
+    run.control.skip("one") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    of(skipping.data) shouldBe of(failing.data)
+  }
+
+  it should "tell that the editors of an activity of a cohort are not followed" in {
+    val project = Project(lists("one", Wikipedia, cohort = "yes"), Two)
+    val reads = HeldReads(wikis, "one")
+    val run = Running(project, reads)
+    reads.isAsked("one") shouldBe true
+    run.control.skip("one") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    project.data.notFollowed shouldBe Vector(skipped("one"))
+  }
+
+  "An activity put off" should "be read again from its start once it is continued" in {
+    val project = Project(One, Two)
+    val reads = HeldReads(wikis, "one", "two")
+    val run = Running(project, reads)
+    reads.isAsked("one") shouldBe true
+    run.control.later("one") shouldBe true
+    reads.isCut("one") shouldBe true
+    reads.isAsked("two") shouldBe true
+    reads.open("two")
+    run.waits(1)
+    run.isOver shouldBe false
+    reads.left("one") shouldBe (0, 0)
+    run.counted shouldBe Vector("two")
+    run.control.resume("one") shouldBe true
+    reads.isAsked("one") shouldBe true
+    reads.open("one")
+    run.ended shouldBe Right(Outcome.Done)
+    run.counted shouldBe Vector("two", "one")
+    run.notCounted shouldBe empty
+    run.events.collect {
+      case RunEvent.PutOff(id)  => s"$id later"
+      case RunEvent.Resumed(id) => s"$id again"
+    } shouldBe Vector("one later", "one again")
+    // The report has the order of the register.
+    project.data.activities.map(_.id) shouldBe Vector("one", "two")
+    project.data.completeness shouldBe Completeness.Complete
+  }
+
+  it should "come first in its wiki's queue once it is continued" in {
+    val reads = HeldReads(wikis, "one", "two", "three")
+    Ids.foreach(id => if id != "quoted" then reads.open(id))
+    val held = HeldReads(reads, "two")
+    val run = Running(Project(One, Two, Three), held)
+    // The first two were let go already, so the second is held at its own gate.
+    held.isAsked("two") shouldBe true
+    run.control.later("three") shouldBe true
+    run.control.later("two") shouldBe true
+    held.isCut("two") shouldBe true
+    run.waits(1)
+    run.control.resume("three") shouldBe true
+    eventually(run.counted shouldBe Vector("one", "three"))
+    run.control.resume("two") shouldBe true
+    held.isAsked("two") shouldBe true
+    held.open("two")
+    run.ended shouldBe Right(Outcome.Done)
+    run.counted shouldBe Vector("one", "three", "two")
+  }
+
+  it should "go before those that wait" in {
+    val reads = HeldReads(wikis, "one", "two")
+    val run = Running(Project(One, Two, Three), reads)
+    reads.isAsked("one") shouldBe true
+    run.control.later("one") shouldBe true
+    reads.isAsked("two") shouldBe true
+    run.control.resume("one") shouldBe true
+    reads.open("two")
+    reads.isAsked("one") shouldBe true
+    reads.open("one")
+    run.ended shouldBe Right(Outcome.Done)
+    run.counted shouldBe Vector("two", "one", "three")
+  }
+
+  it should "be counted once, whether that or the end of its reading came first" in {
+    for _ <- 1 to Races do
+      val reads = HeldReads(wikis, "one")
+      val run = Running(Project(One, Quoted), reads)
+      reads.isAsked("one") shouldBe true
+      val both = CyclicBarrier(2)
+      val opener = Thread.ofVirtual.start { () =>
+        both.await(): Unit
+        reads.open("one")
+      }
+      both.await(): Unit
+      val isPutOff = run.control.later("one")
+      opener.join()
+      if isPutOff then
+        run.waits(1)
+        run.counted should not contain "one"
+        run.control.resume("one") shouldBe true
+        // One that was cut before it took its turn leaves that to the second reading.
+        reads.open("one")
+      run.ended shouldBe Right(Outcome.Done)
+      run.counted.count(_ == "one") shouldBe 1
+  }
+
+  it should "let the run end once it is skipped" in {
+    val reads = HeldReads(wikis, "one")
+    val run = Running(Project(One, Two), reads)
+    reads.isAsked("one") shouldBe true
+    run.control.later("one") shouldBe true
+    run.waits(1)
+    run.control.skip("one") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.counted shouldBe Vector("two")
+  }
+
+  it should "not keep the other wikis waiting" in {
+    val reads = HeldReads(wikis, "one", "quoted")
+    val run = Running(Project(One, Quoted), reads)
+    reads.isAsked("one") shouldBe true
+    run.control.later("one") shouldBe true
+    run.waits(1)
+    reads.isAsked("quoted") shouldBe true
+    reads.open("quoted")
+    eventually(run.counted shouldBe Vector("quoted"))
+    run.isOver shouldBe false
+    run.control.finish() shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.notCounted shouldBe Vector("one" -> Failure.Skipped)
+  }
+
+  it should "not keep a stop from ending the run" in {
+    val project = Project(One, Two)
+    val reads = HeldReads(wikis, "one")
+    val run = Running(project, reads)
+    reads.isAsked("one") shouldBe true
+    run.control.later("one") shouldBe true
+    run.waits(1)
+    run.thread.interrupt()
+    run.ended.left.map(_.getClass) shouldBe Left(classOf[InterruptedException])
+    Files.exists(project.out) shouldBe false
+  }
+
+  "A stop" should "end the reading of an activity, and wait for its end" in {
+    val project = Project(One)
+    val reads = HeldReads(wikis, "one")
+    val run = Running(project, reads)
+    reads.isAsked("one") shouldBe true
+    run.thread.interrupt()
+    run.ended.left.map(_.getClass) shouldBe Left(classOf[InterruptedException])
+    reads.left("one") shouldBe (0, 1)
+    run.notCounted shouldBe empty
+    Files.exists(project.out) shouldBe false
+  }
+
+  "Finishing" should "skip the rest and count those whose lists are read, from the files" in {
+    val line = HistoryLines.edit(
+      1,
+      Inside,
+      "user" -> "ExampleFiled",
+      "userId" -> "7001",
+      "delta" -> "2000",
+      "pageBegun" -> HistoryLines.time(Example.Before)
+    )
+    val file = PartName(November, "ukwiki", PartSpan.OfYear(2026))
+    val site = HistoryLines.site(Map(file -> HistoryLines.packed(line)))
+    val project = Project(One, Two, Three)
+    val reads = HeldReads(wikis, "two")
+    val run = Running(project, reads, site, _.copy(history = HistoryChoice.Newest))
+    reads.isAsked("two") shouldBe true
+    // Its lists are read: it is counted without a question to a person.
+    run.control.skip("one") shouldBe false
+    run.control.later("one") shouldBe false
+    run.control.finish() shouldBe true
+    reads.isCut("two") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.counted shouldBe Vector("one")
+    run.notCounted shouldBe Vector("two" -> Failure.Skipped, "three" -> Failure.Skipped)
+    project.files("local/people.tsv") should include("one\tExampleFiled")
+    project.data.notCounted shouldBe Vector(skipped("two"), skipped("three"))
+  }
+
+  it should "count a list that ends at the same time, or skip it" in {
+    for _ <- 1 to Races do
+      val project = Project(One, Quoted)
+      val reads = HeldReads(wikis, "one")
+      val run = Running(project, reads)
+      reads.isAsked("one") shouldBe true
+      eventually(run.counted shouldBe Vector("quoted"))
+      val both = CyclicBarrier(2)
+      val opener = Thread.ofVirtual.start { () =>
+        both.await(): Unit
+        reads.open("one")
+      }
+      both.await(): Unit
+      val hasSkipped = run.control.finish()
+      opener.join()
+      run.ended shouldBe Right(if hasSkipped then Outcome.Incomplete else Outcome.Done)
+      run.counted.contains("one") shouldBe !hasSkipped
+      project.data.notCounted.map(_.id) shouldBe (if hasSkipped then Vector("one")
+                                                  else Vector.empty)
+  }
+
+  it should "make no report when nothing is counted" in {
+    val project = Project(One, Two)
+    val reads = HeldReads(wikis, "one")
+    val run = Running(project, reads)
+    reads.isAsked("one") shouldBe true
+    run.control.finish() shouldBe true
+    run.ended shouldBe Right(Outcome.NothingCounted)
+    run.events should not contain RunEvent.Writing
+    Files.exists(project.out) shouldBe false
+  }
+
+  private def held(outcome: Either[Throwable, Outcome]): HeldReport = outcome match
+    case Right(Outcome.Held(report)) => report
+    case other                       => fail(s"not held: $other")
+
+  /** A project with a whole report, and a run of it again in which `one` is skipped. */
+  private def partialOver(project: Project): HeldReport =
+    Running(project, wikis).ended shouldBe Right(Outcome.Done)
+    val reads = HeldReads(wikis, "one")
+    // Without the saved answers, so that the list is asked for.
+    val run = Running(project, reads, options = _.copy(cache = folder()))
+    reads.isAsked("one") shouldBe true
+    run.control.skip("one") shouldBe true
+    held(run.ended)
+
+  "A partial report" should "be held while the year has a report, and written when asked" in {
+    val project = Project(One, Two)
+    val report = partialOver(project)
+    val before = project.files
+    project.data.notCounted shouldBe empty
+    report.data.notCounted shouldBe Vector(skipped("one"))
+    report.data.activities.map(_.id) shouldBe Vector("two")
+    project.files shouldBe before
+    val told = ConcurrentLinkedQueue[RunEvent]()
+    report.save(told.add(_): Unit) shouldBe Outcome.Incomplete
+    told.asScala.toVector should contain(RunEvent.Written)
+    project.data shouldBe report.data
+  }
+
+  it should "not write over differences that a person changed since" in {
+    val project = Project(One, Two)
+    val report = partialOver(project)
+    val differences = project.out.resolve("local/differences.tsv")
+    val changed = Files.readString(differences) + "# looked at\n"
+    Files.writeString(differences, changed)
+    report.save(_ => ()) shouldBe Outcome.Incomplete
+    Files.readString(differences) shouldBe changed
+    project.files.keySet should contain("local/differences-new.tsv")
+  }
+
+  "A control that nobody uses" should "change neither what is told nor what is written" in {
+    val (with_, without) = (Project(One, Two, Three), Project(One, Two, Three))
+    val run = Running(with_, wikis)
+    run.ended shouldBe Right(Outcome.Done)
+    val heard = ConcurrentLinkedQueue[RunEvent]()
+    val store = HistoryStore(without.dir.resolve("history"))
+    val history =
+      HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, heard.add(_): Unit)
+    Engine(wikis, history, heard.add(_): Unit, () => Now).run(without.options) shouldBe Outcome.Done
+    run.events shouldBe heard.asScala.toVector
+    with_.files shouldBe without.files
+  }
+
+private object EngineControlSpec:
+  private val Races = 100

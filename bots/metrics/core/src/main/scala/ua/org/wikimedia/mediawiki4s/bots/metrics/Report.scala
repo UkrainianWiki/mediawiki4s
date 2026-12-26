@@ -9,14 +9,15 @@ import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Record, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
-  * activities' counts in the register's order, the activities that failed, each with why, and those
-  * that had not begun. `leftOut` have days in the year and count whole in another, which each has
-  * beside it. `notFinal` has, by id, the activities that had not ended when they were counted or
-  * when an answer used for them was read, each with when the oldest was; one whose objects are by a
-  * page that wlx wrote before its end is not final either ([[isNotFinal]]). `unknownDecisions` is
-  * how many decisions are on no activity of the register, and `uncountedDecisions` how many on one
-  * of it that was not counted. `rules` are the settings used, as [[RuleBook.used]] gives them, and
-  * `oldestAnswer` is when the oldest answer of a wiki that was used was read.
+  * activities' counts in the register's order, the activities that failed or that a person skipped,
+  * each with why, and those that had not begun. `leftOut` have days in the year and count whole in
+  * another, which each has beside it. `notFinal` has, by id, the activities that had not ended when
+  * they were counted or when an answer used for them was read, each with when the oldest was; one
+  * whose objects are by a page that wlx wrote before its end is not final either ([[isNotFinal]]).
+  * `unknownDecisions` is how many decisions are on no activity of the register, and
+  * `uncountedDecisions` how many on one of it that was not counted. `rules` are the settings used,
+  * as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of a wiki that was
+  * used was read.
   *
   * `history` is the version of the edit history files when the run had some to read, also when no
   * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
@@ -48,6 +49,10 @@ final case class Counted(
     * count may do it.
     */
   private[metrics] def hasFailures: Boolean = failed.nonEmpty || retention.failed.nonEmpty
+
+  /** Whether a person skipped something of it, so that it is of a part of the year alone. */
+  private[metrics] def isPartial: Boolean =
+    (failed ++ retention.failed).exists((_, why) => why.kind == FailureKind.Skipped)
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
     * year, or is a part of one that does.

@@ -111,6 +111,11 @@ object ReportView:
     */
   val Old: String = "old"
 
+/** The report of the last count, which is kept in memory since the year has one already: `existing`
+  * tells how much that has, `None` when it cannot be read. The `report` has no files.
+  */
+final case class HeldReportView(report: ReportView, existing: Option[PartView])
+
 /** An account of an activity; `countsAs` is the id of a metric, as `new_editors`. */
 final case class PersonView(account: String, countsAs: String) derives ReadWriter
 
@@ -237,8 +242,10 @@ object Api:
   given ReadWriter[ActivityStepView] = macroRW
   given ReadWriter[ProgressView] = macroRW
   given ReadWriter[RunActivity] = macroRW
+  given ReadWriter[PartView] = macroRW
   given ReadWriter[RunView] = macroRW
   given ReadWriter[ReportView] = macroRW
+  given ReadWriter[HeldReportView] = macroRW
 
   def text[A: Writer](view: A): String = upickle.default.write(view)
 
@@ -278,6 +285,9 @@ object Api:
         json("reason").str
       )
     )
+
+  /** The id of the activity that something is said of. */
+  def activityAsked(body: Vector[Byte]): Option[String] = parsed(body)(_("activity").str)
 
   /** An object that asks nothing more. */
   def nothingAsked(body: Vector[Byte]): Option[Unit] = parsed(body)(json => json.obj: Unit)

@@ -159,5 +159,7 @@
   ],
   "ended": null,
   "written": false,
-  "messages": []
+  "messages": [],
+  "waits": false,
+  "held": null
 }

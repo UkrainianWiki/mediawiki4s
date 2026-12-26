@@ -56,13 +56,13 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   /** A workspace whose runs each do `body`. */
   private def running(body: (RunEvent => Unit) => Outcome): Workspace =
-    Workspace((_, tell) => body(tell), () => Began)
+    Workspace((_, _, tell) => body(tell), () => Began)
 
   /** The view once a run that tells `events` has told them; the run then ends. */
   private def viewAfter(of: Options, events: RunEvent*): RunView =
     val (told, open) = (CountDownLatch(1), CountDownLatch(1))
     val workspace = Workspace(
-      (_, tell) =>
+      (_, _, tell) =>
         events.foreach(tell)
         told.countDown()
         open.await()
@@ -105,7 +105,9 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         Vector.empty,
         None,
         false,
-        Vector.empty
+        Vector.empty,
+        false,
+        None
       )
     workspace.stop() shouldBe false
   }
@@ -114,7 +116,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val thread = CompletableFuture[(String, Boolean)]()
     val asked = AtomicReference(Option.empty[Options])
     val workspace = Workspace(
-      (of, _) =>
+      (of, _, _) =>
         asked.set(Some(of))
         thread.complete((Thread.currentThread.getName, Thread.currentThread.isVirtual))
         Outcome.Done
@@ -202,7 +204,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val counted = CountedProject()
     val heard = AtomicReference(Vector.empty[RunEvent])
     lazy val workspace: Workspace = Workspace(
-      (of, tell) =>
+      (of, _, tell) =>
         counted
           .engine { event =>
             heard.updateAndGet(_ :+ event)
@@ -274,7 +276,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val asked = AtomicInteger()
     val stopped = AtomicReference(Vector.empty[Boolean])
     lazy val workspace: Workspace = Workspace(
-      (of, tell) =>
+      (of, _, tell) =>
         val heard: RunEvent => Unit = event =>
           if event == RunEvent.Writing && asked.incrementAndGet() == 1 then
             stopped.set(Vector(workspace.stop()))
@@ -475,7 +477,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     def times = RunTimes.read(counted.options)
     def count(outcome: Outcome => Outcome, as: String): Unit =
       val workspace = Workspace(
-        (of, tell) => outcome(counted.engine(tell).run(of)),
+        (of, _, tell) => outcome(counted.engine(tell).run(of)),
         () => Began
       )
       workspace.start(counted.options) shouldBe true
@@ -494,7 +496,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     def count(used: RunEvent, took: Long): Option[Double] =
       val time = AtomicReference(Began)
       val workspace = Workspace(
-        (_, tell) =>
+        (_, _, tell) =>
           Vector(Begun, stages, begun).foreach(tell)
           time.set(Began.plusSeconds(took))
           Vector(used, RunEvent.Writing, RunEvent.Written).foreach(tell)
@@ -514,7 +516,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val time = AtomicReference(Began)
     val done = CountDownLatch(1)
     val workspace = Workspace(
-      (_, tell) =>
+      (_, _, tell) =>
         def files(done: Int) = RunEvent.ActivitySteps(
           "photos",
           Vector(StepAt(ActivityStep.Files, done, Some(82000), StepState.Doing))
@@ -548,7 +550,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     def reportOf(spoil: Options => Unit): String =
       val counted = CountedProject()
       spoil(counted.options)
-      val workspace = Workspace((of, tell) => counted.engine(tell).run(of), () => Began)
+      val workspace = Workspace((of, _, tell) => counted.engine(tell).run(of), () => Began)
       workspace.start(counted.options) shouldBe true
       ended(workspace, "done")
       Files.readString(counted.options.out.resolve("activity-figures.tsv"))
@@ -662,7 +664,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Outcome.Done -> "done",
       Outcome.Incomplete -> "incomplete",
       Outcome.Refused(Vector.empty) -> "refused",
-      Outcome.NoHistory("example") -> "no-history"
+      Outcome.NoHistory("example") -> "no-history",
+      Outcome.NothingCounted -> "nothing-counted"
     )
     for (outcome, as) <- outcomes do
       val workspace = running(_ => outcome)

@@ -1,0 +1,114 @@
+{
+  "state": "counting",
+  "year": 2025,
+  "startedAt": "2025-06-01T12:00:00Z",
+  "progress": {
+    "stage": "lists",
+    "done": 1,
+    "of": 2,
+    "unit": "activities",
+    "percent": 45,
+    "secondsLeft": null,
+    "atLeast": false,
+    "stages": [
+      "download",
+      "lists",
+      "history",
+      "counting",
+      "later",
+      "writing"
+    ]
+  },
+  "step": {
+    "kind": "lists",
+    "file": null,
+    "size": null
+  },
+  "activities": [
+    {
+      "id": "photos",
+      "name": "Example photos",
+      "programme": "contests",
+      "state": "counted",
+      "why": null,
+      "failure": null,
+      "listed": {
+        "articles": 0,
+        "files": 400,
+        "signedUp": 0,
+        "named": 0,
+        "objects": 61,
+        "hashtags": [],
+        "proofread": [],
+        "nothing": false
+      },
+      "figures": [
+        {
+          "metric": "editors",
+          "value": 100,
+          "marks": []
+        },
+        {
+          "metric": "new_editors",
+          "value": null,
+          "marks": []
+        },
+        {
+          "metric": "files",
+          "value": 400,
+          "marks": []
+        }
+      ],
+      "notFinal": true,
+      "steps": [],
+      "waitsFor": null
+    },
+    {
+      "id": "contest",
+      "name": "Example contest",
+      "programme": "contests",
+      "state": "skipped",
+      "why": null,
+      "failure": null,
+      "listed": null,
+      "figures": null,
+      "notFinal": false,
+      "steps": [],
+      "waitsFor": null
+    },
+    {
+      "id": "training",
+      "name": "Example training",
+      "programme": "training",
+      "state": "put-off",
+      "why": null,
+      "failure": null,
+      "listed": null,
+      "figures": null,
+      "notFinal": false,
+      "steps": [],
+      "waitsFor": null
+    }
+  ],
+  "programmes": [
+    {
+      "id": "contests",
+      "name": "Contests",
+      "direction": "content",
+      "directionName": "Content",
+      "section": "Contests and campaigns"
+    },
+    {
+      "id": "training",
+      "name": "Training",
+      "direction": "content",
+      "directionName": "Content",
+      "section": null
+    }
+  ],
+  "ended": null,
+  "written": false,
+  "messages": [],
+  "waits": true,
+  "held": null
+}

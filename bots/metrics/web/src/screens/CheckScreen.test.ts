@@ -911,12 +911,12 @@ describe('A count', () => {
       'Example photos counted so far Editors: 100 · New editors: not known · Files: 400',
       'Example contest to be counted Found: 1,240 articles, 35 people signed up. ' +
         'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource',
-      'Example monuments counting Photos and their authors: 31,500 of about 82,000, about 40 minutes left ' +
+      'Example monuments counting Later Skip Photos and their authors: 31,500 of about 82,000, about 40 minutes left ' +
         'Finding its articles, photos and people: 82,000 done ' +
         'Photos and their authors: 31,500 of about 82,000, about 40 minutes left Checking the participants'
     ])
     expect(items('Training 0 of 1 counted')).toEqual([
-      'Example training waiting Waiting for Example monuments (the same wiki)'
+      'Example training waiting Later Skip Waiting for Example monuments (the same wiki)'
     ])
   })
 
@@ -1024,7 +1024,7 @@ describe('A count', () => {
     const row = () => byRole('list', 'Activities').children[0]!
     runs({ ...runCounting, programmes: [], activities: [{ ...monuments!, steps: steps(0) }] })
     await openedAt()
-    expect(text(row())).toBe('Example monuments counting Finding its articles, photos and people')
+    expect(text(row())).toBe('Example monuments counting Later Skip Finding its articles, photos and people')
     expect(row().querySelector('[role=progressbar]')).toBeNull()
     runs({ ...runCounting, programmes: [], activities: [{ ...monuments!, steps: steps(1500) }] })
     await aSecond()

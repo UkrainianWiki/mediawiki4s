@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiFailure,
   check,
+  finishRun,
   getDecisions,
   getDocument,
+  getHeldReport,
   getNames,
   getPeople,
   getProject,
@@ -14,8 +16,10 @@ import {
   putDecision,
   putSettings,
   restoreDecisions,
+  saveHeldReport,
   startRun,
-  stopRun
+  stopRun,
+  tellOfActivity
 } from './client'
 import project from './samples/project.json'
 import type { DecisionRequest } from './types'
@@ -159,6 +163,15 @@ describe('The client', () => {
     ])
     expect(await asked(getRun)).toEqual(['GET', 'api/runs/current', undefined])
     expect(await asked(stopRun)).toEqual(['POST', 'api/runs/current/stop', undefined])
+    const current = 'api/runs/current'
+    expect(await asked(() => tellOfActivity('skip', 'a/b'))).toEqual([
+      'POST',
+      `${current}/skip`,
+      '{"activity":"a/b"}'
+    ])
+    expect(await asked(finishRun)).toEqual(['POST', `${current}/finish`, '{}'])
+    expect(await asked(getHeldReport)).toEqual(['GET', `${current}/report`, undefined])
+    expect(await asked(saveHeldReport)).toEqual(['POST', `${current}/report/save`, '{}'])
   })
 
   it('sends a name with its slashes as one segment', async () => {

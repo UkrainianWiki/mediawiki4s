@@ -13,12 +13,18 @@ enum FailureKind(val id: String):
   /** Something else, or it is not known to be a wiki. */
   case Other extends FailureKind("other")
 
+  /** Nothing: a person left it out of the count. */
+  case Skipped extends FailureKind("skipped")
+
 /** Why an activity could not be counted or its editors followed. `why` is the name of the error as
   * [[SafeError]] gives it, after the wiki it was on when that is known, as `HttpError(503)`.
   */
 final case class Failure(why: String, kind: FailureKind)
 
 object Failure:
+
+  /** That of an activity which a person skipped. */
+  val Skipped: Failure = Failure("skipped", FailureKind.Skipped)
 
   private[metrics] def of(error: Throwable): Failure = error match
     case on: NotAnswering =>

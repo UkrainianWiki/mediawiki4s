@@ -11,7 +11,7 @@ import {
   watch
 } from 'vue'
 
-import type { NotCountedData, ProjectView, Role } from '../api/types'
+import type { NotCountedData, ProjectView, Role, RunView } from '../api/types'
 import { instantText, knownZone, listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import ActivityTable from '../parts/ActivityTable.vue'
@@ -19,13 +19,15 @@ import BotMessages from '../parts/BotMessages.vue'
 import ComparisonTable from '../parts/ComparisonTable.vue'
 import CopyReport from '../parts/CopyReport.vue'
 import DirectionTable from '../parts/DirectionTable.vue'
+import DropHeldDialog from '../parts/DropHeldDialog.vue'
 import FailureReason from '../parts/FailureReason.vue'
 import { placesOf } from '../parts/groups'
+import HeldReport from '../parts/HeldReport.vue'
 import NoteText from '../parts/NoteText.vue'
 import PeopleTable from '../parts/PeopleTable.vue'
 import ProgrammeTable from '../parts/ProgrammeTable.vue'
 import ProjectLinks from '../parts/ProjectLinks.vue'
-import { fileTexts, inputTexts } from '../parts/reportTexts'
+import { fileTexts, inputTexts, partialText } from '../parts/reportTexts'
 import RulesTable from '../parts/RulesTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText } from '../parts/runTexts'
@@ -35,6 +37,7 @@ import TotalsTable from '../parts/TotalsTable.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
+import { useHeld } from '../state/useHeld'
 import { useProject } from '../state/useProject'
 import { useReport } from '../state/useReport'
 import { isGoing, useRun } from '../state/useRun'
@@ -45,6 +48,7 @@ const props = defineProps<{ project: ProjectView }>()
 /** Something to say above the figures. */
 interface Notice {
   name:
+    | 'partial'
     | 'incomplete'
     | 'gaps'
     | 'changed'
@@ -72,9 +76,10 @@ const settledByCount: Notice['name'][] = [
 const ofAYear: Role[] = ['programmes', 'directions']
 
 const { year } = useProject()
-const { run, start, stop, gone } = useRun()
+const { run, start, stop, saveHeld, gone } = useRun()
 const { checked, refused: checkRefused, again: checkFiles } = useCheck()
-const { view, missing, refused, again } = useReport(year)
+const { view: saved, missing, refused, again } = useReport(year)
+const held = useHeld(year)
 
 const id = useId()
 const progress = useTemplateRef('progress')
@@ -87,6 +92,11 @@ let starting = false
 /** What a screen reader is told of a change; nothing of what was so when the tab was opened. */
 const told = ref('')
 
+/** Whether a person looks at the saved report beside the one that is held. */
+const showsSaved = ref(false)
+const showsHeld = computed(() => held.value !== undefined && !showsSaved.value)
+const view = computed(() => (showsHeld.value ? held.value?.report : saved.value))
+
 const report = computed(() => view.value?.report ?? undefined)
 const whole = computed(() => report.value?.whole ?? undefined)
 const zone = computed(() => knownZone(props.project.settings.zone))
@@ -95,13 +105,19 @@ const going = computed(() => isGoing(run.value))
 /** The count that goes on, or that ended without a report, as it is not seen here otherwise. */
 const shownRun = computed(() => {
   if (!run.value || gone.value) return undefined
-  return going.value || (run.value.state === 'ended' && !run.value.written) ? run.value : undefined
+  return going.value || isUnseen(run.value) ? run.value : undefined
 })
 
-/** What the bot said in a count that was started here and wrote its report. */
+/** Whether a count ended with nothing to show for it here. A held report tells its own. */
+function isUnseen({ state, written, held }: RunView): boolean {
+  return state === 'ended' && !written && !held
+}
+
+/** What the bot said in a count that was started here and wrote its report, or whose is held. */
 const saidHere = computed(() => {
   const { value } = run
-  const isShown = value?.written && value.year === year.value && value.startedAt === startedHere.value
+  const isHere = value?.written ? value.startedAt === startedHere.value : showsHeld.value
+  const isShown = value && value.year === year.value && isHere
   return isShown && !going.value ? value.messages : []
 })
 
@@ -122,6 +138,18 @@ const hasOldTargets = computed(() => {
 /** Tells one report from another, for the parts that keep something of the one they show. */
 const reportKey = computed(() => `${year.value} ${report.value?.countedOn}`)
 
+/** What of the report was not counted or followed though it had begun. */
+const lacking = computed(() =>
+  [...(report.value?.notCounted ?? []), ...(report.value?.notFollowed ?? [])].filter(
+    ({ why }) => why !== null
+  )
+)
+const isPartial = computed(() => lacking.value.some(({ failure }) => failure === 'skipped'))
+/** Whether something failed, so that the report may lack more than what a person skipped. */
+const hasFailed = computed(
+  () => !isPartial.value || lacking.value.some(({ failure }) => failure !== 'skipped')
+)
+
 const notices = computed<Notice[]>(() => {
   if (!view.value) return []
   const { state, changed, newer } = view.value
@@ -130,7 +158,10 @@ const notices = computed<Notice[]>(() => {
     found.push({ name, type, text })
   }
   const completeness = report.value?.completeness
-  if (completeness === 'count-again') add('incomplete', 'warning', msg('report-incomplete'))
+  if (isPartial.value && report.value && !showsHeld.value) {
+    add('partial', 'warning', `${partialText(report.value)}. ${msg('partial-means')}`)
+  }
+  if (completeness === 'count-again' && hasFailed.value) add('incomplete', 'warning', msg('report-incomplete'))
   if (completeness === 'gaps') {
     const without = report.value?.historyAllowed ? [] : [msg('report-gaps-no-history')]
     add('gaps', 'notice', [msg('report-gaps'), ...without].join(' '))
@@ -185,19 +216,52 @@ function targetsAgain(): number | undefined {
   return checked.value?.targetYears.find((year) => year === targetsOf.value)
 }
 
-/** Counts the year again as before, but without kept answers, when the first screen would let it. */
-async function recount(): Promise<void> {
+/** Whether to count with the saved answers, while a person is asked if the held report may go. */
+const asksToDrop = ref<{ keep: boolean }>()
+
+/**
+ * Counts the year again as before, when the first screen would let it: without kept answers, or with
+ * them for what is missing, so that only that is asked of the wikis.
+ */
+function recountAsked(keep: boolean): void {
+  if (run.value?.held) asksToDrop.value = { keep }
+  else void recount(keep)
+}
+
+async function dropAndCount(): Promise<void> {
+  const { keep } = asksToDrop.value ?? { keep: false }
+  asksToDrop.value = undefined
+  await recount(keep)
+}
+
+const notSaved = ref<string>()
+let saving = false
+
+async function save(): Promise<void> {
+  if (saving) return
+  saving = true
+  const { done, why } = await saveHeld()
+  notSaved.value = why
+  saving = false
+  if (!done) return
+  await again()
+  told.value = msg('held-saved')
+  await nextTick()
+  heading.value?.focus()
+}
+
+async function recount(keep: boolean): Promise<void> {
   if (starting) return
   starting = true
   notStarted.value = undefined
   try {
-    await checkAndCount()
+    await checkAndCount(keep)
   } finally {
     starting = false
   }
 }
 
-async function checkAndCount(): Promise<void> {
+async function checkAndCount(keep: boolean): Promise<void> {
   const of = year.value
   if (of === undefined) return
   if (props.project.cannotCount !== null) return leadToCheck()
@@ -209,7 +273,7 @@ async function checkAndCount(): Promise<void> {
   if (checkRefused.value !== undefined || checked.value?.problems.length) return leadToCheck()
   // With the history files, as the first screen offers, when the report cannot tell.
   const history = report.value?.historyAllowed ?? true
-  const why = await start(of, false, history, targetsAgain())
+  const why = await start(of, keep, history, targetsAgain())
   // Without an answer the count known here is still an earlier one.
   if (why === undefined && !gone.value) startedHere.value = run.value?.startedAt
   // When one runs already, it is shown instead.
@@ -231,6 +295,16 @@ function lookWhenSeen(): void {
 }
 
 watch(year, () => (notStarted.value = undefined))
+watch([year, held], () => {
+  showsSaved.value = false
+  notSaved.value = undefined
+})
+watch(
+  () => run.value?.waits,
+  (waits) => {
+    if (waits) told.value = msg('run-waits')
+  }
+)
 watch(
   [() => run.value?.state, () => run.value?.startedAt],
   async ([state], [before]) => {
@@ -264,15 +338,27 @@ function notBegun({ why }: NotCountedData): string | undefined {
     </template>
     <template v-else>
       <year-select />
-      <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" />
+      <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" @told="told = $event" />
       <h2 ref="heading" class="results__year" tabindex="-1">{{ msg('results-of', year) }}</h2>
       <project-links />
 
-      <template v-if="missing">
+      <held-report
+        v-if="held && !gone"
+        :key="run?.startedAt ?? ''"
+        :held="held"
+        :has-saved="!missing"
+        :shows-saved="showsSaved"
+        :problem="notSaved"
+        @toggle="showsSaved = !showsSaved"
+        @missing="recountAsked(true)"
+        @save="save"
+      />
+
+      <template v-if="missing && !showsHeld">
         <p>{{ msg('no-report', year) }}</p>
         <p><a class="page__link" href="#check">{{ msg('to-check') }}</a></p>
       </template>
-      <cdx-message v-else-if="refused !== undefined" type="error">
+      <cdx-message v-else-if="refused !== undefined && !showsHeld" type="error">
         <with-reason message="report-not-read" :why="refused" />
       </cdx-message>
       <p v-else-if="!view && !gone">{{ msg('report-loading') }}</p>
@@ -292,7 +378,10 @@ function notBegun({ why }: NotCountedData): string | undefined {
       >
         <p>{{ notice.text }}</p>
         <p v-if="notice.name === recountAt && !going && !gone">
-          <cdx-button @click="recount">{{ msg('recount') }}</cdx-button>
+          <cdx-button @click="recountAsked(false)">{{ msg('recount') }}</cdx-button>
+        </p>
+        <p v-if="notice.name === 'partial' && !going && !gone">
+          <cdx-button @click="recountAsked(true)">{{ msg('count-missing') }}</cdx-button>
         </p>
       </cdx-message>
 
@@ -373,6 +462,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
           <activity-table
             :key="reportKey"
             :report="report"
+            :held="showsHeld"
             :labelledby="`${id}-activities`"
           />
           <p>{{ msg('empty-cell') }}</p>
@@ -430,6 +520,12 @@ function notBegun({ why }: NotCountedData): string | undefined {
         </ul>
       </div>
     </template>
+    <drop-held-dialog
+      v-if="asksToDrop"
+      :year="run?.year ?? ''"
+      @confirm="dropAndCount"
+      @close="asksToDrop = undefined"
+    />
   </div>
 </template>
 

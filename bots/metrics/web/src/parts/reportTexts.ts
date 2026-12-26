@@ -1,4 +1,12 @@
-import type { Failure, FigureData, Input, Mark, PeopleCountAs, ReportFile } from '../api/types'
+import type {
+  Failure,
+  FigureData,
+  Input,
+  Mark,
+  PeopleCountAs,
+  ReportData,
+  ReportFile
+} from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 
@@ -125,7 +133,15 @@ export const fileTexts: Record<ReportFile, MessageKey> = {
 /** What a failure means, with its name in brackets. */
 export const failureTexts: Record<Failure, MessageKey> = {
   wiki: 'failed-on-wiki',
-  other: 'failed-otherwise'
+  other: 'failed-otherwise',
+  skipped: 'reason-skipped'
+}
+
+/** How many of its activities a report has, when a person skipped the others. */
+export function partialText({ activities, notCounted }: ReportData): string {
+  // One that had not begun has no reason.
+  const missing = notCounted.filter(({ why }) => why !== null).length
+  return msg('partial', activities.length, activities.length + missing)
 }
 
 /** A word that stands for a number or beside it, and what it means. */

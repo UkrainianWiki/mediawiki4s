@@ -6,7 +6,7 @@ import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{ProjectFolder, Ui}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, Outcome, RunEvent}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, Outcome, RunControl, RunEvent}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
@@ -56,7 +56,7 @@ object Main:
       tell: String => Unit
   ): ExitStatus =
     val say = shown(tell)
-    try status(Counting.run(options, env, backend, _.line.foreach(say), say))
+    try status(Counting.run(options, env, backend, _.line.foreach(say), say, None))
     catch case NonFatal(e) => failed(e, say)
 
   /** Serves the page that `ui` asks for, each of its counts with a `backend` of its own, until the
@@ -72,12 +72,12 @@ object Main:
   ): Option[ExitStatus] =
     val say = shown(tell)
     val ofPage = Counting.ofPage(env)
-    def count(options: Options, watch: RunEvent => Unit): Outcome =
+    def count(options: Options, control: RunControl, watch: RunEvent => Unit): Outcome =
       // The page first: once the count is to stop, it takes no event and nothing is told.
       def told(event: RunEvent): Unit =
         watch(event)
         event.line.foreach(say)
-      Counting.run(options, ofPage, backend, told, say)
+      Counting.run(options, ofPage, backend, told, say, Some(control))
     try
       val project = ProjectFolder(ui.folder, CacheFolder.of(CacheName, env))
       val inputEnded = Serving.run(ui.browser, surroundings, () => ()) { open =>
@@ -96,6 +96,7 @@ object Main:
       ExitStatus.Failed
 
   private def status(outcome: Outcome): ExitStatus = outcome match
-    case Outcome.Done                              => ExitStatus.Ok
-    case Outcome.Incomplete                        => ExitStatus.Failed
-    case Outcome.Refused(_) | Outcome.NoHistory(_) => ExitStatus.Usage
+    case Outcome.Done => ExitStatus.Ok
+    // The last two are of a control, which the command line does not give.
+    case Outcome.Incomplete | Outcome.Held(_) | Outcome.NothingCounted => ExitStatus.Failed
+    case Outcome.Refused(_) | Outcome.NoHistory(_)                     => ExitStatus.Usage

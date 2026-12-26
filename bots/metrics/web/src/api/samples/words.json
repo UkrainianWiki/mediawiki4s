@@ -30,7 +30,9 @@
     "counting",
     "listed",
     "counted",
-    "failed"
+    "failed",
+    "put-off",
+    "skipped"
   ],
   "runStages": [
     "download",
@@ -70,7 +72,9 @@
     "refused",
     "no-history",
     "stopped",
-    "failed"
+    "failed",
+    "held",
+    "nothing-counted"
   ],
   "reportStates": [
     "ready",
@@ -109,7 +113,8 @@
   ],
   "failures": [
     "wiki",
-    "other"
+    "other",
+    "skipped"
   ],
   "peopleCountAs": [
     "new_editors",

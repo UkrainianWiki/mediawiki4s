@@ -2,9 +2,10 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.Instant
 import java.time.temporal.ChronoUnit.{DAYS, HOURS, SECONDS}
-import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.{CyclicBarrier, TimeUnit}
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.{CountDownLatch, CyclicBarrier, TimeUnit}
 
+import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
@@ -18,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent}
 
 /** The port over the library, scripted with the exact parameters it sends. */
-class LiveReadsSpec extends AnyFlatSpec with Matchers:
+class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
 
   private given ApiRuntime[Identity] = VirtualTime[Identity]
 
@@ -1167,6 +1168,37 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     an[IllegalStateException] should be thrownBy reads(Wiki).linkedUsers("Project:Example")
     reads(Wiki).linkedUsers("Project:Example") shouldBe empty
     backend.assertExhausted()
+  }
+
+  it should "be opened by the other thread that waits when an interrupt ends its opening" in {
+    val backend = ScriptedBackend.sync(
+      pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}""")
+    )
+    val (opening, held) = (CountDownLatch(1), CountDownLatch(1))
+    val opened = AtomicInteger()
+    def open(site: Site) =
+      if opened.incrementAndGet() == 1 then
+        opening.countDown()
+        held.await()
+      anonymous(backend)(site)
+    val reads = LiveReads(open, tool(backend))
+    val ended = AtomicReference(Map.empty[String, Either[Throwable, Int]])
+    def asking(as: String) = Thread.ofVirtual.start { () =>
+      val result =
+        try Right(reads(Wiki).linkedUsers("Project:Example").size)
+        catch case error: Throwable => Left(error)
+      ended.updateAndGet(_.updated(as, result)): Unit
+    }
+    val first = asking("first")
+    opening.await(10, TimeUnit.SECONDS) shouldBe true
+    val second = asking("second")
+    eventually(second.getState shouldBe Thread.State.WAITING)
+    first.interrupt()
+    first.join()
+    second.join()
+    opened.get shouldBe 2
+    ended.get.view.mapValues(_.left.map(_.getClass)).toMap shouldBe
+      Map("first" -> Left(classOf[InterruptedException]), "second" -> Right(0))
   }
 
   it should "log out of every wiki it opened when closed, once" in {

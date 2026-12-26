@@ -1,10 +1,12 @@
 import type {
+  ActivityState,
   ActivityStep,
   ActivityStepView,
   FigureData,
   ListedSizes,
   Long,
   ProgressView,
+  RunActivity,
   RunEnd,
   RunView
 } from '../api/types'
@@ -24,7 +26,28 @@ const ends: Record<RunEnd, EndText> = {
   refused: { key: 'run-refused', type: 'error' },
   'no-history': { key: 'run-no-history', type: 'error' },
   stopped: { key: 'run-stopped', type: 'notice' },
-  failed: { key: 'run-failed', type: 'error' }
+  failed: { key: 'run-failed', type: 'error' },
+  held: { key: 'run-held', type: 'warning' },
+  'nothing-counted': { key: 'run-nothing-counted', type: 'notice' }
+}
+
+/** The states of an activity in words. */
+export const activityTexts: Record<ActivityState, MessageKey> = {
+  waiting: 'activity-waiting',
+  counting: 'activity-counting',
+  listed: 'activity-listed',
+  counted: 'activity-counted',
+  failed: 'activity-failed',
+  'put-off': 'activity-put-off',
+  skipped: 'activity-skipped'
+}
+
+/**
+ * Whether a person can still skip an activity: not once its lists are read, as the edit history is
+ * then read for all of them at once.
+ */
+export function isOpen({ state, listed }: RunActivity): boolean {
+  return state === 'waiting' || state === 'put-off' || (state === 'counting' && listed === null)
 }
 
 /** How the count ended; none while it has not. */

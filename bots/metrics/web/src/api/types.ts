@@ -32,11 +32,21 @@ export const runEnds = [
   'refused',
   'no-history',
   'stopped',
-  'failed'
+  'failed',
+  'held',
+  'nothing-counted'
 ] as const
 export type RunEnd = (typeof runEnds)[number]
 
-export const activityStates = ['waiting', 'counting', 'listed', 'counted', 'failed'] as const
+export const activityStates = [
+  'waiting',
+  'counting',
+  'listed',
+  'counted',
+  'failed',
+  'put-off',
+  'skipped'
+] as const
 export type ActivityState = (typeof activityStates)[number]
 
 /** The stages of a count, in their order; a count leaves out those it has no work for. */
@@ -108,13 +118,14 @@ export type Mark = (typeof marks)[number]
 
 /**
  * What a report lacks: nothing; something that a new count may lack too (`gaps`); or something that
- * failed, so that a new count may give it.
+ * failed or was skipped, so that a new count may give it.
  */
 export const completeness = ['complete', 'gaps', 'count-again'] as const
 export type Completeness = (typeof completeness)[number]
 
-/** What was at fault when something was not counted: a wiki, or something else. */
-export const failures = ['wiki', 'other'] as const
+/** What was at fault when something was not counted: a wiki, or something else; or that a person
+ * skipped it, which is no fault. */
+export const failures = ['wiki', 'other', 'skipped'] as const
 export type Failure = (typeof failures)[number]
 
 /** The metrics that an account of an activity may count as. */
@@ -321,6 +332,16 @@ export interface RunView {
   written: boolean
   /** What went otherwise than asked. */
   messages: string[]
+  /** Whether it waits for a person, as only activities that were put off are left. */
+  waits: boolean
+  /** How much the report has that the bot holds in memory, not saved; `null` without one. */
+  held: PartView | null
+}
+
+/** How many of the year's activities a report has. */
+export interface PartView {
+  counted: number
+  of: number
 }
 
 export interface FigureData {
@@ -505,6 +526,14 @@ export interface ReportView {
   files: ReportFile[]
   /** The files changed after the report was counted, which may say something else. */
   newer: (ReportFile | 'people.tsv')[]
+}
+
+/** The partial report of the last count, which the bot holds in memory. */
+export interface HeldReportView {
+  /** It has no files. */
+  report: ReportView
+  /** How much the year's report in its folder has; `null` when that cannot be read. */
+  existing: PartView | null
 }
 
 export interface PersonView {

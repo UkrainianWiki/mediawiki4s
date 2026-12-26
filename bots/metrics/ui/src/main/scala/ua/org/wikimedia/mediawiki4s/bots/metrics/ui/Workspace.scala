@@ -79,11 +79,29 @@ object RunActivity:
   val Counted: String = "counted"
   val Failed: String = "failed"
 
+  /** A person put it off: it is read once the person continues it. */
+  val PutOff: String = "put-off"
+
+  /** A person left it out of the count. */
+  val Skipped: String = "skipped"
+
+/** How much of the year a report has: `counted` of the `of` activities that had begun. */
+final case class PartView(counted: Int, of: Int)
+
+object PartView:
+  private[ui] def of(report: ReportData): PartView =
+    val counted = report.activities.size
+    // One that had not begun has no reason.
+    PartView(counted, counted + report.notCounted.count(_.why.nonEmpty))
+
 /** The last count, at one moment. `state` and `ended`, which says how it ended, are constants of
   * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` what
   * went otherwise than asked. `progress` tells how far a count that runs has got, once its stages
   * are known, and `step` the details of it. `programmes` tells where the activities stand in the
-  * affiliate's report, and is empty for a count without the affiliate's files. It names no account.
+  * affiliate's report, and is empty for a count without the affiliate's files. `waits` tells that a
+  * count goes on only once a person continues or skips an activity, as only those are left that
+  * were put off. `held` is there while the report of the count is kept in memory, since activities
+  * were skipped and the year has a report already: how much it has. It names no account.
   */
 final case class RunView(
     state: String,
@@ -95,7 +113,9 @@ final case class RunView(
     programmes: Vector[ProgrammePlace],
     ended: Option[String],
     written: Boolean,
-    messages: Vector[String]
+    messages: Vector[String],
+    waits: Boolean,
+    held: Option[PartView]
 )
 
 object RunView:
@@ -112,24 +132,53 @@ object RunView:
   val Stopped: String = "stopped"
   val Failed: String = "failed"
 
+  /** Activities were skipped, and the report waits for a person to save it. */
+  val Held: String = "held"
+
+  /** Every activity was skipped, or failed beside those, so there is no report. */
+  val NothingCounted: String = "nothing-counted"
+
   /** The view before any count. */
   val NoCount: RunView =
-    RunView(Idle, None, None, None, None, Vector.empty, Vector.empty, None, false, Vector.empty)
+    RunView(
+      Idle,
+      None,
+      None,
+      None,
+      None,
+      Vector.empty,
+      Vector.empty,
+      None,
+      false,
+      Vector.empty,
+      false,
+      None
+    )
+
+/** What became of the held report that a person asked to save. */
+private[ui] enum HeldSave:
+  case Saved, NotWritten, NoneHeld, Busy
 
 /** The count of one server: a value of its own, never global state. One count at a time, on a
   * thread of its own, so that it goes on whether or not a page watches it.
   *
   * @param run
-  *   runs the engine, telling its events; an interrupt of its thread stops it
+  *   runs the engine with a control of its own, telling its events; an interrupt of its thread
+  *   stops it
   * @param now
   *   the time, for when a count was started and how long its parts take
   */
-final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => Instant):
+final class Workspace(
+    run: (Options, RunControl, RunEvent => Unit) => Outcome,
+    now: () => Instant
+):
   import Workspace.*
 
   // Every change of the state is made under it: the events come from several threads at once.
   private val lock = ReentrantLock()
-  private val state = AtomicReference(State(RunView.NoCount, RunProgress.of(None), None, false))
+  private val state = AtomicReference(
+    State(RunView.NoCount, RunProgress.of(None), None, None, false, None)
+  )
 
   // Saves go one after another, each held for as long as it takes, while the view can be read.
   private val saves = ReentrantLock()
@@ -138,9 +187,16 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
   def view: RunView =
     val as = state.get
     if as.running.isEmpty then as.view
-    else as.view.copy(progress = as.progress.view(now()), activities = waiting(as, now()))
+    else
+      as.view.copy(
+        progress = as.progress.view(now()),
+        activities = waiting(as, now()),
+        waits = as.view.state == RunView.Counting && as.progress.waits
+      )
 
-  /** Starts a count; `false` when one runs or something is being saved. */
+  /** Starts a count; `false` when one runs or something is being saved. A report that was held is
+    * dropped.
+    */
   def start(options: Options): Boolean = locked {
     val free = state.get.running.isEmpty && !state.get.saving
     if free then
@@ -149,9 +205,10 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
         year = Some(options.year),
         startedAt = Some(now())
       )
+      val control = RunControl()
       // What it tells waits for the lock, so it finds the state that is set here.
-      val thread = Thread.ofVirtual.name(CountThread).start(() => count(options))
-      state.set(State(view, RunProgress.of(None), Some(thread), false))
+      val thread = Thread.ofVirtual.name(CountThread).start(() => count(options, control))
+      state.set(State(view, RunProgress.of(None), Some(thread), Some(control), false, None))
     free
   }
 
@@ -166,6 +223,34 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
         true
       case other => other == RunView.Stopping
   }
+
+  /** Leaves an activity out of the count, as [[RunControl.skip]] does; `false`, as of the next
+    * three, when nothing changed: also when no count runs or it is being stopped.
+    */
+  def skip(activity: String): Boolean = controlled(_.skip(activity))
+
+  /** Puts an activity off until it is [[resume]]d; what was read of its lists is lost. */
+  def later(activity: String): Boolean = controlled(_.later(activity))
+
+  /** Lets an activity that was put off be read. */
+  def resume(activity: String): Boolean = controlled(_.resume(activity))
+
+  /** Skips every activity that is not listed or counted yet, so that the count comes to its end. */
+  def finish(): Boolean = controlled(_.finish())
+
+  /** The report of the last count, when it is held in memory until a person saves it. */
+  def held: Option[ReportData] = state.get.held.map(_.report.data)
+
+  /** Writes the held report over the year's; one that could not be written stays held. */
+  private[ui] def saveHeld(): HeldSave =
+    saving {
+      state.get.held.fold(HeldSave.NoneHeld) { of =>
+        // What an earlier try to save it said is over.
+        locked(change(_.copy(messages = of.messages)))
+        of.report.save(toldOfSave): Unit
+        if held.isEmpty then HeldSave.Saved else HeldSave.NotWritten
+      }
+    }.getOrElse(HeldSave.Busy)
 
   /** What `act`, which changes the project's files, gives; `None`, and nothing is done, while a
     * count runs. No count starts before it has ended.
@@ -187,43 +272,70 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
     finally saves.unlock()
 
   /** The body of the count's thread. */
-  private def count(options: Options): Unit =
-    val (how, why) =
+  private def count(options: Options, control: RunControl): Unit =
+    val (how, why, held) =
       try
         val last = RunTimes.read(options)
         locked(state.set(state.get.copy(progress = RunProgress.of(last))))
-        val outcome = run(options, told(options))
+        val outcome = run(options, control, told(options, Thread.currentThread))
         if outcome == Outcome.Done then
           state.get.progress.timesToKeep.foreach(RunTimes.keep(options, _))
-        (endOf(outcome), None)
+        val held = outcome match
+          case Outcome.Held(report) => Some(report)
+          case _                    => None
+        (endOf(outcome), None, held)
       catch
-        case _: InterruptedException => (RunView.Stopped, None)
+        case _: InterruptedException => (RunView.Stopped, None, None)
         // Of any kind: a count whose end is not told would run for ever.
-        case e: Throwable => (RunView.Failed, Some(SafeError.describe(e)))
+        case e: Throwable => (RunView.Failed, Some(SafeError.describe(e)), None)
     locked {
       // No interrupt comes after this, as `stop` needs the lock and then finds no count.
       Thread.interrupted(): Unit
       val stopped = view.state == RunView.Stopping
+      val report = held.filterNot(_ => stopped)
       val ended = state.get.view.copy(
         state = RunView.Ended,
         step = None,
         activities = state.get.view.activities.map(notCounting),
         ended = Some(if stopped then RunView.Stopped else how),
-        messages = view.messages ++ why.filterNot(_ => stopped)
+        messages = view.messages ++ why.filterNot(_ => stopped),
+        held = report.map(of => PartView.of(of.data))
       )
-      state.set(State(ended, RunProgress.of(None), None, false))
+      val kept = report.map(Kept(_, ended.messages))
+      state.set(State(ended, RunProgress.of(None), None, None, false, kept))
     }
 
   /** Takes an event of the count. Once it was asked to stop, any event ends it, so that it neither
-    * writes nor goes on when something swallowed the interrupt.
+    * writes nor goes on when something swallowed the interrupt. So does one of a count that is not
+    * the one that runs on the thread `by` any more: a person may skip something as it ends.
     */
-  private def told(options: Options)(event: RunEvent): Unit = locked {
-    if view.state == RunView.Stopping then throw InterruptedException()
+  private def told(options: Options, by: Thread)(event: RunEvent): Unit = locked {
     val as = state.get
+    val isOver = !as.running.contains(by)
+    if isOver || as.view.state == RunView.Stopping then throw InterruptedException()
     state.set(
       as.copy(view = after(as.view, event, options), progress = as.progress.after(event, now()))
     )
   }
+
+  /** Takes an event of the saving of a held report, which is over once it is written. */
+  private def toldOfSave(event: RunEvent): Unit = locked {
+    change(view => view.copy(messages = view.messages ++ event.line))
+    if event == RunEvent.Written then
+      change(_.copy(ended = Some(RunView.Incomplete), written = true, held = None))
+      state.set(state.get.copy(held = None))
+  }
+
+  /** What `act` says of the count's control. It is asked without the lock: the control tells its
+    * events under a lock of its own, and they take this one.
+    */
+  private def controlled(act: RunControl => Boolean): Boolean =
+    val as = state.get
+    as.control.filter(_ => as.view.state == RunView.Counting).exists { control =>
+      try act(control)
+      // The count was stopped, or ended, before the control could tell it.
+      catch case _: InterruptedException => false
+    }
 
   private def change(to: RunView => RunView): Unit =
     state.set(state.get.copy(view = to(state.get.view)))
@@ -238,15 +350,20 @@ object Workspace:
   /** The name of the virtual thread a count runs on. */
   val CountThread: String = "metrics-count"
 
-  /** The view, how far the count is, the thread of the count that runs, and whether something is
-    * being saved.
+  /** The view, how far the count is, the thread and the control of the count that runs, whether
+    * something is being saved, and the report that waits to be.
     */
   private final case class State(
       view: RunView,
       progress: RunProgress,
       running: Option[Thread],
-      saving: Boolean
+      control: Option[RunControl],
+      saving: Boolean,
+      held: Option[Kept]
   )
+
+  /** A held report, and the messages of its count. */
+  private final case class Kept(report: HeldReport, messages: Vector[String])
 
   /** The activities, each that waits with the one of its group that is being counted, and the steps
     * being done with how long they have left at the time `at`.
@@ -267,18 +384,20 @@ object Workspace:
       one.steps.map(step => if step.state == doing then step.copy(secondsLeft = left) else step)
     )
 
-  /** An activity after the count: one that was being counted is as it was before. */
+  /** An activity after the count: one that was being counted or put off is as it was before. */
   private def notCounting(one: RunActivity): RunActivity =
-    if one.state != RunActivity.Counting then one
+    if one.state != RunActivity.Counting && one.state != RunActivity.PutOff then one
     else
       val before = if one.listed.isEmpty then RunActivity.Waiting else RunActivity.Listed
       one.copy(state = before, steps = Vector.empty)
 
   private def endOf(outcome: Outcome): String = outcome match
-    case Outcome.Done         => RunView.Done
-    case Outcome.Incomplete   => RunView.Incomplete
-    case Outcome.Refused(_)   => RunView.Refused
-    case Outcome.NoHistory(_) => RunView.NoHistory
+    case Outcome.Done           => RunView.Done
+    case Outcome.Incomplete     => RunView.Incomplete
+    case Outcome.Refused(_)     => RunView.Refused
+    case Outcome.NoHistory(_)   => RunView.NoHistory
+    case Outcome.Held(_)        => RunView.Held
+    case Outcome.NothingCounted => RunView.NothingCounted
 
   /** `view` once `event` was told. */
   private def after(view: RunView, event: RunEvent, options: Options): RunView =
@@ -327,6 +446,8 @@ object Workspace:
             steps = Vector.empty
           )
         ).copy(step = Some(StepView.of(StepView.Count)))
+      case RunEvent.NotCounted(id, Failure.Skipped) =>
+        activity(id)(_.copy(state = RunActivity.Skipped, steps = Vector.empty))
       case RunEvent.NotCounted(id, Failure(why, kind)) =>
         activity(id)(
           _.copy(
@@ -339,6 +460,9 @@ object Workspace:
       case RunEvent.ActivityBegun(id)        => activity(id)(_.copy(state = RunActivity.Counting))
       case RunEvent.ActivitySteps(id, steps) =>
         activity(id)(_.copy(steps = steps.map(ActivityStepView.of)))
+      case RunEvent.PutOff(id) =>
+        activity(id)(_.copy(state = RunActivity.PutOff, steps = Vector.empty))
+      case RunEvent.Resumed(id)               => activity(id)(_.copy(state = RunActivity.Waiting))
       case RunEvent.CohortListsRead(_)        => at(StepView.of(StepView.Lists))
       case RunEvent.CohortCounted(_)          => at(StepView.of(StepView.Count))
       case RunEvent.LaterEdits(_, _, _, _)    => at(StepView.of(StepView.LaterEdits))

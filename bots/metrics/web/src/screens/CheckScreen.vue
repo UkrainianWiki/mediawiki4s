@@ -16,6 +16,7 @@ import {
 
 import type { ProblemView, ProjectView, Role } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
+import DropHeldDialog from '../parts/DropHeldDialog.vue'
 import NamesDialog from '../parts/NamesDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
@@ -143,6 +144,21 @@ async function checkAgain(): Promise<void> {
   problemsHeading.value?.focus()
 }
 
+/** Whether a person is asked before the count, as it drops a report that is not saved. */
+const asksToDrop = ref(false)
+
+function countAsked(): void {
+  if (run.value?.held) asksToDrop.value = true
+  else void count()
+}
+
+async function dropAndCount(): Promise<void> {
+  asksToDrop.value = false
+  // The dialog gives the focus back to the button first.
+  await nextTick()
+  await count()
+}
+
 async function count(): Promise<void> {
   if (year.value === undefined || starting) return
   starting = true
@@ -198,6 +214,12 @@ watch(going, (isNow) => {
 watch(checkText, (text) => {
   if (text) told.value = text
 })
+watch(
+  () => run.value?.waits,
+  (waits) => {
+    if (waits) told.value = msg('run-waits')
+  }
+)
 watch(
   // One count may end, and another begin and end, between two answers.
   [() => run.value?.state, () => run.value?.startedAt, () => run.value?.progress?.stage],
@@ -350,7 +372,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
             weight="primary"
             :disabled="countOff !== undefined"
             :aria-describedby="countOff && `${id}-off`"
-            @click="count"
+            @click="countAsked"
           >
             {{ msg('count-year', year ?? '') }}
           </cdx-button>
@@ -362,13 +384,19 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       </section>
     </template>
 
-    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" />
+    <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" @told="told = $event" />
 
     <settings-dialog
       v-if="settingsOpen"
       :project="project"
       @close="settingsOpen = false"
       @saved="settingsSaved"
+    />
+    <drop-held-dialog
+      v-if="asksToDrop"
+      :year="run?.year ?? ''"
+      @confirm="dropAndCount"
+      @close="asksToDrop = false"
     />
     <names-dialog v-if="names !== undefined" :file="names" @close="closeNames" />
   </div>

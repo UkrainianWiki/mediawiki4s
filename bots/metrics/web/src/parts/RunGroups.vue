@@ -31,9 +31,11 @@ function sizeText(items: RunActivity[]): string {
   if (!props.going) return msg('group-activities', items.length)
   const counted = items.filter((one) => one.state === 'counted').length
   const failed = items.filter((one) => one.state === 'failed').length
-  return failed
+  const skipped = items.filter((one) => one.state === 'skipped').length
+  const size = failed
     ? msg('group-counted-failed', counted, items.length, failed)
     : msg('group-counted', counted, items.length)
+  return skipped ? msg('group-and-skipped', size, skipped) : size
 }
 </script>
 

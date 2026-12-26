@@ -1,16 +1,33 @@
 <script setup lang="ts">
-import { CdxIcon, CdxInfoChip, CdxProgressBar } from '@wikimedia/codex'
+import { CdxButton, CdxIcon, CdxInfoChip, CdxProgressBar } from '@wikimedia/codex'
 import { cdxIconCheck } from '@wikimedia/codex-icons'
-import { computed, ref, useId, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onBeforeUpdate,
+  onUpdated,
+  ref,
+  useId,
+  useTemplateRef,
+  watch
+} from 'vue'
 
 import type { ActivityState, RunActivity } from '../api/types'
-import { msg, type MessageKey } from '../i18n/messages'
+import { msg } from '../i18n/messages'
 import FailureReason from './FailureReason.vue'
 import FigureText from './Figure.vue'
 import GroupToggle from './GroupToggle.vue'
 import MarkWords from './MarkWords.vue'
 import { metricsOf, metricText } from './reportTexts'
-import { doingText, listedLine, listedTexts, mainFigures } from './runTexts'
+import { controlKey } from './runControl'
+import {
+  activityTexts,
+  doingText,
+  isOpen,
+  listedLine,
+  listedTexts,
+  mainFigures
+} from './runTexts'
 
 /**
  * An activity of a count, how far it is and, in one line below that is there from the first, what
@@ -26,20 +43,14 @@ const props = defineProps<{
 /** An activity with more pages opens by itself while it is counted. */
 const manyPages = 5000
 
-const texts: Record<ActivityState, MessageKey> = {
-  waiting: 'activity-waiting',
-  counting: 'activity-counting',
-  listed: 'activity-listed',
-  counted: 'activity-counted',
-  failed: 'activity-failed'
-}
-
 const chips = {
   waiting: 'notice',
   counting: 'notice',
   listed: 'notice',
   counted: 'success',
-  failed: 'error'
+  failed: 'error',
+  'put-off': 'warning',
+  skipped: 'warning'
 } as const satisfies Record<ActivityState, string>
 
 const id = useId()
@@ -86,7 +97,20 @@ const waitsFor = computed(() => {
   return state === 'waiting' && waitsFor !== null ? props.names?.get(waitsFor) : undefined
 })
 
+/** Says that the activity is to be skipped, put off or taken up again; none when nobody can. */
+const control = inject(controlKey, undefined)
+const row = useTemplateRef('row')
+const canSkip = computed(() => control?.isOn.value === true && isOpen(props.activity))
+
+/** Keeps the focus here when the button that had it goes. */
+let hadFocus = false
+onBeforeUpdate(() => (hadFocus = row.value?.contains(document.activeElement) ?? false))
+onUpdated(() => {
+  if (hadFocus && document.activeElement === document.body) row.value?.focus()
+})
+
 const line = computed(() => {
+  if (props.activity.state === 'put-off') return msg('activity-put-off-means')
   if (waitsFor.value !== undefined) return msg('activity-waits-for', waitsFor.value)
   if (doing.value) return doingText(doing.value)
   return listed.value ? listedLine(listed.value) : mainFigures(figures.value)
@@ -94,7 +118,7 @@ const line = computed(() => {
 </script>
 
 <template>
-  <li class="activity">
+  <li ref="row" class="activity" tabindex="-1">
     <div class="activity__top">
       <group-toggle
         v-if="lines"
@@ -108,9 +132,36 @@ const line = computed(() => {
       <span v-else class="activity__name activity__plain">{{ activity.name }}</span>{{ ' ' }}
       <span class="activity__state">
         <cdx-info-chip :status="chips[activity.state]">{{
-          msg(texts[activity.state])
+          msg(activityTexts[activity.state])
         }}</cdx-info-chip>
         {{ ' ' }}<mark-words v-if="activity.notFinal" :marks="['so-far']" />
+      </span>
+      {{ ' ' }}
+      <!-- One button in one place, so that the focus stays on it. -->
+      <span v-if="control && canSkip" class="activity__control">
+        <cdx-button
+          size="small"
+          weight="quiet"
+          :aria-label="
+            msg(
+              'action-of',
+              msg(activity.state === 'put-off' ? 'continue' : 'later'),
+              activity.name
+            )
+          "
+          @click="control.tell(activity.state === 'put-off' ? 'continue' : 'later', activity)"
+        >
+          {{ msg(activity.state === 'put-off' ? 'continue' : 'later') }}
+        </cdx-button>
+        {{ ' ' }}
+        <cdx-button
+          size="small"
+          weight="quiet"
+          :aria-label="msg('action-of', msg('skip'), activity.name)"
+          @click="control.tell('skip', activity)"
+        >
+          {{ msg('skip') }}
+        </cdx-button>
       </span>
     </div>
     {{ ' ' }}
@@ -191,6 +242,14 @@ const line = computed(() => {
   gap: 0 0.5rem;
   height: 1lh;
   white-space: nowrap;
+}
+
+.activity__control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1lh;
+  margin-inline-start: auto;
 }
 
 /* As far in as a name that opens, so that it stays in its place when it can. */

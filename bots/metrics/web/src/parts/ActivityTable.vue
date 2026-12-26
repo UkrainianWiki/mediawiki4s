@@ -18,7 +18,12 @@ import TableBox from './TableBox.vue'
  * The activities counted, under the directions and the parts of the affiliate's report. Each opens
  * to more about it.
  */
-const props = defineProps<{ report: ReportData; labelledby: string }>()
+const props = defineProps<{
+  report: ReportData
+  labelledby: string
+  /** Whether the report is not saved, so that its people are nowhere to be read. */
+  held?: boolean
+}>()
 
 const id = useId()
 const opened = ref(new Set<string>())
@@ -106,7 +111,12 @@ function shownIf(open: boolean): { visibility?: 'collapse' } {
             :style="shownIf(isOpen(group.key) && isOpen(part.key))"
           >
             <td :colspan="columns" class="activities__more">
-              <activity-details class="activities__details" :activity="activity" :report="report" />
+              <activity-details
+                class="activities__details"
+                :activity="activity"
+                :report="report"
+                :held="held"
+              />
             </td>
           </tr>
         </template>

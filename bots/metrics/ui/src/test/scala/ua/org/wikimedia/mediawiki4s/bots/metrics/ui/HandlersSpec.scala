@@ -44,14 +44,14 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
 
   private final class Fixture(
       cannotCount: Option[String],
-      body: (Options, RunEvent => Unit) => Outcome
+      body: (Options, RunControl, RunEvent => Unit) => Outcome
   ):
     val dir: Path = Files.createDirectory(folder().resolve("example-project"))
     val project: ProjectFolder = ProjectFolder(dir, dir.resolveSibling("cache"))
     val workspace: Workspace = Workspace(body, () => Now)
     val handlers: Handlers = Handlers(project, workspace, cannotCount, () => Now, Page)
 
-    def this() = this(None, (_, _) => Outcome.Done)
+    def this() = this(None, (_, _, _) => Outcome.Done)
 
     def file(name: String, lines: String*): Path =
       val path = dir.resolve(name)
@@ -202,7 +202,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
   }
 
   it should "tell why project.json holds no settings, and why it cannot count" in {
-    val fixture = Fixture(Some("set the contact first"), (_, _) => Outcome.Done)
+    val fixture = Fixture(Some("set the contact first"), (_, _, _) => Outcome.Done)
     fixture.file("project.json", "nothing")
     val view = status(fixture.get("api/project"), 200)
     view("settingsProblem").str should startWith("project.json does not hold")
@@ -245,7 +245,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     val (held, open) = (CountDownLatch(1), CountDownLatch(1))
     val fixture = Fixture(
       None,
-      (_, _) =>
+      (_, _, _) =>
         held.countDown()
         // Through the interrupt, so that the answer to the stop finds it still running.
         try open.await()
@@ -543,11 +543,98 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     eventually(status(get("api/runs/current"), 200)("ended").str shouldBe "done")
   }
 
+  private val Current = "api/runs/current"
+  private def about(id: String): String = ujson.write(ujson.Obj("activity" -> id))
+
+  /** A page whose counts are the real engine's, with the reads of these categories held. */
+  private def controlled(ids: String*): (Fixture, HeldReads) =
+    val reads = HeldReads(FakeReads(), ids*)
+    val fixture = Fixture(
+      None,
+      (options, control, tell) =>
+        val store = HistoryStore(folder())
+        val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, tell)
+        Engine(reads, history, tell, () => Now, Engine.SizesPatience, Some(control)).run(options)
+    )
+    val rows = ids.map(id =>
+      s"$id\t$id\tcontests\t2025-03-10\t2025-03-20\tuk.wikipedia\tcategory\t$id\t\t\t"
+    )
+    fixture.register(rows*): Unit
+    (fixture, reads)
+
+  "POST api/runs/current/…" should "skip an activity, put one off and take it up again" in {
+    // Ids that would not survive in an address.
+    val (fixture, reads) = controlled("..", "a/b")
+    import fixture.*
+    def state(at: Int) = status(get(Current), 200)("activities")(at)("state").str
+    status(post(s"$Current/skip", about("..")), 409)
+    status(post(s"$Current/finish", "{}"), 409)
+    status(post("api/runs", """{"year": 2025, "keep": false, "history": false}"""), 202)
+    reads.isAsked("..") shouldBe true
+    status(post(s"$Current/later", about("..")), 200)("activities")(0)("state").str shouldBe
+      "put-off"
+    reads.isAsked("a/b") shouldBe true
+    status(post(s"$Current/skip", about("a/b")), 200)("activities")(1)("state").str shouldBe
+      "skipped"
+    eventually(status(get(Current), 200)("waits").bool shouldBe true)
+    status(post(s"$Current/continue", about("..")), 200)
+    reads.isAsked("..") shouldBe true
+    state(0) shouldBe "counting"
+    status(post(s"$Current/skip", about("absent")), 409)
+    for body <- Vector("{}", """{"activity": null}""", "[]") do
+      status(post(s"$Current/skip", body), 400)
+    get(s"$Current/skip").status shouldBe 405
+    status(post(s"$Current/finish", "{}"), 200)
+    eventually(status(get(Current), 200)("ended").str shouldBe "nothing-counted")
+    status(get(s"$Current/report"), 404)
+    status(post(s"$Current/report/save", "{}"), 404)
+  }
+
+  it should "give a report that is held, and save it over the year's" in {
+    val (fixture, reads) = controlled("one", "two")
+    import fixture.*
+    affiliate()
+    count(keep = false, history = false)
+    val whole = status(get("api/reports/2025"), 200)("report")
+    whole("activities").arr should have size 2
+    // Its saved answers, for which the wiki would not be asked again.
+    Option(
+      project
+        .options(2025, keep = false, history = false, None)
+        .fold(fail(_), identity)
+        .cache
+        .toFile
+        .listFiles
+    )
+      .foreach(_.foreach(_.delete()))
+    status(post("api/runs", """{"year": 2025, "keep": false, "history": false}"""), 202)
+    status(get(s"$Current/report"), 404)
+    status(post(s"$Current/report/save", "{}"), 409)
+    reads.isAsked("one") shouldBe true
+    post(s"$Current/skip", about("two")).status shouldBe 200
+    reads.open("one")
+    eventually(status(get(Current), 200)("ended").str shouldBe "held")
+    val held = status(get(s"$Current/report"), 200)
+    held("existing") shouldBe ujson.Obj("counted" -> 2, "of" -> 2)
+    held("report")("state").str shouldBe "ready"
+    held("report")("report")("activities").arr.map(_("id").str) shouldBe Seq("one")
+    held("report")("files").arr shouldBe empty
+    held("report")("changed").arr shouldBe empty
+    file("rules.tsv", "rule\tvalue", "year\tstart")
+    status(get(s"$Current/report"), 200)("report")("changed").arr.map(_.str) shouldBe Seq("rules")
+    Files.delete(dir.resolve("rules.tsv"))
+    status(get("api/reports/2025"), 200)("report")("activities").arr should have size 2
+    val saved = status(post(s"$Current/report/save", "{}"), 200)
+    (saved("written").bool, saved("held").isNull) shouldBe (true, true)
+    status(get("api/reports/2025"), 200)("report") shouldBe held("report")("report")
+    status(get(s"$Current/report"), 404)
+  }
+
   it should "count with the targets of the year asked for, and refuse one without any" in {
     val asked = AtomicReference(Option.empty[Options])
     val fixture = Fixture(
       None,
-      (options, _) =>
+      (options, _, _) =>
         asked.set(Some(options))
         Outcome.Done
     )
@@ -571,7 +658,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     val run = """{"year": 2024, "keep": false, "history": false}"""
     why(fixture.post("api/runs", run)) should include("2024")
     fixture.post("api/runs", run).status shouldBe 422
-    val without = Fixture(Some("set the contact first"), (_, _) => Outcome.Done)
+    val without = Fixture(Some("set the contact first"), (_, _, _) => Outcome.Done)
     without.register(typed("photos", "2025-03-10", "2025-03-20"))
     val refused = without.post("api/runs", run.replace("2024", "2025"))
     refused.status shouldBe 422

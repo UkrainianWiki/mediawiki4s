@@ -67,20 +67,18 @@ private[metrics] final class WikiReport(
       .exists(of => of.programme.contains(id) && year.doubtfulInAll(id)(of.metric))
     val doubts = (None +: year.programmes.map(row => Some(row.programme.id)))
       .exists(id => year.doubtful(id.map(Set(_))).nonEmpty || id.exists(isDoubtfulTarget))
-    val failed = Option.when(lacks.failed.nonEmpty)(
-      labels(
-        Label.IncompleteMeans,
-        labels(Label.IncompleteMark),
-        quoted(lacks.failed.map(_.name)),
-        lacks.failed.size
-      )
+    val bySkip = counted.failed.collect { case (activity, Failure.Skipped) => activity }
+    val (skipped, failed) = lacks.failed.partition(bySkip.contains)
+    def notCounted(label: Label, of: Vector[Activity]) = Option.when(of.nonEmpty)(
+      labels(label, labels(Label.IncompleteMark), quoted(of.map(_.name)), of.size)
     )
     val lines = Vector(
       Some(labels(Label.Intro, counted.year)),
       day,
       Option.when(before)(labels(Label.YearNotBegun)),
       Some(meaning(Label.NotKnownMeans, Label.NotKnown)),
-      failed,
+      notCounted(Label.IncompleteMeans, failed),
+      notCounted(Label.SkippedMeans, skipped),
       about(Label.ObjectsUnknownMeans, Label.IncompleteMark, lacks.objectsUnknown),
       about(Label.FirstUnknownMeans, Label.IncompleteMark, lacks.firstUnknown),
       about(Label.NotProofreadMeans, Label.IncompleteMark, lacks.notProofread),

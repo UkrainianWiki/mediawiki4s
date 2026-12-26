@@ -3,6 +3,7 @@ import type {
   DecisionRequest,
   DecisionsView,
   DocumentView,
+  HeldReportView,
   NamesView,
   PeopleView,
   ProjectView,
@@ -81,6 +82,29 @@ export function getRun(): Promise<RunView> {
 
 export function stopRun(): Promise<RunView> {
   return ask('POST', ['runs', 'current', 'stop'])
+}
+
+/** What a person may say of an activity of the count. */
+export type ActivityWord = 'skip' | 'later' | 'continue'
+
+/** Says it of the activity of that id; refused when that comes too late. */
+export function tellOfActivity(word: ActivityWord, activity: string): Promise<RunView> {
+  return ask('POST', ['runs', 'current', word], { activity })
+}
+
+/** Skips every activity that is not listed or counted yet. */
+export function finishRun(): Promise<RunView> {
+  return ask('POST', ['runs', 'current', 'finish'], {})
+}
+
+/** The partial report that the bot holds in memory. */
+export function getHeldReport(): Promise<HeldReportView> {
+  return ask('GET', ['runs', 'current', 'report'])
+}
+
+/** Writes that report over the year's. */
+export function saveHeldReport(): Promise<RunView> {
+  return ask('POST', ['runs', 'current', 'report', 'save'], {})
 }
 
 /** The report of `year`, and whether it is still what a count would give. */
