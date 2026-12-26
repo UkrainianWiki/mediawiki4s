@@ -314,7 +314,7 @@ val day = DumpFile(DumpSpan.Day(LocalDate.of(2026, 12, 1)), Agent.User)
 println(views.counts("uk.wikipedia", day).pages.top(3))
 ```
 
-- **Which one.** `DumpSource.fromEnv()` takes the folder that `MEDIAWIKI4S_DUMPS` names, else `/public/dumps/public`, where [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps, when that is there, else the site. A variable that names no folder is an error. `DumpSource.site(sys.env)` and `DumpSource.folder(path)` choose one outright.
+- **Which one.** `DumpSource.fromEnv()` takes the folder that `MEDIAWIKI4S_DUMPS` names, else `/public/dumps/public`, where [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps, when that is there, else the site. `MEDIAWIKI4S_DUMPS=site` takes the site also where a folder is mounted. A variable that names no folder is an error. `DumpSource.site(sys.env)` and `DumpSource.folder(path)` choose one outright.
 - **The layout** is the site's own, in a mounted folder, in the folder of downloads and in one you fill by hand, so a wiki's folder can be copied from one to another as it is:
 
   ```text
