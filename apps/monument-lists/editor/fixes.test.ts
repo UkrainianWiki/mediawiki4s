@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest'
 
 import { configFor } from '../config/lists.ts'
 import { check } from './checks.ts'
-import { signsOf, valueSigns, type Fix, type Sign } from './signs.ts'
+import { damage } from './damage.ts'
+import { fixesOf, fixesOfValue, signsOf, valueSigns, type Fix, type Sign } from './signs.ts'
 import { readPage, type Page } from './wikitext/page.ts'
 
 const wlm = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
@@ -29,7 +30,7 @@ function told(tested: string, kind: Sign['kind']) {
   const found = signs(text).filter(sign => sign.kind === kind)
   expect(found).toHaveLength(1)
   const sign = found[0]!
-  const fixes = sign.fixes.map(fix => {
+  const fixes = fixesOf(read(text), sign, wlm).map(fix => {
     const fixed = apply(text, fix)
     // The sign is gone, none is new, and the other rows are as they were.
     const left = signs(fixed).map(s => s.kind)
@@ -156,7 +157,7 @@ describe('what does not pair', () => {
     expect(found.pieces).toEqual(['<ref name="x">'])
     expect(found.fixes).toEqual([
       ['close', false, row('|назва = a<ref name="x">b</ref>')],
-      ['unopen', false, row('|назва = ab')]
+      ['unopen', false, row('|назва = ab'), '<ref name="x">']
     ])
   })
 
@@ -217,12 +218,12 @@ test('the wiki’s own words for how a file is shown are taken off too', () => {
 test('the sign of a value tells its places in the value too', () => {
   const [sign] = valueSigns('назва', 'a]] b', wlm)
   expect(sign).toMatchObject({ kind: 'unbalanced', at: [], inValue: [{ start: 1, end: 3 }] })
-  expect(sign!.fixes).toEqual([
+  expect(fixesOfValue('назва', 'a]] b', sign!, wlm)).toEqual([
     { kind: 'remove', edits: [], safe: false, loses: ']]', value: 'a b' }
   ])
 })
 
-test('the findings carry the places, the texts and the fixes', () => {
+test('the findings carry the places and the texts; the fixes are asked of them', () => {
   const text = around(row('|назва = a]] b'))
   const page = read(text)
   const rows = page.rows.map(({ index, params }) => ({
@@ -234,10 +235,184 @@ test('the findings carry the places, the texts and the fixes', () => {
   expect(finding!.text).toBe(']]')
   expect(finding!.at!.map(s => text.slice(s.start, s.end))).toEqual([']]'])
   expect(finding!.inValue).toEqual([{ start: 1, end: 3 }])
-  expect(apply(text, finding!.fixes![0]!)).toBe(around(row('|назва = a b')))
+  expect(finding).not.toHaveProperty('fixes')
+  const [fix] = fixesOf(page, { ...finding!, at: finding!.at! } as Sign, wlm)
+  expect(apply(text, fix!)).toBe(around(row('|назва = a b')))
   // A value changed since is not the page's: it has places in itself only.
   rows[1]!.values.set('назва', 'z]]')
   const [changed] = check(rows, wlm, known, page)
   expect(changed).toMatchObject({ at: [], inValue: [{ start: 1, end: 3 }] })
-  expect(changed!.fixes![0]).toMatchObject({ edits: [], value: 'z' })
+  expect(fixesOfValue('назва', 'z]]', changed as Sign, wlm)[0]).toMatchObject({ value: 'z' })
+})
+
+describe('a reference without its own >', () => {
+  test('takes no other line with it, and is completed', () => {
+    const tested = row('|назва = a\n|ref-name = <ref name="x"/\n|адреса = b <br>\n|рік = c')
+    const found = told(tested, 'unbalanced')
+    expect(found.pieces).toEqual(['<ref name="x"/'])
+    expect(found.fixes[0]).toEqual([
+      'close',
+      false,
+      row('|назва = a\n|ref-name = <ref name="x"/>\n|адреса = b <br>\n|рік = c')
+    ])
+    for (const [, , result] of found.fixes) expect(result).toContain('|адреса = b <br>\n|рік = c')
+  })
+
+  test('the piece ends before the next bar, and what has no name is only removed', () => {
+    const found = told(row('|ref-name = <ref name=|рік = c\n|адреса = b <br>'), 'unbalanced')
+    expect(found.pieces).toEqual(['<ref name='])
+    for (const [, , result] of found.fixes) expect(result).toContain('|адреса = b <br>')
+  })
+
+  test('a reference with nothing after it is closed by itself', () => {
+    const found = told(row('|назва = a\n|ref-name = <ref name="x">\n|адреса = b'), 'unbalanced')
+    expect(found.fixes[0]).toEqual([
+      'close',
+      false,
+      row('|назва = a\n|ref-name = <ref name="x"/>\n|адреса = b')
+    ])
+  })
+})
+
+describe('a fix is tried on the whole page', () => {
+  const swallowing = [row('|назва = <ref>a', '0001'), row('|назва = b', '0002')]
+
+  test('a closing that would take rows with it is not offered', () => {
+    const tested = [...swallowing, row('|назва = <ref>c', '0003'), row('|назва = d</ref>', '0004')]
+    const text = around(tested.join('\n'))
+    const sign = signs(text).find(s => s.kind === 'swallowed')!
+    for (const fix of fixesOf(read(text), sign, wlm)) {
+      const after = read(apply(text, fix))
+      expect(after.rows.length).toBeGreaterThan(read(text).rows.length)
+    }
+    expect(fixesOf(read(text), sign, wlm).length).toBeGreaterThan(0)
+  })
+
+  test('one of several open references is enough', () => {
+    const tested = [
+      row('|назва = <ref>a', '0001'),
+      row('|назва = <ref>b', '0002'),
+      row('|назва = c', '0003'),
+      row('|назва = d</ref>', '0004')
+    ].join('\n')
+    const text = around(tested)
+    const sign = signs(text).find(s => s.kind === 'swallowed')!
+    const fixes = fixesOf(read(text), sign, wlm)
+    expect(fixes.length).toBeGreaterThan(0)
+    const held = (t: string): number =>
+      signs(t).reduce((sum, s) => sum + (s.kind === 'swallowed' ? s.count! : 0), 0)
+    for (const fix of fixes) expect(held(apply(text, fix))).toBeLessThan(held(text))
+  })
+
+  test('other rows changed, text outside them and words gone are told by damage', () => {
+    const text = around(row('|назва = a b\n|адреса = c'))
+    const before = read(text)
+    const changed = (to: string) => damage(before, read(to), wlm, { rows: [1] })
+    expect(changed(text.replace('a b', 'a'))).toEqual({
+      changed: [],
+      fewer: false,
+      outside: false,
+      lost: ['b']
+    })
+    expect(changed(text.replace('= last', '= least')).changed).toEqual([2])
+    expect(changed(text.replace(header, '{{WLM-шапка}} x\n')).outside).toBe(true)
+    expect(changed(text.replace(`${row('|назва = last', '0009')}\n`, '')).fewer).toBe(true)
+    expect(changed(text.replace('a b\n|адреса', 'a b\n |адреса')).lost).toEqual([])
+  })
+})
+
+describe('a link', () => {
+  test.each([
+    ['[[a]', '[[a]]'],
+    ['[[a] b', '[[a]] b'],
+    ['[[a|b]', '[[a|b]]']
+  ])('%s is completed with the one missing bracket', (value, mended) => {
+    const found = told(row(`|назва = ${value}`), 'unclosed')
+    expect(found.fixes[0]).toEqual(['close', false, row(`|назва = ${mended}`)])
+  })
+
+  test.each(['[[[a]]', 'a [[b]]]', '[[[[a]]'])('%s gets no third bracket', value => {
+    const text = around(row(`|назва = ${value}`))
+    for (const sign of signs(text)) {
+      for (const fix of fixesOf(read(text), sign, wlm)) {
+        expect(apply(text, fix)).not.toContain(']]]')
+      }
+    }
+  })
+})
+
+describe('a field name alone', () => {
+  test.each(['широта', 'wikidata'])('%s gets its = first', name => {
+    const found = told(row(`|назва = a\n|${name}`), 'positional')
+    expect(found.fixes[0]).toEqual(['add-equals', false, row(`|назва = a\n|${name}=`)])
+  })
+
+  test.each(['ID', 'широта', 'довгота', 'охоронний номер', 'wikidata'])(
+    'nothing is joined to %s',
+    name => {
+      const found = told(row(`|назва = a\n|${name} = 1\n| b`), 'positional')
+      expect(found.fixes.map(([kind]) => kind)).not.toContain('join')
+    }
+  )
+})
+
+describe('one break is told once', () => {
+  test.each(['[[a', '<!-- a'])('%s', value => {
+    const kinds = signs(around(row(`|назва = ${value}`))).map(s => s.kind)
+    expect(kinds).toContain('unclosed')
+    expect(kinds).not.toContain('unbalanced')
+  })
+
+  test('a comment is not closed after the row has ended', () => {
+    const text = around(row('|назва = a <!-- b'))
+    for (const sign of signs(text)) {
+      for (const fix of fixesOf(read(text), sign, wlm)) {
+        const after = read(apply(text, fix))
+        expect(after.rows).toHaveLength(3)
+        expect(after.rows.every(r => r.problem === undefined)).toBe(true)
+      }
+    }
+  })
+})
+
+describe('a row template with its name run on', () => {
+  const broken = '{{ВЛП-рядок ID = 99-999-0005\n|назва = x\n}}'
+
+  test('is told at the broken one, and gets its bar', () => {
+    const text = around(broken)
+    const sign = signs(text).find(s => s.kind === 'row-name')!
+    expect(sign.row).toBe(1)
+    const fixes = fixesOf(read(text), sign, wlm)
+    expect(fixes.map(f => [f.kind, f.safe])).toEqual([['add-bar', true]])
+    expect(apply(text, fixes[0]!)).toBe(around(broken.replace('рядок ID', 'рядок |ID')))
+  })
+})
+
+test('a row start that another follows is taken off', () => {
+  const text = around(`{{ВЛП-рядок\n${row('|назва = a')}`)
+  const sign = signs(text).find(s => s.kind === 'row-name')!
+  const [fix] = fixesOf(read(text), sign, wlm)
+  expect(fix).toMatchObject({ kind: 'remove', safe: false, loses: '{{ВЛП-рядок' })
+  expect(apply(text, fix!)).toBe(around(row('|назва = a')))
+})
+
+test('a photo given as the address of its page on Commons gets its name', () => {
+  const found = told(
+    row('|фото = https://commons.wikimedia.org/wiki/File:Old_house%2C_1.jpg'),
+    'photo-form'
+  )
+  expect(found.fixes).toEqual([
+    [
+      'remove',
+      false,
+      row('|фото = Old house, 1.jpg'),
+      'https://commons.wikimedia.org/wiki/File:Old_house%2C_1.jpg'
+    ]
+  ])
+})
+
+test('a row whose end is missing before the next row of the table ends there', () => {
+  const tested = '{{ВЛП-рядок\n|ID = 99-999-0001\n|назва = a\n|-'
+  const found = told(tested, 'unclosed')
+  expect(found.fixes[0]).toEqual(['close', false, row('|назва = a') + '\n|-'])
 })

@@ -26,7 +26,7 @@ const found = (values: Values[], known: { missing?: string[]; orders?: string[] 
 
 /** Findings without what a sign tells of its place. */
 const bare = (findings: Finding[]) =>
-  findings.map(({ at: _a, inValue: _i, text: _t, fixes: _f, values: _v, ...finding }) => finding)
+  findings.map(({ at: _a, inValue: _i, text: _t, values: _v, ...finding }) => finding)
 
 const kinds = (...values: Values[]) => found(values).map(f => [f.row, f.kind, f.field])
 

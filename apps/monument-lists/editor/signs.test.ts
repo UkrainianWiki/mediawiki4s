@@ -12,8 +12,8 @@ const valueSigns_ = (field: string, value: string) => valueSigns(field, value, w
 const header = '{{WLM-шапка}}\n'
 const row = (body: string, id = '0001'): string => `{{ВЛП-рядок\n|ID = 99-999-${id}\n${body}\n}}`
 
-/** A sign without its places and fixes, which fixes.test.ts tells. */
-const bare = ({ at: _a, inValue: _i, text: _t, fixes: _f, values: _v, ...sign }: Sign) => sign
+/** A sign without its places, which fixes.test.ts tells. */
+const bare = ({ at: _a, inValue: _i, text: _t, values: _v, ...sign }: Sign) => sign
 const signs = (text: string) => signsOf(readPage(text, wlm.templates), wlm).map(bare)
 /** The signs of one row under a header. */
 const inRow = (body: string) => signs(header + row(body))

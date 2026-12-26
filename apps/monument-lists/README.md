@@ -9,9 +9,14 @@ An editor of the monument lists as tables. Run everything from this folder, with
 with no field, a field given twice, a photo written as a link or with a prefix, a lost `|`, a
 misspelt field, brackets or references that do not pair, leftovers after a row, rows in a comment,
 a table without its header, a start of a row that is no row, a row template's name with something
-after it. `signsOf` gives each with its place, the piece as written and the fixes that mend
-it, the safe one first; a fix is offered only where, tried on the row, its sign is gone and
-none is new. `npm run broken` looks for them.
+after it. `signsOf` gives each with its place and the piece as written; `npm run broken` looks
+for them.
+
+`fixesOf(page, sign, config)`, asked when a sign's menu is opened, gives the fixes that hold when
+applied to the whole page and read again: every other row is byte for byte as it was, none is
+gone, the sign is gone (or swallows fewer rows) and none is new, and every word that would be lost
+is told in `loses`. `damage(before, after, config, {rows})` (`editor/damage.ts`) is that
+comparison, for the editor's own text before it is saved; `rows` are those it meant to change.
 
 A config is a file of `config/sources/` and, after it, the file of `config/more/` of the same name.
 Its `rows` name further row templates in use; its `aliases` the names that are gone, which old

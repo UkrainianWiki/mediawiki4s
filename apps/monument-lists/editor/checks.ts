@@ -3,7 +3,7 @@
 // checked is the configuration's.
 import type { Kind, ListConfig } from '../config/lists.ts'
 import { partsFrom, type Part } from './parts.ts'
-import { signsOf, valueSigns, type Doubled, type Fix, type Sign } from './signs.ts'
+import { signsOf, valueSigns, type Doubled, type Sign } from './signs.ts'
 import { valueProblem, type ValueProblem } from './wikitext/change.ts'
 import { templateNames, type Page, type Span } from './wikitext/page.ts'
 
@@ -41,7 +41,6 @@ export interface Finding {
   inValue?: Span[]
   text?: string
   values?: Doubled
-  fixes?: Fix[]
   problem?: ValueProblem
   /** Whether the page cannot be saved with it. */
   stops: boolean
@@ -146,6 +145,7 @@ function cellSigns(
   )
 }
 
+// Run at each keystroke over every cell, nearly all of which have no sign: nothing is made for one.
 function valueFindings(
   rows: RowValues[],
   config: ListConfig,
@@ -154,17 +154,20 @@ function valueFindings(
 ): Finding[] {
   // Why a value cannot be saved says more than how it reads.
   const refused = new Set(unsafe.map(cell))
-  return rows.flatMap(({ row, values }) =>
-    [...values].flatMap(([name, value]) =>
-      cellSigns(row, name, value, config, page)
-        .flatMap(sign => told(sign, row))
-        .filter(
-          finding =>
-            (finding.kind !== 'photo-form' && finding.kind !== 'unbalanced') ||
-            !refused.has(cell(finding))
-        )
-    )
-  )
+  const found: Finding[] = []
+  for (const { row, values } of rows) {
+    for (const [name, value] of values) {
+      const signs = cellSigns(row, name, value, config, page)
+      if (signs.length === 0) continue
+      for (const sign of signs) {
+        for (const finding of told(sign, row)) {
+          const said = finding.kind === 'photo-form' || finding.kind === 'unbalanced'
+          if (!said || !refused.has(cell(finding))) found.push(finding)
+        }
+      }
+    }
+  }
+  return found
 }
 
 function pageFindings(rows: RowValues[], config: ListConfig, page: Page): Finding[] {

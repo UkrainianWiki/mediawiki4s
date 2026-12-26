@@ -112,7 +112,8 @@ function brokenOf(page: Page, config: ListConfig): Broken[] {
     ...(name !== undefined && { name }),
     ...(near !== undefined && { near }),
     ...(count !== undefined && { count }),
-    id: (row === undefined ? undefined : ids[row]) ?? ''
+    // A row name that runs on is told by the row after it, whose id it is not.
+    id: (row === undefined || kind === 'row-name' ? undefined : ids[row]) ?? ''
   }))
 }
 

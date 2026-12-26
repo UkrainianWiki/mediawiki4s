@@ -77,8 +77,7 @@ describe('what is broken now', () => {
   test('a line per sign, with the row and its id', () => {
     expect(brokenNow(both, config)).toEqual([
       { kind: 'duplicate-param', row: 0, id: '99-999-0001', field: 'назва' },
-      { kind: 'unclosed', row: 1, id: '99-999-0002' },
-      { kind: 'unbalanced', row: 1, id: '99-999-0002', field: 'назва' }
+      { kind: 'unclosed', row: 1, id: '99-999-0002' }
     ])
   })
 })
@@ -116,8 +115,7 @@ describe('the history', () => {
     expect(lines(d.files.out)).toEqual([
       columns,
       '2\t2020-01-02T00:00:00Z\tduplicate-param\t1\t99-999-0001\t6\t2020-01-07T00:00:00Z\t7',
-      '5\t2020-01-05T00:00:00Z\tunclosed\t1\t99-999-0002\t6\t2020-01-07T00:00:00Z\t7',
-      '5\t2020-01-05T00:00:00Z\tunbalanced\t1\t99-999-0002\t6\t2020-01-07T00:00:00Z\t7'
+      '5\t2020-01-05T00:00:00Z\tunclosed\t1\t99-999-0002\t6\t2020-01-07T00:00:00Z\t7'
     ])
     expect(d.sent).toHaveLength(2)
     expect(d.sent[0]!.url).toBe(api)
@@ -297,10 +295,9 @@ test('the pages of a folder are told sign by sign, then counted', async () => {
   expect(d.printed).toEqual([
     'title\tkind\trow\trow_id\tfield\tnear',
     'Project:Example/list\tduplicate-param\t0\t99-999-0001\tназва\t',
-    'Project:Example/list\tunclosed\t1\t99-999-0002\t\t',
-    'Project:Example/list\tunbalanced\t1\t99-999-0002\tназва\t'
+    'Project:Example/list\tunclosed\t1\t99-999-0002\t\t'
   ])
-  expect(d.told).toEqual(['pages 1', 'duplicate-param 1', 'unclosed 1', 'unbalanced 1'])
+  expect(d.told).toEqual(['pages 1', 'duplicate-param 1', 'unclosed 1'])
 
   d.files.out = `${columns}\n1\t2020-01-01T00:00:00Z\tunclosed\t1\t\t\t\t7\n`
   d.printed.length = 0

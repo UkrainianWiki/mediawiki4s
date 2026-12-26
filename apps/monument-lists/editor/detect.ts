@@ -74,6 +74,27 @@ const tableEnd = /^[ \t]*\|\}(?!\})/gm
 const sameLineComments = /(?:[ \t]*<!--[\s\S]*?-->)*/y
 const afterRow = 200
 
+/**
+ * Where the own `>` of a tag stands: before the end of its line, a `|` or a `<` outside quotes.
+ * Without one the tag ends there, and is not complete.
+ */
+export function tagEnd(text: string, start: number): { end: number; complete: boolean } {
+  let at = start + 1
+  while (at < text.length) {
+    const char = text[at]!
+    if (char === '>') return { end: at + 1, complete: true }
+    if (char === '\n' || char === '|' || char === '<') break
+    if (char === '"' || char === "'") {
+      const closed = text.indexOf(char, at + 1)
+      const line = text.indexOf('\n', at + 1)
+      if (closed >= 0 && (line < 0 || closed < line)) at = closed
+    }
+    at += 1
+  }
+  while (at > start && /\s/.test(text[at - 1]!)) at -= 1
+  return { end: at, complete: false }
+}
+
 export function pieces(text: string): Piece[] {
   const found: Piece[] = []
   const tags = { unclosed: new Set<string>(), nextEnd: 0 }
@@ -91,7 +112,9 @@ export function pieces(text: string): Piece[] {
       end = afterTag(text, at, tags)
       const tag = text.slice(at, end)
       reference = refTag.test(tag)
-      open = openRef.test(tag) && !closedRef.test(tag)
+      // A tag without its own `>` runs on to another's.
+      const unended = openRef.test(tag) && !closedRef.test(tag)
+      open = reference && (unended || !tagEnd(text, at).complete)
     }
     if (end > at + 1) found.push({ start: at, end, comment, reference, open })
     at = text.indexOf('<', end)
@@ -173,6 +196,9 @@ function displayOption({ displayOptions = [] }: ListConfig): RegExp {
   const size = '\\d*x?\\d+ ?(?:px|пкс)|upright(?:[ =]*[\\d.]+)?'
   return new RegExp(`^\\s*(?:${words}|${size})?\\s*$`, 'i')
 }
+
+/** What a file's name may begin with. */
+export const filePrefix = (config: ListConfig): RegExp => namesOf(config).prefix
 
 /** Whether all that stands after the bars of a file only says how it is shown. */
 export function isDisplay(written: string, config: ListConfig): boolean {
@@ -262,7 +288,7 @@ function unpaired(value: string, plain: string, skipped: Piece[]): Span[] {
     at.push({ start: index, end: index + tag.length })
   }
   for (const { start, comment, open } of skipped) {
-    if (open) at.push({ start, end: comment ? start + 4 : value.indexOf('>', start) + 1 })
+    if (open) at.push({ start, end: comment ? start + 4 : tagEnd(value, start).end })
   }
   return at.sort((a, b) => a.start - b.start)
 }
@@ -365,7 +391,7 @@ function opening({ text }: Page, { span }: Row): Span {
   const skipped = pieces(own)
   const open = skipped.find(piece => piece.open)
   if (open) {
-    const end = open.comment ? open.start + 4 : own.indexOf('>', open.start) + 1
+    const end = open.comment ? open.start + 4 : tagEnd(own, open.start).end
     return { start: span.start + open.start, end: span.start + end }
   }
   const plain = skipped.reduce((left, { start, end }) => blanked(left, start, end), own)
@@ -432,8 +458,8 @@ function lost(page: Page, skipped: Piece[]): Found[] {
   const { rows, text, templates } = page
   const templateOf = templateNames(templates)
   const read = new Set(rows.map(row => row.span.start))
-  /** The last row that starts before a place, or the first. */
-  const by = (at: number): { row?: number } => {
+  /** The last row that starts before a place, or the first; `ahead` counts from the one after. */
+  const by = (at: number, ahead = 0): { row?: number } => {
     let low = 0
     let high = rows.length
     while (low < high) {
@@ -441,7 +467,8 @@ function lost(page: Page, skipped: Piece[]): Found[] {
       if (rows[middle]!.span.start <= at) low = middle + 1
       else high = middle
     }
-    return rows.length === 0 ? {} : { row: Math.max(low - 1, 0) }
+    const index = Math.max(Math.min(low - 1 + ahead, rows.length - 1), 0)
+    return rows.length === 0 ? {} : { row: index }
   }
   const found: Found[] = []
   for (const { start, comment, open } of skipped) {
@@ -477,7 +504,7 @@ function lost(page: Page, skipped: Piece[]): Found[] {
       let held = swallowed.get(row)
       if (!held) {
         // Where a reference holds them, the reference is what to mend.
-        const tag = hidden && { start: holder, end: text.indexOf('>', holder) + 1 }
+        const tag = hidden && { start: holder, end: tagEnd(text, holder).end }
         swallowed.set(row, (held = { count: 0, at: tag ? [tag] : [] }))
       }
       held.count += 1
@@ -487,7 +514,8 @@ function lost(page: Page, skipped: Piece[]): Found[] {
     } else if (!whole && hidden === undefined) {
       const start = text.indexOf(tail!, at + 2)
       const spot = [{ start, end: start + tail!.length }]
-      found.push({ kind: 'row-name', ...by(at), name: tail!, at: spot })
+      // At the index that the row will have once mended: that of the one after it.
+      found.push({ kind: 'row-name', ...by(at, 1), name: tail!, at: spot })
     }
   }
   for (const [row, { count, at }] of swallowed) {
@@ -534,16 +562,36 @@ function placed({ at, ...sign }: Found, row: number, param: Row['params'][number
   return { ...sign, row, at: sign.kind === 'unknown-field' ? [param.nameSpan] : moved }
 }
 
+/** Without the places that a row without an end, or a comment outside the rows, tells already. */
+function once(sign: Found, told: Set<number>): Found[] {
+  if (sign.kind !== 'unbalanced') return [sign]
+  const left = sign.at.flatMap(({ start }, i) => (told.has(start) ? [] : [i]))
+  if (left.length === sign.at.length) return [sign]
+  if (left.length === 0) return []
+  const at = left.map(i => sign.at[i]!)
+  return [{ ...sign, at, inValue: left.map(i => sign.inValue![i]!) }]
+}
+
 export function found(page: Page, config: ListConfig): Found[] {
   const skipped = pieces(page.text)
-  return [
+  const outer = [
     ...page.rows.flatMap(row => readerFound(page, row)),
     ...leftovers(page),
     ...lost(page, skipped),
-    ...unheaded(page, skipped),
+    ...unheaded(page, skipped)
+  ]
+  const told = new Set(
+    outer.flatMap(({ kind, at }) =>
+      kind === 'unclosed' || kind === 'unbalanced' ? at.map(a => a.start) : []
+    )
+  )
+  return [
+    ...outer,
     ...page.rows.flatMap(({ index, params }) =>
       params.flatMap(param =>
-        valueFound(param.name, param.value, config).map(sign => placed(sign, index, param))
+        valueFound(param.name, param.value, config).flatMap(sign =>
+          once(placed(sign, index, param), told)
+        )
       )
     )
   ]

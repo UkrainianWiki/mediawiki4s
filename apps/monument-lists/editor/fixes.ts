@@ -1,8 +1,21 @@
 // The changes of a page's text that would mend a sign: the safe one, where one answer is surely
-// right and nothing else goes, and the choices that are the person's.
+// right and nothing else goes, and the choices that are the person's. Each is offered only after it
+// was applied to the whole page's text and that was read again: every other row is as it was, the
+// sign is gone, none is new, and every word that is gone is told in `loses`.
 import type { ListConfig } from '../config/lists.ts'
-import { isDisplay, isKnown, isPhoto, type Found } from './detect.ts'
-import type { Page, Param, Row, Span } from './wikitext/page.ts'
+import { damage, wordsGone } from './damage.ts'
+import {
+  filePrefix,
+  found,
+  isDisplay,
+  isKnown,
+  isPhoto,
+  tagEnd,
+  valueFound,
+  type Found
+} from './detect.ts'
+import { valueProblem } from './wikitext/change.ts'
+import { readPage, type Page, type Param, type Row, type Span } from './wikitext/page.ts'
 
 export interface Edit {
   at: Span
@@ -34,7 +47,12 @@ export interface Fix {
 
 const comments = /<!--[\s\S]*?-->/
 // Fields whose values go where no template is expanded.
-const literal = ['id', 'photo', 'commonscat', 'lat', 'lon', 'number']
+const literal = ['photo', 'commonscat']
+// Fields that no text is added to.
+const exact = ['id', 'lat', 'lon', 'number', 'wikidata']
+const commons = /^\[?https?:\/\/commons(?:\.m)?\.wikimedia\.org\/wiki\/([^\s\]?#|]+)\]?$/i
+// A tag's name and attributes, as far as they read.
+const attributes = /^<ref(?:\s+[\w-]+\s*=\s*(?:"[^"\n]*"|'[^'\n]*'|[^\s"'>/|<]+))*/i
 
 const edit = (start: number, end: number, to = ''): Edit => ({ at: { start, end }, to })
 
@@ -75,16 +93,17 @@ function positional(page: Page, row: Row, { field, at }: Found, config: ListConf
   const photo = before !== undefined && isPhoto(before.name, config)
   if (photo && isDisplay(stray, config)) return [{ ...remove, safe: true }]
   const found: Fix[] = []
+  const written = stray.slice(1).trim()
   const named = config.fields
     .map(f => f.name)
-    .filter(name => stray.slice(1).trimStart().startsWith(`${name} `))
+    .filter(name => written === name || written.startsWith(`${name} `))
     .sort((a, b) => b.length - a.length)[0]
   if (named !== undefined) {
     const place = start + stray.indexOf(named) + named.length
     found.push(fix('add-equals', [edit(place, place, '=')], { values: { field: named } }))
   }
-  if (before && !photo) {
-    const kind = config.fields.find(f => f.name === before.name)?.kind
+  const kind = config.fields.find(f => f.name === before?.name)?.kind
+  if (before && !photo && !(kind !== undefined && exact.includes(kind))) {
     const bar = kind !== undefined && literal.includes(kind) ? '&#124;' : '{{!}}'
     const blank = text.slice(before.valueSpan.end, start).trim() === ''
     const joined = edit(blank ? before.valueSpan.end : start, start + 1, bar)
@@ -125,36 +144,113 @@ function misspelt({ text }: Page, row: Row, { field, near }: Found): Fix[] {
   return either(text, first!, second!, kept => (kept === wrong[0] ? [rename] : []))
 }
 
-/** Where a link or a template that was left open would most likely end. */
-function closing(text: string, from: number): number {
+/**
+ * Where what was left open would most likely end: at its line's end, before a `}}` that closes
+ * what holds it, and, a link or a template, before the first `,` or `;` of plain text.
+ */
+function closing(text: string, from: number, piece: string): number {
   const line = /[^\n]*/y
   line.lastIndex = from
   let rest = line.exec(text)![0]
-  const end = rest.indexOf('}}')
-  if (end >= 0) rest = rest.slice(0, end)
-  const stop = rest.includes('|') ? -1 : rest.search(/[,;]/)
+  let depth = 0
+  for (const { index, 0: braces } of rest.matchAll(/\{\{|\}\}/g)) {
+    if (braces === '{{') depth += 1
+    else if (depth === 0) {
+      rest = rest.slice(0, index)
+      break
+    } else depth -= 1
+  }
+  const clause = piece === '[[' || piece === '{{'
+  const stop = !clause || rest.includes('|') ? -1 : rest.search(/[,;]/)
   return from + (stop >= 0 ? stop : rest.trimEnd().length)
 }
 
-/** The fixes of an opening or a closing that pairs with nothing; `end` closes what holds it. */
-function loose(text: string, { start, end }: Span, close: number): Fix[] {
+/** The closing of a link: the one bracket that is missing where the other is there. */
+function linkClosing(text: string, start: number, end: number): Fix[] {
+  const close = closing(text, end, '[[')
+  // A single `]` that closes no link of its own.
+  const outer = text.slice(end, close).replace(/\[[^[\]]*\]/g, found => ' '.repeat(found.length))
+  const half = /(?<![\]])\](?!\])/.exec(outer)
+  if (half) {
+    const at = end + half.index + 1
+    return [fix('close', [edit(at, at, ']')], { values: { text: ']' } })]
+  }
+  // A third bracket is no closing.
+  if (text[start - 1] === '[' || text[end] === '[' || text[close - 1] === ']') return []
+  return [fix('close', [edit(close, close, ']]')], { values: { text: ']]' } })]
+}
+
+/** A reference whose tag or content has no end. */
+function reference(text: string, { start, end }: Span): Fix[] {
+  const piece = text.slice(start, end)
+  const tag = tagEnd(text, start)
+  const rest = text.slice(end, text.indexOf('\n', end) < 0 ? text.length : text.indexOf('\n', end))
+  // Nothing after it: what it would hold is not there, so it is closed by itself.
+  const empty = /^[ \t]*(?:$|\||\}\})/.test(rest) && /\sname\s*=/i.test(piece)
+  const named = /\sname\s*=\s*[^\s>/]/i.test(piece)
+  const unopen = fix('unopen', [edit(start, end)], {
+    values: { text: piece },
+    ...(named && { loses: piece })
+  })
+  const completing = (at: number, mark: string): Fix =>
+    fix('close', [edit(at, at, mark)], { values: { text: mark } })
+  if (!tag.complete) {
+    const read = attributes.exec(piece)![0].length
+    if (piece.endsWith('/')) return [completing(end, '>'), unopen]
+    const after = piece.slice(read).trim()
+    return after !== '' || !named
+      ? [unopen]
+      : [completing(end, empty ? '/>' : '>'), unopen]
+  }
+  if (empty) {
+    return [fix('close', [edit(end - 1, end, '/>')], { values: { text: '/>' } }), unopen]
+  }
+  return [completing(closing(text, end, piece), '</ref>'), unopen]
+}
+
+/** The fixes of an opening or a closing that pairs with nothing; `close` ends what holds it. */
+function loose(text: string, span: Span, close?: number): Fix[] {
+  const { start, end } = span
   const piece = text.slice(start, end)
   if (piece === ']]' || /^<\//.test(piece)) {
     return [fix('remove', [edit(start, end)], { loses: piece })]
   }
-  const ending = piece === '[[' ? ']]' : piece === '{{' ? '}}' : piece === '<!--' ? '-->' : '</ref>'
-  const open = [fix('unopen', [edit(start, end)], { values: { text: piece } })]
-  return [fix('close', [edit(close, close, ending)], { values: { text: ending } }), ...open]
+  if (/^<ref/i.test(piece)) return reference(text, span)
+  const unopen = fix('unopen', [edit(start, end)], { values: { text: piece } })
+  if (piece === '[[') {
+    const found = linkClosing(text, start, end)
+    return [...found, unopen]
+  }
+  const ending = piece === '{{' ? '}}' : '-->'
+  const at = close ?? closing(text, end, piece)
+  return [fix('close', [edit(at, at, ending)], { values: { text: ending } }), unopen]
 }
 
 function unclosed(text: string, row: Row, { at }: Found): Fix[] {
   const [spot] = at
   if (spot!.start === row.span.start) {
-    const end = beforeBlanks(text, row.span.end)
+    const own = text.slice(row.span.start, row.span.end)
+    // The table's next row or its end: the row's end is missing before it.
+    const table = /\n[ \t]*\|(?:-|\}(?!\}))/.exec(own)
+    const end = beforeBlanks(text, table ? row.span.start + table.index : row.span.end)
     const to = row.layout === 'lines' ? '\n}}' : '}}'
     return [fix('close', [edit(end, end, to)], { values: { text: '}}' } })]
   }
-  return loose(text, spot!, closing(text, spot!.end))
+  return loose(text, spot!)
+}
+
+/** The file's name where a value is the address of its page on Commons. */
+function commonsFile(address: string, config: ListConfig): string | undefined {
+  const title = commons.exec(address)?.[1]
+  if (title === undefined) return undefined
+  let name: string
+  try {
+    name = decodeURIComponent(title).replace(/_/g, ' ')
+  } catch {
+    return undefined
+  }
+  const prefix = filePrefix(config).exec(name)
+  return prefix ? name.slice(prefix[0].length) : undefined
 }
 
 /** Of the value's own pieces: `close` is where what it holds is closed. */
@@ -163,15 +259,18 @@ function ofValue(value: string, sign: Found, config: ListConfig): Fix[] {
   if (kind === 'unbalanced') {
     if (at.length !== 1) return []
     const piece = value.slice(at[0]!.start, at[0]!.end)
-    const close = piece === '[[' ? closing(value, at[0]!.end) : value.length
-    return loose(value, at[0]!, close)
+    return loose(value, at[0]!, piece === '{{' || piece === '<!--' ? value.length : undefined)
   }
   if (kind !== 'photo-form' || at.length === 0) return []
   const pieces = at.map(({ start, end }) => value.slice(start, end))
-  if (pieces.some(piece => /^\[?https?:/i.test(piece))) return []
+  if (pieces.some(piece => /^\[?https?:/i.test(piece))) {
+    const name = at.length === 1 ? commonsFile(pieces[0]!, config) : undefined
+    if (name === undefined) return []
+    return [fix('remove', [edit(at[0]!.start, at[0]!.end, name)], { loses: pieces[0]! })]
+  }
   const options = pieces.find(piece => piece.startsWith('|') || piece.startsWith('{{!}}'))
   const shown = options === undefined || isDisplay(options.replaceAll('{{!}}', '|'), config)
-  const more = { safe: shown, ...(!shown && { loses: options }) }
+  const more = { safe: shown, ...(options !== undefined && { loses: options }) }
   return [fix('remove', at.map(({ start, end }) => edit(start, end)), more)]
 }
 
@@ -189,6 +288,23 @@ export function valueFixes(value: string, sign: Found, config: ListConfig): Fix[
   }))
 }
 
+function rowName(text: string, { at, name }: Found, config: ListConfig): Fix[] {
+  const [spot] = at
+  const field = /^([^=|]+?)\s*=/.exec(name!)?.[1]
+  if (field !== undefined && isKnown(field, config)) {
+    const bar = edit(spot!.start, spot!.start, '|')
+    return [fix('add-bar', [bar], { safe: true, values: { field } })]
+  }
+  const loses = text.slice(spot!.start, spot!.end)
+  // Another row starts there: the one that runs into it is what to take off.
+  if (name!.startsWith('{{')) {
+    const call = text.lastIndexOf('{{', spot!.start - 1)
+    const gone = text.slice(call, spot!.start).trim()
+    return [fix('remove', [edit(call, spot!.start)], { loses: gone })]
+  }
+  return [fix('remove', [edit(spot!.start, spot!.end)], { loses })]
+}
+
 /** The changes that may mend a sign of a page, not yet tried. */
 export function proposed(page: Page, sign: Found, config: ListConfig): Fix[] {
   const row = sign.row === undefined ? undefined : page.rows[sign.row]
@@ -197,15 +313,16 @@ export function proposed(page: Page, sign: Found, config: ListConfig): Fix[] {
   if (kind === 'swallowed') {
     const [tag] = at
     if (!tag || !text.startsWith('<', tag.start)) return []
-    return loose(text, tag, closing(text, tag.end))
+    return loose(text, tag)
   }
+  if (kind === 'row-name') return rowName(text, sign, config)
   if (!row) return []
   if (kind === 'unclosed') return unclosed(text, row, sign)
   if (kind === 'positional') return positional(page, row, sign, config)
   if (kind === 'duplicate-param') return duplicate(page, row, sign)
   if (kind === 'unknown-field') return misspelt(page, row, sign)
   const [spot] = at
-  if (kind === 'stray-close' || kind === 'row-name') {
+  if (kind === 'stray-close') {
     const loses = text.slice(spot!.start, spot!.end)
     return [fix('remove', [edit(spot!.start, spot!.end)], { loses })]
   }
@@ -234,5 +351,159 @@ export function proposed(page: Page, sign: Found, config: ListConfig): Fix[] {
   }
   // A comment left open outside the rows.
   if (kind !== 'unbalanced' || at.length !== 1) return []
-  return loose(text, spot!, closing(text, spot!.end))
+  return loose(text, spot!)
+}
+
+/** Where a place of the changed text stood; nothing within what an edit put there. */
+function origin(edits: Edit[]): (start: number, end: number) => number | undefined {
+  let shift = 0
+  const moved = edits
+    .toSorted((a, b) => a.at.start - b.at.start)
+    .map(({ at, to }) => {
+      const start = at.start + shift
+      shift += to.length - (at.end - at.start)
+      return { start, end: start + to.length, shift }
+    })
+  return (start, end) => {
+    let by = 0
+    for (const edited of moved) {
+      if (edited.start >= end) break
+      if (edited.end > start || (edited.start > start && edited.end === edited.start)) {
+        return undefined
+      }
+      by = edited.shift
+    }
+    return start - by
+  }
+}
+
+/** A value without its markup and blanks. */
+const bare = (value: string): string =>
+  value.replace(/<\/?ref(?=[\s/>])[^<>\n|]*>?|<!--|-->|[[\]{}\s]/gi, '')
+
+/** Whether every other field of the sign's row still holds its own value. */
+function fields(sign: Found, before: Row, after: Row | undefined): boolean {
+  const own = [sign.field, sign.near, sign.name]
+  // Of a row that did not end, or held others, a value may end earlier than it seemed to.
+  const open = sign.kind === 'unclosed'
+  return before.params.every(({ name, value }) => {
+    if (value === '' || own.includes(name)) return true
+    const was = bare(value)
+    return (after?.params ?? []).some(p => {
+      if (p.name !== name) return false
+      return open ? was.startsWith(bare(p.value)) : bare(p.value) === was
+    })
+  })
+}
+
+const key = ({ kind, field }: Found): string => `${kind}|${field ?? ''}`
+
+const swallowed = (signs: Found[]): number =>
+  signs.reduce((sum, s) => sum + (s.kind === 'swallowed' ? s.count! : 0), 0)
+
+/** Whether the sign is gone, or swallows fewer, and no sign is new. */
+function mends(sign: Found, before: Found[], after: Found[]): boolean {
+  const counts = new Map<string, number>()
+  for (const s of before) counts.set(key(s), (counts.get(key(s)) ?? 0) + 1)
+  for (const s of after) counts.set(key(s), (counts.get(key(s)) ?? 0) - 1)
+  const fewer = sign.kind === 'swallowed'
+  if (fewer && swallowed(after) >= swallowed(before)) return false
+  return [...counts].every(([of, left]) => {
+    if (fewer && of === key(sign)) return true
+    return of === key(sign) ? left > 0 : left >= 0
+  })
+}
+
+const words = (text: string): string[] => text.match(/[\p{L}\p{N}]+/gu) ?? []
+
+const goneToo = (lost: string, loses: string): boolean => {
+  const told = new Set(words(loses))
+  return words(lost).every(word => told.has(word))
+}
+
+/** The fix with all that it loses told, safe only where that is nothing to keep. */
+function losing(fix: Fix, lost: string[], config: ListConfig): Fix {
+  const more = lost.filter(piece => !goneToo(piece, fix.loses ?? ''))
+  const loses = [fix.loses, ...more].filter(piece => piece !== undefined).join(' ')
+  const safe = fix.safe && more.every(piece => isDisplay(`x|${piece}`, config))
+  return { ...fix, safe, ...(loses !== '' && { loses }) }
+}
+
+function tried(
+  page: Page,
+  config: ListConfig,
+  sign: Found,
+  signs: Found[],
+  fix: Fix
+): Fix | undefined {
+  const after = readPage(applied(page.text, fix.edits), page.templates)
+  const row = sign.row === undefined ? undefined : page.rows[sign.row]
+  const spot = sign.at[0]?.start
+  // The row is meant to change where the sign stands in it, not beside it.
+  // A row name that runs on stands beside its row; its piece is from the call's braces.
+  const named = sign.kind === 'row-name' && spot !== undefined
+  const own =
+    !named &&
+    row !== undefined &&
+    spot !== undefined &&
+    row.span.start <= spot &&
+    spot < row.span.end
+  const { changed, fewer, outside, lost } = damage(page, after, config, {
+    rows: own ? [sign.row!] : [],
+    spans: named
+      ? [{ start: page.text.lastIndexOf('{{', spot - 1), end: sign.at[0]!.end }]
+      : sign.at
+  })
+  if (changed.length > 0 || fewer || outside) return undefined
+  const from = origin(fix.edits)
+  // The values that a row holding others seemed to have go back to the rows they are of.
+  if (own && sign.kind !== 'swallowed') {
+    const same = after.rows.find(r => from(r.span.start, r.span.start + 1) === row.span.start)
+    if (!fields(sign, row, same)) return undefined
+  }
+  // What a row that was no row before holds was wrong already, unless the fix wrote it.
+  const were = new Set(page.rows.map(r => r.span.start))
+  const revealed = new Set(
+    after.rows
+      .filter(r => {
+        const start = from(r.span.start, r.span.end)
+        return start !== undefined && !were.has(start)
+      })
+      .map(r => r.index)
+  )
+  const left = found(after, config).filter(
+    s => s.row === undefined || !revealed.has(s.row) || s.kind === 'swallowed'
+  )
+  return mends(sign, signs, left) ? losing(fix, lost, config) : undefined
+}
+
+/** The fixes of a sign of the page that hold when tried on all of it, best first. */
+export function fixesOf(page: Page, sign: Found, config: ListConfig): Fix[] {
+  const proposals = proposed(page, sign, config)
+  if (proposals.length === 0) return []
+  const signs = found(page, config)
+  return proposals.flatMap(fix => tried(page, config, sign, signs, fix) ?? [])
+}
+
+/**
+ * The fixes of a sign of a value alone, where the value is not the page's: each gives the whole
+ * value as mended.
+ */
+export function fixesOfValue(
+  field: string,
+  value: string,
+  sign: Found,
+  config: ListConfig
+): Fix[] {
+  const before = valueFound(field, value, config)
+  return valueFixes(value, { ...sign, at: sign.inValue ?? sign.at }, config).flatMap(fix => {
+    const next = fix.value!
+    if (!mends(sign, before, valueFound(field, next, config))) return []
+    if (valueProblem(next) !== null && valueProblem(value) === null) return []
+    const prefix = isPhoto(field, config) ? filePrefix(config) : undefined
+    const opening = /^(?:\[\[[ \t]*)?/.exec(value)![0].length
+    const head = opening + (prefix?.exec(value.slice(opening))?.[0].length ?? 0)
+    const lost = wordsGone(value, next, at => prefix !== undefined && at < head)
+    return [{ ...losing(fix, lost, config), edits: [] }]
+  })
 }
