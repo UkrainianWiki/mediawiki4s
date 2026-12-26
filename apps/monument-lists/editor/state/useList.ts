@@ -400,7 +400,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
 
   function duplicate(key: number): number | undefined {
     const view = rows.value.find(row => row.key === key)
-    if (!view) return undefined
+    // A copy of a row that holds others would write them twice.
+    if (!view || view.locked) return undefined
     // In the order the row is written in, a field it lacked going where applyChanges puts it.
     let values = [...(view.row === undefined ? view.values : original(view.row))]
     for (const [name, value] of view.values) {

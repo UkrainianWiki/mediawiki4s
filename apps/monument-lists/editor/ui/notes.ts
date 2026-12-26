@@ -46,7 +46,10 @@ export function findingText(
       ? msg('finding-value-pipe', '{{!}}', named(value))
       : msg(`finding-value-${problem!}`, named(value))
   }
-  if (kind === 'change-refused') return msg(`finding-refused-${reason!}`)
+  if (kind === 'change-refused') {
+    const why = msg(`finding-refused-${reason!}`)
+    return finding.gone === undefined ? why : msg('delete-refused', finding.gone, why)
+  }
   if (kind === 'id-twice' || kind === 'number-twice') {
     return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))
   }

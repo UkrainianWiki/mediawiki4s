@@ -132,7 +132,7 @@
 	"fix-gone": "The page has changed and this fix no longer fits. Nothing was changed.",
 	"fix-wait": "Settle the clashing changes first. Nothing was changed.",
 	"stored-mend": "Wikitext “$1” → “$2”",
-	"fix-left": "Not done yet, as it writes over the same place as another: $1. Take it now.",
+	"fix-left": "Not done, as it concerns the same text as another fix: $1. It can now be taken on its own.",
 	"rewrite-harms": "This would change or remove $1 other {{PLURAL:$1|row|rows}}: $2. Nothing was changed.",
 	"rewrite-around": "This would change what stands around the row, such as a heading or the table’s end. Nothing was changed.",
 	"rewrite-title": "Change the row?",
@@ -142,9 +142,10 @@
 	"lost-removal": "A removal could not be made on the newer page, as its place is gone. This was to be removed:",
 	"copy": "Copy",
 	"fix-none": "No fix can be offered here.",
-	"row-holds": "$1 {{PLURAL:$1|row is|rows are}} hidden inside this one ($2). It can’t be changed here until the markup is mended.",
+	"row-holds": "$1 {{PLURAL:$1|row is|rows are}} hidden inside this one ($2). It can’t be changed here until the markup is mended: press the sign beside a warning below.",
 	"field-holds": "$1 {{PLURAL:$1|row is|rows are}} hidden in “$3” ($2), so that field can’t be changed.",
 	"finding-refused-held": "This change would remove rows hidden inside this one. Undo it.",
 	"rewrite-held": "This would remove $1 {{PLURAL:$1|row|rows}} hidden inside. Nothing was changed.",
-	"draft-changed": "The row has changed since this text was opened. Applying it would undo the change."
+	"draft-changed": "The row has changed since this text was opened. Applying it would undo the change.",
+	"delete-refused": "Row $1 could not be removed. $2"
 }

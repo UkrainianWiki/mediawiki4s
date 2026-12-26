@@ -1082,6 +1082,12 @@ describe('rows hidden inside a row', () => {
     expect(list.diff()).toBe(held)
   })
 
+  test('the holder is not duplicated, which would write its rows twice', async () => {
+    const { list, keys } = await opened(held)
+    expect(list.duplicate(keys[0]!)).toBeUndefined()
+    expect(list.count.value).toBe(0)
+  })
+
   test('wikitext without them is not taken', async () => {
     const { list, keys } = await opened(held)
     expect(list.rows.value[0]!.locked).toEqual({ rows: expect.any(Array) })

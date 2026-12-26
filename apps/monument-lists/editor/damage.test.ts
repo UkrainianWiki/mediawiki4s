@@ -210,3 +210,53 @@ describe('rows that are in the text but read as no row', () => {
     expect(unmeant(read(held), read(to), [mend])).toEqual([])
   })
 })
+
+describe('a value cleared where it stood on the line under its name', () => {
+  const under = (value: string): string =>
+    `${header}\n${row('0001', `\n|опис =\n${value}\n|рік = 1900`)}\n|}`
+  const clear = (text: string): Change => ({
+    kind: 'set',
+    row: 0,
+    field: 'опис',
+    from: valueOf(read(text).rows[0]!, 'опис'),
+    to: '',
+    source: { kind: 'person' }
+  })
+
+  test.each(['House.jpg', ' House.jpg', '{{!}}'])('%s goes, and the save is not refused', value => {
+    const text = under(value)
+    const change = clear(text)
+    expect(judged(made([change], text), [change], text)).toEqual([])
+  })
+
+  test('the last value of a row may be cleared so', () => {
+    const text = `${header}\n{{ВЛП-рядок\n|ID = 99-999-0001\n|опис =\n x\n}}\n|}`
+    const change = clear(text)
+    expect(judged(made([change], text), [change], text)).toEqual([])
+  })
+
+  test('nothing but line ends may differ', () => {
+    const text = under('x')
+    const change = clear(text)
+    const after = made([change], text).replace('|рік = 1900', 'y\n|рік = 1900')
+    expect(judged(after, [change], text)).not.toEqual([])
+    const other = made([change], text).replace('|рік = 1900', '| рік = 1900')
+    expect(judged(other, [change], text)).not.toEqual([])
+  })
+
+  test('a value that is replaced takes no line end with it', () => {
+    const text = under('x')
+    const change: Change = { ...(clear(text) as Extract<Change, { kind: 'set' }>), to: 'z' }
+    const after = made([change], text).replace('z\n|рік', 'z|рік')
+    expect(judged(after, [change], text)).not.toEqual([])
+  })
+})
+
+test('a row written more often than meant is told', () => {
+  const extra = '<!-- {{ВЛП-рядок|ID=1}} -->'
+  const meant: Change[] = [
+    { kind: 'add', table: 0, after: null, values: [['x', 'y']], source: { kind: 'person' } }
+  ]
+  const after = page.replace(`${row('0003')}\n`, `${row('0003')}\n{{ВЛП-рядок\n|x=y${extra}\n}}\n`)
+  expect(judged(after, meant)).toEqual([{ what: 'rows', count: 1 }])
+})

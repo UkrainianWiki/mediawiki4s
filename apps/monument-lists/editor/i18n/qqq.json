@@ -146,5 +146,6 @@
 	"field-holds": "A warning. $1 is the number of rows, $2 their ids, $3 the name of the field that holds them.",
 	"finding-refused-held": "A change that stops the save.",
 	"rewrite-held": "The person’s wikitext is not taken. $1 is the number of rows it lost.",
-	"draft-changed": "Above the wikitext of a row that the person is writing."
+	"draft-changed": "Above the wikitext of a row that the person is writing.",
+	"delete-refused": "Above the table, when a removal is refused. $1 is the id of the row, $2 why."
 }

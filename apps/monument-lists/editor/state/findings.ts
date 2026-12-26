@@ -12,6 +12,8 @@ export interface ListFinding extends Omit<Finding, 'row' | 'kind'> {
   row?: number
   kind: Finding['kind'] | 'change-refused'
   reason?: ChangeError['reason']
+  /** What the row is told by, where a refused removal has taken it from the screen. */
+  gone?: string
 }
 
 export function findingsOf(
@@ -49,6 +51,17 @@ export function findingsOf(
   // The checks have told of an unsafe value already, and in more detail.
   if (reason === 'value' && found.some(f => f.kind === 'value-unsafe' && f.row === row)) {
     return found
+  }
+  // A row removed is shown no more: what is refused of it is told of the page.
+  if (change?.kind === 'delete' && row !== undefined) {
+    const { params } = sheet.page.rows[change.row]!
+    const id = config.idFields
+      .map(name => params.find(param => param.name === name)?.value)
+      .find(Boolean)
+    return [
+      ...found,
+      { kind: 'change-refused', reason, stops: true, gone: id ?? `${change.row + 1}` }
+    ]
   }
   const refused: ListFinding = {
     ...(row !== undefined && { row }),

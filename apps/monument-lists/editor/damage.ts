@@ -255,7 +255,8 @@ export interface Unmeant {
   /**
    * - 'held': `count` rows written in the text, read as rows or not, are gone and were not deleted;
    * - 'place': what was meant names a row or a table that the page does not have;
-   * - 'rows': there are more rows, or fewer, than meant;
+   * - 'rows': there are more rows, or fewer, than meant; with `count`, `count` rows more are
+   *   written in the text, read as rows or not;
    * - 'row': a row is not the one that was to be there, or differs beyond its fields;
    * - 'field': a field of a row is not as it was, or not as meant;
    * - 'text': the text between the rows is another, or a row stands elsewhere than meant.
@@ -442,13 +443,18 @@ function rowUnmeant(
   let next = 0
   // Whether blanks may stand or be gone where the text goes on after a set value.
   let free = false
-  const loose = (text: string): string => (free ? text.replace(/^[ \t]+/, '') : text)
+  // And line ends too where a value that stood on the line under its `=` was set to nothing, which
+  // leaves the line ends around where it was.
+  let emptied = false
+  const loose = (text: string): string =>
+    free ? text.replace(emptied ? /^[ \t\r\n]+/ : /^[ \t]+/, '') : text
   for (const param of b.params) {
     if (isNew.includes(param.name) && param.value === sets.get(param.name)) {
       isNew.splice(isNew.indexOf(param.name), 1)
       const lead = /^[ \t\r\n]*\|[ \t\r\n]*([^|={}<>]*?)[ \t\r\n]*=$/.exec(loose(param.lead))
       if (lead?.[1] !== param.name) wrong.push({ what: 'field', row: index, field: param.name })
       free = true
+      emptied = false
       continue
     }
     const old = a.params[next]
@@ -465,6 +471,7 @@ function rowUnmeant(
       wrong.push({ what: 'field', row: index, field: old?.name ?? param.name })
     }
     free = set !== undefined
+    emptied = set === '' && old!.gap.includes('\n')
   }
   for (const old of a.params.slice(next)) wrong.push({ what: 'field', row: index, field: old.name })
   // A field set to nothing need not be written.
@@ -511,16 +518,6 @@ function rowGone(before: Page, after: Page, { at, from, to }: Mend): number | un
 }
 
 /**
- * Where `after` is not `before` with what was meant done to it; nothing when it is. Outside the
- * rows that are meant to change, the two are the same text. A deleted or a moved row takes its
- * lines with it where nothing else is on them. A new or a moved row brings the blanks before it on
- * its line and one line end, after it or before it, and stands by the row it was put by: behind it
- * (or at the end of its line, where only blanks and comments follow), before the first row of a
- * table for 'start', and behind the header of a table without rows. Rows put at one place stand in
- * the order they are meant in. A row moved to the place it already has among the rows may stay.
- * A mend is its `from` written as its `to`.
- */
-/**
  * How many rows of the list are written in a text, whether they are read as rows or are held in a
  * value, a comment or a tag that nothing closes. Counted without asking why.
  */
@@ -535,6 +532,16 @@ export function rowStarts(text: string, templates: Templates): number {
   return count
 }
 
+/**
+ * Where `after` is not `before` with what was meant done to it; nothing when it is. Outside the
+ * rows that are meant to change, the two are the same text. A deleted or a moved row takes its
+ * lines with it where nothing else is on them. A new or a moved row brings the blanks before it on
+ * its line and one line end, after it or before it, and stands by the row it was put by: behind it
+ * (or at the end of its line, where only blanks and comments follow), before the first row of a
+ * table for 'start', and behind the header of a table without rows. Rows put at one place stand in
+ * the order they are meant in. A row moved to the place it already has among the rows may stay.
+ * A mend is its `from` written as its `to`.
+ */
 export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
   const mends = meant.filter(change => change.kind === 'mend')
   if (mends.length > 0) {
@@ -573,20 +580,24 @@ export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
       sets.set(change.row, fields.set(change.field, trim(change.to)))
     }
   }
-  // A row written stays written, but for those deleted: what a value brings offsets no loss.
-  const brought = meant.reduce((sum, change) => {
-    if (change.kind === 'add') return sum + 1
-    if (change.kind !== 'set' || !whole.has(change.row)) return sum
-    const span = before.rows[change.row]!.params.findLast(p => p.name === change.field)?.value ?? ''
-    const more = rowStarts(change.to, before.templates) - rowStarts(span, before.templates)
-    return sum + Math.max(0, more)
-  }, 0)
-  const lost =
-    rowStarts(before.text, before.templates) +
-    brought -
-    deleted.size -
-    rowStarts(after.text, before.templates)
+  // A row written stays written, but for those deleted, and no other row is written than a new one
+  // or what a value set brings.
+  const openings = (text: string): number => rowStarts(text, before.templates)
+  let brought = 0
+  for (const change of meant) {
+    if (change.kind !== 'add') continue
+    brought += change.values.reduce((sum, [, value]) => sum + openings(value), 1)
+  }
+  for (const [row, fields] of sets) {
+    if (deleted.has(row)) continue
+    for (const [field, to] of fields) {
+      const was = before.rows[row]!.params.findLast(p => p.name === field)?.value ?? ''
+      brought += Math.max(0, openings(to) - openings(was))
+    }
+  }
+  const lost = openings(before.text) + brought - deleted.size - openings(after.text)
   if (lost > 0) return [{ what: 'held', count: lost }]
+  if (lost < 0) return [{ what: 'rows', count: -lost }]
   const puts: Placed[] = []
   for (const [order, change] of meant.entries()) {
     if (change.kind !== 'add' && change.kind !== 'move') continue

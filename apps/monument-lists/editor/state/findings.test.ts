@@ -66,3 +66,14 @@ test('rows keep their findings by key after rows were added, moved and removed',
     [99, 'id-twice', 42]
   ])
 })
+
+test('a refused delete is told where there is a place for it, its row being gone from view', () => {
+  const page = readPage('{{Row|ID=1|name=a<ref>}}\n{{Row|ID=2}}\n{{Row|ID=3|name=<ref>b</ref>}}\n', config.templates)
+  const held: Sheet = { page, first: 0 }
+  const gone: Entry[] = [{ change: { kind: 'delete', row: 0, source } }]
+  const made = findingsOf(held, rowViews()(held, gone), gone, layoutOf(config), config, {
+    missingFiles: new Set()
+  })
+  const told = made.filter(finding => finding.kind === 'change-refused')
+  expect(told).toEqual([{ kind: 'change-refused', reason: 'held', stops: true, gone: '1' }])
+})
