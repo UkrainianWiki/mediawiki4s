@@ -150,5 +150,41 @@ patched MediaWiki's parser to record each link as written, found no difference o
 texts one more large kind: a `|` in the label of a link that stands in a file's caption, where MediaWiki sometimes
 parts the caption.
 
+### Speed
+
+Measured on 2026-12-26 before and after links were read only when asked for, a template's name resolved once for each
+way it is written, a value made alone, and a change's checks made only as far as the value needs them. Both parsers
+ran in turn in one program, on every page anew: CPU time of the one thread and what it allocated, the least of 3
+rounds (lists) or 5 (Commons) after one to warm up. OpenJDK 21.0.13, Intel Core i7-8700K, other programs running
+beside it, so the times are good to some 20 %; the allocation does not depend on them.
+
+| What is asked of each page | Monument lists: 1,650 pages, 66.9 M characters | | Commons file pages: 45,679 pages, 28.1 M characters | |
+| --- | --- | --- | --- | --- |
+| all nodes, links included | 2,229 → 2,070 ms | 8,823 → 8,807 MB | 1,704 → 1,928 ms | 4,513 → 4,410 MB |
+| `templates(name)` | 5,388 → 1,422 ms | 12,692 → 2,987 MB | 3,338 → 2,061 ms | 6,886 → 3,327 MB |
+| and one value of each call | 7,196 → 1,947 ms | 19,382 → 3,847 MB | 3,828 → 1,997 ms | 8,225 → 3,433 MB |
+| and ten values | 7,137 → 2,000 ms | 19,436 → 4,026 MB | 3,826 → 2,102 ms | 8,236 → 3,519 MB |
+| and all values | 8,729 → 2,496 ms | 19,378 → 4,519 MB | 3,904 → 2,137 ms | 8,224 → 3,750 MB |
+| the title of every call | 4,214 → 1,712 ms | 10,748 → 2,970 MB | 3,142 → 1,788 ms | 6,742 → 3,177 MB |
+| all nodes and one value | 8,495 → 3,997 ms | 19,383 → 12,611 MB | 3,756 → 4,370 ms | 8,225 → 7,828 MB |
+| a value set in the first call | 11,346 → 1,885 ms | 17,848 → 3,488 MB | 6,921 → 2,431 ms | 11,092 → 4,030 MB |
+| a value set in every call | 18,533 → 3,475 ms | 23,824 → 5,225 MB | 6,927 → 2,576 ms | 11,092 → 4,031 MB |
+| a link set in every call | 15,854 → 5,837 ms | 26,891 → 7,663 MB | 9,159 → 4,119 ms | 12,141 → 4,954 MB |
+
+A page asked for its nodes and for its calls too is read twice, once with links and once without: on short pages that
+takes away what is won elsewhere. A value set in each of 4,900 calls in one another, in a page with a `<noinclude>`,
+took 28 s and takes 0.6 s.
+
+Both gave the same answers on 931,110 texts (the real pages, lists and suites' inputs above, the Commons pages, and
+870,000 made-up texts): names, titles, values, nodes and links, and of 18.5 million values set, several in
+each call, the change or the message of the refusal.
+
+**Removing a parameter** was tried on 600,000 made-up texts, alone and beside other changes, and the page read again
+as it is viewed and as it is transcluded: 292,291 were changed, 194,955 refused, and none reads otherwise than promised.
+
+**Categories.** The names that `Document.categories` gives are MediaWiki's on the 10,000 real pages, 11,420 Commons
+pages and 60,000 made-up texts, and on the real ones so are the sort keys. On the made-up ones 3,093 of 39,387 keys
+differ, each with markup or a new line in it: MediaWiki records what it makes of them, the parser gives them as they are written.
+
 The scripts, texts and results are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-parser-comparison/` and `…/2026-12-26-monument-lists/` and `…/2026-12-26-whole-wikis/`
-(else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository. Those of section 9 are in `…/2026-12-26-wikitext-truth/`.
+(else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository. Those of section 9 are in `…/2026-12-26-wikitext-truth/` and `…/2026-12-26-only-what-is-asked/`.

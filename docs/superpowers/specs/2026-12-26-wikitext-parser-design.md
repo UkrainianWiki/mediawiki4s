@@ -41,7 +41,7 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
   `<onlyinclude>` hide nothing. So a call inside `<includeonly>` is not found. Reading a template's page as it is transcluded can come later.
 - Nothing inside a comment, `<nowiki>` or `<pre>` is a node of the page.
 - `Document.categories` gives the categories that the page's own text puts it in, each with its sort key. Those that a template adds are
-  not in the text and not here.
+  not in the text and not here. `[[Category:A|]]` is no link for MediaWiki, so it is not here either.
 
 **Templates**
 
