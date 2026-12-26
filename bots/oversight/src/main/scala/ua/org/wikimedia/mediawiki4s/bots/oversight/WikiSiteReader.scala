@@ -275,11 +275,11 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     try wiki.pager(AbuseLog.byUser(name, AbuseLog.ids)).all.map(_.id)
     catch case _: ModuleUnavailable => Vector.empty
 
-  /** `list=users` with `usprop=groups`, at most [[Users.MaxNames]] names a request; the names are
-    * given back as asked.
+  /** `list=users` with `usprop=groups`, as many names a request as the session may send; the names
+    * are given back as asked.
     */
   def bots(names: Seq[UserName]): Set[UserName] =
-    val chunks = names.distinct.grouped(Users.MaxNames).toVector
+    val chunks = names.distinct.grouped(wiki.multiValueLimit).toVector
     val named = chunks.flatMap { chunk =>
       wiki
         .pager(Users.byNames(chunk, Users.identity ++ Users.groups))

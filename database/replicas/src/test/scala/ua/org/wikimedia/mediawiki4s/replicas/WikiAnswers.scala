@@ -141,7 +141,7 @@ final class WikiAnswers(wiki: Wiki[Identity]):
     val fields =
       Users.recordFields ++ Users.groups ++ Users.implicitgroups ++ Users.tempexpired
     names
-      .grouped(Users.MaxNames)
+      .grouped(wiki.multiValueLimit)
       .flatMap(some => wiki.pager(Users.byNames(some, fields)).all)
       .collect { case UserLookup.Found(row) =>
         row.userid.value -> Account(

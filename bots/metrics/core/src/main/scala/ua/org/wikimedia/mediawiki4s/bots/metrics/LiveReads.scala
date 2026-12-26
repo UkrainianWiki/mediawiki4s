@@ -448,11 +448,14 @@ private object LiveReads:
       all.findLast(_.timestamp.nonEmpty).orElse(all.lastOption).orElse(file.versions.lastOption)
 
     def accounts(names: Vector[String]): Map[String, AccountFacts] =
-      val found = names
-        .grouped(Users.MaxNames)
-        .flatMap(asked => accountsOf(Users.byNames(asked.map(UserName(_)), AccountFields)))
-        .map(account => account.name -> account)
-        .toMap
+      val found =
+        if names.isEmpty then Map.empty
+        else
+          names
+            .grouped(namesAtOnce)
+            .flatMap(asked => accountsOf(Users.byNames(asked.map(UserName(_)), AccountFields)))
+            .map(account => account.name -> account)
+            .toMap
       val answered = for
         name <- names
         written <- AccountName.normal(name)
