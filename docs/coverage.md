@@ -6,6 +6,7 @@
 | core | stock-container | 1.47.1 | 123 | 115 | 38 |
 | wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 2 |
 | wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 28 | 28 | 7 |
+| wikisource | en.wikisource.org | 1.48.0-wmf.9 | 5 | 4 | 0 |
 
 Reachable: every module of the set can be called through `wiki.request`. With generated parameters: the module has a `{Module}Params` class. Typed: a binding decodes the response into a fixed or selected model.
 
@@ -70,3 +71,8 @@ Reachable: every module of the set can be called through `wiki.request`. With ge
 | `query+pageimages` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/PageImages.scala` |
 | `setglobalaccountstatus` | fixed | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SetGlobalAccountStatus.scala` |
 | `sitematrix` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SiteMatrix.scala` |
+
+## wikisource
+
+| Module | Tier | Binding |
+|---|---|---|
