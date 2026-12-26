@@ -279,17 +279,18 @@ ${reviewTable(table)}
   def reviewTable(table: Vector[TableRow]): Html =
     val rows = table.filter(_.place.isDefined).map(row)
     html"""<div id="review-table" class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
-<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Leave out</th><th scope="col">Reason (optional)</th><th scope="col">Card name</th></tr></thead>
+<thead><tr><th scope="col">Place</th><th scope="col">Title, and its name on a card</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Leave out, and why</th></tr></thead>
 <tbody>
 $rows
 </tbody>
 </table></div></div>"""
 
   /** One counted article's row: its place, title, readers, mobile share and flag, and the
-    * decisions, a tick to leave it out with a reason (shown while it is ticked) and a card name, as
-    * inputs that post all three on a change. The answer swaps nothing into the row, where the
-    * person may be typing in another input: the summary and the cards come out of band, and a
-    * refusal (a 4xx answer) or the bot's failure (a 5xx answer) goes to the review's message.
+    * decisions, a card name (under the title, to compare them) and a tick to leave it out with a
+    * reason beside it (shown while it is ticked), as inputs that post all three on a change. The
+    * answer swaps nothing into the row, where the person may be typing in another input: the
+    * summary and the cards come out of band, and a refusal (a 4xx answer) or the bot's failure (a
+    * 5xx answer) goes to the review's message.
     */
   def row(row: TableRow): Html =
     val id = row.pageId.fold("")(_.value.toString)
@@ -300,10 +301,10 @@ $rows
       case Verdict.Out(typed) => typed
       case _                  => None
     val hint = if row.leaveOut == Verdict.Flagged then ReviewTable.Flag else "e.g. main page"
-    def cell(name: String, label: String, value: Option[String], hint: Option[String]): Html =
+    def input(name: String, label: String, value: Option[String], hint: Option[String]): Html =
       val placeholder = hint.fold(html"")(text => html""" placeholder="$text"""")
       val typed = value.getOrElse("")
-      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title.value}"$placeholder $posted /></div></td>"""
+      html"""<div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title.value}"$placeholder $posted /></div>"""
     val flag =
       if row.flagged then
         html"""<span class="cdx-icon cdx-icon--medium" title="${ReviewTable.Flag}"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="${Icons.ViewBox}" role="img" aria-label="${ReviewTable.Flag}"><title>${ReviewTable.Flag}</title><path fill="currentColor" d="${Icons.Alert}" /></svg></span>"""
@@ -311,12 +312,9 @@ $rows
     val place = row.place.fold("")(_.toString)
     val readers = row.readers.fold("")(_.toString)
     val mobile = row.mobile.fold("")(share => s"${share.toString}%")
-    html"""<tr id="row-$id"><td>$place</td><td>${row.title.value}</td><td>$readers</td><td>$mobile</td><td>$flag</td><td><div class="cdx-checkbox"><div class="cdx-checkbox__wrapper"><input id="input-leave_out-$id" class="cdx-checkbox__input" type="checkbox" name="leave_out" value="on" aria-label="Leave out: ${row.title.value}"$ticked $posted /><span class="cdx-checkbox__icon"></span></div></div></td>${cell(
-        "reason",
-        "Reason to leave out",
-        why,
-        Some(hint)
-      )}${cell("card_name", "Card name", row.cardName, row.suggestedName)}</tr>"""
+    val cardName = input("card_name", "Card name", row.cardName, row.suggestedName)
+    val reason = input("reason", "Reason to leave out (optional)", why, Some(hint))
+    html"""<tr id="row-$id"><td>$place</td><td class="article">${row.title.value}$cardName</td><td>$readers</td><td><div class="beside">$mobile$flag</div></td><td><div class="beside"><div class="cdx-checkbox"><div class="cdx-checkbox__wrapper"><input id="input-leave_out-$id" class="cdx-checkbox__input" type="checkbox" name="leave_out" value="on" aria-label="Leave out: ${row.title.value}"$ticked $posted /><span class="cdx-checkbox__icon"></span></div></div>$reason</div></td></tr>"""
 
   /** What the review makes of the list: the lines of `Review.notes`, how short the list is,
     * `conflicts` (rows of the table for one article twice) and why the table on disk lacks a

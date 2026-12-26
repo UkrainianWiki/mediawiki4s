@@ -198,6 +198,20 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     element(page, "row-1").getElementsByTagName("svg").getLength shouldBe 0
   }
 
+  it should "have the card name under the title, and the reason beside the box" in {
+    val page = text(get(counted(FakeSources(suggested)).routes))
+    val heads = within(element(page, "review-table"), "th").map(_.getTextContent)
+    heads shouldBe
+      Vector("Place", "Title, and its name on a card", "Readers", "Mobile", "Leave out, and why")
+    val cells = within(element(page, "row-2"), "td")
+    cells should have size 5
+    def inputs(cell: Int) = within(cells(cell), "input").map(_.getAttribute("name"))
+    cells(1).getTextContent should include("Two")
+    inputs(1) shouldBe Vector("card_name")
+    inputs(4) shouldBe Vector("leave_out", "reason")
+    within(cells(3), "svg") should have size 1
+  }
+
   "a card's preview" should "open the card in full at a click and offer its file" in {
     val fixture = counted(FakeSources(suggested))
     val markup = text(get(fixture.routes, "cards"))
@@ -589,7 +603,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val limits = within(element(page, "review"), "form").headOption.getOrElse(fail("no form"))
     limits.getAttribute("hx-target") shouldBe "#review-table"
     within(element(page, "review-table"), "input").map(_.getAttribute("name")).distinct shouldBe
-      Vector("leave_out", "reason", "card_name")
+      Vector("card_name", "leave_out", "reason")
   }
 
   it should "refuse a setting beside its field, which stays, and the cards as they were" in {
