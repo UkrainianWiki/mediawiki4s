@@ -1,0 +1,92 @@
+// What is kept in the browser of the unsaved changes of a page. The storage may refuse, and what
+// it holds may be damaged or written by another version, so nothing is taken from it unchecked.
+import type { Change } from '../wikitext/change.ts'
+import type { Page } from '../wikitext/page.ts'
+
+/** Changes with the revision whose rows and tables they speak of. */
+export interface Group {
+  revision: number
+  changes: Change[]
+}
+
+export interface Stored extends Group {
+  /** The changes in conflict, which still speak of the revisions they were made on. */
+  held: Group[]
+  /** The text of a save that no answer has told the end of. */
+  sent?: string
+}
+
+const version = 1
+
+/** `failed` when the storage threw or what it held cannot be read. */
+export function readRecord(storage: Storage, key: string): { stored?: Stored; failed?: true } {
+  try {
+    const text = storage.getItem(key)
+    if (text === null) return {}
+    const { version: written, ...stored } = JSON.parse(text) ?? {}
+    if (written === version && isStored(stored)) return { stored }
+  } catch {
+    // Told below.
+  }
+  return { failed: true }
+}
+
+/** Removes the record when there is nothing to keep. False when the storage threw. */
+export function writeRecord(storage: Storage, key: string, stored: Stored): boolean {
+  try {
+    const { changes, held, sent } = stored
+    if (changes.length === 0 && held.length === 0 && sent === undefined) storage.removeItem(key)
+    else storage.setItem(key, JSON.stringify({ version, ...stored }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Whether the rows and tables that a change names are on the page. */
+export function fits(change: Change, { rows, tables }: Page): boolean {
+  if ('row' in change && change.row >= rows.length) return false
+  if (change.kind !== 'add' && change.kind !== 'move') return true
+  const table = tables[change.table]
+  return table !== undefined && (typeof change.after !== 'number' || change.after < rows.length)
+}
+
+type Fields = Record<string, unknown>
+
+const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null
+const isText = (value: unknown): boolean => typeof value === 'string'
+const isIndex = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 0
+const isPlace = (value: unknown): boolean =>
+  value === null || value === 'start' || isIndex(value)
+const isList = (value: unknown, of: (item: unknown) => boolean): boolean =>
+  Array.isArray(value) && value.every(of)
+const isPair = (value: unknown): boolean =>
+  isList(value, isText) && (value as unknown[]).length === 2
+
+function isChange(value: unknown): boolean {
+  if (!isObject(value) || !isObject(value.source)) return false
+  const { kind: source, name } = value.source
+  if (source !== 'person' && !(source === 'data' && isText(name))) return false
+  const { kind, row, field, from, to, after, table, values } = value
+  switch (kind) {
+    case 'set':
+      return isIndex(row) && [field, from, to].every(isText)
+    case 'add':
+      return isPlace(after) && isIndex(table) && isList(values, isPair)
+    case 'delete':
+      return isIndex(row)
+    case 'move':
+      return isIndex(row) && isPlace(after) && isIndex(table)
+    default:
+      return false
+  }
+}
+
+function isGroup(value: unknown): boolean {
+  return isObject(value) && isIndex(value.revision) && isList(value.changes, isChange)
+}
+
+function isStored(value: Fields): value is Fields & Stored {
+  const { held, sent } = value
+  return isGroup(value) && isList(held, isGroup) && (sent === undefined || isText(sent))
+}
