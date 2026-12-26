@@ -1,0 +1,78 @@
+{
+  "country": "ua-wle",
+  "lang": "uk",
+  "project": "wikipedia",
+  "namespaces": [
+    4
+  ],
+  "primkey": "id",
+  "headerTemplate": "ВЛЗ-шапка",
+  "rowTemplate": "ВЛЗ-рядок",
+  "commonsTrackerCategory": "Natural heritage sites in Ukraine with known IDs",
+  "fields": [
+    {
+      "dest": "id",
+      "source": "ID"
+    },
+    {
+      "dest": "wd_item",
+      "source": "wikidata"
+    },
+    {
+      "dest": "name",
+      "source": "назва"
+    },
+    {
+      "dest": "",
+      "source": "постанова"
+    },
+    {
+      "dest": "address",
+      "source": "розташування"
+    },
+    {
+      "dest": "",
+      "source": "користувач"
+    },
+    {
+      "dest": "",
+      "source": "площа"
+    },
+    {
+      "dest": "lat",
+      "source": "широта"
+    },
+    {
+      "dest": "lon",
+      "source": "довгота"
+    },
+    {
+      "dest": "type",
+      "source": "тип"
+    },
+    {
+      "dest": "",
+      "source": "підтип"
+    },
+    {
+      "dest": "image",
+      "source": "фото"
+    },
+    {
+      "dest": "commonscat",
+      "source": "галерея"
+    },
+    {
+      "dest": "",
+      "source": "скасовано"
+    },
+    {
+      "dest": "",
+      "source": "опис"
+    },
+    {
+      "dest": "",
+      "source": "причина_скасування"
+    }
+  ]
+}

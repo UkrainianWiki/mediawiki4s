@@ -269,6 +269,18 @@ lazy val extWikimedia = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+lazy val extWikisource = project
+  .in(file("ext-wikisource"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-ext-wikisource",
+    description := "Wikisource's ProofreadPage modules for mediawiki4s, generated from an en.wikisource.org snapshot",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // Unpublished generator of request-parameter classes from the paraminfo snapshots in snapshots/.
 lazy val codegen = project
   .in(file("codegen"))
@@ -320,7 +332,12 @@ lazy val apidocs = project
   .in(file("apidocs"))
   // core's tests for TypedBindingsSpec, which finds the bindings through core's BindingStyle; the
   // packs only for the tests: the generated examples of their sets build their classes.
-  .dependsOn(core % "compile->compile;test->test", extWikibase % Test, extWikimedia % Test)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    extWikibase % Test,
+    extWikimedia % Test,
+    extWikisource % Test
+  )
   .settings(
     compatSettings,
     styleChecks,
@@ -356,8 +373,10 @@ lazy val examples = project
     extWikimedia,
     pageviews,
     cache,
+    wikitext,
     dumpsCategories,
     dumpsHistory,
+    dumpsPages,
     replicas,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
@@ -426,6 +445,7 @@ lazy val cli = project
     apidocs,
     extWikibase,
     extWikimedia,
+    extWikisource,
     tablesCsv,
     tablesJson
   )
@@ -493,7 +513,10 @@ lazy val dumpsCore = project
     styleChecks,
     name := "mediawiki4s-dumps",
     description := "Database dumps of Wikimedia wikis for mediawiki4s: a table's rows as they stream, and the dumps' runs",
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 lazy val dumpsCategories = project
@@ -521,9 +544,20 @@ lazy val dumpsHistory = project
     )
   )
 
+lazy val dumpsPages = project
+  .in(file("dumps/pages"))
+  .dependsOn(dumpsCore % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-pages",
+    description := "The text of a wiki's pages, read from Wikimedia's content file exports, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val dumps = project
   .in(file("dumps"))
-  .aggregate(dumpsCore, dumpsCategories, dumpsHistory)
+  .aggregate(dumpsCore, dumpsCategories, dumpsHistory, dumpsPages)
   .settings(compatNotPublished, publish / skip := true)
 
 // Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.
@@ -561,7 +595,8 @@ lazy val pageviews = project
     description := "Page views of Wikimedia wikis for mediawiki4s: the analytics API and one wiki's part of the pageview dumps",
     libraryDependencies ++= Seq(
       "com.softwaremill.ox" %% "core" % OxVersion,
-      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      // The tests pack files with it; what unpacks them is dumpsCore's.
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion % Test,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )
@@ -675,8 +710,11 @@ lazy val botsMetrics = project
     dumpsCore,
     dumpsHistory % "compile->compile;test->test",
     extWikimedia,
+    extWikisource,
+    replicas % "compile->compile;test->test",
     tablesCore,
-    tablesCsv
+    tablesCsv,
+    wikitext
   )
   .settings(
     compatNotPublished,
@@ -707,7 +745,7 @@ lazy val botsMetricsUi = project
   )
 
 // The metrics bot's command line: decline, `Main` and the one jar with the page (`metricsPage`);
-// dumpsCore for the cache's folder.
+// dumpsCore for the cache's folder and the source of the history files.
 lazy val botsMetricsCli = project
   .in(file("bots/metrics/cli"))
   .dependsOn(botsMetrics % "compile->compile;test->test", botsMetricsUi, cli, dumpsCore)
@@ -970,6 +1008,7 @@ lazy val root = project
     integrations,
     extWikibase,
     extWikimedia,
+    extWikisource,
     dumps,
     database,
     pageviews,

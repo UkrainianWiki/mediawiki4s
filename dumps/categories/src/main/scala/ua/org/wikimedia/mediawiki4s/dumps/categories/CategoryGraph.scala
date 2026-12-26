@@ -177,11 +177,11 @@ object CategoryGraph:
     * are those of `page_props`.
     *
     * It fails as reading a table does ([[TableReader.foreach]]); a run that needs `linktarget` and
-    * lacks it is [[DumpError.NoTable]]. A run of the site without a [[DumpStore]] always asks for
+    * lacks it is [[DumpError.NoTable]]. A run of a site that keeps no files always asks for
     * `categorylinks` twice, the first time for its columns alone. `linktarget` is read while
     * `categorylinks` is still open, so only when it is needed does such a run hold two connections,
-    * one waiting while the other streams; with a store, or from a [[DumpFolder]], no connection is
-    * held idle.
+    * one waiting while the other streams; of one that keeps them, or from a [[DumpFolder]], no
+    * connection is held idle.
     *
     * The graph is built in memory. The runs of ukwiki and frwiki (2.8 million articles) are read in
     * a heap of 4 GB; enwiki's (7.3 million articles, 6.9 million links) needed about 10 GB while it

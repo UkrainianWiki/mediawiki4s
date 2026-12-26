@@ -12,12 +12,13 @@ import sttp.client4.*
 import sttp.client4.testing.BackendStub
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, DumpSource, Http}
 
 class PreparedSpec extends AnyFlatSpec with Matchers:
 
+  import Checking.{Checked, Mounted, Unchecked}
   import MadeRun.Wiki
 
   private val Day = LocalDate.of(2026, 12, 1)
@@ -30,6 +31,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     def open(wiki: String, date: LocalDate) = fail("a run was opened")
     def newest(wiki: String) = fail("the newest run was asked")
     val remade = false
+    val mounted = false
 
   private def siteOf(runs: (String, Vector[DumpSite.Job])*): Runs =
     Runs.site(DumpSite(runs.toMap).dumps)
@@ -96,7 +98,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     fx.preparation.graph(Wiki, None, runs) shouldBe day
     CategoryGraph.load(fx.kept.graphFile(Wiki, day)).get.links shouldBe 1
     fx.told.toVector shouldBe Vector(
-      Preparing.Reading(day, true),
+      Preparing.Reading(day, Checked),
       Preparing.GraphMade(fx.kept.graphFile(Wiki, day), 2, 1, 1)
     )
   }
@@ -110,7 +112,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       fx.preparation.graph(Wiki, None, runs) shouldBe Day
       // A run asked for that is kept needs no look at the site.
       fx.preparation.graph(Wiki, Some(Day), noRuns) shouldBe Day
-      fx.told.toVector shouldBe Vector.fill(2)(Preparing.GraphKept(Day, file, true))
+      fx.told.toVector shouldBe Vector.fill(2)(Preparing.GraphKept(Day, file, Checked))
       Files.write(file, Array[Byte](1, 2, 3))
       fx.preparation.graph(Wiki, None, runs)
       CategoryGraph.load(file).get.links shouldBe 1
@@ -148,10 +150,10 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
   it should "be the kept one when the site no longer has the run" in prepared { fx =>
     val old = LocalDate.of(2026, 6, 1)
     val gone = siteOf("20261201" -> MadeRun.whole)
-    val file = fx.kept.keep(CategoryGraph.Builder(Wiki, old).result(), false)
+    val file = fx.kept.keep(CategoryGraph.Builder(Wiki, old).result(), Unchecked)
     fx.preparation.graph(Wiki, Some(old), gone) shouldBe old
-    fx.told.toVector shouldBe Vector(Preparing.GraphKept(old, file, false))
-    fx.kept.isChecked(Wiki, old) shouldBe false
+    fx.told.toVector shouldBe Vector(Preparing.GraphKept(old, file, Unchecked))
+    fx.kept.checking(Wiki, old) shouldBe Unchecked
     // One that cannot be read is of no use, nor is one whose run the site has and has not finished.
     val started = siteOf("20260601" -> MadeRun.started)
     a[PrepareError.NoRun] should be thrownBy fx.preparation.graph(Wiki, Some(old), started)
@@ -176,12 +178,21 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     refused.getMessage shouldBe "xx.wikipedia has no complete run"
   }
 
+  it should "tell a folder that has gone, not a run that is missing" in temporary { root =>
+    val gone = root.resolve("gone")
+    Vector(None, Some(Day)).foreach { asked =>
+      (the[DumpError.NoFile] thrownBy
+        Fixture(root).preparation.graph(Wiki, asked, Runs.in(gone))) shouldBe
+        DumpError.NoFile(gone.toString)
+    }
+  }
+
   it should "be made of a folder's run, telling that nothing was checked" in temporary { folder =>
     val fx = Fixture(folder)
     MadeRun.write(folder, "20261101", MadeRun.whole)
     MadeRun.write(folder, "20261201", MadeRun.whole)
     fx.preparation.graph(Wiki, None, Runs.in(folder)) shouldBe Day
-    fx.told.head shouldBe Preparing.Reading(Day, false)
+    fx.told.head shouldBe Preparing.Reading(Day, Unchecked)
     val older = LocalDate.of(2026, 11, 1)
     fx.preparation.graph(Wiki, Some(older), Runs.in(folder)) shouldBe older
     fx.kept.graphs(Wiki) shouldBe Vector(Day, older)
@@ -190,27 +201,49 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
   it should "be remembered as not checked, and be made again of a checked run" in temporary {
     folder =>
       val fx = Fixture(folder)
-      def checked = Prepared.open(Wiki, None, None, None, fx.kept).checked
+      def checking = Prepared.open(Wiki, None, None, None, fx.kept).checking
       fx.keepStatements(Today)
       MadeRun.write(folder, "20261201", MadeRun.whole)
       fx.preparation.graph(Wiki, None, Runs.in(folder))
-      checked shouldBe false
+      checking shouldBe Unchecked
       val runs = siteOf("20261201" -> MadeRun.whole)
       fx.told.clear()
       fx.preparation.graph(Wiki, Some(Day), runs)
-      fx.told.head shouldBe Preparing.Reading(Day, true)
-      checked shouldBe true
+      fx.told.head shouldBe Preparing.Reading(Day, Checked)
+      checking shouldBe Checked
       fx.preparation.graph(Wiki, None, runs)
-      fx.told.last shouldBe Preparing.GraphKept(Day, fx.kept.graphFile(Wiki, Day), true)
+      fx.told.last shouldBe Preparing.GraphKept(Day, fx.kept.graphFile(Wiki, Day), Checked)
       // A graph of a folder in the place of a checked one is not checked, also once it was removed.
       fx.preparation.graph(Wiki, None, Runs.in(folder))
-      checked shouldBe false
+      checking shouldBe Unchecked
       fx.preparation.graph(Wiki, None, runs)
       Files.delete(fx.kept.graphFile(Wiki, Day))
       fx.preparation.graph(Wiki, None, Runs.in(folder))
-      checked shouldBe false
+      checking shouldBe Unchecked
       fx.kept.graphs(Wiki) shouldBe Vector(Day)
   }
+
+  it should "not be made of a folder's file with another SHA-1 than its status gives" in
+    temporary { folder =>
+      val fx = Fixture(folder)
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      val run = folder.resolve("xxwiki").resolve("20261201")
+      def described(table: String, sum: Array[Byte] => String): String =
+        val name = s"xxwiki-20261201-$table.sql.gz"
+        val bytes = Files.readAllBytes(run.resolve(name))
+        s""""$table": {"status": "done", "files":
+           | {"$name": {"size": ${bytes.length}, "sha1": "${sum(bytes)}"}}}""".stripMargin
+      def describe(ofPages: Array[Byte] => String): Unit =
+        val others = Vector("categorylinks", "linktarget", "page_props").map(described(_, sha1))
+        val jobs = (described("page", ofPages) +: others).mkString(",")
+        Files.writeString(run.resolve("dumpstatus.json"), s"""{"jobs": {$jobs}}"""): Unit
+      describe(_ => "ab01" * 10)
+      a[PrepareError.NoRun] should be thrownBy
+        fx.preparation.graph(Wiki, Some(Day), Runs.in(folder))
+      describe(sha1)
+      fx.preparation.graph(Wiki, Some(Day), Runs.in(folder)) shouldBe Day
+      fx.kept.checking(Wiki, Day) shouldBe Checked
+    }
 
   it should "be made again of a folder though one of that day is kept" in temporary { folder =>
     val fx = Fixture(folder)
@@ -218,6 +251,82 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     fx.preparation.graph(Wiki, None, Runs.in(folder))
     fx.preparation.graph(Wiki, None, Runs.in(folder))
     fx.told.count { case _: Preparing.GraphMade => true; case _ => false } shouldBe 2
+  }
+
+  /** The runs under `folder` as on a server that has the dumps mounted; no spec may ask the
+    * network.
+    */
+  private def mountedIn(folder: Path): Runs =
+    val backend = BackendStub.synchronous.whenAnyRequest.thenRespondF(_ => fail("it was asked"))
+    val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
+    Runs.of(http, DumpSource.folder(folder))
+
+  it should "be made once of a mounted run, whose files nobody checked" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    MadeRun.describe(folder, "20261201")
+    val file = fx.kept.graphFile(Wiki, Day)
+    fx.preparation.graph(Wiki, None, mountedIn(folder)) shouldBe Day
+    fx.told.head shouldBe Preparing.Reading(Day, Mounted)
+    fx.keepStatements(Today)
+    Prepared.open(Wiki, None, None, None, fx.kept).checking shouldBe Mounted
+    fx.told.clear()
+    Vector(None, Some(Day)).foreach { asked =>
+      fx.preparation.graph(Wiki, asked, mountedIn(folder)) shouldBe Day
+    }
+    fx.told.toVector shouldBe Vector.fill(2)(Preparing.GraphKept(Day, file, Mounted))
+    // Where the site is read it is made again, as every graph of files that nobody checked.
+    fx.preparation.graph(Wiki, None, siteOf("20261201" -> MadeRun.whole))
+    fx.kept.checking(Wiki, Day) shouldBe Checked
+    fx.preparation.graph(Wiki, None, mountedIn(folder))
+    fx.told.last shouldBe Preparing.GraphKept(Day, file, Checked)
+  }
+
+  it should "be made again of a mounted run when it was made of files without a status" in temporary {
+    root =>
+      val fx = Fixture(root)
+      val (own, copy) = (root.resolve("own"), root.resolve("mounted"))
+      Vector(own, copy).foreach(MadeRun.write(_, "20261201", MadeRun.whole))
+      MadeRun.describe(copy, "20261201")
+      Vector(None, Some(Day)).foreach { asked =>
+        fx.preparation.graph(Wiki, None, Runs.in(own))
+        fx.kept.checking(Wiki, Day) shouldBe Unchecked
+        fx.told.clear()
+        fx.preparation.graph(Wiki, asked, mountedIn(copy)) shouldBe Day
+        fx.told.head shouldBe Preparing.Reading(Day, Mounted)
+        fx.kept.checking(Wiki, Day) shouldBe Mounted
+      }
+  }
+
+  it should "be made each time of a mounted run without a status, of whose files nothing is known" in
+    temporary { folder =>
+      val fx = Fixture(folder)
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      (1 to 2).foreach { _ =>
+        fx.told.clear()
+        fx.preparation.graph(Wiki, Some(Day), mountedIn(folder)) shouldBe Day
+        fx.told.head shouldBe Preparing.Reading(Day, Unchecked)
+        fx.kept.checking(Wiki, Day) shouldBe Unchecked
+      }
+    }
+
+  it should "stay as it is when the mounted folder has its run no more" in temporary { root =>
+    val fx = Fixture(root)
+    val own = root.resolve("own")
+    MadeRun.write(own, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(own))
+    val mounted = Files.createDirectory(root.resolve("mounted"))
+    fx.preparation.graph(Wiki, Some(Day), mountedIn(mounted)) shouldBe Day
+    fx.told.last shouldBe Preparing.GraphKept(Day, fx.kept.graphFile(Wiki, Day), Unchecked)
+  }
+
+  it should "tell a mounted folder that has gone by its name" in temporary { root =>
+    val gone = root.resolve("gone")
+    Vector(None, Some(Day)).foreach { asked =>
+      (the[DumpError.NoFile] thrownBy
+        Fixture(root).preparation.graph(Wiki, asked, mountedIn(gone))) shouldBe
+        DumpError.NoFile(gone.toString)
+    }
   }
 
   "The statements" should "be fetched for the rules and the topics, and kept" in prepared { fx =>
@@ -282,7 +391,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       newest.graph.date shouldBe Day
       newest.statements.date shouldBe Today
       newest.apart shouldBe None
-      newest.checked shouldBe false
+      newest.checking shouldBe Unchecked
       val asked = Prepared.open(Wiki, Some(older), None, Some(first), fx.kept)
       asked.graph.date shouldBe older
       asked.statements.date shouldBe older
@@ -290,7 +399,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       Prepared.open(Wiki, Some(older), None, None, fx.kept).apart shouldBe Some(53)
       val own = Prepared.open(Wiki, None, Some(folder), None, fx.kept)
       own.graph.date shouldBe Day
-      own.checked shouldBe false
+      own.checking shouldBe Unchecked
     }
 
   it should "tell what is not kept" in temporary { folder =>

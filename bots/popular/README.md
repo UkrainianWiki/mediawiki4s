@@ -64,7 +64,7 @@ logs out at the end.
 | `--flag-mobile-below P`, `--flag-mobile-above P` | mark an article whose mobile share is under P% (5) or over P% (95) for a person to look at |
 | `--format text`, `wiki` or `tsv` | the list's form |
 | `--out FILE` | write the list there instead of the standard output |
-| `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more |
+| `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more. For [a folder of dumps](#on-toolforge), the reads at once, 1 to 3 too |
 | `--cards DIR` | also write the list's first articles as SVG cards and a sheet there ([Cards](#cards)) |
 | `--card-rows N` | the articles of a card, 1 to 13 (10; with `--cards`, at most `--top`); fewer than 10 keep the sizes of 10 |
 | `--bar-width PX` | the longest bar of the Figma template the sheet fills (with `--cards`; the square card's, 952) |
@@ -114,7 +114,8 @@ kept as it is. The title and the footer come from the wiki's language file
 their SHA-256 and kept under `{cache}/fonts` (both are under the SIL Open Font Licence). The logos
 are fetched from Commons as PNG at each run; a logo that cannot be fetched leaves its place empty
 and is named on the standard error. When the cards fail, the list is already written: the bot
-prints `cards not written: …`, naming the font or address that failed, and ends with status 1; so
+prints `cards not written: …`, naming the font or address that failed, and ends with status 1 (a
+file that cannot be written is named, `card not written: …`, and the others are written); so
 does a failed Wikidata lookup (`suggested names not looked up: …`), which leaves the review table
 without suggestions, also when no cards were asked for. An
 empty list (a `--min-views` that nothing reaches) writes no cards and says so.
@@ -349,10 +350,11 @@ page and the file names, and logs out), and Ctrl-C quits it at once, without the
 
   A log entry of those kinds whose page is hidden from the reader (in practice removed vandalism or
   a suppressed title) is counted and told, and what it changed is not read. The targets of the
-  redirects with views are resolved, each title once and a chain of redirects to its end: offline,
+  redirects are resolved, each title once and a chain of redirects to its end: offline,
   from the [`page` table](https://www.mediawiki.org/wiki/Manual:Page_table) of the same dump run,
   for every title whose way the two tables finish in the article namespace and no change since
-  touched, and through the API for the rest. A redirect loop leads to no article: both the dump's
+  touched, for all the redirects at once when the list is read, so a later count that day has them
+  too; and through the API for the rest of those with views. A redirect loop leads to no article: both the dump's
   tables and the wiki stop where a title repeats, at a redirect. The list and the resolved titles, each with the
   titles it passed, are kept under `{cache}/redirects/` for a day from when the list was read whole;
   a later run that day reads only the changes since and resolves again the titles they touched. A suppressed deletion is in no log an
@@ -368,6 +370,34 @@ page and the file names, and logs out), and Ctrl-C quits it at once, without the
   [REST API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/)'s.
 - **All traffic** is asked of the REST API for the article's title and each redirect that leads to it
   today (the wiki's `prop=redirects`).
+
+## On Toolforge
+
+[Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps in a folder,
+`/public/dumps/public`. When that is there, the bot reads both the page views and the redirect tables from
+it. Every count, in the page of `popular ui` too, begins with a line that says where they are read:
+
+```text
+page views and redirect tables: the dumps in /public/dumps/public
+```
+
+Elsewhere it is `page views and redirect tables: the dumps' site`. `MEDIAWIKI4S_DUMPS` names another folder
+laid out as the dumps' site is, on any computer; the desktop app reads the variable as well, when it is set
+before the app starts. `MEDIAWIKI4S_DUMPS=site` takes the site although the mounted folder is there, as when
+the folder is behind it. A variable that names no folder ends the run with status 2 before anything is counted.
+
+A folder is only read, and what it lacks is never downloaded instead:
+
+- without a file of page views the count ends with status 1 and names the file
+  (`no such dump file or folder: …`), as it does for one it may not read (`a file could not be read or
+  written: …`);
+- without the tables, or with an old or a damaged run of them, or tables that may not be read, the redirects
+  are read from the wiki's API, as [above](#how-the-views-are-counted), and the bot says why, naming a file
+  that could not be read.
+
+The wiki's parts of the page views and their counts are kept under `--cache` from either source. A file of the
+folder and the same file of the site count as two versions, so a count that goes over from one to the other
+reads the files again. The redirect tables are not kept: from the site they are read as they stream.
 
 ## The review table
 
@@ -395,7 +425,7 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
 | `flag` | the bot | `perhaps not readers` when the share is outside `--flag-mobile-below` and `--flag-mobile-above` |
 | `suggested_name` | the bot | the name a card would use: the Wikidata label, else the title, without a patronymic |
 | `card_name` | a person | the name a card uses instead; empty takes the suggestion |
-| `leave_out` | a person | why the article is left out of the list; empty keeps it |
+| `leave_out` | a person | why the article is left out of the list, or `yes` without a reason; `no` keeps it, flagged or not; empty keeps it on the command line, while the page (`popular ui`) leaves a flagged article out until somebody decides |
 
 - The bot counts `--top` + `--spare` articles and writes them in the count's order, left out or not,
   then every row of the table read in whose article this count does not have, with `place` empty, so
@@ -407,6 +437,9 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
   the table and run again. The UI's line adds that a count must come before the next decision,
   whose save would write both rows back. The numbers always come from the count: one changed in the table is rewritten by the
   next run.
+- An article that the page left out by its limits alone has the flag's text, `perhaps not readers`, in
+  `leave_out`. The command line reads it as any reason, so the same table gives the same list; the
+  page decides such an article anew by the limits it has then.
 - Columns are found by their header, so they may be reordered; the bot writes only its own columns
   back. `title` and `leave_out` must be there; blank lines and lines that start with `#` are skipped,
   and cells are trimmed. Two rows for one article are refused, naming the file.
@@ -470,22 +503,37 @@ has that program keep the sign-in ([below](#signing-in-and-publishing)), a line 
 `keep {token}`, answered with `kept` or `not-kept`, and `forget`; the program gives the kept token back
 with `sign-in {token}` at the next start, or says `nothing-kept`.
 
-The page has six steps:
+The page has six steps, a tab each. The tab of a step with nothing to show yet cannot be chosen.
+Progress opens when a count starts:
 
 1. **Run:** the wiki, by its language and project (the language's field finds one by its code or
    name, and takes a wiki's whole address too), the period, where the current year is counted up to
-   yesterday, and the other options of a count, with the review table's path. An empty path is
-   `review-{language}.{project}.tsv` in the folder the bot was started in. A path that names nothing
-   (or an empty file) starts a new table; the progress's first line says so, or how many decisions
-   the table held.
-2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
-   closing the tab does not stop it, and the page shows where it is when opened again.
-3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and
-   `card_name`. Each decision is saved into the review table as it is made, so the table on disk
-   stays the record and a spreadsheet can still edit it between sessions.
-4. **Cards:** the cards as they would be written, drawn again after each decision.
-5. **Write:** the list, the cards and the review table, each where the page says. Nothing is
-   written before this step but the review table.
+   yesterday, and how many articles. What you decided in the Review step for this wiki before is used
+   again: the bot keeps it in `review-{language}.{project}.tsv` in the folder it was started in, or in
+   the file given under "More settings". A path that names nothing (or an empty file) starts a new
+   table; the progress's first line says so, or how many decisions the table held.
+2. **Progress:** which of the count's five steps runs, how much of it is done, the time so far and,
+   once the step has gone on for a few seconds, about how long it still takes; below it, the count's
+   lines. One count runs at a time; closing the tab does not stop it, and the page shows where it is
+   when opened again. **Stop** ends it: the months and days fetched whole stay on the disk, so the
+   next count is quicker, and no list is made.
+3. **Review:** every counted article with its numbers and flag, a box **Leave out** with an optional
+   reason, and a card name. The box of a flagged article is ticked from the start, so the article is
+   left out unless somebody unticks it, which later counts remember. Each decision is saved into the review table as it is made, so the table on disk
+   stays the record and a spreadsheet can still edit it between sessions. The limits of the mobile
+   share that flag an article can be changed here, without another count; the boxes that nobody
+   touched follow them.
+4. **Cards:** the cards as they would be written, drawn again after each decision and each change of
+   their settings: the rows of a card and, for `cards.csv` alone, the bar width of a Figma template.
+   A click opens a card in full, and a link saves it as SVG. What was changed here or
+   in the Review step is used by the next count too, until the bot stops.
+5. **Write:** the list, the cards and, when asked for, a copy of the review table go into one folder,
+   typed or chosen with **Browse…**, which shows the folders of this computer. The files are named by
+   the wiki and the period (`list-uk.wikipedia-2025.txt`, `cards-uk.wikipedia-2025/`,
+   `review-uk.wikipedia-2025.tsv`), and those of an earlier write for the same period are replaced.
+   One that cannot be written does not hold up the others. **Download** saves a single file through
+   the browser instead, without a write. Decisions that could not be saved before are saved now, if they
+   can be. Nothing is written before this step but the review table.
 6. **Publish:** the list on a page of the wiki, the cards on Wikimedia Commons, for an account that is
    signed in or whose credentials the bot was started with.
 
@@ -561,8 +609,9 @@ java -jar bots/popular/cli/target/popular-native-check.jar bots/popular/cli/targ
   "$JAR" ~/.cache/mediawiki4s/pageviews/fonts
 ```
 
-CI's workflow `Native` does so on Linux (x64 and arm64), Windows (x64) and macOS (Intel; Apple silicon
-only for a release's tag and when the workflow is started by hand, since GitHub often has no free runner for it), and keeps each executable for 7 days; a downloaded one for Linux or macOS needs `chmod +x` first. They
+CI's workflow `Native` does so on Linux (x64 and arm64), Windows (x64) and, only for a
+release's tag and when the workflow is started by hand, macOS (Intel and Apple silicon), since GitHub
+often has no free runner for it, and keeps each executable for 7 days; a downloaded one for Linux or macOS needs `chmod +x` first. They
 are not signed and not released yet.
 
 ## Known gaps

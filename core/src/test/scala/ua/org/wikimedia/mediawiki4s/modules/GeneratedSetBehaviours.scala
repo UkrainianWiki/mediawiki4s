@@ -137,7 +137,8 @@ abstract class GeneratedSetBehaviours(
 
   it should "derive write and token of an action's request from the snapshot, never for a session action" in {
     val actions = generatedPaths.filter(p => registry.get(p).get.group == ModuleGroup.Action)
-    actions should not be empty
+    // A set may have no action (the Wikisource set), but none that the snapshot has is passed over.
+    actions shouldBe generatedPaths.filter(snapshot.info(_).group.contains("action"))
     actions.foreach { path =>
       val m = registry.get(path).get
       val i = snapshot.info(path)

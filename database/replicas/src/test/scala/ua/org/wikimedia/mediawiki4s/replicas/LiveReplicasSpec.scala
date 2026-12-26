@@ -47,8 +47,18 @@ class LiveReplicasSpec extends AnyFlatSpec with Matchers:
 
   "A local port" should "be known to be in use without a connection to it" in {
     val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress)
-    val port = server.getLocalPort
-    try LiveReplicas.listening(port) shouldBe true
+    try LiveReplicas.listening(server.getLocalPort) shouldBe true
     finally server.close()
-    LiveReplicas.listening(port) shouldBe false
   }
+
+  it should "be known to be free" in {
+    // Another program may take a port between its closing and the question, hence several.
+    Iterator.continually(freed()).take(10).exists(port => !LiveReplicas.listening(port)) shouldBe
+      true
+  }
+
+  /** A port that was open a moment ago. */
+  private def freed(): Int =
+    val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress)
+    try server.getLocalPort
+    finally server.close()

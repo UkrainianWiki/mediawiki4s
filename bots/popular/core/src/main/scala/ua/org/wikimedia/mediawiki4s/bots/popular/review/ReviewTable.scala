@@ -6,14 +6,14 @@ import ua.org.wikimedia.mediawiki4s.tables.{Columns as TableColumns, *}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A person's decisions on one article, read from a review table: `pageId` when the row has one,
-  * else the article is found by `title`; a name for the cards instead of the suggested one, and a
-  * reason to leave the article out of the list.
+  * else the article is found by `title`; a name for the cards instead of the suggested one, and
+  * whether the article stays in the list.
   */
 final case class Decision(
     pageId: Option[PageId],
     title: PageTitle,
     cardName: Option[String],
-    leaveOut: Option[String]
+    leaveOut: Verdict
 )
 
 /** A row of the review table as the bot writes it: the count's figures for an article of this count
@@ -30,7 +30,7 @@ final case class TableRow(
     flagged: Boolean,
     suggestedName: Option[String],
     cardName: Option[String],
-    leaveOut: Option[String]
+    leaveOut: Verdict
 )
 
 /** The review table: a TSV file with a header row, whose columns are found by their header. */
@@ -97,7 +97,7 @@ object ReviewTable:
       )
       cardName <- cell(CardNameField)
       leaveOut <- cell(LeaveOutField)
-    yield Decision(pageId, named, cardName, leaveOut)
+    yield Decision(pageId, named, cardName, Verdict.read(leaveOut))
 
   /** Whether no two rows are for one article: the same page id, or the same title without one. */
   private def unique(decisions: Vector[Decision], file: String): Either[String, Unit] =
@@ -128,6 +128,6 @@ object ReviewTable:
       Column.optionalText[TableRow](FlagColumn)(row => Option.when(row.flagged)(Flag)),
       Column.optionalText[TableRow](SuggestedName)(_.suggestedName),
       Column.optionalText[TableRow](CardName)(_.cardName),
-      Column.optionalText[TableRow](LeaveOut)(_.leaveOut)
+      Column.optionalText[TableRow](LeaveOut)(_.leaveOut.cell)
     )
     Tsv.text(TableColumns(columns*), rows)

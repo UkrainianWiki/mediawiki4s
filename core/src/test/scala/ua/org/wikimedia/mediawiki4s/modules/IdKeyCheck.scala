@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields
   * `Fields`. A field whose kind differs from its key's, a field that reads an id-like key (`id`, or
   * a name ending in `id` or `ids`) or a title-like key (`title`, or a name ending in `title`) as no
   * kind without a line or an entry of [[LeftOut]], and a line no field reads all fail. Core and the
-  * two packs each run it on their own binding objects, through [[BindingStyle]]; the `*` lines are
+  * packs each run it on their own binding objects, through [[BindingStyle]]; the `*` lines are
   * checked by core's run. Computed fields and the hand-written decoders are outside it (their keys
   * are no field's), and so are the nested keys a model's own reader reads inside one selection,
   * which [[Nested]] lists with that reader.

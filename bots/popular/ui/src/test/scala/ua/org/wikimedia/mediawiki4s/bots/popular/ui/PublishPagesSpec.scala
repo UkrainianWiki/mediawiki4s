@@ -96,7 +96,6 @@ class PublishPagesSpec extends AnyFlatSpec with Matchers:
       "selection" -> "top",
       "top" -> "1",
       "spare" -> "1",
-      "card-rows" -> "1",
       "review" -> folder.resolve(s"r${System.nanoTime.toString}.tsv").toString
     )
 

@@ -32,7 +32,8 @@ java -jar "$JAR" list --wiki uk.wikipedia --topic Музика --out muzyka.tsv
 java -jar "$JAR" explain --wiki uk.wikipedia --topic Фізика --article "Майкл Фарадей"
 ```
 
-Only `prepare` uses the network.
+Only `prepare` uses the network. It downloads the dumps' tables, unless it finds them
+[mounted on Toolforge](#on-toolforge).
 Wikimedia asks every program for a contact in its
 [User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
 the place it writes to when a program causes trouble. The tool names this project's page. To give your own,
@@ -66,10 +67,11 @@ in the file about a list, as escapes such as `\u202e`; a list itself keeps title
 Exit statuses:
 
 - 0: done;
-- 2: a wrong option, a mistake in the rulebook, a topic, article or run that is not there, a wiki
+- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a mistake in the rulebook, a topic, article or run that is not there, a wiki
   without a complete run, a graph or statements that must be prepared first, or a statements' file that
   is damaged, of an older form or another wiki's;
-- 1: a dump, the service's answer or the reading or writing of a file failed, a rule failed or took too
+- 1: a dump, the service's answer or the reading or writing of a file failed (the line names the file
+  or the folder), a rule failed or took too
   long, the output was closed before all was written, or java had too little memory;
 - 3: anything else, such as no connection to the dumps' site or to Wikidata's service.
 
@@ -89,6 +91,12 @@ the run 20261115 of uk.wikipedia cannot be used: it is not there; complete runs 
 
 The site removes its runs after some months. When it no longer has the run of `--run` but the graph of
 it is kept, that graph stays, and `prepare` goes on to the statements.
+
+Its first line says where it reads the dumps:
+
+```text
+looking for the run; source: the dumps' site; a table that is not kept yet is downloaded
+```
 
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, and the statements with every other property that a topic's file names. The service sometimes
@@ -294,11 +302,13 @@ selects and decides.
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 32 MB |
-| `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded | the sizes that the dumps' site gives |
+| the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
+| `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
 
 `$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself. Any of
 these files can be deleted at any time: `prepare` makes them again, but the statements will be those
-of that day. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
+of that day. Tables that an older version of the tool kept in `~/.cache/mediawiki4s/dumps` itself, all
+side by side, are not read any more and never deleted: remove them by hand. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
 delete.
 
 **The statements' day matters.** They are always Wikidata's of the day they were fetched, whatever
@@ -312,8 +322,8 @@ tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed
 ## Without the network
 
 With `--folder DIR` nothing at all is asked of the network. The folder holds the files of any number
-of wikis and runs, named as the dumps' site names them (`ukwiki-20261201-page.sql.gz`) or as
-`~/.cache/mediawiki4s/dumps` does.
+of wikis and runs where the dumps' site has them, as `~/.cache/mediawiki4s/dumps` does:
+`DIR/ukwiki/20261201/ukwiki-20261201-page.sql.gz`.
 
 ```bash
 java -Xmx4g -jar "$JAR" prepare --wiki uk.wikipedia --folder DIR
@@ -326,12 +336,34 @@ graph of 425,493 categories, 1,445,165 articles and 1,062,849 links kept in {fil
 statements left as they are, since --folder asks nothing of the network: none are kept, so run: java -jar bots/topics/cli/target/mediawiki4s-topics.jar prepare --wiki uk.wikipedia
 ```
 
-With the run's `ukwiki-20261201-dumpstatus.json` beside them the files are checked by their size and
+With the run's `dumpstatus.json` beside them the files are checked by their size and
 SHA-1. Without it every command that uses the kept graph says that they are not known to have been, and
-so does the file beside a list, until a `prepare` over the network makes that graph again from checked
-files. The newest run of a folder is the newest with all four tables; an older run, whose
+so does the file beside a list, until a `prepare` without `--folder` makes that graph again from the
+dumps' site, or from a [mounted](#on-toolforge) copy of it. The newest run of a folder is the newest with all four tables; an older run, whose
 `categorylinks` names a category by its title and needs no `linktarget`, is taken with `--run`. The other commands take `--folder` too, but then read the run's tables each time; after a
 `prepare` with it they need it no more.
+
+## On Toolforge
+
+[Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps in a folder,
+`/public/dumps/public`. When that is there, `prepare` reads the run from it and downloads no table:
+
+```text
+looking for the run; source: the dumps in /public/dumps/public
+```
+
+`MEDIAWIKI4S_DUMPS` names another folder laid out as the dumps' site is, on any computer. One that is not
+there is refused before anything is done, and a run or a file that the folder lacks is told, never
+downloaded instead. The folder is only read. `MEDIAWIKI4S_DUMPS=site` takes the site although
+`/public/dumps/public` is there, as when the folder is behind it. `--folder` goes before all of these. The statements still come from
+Wikidata's service.
+
+Nobody checks these files by their SHA-1, only by their size, so `prepare` and `status` say that they are
+not known to have been checked. `list` and `explain` do not, since nothing can be done about it there. The
+graph of a run is made once and kept, as anywhere. Of a run without a `dumpstatus.json`, which is taken only
+with `--run`, not even the sizes are compared: every command says so, and each `prepare` makes the graph
+again. So it does with a graph that `--folder` made of such files. When a `prepare` with the same kept files later reads
+the dumps' site instead, it makes that graph again from checked files.
 
 ## What is not there yet
 

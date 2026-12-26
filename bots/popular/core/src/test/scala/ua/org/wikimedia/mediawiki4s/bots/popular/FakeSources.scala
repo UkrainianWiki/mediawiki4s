@@ -25,7 +25,7 @@ final class FakeSources(lookup: Vector[Ranked] => Map[PageId, DisplayName]) exte
     called("count")
     def told(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
       files.zipWithIndex.foreach { (file, index) =>
-        tell(Event.Counted(file.name, index + 1, files.size))
+        tell(Event.Counted(file.span, index + 1, files.size))
         use(FakeSources.counts(file))
       }
     Run(options, told, FakeSources.views(FakeSources.Total), FakeSources.Directory).report()

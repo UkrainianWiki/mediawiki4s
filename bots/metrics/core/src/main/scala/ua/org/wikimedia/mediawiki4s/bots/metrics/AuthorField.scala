@@ -2,7 +2,14 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.util.Locale
 
-import scala.util.matching.Regex
+import ua.org.wikimedia.mediawiki4s.title.{
+  Namespace,
+  NamespaceInfo,
+  PageTitle,
+  SiteInfo,
+  TitleCodec
+}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, TemplateCall, WikiSyntax, Wikitext}
 
 /** The account that a file's description page names as its author. */
 object AuthorField:
@@ -16,73 +23,63 @@ object AuthorField:
     * pages. It is asked of one target after another, up to the first that is one.
     */
   def account(wikitext: String)(userOf: String => Option[String]): Option[String] =
-    val text = Comment.replaceAllIn(wikitext, "")
-    for
-      start <- Information.findFirstMatchIn(text)
-      author <- parameter(text.substring(start.end), Author)
-      name <- Mention.findAllMatchIn(author).flatMap(mentioned(_, userOf)).nextOption()
-    yield name
+    mentions(wikitext).flatMap(accountOf(_, userOf)).nextOption()
+
+  /** What may name an account: the target of a link, or a call of a template. */
+  private type Mention = String | TemplateCall
 
   private val Author = "author"
-  private val Comment = """(?s)<!--.*?(?:-->|\z)""".r
-  private val Information = """(?i)\{\{\s*(?:template\s*:\s*)?information\s*(?=\||\}\}|\z)""".r
+  private val Information = "Information"
 
-  /** The target of a link, or the name of a template and its first argument, if any. */
-  private val Mention =
-    """\[\[(?<link>[^\[\]|]+)|\{\{(?<template>[^\[\]{}|]+)(?:\|(?<argument>[^\[\]{}|]+))?""".r
-
-  /** What a template's text is cut by. */
-  private val Mark = """\{\{|\}\}|\[\[|\]\]|\|""".r
-  private val Pipe = "|"
-  private val End = "}}"
-  private val Nesting = Map("{{" -> 1, "[[" -> 1, "}}" -> -1, "]]" -> -1)
-
-  /** The last value of the parameter `name` in `text`, which follows a template's name. Any pipe
-    * outside a link or a template ends it, as it does on the page.
-    */
-  private def parameter(text: String, name: String): Option[String] =
-    arguments(text)
-      .findLast(nameOf(_).exists(_.equalsIgnoreCase(name)))
-      .map(part => part.drop(part.indexOf('=') + 1))
-
-  /** The arguments up to the template's end, or to the text's when the template is not closed. */
-  private def arguments(text: String): Vector[String] =
-    val marks = Mark.findAllMatchIn(text).toVector
-    // How deep in links and templates each mark stands.
-    val depths =
-      marks.scanLeft(0)((depth, mark) => (depth + Nesting.getOrElse(mark.matched, 0)).max(0))
-    val inside = marks.zip(depths).takeWhile((mark, depth) => depth > 0 || mark.matched != End)
-    val end = marks.lift(inside.size).fold(text.length)(_.start)
-    val pipes = inside.collect { case (mark, 0) if mark.matched == Pipe => mark.start }
-    pipes.zip(pipes.drop(1) :+ end).map((pipe, next) => text.substring(pipe + 1, next))
-
-  /** The name before an argument's `=`; `None` for an argument without one. */
-  private def nameOf(argument: String): Option[String] =
-    argument.indexOf('=') match
-      case -1 => None
-      case at => Some(argument.take(at).trim).filterNot(_.exists(NotInNames))
-
-  private val NotInNames = "[]{}".toSet
-
-  private def mentioned(
-      mention: Regex.Match,
-      userOf: String => Option[String]
-  ): Option[String] =
-    Option(mention.group("link")).orElse(Option(mention.group("template"))).flatMap { target =>
-      if UserTemplates(TemplatePrefix.replaceFirstIn(folded(target), "")) then
-        Option(mention.group("argument"))
-          .map(FirstArgument.replaceFirstIn(_, ""))
-          .flatMap(AccountName.normal)
-      else userOf(Blanks.replaceAllIn(target, " ").trim)
+  /** The parameter by its name in any case, as Commons reads it. */
+  private def author(wikitext: String): Option[String] =
+    parse(wikitext).templates(Information).headOption.flatMap { call =>
+      call.values.toVector.collect {
+        case (name, value) if name.toLowerCase(Locale.ROOT) == Author => value
+      }.lastOption
     }
 
-  /** A template's name may stand on lines of its own. */
-  private val Blanks = """\s+""".r
-  private val TemplatePrefix = """^template\s*:\s*""".r
-  private val FirstArgument = """^\s*1\s*=""".r
+  /** Those of the author's text, in its order. */
+  private def mentions(wikitext: String): Iterator[Mention] =
+    author(wikitext).iterator.flatMap { text =>
+      val page = parse(text)
+      val targets = page.links.map(link => link.span.start -> targetOf(page, link))
+      val calls = page.templates.map(call => call.node.span.start -> call)
+      (targets ++ calls).sortBy((start, _) => start).map((_, mention) => mention)
+    }
 
-  private def folded(name: String): String =
-    name.replace('_', ' ').trim.toLowerCase(Locale.ROOT)
+  /** The target without what the wiki removes from it. */
+  private def targetOf(page: Document, link: Node.Link): String =
+    link.target.nodes.map {
+      case _: (Node.Comment | Node.Ignored) => ""
+      case node                             => page.text(node.span)
+    }.mkString
+
+  private def accountOf(mention: Mention, userOf: String => Option[String]): Option[String] =
+    mention match
+      case call: TemplateCall if call.title.exists(UserTemplates) =>
+        call.value("1").map(_.takeWhile(!Markup(_))).flatMap(AccountName.normal)
+      case call: TemplateCall => userOf(call.name)
+      case target: String     => userOf(target.trim)
+
+  /** What no account's name has: where it begins, a user template's argument stops being a name. A
+    * link or a template in it is a mention of its own.
+    */
+  private val Markup = "[]{}|<>".toSet
 
   /** The templates of Commons whose first argument is an account's name. */
-  private val UserTemplates = Set("u", "ul", "user", "user2", "user at project")
+  private val UserTemplates =
+    Set("U", "Ul", "User", "User2", "User at project").map(name => PageTitle(s"Template:$name"))
+
+  private def parse(wikitext: String): Document = Wikitext.parse(wikitext, Commons)
+
+  /** The syntax of Commons, whose namespaces have their English names and which reads `Image:` as
+    * `File:`. What the wikis call their user pages is not in it: `userOf` knows that.
+    */
+  private val Commons: WikiSyntax =
+    val namespaces = Namespace.CanonicalNames.toVector.map((id, name) =>
+      NamespaceInfo(id, name, Some(name), NamespaceInfo.Case.FirstLetter)
+    )
+    WikiSyntax.wikimedia(
+      TitleCodec(namespaces, Vector(SiteInfo.NamespaceAlias(Namespace.File, "Image")))
+    )

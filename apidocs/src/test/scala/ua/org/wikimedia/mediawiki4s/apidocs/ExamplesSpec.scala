@@ -9,11 +9,13 @@ import ua.org.wikimedia.mediawiki4s.api.Pipeline
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.CoreExamples
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikibaseExamples
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikimediaExamples
+import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikisourceExamples
 import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.generated.MergeHistoryParams
 import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
 import ua.org.wikimedia.mediawiki4s.wikibase.generated.WikibaseRegistry
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
+import ua.org.wikimedia.mediawiki4s.wikisource.generated.WikisourceRegistry
 
 /** MediaWiki's own examples (`ModuleDoc.examples`), written as code by `sbt generateModules`
   * (`apidocsGen`'s `WriteExamples`, through `Snippet`) into `generated/{Set}Examples.scala`: each
@@ -22,8 +24,10 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
 class ExamplesSpec extends AnyFlatSpec with Matchers:
 
   private val docs = ApiDocs()
-  private val all = CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all
-  private val registries = Vector(ModuleRegistry, WikibaseRegistry, WikimediaRegistry)
+  private val all =
+    CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all ++ WikisourceExamples.all
+  private val registries =
+    Vector(ModuleRegistry, WikibaseRegistry, WikimediaRegistry, WikisourceRegistry)
 
   /** Examples the typed setters cannot reproduce exactly, with the reason. Kept by hand. */
   private val Unreproducible: Map[(String, Int), String] = Map()

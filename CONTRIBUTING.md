@@ -24,7 +24,8 @@ Five jobs run on every pull request and on every push to `main`:
 - `build` runs the commands a contributor runs locally, one step each, so the failing stage is
   visible: `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build files), `sbt Test/compile`,
   `sbt test`; also the checks, tests and build of [the metrics bot's page](bots/metrics/web/README.md)
-  (`npm ci --ignore-scripts`, `npm run check`, `npm test`), and the bots' jars, which it starts. It
+  (`npm ci --ignore-scripts`, `npm run check`, `npm test`), the checks and tests of the monument
+  lists editor (`apps/monument-lists`, the same commands), and the bots' jars, which it starts. It
   uses no secrets, so it also runs for a pull request from a fork. A newer push to a pull request
   replaces its run; every push to `main` is verified.
 - `generated` regenerates the request classes with `sbt generateModules` and fails on any modified,
@@ -36,7 +37,7 @@ Five jobs run on every pull request and on every push to `main`:
 
 The workflow `Native` builds the popular bot's native executable for five targets and checks each
 against the bot's jar, on a pull request that touches the bot, what it is built of or the build, and on
-every push to `main` (macOS on Apple silicon only for a release's tag and when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). Its
+every push to `main` (macOS only for a release's tag and when a maintainer starts it: start it on the branch of a change that may matter there); see [the bot's README](bots/popular/README.md#the-native-executable). Its
 `app` jobs, which run only for a release's tag and when a maintainer starts the workflow, then make the
 installers of [the desktop app](apps/popular-desktop/README.md) with those executables, install one on
 each system and check that it runs; start it on the branch of a pull request that changes the app. It uses no secret and asks no wiki.
@@ -107,8 +108,8 @@ follows these rules:
   `ApiRequest`, a hand-built `ApiRequest`, `ApiCall`, `PagedCall` or `ListModule`, `param(…)` on a
   request, reading `response.body`) is there for the library's users, to reach what is not typed
   yet. A bot of this repository that needs a module, a parameter or a field the bindings lack
-  extends the binding in `core` or the pack (`ext-wikimedia`, `ext-wikibase`), with its fixtures,
-  spec and oracle line, and uses it, so every caller gets it. Exceptions are tools whose job is
+  extends the binding in `core` or the pack (`ext-wikimedia`, `ext-wikibase`, `ext-wikisource`),
+  with its fixtures, spec and oracle line, and uses it, so every caller gets it. Exceptions are tools whose job is
   the raw API itself, such as an API explorer that shows everything a wiki exposes, or the
   snapshot crawler. A raw call a bot cannot avoid yet carries
   `// scalafix:ok DisableSyntax.rawRequest` and a comment naming the binding it waits for, and
@@ -179,7 +180,7 @@ file there without its header, on a symbolic link and on file names that differ 
 same snapshot, name files and generator give byte-identical files.
 
 `apidocsGen` then reads the fresh `docs.json` of the built-in sets, those of `ApiDocs.Sets`
-(`core`, `wikibase` and `wikimedia`; not every set with a `docsOutput`), and writes each one's
+(`core`, `wikibase`, `wikimedia` and `wikisource`; not every set with a `docsOutput`), and writes each one's
 examples (those of its help, without the ones `droppedExamples` lists or `excludedExamples` names)
 as code: `{Set}Examples.scala` under `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
 one entry per example, its query and a function that builds it through `Snippet`. It rewrites a file
@@ -329,7 +330,7 @@ described under [The dump tables](#the-dump-tables); the other three are:
   object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
   holds. The generator does not read it; codegen's `IdKeys` refuses a malformed line, an unknown
   kind, a module pattern and two lines that would give one key path its kind by their order, and
-  core's test `IdKeyCheck` (run by core and both packs on their own bindings) fails for a selection
+  core's test `IdKeyCheck` (run by core and the packs on their own bindings) fails for a selection
   field whose kind (`Fields.Spec.kind`, recorded from `query.ValueKind` where the field is built) is
   not its key's, for an id-like key (`id`, or a name ending in `id` or `ids`) read as a plain value
   that is neither in the file nor in its `LeftOut` table, and for a line no field reads. A nested
@@ -414,7 +415,8 @@ pull request as its first `docs.json`:
    in the order `ApiDocs()` searches the sets: `WriteExamples` then writes its
    `{Set}Examples.scala` beside the others;
 2. put its pack on `apidocs`' test classpath in `build.sbt` (`.dependsOn(core, extWikibase % Test,
-   extWikimedia % Test, …)`), so its examples, which build the pack's classes, compile;
+   extWikimedia % Test, extWikisource % Test, …)`), so its examples, which build the pack's classes,
+   compile;
 3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
    examples in `ExplainSpec`;
 4. run `sbt generateModules` and commit the new examples file with the rest.
@@ -532,9 +534,10 @@ module's generated metadata lists, or the binding refuses it.
 
 ## Extension packs
 
-`snapshots/` holds three sets: `core` (the stock container), `wikibase` (recorded from
-`www.wikidata.org`) and `wikimedia` (recorded from `commons.wikimedia.org`); the packs
-`ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. What a set's
+`snapshots/` holds four sets: `core` (the stock container), `wikibase` (recorded from
+`www.wikidata.org`), `wikimedia` (recorded from `commons.wikimedia.org`) and `wikisource`
+(recorded from `en.wikisource.org`); the packs `ext-wikibase`, `ext-wikimedia` and
+`ext-wikisource` generate their request sides from the last three. What a set's
 `set.json` holds (`moduleSources`, `enumsAsString`, `excludedExamples`, `excludedValues`,
 `docsOutput`) is under
 [A second snapshot set](#a-second-snapshot-set).

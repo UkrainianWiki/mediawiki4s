@@ -467,10 +467,7 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     read(run) shouldBe SmallRead
     read(run) shouldBe SmallRead
     site.requests shouldBe Vector(Address.toString)
-    val hash = sha1(file)
-    Files.readAllBytes(
-      folder.resolve(Name.replace(".sql.gz", s".$hash.sql.gz"))
-    ) shouldBe file
+    Files.readAllBytes(folder.resolve("xxwiki").resolve("20261201").resolve(Name)) shouldBe file
   }
 
   it should "refuse a table it does not have before any request" in {

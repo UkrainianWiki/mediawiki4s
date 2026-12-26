@@ -106,7 +106,7 @@ One row per **source**; an activity with several sources has several rows with t
 | `start`, `end` | first and last day, both included, in `--zone` (default UTC) |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … (`Site.wikimediaWiki`) |
 | `source`, `value` | what to read, below |
-| `counts` | `created`, `improved` or `auto` for pages; empty for `hashtag` and `proofread`; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
+| `counts` | `created`, `improved` or `auto` for pages; empty or `sources` ([design](2026-12-26-added-sources-design.md)) for `hashtag`; empty for `proofread`; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
 | `cohort` | `yes` to follow this activity's editors for retention |
 | `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again. When no activity that it is within is among the year's counts, it is added, and told |
 
@@ -139,13 +139,24 @@ pages; the affiliate's staff check them and supply the typed numbers.
 |---|---|
 | `programmes.tsv` | `programme`, `name`, `direction`, `overlap`: the affiliate's coefficient for the sum of the programme's editors (default 1; less for a programme of many small campaigns) |
 | `directions.tsv` | `direction`, `name`, `people`, `organisers`, `partnerships`: its coefficients (default 1); `partnerships_to`: what partnerships are rounded to (default 10) |
-| `targets.tsv` | `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
+| `targets.tsv` | `year` (a report uses those of its own year, another's only with `--targets-of`), `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
 
 Each file's header has every column listed for it, so that a misspelt one is not read as empty; a
 cell may be empty where there is a default, and columns of one's own are not read.
 
-A target of a programme is compared with the programme's row, before the direction's coefficients.
-The basis matters only for people.
+A target of a programme is compared with everybody who took part in that programme, before the direction's
+coefficients (the owner, 26 December 2026): its row and, beside it, what its row leaves out because it is a
+part of an activity of *another* programme, multiplied by the same `overlap`. A part of an activity of the
+same programme stays out, as in the row. The same holds for pages, files and typed numbers. The basis matters
+only for people.
+
+For example, a national contest has 138 participants, and is `within` an international contest of another
+programme that has 124 of them. Its programme's target is 150. The year and the directions have the
+international contest once, so the row of the national programme lacks the 138; its target is compared with all
+138, which is 92%, and the note says that 124 of them count in the year's totals under the other programme.
+The 14 left are those whom the other contest lacks: they are in the exact count of the year alone, and told.
+No total of the year or of a direction changes by this, so the figures beside the programmes' targets may add
+up to more than the year, and the report says so.
 
 ### `rules.tsv`, who counts
 
@@ -157,6 +168,7 @@ id; the narrowest wins), `value`, and `compare`, other values to count beside it
 | `photo-person` | `uploader`: the account that uploaded the file's first version; `author`: the account that the file page's author field links to, and the uploader where it links to none | `uploader` |
 | `new` | `wiki:{days}`: registered on the activity's wiki on or after its first day less so many days; `global:{days}`: the same for the unified account's registration; `no-edits-before:{days}`: no edit on any wiki before that day | `wiki:0` |
 | `improved` | `added:{bytes}`: the sum of the positive size changes of the person's edits is at least so much; `net:{bytes}`: the sum of all their size changes is; `edits:{n}`: at least so many edits. Reverted edits never count, nor do edits that only bring an earlier text back (the wiki tags them as an undo, a rollback or a manual revert) | `added:1000`, measured in step 1 |
+| `tagged` | `tag`: whoever made an edit with the hashtag; `source`: whoever added a source with one, where the register asks for sources ([design](2026-12-26-added-sources-design.md)) | `tag`, compared with `source` |
 | `year` | `end`, `start`: an activity across the new year counts whole in the year of its last or first day; `days`: in each year by its days there. A part goes with its whole ([design](2026-12-24-edit-history-files-design.md#the-year-of-an-activity-across-the-new-year)) | `end` |
 | `small-group` | the least number of people a retention group must have for its windows to be shown; `1` shows all | `10` |
 
@@ -200,6 +212,7 @@ new           marathon-2025   wiki:2
 | `pages_validated:wikisource` | counted for a `proofread` row only; shown for its activity, never added up | no |
 | `files` | counted | yes |
 | `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
+| `edits_with_sources`, `sources_added` | counted for a `hashtag` row with `counts` `sources` only; shown for its activity, never added up | no |
 | `objects`, `objects_first` | the totals on wlx's page, once for a page and a year; a part's are not added to its whole's | yes, but not beside a `wlx` row of the activity |
 | `organisers`, `partnerships` | – | only typed |
 
@@ -294,7 +307,8 @@ content, but not for a metric that the other types: that number has them already
 has too stays in through that one. Nor are the objects of its contests joined where the other has its own number
 of them, since a page's number does not tell which are the same: that is told. A typed number of the other that cannot hold what was counted for its
 part is told, and so is a number typed for the part of which the other has none, or fewer, since no
-total has it. The sum and the method take the other's own people alone, so people counted for the part
+total of the year has it. The notes say whether the figure that a target of the part's own programme is
+compared with has it, and tell of a number that this figure alone lacks. The sum and the method take the other's own people alone, so people counted for the part
 whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told
 with their number, and the figures are marked.
 
@@ -327,7 +341,7 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 | file | holds | names |
 |---|---|---|
-| `report.wiki` | totals against targets, programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
+| `report.wiki` | totals against targets (a programme's by all who took part in it), programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
 | `totals.tsv`, `activity-figures.tsv`, `retention.tsv` | the same as data (`activity-figures.tsv` is not called `activities.tsv`, so that it and the register may be in one folder) | none |
 | `notes.txt` | what was left out or needs a look and why, as counts, by the chosen rules only | none |
 | `local/people.tsv` | account, activities, new or not: to check a number | **yes, keep local** |

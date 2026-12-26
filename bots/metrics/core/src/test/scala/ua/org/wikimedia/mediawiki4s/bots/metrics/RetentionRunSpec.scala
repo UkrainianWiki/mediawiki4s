@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.HttpError
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Whole runs for 2025 with cohorts, on 1 June 2025: photo contests, whose uploaders are their
@@ -134,13 +134,14 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
         )
       ),
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
     def run(of: Options = options): Outcome =
-      val store = HistoryStore(dir.resolve("history"))
+      val files = HistorySite(Map.empty).files(dir.resolve("history"))
       val told: RunEvent => Unit = all.add(_): Unit
-      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+      val history = HistorySource(files, told)
       Engine(reads, history, told, () => Now).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
@@ -198,12 +199,23 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     for name <- Names do said should not include name
   }
 
+  it should "tell how many windows were looked at of those that were over" in {
+    def measured(fixture: Fixture) =
+      fixture.events.collect { case RunEvent.Measured(RunStage.Later, done, of) => done -> of }
+    val fixture = Fixture(Autumn, Spring)
+    fixture.run() shouldBe Outcome.Done
+    measured(fixture) shouldBe Vector(0 -> 3, 1 -> 3, 2 -> 3, 3 -> 3)
+    val faulty = Fixture(photos("faulty", "2024-11-01", "2024-11-30"), Spring)
+    faulty.run() shouldBe Outcome.Incomplete
+    withClue("one that cannot be followed is done with: ")(measured(faulty).last shouldBe 3 -> 3)
+  }
+
   it should "tell of a cohort by events of its own, apart from the year's activities" in {
     val fixture = Fixture(Autumn, Spring)
     fixture.run() shouldBe Outcome.Done
-    fixture.events.collect { case RunEvent.Begun(activities) => activities } shouldBe
-      Vector(Vector("spring" -> "spring name"))
-    fixture.events.collect { case RunEvent.Counted(id) => id } shouldBe Vector("spring")
+    fixture.events.collect { case RunEvent.Begun(activities, _) => activities.map(_.id) } shouldBe
+      Vector(Vector("spring"))
+    fixture.events.collect { case RunEvent.Counted(id, _, _) => id } shouldBe Vector("spring")
     fixture.events.collect { case RunEvent.CohortCounted(id) => id } shouldBe Vector("autumn")
     val lost = Fixture(Autumn.replace("autumn", "lost").replace(Commons, Broken), Spring)
     lost.run() shouldBe Outcome.Incomplete

@@ -22,7 +22,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class MainSpec extends AnyFlatSpec with Matchers:
@@ -97,6 +97,12 @@ class MainSpec extends AnyFlatSpec with Matchers:
   /** A network that no spec may use. */
   private val noNetwork: UserAgent => Network = _ => fail("the network was used")
 
+  /** The source by `env`, but never a folder that this machine has mounted. */
+  private def source(env: Map[String, String]): DumpSource =
+    env.get(Dumps).fold(DumpSource.site(env))(_ => DumpSource.fromEnv(env))
+
+  private val Dumps = "MEDIAWIKI4S_DUMPS"
+
   private final class Fixture(val folder: Path, env: Map[String, String]):
     val stdout: StringBuilder = StringBuilder()
     val told: ArrayBuffer[String] = ArrayBuffer.empty
@@ -114,10 +120,13 @@ class MainSpec extends AnyFlatSpec with Matchers:
 
     /** Keeps the graph and the statements of the day `date`. */
     def keep(date: LocalDate): Unit =
-      kept.keep(graph, true): Unit
+      kept.keep(graph, Checking.Checked): Unit
       Statements.write(statements(date), kept.statementsFile(Wiki, date))
 
     def run(network: UserAgent => Network, args: String*): ExitStatus =
+      runOver((userAgent, _) => network(userAgent), args*)
+
+    def runOver(network: (UserAgent, DumpSource) => Network, args: String*): ExitStatus =
       stdout.clear()
       told.clear()
       Main.run(
@@ -127,6 +136,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
           "topics",
           rules,
           () => Today,
+          source,
           network,
           text => if closed then throw OutputLost() else stdout ++= text,
           line => told += line
@@ -168,8 +178,12 @@ class MainSpec extends AnyFlatSpec with Matchers:
         else s"?i\t?v\n${entity}1>\t${entity}2>\n"
       ResponseStub.adjust(text.getBytes(UTF_8))
     }
-    def network(userAgent: UserAgent): Network = new Network:
-      val runs = Runs.site(site.dumps)
+    def network(userAgent: UserAgent): Network = over(userAgent, Runs.site(site.dumps))
+    def mounted(userAgent: UserAgent, source: DumpSource): Network =
+      val refused = BackendStub.synchronous.whenAnyRequest.thenRespondF(_ => fail("it was asked"))
+      over(userAgent, Runs.of(Http(refused, userAgent, _ => ()), source))
+    private def over(userAgent: UserAgent, of: Runs): Network = new Network:
+      val runs = of
       val statements =
         StatementSource(Http(service, userAgent, _ => ()), uri"https://example.org/sparql", _ => ())
       def close() = closed += ()
@@ -219,7 +233,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "make a graph again that was not checked, when it uses the network" in fixture { fx =>
-    fx.kept.keep(graph, false)
+    fx.kept.keep(graph, Checking.Unchecked)
     val online = Online("20261201")
     fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
     fx.told should contain("reading the run 20261201")
@@ -227,8 +241,78 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told shouldBe empty
   }
 
+  it should "tell which dumps it reads" in fresh { fx =>
+    fx.run(Online("20261201").network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    fx.told.head shouldBe "looking for the run; source: the dumps' site; a table that is not " +
+      "kept yet is downloaded"
+  }
+
+  private def onMount(test: (Fixture, Path) => Unit): Unit = temporary { folder =>
+    val dumps = Files.createDirectory(folder.resolve("dumps"))
+    val fx = Fixture(folder, Contact + (Dumps -> dumps.toString))
+    fx.write(book)
+    test(fx, dumps)
+  }
+
+  it should "read the mounted dumps once, telling with status alone that nobody checked them" in onMount {
+    (fx, dumps) =>
+      MadeRun.write(dumps, "20261201", MadeRun.whole)
+      MadeRun.describe(dumps, "20261201")
+      def prepare() = fx.runOver(Online().mounted, "prepare", "--wiki", Wiki)
+      prepare() shouldBe ExitStatus.Ok
+      fx.told.take(3).toVector shouldBe Vector(
+        s"looking for the run; source: the dumps in $dumps",
+        "reading the run 20261201",
+        Unchecked
+      )
+      prepare() shouldBe ExitStatus.Ok
+      fx.told(1) should startWith("graph of the run 20261201 kept already: ")
+      fx.told(2) shouldBe Unchecked
+      fx.offline("status") shouldBe ExitStatus.Ok
+      fx.told should contain(Unchecked)
+      val out = fx.path("f.tsv")
+      fx.offline("list", "--topic", "Наука", "--out", out) shouldBe ExitStatus.Ok
+      fx.told should not contain Unchecked
+      Files.readString(Path.of(s"$out.about.txt")) should not include Unchecked
+      fx.offline("explain", "--topic", "Наука", "--article", "Атом") shouldBe ExitStatus.Ok
+      fx.told should not contain Unchecked
+  }
+
+  it should "refuse a variable that names no folder before anything else" in temporary { folder =>
+    val gone = folder.resolve("gone")
+    // Neither a rulebook nor a contact is there.
+    val fx = Fixture(
+      folder,
+      Map(Dumps -> gone.toString, "MEDIAWIKI4S_USER_AGENT" -> "Example/1.0")
+    )
+    fx.offline("prepare") shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"MEDIAWIKI4S_DUMPS names no folder: $gone")
+    Files.exists(folder.resolve("cache")) shouldBe false
+    // It is not looked at when --folder says what to read.
+    fx.write(book)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.offline("prepare", "--folder", folder.toString) shouldBe ExitStatus.Ok
+  }
+
+  it should "name a mounted folder that has gone, or may not be read" in onMount { (fx, dumps) =>
+    def permit(permissions: String): Unit =
+      Files.setPosixFilePermissions(dumps, PosixFilePermissions.fromString(permissions)): Unit
+    permit("---------")
+    try
+      assume(!Files.isReadable(dumps), "this account reads anything")
+      fx.runOver(Online().mounted, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Failed
+      fx.told.last shouldBe
+        s"a file could not be read or written: $dumps/xxwiki (AccessDeniedException)"
+    finally permit("rwx------")
+    val going: (UserAgent, DumpSource) => Network = (userAgent, source) =>
+      Files.delete(dumps)
+      Online().mounted(userAgent, source)
+    fx.runOver(going, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Failed
+    fx.told.last should include(dumps.toString)
+  }
+
   it should "go on with the kept graph of a run that the site no longer has" in fresh { fx =>
-    fx.kept.keep(graph, false)
+    fx.kept.keep(graph, Checking.Unchecked)
     val online = Online("20270101")
     fx.run(online.network, "prepare", "--wiki", Wiki, "--run", "20261201") shouldBe ExitStatus.Ok
     fx.told should contain(Unchecked)
@@ -279,15 +363,17 @@ class MainSpec extends AnyFlatSpec with Matchers:
     online.asked shouldBe empty
     fx.offline("prepare", "--folder", fx.path("none")) shouldBe ExitStatus.Usage
     fx.told.toVector shouldBe Vector(s"no such folder: ${fx.path("none")}")
+    fx.offline("status", "--folder", fx.path("none")) shouldBe ExitStatus.Usage
+    fx.told.last shouldBe s"no such folder: ${fx.path("none")}"
   }
 
   it should "say which files a folder lacks, as status does" in fixture { fx =>
     val folder = Files.createDirectory(fx.folder.resolve("dumps"))
     val files = Vector("page", "categorylinks", "page_props", "linktarget")
-      .map(table => s"xxwiki-{yyyymmdd}-$table.sql.gz")
+      .map(table => s"xxwiki/{yyyymmdd}/xxwiki-{yyyymmdd}-$table.sql.gz")
       .mkString(", ")
     val needs =
-      s"$files (the last one not for an older run, which --run names); to download them, run: " +
+      s"$files (the last one not for an older run, which --run names); without such a folder, run: " +
         s"topics prepare --wiki $Wiki"
     val none = s"no run of $Wiki in $folder has the files a graph is made of: $needs"
     Vector("prepare", "status").foreach { command =>
@@ -405,7 +491,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   private val Unchecked = "the run 20261201: its files are not known to have been checked"
 
   it should "tell of a kept graph that its run was not checked" in fixture { fx =>
-    fx.kept.keep(graph, false)
+    fx.kept.keep(graph, Checking.Unchecked)
     commands(fx).tail.foreach { args =>
       fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
       fx.told should contain(Unchecked)
@@ -422,7 +508,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
       builder.article(PageId(101), "Lens\u202e\u0007")
       builder.member(PageId(101), "Optics\u001b[2J\nforged")
       builder.item(PageId(101), ItemId(7))
-      fx.kept.keep(builder.result(), true)
+      fx.kept.keep(builder.result(), Checking.Checked)
       fx.write(
         Map(
           "topics/physics.tsv" ->
@@ -602,11 +688,24 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.offline("list", list*) shouldBe ExitStatus.Ok
       fx.offline("list", (list ++ Vector("--folder", dumps.toString))*) shouldBe ExitStatus.Failed
       fx.told.toVector shouldBe
-        Vector(s"a file could not be read or written: $dumps (AccessDeniedException)")
+        Vector(s"a file could not be read or written: $dumps/xxwiki (AccessDeniedException)")
       // A wrong rulebook's folder is told as such, not walked.
       fx.offline("list", (list ++ Vector("--rules", fx.folder.toString))*) shouldBe
         ExitStatus.Usage
       fx.told.head should startWith("wiki.tsv")
+    finally permit("rwx------")
+  }
+
+  it should "not look into a folder beside the runs of a wiki" in fixture { fx =>
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    val other = Files.createDirectory(fx.folder.resolve("xxwiki").resolve("other"))
+    def permit(permissions: String): Unit =
+      Files.setPosixFilePermissions(other, PosixFilePermissions.fromString(permissions)): Unit
+    permit("---------")
+    try
+      assume(!Files.isReadable(other), "this account reads anything")
+      val list = Vector("--topic", "Фізика", "--out", fx.path("f"))
+      fx.offline("list", (list ++ Vector("--folder", fx.folder.toString))*) shouldBe ExitStatus.Ok
     finally permit("rwx------")
   }
 
@@ -635,7 +734,9 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val link = Files.createSymbolicLink(fx.folder.resolve("link"), statements)
     val rules = Files.createSymbolicLink(fx.folder.resolve("book"), fx.rules.resolve(Wiki))
     MadeRun.write(fx.folder, "20261201", MadeRun.whole)
-    val table = fx.folder.resolve("xxwiki-20261201-page.sql.gz")
+    val run = fx.folder.resolve("xxwiki").resolve("20261201")
+    val table = run.resolve("xxwiki-20261201-page.sql.gz")
+    val status = Files.writeString(run.resolve("dumpstatus.json"), """{"jobs": {}}""")
     val inputs = Vector(
       statements,
       link,
@@ -643,7 +744,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
       rules.resolve("marks.tsv"),
       // A new file there would be a part of the rulebook.
       rules.resolve("topics").resolve("new.tsv"),
-      table
+      table,
+      status
     )
     val asked = Vector("--topic", "Physics", "--statements", statements.toString) ++
       Vector("--folder", fx.folder.toString)

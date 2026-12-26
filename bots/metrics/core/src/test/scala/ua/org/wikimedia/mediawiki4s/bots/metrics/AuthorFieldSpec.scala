@@ -70,7 +70,56 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
     of("|author=[[User:ExampleUser|Example]] | [[User:OtherUser]]") shouldBe Example
     in("{{Information|author={{U|ExampleUser}}}}") shouldBe Example
     in("{{Information|author=Example}} {{U|ExampleUser}}") shouldBe None
-    in("{{information|author=[[User:ExampleUser") shouldBe Example
+  }
+
+  it should "not be led astray by a bracket that closes nothing" in {
+    in("{{Information|description=An example]]|author=[[User:ExampleUser]]}}") shouldBe Example
+    in("{{Information|description=[[An example]]]]|author=[[User:ExampleUser]]}}") shouldBe Example
+  }
+
+  it should "read past the comments in names and arguments" in {
+    of("|<!-- who -->author=[[User:ExampleUser]]") shouldBe Example
+    of("|author<!-- who -->=[[User:ExampleUser]]") shouldBe Example
+    of("|author={{U|<!-- who -->ExampleUser}}") shouldBe Example
+    of("|author={{User:ExampleUser<!-- who -->/Credit}}") shouldBe Example
+    of("|author=Someone<ref>[[User:<!-- who -->ExampleUser]]</ref>") shouldBe Example
+  }
+
+  it should "take no markup in a user template's argument for a name" in {
+    of("|author={{U|[[User:ExampleUser]]}}") shouldBe Example
+    of("|author={{user at project|[[User:ExampleUser|E]]|wikipedia|de}}") shouldBe Example
+    of("|author={{U|ExampleUser {{flag|x}}}}") shouldBe Example
+    of("|author={{U|<br>}}") shouldBe None
+  }
+
+  it should "give the argument that the wiki would show" in {
+    of("|author={{U|lang=de|ExampleUser}}") shouldBe Example
+    of("|author={{U|OtherUser|1=ExampleUser}}") shouldBe Example
+    of("|author=<nowiki>[[User:OtherUser]]</nowiki> [[User:ExampleUser]]") shouldBe Example
+    of("|author=Someone<ref>[[User:ExampleUser]]</ref>") shouldBe Example
+  }
+
+  it should "read a page however deep its templates are" in {
+    val depth = 20000
+    of("|author=[[User:ExampleUser]]" + "{{a|" * depth + "}}" * depth) shouldBe Example
+  }
+
+  it should "give none for a template that is never closed, which the wiki shows as text" in {
+    in("{{information|author=[[User:ExampleUser]]") shouldBe None
+    in("{{information|author=[[User:ExampleUser") shouldBe None
+    // The first [[ is open, so the }} ends nothing.
+    in("{{Information|description=[[An example|author=[[User:ExampleUser]]}}") shouldBe None
+  }
+
+  it should "give none for an author that the wiki shows as it is written" in {
+    of("|author=<nowiki>[[User:ExampleUser]] {{U|ExampleUser}}</nowiki>") shouldBe None
+    of("|author=[[User:ExampleUser") shouldBe None
+    of("|author=[[User:ExampleUser\t]]") shouldBe None
+  }
+
+  it should "read on after a tag that is never closed, which the wiki shows as text" in {
+    in("{{Information|description=An <ref>example|author=[[User:ExampleUser]]}}") shouldBe Example
+    of("|author=An <nowiki>example [[User:ExampleUser]]") shouldBe Example
   }
 
   it should "find the template inside another one, and not another of a longer name" in {
@@ -89,9 +138,9 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
     asked.result() shouldBe Vector("Example article", "User:ExampleUser")
   }
 
-  it should "ask of a target on one line, however the page breaks it" in {
+  it should "ask of a target without the blanks around it" in {
     val asked = Vector.newBuilder[String]
-    val text = page("|author={{\nUser:Example_User/Credit\n|year=2025}} [[User:OtherUser\t]]")
+    val text = page("|author={{\nUser:Example_User/Credit\n|year=2025}} [[ User:OtherUser ]]")
     AuthorField.account(text) { target =>
       asked += target
       None

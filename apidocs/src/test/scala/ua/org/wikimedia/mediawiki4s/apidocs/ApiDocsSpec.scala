@@ -90,11 +90,11 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     m.parameters.filter(_.role != ParamRole.Argument).flatMap(_.argumentPosition) shouldBe empty
   }
 
-  it should "read every module of the three sets, with a known kind for every parameter" in {
+  it should "read every module of the four sets, with a known kind for every parameter" in {
     val modules = docs.modules
     modules.map(_.set).distinct shouldBe ApiDocs.Sets
     modules.groupBy(_.set).view.mapValues(_.size).toMap shouldBe
-      Map("core" -> 115, "wikibase" -> 35, "wikimedia" -> 28)
+      Map("core" -> 115, "wikibase" -> 35, "wikimedia" -> 28, "wikisource" -> 4)
     modules.flatMap(_.parameters).map(_.kind).collect { case ParamKind.Unknown(name) =>
       name
     } shouldBe empty

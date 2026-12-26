@@ -38,13 +38,34 @@ program on this computer: stop it when you are done.
   not in the built page.
 - The texts are in `src/i18n`, in MediaWiki's format: `en.json`, `uk.json` and `qqq.json`, which explains each text to
   translators. A new text goes in all three. `msg` gives plain text: never show it with `v-html`.
+- What the page says of a measure is in one table, `metrics` in `src/parts/reportTexts.ts`: its name, its hint
+  (`hint-…`) and what a grant's report form calls it. `MeasureInfo.vue` is the button that opens the hint, by
+  the id of the measure alone (and in a cell of `ResultsTree.vue` also what else there is to its figure; how people were
+  counted is told once below the table, by `Bases.vue`), and `MeasureName.vue` the name with that button. Check a hint against the engine before
+  you change it: a wrong one is worse than none.
+- The figures of a report are in one component, `ResultsTree.vue`, which `ResultsTabs.vue` shows with the columns of the
+  tab that is open. `targetRows.ts` makes the rows and the columns from the report and sums nothing. A new tab is one
+  more entry of the list `tabs` of `ResultsTabs.vue`. The open tabs are in the address (`src/state/address.ts`: `#results/pages`).
+  While a count runs the rows keep the register's order, and those that say the same as before are the same objects
+  (`src/state/shared.ts`), so that a new report every few seconds changes only what differs.
+- An address that a person typed makes a link only through `src/parts/links.ts`. The bot asks for the same form
+  (`Links.scala`), and the sample `addresses.json` holds both to it; the page also asks the browser whether it can read
+  the address.
 - The chosen language is kept in the cookie `metrics-language`, not in the browser's storage: storage is kept for each
   port, and the bot takes another port at each start.
+- The theme is chosen beside the language (`src/parts/PageChoices.vue`): light, dark or the same as the system.
+  The choice is kept in the cookie `metrics-theme` and stands at the root as `data-theme`, which is not there
+  for the system's (`src/theme.ts`). The colours of both are Codex's own, from `@wikimedia/codex-design-tokens`.
+  Its sheet of the dark mode is for `:root` wherever it is loaded, so the build (`bundle/darkMode.ts`) makes it
+  hold for the choice or, without one, for a dark system, and on the screen alone: what is printed is light.
+  `public/assets/theme.js` puts a kept choice at the root before the page is painted first. It is a file that
+  the build only copies, since a module would run too late.
 - The bot sends the page with a policy (`Assets.scala`) that allows no request to another host, no script or style
   written in `index.html` and no `eval`. So templates are compiled by the build, and a style goes in a component's
   `<style>` or through a binding (`:style`).
-- From Codex import only the components that are used. Styles of our own are for layout, by Codex's tokens with their
-  values: `var(--color-base, #202122)`.
+- From Codex import only the components that are used. Styles of our own are for layout and have no colour but Codex's
+  properties, without a value beside them: `var(--color-base)`. `styles.test.ts` fails for any other, since it would
+  stay light in the dark.
 - `licences.txt`, to which the foot of the page leads, is written by the build (`bundle/licences.ts`) from the
   installed packages whose code is in the page. Codex's file has the code of its own dependencies in it, which
   no module shows, so they are named by its `package.json`: a package that is built like that goes in the list
@@ -60,11 +81,11 @@ program on this computer: stop it when you are done.
 
 1. Read what changed, then `npm install --ignore-scripts --save-exact {package}@{version}` (with `--save-dev` for one
    that only the build or the tests use).
-2. `npm run check && npm test && npm run build`, and look at the page in both languages.
+2. `npm run check && npm test && npm run build`, and look at the page in both languages and both themes.
 3. Remove the `funding` and `deprecated` fields that npm adds to `package-lock.json` for a new package: they name
    people, some with an address, and `npm ci` does not need them. `lock.test.ts` fails while one is there. Read a
    `deprecated` text first: it says why the package should be replaced.
 4. Commit `package.json` and `package-lock.json` together.
 
-`@wikimedia/codex` and `@wikimedia/codex-icons` go to the same version. TypeScript stays at 6 until `vue-tsc` works with
-7: version 3.4.4 looks for a file that TypeScript 7 does not have.
+`@wikimedia/codex`, `@wikimedia/codex-design-tokens` and `@wikimedia/codex-icons` go to the same version. TypeScript
+stays at 6 until `vue-tsc` works with 7: version 3.4.4 looks for a file that TypeScript 7 does not have.

@@ -27,14 +27,42 @@
   ],
   "activityStates": [
     "waiting",
+    "reading",
+    "counting",
     "listed",
     "counted",
-    "failed"
+    "failed",
+    "put-off",
+    "skipped"
+  ],
+  "runStages": [
+    "download",
+    "counting",
+    "later",
+    "writing"
+  ],
+  "progressUnits": [
+    "activities",
+    "percent"
+  ],
+  "activitySteps": [
+    "lists",
+    "files",
+    "beginnings",
+    "edits",
+    "tagged",
+    "accounts",
+    "sources"
+  ],
+  "activityStepStates": [
+    "waiting",
+    "doing",
+    "done"
   ],
   "stepKinds": [
-    "lists",
+    "user-pages",
+    "files",
     "download",
-    "read",
     "count",
     "later-edits"
   ],
@@ -42,9 +70,13 @@
     "done",
     "incomplete",
     "refused",
+    "decisions-differ",
     "no-history",
+    "no-replicas",
     "stopped",
-    "failed"
+    "failed",
+    "held",
+    "nothing-counted"
   ],
   "reportStates": [
     "ready",
@@ -71,6 +103,7 @@
   ],
   "marks": [
     "incomplete",
+    "waiting",
     "so-far",
     "at-least",
     "at-most",
@@ -83,11 +116,24 @@
   ],
   "failures": [
     "wiki",
-    "other"
+    "other",
+    "skipped",
+    "waiting"
   ],
   "peopleCountAs": [
     "new_editors",
     "returning_editors",
     "non_editors"
+  ],
+  "decisionRules": [
+    "photo-person",
+    "new",
+    "improved",
+    "tagged",
+    "named"
+  ],
+  "verdicts": [
+    "count",
+    "leave-out"
   ]
 }

@@ -22,6 +22,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case YearNotBegun extends Label("metrics-intro-year-not-begun")
   case NotKnownMeans extends Label("metrics-intro-not-known", Text)
   case IncompleteMeans extends Label("metrics-intro-incomplete", Text, Text, Number)
+  case SkippedMeans extends Label("metrics-intro-skipped", Text, Text, Number)
   case ObjectsUnknownMeans extends Label("metrics-intro-objects", Text, Text)
   case FirstUnknownMeans extends Label("metrics-intro-objects-first", Text, Text)
   case NotProofreadMeans extends Label("metrics-intro-not-proofread", Text, Text)
@@ -30,6 +31,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case SeeNotesMeans extends Label("metrics-intro-see-notes", Text)
   case TypedMeans extends Label("metrics-intro-typed")
   case TargetsHeading extends Label("metrics-heading-targets")
+  case TargetsOfHeading extends Label("metrics-heading-targets-of", Number)
   case TotalsHeading extends Label("metrics-heading-totals")
   case PeopleHeading extends Label("metrics-heading-people")
   case ProgrammesHeading extends Label("metrics-heading-programmes")
@@ -42,6 +44,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case FigureColumn extends Label("metrics-column-figure")
   case ProgrammeColumn extends Label("metrics-column-programme")
   case TargetColumn extends Label("metrics-column-target")
+  case TargetOfColumn extends Label("metrics-column-target-of", Number)
   case ReachedColumn extends Label("metrics-column-reached")
   case TotalColumn extends Label("metrics-column-total")
   case ShareColumn extends Label("metrics-column-share")
@@ -82,6 +85,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case Objects extends Label("metrics-metric-objects")
   case ObjectsFirst extends Label("metrics-metric-objects-first")
   case HashtagEdits extends Label("metrics-metric-edits")
+  case EditsWithSources extends Label("metrics-metric-edits-with-sources")
+  case SourcesAdded extends Label("metrics-metric-sources-added")
   case PagesCreated extends Label("metrics-metric-pages-created", Text)
   case PagesImproved extends Label("metrics-metric-pages-improved", Text)
   case PagesValidated extends Label("metrics-metric-pages-validated", Text)
@@ -95,6 +100,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ByCount extends Label("metrics-totals-by-count")
   case ByCountTyped extends Label("metrics-totals-by-count-typed")
   case ByTyped extends Label("metrics-totals-by-typed")
+  case NoTargets extends Label("metrics-totals-no-targets", Number)
+  case TargetsOfAnother extends Label("metrics-totals-targets-of-another", Number, Number)
   case ProgrammeTargets extends Label("metrics-totals-programme-targets")
   case SharesDown extends Label("metrics-totals-shares")
   case MethodRounds extends Label("metrics-totals-rounded")
@@ -106,20 +113,39 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ExactTyped extends Label("metrics-people-exact-typed", Text)
   case NewUnknown extends Label("metrics-people-new-unknown", Number)
   case NewNotKnown extends Label("metrics-people-new-not-known", Number)
+  case NewSoFar extends Label("metrics-people-new-so-far", Number)
   case RowsMean extends Label("metrics-programmes-rows")
   case RowsDoNotAdd extends Label("metrics-programmes-not-added")
   case OverlapTooLow extends Label("metrics-programmes-overlap-too-low", Text)
   case PartElsewhere extends Label("metrics-programmes-part-elsewhere", Text, Text, Text)
+  case PartElsewhereLacking
+      extends Label("metrics-programmes-part-elsewhere-lacking", Text, Text, Text)
   case PeopleNotInRow
       extends Label("metrics-programmes-people-not-added", Text, Text, Number, Text, Text)
+  case PartNotInTarget
+      extends Label("metrics-programmes-part-not-added", Text, Text, Number, Text, Text)
   case DirectionsMean extends Label("metrics-directions-rows")
   case DirectionsAdd extends Label("metrics-directions-add")
+  case ActivitiesGroup extends Label("metrics-activities-group", Text, Number)
+  case NoProgramme extends Label("metrics-activities-no-programme")
   case PartsMean extends Label("metrics-activities-parts")
   case EmptyCell extends Label("metrics-activities-empty")
   case NoFigures extends Label("metrics-activities-no-figures")
   case PartAdded extends Label("metrics-activities-part-added", Text, Text)
   case PartNotAdded extends Label("metrics-activities-part-not-added", Text, Text, Number)
+  case PartInTargetAlone
+      extends Label("metrics-activities-part-in-target", Text, Text, Number, Text, Text)
   case PeopleNotAdded extends Label("metrics-activities-people-not-added", Text, Number, Text, Text)
+  case PeopleInTargets
+      extends Label(
+        "metrics-activities-people-in-targets",
+        Text,
+        Number,
+        Text,
+        Text,
+        Text,
+        Number
+      )
   case ContestsNotAdded
       extends Label("metrics-activities-contests-not-added", Text, Text, Number, Text)
   case TypedTooLow extends Label("metrics-activities-typed-too-low", Text, Text)
@@ -135,6 +161,9 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case NotPeople extends Label("metrics-rules-not-people")
   case ByHashtag extends Label("metrics-rules-hashtag", Text)
   case ByHashtagInFiles extends Label("metrics-rules-hashtag-files", Text)
+  case ByHashtagInReplicas extends Label("metrics-rules-hashtag-replicas", Text)
+  case SourcesMean extends Label("metrics-rules-sources", Text)
+  case OnlyWithSource extends Label("metrics-rules-sources-only", Text)
   case ByName extends Label("metrics-rules-named", Text)
   case ByProofreading extends Label("metrics-rules-proofread", Text)
   case OnlyTheirDays extends Label("metrics-rules-days", Text)
@@ -143,6 +172,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case PhotoPerson extends Label("metrics-rule-photo-person")
   case NewRuleName extends Label("metrics-rule-new")
   case ImprovedRuleName extends Label("metrics-rule-improved")
+  case TaggedRuleName extends Label("metrics-rule-tagged")
   case YearRuleName extends Label("metrics-rule-year")
   case Uploader extends Label("metrics-value-uploader")
   case Author extends Label("metrics-value-author")
@@ -155,6 +185,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case Added extends Label("metrics-value-added", Number)
   case Net extends Label("metrics-value-net", Number)
   case Edits extends Label("metrics-value-edits", Number)
+  case AnyTagged extends Label("metrics-value-tag")
+  case WithSource extends Label("metrics-value-source")
   case YearOfEnd extends Label("metrics-value-year-end")
   case YearOfStart extends Label("metrics-value-year-start")
   case YearByDays extends Label("metrics-value-year-days")

@@ -17,8 +17,8 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Keeps two gzipped text files under `folder` for each wiki and dump file: the wiki's lines as the
   * dump has them (`{stem}.lines.gz`, [[DumpFile.stem]]), and their counts
-  * (`{stem}.{format}.tsv.gz`). The lines are read from the network once and shared by every version
-  * of the library; the counts carry the way of counting in their name, so versions that count
+  * (`{stem}.{format}.tsv.gz`). The lines are read from the dump once and shared by every version of
+  * the library; the counts carry the way of counting in their name, so versions that count
   * differently keep theirs side by side, each made from the lines. A file of another version of the
   * dump file, or one that does not read whole, is as good as none.
   */

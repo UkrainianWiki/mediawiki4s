@@ -46,10 +46,18 @@ jobs:
         with:
           node-version-file: bots/metrics/web/.node-version
           cache: npm
-          cache-dependency-path: bots/metrics/web/package-lock.json
+          cache-dependency-path: |
+            bots/metrics/web/package-lock.json
+            apps/monument-lists/package-lock.json
       # The metrics bot's page: seconds, so it fails before the build's minutes
       - name: Metrics page
         working-directory: bots/metrics/web
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run check
+          npm test
+      - name: Monument lists editor
+        working-directory: apps/monument-lists
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm run check

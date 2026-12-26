@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate, ZoneId}
+import java.util.concurrent.atomic.AtomicInteger
 
 import scala.util.control.NonFatal
 
@@ -99,6 +100,16 @@ object Retention:
       .map(months => months -> window(activity.end, months, zone))
       .filter((_, period) => period.isOverBy(now))
 
+  /** The wikis that may be asked who edited in the windows of `cohorts` over at `now`. */
+  private[metrics] def asked(
+      cohorts: Vector[Activity],
+      register: Register,
+      zone: ZoneId,
+      now: Instant
+  ): Vector[String] =
+    val everywhere = register.activities.flatMap(_.workWikis)
+    cohorts.filter(over(_, zone, now).nonEmpty).flatMap(placesOf(_, everywhere)).distinct
+
   /** The windows over at `now` of all `cohorts`, each once. */
   private[metrics] def windows(
       cohorts: Vector[Activity],
@@ -120,6 +131,17 @@ object Retention:
       reads: Wikis,
       zone: ZoneId,
       now: Instant
+  ): Cohort = follow(count, smallGroup, wikis, reads, zone, now, () => ())
+
+  /** The same, calling `lookedAt` after each window. */
+  private[metrics] def follow(
+      count: ActivityCount,
+      smallGroup: Int,
+      wikis: Vector[String],
+      reads: Wikis,
+      zone: ZoneId,
+      now: Instant,
+      lookedAt: () => Unit
   ): Cohort =
     val activity = count.activity
     val places = placesOf(activity, wikis)
@@ -133,7 +155,12 @@ object Retention:
           try found ++ reads(wiki).editedIn(rest, period)
           catch case e if Failure.isOfWiki(e) => throw NotAnswering(wiki, e)
       }
-    val edited = over(activity, zone, now).map((months, period) => months -> editing(period)).toMap
+    val windows = over(activity, zone, now).map { (months, period) =>
+      val found = editing(period)
+      lookedAt()
+      months -> found
+    }
+    val edited = windows.toMap
     def group(names: Set[String]) =
       val windows =
         if isSmall(names.size, smallGroup) then Vector.empty
@@ -202,7 +229,19 @@ private[metrics] final class Following(
       open: Set[String]
   ): (Cohorts, Option[Instant]) =
     val (named, nobody) = counts.partition(_.editors.nonEmpty)
-    val (failed, followed) = named.partitionMap(one)
+    val windows = named.map(count => Retention.over(count.activity, zone, now).size)
+    val all = windows.sum
+    def looked(at: Int): Unit = tell(RunEvent.Measured(RunStage.Later, at, all))
+    looked(0)
+    val each =
+      named.zip(windows.scanLeft(0)(_ + _)).zip(windows).map { case ((count, before), of) =>
+        val done = AtomicInteger(before)
+        val cohort = one(count, () => looked(done.incrementAndGet()))
+        // One that failed has nothing more to look at.
+        if done.getAndSet(before + of) < before + of then looked(before + of)
+        cohort
+      }
+    val (failed, followed) = each.partitionMap(identity)
     val cohorts = Cohorts(
       followed.map((cohort, _) => cohort),
       uncounted ++ failed,
@@ -212,9 +251,12 @@ private[metrics] final class Following(
     )
     (cohorts, followed.flatMap((_, oldest) => oldest).minOption)
 
-  /** A cohort with the age of its oldest answer, or its activity and why it cannot be followed. */
+  /** A cohort with the age of its oldest answer, or its activity and why it cannot be followed.
+    * `lookedAt` is called after each of its windows.
+    */
   private def one(
-      count: ActivityCount
+      count: ActivityCount,
+      lookedAt: () => Unit
   ): Either[(Activity, Failure), (Cohort, Option[Instant])] =
     val activity = count.activity
     val smallGroup = rules.of(activity).smallGroup
@@ -224,15 +266,17 @@ private[metrics] final class Following(
       lazy val asking: Unit = tell(Retention.asking(count, smallGroup, zone, now))
       val live = Telling(kept, () => asking)
       val cohort = files match
-        case None                     => Retention.follow(count, smallGroup, wikis, live, zone, now)
+        case None =>
+          Retention.follow(count, smallGroup, wikis, live, zone, now, lookedAt)
         case Some((version, indexes)) =>
           val reads = HistoryReads(live, indexes, version.until)
           Retention
-            .follow(count, smallGroup, wikis, reads, zone, now)
+            .follow(count, smallGroup, wikis, reads, zone, now, lookedAt)
             .copy(ofFiles = told(activity, reads).map(FromFiles(version, _)))
       Right(cohort -> kept.oldestRead)
     catch
-      case NonFatal(e) =>
+      case refused: ReplicaRefused => throw refused
+      case NonFatal(e)             =>
         val failure = Failure.of(e)
         tell(RunEvent.CohortNotCounted(activity.id, failure.why))
         Left(activity -> failure)
@@ -255,7 +299,7 @@ private[metrics] final class Following(
 
 /** The wikis of `under`; `asking` is called before each question about who edited. */
 private final class Telling(under: Wikis, asking: () => Unit) extends Wikis:
-  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+  export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
 
   def apply(wiki: String): WikiReads = TellingWiki(under(wiki))
 

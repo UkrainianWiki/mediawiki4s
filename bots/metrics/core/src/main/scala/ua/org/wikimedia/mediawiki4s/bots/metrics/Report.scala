@@ -9,21 +9,23 @@ import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Record, Tsv}
 
 /** What a run of `year` counted, the register's days in `zone` or, without one, in UTC: the
-  * activities' counts in the register's order, the activities that failed, each with why, and those
-  * that had not begun. `leftOut` have days in the year and count whole in another, which each has
-  * beside it. `notFinal` has, by id, the activities that had not ended when they were counted or
-  * when an answer used for them was read, each with when the oldest was; one whose objects are by a
-  * page that wlx wrote before its end is not final either ([[isNotFinal]]). `unknownDecisions` is
-  * how many decisions are on no activity of the register, and `uncountedDecisions` how many on one
-  * of it that was not counted. `rules` are the settings used, as [[RuleBook.used]] gives them, and
-  * `oldestAnswer` is when the oldest answer of a wiki that was used was read.
+  * activities' counts in the register's order, the activities that failed or that a person skipped,
+  * each with why, and those that had not begun. `leftOut` have days in the year and count whole in
+  * another, which each has beside it. `notFinal` has, by id, the activities that had not ended when
+  * they were counted or when an answer used for them was read, each with when the oldest was; one
+  * whose objects are by a page that wlx wrote before its end is not final either ([[isNotFinal]]).
+  * `unknownDecisions` is how many decisions are on no activity of the register, and
+  * `uncountedDecisions` how many on one of it that was not counted. `rules` are the settings used,
+  * as [[RuleBook.used]] gives them, and `oldestAnswer` is when the oldest answer of a wiki that was
+  * used was read.
   *
   * `history` is the version of the edit history files when the run had some to read, also when no
   * activity that needs them could be counted. `ofFiles` are then the ids of the activities whose
   * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
   * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
   * `retention` has the cohorts, of this year's activities and of last year's, which are in none of
-  * the figures. `prefixesLeft` is what is not known of the names in the input files.
+  * the figures. `prefixesLeft` is what is not known of the names in the input files, and `source`
+  * where the wikis were read.
   */
 final case class Counted(
     year: Int,
@@ -42,13 +44,18 @@ final case class Counted(
     ofFiles: Set[String],
     ofWikis: Map[String, Vector[String]],
     retention: Cohorts,
-    prefixesLeft: PrefixesLeft
+    prefixesLeft: PrefixesLeft,
+    source: ReadSource
 ):
 
   /** Whether something was to be counted, or somebody followed, and could not be, so that a new
     * count may do it.
     */
   private[metrics] def hasFailures: Boolean = failed.nonEmpty || retention.failed.nonEmpty
+
+  /** Whether a person skipped something of it, so that it is of a part of the year alone. */
+  private[metrics] def isPartial: Boolean =
+    (failed ++ retention.failed).exists((_, why) => why.kind == FailureKind.Skipped)
 
   /** Whether the rule `year` says something of the year's activities: one of them crosses the new
     * year, or is a part of one that does.
@@ -63,7 +70,7 @@ final case class Counted(
     * when something used for it was made.
     */
   private[metrics] def isNotFinal(count: ActivityCount): Boolean =
-    notFinal.contains(count.activity.id) || count.pictured.beforeEnd.nonEmpty
+    count.isNotFinal(notFinal.contains(count.activity.id))
 
   /** Whether the pages that the editors of `count` proofread were looked for in the files. */
   private[metrics] def isProofreadFromFiles(count: ActivityCount): Boolean =
@@ -77,11 +84,12 @@ final case class Counted(
       counts.exists(count => ofFiles(count.activity.id) || isProofreadFromFiles(count))
     )
 
-  /** Whether the report is to tell the setting of the rule `id`: the rule `year` only where it says
-    * something.
+  /** Whether the report is to tell the setting of the rule `id`: the rules `year` and `tagged` only
+    * where they say something.
     */
   private[metrics] def tellsRule(id: String): Boolean =
-    id != RuleName.Year.id || isAcrossYears
+    if id == RuleName.Year.id then isAcrossYears
+    else id != RuleName.Tagged.id || counts.exists(_.activity.asksForSources)
 
   /** Whether every edit with a hashtag of `activity` was looked for in the files. */
   private[metrics] def findsTagsInFiles(activity: Activity): Boolean =
@@ -102,8 +110,13 @@ final case class Counted(
     counts
       .filter(count => count.pictured.objects.nonEmpty && count.pictured.first.isEmpty)
       .map(_.activity),
-    counts.filter(_.notProofread).map(_.activity)
+    counts.filter(_.notProofread).map(_.activity),
+    failedAs(FailureKind.Waiting),
+    failedAs(FailureKind.Skipped)
   )
+
+  private def failedAs(kind: FailureKind): Vector[Activity] =
+    failed.collect { case (activity, why) if why.kind == kind => activity }
 
 /** The report's texts. Only [[people]] names accounts. */
 object Report:
@@ -185,21 +198,22 @@ object Report:
 
   /** One row for each account of each activity, with what it counts as: the id of the metric. */
   def people(counted: Counted): String =
-    val rows = counted.counts.flatMap { count =>
-      (count.editors ++ count.signedUp).toVector.sorted.map { account =>
-        val as =
-          if count.newEditors(account) then Metric.NewEditors
-          else if count.editors(account) then Metric.ReturningEditors
-          else Metric.NonEditors
-        Person(count.activity.id, account, as)
-      }
-    }
     val columns = Columns[Person](
       Column.text(ActivityColumn)(_.activity),
       Column.text(AccountColumn)(_.account),
       Column.text(CountsAsColumn)(_.as.id)
     )
-    counted.mark + Tsv.text(columns, rows)
+    counted.mark + Tsv.text(columns, counted.counts.flatMap(peopleOf))
+
+  /** Whom one activity counted, by their names. */
+  private[metrics] def peopleOf(count: ActivityCount): Vector[Person] =
+    (count.editors ++ count.signedUp).toVector.sorted.map { account =>
+      val as =
+        if count.newEditors(account) then Metric.NewEditors
+        else if count.editors(account) then Metric.ReturningEditors
+        else Metric.NonEditors
+      Person(count.activity.id, account, as)
+    }
 
   /** What an account of an activity may count as. */
   private[metrics] val PeopleCountAs: Vector[Metric] =
@@ -232,6 +246,7 @@ object Report:
       s"Counted on ${second(counted.countedOn)}."
     ) ++
       counted.oldestAnswer.map(at => s"The oldest answer used was read on ${second(at)}.") ++
+      Option.when(counted.source == ReadSource.Replicas)(FromReplicas) ++
       Option.when(counted.unknownDecisions > 0)(
         "Decisions for an activity that the register does not have: " +
           counted.unknownDecisions.toString
@@ -288,6 +303,12 @@ object Report:
 
   /** An account of an activity, and the metric it counts as. */
   private[metrics] final case class Person(activity: String, account: String, as: Metric)
+
+  private val FromReplicas =
+    "Accounts, categories, templates, who uploaded files and the edits that are not in the " +
+      "history files are read from the wikis' replicas, which have neither an account that a block " +
+      "hides nor the edits on a page deleted since. The authors that file pages name, and the " +
+      "edits of an article of which a text was hidden, are read from the wikis."
 
   private def second(at: Instant): String = at.truncatedTo(SECONDS).toString
 
@@ -354,9 +375,7 @@ object Report:
       .map(version => s"Edits: from the edit history files of version ${version.text}.")
     val wikis = counted.ofWikis
       .get(activity.id)
-      .map(of =>
-        s"Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
-      )
+      .map(of => s"Edits on ${of.mkString(", ")}: not read from the edit history files.")
     files.toVector ++ wikis
 
   /** Which files the pages proofread come from, and what is not among them. */
@@ -461,6 +480,9 @@ object Report:
     case Note.NotProofread =>
       "Pages proofread were not counted: only the edit history files tell of them, and they were " +
         "not read for this activity"
+    case Note.NoProofreading(line, wiki) =>
+      s"Line ${line.toString} of the register: $wiki has no proofreading (the extension " +
+        "ProofreadPage is not installed there), so the pages proofread are not known"
     case Note.LevelUnknown(n) =>
       "Pages counted as proofread whose earlier edits tell no level, so that they may have been " +
         s"proofread before the activity: ${n.toString}"
@@ -504,11 +526,26 @@ object Report:
       s"Line ${line.toString} of the register: its objects count whole in ${year.toString}, the " +
         "year of the last day, and not here"
     case Note.Unsized(n) =>
-      "Articles whose edits were read from the wiki, as the edit history files lack the size of a " +
+      "Articles whose edits were not read from the edit history files, as those lack the size of a " +
         s"change: ${n.toString}"
     case Note.TaggedUndone(n) =>
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
         s"making nobody an editor and no article: ${n.toString}"
+    case Note.SourcesUnread(n) =>
+      "Edits with a hashtag of which it is not known whether they added a source, as a text of the " +
+        s"article is hidden or was deleted: ${n.toString}"
+    case Note.SourcesOfNew(articles, sources) =>
+      "Articles begun with a tagged edit, in neither figure of the sources added: " +
+        s"${articles.toString}, with ${sources.toString} sources"
+    case Note.SourcesCitedAgain(n) =>
+      "Edits, among those that added a source, that only cite one the article had already: " +
+        n.toString
+    case Note.OnlyLinks(n) =>
+      "Edits that added an external link and no source, not among those that added one: " +
+        n.toString
+    case Note.OnlyFootnotes(wikis) =>
+      s"Sources are found only in footnotes on ${wikis.mkString(", ")}: what its articles call " +
+        "their lists of literature and sources is not known to the bot"
 
   private def firstUnknown(why: ContestGap): String = why match
     case ContestGap.NoColumn(_) => s"${why.text}, which it has for its newest year only"

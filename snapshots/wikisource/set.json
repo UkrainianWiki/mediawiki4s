@@ -1,0 +1,10 @@
+{
+  "docsOutput": "apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/wikisource",
+  "enumsAsString": [],
+  "moduleSources": ["ProofreadPage"],
+  "output": "ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated",
+  "package": "ua.org.wikimedia.mediawiki4s.wikisource.generated",
+  "registry": "WikisourceRegistry",
+  "source": "en.wikisource.org",
+  "testOutput": "ext-wikisource/src/test/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated"
+}

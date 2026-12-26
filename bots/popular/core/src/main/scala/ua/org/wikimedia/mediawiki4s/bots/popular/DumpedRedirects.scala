@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import java.io.IOException
+import java.nio.file.FileSystemException
 import java.time.{Duration, Instant, LocalDate, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
 import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.dumps.*
@@ -66,6 +68,10 @@ enum RedirectStep:
   /** The dump could not be read (`why`): the API is read. */
   case DumpUnreadable(why: String)
 
+  /** Of the `targets` that the wiki's redirects name, the dump's tables tell where `settled` lead.
+    */
+  case Known(settled: Int, targets: Int)
+
   /** Of the titles to resolve, `offline` were resolved from the dump's tables, `asked` asked. */
   case ResolvedOffline(offline: Int, asked: Int)
 
@@ -81,17 +87,20 @@ enum RedirectStep:
   *
   * Without a dump, with one older than [[DumpedRedirects.Reach]] (the recent changes would not
   * reach back to it), when the newest run does not list one of the two tables (no older run is
-  * taken in its place), or with a dump that cannot be read (its site failing or out of reach
-  * included), `directory`'s own list is read, with the changes since [[RedirectChanges.Overlap]]
-  * before its read began, and every title is asked. A change hidden from the reader is not read and
-  * is counted. Each step is told to `told`; `mainPage` is the wiki's main page, as it names it.
+  * taken in its place), or with a dump that cannot be read (its site failing or out of reach, or a
+  * folder's file or listing that may not be read, included), `directory`'s own list is read, with
+  * the changes since [[RedirectChanges.Overlap]] before its read began, and every title is asked. A
+  * change hidden from the reader is not read and is counted. Each step is told to `told`, and how
+  * far the dump's tables are read to `advanced`; `mainPage` is the wiki's main page, as it names
+  * it.
   */
 final class DumpedRedirects(
     directory: PageDirectory,
     tables: DumpTables,
     mainPage: () => PageTitle,
     now: () => Instant,
-    told: RedirectStep => Unit
+    told: RedirectStep => Unit,
+    advanced: Progress => Unit
 ) extends PageDirectory:
   import DumpedRedirects.*
 
@@ -107,11 +116,25 @@ final class DumpedRedirects(
         val listed = directory.redirectTargets()
         listed.updated(changesSince(listed.readAt.minus(RedirectChanges.Overlap)), now())
 
+  /** Those of `titles` that the tables of the dump the list came from settle, none before the list
+    * has been read or when it came from the wiki.
+    */
+  override def known(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
+    val settled = offline.get.fold(Map.empty)(resolvedBy(_, titles))
+    if settled.nonEmpty then told(RedirectStep.Known(settled.size, titles.size))
+    settled
+
+  private def resolvedBy(
+      dump: DumpedTitles,
+      titles: Vector[PageTitle]
+  ): Map[PageTitle, Resolution] =
+    titles.flatMap(title => dump.resolve(title).map(title -> _)).toMap
+
   def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
     offline.get.fold(directory.resolve(titles)) { dump =>
-      val known = titles.flatMap(title => dump.resolve(title).map(title -> _)).toMap
+      val known = resolvedBy(dump, titles)
       val asked = titles.filterNot(known.contains)
-      told(RedirectStep.ResolvedOffline(known.size, asked.size))
+      if known.nonEmpty then told(RedirectStep.ResolvedOffline(known.size, asked.size))
       if asked.isEmpty then known else known ++ directory.resolve(asked)
     }
 
@@ -123,27 +146,34 @@ final class DumpedRedirects(
   def redirectChangesSince(since: Instant): RedirectChanges = changesSince(since)
 
   /** The list from the dump with the changes since, or why the API's is read. */
-  private def dumped(read: Instant): Either[RedirectStep, RedirectTargets] =
+  private def dumped(readAt: Instant): Either[RedirectStep, RedirectTargets] =
     try
       tables.latestRun() match
         case None => Left(RedirectStep.NoDump)
-        case Some(run) if Duration.between(startOf(run), read).compareTo(Reach) > 0 =>
+        case Some(run) if Duration.between(startOf(run), readAt).compareTo(Reach) > 0 =>
           Left(RedirectStep.DumpTooOld(run))
         case Some(run) =>
-          val builder = RedirectTargets.builder(read, RedirectSource.Dump(run))
+          val builder = RedirectTargets.builder(readAt, RedirectSource.Dump(run))
           val index = PageIndex.builder()
+          advanced(Progress(Phase.Redirects, 0, None))
+          val last = AtomicLong(0)
           val redirects = tables.redirects(run) { row =>
             index.addRedirect(row)
+            last.set(math.max(last.get, row.from.value))
             if row.namespace == Namespace.Main && row.interwiki.isEmpty then
               builder.add(row.from, row.title.inMain)
           }
+          // The page table comes in the order of its ids, and redirects are made all the time, so
+          // the last redirect's id is close to the last page's.
+          val read = Progress.meter(Phase.Redirects, last.get, advanced)
           val pages = tables.pages(run) { row =>
+            read(row.id.value)
             if row.namespace == Namespace.Main then index.addPage(row)
           }
           told(RedirectStep.FromDump(run, redirects, pages))
           val changes = changesSince(startOf(run).minus(Margin))
           offline.set(Some(DumpedTitles(index.result(), changes, mainPage())))
-          Right(builder.result().updated(changes, read))
+          Right(builder.result().updated(changes, readAt))
     catch
       case e: DumpError => Left(RedirectStep.DumpUnreadable(e.getMessage))
       case e: SttpClientException if !Http.interrupted(e) =>
@@ -152,6 +182,8 @@ final class DumpedRedirects(
             s"the dumps' site was not reached (${e.getClass.getSimpleName})"
           )
         )
+      // Of a folder of dumps.
+      case e: IOException if !Http.interrupted(e) => Left(RedirectStep.DumpUnreadable(unread(e)))
 
   /** The changes since `since`, told, a hidden part counted. */
   private def changesSince(since: Instant): RedirectChanges =
@@ -161,6 +193,15 @@ final class DumpedRedirects(
     changes
 
 object DumpedRedirects:
+
+  /** Which file or folder could not be read, where the system names it, and the class of what made
+    * the read fail.
+    */
+  private def unread(error: IOException): String = error match
+    case named: FileSystemException if Option(named.getFile).isDefined =>
+      val reason = Option(named.getCause).getOrElse(named)
+      s"${named.getFile} cannot be read (${reason.getClass.getSimpleName})"
+    case other => s"a file cannot be read (${other.getClass.getSimpleName})"
 
   /** How long before its run's day the changes are read: a page's row is read during the run, which
     * may take more than its day, and a change read twice does no harm.

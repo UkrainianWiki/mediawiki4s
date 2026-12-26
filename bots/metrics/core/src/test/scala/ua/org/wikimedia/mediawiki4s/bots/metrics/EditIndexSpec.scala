@@ -6,7 +6,13 @@ import java.time.{Instant, YearMonth}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryPart, HistoryVersion, PartName, PartSpan}
+import ua.org.wikimedia.mediawiki4s.dumps.history.{
+  HistoryPart,
+  HistorySite,
+  HistoryVersion,
+  PartName,
+  PartSpan
+}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
@@ -155,7 +161,7 @@ abstract class EditIndexBehaviours extends AnyFlatSpec with Matchers:
 
   it should "be read without opening a file of another time" in temporary { folder =>
     val older = HistoryLines.part(folder, 2024)(edit(Page, day(3, 5)))
-    Files.delete(folder.resolve(older.name.fileName))
+    Files.delete(HistorySite.place(folder, older.name))
     val part = HistoryLines.part(folder, 2025)(edit(Page, day(3, 5)))
     val read = picked(Vector(older, part), Vector(pages(March, Page)))
     times(read, Page, March) shouldBe Vector(day(3, 5))
@@ -163,7 +169,7 @@ abstract class EditIndexBehaviours extends AnyFlatSpec with Matchers:
 
   "An index of nothing wanted" should "read no file and keep nothing" in temporary { folder =>
     val part = HistoryLines.part(folder, 2025)(edit(Page, day(3, 5)))
-    Files.delete(folder.resolve(part.name.fileName))
+    Files.delete(HistorySite.place(folder, part.name))
     picked(Vector(part), Vector.empty).size shouldBe 0
   }
 
@@ -171,7 +177,7 @@ abstract class EditIndexBehaviours extends AnyFlatSpec with Matchers:
   private def refusalOf(parts: PartName*): String = temporary { folder =>
     val gone = parts.toVector.map { name =>
       val part = HistoryLines.part(folder, name)()
-      Files.delete(folder.resolve(name.fileName))
+      Files.delete(HistorySite.place(folder, name))
       part
     }
     refusal(picked(gone, Vector(pages(March, Page))))

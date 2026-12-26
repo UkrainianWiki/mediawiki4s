@@ -3,11 +3,12 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.nio.file.Path
 import java.time.Instant
 import java.time.temporal.ChronoUnit.{DAYS, HOURS, SECONDS}
-import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.{CyclicBarrier, TimeUnit}
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.{CountDownLatch, CyclicBarrier, TimeUnit}
 
 import scala.concurrent.duration.*
 
+import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
@@ -24,7 +25,7 @@ import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent}
 
 /** The port over the library, scripted with the exact parameters it sends. */
-class LiveReadsSpec extends AnyFlatSpec with Matchers:
+class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
 
   private given ApiRuntime[Identity] = VirtualTime[Identity]
 
@@ -282,6 +283,16 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
   private val scans =
     namespaces(s"${namespace(250, "Сторінка", "Page")},${namespace(252, "Покажчик", "Index")}")
 
+  /** How the wiki has ProofreadPage set up, which is asked before its page of works. */
+  private def proofreadInfo(answer: String): Step =
+    query("meta" -> "proofreadinfo", "prpiprop" -> "namespaces|qualitylevels")(answer)
+
+  private val setup = proofreadInfo(
+    """{"batchcomplete":true,"query":{
+      |"proofreadnamespaces":{"index":{"id":252},"page":{"id":250}},
+      |"proofreadqualitylevels":[{"id":0,"category":"Без тексту"}]}}"""
+  )
+
   private val indexLinks = Seq(
     "prop" -> "links",
     "titles" -> "Project:Example",
@@ -293,7 +304,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
   "works" should "be the index pages linked, by their old and new titles without a prefix" in {
     val linked = "Покажчик:One.djvu|Покажчик:Old.djvu"
     wiki(
-      scans,
+      setup,
       pages(indexLinks*)(
         """{"pageid":1,"ns":4,"title":"Project:Example","links":[
           |{"ns":252,"title":"Покажчик:One.djvu"},{"ns":252,"title":"Покажчик:Old.djvu"}]}"""
@@ -303,20 +314,30 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
           |"redirects":[{"from":"Покажчик:Old.djvu","to":"Покажчик:New.djvu"}],"pages":[
           |{"pageid":2,"ns":252,"title":"Покажчик:One.djvu"},
           |{"pageid":3,"ns":252,"title":"Покажчик:New.djvu"}]}}"""
-      )
+      ),
+      scans
     )(_.works(Some("Project:Example"))) shouldBe
       Some(WorksRead(Namespace(250), Set("One.djvu", "Old.djvu", "New.djvu")))
   }
 
   it should "be none for a page without such links, and ask for no page without one" in {
-    wiki(scans, pages(indexLinks*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
+    wiki(setup, pages(indexLinks*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
       _.works(Some("Project:Example"))
     ) shouldBe Some(WorksRead(Namespace(250), Set.empty))
-    wiki(scans)(_.works(None)) shouldBe Some(WorksRead(Namespace(250), Set.empty))
+    wiki(setup)(_.works(None)) shouldBe Some(WorksRead(Namespace(250), Set.empty))
+  }
+
+  it should "fail, not read as a wiki without them, when the wiki refuses the question" in {
+    val refused = proofreadInfo("""{"errors":[{"code":"readapidenied","text":"x"}]}""")
+    an[ApiError] should be thrownBy wiki(refused)(_.works(Some("Project:Example")))
   }
 
   it should "not be known on a wiki without ProofreadPage, nor the levels from any wiki" in {
-    wiki(siteinfo)(_.works(Some("Project:Example"))) shouldBe None
+    val lacking = proofreadInfo(
+      """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x",
+        |"data":{"values":["proofreadinfo"]},"module":"query"}]}"""
+    )
+    wiki(lacking)(_.works(Some("Project:Example"))) shouldBe None
     wiki()(on =>
       on.proofread(WorksRead(Namespace(250), Set.empty), all = true, Set(UserId(1)), March)
     ) shouldBe None
@@ -613,6 +634,98 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     )(editsOf(_)).map(_.actor) shouldBe Vector(Actor.Hidden)
   }
 
+  // the sizes of categories
+
+  "The sizes of categories" should "be asked in one question, each under the title asked" in {
+    val answer = query(
+      "prop" -> "categoryinfo",
+      "titles" -> "Category:Example|Category:example two|Category:Gone"
+    )(
+      """{"batchcomplete":true,"query":{
+        |"normalized":[{"fromencoded":false,"from":"Category:Example","to":"Категорія:Example"},
+        |{"fromencoded":false,"from":"Category:example two","to":"Категорія:Example two"},
+        |{"fromencoded":false,"from":"Category:Gone","to":"Категорія:Gone"}],
+        |"pages":[{"pageid":9,"ns":14,"title":"Категорія:Example two",
+        |"categoryinfo":{"size":7,"pages":0,"files":7,"subcats":0,"hidden":false}},
+        |{"pageid":8,"ns":14,"title":"Категорія:Example",
+        |"categoryinfo":{"size":3,"pages":1,"files":1,"subcats":1,"hidden":false}},
+        |{"ns":14,"title":"Категорія:Gone","missing":true}]}}"""
+    )
+    wiki(siteinfo, answer)(
+      _.categorySizes(Vector("Example", "Категорія:example two", "Category:Example", "Gone"))
+    ) shouldBe Map(
+      "Example" -> CategorySize(3, 1),
+      "Category:Example" -> CategorySize(3, 1),
+      "Категорія:example two" -> CategorySize(7, 7)
+    )
+    withClue("nothing is asked for none: ")(wiki()(_.categorySizes(Vector.empty)) shouldBe empty)
+  }
+
+  // progress
+
+  /** What a reader that `use` calls told of how far it is, in order. */
+  private def heard(steps: Step*)(use: WikiReads => Any): Vector[String] =
+    val listener = Listener()
+    wikis(steps*)(reads => use(reads.tellingTo(listener)(Wiki))): Unit
+    listener.told
+
+  /** Keeps what it is told, in order. */
+  private final class Listener extends ReadProgress:
+    private val heard = AtomicReference(Vector.empty[String])
+    def told: Vector[String] = heard.get
+    def more(step: ActivityStep, things: Int): Unit =
+      heard.updateAndGet(_ :+ s"${step.id} ${things.toString}"): Unit
+    def saved(step: ActivityStep, things: Int): Unit =
+      heard.updateAndGet(_ :+ s"${step.id} ${things.toString} saved"): Unit
+
+  "A listener" should "be told each member of a category as it comes" in {
+    heard(
+      siteinfo,
+      query(categoryRequest*)(
+        """{"batchcomplete":true,"query":{"categorymembers":[
+          |{"pageid":1,"ns":0,"title":"One"},{"pageid":2,"ns":14,"title":"Category:Two"},
+          |{"pageid":3,"ns":6,"title":"File:Three.jpg"}]}}"""
+      )
+    )(_.category("Example")) shouldBe Vector("lists 1", "lists 1", "lists 1")
+  }
+
+  it should "be told of a file once all that is asked of it has come" in {
+    heard(
+      siteinfo,
+      pages((("prop" -> "info|imageinfo") +: filesRequest)*)(
+        file(1, First),
+        file(2, s"$Third,$Second"),
+        file(3, First, ""","redirect":true""")
+      ),
+      fileHistory(2)(s"$Third,$Second,$First")
+    )(_.files("Example", false)) shouldBe Vector.fill(3)("files 1")
+  }
+
+  it should "be told of each article whose edits or beginning were read" in {
+    def begun(id: Int) = pages(
+      "prop" -> "revisions",
+      "pageids" -> id.toString,
+      "rvprop" -> "timestamp|user",
+      "rvdir" -> "newer",
+      "rvlimit" -> "1"
+    )(s"""{"pageid":$id,"ns":0,"title":"One","revisions":[
+         |{"timestamp":"2024-03-05T10:00:00Z","user":"ExampleUser"}]}""")
+    val year = Period(From, From.plus(365, DAYS))
+    val articles =
+      Vector(1, 2).map(id => PageFacts(PageId(id), Namespace.Main, PageTitle("One"), false))
+    heard(begun(1), begun(2))(_.begun(articles, year)) shouldBe
+      Vector.fill(2)("beginnings 1")
+    heard(pages(historyRequest*)(history()))(_.edits(articles.take(1), March)) shouldBe
+      Vector("edits 1")
+  }
+
+  it should "be told of the accounts of each answer" in {
+    val names = Vector.tabulate(51)(n => s"ExampleUser$n")
+    val (first, rest) = names.splitAt(50)
+    heard(users(first.mkString("|"))(), users(rest.mkString("|"))())(_.accounts(names)) shouldBe
+      Vector("accounts 50", "accounts 1")
+  }
+
   // files
 
   private val filesRequest = Seq(
@@ -842,17 +955,19 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     wiki()(_.accountsById(Vector.empty)) shouldBe empty
   }
 
-  it should "ask for as many as the wiki takes from an account with high limits" in {
+  /** `use` with the reads of an account with high limits, whose one question names the `asked`; the
+    * answer has the accounts 1 to 51.
+    */
+  private def withHighLimits[A](asked: (String, String))(use: WikiReads => A): A =
     val user = TestSession.user.copy(rights = Set(UserRight.Apihighlimits.wire))
-    val ids = (1 to 51).toVector
     val step = Step.user(
       "action" -> "query",
       "list" -> "users",
-      "ususerids" -> ids.mkString("|"),
+      asked,
       "usprop" -> "groups|registration"
     )(
       Reply.json(
-        s"""{"batchcomplete":true,"query":{"users":[${ids.map(bareUser).mkString(",")}]}}"""
+        s"""{"batchcomplete":true,"query":{"users":[${(1 to 51).map(bareUser).mkString(",")}]}}"""
       )
     )
     val backend = ScriptedBackend.sync(TestSession.login(user) :+ step*)
@@ -861,8 +976,20 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       TestWiki.config.copy(endpoint = site.endpoint),
       backend
     )
-    LiveReads(open, tool(backend))(Wiki).accountsById(ids.map(UserId(_))) should have size 51
+    val result = use(LiveReads(open, tool(backend))(Wiki))
     backend.assertExhausted()
+    result
+
+  it should "ask for as many as the wiki takes from an account with high limits" in {
+    val ids = (1 to 51).toVector
+    withHighLimits("ususerids" -> ids.mkString("|"))(
+      _.accountsById(ids.map(UserId(_)))
+    ) should have size 51
+  }
+
+  "accounts" should "ask for as many names as an account with high limits may" in {
+    val names = Vector.tabulate(51)(n => s"ExampleUser${n + 1}")
+    withHighLimits("ususers" -> names.mkString("|"))(_.accounts(names)).keySet shouldBe names.toSet
   }
 
   // editedIn
@@ -1013,6 +1140,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       TaggedEdit(
         Some(PageId(500)),
         PageRef(Namespace.Main, PageTitle("One")),
+        RevisionId(7),
         Created,
         false,
         false
@@ -1020,6 +1148,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       TaggedEdit(
         Some(PageId(501)),
         PageRef(Namespace.Talk, PageTitle("Talk:Two")),
+        RevisionId(7),
         Created,
         true,
         false
@@ -1027,6 +1156,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       TaggedEdit(
         Some(PageId(500)),
         PageRef(Namespace.Main, PageTitle("Three")),
+        RevisionId(7),
         Created,
         false,
         true
@@ -1178,6 +1308,37 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "be opened by the other thread that waits when an interrupt ends its opening" in {
+    val backend = ScriptedBackend.sync(
+      pages(linksRequest*)("""{"ns":4,"title":"Project:Example","missing":true}""")
+    )
+    val (opening, held) = (CountDownLatch(1), CountDownLatch(1))
+    val opened = AtomicInteger()
+    def open(site: Site) =
+      if opened.incrementAndGet() == 1 then
+        opening.countDown()
+        held.await()
+      anonymous(backend)(site)
+    val reads = LiveReads(open, tool(backend))
+    val ended = AtomicReference(Map.empty[String, Either[Throwable, Int]])
+    def asking(as: String) = Thread.ofVirtual.start { () =>
+      val result =
+        try Right(reads(Wiki).linkedUsers("Project:Example").size)
+        catch case error: Throwable => Left(error)
+      ended.updateAndGet(_.updated(as, result)): Unit
+    }
+    val first = asking("first")
+    opening.await(10, TimeUnit.SECONDS) shouldBe true
+    val second = asking("second")
+    eventually(second.getState shouldBe Thread.State.WAITING)
+    first.interrupt()
+    first.join()
+    second.join()
+    opened.get shouldBe 2
+    ended.get.view.mapValues(_.left.map(_.getClass)).toMap shouldBe
+      Map("first" -> Left(classOf[InterruptedException]), "second" -> Right(0))
+  }
+
   it should "log out of every wiki it opened when closed, once" in {
     val logout = Vector(
       TestSession.csrf(),
@@ -1209,10 +1370,16 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
   private val DayStart = Instant.parse("2025-04-02T00:00:00Z")
 
   /** What a run at `now` reads, which sends exactly `steps`; the run keeps the wikis' answers in
-    * `raw` and what it read from them in a folder of its own, as one of another
-    * [[CachedReads.Format]] does.
+    * `raw` and what it read from them in a folder of its own, as one with other
+    * [[CachedReads.Versions]] does.
     */
   private def runAt[A](raw: Path, now: Instant)(steps: Step*)(use: CachedReads => A): A =
+    liveAt(raw, now)(steps*) { live =>
+      temporaryFolder(own => use(CachedReads(live, own, () => now, false)))
+    }
+
+  /** As [[runAt]], without what the run reads from the wikis' answers. */
+  private def liveAt[A](raw: Path, now: Instant)(steps: Step*)(use: LiveReads => A): A =
     val backend = ScriptedBackend.sync(steps*)
     val answers = AnswerCache(raw, Some(1.day), () => now)
     val json = JsonAnswers(backend)
@@ -1222,9 +1389,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
         TestWiki.config.copy(endpoint = site.endpoint),
         answers.over(json)
       )
-    val result = temporaryFolder { own =>
-      use(CachedReads(LiveReads(open, tool(backend), Some(answers)), own, () => now, false))
-    }
+    val result = use(LiveReads(open, tool(backend), Some(answers)))
     backend.assertExhausted()
     result
 
@@ -1267,8 +1432,141 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
       } shouldBe None
     }
 
+  it should "be told to a listener as saved, whatever it is an answer about" in temporaryFolder {
+    raw =>
+      val year = Period(From, From.plus(365, DAYS))
+      def told(steps: Step*)(use: WikiReads => Any): Vector[String] =
+        val listener = Listener()
+        liveAt(raw, DayStart)(steps*)(reads => use(reads.tellingTo(listener)(Wiki))): Unit
+        listener.told
+      def everyKind(steps: Step*)(kinds: (WikiReads => Any)*): Unit =
+        val first = told(steps*)(reads => kinds.foreach(_(reads)))
+        first should not be empty
+        told()(reads => kinds.foreach(_(reads))) shouldBe first.map(line => s"$line saved")
+      everyKind(
+        siteinfo,
+        query(categoryRequest*)(
+          """{"batchcomplete":true,"query":{"categorymembers":[
+            |{"pageid":1,"ns":0,"title":"One"},{"pageid":2,"ns":0,"title":"Two"}]}}"""
+        ),
+        pages((("prop" -> "info|imageinfo") +: filesRequest)*)(
+          file(1, First),
+          file(2, s"$Third,$Second"),
+          file(3, First, ""","redirect":true""")
+        ),
+        fileHistory(2)(s"$Third,$Second,$First"),
+        ByFirst,
+        pages(historyRequest*)(history()),
+        users("ExampleUser")()
+      )(
+        _.category("Example"),
+        _.files("Example", false),
+        _.begun(Vector(New), year),
+        _.edits(Vector(New), March),
+        _.accounts(Vector("ExampleUser"))
+      )
+  }
+
+  it should "be told as saved only where it is one, when others are asked anew" in
+    temporaryFolder { raw =>
+      val more = """{"continue":{"cmcontinue":"page|2","continue":"-||"},"""
+      val first = query(categoryRequest*)(
+        more + """"query":{"categorymembers":[{"pageid":1,"ns":0,"title":"One"}]}}"""
+      )
+      val next = query((categoryRequest ++ Seq("cmcontinue" -> "page|2", "continue" -> "-||"))*)
+      val failed = next("""{"errors":[{"code":"internal_api_error","text":"No"}]}""")
+      an[ApiError] should be thrownBy
+        runAt(raw, DayStart)(siteinfo, first, failed)(_(Wiki).category("Example"))
+      val listener = Listener()
+      liveAt(raw, DayStart)(
+        next("""{"batchcomplete":true,"query":{"categorymembers":[
+               |{"pageid":2,"ns":0,"title":"Two"}]}}""")
+      )(_.tellingTo(listener)(Wiki).category("Example"))
+      listener.told shouldBe Vector("lists 1 saved", "lists 1")
+    }
+
+  it should "tell of an article begun in the log when the log was saved" in temporaryFolder { raw =>
+    val log = creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
+    def told(steps: Step*) =
+      val listener = Listener()
+      liveAt(raw, DayStart)(steps*)(_.tellingTo(listener)(Wiki).begun(Vector(New), March)): Unit
+      listener.told
+    told(log) shouldBe Vector("beginnings 1")
+    told() shouldBe Vector("beginnings 1 saved")
+  }
+
   it should "not give the time of its request in place of a date" in temporaryFolder { raw =>
     def read(reads: CachedReads) = reads.registeredGlobally("ExampleUser")
     runAt(raw, DayStart)(registered(DayStart.plusSeconds(1)))(read)
     runAt(raw, DayStart.plus(5, HOURS))()(read) shouldBe None
+  }
+
+  // sourceChanges
+
+  private def texts(ids: String)(pages: String*): Step =
+    query(
+      "prop" -> "revisions",
+      "revids" -> ids,
+      "rvprop" -> "content|ids|timestamp",
+      "rvslots" -> "main"
+    )(s"""{"batchcomplete":true,"query":{"pages":[${pages.mkString(",")}]}}""")
+
+  private def withTexts(id: Int)(revisions: String*): String =
+    s"""{"pageid":$id,"ns":0,"title":"Page $id","revisions":[${revisions.mkString(",")}]}"""
+
+  private def text(id: Int, parent: Int, slot: String): String =
+    s"""{"revid":$id,"parentid":$parent,"timestamp":"2025-03-05T10:00:00Z",
+       |"slots":{"main":{$slot}}}""".stripMargin
+
+  private def content(of: String): String =
+    s""""contentmodel":"wikitext","contentformat":"text/x-wiki","content":"$of""""
+
+  "sourceChanges" should "compare the text of each edit with that before it" in {
+    val book = "Text.<ref>Example, A. A book. 2020.</ref>"
+    wiki(
+      texts("11|21|31|41")(
+        withTexts(1)(text(11, 10, content(book))),
+        withTexts(2)(text(21, 0, content(book))),
+        withTexts(3)(text(31, 30, content(book))),
+        withTexts(4)(text(41, 40, """"texthidden":true"""))
+      ),
+      texts("10|30|40")(
+        withTexts(1)(text(10, 9, content("Text."))),
+        withTexts(3)(text(30, 29, """"texthidden":true""")),
+        withTexts(4)(text(40, 39, content("Text.")))
+      )
+    )(_.sourceChanges(Vector(11, 21, 31, 41).map(RevisionId(_)))) shouldBe Map(
+      RevisionId(11) -> SourceChange(begins = false, added = 1, cites = true, links = false),
+      RevisionId(21) -> SourceChange(begins = true, added = 1, cites = true, links = false)
+    )
+  }
+
+  it should "compare several edits of one page, over two answers, and leave out a deleted one" in {
+    val first = "Text.<ref>Example, A. A book. 2020.</ref>"
+    val second = s"$first<ref>Example, B. Another. 2021.</ref>"
+    val asked = Vector(
+      "prop" -> "revisions",
+      "revids" -> "11|12|99",
+      "rvprop" -> "content|ids|timestamp",
+      "rvslots" -> "main"
+    )
+    wiki(
+      query(asked*)(s"""{"continue":{"rvcontinue":"12","continue":"||"},
+        |"query":{"badrevids":{"99":{"revid":99,"missing":true}},
+        |"pages":[${withTexts(1)(text(11, 10, content(first)))}]}}"""),
+      query((asked ++ Vector("rvcontinue" -> "12", "continue" -> "||"))*)(
+        s"""{"batchcomplete":true,"query":{"badrevids":{"99":{"revid":99,"missing":true}},
+        |"pages":[${withTexts(1)(text(12, 11, content(second)))}]}}"""
+      ),
+      texts("10|11")(
+        withTexts(1)(text(10, 9, content("Text.")), text(11, 10, content(first)))
+      )
+    )(_.sourceChanges(Vector(11, 12, 99).map(RevisionId(_)))) shouldBe Map(
+      RevisionId(11) -> SourceChange(begins = false, added = 1, cites = true, links = false),
+      RevisionId(12) -> SourceChange(begins = false, added = 1, cites = true, links = false)
+    )
+  }
+
+  it should "ask nothing for no edit" in {
+    wiki()(_.sourceChanges(Vector.empty)) shouldBe empty
   }

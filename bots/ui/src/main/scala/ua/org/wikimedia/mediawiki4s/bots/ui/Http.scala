@@ -49,6 +49,11 @@ object Response:
   def asset(contentType: String, bytes: Array[Byte]): Response =
     Response(Ok, contentType, bytes, Vector.empty)
 
+  /** A file for the browser to save as `name`, of ASCII letters without quotes. */
+  def file(contentType: String, name: String, bytes: Array[Byte]): Response =
+    val saved = "Content-Disposition" -> s"attachment; filename=\"$name\""
+    Response(Ok, contentType, bytes, Vector(saved))
+
   /** Sends the browser to `location`, a path of this server: 303, so it asks again with a GET. */
   def redirect(location: String): Response =
     Response(SeeOther, TextType, s"see $location".getBytes(UTF_8), Vector("Location" -> location))

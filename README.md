@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-three artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -17,14 +17,17 @@ Twenty artifacts, all under the organization `ua.org.wikimedia` and all at one v
 | `mediawiki4s-ox` | `Flow`s over the blocking API, for ox's direct style |
 | `mediawiki4s-ext-wikibase` | the Wikibase modules |
 | `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
+| `mediawiki4s-ext-wikisource` | the modules of ProofreadPage, the extension of the Wikisources |
 | `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
+| `mediawiki4s-dumps-pages` | the text of every page of a wiki with its newest revision, read from Wikimedia's content file exports |
 | `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
+| `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -177,7 +180,7 @@ The raw tier takes any module, even one the library has never seen, and gives it
 
 ## Extension packs
 
-`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). The other modules of a pack have generated parameters, and their answers are raw.
+`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). `mediawiki4s-ext-wikisource` types `proofread`, `proofreadpagesinindex` and `proofreadinfo` of ProofreadPage: how far a scanned page is (`PageLevel`), the pages of a work, and the wiki's namespaces of both; `PageLevels` reads from the tags of edits what each did to its page's level. The other modules of a pack have generated parameters, and their answers are raw.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -193,7 +196,7 @@ val wikidata = Wiki("www.wikidata.org")
 println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```
 
-`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
+`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata, Commons or English Wikisource on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
 
 ## Keeping answers
 
@@ -214,20 +217,38 @@ println(wiki.site.info.namespaces.size) // a second run within a day sends nothi
 
 Only answers to reads are kept: no error, no write, no login, and nothing sent with a token or a password. An answer to an account is given to that account only. An answer is as old as it is, so do not give such a wiki to code that must see the wiki as it is now: `wiki.pages.edit` and `save` read the page before they write it. The files may name accounts; only you can read them, and nothing removes them but you. For now it takes the blocking backend only.
 
+## Reading wikitext
+
+`mediawiki4s-wikitext` finds the template calls and the links of a wikitext as MediaWiki reads them, inside other templates too. Each is a span of the source, so a page's text can be changed in one place and stays as it was in every other. A wiki is asked only for the names of its namespaces, once:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+
+val syntax = WikiSyntax.wikimedia(Wiki("commons.wikimedia.org").site.titleCodec)
+val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
+val page = Wikitext.parse(text, syntax)
+val authors = page.templates("information").flatMap(_.value("author"))
+println(authors) // Vector([[User:ExampleUser|Example]])
+println(page.links.map(link => page.text(link.target.span))) // Vector(User:ExampleUser)
+```
+
+Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`).
+
 ## Page views
 
-`mediawiki4s-pageviews` reads how often the pages of a Wikimedia wiki were viewed, from both of Wikimedia's sources. `PageviewsApi` asks the [analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for a page's or a wiki's views over some days, or a month's or a day's 1,000 most viewed pages. `Dumps` reads the [`pageview_complete` dumps](https://dumps.wikimedia.org/other/pageview_complete/readme.html), which count every page, not only the first 1,000: a file holds every wiki (4 to 5 GB for a month), so `Dumps` downloads only the wiki's part of it, by byte ranges, and keeps those lines and their counts in a folder (`SliceStore`), reading the network again only when Wikimedia publishes the file anew. It is blocking code, on a synchronous sttp backend.
+`mediawiki4s-pageviews` reads how often the pages of a Wikimedia wiki were viewed, from both of Wikimedia's sources. `PageviewsApi` asks the [analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for a page's or a wiki's views over some days, or a month's or a day's 1,000 most viewed pages. `Dumps` reads the [`pageview_complete` dumps](https://dumps.wikimedia.org/other/pageview_complete/readme.html), which count every page, not only the first 1,000: a file holds every wiki (4 to 5 GB for a month), so `Dumps` downloads only the wiki's part of it, by byte ranges, and keeps those lines and their counts in a folder (`SliceStore`), reading the network again only when Wikimedia publishes the file anew. With `DumpSource.fromEnv()`, as here, the same program reads the mounted files on Toolforge where they lie; `DumpSource.site(sys.env)` always takes the site ([more](#the-site-or-a-folder)). It is blocking code, on a synchronous sttp backend.
 
 ```scala
 import java.time.{LocalDate, YearMonth}
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 
 val http = Http(DefaultSyncBackend())
 val (from, to) = (LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))
 println(PageviewsApi(http).total("uk.wikipedia", Agent.User, from, to))
-val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)))
+val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)), DumpSource.fromEnv())
 val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
 dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))
 ```
@@ -240,11 +261,11 @@ The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's d
 
 ```scala
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpStore, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-val dumps = DatabaseDumps(Http(DefaultSyncBackend()), DumpStore.default)
+val dumps = DatabaseDumps(Http(DefaultSyncBackend()), DumpSource.site(sys.env))
 val fields = PageTable.namespace ++ PageTable.title ++ PageTable.length
 dumps.latest("uk.wikipedia", Set(PageTable)).foreach { run =>
   // every row in the file's order, on this thread
@@ -261,13 +282,52 @@ dumps.latest("uk.wikipedia", Set(PageTable)).foreach { run =>
 }
 ```
 
-The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,299 bytes in the [run of 1 December 2026](https://dumps.wikimedia.org/ukwiki/20261201/)), which stays in the store until you delete it.
+The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,299 bytes in the [run of 1 December 2026](https://dumps.wikimedia.org/ukwiki/20261201/)), which stays in the folder of downloads until you delete it or the site makes it again.
 
-`DumpStore.default` keeps every downloaded file in `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/mediawiki4s/dumps`), checked against the size and SHA-1 its run gives, so the second read above downloads nothing; the files stay until you delete them, and without a store a table is read as it streams. `fold` cuts the table into blocks, folds them on two threads (or as many as you say) and joins the results in the file's order, so the function that adds a row must not touch shared state.
+`DumpSource.site` keeps every downloaded file in `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/mediawiki4s/dumps`), checked against the size and SHA-1 its run gives, so the second read above downloads nothing. With `DumpSource.site(sys.env).streaming` nothing is kept and a table is read as it streams. `fold` cuts the table into blocks, folds them on two threads (or as many as you say) and joins the results in the file's order, so the function that adds a row must not touch shared state.
 
-`DumpFolder` opens the runs kept in such a folder again without the site, or runs you put there by hand. `CategoryGraph`, of `mediawiki4s-dumps-categories` (package `dumps.categories`), reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file.
+`CategoryGraph`, of `mediawiki4s-dumps-categories` (package `dumps.categories`), reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file.
 
 `run.raw("page")` gives every row by the names of its columns, also of a table the library has no object for; `TableFile` reads a file or a stream of your own in the same ways; and `PageIndex` holds a run's `page` and `redirect` tables in memory and follows a title through its redirects, offline.
+
+### The site or a folder
+
+The tables, the [edit history files](#edit-history-files), the [page texts](#page-texts) and the [page views](#page-views) are read from a `DumpSource`: the dumps' site or a folder with its files. Choose it once for a run, and say which it is:
+
+```scala
+import java.time.LocalDate
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
+import ua.org.wikimedia.mediawiki4s.pageviews.*
+
+val source = DumpSource.fromEnv()
+println(s"reading ${source.line}")
+val http = Http(DefaultSyncBackend())
+val tables = DatabaseDumps(http, source)
+val edits = HistoryFiles(http, source)
+val views = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)), source)
+println(tables.runs("uk.wikipedia").take(3))
+println(edits.versions)
+val day = DumpFile(DumpSpan.Day(LocalDate.of(2026, 12, 1)), Agent.User)
+println(views.counts("uk.wikipedia", day).pages.top(3))
+```
+
+- **Which one.** `DumpSource.fromEnv()` takes the folder that `MEDIAWIKI4S_DUMPS` names, else `/public/dumps/public`, where [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps, when that is there, else the site. `MEDIAWIKI4S_DUMPS=site` takes the site also where a folder is mounted. A variable that names no folder is an error. `DumpSource.site(sys.env)` and `DumpSource.folder(path)` choose one outright.
+- **The layout** is the site's own, in a mounted folder, in the folder of downloads and in one you fill by hand, so a wiki's folder can be copied from one to another as it is:
+
+  ```text
+  ukwiki/20261201/dumpstatus.json
+  ukwiki/20261201/ukwiki-20261201-page.sql.gz
+  other/mediawiki_history/2026-11/ukwiki/2026-11.ukwiki.2025.tsv.bz2
+  other/mediawiki_content_current/ukwiki/2026-12-01/xml/bzip2/SHA256SUMS
+  other/pageview_complete/…
+  ```
+
+- **A folder** is only read, and nothing is asked of the network. A folder that is not there, or a file that it is asked for and lacks, is an error that names it (`NoFile`). A wiki or a version of which it has nothing is an empty list, or no run, as at the site (for the page texts a `NoFile` that names the wiki). Nothing is ever downloaded instead. The size of a table's file is compared with the run's `dumpstatus.json`. `DumpSource.Folder(path, verify = true)` compares its SHA-1 too, and the SHA-256 of a file of page texts, which reads the whole file once more. The site gives no checksums of the history and the page view files, so there `verify` changes nothing.
+- **By hand.** Copy `dumpstatus.json` along with the tables: without it nothing of them is checked, and a program that reads the same run from the site first hashes them all.
+- **Downloads.** Tables, history files and page texts stay in the folder until you delete them. When the site has made a table or a file of page texts again, the old file is removed as soon as the run is read from the site, and the new one is downloaded when you read it. Two programs of one account may use the folder at once; another account, or a mirror of the site, needs a folder of its own. `Dumps` keeps its parts of the page view files in its `SliceStore`, not there.
+- **Files of earlier builds**, with a SHA-1 in their names or in `mediawiki4s/history`, are not read any more and never deleted. Move a history file `{version}.{db}.{…}.tsv.bz2` to `other/mediawiki_history/{version}/{db}/` in the folder of downloads. Tables are downloaded again; delete the old ones.
 
 ### Edit history files
 
@@ -277,12 +337,11 @@ The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,2
 import java.time.ZoneOffset
 import scala.collection.mutable
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-val store = HistoryStore(HistoryStore.defaultFolder(sys.env))
-val files = HistoryFiles(Http(DefaultSyncBackend()), store)
+val files = HistoryFiles(Http(DefaultSyncBackend()), DumpSource.site(sys.env))
 files.versions.headOption.foreach { version =>
   // the last month the newest version covers
   val from = version.month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant
@@ -305,8 +364,56 @@ files.versions.headOption.foreach { version =>
 
 - **Versions.** The whole set, all years since 2001, is [made anew each month](https://dumps.wikimedia.org/other/mediawiki_history/readme.html) and named by the last month it covers; the site keeps [the newest two](https://dumps.wikimedia.org/other/mediawiki_history/readme.html). Names, titles and what is deleted or hidden are those of the version's time, not of the edit's. A version covers up to the end of its month (`HistoryVersion.until`). Its files also hold some edits of the first day after, not all of them, so read only up to `until`.
 - **Files.** The site splits the largest wikis by month, others by year, and gives the rest [one file for all years](https://dumps.wikimedia.org/other/mediawiki_history/readme.html); `parts` reads the split from the site's listing, and `PartSpan.overlaps` tells which of them may hold the edits of a time. A file can be large: in the version 2026-11 the year 2025 of Ukrainian Wikipedia had 240 MB, and the one month 2026-11 of Wikimedia Commons 1.3 GB. `PartFile.size` tells it before the download.
-- **The folder.** A file is downloaded once into the store's folder (`$XDG_CACHE_HOME/mediawiki4s/history`, else `~/.cache/mediawiki4s/history`) and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryStore` lists and opens the files of its folder without the site, also ones you put there by hand. A download is checked by its length, and `HistoryFiles.file` downloads a kept file again when its size is not the listed one. Opened from the folder alone, a file is not checked for its size, one put there by hand included: a damaged one fails each time it is read until somebody deletes it, and one cut exactly between two of its bzip2 streams is not noticed. The files hold account names.
+- **The folder.** A file is downloaded once into the folder of downloads (`$XDG_CACHE_HOME/mediawiki4s/dumps`, else `~/.cache/mediawiki4s/dumps`), to its place in [the site's layout](#the-site-or-a-folder), and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryFiles.kept`, a `HistoryStore`, lists and opens the files of the folder without the site, also ones you put there by hand. A download is checked by its length, and `HistoryFiles.file` downloads a kept file again when its size is not the one the site lists. From a `DumpSource.folder` the files are read where they lie; nothing there tells that a new version is still being copied. Opened from the folder alone, a file is not checked for its size, one put there by hand included: a damaged one fails each time it is read until somebody deletes it, and one cut exactly between two of its bzip2 streams is not noticed. The files hold account names.
 - **Rows.** `namespace` and `title` are `None` together for a few edits whose page the files give by its id only. `hidden` names the hidden parts of an edit (text, summary, user), so a hidden `user` or `summary`, which is `None`, is told from one the files do not give. `revisions` counts the deleted edits (`HistoryRead.deleted`) and does not give them; `HistoryPart.edits` gives them too, as `DeletedRow`s in the same order of time, which have no summary and, for many edits of 2004 to 2007, no page id; `titleIsOfEditTime` tells when a title and its namespace are not the version's. A file cut short, or a row of another layout, stops the read with `DumpError.Damaged`.
+
+### Page texts
+
+`mediawiki4s-dumps-pages` (package `dumps.pages`) reads the text of every page of a wiki, talk and user pages too, from Wikimedia's monthly [content file exports](https://wikitech.wikimedia.org/wiki/MediaWiki_Content_File_Exports). `PageDumps` finds a wiki's runs in the [site or a folder](#the-site-or-a-folder), and a `PageRun` reads all files of one:
+
+```scala
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.pages.PageDumps
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+val dumps = PageDumps(Http(DefaultSyncBackend()), DumpSource.fromEnv())
+val run = dumps.latest("uk.wikivoyage")
+println(s"${run.date}: ${run.files.size} file(s), ${run.files.map(_.bytes).sum} bytes")
+
+// every page in the files' order, on this thread
+val pages = run.foreach { page =>
+  if page.text.length > 100_000 then println(s"${page.title}: ${page.text.length}")
+}
+println(s"$pages pages")
+
+// a sum over the articles, on eight threads; no text is made of the other pages
+val articles = run.pages(page => page.namespace == Namespace.Main && page.redirect.isEmpty)
+val withTables = articles.fold(8)(0)(
+  (count, page) => if page.text.contains("{|") then count + 1 else count,
+  _ + _
+)
+println(s"$withTables articles with a table")
+```
+
+`PageFile` reads one file that you have:
+
+```scala
+import java.nio.file.Path
+import ua.org.wikimedia.mediawiki4s.dumps.pages.PageFile
+
+val file = PageFile(Path.of("ukwikinews-20261201-pages-articles.xml.bz2"))
+println(s"${file.head.siteName}, written by ${file.head.generator}")
+println(s"${file.foreach(page => println(page.title))} pages")
+```
+
+- **A page** is a `PageText`: its id, namespace, title and redirect, and its newest revision with the time, the author, the summary, the content model and the text. On Wikimedia Commons `slots` has the file's structured data as JSON.
+- **Which files.** XML with one revision for each page, packed with bzip2 or not: the exports of `mediawiki_content_current`, and the older `pages-articles` dumps. Not every wiki has the exports: `latest` then fails with `DumpError.NoFile`, which names the wiki, and nothing else is read in their place. Such a wiki still has its `pages-articles` dump in its folder at [dumps.wikimedia.org](https://dumps.wikimedia.org/backup-index.html), without talk and user pages, which `PageFile` reads. A file with older revisions too, or one of stubs, is refused with `DumpError.Damaged`, which says what it seems to be.
+- **Downloads and checks.** Where no folder of dumps is found, `DumpSource.fromEnv()` is `DumpSource.site(sys.env)`, so the example downloads into the folder of downloads. From that source a file is downloaded once, when it is first read, to its place there, checked against the run's `SHA256SUMS`, and stays there until you delete it; `run.files` tells the sizes before that. With `.streaming` nothing is kept: a file is read as it arrives, its checksum is compared at its end, so a `DumpError.Mismatch` comes after its pages, and each read asks the site again. In a folder that is only read the checksums are compared with `verify = true`, else nothing is.
+- **One question at a time.** While a run streams, the functions you give to `foreach`, `fold` and `pages` must not ask the run or its `PageDumps` for anything: that is an `IllegalStateException`. Take what they need, such as `run.head.titleCodec`, before the read.
+- **Threads.** `foreach` gives the pages in the file's order on your thread. `fold` reads them on as many threads as you say and joins the results in the file's order, so the function that adds a page must not touch shared state. Memory is a few MB for each thread and the longest page ([measured on whole wikis](docs/research/2026-12-26-dumps-page-text.md)).
+- **Damage.** A file cut short, or one that does not read, fails with `DumpError.Damaged`, which names the file and the last whole page; the count that `foreach` gives is always of the whole file. `PageFile` compares no checksum: check a download against the list beside it.
+- **Texts that are not there.** A hidden text is `""` and `visibility.contentHidden` tells it. In rare cases the wiki could not give a text when the file was written: that is `""` too, and `textMissing` tells it from an empty page. A temporary account cannot be told from a named one in these files.
 
 ## The wiki replicas
 
@@ -425,7 +532,7 @@ A connection that cannot be opened is an `SQLException` with a `ReplicaError` as
 
 ## API help and request checks
 
-`mediawiki4s-apidocs` holds the facts and code names of every generated module of the three sets, and the API's own help for `core`'s modules, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
+`mediawiki4s-apidocs` holds the facts and code names of every generated module of the four sets, and the API's own help for the modules of `core` and `wikisource`, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
@@ -532,7 +639,6 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 - The REST API.
 - OAuth 1.0a, and OAuth 2 for a client that holds a secret.
 - A Wikibase datamodel and typed Wikibase edits.
-- Wikitext parsing.
 - A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.

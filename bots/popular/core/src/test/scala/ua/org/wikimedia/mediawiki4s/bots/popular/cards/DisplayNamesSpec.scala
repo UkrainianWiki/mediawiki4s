@@ -38,6 +38,24 @@ class DisplayNamesSpec extends AnyFlatSpec with Matchers:
     )(Vector("Довга Назва", "Без мітки", "Немає")) shouldBe Map("Довга Назва" -> "Коротка назва")
   }
 
+  it should "ask for as many titles as the session may, fifty without a login" in {
+    val titles = Vector.tabulate(51)(n => s"Example $n")
+    def asked(some: Vector[String]) = Seq(
+      "action" -> "wbgetentities",
+      "sites" -> "ukwiki",
+      "titles" -> some.mkString("|"),
+      "props" -> "labels|sitelinks",
+      "languages" -> "uk",
+      "sitefilter" -> "ukwiki"
+    )
+    val none = Reply.json("""{"success":1,"entities":{}}""")
+    val (first, rest) = titles.splitAt(50)
+    labels(Step.api(asked(first)*)(none), Step.api(asked(rest)*)(none))(titles) shouldBe Map.empty
+    val fx = TestSession.loggedIn(Step.user(asked(titles)*)(none))
+    WikidataNames(fx.wiki, "ukwiki", "uk").labels(titles) shouldBe Map.empty
+    fx.backend.assertExhausted()
+  }
+
   it should "ask nothing for no title" in {
     labels()(Vector.empty) shouldBe Map.empty
   }

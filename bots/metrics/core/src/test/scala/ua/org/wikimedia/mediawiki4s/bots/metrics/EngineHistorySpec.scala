@@ -143,13 +143,37 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       keep = false,
       Some(AffiliateFiles(programmes, directions, None)),
       Labels.English,
-      HistoryChoice.Newest
+      HistoryChoice.Newest,
+      replicas = true
     )
 
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
+
+    def events: Vector[RunEvent] = heard.asScala.toVector
+
+    /** The stages told first. */
+    def stages: Vector[RunStage] = events.collectFirst { case RunEvent.Stages(all) => all }.get
+
+    /** The stages that began, the writing left out. */
+    def begun: Vector[RunStage] = events.collect { case RunEvent.StageBegun(one, _) => one }
+
+    /** How much was done at last of `stage`, which has to be all of it. */
+    def measured(stage: RunStage): Long =
+      val all = events.collect { case RunEvent.Measured(`stage`, done, of) => done -> of }
+      all.last should matchPattern { case (done, of) if done == of => }
+      all.last match
+        case (done, _) => done
+
+    /** What was told of the lists of each activity. */
+    def listed: Map[String, ListedSizes] =
+      heard.asScala.collect { case RunEvent.ListsRead(id, sizes) => id -> sizes }.toMap
+
     def run(of: Options = options, at: Instant = Now): Outcome =
-      val store = HistoryStore(kept)
-      val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
-      val source = HistorySource(HistoryFiles(site.http, store), store, told)
+      val files = site.files(kept)
+      val told: RunEvent => Unit = event =>
+        event.line.foreach(lines.add(_): Unit)
+        heard.add(event): Unit
+      val source = HistorySource(files, told)
       Engine(reads, source, told, () => at).run(of)
 
     /** The names of the files in the cache folder. */
@@ -164,7 +188,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     /** The report has no word of the edit history files, and neither has its data. */
     def saysNoFiles(): Unit =
       text("report.wiki") should not include "edit history"
-      text("report.wiki") should not include "not from the files"
+      text("report.wiki") should not include "not read from the files"
       ReportData.read(text("report.json")).get.historyVersion shouldBe None
 
     /** The rows of the differences, without their header. */
@@ -224,12 +248,73 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should include(
       "* The edits come from Wikimedia’s monthly files of edit history, version 2026-11. "
     )
-    fixture.text("report.wiki") should not include "not from the files"
+    fixture.text("report.wiki") should not include "not read from the files"
 
     fixture.run(fixture.options.copy(labels = Labels.of("uk").toOption.get)) shouldBe Outcome.Done
     fixture.text("report.wiki") should include(
       "* Редагування взято зі щомісячних файлів історії редагувань Вікімедіа, версія 2026-11. "
     )
+  }
+
+  it should "tell its stages before anything is downloaded, and leave out those it lacks" in {
+    val fixture = Fixture(both(), Seq(Contest, Tagged))
+    fixture.run() shouldBe Outcome.Done
+    val whole = Vector(
+      RunStage.Download,
+      RunStage.Counting,
+      RunStage.Writing
+    )
+    fixture.stages shouldBe whole
+    fixture.begun shouldBe whole.init
+    fixture.measured(RunStage.Download) shouldBe WikipediasFile.length
+    // The files are read up to March 20, the 79th of the 334 days that the version has of 2026.
+    val ofMarch = math.round(WikipediasFile.length * 79 / 334.0)
+    fixture.events.collect { case RunEvent.PassMeasured(Vector(Wikipedia), done, of) =>
+      done -> of
+    }.last shouldBe (ofMarch, ofMarch)
+
+    val before = fixture.events.size
+    fixture.run() shouldBe Outcome.Done
+    fixture.events.drop(before).collect { case RunEvent.Stages(all) => all } shouldBe
+      Vector(whole.tail)
+
+    val off = Fixture(both(), Seq(Contest))
+    off.run(off.options.copy(history = HistoryChoice.Off)) shouldBe Outcome.Done
+    off.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
+    val late = Fixture(both(), Seq(Late))
+    late.run() shouldBe Outcome.Done
+    late.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
+  }
+
+  it should "read the list of a contest on Commons alone as it is counted" in {
+    val photos = march("photos")("commons.wikimedia", "category", "Example photos")
+    val fixture = Fixture(both(), Seq(Contest, photos))
+    fixture.run() shouldBe Outcome.Done
+    val ids = fixture.events.collect { case RunEvent.StageBegun(RunStage.Counting, inTurn) =>
+      inTurn.map(_.map(_.activity))
+    }
+    ids shouldBe Vector(Vector(Vector("contest"), Vector("photos")))
+    val passes = fixture.events.collect { case RunEvent.Passes(all) => all.flatMap(_.units) }
+    passes shouldBe Vector(Vector(RunUnit.ofYear("contest")))
+    // One whose edits come from the files has two turns, and tells of its lists after the first.
+    def turns(of: String) = fixture.events.count(_ == YearEvents.ActivityBegun(of))
+    Vector("contest", "photos").map(turns) shouldBe Vector(2, 1)
+    fixture.listed.keySet shouldBe Set("contest")
+    fixture.events.collect {
+      case RunEvent.ActivitySteps(RunUnit("photos", _), steps)
+          if steps.exists(at => at.step == ActivityStep.Lists && at.state == StepState.Doing) =>
+        steps
+    } should not be empty
+  }
+
+  it should "have a stage for who kept editing, with a cohort" in {
+    val spring =
+      dated("spring", "2026-03-10", "2026-03-20")(Wikipedia, "category", "Example articles")
+        .stripSuffix("\t\t\t") + "\t\tyes\t"
+    val fixture = Fixture(both(), Seq(spring))
+    fixture.run(fixture.showing) shouldBe Outcome.Done
+    fixture.stages.takeRight(2) shouldBe Vector(RunStage.Later, RunStage.Writing)
+    fixture.begun.last shouldBe RunStage.Later
   }
 
   it should "ask only the wikis with --no-history, and say nothing of files" in {
@@ -284,11 +369,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe Set("contest" -> InFiles, "late" -> OnWiki)
     fixture.text("notes.txt") should include(
-      "late: late name\n- Edits on uk.wikipedia: read from the wiki, not from the edit history " +
+      "late: late name\n- Edits on uk.wikipedia: not read from the edit history " +
         "files.\n"
     )
     fixture.text("report.wiki") should include(
-      "* The edits of these activities were read from the wikis themselves, not from the files: " +
+      "* The edits of these activities were not read from the files: " +
         "“late name”."
     )
   }
@@ -312,10 +397,10 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.editors shouldBe Set("contest" -> InFiles, "contest" -> OnWiki)
     fixture.askedForEdits shouldBe Vector(Quotes)
     fixture.text("notes.txt") should include(
-      "version 2026-11.\n- Edits on uk.wikiquote: read from the wiki, not from"
+      "version 2026-11.\n- Edits on uk.wikiquote: not read from the edit"
     )
     fixture.text("report.wiki") should include(
-      "* Some of the edits of these activities were read from the wikis themselves, not from the " +
+      "* Some of the edits of these activities were not read from the " +
         "files: “contest name”."
     )
   }
@@ -324,6 +409,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(both(), Seq(Tagged))
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe Set("week" -> InFiles)
+    fixture.listed.view.mapValues(_.hashtags).toMap shouldBe Map("week" -> Vector("#ExampleWeek"))
     fixture.reads.calls.collect { case call: Call.HashtagTool => call } shouldBe empty
     val report = fixture.text("report.wiki")
     report should include("so people who did not sign up are found too")
@@ -340,7 +426,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.askedForEdits shouldBe Vector(Wikipedia)
     val notes = fixture.text("notes.txt")
     notes should include(
-      "- Articles whose edits were read from the wiki, as the edit history files lack the size " +
+      "- Articles whose edits were not read from the edit history files, as those lack the size " +
         "of a change: 1\n"
     )
     notes should include(
@@ -354,7 +440,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe
       Set("contest", "other", "week", "quoting").map(activity => activity -> InFiles)
-    fixture.told.filter(_.startsWith("reading ")).map(_.takeWhile(_ != ':')) shouldBe
+    fixture.told.filter(_.startsWith("reading ")).map(_.takeWhile(_ != ':')).sorted shouldBe
       Vector(s"reading ${Year.fileName}", s"reading ${Quoted.fileName}")
   }
 
@@ -420,18 +506,20 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "be refused, writing nothing, when a file is damaged" in {
     val cut = WikipediasFile.dropRight(8)
-    val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Seq(Contest, Late))
-    refusedWith(
-      fixture,
-      "damaged dump: 2026-11.ukwiki.2026.tsv.bz2: cut short or corrupt: delete the file from the " +
-        s"folder of the history files and run again, or $Instead"
-    )
-    fixture.askedForEdits shouldBe empty
+    // "late" is read from the wiki alone, which may have begun meanwhile.
+    for others <- Vector(Seq.empty, Seq(Late)) do
+      val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Contest +: others)
+      refusedWith(
+        fixture,
+        s"damaged dump: ${HistorySite.place(fixture.kept, Year)}: cut short or corrupt: delete " +
+          s"the file from the folder of the history files and run again, or $Instead"
+      )
+      if others.isEmpty then fixture.askedForEdits shouldBe empty
   }
 
   it should "take a given version from the folder without a request" in {
     val fixture = Fixture(HistoryLines.site(Map.empty), Seq(Contest))
-    Files.write(fixture.kept.resolve(Year.fileName), WikipediasFile)
+    HistorySite.put(fixture.kept, Year, WikipediasFile)
     fixture.run(fixture.options.copy(history = HistoryChoice.Of(November))) shouldBe Outcome.Done
     fixture.requests shouldBe empty
     fixture.editors shouldBe Set("contest" -> InFiles)
@@ -447,7 +535,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     names.map(fixture.text) shouldBe first
     val again = fixture.told.drop(told)
     again.filter(_.startsWith("reading ")) shouldBe empty
-    again.filter(_.contains("an earlier run picked")) shouldBe Vector(Wikipedia, Quotes)
+    // Two groups, whose passes come in the order in which their lists are read.
+    again.filter(_.contains("an earlier run picked")) should contain theSameElementsAs Vector(
+      Wikipedia,
+      Quotes
+    )
       .map(wiki => s"$wiki: the edits that an earlier run picked from the history files are used")
   }
 
@@ -669,7 +761,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     val notes = fixture.text("notes.txt")
     notes should include(s"${Without}1\n")
-    notes should include("- Edits on uk.wikiquote: read from the wiki")
+    notes should include("- Edits on uk.wikiquote: not read from the edit history files")
     notes should not include "- Edits: from"
     fixture.text("report.wiki") should not include "Some of the edits"
   }
@@ -1087,6 +1179,32 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
+  it should "say that a wiki has no proofreading, and mark the pages as not known" in {
+    val site = scans(leveled(1, InFiles, 3))
+    // The made-up wiki answers so for a page that it was not given.
+    val without = proofreading("Project:Without the extension")
+    // Alone, and beside a row whose pages are counted: the year has those, and says that some lack.
+    val runs = Vector((Seq(without), 2, "not known"), (Seq(proofreading(), without), 3, "1"))
+    for (rows, line, ofYear) <- runs do
+      val fixture = Fixture(site, rows :+ Naming).naming(InFiles, OnWiki)
+      fixture.run() shouldBe Outcome.Done
+      figure(fixture, Created) shouldBe Map("results" -> "")
+      figure(fixture, Validated) shouldBe Map("results" -> "")
+      val notes = fixture.text("notes.txt")
+      notes should include(
+        s"- Line ${line.toString} of the register: $Scans has no proofreading (the extension " +
+          "ProofreadPage is not installed there), so the pages proofread are not known\n"
+      )
+      notes should not include "gave nothing"
+      notes should not include NotCountedNote
+      notes should not include Outside
+      notes should not include "- Pages proofread: from the edit history files"
+      ReportData.read(fixture.text("report.json")).get.completeness shouldBe Completeness.Gaps
+      fixture.text("report.wiki") should include(
+        s"| Pages created, Wikisource || whole affiliate || $ofYear || count || – || incomplete"
+      )
+  }
+
   it should "count those of editors named without a wiki, asking the Wikisource of no newness" in {
     val site = scans(leveled(1, InFiles, 3))
     val anywhere = editorsOf(march("results")("", "accounts", Results))
@@ -1343,7 +1461,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       edited(Early, "2025-03-16"),
       edited(InFiles, "2025-05-10")
     )
-    Files.write(fixture.kept.resolve(Old.fileName), old)
+    HistorySite.put(fixture.kept, Old, old)
     val chosen = In2025(fixture.showing).copy(history = HistoryChoice.Of(November))
     fixture.run(chosen) shouldBe Outcome.Done
     fixture.retention(1) shouldBe

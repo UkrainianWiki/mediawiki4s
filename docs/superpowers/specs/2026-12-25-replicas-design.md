@@ -304,6 +304,32 @@ its open branches land first or take the change with them. The mounted
 folder has the site's layout and, on the day of the check, its newest runs of `ukwiki` and both history
 versions.
 
+**Built (2026-12-26)**, as above but for these points:
+
+- `DumpSource.Site(root, keptIn)` has the folder of downloads with it, or none, and then a table is read
+  as it streams; `DumpSource.Folder(root, verify)` has `verify`. `DumpSource.site(env)` and
+  `DumpSource.folder(root)` are the usual ones. `DumpFolder` and `HistoryStore` stay as classes
+  over the one layout; `DumpStore` is the library's own.
+- A chosen folder that is not there any more is a `NoFile` that names it. `MEDIAWIKI4S_DUMPS` naming no folder
+  is an error at once, and the site is not taken instead. `MEDIAWIKI4S_DUMPS=site` takes the site where a
+  folder is mounted too (added on the owner's word after the first pull request).
+- A page view file in a folder has no ETag, so its size, time of change and inode number tell whether what
+  was computed from it still holds. The files of the history and the page views have no checksums at the
+  site, so `verify` changes nothing for them.
+- The popular bot streams the redirect tables from the site and keeps none; from a folder it reads them
+  where they lie.
+- The topics tool's `--folder` compares the SHA-1s, since such a folder is filled by hand. A graph made
+  from the mounted folder is marked as made from unchecked files.
+- The metrics bot passes over a version of the history files that lacks a year's file in a folder, takes
+  an older whole one and says so.
+
+Not established yet:
+
+- a run in a Toolforge job: nothing was run there, only made-up folders in the tests;
+- whether a version of the history files is ever seen in the mounted folder before all of it is copied.
+  The metrics bot notices a year missing after the first one that is there; it does not notice
+  the first years missing, a file still growing, or a file of a wiki split by month.
+
 ## Tests
 
 - **Offline** (`sbt test`): the text and values of every lookup's queries, the choice of host, `Access`
@@ -420,6 +446,43 @@ version of a file. The wiki has lost that version's file and its archive name: t
 name and no hash. The lookup gave no name, as for a current version, and now gives the empty one. It
 still gives the hash, which the table has; the comparison allows that for such a version alone. The second
 run agreed.
+
+## The bots' lookups by a list, on the replicas
+
+Looked at on 26 December 2026, when `Users.byNames` and `WbGetEntities.byIds` began to take 500 values
+from an account with `apihighlimits`. No bot reads the replicas for these yet. The bots are to run on
+Toolforge too, where the metrics bot is the first to follow, by a design of its own (see "Order of work"); without
+a Toolforge account they go on asking the API.
+
+**Accounts by name** are `WikiReplica.accounts`, 500 names a query for everybody. Its `Account` has all
+that the metrics bot asks of `list=users` (the id, the name, the registration and whether `bot` is among
+the groups) and all that the oversight bot asks it for in `bots`. Two differences: a name is looked for as
+it is, where the API writes its first letter as a capital, and an account that a block hides is not found.
+
+**Wikidata's labels by an article's title**, which the popular bot asks of `wbgetentities`, are on the
+replicas too, but no lookup offers them, and one query cannot give them. The sitelinks
+(`wb_items_per_site`) are on `wikidatawiki`'s host; the terms (`wbt_…`) were moved in 2025 to a host of
+their own, `termstore.wikidatawiki.{analytics,web}.db.svc.wikimedia.cloud`, and code has to do the join
+(https://wikitech.wikimedia.org/wiki/News/2025_Wikidata_term_store_database_split,
+https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas). By the columns of Wikibase's documentation
+(https://doc.wikimedia.org/Wikibase/master/php/docs_storage_terms.html), not run on a replica:
+
+```sql
+-- on wikidatawiki: the items of the articles
+SELECT ips_site_page, ips_item_id FROM wb_items_per_site
+WHERE ips_site_id = 'ukwiki' AND ips_site_page IN (…);
+
+-- on termstore.wikidatawiki: their labels (type 1) in a language
+SELECT wbit_item_id, wbx_text FROM wbt_item_terms
+JOIN wbt_term_in_lang ON wbit_term_in_lang_id = wbtl_id
+JOIN wbt_text_in_lang ON wbtl_text_in_lang_id = wbxl_id
+JOIN wbt_text ON wbxl_text_id = wbx_id
+WHERE wbit_item_id IN (…) AND wbtl_type_id = 1 AND wbxl_language = 'uk';
+```
+
+The pages do not name the database on the terms' host. The bot asks for the few articles of its cards, one
+request, so a lookup would gain it nothing; Wikimedia's own page advises `wbgetentities` as the more
+stable source.
 
 ## Not established
 

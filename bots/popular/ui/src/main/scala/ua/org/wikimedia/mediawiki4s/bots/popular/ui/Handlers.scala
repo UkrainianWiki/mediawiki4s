@@ -9,12 +9,13 @@ import ua.org.wikimedia.mediawiki4s.bots.ui.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the steps and the files the page loads: `GET` the page, `POST count`,
-  * `GET progress`, `POST review/{pageId}`, `GET cards`, `POST write` and `GET assets/{file}`; with
-  * a `desk` also `GET account`, `POST sign-in`, `POST sign-in/cancel`, `POST sign-out`,
-  * `GET publication`, `POST publish/list`, `POST publish/cards` and `POST publish/confirm/{id}`;
-  * the other method of a route, and any method the server does not answer there (through the
-  * guard), is answered 405 with the method it takes in `Allow`; any other path 404. The form of a
-  * POST is read first, so a malformed one is 400 whatever the path.
+  * `POST count/stop`, `GET progress`, `GET progress/{mark}` (the poll, [[ProgressMark]]),
+  * `POST review/{pageId}`, `POST flags`, `GET` and `POST cards`, `POST write` and
+  * `GET assets/{file}`; with a `desk` also `GET account`, `POST sign-in`, `POST sign-in/cancel`,
+  * `POST sign-out`, `GET publication`, `POST publish/list`, `POST publish/cards` and
+  * `POST publish/confirm/{id}`; the other method of a route, and any method the server does not
+  * answer there (through the guard), is answered 405 with the method it takes in `Allow`; any other
+  * path 404. The form of a POST is read first, so a malformed one is 400 whatever the path.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
@@ -52,6 +53,8 @@ final class Handlers(
     "page.css" -> Response.asset(Style, Assets.PageCss)
   )
 
+  private val downloads = Downloads(workspace)
+
   def apply(request: Request): Response =
     posted(request).map(route(request.method, request.path, _)).merge
 
@@ -67,13 +70,24 @@ final class Handlers(
       fields: Vector[(String, String)]
   ): Response =
     (method, path) match
-      case (Method.Get, Vector())               => page
-      case (Method.Post, Vector("count"))       => count(fields)
-      case (Method.Get, Vector("progress"))     => answered(Ok, progressAnswer)
-      case (Method.Post, Vector("review", id))  => decide(id, fields)
-      case (Method.Get, Vector("cards"))        => answered(Ok, drawn)
-      case (Method.Post, Vector("write"))       => write(fields)
-      case (Method.Get, Vector("assets", file)) =>
+      case (Method.Get, Vector())                 => page
+      case (Method.Post, Vector("count"))         => count(fields)
+      case (Method.Post, Vector("count", "stop")) =>
+        workspace.stop() // the page's next poll tells it
+        unchanged
+      case (Method.Get, Vector("progress"))          => answered(Ok, progressAnswer)
+      case (Method.Get, Vector("progress", at))      => progressSince(at)
+      case (Method.Post, Vector("review", id))       => decide(id, fields)
+      case (Method.Get, Vector("cards"))             => answered(Ok, drawn(false))
+      case (Method.Post, Vector("cards"))            => redraw(fields)
+      case (Method.Post, Vector("flags"))            => flag(fields)
+      case (Method.Post, Vector("write"))            => write(fields)
+      case (Method.Post, Vector("write", "files"))   => writeFiles(fields)
+      case (Method.Post, Vector("write", "folders")) =>
+        answered(Ok, WritePage.folders(Folders.near(folderAsked(fields))))
+      case (Method.Post, Vector("write", "folder"))                  => chooseFolder(fields)
+      case (Method.Get, "download" +: file) if Downloads.named(file) => downloads(file)
+      case (Method.Get, Vector("assets", file))                      =>
         files.getOrElse(file, Response.refused(NotFound, "not found"))
       case _ => desk.flatMap(desked(_, method, path, fields)).getOrElse(unrouted(path))
 
@@ -168,9 +182,13 @@ final class Handlers(
 
   def allowed(path: Vector[String]): Vector[Method] =
     path match
-      case Vector() | Vector("progress") | Vector("cards") | Vector("assets", _) =>
+      case Vector() | Vector("progress") | Vector("progress" | "assets", _) =>
         Vector(Method.Get)
-      case Vector("count") | Vector("review", _) | Vector("write") => Vector(Method.Post)
+      case Vector("cards") => Vector(Method.Get, Method.Post)
+      case Vector("count") | Vector("count", "stop") | Vector("review", _) | Vector("flags") |
+          Vector("write") | Vector("write", "files" | "folders" | "folder") =>
+        Vector(Method.Post)
+      case "download" +: file if Downloads.named(file) => Vector(Method.Get)
       case _ => desk.fold(Vector.empty)(deskAllowed(_, path))
 
   private def deskAllowed(at: Desk, path: Vector[String]): Vector[Method] =
@@ -188,7 +206,7 @@ final class Handlers(
 
   private def answered(status: Int, markup: Html): Response = Response.html(status, markup.text)
 
-  private def progress(now: Snapshot): Html = Pages.progress(now.stage, now.lines)
+  private def progress(now: Snapshot): Html = Pages.progress(now.stage, now.lines, workspace.time)
 
   /** The progress, and once a count has ended its review, the cards' placeholder and the Write
     * step, out of band: the last poll of a count fills the steps below it without waiting for the
@@ -197,26 +215,48 @@ final class Handlers(
     */
   private def progressAnswer: Html =
     val now = workspace.snapshot
+    html"${progress(now)}${ended(now)}"
+
+  /** The progress for a page that shows the lines `mark` tells of: the status, the lines the page
+    * lacks and, once no count runs, the button for another, with an ended count's steps and tabs.
+    */
+  private def progressSince(mark: String): Response =
+    val now = workspace.snapshot
+    val lines = ProgressMark.added(mark, now.lines).fold(Pages.allLines(now.lines))(Pages.newLines)
+    val status = Pages.progressStatus(now.stage, now.lines, workspace.time)
+    val rest = now.stage match
+      case Stage.Counting(_) => html""
+      case Stage.Counted(_) => html"${Pages.countButton(false, true)}${Pages.opened(desk.nonEmpty)}"
+      case _                => Pages.countButton(false, true)
+    answered(Ok, html"$status$lines${ended(now)}$rest")
+
+  /** The steps below the progress of an ended count, out of band; nothing before. */
+  private def ended(now: Snapshot): Html =
     now.stage match
       case Stage.Counted(run) =>
         val reviewed = review(run, now.unsaved, true)
         val publish = desk.toVector.map(publishStep(_, true))
-        html"${progress(now)}$reviewed${Pages.drawing(true)}${writeStep(run, true)}$publish"
-      case _ => progress(now)
+        html"$reviewed${cardsStep(run, true)}${writeStep(run, true)}$publish"
+      case _ => html""
 
   private def writeStep(run: CountedRun, oob: Boolean): Html =
-    WritePage.section(WritePage.defaults(run), Vector.empty, Vector.empty, Vector.empty, oob)
+    val fields = WritePage.defaults(run, workspace.folder)
+    WritePage.section(
+      Some(run),
+      fields,
+      Vector.empty,
+      heldBack(run),
+      Vector.empty,
+      Vector.empty,
+      oob
+    )
 
-  /** The Cards step drawn: the previews of an ended count, loading the fonts and logos the first
-    * time; before a count has ended, the step's placeholder.
-    */
-  private def drawn: Html =
-    workspace.stage match
-      case Stage.Counted(_) => cards(false)
-      case _                => Pages.noCards
+  /** The cards drawn, loading the fonts and logos the first time, or why there are none. */
+  private def drawn(oob: Boolean): Html = Pages.drawings(workspace.previews, oob)
 
   private def review(run: CountedRun, unsaved: Option[String], oob: Boolean): Html =
-    Pages.review(run.table, summary(run, unsaved, oob), oob)
+    val limits = Pages.flagForm(RunForm.flagFields(run.options))
+    Pages.review(run.table, run.reviewPath, summary(run, unsaved, false), limits, oob)
 
   private def summary(run: CountedRun, unsaved: Option[String], oob: Boolean): Html =
     val reviewed = run.reviewed
@@ -228,22 +268,76 @@ final class Handlers(
       oob
     )
 
-  private def cards(oob: Boolean): Html = Pages.cards(workspace.previews, oob)
+  /** What a change of the review changes elsewhere, out of band: the summary and whether the list
+    * is held back from being written.
+    */
+  private def told(run: CountedRun): Html =
+    html"${summary(run, workspace.unsaved, true)}${WritePage.held(heldBack(run), true)}"
+
+  /** Why the review of `run` holds its list back, empty when it does not. */
+  private def heldBack(run: CountedRun): Vector[String] =
+    Workspace.held(run, run.reviewed).getOrElse(Vector.empty)
+
+  private def cardsStep(run: CountedRun, oob: Boolean): Html =
+    Pages.cards(Pages.cardForm(RunForm.cardFields(run.options)), oob)
+
+  /** The cards drawn with the settings of the form, which stays as it is, or why they were refused
+    * (422); 409 while a count runs or before one has ended.
+    */
+  private def redraw(fields: Vector[(String, String)]): Response =
+    workspace.adjust(RunForm.withCards(fields)) match
+      case Right(_) =>
+        answered(
+          Ok,
+          html"${drawn(false)}${Pages.settingsMessage("cards", true)}"
+        )
+      case Left(why) => notAdjusted(why)
+
+  /** The review's table with the flags the limits of the form give, which stays as it is, and the
+    * summary and the cards, whose list the flags change; or why the limits were refused (422); 409
+    * while a count runs or before one has ended.
+    */
+  private def flag(fields: Vector[(String, String)]): Response =
+    workspace.adjust(RunForm.withFlags(fields)) match
+      case Right(run) =>
+        val cleared = Pages.settingsMessage("flags", true)
+        answered(Ok, html"${Pages.reviewTable(run.table)}${told(run)}$cleared${drawn(true)}")
+      case Left(why) => notAdjusted(why)
+
+  /** The answer to refused settings, for the message below them. */
+  private def notAdjusted(why: WriteRefusal): Response = why match
+    case WriteRefusal.Fields(refusals) =>
+      val texts = refusals.map((_, text) => Pages.refusal(text))
+      answered(Unprocessable, Html.join(texts.distinctBy(_.text)))
+    case WriteRefusal.NoRun(text) => answered(Conflict, Pages.refusal(text))
+    case WriteRefusal.Held(_)     => answered(Conflict, Pages.refusal(Workspace.NoCount))
+
+  private def counting(stage: Stage): Boolean = stage match
+    case Stage.Counting(_) => true
+    case _                 => false
 
   private def page: Response =
-    val form = Pages.form(RunForm.defaults(today()), Vector.empty, None)
     val now = workspace.snapshot
+    val form = Pages.form(RunForm.defaults(today()), Vector.empty, None, counting(now.stage))
     val account = Html.join(desk.flatMap(_.signIn).map(found => AccountPage.section(found.state)))
     val publish = Html.join(desk.map(publishStep(_, false)))
     val (reviewed, cards, write) = now.stage match
       case Stage.Counted(run) =>
-        (review(run, now.unsaved, false), Pages.drawing(false), writeStep(run, false))
+        (review(run, now.unsaved, false), cardsStep(run, false), writeStep(run, false))
       case _ => (Pages.noReview, Pages.noCards, WritePage.waiting)
-    answered(Ok, Pages.page(account, form, progress(now), reviewed, cards, write, publish))
+    val open = now.stage match
+      case Stage.Idle                                          => Step.Run
+      case Stage.Counting(_) | Stage.Failed(_) | Stage.Stopped => Step.Progress
+      case Stage.Counted(_)                                    => Step.Review
+    answered(
+      Ok,
+      Pages.page(now.stage, open, account, form, progress(now), reviewed, cards, write, publish)
+    )
 
-  /** The decision on the page `id` names, answered with its row as saved (which the page does not
-    * swap in: the person may be typing in it) and, out of band, the review's message cleared, the
-    * summary and the cards; a page id that is not a whole positive number, or not counted, is 404.
+  /** The decision on the page `id` names, answered out of band with the review's message cleared,
+    * the summary and the cards; a page id that is not a whole positive number, or not counted, is
+    * 404. The answer has no table row: a browser that reads one first takes what follows for a part
+    * of a table, where it closes a form before its fields.
     */
   private def decide(id: String, fields: Vector[(String, String)]): Response =
     val pageId =
@@ -251,16 +345,13 @@ final class Handlers(
     pageId.filter(_ > 0).map(PageId(_)) match
       case None         => answered(NotFound, Pages.refusal(Workspace.NotInCount))
       case Some(chosen) =>
-        val leaveOut = Form.value(fields, "leave_out")
+        val leaveOut = Form.value(fields, "leave_out").isDefined
+        val why = Form.value(fields, "reason")
         val cardName = Form.value(fields, "card_name")
-        workspace.decide(chosen, leaveOut, cardName) match
+        workspace.decide(chosen, leaveOut, why, cardName) match
           case Right(run) =>
-            val row = Html.join(run.table.filter(_.pageId.contains(chosen)).map(Pages.row))
             val cleared = Pages.reviewMessage(true)
-            answered(
-              Ok,
-              html"$row$cleared${summary(run, workspace.unsaved, true)}${cards(true)}"
-            )
+            answered(Ok, html"$cleared${told(run)}${drawn(true)}")
           case Left(Workspace.NotInCount) =>
             answered(NotFound, Pages.refusal(Workspace.NotInCount))
           case Left(why) => answered(Conflict, Pages.refusal(why))
@@ -269,32 +360,63 @@ final class Handlers(
     * a decision or write is being saved, 422 for refused fields or a table that cannot be read.
     */
   private def count(fields: Vector[(String, String)]): Response =
+    def form(refusals: Vector[(Field, String)], message: Option[String]): Html =
+      Pages.form(fields, refusals, message, counting(workspace.stage))
     RunForm.options(fields, today(), cache) match
-      case Left(refusals)           => answered(Unprocessable, Pages.form(fields, refusals, None))
+      case Left(refusals)           => answered(Unprocessable, form(refusals, None))
       case Right((options, review)) =>
         workspace.count(options, review) match
-          case Right(()) => answered(Ok, html"$progressAnswer${Pages.taken(fields)}")
+          case Right(()) =>
+            val opened = Pages.steps(workspace.stage, Step.Progress, desk.nonEmpty, true)
+            answered(
+              Ok,
+              html"$progressAnswer${Pages.taken(fields, counting(workspace.stage))}$opened"
+            )
           case Left(busy @ (Workspace.Running | Workspace.Saving)) =>
-            answered(Conflict, Pages.form(fields, Vector.empty, Some(busy)))
+            answered(Conflict, form(Vector.empty, Some(busy)))
           case Left(why) =>
-            answered(Unprocessable, Pages.form(fields, Vector(Field.ReviewIn -> why), None))
+            answered(Unprocessable, form(Vector(Field.ReviewIn -> why), None))
 
   /** The Write step with what the write wrote, or with why it wrote nothing: 409 while a count runs
     * or before one has ended, 422 for refused fields or a list the review holds back.
     */
   private def write(fields: Vector[(String, String)]): Response =
+    val run = workspace.stage match
+      case Stage.Counted(found) => Some(found)
+      case _                    => None
     def step(refusals: Vector[WritePage.Refusal], messages: Vector[String], lines: Vector[String]) =
-      WritePage.section(fields, refusals, messages, lines, false)
+      val held = run.fold(Vector.empty)(heldBack)
+      WritePage.section(run, fields, refusals, held, messages, lines, false)
     WritePage.read(fields) match
       case Left(refusals) =>
         answered(Unprocessable, step(refusals, Vector.empty, Vector.empty))
       case Right(asked) =>
-        workspace.write(asked.format, asked.list, asked.cards, asked.table) match
-          case Right(lines) => answered(Ok, step(Vector.empty, Vector.empty, lines))
+        workspace.write(asked.format, asked.folder, asked.copy) match
+          case Right(lines) =>
+            val summed = run.toVector.map(summary(_, workspace.unsaved, true))
+            answered(Ok, html"${step(Vector.empty, Vector.empty, lines)}$summed")
           case Left(WriteRefusal.NoRun(why)) =>
             answered(Conflict, step(Vector.empty, Vector(why), Vector.empty))
           case Left(WriteRefusal.Fields(refusals)) =>
-            val byName = refusals.map((field, text) => WritePage.fieldName(field) -> text)
-            answered(Unprocessable, step(byName.distinct, Vector.empty, Vector.empty))
-          case Left(WriteRefusal.Held(why)) =>
-            answered(Unprocessable, step(Vector.empty, why, Vector.empty))
+            val atFolder = refusals.map((_, text) => "folder" -> text)
+            answered(Unprocessable, step(atFolder.distinct, Vector.empty, Vector.empty))
+          case Left(WriteRefusal.Held(why)) => // of the run the write saw, maybe newer than `run`
+            val none = Vector.empty
+            answered(Unprocessable, WritePage.section(run, fields, none, why, none, none, false))
+
+  /** The files as the form's format names them; 422 for an unknown one, 409 without a count. */
+  private def writeFiles(fields: Vector[(String, String)]): Response =
+    (WritePage.asked(fields), workspace.stage) match
+      case (Left((_, why)), _)                 => answered(Unprocessable, Pages.refusal(why))
+      case (Right(format), Stage.Counted(run)) => answered(Ok, WritePage.files(run, format))
+      case _ => answered(Conflict, Pages.refusal(Workspace.CountFirst))
+
+  /** The folder a button names, else the one in the field. */
+  private def folderAsked(fields: Vector[(String, String)]): String =
+    Form.value(fields, "at").getOrElse(RunForm.value(fields, "folder"))
+
+  /** The folder's field with the one chosen, which is remembered. */
+  private def chooseFolder(fields: Vector[(String, String)]): Response =
+    val chosen = Folders.near(folderAsked(fields)).at
+    workspace.choose(chosen)
+    answered(Ok, WritePage.folderPlace(chosen.toString, Vector.empty))

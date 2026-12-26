@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** Whole runs over a register with an activity from 10 December 2024 to 20 January 2025, by each
@@ -130,6 +130,7 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
           TaggedEdit(
             Some(PageId(3)),
             PageRef(Namespace.Main, PageTitle("In January")),
+            RevisionId(7001),
             InDecember,
             reverted = false,
             restores = false
@@ -170,14 +171,14 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
         )
       ),
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
     def run(year: Int, at: Instant = Now, of: Options = options): Outcome =
-      val store = HistoryStore(dir.resolve("history"))
-      val site = HistoryFiles(HistorySite(Map.empty).http, store)
+      val files = HistorySite(Map.empty).files(dir.resolve("history"))
       val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
-      val history = HistorySource(site, store, told)
+      val history = HistorySource(files, told)
       Engine(reads, history, told, () => at).run(of.copy(year = year))
 
     /** Whether the authors of files were asked for, in each question about files. */

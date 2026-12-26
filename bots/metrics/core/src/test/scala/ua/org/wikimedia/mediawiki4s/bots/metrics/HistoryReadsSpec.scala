@@ -6,7 +6,7 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 
 class HistoryReadsSpec extends AnyFlatSpec with Matchers:
@@ -240,6 +240,13 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
       Vector(Vector(PageId(3), PageId(4)))
   }
 
+  "Edits with a hashtag that the files do not cover" should "be those of the reads below" in {
+    val known = Some(AllTagged(Vector.empty, Vector(GonePage(PageId(8), None))))
+    val under = FakeReads(everyTagged = known)
+    reads(under, Unasked, After.minusSeconds(1))(Wikipedia).allTagged(Tag, Dates) shouldBe known
+    reads(under, Unasked, After)(Quotes).allTagged(Tag, Dates) shouldBe known
+  }
+
   "Every edit with a hashtag" should "come with its page as it is today, looked up once" in {
     val draft = Old.copy(page = Old.page.copy(ns = Namespace.User, title = PageTitle("User:A/Old")))
     val under = FakeReads(pages = existing(draft, New), users = Map(account(7, "Renamed")))
@@ -264,6 +271,7 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
         Actor.Account("Renamed") -> TaggedEdit(
           Some(PageId(1)),
           PageRef(Namespace.User, PageTitle("User:A/Old")),
+          RevisionId(7002),
           Inside,
           reverted = false,
           restores = false
@@ -271,6 +279,7 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
         Actor.Ip -> TaggedEdit(
           Some(PageId(2)),
           PageRef(Namespace.Main, PageTitle("New")),
+          RevisionId(7002),
           Later,
           reverted = false,
           restores = false

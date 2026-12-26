@@ -997,7 +997,8 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "read every recorded set of the repository, no help file naming an account" in {
-    val sets = Vector("core", "wikibase", "wikimedia").map(name => Path.of("snapshots", name))
+    val sets =
+      Vector("core", "wikibase", "wikimedia", "wikisource").map(name => Path.of("snapshots", name))
     sets.foreach { dir =>
       val set = Snapshot.read(dir)
       set.help.values.foreach { help =>

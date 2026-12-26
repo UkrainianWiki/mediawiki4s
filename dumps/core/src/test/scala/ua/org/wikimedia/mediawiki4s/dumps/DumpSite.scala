@@ -47,7 +47,10 @@ final class DumpSite(runs: Map[String, Vector[DumpSite.Job]]):
     }
 
   val dumps: DatabaseDumps =
-    DatabaseDumps(Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()))
+    DatabaseDumps(
+      Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()),
+      DumpSource.Site(DatabaseDumps.Root, None)
+    )
 
   /** The addresses asked, in order. */
   def requests: Vector[String] = sent.asScala.toVector

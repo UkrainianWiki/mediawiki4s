@@ -21,15 +21,16 @@ private[dumps] object PartialFile:
   private val BufferSize = 1 << 16
 
   /** Makes the file `name` in `folder`, which is created when it is missing, replacing an older
-    * one: `fill` writes the temporary file it is given. When `fill` fails the temporary file is
-    * removed and `name` stays as it was.
+    * one: `fill` writes the temporary file it is given, and its result is given back. When `fill`
+    * fails the temporary file is removed and `name` stays as it was.
     */
-  def write(folder: Path, name: String)(fill: Path => Unit): Unit =
+  def write[A](folder: Path, name: String)(fill: Path => A): A =
     Files.createDirectories(folder): Unit
     val partial = Files.createTempFile(folder, Prefix, Suffix)
     try
-      fill(partial)
+      val filled = fill(partial)
       Files.move(partial, folder.resolve(name), ATOMIC_MOVE, REPLACE_EXISTING): Unit
+      filled
     finally Files.deleteIfExists(partial): Unit
 
   /** What a download brought: its `length`, and the one the answer `announced`, if it did. An

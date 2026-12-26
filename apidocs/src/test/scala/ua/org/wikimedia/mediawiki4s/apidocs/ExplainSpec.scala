@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.CoreExamples
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikibaseExamples
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikimediaExamples
+import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikisourceExamples
 import ua.org.wikimedia.mediawiki4s.modules.generated.EditParams
 
 class ExplainSpec extends AnyFlatSpec with Matchers:
@@ -531,7 +532,8 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
   )
 
   it should "accept every compiled example of MediaWiki's help" in {
-    val all = CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all
+    val all =
+      CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all ++ WikisourceExamples.all
     all.size should be >= 223
     val refused = all.flatMap { (path, i, query, build) =>
       val findings = Explain.check(build(), docs)
@@ -543,9 +545,10 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "list in Invalid only examples it has" in {
-    val keys = (CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all)
-      .map((path, i, _, _) => (path, i))
-      .toSet
+    val keys =
+      (CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all ++ WikisourceExamples.all)
+        .map((path, i, _, _) => (path, i))
+        .toSet
     Invalid.keySet.diff(keys) shouldBe empty
   }
 

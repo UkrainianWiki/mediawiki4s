@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, readwriter}
 
@@ -30,6 +30,11 @@ final case class PageRef(ns: Namespace, title: PageTitle) derives ReadWriter
   * not among `pages`, and their own members are not read.
   */
 final case class CategoryRead(pages: Vector[PageRef], subcategories: Int) derives ReadWriter
+
+/** How many members a category has now, by the wiki's own count: all of them, its subcategories
+  * among them, and those that are files. The count may be a little off.
+  */
+final case class CategorySize(members: Int, files: Int) derives ReadWriter
 
 /** An existing page, its namespace and title as the wiki has them now, the title with the
   * namespace's prefix, and whether it is a redirect.
@@ -90,13 +95,14 @@ final case class AccountFacts(id: UserId, name: String, registered: Option[Insta
     derives ReadWriter
 
 /** An edit whose summary has a hashtag: its page's id, `None` when the source does not give it, the
-  * page and the time, and `reverted` and `restores` as in [[Edit]]. The namespace of `page` has to
-  * be today's, since it tells first whether the page is an article. Its title may be an earlier one
-  * when `pageId` is set, and is relied on only without an id.
+  * page, the edit's own id and the time, and `reverted` and `restores` as in [[Edit]]. The
+  * namespace of `page` has to be today's, since it tells first whether the page is an article. Its
+  * title may be an earlier one when `pageId` is set, and is relied on only without an id.
   */
 final case class TaggedEdit(
     pageId: Option[PageId],
     page: PageRef,
+    revision: RevisionId,
     at: Instant,
     reverted: Boolean,
     restores: Boolean
@@ -107,12 +113,21 @@ final case class TaggedEdit(
   */
 final case class GonePage(id: PageId, title: Option[Title])
 
+object GonePage:
+
+  /** Kept as the namespace and the text of its title. */
+  given ReadWriter[GonePage] = readwriter[(PageId, Option[(Namespace, TitleText)])].bimap(
+    page => page.id -> page.title.map(title => title.ns -> title.text),
+    (id, title) => GonePage(id, title.map((ns, text) => Title(ns, text)))
+  )
+
 /** Every edit of a period with a hashtag, oldest first, and who made it. Its pages are looked up on
   * the wiki, so each edit's page has its id and today's namespace and title. The edits of a page
   * that is gone are left out, and `gone` has the page, once. An edit imported from another wiki is
   * left out as well: nobody made it here.
   */
 final case class AllTagged(edits: Vector[(Actor, TaggedEdit)], gone: Vector[GonePage])
+    derives ReadWriter
 
 /** What the hashtag tool has for a tag: how many edits of each account, its name as
   * [[AccountName.normal]] writes it.
@@ -178,6 +193,11 @@ trait WikiReads:
 
   /** The members of the category `title` now; none for a category the wiki does not have. */
   def category(title: String): CategoryRead
+
+  /** How large the categories `titles` are, each under the title it was asked by, many in one
+    * question; one of which the wiki does not tell it is left out.
+    */
+  def categorySizes(titles: Vector[String]): Map[String, CategorySize]
 
   /** The pages that transclude the template `title` now: those of the main namespace and of its
     * talk pages, redirects among them, and of no other namespace.
@@ -258,6 +278,12 @@ trait WikiReads:
     */
   def allTagged(tag: Hashtag, period: Period): Option[AllTagged]
 
+  /** What each of the edits `revisions` did to the sources of its page, by the texts of the page
+    * before and after it. One of which a text cannot be read, as it is hidden or was deleted, is
+    * left out.
+    */
+  def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange]
+
   /** How many pages of the wiki, in any namespace, each of `accounts` edited in `period`: every
     * account has an entry. The pages deleted since are told apart. Edits whose author's name is
     * hidden are not known. `None` when the source cannot tell.
@@ -297,8 +323,35 @@ trait WikiReads:
   */
 abstract class WikiRefused extends IllegalArgumentException
 
+/** Where the bot reads the wikis. */
+enum ReadSource:
+
+  /** From their API alone. */
+  case Api
+
+  /** Partly from their replicas, as [[ReplicaReads]] says. */
+  case Replicas
+
+/** How old an answer is: it tells the wikis as they were `at` that time. One that `wasSaved` was
+  * kept from before, at least in part, so it took hardly any time; else it was asked for now, as
+  * one for which a replica was asked is.
+  */
+final case class AnswerAge(at: Instant, wasSaved: Boolean)
+
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
+
+  /** Where from. Kept answers of the two are not mixed. */
+  def source: ReadSource
+
+  /** Whether `wikis` can be read, as far as that is known before something is asked of them; when
+    * not, it throws what stops the run.
+    */
+  def ready(wikis: Vector[String]): Unit
+
+  /** The same wikis, telling `progress` how far their long reads are; by default they tell nothing.
+    */
+  def tellingTo(progress: ReadProgress): Wikis = this
 
   /** The reads of one wiki, by its id as the register writes it. It may be asked for the same wiki
     * again and again, and by several threads at once.
@@ -315,10 +368,11 @@ trait Wikis:
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
 
-  /** What `read` gives of these wikis, and when the oldest of the wikis' own answers that it was
-    * given from an `AnswerCache` was asked for; `None` when it was given none.
+  /** What `read` gives of these wikis, and the age of the oldest answer that it was given and that
+    * may be older than the read: a wiki's own from an `AnswerCache`, or one of a replica that is
+    * behind its wiki. `None` when it was given none.
     */
-  def timed[A](read: => A): (A, Option[Instant])
+  def timed[A](read: => A): (A, Option[AnswerAge])
 
   /** What the hashtag tool has for `tag` on `wiki` in `period`, the day before and the day after,
     * since it goes by days of UTC. It misses edits, whole days of them too, so it tells only whose

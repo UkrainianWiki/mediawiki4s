@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
+import java.nio.file.Path
 import java.time.Instant
 
 import scala.jdk.DurationConverters.*
@@ -11,8 +12,9 @@ import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.replicas.{Access, Replicas}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** One count over Wikimedia's wikis, as the command line and the page both run it. It only reads
@@ -49,28 +51,82 @@ private[cli] object Counting:
     * wrong use ends it with a `UsageError` before the backend is made.
     *
     * @param env
-    *   the environment that the contact and the credentials are read from
+    *   the environment that the contact and the credentials are read from, and how the wikis'
+    *   replicas are reached, when the count may read them
+    * @param source
+    *   chooses by the environment where the history files are, when the count may use them; an
+    *   `IllegalArgumentException` says what is wrong with it, and nothing is then counted
     * @param tell
     *   what the count is doing; it is called from several threads at once
     * @param warn
     *   what the wikis warn of
+    * @param control
+    *   by which a person skips activities or puts them off, for the page
     */
   def run(
       options: Options,
       env: Map[String, String],
+      source: Map[String, String] => DumpSource,
       backend: () => Backend[Identity],
       tell: RunEvent => Unit,
-      warn: String => Unit
+      warn: String => Unit,
+      control: Option[RunControl]
   ): Outcome =
     // Said once, before anything is written.
     cannotCount(env).foreach(why => throw UsageError(why))
+    chosen(options, env, source) match
+      case Left(why) =>
+        tell(RunEvent.NoHistory(why))
+        Outcome.NoHistory(why)
+      case Right(dumps) =>
+        access(options, env) match
+          case Left(why) =>
+            tell(RunEvent.NoReplicas(why))
+            Outcome.NoReplicas(why)
+          case Right(replicas) =>
+            counted(options, env, dumps, replicas, backend, tell, warn, control)
+
+  private def access(options: Options, env: Map[String, String]): Either[String, Option[Access]] =
+    if options.replicas then ReplicaChoice.of(env, Path.of(sys.props("user.home")))
+    else Right(None)
+
+  /** Where the history files are; a count without them asks nothing of the site it is given. */
+  private def chosen(
+      options: Options,
+      env: Map[String, String],
+      source: Map[String, String] => DumpSource
+  ): Either[String, DumpSource] =
+    if options.history == HistoryChoice.Off then Right(DumpSource.site(env))
+    else
+      try Right(source(env))
+      catch case e: IllegalArgumentException => Left(HistorySource.misplaced(e.getMessage))
+
+  /** Whether the history files are to come from a folder, as `source` finds it in `env`: also from
+    * one that cannot be used, for which a count refuses.
+    */
+  def readsFolder(env: Map[String, String], source: Map[String, String] => DumpSource): Boolean =
+    try
+      source(env) match
+        case _: DumpSource.Site   => false
+        case _: DumpSource.Folder => true
+    catch case _: IllegalArgumentException => true
+
+  private def counted(
+      options: Options,
+      env: Map[String, String],
+      dumps: DumpSource,
+      replicas: Option[Access],
+      backend: () => Backend[Identity],
+      tell: RunEvent => Unit,
+      warn: String => Unit,
+      control: Option[RunControl]
+  ): Outcome =
     val userAgent = agent(env)
     val credentials = Credentials.from(env)
     val connected = backend()
     try
       val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
-      val store = HistoryStore(HistoryStore.defaultFolder(env))
-      val history = HistorySource(HistoryFiles(http, store), store, tell)
+      val history = HistorySource(HistoryFiles(http, dumps), tell)
       // The wikis' own answers, below those that the bot has read into its types: a new version of
       // the bot, whose types have changed, is given them without a request.
       val answers =
@@ -79,14 +135,22 @@ private[cli] object Counting:
           Option.unless(options.keep)(CachedReads.MaxAge.toScala),
           () => Instant.now()
         )
-      val reads =
+      val live =
         LiveReads(
           opening(credentials, userAgent, answers.over(connected), warn),
           HashtagTool(http),
           Some(answers)
         )
-      try Engine(reads, history, tell, () => Instant.now()).run(options)
-      finally reads.close()
+      val reads = replicas.fold[Wikis](live) { access =>
+        tell(RunEvent.ReplicasUsed(ReplicaChoice.line(access)))
+        ReplicaReads(live, Replicas(access), live.titles, live.creations, () => Instant.now())
+      }
+      try
+        val now = () => Instant.now()
+        // They tell only the page how far a count is, which alone gives a control.
+        val patience = control.map(_ => Engine.SizesPatience)
+        Engine(reads, history, tell, now, patience, control).run(options)
+      finally live.close()
     finally connected.close()
 
   /** Opens a wiki to read, logged in when there are credentials; it refuses, before anything is
