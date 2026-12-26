@@ -194,9 +194,10 @@ was. MediaWiki's trees of the page before and after were compared piece by piece
 - a new parameter adds blanks, its name and its value before the `}}` and nothing else;
 - of a removed one, all arguments of its name are gone and the others are the same.
 
-The kinds of scalawiki's differences above are checked as strictly: each allows only what it names, and no difference is
-left without a kind. The script first gives each of these checks made-up wrong pages, 107 cases in all with the right
-ones, and stops when one is judged wrongly.
+The kinds of scalawiki's changed pages are checked to the character too: the rest of the row, its name included, is the
+old one, and what scalawiki set stands exactly where and as its kind says, in a commented row as well. Only the kind
+"added with other blanks" leaves open which blanks. No difference is left without a kind. The script first gives each of
+these checks made-up wrong pages, 138 cases in all with the right ones, and stops when one is judged wrongly.
 
 **Time**, for all 1,650 pages in one thread, each step on the pages' texts anew. The two programs ran in turn, twice,
 three rounds each: CPU time from the least to the most of the rounds after the first of each run, OpenJDK 21.0.13,
