@@ -187,7 +187,7 @@ final class Publisher(
 
   private def sent(pending: Pending, port: Publishing, confirm: Boolean): Boolean =
     val run = pending.run
-    val engine = engineFor(event => line(event.text), port)
+    val engine = engineFor(event => event.line.foreach(line), port)
     try
       pending.asked match
         case PublishAsked.List(page)   => engine.publishList(run.options, page, run.reviewed)

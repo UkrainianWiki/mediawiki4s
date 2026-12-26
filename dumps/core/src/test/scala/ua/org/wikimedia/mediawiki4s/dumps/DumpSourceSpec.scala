@@ -67,6 +67,23 @@ class DumpSourceSpec extends AnyFlatSpec with Matchers:
     Files.exists(root.resolve("cache")) shouldBe false
   }
 
+  it should "take the site when the variable says so, though the dumps are mounted" in temporary {
+    mounted =>
+      val env = Map(Variable -> "site", "XDG_CACHE_HOME" -> mounted.resolve("cache").toString)
+      DumpSource.fromEnv(env, mounted) shouldBe DumpSource.site(env)
+  }
+
+  it should "take only the bare word for the site, so that a folder may have that name" in
+    temporary { root =>
+      val named = Files.createDirectory(root.resolve("site"))
+      val env = Map(Variable -> named.toString)
+      DumpSource.fromEnv(env, root) shouldBe DumpSource.Folder(named, false)
+      // A folder or an error, by what the folder the tests run in holds.
+      Vector("./site", "Site", "site/").map(other => Map(Variable -> other)).foreach { env =>
+        Try(DumpSource.fromEnv(env, root)).toOption should not contain DumpSource.site(env)
+      }
+    }
+
   it should "read the process's environment when none is given" in {
     def chosen(source: => DumpSource): Either[String, DumpSource] =
       Try(source).toEither.left.map(_.getMessage)
