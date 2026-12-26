@@ -104,9 +104,9 @@ test('marks a repeated and a positional parameter', () =>
 export type Source = { kind: 'person' } | { kind: 'data'; name: string; record?: string }   // stage 3 fills 'data'
 export type Change =
   | { kind: 'set'; row: number; field: string; from: string; to: string; source: Source }
-  | { kind: 'add'; after: number | null; table: number; values: [string, string][]; source: Source }  // after null: the end of the table
+  | { kind: 'add'; after: number | 'start' | null; table: number; values: [string, string][]; source: Source }  // after null: the end of the table
   | { kind: 'delete'; row: number; source: Source }
-  | { kind: 'move'; row: number; after: number | null; table: number; source: Source }
+  | { kind: 'move'; row: number; after: number | 'start' | null; table: number; source: Source }
 export interface Layout { rowTemplate: string; order: string[] }
 export function applyChanges(page: Page, changes: Change[], layout: Layout): string
 ```
@@ -156,7 +156,8 @@ export interface Conflict {
   reason: 'value' | 'id-taken' | 'row-gone' | 'which-row'
   now?: string            // the value the field, or the taken id, has on the fresh page
   row?: number            // the row on the fresh page, when it is known
-  candidates?: number[]   // for which-row: the fresh rows it may be, the likeliest first; for an add, or a move with a `row`, the rows it may stand after
+  mine?: Change           // the change as it would be made on the fresh page; absent when a row or a place must be chosen first
+  candidates?: number[]   // for which-row: the fresh rows it may be, the likeliest first; for an add, or a move with a `row`, the rows it may stand after; not on a change that waits for another
   because?: Change        // the change that this one waits for
 }
 export function reapply(old: Page, fresh: Page, changes: Change[], idFields: string[]): { changes: Change[]; conflicts: Conflict[] }
@@ -241,7 +242,7 @@ export function wikidataValues(apis: Apis, items: string[]): Promise<Map<string,
 - Consumes: tasks 1 to 6.
 - Produces: `export function useList(apis: Apis, config: ListConfig, title: string, storage: Storage)` giving refs `rows`, `tables`, `changes`, `findings`, `conflicts`, `status` (`'loading' | 'ready' | 'saving' | 'failed'`), and `set(row, field, to)`, `setMany(rows, field, to)`, `paste(rows, field, values)`, `add(after, table)`, `duplicate(row)`, `remove(row)`, `move(row, after, table)`, `undo()`, `diff(): string` (the new text), `summary(): string`, `save(summary)`, `resolve(conflict, 'mine' | 'theirs')`, `drop()`.
 
-- [ ] **Step 1: Write the failing tests:** setting a value back to what was read removes the change; `undo` takes back a `setMany` whole; `duplicate` leaves `ID`, `wikidata`, `фото` and `галерея` empty (by kind, not by name); changes are in `storage` under the title and the revision, and come back after a reload; those of an older revision are reapplied from that revision's text, read by its id; a `stale` save reapplies, shows conflicts and does not save by itself; after `refused` or a failure without an answer the changes stay; after a save the page is read again and the stored changes are gone; `save` with a stopping finding is refused before any request; a `ChangeError` from `applyChanges` becomes a finding at its row and field and is never thrown to the screen; `resolve` of a conflict with a `row` makes the change on that row with `from` set to `now` (`'mine'`) or drops it (`'theirs'`), of a `which-row` takes one of its `candidates` (a move without a `row` also asks for its new place), and settles what waited `because` of it; a move to the row's own place is no change. The summary names up to three rows by id and the fields, then the number of rows, ends with the link given as `config.summaryLink` (optional, a field of `ListConfig`), and is at most 500 characters.
+- [ ] **Step 1: Write the failing tests:** setting a value back to what was read removes the change; `undo` takes back a `setMany` whole; `duplicate` leaves `ID`, `wikidata`, `фото` and `галерея` empty (by kind, not by name); changes are in `storage` under the title and the revision, and come back after a reload; those of an older revision are reapplied from that revision's text, read by its id; a `stale` save reapplies, shows conflicts and does not save by itself; after `refused` or a failure without an answer the changes stay; after a save the page is read again and the stored changes are gone; `save` with a stopping finding is refused before any request; a `ChangeError` from `applyChanges` becomes a finding at its row and field and is never thrown to the screen; `resolve(conflict, 'mine')` makes the conflict's `mine`, or, without one, asks for the row (one of its `candidates`) or the place first; `'theirs'` drops the change; either settles what waited `because` of it; a refusal that names no change is a finding of the whole page; a move to the row's own place is no change. The summary names up to three rows by id and the fields, then the number of rows, ends with the link given as `config.summaryLink` (optional, a field of `ListConfig`), and is at most 500 characters.
 - [ ] **Step 2: Implement, run `npm test -- useList`, commit** `Monument lists: the state of an edited page`.
 
 ### Task 8: The table and the row form
