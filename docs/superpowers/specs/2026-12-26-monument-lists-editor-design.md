@@ -205,11 +205,14 @@ banana-i18n, with the interface in English and Ukrainian first.
 - **Rows:** add, duplicate, move within a page and delete. A new row goes after the selected one, or at the end
   of the table in view when none is selected **(my call)**; a page's tables and headings are shown, so that it is
   clear where that is.
-- **A new id** is one above the highest used with its prefix; gaps are left alone and the
+- **A new id** is one above the highest used with its prefix and in its series; gaps are left alone and the
   id of a removed row is never given again **(my call)**.
   Used means on any list, looked up by the wiki's own search in stage 1 and in the site's copy from stage 2, and
   on Commons, where photos may carry the id of a row since removed. The search lags behind the newest edits, so
   the number is a proposal and is checked again just before the save.
+  The series are the lists' own: of the WLM rows 113,744 have a running number below 5000 and 2,992 one from 9001 on, given to
+  complexes and to rows that editors added; of the 9,197 WLE ids all but 22 are from 5001 to 8999. A new WLM row gets the ordinary series unless the
+  person picks the other.
 - **Changing or removing an id that a row had** warns at once and shows where the old id is used: photos and categories on Commons,
   local files of the wiki, other lists, and the row's Wikidata item. (On 2026-12-26 Commons had some 491,000 files and 35,000
   categories with the Ukrainian monument template
