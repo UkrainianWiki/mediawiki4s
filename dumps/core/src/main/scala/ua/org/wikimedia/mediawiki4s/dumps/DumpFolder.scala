@@ -1,10 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.InputStream
+import java.io.{InputStream, UncheckedIOException}
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.{Files, NoSuchFileException, NotDirectoryException, Path}
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.stream.Stream
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -21,7 +22,7 @@ import scala.util.Using
   * `verify`, the SHA-1 at the first read of the table by the [[DumpRun]], which reads the whole
   * file once more. A listed table whose file is not in the folder is [[DumpError.NoFile]] when it
   * is read. Without the status nothing is checked ([[DumpRun.described]] is `false`). The site info
-  * goes by the same rules. Which files a run has is settled when it is opened; one removed after
+  * goes by the same rules. Which tables a run has is settled when it is opened; one removed after
   * that is [[DumpError.NoFile]] when it is read.
   *
   * A [[DumpStore]] replaces the status it keeps by the site's newer one as soon as it has read it,
@@ -35,7 +36,8 @@ final class DumpFolder(root: Path, verify: Boolean):
   def this(root: Path) = this(root, false)
 
   /** The days of the runs of `wiki` (`{language}.{project}`) that have a file of a table, the
-    * newest first; none when the folder does not exist.
+    * newest first; none when `root` has no folder of the wiki. A `root` that is not there or is no
+    * folder is [[DumpError.NoFile]], naming it, here and in [[run]].
     */
   def runs(wiki: String): Vector[LocalDate] =
     dated(wiki).filter(date => tableFiles(parts(wiki, date)).nonEmpty)
@@ -46,13 +48,15 @@ final class DumpFolder(root: Path, verify: Boolean):
       for
         folder <- listed(SiteLayout.in(root, Vector(DatabaseDumps.database(wiki))))
         date <- DatabaseDumps.date(folder.getFileName.toString)
-        if attributes(folder).exists(_.isDirectory)
+        if FolderFiles.isFolder(folder)
       yield date
     days.sorted(using Ordering[LocalDate].reverse)
 
   /** The status of `wiki`'s run of `date`, `None` when there is none. */
   private[dumps] def status(wiki: String, date: LocalDate): Option[RunStatus] =
-    RunStatus.kept(root, parts(wiki, date))
+    val status = RunStatus.kept(root, parts(wiki, date))
+    if status.isEmpty then requireRoot()
+    status
 
   /** `wiki`'s run of `date`; [[DumpError.NoFile]] when the folder has no file of a table of it. */
   def run(wiki: String, date: LocalDate): DumpRun =
@@ -92,23 +96,26 @@ final class DumpFolder(root: Path, verify: Boolean):
       for
         file <- listed(SiteLayout.in(root, run))
         table <- RunStatus.tableOf(file.getFileName.toString, prefix)
-        if !table.contains('.') && Files.isRegularFile(file)
+        if !table.contains('.') && FolderFiles.isFile(file)
       yield table -> file
     files.toMap
 
-  /** What stands in `folder`; nothing when it is not there or is no folder. One that may not be
-    * read fails as the `IOException` that names it, so that it is not taken for an empty one.
+  /** What stands in `folder`; nothing when it is not there or is no folder, while `root` is one.
+    * One that may not be read fails as the `IOException` that names it, so that it is not taken for
+    * an empty one.
     */
   private def listed(folder: Path): Vector[Path] =
-    try Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
-    catch case _: (NoSuchFileException | NotDirectoryException) => Vector.empty
+    try FolderFiles.entries(Files.list(folder))
+    catch
+      case _: (NoSuchFileException | NotDirectoryException) =>
+        requireRoot()
+        Vector.empty
 
-  /** What `path` is, links followed; `None` when nothing is there. One that may not be looked at
-    * fails as the `IOException` that names it.
+  /** Fails as [[DumpError.NoFile]] of `root` when that is no folder: one mistyped, or a mount that
+    * has gone, is not a copy of the site without dumps.
     */
-  private def attributes(path: Path): Option[BasicFileAttributes] =
-    try Some(Files.readAttributes(path, classOf[BasicFileAttributes]))
-    catch case _: NoSuchFileException => None
+  private def requireRoot(): Unit =
+    if !FolderFiles.isFolder(root) then throw DumpError.NoFile(root.toString)
 
 /** The files of one run in its `folder`: those `found`, by table, and what its `status` lists as
   * finished. With `verify` their SHA-1s are compared too.
@@ -142,10 +149,10 @@ private[dumps] final class FolderFiles(
   private val siteInfoFile: Path = folder.resolve(RunStatus.siteInfoName(prefix))
 
   /** Whether the site info can be read: its file is there and the status, when there is one, lists
-    * it.
+    * it. It is looked at when asked for, so that it never keeps the tables from being read.
     */
-  private val hasSiteInfo: Boolean =
-    status.forall(_.siteInfo.isDefined) && Files.isRegularFile(siteInfoFile)
+  private def hasSiteInfo: Boolean =
+    status.forall(_.siteInfo.isDefined) && FolderFiles.isFile(siteInfoFile)
 
   def siteInfoPlace: String = siteInfoFile.getFileName.toString
 
@@ -182,3 +189,24 @@ private[dumps] final class FolderFiles(
     if verify && !verified.contains(dump.name) then
       if !dump.hasSha1(TableDump.sha1(file)) then throw mismatch
       verified.add(dump.name): Unit
+
+private[dumps] object FolderFiles:
+
+  /** What `listing` gives; it is closed. One that breaks off fails as the `IOException` it is, not
+    * as the `UncheckedIOException` that the stream wraps it in.
+    */
+  def entries(listing: => Stream[Path]): Vector[Path] =
+    try Using.resource(listing)(_.iterator.asScala.toVector)
+    catch case e: UncheckedIOException => throw e.getCause
+
+  /** Whether `path` is a file, links followed; `false` when nothing is there. One that may not be
+    * looked at fails as the `IOException` that names it.
+    */
+  def isFile(path: Path): Boolean = attributes(path).exists(_.isRegularFile)
+
+  /** Whether `path` is a folder, by the same rules as [[isFile]]. */
+  def isFolder(path: Path): Boolean = attributes(path).exists(_.isDirectory)
+
+  private def attributes(path: Path): Option[BasicFileAttributes] =
+    try Some(Files.readAttributes(path, classOf[BasicFileAttributes]))
+    catch case _: NoSuchFileException => None

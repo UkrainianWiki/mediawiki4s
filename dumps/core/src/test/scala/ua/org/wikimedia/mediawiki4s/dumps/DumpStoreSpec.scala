@@ -532,7 +532,9 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     val server = Server(() => ResponseStub.adjust(status))
     val date = LocalDate.of(2026, 12, 1)
     val source = DumpSource.Site(DatabaseDumps.Root, Some(folder))
-    DatabaseDumps(server.http, source).run("xx.wikipedia", date).store should not be empty
+    val kept = DatabaseDumps(server.http, source).run("xx.wikipedia", date).store.get
+    names(folder) shouldBe Vector(StatusName)
+    kept.file(whole().http, Dump, Run) shouldBe runIn(folder).resolve(Name)
     DatabaseDumps(server.http, source.streaming).run("xx.wikipedia", date).store shouldBe None
   }
 

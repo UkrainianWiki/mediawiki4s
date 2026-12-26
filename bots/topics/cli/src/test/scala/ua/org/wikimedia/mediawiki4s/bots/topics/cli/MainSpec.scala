@@ -260,6 +260,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
     online.asked shouldBe empty
     fx.offline("prepare", "--folder", fx.path("none")) shouldBe ExitStatus.Usage
     fx.told.toVector shouldBe Vector(s"no such folder: ${fx.path("none")}")
+    fx.offline("status", "--folder", fx.path("none")) shouldBe ExitStatus.Usage
+    fx.told.last shouldBe s"no such folder: ${fx.path("none")}"
   }
 
   it should "say which files a folder lacks, as status does" in fixture { fx =>

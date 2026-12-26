@@ -11,7 +11,9 @@ object DumpError:
   final case class Http(status: Int, address: String)
       extends DumpError(s"HTTP $status from $address")
 
-  /** The file is not published (yet), or is not in the folder a run is read from. */
+  /** The file is not published (yet), or is not in the folder a run is read from, or that folder of
+    * dumps is itself not there and is what `path` names.
+    */
   final case class NoFile(path: String) extends DumpError(s"no such dump file: $path")
 
   /** The file does not read as what it should be, or nothing tells whether all of it has come. */

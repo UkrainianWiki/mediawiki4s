@@ -6,7 +6,7 @@ import java.nio.file.{AccessDeniedException, Files, Path}
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Using
+import scala.util.{Try, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -65,6 +65,12 @@ class DumpSourceSpec extends AnyFlatSpec with Matchers:
       )
     }
     Files.exists(root.resolve("cache")) shouldBe false
+  }
+
+  it should "read the process's environment when none is given" in {
+    def chosen(source: => DumpSource): Either[String, DumpSource] =
+      Try(source).toEither.left.map(_.getMessage)
+    chosen(DumpSource.fromEnv()) shouldBe chosen(DumpSource.fromEnv(sys.env))
   }
 
   "DumpSource.defaultFolder" should "be under XDG_CACHE_HOME, else under ~/.cache" in {
@@ -174,6 +180,35 @@ class DumpSourceSpec extends AnyFlatSpec with Matchers:
     Vector(verified.latest(Wiki, Pages).get, verified.run(Wiki, December)).foreach { run =>
       a[DumpError.Mismatch] should be thrownBy run.raw("page")(_ => ())
     }
+  }
+
+  they should "be told missing with their folder, not taken for none" in temporary { root =>
+    def told(dumps: DatabaseDumps, folder: Path): Unit =
+      val missing = DumpError.NoFile(folder.toString)
+      (the[DumpError.NoFile] thrownBy dumps.runs(Wiki)) shouldBe missing
+      (the[DumpError.NoFile] thrownBy dumps.latest(Wiki, Pages)) shouldBe missing
+      (the[DumpError.NoFile] thrownBy dumps.run(Wiki, December)) shouldBe missing: Unit
+    val never = root.resolve("never")
+    told(dumps(never), never)
+
+    val mounted = Files.createDirectory(root.resolve("mounted"))
+    putRun(mounted, Newer)
+    val opened = dumps(mounted)
+    opened.latest(Wiki, Pages).map(_.date) shouldBe Some(December)
+    Files.move(mounted, root.resolve("elsewhere"))
+    told(opened, mounted)
+  }
+
+  they should "be told missing also when the folder goes while its runs are looked at" in temporary {
+    root =>
+      val mounted = Files.createDirectory(root.resolve("mounted"))
+      putRun(mounted, Newer)
+      val folder = DumpFolder(mounted)
+      val status = folder.status(Wiki, December).get
+      Files.move(mounted, root.resolve("elsewhere"))
+      val missing = DumpError.NoFile(mounted.toString)
+      (the[DumpError.NoFile] thrownBy folder.status(Wiki, December)) shouldBe missing
+      (the[DumpError.NoFile] thrownBy folder.opened(Wiki, December, status)) shouldBe missing
   }
 
   "The latest run in a folder" should "be one that has finished the tables" in temporary { root =>

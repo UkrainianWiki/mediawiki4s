@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.ByteArrayInputStream
+import java.io.{ByteArrayInputStream, IOException, UncheckedIOException}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.attribute.{FileTime, PosixFilePermissions}
 import java.nio.file.{AccessDeniedException, Files, NoSuchFileException, Path}
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.stream.Stream
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -278,10 +279,47 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
       DumpError.NoFile(s"${statusFile(folder).getParent}/xxwiki-20261201-*.sql.gz")
   }
 
-  it should "have no runs when it does not exist" in temporary { root =>
-    val missing = DumpFolder(root.resolve("missing"))
-    missing.runs(Wiki) shouldBe empty
-    a[DumpError.NoFile] should be thrownBy missing.run(Wiki, December)
+  it should "be told when it does not exist or is no folder" in temporary { root =>
+    val file = write(root.resolve("file"), Array.emptyByteArray)
+    Vector(root.resolve("missing"), file).foreach { path =>
+      val told = DumpError.NoFile(path.toString)
+      (the[DumpError.NoFile] thrownBy DumpFolder(path).runs(Wiki)) shouldBe told
+      (the[DumpError.NoFile] thrownBy DumpFolder(path).run(Wiki, December)) shouldBe told
+    }
+    DumpFolder(root).runs(Wiki) shouldBe empty
+  }
+
+  it should "not leave out a run that may be listed and not entered" in temporary { folder =>
+    put(folder, PageName, PageFile)
+    val run = place(folder, PageName).getParent
+    Files.setPosixFilePermissions(run, PosixFilePermissions.fromString("r--------"))
+    try
+      assume(!Files.isExecutable(run), "this account enters anything")
+      an[AccessDeniedException] should be thrownBy DumpFolder(folder).runs(Wiki)
+      an[AccessDeniedException] should be thrownBy DumpFolder(folder).run(Wiki, December)
+    finally Files.setPosixFilePermissions(run, PosixFilePermissions.fromString("rwx------")): Unit
+  }
+
+  it should "tell a site info that may not be looked at as such, and only when asked" in temporary {
+    folder =>
+      put(folder, PageName, PageFile)
+      val closed = Files.createDirectory(folder.resolve("closed"))
+      val target = Files.write(closed.resolve("info"), SiteInfo)
+      Files.createSymbolicLink(place(folder, SiteInfoName), target)
+      Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("---------"))
+      try
+        assume(!Files.isExecutable(closed), "this account enters anything")
+        val run = DumpFolder(folder).run(Wiki, December)
+        ids(run) shouldBe Vector(101L, 102L)
+        an[AccessDeniedException] should be thrownBy run.titleCodec
+      finally
+        Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("rwx------")): Unit
+  }
+
+  it should "give the failure of a listing that breaks off as the IOException it is" in {
+    val broken = IOException("a detail")
+    val listing = Stream.generate[Path](() => throw UncheckedIOException(broken))
+    (the[IOException] thrownBy FolderFiles.entries(listing)) should be theSameInstanceAs broken
   }
 
   it should "not take a folder that may not be read for an empty one" in temporary { folder =>

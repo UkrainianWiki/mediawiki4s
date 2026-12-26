@@ -14,7 +14,7 @@ import sttp.client4.testing.BackendStub
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, Http}
 
 class PreparedSpec extends AnyFlatSpec with Matchers:
 
@@ -174,6 +174,15 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     val runs = siteOf("20261201" -> MadeRun.started)
     val refused = the[PrepareError.NoRuns] thrownBy fx.preparation.graph(Wiki, None, runs)
     refused.getMessage shouldBe "xx.wikipedia has no complete run"
+  }
+
+  it should "tell a folder that has gone, not a run that is missing" in temporary { root =>
+    val gone = root.resolve("gone")
+    Vector(None, Some(Day)).foreach { asked =>
+      (the[DumpError.NoFile] thrownBy
+        Fixture(root).preparation.graph(Wiki, asked, Runs.in(gone))) shouldBe
+        DumpError.NoFile(gone.toString)
+    }
   }
 
   it should "be made of a folder's run, telling that nothing was checked" in temporary { folder =>

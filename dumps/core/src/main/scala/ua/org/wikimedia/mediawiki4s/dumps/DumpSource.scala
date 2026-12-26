@@ -48,10 +48,14 @@ object DumpSource:
   /** The files under `root`, their SHA-1s not compared. */
   def folder(root: Path): Folder = Folder(root, false)
 
+  /** The source by the environment of the process, `sys.env`. */
+  def fromEnv(): DumpSource = fromEnv(sys.env)
+
   /** The folder that `MEDIAWIKI4S_DUMPS` of `env` names, else [[Mounted]] when that is a folder,
     * else the [[site]]. A variable that is set, and not empty, but names no folder is an
     * `IllegalArgumentException`. Nothing is downloaded here, and what a folder holds is not looked
-    * at.
+    * at. A mounted folder that cannot be reached at that moment reads as not there, so the site is
+    * taken; with the variable set to it, that fails instead.
     */
   def fromEnv(env: Map[String, String]): DumpSource = fromEnv(env, Mounted)
 

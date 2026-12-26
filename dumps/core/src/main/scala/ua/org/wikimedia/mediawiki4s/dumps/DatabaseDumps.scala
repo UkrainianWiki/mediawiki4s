@@ -25,7 +25,9 @@ import sttp.model.{StatusCode, Uri}
   *
   * Of a [[DumpSource.Folder]] nothing is asked of the network (`http` is not used) and nothing is
   * written. What is not there is told by a [[DumpError]] that names the folder, and what may not be
-  * read by the `IOException` that names it.
+  * read by the `IOException` that names it. A folder that is itself not there, mistyped or a mount
+  * that has gone, is [[DumpError.NoFile]] in [[runs]], [[run]] and [[latest]], never taken for one
+  * without dumps. (An unmounted one that leaves its empty folder behind cannot be told from it.)
   */
 final class DatabaseDumps(http: Http, source: DumpSource):
 
@@ -35,7 +37,7 @@ final class DatabaseDumps(http: Http, source: DumpSource):
 
   /** The days of the runs of `wiki` (`{language}.{project}`), the newest first; none for a wiki
     * without dumps. At the site they are those of the wiki's listing, in a folder those that have a
-    * file of a table.
+    * file of a table, and none when it has no folder of the wiki.
     */
   def runs(wiki: String): Vector[LocalDate] = sourceRuns.runs(wiki)
 
