@@ -478,7 +478,10 @@ lazy val dumpsCore = project
     styleChecks,
     name := "mediawiki4s-dumps",
     description := "Database dumps of Wikimedia wikis for mediawiki4s: a table's rows as they stream, and the dumps' runs",
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 lazy val dumpsCategories = project
