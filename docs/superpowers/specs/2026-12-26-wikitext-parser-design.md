@@ -135,11 +135,13 @@ valid nested markup from a generator, broken in one or two places; of the 30,000
 kept ones cover each kind of element and each pair of kinds, and every text on which a parser of the note disagreed with MediaWiki. A text
 that finds a bug is added.
 
-**The pages.** The 10,000 of the note are of the Ukrainian Wikipedia and of the metrics bot's files of Commons only. Before stage 1 is merged
-also: random pages of the English, German, French, Polish, Russian, Chinese and Arabic Wikipedias, a Wikisource, a Wiktionary and Commons; and
-pages chosen for being hard (the longest, the most templates, the deepest nesting, brackets or comments that do not close, those that the wiki's
-Lint reports list). Once, the parser and Sweble's preprocessor read the whole dump of the Ukrainian Wikipedia, and MediaWiki judges each page on
-which they differ.
+**The pages.** Before stage 1 is merged MediaWiki and the parser read whole wikis, and MediaWiki judges every page: the Ukrainian Wikipedia,
+the other wikis that the metrics registers name (among them the Ukrainian Wikisource, whose scanned pages have marks no Wikipedia has), and all
+file pages of Commons that the metrics bot has read. The owner asked for this on 2026-12-26 in place of a sample; the prototype's run of that
+day is in the note. The pages are read with a reader of page text in `mediawiki4s-dumps`, which has a design of its own (scalawiki's reader is
+to be ported). For other languages also random pages of the English, German, French, Polish, Russian, Chinese and Arabic Wikipedias and a
+Wiktionary, and pages chosen for being hard (the longest, the most templates, the deepest nesting, brackets or comments that do not close,
+those that the wiki's Lint reports list).
 
 That tree has no links, tables or styles. Links are judged by what MediaWiki records for a page (its links, files and categories) after the
 templates are taken out, as in the note: stage 1 has to explain every page of the 10,000 that differs. In stages 2 and 3 addresses are judged
