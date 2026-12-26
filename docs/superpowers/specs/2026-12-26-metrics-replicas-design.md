@@ -103,7 +103,8 @@ for the history files, nothing written. Before anything is counted every wiki of
 somebody to follow (`cohort`) every wiki of the register, is
 asked for its lag (not with `--keep`, whose answers may all be kept), so a missing port or a closed tunnel is told at once. A failure later stops the
 activities that are being counted beside it as soon as they ask for anything. What was read is kept,
-so the next run goes on from there. The bot never turns to the API by itself, since a figure would then
+so the next run goes on from there. The bot never turns to the API in place of a replica that
+fails (only for what one that answers cannot tell, above), since a figure would then
 come from two sources and nobody could say which.
 
 A query is stopped after 10 minutes, so that a connection that broke without a word is noticed.

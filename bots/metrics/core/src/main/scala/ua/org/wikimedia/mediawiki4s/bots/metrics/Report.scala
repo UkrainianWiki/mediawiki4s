@@ -295,8 +295,8 @@ object Report:
   private val FromReplicas =
     "Accounts, categories, templates, who uploaded files and the edits that are not in the " +
       "history files are read from the wikis' replicas, which have neither an account that a block " +
-      "hides nor the edits on a page deleted since. The authors that file pages name are read from " +
-      "the wikis."
+      "hides nor the edits on a page deleted since. The authors that file pages name, and the " +
+      "edits of an article of which a text was hidden, are read from the wikis."
 
   private def second(at: Instant): String = at.truncatedTo(SECONDS).toString
 

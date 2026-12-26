@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.session.UserGroup
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.title.NamespaceInfo.Case.FirstLetter
 import ua.org.wikimedia.mediawiki4s.user.UserName
+import upickle.default.{read as fromJson, write as toJson}
 
 class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   import FakeTables.{file, page, revision}
@@ -353,6 +354,11 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     read() shouldBe Some(AllTagged(Vector.empty, Vector(GonePage(PageId(8), None))))
     read() shouldBe read()
     tables.calls.count(_ == "pages") shouldBe 1
+  }
+
+  "A page that is gone" should "be kept with its title" in {
+    val page = GonePage(PageId(8), Some(Title(Namespace.Talk, TitleText("Приклад"))))
+    fromJson[GonePage](toJson(page)) shouldBe page
   }
 
   "Who edited in a period" should "be found among the names, each as it was asked" in {

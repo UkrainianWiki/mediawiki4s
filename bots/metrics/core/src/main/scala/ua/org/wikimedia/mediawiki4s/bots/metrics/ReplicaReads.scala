@@ -24,9 +24,10 @@ private[metrics] final class ReplicaRefused(val line: String) extends RuntimeExc
   * that of a wiki by its id, `titles` how a wiki writes its titles, and `creations` what its log
   * has of the pages created in a period, as [[LiveReads.creations]].
   *
-  * Nothing is asked of `under` in place of a replica. When one cannot be read, or is more than
-  * [[CachedReads.MaxAge]] behind, the read fails with a [[ReplicaRefused]], and so does every read
-  * after it, of any wiki, since the run is to stop.
+  * What a replica that answers cannot tell (the length of a hidden text, a page it does not have
+  * yet) is asked of `under`, but nothing in place of a replica that fails. When one cannot be read,
+  * or is more than [[CachedReads.MaxAge]] behind, the read fails with a [[ReplicaRefused]], and so
+  * does every read after it, of any wiki, since the run is to stop.
   *
   * An answer is as old as the replica was behind when it was asked; [[timed]] tells it.
   */
