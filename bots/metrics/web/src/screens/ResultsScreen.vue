@@ -151,7 +151,11 @@ const pending = computed<PendingActivity[]>(() => {
 /** What there is beside the figures of a report that lacks activities. */
 const soFar = computed<SoFar | undefined>(() =>
   showsLive.value || isPartial.value
-    ? { certain: view.value?.certain ?? [], pending: pending.value }
+    ? {
+        certain: view.value?.certain ?? [],
+        pending: pending.value,
+        order: showsLive.value ? (run.value?.activities.map(({ id }) => id) ?? []) : []
+      }
     : undefined
 )
 

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 
 import type { ProgrammePlace } from '../api/types'
 import { msg } from '../i18n/messages'
-import { groupsOf } from './groups'
+import { type Group, groupsOf } from './groups'
 import GroupToggle from './GroupToggle.vue'
 import TableBox from './TableBox.vue'
 
@@ -12,6 +12,7 @@ import TableBox from './TableBox.vue'
  * report. The cells of a row go in the slot, their number is that of `columns`.
  */
 const props = defineProps<{
+  /** The programme of one is empty when it is not told. */
   items: T[]
   places: ProgrammePlace[]
   columns: string[]
@@ -33,11 +34,26 @@ interface Programme {
 const turned = ref(new Set<string>())
 
 const groups = computed(() =>
-  groupsOf(props.items, props.places).map((group) => ({
-    ...group,
-    programmes: group.parts.flatMap(({ items }) => programmesOf(items))
-  }))
+  groupsOf(props.items, props.places)
+    .flatMap((group) => (group.name === null && props.places.length ? unplaced(group) : [group]))
+    .map((group) => ({
+      ...group,
+      programmes: group.parts.flatMap(({ items }) => programmesOf(items))
+    }))
 )
+
+/** The rows under no direction: those of a programme that is not listed, and those of none told. */
+function unplaced(group: Group<T>): (Group<T> & { heading: string })[] {
+  const items = group.parts.flatMap((part) => part.items)
+  const some = (key: string, heading: string, own: T[]) =>
+    own.length
+      ? [{ ...group, key, heading, count: own.length, parts: [{ key, name: null, items: own }] }]
+      : []
+  return [
+    ...some('others', msg('no-programme'), items.filter(({ programme }) => programme !== '')),
+    ...some('untold', msg('programme-not-told'), items.filter(({ programme }) => programme === ''))
+  ]
+}
 
 /** `items` by their programmes, in the order of these. */
 function programmesOf(items: T[]): Programme[] {
@@ -76,7 +92,7 @@ function toggle(key: string): void {
           >
             <span class="grouped__count">{{ count(group.count) }}</span>
           </group-toggle>
-          <template v-else>{{ msg('no-programme') }}</template>
+          <template v-else-if="'heading' in group">{{ group.heading }}</template>
         </th>
       </tr>
       <template v-if="isOpen(group)">

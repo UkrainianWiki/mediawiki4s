@@ -109,6 +109,8 @@ export interface SoFar {
   /** The targets that are reached for certain. */
   certain: ReachedTarget[]
   pending: PendingActivity[]
+  /** The ids of the activities as they stand in the register, or none when no count runs. */
+  order: string[]
 }
 
 /**
@@ -117,7 +119,7 @@ export interface SoFar {
  */
 export function treeRowsOf(report: ReportData, soFar?: SoFar): TreeRows {
   const { whole } = report
-  const all = activitiesOf(report, soFar?.pending ?? [])
+  const all = activitiesOf(report, soFar)
   if (whole === null) {
     return { directions: [], programmes: [], loose: looseOf([{ key: 'all', of: all }]) }
   }
@@ -194,16 +196,17 @@ export function keysOfLost(
 
 type Placed = TreeActivity & { programme: string | null }
 
-function activitiesOf(report: ReportData, pending: PendingActivity[]): Placed[] {
+/** In the order of the register while a count runs, so that no row moves when one is counted. */
+function activitiesOf(report: ReportData, soFar?: SoFar): Placed[] {
   const { activities, notCounted } = report
-  return [
+  const all: Placed[] = [
     ...activities.map((data) => ({
       id: data.id,
       name: data.name,
       programme: data.programme,
       data
     })),
-    ...pending,
+    ...(soFar?.pending ?? []),
     ...notCounted
       .filter(({ failure }) => failure !== 'waiting')
       .map((lost) => ({
@@ -213,6 +216,9 @@ function activitiesOf(report: ReportData, pending: PendingActivity[]): Placed[] 
         lost
       }))
   ]
+  const places = new Map(soFar?.order.map((id, at) => [id, at]))
+  const placeOf = ({ id }: Placed) => places.get(id) ?? places.size
+  return all.sort((one, other) => placeOf(one) - placeOf(other))
 }
 
 function looseOf(groups: { key: string; name?: string; of: TreeActivity[] }[]): LooseActivities[] {

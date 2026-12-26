@@ -274,16 +274,37 @@ describe('The tabs of the results', () => {
     expect(chosen()).toBe(name)
   })
 
-  it('have the one that is open in sight also where they are wider than the window', async () => {
+  it('have the one that is open in the middle where they are wider than the window', async () => {
+    /** Where a tab stands from the beginning of the list, in English and in Ukrainian. */
+    const places: Record<string, number> = { Files: 700, People: 150, Люди: 100 }
     const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element
     ) {
-      const isFiles = this.getAttribute('role') === 'tab' && text(this) === 'Files'
-      return isFiles ? new DOMRect(700, 0, 80, 32) : new DOMRect(0, 0, 360, 32)
+      const scrolled = this.closest('[role=tablist]')?.scrollLeft ?? 0
+      const place = places[text(this)]
+      const isTab = this.getAttribute('role') === 'tab' && place !== undefined
+      return isTab ? new DOMRect(place - scrolled, 0, 80, 32) : new DOMRect(0, 0, 200, 32)
     })
     onTestFinished(() => box.mockRestore())
+    const list = () => panel().querySelector('[role=tablist]')!
     await opened('files')
-    expect(byRole('tab', 'Files').parentElement!.closest('[role=tablist]')!.scrollLeft).toBe(560)
+    expect(list().scrollLeft).toBe(640)
+    await click(byRole('tab', 'People'))
+    expect(list().scrollLeft).toBe(90)
+    setLanguage('uk')
+    await flushPromises()
+    expect(list().scrollLeft).toBe(40)
+  })
+
+  it('lead to what they show with the arrow down, also when their number changed', async () => {
+    await opened()
+    changedReport((view) => (view.report.comparisons = []))
+    await visibility('visible')
+    const tab = byRole('tab', 'Everything')
+    tab.focus()
+    await new DOMWrapper(tab).trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(document.getElementById(tab.getAttribute('aria-controls')!))
+    expect(document.activeElement!.getAttribute('role')).toBe('tabpanel')
   })
 
   it('are kept in the address, and follow it', async () => {
@@ -956,6 +977,29 @@ describe('Beside the figures', () => {
       ['Example autumn contest', 'has not begun']
     ])
     expect(text(document.activeElement!)).toBe('Example lost contest')
+  })
+
+  it('add nothing to go back through when the tab with their places is open', async () => {
+    await opened()
+    await click(byRole('link', 'Show in the table'))
+    expect(location.hash).toBe('#results')
+  })
+
+  it('say of what was followed from another year only that its programme is not told', async () => {
+    changedReport(({ report }) => {
+      const followed = { why: 'HttpError(503)', failure: 'wiki' }
+      const of = (id: string, name: string) => ({ ...followed, id, name })
+      report.notFollowed.push(of('before', 'Example contest of 2024'))
+      report.notFollowed.push({ ...of('gone', 'Example gone'), programme: 'gone' } as never)
+    })
+    await opened('counted')
+    const why = 'a wiki could not be read or did not answer (HttpError(503))'
+    expect(rows('Activities whose editors could not be followed').slice(4)).toEqual([
+      ['Not in the list of programmes'],
+      ['Example gone', why],
+      ['Activities whose programme this report does not tell'],
+      ['Example contest of 2024', why]
+    ])
   })
 
   it('are told so also where only what is behind is shown, in the tab that is open', async () => {

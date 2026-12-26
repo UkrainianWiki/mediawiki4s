@@ -84,7 +84,7 @@ function shown(programmes: TargetRow[], places: ProgrammePlace[], more: Partial<
       reportKey: 'one',
       label: 'Everything'
     },
-    global: { provide: { [botKey as symbol]: newBot(), [projectKey as symbol]: { year: ref(2025) } } },
+    global: { provide: { [botKey as symbol]: newBot(), [projectKey as symbol]: { project: ref(), year: ref(2025) } } },
     attachTo: document.body
   })
 }
@@ -257,6 +257,29 @@ describe('The tree', () => {
       ['a name', 'not known'],
       ['c name', '0']
     ])
+  })
+
+  it('has the heading of a section also when all its programmes are folded', async () => {
+    const nothing = (id: string) => row(id, undefined, 0)
+    shown([nothing('a'), nothing('b'), row('c', cell(5, 10, 50))], places)
+    await press('One name 3 programmes')
+    expect(names().slice(0, 4)).toEqual([
+      'One name 3 programmes',
+      'Part',
+      'c name 1 activity',
+      '2 programmes without figures'
+    ])
+  })
+
+  it('tells how a figure without a target was counted too, where that may differ', async () => {
+    const people = { ...cell(5, 0), figure: figure('organisers', 5), target: null, basis: 'method' }
+    const files = { ...cell(7, 0), target: null }
+    const none = { ...people, figure: figure('partnerships', null) }
+    shown([{ ...row('a'), cells: [people, files, none] }], [])
+    await press('About “Organisers”: a name')
+    expect(text(byRole('dialog', 'Organisers'))).toContain('By the affiliate’s method, an estimate')
+    expect(allByRole('button', 'About “Files”: a name')).toEqual([])
+    expect(allByRole('button', 'About “Partnerships”: a name')).toEqual([])
   })
 
   it('has in their programme the activities that wait and those not counted', async () => {

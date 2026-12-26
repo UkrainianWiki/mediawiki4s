@@ -5,6 +5,7 @@ import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue
 import type { ReportData, ReportFile } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
 import { useAddress } from '../state/address'
+import { shared } from '../state/shared'
 import { useTabFocus } from '../state/useTabFocus'
 import type { Tree } from '../state/useTree'
 import { placesOf } from './groups'
@@ -13,7 +14,14 @@ import OtherRules from './OtherRules.vue'
 import ReportFiles from './ReportFiles.vue'
 import { isDifferent } from './reportTexts'
 import ResultsTree from './ResultsTree.vue'
-import { type ColumnGroup, columnsOf, keysOfLost, type SoFar, treeRowsOf } from './targetRows'
+import {
+  type ColumnGroup,
+  columnsOf,
+  keysOfLost,
+  type SoFar,
+  type TreeRows,
+  treeRowsOf
+} from './targetRows'
 
 /**
  * What a report has, one part at a time: its figures in a tree with all columns or with those of one
@@ -50,7 +58,10 @@ const { parts, go } = useAddress()
 const tabList = useTemplateRef('tabList')
 const id = useId()
 
-const rows = computed(() => props.report && treeRowsOf(props.report, props.soFar))
+/** While a count runs they are made each time the page asks for it, and little of them changes. */
+const rows = computed<TreeRows | undefined>(
+  (before) => props.report && shared(before, treeRowsOf(props.report, props.soFar))
+)
 const places = computed(() => placesOf(props.report?.whole ?? null))
 const columns = computed(() => (rows.value ? columnsOf(rows.value) : []))
 
@@ -109,7 +120,7 @@ function open(name: string): void {
 /** Opens what they are in and goes to the first of them. */
 async function showLost(): Promise<void> {
   if (!rows.value) return
-  open(lostIn.value)
+  if (tab.value?.name !== lostIn.value) open(lostIn.value)
   props.tree.onlyBehind.value = false
   const { directions, others } = keysOfLost(rows.value, places.value)
   props.tree.open(directions, others, false)
@@ -133,7 +144,19 @@ function joinPanels(): void {
   })
 }
 
-/** Codex leaves the tabs at their beginning, where the one of an address may be out of sight. */
+/** Codex looks for the panel by an id of its own, which it has no more once the tabs changed. */
+function toPanel(event: KeyboardEvent): void {
+  const panel = (event.target as Element).getAttribute('aria-controls')
+  if (panel === null) return
+  event.preventDefault()
+  event.stopPropagation()
+  document.getElementById(panel)?.focus()
+}
+
+/**
+ * Codex scrolls to a tab only when it is chosen, and by an id that it may have no more. In the
+ * middle it is clear of the arrows, which lie over both ends of the tabs.
+ */
 function showChosen(): void {
   const root = tabList.value?.$el as HTMLElement | undefined
   const list = root?.querySelector('[role=tablist]')
@@ -141,11 +164,19 @@ function showChosen(): void {
   if (!list || !chosen) return
   const around = list.getBoundingClientRect()
   const own = chosen.getBoundingClientRect()
-  if (own.left >= around.left && own.right <= around.right) return
   list.scrollLeft += own.left - around.left - (around.width - own.width) / 2
 }
 
 onMounted(showChosen)
+// Not at every new report, which would take the tabs from under a person who scrolls them.
+watch(
+  () => [tab.value?.name, ...tabs.value.map(({ label }) => label)].join('\n'),
+  async () => {
+    await nextTick()
+    showChosen()
+  },
+  { flush: 'post' }
+)
 useTabFocus(() => tab.value?.name ?? '', tabList)
 watch(
   tabs,
@@ -164,7 +195,14 @@ watch(
       msg('show-in-table')
     }}</a>
   </p>
-  <cdx-tabs v-if="tab" ref="tabList" class="results-tabs" :active="tab.name" @update:active="open">
+  <cdx-tabs
+    v-if="tab"
+    ref="tabList"
+    class="results-tabs"
+    :active="tab.name"
+    @update:active="open"
+    @keydown.down.capture="toPanel"
+  >
     <cdx-tab v-for="one in tabs" :key="one.name" :name="one.name" :label="one.label">
       <template v-if="one.name === tab.name">
         <results-tree

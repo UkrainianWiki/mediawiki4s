@@ -9,6 +9,7 @@ import ready from '../api/samples/report-ready.json'
 import runCounting from '../api/samples/run-counting.json'
 import runIdle from '../api/samples/run-idle.json'
 import { setLanguage } from '../i18n/messages'
+import ResultsTree from '../parts/ResultsTree.vue'
 import { FakeBot, type Reply } from '../testing/bot'
 import { allByRole, byRole, text } from '../testing/find'
 
@@ -175,6 +176,69 @@ describe('The report of a count that runs', () => {
     expect(whole).toContain('400 / 300')
     expect(whole).toContain('133% so far')
     expect(whole.split('Target reached')).toHaveLength(2)
+  })
+
+  it('keeps its rows, the focus and an open info when an earlier activity is counted later', async () => {
+    const photos = live.report.report.activities[0]!
+    const counted = (...ids: string[]) =>
+      liveWith((view) => {
+        const { report } = view.report
+        view.number = 2 + ids.length
+        const all = runCounting.activities.map(({ id, name }) => ({
+          ...structuredClone(photos),
+          id,
+          name,
+          marks: id === 'monuments' ? ['incomplete' as never] : []
+        }))
+        report.activities = all.filter(({ id }) => ids.includes(id))
+        report.notCounted = all
+          .filter(({ id }) => !ids.includes(id))
+          .map(({ id, name }) => ({ id, name, why: 'not counted yet', failure: 'waiting', programme: 'contests' }))
+        report.whole = null as never
+      })
+    counted('monuments')
+    runWith({ live: 3 })
+    await opened()
+    const names = () =>
+      [...byRole('region', 'Everything').querySelectorAll('tbody tr')].map((row) =>
+        text(row.querySelector('.toggle, .tree__alone')!)
+      )
+    const inOrder = ['Example photos', 'Example contest', 'Example monuments', 'Example training']
+    expect(names()).toEqual(inOrder)
+    const toggle = byRole('button', 'Example monuments')
+    const words = [...toggle.closest('th')!.querySelectorAll('button')]
+    await click(words.find((one) => text(one) === 'incomplete')!)
+    const dialog = byRole('dialog', 'incomplete')
+
+    counted('contest', 'monuments')
+    runWith({ live: 4 })
+    await aSecondLater()
+    byRole('button', 'Example contest')
+    expect(byRole('dialog', 'incomplete')).toBe(dialog)
+
+    toggle.focus()
+    counted('photos', 'contest', 'monuments')
+    runWith({ live: 5 })
+    await aSecondLater()
+    byRole('button', 'Example photos')
+    expect(byRole('button', 'Example monuments')).toBe(toggle)
+    expect(document.activeElement).toBe(toggle)
+    expect(names()).toEqual(inOrder)
+  })
+
+  it('makes its rows anew only when something of them changed, not each time the page asks', async () => {
+    bot.replies[current] = () => [200, structuredClone(runCounting)]
+    history.replaceState(null, '', '#results')
+    const page = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const rows = () => page.getComponent(ResultsTree).props('rows')
+    const before = rows()
+    await aSecondLater()
+    expect(bot.count(current)).toBe(2)
+    expect(rows()).toBe(before)
+    runWith({ live: 3, activities: runCounting.activities.map((one) => ({ ...one, state: 'waiting' })) })
+    await aSecondLater()
+    expect(rows()).not.toBe(before)
   })
 
   it('has no choice of what is behind its target', async () => {

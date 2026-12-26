@@ -45,6 +45,8 @@ program on this computer: stop it when you are done.
 - The figures of a report are in one component, `ResultsTree.vue`, which `ResultsTabs.vue` shows with the columns of the
   tab that is open. `targetRows.ts` makes the rows and the columns from the report and sums nothing. A new tab is one
   more entry of the list `tabs` there. The open tabs are in the address (`src/state/address.ts`: `#results/pages`).
+  While a count runs the rows keep the register's order, and those that say the same as before are the same objects
+  (`src/state/shared.ts`), so that a new report every few seconds changes only what differs.
 - An address that a person typed makes a link only through `src/parts/links.ts`. The bot has the same rule
   (`Links.scala`), and the sample `addresses.json` holds both to it.
 - The chosen language is kept in the cookie `metrics-language`, not in the browser's storage: storage is kept for each

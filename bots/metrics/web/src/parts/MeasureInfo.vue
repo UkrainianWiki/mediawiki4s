@@ -4,9 +4,9 @@ import { cdxIconInfo } from '@wikimedia/codex-icons'
 import { computed, useId, useTemplateRef } from 'vue'
 
 import { listText, numberText } from '../i18n/formats'
-import { msg, type MessageKey } from '../i18n/messages'
+import { msg } from '../i18n/messages'
 import ProjectLinks from './ProjectLinks.vue'
-import { figureWords, measureHint, metricText } from './reportTexts'
+import { basisTexts, figureWords, measureHint, metricText } from './reportTexts'
 import { mayStillFall, type TargetCell } from './targetRows'
 import { useMeaning } from './useMeaning'
 import WithReason from './WithReason.vue'
@@ -20,9 +20,6 @@ const props = defineProps<{
   /** The figure, `whose` it is, and `of` which other year its target is. */
   cell?: TargetCell & { whose: string; of?: number }
 }>()
-
-/** How the figure was counted, for one that can be counted in several ways. */
-const bases: Record<string, MessageKey> = { method: 'basis-method', exact: 'basis-exact' }
 
 const id = useId()
 const button = useTemplateRef('button')
@@ -42,7 +39,7 @@ const ofCell = computed(() => {
   return [
     ...(target !== null && of !== undefined ? [msg('target-of', of, numberText(target))] : []),
     ...(mayStillFall(props.cell) ? [msg('target-may-fall')] : []),
-    ...(bases[basis] ? [msg(bases[basis])] : []),
+    ...(basisTexts[basis] ? [msg(basisTexts[basis])] : []),
     ...(exact && basis !== 'exact' ? [`${msg('exact-count')} ${figureWords(exact)}`] : []),
     ...(beside
       ? [msg(beside.isInAll ? 'figure-in-all' : 'figure-of-totals', figureWords(beside.figure))]

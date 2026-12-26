@@ -69,6 +69,12 @@ interface Line {
   activity?: TreeActivity
 }
 
+/** Rows that belong together; the key stays when other rows come among them. */
+interface Block {
+  key: string
+  lines: Line[]
+}
+
 const kinds: Record<MeasureKind, MessageKey> = {
   people: 'tab-people',
   pages: 'tab-pages',
@@ -89,7 +95,7 @@ const behind = computed(() => onlyBehind.value && !props.live && hasTargets.valu
 const groups = computed(() => groupsOf(props.rows.programmes.filter(isShown), props.places))
 
 /** The rows as they stand, those of a direction together. */
-const blocks = computed<Line[][]>(() => {
+const blocks = computed<Block[]>(() => {
   const { whole, directions, loose } = props.rows
   const first: Line[] =
     whole && isShown(whole)
@@ -97,12 +103,13 @@ const blocks = computed<Line[][]>(() => {
       : []
   const others = groups.value.find(({ direction }) => direction === null)
   const untold: Line[] = others && directions.length ? [heading('programmes-no-direction')] : []
+  const undirected = (others?.parts ?? []).flatMap(({ items }) => programmesLines(items, 0))
   return [
-    first,
-    ...directions.map(directionLines),
-    [...untold, ...(others?.parts ?? []).flatMap(({ items }) => programmesLines(items, 0))],
-    ...(behind.value ? [] : loose.map(looseLines))
-  ].filter((lines) => lines.length)
+    { key: 'whole', lines: first },
+    ...directions.map((one) => ({ key: keyOf('direction', one.id), lines: directionLines(one) })),
+    { key: 'no-direction', lines: [...untold, ...undirected] },
+    ...(behind.value ? [] : loose.map((one) => ({ key: one.key, lines: looseLines(one) })))
+  ].filter(({ lines }) => lines.length)
 })
 
 /** Whether a direction has no figure in some columns only since such are not counted for it. */
@@ -144,15 +151,15 @@ function directionLines({ id, name, cells }: TreeRows['directions'][number]): Li
   ]
 }
 
-/** The programmes of a section below its name, or a programme that is in none. */
+/**
+ * The programmes of a section below its name, which is there also when they are all folded, or a
+ * programme that is in none.
+ */
 function partLines({ key, name, items }: Part<TargetRow>): Line[] {
   const place = props.places.find((one) => one.id === items[0]?.programme)
-  const lines = programmesLines(
-    items.filter((row) => !hasNothing(row)),
-    place?.section === null ? 1 : 2
-  )
-  if (!lines.length || place?.section === null) return lines
-  return [{ key, kind: 'section', name: name ?? '', depth: 1 }, ...lines]
+  const shown = items.filter((row) => !hasNothing(row))
+  if (place?.section === null) return programmesLines(shown, 1)
+  return [{ key, kind: 'section', name: name ?? '', depth: 1 }, ...programmesLines(shown, 2)]
 }
 
 /** The programmes of a direction that have nothing to show, as one row that opens to them. */
@@ -258,30 +265,43 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
     </cdx-checkbox>
   </div>
   <p v-if="!blocks.length">{{ msg('targets-none-behind') }}</p>
-  <table-box v-else class="tree" :class="wide ? 'tree--wide' : 'tree--fitted'" :label="label">
-    <thead role="rowgroup">
-      <tr role="row">
-        <th
-          role="columnheader"
-          scope="col"
-          class="tree__first"
-          :rowspan="columns.length > 1 ? 2 : undefined"
-        >
-          {{ msg(rows.programmes.length ? 'column-tree' : 'column-activity') }}
-        </th>
-        <template v-if="columns.length > 1">
+  <div v-else class="tree__room">
+    <table-box class="tree" :class="wide ? 'tree--wide' : 'tree--fitted'" :label="label">
+      <thead role="rowgroup">
+        <tr role="row">
           <th
-            v-for="group in columns"
-            :key="group.kind"
             role="columnheader"
-            scope="colgroup"
-            class="tree__kind"
-            :colspan="group.metrics.length"
+            scope="col"
+            class="tree__first"
+            :rowspan="columns.length > 1 ? 2 : undefined"
           >
-            {{ msg(kinds[group.kind]) }}
+            {{ msg(rows.programmes.length ? 'column-tree' : 'column-activity') }}
           </th>
-        </template>
-        <template v-else>
+          <template v-if="columns.length > 1">
+            <th
+              v-for="group in columns"
+              :key="group.kind"
+              role="columnheader"
+              scope="colgroup"
+              class="tree__kind"
+              :colspan="group.metrics.length"
+            >
+              <span class="tree__sticky">{{ msg(kinds[group.kind]) }}</span>
+            </th>
+          </template>
+          <template v-else>
+            <th
+              v-for="metric in metrics"
+              :key="metric"
+              role="columnheader"
+              scope="col"
+              :abbr="metricText(metric)"
+            >
+              <measure-name :metric="metric" />
+            </th>
+          </template>
+        </tr>
+        <tr v-if="columns.length > 1" role="row">
           <th
             v-for="metric in metrics"
             :key="metric"
@@ -291,121 +311,110 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
           >
             <measure-name :metric="metric" />
           </th>
-        </template>
-      </tr>
-      <tr v-if="columns.length > 1" role="row">
-        <th
-          v-for="metric in metrics"
-          :key="metric"
-          role="columnheader"
-          scope="col"
-          :abbr="metricText(metric)"
+        </tr>
+      </thead>
+      <tbody v-for="({ key, lines }, block) in blocks" :key="key" role="rowgroup">
+        <tr
+          v-for="(line, at) in lines"
+          :id="`${id}-${block}-${at}`"
+          :key="line.key"
+          role="row"
+          :class="`tree__row--${line.kind}`"
         >
-          <measure-name :metric="metric" />
-        </th>
-      </tr>
-    </thead>
-    <tbody v-for="(lines, block) in blocks" :key="lines[0]!.key" role="rowgroup">
-      <tr
-        v-for="(line, at) in lines"
-        :id="`${id}-${block}-${at}`"
-        :key="line.key"
-        role="row"
-        :class="`tree__row--${line.kind}`"
-      >
-        <td
-          v-if="line.kind === 'details'"
-          role="cell"
-          :colspan="metrics.length + 1"
-          class="tree__over"
-        >
-          <activity-details
-            class="tree__details"
-            :live="live"
-            :activity="line.activity!.data!"
-            :report="report"
-            :no-people="noPeople"
-          />
-        </td>
-        <template v-else>
-          <th
-            role="rowheader"
-            :scope="line.cells || line.activity ? 'row' : 'rowgroup'"
-            :colspan="line.cells || line.activity ? undefined : metrics.length + 1"
-            :class="['tree__name', { tree__over: !line.cells && !line.activity }]"
-            :style="{ paddingInlineStart: `${0.75 + 1.25 * line.depth}rem` }"
+          <td
+            v-if="line.kind === 'details'"
+            role="cell"
+            :colspan="metrics.length + 1"
+            class="tree__over"
           >
-            <div class="tree__sticky">
-              <group-toggle
-                v-if="line.toggle"
-                :name="line.name"
-                :open="line.toggle.isOpen"
-                :level="line.toggle.level"
-                :stacked="line.kind !== 'more'"
-                :controls="`${id}-${block}-${at + 1}`"
-                @toggle="line.toggle.act()"
-              >
-                <span v-if="line.count" class="tree__count">{{ line.count }}</span>
-              </group-toggle>
-              <span
-                v-else
-                class="tree__alone"
-                :data-lost="line.activity?.lost && ''"
-                :tabindex="line.activity?.lost && -1"
-                >{{ line.name }}</span
-              >
-              <span v-if="line.activity?.data" class="tree__days">
-                {{ ' ' }}<mark-words :marks="line.activity.data.marks" />{{ ' ' }}
-                {{ daysText(line.activity.data.start, line.activity.data.end) }}
-              </span>
-            </div>
-          </th>
-          <template v-if="line.cells || line.activity?.data">
-            <td
-              v-for="metric in metrics"
-              :key="metric"
-              role="cell"
-              :data-measure="metricText(metric)"
+            <activity-details
+              class="tree__details"
+              :live="live"
+              :activity="line.activity!.data!"
+              :report="report"
+              :no-people="noPeople"
+            />
+          </td>
+          <template v-else>
+            <th
+              role="rowheader"
+              :scope="line.cells || line.activity ? 'row' : 'rowgroup'"
+              :colspan="line.cells || line.activity ? undefined : metrics.length + 1"
+              :class="['tree__name', { tree__over: !line.cells && !line.activity }]"
+              :style="{ paddingInlineStart: `${0.75 + 1.25 * line.depth}rem` }"
             >
-              <target-figure
-                v-if="cellOf(line, metric)"
-                :cell="cellOf(line, metric)!"
-                :whose="line.name"
-                :of="of"
-                :nothing="insteadOf(line, cellOf(line, metric)!)"
-              />
-              <figure-text
-                v-else-if="line.activity?.data && figureOf(line.activity.data, metric)"
-                :figure="figureOf(line.activity.data, metric)!"
-              />
+              <div class="tree__sticky">
+                <group-toggle
+                  v-if="line.toggle"
+                  :name="line.name"
+                  :open="line.toggle.isOpen"
+                  :level="line.toggle.level"
+                  :stacked="line.kind !== 'more'"
+                  :controls="`${id}-${block}-${at + 1}`"
+                  @toggle="line.toggle.act()"
+                >
+                  <span v-if="line.count" class="tree__count">{{ line.count }}</span>
+                </group-toggle>
+                <span
+                  v-else
+                  class="tree__alone"
+                  :data-lost="line.activity?.lost && ''"
+                  :tabindex="line.activity?.lost && -1"
+                  >{{ line.name }}</span
+                >
+                <span v-if="line.activity?.data" class="tree__days">
+                  {{ ' ' }}<mark-words :marks="line.activity.data.marks" />{{ ' ' }}
+                  {{ daysText(line.activity.data.start, line.activity.data.end) }}
+                </span>
+              </div>
+            </th>
+            <template v-if="line.cells || line.activity?.data">
+              <td
+                v-for="metric in metrics"
+                :key="metric"
+                role="cell"
+                :data-measure="metricText(metric)"
+              >
+                <target-figure
+                  v-if="cellOf(line, metric)"
+                  :cell="cellOf(line, metric)!"
+                  :whose="line.name"
+                  :of="of"
+                  :nothing="insteadOf(line, cellOf(line, metric)!)"
+                />
+                <figure-text
+                  v-else-if="line.activity?.data && figureOf(line.activity.data, metric)"
+                  :figure="figureOf(line.activity.data, metric)!"
+                />
+              </td>
+            </template>
+            <td
+              v-else-if="line.activity"
+              role="cell"
+              :colspan="metrics.length || undefined"
+              class="tree__over tree__far"
+            >
+              <span class="tree__sticky">
+                <template v-if="!line.activity.lost">{{ line.activity.far }}</template>
+                <template v-else-if="line.activity.lost.why === null">
+                  {{ msg('activity-not-begun') }}
+                </template>
+                <template v-else>
+                  <template v-if="line.activity.lost.failure !== 'skipped'">
+                    {{ msg('not-counted-why') }}{{ ' ' }}
+                  </template>
+                  <failure-reason
+                    :why="line.activity.lost.why"
+                    :failure="line.activity.lost.failure"
+                  />
+                </template>
+              </span>
             </td>
           </template>
-          <td
-            v-else-if="line.activity"
-            role="cell"
-            :colspan="metrics.length || undefined"
-            class="tree__over tree__far"
-          >
-            <span class="tree__sticky">
-              <template v-if="!line.activity.lost">{{ line.activity.far }}</template>
-              <template v-else-if="line.activity.lost.why === null">
-                {{ msg('activity-not-begun') }}
-              </template>
-              <template v-else>
-                <template v-if="line.activity.lost.failure !== 'skipped'">
-                  {{ msg('not-counted-why') }}{{ ' ' }}
-                </template>
-                <failure-reason
-                  :why="line.activity.lost.why"
-                  :failure="line.activity.lost.failure"
-                />
-              </template>
-            </span>
-          </td>
-        </template>
-      </tr>
-    </tbody>
-  </table-box>
+        </tr>
+      </tbody>
+    </table-box>
+  </div>
   <template v-if="blocks.length">
     <p>{{ msg('targets-empty-cell') }}</p>
     <p v-if="lacksPages">{{ msg('directions-no-pages') }}</p>
@@ -413,6 +422,11 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
 </template>
 
 <style scoped>
+/* Whether the rows are a table or cards goes by the width that is there for them. */
+.tree__room {
+  container: results / inline-size;
+}
+
 .tree__choices {
   display: flex;
   flex-wrap: wrap;
@@ -473,29 +487,30 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
 }
 
 /* All columns at once, in a window that has room for them. */
-@container (min-width: 56rem) {
-  .tree--fitted :deep(table) {
+@container results (min-width: 56rem) {
+  .tree--fitted > :deep(table) {
     font-size: var(--font-size-small);
   }
 
-  .tree--fitted.table-box :deep(th),
-  .tree--fitted.table-box :deep(td) {
+  /* Not those of a table in an open activity. */
+  .tree--fitted.table-box > :deep(table > * > tr > th),
+  .tree--fitted.table-box > :deep(table > * > tr > td) {
     min-width: 0;
     padding-inline-end: 0.25rem;
   }
 
-  .tree--fitted.table-box .tree__first {
+  .tree--fitted.table-box > table > thead > tr > .tree__first {
     width: 14rem;
     min-width: 12rem;
   }
 
-  .tree--fitted :deep(.measure-name__end) {
+  .tree--fitted > :deep(table > thead .measure-name__end) {
     white-space: normal;
   }
 }
 
 /* The names stay at the left and the headings at the top, so it scrolls both ways by itself. */
-@media (min-width: 34.01rem) {
+@container results (width > 32rem) {
   .tree--wide {
     max-height: 85vh;
     overflow: auto;
@@ -505,6 +520,7 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
     position: sticky;
     top: 0;
     z-index: 2;
+    background-color: var(--background-color-base);
   }
 
   .tree--wide thead th {
@@ -520,7 +536,10 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
 
   .tree--wide.table-box .tree__name:not(.tree__over),
   .tree--wide.table-box .tree__first {
-    min-width: 16rem;
+    box-sizing: border-box;
+    width: 17.5rem;
+    min-width: 17.5rem;
+    max-width: 17.5rem;
   }
 
   .tree--wide .tree__name:not(.tree__over) {
@@ -531,14 +550,17 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
     background-color: var(--background-color-neutral-subtle);
   }
 
+  .tree--wide .tree__kind .tree__sticky,
   .tree--wide .tree__over .tree__sticky {
     position: sticky;
     left: 0.75rem;
     display: inline-block;
   }
 
+  /* Past the column of the names, and as far as the figures. */
+  .tree--wide .tree__kind .tree__sticky,
   .tree--wide .tree__far .tree__sticky {
-    left: 18rem;
+    left: 18.25rem;
   }
 
   .tree--wide .tree__kind {
@@ -550,7 +572,7 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
  * In a narrow window the cells are under each other in their row, each with its measure's name. A
  * table's parts shown as blocks lose their roles in some browsers, so the template writes them out.
  */
-@container (max-width: 32rem) {
+@container results (width <= 32rem) {
   .tree thead {
     display: none;
   }

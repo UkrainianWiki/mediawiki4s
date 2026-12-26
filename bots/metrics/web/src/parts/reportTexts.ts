@@ -174,6 +174,12 @@ export function partialMeans(report: ReportData): string {
 /** A mark that is shown as a word, or a word in the place of a number. */
 export type MarkWord = Exclude<Mark, 'waiting'> | 'incomplete-yet' | 'not-known'
 
+/** How a figure was counted, for one that can be counted in several ways. */
+export const basisTexts: Record<string, MessageKey> = {
+  method: 'basis-method',
+  exact: 'basis-exact'
+}
+
 /** A word that stands for a number or beside it, and what it means. */
 export const markTexts = {
   'not-known': { word: 'mark-not-known', means: 'mark-not-known-means' },
