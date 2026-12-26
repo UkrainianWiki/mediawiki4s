@@ -57,7 +57,7 @@ export function findingText(
 const namedRows = 3
 
 /** The first of the id fields that a row written in a text has. */
-function idIn(text: string, { idFields }: ListConfig): string | undefined {
+export function idIn(text: string, { idFields }: ListConfig): string | undefined {
   for (const field of idFields) {
     const found = new RegExp(`\\|\\s*${field}\\s*=[ \\t]*([^|}\\n<]*)`).exec(text)?.[1]?.trim()
     if (found) return found

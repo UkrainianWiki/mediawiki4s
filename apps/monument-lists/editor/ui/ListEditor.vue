@@ -41,6 +41,7 @@ import { asking } from './asking.ts'
 import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
 import { columnsOf, labelIn } from './columns.ts'
 import { contextKey } from './context.ts'
+import { useDrafts, type Draft } from './drafts.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
@@ -201,6 +202,8 @@ const form = useTemplateRef<InstanceType<typeof RowForm>>('form')
 const numbers = computed(() => new Map(rows.value.map((row, at) => [row.key, at + 1])))
 const numberOf = (key: number): number => numbers.value.get(key) ?? 0
 
+const { drafts, setDraft, orphans, dismiss } = useDrafts(() => rows.value, list.wikitext, props.config)
+
 const openRow = computed(() => rows.value.find(row => row.key === opened.value))
 // A row that is no more has no form: the page was read again, or the row removed.
 watch(openRow, row => {
@@ -225,7 +228,8 @@ const read = {
 }
 const broken = computed(() => {
   const row = openRow.value
-  return row?.problem
+  // A row whose text is being written is shown as text wherever it is shown.
+  return row && row.row !== undefined && (row.problem || drafts.value.has(row.key))
     ? brokenRow(row, columns.value, props.language, read)
     : undefined
 })
@@ -458,6 +462,18 @@ async function dropStored(): Promise<void> {
       <CdxButton @click="copy(mend.to || mend.from)">{{ msg('copy') }}</CdxButton>
       <CdxButton @click="list.dismiss(mend)">{{ msg('dismiss') }}</CdxButton>
     </CdxMessage>
+    <CdxMessage v-for="(draft, at) in orphans" :key="`orphan ${at}`" class="ml-lost" type="warning">
+      <p>{{ msg('lost-mend') }}</p>
+      <textarea
+        readonly
+        :lang="config.lang"
+        :value="draft.text"
+        :rows="Math.min(8, draft.text.split('\n').length)"
+        :aria-label="msg('lost-mend')"
+      />
+      <CdxButton @click="copy(draft.text)">{{ msg('copy') }}</CdxButton>
+      <CdxButton @click="dismiss(draft)">{{ msg('dismiss') }}</CdxButton>
+    </CdxMessage>
     <CdxDialog
       :open="asked !== undefined"
       :title="msg('rewrite-title')"
@@ -526,9 +542,11 @@ async function dropStored(): Promise<void> {
             :wikitext="list.wikitext"
             :offset="list.offset"
             :offers="list.offers"
+            :drafts="drafts"
             :current="opened"
             @apply="apply"
             @mend="(key: number, span?: Span) => emit('mend', key, span)"
+            @draft="setDraft"
             @rewrite="rewrite"
             @reveal="reveal"
             @commit="commit"
@@ -551,12 +569,14 @@ async function dropStored(): Promise<void> {
           :language="language"
           :broken="broken"
           :offers="list.offers"
+          :draft="drafts.get(openRow.key)"
           :mend="rewrite"
           :readonly="readonly"
           @close="close"
           @go="opened = $event"
           @commit="commitAll"
           @apply="apply"
+          @draft="(draft?: Draft) => setDraft(openRow!.key, draft)"
           @mend-at="(key: number, span?: Span) => emit('mend', key, span)"
         />
       </div>

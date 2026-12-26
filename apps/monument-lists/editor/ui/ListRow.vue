@@ -12,7 +12,8 @@ import type { Sign } from '../signs.ts'
 import type { RowView } from '../state/useList.ts'
 import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
-import BrokenRow, { type Draft } from './BrokenRow.vue'
+import BrokenRow from './BrokenRow.vue'
+import type { Draft } from './drafts.ts'
 import type { Column } from './columns.ts'
 import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
@@ -102,7 +103,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     :class="{
       'ml-row--added': view.added,
       'ml-row--current': current,
-      'ml-row--broken': view.problem,
+      'ml-row--broken': broken,
       'ml-row--editing': editing !== null
     }"
     role="row"
@@ -137,7 +138,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
       </div>
     </div>
     <div
-      v-if="view.problem && broken"
+      v-if="broken"
       class="ml-cell ml-broken"
       role="gridcell"
       aria-colindex="2"

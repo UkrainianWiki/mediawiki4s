@@ -13,6 +13,7 @@ import type { Fix, Sign } from '../signs.ts'
 import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
 import { areaHeight, boxHeight, brokenLines, signText } from './broken.ts'
+import { outdated, type Draft } from './drafts.ts'
 import BrokenLines from './BrokenLines.vue'
 import QuickFix from './QuickFix.vue'
 
@@ -46,13 +47,9 @@ const emit = defineEmits<{
 }>()
 
 /**
- * The wikitext as the person is writing it, and the sign it was opened at, where its buttons then
- * stand; none while they are not. Kept by the table, since a row scrolled away is drawn anew.
+ * The wikitext as the person is writing it, kept by the editor, since a row scrolled away is drawn
+ * anew and its form shows the same.
  */
-export interface Draft {
-  text: string
-  sign: number
-}
 const draft = defineModel<Draft | undefined>('draft')
 
 const msg = useMessages()
@@ -76,7 +73,7 @@ async function byHand(sign: Sign): Promise<void> {
   const span = sign.at[0]
   emit('mend', span)
   if (props.outside) return
-  draft.value = { text: props.wikitext, sign: props.signs.indexOf(sign) }
+  draft.value = { text: props.wikitext, sign: props.signs.indexOf(sign), from: props.wikitext }
   await nextTick()
   const box = area.value
   if (!box) return
@@ -100,6 +97,12 @@ function leave(): void {
 
 // The draft stays until the text is taken: a refused one is not to be written again.
 const take = (): void => emit('rewrite', draft.value!.text)
+
+const stale = computed(() => outdated(draft.value, props.wikitext))
+/** The sign the buttons stand at; the row may have fewer signs than it had, or none. */
+const buttonsAt = computed(() =>
+  Math.min(draft.value?.sign ?? 0, Math.max(0, props.signs.length - 1))
+)
 
 /** A sign's marked lines, short enough for its menu. */
 const marked = (sign: Sign) =>
@@ -144,15 +147,22 @@ const marked = (sign: Sign) =>
           /></span>
         </template>
       </QuickFix>
-      <span v-else-if="draft.sign === at" class="ml-mend__buttons">
+      <span v-else-if="!outside && buttonsAt === at" class="ml-mend__buttons">
         <CdxButton action="progressive" weight="primary" @click="take">
           {{ msg('mend-apply') }}
         </CdxButton>
         <CdxButton @click="leave">{{ msg('cancel') }}</CdxButton>
       </span>
     </div>
+    <span v-if="!outside && draft !== undefined && signs.length === 0" class="ml-mend__buttons">
+      <CdxButton action="progressive" weight="primary" @click="take">
+        {{ msg('mend-apply') }}
+      </CdxButton>
+      <CdxButton @click="leave">{{ msg('cancel') }}</CdxButton>
+    </span>
+    <p v-if="!outside && stale" class="ml-mend__stale" role="status">{{ msg('draft-changed') }}</p>
     <textarea
-      v-if="draft !== undefined"
+      v-if="!outside && draft !== undefined"
       ref="area"
       :value="draft.text"
       class="ml-mend__text"
@@ -165,7 +175,7 @@ const marked = (sign: Sign) =>
       @keydown.escape.stop.prevent="leave"
     />
     <pre
-      v-else
+      v-else-if="outside || draft === undefined"
       :class="{ 'ml-broken__all': whole }"
       :style="{ height: `${height}rem` }"
       :aria-label="label"
@@ -293,6 +303,13 @@ const marked = (sign: Sign) =>
   font-family: monospace;
   font-size: 0.75rem;
   line-height: 1rem;
+}
+
+.ml-mend__stale {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--color-warning, #886425);
 }
 
 .ml-mend__buttons {

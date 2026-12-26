@@ -20,6 +20,7 @@ import type { brokenRow } from './broken.ts'
 import BrokenRow from './BrokenRow.vue'
 import { labelIn } from './columns.ts'
 import { useEditor } from './context.ts'
+import { outdated, type Draft } from './drafts.ts'
 import FieldNotes from './FieldNotes.vue'
 import FormField from './FormField.vue'
 import CoordinateInput, { type Axis } from './inputs/CoordinateInput.vue'
@@ -41,6 +42,8 @@ const props = defineProps<{
   broken?: ReturnType<typeof brokenRow>
   /** The fixes of a finding that is a sign. */
   offers: (finding: ListFinding) => Offer[]
+  /** The wikitext being written for this row. */
+  draft?: Draft
   /** Takes the wikitext of a broken row mended by hand; `done` is told once it is taken. */
   mend: (key: number, wikitext: string, done: () => void) => void
   readonly: boolean
@@ -50,6 +53,7 @@ const emit = defineEmits<{
   go: [key: number]
   commit: [key: number, values: [string, string][]]
   apply: [offers: Offer[]]
+  draft: [draft?: Draft]
   /** The person turns to the row's wikitext, at a piece of the page where one is known. */
   mendAt: [key: number, span?: Span]
 }>()
@@ -129,16 +133,25 @@ const drawn = computed((): Drawn[] => {
 })
 
 const whole = ref(false)
-const written = ref('')
 watch(
-  () => [props.view.key, props.broken?.wikitext] as const,
-  ([, wikitext]) => {
-    written.value = wikitext?.replace(/\n+$/, '') ?? ''
-    whole.value = false
-  },
-  { immediate: true }
+  () => props.view.key,
+  () => (whole.value = false)
 )
-const unmended = computed(() => written.value === props.broken?.wikitext.replace(/\n+$/, ''))
+const bare = (text: string): string => text.replace(/\n+$/, '')
+const written = computed(() => props.draft?.text ?? bare(props.broken?.wikitext ?? ''))
+const unmended = computed(
+  () => !props.draft || bare(props.draft.text) === bare(props.broken?.wikitext ?? '')
+)
+const stale = computed(() => outdated(props.draft, props.broken?.wikitext ?? ''))
+
+function write(value: string | number): void {
+  const { wikitext } = props.broken!
+  emit('draft', {
+    text: String(value),
+    sign: props.draft?.sign ?? 0,
+    from: props.draft?.from ?? wikitext
+  })
+}
 
 const root = useTemplateRef<HTMLElement>('root')
 const heading = useTemplateRef<HTMLElement>('heading')
@@ -262,7 +275,7 @@ function keydown(event: KeyboardEvent): void {
         :manual="manualOf(note.field)"
         @go="emit('go', $event)"
       />
-      <template v-if="row.problem && broken">
+      <template v-if="broken">
         <BrokenRow
           v-bind="broken"
           :whole="whole"
@@ -272,13 +285,16 @@ function keydown(event: KeyboardEvent): void {
           :label="msg('broken-wikitext', number)"
           tabbable
           :ask="sign => askSign(view.key, sign)"
+          :draft="draft"
           outside
           @show-all="whole = !whole"
           @mend="byHand"
         />
         <div class="ml-form__mend">
+          <p v-if="stale" class="ml-form__stale" role="status">{{ msg('draft-changed') }}</p>
           <CdxTextArea
-            v-model="written"
+            :model-value="written"
+            @update:model-value="write"
             :aria-label="msg('broken-wikitext', number)"
             :lang="config.lang"
             :disabled="readonly"
@@ -287,10 +303,11 @@ function keydown(event: KeyboardEvent): void {
           <CdxButton
             action="progressive"
             :disabled="readonly || unmended"
-            @click="mend(row.key, written, () => {})"
+            @click="mend(row.key, written, () => emit('draft'))"
           >
             {{ msg('mend-apply') }}
           </CdxButton>
+          <CdxButton v-if="draft" @click="emit('draft')">{{ msg('cancel') }}</CdxButton>
         </div>
       </template>
       <template v-else>
@@ -397,6 +414,11 @@ function keydown(event: KeyboardEvent): void {
   font-family: monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.ml-form__stale {
+  margin: 0;
+  color: var(--color-warning, #886425);
 }
 
 .ml-form__mend textarea {

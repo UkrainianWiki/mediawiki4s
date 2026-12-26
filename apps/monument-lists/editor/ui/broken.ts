@@ -265,7 +265,8 @@ export function brokenRow(
   const wikitext = read.wikitext(at)
   const offset = read.offset(at)
   // A row that the reader refuses for what the signs do not name says why in general.
-  const signs = read.signs(row.key) ?? [{ kind: row.problem!, row: at, text: '', at: [] }]
+  const signs =
+    read.signs(row.key) ?? (row.problem ? [{ kind: row.problem, row: at, text: '', at: [] }] : [])
   // Its id and the name of the monument: the first field of text that is no id.
   const name = columns.find(column => !column.id && column.field.kind === 'text')
   const known = [...columns.filter(column => column.id), name]

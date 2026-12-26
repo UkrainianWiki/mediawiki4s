@@ -15,7 +15,7 @@ import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
 import { asking } from './asking.ts'
 import { brokenHeight, brokenRow, signLines, signsByRow } from './broken.ts'
-import type { Draft } from './BrokenRow.vue'
+import { outdated, type Draft } from './drafts.ts'
 import { columnsOf, sizeColumns } from './columns.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
@@ -47,6 +47,8 @@ const props = defineProps<{
   signsOf?: (row: number) => Sign[] | undefined
   /** The row whose form is open beside the table. */
   current?: number
+  /** The wikitext being written, by the key of its row. */
+  drafts: ReadonlyMap<number, Draft>
   /** The fixes of a finding that is a sign. */
   offers: (finding: ListFinding) => Offer[]
 }>()
@@ -56,6 +58,7 @@ const emit = defineEmits<{
   open: [key: number]
   apply: [offers: Offer[]]
   mend: [key: number, span?: Span]
+  draft: [key: number, draft?: Draft]
   /** `done` closes the person's text, once it is taken. */
   rewrite: [key: number, text: string, done: () => void]
   /** A row is gone to that the search has left out. */
@@ -157,18 +160,12 @@ function brokenOf(row: RowView) {
     whole: whole.value.has(row.key),
     most,
     lines: told.signs.map(sign => signLines(msg, sign, across, narrow.value)),
-    draft: drafts.value.get(row.key)
+    draft: props.drafts.get(row.key)
   }
 }
 
-/** The wikitext that the person is writing, by the key of its row. */
-const drafts = shallowRef<ReadonlyMap<number, Draft>>(new Map())
-function setDraft(key: number, draft?: Draft): void {
-  const next = new Map(drafts.value)
-  if (draft) next.set(key, draft)
-  else next.delete(key)
-  drafts.value = next
-}
+/** Whether a row is shown as its wikitext: a broken one, or one whose text is being written. */
+const asText = (row: RowView): boolean => row.problem !== undefined || props.drafts.has(row.key)
 
 interface Line {
   layout: RowLayout
@@ -184,7 +181,7 @@ const lines = computed(() => {
     const note = notes.value.get(row.key)
     const layout = rowLayout(
       row,
-      row.problem ? [] : columns.value,
+      asText(row) ? [] : columns.value,
       widths.value,
       note,
       // A warning about a row as a whole stands under it; a narrow screen puts all of them there.
@@ -193,10 +190,11 @@ const lines = computed(() => {
       room.value,
       msg('yes')
     )
-    const broken = row.problem ? brokenOf(row) : undefined
+    const broken = asText(row) ? brokenOf(row) : undefined
     if (broken) {
       const across = room.value - numberWidth.value
-      const height = brokenHeight(msg, broken, across, narrow.value, !!broken.draft)
+      const stale = outdated(broken.draft, broken.wikitext) ? (narrow.value ? 2.25 : 1.25) : 0
+      const height = brokenHeight(msg, broken, across, narrow.value, !!broken.draft) + stale
       layout.height = Math.max(layout.height, height + layout.below)
     }
     const line = { layout, broken }
@@ -338,7 +336,7 @@ const cellOf = ({ key, col }: Position): HTMLElement | null | undefined =>
   body.value?.querySelector<HTMLElement>(`[data-key="${key}"] [data-col="${col}"]`)
 
 /** Where the focus goes for a column of a row: a broken row has one cell for all of them. */
-const colIn = (row: RowView, col: number): number => (row.problem ? Math.min(col, 1) : col)
+const colIn = (row: RowView, col: number): number => (asText(row) ? Math.min(col, 1) : col)
 
 async function focusOn(position: Position): Promise<void> {
   active.value = position
@@ -372,7 +370,7 @@ async function edit(key: number, col: number): Promise<void> {
 
 /** The cell to edit after or before one, over headings and broken rows. */
 function beside({ key, col }: Position, step: 1 | -1): Position | undefined {
-  const rows = rowsShown.value.filter(row => !row.problem)
+  const rows = rowsShown.value.filter(row => !asText(row))
   const at = rows.findIndex(row => row.key === key)
   const last = columns.value.length
   const next = col + step
@@ -609,8 +607,8 @@ function follow(event: Event): void {
             @open="emit('open', $event)"
             @show-all="showAll"
             @mend="(key: number, span?: Span) => emit('mend', key, span)"
-            @rewrite="(key: number, text: string) => emit('rewrite', key, text, () => setDraft(key))"
-            @draft="setDraft"
+            @rewrite="(key: number, text: string) => emit('rewrite', key, text, () => emit('draft', key))"
+            @draft="(key: number, draft?: Draft) => emit('draft', key, draft)"
             @go="go"
           />
         </template>

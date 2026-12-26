@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { closeEditors, listOf, openEditor } from './testing.ts'
+import { closeEditors, listOf, openEditor, title } from './testing.ts'
 import { button, fieldOf, form, inputOf, openForm } from './inputs/testing.ts'
 
 import { listConfig } from '../../config/lists.ts'
@@ -175,5 +175,101 @@ describe('the fixes in the form', () => {
     expect(entry().exists()).toBe(true)
     expect(form(editor).exists()).toBe(false)
     expect(entry().find('.ml-short__wrong').exists()).toBe(false)
+  })
+})
+
+describe('one editor of a row at a time', () => {
+  const broken = listOf(doubled('99-999-001'), row('99-999-002', 'Barn'))
+  const box = (editor: Awaited<ReturnType<typeof open>>['editor'], inside: string) =>
+    editor.find<HTMLTextAreaElement>(`${inside} textarea`)
+  const mine = '{{Row\n| ID = 99-999-001\n| name = Water mill\n}}'
+
+  async function byHand(editor: Awaited<ReturnType<typeof open>>['editor']): Promise<void> {
+    await idle()
+    const row = () => editor.find('[role="row"][data-key="0"]')
+    await row().find('.ml-sign .ml-quickfix button').trigger('click')
+    await flushPromises()
+    const hand = row()
+      .findAll('.cdx-menu-item')
+      .find(one => one.text() === 'Fix by hand')
+    if (hand) await hand.trigger('click')
+    await flushPromises()
+  }
+
+  const stray = listOf(row('99-999-001', 'Mill', '| stray\n'), row('99-999-002', 'Barn'))
+
+  test('the form and the table write in one text of a broken row', async () => {
+    const { editor } = await open(stray)
+    await byHand(editor)
+    await box(editor, '.ml-grid').setValue(mine)
+    await openForm(editor)
+    expect(box(editor, '.ml-form').element.value).toBe(mine)
+    await box(editor, '.ml-form').setValue(`${mine}\n`)
+    expect(box(editor, '.ml-grid').element.value).toBe(`${mine}\n`)
+  })
+
+  test('gives up the text on request, in both', async () => {
+    const { editor } = await open(broken)
+    await openForm(editor)
+    await box(editor, '.ml-form').setValue(mine)
+    expect(box(editor, '.ml-grid').element.value).toBe(mine)
+    await form(editor).findAll('button').find(one => one.text() === 'Cancel')!.trigger('click')
+    expect(box(editor, '.ml-grid').exists()).toBe(false)
+  })
+
+  test('tells that the row has changed since the text was opened', async () => {
+    const { editor, wiki } = await open(broken)
+    await openForm(editor)
+    await box(editor, '.ml-form').setValue(mine)
+    expect(editor.text()).not.toContain('has changed since')
+    wiki.change(title, text => text.replace('| name = Mill\n| name = Mill', '| name = Kiln\n| name = Kiln'))
+    await (editor.vm as unknown as { list: { reload(): Promise<void> } }).list.reload()
+    await idle()
+    expect(box(editor, '.ml-grid').element.value).toBe(mine)
+    expect(editor.find('.ml-grid').text()).toContain('has changed since')
+    await openForm(editor)
+    expect(box(editor, '.ml-form').element.value).toBe(mine)
+    expect(form(editor).text()).toContain('has changed since')
+  })
+
+  test('keeps the text to be copied where its row is gone', async () => {
+    const { editor, wiki } = await open(broken)
+    await openForm(editor)
+    await box(editor, '.ml-form').setValue(mine)
+    wiki.change(title, () => listOf(row('99-999-002', 'Barn')))
+    await (editor.vm as unknown as { list: { reload(): Promise<void> } }).list.reload()
+    await idle()
+    expect(editor.find<HTMLTextAreaElement>('.ml-lost textarea').element.value).toBe(mine)
+    await button(editor, 'Dismiss').trigger('click')
+    expect(editor.find('.ml-lost').exists()).toBe(false)
+  })
+
+  test('shows a row that is being written as text, though it is broken no more', async () => {
+    const { editor, wiki } = await open(broken)
+    await openForm(editor)
+    await box(editor, '.ml-form').setValue(mine)
+    wiki.change(title, text => text.replace('| name = Mill\n| name = Mill', '| name = Mill'))
+    await (editor.vm as unknown as { list: { reload(): Promise<void> } }).list.reload()
+    await idle()
+    expect(box(editor, '.ml-grid').element.value).toBe(mine)
+    expect(editor.find('.ml-grid [data-key="' + editor.find('.ml-grid [role="row"][data-key]').attributes('data-key') + '"] [data-col="2"]').exists()).toBe(false)
+    await openForm(editor)
+    expect(form(editor).findAll('input')).toHaveLength(0)
+    await button(editor, 'Apply').trigger('click')
+    await flushPromises()
+    expect(inputOf(editor, 'Name').value).toBe('Water mill')
+  })
+
+  test('takes what a field of the form has before a cell of the row opens', async () => {
+    const { editor } = await open(listOf(row('99-999-001', 'Mill')))
+    await openForm(editor)
+    const input = inputOf(editor, 'Name')
+    input.focus()
+    await fieldOf(editor, 'Name').find('input').setValue('Kiln')
+    const cellOfName = editor.find('.ml-grid [role="row"][data-key] [data-col="2"]')
+    ;(cellOfName.element as HTMLElement).focus()
+    await cellOfName.trigger('click')
+    await flushPromises()
+    expect(editor.find<HTMLInputElement>('.ml-cell__input input').element.value).toBe('Kiln')
   })
 })

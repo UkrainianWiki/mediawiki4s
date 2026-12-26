@@ -145,5 +145,6 @@
 	"row-holds": "$1 {{PLURAL:$1|row is|rows are}} hidden inside this one ($2). It can’t be changed here until the markup is mended.",
 	"field-holds": "$1 {{PLURAL:$1|row is|rows are}} hidden in “$3” ($2), so that field can’t be changed.",
 	"finding-refused-held": "This change would remove rows hidden inside this one. Undo it.",
-	"rewrite-held": "This would remove $1 {{PLURAL:$1|row|rows}} hidden inside. Nothing was changed."
+	"rewrite-held": "This would remove $1 {{PLURAL:$1|row|rows}} hidden inside. Nothing was changed.",
+	"draft-changed": "The row has changed since this text was opened. Applying it would undo the change."
 }
