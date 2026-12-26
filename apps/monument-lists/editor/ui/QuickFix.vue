@@ -12,6 +12,7 @@ import { useMessages } from '../i18n/messages.ts'
 import type { Fix } from '../signs.ts'
 import type { Action } from './actions.ts'
 import { whenIdle } from './idle.ts'
+import { markFirst } from './menus.ts'
 
 const props = withDefaults(
   defineProps<{
@@ -92,16 +93,6 @@ function read(): void {
   const entries = [...(root.value?.querySelectorAll('.cdx-menu-item') ?? [])]
   const at = entries.findIndex(one => one.classList.contains('cdx-menu-item--highlighted'))
   look(actions.value?.[at - (slots.line ? 1 : 0)]?.preview)
-}
-
-// Codex 2.9.0 puts the focus on the first fix of a menu that a click opened, without marking it,
-// so that ArrowDown would mark the second.
-function markFirst(event: KeyboardEvent): void {
-  const entry = (event.target as HTMLElement).closest('.cdx-menu-item')
-  if (!entry || root.value!.querySelector('.cdx-menu-item--highlighted')) return
-  event.preventDefault()
-  event.stopPropagation()
-  entry.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
 }
 
 let observer: MutationObserver | undefined

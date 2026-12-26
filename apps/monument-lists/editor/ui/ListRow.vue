@@ -20,6 +20,7 @@ import ListCell, { type Ending } from './ListCell.vue'
 import type { RowNotes } from './notes.ts'
 import NoteText from './NoteText.vue'
 import QuickFix from './QuickFix.vue'
+import RowMenu from './RowMenu.vue'
 import TickBox from './TickBox.vue'
 
 const props = defineProps<{
@@ -57,6 +58,8 @@ const props = defineProps<{
   /** Whether its form is open. */
   current?: boolean
   ticked: boolean
+  /** Whether it has a wikitext not applied. */
+  unfinished?: boolean
   /** The ways to mend what a cell's warnings, or without a field the row's, tell of. */
   ask: (key: number, field?: string) => Action[]
   askSign: (key: number, sign: Sign) => Action[]
@@ -100,6 +103,9 @@ function manualOf(field?: string): (() => void) | undefined {
   return () => emit('edit', props.view.key, at + 1)
 }
 
+const finds = ({ field }: Column): boolean =>
+  field.kind === 'photo' && !props.readonly && !props.view.removed && !isLocked(field.name)
+
 const activate = (col: number): void => emit('activate', props.view.key, col)
 const edit = (col: number): void => emit('edit', props.view.key, col)
 const commit = (field: string, value: string): void => emit('commit', props.view.key, field, value)
@@ -111,13 +117,14 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     class="ml-row"
     :class="{
       'ml-row--added': view.added,
+      'ml-row--removed': view.removed,
       'ml-row--current': current,
       'ml-row--broken': broken,
       'ml-row--editing': editing !== null,
       'ml-row--ticked': ticked
     }"
     role="row"
-    :aria-selected="ticked"
+    :aria-selected="view.removed ? undefined : ticked"
     :aria-rowindex="line"
     :data-key="view.key"
     :style="{
@@ -136,17 +143,21 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
       data-col="0"
       :tabindex="active === 0 ? 0 : -1"
       @focus="activate(0)"
-      @click="emit('open', view.key)"
+      @click="view.removed || emit('open', view.key)"
     >
       <TickBox
+        v-if="!view.removed"
         :checked="ticked"
         :label="msg('tick-row', number)"
         skipped
         @tick="shift => emit('tick', view.key, shift)"
       />
+      <RowMenu :row="view.key" :number="number" :removed="view.removed" skipped />
       <div class="ml-cell__content">
-        <span class="ml-cell__value">{{ number }}</span>
-        <span v-if="view.added" class="ml-tag">{{ msg('row-new') }}</span>
+        <span v-if="!view.removed" class="ml-cell__value">{{ number }}</span>
+        <span v-if="view.removed" class="ml-tag">{{ msg('row-removed') }}</span>
+        <span v-if="view.removed && unfinished" class="ml-tag">{{ msg('row-unfinished') }}</span>
+        <span v-else-if="view.added" class="ml-tag">{{ msg('row-new') }}</span>
         <span v-else-if="view.moved" class="ml-tag">{{ msg('row-moved') }}</span>
         <span v-if="words" class="ml-cell__value">
           <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
@@ -192,7 +203,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :active="active === at + 1"
         :editing="editing === at + 1"
         :locked="isLocked(column.field.name)"
-        :finds="column.field.kind === 'photo' && !readonly && !isLocked(column.field.name)"
+        :finds="finds(column)"
         :id="column.field.kind === 'photo' ? monument : undefined"
         :language="language"
         :lang="lang"

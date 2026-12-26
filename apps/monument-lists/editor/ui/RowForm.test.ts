@@ -272,9 +272,10 @@ test('on a phone an entry is one button, and takes the focus back after the last
   vi.stubGlobal('innerWidth', 360)
   const { editor } = await openList(three)
   const entry = editor.find('.ml-short__entry')
-  expect(entry.findAll('button')).toHaveLength(1)
+  // One Tab stop opens it; the row's menu beside it is none.
+  expect(entry.findAll('button').filter(one => one.element.tabIndex >= 0)).toHaveLength(1)
   expect(entry.text()).not.toContain('Open')
-  await entry.find('button').trigger('click')
+  await entry.find('.ml-short__open').trigger('click')
   await flushPromises()
   await fill(editor, 'Name', 'Barn')
   ;(button(editor, 'Undo').element as HTMLButtonElement).focus()

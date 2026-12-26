@@ -72,8 +72,21 @@ export function asking({ findings, rows, config, msg, numberOf, offers, ...done 
     return [goes, takes]
   }
 
-  const actions = (finding: ListFinding): Action[] =>
-    finding.sign ? fixesFor(finding) : finding.kind === 'id-twice' ? twiceActions(finding) : []
+  /** The id proposed to a new row, which is written only when the person takes it. */
+  function proposedActions({ row, field, proposal }: ListFinding): Action[] {
+    if (proposal === undefined) return []
+    const run = (): void => {
+      const now = findings().find(one => one.row === row && one.kind === 'id-missing')
+      if (now?.proposal === proposal) done.commit(row!, field!, proposal)
+      else done.apply([])
+    }
+    return [{ label: msg('fix-next-id', proposal), safe: false, run }]
+  }
+
+  const actions = (finding: ListFinding): Action[] => {
+    if (finding.sign) return fixesFor(finding)
+    return finding.kind === 'id-twice' ? twiceActions(finding) : proposedActions(finding)
+  }
 
   /**
    * The ways to mend what is told at a field, or without a field at the row as a whole, which

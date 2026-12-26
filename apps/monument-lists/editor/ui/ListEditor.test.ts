@@ -41,7 +41,10 @@ describe('the table', () => {
       'Type',
       'Delisted'
     ])
-    const lines = editor.findAll('[role="rowgroup"] [role="row"]').map(line => line.text())
+    // A heading's line holds its button too.
+    const lines = editor
+      .findAll('[role="rowgroup"] [role="row"]')
+      .map(line => (line.find('[role="gridcell"] > span[lang]').exists() ? line.find('span[lang]') : line).text())
     expect(lines[1]).toBe('North')
     expect(lines[5]).toBe('South')
     expect(rows(editor)).toHaveLength(4)

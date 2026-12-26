@@ -102,6 +102,8 @@ export type Blocked =
   | { kind: 'place' }
   /** It is the first, or the last, of its section. */
   | { kind: 'first' | 'last' }
+  /** The page has no other section. */
+  | { kind: 'one' }
 
 /** What was done with a row, `key` telling it or the one made; else why not. */
 export type Placed = { kind: 'done'; key: number } | { kind: 'busy' } | { kind: 'gone' } | Blocked
@@ -593,12 +595,21 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   const blockedEnd = (table: number): Blocked | undefined =>
     base.value && why(planAdd(endOf(table), table, []))
 
+  const otherTables = (view: RowView): number[] =>
+    tables.value.map((_, at) => at).filter(at => at !== view.table)
+
+  /** The sections that a row can be moved to. */
+  function sectionsFor(key: number): number[] {
+    const view = viewOf(key)
+    return view ? otherTables(view).filter(at => !why(planToEnd(key, at))) : []
+  }
+
   /** What a row's menu cannot do, and why. */
   function blocked(key: number): RowBlocks {
     const view = viewOf(key)
     if (!view) return {}
-    const sections = tables.value.map((_, at) => at).filter(at => at !== view.table)
-    const elsewhere = sections.map(at => why(planToEnd(key, at)))
+    const elsewhere = otherTables(view).map(at => why(planToEnd(key, at)))
+    const closed: Blocked = elsewhere[0] ?? { kind: 'one' }
     const found: [keyof RowBlocks, Blocked | undefined][] = [
       ['add', why(planAdd(key, view.table, []))],
       ['addEnd', blockedEnd(view.table)],
@@ -606,7 +617,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       ['remove', why(planRemove(key))],
       ['up', why(planBy(key, 'up'))],
       ['down', why(planBy(key, 'down'))],
-      ['toSection', elsewhere.every(Boolean) ? (elsewhere[0] ?? { kind: 'place' }) : undefined]
+      ['toSection', elsewhere.every(Boolean) ? closed : undefined]
     ]
     return Object.fromEntries(found.filter(([, one]) => one))
   }
@@ -995,6 +1006,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     move,
     blocked,
     blockedEnd,
+    sectionsFor,
     undo,
     canUndo,
     resolve,

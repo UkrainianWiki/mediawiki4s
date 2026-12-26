@@ -10,6 +10,7 @@ import {
   CdxMessage,
   CdxProgressBar,
   CdxSearchInput,
+  CdxSelect,
   CdxToggleButton
 } from '@wikimedia/codex'
 import { cdxIconClose, cdxIconUndo } from '@wikimedia/codex-icons'
@@ -36,6 +37,7 @@ import {
   type RowView,
   type Write
 } from '../state/useList.ts'
+import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { Change } from '../wikitext/change.ts'
 import type { Span } from '../wikitext/page.ts'
@@ -50,6 +52,7 @@ import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
 import PasteDialog, { type Pasted } from './PasteDialog.vue'
 import RowForm from './RowForm.vue'
+import { blockedText, menuItems, rowsKey, type RowAction } from './rowMenu.ts'
 import SafeFixes from './SafeFixes.vue'
 import SetFieldDialog from './SetFieldDialog.vue'
 import ShortList from './ShortList.vue'
@@ -89,6 +92,7 @@ function browserStorage(): Storage {
 const list = useList(props.apis, props.config, props.title, browserStorage())
 const {
   rows,
+  listed,
   tables,
   findings,
   conflicts,
@@ -128,7 +132,7 @@ function holds(row: RowView, sought: string): boolean {
   return values.some(value => value.toLocaleLowerCase().includes(sought))
 }
 
-const { drafts, setDraft, orphans, dismiss } = useDrafts(() => rows.value, list.wikitext, props.config, {
+const { drafts, setDraft, orphans, dismiss } = useDrafts(() => listed.value, list.wikitext, props.config, {
   kept: () => list.drafts.value,
   keep: list.keepDrafts
 })
@@ -140,14 +144,15 @@ let kept = { asked: '', keys: new Set<number>() }
 const shown = computed(() => {
   if (!filtering.value) {
     kept = { asked: '', keys: new Set() }
-    return rows.value
+    return listed.value
   }
   const sought = query.value.trim().toLocaleLowerCase()
   const asked = JSON.stringify([sought, onlyProblems.value])
   if (kept.asked !== asked) kept = { asked, keys: new Set() }
-  return rows.value.filter(row => {
+  return listed.value.filter(row => {
     if (!kept.keys.has(row.key)) {
-      if (!drafts.value.has(row.key)) {
+      // A new row holds nothing to be found by, and is not to be added out of sight.
+      if (!drafts.value.has(row.key) && !row.added) {
         if (sought !== '' && !holds(row, sought)) return false
         if (onlyProblems.value && !row.problem && !troubled.value.has(row.key)) return false
       }
@@ -163,7 +168,9 @@ const idOf = (row: RowView): string =>
   props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join(' ').trim()
 const ticks = useTicks(() => rows.value, idOf)
 const tickedRows = computed(() => rows.value.filter(row => ticks.ticked.value.has(row.key)))
-const shownKeys = computed(() => new Set(shown.value.map(row => row.key)))
+/** Those shown that will be saved: the removed ones are only looked at. */
+const shownLive = computed(() => shown.value.filter(row => !row.removed))
+const shownKeys = computed(() => new Set(shownLive.value.map(row => row.key)))
 const tickedText = computed(() => {
   const all = tickedRows.value
   if (all.length === 0) return ''
@@ -183,6 +190,8 @@ function untick(): void {
 /** The dialog open over the ticked rows, or over a paste. */
 const setting = ref(false)
 const pasting = shallowRef<Pasted>()
+/** Whether there is anything to draw: rows, or sections that one can be added to. */
+const drawn = computed(() => shown.value.length > 0 || (!filtering.value && tables.value.length > 0))
 const failed = computed(() => failure.value?.code ?? msg('no-answer'))
 const pageFindings = computed(() => findings.value.filter(finding => finding.row === undefined))
 
@@ -331,7 +340,7 @@ watch(openRow, row => {
 
 /** The rows that the form goes through: those shown, or all where its own is not among them. */
 const walked = computed(() =>
-  shown.value.some(row => row.key === opened.value) ? shown.value : rows.value
+  shownLive.value.some(row => row.key === opened.value) ? shownLive.value : rows.value
 )
 const beside = (step: 1 | -1): number | undefined => {
   const at = walked.value.findIndex(row => row.key === opened.value)
@@ -395,6 +404,99 @@ async function close(): Promise<void> {
   if (key === undefined) return
   await (phone.value ? short.value : table.value)?.focusRow(key)
 }
+
+/**
+ * The person goes on at a row: in its form where one is open or a new row is to be filled in on a
+ * phone, else in the table or the list.
+ */
+async function goOn(key: number | undefined, at: 'new' | 'row' | 'column'): Promise<void> {
+  await nextTick()
+  // The menu that was used gives the focus back to its button first.
+  await new Promise(resolve => setTimeout(resolve))
+  if (key === undefined) return keepFocus()
+  const fresh = at === 'new'
+  if (openRow.value !== undefined || (fresh && phone.value)) {
+    opened.value = key
+    await nextTick()
+    if (fresh) form.value?.focusEmpty()
+    else form.value?.focusHeading()
+    return
+  }
+  if (phone.value) await short.value?.focusRow(key)
+  else if (fresh) await table.value?.focusEmpty(key)
+  else if (at === 'column') await table.value?.focusKept(key)
+  else await table.value?.focusRow(key)
+}
+
+/** A row that waits for the section it is to go to. */
+const moving = ref<number>()
+const section = ref<string | null>(null)
+const sections = computed(() =>
+  moving.value === undefined
+    ? []
+    : list.sectionsFor(moving.value).map(at => ({
+        value: String(at),
+        label: unlinked(tables.value[at]!.heading) || msg('table', at + 1)
+      }))
+)
+function moveToSection(): void {
+  const key = moving.value!
+  moving.value = undefined
+  list.moveToEnd(key, Number(section.value))
+  void goOn(key, 'column')
+}
+function stay(): void {
+  const key = moving.value
+  moving.value = undefined
+  void goOn(key, 'column')
+}
+
+function addNew(key: number | undefined, table: number): void {
+  if (key !== undefined) return void goOn(key, 'new')
+  const why = list.blockedEnd(table)
+  if (why) tell(blockedText(msg, why))
+}
+
+function runRow(key: number, action: RowAction): void {
+  done.value = ''
+  const view = listed.value.find(row => row.key === key)
+  if (!view) return
+  if (action === 'add') addNew(list.add(key, view.table), view.table)
+  else if (action === 'addEnd') addNew(list.addAtEnd(view.table), view.table)
+  else if (action === 'duplicate') {
+    const made = list.duplicate(key)
+    if (made.kind === 'done') void goOn(made.key, 'new')
+  } else if (action === 'up' || action === 'down') {
+    list.moveBy(key, action)
+    void goOn(key, 'column')
+  } else if (action === 'toSection') {
+    section.value = null
+    moving.value = key
+  } else if (action === 'restore') {
+    list.restore(key)
+    void goOn(key, 'row')
+  } else {
+    const at = rows.value.findIndex(row => row.key === key)
+    const inForm = opened.value === key
+    if (list.remove(key).kind !== 'done') return
+    // The one that took its place, else the one before; where none is left, the removed row.
+    const next = rows.value[at] ?? rows.value[at - 1]
+    if (inForm) opened.value = next?.key
+    void goOn(next?.key ?? key, 'row')
+  }
+}
+
+provide(rowsKey, {
+  items: key => {
+    const view = rows.value.find(row => row.key === key)
+    return view ? menuItems(msg, view, list.blocked(key), props.config) : []
+  },
+  run: runRow,
+  addAtEnd: at => {
+    done.value = ''
+    addNew(list.addAtEnd(at), at)
+  }
+})
 
 /** Why the last fix, or the person's wikitext, was not made, or what of many was left. */
 const refused = shallowRef<Exclude<Rewritten | Partly, 'done'>>()
@@ -492,7 +594,8 @@ const copy = (text: string): void => void navigator.clipboard?.writeText(text).c
 /** What the search and the filter leave, told as it changes. */
 const found = computed(() => {
   if (!filtering.value) return ''
-  return shown.value.length ? msg('found', shown.value.length) : msg('no-rows-match')
+  const count = shownLive.value.length
+  return count ? msg('found', count) : msg('no-rows-match')
 })
 
 /** A change kept in the browser that cannot be put on the page, in words. */
@@ -653,13 +756,13 @@ async function dropStored(): Promise<void> {
       </CdxButton>
     </p>
     <template v-if="revision">
-      <p v-if="rows.length === 0" class="ml-empty">{{ msg('no-rows') }}</p>
+      <p v-if="listed.length === 0" class="ml-empty">{{ msg('no-rows') }}</p>
       <p v-else-if="shown.length === 0 && !openRow" class="ml-empty">{{ msg('no-rows-match') }}</p>
       <div class="ml-main" :class="{ 'ml-main--beside': openRow && !phone }">
         <template v-if="phone">
           <ShortList
             v-if="!openRow"
-            v-show="shown.length"
+            v-show="drawn"
             ref="short"
             :rows="shown"
             :filtering="filtering"
@@ -678,10 +781,10 @@ async function dropStored(): Promise<void> {
             @open="opened = $event"
           />
         </template>
-        <div v-else v-show="shown.length" class="ml-main__table">
+        <div v-else v-show="drawn" class="ml-main__table">
           <ListTable
             ref="table"
-            :rows="rows"
+            :rows="listed"
             :shown="shown"
             :filtering="filtering"
             :tables="tables"
@@ -737,6 +840,28 @@ async function dropStored(): Promise<void> {
         />
       </div>
     </template>
+    <CdxDialog
+      :open="moving !== undefined"
+      :title="msg('section-title')"
+      :use-close-button="true"
+      :close-button-label="msg('cancel')"
+      :primary-action="{
+        label: msg('section-apply'),
+        actionType: 'progressive',
+        disabled: section === null
+      }"
+      :default-action="{ label: msg('cancel') }"
+      @primary="moveToSection"
+      @default="stay"
+      @update:open="stay"
+    >
+      <CdxSelect
+        v-model:selected="section"
+        :menu-items="sections"
+        :default-label="msg('section-field')"
+        :aria-label="msg('section-field')"
+      />
+    </CdxDialog>
     <span class="ml-hidden" role="status">{{ tickedText || unticked }}</span>
     <div v-if="tickedText && !(phone && openRow)" ref="bar" class="ml-ticked">
       <span class="ml-ticked__count">{{ tickedText }}</span>
@@ -760,7 +885,7 @@ async function dropStored(): Promise<void> {
       :pasted="pasting"
       :given="given"
       :ticked="tickedRows"
-      :shown="shown"
+      :shown="shownLive"
       :language="language"
       :readonly="readonly"
       :apply="write"

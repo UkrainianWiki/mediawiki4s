@@ -51,6 +51,9 @@ export function findingText(
     const why = msg(`finding-refused-${reason!}`)
     return finding.gone === undefined ? why : msg('delete-refused', finding.gone, why)
   }
+  if (kind === 'id-missing' && finding.proposal !== undefined) {
+    return msg('finding-id-missing-next', finding.proposal)
+  }
   if (kind === 'id-twice' || kind === 'number-twice') {
     return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))
   }
@@ -125,7 +128,8 @@ export function rowNotes(): (
       const link =
         other === undefined ? undefined : { label: msg('row-ref', numberOf(other)), key: other }
       const notes = notesOf(row)
-      const fix = finding.sign || finding.kind === 'id-twice' ? ({ fix: true } as const) : undefined
+      const mendable = finding.sign || finding.kind === 'id-twice' || finding.proposal !== undefined
+      const fix = mendable ? ({ fix: true } as const) : undefined
       if (field !== undefined && shown.has(field)) {
         ;(notes.cells[field] ??= []).push({ text, stops, link, ...fix })
       } else {

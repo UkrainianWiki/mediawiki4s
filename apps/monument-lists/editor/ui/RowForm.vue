@@ -23,6 +23,7 @@ import { useEditor } from './context.ts'
 import { outdated, type Draft } from './drafts.ts'
 import FieldNotes from './FieldNotes.vue'
 import FormField from './FormField.vue'
+import RowMenu from './RowMenu.vue'
 import CoordinateInput, { type Axis } from './inputs/CoordinateInput.vue'
 import { rowNotes, type Note } from './notes.ts'
 
@@ -199,7 +200,16 @@ function byHand(span?: Span): void {
 }
 
 const focusHeading = (): void => heading.value?.focus({ preventScroll: true })
-defineExpose({ focusHeading })
+/** To the first input that holds nothing, where a new row is filled in. */
+function focusEmpty(): void {
+  const inputs = root.value?.querySelectorAll<HTMLInputElement>(
+    '.ml-form__body :is(input:not([type="checkbox"]), textarea)'
+  )
+  const empty = [...(inputs ?? [])].find(input => !input.value && !input.disabled)
+  if (empty) empty.focus()
+  else focusHeading()
+}
+defineExpose({ focusHeading, focusEmpty })
 
 /**
  * Brings the start of the form into sight: it may have been left scrolled to its end, and on a
@@ -240,6 +250,7 @@ function keydown(event: KeyboardEvent): void {
   <section ref="root" class="ml-form" :aria-labelledby="'ml-form-heading'" @keydown="keydown">
     <header class="ml-form__head">
       <h3 id="ml-form-heading" ref="heading" tabindex="-1">{{ msg('row-of', number, count) }}</h3>
+      <RowMenu :key="view.key" :row="view.key" :number="number" />
       <CdxButton
         weight="quiet"
         :disabled="previous === undefined"

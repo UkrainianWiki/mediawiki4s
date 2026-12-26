@@ -4,10 +4,11 @@
  * wrong with it, and a button that opens its form. As in the table, only those near the window are
  * mounted.
  */
-import { CdxIcon } from '@wikimedia/codex'
-import { cdxIconAlert, cdxIconError, cdxIconNext } from '@wikimedia/codex-icons'
+import { CdxButton, CdxIcon } from '@wikimedia/codex'
+import { cdxIconAdd, cdxIconAlert, cdxIconError, cdxIconNext } from '@wikimedia/codex-icons'
 import {
   computed,
+  inject,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -29,6 +30,8 @@ import { belowOf } from './layout.ts'
 import { plain } from './links.ts'
 import type { Note, RowNotes } from './notes.ts'
 import QuickFix from './QuickFix.vue'
+import { rowsKey } from './rowMenu.ts'
+import RowMenu from './RowMenu.vue'
 import { smallSize, valueSize, wrappedLines } from './text.ts'
 import Thumb from './Thumb.vue'
 import TickBox from './TickBox.vue'
@@ -61,6 +64,7 @@ const emit = defineEmits<{
 
 const msg = useMessages()
 const uid = useId()
+const rowActions = inject(rowsKey)
 const { files } = useEditor()
 
 const columns = computed(() => columnsOf(props.config, props.language, true))
@@ -99,9 +103,10 @@ onBeforeUnmount(() => {
 /** The room for a line of an entry in rem: the list without the entry's padding and its box. */
 const room = computed(() => Math.max(1, width.value - 4.25))
 
-const keysShown = computed(() => props.rows.map(row => row.key))
+const live = computed(() => props.rows.filter(row => !row.removed))
+const keysShown = computed(() => live.value.map(row => row.key))
 const keysOf = (table: number): number[] =>
-  props.rows.filter(row => row.table === table).map(row => row.key)
+  live.value.filter(row => row.table === table).map(row => row.key)
 const allTicked = (keys: readonly number[]): boolean =>
   keys.length > 0 && keys.every(key => props.ticked.has(key))
 const someTicked = (keys: readonly number[]): boolean => keys.some(key => props.ticked.has(key))
@@ -206,6 +211,16 @@ watch(
   { immediate: true }
 )
 
+/** The menu key opens the menu of the entry that has the focus, which Tab passes by. */
+function openMenu(event: KeyboardEvent): void {
+  if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+  const entry = event.currentTarget as HTMLElement
+  const button = entry.querySelector<HTMLElement>('.ml-rowmenu button')
+  event.preventDefault()
+  button?.focus()
+  button?.click()
+}
+
 /** The focus goes to a row's button, as when its form is closed. */
 async function focusRow(key: number): Promise<void> {
   active.value = key
@@ -249,22 +264,34 @@ defineExpose({ focusRow, refocus })
           @tick="tickKeys(keysOf(item.table))"
         />
         <span :lang="config.lang">{{ item.heading }}</span>
+        <CdxButton
+          class="ml-add"
+          weight="quiet"
+          :aria-label="msg('row-add-to', item.heading)"
+          @click="rowActions!.addAtEnd(item.table)"
+        >
+          <CdxIcon :icon="cdxIconAdd" size="small" />
+        </CdxButton>
       </div>
       <div
         v-else
         class="ml-short__entry"
+        :class="{ 'ml-short__entry--removed': item.row.removed }"
         role="listitem"
         :data-key="item.row.key"
         :style="{ height: `${item.height}px` }"
         @focusin="active = item.row.key"
+        @keydown="openMenu"
       >
         <TickBox
+          v-if="!item.row.removed"
           :checked="ticked.has(item.row.key)"
           :label="msg('tick-row', numberOf(item.row.key))"
           @tick="shift => emit('tick', item.row!.key, shift, keysShown)"
         />
         <div class="ml-short__head">
-          <span class="ml-short__number">{{ numberOf(item.row.key) }}</span>
+          <span v-if="item.row.removed" class="ml-short__tag">{{ msg('row-removed') }}</span>
+          <span v-else class="ml-short__number">{{ numberOf(item.row.key) }}</span>
           <span class="ml-short__id" :lang="config.lang">{{ item.entry.id }}</span>
           <span v-if="item.row.added" class="ml-short__tag">{{ msg('row-new') }}</span>
           <span v-else-if="item.row.changed.size" class="ml-short__tag">{{ msg('changed') }}</span>
@@ -295,8 +322,15 @@ defineExpose({ focusRow, refocus })
             <span>{{ note.text }}</span>
           </p>
         </div>
+        <RowMenu
+          :row="item.row.key"
+          :number="numberOf(item.row.key)"
+          :removed="item.row.removed"
+          :skipped="!item.row.removed"
+        />
         <!-- Laid over the whole entry: a tap anywhere opens the row, by one button. -->
         <button
+          v-if="!item.row.removed"
           type="button"
           class="ml-short__open"
           :aria-label="msg('open-row', numberOf(item.row.key))"
@@ -338,6 +372,28 @@ defineExpose({ focusRow, refocus })
 }
 
 /* The box of an entry stands above the button that is laid over the whole of it. */
+.ml-short__entry--removed .ml-short__text,
+.ml-short__entry--removed .ml-short__id {
+  color: var(--color-subtle, #54595d);
+  text-decoration: line-through;
+}
+
+/* Under the box, above the button that is laid over the entry. */
+.ml-short__entry > .ml-rowmenu {
+  position: absolute;
+  bottom: 0.25rem;
+  inset-inline-start: 0.5rem;
+  z-index: 2;
+}
+
+.ml-short__entry:has([aria-expanded='true']) {
+  z-index: 3;
+}
+
+.ml-short__heading .ml-add {
+  margin-inline-start: auto;
+}
+
 .ml-short__entry > .ml-tick {
   position: absolute;
   top: 0.25rem;

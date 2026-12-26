@@ -4,8 +4,11 @@
  * are mounted, and the rows that hold the focus or an input; `aria-rowcount` and `aria-rowindex`
  * tell the rest to a screen reader. The keys move as in the ARIA grid pattern.
  */
+import { CdxButton, CdxIcon } from '@wikimedia/codex'
+import { cdxIconAdd } from '@wikimedia/codex-icons'
 import {
   computed,
+  inject,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -32,6 +35,7 @@ import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
 import { framed, widthTaker } from './measure.ts'
 import { rowNotes } from './notes.ts'
+import { rowsKey } from './rowMenu.ts'
 import type { Pasted } from './PasteDialog.vue'
 import TickBox from './TickBox.vue'
 import { useEditor } from './context.ts'
@@ -86,9 +90,13 @@ const emit = defineEmits<{
 
 const msg = useMessages()
 const uid = useId()
+const rowActions = inject(rowsKey)
 
 const columns = computed(() => columnsOf(props.config, props.language, props.all))
-const numbers = computed(() => new Map(props.rows.map((row, i) => [row.key, i + 1])))
+// Those of the page as it will be saved: a removed row has none.
+const numbers = computed(
+  () => new Map(props.rows.filter(row => !row.removed).map((row, i) => [row.key, i + 1]))
+)
 const numberOf = (key: number): number => numbers.value.get(key) ?? 0
 
 const noted = rowNotes()
@@ -113,7 +121,7 @@ const narrow = computed(() => room.value < 40)
 
 // The tick box stands beside the number; four figures take more.
 const numberWidth = computed(
-  () => (narrow.value ? 3.5 : 3.75) + (props.rows.length > 999 ? 0.5 : 0)
+  () => (narrow.value ? 4.75 : 5) + (props.rows.length > 999 ? 0.5 : 0)
 )
 const warned = computed(
   () => new Set([...notes.value.values()].flatMap(note => Object.keys(note.cells)))
@@ -186,7 +194,9 @@ function brokenOf(row: RowView) {
 }
 
 /** Whether a row is shown as its wikitext: a broken one, or one whose text is being written. */
-const asText = (row: RowView): boolean => row.problem !== undefined || props.drafts.has(row.key)
+// A removed one takes no text: it is shown as it was read.
+const asText = (row: RowView): boolean =>
+  !row.removed && (row.problem !== undefined || props.drafts.has(row.key))
 
 interface Line {
   layout: RowLayout
@@ -211,6 +221,8 @@ const lines = computed(() => {
       room.value,
       msg('yes')
     )
+    // Its two tags, one under the other.
+    if (row.removed && props.drafts.has(row.key)) layout.height = Math.max(layout.height, 3.25)
     const broken = asText(row) ? brokenOf(row) : undefined
     if (broken) {
       const across = room.value - numberWidth.value
@@ -258,11 +270,12 @@ const active = shallowRef<Position>()
 const editing = shallowRef<Position>()
 
 const rowsShown = computed(() => items.value.flatMap(item => (item.row ? [item.row] : [])))
-const keysShown = computed(() => rowsShown.value.map(row => row.key))
+const live = computed(() => rowsShown.value.filter(row => !row.removed))
+const keysShown = computed(() => live.value.map(row => row.key))
 
 const keysOfTable = computed(() => {
   const tables = new Map<number, number[]>()
-  for (const row of rowsShown.value) {
+  for (const row of live.value) {
     const keys = tables.get(row.table)
     if (keys) keys.push(row.key)
     else tables.set(row.table, [row.key])
@@ -294,7 +307,7 @@ function pasted(event: ClipboardEvent): void {
   if (props.readonly || !cell || !line) return
   const key = Number(line.dataset.key)
   const row = rowsShown.value.find(one => one.key === key)
-  if (!row || asText(row)) return
+  if (!row || row.removed || asText(row)) return
   const text = event.clipboardData?.getData('text/plain') ?? ''
   if (pastedLines(text).length < 2) return
   const box =
@@ -443,6 +456,7 @@ async function edit(key: number, col: number): Promise<void> {
   const row = rowsShown.value.find(one => one.key === key)
   // A row shown as text has no cell to type in, and nothing would end the editing begun.
   if (row && asText(row)) return
+  if (row?.removed) return void focusOn({ key, col })
   const locked = row?.locked
   const field = columns.value[col - 1]?.field.name
   if (locked && field !== undefined && (locked.fields === undefined || locked.fields.has(field))) {
@@ -456,7 +470,7 @@ async function edit(key: number, col: number): Promise<void> {
 
 /** The cell to edit after or before one, over headings and broken rows. */
 function beside({ key, col }: Position, step: 1 | -1): Position | undefined {
-  const rows = rowsShown.value.filter(row => !asText(row))
+  const rows = live.value.filter(row => !asText(row))
   const at = rows.findIndex(row => row.key === key)
   const last = columns.value.length
   const next = col + step
@@ -492,6 +506,17 @@ const commit = (key: number, field: string, value: string): void =>
 
 const page = 10
 
+/** The cell that a row's menu was opened from by its key. */
+let opener: HTMLElement | undefined
+
+// The menu keeps the key that closes it: once it has, the focus goes back to that cell.
+function escaped(event: KeyboardEvent): void {
+  const from = opener
+  if (!(event.target as HTMLElement).closest('.ml-rowmenu') || !from?.isConnected) return
+  opener = undefined
+  setTimeout(() => from.focus())
+}
+
 function keydown(event: KeyboardEvent): void {
   if (editing.value || event.altKey || event.metaKey) return
   const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-col]')
@@ -506,9 +531,18 @@ function keydown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement
   if (
     ['PRE', 'BUTTON', 'TEXTAREA', 'INPUT'].includes(target.tagName) ||
-    target.closest('.ml-quickfix')
+    target.closest('.ml-quickfix, .ml-rowmenu')
   ) {
     if (event.key === 'Escape') cell.focus()
+    return
+  }
+  if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+    const button = line.querySelector<HTMLElement>('.ml-rowmenu button')
+    event.preventDefault()
+    if (!button) return
+    opener = cell
+    button.focus()
+    button.click()
     return
   }
   const last = asText(row) ? 1 : columns.value.length
@@ -522,6 +556,7 @@ function keydown(event: KeyboardEvent): void {
   const held = active.value?.col ?? col
   const moves: Partial<Record<string, () => void>> = {
     ' ': () => {
+      if (row.removed) return
       if (event.ctrlKey) tickKeys(keysOfTable.value.get(row.table))
       else tick(row.key, event.shiftKey)
     },
@@ -537,7 +572,9 @@ function keydown(event: KeyboardEvent): void {
     F2: () => begin()
   }
   function begin(): void {
-    if (col === 0) emit('open', row!.key)
+    if (col === 0) {
+      if (!row!.removed) emit('open', row!.key)
+    }
     else if (asText(row!)) cell!.querySelector<HTMLElement>('pre, textarea')?.focus()
     else void edit(row!.key, col)
   }
@@ -618,7 +655,15 @@ const focusRow = (key: number): Promise<void> => focusOn({ key, col: 0 })
 /** To a row's cell of a field, or to its number where the field has no column. */
 const focusCell = (key: number, field?: string): Promise<void> =>
   focusOn({ key, col: columns.value.findIndex(column => column.field.name === field) + 1 })
-defineExpose({ refocus, focusRow, focusCell })
+/** To a row's first column that holds nothing, where a new one is filled in. */
+function focusEmpty(key: number): Promise<void> {
+  const row = rowsShown.value.find(one => one.key === key)
+  const at = columns.value.findIndex(column => !row?.values.get(column.field.name))
+  return focusOn({ key, col: at < 0 ? 0 : at + 1 })
+}
+/** To a row in the column the person was in. */
+const focusKept = (key: number): Promise<void> => focusOn({ key, col: active.value?.col ?? 0 })
+defineExpose({ refocus, focusRow, focusCell, focusEmpty, focusKept })
 
 /** The header and the rows are scrolled sideways together. */
 function follow(event: Event): void {
@@ -642,8 +687,9 @@ function follow(event: Event): void {
     :aria-describedby="`${uid}-keys`"
     :style="{ '--ml-number': `${numberWidth}rem`, '--ml-ids': `${idsWidth}rem` }"
     @keydown="keydown"
+    @keydown.escape.capture="escaped"
   >
-    <span :id="`${uid}-keys`" class="ml-hidden">{{ msg('tick-keys') }}</span>
+    <span :id="`${uid}-keys`" class="ml-hidden">{{ msg('tick-keys') }} {{ msg('row-keys') }}</span>
     <div ref="head" class="ml-head" role="rowgroup" tabindex="-1" @scroll="follow">
       <div
         class="ml-row"
@@ -705,6 +751,17 @@ function follow(event: Event): void {
                 @tick="tickKeys(keysOfTable.get(item.table))"
               />
               <span :lang="config.lang">{{ item.heading }}</span>
+              <CdxButton
+                class="ml-add"
+                weight="quiet"
+                :disabled="readonly"
+                :aria-label="msg('row-add-to', item.heading)"
+                :tabindex="keysOfTable.has(item.table) ? -1 : 0"
+                @click="rowActions!.addAtEnd(item.table)"
+              >
+                <CdxIcon :icon="cdxIconAdd" size="x-small" />
+                {{ msg('row-add') }}
+              </CdxButton>
             </div>
           </div>
           <ListRow
@@ -729,6 +786,7 @@ function follow(event: Event): void {
             :monument="monumentOf(item.row.values, config)"
             :current="current === item.row.key"
             :ticked="ticked.has(item.row.key)"
+            :unfinished="drafts.has(item.row.key)"
             @tick="clicked"
             @told="emit('told', $event)"
             :ask="ask"
@@ -845,6 +903,36 @@ function follow(event: Event): void {
 /* A disabled button keeps its clicks from the cell, and the caret would go: let them through. */
 .ml-grid .ml-cell__input button:disabled {
   pointer-events: none;
+}
+
+/* A row's menu stands between its box and its number, out of the flow too. In sight where the
+   pointer or the focus is, and always on a screen with none. */
+.ml-grid .ml-cell--number .ml-rowmenu {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-start: 1.75rem;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .ml-grid .ml-row:not(:hover, :focus-within, .ml-row--removed)
+    .ml-rowmenu:not(:has([aria-expanded='true'])) {
+    opacity: 0;
+  }
+}
+
+/* The open menu lies over the rows below, whose own numbers would else cover it. */
+.ml-grid .ml-cell--number:has([aria-expanded='true']) {
+  z-index: 5;
+}
+
+.ml-grid .ml-row--removed .ml-cell__value {
+  color: var(--color-subtle, #54595d);
+  text-decoration: line-through;
+}
+
+.ml-grid .ml-add {
+  margin-inline-start: 0.75rem;
 }
 
 /* The box is out of the flow, so that no row is higher for it. */
