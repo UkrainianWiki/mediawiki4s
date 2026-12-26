@@ -61,8 +61,7 @@ the national team of any country whose lists have the same shape.
 
 Measured on 2026-12-26 over all current Ukrainian lists, unless said otherwise.
 
-**The lists.** WLM: 1,560 pages with 116,189 rows (as MediaWiki's own preprocessor reads them, so without the
-commented-out ones), the median page 33 rows and the largest 592; 65 pages are
+**The lists.** WLM: 1,560 pages with 116,192 rows (without the commented-out ones), the median page 33 rows and the largest 592; 65 pages are
 over 200 KB. WLE: 90 pages with 9,206 rows. 344 ids stand in two or more rows, some on purpose.
 
 **Who edits, and what.** From the full history of all 4,362 pages (former lists among them), 119,668 revisions
@@ -80,7 +79,7 @@ the WLE rows 62% have an item, and almost none of those items has the id.
 **Other countries.** The [monuments database](https://commons.wikimedia.org/wiki/Commons:Monuments_database)
 has a configuration for each national list
 ([source](https://github.com/wikimedia/labs-tools-heritage/tree/master/erfgoedbot/monuments_config), MIT
-licence, last changed this month): 118 sources, 114 of them wiki lists, about 104 countries, 34 languages. It
+licence, as of December 2026): 118 sources, 114 of them wiki lists, about 104 countries, 34 languages. It
 names the row and header template, the id field or fields, the namespaces and the meaning of most fields. A
 sample of up to eight pages from each found rows in 104 of them (76,022 rows), 93 of those edited in 2026. In
 23 a row is mostly written on one line, in 47 the pages use parameters that the configuration lacks, and in 7
@@ -215,8 +214,9 @@ banana-i18n, with the interface in English and Ukrainian first.
   says so when the second did not succeed.
 - **Checks:** an id missing, of the wrong form or used twice, a number used twice (in stage 1 on the page, from
   stage 2 over all lists), coordinates outside the
-  country, a file that does not exist, unbalanced brackets in a value. All are warnings, since legitimate
-  duplicates exist, but for unbalanced brackets, which would break the page and stop the save **(my call)**.
+  country, a file that does not exist, a value that would break the row. All are warnings, since legitimate
+  duplicates exist, but for the last, which stops the save **(my call)**: unbalanced brackets, a bare `|`, a line that
+  would be read as a heading, or a row's or a header's template inside a value.
 - **Before saving** the changes are listed by row and field, old and new, with the wikitext difference behind a
   click and a proposed edit summary. Only then is the page saved, as one edit **(my call)**.
 - **Unsaved changes** are kept in the browser per page until saved or dropped.
@@ -231,7 +231,7 @@ read safely is shown but can only be edited as wikitext, and does not stop the r
 Tested so that this can be trusted:
 
 - reading and writing back any page without a change gives the same bytes, over all 1,650 Ukrainian lists and
-  the sampled pages of the 104 other sources;
+  the sampled pages of the other countries (709 pages of 107 sources);
 - the rows and values equal those of `mediawiki4s-wikitext` on the same pages, or, until that module has landed,
   those of MediaWiki's own preprocessor, which the parser's work has already used on these lists. Only reading is
   compared: the parser adds a new parameter at the end, and this editor at its place;
@@ -243,9 +243,22 @@ The first two run on demand over pages in a cache folder, and a small made-up se
 ### Edit conflicts
 
 Just before a save the editor asks for the page's newest revision. If it is not the one that was read, even
-when the later edit is the person's own from another tab, the page is read again and each change applied to the row with the same id, when the old value is still what the person saw. What cannot be
-applied so is shown with both values, to choose from. Rows that share an id are told apart by their other
-values, and when that fails, the person is asked. The changes are then shown for review once more.
+when the later edit is the person's own from another tab, the page is read again and each change is carried to its
+row there, when the old value is still what the person saw. What cannot be carried so is shown, with both values
+where there are two, to choose from. The changes are then shown for review once more.
+
+A row is found by its id and confirmed by its other values, since ids are corrected, exchanged, shared (`S/N` on many
+rows) and used again. A doubtful pairing is a question to the person and never taken: no other value is shared; at
+most a third of four or more values agree; a row with another id fits better; an id stands in several rows and under half of the values
+agree; the row cannot be read safely any more. A row that somebody changed is not deleted without a question, a
+deletion whose row is not found is told, and what depends on a change that waits, such as an id not yet freed, waits
+with it. Among tables with equal headings the one that holds the old table's rows is taken.
+
+**A known limit:** when somebody deletes a monument and gives its id to another one that resembles it, such as one in
+the same settlement with the same kind and dates, a change to the first may reach the second. In a test on real pages where the id was
+reused on purpose for a copy of a neighbouring row, this happened in 13 of 565 WLM, 3 of 252 WLE and 167 of 2,182 other rows. The review before the
+save shows the row's name, so it can be seen. With ordinary edits by the other person no change went wrong in over
+200,000 random ones, and about 2% became a question.
 
 The save itself names its base revision. MediaWiki merges edits to different parts silently, so an edit made in
 the second between the question and the save may be merged unseen; that is accepted **(my call)**, and the page
@@ -450,8 +463,8 @@ The first plan is for stage 1 only.
   separate, since the addresses differ.
 - **One person makes most edits.** A clickable first version is shown to the regular editors before stage 1's
   screens settle. The owner and the team arrange that, and who puts the script on the wiki.
-- **Coordinates in wartime.** The editors have discussed this and add them, with care near the front. The editor
-  proposes no coordinates by itself; whether some regions need more is theirs to say.
+- **Coordinates in wartime.** The lists have coordinates in every region. The editor proposes none by itself; whether
+  some regions need more care is for the editors to say.
 - **Large pages** are slow to save, and some come near the wiki's limit for expanded templates. The editor warns
   when a page nears it; splitting pages stays by hand.
 

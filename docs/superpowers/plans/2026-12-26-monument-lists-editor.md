@@ -15,7 +15,7 @@
 - A change replaces only the span of its value; every other character sent equals the one read.
 - No field name, template name or id form of a country outside `config/`.
 - `vue` and `@wikimedia/codex` come from the wiki (`mw.loader`) and are not in the bundle. The wiki had Vue 3.5.45 on 2026-12-26.
-- Checks warn; only unbalanced brackets stop a save.
+- Checks warn; only a value that `valueProblem` names stops a save.
 - Stage 1 writes nothing to Wikidata and needs no server.
 - Interface texts in `en.json`, `uk.json` and `qqq.json`, every key in all three.
 - No account names, personal contacts, local paths or real people's data in the repository; made-up fixtures (`ExampleUser`, ids of the prefix `99-999`).
@@ -140,7 +140,7 @@ test('refuses a stale "from", a row with a problem and a value that would break 
 
 - [ ] **Step 2: Add a property test** in the same file: 500 pages built from a fixed seed (rows in both layouts, comments, refs, nested templates between and inside rows), each with 1 to 5 random `set`s; after `applyChanges`, reading the result gives the new values, every other parameter's value is unchanged, and the text with the changed value spans cut out equals the old text with its cut out.
 - [ ] **Step 3: Run `npm test -- change`.** Expected: FAIL, `applyChanges` is not defined.
-- [ ] **Step 4: Implement.** Changes become replacements of spans, applied from the end of the text. Spacing around `=` for a new parameter copies the row's nearest parameter, and so does a value put where none stood; the changes of one call all speak of the rows as read: a moved row carries its own `set`s, a deleted one drops them, and an `add` or `move` after a row stands where that row stood; a value that is `|` inside `[[…]]` or `{{…}}` is balanced and allowed. `export function valueProblem(value: string): 'brackets' | 'pipe' | null` holds that rule, and task 5 uses it.
+- [ ] **Step 4: Implement.** Changes become replacements of spans, applied from the end of the text. Spacing around `=` for a new parameter copies the row's nearest parameter, and so does a value put where none stood; the changes of one call all speak of the rows as read: a moved row carries its own `set`s, a deleted one drops them, and an `add` or `move` after a row stands where that row stood; a value that is `|` inside `[[…]]` or `{{…}}` is balanced and allowed. `export function valueProblem(value: string, templates?: Templates): 'brackets' | 'pipe' | 'heading' | 'template' | null` is the one rule for a value, and task 5 uses it. Every refusal is a `ChangeError` with its `change` and a `reason`. `after` is a row, `'start'` (first in the table) or `null` (last).
 - [ ] **Step 5: Run `npm test` and `npm run check`; commit** `Monument lists: change only the spans of the changed values`.
 
 ### Task 3: Conflicts, and the test against every list
@@ -151,14 +151,21 @@ test('refuses a stale "from", a row with a problem and a value that would break 
 - Produces:
 
 ```ts
-export interface Conflict { change: Change; now?: string; reason: 'value' | 'row-gone' | 'which-row' }
+export interface Conflict {
+  change: Change          // as the person made it, on the old page
+  reason: 'value' | 'id-taken' | 'row-gone' | 'which-row'
+  now?: string            // the value the field, or the taken id, has on the fresh page
+  row?: number            // the row on the fresh page, when it is known
+  candidates?: number[]   // for which-row: the fresh rows it may be, the likeliest first
+  because?: Change        // the change that this one waits for
+}
 export function reapply(old: Page, fresh: Page, changes: Change[], idFields: string[]): { changes: Change[]; conflicts: Conflict[] }
 ```
 
-- [ ] **Step 1: Write the failing tests:** a change follows its row when rows were added above it; another field of the same row changed by somebody else is no conflict; the same field changed to another value is `value` with `now`; the same field already at the wanted value drops the change; a row gone is `row-gone`; of two rows with one id the one whose other values agree is taken, and `which-row` when both agree equally; an `add` whose id now exists is `value` with that id.
-- [ ] **Step 2: Run** `npm test -- reapply`. Expected: FAIL. **Step 3: Implement**; rows are found by the values of `idFields`, then by the number of equal other values.
+- [ ] **Step 1: Write the failing tests:** a change follows its row when rows were added above it; another field of the same row changed by somebody else is no conflict; the same field changed to another value is `value` with `now`; the same field already at the wanted value drops the change; a row gone is `row-gone`; of two rows with one id the one whose other values agree is taken, and `which-row` when both agree equally; an `add` whose id now exists is `id-taken` with that id.
+- [ ] **Step 2: Run** `npm test -- reapply`. Expected: FAIL. **Step 3: Implement**; rows are found by the values of `idFields` and confirmed by their other values, a doubtful pairing being `which-row` (the design's "Edit conflicts" has the rules).
 - [ ] **Step 4: Write `tools/corpus.ts`,** run as `npm run corpus -- {folder} {config}`, the second a JSON file `{ "templates": Templates, "idFields": string[] }`. It reads every `*.jsonl` of the folder (lines with `title` and `text`) and prints per file the pages, rows and `problem`s, and fails when `applyChanges(page, [])` differs from the text, or when setting each row's first filled non-id field to `ZZ` and back does not give the text again (rows with a `problem` are counted, not changed). With `--compare {file}` (lines `{title, rows: [[name, value]…][]}`) it also prints the pages whose rows or values differ from that reading.
-- [ ] **Step 5: Run it** over the cached lists of the measurement folder (`2026-12-26-monument-lists`, 1,650 pages) and the comparison made by MediaWiki's preprocessor there. Expected: no difference in the text; 116,189 WLM rows; every difference in values explained in the pull request. The pages of the other 104 sources are fetched again by the measurement folder's `countries.py`, changed to keep the texts, and read the same way.
+- [ ] **Step 5: Run it** over the cached lists of the measurement folder (`2026-12-26-monument-lists`, 1,650 pages) and the comparison made by MediaWiki's preprocessor there. Expected: no difference in the text; 116,192 WLM rows; every difference in values explained in the pull request. Up to eight pages of each of the other sources are read the same way. The texts and the scripts that fetched them are kept outside the repository.
 - [ ] **Step 6: Commit** `Monument lists: reapply changes to a newer revision, and check every list`.
 
 ### Task 4: The countries' files
@@ -192,9 +199,9 @@ export function configFor(wiki: string, templatesOnPage: string[]): ListConfig |
 **Files:** Create `editor/checks.ts`; test `editor/checks.test.ts`.
 
 **Interfaces:**
-- Produces: `export interface Finding { row: number; field?: string; kind: 'id-missing' | 'id-form' | 'id-twice' | 'number-twice' | 'coord-form' | 'coord-outside' | 'coord-half' | 'file-missing' | 'reference-unknown' | 'brackets'; stops: boolean; other?: number }` and `export function check(rows: RowValues[], config: ListConfig, known: { missingFiles: Set<string>; orders?: Set<string> }): Finding[]`, where `RowValues = { row: number; values: Map<string, string> }`.
+- Produces: `export interface Finding { row: number; field?: string; kind: 'id-missing' | 'id-form' | 'id-twice' | 'number-twice' | 'coord-form' | 'coord-outside' | 'coord-half' | 'file-missing' | 'reference-unknown' | 'value-unsafe'; problem?: ValueProblem; stops: boolean; other?: number }` and `export function check(rows: RowValues[], config: ListConfig, known: { missingFiles: Set<string>; orders?: Set<string> }): Finding[]`, where `RowValues = { row: number; values: Map<string, string> }`.
 
-- [ ] **Step 1: Write a failing test for each kind,** with one row that raises it and one near it that does not: `99-999-001` is `id-form`; a number `118-Кв` in two rows is `number-twice` in both, an empty number in two rows is nothing; latitude `50,5` is `coord-form`; `10.0` is `coord-outside`; a latitude without a longitude is `coord-half`; `{{нмку2|999-2020}}` not among `orders` is `reference-unknown`; only `brackets` has `stops: true`.
+- [ ] **Step 1: Write a failing test for each kind,** with one row that raises it and one near it that does not: `99-999-001` is `id-form`; a number `118-Кв` in two rows is `number-twice` in both, an empty number in two rows is nothing; latitude `50,5` is `coord-form`; `10.0` is `coord-outside`; a latitude without a longitude is `coord-half`; `{{нмку2|999-2020}}` not among `orders` is `reference-unknown`; only `value-unsafe` has `stops: true`, and there is one for each kind that `valueProblem(value, config.templates)` gives, for values the person changed.
 - [ ] **Step 2: Implement, run `npm test -- checks`, commit** `Monument lists: checks of a page's rows`.
 
 ### Task 6: The wiki: reading, looking up, saving
@@ -208,7 +215,7 @@ export function configFor(wiki: string, templatesOnPage: string[]): ListConfig |
 export interface WikiApi { get(params: Params): Promise<any>; edit(params: Params): Promise<any> }  // edit adds the csrf token; a wiki's error rejects with WikiError
 export class WikiError extends Error { code: string; html?: string }
 export interface Revision { title: string; id: number; text: string }
-export function readRevision(api: WikiApi, title: string): Promise<Revision>
+export function readRevision(api: WikiApi, title: string, id?: number): Promise<Revision>   // the newest without an id
 export function latestRevision(api: WikiApi, title: string): Promise<number>
 export type Saved = { kind: 'saved'; revision: number } | { kind: 'unchanged' } | { kind: 'stale' } | { kind: 'refused'; code: string; message: string }
 export function save(api: WikiApi, base: Revision, text: string, summary: string): Promise<Saved>
@@ -232,9 +239,9 @@ export function wikidataValues(apis: Apis, items: string[]): Promise<Map<string,
 
 **Interfaces:**
 - Consumes: tasks 1 to 6.
-- Produces: `export function useList(apis: Apis, config: ListConfig, title: string, storage: Storage)` giving refs `rows`, `tables`, `changes`, `findings`, `conflicts`, `status` (`'loading' | 'ready' | 'saving' | 'failed'`), and `set(row, field, to)`, `setMany(rows, field, to)`, `paste(rows, field, values)`, `add(after, table)`, `duplicate(row)`, `remove(row)`, `move(row, after)`, `undo()`, `diff(): string` (the new text), `summary(): string`, `save(summary)`, `resolve(conflict, 'mine' | 'theirs')`, `drop()`.
+- Produces: `export function useList(apis: Apis, config: ListConfig, title: string, storage: Storage)` giving refs `rows`, `tables`, `changes`, `findings`, `conflicts`, `status` (`'loading' | 'ready' | 'saving' | 'failed'`), and `set(row, field, to)`, `setMany(rows, field, to)`, `paste(rows, field, values)`, `add(after, table)`, `duplicate(row)`, `remove(row)`, `move(row, after, table)`, `undo()`, `diff(): string` (the new text), `summary(): string`, `save(summary)`, `resolve(conflict, 'mine' | 'theirs')`, `drop()`.
 
-- [ ] **Step 1: Write the failing tests:** setting a value back to what was read removes the change; `undo` takes back a `setMany` whole; `duplicate` leaves `ID`, `wikidata`, `фото` and `галерея` empty (by kind, not by name); changes are in `storage` under the title and the revision, and come back after a reload; those of an older revision are reapplied; a `stale` save reapplies, shows conflicts and does not save by itself; after `refused` or a failure without an answer the changes stay; after a save the page is read again and the stored changes are gone; `save` with a stopping finding is refused before any request. The summary names up to three rows by id and the fields, then the number of rows, ends with the link given as `config.summaryLink` (optional, a field of `ListConfig`), and is at most 500 characters.
+- [ ] **Step 1: Write the failing tests:** setting a value back to what was read removes the change; `undo` takes back a `setMany` whole; `duplicate` leaves `ID`, `wikidata`, `фото` and `галерея` empty (by kind, not by name); changes are in `storage` under the title and the revision, and come back after a reload; those of an older revision are reapplied from that revision's text, read by its id; a `stale` save reapplies, shows conflicts and does not save by itself; after `refused` or a failure without an answer the changes stay; after a save the page is read again and the stored changes are gone; `save` with a stopping finding is refused before any request; a `ChangeError` from `applyChanges` becomes a finding at its row and field and is never thrown to the screen; `resolve` of a conflict with a `row` makes the change on that row with `from` set to `now` (`'mine'`) or drops it (`'theirs'`), of a `which-row` takes one of its `candidates`, and settles what waited `because` of it; a move to the row's own place is no change. The summary names up to three rows by id and the fields, then the number of rows, ends with the link given as `config.summaryLink` (optional, a field of `ListConfig`), and is at most 500 characters.
 - [ ] **Step 2: Implement, run `npm test -- useList`, commit** `Monument lists: the state of an edited page`.
 
 ### Task 8: The table and the row form
@@ -280,4 +287,4 @@ export function wikidataValues(apis: Apis, items: string[]): Promise<Map<string,
 
 ## After stage 1
 
-The owner and the team show the first version to the regular editors (task 8's `npm run dev` page is enough for that, before tasks 9 to 11 settle the screens) and put the script on the wiki. Stage 3's matching has its own design, for which a trial is running.
+The owner and the team show the first version to the regular editors (task 8's `npm run dev` page is enough for that, before tasks 9 to 11 settle the screens) and put the script on the wiki. Stage 3's matching has its own design, which begins with the trial's results (the design's "Matching has a design of its own").
