@@ -91,8 +91,8 @@ enum RedirectStep:
   * folder's file or listing that may not be read, included), `directory`'s own list is read, with
   * the changes since [[RedirectChanges.Overlap]] before its read began, and every title is asked. A
   * change hidden from the reader is not read and is counted. Each step is told to `told`, and how
-  * far the dump's tables are read to `advanced`;
-  * `mainPage` is the wiki's main page, as it names it.
+  * far the dump's tables are read to `advanced`; `mainPage` is the wiki's main page, as it names
+  * it.
   */
 final class DumpedRedirects(
     directory: PageDirectory,
