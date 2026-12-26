@@ -332,10 +332,23 @@ interface Seen {
   index: number
   /** The ids, or, without any, every value. */
   key: string
+  hasId: boolean
   /** Every value, an empty one as an absent one. */
   values: string
   /** The values that are filled, but the ids. */
   filled: Map<string, string>
+}
+
+/** How many rows have a value in a field. */
+function counter(rows: Seen[]): (name: string, value: string) => number {
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    for (const field of row.filled) {
+      const key = JSON.stringify(field)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+  }
+  return (name, value) => counts.get(JSON.stringify([name, value])) ?? 0
 }
 
 function see(row: Row, idFields: string[]): Seen {
@@ -347,9 +360,10 @@ function see(row: Row, idFields: string[]): Seen {
     })
   const values = JSON.stringify(all)
   const ids = idFields.map(field => valueOf(row, field))
-  const key = ids.some(id => id !== '') ? JSON.stringify(ids) : values
+  const hasId = ids.some(id => id !== '')
+  const key = hasId ? JSON.stringify(ids) : values
   const filled = new Map(all.filter(([name]) => !idFields.includes(name)))
-  return { index: row.index, key, values, filled }
+  return { index: row.index, key, hasId, values, filled }
 }
 
 /** How many of the filled values of a row, beside the ids, another has too. */
@@ -365,6 +379,10 @@ function agreement(row: Seen, other: Seen): number {
  * have as many of them. Then the pairs with more equal values are taken first, and a pair is taken
  * only when neither row has another that is as good, so no two rows land on one. A pair that is
  * taken may still be in doubt.
+ *
+ * A row whose ids stand nowhere on the new page may have had them corrected: it is looked for among
+ * the rows whose ids stand nowhere on the old one, by the rest of its values, since a corrected row
+ * usually keeps most of them.
  */
 function follow(
   old: Row[],
@@ -447,6 +465,52 @@ function follow(
     return doubtful ? 'unsure' : at
   })
 
+  const oldKeys = new Set(olds.map(row => row.key))
+  const newKeys = new Set(news.map(row => row.key))
+  /** The rows of the old page whose ids, or without any their values, the new one does not have. */
+  const orphans = olds.filter(row => !newKeys.has(row.key))
+  /** The rows of the new page with ids that the old one does not have. */
+  const renamed = news.filter(row => row.hasId && !oldKeys.has(row.key))
+
+  const inOld = counter(olds)
+  const inNew = counter(news)
+  /** Whether two rows agree in a value that no other row of either page has in that field. */
+  const telling = (row: Seen, other: Seen): boolean =>
+    [...row.filled].some(
+      ([name, value]) =>
+        other.filled.get(name) === value && inOld(name, value) === 1 && inNew(name, value) === 1
+    )
+
+  /** The rows with new ids that a row may be, the likeliest first. */
+  const alike = (row: Seen): { at: number; agreed: number; telling: boolean }[] =>
+    renamed
+      .map(other => ({
+        at: other.index,
+        agreed: agreement(row, other),
+        telling: telling(row, other)
+      }))
+      .filter(o => o.agreed > 0 && (o.telling || o.agreed * 2 >= row.filled.size))
+      .sort((a, b) => b.agreed - a.agreed || Number(b.telling) - Number(a.telling) || a.at - b.at)
+
+  // A corrected id is followed only to the one likest row, and only where much says it is the row.
+  for (const row of orphans) {
+    const like = alike(row)
+    if (!like.some(o => !unusable.has(o.at))) continue
+    const [best, next] = like
+    const certain =
+      best !== undefined &&
+      best.agreed >= 3 &&
+      best.agreed * 4 >= row.filled.size * 3 &&
+      best.telling &&
+      (next === undefined || next.agreed < best.agreed) &&
+      !unusable.has(best.at) &&
+      !orphans.some(other => other !== row && agreement(other, news[best.at]!) >= best.agreed) &&
+      // Without an id the row may as well be one that was only edited.
+      (row.hasId ||
+        !news.some(o => o.index !== best.at && agreement(row, o) >= best.agreed))
+    sure[row.index] = certain ? best.at : 'unsure'
+  }
+
   /**
    * The rows of the new page that one of the old may be, the likeliest first: those with its ids,
    * and those of no other old row that are more like it than any of these, in half of what is
@@ -455,6 +519,11 @@ function follow(
   const likely = (from: number): number[] => {
     const row = olds[from]!
     const claimed = new Set(sure.filter((_, other) => other !== from))
+    const gone = !newKeys.has(row.key)
+    if (gone && row.hasId) {
+      return alike(row).flatMap(o => (claimed.has(o.at) ? [] : [o.at]))
+    }
+    const given = new Set(gone ? alike(row).map(o => o.at) : [])
     const scored = news.map(other => ({
       at: other.index,
       same: other.key === row.key,
@@ -463,7 +532,10 @@ function follow(
     const best = Math.max(0, ...scored.filter(o => o.same).map(o => o.agreed))
     return scored
       .filter(
-        o => o.same || (!claimed.has(o.at) && o.agreed > best && o.agreed * 2 >= row.filled.size)
+        o =>
+          o.same ||
+          (!claimed.has(o.at) &&
+            (given.has(o.at) || (o.agreed > best && o.agreed * 2 >= row.filled.size)))
       )
       .sort((a, b) => b.agreed - a.agreed || Number(b.same) - Number(a.same) || a.at - b.at)
       .map(o => o.at)
