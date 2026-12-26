@@ -34,7 +34,7 @@ async function open(text: string, storage: Storage = memory(), wiki = memoryWiki
     const { key } = list.rows.value[at]!
     return list.findings.value
       .filter(finding => finding.row === key && finding.sign)
-      .flatMap(list.offers)
+      .flatMap(finding => list.offers(finding))
   }
   const safe = (): Offer[] =>
     list.rows.value.flatMap((_, at) => offers(at).filter(offer => offer.fix.safe).slice(0, 1))

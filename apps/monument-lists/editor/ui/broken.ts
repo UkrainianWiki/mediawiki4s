@@ -73,6 +73,7 @@ export function signText(msg: Msg, sign: Sign): string {
       ? msg('sign-unclosed-row', text, closer)
       : msg('sign-unclosed', text, field, closer)
   }
+  if (kind === 'positional' && sign.photo) return msg('sign-after-photo', text)
   if (kind === 'positional') {
     const words = text.replace(/^\|\s*/, '')
     return field === undefined

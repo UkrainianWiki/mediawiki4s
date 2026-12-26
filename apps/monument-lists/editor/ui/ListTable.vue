@@ -141,7 +141,12 @@ function fixesFor(finding: ListFinding): Action[] {
   const anew = () => props.findings.find(one => told(one) === told(finding))
   return props.offers(finding).map(offer => ({
     label: fixLabel(msg, offer.sign, offer.fix),
-    description: offer.fix.loses === undefined ? undefined : msg('fix-loses', offer.fix.loses),
+    // Not said again where the label says what goes.
+    description: ((): string | undefined => {
+      const { loses } = offer.fix
+      if (loses === undefined || fixLabel(msg, offer.sign, offer.fix).includes(loses)) return undefined
+      return msg('fix-loses', loses)
+    })(),
     safe: offer.fix.safe,
     preview: offer.fix,
     run: () => {

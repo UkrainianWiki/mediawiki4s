@@ -494,11 +494,12 @@ function tried(
 }
 
 /** The fixes of a sign of the page that hold when tried on all of it, best first. */
-export function fixesOf(page: Page, sign: Found, config: ListConfig): Fix[] {
+export function fixesOf(page: Page, sign: Found, config: ListConfig, safeOnly = false): Fix[] {
   const signs = found(page, config)
   // The places of another page's sign are not those of this one.
   if (!signs.some(one => sameSign(one, sign))) return []
-  const proposals = proposed(page, sign, config)
+  // Trying one costs a reading of the page, and none becomes safe by being tried.
+  const proposals = proposed(page, sign, config).filter(fix => fix.safe || !safeOnly)
   return proposals.flatMap(fix => tried(page, config, sign, signs, fix) ?? [])
 }
 

@@ -35,6 +35,8 @@ export interface Found {
   count?: number
   /** For an unknown field, the known one that it is likely a misspelling of. */
   near?: string
+  /** For text without a field, that it only says how the photo before it is shown. */
+  photo?: true
   /** The pieces themselves: in the page's text, or in the value where a value alone is read. */
   at: Span[]
   /** For the sign of a value, the pieces in the value. */
@@ -338,7 +340,7 @@ function barsIn(text: string, start: number, end: number): number[] {
 }
 
 /** The stretches of a row that no field holds: text after a bar with no `=`. */
-function strays({ text }: Page, { index, span, params }: Row): Found[] {
+function strays({ text }: Page, { index, span, params }: Row, config: ListConfig): Found[] {
   const found: Found[] = []
   let from = span.start
   let before: string | undefined
@@ -353,7 +355,12 @@ function strays({ text }: Page, { index, span, params }: Row): Found[] {
     })
     if (parts.length > 0) {
       const at = [{ start: parts[0]!.start, end: parts.at(-1)!.end }]
-      found.push({ kind: 'positional', row: index, ...(before && { field: before }), at })
+      const shown =
+        before !== undefined &&
+        isPhoto(before, config) &&
+        isDisplay(text.slice(at[0]!.start, at[0]!.end), config)
+      const more = { ...(before && { field: before }), ...(shown && { photo: true as const }) }
+      found.push({ kind: 'positional', row: index, ...more, at })
     }
     if (param) {
       from = param.valueSpan.end
@@ -396,11 +403,21 @@ function opening({ text }: Page, { span }: Row): Span {
   }
   const plain = skipped.reduce((left, { start, end }) => blanked(left, start, end), own)
   const stack: { at: number; bracket: string }[] = []
+  let last: { open: number; close: number } | undefined
   for (const { index, 0: bracket } of plain.matchAll(/\{\{|\}\}|\[\[|\]\]/g)) {
     if (bracket === '{{' || bracket === '[[') stack.push({ at: index, bracket })
-    else if (stack.at(-1)?.bracket === (bracket === '}}' ? '{{' : '[[')) stack.pop()
+    else if (stack.at(-1)?.bracket === (bracket === '}}' ? '{{' : '[[')) {
+      const open = stack.pop()!.at
+      if (bracket === '}}') last = { open, close: index }
+    }
   }
-  const at = span.start + (stack.at(-1)?.at ?? 0)
+  // A `}}` on a line of its own that ends the text is the row's, though an inner one took it.
+  const taken =
+    stack.length === 1 &&
+    last !== undefined &&
+    /^\}\}\s*$/.test(own.slice(last.close)) &&
+    /\n[ \t]*$/.test(own.slice(0, last.close))
+  const at = span.start + (taken ? last!.open : (stack.at(-1)?.at ?? 0))
   return { start: at, end: at + 2 }
 }
 
@@ -417,11 +434,11 @@ export const sameSign = (a: Found, b: Found): boolean =>
   a.count === b.count &&
   JSON.stringify(a.inValue ?? a.at) === JSON.stringify(b.inValue ?? b.at)
 
-function readerFound(page: Page, row: Row): Found[] {
+function readerFound(page: Page, row: Row, config: ListConfig): Found[] {
   if (row.problem === 'unclosed') {
     return [{ kind: 'unclosed', row: row.index, at: [opening(page, row)] }]
   }
-  return row.problem === undefined ? [] : [...strays(page, row), ...doubled(row)]
+  return row.problem === undefined ? [] : [...strays(page, row, config), ...doubled(row)]
 }
 
 /** What stands right after the rows that are in no other row. */
@@ -599,7 +616,7 @@ export function found(page: Page, config: ListConfig): Found[] {
 function readSigns(page: Page, config: ListConfig): Found[] {
   const skipped = pieces(page.text)
   const outer = [
-    ...page.rows.flatMap(row => readerFound(page, row)),
+    ...page.rows.flatMap(row => readerFound(page, row, config)),
     ...leftovers(page),
     ...lost(page, skipped),
     ...unheaded(page, skipped)

@@ -41,7 +41,8 @@ let cancel: (() => void) | undefined
 function later(): void {
   cancel?.()
   actions.value = undefined
-  if (props.eager) cancel = whenIdle(() => (actions.value = props.ask()))
+  // Only a row in view has its button, so it is asked before what is out of view.
+  if (props.eager) cancel = whenIdle(() => (actions.value = props.ask()), true)
 }
 watch(() => props.of, later)
 onMounted(later)

@@ -489,3 +489,22 @@ describe('a sign of another page', () => {
     expect(fixesOfValue('фото', 'longer name.jpg|thumb', sign!, wlm)).toEqual([])
   })
 })
+
+describe('a template left open inside a row that has its end', () => {
+  test('is the one marked, and is closed at the end of its field', () => {
+    const found = told(row('|назва = {{lang|en|Mill\n|фото = x.jpg'), 'unclosed')
+    expect(found.pieces).toEqual(['{{'])
+    expect(found.sign.at[0]!.start).toBeGreaterThan(before.length + 10)
+    expect(found.fixes[0]).toEqual([
+      'close',
+      false,
+      row('|назва = {{lang|en|Mill}}\n|фото = x.jpg')
+    ])
+  })
+
+  test('is not looked for where the row’s own end is missing', () => {
+    const text = around('{{ВЛП-рядок\n|ID = 99-999-0001\n|назва = {{a|b}}')
+    const sign = signs(text).find(one => one.kind === 'unclosed')!
+    expect(sign.at[0]!.start).toBe(before.length)
+  })
+})

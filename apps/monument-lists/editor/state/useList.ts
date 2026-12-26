@@ -586,12 +586,12 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   }
 
   /** The fixes of a finding that is a sign, each tried on the page. */
-  function offers({ row, sign }: ListFinding): Offer[] {
+  function offers({ row, sign }: ListFinding, safeOnly = false): Offer[] {
     const sheet = base.value
     const view = rows.value.find(one => one.key === row)
     if (!sheet || !sign || !view) return []
     const value = sign.field === undefined ? undefined : view.values.get(sign.field)
-    return offersOf(sheet.page, config, view.key, sign, value)
+    return offersOf(sheet.page, config, view.key, sign, value, safeOnly)
   }
 
   function resolve(conflict: Conflict, side: 'mine' | 'theirs', choice?: Choice): Resolution {

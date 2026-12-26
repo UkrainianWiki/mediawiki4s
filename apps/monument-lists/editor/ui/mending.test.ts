@@ -153,7 +153,7 @@ describe('fix the safe ones', () => {
   test('counts them, shows what will be done, and does it as one step', async () => {
     const { editor } = await open(page)
     await idle()
-    await button(editor, 'Fix safe ones (2)')!.trigger('click')
+    await editor.find('[aria-label="Fix safe ones (2)"]').trigger('click')
     await flushPromises()
     const listed = [...document.querySelectorAll('.cdx-dialog li')].map(one => one.textContent)
     expect(listed).toEqual([
@@ -168,7 +168,7 @@ describe('fix the safe ones', () => {
     await idle()
     expect(changes(editor)).toBe('2 changes')
     expect(editor.findAll('.ml-broken')).toHaveLength(1)
-    expect(button(editor, 'Fix safe ones (2)')).toBeUndefined()
+    expect(editor.find('[aria-label="Fix safe ones (2)"]').exists()).toBe(false)
     await button(editor, 'Undo')!.trigger('click')
     expect(editor.findAll('.ml-broken')).toHaveLength(3)
   })

@@ -3,7 +3,8 @@
  * "Fix the safe ones": every fix that loses nothing that matters, told before they are done, as one
  * step. Which there are is found out a sign at a time, while there is nothing else to do.
  */
-import { CdxButton, CdxDialog } from '@wikimedia/codex'
+import { CdxButton, CdxDialog, CdxIcon } from '@wikimedia/codex'
+import { cdxIconCheck } from '@wikimedia/codex-icons'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
@@ -16,7 +17,7 @@ import { whenIdle } from './idle.ts'
 const props = defineProps<{
   findings: ListFinding[]
   rows: RowView[]
-  offers: (finding: ListFinding) => Offer[]
+  offers: (finding: ListFinding, safeOnly: boolean) => Offer[]
   config: ListConfig
   language: string
   disabled: boolean
@@ -26,6 +27,8 @@ const emit = defineEmits<{ apply: [offers: Offer[]] }>()
 const msg = useMessages()
 
 const safe = shallowRef<Offer[]>([])
+/** While the faults are looked through, the number told is that of an older page. */
+const running = ref(false)
 let cancel: (() => void) | undefined
 watch(
   () => props.findings,
@@ -33,15 +36,19 @@ watch(
     cancel?.()
     const left = findings.filter(finding => finding.sign)
     const found: Offer[] = []
+    running.value = left.length > 0
     if (left.length === 0) safe.value = []
     let at = 0
     const next = (): void => {
-      const offer = props.offers(left[at]!).find(one => one.fix.safe)
+      const offer = props.offers(left[at]!, true).find(one => one.fix.safe)
       if (offer) found.push(offer)
       at += 1
       // Told when all are asked about, so that the number is never of a part.
       if (at < left.length) cancel = whenIdle(next)
-      else safe.value = found
+      else {
+        safe.value = found
+        running.value = false
+      }
     }
     if (left.length > 0) cancel = whenIdle(next)
   },
@@ -49,15 +56,16 @@ watch(
 )
 onBeforeUnmount(() => cancel?.())
 
-const open = ref(false)
+/** What the dialog was opened with, which is what it does. */
+const chosen = shallowRef<Offer[]>()
 
 const listed = computed(() => {
-  if (!open.value) return []
+  if (!chosen.value) return []
   const numbers = new Map(props.rows.map((row, i) => [row.key, i + 1]))
   const labels = new Map(
     props.config.fields.map(f => [f.name, labelIn(f.label, props.language, f.name)])
   )
-  return safe.value.map(({ key, field, sign, fix }) => {
+  return chosen.value.map(({ key, field, sign, fix }) => {
     const number = numbers.get(key) ?? 0
     const what = fixLabel(msg, sign, fix)
     return field === undefined
@@ -67,22 +75,32 @@ const listed = computed(() => {
 })
 
 function take(): void {
-  open.value = false
-  emit('apply', safe.value)
+  const offers = chosen.value!
+  chosen.value = undefined
+  emit('apply', offers)
 }
 </script>
 
 <template>
-  <CdxButton v-if="safe.length" class="ml-safe" :disabled="disabled" @click="open = true">
-    {{ msg('fix-safe', safe.length) }}
+  <CdxButton
+    v-if="safe.length"
+    class="ml-safe"
+    :disabled="disabled || running"
+    :aria-label="msg('fix-safe', safe.length)"
+    :title="msg('fix-safe', safe.length)"
+    @click="chosen = safe"
+  >
+    <CdxIcon :icon="cdxIconCheck" />
+    {{ safe.length }}
   </CdxButton>
   <CdxDialog
-    v-model:open="open"
+    :open="chosen !== undefined"
     :title="msg('fix-safe-title')"
     :primary-action="{ label: msg('fix-safe-apply'), actionType: 'progressive' }"
     :default-action="{ label: msg('cancel') }"
     @primary="take"
-    @default="open = false"
+    @default="chosen = undefined"
+    @update:open="chosen = undefined"
   >
     <ul>
       <li v-for="(one, at) in listed" :key="at">{{ one }}</li>

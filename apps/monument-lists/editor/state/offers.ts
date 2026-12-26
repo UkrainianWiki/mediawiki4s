@@ -16,6 +16,7 @@ export interface Offer {
 }
 
 const ofPage = new WeakMap<Page, WeakMap<Sign, Fix[]>>()
+const safeOfPage = new WeakMap<Page, WeakMap<Sign, Fix[]>>()
 
 /** `value` is that of the sign's field as the row holds it now. */
 export function offersOf(
@@ -23,16 +24,19 @@ export function offersOf(
   config: ListConfig,
   key: number,
   sign: Sign,
-  value: string | undefined
+  value: string | undefined,
+  safeOnly = false
 ): Offer[] {
-  let known = ofPage.get(page)
-  if (!known) ofPage.set(page, (known = new WeakMap()))
+  // What is known of all the fixes answers for the safe ones too.
+  const of = safeOnly && !ofPage.get(page)?.has(sign) ? safeOfPage : ofPage
+  let known = of.get(page)
+  if (!known) of.set(page, (known = new WeakMap()))
   // A sign of a value alone may be that of many cells: it is asked by its value each time, which is
   // cheap, where one of the page is tried on the page and kept.
   const ofValue = sign.row === undefined
   let fixes = ofValue ? undefined : known.get(sign)
   if (!fixes) {
-    if (!ofValue) known.set(sign, (fixes = fixesOf(page, sign, config)))
+    if (!ofValue) known.set(sign, (fixes = fixesOf(page, sign, config, safeOnly)))
     else if (sign.field === undefined || value === undefined) fixes = []
     else fixes = fixesOfValue(sign.field, value, sign, config)
   }
