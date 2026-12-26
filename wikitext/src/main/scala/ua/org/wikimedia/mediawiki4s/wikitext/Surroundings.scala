@@ -29,15 +29,23 @@ private[wikitext] final class Surroundings(page: Document):
     openings.foldLeft(Vector.empty[Span]): (found, tag) =>
       if found.lastOption.exists(_.end == tag.span.end) then found else found :+ tag.span
 
-  /** Where an opening tag begins that is read as text. */
-  private lazy val openedInText: Places = Places:
-    page.all
-      .collect { case Node.Text(span) => span }
-      .flatMap: span =>
-        openingsIn(page.text(span), page.syntax).map: tag =>
-          val start = span.start + tag.span.start
-          Span(start, start)
-      .toVector
+  /** Where an opening tag begins that is read as text. The end of a text may end the tag's name,
+    * but the name of a parameter goes on with its `=`.
+    */
+  private lazy val openedInText: Places =
+    val names = page.templates.flatMap(_.plain.arguments).flatMap(_.name).map(_.span.end).toSet
+    Places:
+      page.all
+        .collect { case Node.Text(span) => span }
+        .flatMap: span =>
+          val text = if names(span.end) then s"${page.text(span)}=" else page.text(span)
+          openingsIn(text, page.syntax).map: tag =>
+            val start = span.start + tag.span.start
+            Span(start, start)
+        .toVector
+
+  private lazy val lessThanSigns: Places =
+    Places("<".r.findAllMatchIn(page.source).map(spanOf).toVector)
 
   /** How many more brackets may be open at once anywhere in the page, at least. */
   private lazy val room: Int =
@@ -68,15 +76,14 @@ private[wikitext] final class Surroundings(page: Document):
       Some("the old value has a part of a tag, which may count where the page is transcluded")
     else None
 
+  /** Whether an opening tag in `span` is read as text, which a text after it could make a tag. The
+    * links of the page are only read when there is a `<`.
+    */
+  def hasOpenTag(span: Span): Boolean = lessThanSigns.isIn(span) && openedInText.isIn(span)
+
   /** Whether the call in `span` may be no call, or another one, where the page is transcluded. */
   def isCut(span: Span): Boolean =
     marks.nonEmpty && (marks.isIn(span) || endsWhatIsOpenBefore(span))
-
-  /** The same as [[mayOpenTag]] for the source in `span`, which is seldom read again: changes may
-    * stand in one another.
-    */
-  private def hasOpenTag(span: Span): Boolean =
-    openedInText.isIn(span) && mayOpenTag(page.text(span), page.syntax)
 
   private def hasNoRoomFor(argument: String): Boolean =
     val brackets = openBrackets(argument)

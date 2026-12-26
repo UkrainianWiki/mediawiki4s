@@ -127,16 +127,14 @@ private[wikitext] final class ArgumentEdit(
     call.parameters.lastOption.map(_.argument) match
       case Some(Argument(Some(written), old)) =>
         val line = layout.lineBefore
-        if line.nonEmpty then checkLast(written, old, line)
+        if line.nonEmpty then checkLast(Span(written.span.start, old.span.end))
         line
       case _ => ""
 
-  private def checkLast(written: Part, old: Part, line: String): Unit =
-    val last = call.parameters.size - 1
-    val text = page.text(Span(written.span.start, old.span.end)) + line
-    if !readsAs(text, Some(call.parameters(last).name), call.valueAt(last)) ||
-      Surroundings.mayOpenTag(text, page.syntax)
-    then refuse("the last parameter of the call would read differently")
+  /** Blanks after a named value are not in it, but they end the name of a tag that is open. */
+  private def checkLast(last: Span): Unit =
+    if page.surroundings.hasOpenTag(last) then
+      refuse("the last parameter of the call would read differently")
 
   // Checks
 

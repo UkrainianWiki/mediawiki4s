@@ -298,6 +298,13 @@ class EditSpec extends AnyFlatSpec with Matchers:
         an[IllegalArgumentException] should be thrownBy call.set("b", "v")
         an[IllegalArgumentException] should be thrownBy call.set("b", "[[x]]")
 
+  it should "take away a parameter with the name of a tag, which its = keeps from being one" in {
+    checkRemoved(
+      ("<noinclude>c</noinclude>{{t|a={{u|<ref=1}}}}", "a", "<noinclude>c</noinclude>{{t}}")
+    )
+    notRemoved("<noinclude>c</noinclude>{{t|a={{u|<ref}}}}", "a")
+  }
+
   it should "refuse where the end of the call would be read into what stands before it" in {
     notRemoved("{{t|a=1}|b=2}}", "b")
     notRemoved("{{t|a=1}|b=2|c=3}}", "b")

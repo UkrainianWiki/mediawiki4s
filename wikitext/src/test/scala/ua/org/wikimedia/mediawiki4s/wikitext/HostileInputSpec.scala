@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 import java.lang.management.ManagementFactory
 import java.util.concurrent.TimeUnit
 
+import scala.util.Try
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -177,6 +179,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
 
+  private def deep(opening: String, closing: String): String =
+    opening * DeepTimes + "a" + closing * DeepTimes
+
   /** Pages with many places to change, and the names to set in each call. */
   private val changed = Vector(
     "one parameter of many calls" -> (times("{{a|b=c}}"), Vector("b")),
@@ -190,6 +195,7 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       "<noinclude></noinclude>" + s"{{a|b=c|${"x" * 200}|" * DeepTimes + "}}" * DeepTimes,
       Vector("b")
     ),
+    "nested calls with a new line each" -> (deep(s"{{a\n|c=${"x" * 50}", "}}"), Vector("d")),
     "calls in many tags" -> (times("<ref>{{a|b=c}}</ref>"), Vector("b"))
   )
 
@@ -208,9 +214,6 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
-
-  private def deep(opening: String, closing: String): String =
-    opening * DeepTimes + "a" + closing * DeepTimes
 
   /** Pages whose calls stand in one another, and the parameter to remove from each. */
   private val removed = Vector(
@@ -251,6 +254,19 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     val before = threads.getCurrentThreadCpuTime
     val edits = page.templates.map(_.remove("b"))
     an[IllegalArgumentException] should be thrownBy page.edited(edits)
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
+  it should "refuse each removal alone without looking at the rest again and again" in {
+    val page = Wikitext.parse(
+      "<noinclude></noinclude>" + "{{a|b=" * DeepTimes + "<ref " + "}}" * DeepTimes,
+      syntax
+    )
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    page.templates.count(call => Try(call.remove("b")).isFailure) shouldBe DeepTimes
     val nanos = threads.getCurrentThreadCpuTime - before
     withClue(s"${nanos / 1_000_000} ms of CPU time: "):
       nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
