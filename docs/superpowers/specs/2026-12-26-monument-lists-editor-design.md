@@ -101,7 +101,12 @@ records without a login. Of a sample of 200:
 
 The sample is from the first 10,000 results, which is all the search pages through, so it isn't random over
 the register. The records also name the decisions behind them (number, date, issuer). Its points and numbers
-are known to have mistakes. **The terms for reusing its data were not found.**
+are known to have mistakes.
+
+**Its licence.** The footer of [e-pamiatka.gov.ua](https://e-pamiatka.gov.ua/) says that all content is available
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.uk) unless stated otherwise, and that a link
+naming the source is required. The site's pages of rules and help add nothing on reuse. The `arches.` address,
+where the records are read, states no licence of its own.
 
 **What a wiki and a site allow.** The Ukrainian Wikipedia's
 [gadget definitions](https://uk.wikipedia.org/wiki/MediaWiki:Gadgets-definition) already have at least seven
@@ -187,9 +192,8 @@ banana-i18n, with the interface in English and Ukrainian first.
   Used means on any list, looked up by the wiki's own search in stage 1 and in the site's copy from stage 2, and
   on Commons, where photos may carry the id of a row since removed. The search lags behind the newest edits, so
   the number is a proposal and is checked again just before the save.
-- **A move to another
-  page** is two edits, so it comes with the site, which first adds the row, then removes it, and says so when the
-  second did not succeed.
+- **A move to another page** is two edits, so it comes with the site, which first adds the row, then removes it, and
+  says so when the second did not succeed.
 - **Checks:** an id missing, of the wrong form or used twice, a number used twice (in stage 1 on the page, from
   stage 2 over all lists), coordinates outside the
   country, a file that does not exist, unbalanced brackets in a value. All are warnings, since legitimate
@@ -290,10 +294,12 @@ own and a button to take it.
   field in the row or a property on Wikidata would be better in the long run and is for the communities.
 - **Documents:** the lists in Wikisource are the source, since they can be read through the API. The decisions a
   register record names are matched with them by number, year and issuer, and proposed as the row's reference.
-- **Nothing is copied from the register in bulk** until the ministry has said on what terms. Until then the panel
-  only opens the register's own search for the row and shows a record whose address the person pastes. Finding
-  records for rows needs an index of the register, so the matching waits for the terms. An existing export made by a member of the Ukrainian
-  team may save the reading, on the same terms.
+- **The register is copied** to the site's server for matching, under its CC BY 4.0, slowly and with the source named
+  in the panel. An existing export made by a member of the Ukrainian team may save the reading. A value taken into
+  a list names the register in the edit summary **(my call)**.
+- **To Wikidata nothing goes straight from the register** **(my call)**: Wikidata is CC0, which asks for no
+  attribution, and CC BY does. Scans and photos in the records may have other authors, so they are linked and
+  not copied.
 - **Each country's register** is a small adapter on the server that gives records in one common form. Only
   Ukraine's is written.
 
@@ -337,7 +343,9 @@ The first plan is for stage 1 only.
 
 ## Risks and open points
 
-- **Terms of the register's data:** to be asked of the ministry by the owner. Stage 3's panel depends on it.
+- **The register's licence** is read from the footer of its main site. A short question to the ministry, whether it
+  covers the records at the `arches.` address and whether facts may go to Wikidata, would settle both; the work
+  on the lists does not wait for it.
 - **The consumer on Meta** is the owner's to register before stage 2. The popular bot waits for one too; they are
   separate, since the addresses differ.
 - **One person makes most edits.** A clickable first version is shown to the regular editors before stage 1's
