@@ -189,7 +189,8 @@ private[dumps] final class FolderFiles(
       if !dump.hasSha1(TableDump.sha1(file)) then throw mismatch
       verified.add(dump.name): Unit
 
-private[dumps] object FolderFiles:
+/** Looks at files and folders, telling what is not there from what may not be read. */
+private[mediawiki4s] object FolderFiles:
 
   /** What stands in `folder`; `None` when it is not there or is no folder. One that may not be read
     * fails as the `IOException` that names it.
@@ -216,7 +217,16 @@ private[dumps] object FolderFiles:
   /** Whether `path` is a folder, by the same rules as [[isFile]]. */
   def isFolder(path: Path): Boolean = attributes(path).exists(_.isDirectory)
 
-  private def attributes(path: Path): Option[BasicFileAttributes] =
+  /** The first of the folder `root` and the folder of `parts` under it that is not there, or is no
+    * folder: a root mistyped, or a mount that has gone, is not a copy of the site without files.
+    */
+  def missing(root: Path, parts: Vector[String]): Option[Path] =
+    Vector(root, SiteLayout.in(root, parts)).find(!isFolder(_))
+
+  /** What the system tells of `path`, links followed, by the same rules as [[isFile]]; `None` when
+    * nothing is there.
+    */
+  def attributes(path: Path): Option[BasicFileAttributes] =
     try Some(Files.readAttributes(path, classOf[BasicFileAttributes]))
     catch
       case _: NoSuchFileException                    => None

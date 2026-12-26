@@ -38,7 +38,7 @@ final class LiveSources(
     val line = (text: String) => tell(Event.Line(text))
     line(readingAs(reading))
     val http = Http(backend)
-    val dumps = Dumps(http, SliceStore(options.cache), options.connections)
+    val dumps = Dumps(http, SliceStore(options.cache), DumpsSite, options.connections)
     val api = PageviewsApi(http)
     val views = new ViewSource:
       def allTraffic(title: PageTitle): Long =
@@ -84,6 +84,9 @@ object LiveSources:
   private val Commons = "commons.wikimedia"
   private val Wikidata = "www.wikidata"
 
+  /** Both kinds of dumps are read from the site, and none of its files is kept. */
+  private val DumpsSite = DumpSource.Site(DatabaseDumps.Root, None)
+
   /** The folder of the cache the cards' fonts are kept in. */
   val FontsFolder: String = "fonts"
 
@@ -123,8 +126,7 @@ object LiveSources:
       def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
         tell(s"resolving ${titles.size.toString} redirect targets")
         directory.resolve(titles)
-    val source = DumpSource.Site(DatabaseDumps.Root, None)
-    val tables = DumpTables(DatabaseDumps(http, source), options.wiki)
+    val tables = DumpTables(DatabaseDumps(http, DumpsSite), options.wiki)
     val mainPage = () => wiki.site.info.general.mainpage
     CachedDirectory(
       DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),

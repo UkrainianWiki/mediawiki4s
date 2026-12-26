@@ -102,9 +102,9 @@ private[history] final class FolderParts(root: Path, store: HistoryStore) extend
     found
 
   /** Fails as [[DumpError.NoFile]] of `root`, or of the history's folder in it, when that is no
-    * folder: one mistyped, or a mount that has gone, is not a copy of the site without the files.
+    * folder.
     */
   private def requireHistory(): Unit =
-    Vector(root, SiteLayout.in(root, SiteLayout.History))
-      .find(!FolderFiles.isFolder(_))
+    FolderFiles
+      .missing(root, SiteLayout.History)
       .foreach(missing => throw DumpError.NoFile(missing.toString))
