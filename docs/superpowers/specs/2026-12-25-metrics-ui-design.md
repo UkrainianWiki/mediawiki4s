@@ -158,12 +158,13 @@ it does not open it. The engine and the command line do not change.
 | `POST api/runs/current/stop` | stops it |
 | `POST api/runs/current/skip`, `…/later`, `…/continue` | leaves the activity that the body names out of the count, puts it off, or takes it up again, and gives the count's state; 409, and nothing changed, when its lists are read, it is counted, or no count runs |
 | `POST api/runs/current/finish` | skips every activity whose lists are not read or that is not counted, so that the count goes on to its report; 409 when there is none |
-| `GET api/runs/current/live` | the report of what the running count has so far, with its number, which `GET api/runs/current` tells too (`live`); 404 when there is none |
+| `GET api/runs/current/live` | the report of what the running count has so far, with its number, which `GET api/runs/current` tells too (`live`, and `liveFailed` when it could not be made the last time); 404 when there is none |
+| `GET api/runs/current/people/{activity}` | who the running count has counted so far for an activity, from memory; 404 when it has not counted it or no count runs; **names accounts** |
 | `GET api/runs/current/report` | the partial report that waits to be saved, and how many activities the year's own has; 404 when none waits |
 | `POST api/runs/current/report/save` | writes it over the year's; 404 when none waits, 409 while a count runs, 422 when it cannot be written, and then it still waits |
 | `GET api/reports/{year}` | `report.json`; `changed`, the inputs and settings that are not as they were counted; `files`, the names that can be fetched now; `newer`, the report's files changed after `report.json`, `people.tsv` among them; `certain`, the targets reached whatever is still counted |
 | `GET api/reports/{year}/files/{name}` | `report.wiki`, `totals.tsv`, `activity-figures.tsv`, `retention.tsv` or `notes.txt`, when `files` has it; the first two only for a report of the year as a whole |
-| `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from `local/people.tsv`, or from memory while a count of that year runs; **names accounts** |
+| `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from the saved report's `local/people.tsv`; **names accounts** |
 | `GET api/reports/{year}/decisions` | the differences and decisions, a card for each activity, rule and account; `version`, the SHA-256 of the file read; `problems` and no cards when the file cannot be read or is a link; 404 without the report's folder; **names accounts** |
 | `PUT api/reports/{year}/decisions` | saves one card's decision on the `version` read and gives them all; 409 while a count runs, 412 for another version, 404 for no report, table or card, 422 for a verdict on `named`, a file that cannot be read and one that cannot be written; **names accounts** |
 | `POST api/reports/{year}/decisions/restore` | puts back a copy of the last `differences-before-…` and gives the decisions; 409 while a count runs or when there is a `differences.tsv`, 404 when none was kept aside, 422 when it cannot be written; **names accounts** |
@@ -349,16 +350,24 @@ Added by the owner on 26 December 2026:
   stays. With the end of the count, or once it is stopped, it is gone.
 - The page asks for it only when its number changed, and only while *Results* is open on that year. What was opened, and
   the focus, stay.
+- Above it stands in short how far the count is: the time, the bar, the step and *Stop*, with a link to the activities
+  and what can be done with them on the first screen. How far each activity is, the report itself says.
 - What is not counted yet has the failure `waiting`, which the page tells as "waiting", or as what is read of it and what
   was found, never as 0 and never as failed. Who edited later, and some notes, come with the end of the count, which
   the page says.
+- Whether a figure waits is decided by the engine for the figure's own scope, the year or the programme: it has the mark
+  `waiting` beside `incomplete` when an activity still to be counted may give that measure. Without it, what is missing
+  failed or was skipped, and the page calls it neither waiting nor not counted yet.
+- "At least" and "at most" stand beside a figure of a live or partial report only when what is missing cannot make them
+  untrue (`Bounds`): "at most" when nothing of the scope is missing, "at least" when no part is counted before its whole.
 - The targets are there before anything is counted, with "waiting" in place of the figures, then "55% so far". A target is
   "reached" only when counting more cannot change that (`Reached`): the new editors, organisers, partnerships, files and
   pages created only grow, while pages improved, returning editors and objects may fall, and any figure may while a part
-  is counted and its whole is not. A partial report says both too; a finished one is as it was. "Only what is behind its
+  is counted and its whole is not. Of a target that is met but not yet certain, the figure's *i* says that the number may
+  still fall. A partial report says both too; a finished one is as it was. "Only what is behind its
   target" is not offered while the count runs.
-- The people of a counted activity can be listed, from memory. Those of the saved report cannot until the count has ended,
-  since one request answers for both.
+- The people of a counted activity can be listed, from memory, and those of the saved report from its file: two requests,
+  so that neither stands in the way of the other.
 
 #### Skipping, putting off and finishing
 
@@ -555,7 +564,7 @@ each of them untrue.
 - A running count can be stopped.
 - A partial report is held in memory alone, never in a file, until it is saved.
 - The people of an activity can be listed in the results, by a request of its own.
-- While a count of the year runs that request answers for the count alone, not for the saved report.
+- The people of the running count have a request of their own beside it.
 - Each screen opens on a year of its own until a person picks one.
 - The page opens accounts files only inside the project's folder.
 - A recount from the decisions uses kept answers of any age; every other count does not.
