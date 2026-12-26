@@ -292,8 +292,9 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
     careful.toOption
       .filter(_ => call.name == "t")
       .foreach: changes =>
-        changes.map(change => beginnings(change.text)).sum should be >=
-          changes.map(change => beginnings(page.text(change.span))).sum
+        // What follows a comment that does not end where it should is hidden from the count.
+        if !(page.source +: changes.map(_.text)).exists(hasOpenComment) then
+          beginnings(put(page.source, changes)) should be >= beginnings(page.source)
     all.fold(
       _ => Swallows.None,
       swallows(page, _)
@@ -310,15 +311,26 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
     /** Neither, but a beginning that is in no tag: in one without an end, which is text. */
     case BeginningInText
 
-  /** How many calls of `t` begin in `source`, by their characters alone. Comments are left out; a
-    * brace before the two may make a parameter of it.
+  /** How many calls of `t` begin in `source`, by their characters alone. Comments may stand around
+    * the name; a brace before the two may make a parameter of it.
     */
   private def beginnings(source: String): Int =
-    Beginning.findAllMatchIn(Comment.replaceAllIn(source, "")).size
+    Beginning.findAllMatchIn(Comment.replaceAllIn(source, "\u0000")).size
+
+  private def hasOpenComment(source: String): Boolean =
+    WholeComment.replaceAllIn(source, "").contains("<!--")
+
+  private val WholeComment = "(?s)<!--(?:(?!<!--).)*?-->".r
+
+  private def put(source: String, changes: Vector[Edit.Change]): String =
+    changes
+      .sortBy(-_.span.start)
+      .foldLeft(source): (text, change) =>
+        text.substring(0, change.span.start) + change.text + text.substring(change.span.end)
 
   private val Named = """\{\{\s*t""".r
   private val Comment = "(?s)<!--.*?-->".r
-  private val Beginning = """(?<!\{)\{\{\s*t\s*(?=\||\}\})""".r
+  private val Beginning = """(?<!\{)\{\{[\s\x00]*t[\s\x00]*(?=\||\}\})""".r
 
   private def swallows(page: Document, changes: Vector[Edit.Change]): Swallows =
     def isGone(span: Span) = changes.exists: change =>

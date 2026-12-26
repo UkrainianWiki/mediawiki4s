@@ -68,6 +68,19 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
     "whose name an opening tag ends after" -> "<ref name=\"x\"\n|b=1}}\n{{Row<!--d-->|a=<ref>s</ref>",
     "whose name such a tag ends after, without wikitext" ->
       "<math id=\"x\"\n|b=1}}\n{{Row<!--d-->|a=<math>s</math>",
+    "whose name is all of it that the value has" -> "<ref name=\"x\"\n}}\n{{Row<!--d-->",
+    "whose name ends a value in the value" -> "{{b|<ref name=\"x\"\n}}\n{{Row<!--d-->\n|b=2}}",
+    "whose name ends a call in the value" -> "{{b|<ref name=\"x\"\n}}\n{{Row<!--d-->}}",
+    "whose name has a comment with a tag after it" ->
+      "<ref name=\"x\"\n}}\n{{Row <!-- <b>2</b> -->",
+    "whose name has such a comment, in a tag with content" ->
+      "<ref name=\"x\"\n|b=1}}\n{{Row <!-- <b>2</b> -->|a=<ref>s</ref>",
+    "whose name has such a comment, in a tag without wikitext" ->
+      "<math id=\"x\"\n|b=1}}\n{{Row <!-- <b>2</b> -->|a=<math>s</math>",
+    "whose name has a comment that closes the tag" ->
+      "<ref name=\"x\"\n}}\n{{Row <!-- 2<br/> -->",
+    "after a mark of a comment in an opening tag" ->
+      "<ref name=\"<!--\">|b=1}}\n{{Row|a=--><ref>s</ref>",
     "that a link which does not end keeps open" -> "<ref>{{Row|a=[[b }}</ref>",
     "with a comment in its name" -> "<nowiki>{{<!--b-->Row<!--c-->\n|a=2}}</nowiki>"
   )
@@ -84,6 +97,8 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
     "such a parameter in other tags" ->
       "<nowiki>{{{Row|x}}} {{{{{Row|x}}}|y}}</nowiki><ref name=\"{{{Row|x}}}\">s</ref>",
     "such a parameter in a tag without an end" -> "s <ref name=\"{{{Row|x}}}\"> t",
+    "a name in a tag without an end" -> "s <ref name={{Row > t",
+    "a name before another part" -> "{{b|<nowiki>{{Row</nowiki>|c}} {{b|<ref>{{Row</ref>}}",
     "a name without an end" -> "<ref>s {{Row</ref><ref>{{Row s</ref>",
     "a beginning in a comment" -> "<ref name=\"x\">1<!--}}\n{{Row|a=-->2</ref>",
     "a beginning in a comment in a tag without an end" -> "s <ref name=x <!--{{Row|a=2}}--> t",
@@ -162,7 +177,18 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
     an[IllegalArgumentException] should be thrownBy cut.remove("a", Swallowed.Drop)
   }
 
+  /** Broken pages in which only the name of the second row is in the value of the first. */
+  private val merging = Vector(
+    "{{Row\n|n=1\n|a=<ref name=\"x\"\n}}\n{{Row <!-- No. 2 -->\n|n=2\n|c=3\n}}\n{{Row\n|n=3\n}}",
+    "{{Row|a={{b|<ref name=\"x\"\n}}\n{{Row<!--d-->\n|b=2}}|c=3}}",
+    "{{Row|a=<ref name=\"x\"\n}}\n{{Row<!--d-->}}"
+  )
+
+  it should "not merge a row with the next one" in merging.foreach(refused(_, _.set("a", "9")))
+
   behavior of "TemplateCall.remove"
+
+  it should "not merge a row with the next one" in merging.foreach(refused(_, _.remove("a")))
 
   swallowing.foreach: (where, value) =>
     it should s"take away a row $where only when asked to" in {
