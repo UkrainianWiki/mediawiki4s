@@ -70,7 +70,7 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
     for
       link <- links
       if TemplateNames.isText(link.target)
-      name <- LinkTarget.category(kept(link.target), syntax.titles)
+      name <- LinkTarget.category(Siblings.readFrom(kept(link.target)), syntax.titles)
     yield CategoryLink(name, link.parts.headOption.map(kept), link)
 
   /** The source that `span` covers. */

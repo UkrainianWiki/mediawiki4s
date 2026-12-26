@@ -63,7 +63,9 @@ object CompareLinks:
 
   private def linked(text: String, syntax: WikiSyntax): Set[Linked] =
     val page = Wikitext.parse(text, syntax)
-    page.links.flatMap(link => named(page.kept(link.target), syntax.titles)).toSet
+    page.links
+      .flatMap(link => named(Siblings.readFrom(page.kept(link.target)), syntax.titles))
+      .toSet
 
   /** The page that `target` names, as MediaWiki records it; none for a place in the page itself. */
   private def named(target: String, titles: TitleCodec): Option[Linked] =

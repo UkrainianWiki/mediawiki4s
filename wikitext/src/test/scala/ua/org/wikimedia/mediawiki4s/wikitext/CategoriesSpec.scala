@@ -70,6 +70,8 @@ class CategoriesSpec extends AnyFlatSpec with Matchers:
     "[[Category:%41b]][[Category:&#65;c]]" -> Vector("Ab" -> None, "Ac" -> None)
   )
 
+  it should "read U+007F in a name as ?" in check("[[Category:A\u007fb]]" -> Vector("A?b" -> None))
+
   it should "give the sort key as it is written, without comments" in check(
     "[[Category:A|b|c]]" -> Vector("A" -> Some("b|c")),
     "[[Category:A| ]]" -> Vector("A" -> Some(" ")),

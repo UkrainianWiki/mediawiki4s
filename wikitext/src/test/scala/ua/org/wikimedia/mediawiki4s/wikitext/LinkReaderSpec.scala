@@ -175,6 +175,14 @@ class LinkReaderSpec extends AnyFlatSpec with Matchers:
       "[[File&#58;a.jpg|b|c]]" -> Vector(link("File&#58;a.jpg", "b", "c")),
       "[[\u200eFile:a.jpg|b|c]]" -> Vector(link("\u200eFile:a.jpg", "b", "c"))
     ),
+    // MediaWiki begins its own marks with U+007F, so it reads one of the page as a `?`.
+    "a link with U+007F, but for one written as a code" -> Vector(
+      "[[a\u007f|b]]" -> Vector(link("a\u007f", "b")),
+      "[[File:a\u007f.jpg|b [[c]]]]" ->
+        Vector(link("File:a\u007f.jpg", "b [[c]]"), link("c")),
+      "[[a%7Fb]]" -> Vector.empty,
+      "[[a&#127;b]]" -> Vector.empty
+    ),
     "a link around other nodes" -> Vector(
       "[[a|{{b}}]]" -> Vector(link("a", "{{b}}")),
       "[[a|{{b|c}}|{{{d|e}}}]]" -> Vector(link("a", "{{b|c}}|{{{d|e}}}")),

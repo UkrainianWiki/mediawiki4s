@@ -50,12 +50,17 @@ private[wikitext] object Siblings:
   /** Stands for what no page's name can hold. MediaWiki's own marks begin with this character. */
   private val Marker = '\u007f'
 
+  /** `written`, a text of the source, as MediaWiki reads it: it takes a [[Marker]] of the page for
+    * a `?`.
+    */
+  def readFrom(written: String): String = written.replace(Marker, '?')
+
   private def isGone(node: Node): Boolean = node match
     case _: (Node.Comment | Node.Ignored) => true
     case _                                => false
 
   private def textOf(source: String, node: Node): String = node match
-    case Node.Text(span)                     => span.in(source)
+    case Node.Text(span)                     => readFrom(span.in(source))
     case _: (Node.Template | Node.Parameter) => Unknown.toString
     case _                                   => Marker.toString
 

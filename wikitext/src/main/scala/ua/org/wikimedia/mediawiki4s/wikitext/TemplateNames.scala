@@ -61,7 +61,7 @@ private[wikitext] object TemplateNames:
   /** The text before the first node that is not text: the whole name, when there is none. */
   private def startOf(source: String, name: Part): String =
     val texts = name.nodes.takeWhile(isPlain).collect { case Node.Text(span) => span.in(source) }
-    withoutSubst(trimmed(texts.mkString))
+    withoutSubst(trimmed(Siblings.readFrom(texts.mkString)))
 
   private def isPlain(node: Node): Boolean = node match
     case _: (Node.Text | Node.Comment | Node.Ignored) => true
@@ -87,7 +87,7 @@ private[wikitext] object TemplateNames:
     * missed: MediaWiki refuses a name that has one anywhere.
     */
   private def textInLine(source: String, node: Node): String = node match
-    case Node.Text(span)                  => span.in(source)
+    case Node.Text(span)                  => Siblings.readFrom(span.in(source))
     case _: (Node.Comment | Node.Ignored) => ""
     case _                                => "["
 

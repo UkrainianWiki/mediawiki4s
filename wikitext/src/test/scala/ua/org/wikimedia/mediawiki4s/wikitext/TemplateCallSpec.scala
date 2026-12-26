@@ -154,6 +154,10 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
     call("{{a&amp;b}}").title shouldBe Some(PageTitle("Шаблон:A&b"))
   }
 
+  it should "have a ? for U+007F" in {
+    call("{{a\u007f}}").title shouldBe Some(PageTitle("Шаблон:A?"))
+  }
+
   it should "be the page before a #, whatever follows it" in
     Vector(
       "{{a#[b}}",
