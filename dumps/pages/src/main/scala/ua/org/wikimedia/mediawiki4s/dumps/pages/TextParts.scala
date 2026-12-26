@@ -113,7 +113,9 @@ private[pages] object TextParts:
         cutter = after
         ready ++= blocks
 
-  /** Far more than a packed block can have, which holds at most 900 kB of text. */
+  /** Far more than a packed block can have, which holds about 900 kB of text, more when it repeats
+    * itself.
+    */
   private val LongestBlock = 1 << 23
 
 /** The text of `blocks`, unpacked by `unpack` on `threads`, which are closed with it, and given in

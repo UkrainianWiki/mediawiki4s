@@ -44,7 +44,8 @@ final case class PageHead(
   *   of `text` in UTF-8, but not for all: Wikisource's `proofread-page` is one that differs
   * @param sha1
   *   that of `text`, as the file gives it, not checked against the text; `None` for an empty page
-  *   and in the older files without it
+  *   and in files that do not give it on the text itself: the revision's own `<sha1>` element is
+  *   passed over
   * @param slots
   *   the other texts of the revision, such as the structured data of a file of Commons
   * @param visibility
@@ -72,7 +73,8 @@ final case class PageText(
   /** Whether the wiki has a text here that it could not give when the file was written: the file
     * has its size, mostly its SHA-1 too, but `text` is `""`, though the page is not empty.
     * MediaWiki's `XmlDumpWriter::writeSlot` writes so when it cannot load a text. A hidden text is
-    * not missing.
+    * not missing. A text of which the file has a SHA-1 but neither its size nor the text itself
+    * reads as empty.
     *
     * That `bytes` is another number than the length of `text` does not mean this: some content
     * models count otherwise.

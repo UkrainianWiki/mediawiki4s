@@ -449,7 +449,8 @@ class PageXmlSpec extends AnyFlatSpec with Matchers:
     val piece = bytesOf(MadeExport.page(1, "Example", text))
     PageXml.pages(piece, Name, _ => true).next().text == text shouldBe true
 
-    // A factory reads the limits when it is made, so the properties are set for that moment only.
+    // A factory reads the limits when it is made, so the properties are set for that moment only:
+    // they are the whole JVM's, and a factory made elsewhere just then would have them too.
     def limited(make: () => XMLInputFactory): XMLInputFactory =
       val limits = Vector(
         "jdk.xml.totalEntitySizeLimit",

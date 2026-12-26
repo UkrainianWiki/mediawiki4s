@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.pages
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
-import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, TimeUnit}
+import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, Semaphore, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Random
@@ -63,6 +63,12 @@ class PageFileSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     if !latch.await(TimeoutSeconds, TimeUnit.SECONDS) then
       throw IllegalStateException("the test waited too long")
 
+  /** The living threads in the group of the one that asks, but that one. */
+  private def othersInGroup(): Vector[Thread] =
+    val threads = new Array[Thread](1000)
+    val count = Thread.currentThread.getThreadGroup.enumerate(threads)
+    threads.take(count).toVector.filter(_ ne Thread.currentThread)
+
   /** What `read` ended with when it ran on a thread of its own, in whose group every thread that it
     * starts is, and `meanwhile` with that thread. All the others must be the module's and end.
     */
@@ -74,8 +80,7 @@ class PageFileSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       val outcome =
         try Right(read)
         catch case e: Throwable => Left(e)
-      val threads = new Array[Thread](1000)
-      left.set(threads.take(group.enumerate(threads)).toVector.filter(_ ne Thread.currentThread))
+      left.set(othersInGroup())
       result.set(Some(outcome))
     val caller = Thread(group, body, "page-file-spec-caller")
     caller.setDaemon(true)
@@ -151,6 +156,37 @@ class PageFileSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       ,
       _ + _
     ) shouldBe 60
+  }
+
+  it should "read on while a join is slow, holding at most two parts a thread" in {
+    val threads = 2
+    // Each part begins with a `zero`.
+    val parts = AtomicInteger()
+    whole.fold(threads) {
+      parts.incrementAndGet(): Unit
+      0
+    }((_, _) => 0, _ + _): Unit
+    parts.get should be > 2 * threads + 3
+
+    val begun = Semaphore(0)
+    val joins = AtomicInteger()
+    val seen = AtomicInteger()
+    whole.fold(threads) {
+      begun.release()
+      0
+    }(
+      (_, _) => 0,
+      (_, _) =>
+        // Those joined before, and the most that may be held, the one now joined among them.
+        val expected = math.min(joins.incrementAndGet() + 2 * threads, parts.get)
+        val more = expected - seen.getAndSet(expected)
+        if !begun.tryAcquire(more, TimeoutSeconds, TimeUnit.SECONDS) then
+          fail(s"not $expected parts were begun by the join ${joins.get}")
+        // The caller is here, so no other can be begun now.
+        begun.availablePermits shouldBe 0
+        0
+    ) shouldBe 0
+    joins.get shouldBe parts.get - 1
   }
 
   it should "refuse fewer threads than one" in {
@@ -368,4 +404,12 @@ class PageFileSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ended(foreachIds(whole))(_ => ()) shouldBe Right((60L, ids))
     ended(foldedIds(whole, 8))(_ => ()) shouldBe Right(ids)
     ended(whole.head.siteName)(_ => ()) shouldBe Right("Приклад")
+  }
+
+  it should "be in the group in which the ones left are looked for" in {
+    val during = AtomicReference(Vector.empty[String])
+    ended(whole.foreach(_ => during.set(othersInGroup().map(_.getName))))(_ => ()) shouldBe
+      Right(60L)
+    during.get should not be empty
+    during.get.foreach(_ should startWith("dump-pages-"))
   }

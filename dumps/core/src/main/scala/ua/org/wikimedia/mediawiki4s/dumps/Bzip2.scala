@@ -20,6 +20,10 @@ private[mediawiki4s] object Bzip2:
   private val ByteBits = 8
   private val ByteMask = 0xff
   private val MarkBits = 48
+
+  /** The whole bytes of a mark; one that starts inside a byte spans one more. */
+  private val MarkBytes = MarkBits / ByteBits
+
   private val ChecksumBits = 32
   private val MarkMask = 0xffffffffffffL
   private val BlockMark = 0x314159265359L
@@ -38,16 +42,13 @@ private[mediawiki4s] object Bzip2:
     for
       size <- Vector.range(1, LargestBlocks + 1)
       mark <- Vector(BlockMark, EndMark)
-    yield header(size) ++ Array.tabulate(MarkBits / ByteBits) { i =>
+    yield header(size) ++ Array.tabulate(MarkBytes) { i =>
       (mark >>> (MarkBits - ByteBits * (i + 1))).toByte
     }
 
-  private val StreamStartBytes = Header.length + MarkBits / ByteBits
+  private val StreamStartBytes = Header.length + MarkBytes
 
   private def header(size: Int): Array[Byte] = s"BZh$size".getBytes("US-ASCII")
-
-  /** The whole bytes of a mark; one that starts inside a byte spans one more. */
-  private val MarkBytes = MarkBits / ByteBits
 
   /** A mark at the bit `at`: the start of a block, or of a stream's trailer. */
   final case class Mark(at: Long, isBlock: Boolean)
@@ -90,10 +91,10 @@ private[mediawiki4s] object Bzip2:
             found += Mark(at, value == BlockMark)
           place(s - 1)
       place(ByteBits)
-    // The bytes from `i` to `last` after `bits`, in loops that box no number: this is the hot path.
+    // The bytes from `i` to `to` after `bits`, in loops that box no number: this is the hot path.
     @tailrec
-    def read(i: Int, last: Int, bits: Long): Long =
-      if i > last then bits else read(i + 1, last, (bits << ByteBits) | byteAt(bytes, i))
+    def read(i: Int, to: Int, bits: Long): Long =
+      if i > to then bits else read(i + 1, to, (bits << ByteBits) | byteAt(bytes, i))
     go(1)
     found.result()
 
@@ -196,7 +197,8 @@ private[mediawiki4s] object Bzip2:
     * accident, as it may a block's, and no checksum would repair a cut made there, so it is taken
     * for an end only when a stream's trailer can stand there: zero bits up to a whole byte, and
     * then the end of the file or another stream. The end of the file is not known here: a mark with
-    * too little after it is `NotYetKnown`.
+    * too little after it is `NotYetKnown`. So anything after the last trailer that is no new stream
+    * is damage: the file then does not end with a trailer.
     */
   private def trailer(bytes: Array[Byte], at: Long): Trailer =
     val next = byteAfterTrailer(at)

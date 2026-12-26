@@ -59,4 +59,5 @@ So twice within the goal, and 6 s over it at the highest load. Where the CPU tim
 ## Memory
 
 The whole Ukrainian Wikisource was read on 8 threads with `-Xmx128m` as fast as with `-Xmx256m` (17 s at a load of 13), and on one thread with
-`-Xmx64m`. With `-Xmx2g` the parts of the heap grew to at most 1.3 GB together, nearly all of it garbage not collected yet.
+`-Xmx64m` (77 s at a load of 14). With `-Xmx2g` the parts of the heap grew to at most 1.3 GB together, nearly all of it garbage not collected
+yet; that was the first file of the Ukrainian Wikipedia, in the second of its three runs.

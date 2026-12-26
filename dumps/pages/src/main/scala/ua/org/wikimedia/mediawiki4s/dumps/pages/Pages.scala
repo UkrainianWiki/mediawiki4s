@@ -6,8 +6,9 @@ package ua.org.wikimedia.mediawiki4s.dumps.pages
   *
   * What does not read is `DumpError.Damaged`, with the file's name and the id of the last whole
   * page before the damage. A packed file that is cut short also loses the pages that end in its
-  * last block of up to 900 kB. What a caller's own function throws reaches the caller as it is.
-  * When the caller's thread is interrupted the read ends with an `InterruptedException`, and the
+  * last block: about 900 kB of text, more when it repeats itself. A failure to read a file stays
+  * the `IOException` it is. What a caller's own function throws reaches the caller as it is. When
+  * the caller's thread is interrupted the read ends with an `InterruptedException`, and the
   * thread's interrupt is then cleared. However a read ends, its threads, named `dump-pages-` and a
   * number, have ended before it does.
   */
@@ -29,8 +30,9 @@ trait Pages:
     * share; what `zero` makes is one part's alone and may be changed by `add`. `join` runs on the
     * caller's thread, and may change and give back its first argument.
     *
-    * The first failure in the file's order is the one thrown. However it ends, `add` is first
-    * interrupted and waited for. Fewer threads than one are an `IllegalArgumentException`.
+    * The first failure in the file's order is the one thrown. When it fails or is interrupted,
+    * `add` is first interrupted and waited for. Fewer threads than one are an
+    * `IllegalArgumentException`.
     */
   def fold[A](threads: Int)(zero: => A)(add: (A, PageText) => A, join: (A, A) => A): A
 

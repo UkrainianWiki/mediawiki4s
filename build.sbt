@@ -579,7 +579,8 @@ lazy val pageviews = project
     description := "Page views of Wikimedia wikis for mediawiki4s: the analytics API and one wiki's part of the pageview dumps",
     libraryDependencies ++= Seq(
       "com.softwaremill.ox" %% "core" % OxVersion,
-      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      // The tests pack files with it; what unpacks them is dumpsCore's.
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion % Test,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )

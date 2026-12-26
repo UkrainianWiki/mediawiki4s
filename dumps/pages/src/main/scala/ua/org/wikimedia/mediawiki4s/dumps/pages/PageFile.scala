@@ -147,7 +147,7 @@ private object FilePages:
     }
 
   /** What comes of each piece with pages, in their order, `read` on the threads as soon as fewer
-    * than [[HeldPerThread]] for each of them are held.
+    * than [[HeldPerThread]] for each of them are held, also while results wait to be joined.
     */
   private final class Parts[A](
       pieces: PagePieces,
@@ -170,10 +170,10 @@ private object FilePages:
         catch case e: ExecutionException => throw e.getCause
       }
 
-    /** Takes pieces until enough are held, or the next result is there to be joined. */
+    /** Takes pieces until enough are held. */
     @tailrec
     private def readAhead(): Unit =
-      if !allBegun && held.size < most && !held.headOption.exists(_.isDone) then
+      if !allBegun && held.size < most then
         begin()
         readAhead()
 

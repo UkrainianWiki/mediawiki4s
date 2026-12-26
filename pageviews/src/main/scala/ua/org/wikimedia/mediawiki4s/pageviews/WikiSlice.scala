@@ -53,7 +53,7 @@ private[pageviews] final class WikiSlice(source: RangeSource, wiki: String, read
       }
 
   private def unpacked(block: Bzip2.Block): Array[Byte] =
-    block.data.getOrElse(throw PageviewsError.Damaged("a block does not decode"))
+    block.data.getOrElse(throw PageviewsError.Damaged(s"a block of ${source.path} does not decode"))
 
   /** A decoded block cut at its first and last line breaks; the lines between are its own. */
   private def piece[A](data: Array[Byte], work: Vector[String] => A): Piece[A] =
