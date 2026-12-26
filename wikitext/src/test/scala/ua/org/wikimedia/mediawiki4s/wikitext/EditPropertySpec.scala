@@ -271,7 +271,7 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
   /** Checks that a change that may take no other call away is the same as one that may, or is
     * refused, and that it is refused only where the text of such a call goes.
     */
-  private def checkSwallowed(page: Document, call: TemplateCall, setting: Setting): Unit =
+  private def checkSwallowed(page: Document, call: TemplateCall, setting: Setting): Swallows =
     def changes(swallowed: Swallowed) = Try:
       setting.value
         .fold(call.remove(setting.name, swallowed))(call.set(setting.name, _, swallowed))
@@ -287,7 +287,54 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
             other.plain.span.start < change.span.end && !change.text.contains(source)
       if lost then careful.isFailure shouldBe true
       if careful.isFailure then
-        gone.exists(change => page.text(change.span).contains("{{t")) shouldBe true
+        gone.exists(change => Named.findFirstIn(page.text(change.span)).isDefined) shouldBe true
+    // A call without a title, as with a call in its name, is compared with none.
+    careful.toOption
+      .filter(_ => call.name == "t")
+      .foreach: changes =>
+        changes.map(change => beginnings(change.text)).sum should be >=
+          changes.map(change => beginnings(page.text(change.span))).sum
+    all.fold(
+      _ => Swallows.None,
+      swallows(page, _)
+    )
+
+  /** What a change would take away of other calls. */
+  private enum Swallows:
+    /** None, or a whole one, or one in a tag without wikitext. */
+    case None
+
+    /** No whole call, but the beginning of one in the content of a tag that holds wikitext. */
+    case Beginning
+
+    /** Neither, but a beginning that is in no tag: in one without an end, which is text. */
+    case BeginningInText
+
+  /** How many calls of `t` begin in `source`, by their characters alone. Comments are left out; a
+    * brace before the two may make a parameter of it.
+    */
+  private def beginnings(source: String): Int =
+    Beginning.findAllMatchIn(Comment.replaceAllIn(source, "")).size
+
+  private val Named = """\{\{\s*t""".r
+  private val Comment = "(?s)<!--.*?-->".r
+  private val Beginning = """(?<!\{)\{\{\s*t\s*(?=\||\}\})""".r
+
+  private def swallows(page: Document, changes: Vector[Edit.Change]): Swallows =
+    def isGone(span: Span) = changes.exists: change =>
+      change.span.start <= span.start && span.end <= change.span.end &&
+        !change.text.contains(page.text(span))
+    val tags = page.allWithoutLinks
+      .collect { case tag: Node.Extension => tag }
+      .filter(tag => isGone(tag.span) && beginnings(page.text(tag.span)) > 0)
+      .toVector
+    val inWikitext = tags.exists: tag =>
+      tag.children.nonEmpty && tag.content.exists(span => beginnings(page.text(span)) > 0)
+    val gone = changes.map(change => beginnings(page.text(change.span)) - beginnings(change.text))
+    if page.templates.exists(call => call.name == "t" && isGone(call.plain.span)) then Swallows.None
+    else if inWikitext then Swallows.Beginning
+    else if tags.isEmpty && gone.sum > 0 then Swallows.BeginningInText
+    else Swallows.None
 
   /** Makes the settings in one go and checks the page, or tells that they were refused. */
   private def check(source: String, settings: Vector[Setting]): Boolean =
@@ -297,7 +344,7 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
       val call = calls(setting.n)
       setting.value.fold(call.remove(setting.name, Swallowed.Drop)):
         call.set(setting.name, _, Swallowed.Drop)
-    settings.foreach(setting => checkSwallowed(page, calls(setting.n), setting))
+    settings.foreach(setting => checkSwallowed(page, calls(setting.n), setting): Unit)
     val done = Try(edits).flatMap(edits => Try((edits, page.edited(edits))))
     done.failed.foreach(_ shouldBe an[IllegalArgumentException])
     done.foreach: (edits, changed) =>
@@ -342,6 +389,47 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
               Setting(random.nextInt(calls), maker.name, value)
             .distinctBy(setting => (setting.n, setting.name))
           withClue(s"$source\n$settings\n")(counts.add(check(source, settings)))
+
+  /** A list whose rows have tags that do not end where they should. */
+  private def rows(random: Random): String =
+    val maker = Maker(random)
+    val values = Vector(
+      "1",
+      "<ref>s</ref>",
+      "<ref name=x>",
+      "<ref name=x />",
+      "<ref name=x",
+      "<poem>",
+      "s</poem>",
+      "<nowiki>",
+      "</nowiki>",
+      "<!--c-->",
+      "{{b|1}}"
+    )
+    def argument = s"|${maker.name}=${maker.oneOf(values)}${maker.oneOf(Vector("", "\n"))}"
+    def name = maker.oneOf(Vector("t", "t", "t\n", "t<!--c-->", " t "))
+    Vector.fill(2 + random.nextInt(3))(s"{{$name$argument$argument}}").mkString("\n")
+
+  behavior of "TemplateCall.set and remove"
+
+  it should "take no other row of a broken list away unless asked to" in {
+    val random = Random(Seed)
+    val swallows =
+      for
+        source <- Vector.fill(Pages)(rows(random))
+        page = parse(source)
+        call <- page.templates.filter(_.name == "t")
+        name <- call.values.keys
+        value <- Vector(Some("9"), None)
+      yield withClue(s"$source\n$name $value\n"):
+        checkSwallowed(page, call, Setting(0, name, value))
+    val inTags = swallows.count(_ == Swallows.Beginning)
+    val inText = swallows.count(_ == Swallows.BeginningInText)
+    info(s"of ${swallows.size} changes $inTags would take away a row that only begins in a tag")
+    info(s"and $inText one that only begins in a tag without an end")
+    inTags should be > Pages / 10
+    inText should be > 0
+  }
 
   behavior of "TemplateCall.set"
 

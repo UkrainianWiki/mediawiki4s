@@ -4,44 +4,74 @@ import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
-/** The calls that a page hides in its tags, where the parser reads none: among the attributes of an
-  * opening tag, which goes on to the next `>` when it lacks its own, and in the content of a tag
-  * that holds no wikitext. A call may begin in a tag and end after it, so only its beginning is
-  * looked for: `{{` and a name with a `|` or a `}}` after it.
+/** The calls that stand in a page where the parser reads none:
+  *   - among the attributes of an opening tag, which goes on to the next `>` when it lacks its own;
+  *   - in the content of a tag that holds no wikitext;
+  *   - in what is text, a call that begins there and does not end there: in the content of a tag
+  *     that holds wikitext, or in an opening tag whose closing one is missing.
   *
   * No two of the texts that are looked at overlap: a tag in the content of another is a node of its
-  * own, and only its own opening tag is looked at for it.
+  * own, and only what is its own is looked at for it.
   */
 private[wikitext] object HiddenCalls:
 
-  /** `title` is what is called, and `tag` where the opening tag or the content begins. */
-  final case class Hidden(title: PageTitle, tag: Int)
+  /** `title` is what is called, and `at` where its braces begin. */
+  final case class Hidden(title: PageTitle, at: Int)
 
-  /** Those of `page` in the order of the text, each template once for a tag. */
+  /** Those of `page`, in no order. */
   def in(page: Document): Iterator[Hidden] =
     for
-      tag <- page.allWithoutLinks.collect { case tag: Node.Extension => tag }
-      span <- unread(tag)
-      title <- called(withoutComments(page.text(span)), page.syntax)
-    yield Hidden(title, span.start)
+      text <- unread(page)
+      (name, calls) <- CallNames.in(text.text).groupBy(_.name)
+      title <- TemplateNames.title(Siblings.readFrom(name), page.syntax).iterator
+      call <- calls
+    yield Hidden(title, text.start + call.start)
 
-  private def unread(tag: Node.Extension): Vector[Span] =
-    val opening = Span(tag.span.start, tag.content.fold(tag.span.end)(_.start))
-    opening +: tag.content.filter(_ => tag.children.isEmpty).toVector
+  /** A text of the page that begins at `start`, with [[CallNames.Gone]] for what is none in it. */
+  private final case class Unread(start: Int, text: String)
 
-  private def called(text: String, syntax: WikiSyntax): Vector[PageTitle] =
-    Called
-      .findAllMatchIn(text)
-      .map(_.group(1))
-      .distinct
-      .flatMap(name => TemplateNames.title(Siblings.readFrom(name), syntax))
-      .toVector
-      .distinct
+  private def unread(page: Document): Iterator[Unread] =
+    textsAmong(page, page.nodesWithoutLinks).iterator ++
+      page.allWithoutLinks.flatMap(unreadIn(page, _))
 
-  /** A name with a call or a parameter in it is left out, as only the wiki can tell it. */
-  private val Called = """\{\{([^{}|]++)(?=\||\}\})""".r
+  private def unreadIn(page: Document, node: Node): Vector[Unread] = node match
+    case Node.Template(_, name, arguments)          => textsOfCall(page, name, arguments)
+    case Node.Parameter(_, name, defaults)          => textsOfCall(page, name, defaults)
+    case Node.Heading(_, _, children)               => textsAmong(page, children)
+    case Node.Extension(span, _, content, children) =>
+      // The `>` that ends an opening tag may be that of a comment after a call's name, whose `|` is
+      // in the content then. So both are one text.
+      val opening = Span(span.start, content.fold(span.end)(_.start))
+      val inside = if children.isEmpty then content.map(Node.Text(_)).toVector else children
+      textsAmong(page, Node.Text(opening) +: inside)
+    case _ => Vector.empty
 
-  /** `text` without the comments that end in it. */
+  private def textsOfCall(
+      page: Document,
+      name: Part,
+      arguments: Vector[Argument]
+  ): Vector[Unread] =
+    (name +: arguments.flatMap(argument => argument.name.toVector :+ argument.value))
+      .flatMap(part => textsAmong(page, part.nodes))
+
+  /** What stands as text between the calls, tags and headings among `nodes`. */
+  private def textsAmong(page: Document, nodes: Vector[Node]): Vector[Unread] =
+    val (done, last) = nodes.foldLeft((Vector.empty[Unread], Vector.empty[Node])):
+      case ((done, last), node: (Node.Text | Node.Comment | Node.Ignored)) => (done, last :+ node)
+      case ((done, last), _) => (done ++ joined(page, last), Vector.empty)
+    done ++ joined(page, last)
+
+  private def joined(page: Document, nodes: Vector[Node]): Option[Unread] =
+    nodes.headOption.map: first =>
+      val text = StringBuilder()
+      nodes.foreach:
+        case Node.Text(span) => text ++= page.text(span)
+        case node            => text ++= gone(node.span.end - node.span.start)
+      Unread(first.span.start, withoutComments(text.result()))
+
+  private def gone(length: Int): String = CallNames.Gone.toString * length
+
+  /** `text` with [[CallNames.Gone]] for each character of the comments that end in it. */
   private def withoutComments(text: String): String =
     val kept = StringBuilder()
     @tailrec
@@ -50,8 +80,10 @@ private[wikitext] object HiddenCalls:
       val end = if start < 0 then -1 else text.indexOf(CommentEnd, start + CommentStart.length)
       if end < 0 then kept ++= text.substring(from): Unit
       else
+        val next = end + CommentEnd.length
         kept ++= text.substring(from, start)
-        keep(end + CommentEnd.length)
+        kept ++= gone(next - start)
+        keep(next)
     keep(0)
     kept.result()
 

@@ -98,8 +98,9 @@ final class TemplateCall private[wikitext] (
     * the parameter, for MediaWiki as well, and a new value takes the rows away. So
     * [[Swallowed.Refuse]], which the form without it means, refuses that. A call counts at any
     * depth of the value and in any tag in it, `<nowiki>` and the attributes of an opening tag
-    * included, but not one in a comment. Names are compared as [[Document.templates]] does, so a
-    * call without a [[title]] is never refused for this.
+    * included, also when it only begins in the tag or when the tag never ends, but not one in a
+    * comment. Names are compared as [[Document.templates]] does, so a call without a [[title]] is
+    * never refused for this.
     *
     * [[Swallowed.Drop]] takes the calls away with the value; a template that rightly stands in a
     * value of itself needs it. All else that is refused is refused then too.

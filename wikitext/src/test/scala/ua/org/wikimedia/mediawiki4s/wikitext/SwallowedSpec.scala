@@ -51,6 +51,24 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
       "<ref name=\"x\"\n|b=1}}\n{{Row|a=<ref name=\"y\">s</ref>",
     "in an opening tag in a tag" -> "<ref>s <ref name=\"x\" {{Row|a=2}} /></ref>",
     "after a comment that does not end" -> "<nowiki><!-- {{Row|a=2}}</nowiki>",
+    "that begins in <ref> and ends after it" -> "<ref name=\"x\">|b=1}}\n{{Row|a=<ref>s</ref>",
+    "that begins in <poem> and ends after it" -> "<poem>|b=1}}\n{{Row|a=<poem>s</poem>",
+    "that begins in a tag in a tag" ->
+      "<poem><ref name=\"x\">|b=1}}\n{{Row|a=<ref>s</ref></poem>",
+    "that begins there, with a comment after its name" ->
+      "<ref name=\"x\">|b=1}}\n{{Row<!--d-->\n|a=<ref>s</ref>",
+    "that begins there, with a comment in its name" ->
+      "<ref name=\"x\">|b=1}}\n{{ R<!--d-->ow\n|a=<ref>s</ref>",
+    "that begins there after another template" ->
+      "<ref name=\"x\">|b=1}}\n{{b|d}}{{Row|a=<ref>s</ref>",
+    "that begins there with a brace too many" -> "<ref name=\"x\">|b=1}}\n{{{Row|a=<ref>s</ref>",
+    "that begins in a tag without an end, which is text" ->
+      "<ref name=\"x\"\n|b=1}}\n{{Row|a=<!--d-->",
+    "that begins in such a tag in a call" -> "{{b|<ref name=\"x\"\n|b=1}}\n{{Row|a=<!--d-->}}",
+    "whose name an opening tag ends after" -> "<ref name=\"x\"\n|b=1}}\n{{Row<!--d-->|a=<ref>s</ref>",
+    "whose name such a tag ends after, without wikitext" ->
+      "<math id=\"x\"\n|b=1}}\n{{Row<!--d-->|a=<math>s</math>",
+    "that a link which does not end keeps open" -> "<ref>{{Row|a=[[b }}</ref>",
     "with a comment in its name" -> "<nowiki>{{<!--b-->Row<!--c-->\n|a=2}}</nowiki>"
   )
 
@@ -62,6 +80,18 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
     "a row in a comment in a tag" -> "<ref>1<!--{{Row|a=2}}--></ref>",
     "a row in a comment in a tag without wikitext" -> "<gallery><!--{{Row|a=2}}--></gallery>",
     "a row in a comment in an opening tag" -> "<ref name=\"<!--{{Row|a=2}}-->s</ref>",
+    "a parameter of its name" -> "{{{Row|x}}}<ref>{{{Row|x}}}</ref>",
+    "such a parameter in other tags" ->
+      "<nowiki>{{{Row|x}}} {{{{{Row|x}}}|y}}</nowiki><ref name=\"{{{Row|x}}}\">s</ref>",
+    "such a parameter in a tag without an end" -> "s <ref name=\"{{{Row|x}}}\"> t",
+    "a name without an end" -> "<ref>s {{Row</ref><ref>{{Row s</ref>",
+    "a beginning in a comment" -> "<ref name=\"x\">1<!--}}\n{{Row|a=-->2</ref>",
+    "a beginning in a comment in a tag without an end" -> "s <ref name=x <!--{{Row|a=2}}--> t",
+    "braces that a comment parts" ->
+      "<ref>{<!--b-->{Row|a</ref><nowiki>{<!--b-->{Row|a}}</nowiki>",
+    "its name in links, headings and arguments" ->
+      "<ref>[[Row|{{b|Row}}]]\n== {{b|Row|c}} ==\n{{b|Row=1|{{b|Row}}=2}}</ref>",
+    "its name after a call in another name" -> "<nowiki>{{b{{c}}|Row|d}} {{c {{b}}Row|d}}</nowiki>",
     "the word" -> "Row <nowiki>{{Row</nowiki> [[Row]]"
   )
 
@@ -119,6 +149,7 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
     after("{{Row|a={{Row|b}}|a=1}}", _.set("a", "9")) shouldBe "{{Row|a={{Row|b}}|a=9}}"
     after("{{Row|{{Row|b}}=1}}", _.set("{{Row|b}}", "9")) shouldBe "{{Row|{{Row|b}}=9}}"
     after("{{Row|a=1<!--{{Row|b}}-->}}", _.set("a", "9")) shouldBe "{{Row|a=9<!--{{Row|b}}-->}}"
+    refused("{{Row|a= \n<ref name=x\n}}\n{{Row|c=<!--d-->\n}}", _.set("a", "9"))
     after("{{Row|x|y {{Row|b}}|a=1}}", _.set("a", "9")) shouldBe "{{Row|x|y {{Row|b}}|a=9}}"
   }
 

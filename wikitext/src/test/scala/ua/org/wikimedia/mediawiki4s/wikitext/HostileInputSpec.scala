@@ -219,6 +219,12 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
   private val hiding = Vector(
     "tags in tags" -> (times("<ref>{{b}}<poem {{c}}>") + times("</poem></ref>")),
     "tags with a call in the opening tag" -> times("<ref {{b}}>c</ref>"),
+    "calls that begin in a tag" -> s"<ref>${times("{{b|")}</ref>",
+    "calls that begin in a tag without an end" -> s"<ref ${times("{{b|")}<!--c-->",
+    "names that begin in a tag" -> s"<ref>${times("{{b<!--c-->")}</ref>",
+    "calls that begin beside tags" -> s"<ref>${times("{{b|<nowiki/>")}</ref>",
+    "calls that stand in one another in a tag" ->
+      s"<nowiki>${times("{{b|")}${times("}}")}${times("}}}")}</nowiki>",
     "one long opening tag" -> s"<ref ${times("<ref {{b|")}>c</ref>",
     "many names in one tag" -> s"<ref ${(1 to Times).map(n => s"{{b$n|").mkString} />",
     "braces in a tag" -> s"<nowiki>${times("{{{{{")}</nowiki>",

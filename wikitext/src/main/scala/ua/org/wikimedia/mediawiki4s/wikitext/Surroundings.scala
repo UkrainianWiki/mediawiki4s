@@ -49,12 +49,12 @@ private[wikitext] final class Surroundings(page: Document):
   private lazy val doubleBraces: Places =
     Places("\\{\\{".r.findAllMatchIn(page.source).map(spanOf).toVector)
 
-  /** Where calls begin, by the template: those of the page, and the tags that hide some. */
+  /** Where calls begin, by the template: those of the page, and those that a tag hides. */
   private lazy val calls: Map[PageTitle, Places] =
     placesByTitle(page.templates.flatMap(call => call.title.map(_ -> call.plain.span.start)))
 
   private lazy val hiddenCalls: Map[PageTitle, Places] =
-    placesByTitle(HiddenCalls.in(page).map(hidden => hidden.title -> hidden.tag).toVector)
+    placesByTitle(HiddenCalls.in(page).map(hidden => hidden.title -> hidden.at).toVector)
 
   private lazy val lessThanSigns: Places =
     Places("<".r.findAllMatchIn(page.source).map(spanOf).toVector)
@@ -97,9 +97,7 @@ private[wikitext] final class Surroundings(page: Document):
       Some("the old value has a part of a tag, which may count where the page is transcluded")
     else None
 
-  /** Whether a call of `template` begins in `span`, one that a tag hides too. A tag is whole in
-    * `span` or not in it at all.
-    */
+  /** Whether a call of `template` begins in `span`, one that a tag hides too. */
   def holdsCallOf(template: PageTitle, span: Span): Boolean =
     doubleBraces.isIn(span) &&
       Vector(calls, hiddenCalls).exists(_.get(template).exists(_.isIn(span)))
@@ -199,9 +197,9 @@ private[wikitext] object Surroundings:
 
   private def placesByTitle(starts: Vector[(PageTitle, Int)]): Map[PageTitle, Places] =
     starts
-      .groupMap((title, _) => title)((_, start) => Span(start, start))
+      .groupMap((title, _) => title)((_, start) => start)
       .view
-      .mapValues(Places(_))
+      .mapValues(starts => Places(starts.sorted.map(start => Span(start, start))))
       .toMap
 
   private def placesByName(tags: Vector[Tag]): Map[String, Places] =
