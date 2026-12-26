@@ -84,8 +84,8 @@ remembered, so many open `<ref>` cost no more than one.
 The content of `<ref>`, `<poem>` and the other tags that hold wikitext is parsed as a text of its own, with spans in the page.
 
 **Only what is asked for.** Links are read when somebody asks for a node or a link, a template's name is resolved once for each way it is
-written, and `value` makes one value. On 1,650 monument lists one value of each row took 9.5 s of CPU time and 19.4 GB of allocation without
-this, and 1.3 s and 2.5 GB in a trial of it. What is left is the tree. It is not worth a second way of reading without one: a tree lives as
+written, and `value` makes one value. On 1,650 monument lists one value of each row took 7.2 s of CPU time and 19.4 GB of allocation without
+this and takes 1.9 s and 3.8 GB with it; on 45,679 Commons pages 3.8 s and 8.2 GB, and now 2.0 s and 3.4 GB. What is left is the tree. It is not worth a second way of reading without one: a tree lives as
 long as its page is read, and collecting the garbage took 2 to 7 ms of 270 to 280 for 43 MB of text. Trees that are kept take about five times the
 memory of their text, so a tool that reads many pages keeps the values.
 
