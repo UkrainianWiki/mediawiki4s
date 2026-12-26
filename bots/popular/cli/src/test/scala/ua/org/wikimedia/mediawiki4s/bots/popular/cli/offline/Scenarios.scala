@@ -190,7 +190,7 @@ object Scenarios:
           said,
           s"page views and redirect tables: the dumps in $dumps",
           s"the dump of $run: 1 rows of its redirect table, 7 of its page table",
-          "1 redirect targets resolved from the dump, 0 to ask"
+          "1 of 1 redirect targets resolved from the dump"
         ) ++
           Option.when(!same)("the list differs from that of the site's dumps")
       }
