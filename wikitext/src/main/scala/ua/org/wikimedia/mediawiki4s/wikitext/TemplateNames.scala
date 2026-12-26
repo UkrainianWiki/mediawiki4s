@@ -116,15 +116,14 @@ private[wikitext] object TemplateNames:
       .find(prefix => name.regionMatches(true, 0, prefix, 0, prefix.length))
       .fold(name)(prefix => name.substring(prefix.length))
 
+  /** No page has a name with `#` first, so such a name is a function's even if the wiki's words are
+    * not all known.
+    */
   private def isFunction(name: String, syntax: WikiSyntax): Boolean =
     name.startsWith("#") || {
       val colon = name.indexWhere(char => char == ':' || char == '\uff1a')
-      colon >= 0 && isFunctionWithoutHash(name.substring(0, colon), syntax)
+      colon >= 0 && syntax.isFunction(name.substring(0, colon))
     }
-
-  /** A function that takes no `#` is not called as a namespace is, so `Special:A` is a page. */
-  private def isFunctionWithoutHash(word: String, syntax: WikiSyntax): Boolean =
-    syntax.isFunction(word) && syntax.titles.namespaceId(word).isEmpty
 
   private val SubpageStarts = Vector("/", "../")
 

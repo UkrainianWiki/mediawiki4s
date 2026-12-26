@@ -85,13 +85,16 @@ class WikiSyntaxSpec extends AnyFlatSpec with Matchers:
     titles.namespaceId("Шаблон") shouldBe Some(Namespace.Template)
   }
 
-  it should "have the English words of functions as the wiki gives them, without a closing colon" in {
+  it should "have the English words of functions as a call has them, without a closing colon" in {
     val functions = WikiSyntax.wikimedia(codec).words.functions
-    functions should contain(MarkupWords.Word("if", caseSensitive = false))
+    functions should contain(MarkupWords.Word("#if", caseSensitive = false))
+    functions should contain(MarkupWords.Word("#timef", caseSensitive = true))
+    functions should contain(MarkupWords.Word("#special", caseSensitive = false))
     functions should contain(MarkupWords.Word("LC", caseSensitive = false))
     functions should contain(MarkupWords.Word("DEFAULTSORT", caseSensitive = true))
     functions should contain(MarkupWords.Word("#FORMAL", caseSensitive = true))
     functions.filter(_.text.endsWith(":")) shouldBe empty
+    functions.map(_.text).intersect(Set("if", "timef", "special")) shouldBe empty
   }
 
   it should "have the English words of variables as the wiki gives them" in {

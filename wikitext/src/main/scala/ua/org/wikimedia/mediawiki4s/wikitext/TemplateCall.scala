@@ -34,10 +34,9 @@ final class TemplateCall private[wikitext] (
     case CalledName.Page(title) => Some(title)
     case _                      => None
 
-  /** Whether this is a parser function or a variable. A name with `#` first is taken for a
-    * function, and so is a function's word before a `:`, with `#` or without it, since the wiki
-    * does not tell which of the two it takes: `{{if:x}}` is read so too. A word without `#` that
-    * names a namespace of the wiki is that namespace's: `{{Special:A}}` is a page.
+  /** Whether this is a parser function or a variable. `{{#if:x}}` is one and `{{if:x}}` calls a
+    * template: most functions need their `#`. Any name with `#` first is taken for a function, also
+    * one that the wiki does not know and shows as text.
     */
   def isFunction: Boolean = called == CalledName.Function
 

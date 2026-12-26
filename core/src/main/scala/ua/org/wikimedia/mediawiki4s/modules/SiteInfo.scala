@@ -50,10 +50,10 @@ object SiteInfo:
     }
 
   /** The words of the wiki's markup (`siprop=extensiontags|functionhooks|variables|protocols|
-    * magicwords`). A function or a variable is every alias of the magic word of its name, without
-    * the closing colon that a function's may have, or, when the wiki lists no such magic word, its
-    * name in any case. A section the answer lacks is empty. A malformed magic word fails with an
-    * `IllegalArgumentException` that names it.
+    * magicwords`). A function or a variable is every alias of the magic word of its name, a
+    * function's with the `#` that a call needs and without a closing colon, or, when the wiki lists
+    * no such magic word, its name in any case. A section the answer lacks is empty. A malformed
+    * magic word fails with an `IllegalArgumentException` that names it.
     */
   def markupWords(): ApiCall[MarkupWords] =
     val params = SiteInfoParams().prop(
@@ -76,18 +76,44 @@ object SiteInfo:
         w("name").str -> w("aliases").arr.toVector.map(a => MarkupWords.Word(a.str, caseSensitive))
       }
     }.toMap
-    def words(section: String): Vector[MarkupWords.Word] =
-      strings(section).flatMap { name =>
-        magicWords.getOrElse(name, Vector(MarkupWords.Word(name, caseSensitive = false)))
-      }
     MarkupWords(
       extensionTags = strings("extensiontags")
         .map(_.stripPrefix("<").stripSuffix(">").toLowerCase(Locale.ROOT))
         .toSet,
-      functions = words("functionhooks").map(w => w.copy(text = w.text.stripSuffix(":"))).toSet,
-      variables = words("variables").toSet,
+      functions = strings("functionhooks").flatMap(functionWords(magicWords, _)).toSet,
+      variables = strings("variables").flatMap(wordsOf(magicWords, _)).toSet,
       protocols = strings("protocols")
     )
+
+  private type MagicWords = Map[String, Vector[MarkupWords.Word]]
+
+  private def wordsOf(magicWords: MagicWords, name: String): Vector[MarkupWords.Word] =
+    magicWords.getOrElse(name, Vector(MarkupWords.Word(name, caseSensitive = false)))
+
+  /** The words of the function `name` as `Parser::setFunctionHook` registers them. */
+  private def functionWords(magicWords: MagicWords, name: String): Vector[MarkupWords.Word] =
+    wordsOf(magicWords, name).map { word =>
+      val called = word.text.stripSuffix(":").stripSuffix("\uff1a")
+      val isWhole = called.startsWith("#") || FunctionsWithoutHash(name)
+      word.copy(text = if isWhole then called else s"#$called")
+    }
+
+  /** The functions that a page calls without a `#`, by their names in `functionhooks`. No wiki
+    * tells them, so this list is kept by hand: what ten of Wikimedia's wikis answered on 2026-12-26
+    * when every word was called in both ways. `MarkupWordsIntegrationSpec` asks two of them again.
+    */
+  private val FunctionsWithoutHash: Set[String] =
+    """anchorencode basepagename basepagenamee bidi canonicalurl canonicalurle cascadingsources
+      |categorysort defaultsort displaytitle filepath formatnum fullpagename fullpagenamee
+      |fullurl fullurle gender grammar int lc lcfirst localurl localurle namespace namespacee
+      |namespacenumber noexternallanglinks ns nse numberingroup numberofactiveusers
+      |numberofadmins numberofarticles numberofedits numberoffiles numberofpages numberofusers
+      |padleft padright pageid pagename pagenamee pagesincategory pagesize pendingchangelevel
+      |plural protectionexpiry protectionlevel revisionday revisionday2 revisionid
+      |revisionmonth revisionmonth1 revisiontimestamp revisionuser revisionyear rootpagename
+      |rootpagenamee shortdesc subjectpagename subjectpagenamee subjectspace subjectspacee
+      |subpagename subpagenamee talkpagename talkpagenamee talkspace talkspacee uc ucfirst
+      |urlencode""".stripMargin.split("\\s+").toSet
 
   /** `query` is the `query` object of a `meta=siteinfo` response. `general` is required (a missing
     * one is a `NoSuchElementException`); a section that was not requested is empty. A malformed

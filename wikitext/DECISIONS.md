@@ -9,10 +9,11 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 
 ### Templates and functions
 
-- **Functions without `#`:** the API does not tell which functions need the `#`, so a function's word before a `:` counts with it or without it.
-  `{{if:x}}` is a function here, while the wiki reads the template `If:x`.
-- **A function's word** is kept as the wiki gives it, a leading `#` included.
-- **Namespaces first:** a word without `#` that names a namespace of the wiki is no function: `{{Special:A}}` is a page.
+- **Functions with and without `#`:** `{{#if:x}}` is a function and `{{if:x}}` a template. No wiki tells which functions take no `#`, so those are a list
+  kept by hand in `modules.SiteInfo` of `core`, asked of ten Wikimedia wikis; any other function gets the `#`, as in MediaWiki. A function that an extension
+  outside Wikimedia's wikis registers without it is read as a template.
+- **A name with `#` first** is always a function's. The wiki shows `{{#nosuch:x}}` as text, but `WikiSyntax.wikimedia` does not know the words of a wiki's own
+  language, so it could not tell `{{#якщо:x}}` from that.
 - **`subst:`, `safesubst:`, `msg:`, `msgnw:`, `raw:`** are known in English only. A call with the wiki's own word for one reads as a template of that
   name.
 - **Capital letters and length:** on a wiki whose template namespace alone keeps the case of the first letter, a name of nearly 255 bytes whose capital
