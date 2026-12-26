@@ -6,7 +6,7 @@ import java.time.{Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review}
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review, Verdict}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
 
@@ -106,7 +106,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   they should "name what the review left out, and the deleted pages" in {
     val counted = report(165)
-    val decisions = Vector(Decision(Some(PageId(1)), PageTitle("One"), None, Some("technical")))
+    val decisions =
+      Vector(Decision(Some(PageId(1)), PageTitle("One"), None, Verdict.Out(Some("technical"))))
     val reviewed = Review(counted.ranking.rows, decisions, Selection.Top(1))
     Render.notes(counted, reviewed, Selection.Top(1), MobileFlag.Default) should contain allOf (
       "xx.wiki, 2026-01-01 to 2026-02-01: 1 articles, ranked by readers' views",
