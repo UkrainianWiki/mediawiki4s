@@ -668,8 +668,8 @@ scripts/version-scan.sh all [{version}…]         # request, response, report a
 ## The wikitext parser
 
 `mediawiki4s-wikitext` reads wikitext as MediaWiki does, so MediaWiki judges it. `sbt "wikitext/test"` needs no
-Docker, but the network once, for the suites below: `SavedTreesSpec` compares the parser with about 3,900 of MediaWiki 1.47's own trees, kept in
-`wikitext/src/test/resources/trees/mediawiki-1.47.jsonl`. **Only the script writes that file.** A text that finds a
+Docker, but the network once, for the suites below. `SavedTreesSpec` compares the parser with about 3,900 of MediaWiki 1.47's own trees, kept in
+`wikitext/src/test/resources/trees/mediawiki-1.47.jsonl`, and needs no network. **Only the script writes that file.** A text that finds a
 bug goes into the table of `TreeReaderSpec` with the tree MediaWiki gives for it.
 
 A change to how the parser reads is compared again, by hand, with `scripts/wikitext-truth.sh`. It asks a throw-away

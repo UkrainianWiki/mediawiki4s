@@ -105,10 +105,10 @@ The prototype and the preprocessor of MediaWiki 1.47 read every page whose conte
 
 Links, headings and comments were not compared in this run; "Whole wikis, with links" below has the same wikis with them, read by the parser of stage 1.
 
-That table counts fewer calls, since this run also counted those in the text of an `<includeonly>`, which is one node for the parser of stage 1, those in a `<gallery>`,
-whose content is text for it, and those in a few tags that this run's wiki did not have: 116,479, 8,932 and 5 on the Ukrainian Wikipedia, 3,154, 0 and 2 on Wikisource, 14,397, 547
-and 22 on the seven small wikis. Counted on every page, they are the whole difference. The one page more of the Ukrainian Wikipedia has no text in the dump,
-which gives its length and an empty text; this run counted it as a page with an empty text and the later one left it out.
+The table in "Whole wikis, with links" counts fewer calls than the one above, since the prototype's run also counted those in the text of an `<includeonly>`, which is one node for the parser of stage 1, those in a `<gallery>`,
+whose content is text for it, and those in a few tags that the wiki of the prototype's run did not have: 116,479, 8,932 and 5 on the Ukrainian Wikipedia, 3,154, 0 and 2 on Wikisource, 14,397, 547
+and 22 on the seven small wikis. Counted on every page, they are the whole difference. The one page more of the Ukrainian Wikipedia in the table above has no text in the dump,
+which gives its length and an empty text; the prototype's run counted it as a page with an empty text and the later one left it out.
 
 ## 8. What was not tested
 
@@ -140,6 +140,7 @@ below.
 | a tag in a section's name | `[[a#<bar>]]` | `<` before a letter ended the target, as a tag would; MediaWiki keeps as text what is no tag of HTML | none: mended since ("Whole wikis" below) | 0 / 2 / 1 |
 | markup in an HTML attribute | `<span title="[[a]]">b</span>` | MediaWiki takes the attribute before it looks for links | 2 | 0 / 3 / 0 |
 | a link on a table's own line, or over two cells | `{\|\n\|- [[a]]\n\|}`, `\| [[a\|\|b]]` | what follows `\|-` is the row's attributes, and `\|\|` begins a cell | 3 | 0 / 1 / 0 |
+| microdata in a target | `[[a#<meta itemprop="b" content="c">]]`, `[[a#<link itemprop="b" href="c">]]` | with these attributes MediaWiki keeps both as tags (`Sanitizer::validateTag`), so it makes no link; the parser takes them for text since it knows the tags of HTML | 2 | not counted: found in MediaWiki's code and checked by hand |
 | a web link in a caption | `[[File:a.jpg\|[//example.org b]] ]]` | MediaWiki reads it before the links, so its `]` is not the caption's | 2 | 0 / 0 / 2 |
 | a comment that a mark splits | `[[File:a\|<!<noinclude>--c-->]]` | MediaWiki takes the mark out first, and what is left is a comment | stays | 0 / 0 / 2 |
 | a relative link | `[[/&#58;//]]` | what it names depends on the page it stands on, which the parser does not know; the comparison names it as MediaWiki would, but for such odd ones | stays | 0 / 0 / 1 |
@@ -216,7 +217,8 @@ Intel Core i7-8700K (12 threads), load average 3 to 8 from other programs. The s
 ### The metrics bot's authors
 
 The bot reads the author of a photo from its file page with this parser in place of Sweble's. On the 41,857 file pages of its kept answers both give the same
-author on every page. 41,574 of them hold one plain link in the author field and 283 one template that names nobody, so this says nothing about other forms.
+author on every page. No wiki was asked what it calls its user pages: four names stood in for that, `User`, `Benutzer`, `Користувач` and `Участник`. By these 41,574 of the
+pages hold one plain link in the author field and 283 one template that names nobody, so this says nothing about other forms.
 
 ### Whole wikis, with links
 
@@ -289,8 +291,10 @@ What still differs, all of it in links, files, categories or sort keys (a page m
 
 How the kinds are known. In each of the 4,388 pages with other links the cause was taken out, and MediaWiki and the
 parser read them again: none differs (6 needed a second look, since the script had missed five ligatures and digraphs and a tag over several lines).
-For some kinds the script took out more than the cause: every HTML tag of the page for a link in one, every run of two or more braces for a call made by the
-cutting, every tag of `<ref>` and ten other extensions for a tag made by it, and the `=` at both ends of every line for a link in a heading's line. There
+For many kinds the script took out more than the cause, everywhere on the page: every HTML tag for a link in one; every run of two or more braces for a call made by the
+cutting; every tag of `<ref>` and ten other extensions for a tag made by it; the `=` at both ends of every line for a link in a heading's line; the rest of every line that begins with
+`|-` or `{|` for a link on a table's own line; every run of hexadecimal digits and colons with two colons or more, a bare `::` too, for an IPv6 address; every letter of
+the kind for a first letter; and every character by its name for one of them. There
 the second reading shows only that the difference comes from something of that sort on the page, not from which place. Where cutting out calls and tags may have
 made the difference, MediaWiki was asked about the page as it is, for all 729 pages whose links differ by more than `link=`: 72,139 links that only the parser found in the
 cut text are links of the page for MediaWiki too, 7,851 stand in a tag such as `<ref>`, whose content the test wiki does not show, 6 have a call beside or in them whose
@@ -313,8 +317,8 @@ five rounds after one to warm up; CPU time of the one thread, from the least to 
 | the parser, with links | 673 to 771 ms | 1,663 MB |
 | Sweble 4.1.0, preprocessor | 984 to 1,310 ms | 2,304 MB |
 
-The load average was 10.7 to 11.5 on a computer with 12 threads, so the times are good to some 20 to 30 %. The design's bound, no more CPU time than Sweble's preprocessor, holds with
-a wide margin.
+The load average was 10.7 to 11.5 on a computer with 12 threads, so the times are good to some 20 to 30 %. The design's bound, no more CPU time than Sweble's preprocessor, holds:
+with links left as text by a wide margin, with links at 0.6 to 0.7 of Sweble's time.
 
 Scripts, results and the differing pages are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-whole-wikis-stage-1/` (else `~/.cache/…`); the pages name accounts, so they stay there.
 
