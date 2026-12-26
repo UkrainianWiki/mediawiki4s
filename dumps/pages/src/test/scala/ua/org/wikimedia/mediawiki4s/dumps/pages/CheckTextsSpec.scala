@@ -31,7 +31,7 @@ class CheckTextsSpec extends AnyFlatSpec with Matchers:
 
   private val file =
     val made = MadeExport(Vector(fitting, altered, otherLength, missing, emptyPage, hidden)).bzip2
-    FilePages("made.xml.bz2", () => ByteArrayInputStream(made), _ => true)
+    FilePages(Vector(OpenedFile("made.xml.bz2", () => ByteArrayInputStream(made))), _ => true)
 
   "CheckTexts" should "tell a text with another SHA-1 from every other kind" in {
     val lines = CheckTexts.report(file, 2)

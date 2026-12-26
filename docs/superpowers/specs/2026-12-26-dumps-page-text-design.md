@@ -25,7 +25,7 @@ Measured on the exports of 2026-12-01:
 - `other/mediawiki_content_current/{db}/{yyyy-MM-dd}/xml/bzip2/`: `SHA256SUMS` and files `{db}-{date}-p{first}p{last}.xml.bz2`, one for most
   wikis, two for the Ukrainian Wikipedia, about twenty for the English one. The newest five months are kept.
 - All namespaces are there, talk and user pages too, and each page has one revision.
-- Not every wiki is there: `ukwikinews` has no export of 2026-12-01. The older `pages-articles` dump, which has the same XML without talk and
+- Not every wiki is there: `ukwikinews` has no export, only an empty folder. The older `pages-articles` dump, which has the same XML without talk and
   user pages, still has it. `pages-meta-current` is announced to stop, and is already a 404 for `ukwikinews`.
 - A file is one bzip2 stream of many blocks, which can be unpacked apart from one another.
 - `<text>` has its length and SHA-1 (base 36) as attributes. In six whole wikis (201,050 pages) the SHA-1 fitted the text in all but one of the
@@ -38,7 +38,7 @@ Measured on the exports of 2026-12-01:
 ## What it looks like
 
 ```scala
-val dumps = PageDumps(DumpSource.fromEnv(), http)
+val dumps = PageDumps(http, DumpSource.fromEnv())
 val run = dumps.latest("uk.wikipedia")            // a PageRun: wiki, date, files, sizes
 
 run.foreach { page =>                             // in the file's order, on the caller's thread
@@ -50,8 +50,8 @@ val calls = run.pages(_.namespace == Namespace.Main)
 ```
 
 - `PageDumps`: `runs(wiki)`, the dates, the newest first; `run(wiki, date)`; `latest(wiki)`. A date without `SHA256SUMS` is not finished and is
-  passed over by `latest`. A wiki without an export is `DumpError.NoFile`, which names the wiki; `pages-articles` is never read in its place
-  unasked.
+  passed over by `latest`. A wiki without a folder, or for `latest` without a finished run, is `DumpError.NoFile`, which
+  names the wiki; `pages-articles` is never read in its place unasked.
 - `PageFile(path)` reads a file that the caller has: XML packed with bzip2 or not packed, with one revision a page, as the content files and
   `pages-articles` are. A page with a second revision, or a text of which only the `id` or `location` is given (a file of stubs), is refused
   as `DumpError.Damaged`, which says what kind of file it seems to be. A guess at which revision was meant would be a silent mistake.
@@ -98,6 +98,10 @@ file with older revisions, or without any page, is known to look so, and gatheri
 
 `SHA256SUMS` has no sizes, so they come from the site's listing, and a `PageRun` tells them before anything is downloaded.
 
+As built: one `PageDumps` asks the site one thing at a time, so a function given to a read that streams must not ask it (an
+`IllegalStateException`); a list that names another file than the run's, or pages twice, is `Damaged`; damage names the last whole page of its
+own file, not of the one before.
+
 ## Approaches
 
 | | For | Against |
@@ -123,8 +127,7 @@ module brings no library. Both have the same interface, so scalawiki's code is p
 
 1. `Bzip2` to `dumps/core`; the module with `PageFile` and `PageText`: everything about reading, on a file the caller has. It needs nothing that
    is not on `main`, and is enough for the parser's check.
-2. `PageDumps`: runs, downloads, checksums. It is written on `DumpSource`, which is on the branch `dump-sources` and has not landed; this part
-   waits for it.
+2. `PageDumps`: runs, downloads, checksums, written on `DumpSource`.
 
 ## Decided here, approved with the design
 
