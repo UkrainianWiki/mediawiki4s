@@ -54,7 +54,6 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
       "selection" -> "top",
       "top" -> "1",
       "spare" -> "1",
-      "card-rows" -> "1",
       "review" -> review.toString
     )
     post("count", form*).status shouldBe 200
