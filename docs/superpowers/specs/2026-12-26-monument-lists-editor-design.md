@@ -93,22 +93,31 @@ each with the monuments that cite it, and 269 inventory documents. It has search
 protection number over all lists. No API of it was found, and its `robots.txt` is Toolforge's default, which
 refuses crawlers. The WLM lists cite 232 different ministry orders by `{{нмку2|…}}`.
 
-**The state register.** The public search of [e-Pamiatka](https://arches.e-pamiatka.gov.ua/) gave 106,619
-records without a login. Of a sample of 200:
+**The state register.** An export of [e-Pamiatka](https://arches.e-pamiatka.gov.ua/) of about September 2026 has
+102,666 records, nearly all with a point; 68,827 have something in the number field, 25,689 of them a full
+number (`2092-ІФ`). Mapped to the 116,192 WLM rows by region, number, place, name, street and house, one to one:
 
 | | records |
 |---|---|
-| with a point on the map | 183 |
-| with a full protection number (`2092-ІФ`) | 61 |
-| … that is in exactly one row of the lists | 53 |
-| … and whose name shares a word with the row's | 52 |
-| … and whose row has no coordinates | 28 |
-| … that is in several rows | 3 |
-| … that is in no row | 5 |
+| number, place and name agree | 33,682 |
+| place, street with house, and name agree, no number | 3,231 |
+| two of the three agree | 12,824 |
+| several rows fit, or several records claim one row | 20,673 |
+| weak or no match | 32,256 |
 
-The sample is from the first 10,000 results, which is all the search pages through, so it isn't random over
-the register. The records also name the decisions behind them (number, date, issuer). Its points and numbers
-are known to have mistakes.
+So 49,737 rows (43 %) have one matching record, and 32,716 of them, now without coordinates, could gain a point. Two
+checks. Where number, place and name agree and both sides have a point, 96 % lie within 1 km (10,208 of 10,624);
+67 lie over 5 km apart, so one of the two is wrong there. With all numbers hidden, on 2,500 records whose full
+number gives the row, the matcher still chose the right row in 1,228 of the 1,286 cases that it took for good
+(95 %): without a number a match is a proposal, never a fact. The register's own points have mistakes: 214
+records share one point in Kyiv. The records also name the decisions behind them (number, date, issuer).
+
+**The documents against the lists.** The Wikisource catalogue behind the viewer has 766 documents, 679 with a file and
+29 with a text page, so most must be read from scans or PDFs. The WLM lists cite 345 documents by a template; 273 of these are in
+the catalogue by number and year (36,954 of the 43,315 citations). 493 documents of the catalogue are cited by no
+row; many add monuments to the register or to the lists of newly found ones, refuse them or take them out. In
+the one document compared, the viewer's 125 monuments are exactly the rows that cite it, so its links come from
+the lists and are no second witness.
 
 **Its licence.** The footer of [e-pamiatka.gov.ua](https://e-pamiatka.gov.ua/) says that all content is available
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.uk) unless stated otherwise, and that a link
@@ -355,14 +364,14 @@ own and a button to take it.
 
 - **A match** by a full protection number that is in one row, with a word of the name shared, is offered as
   likely. Everything else is offered as possible, with the reasons. A match counts only once a person confirms
-  it. Of the sampled records 139 of 200 had no such number, so most of the register rests on the weaker match,
-  whose quality must be measured on a hand-checked sample before it is offered.
+  it. A bare number (`327`) counts only within its region and with the place or the name, and a match without a
+  number was wrong in about 5 % of a test, so those are opened row by row.
 - **Where confirmed matches are kept:** as the record's address in the site's own data at first **(my call)**. A
   field in the row or a property on Wikidata would be better in the long run and is for the communities.
 - **Documents:** the lists in Wikisource are the source, since they can be read through the API. The decisions a
   register record names are matched with them by number, year and issuer, and proposed as the row's reference.
 - **The register is copied** to the site's server for matching, under its CC BY 4.0, slowly and with the source named
-  in the panel. An existing export made by a member of the Ukrainian team may save the reading. A value taken into
+  in the panel. An export of September 2026 is at hand to begin with. A value taken into
   a list names the register in the edit summary **(my call)**.
 - **To Wikidata go single facts that a person has confirmed** **(my call)**: a number, a date, a point, the deciding
   document, each with a reference to the register's record, which also names the source as CC BY asks. This is
