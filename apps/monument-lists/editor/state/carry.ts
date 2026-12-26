@@ -6,10 +6,12 @@ import { rowRules } from '../../config/lists.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
 import { readRevision, revisionsBetween, type Revision } from '../wiki/pages.ts'
 import type { Change, Layout } from '../wikitext/change.ts'
+import { carried, mendedText, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page } from '../wikitext/page.ts'
 import { reapply, type Conflict } from '../wikitext/reapply.ts'
 import { withChange, type ListConflict, type Pending } from './conflicts.ts'
 import { fits, type Group } from './record.ts'
+import { remapped } from './mending.ts'
 import type { Entry, Sheet } from './rows.ts'
 import { valuesOf } from './views.ts'
 
@@ -18,7 +20,9 @@ export type Held = Group & { page?: Page }
 
 export interface Carried {
   revision: number
+  /** The page of that revision, without the mends. */
   old: Page
+  mends?: Mend[]
   changes: Change[]
   /** Null when the versions in between could not all be had. */
   between: Page[] | null
@@ -70,14 +74,17 @@ export async function readGroups(
     } catch (error) {
       if (!(error instanceof WikiError) || !unreadable.includes(error.code)) throw error
       const changes = groups.flatMap(group => group.changes)
-      throw new StoredUnreadable(error.code, { revision, changes })
+      const mends = groups.flatMap(group => group.mends ?? [])
+      throw new StoredUnreadable(error.code, { revision, changes, ...(mends.length > 0 && { mends }) })
     }
   }
-  for (const { revision, changes, page: known } of groups) {
-    if (changes.length === 0) continue
+  for (const { revision, changes, mends = [], page: known } of groups) {
+    if (changes.length === 0 && mends.length === 0) continue
     const same = revision === fresh.id
     const old = known ?? (same ? page : pageOf(await textOf(revision)))
-    if (!changes.every(change => fits(change, old))) {
+    const text = mendedText(old.text, mends)
+    const mended = text === undefined ? undefined : mends.length ? pageOf(text) : old
+    if (!mended || !changes.every(change => fits(change, mended))) {
       dropped = true
       continue
     }
@@ -86,7 +93,7 @@ export async function readGroups(
       arrived ||= versions?.some(version => sameText(version.text, sent)) ?? false
     }
     const between = versions?.map(version => pageOf(version.text)) ?? null
-    read.push({ revision, old, changes, between })
+    read.push({ revision, old, mends, changes, between })
   }
   const unchecked = sent !== undefined && !arrived && read.some(group => group.between === null)
   return { read, arrived, unchecked, dropped }
@@ -100,11 +107,34 @@ function shown(old: Page, conflict: Conflict): ListConflict {
 }
 
 export interface Reapplied {
+  /** The page with the mends that found their places, which the entries speak of. */
+  sheet: Sheet
+  mends: Mend[]
+  /** Those that did not. */
+  lost: Mend[]
   entries: Entry[]
   pending: Pending[]
-  /** The pages that the conflicts speak of, by revision. */
-  origins: Map<number, Page>
+  /** The pages that the conflicts speak of, by revision, and the mends of each. */
+  origins: Map<number, { page: Page; mends: Mend[] }>
   versionsUnused: boolean
+}
+
+/**
+ * The mends made in the newer page as far as their places are there; those made there already are
+ * neither made nor lost.
+ */
+function mendsIn(page: Page, mends: Mend[]) {
+  let { text } = page
+  const made: Mend[] = []
+  const lost: Mend[] = []
+  for (const mend of mends) {
+    const found = carried(text, mend)
+    if (found) {
+      text = mendedText(text, [found])!
+      made.push(found)
+    } else if (mend.to === '' || !text.includes(mend.to)) lost.push(mend)
+  }
+  return { text, made, lost }
 }
 
 /** The groups in their order, so that of two sets of a field the one of the later group stays. */
@@ -116,20 +146,34 @@ export function reapplyGroups(
   newKey: () => number
 ): Reapplied {
   const rules = rowRules(config)
+  const pageOf = (text: string): Page => readPage(text, config.templates)
   let entries: Entry[] = []
   const pending: Pending[] = []
-  const origins = new Map<number, Page>()
+  const origins = new Map<number, { page: Page; mends: Mend[] }>()
   let versionsUnused = false
-  for (const { revision, old, changes, between } of read) {
-    const result = reapply(old, sheet.page, changes, rules, between ?? [])
+  const { made, lost } = mendsIn(sheet.page, read.flatMap(group => group.mends ?? []))
+  // One after another, as they were made, so that each row keeps its key.
+  let mended = sheet
+  for (const mend of made) {
+    const { page } = mended
+    const next = pageOf(mendedText(page.text, [mend])!)
+    const edit = { at: { start: mend.at, end: mend.at + mend.from.length }, to: mend.to }
+    mended = remapped(mended, [], next, [edit], newKey)!.sheet
+  }
+  for (const { revision, old, mends = [], changes, between } of read) {
+    const before = mends.length ? pageOf(mendedText(old.text, mends)!) : old
+    const versions = (between ?? []).map(version =>
+      mends.length ? pageOf(mendsIn(version, mends).text) : version
+    )
+    const result = reapply(before, mended.page, changes, rules, versions)
     versionsUnused ||= between === null || result.versionsIgnored === true
     for (const change of result.changes) {
-      entries = withChange(sheet, entries, change, written.order, newKey)
+      entries = withChange(mended, entries, change, written.order, newKey)
     }
     for (const conflict of result.conflicts) {
-      origins.set(revision, old)
-      pending.push({ revision, rules, conflict: shown(old, conflict) })
+      origins.set(revision, { page: old, mends })
+      pending.push({ revision, rules, conflict: shown(before, conflict) })
     }
   }
-  return { entries, pending, origins, versionsUnused }
+  return { sheet: mended, mends: made, lost, entries, pending, origins, versionsUnused }
 }

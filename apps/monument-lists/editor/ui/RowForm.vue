@@ -15,7 +15,9 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import type { ListFinding, RowView } from '../state/useList.ts'
+import type { ListFinding, Offer, RowView } from '../state/useList.ts'
+import type { Span } from '../wikitext/page.ts'
+import { asking } from './asking.ts'
 import type { brokenRow } from './broken.ts'
 import BrokenRow from './BrokenRow.vue'
 import { labelIn } from './columns.ts'
@@ -24,7 +26,6 @@ import FormField from './FormField.vue'
 import CoordinateInput, { type Axis } from './inputs/CoordinateInput.vue'
 import { rowNotes, type Note } from './notes.ts'
 import NoteText from './NoteText.vue'
-import type { Fix, Sign } from './standin.ts'
 
 const props = defineProps<{
   view: RowView
@@ -34,20 +35,25 @@ const props = defineProps<{
   /** The rows before and after it. */
   previous?: number
   next?: number
+  rows: RowView[]
   findings: ListFinding[]
   numberOf: (key: number) => number
   language: string
   /** What a broken row shows. */
   broken?: ReturnType<typeof brokenRow>
-  /** Takes the wikitext of a broken row mended by hand, where something can. */
-  mend?: (key: number, wikitext: string) => void
+  /** The fixes of a finding that is a sign. */
+  offers: (finding: ListFinding) => Offer[]
+  /** Takes the wikitext of a broken row mended by hand; `done` is told once it is taken. */
+  mend: (key: number, wikitext: string, done: () => void) => void
   readonly: boolean
 }>()
 const emit = defineEmits<{
   close: []
   go: [key: number]
   commit: [key: number, values: [string, string][]]
-  fix: [key: number, sign: Sign, fix?: Fix]
+  apply: [offers: Offer[]]
+  /** The person turns to the row's wikitext, at a piece of the page where one is known. */
+  mendAt: [key: number, span?: Span]
 }>()
 
 const msg = useMessages()
@@ -129,10 +135,22 @@ const heading = useTemplateRef<HTMLElement>('heading')
 const area = (): HTMLTextAreaElement | null | undefined =>
   root.value?.querySelector<HTMLTextAreaElement>('.ml-form__mend textarea')
 
-function fixed(sign: Sign, fix?: Fix): void {
-  // «By hand» leads to where it is done.
-  if (!fix) area()?.focus()
-  emit('fix', props.view.key, sign, fix)
+const { askSign } = asking({
+  findings: () => props.findings,
+  rows: () => props.rows,
+  config,
+  msg,
+  numberOf: key => props.numberOf(key),
+  offers: finding => props.offers(finding),
+  apply: offers => emit('apply', offers),
+  commit: (key, field, value) => emit('commit', key, [[field, value]]),
+  go: key => emit('go', key)
+})
+
+/** «By hand» leads to where it is done. */
+function byHand(span?: Span): void {
+  emit('mendAt', props.view.key, span)
+  area()?.focus()
 }
 
 const focusHeading = (): void => heading.value?.focus({ preventScroll: true })
@@ -226,10 +244,12 @@ function keydown(event: KeyboardEvent): void {
           :ui-lang="language"
           :label="msg('broken-wikitext', number)"
           tabbable
+          :ask="sign => askSign(view.key, sign)"
+          outside
           @show-all="whole = !whole"
-          @fix="fixed"
+          @mend="byHand"
         />
-        <div v-if="mend" class="ml-form__mend">
+        <div class="ml-form__mend">
           <CdxTextArea
             v-model="written"
             :aria-label="msg('broken-wikitext', number)"
@@ -240,7 +260,7 @@ function keydown(event: KeyboardEvent): void {
           <CdxButton
             action="progressive"
             :disabled="readonly || unmended"
-            @click="mend(row.key, written)"
+            @click="mend(row.key, written, () => {})"
           >
             {{ msg('mend-apply') }}
           </CdxButton>

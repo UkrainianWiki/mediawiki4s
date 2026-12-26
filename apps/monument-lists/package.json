@@ -9,6 +9,7 @@
     "node": ">=26.12.1"
   },
   "scripts": {
+    "broken": "node tools/broken.ts",
     "check": "vue-tsc --noEmit",
     "corpus": "node tools/corpus.ts",
     "dev": "vite dev dev --config vite.config.ts --host 127.0.0.1",

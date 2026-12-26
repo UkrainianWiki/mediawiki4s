@@ -11,7 +11,7 @@ import {
 import { placeholders, unchangeable, type RowRules } from '../wikitext/follow.ts'
 import { valueOf } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
-import { isDeleted, setValue, type Entry, type Sheet } from './rows.ts'
+import { isDeleted, keyOf, setValue, type Entry, type Sheet } from './rows.ts'
 
 export interface ListConflict extends Conflict {
   /**
@@ -89,7 +89,7 @@ export function withChange(
 ): Entry[] {
   if (change.kind === 'add') return [...entries, { change, key: newKey() }]
   if (change.kind === 'set') {
-    const key = sheet.first + change.row
+    const key = keyOf(sheet, change.row)
     return setValue(sheet, entries, order, key, change.field, change.to, change.source)
   }
   // A delete takes the row's other changes with it, a move only an earlier move of it.

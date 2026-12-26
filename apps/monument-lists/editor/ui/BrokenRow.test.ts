@@ -1,9 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { messagesIn, messagesKey } from '../i18n/messages.ts'
 import BrokenRow from './BrokenRow.vue'
-import type { Fix, Sign } from './standin.ts'
+import type { Fix, Sign } from '../signs.ts'
+import type { Action } from './actions.ts'
 
 const mounted: { unmount(): void }[] = []
 afterEach(() => mounted.splice(0).forEach(one => one.unmount()))
@@ -29,20 +30,27 @@ const fix: Fix = {
   kind: 'remove',
   edits: [{ at: at('|thumb'), to: '' }],
   safe: true,
-  values: ['|thumb']
+  loses: '|thumb'
 }
 const sign: Sign = {
   kind: 'photo-form',
   row: 0,
   field: 'photo',
   text: '|thumb',
-  at: [at('|thumb')],
-  fixes: [fix]
+  at: [at('|thumb')]
+}
+
+const run = vi.fn()
+const action: Action = { label: 'Remove “|thumb”', safe: true, preview: fix, run }
+
+const idle = async () => {
+  await new Promise(resolve => setTimeout(resolve, 5))
+  await flushPromises()
 }
 
 function show(signs: Sign[], props: object = {}, language = 'en') {
   const component = mount(BrokenRow, {
-    props: { wikitext, offset, signs, label: 'Wikitext of row 2', ...props },
+    props: { wikitext, offset, signs, ask: () => [action], label: 'Wikitext of row 2', ...props },
     global: { provide: { [messagesKey as symbol]: messagesIn(() => language) } },
     attachTo: document.body
   })
@@ -102,17 +110,28 @@ describe('a broken row', () => {
     [['a', 'b'], 'written twice: “a” and “b”. Keep one.'],
     [['a', 'a'], 'written twice with the same value. Remove one.']
   ])('tells a field written twice with %s', (values, text) => {
-    const twice: Sign = { kind: 'duplicate-param', row: 0, field: 'name', text: '', values, at: [] }
+    const [first, second] = values as [string, string]
+    const twice: Sign = {
+      kind: 'duplicate-param',
+      row: 0,
+      field: 'name',
+      text: '',
+      values: { first, second, same: first === second },
+      at: []
+    }
     expect(show([twice]).text()).toContain(text)
   })
 
-  test('keeps its buttons from Tab when its row is not the one Tab reaches', () => {
+  test('keeps its buttons from Tab when its row is not the one Tab reaches', async () => {
     const row = show([sign], { tabbable: false })
+    await idle()
     expect(row.findAll('button').map(button => button.attributes('tabindex'))).toEqual(['-1', '-1'])
   })
 
   test('repeats the marked line at the top of the menu, as each fix would make it', async () => {
-    const row = show([{ ...sign, fixes: [sign.fixes![0]!, { ...sign.fixes![0]!, edits: [] }] }])
+    const other: Action = { ...action, preview: { ...fix, edits: [] } }
+    const row = show([sign], { ask: () => [action, other] })
+    await idle()
     await row.find('.ml-quickfix button').trigger('click')
     await flushPromises()
     const items = () => row.findAll('.cdx-menu-item')
@@ -125,13 +144,44 @@ describe('a broken row', () => {
     expect(row.find('pre del').text()).toContain('|thumb')
   })
 
-  test('has no fix to offer without one, and does the one safe fix at once', async () => {
-    expect(show([{ ...sign, fixes: undefined }]).find('.ml-quickfix').exists()).toBe(false)
+  test('does the one safe fix at once', async () => {
     const row = show([sign])
+    await idle()
     const button = row.find('.ml-quickfix button')
     expect(button.text()).toBe('Remove “|thumb”')
     await button.trigger('click')
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  test('takes the person’s own wikitext, with the piece selected', async () => {
+    const row = show([sign], { ask: () => [] })
+    await idle()
+    await row.find('.ml-quickfix button').trigger('click')
     await flushPromises()
-    expect(row.emitted('fix')).toEqual([[sign, fix]])
+    const area = row.find('textarea')
+    const { selectionStart, selectionEnd, value } = area.element as HTMLTextAreaElement
+    expect(value.slice(selectionStart, selectionEnd)).toBe('|thumb')
+    expect(row.emitted('mend')).toEqual([[sign.at[0]]])
+    await area.setValue(wikitext.replace('|thumb', ''))
+    await row.findAll('.ml-mend__buttons button')[0]!.trigger('click')
+    expect(row.emitted('rewrite')).toEqual([[wikitext.replace('|thumb', '')]])
+    // What is refused is not to be written again: the table closes it once it is taken.
+    expect(row.find('textarea').exists()).toBe(true)
+  })
+
+  test('gives each message only the lines its row has for it', () => {
+    const row = show([sign], { lines: [3] })
+    expect(row.find('.ml-sign__words').attributes('style')).toContain('--ml-lines: 3')
+  })
+
+  test('leaves the wikitext as it was when the person gives it up', async () => {
+    const row = show([sign], { ask: () => [] })
+    await idle()
+    await row.find('.ml-quickfix button').trigger('click')
+    await flushPromises()
+    await row.find('textarea').setValue('other')
+    await row.find('textarea').trigger('keydown', { key: 'Escape' })
+    expect(row.find('textarea').exists()).toBe(false)
+    expect(row.emitted('rewrite')).toBeUndefined()
   })
 })

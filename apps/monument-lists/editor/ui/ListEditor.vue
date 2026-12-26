@@ -5,6 +5,7 @@
  */
 import {
   CdxButton,
+  CdxDialog,
   CdxIcon,
   CdxMessage,
   CdxProgressBar,
@@ -26,33 +27,36 @@ import {
 
 import type { ListConfig } from '../../config/lists.ts'
 import { messagesIn, messagesKey } from '../i18n/messages.ts'
-import { useList, type RowView } from '../state/useList.ts'
+import {
+  useList,
+  type Offer,
+  type Partly,
+  type Rewritten,
+  type RowView
+} from '../state/useList.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { Change } from '../wikitext/change.ts'
-import { brokenRow, signText } from './broken.ts'
+import type { Span } from '../wikitext/page.ts'
+import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
 import { columnsOf, labelIn } from './columns.ts'
 import { contextKey } from './context.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
 import RowForm from './RowForm.vue'
+import SafeFixes from './SafeFixes.vue'
 import ShortList from './ShortList.vue'
-import type { Fix, Sign } from './standin.ts'
 
 const props = defineProps<{
   apis: Apis
   config: ListConfig
   title: string
   language: string
-  /** The signs of a broken row, by its place on the page, where the caller knows them. */
-  signsOf?: (row: number) => Sign[] | undefined
-  /** Takes the wikitext of a broken row mended by hand; without it none is offered. */
-  mend?: (key: number, wikitext: string) => void
 }>()
 const emit = defineEmits<{
   close: []
-  /** A fix of a broken row is chosen; none to fix it by hand. Nothing does them yet. */
-  fix: [key: number, sign: Sign, fix?: Fix]
+  /** The person turns to a row's wikitext, at a piece of the page where one is known. */
+  mend: [key: number, span?: Span]
 }>()
 defineSlots<{
   /** The way to the review of the changes, in the place of the button that does nothing yet. */
@@ -78,9 +82,10 @@ const list = useList(props.apis, props.config, props.title, browserStorage())
 const {
   rows,
   tables,
-  changes,
   findings,
   conflicts,
+  count,
+  lost,
   status,
   revision,
   failure,
@@ -148,7 +153,7 @@ const undone = ref('')
 async function undo(): Promise<void> {
   done.value = ''
   list.undo()
-  undone.value = changes.value.length ? '' : msg('changes', 0)
+  undone.value = count.value ? '' : msg('changes', 0)
   await nextTick()
   // With nothing left to undo the button takes no focus, and the focus would be nowhere.
   if (canUndo.value) return
@@ -211,19 +216,20 @@ const beside = (step: 1 | -1): number | undefined => {
 }
 
 const columns = computed(() => columnsOf(props.config, props.language, true))
+const signsOfRows = computed(() => signsByRow(findings.value))
 const read = {
   wikitext: list.wikitext,
   offset: list.offset,
-  signsOf: (row: number) => props.signsOf?.(row)
+  signs: (key: number) => signsOfRows.value.get(key)
 }
 const broken = computed(() => {
   const row = openRow.value
   return row?.problem
-    ? brokenRow(row, columns.value, props.config, props.language, read)
+    ? brokenRow(row, columns.value, props.language, read)
     : undefined
 })
 const faults = (row: RowView): string =>
-  brokenRow(row, columns.value, props.config, props.language, read)
+  brokenRow(row, columns.value, props.language, read)
     .signs.map(sign => signText(msg, sign))
     .join(' ')
 
@@ -251,6 +257,81 @@ async function close(): Promise<void> {
   if (key === undefined) return
   await (phone.value ? short.value : table.value)?.focusRow(key)
 }
+
+/** Why the last fix, or the person's wikitext, was not made, or what of many was left. */
+const refused = shallowRef<Exclude<Rewritten | Partly, 'done'>>()
+
+const refusal = computed((): string => {
+  const told = refused.value
+  // A question is asked in a dialog, not told here.
+  if (told === undefined) return ''
+  if (typeof told === 'string') return msg(told === 'conflicts' ? 'fix-wait' : 'fix-gone')
+  if (told.kind === 'left') {
+    const numbers = new Map(rows.value.map((row, i) => [row.key, i + 1]))
+    const places = told.offers.map(({ key, field, sign, fix }) => {
+      const number = numbers.get(key) ?? 0
+      const what = fixLabel(msg, sign, fix)
+      if (field === undefined) return msg('fix-safe-row', number, what)
+      const found = props.config.fields.find(one => one.name === field)
+      return msg('fix-safe-item', number, found ? labelIn(found.label, props.language, field) : field, what)
+    })
+    return msg('fix-left', places.join('; '))
+  }
+  if (told.kind === 'splits') return ''
+  if (told.kind === 'held') return msg('rewrite-held', told.count)
+  return told.rows.length > 0
+    ? msg('rewrite-harms', told.rows.length, told.rows.join(', '))
+    : msg('rewrite-around')
+})
+
+async function made(applied: Rewritten | Partly): Promise<void> {
+  refused.value = applied === 'done' ? undefined : applied
+  await nextTick()
+  keepFocus()
+}
+
+// The button that was pressed goes with its fault, and a dialog gives the focus back to what is
+// gone: asked again once those have had their turn.
+function keepFocus(): void {
+  setTimeout(() => {
+    const held = document.activeElement
+    if (held !== null && held !== document.body && held.isConnected) return
+    if (openRow.value) form.value?.focusHeading()
+    else (phone.value ? short.value : table.value)?.refocus()
+  }, 300)
+}
+
+function commit(key: number, field: string, value: string): void {
+  list.set(key, field, value)
+  keepFocus()
+}
+
+function commitAll(key: number, values: [string, string][]): void {
+  list.setValues(key, values)
+  keepFocus()
+}
+
+const apply = (offers: Offer[]) => made(list.apply(offers))
+/** The person's text that waits to be agreed to. */
+const asked = shallowRef<{ key: number; text: string; done: () => void; count: number }>()
+
+function rewrite(key: number, text: string, done: () => void, agreed = false): void {
+  asked.value = undefined
+  const applied = list.rewrite(key, text, agreed)
+  if (applied === 'done') done()
+  if (typeof applied === 'object' && applied.kind === 'splits') {
+    asked.value = { key, text, done, count: applied.count }
+  }
+  void made(applied)
+}
+
+function agree(): void {
+  const { key, text, done } = asked.value!
+  rewrite(key, text, done, true)
+}
+
+// A browser may refuse the clipboard; the text stands there to be selected.
+const copy = (text: string): void => void navigator.clipboard?.writeText(text).catch(() => {})
 
 /** What the search and the filter leave, told as it changes. */
 const found = computed(() => {
@@ -293,11 +374,20 @@ async function dropStored(): Promise<void> {
         clearable
       />
       <CdxToggleButton v-model="onlyProblems">{{ msg('only-problems') }}</CdxToggleButton>
+      <SafeFixes
+        :findings="findings"
+        :rows="rows"
+        :offers="list.offers"
+        :config="config"
+        :language="language"
+        :disabled="readonly"
+        @apply="apply"
+      />
       <CdxToggleButton v-if="config.columns" v-model="allFields">
         {{ msg('all-fields') }}
       </CdxToggleButton>
       <span class="ml-bar__changes" role="status">{{
-        changes.length ? msg('changes', changes.length) : ''
+        count ? msg('changes', count) : ''
       }}</span>
       <CdxButton
         class="ml-bar__undo"
@@ -309,7 +399,7 @@ async function dropStored(): Promise<void> {
         <CdxIcon :icon="cdxIconUndo" />
         <span class="ml-bar__word">{{ msg('undo') }}</span>
       </CdxButton>
-      <span class="ml-hidden" role="status">{{ changes.length ? '' : undone }}</span>
+      <span class="ml-hidden" role="status">{{ count ? '' : undone }}</span>
       <span class="ml-hidden" role="status">{{ found }}</span>
       <slot name="review" :list="list">
         <CdxButton action="progressive" weight="primary" disabled>{{ msg('review') }}</CdxButton>
@@ -323,6 +413,9 @@ async function dropStored(): Promise<void> {
       <p>{{ msg('stored-unreadable') }}</p>
       <ul>
         <li v-for="(change, at) in failure.stored.changes" :key="at">{{ told(change) }}</li>
+        <li v-for="(mend, at) in failure.stored.mends" :key="`mend ${at}`">
+          {{ msg('stored-mend', mend.from, mend.to) }}
+        </li>
       </ul>
       <CdxButton action="destructive" @click="dropStored">{{ msg('stored-drop') }}</CdxButton>
     </CdxMessage>
@@ -337,6 +430,32 @@ async function dropStored(): Promise<void> {
     <CdxMessage v-if="conflicts.length" type="warning">
       {{ msg('conflicts', conflicts.length) }}
     </CdxMessage>
+    <CdxMessage v-if="refusal" type="warning">{{ refusal }}</CdxMessage>
+    <CdxMessage v-for="(mend, at) in lost" :key="`lost ${at}`" class="ml-lost" type="warning">
+      <p>{{ msg(mend.to === '' ? 'lost-removal' : 'lost-mend') }}</p>
+      <textarea
+        readonly
+        :lang="config.lang"
+        :value="mend.to || mend.from"
+        :rows="Math.min(8, (mend.to || mend.from).split('\n').length)"
+        :aria-label="msg(mend.to === '' ? 'lost-removal' : 'lost-mend')"
+      />
+      <CdxButton @click="copy(mend.to || mend.from)">{{ msg('copy') }}</CdxButton>
+      <CdxButton @click="list.dismiss(mend)">{{ msg('dismiss') }}</CdxButton>
+    </CdxMessage>
+    <CdxDialog
+      :open="asked !== undefined"
+      :title="msg('rewrite-title')"
+      :primary-action="{ label: msg('mend-apply'), actionType: 'progressive' }"
+      :default-action="{ label: msg('cancel') }"
+      @primary="agree"
+      @default="asked = undefined"
+      @update:open="asked = undefined"
+    >
+      <p v-if="asked">
+        {{ asked.count ? msg('rewrite-splits', asked.count) : msg('rewrite-removes') }}
+      </p>
+    </CdxDialog>
     <CdxMessage v-if="arrivalUnknown" type="warning">{{ msg('arrival-unknown') }}</CdxMessage>
     <CdxMessage v-if="versionsUnused" type="warning">{{ msg('versions-unused') }}</CdxMessage>
     <CdxMessage v-if="storageFailed" type="warning">{{ msg('storage-failed') }}</CdxMessage>
@@ -390,11 +509,13 @@ async function dropStored(): Promise<void> {
             :all="allFields"
             :wikitext="list.wikitext"
             :offset="list.offset"
-            :signs-of="signsOf"
+            :offers="list.offers"
             :current="opened"
-            @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+            @apply="apply"
+            @mend="(key: number, span?: Span) => emit('mend', key, span)"
+            @rewrite="rewrite"
             @reveal="reveal"
-            @commit="list.set"
+            @commit="commit"
             @told="tell"
             @open="opened = $event"
           />
@@ -408,16 +529,19 @@ async function dropStored(): Promise<void> {
           :count="rows.length"
           :previous="beside(-1)"
           :next="beside(1)"
+          :rows="rows"
           :findings="findings"
           :number-of="numberOf"
           :language="language"
           :broken="broken"
-          :mend="mend"
+          :offers="list.offers"
+          :mend="rewrite"
           :readonly="readonly"
           @close="close"
           @go="opened = $event"
-          @commit="list.setValues"
-          @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+          @commit="commitAll"
+          @apply="apply"
+          @mend-at="(key: number, span?: Span) => emit('mend', key, span)"
         />
       </div>
     </template>
@@ -515,6 +639,14 @@ async function dropStored(): Promise<void> {
   .ml-editor .ml-bar__word {
     display: none;
   }
+}
+
+.ml-editor .ml-lost textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  font-family: monospace;
 }
 
 .ml-editor .cdx-message p {

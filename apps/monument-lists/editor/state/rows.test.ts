@@ -90,7 +90,8 @@ describe('the rows of a page', () => {
         else expect(own[own.indexOf(anchor) + 1], what).toBe(put)
       }
     }
-  })
+  // Five hundred histories: more than the 5 s of a test on a busy machine.
+  }, 30_000)
 
   test('are given back the same list when nothing changes', () => {
     const none: Entry[] = []

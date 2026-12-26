@@ -563,3 +563,43 @@ test('a row moved twice stands where the last move puts it', () => {
   const t = '{{Row|a=1}}\n{{Row|a=2}}\n{{Row|a=3}}\n'
   expect(apply(t, [move(0, 2), move(0, 1)])).toBe('{{Row|a=2}}\n{{Row|a=1}}\n{{Row|a=3}}\n')
 })
+
+describe('rows held inside a row', () => {
+  const ref =
+    '{{Row\n|ID = 1\n|name = a<ref name="x">\n|year = 1\n}}\n{{Row\n|ID = 2\n}}\n{{Row\n|ID = 3\n|name = b<ref>c</ref>\n|year = 3\n}}\n'
+  const commented = '{{Row\n|ID = 1\n|name = a<!-- {{Row|ID=8}} -->\n|year = 1\n}}\n{{Row\n|ID = 2\n}}\n'
+
+  const refusal = (text: string, build: Build): ChangeError => {
+    try {
+      apply(text, [build])
+    } catch (error) {
+      return error as ChangeError
+    }
+    throw new Error('made')
+  }
+
+  test.each([
+    ['set of the field that holds them', set(0, 'name', 'z')],
+    ['set of another field', set(0, 'year', '9')],
+    ['delete', del(0)],
+    ['move', move(0, null)]
+  ])('a row with rows in a reference refuses %s', (_, build) => {
+    const error = refusal(ref, build)
+    expect(error.reason).toBe('held')
+    expect(error.held).toHaveLength(2)
+  })
+
+  test('rows in a comment keep their field, the row’s place, and leave the other fields free', () => {
+    for (const build of [set(0, 'name', 'z'), del(0), move(0, null)]) {
+      expect(refusal(commented, build).reason).toBe('held')
+    }
+    expect(apply(commented, [set(0, 'year', '9')])).toContain('|year = 9')
+  })
+
+  test.each(['-{', 'a -{x'])('a value that leaves %s open is refused', value =>
+    expect(valueProblem(value)).toBe('brackets')
+  )
+
+  test('whole conversion markup stands in a value', () =>
+    expect(valueProblem('-{a|b}-')).toBeNull())
+})

@@ -8,16 +8,21 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, shallowRef, 
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import type { ListFinding, RowView } from '../state/useList.ts'
+import type { Sign } from '../signs.ts'
+import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { unlinked } from '../parts.ts'
-import { brokenHeight, brokenRow } from './broken.ts'
+import type { Span } from '../wikitext/page.ts'
+import type { Action } from './actions.ts'
+import { asking } from './asking.ts'
+import { brokenHeight, brokenRow, signLines, signsByRow } from './broken.ts'
+import type { Draft } from './BrokenRow.vue'
 import { columnsOf, sizeColumns } from './columns.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
+import { framed, widthTaker } from './measure.ts'
 import { rowNotes } from './notes.ts'
 import { useEditor } from './context.ts'
-import type { Fix, Sign } from './standin.ts'
 import { useInView } from './virtual.ts'
 
 const props = defineProps<{
@@ -42,12 +47,17 @@ const props = defineProps<{
   signsOf?: (row: number) => Sign[] | undefined
   /** The row whose form is open beside the table. */
   current?: number
+  /** The fixes of a finding that is a sign. */
+  offers: (finding: ListFinding) => Offer[]
 }>()
 const emit = defineEmits<{
   commit: [key: number, field: string, value: string]
   /** The person asks for the whole of a row, by its number. */
   open: [key: number]
-  fix: [key: number, sign: Sign, fix?: Fix]
+  apply: [offers: Offer[]]
+  mend: [key: number, span?: Span]
+  /** `done` closes the person's text, once it is taken. */
+  rewrite: [key: number, text: string, done: () => void]
   /** A row is gone to that the search has left out. */
   reveal: []
   /** What was done to a value pasted or typed in a cell. */
@@ -80,11 +90,7 @@ const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1
 const room = shallowRef(80)
 const narrow = computed(() => room.value < 40)
 
-const worded = computed(
-  () => !narrow.value && [...notes.value.values()].some(note => note.row.length > 0)
-)
-/** The number column, wider while a row has something to tell in words there. */
-const numberWidth = computed(() => (worded.value ? 8 : narrow.value ? 2.5 : 3))
+const numberWidth = computed(() => (narrow.value ? 2.5 : 3))
 const warned = computed(
   () => new Set([...notes.value.values()].flatMap(note => Object.keys(note.cells)))
 )
@@ -117,12 +123,51 @@ function showAll(key: number): void {
   whole.value = next
 }
 
+const signsOfRows = computed(() => signsByRow(props.findings))
+
+const asked = asking({
+  findings: () => props.findings,
+  rows: () => props.rows,
+  config: props.config,
+  msg,
+  numberOf: key => numberOf(key),
+  offers: finding => props.offers(finding),
+  apply: offers => emit('apply', offers),
+  commit: (key, field, value) => commit(key, field, value),
+  go: key => void go(key)
+})
+const askSign = asked.askSign
+/** The ways to mend what is told at a cell, or without a field at the row's number. */
+function ask(key: number, field?: string): Action[] {
+  return asked.ask(key, new Set(columns.value.map(column => column.field.name)), field)
+}
+
 /** What a broken row shows. */
 function brokenOf(row: RowView) {
+  const told = brokenRow(row, columns.value, props.language, {
+    wikitext: props.wikitext,
+    offset: props.offset,
+    signs: key => signsOfRows.value.get(key)
+  })
   // As many characters as the box holds, so that the fault is never out of sight to the side.
   const most = Math.max(24, Math.min(120, Math.floor((room.value - numberWidth.value - 3) / 0.46)))
-  const told = brokenRow(row, columns.value, props.config, props.language, props)
-  return { ...told, whole: whole.value.has(row.key), most }
+  const across = room.value - numberWidth.value
+  return {
+    ...told,
+    whole: whole.value.has(row.key),
+    most,
+    lines: told.signs.map(sign => signLines(msg, sign, across, narrow.value)),
+    draft: drafts.value.get(row.key)
+  }
+}
+
+/** The wikitext that the person is writing, by the key of its row. */
+const drafts = shallowRef<ReadonlyMap<number, Draft>>(new Map())
+function setDraft(key: number, draft?: Draft): void {
+  const next = new Map(drafts.value)
+  if (draft) next.set(key, draft)
+  else next.delete(key)
+  drafts.value = next
 }
 
 interface Line {
@@ -141,9 +186,9 @@ const lines = computed(() => {
       row,
       row.problem ? [] : columns.value,
       widths.value,
-      numberWidth.value,
       note,
-      narrow.value ? belowOf(note, columns.value, word) : [],
+      // A warning about a row as a whole stands under it; a narrow screen puts all of them there.
+      narrow.value ? belowOf(note, columns.value, word) : (note?.row ?? []),
       narrow.value,
       room.value,
       msg('yes')
@@ -151,7 +196,7 @@ const lines = computed(() => {
     const broken = row.problem ? brokenOf(row) : undefined
     if (broken) {
       const across = room.value - numberWidth.value
-      const height = brokenHeight(msg, broken, across, narrow.value)
+      const height = brokenHeight(msg, broken, across, narrow.value, !!broken.draft)
       layout.height = Math.max(layout.height, height + layout.below)
     }
     const line = { layout, broken }
@@ -207,25 +252,29 @@ const head = useTemplateRef<HTMLElement>('head')
 const body = useTemplateRef<HTMLElement>('body')
 const { offsets, start, end } = useInView(body, () => items.value.map(item => item.height))
 
+// The table's own width and not that of its rows: a scroll bar of theirs would make the width
+// depend on how high they came out.
+const grid = useTemplateRef<HTMLElement>('grid')
+const take = widthTaker()
 function measure(): void {
-  const width = body.value?.clientWidth
-  // 0 while the table is hidden, which tells nothing.
-  if (width) room.value = width / rem
+  const width = take(grid.value?.clientWidth ?? 0, window.innerWidth)
+  if (width !== undefined) room.value = width / rem
 }
-// The table is made narrower also by what is put beside it, without the window changing.
-let resized: ResizeObserver | undefined
+const measured = framed(measure)
+let sized: ResizeObserver | undefined
 onMounted(() => {
   measure()
-  window.addEventListener('resize', measure)
+  window.addEventListener('resize', measured.ask)
   if (typeof ResizeObserver !== 'undefined') {
-    resized = new ResizeObserver(measure)
-    resized.observe(body.value!)
+    sized = new ResizeObserver(measured.ask)
+    sized.observe(grid.value!)
   }
 })
-onUpdated(measure)
+onUpdated(measured.ask)
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', measure)
-  resized?.disconnect()
+  window.removeEventListener('resize', measured.ask)
+  sized?.disconnect()
+  measured.cancel()
 })
 
 // The columns are other ones now, and a cell is known by its place among them.
@@ -310,6 +359,12 @@ function activate(key: number, col: number): void {
 
 async function edit(key: number, col: number): Promise<void> {
   if (props.readonly) return
+  const locked = rowsShown.value.find(one => one.key === key)?.locked
+  const field = columns.value[col - 1]?.field.name
+  if (locked && field !== undefined && (locked.fields === undefined || locked.fields.has(field))) {
+    await focusOn({ key, col })
+    return
+  }
   active.value = editing.value = { key, col }
   await nextTick()
   cellOf({ key, col })?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -365,7 +420,7 @@ function keydown(event: KeyboardEvent): void {
   const col = Number(cell.dataset.col)
   // In the wikitext of a broken row, on a button and in a menu the keys are their own.
   const target = event.target as HTMLElement
-  if (['PRE', 'BUTTON'].includes(target.tagName) || target.closest('.ml-quickfix')) {
+  if (['PRE', 'BUTTON', 'TEXTAREA'].includes(target.tagName) || target.closest('.ml-quickfix')) {
     if (event.key === 'Escape') cell.focus()
     return
   }
@@ -466,6 +521,7 @@ function follow(event: Event): void {
 
 <template>
   <div
+    ref="grid"
     class="ml-grid"
     :class="{ 'ml-grid--narrow': narrow }"
     role="grid"
@@ -544,13 +600,17 @@ function follow(event: Event): void {
             :narrow="narrow"
             :current="current === item.row.key"
             @told="emit('told', $event)"
+            :ask="ask"
+            :ask-sign="askSign"
             @activate="activate"
             @edit="edit"
             @commit="commit"
             @done="done"
             @open="emit('open', $event)"
             @show-all="showAll"
-            @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+            @mend="(key: number, span?: Span) => emit('mend', key, span)"
+            @rewrite="(key: number, text: string) => emit('rewrite', key, text, () => setDraft(key))"
+            @draft="setDraft"
             @go="go"
           />
         </template>
@@ -675,7 +735,7 @@ function follow(event: Event): void {
   scroll-margin-inline-start: var(--ml-ids);
 }
 
-/* The warnings of a narrow screen, under the values and as wide as the screen. */
+/* The warnings under the values, as wide as the screen. */
 .ml-grid .ml-below {
   position: sticky;
   left: 0;
@@ -683,6 +743,7 @@ function follow(event: Event): void {
   box-sizing: border-box;
   width: 100cqw;
   padding: 0 0.5rem;
+  overflow: hidden;
 }
 
 /* Its content lies over the cell, so that on focus it can grow over the rows below. */
@@ -774,6 +835,20 @@ function follow(event: Event): void {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--ml-lines, 2);
+}
+
+/* A menu of fixes is not cut by its cell, and lies over the cells around it. */
+.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) {
+  z-index: 4;
+}
+
+.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) > .ml-cell__content {
+  overflow: visible;
+}
+
+.ml-grid .ml-below:has(.ml-quickfix [aria-expanded='true']) {
+  z-index: 4;
+  overflow: visible;
 }
 
 .ml-grid .ml-note .cdx-icon {
@@ -914,6 +989,8 @@ function follow(event: Event): void {
 /* In sight however far the table is scrolled sideways. */
 .ml-grid .ml-broken .ml-broken__inner {
   position: sticky;
+  max-height: 100%;
+  overflow: hidden;
   left: var(--ml-number);
   width: calc(100cqw - var(--ml-number) - 1.5rem);
 }
@@ -930,8 +1007,12 @@ function follow(event: Event): void {
 }
 
 /* The menu of fixes lies over the rows around. */
-.ml-grid .ml-broken:has([aria-expanded='true']) {
+.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) {
   z-index: 5;
+}
+
+.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) .ml-broken__inner {
+  overflow: visible;
 }
 
 .ml-grid .ml-goto {

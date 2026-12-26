@@ -8,14 +8,17 @@ import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
 import { computed } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
+import type { Sign } from '../signs.ts'
 import type { RowView } from '../state/useList.ts'
-import BrokenRow from './BrokenRow.vue'
+import type { Span } from '../wikitext/page.ts'
+import type { Action } from './actions.ts'
+import BrokenRow, { type Draft } from './BrokenRow.vue'
 import type { Column } from './columns.ts'
 import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
 import type { RowNotes } from './notes.ts'
 import NoteText from './NoteText.vue'
-import type { Fix, Sign } from './standin.ts'
+import QuickFix from './QuickFix.vue'
 
 const props = defineProps<{
   view: RowView
@@ -41,10 +44,15 @@ const props = defineProps<{
     known: string
     whole: boolean
     most: number
+    lines: number[]
+    draft?: Draft
   }
   narrow: boolean
   /** Whether its form is open. */
   current?: boolean
+  /** The ways to mend what a cell's warnings, or without a field the row's, tell of. */
+  ask: (key: number, field?: string) => Action[]
+  askSign: (key: number, sign: Sign) => Action[]
 }>()
 const emit = defineEmits<{
   activate: [key: number, col: number]
@@ -53,7 +61,9 @@ const emit = defineEmits<{
   done: [key: number, col: number, how: Ending]
   open: [key: number]
   showAll: [key: number]
-  fix: [key: number, sign: Sign, fix?: Fix]
+  mend: [key: number, span?: Span]
+  rewrite: [key: number, text: string]
+  draft: [key: number, draft?: Draft]
   go: [key: number]
   told: [text: string]
 }>()
@@ -65,8 +75,20 @@ const words = computed(() => props.notes?.row.map(note => note.text).join(' '))
 const below = computed(() =>
   props.narrow
     ? belowOf(props.notes, props.columns, (label, text) => msg('row-word', label, text))
-    : []
+    : (props.notes?.row ?? [])
 )
+
+/** Whether the rows held inside the row keep this field from being set. */
+const isLocked = (field: string): boolean => {
+  const locked = props.view.locked
+  return locked !== undefined && (locked.fields === undefined || locked.fields.has(field))
+}
+
+/** By hand is in the cell of the field, where it has one. */
+function manualOf(field?: string): (() => void) | undefined {
+  const at = props.columns.findIndex(column => column.field.name === field)
+  return at < 0 || isLocked(field!) ? undefined : () => emit('edit', props.view.key, at + 1)
+}
 
 const activate = (col: number): void => emit('activate', props.view.key, col)
 const edit = (col: number): void => emit('edit', props.view.key, col)
@@ -108,24 +130,10 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         <span class="ml-cell__value">{{ number }}</span>
         <span v-if="view.added" class="ml-tag">{{ msg('row-new') }}</span>
         <span v-else-if="view.moved" class="ml-tag">{{ msg('row-moved') }}</span>
-        <template v-if="words">
-          <span v-if="narrow" class="ml-cell__value">
-            <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
-            <span class="ml-hidden">{{ words }}</span>
-          </span>
-          <span v-else class="ml-note" :style="{ '--ml-lines': layout.words }">
-            <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
-            <span>
-              <NoteText
-                v-for="(note, at) in notes!.row"
-                :key="at"
-                :note="note"
-                :tabbable="active === 0"
-                @go="emit('go', $event)"
-              />
-            </span>
-          </span>
-        </template>
+        <span v-if="words" class="ml-cell__value">
+          <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+          <span class="ml-hidden">{{ words }}</span>
+        </span>
       </div>
     </div>
     <div
@@ -140,12 +148,15 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     >
       <BrokenRow
         v-bind="broken"
+        @update:draft="draft => emit('draft', view.key, draft)"
         :lang="lang"
         :ui-lang="language"
         :label="msg('broken-wikitext', number)"
         :tabbable="active !== null && active > 0"
+        :ask="(sign: Sign) => askSign(view.key, sign)"
         @show-all="emit('showAll', view.key)"
-        @fix="(sign, fix) => emit('fix', view.key, sign, fix)"
+        @mend="span => emit('mend', view.key, span)"
+        @rewrite="text => emit('rewrite', view.key, text)"
       />
     </div>
     <template v-else>
@@ -162,8 +173,10 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :narrow="narrow"
         :active="active === at + 1"
         :editing="editing === at + 1"
+        :locked="isLocked(column.field.name)"
         :language="language"
         :lang="lang"
+        :ask="() => ask(view.key, column.field.name)"
         @activate="activate"
         @edit="edit"
         @commit="commit"
@@ -178,8 +191,17 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :key="at"
         class="ml-note"
         :class="{ 'ml-note--stops': note.stops }"
+        :style="{ '--ml-lines': layout.belows[at] }"
       >
-        <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <QuickFix
+          v-if="note.fix"
+          :ask="() => ask(view.key, note.field)"
+          :of="note"
+          :manual="manualOf(note.field)"
+          :icon="note.stops ? cdxIconError : cdxIconAlert"
+          :tabbable="active !== null"
+        />
+        <CdxIcon v-else :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
         <span><NoteText :note="note" :tabbable="active !== null" @go="emit('go', $event)" /></span>
       </p>
     </div>

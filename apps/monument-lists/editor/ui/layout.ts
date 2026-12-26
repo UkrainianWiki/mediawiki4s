@@ -14,10 +14,9 @@ export interface RowLayout {
   values: number[]
   /** The lines of the warning of each column; 0 where it has none or it stands below. */
   notes: number[]
-  /** The lines of the words at the row number. */
-  words: number
-  /** The lines of the warnings below the values, on a narrow screen. */
+  /** The lines of the warnings under the values, and those of each of them. */
   below: number
+  belows: number[]
 }
 
 /** The kinds written on one line, however long. */
@@ -41,7 +40,7 @@ export function belowOf(
 ): Note[] {
   if (!notes) return []
   const ofCells = columns.flatMap(({ field, label }) =>
-    (notes.cells[field.name] ?? []).map(note => ({ ...note, text: word(label, note.text) }))
+    (notes.cells[field.name] ?? []).map(note => ({ ...note, field: field.name, text: word(label, note.text) }))
   )
   return [...ofCells, ...notes.row]
 }
@@ -50,7 +49,6 @@ export function rowLayout(
   view: RowView,
   columns: readonly Column[],
   widths: readonly number[],
-  numberWidth: number,
   notes: RowNotes | undefined,
   below: readonly Note[],
   narrow: boolean,
@@ -77,24 +75,14 @@ export function rowLayout(
     if (value === 2) height = Math.max(height, tall)
     if (note) height = Math.max(height, padding + valueLine + note * smallLine)
   }
-  let words = 0
-  if (!narrow) {
-    const tag = view.added || view.moved ? smallLine : 0
-    if (notes?.row.length) words = linesIn(told(notes.row), numberWidth - padding - icon)
-    if (tag || words) {
-      height = Math.max(height, padding + valueLine + tag + words * smallLine)
-    }
-  }
-  let under = 0
-  if (narrow) {
-    under = below.reduce((sum, note) => sum + linesIn(note.text, room - padding - icon), 0)
-    height += under * smallLine
-  }
+  if (view.added || view.moved) height = Math.max(height, padding + valueLine + smallLine)
+  const belows = below.map(note => linesIn(note.text, room - padding - icon))
+  const under = belows.reduce((sum, lines) => sum + lines, 0)
   return {
-    height,
+    height: height + under * smallLine,
     values: lines.map(line => line.value),
     notes: lines.map(line => line.note),
-    words,
-    below: under
+    below: under,
+    belows
   }
 }

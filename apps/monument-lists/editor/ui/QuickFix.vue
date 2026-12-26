@@ -1,23 +1,33 @@
 <script setup lang="ts">
 /**
- * The fixes of a fault, as a code editor offers them: the one safe fix as a button that says what it
- * does, else a menu with what each would leave and lose, the fix by hand last. It only tells which
- * was chosen, and which is looked at, for the text to show what would come of it.
+ * The ways to mend a fault, as a code editor offers them: the one safe fix as a button that says
+ * what it does, else a menu with what each would leave and lose, the fix by hand last. They are
+ * asked for when the menu opens, or, for a button that is to name its one fix, once there is time.
  */
-import { CdxButton, CdxMenuButton, type MenuButtonItemData } from '@wikimedia/codex'
-import { computed, onBeforeUnmount, onMounted, ref, useSlots, useTemplateRef } from 'vue'
+import { CdxButton, CdxIcon, CdxMenuButton, type MenuButtonItemData } from '@wikimedia/codex'
+import type { Icon } from '@wikimedia/codex-icons'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, useTemplateRef, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
-import type { Fix } from './standin.ts'
+import type { Fix } from '../signs.ts'
+import type { Action } from './actions.ts'
+import { whenIdle } from './idle.ts'
 
-const props = withDefaults(defineProps<{ fixes: Fix[]; tabbable?: boolean }>(), {
-  tabbable: true
-})
-const emit = defineEmits<{
-  /** The chosen fix; undefined to fix by hand. */
-  fix: [fix?: Fix]
-  preview: [fix?: Fix]
-}>()
+const props = withDefaults(
+  defineProps<{
+    ask: () => Action[]
+    /** What is mended; another one is asked about anew. */
+    of?: unknown
+    /** Whether the fixes are asked for before the menu is opened. */
+    eager?: boolean
+    /** A button of this icon alone, as at a warning in a cell. */
+    icon?: Icon
+    manual?: () => void
+    tabbable?: boolean
+  }>(),
+  { tabbable: true }
+)
+const emit = defineEmits<{ preview: [fix?: Fix] }>()
 
 const msg = useMessages()
 
@@ -25,29 +35,34 @@ const msg = useMessages()
 const slots = useSlots()
 const line = 'line'
 
-function label({ kind, values }: Fix): string {
-  const value = values?.[0] ?? ''
-  if (kind === 'remove') return msg('fix-remove', value)
-  if (kind === 'keep') return msg('fix-keep', value)
-  if (kind === 'add-equals') return msg('fix-add-equals', value)
-  if (kind === 'remove-text') return msg('fix-remove-text')
-  if (kind === 'close') return msg('fix-close', value)
-  if (kind === 'rename') return msg('fix-rename', value)
-  return msg('fix')
-}
+const actions = shallowRef<Action[]>()
 
-const alone = computed(() =>
-  props.fixes.length === 1 && props.fixes[0]!.safe ? props.fixes[0] : undefined
-)
+let cancel: (() => void) | undefined
+function later(): void {
+  cancel?.()
+  actions.value = undefined
+  // Only a row in view has its button, so it is asked before what is out of view.
+  if (props.eager) cancel = whenIdle(() => (actions.value = props.ask()), true)
+}
+watch(() => props.of, later)
+onMounted(later)
+onBeforeUnmount(() => cancel?.())
+
+const alone = computed((): Action | undefined => {
+  if (!props.eager || !actions.value) return undefined
+  const [first, second] = actions.value
+  if (!first && props.manual) return { label: msg('fix-manual'), safe: true, run: props.manual }
+  return first && !second && first.safe ? first : undefined
+})
 
 const items = computed((): MenuButtonItemData[] => [
   ...(slots.line ? [{ value: line, label: '', disabled: true }] : []),
-  ...props.fixes.map((fix, at) => ({
-    value: at,
-    label: label(fix),
-    description: fix.loses === undefined ? undefined : msg('fix-loses', fix.loses)
-  })),
-  { value: 'manual', label: msg('fix-manual') }
+  ...(actions.value ?? []).map(({ label, description }, at) => ({ value: at, label, description })),
+  ...(props.manual ? [{ value: 'manual', label: msg('fix-manual') }] : []),
+  // A menu that found nothing says so rather than opening empty.
+  ...(actions.value?.length === 0 && !props.manual
+    ? [{ value: 'none', label: msg('fix-none'), disabled: true }]
+    : [])
 ])
 
 const selected = ref<string | number | null>(null)
@@ -55,7 +70,14 @@ function choose(value: unknown): void {
   selected.value = null
   if (value === null || value === line) return
   emit('preview')
-  emit('fix', typeof value === 'number' ? props.fixes[value] : undefined)
+  if (value === 'manual') props.manual!()
+  else actions.value![value as number]!.run()
+}
+
+function expanded(open: boolean): void {
+  if (!open) look(undefined)
+  // At each opening: the page may be another than the last time.
+  else actions.value = props.ask()
 }
 
 // The menu tells what is chosen but not what is looked at: its highlighted entry is read off it.
@@ -69,7 +91,7 @@ function look(fix: Fix | undefined): void {
 function read(): void {
   const entries = [...(root.value?.querySelectorAll('.cdx-menu-item') ?? [])]
   const at = entries.findIndex(one => one.classList.contains('cdx-menu-item--highlighted'))
-  look(props.fixes[at - (slots.line ? 1 : 0)])
+  look(actions.value?.[at - (slots.line ? 1 : 0)]?.preview)
 }
 
 // Codex 2.9.0 puts the focus on the first fix of a menu that a click opened, without marking it,
@@ -91,30 +113,39 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <span ref="root" class="ml-quickfix" @keydown.down.capture="markFirst">
+  <!-- A click here is not a click on the cell around it. -->
+  <span
+    ref="root"
+    class="ml-quickfix"
+    :class="{ 'ml-quickfix--icon': icon }"
+    @click.stop
+    @keydown.down.capture="markFirst"
+  >
     <CdxButton
       v-if="alone"
-      :title="label(alone)"
+      :title="alone.label"
       :tabindex="tabbable ? 0 : -1"
-      @click="emit('fix', alone)"
-      @mouseenter="look(alone)"
+      @click="alone.run()"
+      @mouseenter="look(alone.preview)"
       @mouseleave="look(undefined)"
-      @focus="look(alone)"
+      @focus="look(alone.preview)"
       @blur="look(undefined)"
     >
-      <span>{{ label(alone) }}</span>
+      <span>{{ alone.label }}</span>
     </CdxButton>
     <CdxMenuButton
       v-else
       v-model:selected="selected"
       :menu-items="items"
-      weight="normal"
+      :weight="icon ? 'quiet' : 'normal'"
       :aria-label="msg('fix')"
+      :title="icon ? msg('fix') : undefined"
       :tabindex="tabbable ? 0 : -1"
       @update:selected="choose"
-      @update:expanded="(open: boolean) => open || look(undefined)"
+      @update:expanded="expanded"
     >
-      {{ msg('fix') }}
+      <CdxIcon v-if="icon" :icon="icon" size="x-small" />
+      <template v-else>{{ msg('fix') }}</template>
       <template #menu-item="{ menuItem }">
         <!-- Empty for the other entries, which the library then writes as it does. -->
         <slot v-if="menuItem.value === line" name="line" />
@@ -139,6 +170,23 @@ onBeforeUnmount(() => observer?.disconnect())
   white-space: nowrap;
 }
 
+/* The icon of a warning stays of its size, the button around it taking no line of its own. */
+.ml-quickfix.ml-quickfix--icon .cdx-button.cdx-button.cdx-button {
+  min-width: 0;
+  min-height: 0;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+}
+
+/* The button's wrappers take no more than the button. */
+.ml-quickfix--icon,
+.ml-quickfix--icon .cdx-menu-button {
+  display: flex;
+  height: 1rem;
+}
+
 /* The marked line at the top of the menu, which stays there as the entries are scrolled. */
 .ml-quickfix .cdx-menu-item[aria-disabled='true'] {
   position: sticky;
@@ -151,8 +199,10 @@ onBeforeUnmount(() => observer?.disconnect())
 
 /* Wide enough for a value and what is lost, and no wider than a narrow screen. */
 .ml-quickfix .cdx-menu {
+  /* As wide as its text: the library writes a width of its own on the element. */
+  width: max-content !important;
   min-width: min(18rem, calc(100vw - 6rem));
-  max-width: calc(100vw - 6rem);
+  max-width: min(32rem, calc(100vw - 6rem));
   text-align: start;
   white-space: normal;
 }

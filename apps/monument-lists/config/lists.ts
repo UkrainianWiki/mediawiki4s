@@ -74,6 +74,10 @@ export interface ListConfig {
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
   summaryLink?: string
+  /** The wiki's own words for how a file is shown, beside the English ones. */
+  displayOptions?: string[]
+  /** Other names of the list's templates, which old versions use; read by the finder alone. */
+  aliases?: { row: string[]; header: string[] }
   /** The country's box: south, west, north, east. */
   bounds?: [number, number, number, number]
   references?: { template: string; titlesFrom: string }[]
@@ -107,13 +111,17 @@ export interface MoreConfig
     | 'idSeries'
     | 'wikidataPrefix'
     | 'summaryLink'
+    | 'filePrefixes'
+    | 'displayOptions'
+    | 'aliases'
     | 'bounds'
     | 'references'
     | 'complexField'
-    | 'filePrefixes'
   > {
   /** The local names of the template namespace. */
   prefixes?: string[]
+  /** Other templates of rows in use, beside the source's, which new rows are written with. */
+  rows?: string[]
   /** About fields of the source. */
   fields?: Record<string, FieldMore>
   /** Fields that the source lacks. */
@@ -132,7 +140,8 @@ const kindOfDest: Partial<Record<string, Kind>> = {
 }
 
 export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListConfig {
-  const { prefixes, fields: changed = {}, added = {}, order, ...rest } = more
+  const { prefixes, rows = [], ...own } = more
+  const { fields: changed = {}, added = {}, order, ...rest } = own
   const id = `${source.country}_${source.lang}`
   if (source.rowTemplate === undefined) throw new Error(`${id} has no rowTemplate`)
   // A field may be listed several times, once for each place it goes to.
@@ -181,7 +190,7 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
     lang: source.lang,
     namespaces: source.namespaces ?? [0],
     templates: {
-      row: [source.rowTemplate],
+      row: [source.rowTemplate, ...rows],
       header: source.headerTemplate === undefined ? [] : [source.headerTemplate],
       prefixes: prefixes ?? ['Template']
     },

@@ -1,4 +1,5 @@
 {
+  "displayOptions": ["miniatuur", "links", "rechts", "gecentreerd"],
   "filePrefixes": ["Bestand", "Afbeelding"],
   "prefixes": [
     "Sjabloon",

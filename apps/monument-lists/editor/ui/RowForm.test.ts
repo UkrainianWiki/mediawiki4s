@@ -148,22 +148,25 @@ describe('the form of a broken row', () => {
     const { editor } = await openList(broken)
     await openForm(editor, 1)
     expect(form(editor).find('pre').text()).toContain('name = a')
-    expect(form(editor).findAll('input, textarea')).toHaveLength(0)
+    expect(form(editor).findAll('input')).toHaveLength(0)
+    // Its wikitext alone, to be mended by hand.
+    expect(form(editor).findAll('textarea')).toHaveLength(1)
     expect(labels(editor)).toEqual([])
   })
 
-  test('is mended as wikitext where something can take it', async () => {
-    const mend = vi.fn()
-    const { editor } = await openList(broken, { given: { mend } })
+  test('is mended as wikitext', async () => {
+    const { editor } = await openList(broken)
     await openForm(editor, 1)
     const area = form(editor).find('textarea')
     expect((area.element as HTMLTextAreaElement).value).toBe(
       '{{Row\n| ID = 01-002\n| name = a\n| name = b\n}}'
     )
-    expect(button(editor, 'Apply the wikitext').attributes('disabled')).toBeDefined()
+    expect(button(editor, 'Apply').attributes('disabled')).toBeDefined()
     await area.setValue('{{Row\n| ID = 01-002\n| name = a\n}}')
-    await button(editor, 'Apply the wikitext').trigger('click')
-    expect(mend).toHaveBeenCalledWith(1, '{{Row\n| ID = 01-002\n| name = a\n}}')
+    await button(editor, 'Apply').trigger('click')
+    await flushPromises()
+    // The row is read again, and takes its inputs.
+    expect(inputOf(editor, 'Name').value).toBe('a')
   })
 })
 

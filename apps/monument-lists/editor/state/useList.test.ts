@@ -1027,3 +1027,107 @@ describe('conflicts', () => {
     )
   })
 })
+
+describe('the person’s own wikitext of a row', () => {
+  const rows = [1, 2, 3, 4].map(n => row(String(n), `Name ${n}`))
+  const page = listOf(...rows)
+  const own = (n: number): string => rows[n]!.trimEnd()
+
+  test('is taken when the other rows stay as they were', async () => {
+    const { list, keys } = await opened(page)
+    expect(list.rewrite(keys[1]!, own(1).replace('Name 2', 'Barn'))).toBe('done')
+    expect(names(list.rows.value)).toEqual(['Name 1', 'Barn', 'Name 3', 'Name 4'])
+    expect(list.summary()).toContain('2: ✓')
+    expect(list.summary()).toContain('(∑ 1)')
+  })
+
+  test('that would hide other rows is refused, with which they are', async () => {
+    const { list, keys } = await opened(page)
+    const made = list.rewrite(keys[1]!, `${own(1)}<!--`)
+    expect(made).toEqual({ kind: 'harms', rows: [3, 4], around: true })
+    expect(list.count.value).toBe(0)
+  })
+
+  test.each([
+    ['nothing', '', 0],
+    ['two rows', `${own(1)}\n${own(1)}`, 2]
+  ])('that leaves %s of the row is asked about first', async (_, to, count) => {
+    const { list, keys } = await opened(page)
+    expect(list.rewrite(keys[1]!, to)).toEqual({ kind: 'splits', count })
+    expect(list.count.value).toBe(0)
+    expect(list.rewrite(keys[1]!, to, true)).toBe('done')
+    expect(list.rows.value).toHaveLength(3 + count)
+  })
+
+  test('that removes the row is told in the summary', async () => {
+    const { list, keys } = await opened(page)
+    list.rewrite(keys[1]!, '', true)
+    expect(list.summary()).toBe('2: − (∑ 1) ([[Project:Editor]])')
+  })
+})
+
+describe('rows hidden inside a row', () => {
+  const held = listOf(
+    row('1', 'Mill<ref name="x">'),
+    row('2', 'Church'),
+    row('3', 'School<ref>a</ref>')
+  )
+
+  test('a change of the holder is refused and stops the save', async () => {
+    const { list, keys } = await opened(held)
+    list.set(keys[0]!, 'name', 'Barn')
+    expect(list.findings.value).toContainEqual(
+      expect.objectContaining({ kind: 'change-refused', reason: 'held', stops: true })
+    )
+    expect(list.diff()).toBe(held)
+  })
+
+  test('wikitext without them is not taken', async () => {
+    const { list, keys } = await opened(held)
+    expect(list.rows.value[0]!.locked).toEqual({ rows: expect.any(Array) })
+    const without = row('1', 'Mill').trimEnd()
+    expect(list.rewrite(keys[0]!, without, true)).toEqual({ kind: 'held', count: 2 })
+    expect(list.count.value).toBe(0)
+  })
+})
+
+describe('a mend whose place is gone', () => {
+  const broken = listOf(row('1', 'Mill'), row('2', 'Church'))
+  const moved = listOf(row('1', 'Mill'), row('2', 'Chapel'))
+
+  test('is kept with its text until it is dismissed', async () => {
+    const { list, keys, storage, wiki } = await opened(broken, newest(2, moved), listing(1, 2, [1, 2]))
+    const mine = list.wikitext(1).replace('Church', 'Barn')
+    list.rewrite(keys[1]!, mine)
+    await list.reload()
+    expect(list.lost.value).toEqual([expect.objectContaining({ to: mine })])
+    expect(storage.getItem(key)).toContain('Barn')
+    wiki.done()
+
+    const again = start(scripted(newest(2, moved)), storage)
+    await again.ready
+    expect(again.lost.value).toHaveLength(1)
+    again.dismiss(again.lost.value[0]!)
+    expect(again.lost.value).toEqual([])
+    expect(storage.getItem(key)).toBeNull()
+  })
+})
+
+describe('many fixes at once', () => {
+  const twice = '{{Row\n| ID = 1\n| name = a\n| name = a\n| ID = 1\n}}\n'
+  const safe = (list: Opened['list']) =>
+    list.findings.value.flatMap(finding => list.offers(finding).filter(o => o.fix.safe))
+
+  test('make those whose pieces only touch', async () => {
+    const { list } = await opened(`== A ==\n{{Head}}\n${twice}`)
+    expect(safe(list)).toHaveLength(2)
+    expect(list.apply(safe(list))).toBe('done')
+    expect(list.findings.value.filter(f => f.sign)).toEqual([])
+  })
+
+  test('tell which of them are left for later', async () => {
+    const { list } = await opened(`== A ==\n{{Head}}\n${twice}`)
+    const [first] = safe(list)
+    expect(list.apply([first!, first!])).toEqual({ kind: 'left', offers: [first] })
+  })
+})

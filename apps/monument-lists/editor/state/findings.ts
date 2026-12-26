@@ -4,7 +4,7 @@ import type { ListConfig } from '../../config/lists.ts'
 import { check, type Finding, type Known } from '../checks.ts'
 import type { ChangeError, Layout } from '../wikitext/change.ts'
 import { refusalOf } from './conflicts.ts'
-import type { Entry, Sheet } from './rows.ts'
+import { keyOf, type Entry, type Sheet } from './rows.ts'
 import type { RowView } from './views.ts'
 
 export interface ListFinding extends Omit<Finding, 'row' | 'kind'> {
@@ -22,17 +22,29 @@ export function findingsOf(
   config: ListConfig,
   known: Known
 ): ListFinding[] {
-  const checked = rows.map(({ key, values, changed }) => ({
-    row: key,
-    values: values as Map<string, string>,
-    changed: changed as Set<string>
+  // The checks know a row by its place in the page's text, which the page's signs are told by; a
+  // new row has a number past those.
+  const keys: number[] = []
+  let added = sheet.page.rows.length
+  const checked = rows.map(({ key, row, values, changed }) => {
+    const number = row ?? added++
+    keys[number] = key
+    return {
+      row: number,
+      values: values as Map<string, string>,
+      changed: changed as Set<string>
+    }
+  })
+  const found: ListFinding[] = check(checked, config, known, sheet.page).map(finding => ({
+    ...finding,
+    row: keys[finding.row]!,
+    ...(finding.other !== undefined && { other: keys[finding.other]! })
   }))
-  const found: ListFinding[] = check(checked, config, known)
   const refusal = refusalOf(sheet, entries.map(entry => entry.change), written)
   if (!refusal) return found
   const { change, reason } = refusal
   const own = entries.find(entry => entry.change === change)?.key
-  const row = own ?? (change && change.kind !== 'add' ? sheet.first + change.row : undefined)
+  const row = own ?? (change && change.kind !== 'add' ? keyOf(sheet, change.row) : undefined)
   const field = change?.kind === 'set' ? change.field : undefined
   // The checks have told of an unsafe value already, and in more detail.
   if (reason === 'value' && found.some(f => f.kind === 'value-unsafe' && f.row === row)) {

@@ -9,11 +9,20 @@ export interface Entry {
   key?: number
 }
 
-/** A page as read and the key of its first row; the others follow it. */
+/** A page and the keys of its rows. */
 export interface Sheet {
   page: Page
+  /** The key of the first row, the others following it, where `keys` does not tell them. */
   first: number
+  /** The keys by the rows' places, once mends have added or taken rows. */
+  keys?: number[]
+  /** By key, the rows that a mend has written, with the fields whose values it changed. */
+  /** The values of the rows that a mend took off the page, by key. */
+  removed?: ReadonlyMap<number, ReadonlyMap<string, string>>
+  mended?: ReadonlyMap<number, ReadonlySet<string>>
 }
+
+export const keyOf = (sheet: Sheet, row: number): number => sheet.keys?.[row] ?? sheet.first + row
 
 /** A row where it will stand: one of the page, or one that an add or a move puts there. */
 export type Slot = { row: number; entry?: Entry } | { row?: undefined; entry: Entry }
@@ -23,8 +32,8 @@ type Move = Extract<Change, { kind: 'move' }>
 
 const person: Source = { kind: 'person' }
 
-export function indexOf({ page, first }: Sheet, key: number): number | undefined {
-  const index = key - first
+export function indexOf({ page, first, keys }: Sheet, key: number): number | undefined {
+  const index = keys ? keys.indexOf(key) : key - first
   return page.rows[index] === undefined ? undefined : index
 }
 

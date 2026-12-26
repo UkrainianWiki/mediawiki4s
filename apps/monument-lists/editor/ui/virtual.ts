@@ -3,6 +3,8 @@
 // height is known beforehand, so nothing has to be drawn to be measured.
 import { computed, onBeforeUnmount, onMounted, onUpdated, shallowRef, type Ref } from 'vue'
 
+import { framed } from './measure.ts'
+
 /** Pixels drawn beyond the window, so that a scroll shows lines and not blanks. */
 const beyond = 600
 
@@ -37,17 +39,20 @@ export function useInView(body: Ref<HTMLElement | null>, heights: () => number[]
     end.value = firstWhere(length, i => at[i]! >= above + window.innerHeight + beyond)
   }
 
+  const later = framed(measure)
+
   // Captured, since a wiki's skin may scroll a box of its own around the page.
   const options = { capture: true, passive: true }
   onMounted(() => {
     measure()
     document.addEventListener('scroll', measure, options)
-    window.addEventListener('resize', measure)
+    window.addEventListener('resize', later.ask)
   })
-  onUpdated(measure)
+  onUpdated(later.ask)
   onBeforeUnmount(() => {
     document.removeEventListener('scroll', measure, options)
-    window.removeEventListener('resize', measure)
+    window.removeEventListener('resize', later.ask)
+    later.cancel()
   })
 
   return { offsets, start, end }
