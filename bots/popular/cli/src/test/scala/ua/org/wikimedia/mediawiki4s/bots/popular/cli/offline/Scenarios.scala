@@ -13,7 +13,9 @@ import scala.annotation.tailrec
 import scala.util.Using
 import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.bots.popular.Spans
 import ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main
+import ua.org.wikimedia.mediawiki4s.pageviews.DumpSpan
 
 /** What a program's runs left: the files by their scenario and path, what went wrong, and the lines
   * in which Java (or the executable's own runtime) warns of something.
@@ -189,7 +191,7 @@ object Scenarios:
           "the folder's count",
           said,
           s"page views and redirect tables: the dumps in $dumps",
-          s"the dump of $run: 1 rows of its redirect table, 7 of its page table",
+          s"read the wiki's dump of ${Spans.text(DumpSpan.Day(run))}: 1 redirects, 7 pages",
           "1 of 1 redirect targets resolved from the dump"
         ) ++
           Option.when(!same)("the list differs from that of the site's dumps")

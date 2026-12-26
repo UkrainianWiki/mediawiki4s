@@ -211,7 +211,8 @@ Elsewhere the first line is `the history files are those of the dumps' site`. Th
 too, among what the bot said.
 
 `MEDIAWIKI4S_DUMPS` names another folder laid out as the dumps' site is, on any computer, for the command line
-and the page alike. The folder is only read, and what it lacks is told and never downloaded instead. All else
+and the page alike, and `MEDIAWIKI4S_DUMPS=site` takes the site although `/public/dumps/public` is there. A
+folder is only read, and what it lacks is told and never downloaded instead. All else
 still comes from the wikis.
 
 A new version is copied into such a folder file by file. The bot passes over a version in which a year of a wiki
@@ -253,7 +254,7 @@ hashtag may then have [fewer edits](#a-campaign-with-a-hashtag).
 | `damaged dump: {file}: …: delete the file …` | delete this file from the folder and run again; if the message comes back after the new download, use `--no-history` and tell the maintainers: the layout of the files may have changed |
 | `the folder of the history files cannot be read` | make it readable |
 | `the site lists no history files` | run again later |
-| `MEDIAWIKI4S_DUMPS names no folder: {folder}` | correct the variable, or unset it |
+| `MEDIAWIKI4S_DUMPS names no folder: {folder}` | correct the variable (a folder, or `site`), or unset it |
 
 When the files are in a [folder of dumps](#on-toolforge), which the bot only reads, it says instead:
 

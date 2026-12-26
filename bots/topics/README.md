@@ -354,7 +354,8 @@ looking for the run; source: the dumps in /public/dumps/public
 
 `MEDIAWIKI4S_DUMPS` names another folder laid out as the dumps' site is, on any computer. One that is not
 there is refused before anything is done, and a run or a file that the folder lacks is told, never
-downloaded instead. The folder is only read. `--folder` goes before both. The statements still come from
+downloaded instead. The folder is only read. `MEDIAWIKI4S_DUMPS=site` takes the site although
+`/public/dumps/public` is there, as when the folder is behind it. `--folder` goes before all of these. The statements still come from
 Wikidata's service.
 
 Nobody checks these files by their SHA-1, only by their size, so `prepare` and `status` say that they are

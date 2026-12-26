@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.io.IOException
 import java.nio.file.{Files, Path}
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
@@ -25,18 +25,31 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   * @param readTable
   *   reads a review table that exists and is not empty: `ReviewFiles.read` in the UI, a held read
   *   in the specs
+  * @param now
+  *   the time, for how long a count takes
   */
 final class Workspace(
     engineFor: (Event => Unit) => Engine,
     start: (() => Unit) => Unit,
-    readTable: Path => Either[String, Vector[Decision]]
+    readTable: Path => Either[String, Vector[Decision]],
+    now: () => Instant
 ):
+
+  /** A workspace that tells the time by the clock. */
+  def this(
+      engineFor: (Event => Unit) => Engine,
+      start: (() => Unit) => Unit,
+      readTable: Path => Either[String, Vector[Decision]]
+  ) = this(engineFor, start, readTable, () => Instant.now())
 
   /** A workspace that reads its review tables with `ReviewFiles.read`. */
   def this(engineFor: (Event => Unit) => Engine, start: (() => Unit) => Unit) =
     this(engineFor, start, ReviewFiles.read)
 
   private val state = AtomicReference(Snapshot(Stage.Idle, Vector.empty, None))
+
+  // The thread of the count under way, to be interrupted by a stop.
+  private val counter = AtomicReference(Option.empty[Thread])
 
   // Decisions one at a time, each read, applied, stored and saved whole; the poll takes no lock.
   private val deciding = ReentrantLock()
@@ -47,6 +60,9 @@ final class Workspace(
   // The cards' fonts and logos, kept after the first load that succeeds.
   private val assets = AtomicReference(Option.empty[CardAssets])
   private val loading = ReentrantLock()
+
+  /** The time, as the count's own is told. */
+  private[ui] def time: Instant = now()
 
   /** Where the run is, its lines and what the table on disk lacks, read at one moment: a page that
     * shows more than one of them reads them here, so they agree.
@@ -177,7 +193,7 @@ final class Workspace(
   /** Writes the list, the table and the cards, each whether or not another fails. */
   private def written(run: CountedRun, options: Options, reviewed: Reviewed): Vector[String] =
     val lines = Vector.newBuilder[String]
-    val engine = engineFor(event => lines += event.text)
+    val engine = engineFor(event => lines ++= event.line)
     def step(what: String, path: Path, body: () => Unit): Unit =
       try body()
       catch
@@ -219,9 +235,9 @@ final class Workspace(
 
   /** The ended count, or why there is none. */
   private def counted: Either[String, CountedRun] = state.get.stage match
-    case Stage.Counted(run)   => Right(run)
-    case Stage.Counting(_, _) => Left(Workspace.Running)
-    case _                    => Left(Workspace.NoCount)
+    case Stage.Counted(run) => Right(run)
+    case Stage.Counting(_)  => Left(Workspace.Running)
+    case _                  => Left(Workspace.NoCount)
 
   /** Puts `decided` in place of `run`, unless a count has started since. */
   @tailrec
@@ -231,8 +247,8 @@ final class Workspace(
       case Stage.Counted(current) if current eq run =>
         if state.compareAndSet(now, now.copy(stage = Stage.Counted(decided))) then Right(())
         else stored(run, decided)
-      case Stage.Counting(_, _) => Left(Workspace.Running)
-      case _                    => Left(Workspace.NoCount)
+      case Stage.Counting(_) => Left(Workspace.Running)
+      case _                 => Left(Workspace.NoCount)
 
   /** Writes `run`'s table to its review path and records whether it could. */
   private def save(run: CountedRun): Unit =
@@ -281,15 +297,27 @@ final class Workspace(
         finally deciding.unlock()
       read.flatMap(decisions => started(chosen.get.in(options), reviewPath, decisions))
 
+  /** Asks the count under way to stop: its thread is interrupted, and the next thing it tells ends
+    * it should it have missed that. It has stopped once [[stage]] says so; without a count nothing
+    * happens. What it fetched whole stays on the disk.
+    */
+  def stop(): Unit =
+    val asked = state.updateAndGet { now =>
+      now.stage match
+        case Stage.Counting(count) => now.copy(stage = Stage.Counting(count.copy(stopping = true)))
+        case _                     => now
+    }
+    if Workspace.stopping(asked.stage) then counter.get.foreach(_.interrupt())
+
   /** Claims the run for a count and reads the review table's decisions; on a refusal the run is as
     * it was. A failure of the read ends the run as failed rather than leave it counting.
     */
   private def claimed(reviewPath: Path): Either[String, Vector[Decision]] =
-    val counting = Snapshot(Stage.Counting(0, 0), Vector.empty, None)
+    val counting = Snapshot(Stage.Counting(Ongoing(now())), Vector.empty, None)
     val running = (now: Snapshot) =>
       now.stage match
-        case Stage.Counting(_, _) => true
-        case _                    => false
+        case Stage.Counting(_) => true
+        case _                 => false
     Workspace.claim(state, running, counting) match
       case None         => Left(Workspace.Running)
       case Some(before) =>
@@ -338,22 +366,26 @@ final class Workspace(
       case Some(refused) => refused
 
   private def run(options: Options, reviewPath: Path, decisions: Vector[Decision]): Unit =
+    counter.set(Some(Thread.currentThread))
     val ended =
       try
-        val engine = engineFor(tell)
+        val engine = engineFor(told)
         val report = engine.count(options)
         val names = engine.names(options, report.ranking.rows)
         Stage.Counted(CountedRun(options, reviewPath, report, decisions, names))
       catch
         case NonFatal(e)             => Stage.Failed(RunFailure.of(e).text)
-        case _: InterruptedException =>
-          Thread.currentThread.interrupt()
-          Stage.Failed(Workspace.Interrupted)
-        case fatal: Throwable =>
+        case _: InterruptedException => Stage.Failed(Workspace.Interrupted)
+        case fatal: Throwable        =>
           // The run must not stay counting for the life of the server: told, then let go on.
+          counter.set(None)
           failed(fatal): Unit
           throw fatal
-    state.updateAndGet(_.copy(stage = ended)): Unit
+    counter.set(None)
+    // However a count ends that was asked to stop, the stop is why.
+    state.updateAndGet(now =>
+      now.copy(stage = if Workspace.stopping(now.stage) then Stage.Stopped else ended)
+    ): Unit
 
   /** Ends the run as failed with `error`'s description, the lines kept; the description. */
   private def failed(error: Throwable): String =
@@ -361,12 +393,22 @@ final class Workspace(
     state.updateAndGet(_.copy(stage = Stage.Failed(why))): Unit
     why
 
+  /** [[tell]] for the count itself, which a stop ends here when nothing it waited for did. */
+  private def told(event: Event): Unit =
+    tell(event)
+    if Workspace.stopping(state.get.stage) then throw InterruptedException(Workspace.Interrupted)
+
   private def tell(event: Event): Unit =
-    state.updateAndGet { now =>
-      val stage = event match
-        case Event.Counted(_, done, total) => Stage.Counting(done, total)
-        case Event.Line(_)                 => now.stage
-      now.copy(stage = stage, lines = (now.lines :+ event.text).takeRight(Workspace.LineLimit))
+    val time = now()
+    state.updateAndGet { before =>
+      val stage = (before.stage, Workspace.progress(event)) match
+        case (Stage.Counting(count), Some(progress)) =>
+          Stage.Counting(count.advanced(progress, time))
+        case (stage, _) => stage
+      before.copy(
+        stage = stage,
+        lines = (before.lines ++ event.line).takeRight(Workspace.LineLimit)
+      )
     }: Unit
 
 object Workspace:
@@ -405,6 +447,17 @@ object Workspace:
     value
       .map(_.map(c => if c == '\t' || c == '\r' || c == '\n' then ' ' else c).trim)
       .filter(_.nonEmpty)
+
+  private def stopping(stage: Stage): Boolean = stage match
+    case Stage.Counting(count) => count.stopping
+    case _                     => false
+
+  /** How far `event` says the count is. */
+  private def progress(event: Event): Option[Progress] = event match
+    case Event.Line(_)                 => None
+    case Event.Advanced(progress)      => Some(progress)
+    case Event.Counted(_, done, total) =>
+      Some(Progress(Phase.Views, done.toLong, Some(total.toLong)))
 
   /** `decisions` with `decision` in place of the one that applies to `article` (by page id, else a
     * row by title alone), or added after them.

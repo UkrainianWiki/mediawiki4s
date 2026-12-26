@@ -62,13 +62,15 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
 
   private final class Read(tables: DumpTables, site: Site):
     val steps = AtomicReference(Vector.empty[RedirectStep])
+    val advanced = AtomicReference(Vector.empty[Progress])
     val directory =
       DumpedRedirects(
         site,
         tables,
         () => MainPage,
         () => Now,
-        step => steps.updateAndGet(_ :+ step): Unit
+        step => steps.updateAndGet(_ :+ step): Unit,
+        progress => advanced.updateAndGet(_ :+ progress): Unit
       )
     lazy val redirects: RedirectTargets = directory.redirectTargets()
 
@@ -122,6 +124,18 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     read.steps.get shouldBe Vector(
       RedirectStep.FromDump(Run, 5, 6),
       RedirectStep.ChangedSince(Since, 1, 2)
+    )
+  }
+
+  it should "tell how far it is by the pages' ids, up to the last redirect's" in {
+    val site = DumpSite(Map("20261201" -> dumpedJobs))
+    val read = Read(DumpTables(site.dumps, Wiki), Site(RedirectChanges.None))
+    listed(read.redirects).size shouldBe 2
+    read.advanced.get shouldBe Vector(
+      Progress(Phase.Redirects, 0, None),
+      Progress(Phase.Redirects, 5, Some(8)),
+      Progress(Phase.Redirects, 6, Some(8)),
+      Progress(Phase.Redirects, 11, Some(8))
     )
   }
 
