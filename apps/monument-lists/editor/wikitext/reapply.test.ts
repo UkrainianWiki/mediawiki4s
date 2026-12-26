@@ -22,12 +22,18 @@ const add = (after: Place, id: string, table = 0): Change => ({
   kind: 'add', after, table, values: [['ID', id]], source
 })
 
-/** The changes made on `before`, reapplied to `after`. */
-function over(before: string, after: string, make: (p: Page) => Change[], idFields = ids) {
+/** The changes made on `before`, reapplied to `after`, with the versions saved in between. */
+function over(
+  before: string,
+  after: string,
+  make: (p: Page) => Change[],
+  idFields = ids,
+  between: string[] = []
+) {
   const old = page(before)
   const fresh = page(after)
   const changes = make(old)
-  const result = reapply(old, fresh, changes, idFields)
+  const result = reapply(old, fresh, changes, idFields, between.map(page))
   const text = (): string => applyChanges(fresh, result.changes, { rowTemplate: 'Row', order: [] })
   return { ...result, made: changes, text, fresh }
 }
@@ -754,6 +760,142 @@ describe('an id that the other person corrected', () => {
   })
 })
 
+describe('through the versions saved in between', () => {
+  const church = (id: string, more = 'year=1900|kind=A', name = 'church', city = 'P'): string =>
+    `{{Row|ID=${id}|name=${name}|city=${city}|${more}|photo=}}\n`
+  const mill = church('2', 'year=1800|kind=B', 'mill', 'Q')
+  const chapel = church('3', 'year=1700|kind=C', 'chapel')
+  const head = '{{Head}}\n'
+  const photo = (at: number) => (p: Page) => [set(p, at, 'photo', 'x.jpg')]
+  /** The result with the versions in between and the result without them. */
+  const both = (versions: string[], make: (p: Page) => Change[] = photo(0)) => {
+    const between = versions.slice(1, -1)
+    const [before, after] = [versions[0]!, versions.at(-1)!]
+    return { steps: over(before, after, make, ids, between), direct: over(before, after, make) }
+  }
+  const followed = (r: ReturnType<typeof over>, ...at: number[]): void => {
+    expect(r.conflicts).toEqual([])
+    expect(r.changes.map(c => ('row' in c ? c.row : undefined))).toEqual(at)
+  }
+
+  test('follows an id changed in one version and a name in the next', () => {
+    const last = church('11', 'year=1950|kind=A', 'cathedral')
+    const { steps, direct } = both([church('1') + mill, church('11') + mill, mill + last])
+    expect(direct.conflicts).toMatchObject([{ reason: 'which-row' }])
+    followed(steps, 1)
+  })
+
+  test('does not take a resembling monument that got the id of a deleted one', () => {
+    const next = church('1', 'year=1950|kind=A')
+    const { steps, direct } = both([church('1') + mill, mill, mill + next])
+    followed(direct, 1)
+    expect(steps.changes).toEqual([])
+    expect(steps.conflicts).toEqual([{ change: steps.made[0], reason: 'row-gone' }])
+  })
+
+  test('finds the rows of a page that was emptied and restored', () => {
+    const { steps } = both([church('1') + mill, head, chapel + church('1') + mill])
+    followed(steps, 1)
+  })
+
+  test('finds a row restored as it was when it went', () => {
+    const changed = church('1', 'year=1950|kind=B', 'cathedral')
+    const { steps } = both([church('1') + mill, church('1', 'year=1950|kind=A') + mill,
+      changed + mill, head, chapel + changed + mill], p => [set(p, 0, 'photo', 'x.jpg')])
+    followed(steps, 1)
+  })
+
+  test('finds a row that was spoilt, removed and restored as the person saw it', () => {
+    const spoilt = church('1', 'year=0|kind=A', 'x')
+    const { steps } = both([church('1') + mill, spoilt + mill, mill, chapel + church('1') + mill])
+    followed(steps, 1)
+  })
+
+  test('finds a row that came back with a value left out and another filled in', () => {
+    const before = church('1', 'year=1900|kind=A|type=s|lat=')
+    const typed = church('1', 'year=1900|kind=A|type=|lat=5')
+    const { steps } = both([before + mill, head + mill, mill + typed])
+    followed(steps, 1)
+  })
+
+  test.each([
+    ['one of its values is another', church('1', 'year=1901|kind=A')],
+    ['too little of it is there', church('1', 'year=|kind=')]
+  ])('leaves a row gone that came back where %s', (_, back) => {
+    const { steps } = both([church('1') + mill, mill, mill + back])
+    expect(steps.changes).toEqual([])
+    expect(steps.conflicts).toMatchObject([{ reason: 'row-gone' }])
+  })
+
+  test('takes no other monument for a row that went, under its id', () => {
+    const other = church('1', 'year=1700|kind=C', 'chapel')
+    const { steps } = both([church('1') + mill, head, other + mill])
+    expect(steps.conflicts).toMatchObject([{ reason: 'row-gone' }])
+  })
+
+  test('follows ids swapped in one version and back in the next', () => {
+    const swapped = church('2') + church('1', 'year=1800|kind=B', 'mill', 'Q')
+    const { steps } = both([church('1') + mill, swapped, church('1') + mill + chapel], p => [
+      set(p, 0, 'photo', 'x.jpg'),
+      set(p, 1, 'photo', 'y.jpg')
+    ])
+    followed(steps, 0, 1)
+  })
+
+  test('finds a row that was broken in one version and mended in the next', () => {
+    const broken = church('1', 'year=1900|kind=A|kind=Z')
+    const { steps } = both([church('1') + mill, broken + mill, chapel + church('1') + mill])
+    followed(steps, 1)
+  })
+
+  test('keeps a doubt, with the rows of the last version to choose from', () => {
+    const half = church('1', 'year=2|kind=Z', 'church', 'Z')
+    const twice = church('1', 'year=1900|kind=Z', 'x', 'Z') + half
+    const { steps } = both([church('1') + mill, twice + mill, chapel + twice + mill])
+    expect(steps.changes).toEqual([])
+    expect(steps.conflicts).toMatchObject([{ reason: 'which-row', candidates: [1, 2] }])
+  })
+
+  test('a value changed and changed back is no conflict', () => {
+    const year = church('1', 'year=1950|kind=A')
+    const { steps } = both([church('1'), year, church('1') + mill], p => [set(p, 0, 'year', '2')])
+    followed(steps, 0)
+  })
+
+  test('puts a row after the row it went after, and to the table of its rows', () => {
+    const last = church('11', 'year=1950|kind=A', 'cathedral')
+    const { steps } = both([church('1') + mill, church('11') + mill, mill + last], () => [
+      add(0, '9'),
+      add(null, '8'),
+      move(1, 0)
+    ])
+    expect(steps.changes).toMatchObject([{ after: 1 }, { after: null }, { row: 0, after: 1 }])
+  })
+
+  test('knows a table by the steps it took, not by a heading that another one has now', () => {
+    const table = (heading: string, rows = ''): string => `== ${heading} ==\n{{Head}}\n${rows}`
+    const make = (): Change[] => [add('start', '9', 0), add(null, '8', 0)]
+    const versions = [
+      table('B', church('1') + mill) + table('A', chapel),
+      table('B') + table('B', church('1') + mill) + table('A', chapel),
+      table('B') + table('A', mill + chapel)
+    ]
+    const { steps } = both(versions, make)
+    expect(steps.changes).toMatchObject([{ table: 1 }, { table: 1 }])
+  })
+
+  test.each(['', 'the same page twice'])('no versions in between change nothing %s', () => {
+    const before = church('1') + mill
+    const after = mill + church('11')
+    expect(over(before, after, photo(0), ids, []).changes).toEqual(
+      over(before, after, photo(0)).changes
+    )
+    expect(over(before, after, photo(0), ids, [before, before, after]).changes).toEqual(
+      over(before, after, photo(0)).changes
+    )
+  })
+})
+
 // Random edits by another person, against a model that knows which monument each row is, which the
 // text does not tell. Two things no rule over the text can see, so they are told apart, as the
 // known limit: a monument added under an id of an old row, and one given the id of a deleted row
@@ -767,6 +909,7 @@ interface Section { key: number; heading: string; rows: Monument[] }
 const ordinary = ['edit', 'delete', 'add', 'move']
 const corrections = [...ordinary, 'correct']
 const everything = [...corrections, 'recreate', 'share', 'swap', 'renumber', 'reuse', 'newTable', 'dropTable']
+const stepped = [...everything, 'resemble']
 const values = ['name', 'address', 'city', 'type', 'photo'] as const
 
 const render = (list: Section[]): string =>
@@ -789,7 +932,7 @@ function random(seed: number): (below: number) => number {
 }
 
 /** A page of lists, what another person made of it, and the changes of a person who read the first. */
-function scene(pick: (below: number) => number, operations: string[]) {
+function scene(pick: (below: number) => number, operations: string[], stepped = false) {
   let last = 0
   const one = <T>(from: readonly T[]): T => from[pick(from.length)]!
   const monument = (id?: string): Monument => {
@@ -811,11 +954,12 @@ function scene(pick: (below: number) => number, operations: string[]) {
     section(Array.from({ length: pick(4) }, () => monument()))
   )
   if (all(old).length === 0) old[0]!.rows.push(monument())
-  const fresh = structuredClone(old)
-  for (let edits = 1 + pick(3); edits > 0; edits -= 1) {
+  let fresh = structuredClone(old)
+  const edit = (): void => {
     const rows = all(fresh)
     const operation = one(operations)
     const some = rows.length ? one(rows) : undefined
+    const gone = all(old).filter(o => !rows.some(m => m.key === o.key))
     const remove = (gone: Monument): void =>
       fresh.forEach(s => (s.rows = s.rows.filter(m => m !== gone)))
     const put = (m: Monument): void => {
@@ -825,11 +969,15 @@ function scene(pick: (below: number) => number, operations: string[]) {
     }
     if (operation === 'add') put(monument(String(last + 1)))
     else if (operation === 'reuse') put(monument(one([...all(old).map(m => m.ID), 'S/N'])))
+    // A monument like one that is gone, under its id: the same but for the name.
+    else if (operation === 'resemble') {
+      if (gone.length) put({ ...one(gone), key: ++last, name: `n${last}` })
+    }
     else if (operation === 'newTable') {
       fresh.splice(pick(fresh.length + 1), 0, section(pick(2) ? [monument()] : []))
     } else if (operation === 'dropTable') fresh.splice(pick(fresh.length), 1)
     else if (operation === 'renumber') rows.forEach((m, i) => (m.ID = String(i + 1)))
-    else if (some === undefined) continue
+    else if (some === undefined) return
     else if (operation === 'recreate') {
       remove(some)
       put({ ...some, key: ++last, ID: String(last) })
@@ -851,6 +999,23 @@ function scene(pick: (below: number) => number, operations: string[]) {
       const other = one(rows)
       ;[some.ID, other.ID] = [other.ID, some.ID]
     }
+  }
+  const version = (): void => {
+    for (let edits = 1 + pick(3); edits > 0; edits -= 1) edit()
+  }
+  /** The versions saved between the old page and the fresh one. */
+  const between: Section[][] = []
+  version()
+  for (let steps = stepped ? pick(5) : 0; steps > 0; steps -= 1) {
+    between.push(structuredClone(fresh))
+    // Somebody empties the page, and somebody else brings it back.
+    if (pick(8) === 0) {
+      between.push(fresh.map(s => ({ ...s, rows: [] })))
+      fresh = structuredClone(fresh)
+      if (pick(2)) continue
+      between.push(structuredClone(fresh))
+    }
+    version()
   }
 
   const olds = all(old)
@@ -875,7 +1040,7 @@ function scene(pick: (below: number) => number, operations: string[]) {
     else if (kind === 'move') changes.push({ kind: 'move', row: at, after: anchor, table, source })
     else changes.push({ kind: 'add', after: anchor, table, values: [['ID', `new${c}`]], source })
   }
-  return { old, fresh, changes }
+  return { old, fresh, changes, between }
 }
 
 /** Throws unless what a conflict tells the screen can be done on the new page. */
@@ -901,7 +1066,28 @@ function takes(fresh: Page, { change, reason, candidates, because, row, mine }: 
   }
 }
 
-function compare(seed: number, cases: number, operations: string[]) {
+/** Whether a monument of a version is one that the text cannot tell from one of an older. */
+function hiddenBetween(olds: Monument[], news: Monument[], m: Monument): boolean | 'recreated' {
+  const holders = olds.filter(o => o.ID === m.ID)
+  const was = olds.find(o => o.key === m.key)
+  // Nothing tells a new monument written like an old one from it.
+  const copy = olds.some(o => o.ID === m.ID && values.every(f => o[f] === m[f]))
+  if (was === undefined && copy) return 'recreated'
+  if (m.ID === '') return false
+  // A new monument with a new id and much of one that is gone may be taken for it.
+  const inPlace = (o: Monument): boolean => {
+    const filled = values.filter(f => o[f] !== '')
+    const gone = o.ID === '' || !news.some(n => n.ID === o.ID)
+    const agreed = filled.filter(f => o[f] === m[f]).length
+    return gone && agreed >= 3 && agreed * 4 >= filled.length * 3
+  }
+  if (was === undefined) return holders.length > 0 || (olds.some(inPlace) && 'recreated')
+  const rewritten = was.ID !== m.ID && values.some(f => was[f] !== m[f])
+  return rewritten && holders.some(o => !news.some(n => n.key === o.key))
+}
+
+type Versions = 'one step' | 'used' | 'unused'
+function compare(seed: number, cases: number, operations: string[], versions: Versions = 'one step') {
   const pick = random(seed)
   const all = (list: Section[]): Monument[] => list.flatMap(s => s.rows)
   const count = { changes: 0, kept: 0, dropped: 0, conflicts: 0, limits: 0, offered: 0, recreated: 0 }
@@ -911,14 +1097,15 @@ function compare(seed: number, cases: number, operations: string[]) {
   const corrected = { changes: 0, followed: 0 }
   const wrong: string[] = []
   for (let i = 0; i < cases; i += 1) {
-    const { old, fresh, changes } = scene(pick, operations)
+    const { old, fresh, changes, between } = scene(pick, operations, versions !== 'one step')
     const before = render(old)
     const after = render(fresh)
     // Nothing tells the rows of equal texts apart.
     if (before === after) continue
     const olds = all(old)
     const news = all(fresh)
-    const result = reapply(page(before), page(after), changes, ids)
+    const passed = versions === 'used' ? between.map(list => page(render(list))) : []
+    const result = reapply(page(before), page(after), changes, ids, passed)
     const nameOf = (change: Change): string => (change.source as { name: string }).name
     const kept = new Map(result.changes.map(change => [nameOf(change), change]))
     const conflicts = new Map(result.conflicts.map(c => [nameOf(c.change), c.reason]))
@@ -926,25 +1113,26 @@ function compare(seed: number, cases: number, operations: string[]) {
     applyChanges(page(after), result.changes, { rowTemplate: 'Row', order: [] })
     for (const conflict of result.conflicts) takes(page(after), conflict)
 
-    /** Whether the fresh monument is one that the text cannot tell from the one meant. */
+    // A row may be handed to another monument between any two of the versions that are seen.
+    const seen = versions === 'used' ? [old, ...between, fresh].map(all) : []
     const hidden = (m: Monument | undefined): boolean | 'recreated' => {
       if (m === undefined) return false
-      const holders = olds.filter(o => o.ID === m.ID)
-      const was = olds.find(o => o.key === m.key)
-      // Nothing tells a new monument written like an old one from it.
-      const copy = olds.some(o => o.ID === m.ID && values.every(f => o[f] === m[f]))
-      if (was === undefined && copy) return 'recreated'
-      if (m.ID === '') return false
-      // A new monument with a new id and much of one that is gone may be taken for it.
-      const inPlace = (o: Monument): boolean => {
-        const filled = values.filter(f => o[f] !== '')
-        const gone = o.ID === '' || !news.some(n => n.ID === o.ID)
-        const agreed = filled.filter(f => o[f] === m[f]).length
-        return gone && agreed >= 3 && agreed * 4 >= filled.length * 3
+      const told = [hiddenBetween(olds, news, m)]
+      for (let at = 1; at < seen.length; at += 1) {
+        const there = seen[at]!.find(o => o.key === m.key)
+        if (there !== undefined) told.push(hiddenBetween(seen[at - 1]!, seen[at]!, there))
       }
-      if (was === undefined) return holders.length > 0 || (olds.some(inPlace) && 'recreated')
-      const rewritten = was.ID !== m.ID && values.some(f => was[f] !== m[f])
-      return rewritten && holders.some(o => !news.some(n => n.key === o.key))
+      // Or it is written as the row meant was in some version.
+      const returned = seen.some(list =>
+        list.some(
+          o =>
+            o.key !== m.key &&
+            olds.some(was => was.key === o.key) &&
+            fields.every(f => o[f] === m[f])
+        )
+      )
+      if (returned) told.push('recreated')
+      return told.includes(true) || (told.includes('recreated') && 'recreated')
     }
     changes.forEach((change, at) => {
       count.changes += 1
@@ -1002,7 +1190,10 @@ function compare(seed: number, cases: number, operations: string[]) {
         // Only a set of a value that its monument has already may vanish.
         const now = news.find(m => m.key === meant!.key)
         const done = change.kind === 'set' && now?.[change.field as Field] === change.to
-        if (!done) fault('vanished', news.filter(m => m.ID === meant!.ID))
+        // Through versions a row may reach, under another identity, the value it is to get.
+        const got = (m: Monument): boolean =>
+          versions === 'used' && change.kind === 'set' && m[change.field as Field] === change.to
+        if (!done) fault('vanished', news.filter(m => m.ID === meant!.ID || got(m)))
       } else {
         count.kept += 1
         reaches(got, 'limits')
@@ -1027,6 +1218,27 @@ describe('against a model that knows each row', () => {
       expect(count.recreated).toBeLessThanOrEqual(300)
     },
     30_000
+  )
+
+  test.each(seeds)('seed %i: no versions in between is as no argument', seed => {
+    const pick = random(seed)
+    for (let i = 0; i < 2000; i += 1) {
+      const { old, fresh, changes } = scene(pick, everything)
+      const [before, after] = [page(render(old)), page(render(fresh))]
+      expect(reapply(before, after, changes, ids, [])).toEqual(reapply(before, after, changes, ids))
+    }
+  })
+
+  test.each(seeds)(
+    'seed %i: through versions no change reaches another row but where the text cannot tell',
+    seed => {
+      const through = compare(seed, 2000, stepped, 'used')
+      const direct = compare(seed, 2000, stepped, 'unused')
+      expect(through.wrong).toEqual([])
+      expect(through.count.limits).toBeLessThan(direct.count.limits)
+      expect(through.count.offered).toBeLessThan(direct.count.offered)
+    },
+    60_000
   )
 
   test.each(seeds)(
