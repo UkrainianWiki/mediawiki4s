@@ -129,7 +129,9 @@ private[pageviews] object WikiSlice:
   private val ChunkBytes = 2 * 1024 * 1024
   private val ProbeBytes = 512 * 1024
 
-  /** A block holds at most 900 kB, which compression can only make slightly longer. */
+  /** A block holds about 900 kB of text, more when it repeats itself. Packed it is at most slightly
+    * longer than 900 kB.
+    */
   private val LongestProbe = 4 * 1024 * 1024
   private val Decoders = math.max(1, Runtime.getRuntime.availableProcessors / 2)
   private val LineBreak = '\n'.toByte

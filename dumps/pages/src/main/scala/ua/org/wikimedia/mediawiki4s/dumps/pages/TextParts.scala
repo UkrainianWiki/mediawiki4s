@@ -1,13 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.dumps.pages
 
-import java.io.{IOException, InputStream, PushbackInputStream}
+import java.io.{InputStream, PushbackInputStream}
 import java.nio.charset.StandardCharsets.US_ASCII
 import java.util.{Arrays, NoSuchElementException}
 
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
 
 /** The text of a file in its order, in arrays of any length that belong to whoever takes them. */
 private[pages] trait TextParts extends AutoCloseable:
@@ -62,12 +62,7 @@ private[pages] object TextParts:
   private def read(in: InputStream, size: Int): Array[Byte] =
     if Thread.interrupted() then throw InterruptedException()
     val bytes = new Array[Byte](size)
-    val length =
-      try in.readNBytes(bytes, 0, size)
-      catch
-        case e: IOException if Http.interrupted(e) =>
-          Thread.interrupted(): Unit
-          throw InterruptedException(e.getMessage)
+    val length = Interruptible(in.readNBytes(bytes, 0, size))
     if length == size then bytes else Arrays.copyOf(bytes, length)
 
   private final class PlainText(in: InputStream) extends TextParts:
