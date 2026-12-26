@@ -31,6 +31,8 @@ const filesShown = 50
 const titlesShown = 50
 const placesShown = 10
 const thumbWidth = 250
+/** The width of the picture beside a file's name, in a table and in a form. */
+const smallWidth = 120
 /** The keys of the category that are asked, so that one of another form does not stop it. */
 const keysAsked = 10
 /** The most parts of the category that are asked while none holds a key of an id. */
@@ -87,7 +89,13 @@ export async function photosFor(
 interface Titles {
   query: {
     normalized?: { from: string; to: string }[]
-    pages: { title: string; missing?: boolean; known?: boolean; invalid?: boolean }[]
+    pages: {
+      title: string
+      missing?: boolean
+      known?: boolean
+      invalid?: boolean
+      imageinfo?: { thumburl?: string }[]
+    }[]
   }
 }
 
@@ -100,28 +108,48 @@ function fileTitle(value: string): string | undefined {
 }
 
 /**
- * Which of the files are neither on the wiki of the list nor on Commons, named as given. The wiki
- * of the list is asked alone: it says of a file of Commons that it is missing there but known.
+ * Which of the files are neither on the wiki of the list nor on Commons, and a small picture of
+ * those that have one, both named as given. The wiki of the list is asked alone: it says of a file
+ * of Commons that it is missing there but known, and gives its picture too.
  */
-export async function missingFiles(apis: Apis, files: string[]): Promise<Set<string>> {
+export async function lookUpFiles(
+  apis: Apis,
+  files: string[]
+): Promise<{ missing: Set<string>; thumbs: Map<string, string> }> {
   const asked = files.flatMap(file => {
     const title = fileTitle(file)
     return title === undefined ? [] : [{ file, title }]
   })
   // A bar would part the name in two, and no file's name has one.
   const titles = [...new Set(asked.map(a => a.title).filter(title => !title.includes('|')))]
-  const there = new Set<string>()
+  const there = new Map<string, string | undefined>()
   for (const group of chunks(titles, namesAtOnce)) {
-    const { query }: Titles = await apis.list.get({ action: 'query', titles: group.join('|') })
+    const { query }: Titles = await apis.list.get({
+      action: 'query',
+      titles: group.join('|'),
+      prop: 'imageinfo',
+      iiprop: 'url',
+      iiurlwidth: smallWidth
+    })
     // The wiki answers with titles as it writes them.
     const written = new Map(query.normalized?.map(({ from, to }) => [from, to]))
     const pages = new Map(query.pages.map(page => [page.title, page]))
     for (const title of group) {
       const page = pages.get(written.get(title) ?? title)
-      if (page && !page.invalid && (!page.missing || page.known)) there.add(title)
+      if (page && !page.invalid && (!page.missing || page.known)) {
+        there.set(title, page.imageinfo?.[0]?.thumburl)
+      }
     }
   }
-  return new Set(asked.filter(a => !there.has(a.title)).map(a => a.file))
+  return {
+    missing: new Set(asked.filter(a => !there.has(a.title)).map(a => a.file)),
+    thumbs: new Map(
+      asked.flatMap(({ file, title }) => {
+        const thumb = there.get(title)
+        return thumb === undefined ? [] : [[file, thumb] as const]
+      })
+    )
+  }
 }
 
 const switchStart = /\{\{\s*#switch\s*:/i

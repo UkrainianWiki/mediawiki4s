@@ -5,7 +5,7 @@ import { get, scripted, type Expected, type ScriptedWiki } from '../testing/wiki
 import type { Params } from './api.ts'
 import {
   idTaken,
-  missingFiles,
+  lookUpFiles,
   nextId,
   orders,
   photosFor,
@@ -323,11 +323,16 @@ describe('the photos of an id', () => {
   })
 })
 
-describe('missing files', () => {
+describe('files looked up', () => {
   const titles = (names: string[]): Params => ({
     action: 'query',
-    titles: names.map(name => `File:${name}`).join('|')
+    titles: names.map(name => `File:${name}`).join('|'),
+    prop: 'imageinfo',
+    iiprop: 'url',
+    iiurlwidth: 120
   })
+  const missingFiles = async (wiki: Apis, files: string[]): Promise<Set<string>> =>
+    (await lookUpFiles(wiki, files)).missing
 
   test('are those the wiki neither has nor knows, named as given', async () => {
     const answer = {
@@ -351,6 +356,32 @@ describe('missing files', () => {
     expect(await missingFiles(wiki, names)).toEqual(
       new Set(['gone_one.jpg', 'a[b.jpg', 'gone_one.jpg<!-- old -->', 'a|b.jpg'])
     )
+    wiki.done()
+  })
+
+  test('come with a small picture where the wiki has one, also a file of Commons', async () => {
+    const answer = {
+      query: {
+        pages: [
+          { title: 'File:Here.jpg', imageinfo: [{ thumburl: 'https://example.org/120.jpg' }] },
+          {
+            title: 'File:There.jpg',
+            missing: true,
+            known: true,
+            imageinfo: [{ thumburl: 'https://example.org/there.jpg' }]
+          },
+          { title: 'File:Sound.ogg', imageinfo: [{}] }
+        ]
+      }
+    }
+    const asked = ['Here.jpg', 'There.jpg', 'Sound.ogg']
+    const wiki = apis({ list: [get(titles(asked), answer)] })
+    const { thumbs, missing } = await lookUpFiles(wiki, asked)
+    expect(missing).toEqual(new Set())
+    expect([...thumbs]).toEqual([
+      ['Here.jpg', 'https://example.org/120.jpg'],
+      ['There.jpg', 'https://example.org/there.jpg']
+    ])
     wiki.done()
   })
 
