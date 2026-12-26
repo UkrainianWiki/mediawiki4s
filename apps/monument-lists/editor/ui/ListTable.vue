@@ -434,7 +434,10 @@ async function makeRoom(): Promise<void> {
 function measureRoom(table: HTMLElement, grown: NodeListOf<HTMLElement>): void {
   // The bottom of the rows without the room already made: that which stands in the page, since the
   // observer may tell again before a new one is put there.
-  const bottom = table.getBoundingClientRect().bottom - (parseFloat(table.style.paddingBottom) || 0)
+  // A scrollbar under a wide table takes of its height, and none of it is room for the rows.
+  const box = table.getBoundingClientRect()
+  const seen = table.clientHeight ? box.top + table.clientTop + table.clientHeight : box.bottom
+  const bottom = seen - (parseFloat(table.style.paddingBottom) || 0)
   // Where the lowest of them stands, however far the box has scrolled itself to the caret.
   const lowest =
     table.scrollTop + Math.max(...[...grown].map(one => one.getBoundingClientRect().bottom))
@@ -571,7 +574,8 @@ function follow(event: Event): void {
   top: 0;
   z-index: 3;
   overflow-x: auto;
-  scrollbar-width: thin;
+  /* The rows below show where the two are scrolled to. */
+  scrollbar-width: none;
   background-color: var(--background-color-neutral-subtle, #f8f9fa);
   border-bottom: 1px solid var(--border-color-base, #a2a9b1);
 }

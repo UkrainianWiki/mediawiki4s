@@ -110,6 +110,22 @@ test('room is made for a value that grows past the last row', async () => {
   expect(body.style.paddingBottom).toBe('')
 })
 
+test('the room takes no account of the scrollbar that a wide table has under it', async () => {
+  const { editor } = await openEditor(two)
+  const body = editor.find('[data-body]').element as HTMLElement
+  // 100 of rows seen, and 15 of the scrollbar under them.
+  Object.defineProperty(body, 'clientHeight', { value: 100 })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const bottom = this === body ? 115 : this.classList.contains('ml-cell__input') ? 160 : 0
+    return { bottom, top: 0 } as DOMRect
+  })
+  await cell(editor, 1, 'Name').trigger('click')
+  await flushPromises()
+  expect(body.style.paddingBottom).toBe('60px')
+})
+
 test('a file put into a value shows as written, with a bar or without', async () => {
   const settings = { ...config, filePrefixes: ['Файл'] }
   const files = ['[[Файл:x.jpg|thumb]]', '[[File:x.jpg|left]]', '[[image: x.jpg]]']

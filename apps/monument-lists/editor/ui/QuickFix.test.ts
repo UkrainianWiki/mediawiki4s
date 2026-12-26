@@ -70,4 +70,21 @@ describe('the menu of fixes', () => {
   test('asks before it does a single fix that is not safe', () => {
     expect(show([fixes[0]!]).find('button').text()).toContain('Fix…')
   })
+
+  test('marks the first fix by the first ArrowDown after a click opened it', async () => {
+    const { component, items } = await opened()
+    const marked = () => items().map(item => item.classes('cdx-menu-item--highlighted'))
+    expect(marked()).toEqual([false, false, false])
+    const down = async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+      )
+      await flushPromises()
+    }
+    await down()
+    expect(marked()).toEqual([true, false, false])
+    expect(component.emitted('preview')!.at(-1)).toEqual([fixes[0]])
+    await down()
+    expect(marked()).toEqual([false, true, false])
+  })
 })

@@ -84,7 +84,11 @@ function keydown(event: KeyboardEvent): void {
 
 function focusout(event: FocusEvent): void {
   const to = event.relatedTarget as Node | null
-  if (to && root.value!.contains(to)) return
+  // Within the field the value is still in hand while a list of it is gone to. A button of the
+  // field is not such a place: what was typed is taken, and shown as it is taken.
+  if (to instanceof Element && root.value!.contains(to) && to.closest('.cdx-combobox, .cdx-menu')) {
+    return
+  }
   // The window lost the focus, not the input: the person may be fetching what to paste.
   if (to === null && document.activeElement === event.target) return
   commit()

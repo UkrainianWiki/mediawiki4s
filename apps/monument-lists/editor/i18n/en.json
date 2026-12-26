@@ -36,7 +36,7 @@
 	"finding-coord-form": "“$1” is not a number. Write degrees like 50.4501.",
 	"finding-coord-outside": "“$1” is outside the country. Check it.",
 	"finding-coord-half": "Add the other coordinate.",
-	"finding-file-missing": "“$1” is not on Commons. Check the name.",
+	"finding-file-missing": "“$1” is not on Commons.",
 	"finding-reference-unknown": "No document with the number “$1”: the reference would be empty.",
 	"finding-value-brackets": "Brackets don’t match in “$1”. Close or remove them.",
 	"finding-value-pipe": "A bar in “$2” would split the row. Write $1 instead.",

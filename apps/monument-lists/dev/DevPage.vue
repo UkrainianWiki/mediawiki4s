@@ -4,18 +4,25 @@ import { computed, ref } from 'vue'
 import { configFor } from '../config/lists.ts'
 import { memoryWiki } from '../editor/testing/memory.ts'
 import ListEditor from '../editor/ui/ListEditor.vue'
+import { holdings, ordersPage } from './holdings.ts'
 import { brokenSigns, pages } from './pages.ts'
 
 const props = defineProps<{ page: string; language: string; theme: string }>()
 
 const config = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
 const shown = pages[props.page] ?? pages.small!
-const wiki = memoryWiki(Object.fromEntries(Object.values(pages).map(p => [p.title, p.text])))
+const wiki = memoryWiki(
+  Object.fromEntries([...Object.values(pages), ordersPage].map(p => [p.title, p.text])),
+  holdings
+)
 const apis = { list: wiki, commons: wiki, wikidata: wiki }
 
 /** The editor is made anew when it is opened again. */
 const opening = ref(0)
 const closed = ref(false)
+
+/** Where a broken row would be mended by hand: nothing takes it yet. */
+const mend = (key: number, wikitext: string): void => console.log('mend', key, wikitext)
 
 function otherEdits(): void {
   wiki.change(shown.title, text =>
@@ -59,6 +66,7 @@ function choose(name: string, event: Event): void {
       :title="shown.title"
       :language="language"
       :signs-of="page === 'broken' ? brokenSigns : undefined"
+      :mend="page === 'broken' ? mend : undefined"
       @close="closed = true"
     />
   </main>

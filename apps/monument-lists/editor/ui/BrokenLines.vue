@@ -15,5 +15,5 @@ const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
 </script>
 
 <template>
-  <template v-for="(line, at) in lines" :key="at">{{ at ? '\n' : '' }}<template v-for="(piece, i) in line" :key="i"><component :is="tags[piece.as]" v-if="piece.as"><span class="ml-hidden" :lang="uiLang">{{ msg(told[piece.as]) }}</span>{{ piece.text }}</component><template v-else>{{ piece.text }}</template></template></template>
+  <template v-for="(line, at) in lines" :key="at">{{ at ? '\n' : '' }}<template v-for="(piece, i) in line" :key="i"><component :is="tags[piece.as]" v-if="piece.as"><span class="ml-hidden" :lang="uiLang">{{ msg(told[piece.as]) + ' ' }}</span>{{ piece.text }}</component><template v-else>{{ piece.text }}</template></template></template>
 </template>

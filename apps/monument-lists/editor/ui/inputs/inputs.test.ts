@@ -37,6 +37,18 @@ afterEach(closeEditors)
 const mill = (more: Record<string, string> = {}) => row('01-001', 'Mill', more)
 const undo = (editor: Parameters<typeof button>[0]) => button(editor, 'Undo').trigger('click')
 
+test('a photo’s name is cleaned as soon as the focus goes on to the search for files', async () => {
+  const { editor } = await openList([row('01-001', 'Mill')])
+  await openForm(editor)
+  const input = inputOf(editor, 'Photo')
+  input.focus()
+  await type('File:A_b.jpg|thumb')
+  const search = button(editor, 'Find photos with this id').element as HTMLButtonElement
+  search.focus()
+  await flushPromises()
+  expect(input.value).toBe('A b.jpg')
+})
+
 describe('a photo', () => {
   test('pasted as a link is taken as its name, and said what was taken off', async () => {
     const { editor } = await openList([mill()])

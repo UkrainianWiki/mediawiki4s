@@ -53,7 +53,7 @@ const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1
 const body = useTemplateRef<HTMLElement>('body')
 
 /** The room for a line of text in rem: the screen without the picture and the margins. */
-const room = shallowRef(window.innerWidth / rem - 6)
+const room = shallowRef(window.innerWidth / rem - 5)
 
 const shortOf = (row: RowView) => {
   const value = (name?: string): string => (name ? (row.values.get(name) ?? '') : '')

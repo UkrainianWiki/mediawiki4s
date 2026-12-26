@@ -217,7 +217,7 @@ function keydown(event: KeyboardEvent): void {
             :aria-label="msg('broken-wikitext', number)"
             :lang="config.lang"
             :disabled="readonly"
-            autosize
+            :rows="Math.min(20, written.split('\n').length + 1)"
           />
           <CdxButton
             action="progressive"
@@ -294,6 +294,15 @@ function keydown(event: KeyboardEvent): void {
 .ml-form__state {
   margin: 0;
   color: var(--color-subtle, #54595d);
+}
+
+/* A narrow form has no room for what is wrong beside its fix. */
+.ml-form .ml-sign {
+  flex-wrap: wrap;
+}
+
+.ml-form .ml-sign__text {
+  flex: 1 1 14rem;
 }
 
 .ml-form__mend {

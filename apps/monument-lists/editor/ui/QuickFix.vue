@@ -72,6 +72,16 @@ function read(): void {
   look(props.fixes[at - (slots.line ? 1 : 0)])
 }
 
+// Codex 2.9.0 puts the focus on the first fix of a menu that a click opened, without marking it,
+// so that ArrowDown would mark the second.
+function markFirst(event: KeyboardEvent): void {
+  const entry = (event.target as HTMLElement).closest('.cdx-menu-item')
+  if (!entry || root.value!.querySelector('.cdx-menu-item--highlighted')) return
+  event.preventDefault()
+  event.stopPropagation()
+  entry.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+}
+
 let observer: MutationObserver | undefined
 onMounted(() => {
   observer = new MutationObserver(read)
@@ -81,7 +91,7 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <span ref="root" class="ml-quickfix">
+  <span ref="root" class="ml-quickfix" @keydown.down.capture="markFirst">
     <CdxButton
       v-if="alone"
       :title="label(alone)"
@@ -129,7 +139,6 @@ onBeforeUnmount(() => observer?.disconnect())
   white-space: nowrap;
 }
 
-/* Wide enough for a value and what is lost, and no wider than a narrow screen. */
 /* The marked line at the top of the menu, which stays there as the entries are scrolled. */
 .ml-quickfix .cdx-menu-item[aria-disabled='true'] {
   position: sticky;
@@ -140,6 +149,7 @@ onBeforeUnmount(() => observer?.disconnect())
   cursor: auto;
 }
 
+/* Wide enough for a value and what is lost, and no wider than a narrow screen. */
 .ml-quickfix .cdx-menu {
   min-width: min(18rem, calc(100vw - 6rem));
   max-width: calc(100vw - 6rem);
