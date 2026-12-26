@@ -390,6 +390,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     None
   )
 
+  /** The people of the marathon, which is a part of the photos. */
+  private val UnderContests = Some(UnderOthersData(15, Vector("Contests")))
+
   /** With every mark, a figure that is not known and an activity that failed. */
   private val WholeYear = YearData(
     Some(152),
@@ -403,7 +406,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         "method",
         figure("participants", 104, Mark.Incomplete, Mark.SoFar),
         Some(figure("participants", 110, Mark.Incomplete, Mark.SoFar)),
-        Some(52)
+        Some(52),
+        None
       ),
       TargetData(
         Some(2025),
@@ -413,9 +417,31 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         "exact",
         notKnown("new_editors", Mark.SoFar),
         Some(notKnown("new_editors", Mark.SoFar)),
+        None,
         None
       ),
-      TargetData(Some(2025), "files", None, 500, "count", figure("files", 400), None, Some(80))
+      TargetData(
+        Some(2025),
+        "files",
+        None,
+        500,
+        "count",
+        figure("files", 400),
+        None,
+        Some(80),
+        None
+      ),
+      TargetData(
+        Some(2025),
+        "participants",
+        Some("training"),
+        40,
+        "method",
+        figure("participants", 30, Mark.SoFar),
+        Some(figure("participants", 28, Mark.SoFar)),
+        Some(75),
+        UnderContests
+      )
     ),
     Vector(
       PeopleData(
@@ -444,7 +470,17 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         Some("content"),
         Some("Contests and campaigns"),
         "0.8",
-        Vector(figure("participants", 80, Mark.Incomplete), figure("files", 400))
+        Vector(figure("participants", 80, Mark.Incomplete), figure("files", 400)),
+        Some(
+          Vector(
+            InAllData(
+              figure("participants", 80, Mark.Incomplete),
+              Some(figure("participants", 100, Mark.Incomplete)),
+              None
+            ),
+            InAllData(figure("files", 400), None, None)
+          )
+        )
       ),
       ProgrammeData(
         "training",
@@ -452,7 +488,17 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         Some("content"),
         None,
         "1",
-        Vector(figure("participants", 15, Mark.SoFar), notKnown("files"))
+        Vector(figure("participants", 15, Mark.SoFar), notKnown("files")),
+        Some(
+          Vector(
+            InAllData(
+              figure("participants", 30, Mark.SoFar),
+              Some(figure("participants", 28, Mark.SoFar)),
+              UnderContests
+            ),
+            InAllData(notKnown("files"), None, None)
+          )
+        )
       )
     ),
     Vector(

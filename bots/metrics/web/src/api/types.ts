@@ -367,6 +367,21 @@ export interface ElsewhereData {
   year: number
 }
 
+/** How many of a programme's figure count in the year's totals under other programmes. */
+export interface UnderOthersData {
+  n: Long
+  /** The names of these. */
+  programmes: string[]
+}
+
+/** A figure of all that a programme has, also by the parts of activities in other programmes. */
+export interface InAllData {
+  figure: FigureData
+  /** The exact count, for a metric of people. */
+  exact: FigureData | null
+  underOthers: UnderOthersData | null
+}
+
 export interface TargetData {
   /** The year it was set for; `null` in a report written before this was told. */
   year: number | null
@@ -374,13 +389,15 @@ export interface TargetData {
   /** `null` for a target of the whole year. */
   programme: string | null
   target: Long
-  /** The id of the figure that `reached` is. */
+  /** The id of the way in which `reached` was counted. For a programme it is of all that the
+   * programme has, unless the report's programmes have no `inAll`. */
   basis: string
   reached: FigureData
   /** The exact count, for a metric of people. */
   exact: FigureData | null
   /** The share reached; `null` when it is not known, and for a target of 0. */
   percent: Long | null
+  underOthers: UnderOthersData | null
 }
 
 /** A metric of people for the whole year, counted in three ways. */
@@ -398,7 +415,10 @@ export interface ProgrammeData {
   direction: string | null
   section: string | null
   overlap: string
+  /** Those that the direction is made of, without what counts under other programmes. */
   figures: FigureData[]
+  /** `null` in a report written before this was told. */
+  inAll: InAllData[] | null
 }
 
 /** A direction, the names of its programmes, and its coefficients as decimals. */

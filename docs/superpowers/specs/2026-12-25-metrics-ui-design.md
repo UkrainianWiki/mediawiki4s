@@ -227,7 +227,15 @@ problems and the notes come from the engine and are in English at first (see "Kn
 │ [Copy the wikitext]   [Download totals.tsv]   [Download activity-figures.tsv] │
 ```
 
-- The targets first, then the people in three figures, the programmes, the directions, the activities, and
+- The targets first, as a tree that is a table: a column for each measure with a target, a row for the whole
+  year, and under the directions, closed at first, and their sections a row for each programme with a target,
+  which opens to its activities. A cell is `138 / 150` with `92%` and its marks under it; the way it was
+  counted, the exact count and how many of it count under another programme are in what its button opens. The
+  day of the year, and another year's targets, are told once above. "Only what is behind its target" leaves the
+  rows with a target not reached, all open. In a narrow window the cells stand under each other in their row.
+  A programme that had no activity reads "nothing counted in 2025". The table of the programmes stays beside
+  it: its rows are what the directions are made of, for every programme, with the coefficients.
+- Then the people in three figures, the programmes, the directions, the activities, and
   what other rules would give.
 - Each mark is a word beside its figure, never colour alone, with its meaning in a popover. An unknown
   figure reads "not known".

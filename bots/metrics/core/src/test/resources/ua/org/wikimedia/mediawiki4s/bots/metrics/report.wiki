@@ -37,7 +37,7 @@
 |-
 | Files || whole affiliate || – || 400 || – || count || – || incomplete, so far
 |}
-* A target of a programme is compared with the programme’s own row below, before the coefficients of its direction.
+* The figure beside a programme’s target is worked out before the coefficients of its direction. It has all that the programme has, also what counts in the year’s totals under another programme, so the programmes may add up to more than the whole affiliate.
 * Shares are rounded down; those marked “at most” are rounded up.
 * The affiliate’s method rounds the figures of each direction, most of them to tens, so a small number can become 0 in the totals of the whole affiliate.
 
@@ -77,7 +77,7 @@
 |}
 * Editors are the sum of the programme’s activities multiplied by its coefficient, the affiliate’s estimate for people who took part in several of them. Returning editors are what is left of these without the new ones.
 * The rows do not add up to the totals of the year: the coefficients of the directions are applied after them, and a page or file of several programmes counts once for the year.
-* “National part” is a part of “Example photo contest”, which is in the programme “Contests”. So the row of its own programme has neither its people nor the numbers typed in for it, though an exact count for its own programme has its accounts.
+* “National part” is a part of “Example photo contest”, which is in the programme “Contests”. So the row of its own programme has neither its people nor the numbers typed in for it, but the figure that a target of its own programme is compared with has both.
 
 == Directions ==
 {| class="wikitable"

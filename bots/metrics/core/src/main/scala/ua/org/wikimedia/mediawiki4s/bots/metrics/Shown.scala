@@ -34,6 +34,14 @@ private[metrics] object Shown:
   def value(row: ProgrammeRow, metric: Metric): Option[Long] =
     row.figures.of(metric).orElse(row.content.get(metric))
 
+  /** The figures of all that each programme has: those of its row, and what only a part of an
+    * activity in another programme types.
+    */
+  def inAll(year: YearCount): Vector[Metric] =
+    val of = year.programmes.map(_.inAll)
+    val typed = OnlyTyped.filter(metric => of.exists(_.of(metric).nonEmpty))
+    Metric.inOrder(ofProgrammes(year).toSet ++ typed ++ of.flatMap(_.content.keySet))
+
   /** The figures of each direction. */
   def ofDirections(year: YearCount): Vector[Metric] = OfPeople ++ typedInSome(year)
 

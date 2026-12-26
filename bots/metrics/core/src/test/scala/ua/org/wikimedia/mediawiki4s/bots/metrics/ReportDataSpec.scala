@@ -71,12 +71,23 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       programme <- whole.programmes
       of <- programme.figures
     yield (programme.id, of.metric, figureOf(of.metric)) -> of
+    val inAll = for
+      programme <- whole.programmes
+      of <- programme.inAll.toVector.flatten
+      (figure, found) <- ("in_all" -> of.figure) +: of.exact.toVector.map("exact" -> _)
+      // Only a target asks for the exact figure of a programme there.
+      if figure == "in_all" || whole.targets.exists(target =>
+        target.programme.contains(programme.id) && target.metric == of.figure.metric
+      )
+    yield (programme.id, of.figure.metric, figure) -> found
     val targets = whole.targets.flatMap { target =>
       val programme = target.programme.getOrElse("")
-      ((programme, target.metric, target.basis) -> target.reached) +:
+      val figure =
+        if programme.isEmpty || target.basis == "exact" then target.basis else "in_all"
+      ((programme, target.metric, figure) -> target.reached) +:
         target.exact.toVector.map((programme, target.metric, "exact") -> _)
     }
-    val all = people ++ content ++ programmes ++ targets
+    val all = people ++ content ++ programmes ++ inAll ++ targets
     for (place, found) <- all.groupMap((place, _) => place)((_, of) => of) do
       withClue(place)(found.distinct should have size 1)
     all.toMap
@@ -329,7 +340,8 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       "method",
       FigureData("participants", Some(80), Vector.empty),
       Some(FigureData("participants", Some(100), Vector.empty)),
-      Some(8)
+      Some(8),
+      None
     )
     now.targets.map(_.basis) shouldBe
       Vector("method", "exact", "count", "method", "method", "method")
@@ -456,6 +468,44 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     programmes.flatMap(of => of.section ++ of.direction) shouldBe empty
     earlier("whole")("programmes")(0).obj.remove("name")
     ReportData.read(earlier.render()) shouldBe None
+  }
+
+  private val OfCommunity =
+    Made.copy(targets = Vector(Target(2025, Metric.Editors, Some("community"), 150, Basis.Method)))
+
+  it should "have all of each programme, with how many of it count under others" in {
+    val whole = wholeOf(Whole, OfCommunity)
+    val target = whole.targets.head
+    (target.reached.value, target.exact.flatMap(_.value), target.percent) shouldBe
+      (Some(110), Some(105), Some(73))
+    target.reached.marks shouldBe Vector(Mark.SoFar)
+    // The national part's 30 are in the contest, which is of the other programme.
+    target.underOthers shouldBe Some(UnderOthersData(30, Vector("Contests")))
+    val inAll = whole.programmes(1).inAll.get
+    inAll.map(_.figure.metric) shouldBe whole.programmes(1).figures.map(_.metric)
+    val editors = inAll.find(_.figure.metric == "editors").get
+    editors shouldBe InAllData(target.reached, target.exact, target.underOthers)
+    inAll.find(_.figure.metric == "files").get shouldBe InAllData(
+      FigureData("files", Some(120), Vector(Mark.SoFar)),
+      None,
+      Some(UnderOthersData(120, Vector("Contests")))
+    )
+    whole.programmes.head.inAll.get.flatMap(_.underOthers) shouldBe empty
+    withClue("the row stays: ") {
+      whole.programmes(1).figures.find(_.metric == "editors").flatMap(_.value) shouldBe Some(80)
+    }
+  }
+
+  it should "be read as it was written before its programmes had all of theirs" in {
+    val data = dataOf(Whole, OfCommunity)
+    ReportData.read(data.text) shouldBe Some(data)
+    val earlier = json(data)
+    for programme <- earlier("whole")("programmes").arr do programme.obj.remove("inAll")
+    for target <- earlier("whole")("targets").arr do target.obj.remove("underOthers")
+    val whole = ReportData.read(earlier.render()).flatMap(_.whole).get
+    whole.programmes.map(_.inAll).distinct shouldBe Vector(None)
+    whole.targets.map(_.copy(underOthers = data.whole.get.targets.head.underOthers)) shouldBe
+      data.whole.get.targets
   }
 
   it should "be read as it was written before its targets had years" in {

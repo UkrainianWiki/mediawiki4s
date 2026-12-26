@@ -197,7 +197,8 @@ class YearSpec extends AnyFlatSpec with Matchers:
       Map.empty,
       Map.empty,
       0,
-      Vector.empty
+      Vector.empty,
+      InAll.Nothing
     )
   }
 
@@ -686,7 +687,55 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.method.people shouldBe People(70, 0, 0)
   }
 
-  "A target" should "be compared with the programme's row, before the direction's coefficients" in {
+  /** Accounts by their numbers. */
+  private def people(numbers: Int*): Set[String] = numbers.map(at => s"ExampleUser$at").toSet
+
+  /** A contest of many countries, the part of one country in a programme of another direction, and
+    * a talk of that programme: 124 of the part's 138 editors are the contest's too.
+    */
+  private val World = count(
+    named("world", "international"),
+    accounts(200),
+    accounts(50),
+    files = photos(10),
+    typed = Map(Metric.Organisers -> 12)
+  )
+  private val Country = count(
+    named("country", "national", within = "world"),
+    people((1 to 124) ++ (1001 to 1014)*),
+    files = photos(8),
+    typed = Map(Metric.Organisers -> 5)
+  )
+  private val Talk = count(named("talk", "national"), people(1101 to 1110*))
+  private val OfCountry = programme("national", direction = "learning")
+  private val TwoDirections = Affiliate(
+    Vector(programme("international", overlap = 0.8), OfCountry),
+    Vector(Content, direction(1, 1, 1, 10, "learning")),
+    Vector.empty
+  )
+
+  "The year and its directions" should "have a part of another programme's activity once" in {
+    val counted = year(TwoDirections, World, Country, Talk)
+    // 200 + 10; the part's 14 whom the contest lacks are in the exact count alone.
+    counted.sum.numbers shouldBe figures(People(160, 50, 0), Some(12), None)
+    counted.exact.numbers shouldBe distinct(224, 50, 0, People.Zero)
+    // 200 × 0.8 = 160, less 50 new; 110 × 0.9 = 99 -> 100, 45 -> 50, 12 × 0.5 = 6 -> 10.
+    counted.directions.map(_.figures.numbers) shouldBe Vector(
+      figures(People(100, 50, 0), Some(10), None),
+      figures(People(10, 0, 0), None, None)
+    )
+    counted.method.numbers shouldBe figures(People(110, 50, 0), Some(10), None)
+    counted.content shouldBe Map(Metric.Files -> 10L)
+    // What the directions are made of.
+    counted.programmes.map(_.figures.numbers) shouldBe Vector(
+      figures(People(110, 50, 0), Some(12), None),
+      figures(People(10, 0, 0), None, None)
+    )
+    counted.programmes.map(_.content) shouldBe
+      Vector(Map(Metric.Files -> 10L), Map(Metric.Files -> 8L))
+  }
+
+  "A target" should "be compared with what its programme has, before the direction's coefficients" in {
     val metrics = Vector(Metric.Editors, Metric.Organisers, Articles)
     val targets = metrics.map(target(_, Some("contests"))) ++ metrics.map(target(_))
     val affiliate = Affiliate(
@@ -718,7 +767,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
           (Some(3), None)
         )
       )
-      .map { case (of, (reached, exact)) => TargetRow(of, reached, exact, None) }
+      .map { case (of, (reached, exact)) => TargetRow(of, reached, exact, None, None) }
   }
 
   it should "be compared with the distinct accounts and the typed people when it is exact" in {
@@ -750,7 +799,144 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.targets.init.map(row => row.reached -> row.exact) shouldBe
       people.map((_, n) => Some(n) -> Some(n))
     // The basis matters only for people: 20 × 0.5 = 10 by the method.
-    counted.targets.last shouldBe TargetRow(affiliate.targets.last, Some(10), None, None)
+    counted.targets.last shouldBe TargetRow(affiliate.targets.last, Some(10), None, None, None)
+  }
+
+  /** What was reached of targets of the national programme for `metrics`. */
+  private def reachedIn(of: Affiliate, basis: Basis, counts: ActivityCount*)(
+      metrics: Metric*
+  ): Vector[Option[Long]] =
+    val targets = metrics.toVector.map(target(_, Some("national"), basis))
+    year(of.copy(targets = targets), counts*).targets.map(_.reached)
+
+  it should "be compared with all who took part, those counted in another programme too" in {
+    // The contest alone: 138 editors, whom the programme's row leaves out.
+    reachedIn(TwoDirections, Basis.Method, World, Country)(Metric.Participants) shouldBe
+      Vector(Some(138))
+    val metrics = Vector(Metric.Participants, Metric.Organisers, Metric.Files)
+    reachedIn(TwoDirections, Basis.Method, World, Country, Talk)(metrics*) shouldBe
+      Vector(Some(148), Some(5), Some(8))
+    reachedIn(TwoDirections, Basis.Exact, World, Country, Talk)(Metric.Editors) shouldBe
+      Vector(Some(148))
+    // By the programme's own coefficient: 148 × 0.5 = 74.
+    val half = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, OfCountry.copy(overlap = 0.5))
+    )
+    reachedIn(half, Basis.Method, World, Country, Talk)(Metric.Editors) shouldBe Vector(Some(74))
+  }
+
+  it should "have what is typed for a part of another programme's activity, by each basis" in {
+    val typed = Country.copy(typed =
+      Map(Metric.Editors -> 6, Metric.NewEditors -> 2, Metric.Files -> 4, Metric.Partnerships -> 3)
+    )
+    reachedIn(TwoDirections, Basis.Method, World, typed)(
+      Metric.Editors,
+      Metric.NewEditors,
+      Metric.Files,
+      Metric.Partnerships
+    ) shouldBe Vector(Some(144), Some(2), Some(12), Some(3))
+    reachedIn(TwoDirections, Basis.Exact, World, typed)(Metric.Editors) shouldBe Vector(Some(144))
+  }
+
+  it should "leave out a part of an activity of its own programme, as its row does" in {
+    val region = count(named("region", "national", within = "country"), people(1 to 9*))
+    // Within the country's, itself within the world's; and within the talk alone.
+    reachedIn(TwoDirections, Basis.Method, World, Country, region)(Metric.Editors) shouldBe
+      Vector(Some(138))
+    val ofTalk = region.copy(activity = named("region", "national", within = "talk"))
+    reachedIn(TwoDirections, Basis.Method, Talk, ofTalk)(Metric.Editors) shouldBe Vector(Some(10))
+    // Through one of another programme it is still within its own.
+    val through = Vector(
+      count(named("top", "national"), accounts(20)),
+      count(named("middle", "international", within = "top"), accounts(9)),
+      count(named("inner", "national", within = "middle"), accounts(5))
+    )
+    reachedIn(TwoDirections, Basis.Method, through*)(Metric.Editors) shouldBe Vector(Some(20))
+  }
+
+  /** Everything of the national programme, whatever it is within. */
+  private def ofNational(affiliate: Affiliate, counts: ActivityCount*): InAll =
+    year(affiliate, counts*).programmes.last.inAll
+
+  "All that a programme has" should "tell how many of it count under other programmes" in {
+    val international = TwoDirections.programmes.head
+    val inAll = ofNational(TwoDirections, World, Country, Talk)
+    inAll.of(Metric.Participants) shouldBe Some(148)
+    // Not the 14 whom the world's contest lacks, nor the 10 of the talk.
+    inAll.underOthers shouldBe Map(
+      Metric.Participants -> UnderOthers(124, Vector(international)),
+      Metric.Editors -> UnderOthers(124, Vector(international)),
+      Metric.ReturningEditors -> UnderOthers(124, Vector(international)),
+      Metric.Organisers -> UnderOthers(5, Vector(international)),
+      Metric.Files -> UnderOthers(8, Vector(international))
+    )
+    inAll.exactUnderOthers.get(Metric.Editors) shouldBe
+      Some(UnderOthers(124, Vector(international)))
+    ofNational(TwoDirections, Talk).underOthers shouldBe empty
+  }
+
+  it should "tell them by the programme's coefficient, so that the rest is its own" in {
+    val half = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, OfCountry.copy(overlap = 0.8))
+    )
+    val inAll = ofNational(half, World, Country)
+    // 138 × 0.8 = 110.4 and 14 × 0.8 = 11.2.
+    inAll.of(Metric.Editors) shouldBe Some(110)
+    inAll.underOthers(Metric.Editors).n shouldBe 99
+    inAll.exactUnderOthers(Metric.Editors).n shouldBe 124
+  }
+
+  it should "take whom the other types for its own, and leave a number without room there" in {
+    val typed = count(
+      named("world", "international"),
+      typed = Map(Metric.Editors -> 500, Metric.Files -> 3)
+    )
+    val part = Country.copy(typed = Map(Metric.Organisers -> 5, Metric.Partnerships -> 1))
+    val inAll = ofNational(TwoDirections, typed, part)
+    inAll.underOthers(Metric.Editors).n shouldBe 138
+    inAll.underOthers(Metric.Files).n shouldBe 8
+    // The other has no organisers, so these are in no total.
+    inAll.of(Metric.Organisers) shouldBe Some(5)
+    inAll.underOthers.get(Metric.Organisers) shouldBe None
+  }
+
+  it should "name each of the other programmes, for what counts there" in {
+    val affiliate = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, programme("photos"), OfCountry)
+    )
+    val album = count(named("album", "photos"), files = photos(3))
+    val pictures = count(named("pictures", "national", within = "album"), files = photos(2))
+    val under = ofNational(affiliate, World, Country, album, pictures).underOthers
+    under(Metric.Editors).programmes.map(_.id) shouldBe Vector("international")
+    under(Metric.Files).programmes.map(_.id) shouldBe Vector("international", "photos")
+  }
+
+  it should "be doubtful for its own reasons alone, each of them told" in {
+    val counted = year(TwoDirections, World, Country, Talk)
+    counted.doubtful(Some(Set("national"))) should contain(Metric.Editors)
+    counted.doubtfulInAll("national") shouldBe empty
+    // Its own whole lacks two editors of the region, whom the world's contest has.
+    val region = count(named("region", "national", within = "country"), people(150, 151))
+    val lacking = year(TwoDirections, World, Country, region)
+    lacking.doubtfulInAll("national") shouldBe
+      Set(Metric.Editors, Metric.Participants, Metric.ReturningEditors)
+    lacking.programmes.last.inAll.peopleNotAdded shouldBe
+      Vector(PartPeople(Country.activity, Vector(region.activity), Metric.Editors, 2))
+    // The whole is the other programme's, so the number of the part is missing there alone.
+    val organisers = count(named("bare", "international"), files = photos(1))
+    val part =
+      count(named("part", "national", within = "bare"), typed = Map(Metric.Organisers -> 2))
+    val without = year(TwoDirections, organisers, part)
+    without.doubtfulInAll("international") should contain(Metric.Organisers)
+    without.doubtfulInAll("national") shouldBe empty
+    // 10 × 0.5 = 5 editors, of whom 8 are new.
+    val low = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, OfCountry.copy(overlap = 0.5))
+    )
+    val tooLow = year(low, World, Country.copy(editors = accounts(10), newEditors = accounts(8)))
+    tooLow.overlapTooLow shouldBe empty
+    tooLow.programmes.last.inAll.overlapTooLow shouldBe true
+    tooLow.doubtfulInAll("national") should contain(Metric.Editors)
   }
 
   private def reading(id: String, readings: (String, Reading)*): Activity =

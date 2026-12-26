@@ -143,6 +143,15 @@ export function isBound(mark: Mark): boolean {
   return mark === 'at-least' || mark === 'at-most'
 }
 
+/** A number with the words of its marks, for where these cannot be opened. */
+export function figureWords({ value, marks }: FigureData): string {
+  const words = (of: Mark[]): string[] => of.map((mark) => msg(markTexts[mark].word))
+  const number = value === null ? msg('mark-not-known') : numberText(value)
+  const after = words(marks.filter((mark) => !isBound(mark)))
+  const beside = after.length ? [`(${after.join(', ')})`] : []
+  return [...words(marks.filter(isBound)), number, ...beside].join(' ')
+}
+
 /** A metric by its id, such as `files` or `pages_created:wikipedia`. */
 export function metricText(id: string): string {
   const measure = measureOf(id)

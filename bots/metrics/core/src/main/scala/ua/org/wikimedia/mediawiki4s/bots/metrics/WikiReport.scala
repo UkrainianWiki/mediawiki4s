@@ -62,8 +62,11 @@ private[metrics] final class WikiReport(
       case (Metric.Other(_), _) => false
       case (_, n)               => n > 0
     })
+    def isDoubtfulTarget(id: String) = year.targets
+      .map(_.target)
+      .exists(of => of.programme.contains(id) && year.doubtfulInAll(id)(of.metric))
     val doubts = (None +: year.programmes.map(row => Some(row.programme.id)))
-      .exists(id => year.doubtful(id.map(Set(_))).nonEmpty)
+      .exists(id => year.doubtful(id.map(Set(_))).nonEmpty || id.exists(isDoubtfulTarget))
     val failed = Option.when(lacks.failed.nonEmpty)(
       labels(
         Label.IncompleteMeans,
@@ -158,18 +161,22 @@ private[metrics] final class WikiReport(
         )
       )
     ).flatten
-    val ofRows = aimed.exists(row => row.programme.nonEmpty && row.figure == Figure.Method)
+    val ofProgrammes = aimed.exists(_.programme.nonEmpty)
     val notes = Vector(
       Option.when(aimed.isEmpty)(labels(Label.NoTargets, counted.year)),
       another.map(labels(Label.TargetsOfAnother, _, counted.year)),
-      Option.when(ofRows)(labels(Label.ProgrammeTargets)),
+      Option.when(ofProgrammes)(labels(Label.ProgrammeTargets)),
       Option.when(aimed.nonEmpty && during)(labels(Label.SharesDown)),
       Some(labels(Label.MethodRounds))
     )
     sectionOf(
       if aimed.isEmpty then labels(Label.TotalsHeading)
       else another.fold(labels(Label.TargetsHeading))(labels(Label.TargetsOfHeading, _)),
-      table(aimed ++ others, columns)(row => remarks(row.programme.map(Set(_)), Set(row.metric))),
+      table(aimed ++ others, columns)(row =>
+        row.programme.fold(remarks(None, Set(row.metric)))(id =>
+          words(Marks.inAll(year, id, row.metric, None)).map(labels(_))
+        )
+      ),
       notes.flatten
     )
 
@@ -185,14 +192,14 @@ private[metrics] final class WikiReport(
     val label = row.figure match
       case Figure.Count =>
         val origins = row.programme.fold(year.origins)(id =>
-          year.programmes.find(_.programme.id == id).fold(Map.empty)(_.origins)
+          year.programmes.find(_.programme.id == id).fold(Map.empty)(_.inAll.origins)
         )
         val of = origins.getOrElse(row.metric, Set.empty)
         if !of(Origin.Typed) then Label.ByCount
         else if of(Origin.Counted) then Label.ByCountTyped
         else Label.ByTyped
-      case Figure.Exact | Figure.ExactAccounts => Label.ByExact
-      case Figure.Method | Figure.Sum          => Label.ByMethod
+      case Figure.Exact | Figure.ExactAccounts       => Label.ByExact
+      case Figure.Method | Figure.Sum | Figure.InAll => Label.ByMethod
     labels(label)
 
   // The people.

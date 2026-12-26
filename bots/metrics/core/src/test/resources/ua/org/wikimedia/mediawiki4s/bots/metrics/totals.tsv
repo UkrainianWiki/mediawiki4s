@@ -26,13 +26,21 @@ programme	metric	figure	value	bound	target	target_year	incomplete	final	see_note
 	pages_improved:wikipedia	count	39				yes	no	no
 	files	count	400				yes	no	no
 contests	participants	method	80				yes	no	no
-contests	editors	method	80		150	2025	yes	no	no
+contests	editors	method	80				yes	no	no
 contests	new_editors	method	40				yes	no	no
 contests	returning_editors	method	40				yes	no	no
 contests	non_editors	method					yes	no	no
 contests	organisers	method					yes	no	no
-contests	partnerships	method			5	2025	yes	no	no
+contests	partnerships	method					yes	no	no
 contests	files	count	400				yes	no	no
+contests	participants	in_all	80				yes	no	no
+contests	editors	in_all	80		150	2025	yes	no	no
+contests	new_editors	in_all	40				yes	no	no
+contests	returning_editors	in_all	40				yes	no	no
+contests	non_editors	in_all					yes	no	no
+contests	organisers	in_all					yes	no	no
+contests	partnerships	in_all			5	2025	yes	no	no
+contests	files	in_all	400				yes	no	no
 community	participants	method	110				no	no	yes
 community	editors	method	80				no	no	yes
 community	new_editors	method	25				no	no	yes
@@ -40,9 +48,19 @@ community	returning_editors	method	55				no	no	yes
 community	non_editors	method	30				no	no	yes
 community	organisers	method					no	no	yes
 community	partnerships	method					no	no	yes
-community	pages_created:wikipedia	count	50		100	2025	no	no	no
+community	pages_created:wikipedia	count	50				no	no	no
 community	pages_improved:wikipedia	count	39				no	no	no
 community	files	count	120				no	no	no
+community	participants	in_all	140				no	no	no
+community	editors	in_all	110				no	no	no
+community	new_editors	in_all	35				no	no	no
+community	returning_editors	in_all	75				no	no	no
+community	non_editors	in_all	30				no	no	no
+community	organisers	in_all					no	no	no
+community	partnerships	in_all					no	no	no
+community	pages_created:wikipedia	in_all	50		100	2025	no	no	no
+community	pages_improved:wikipedia	in_all	39				no	no	no
+community	files	in_all	120				no	no	no
 education	participants	method	215				no	yes	no
 education	editors	method	15				no	yes	no
 education	new_editors	method					no	yes	no
@@ -50,6 +68,13 @@ education	returning_editors	method	15	at-most			no	yes	no
 education	non_editors	method	200				no	yes	no
 education	organisers	method	13				no	yes	no
 education	partnerships	method	12				no	yes	no
+education	participants	in_all	215				no	yes	no
+education	editors	in_all	15				no	yes	no
+education	new_editors	in_all					no	yes	no
+education	returning_editors	in_all	15	at-most			no	yes	no
+education	non_editors	in_all	200				no	yes	no
+education	organisers	in_all	13				no	yes	no
+education	partnerships	in_all	12				no	yes	no
 talks	participants	method					no	yes	no
 talks	editors	method					no	yes	no
 talks	new_editors	method					no	yes	no
@@ -57,4 +82,11 @@ talks	returning_editors	method					no	yes	no
 talks	non_editors	method					no	yes	no
 talks	organisers	method					no	yes	no
 talks	partnerships	method					no	yes	no
+talks	participants	in_all					no	yes	no
+talks	editors	in_all					no	yes	no
+talks	new_editors	in_all					no	yes	no
+talks	returning_editors	in_all					no	yes	no
+talks	non_editors	in_all					no	yes	no
+talks	organisers	in_all					no	yes	no
+talks	partnerships	in_all					no	yes	no
 contests	editors	exact	100				yes	no	no

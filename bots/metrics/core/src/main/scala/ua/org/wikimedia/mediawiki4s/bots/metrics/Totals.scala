@@ -19,6 +19,11 @@ private[metrics] enum Figure(val id: String):
   /** Pages, files and objects, each once, and the typed ones. */
   case Count extends Figure("count")
 
+  /** All that a programme has ([[InAll]]), by the affiliate's method or counted; its other figures
+    * but the exact one lack what only a part of an activity in another programme gives.
+    */
+  case InAll extends Figure("in_all")
+
 /** A row of `totals.tsv`: a figure of a programme or, without one, of the whole affiliate; `value`
   * is `None` where it is not known, and `targetYear` the year that the `target` was set for.
   */
@@ -38,7 +43,9 @@ private[metrics] object Totals:
   private val OfPeople = Metric.inOrder(People.Metrics)
   private val ByMethod = OfPeople ++ Vector(Metric.Organisers, Metric.Partnerships)
 
-  /** The figure that a target is compared with. */
+  /** How the figure that a target is compared with is reached; that of a programme is of all that
+    * it has.
+    */
   def figureOf(target: Target): Figure = figureOf(target.metric, target.basis)
 
   /** The figure that a target of the metric would be compared with. */
@@ -50,7 +57,7 @@ private[metrics] object Totals:
   /** The year's rows, each programme's, and those that only a target asks for. */
   def of(year: YearCount): Vector[Total] =
     val own = whole(year) ++ year.programmes.flatMap(programme(year, _))
-    val targets = year.targets.map(row => key(row, figureOf(row.target)) -> row.target).toMap
+    val targets = year.targets.map(row => key(row, rowOf(row.target)) -> row.target).toMap
     val asked = year.targets.flatMap(ofTarget)
     val known = own.map(key).toSet
     (own ++ asked.filterNot(row => known(key(row))))
@@ -58,6 +65,12 @@ private[metrics] object Totals:
         val target = targets.get(key(row))
         row.copy(target = target.map(_.target), targetYear = target.map(_.year))
       }
+
+  /** The figure of the row that a target stands in. */
+  private def rowOf(target: Target): Figure = figureOf(target) match
+    case figure @ (Figure.Method | Figure.Count) =>
+      target.programme.fold(figure)(_ => Figure.InAll)
+    case figure => figure
 
   private def whole(year: YearCount): Vector[Total] =
     def row(metric: Metric, figure: Figure, value: Option[Long]) =
@@ -82,7 +95,13 @@ private[metrics] object Totals:
     ByMethod.map(metric =>
       val bound = Bound.of(metric, row.newUnknown)
       total(id, metric, Figure.Method, row.figures.of(metric), bound)
-    ) ++ content(id, year.contentMetrics(id), row.content)
+    ) ++ content(id, year.contentMetrics(id), row.content) ++
+      Metric
+        .inOrder(ByMethod.toSet ++ year.contentMetrics(id) ++ row.inAll.content.keySet)
+        .map(metric =>
+          val bound = Bound.of(metric, row.inAll.newUnknown)
+          total(id, metric, Figure.InAll, row.inAll.of(metric), bound)
+        )
 
   private def content(
       programme: Option[String],
@@ -96,7 +115,7 @@ private[metrics] object Totals:
   private def ofTarget(row: TargetRow): Vector[Total] =
     val metric = row.target.metric
     val exact = Option.when(People.Metrics(metric))(Figure.Exact -> row.exact)
-    (Vector(figureOf(row.target) -> row.reached) ++ exact).distinct
+    (Vector(rowOf(row.target) -> row.reached) ++ exact).distinct
       .map((figure, value) => total(row.target.programme, metric, figure, value, row.bound))
 
   private def total(
@@ -117,6 +136,9 @@ private[metrics] object Totals:
   def columns(year: YearCount): Columns[Total] =
     def said(is: Boolean): String = if is then InputFile.Yes else InputFile.No
     def among(row: Total): Option[Set[String]] = row.programme.map(Set(_))
+    def isDoubtful(row: Total) = (row.programme, row.figure) match
+      case (Some(id), Figure.InAll | Figure.Exact) => year.doubtfulInAll(id)(row.metric)
+      case _                                       => year.doubtful(among(row))(row.metric)
     def isIncomplete(row: Total) = year.isIncomplete(among(row), Set(row.metric))
     Columns[Total](
       Column.optionalText("programme")(_.programme),
@@ -133,5 +155,5 @@ private[metrics] object Totals:
       Column.optionalLong("target_year")(_.targetYear.map(_.toLong)),
       Column.text("incomplete")(row => said(isIncomplete(row))),
       Column.text("final")(row => said(!isIncomplete(row) && !year.isOpen(among(row)))),
-      Column.text("see_notes")(row => said(year.doubtful(among(row))(row.metric)))
+      Column.text("see_notes")(row => said(isDoubtful(row)))
     )

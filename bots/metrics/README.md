@@ -70,13 +70,15 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
    targets are. When only other years have targets, nothing is compared unless you choose one of them there.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
-   people. The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter
-   it in the register, and what a grant's report form calls it. A dotted word beside a number, such as
-   *incomplete*, opens what it means. When the targets are of another year, the heading and each target say
-   so. *Copy the wikitext* gives you the report for a wiki page. When you change your files afterwards, the
-   page says so and offers *Recount*, which compares with the targets of the same year as before while the
-   file has some. The files are in the folder `report-{year}` in your folder and [are described
-   below](#what-to-look-at-first).
+   people. The targets are a table: open a direction to see its programmes, and a programme to see its
+   activities. *Only what is behind its target* leaves those whose target is not reached. The *i* beside the
+   name of a measure opens what it counts, whether the bot finds it or you enter it in the register, and
+   what a grant's report form calls it; beside a figure also how that figure was counted. A dotted word
+   beside a number, such as *incomplete*, opens what it means. When the targets are of another year, the
+   heading and the *i* of each figure say so. *Copy the wikitext* gives you the report for a wiki page. When
+   you change your files afterwards, the page says so and offers *Recount*, which compares with the targets
+   of the same year as before while the file has some. The files are in the folder `report-{year}` in your
+   folder and [are described below](#what-to-look-at-first).
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
@@ -603,6 +605,14 @@ header and the year first in every other line, each with a tab after it.
 too, or no year can be counted. `basis` says which figure of people the target is compared with: `method`
 (also when empty), your organisation's method, or `exact`, the exact count.
 
+The target of a programme is compared with everybody who took part in that programme, also in an activity
+that is `within` one of another programme and so counts in the year's totals there. Say a national contest had
+138 participants, and 124 of them are also in the international contest that it is a part of, in another
+programme. With a target of 150 the national programme has reached 138, which is 92%. The page says that 124 of
+them count in the year's totals under the other programme. So the figures beside the programmes' targets may
+add up to more than the whole organisation has. The totals of the year and of the directions have each activity
+once, as below, and a part of an activity in the *same* programme is not added there either.
+
 A report is compared with the targets of its own year. With the file above the report of 2025 has three
 targets and that of 2026 two. The report of 2027 has none and says so: the bot never takes another year's by
 itself. To see how 2027 does against the targets of 2026, add `--targets-of 2026`, or choose them on the page
@@ -867,9 +877,10 @@ counted or its editors followed, `gaps` when something is marked incomplete thou
 new count may lack it too, and else `complete`. `historyAllowed` tells whether the count might use the edit
 history files (`--no-history` turns them off), and `historyVersion` which version it read, if any. A file of
 another shape, such as one that an earlier version of the bot wrote, is read as none, and the local page then
-asks for a new count; one that lacks only the `section` and the `direction` of the programmes, or the `year` of
-the targets, is read: its activities are shown by programme, and its targets without a year. The
-file is for the local page, not for publishing: it names no account, but whoever has
+asks for a new count; one that lacks only the `section`, the `direction` or the `inAll` of the programmes, or the
+`year` or the `underOthers` of the targets, is read: its activities are shown by programme, and its targets
+without a year. Without `inAll`, all that a programme has, a programme's target was compared with its row
+alone, so the page says that a new count gives the rest. The file is for the local page, not for publishing: it names no account, but whoever has
 it can test a guess at whom your decisions are about.
 
 In the report's table of activities an empty cell is a figure that the activity's rows do not give, such as
@@ -888,6 +899,8 @@ year that the `target` beside it was set for, and `figure` is one of these:
 
 - `sum`, `method` and `exact`, as above. The `method` of a programme is its row in the report, before
   the coefficients of its direction, so the programmes do not add up to the year.
+- `in_all`: all that a programme has, by your method or counted, also what counts under another programme. The
+  targets of the programmes stand here, or at `exact`, which for a programme has these people too.
 - `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
 - `count`: pages, files and objects, each once, and the ones you typed.
 

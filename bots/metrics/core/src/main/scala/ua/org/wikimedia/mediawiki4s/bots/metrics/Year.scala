@@ -161,7 +161,9 @@ enum Origin:
 /** A programme's figures, its editors multiplied by its `overlap`, before the coefficients of its
   * direction. `content`, `origins`, `newUnknown` and `peopleNotAdded` are as in [[YearCount]], for
   * the programme's activities alone: whoever signed up in it and edited in another programme only
-  * is none of its editors.
+  * is none of its editors. The `figures` are what the direction and the year are made of, so they
+  * lack the people and the typed numbers of a part of an activity in another programme; `inAll` has
+  * them.
   */
 final case class ProgrammeRow(
     programme: Programme,
@@ -169,8 +171,60 @@ final case class ProgrammeRow(
     content: Map[Metric, Long],
     origins: Map[Metric, Set[Origin]],
     newUnknown: Long,
-    peopleNotAdded: Vector[PartPeople]
+    peopleNotAdded: Vector[PartPeople],
+    inAll: InAll
 )
+
+/** How many, `n`, of a programme's people, pages, files or the like count in the year's totals by
+  * activities of other `programmes`.
+  */
+final case class UnderOthers(n: Long, programmes: Vector[Programme])
+
+/** All that a programme has, which its targets are compared with: its [[ProgrammeRow]] and the
+  * parts of activities in other programmes, multiplied by the same `overlap`. A part of an activity
+  * in the same programme stays out as it does there. So the programmes added up may be more than
+  * the year.
+  *
+  *   - `underOthers` tells of a figure how many of it are in the totals under other programmes, and
+  *     `exactUnderOthers` the same of an exact one: what is left are the programme's own and those
+  *     whom the other activity lacks. A metric without any is not there.
+  *   - The rest is as in [[YearCount]], among the programme's activities alone.
+  */
+final case class InAll(
+    figures: Figures,
+    exact: Exact,
+    content: Map[Metric, Long],
+    origins: Map[Metric, Set[Origin]],
+    newUnknown: Long,
+    underOthers: Map[Metric, UnderOthers],
+    exactUnderOthers: Map[Metric, UnderOthers],
+    partsNotAdded: Vector[PartNumber],
+    peopleNotAdded: Vector[PartPeople],
+    contestsNotAdded: Vector[PartContests],
+    typedTooLow: Vector[TypedNumber],
+    overlapTooLow: Boolean
+):
+
+  /** The figure of a metric, by the affiliate's method where it has one. */
+  def of(metric: Metric): Option[Long] = figures.of(metric).orElse(content.get(metric))
+
+object InAll:
+
+  /** That of a programme without activities. */
+  val Nothing: InAll = InAll(
+    Figures.Nothing,
+    Exact(0, 0, 0, People.Zero, Set.empty, Set.empty),
+    Map.empty,
+    Map.empty,
+    0,
+    Map.empty,
+    Map.empty,
+    Vector.empty,
+    Vector.empty,
+    Vector.empty,
+    Vector.empty,
+    false
+  )
 
 /** A direction's figures after its coefficients, rounded; `newUnknown` is that of its programmes
   * added.
@@ -193,13 +247,15 @@ object Bound:
 
 /** What was reached of a target, by its basis, `None` where nothing was counted or typed for it;
   * and for a metric of people the exact count. With a `bound` the report has to say that both are
-  * at least, or at most, so many.
+  * at least, or at most, so many. For a target of a programme both are of all that it has
+  * ([[InAll]]), and `underOthers` tells how many of what was reached count under other programmes.
   */
 final case class TargetRow(
     target: Target,
     reached: Option[Long],
     exact: Option[Long],
-    bound: Option[Bound]
+    bound: Option[Bound],
+    underOthers: Option[UnderOthers]
 )
 
 /** A number that the register types for an activity. */
@@ -328,6 +384,20 @@ final case class YearCount(
       .flatMap(People.Metrics + Metric.Organisers + Metric.Partnerships ++ _.typed)
     (notAdded ++ people ++ contests ++ tooLow ++ low).flatMap(YearCount.madeOf).toSet ++ elsewhere
 
+  /** The same of all that a programme has ([[InAll]]): what an activity of another programme lacks
+    * of its part here is no doubt of this figure, which has the part itself.
+    */
+  private[metrics] def doubtfulInAll(programme: String): Set[Metric] =
+    def isIn(activity: Activity) = activity.programme == programme
+    val own = programmes.filter(_.programme.id == programme).map(_.inAll)
+    val notAdded = partsNotAdded.filter(of => isIn(of.whole)) ++ own.flatMap(_.partsNotAdded)
+    val people = peopleNotAdded.filter(of => isIn(of.whole)) ++ own.flatMap(_.peopleNotAdded)
+    val contests = contestsNotAdded.filter(of => isIn(of.whole)) ++ own.flatMap(_.contestsNotAdded)
+    val tooLow = typedTooLow.filter(of => isIn(of.activity)) ++ own.flatMap(_.typedTooLow)
+    val low = own.filter(_.overlapTooLow).map(_ => Metric.Editors)
+    (notAdded.map(_.metric) ++ people.map(_.metric) ++ contests.map(_.metric) ++
+      tooLow.map(_.metric) ++ low).flatMap(YearCount.madeOf).toSet
+
 private object YearCount:
 
   /** What pages proofread count as. */
@@ -393,7 +463,8 @@ object Year:
         group.content,
         group.origins,
         group.newUnknown,
-        group.peopleNotAdded
+        group.peopleNotAdded,
+        inAll(programme, counts, affiliate, wholes, register)
       )
     )
     val byDirection = affiliate.directions.map { direction =>
@@ -402,14 +473,10 @@ object Year:
       DirectionRow(direction, multiplied(direction, sum), own.map(_.newUnknown).sum)
     }
     val byMethod = byDirection.map(_.figures).foldLeft(Figures.Nothing)(_ + _)
-    val ofProgramme = groups
-      .zip(rows)
-      .map { case ((programme, group), row) => programme.id -> (group, row.figures) }
-      .toMap
-    val targets = affiliate.targets.map { target =>
-      val (group, figures) = target.programme.fold((year, byMethod))(ofProgramme)
-      reached(target, group, figures)
-    }
+    val inAllOf = rows.map(row => row.programme.id -> row.inAll).toMap
+    val targets = affiliate.targets.map(target =>
+      target.programme.fold(reached(target, year, byMethod))(id => reached(target, inAllOf(id)))
+    )
     YearCount(
       rows,
       byDirection,
@@ -447,14 +514,123 @@ object Year:
     val returning = (left(programme, sum) - sum.people.newEditors).max(0)
     sum.copy(people = sum.people.copy(returning = returning))
 
-  private def reached(target: Target, group: Group, figures: Figures): TargetRow =
+  /** What was reached of a target of the whole affiliate. */
+  private def reached(target: Target, year: Group, byMethod: Figures): TargetRow =
     val metric = target.metric
-    val exactly = group.exact.of(metric)
-    val people = target.basis match
-      case Basis.Exact if People.Metrics(metric) => exactly
-      case _                                     => figures.of(metric)
-    val bound = Bound.of(metric, group.newUnknown)
-    TargetRow(target, people.orElse(group.content.get(metric)), exactly, bound)
+    val exactly = year.exact.of(metric)
+    val people = if isExact(target) then exactly else byMethod.of(metric)
+    val bound = Bound.of(metric, year.newUnknown)
+    TargetRow(target, people.orElse(year.content.get(metric)), exactly, bound, None)
+
+  /** What was reached of a target of a programme that has `inAll`. */
+  private def reached(target: Target, inAll: InAll): TargetRow =
+    val metric = target.metric
+    val exactly = inAll.exact.of(metric)
+    val bound = Bound.of(metric, inAll.newUnknown)
+    if isExact(target) then
+      TargetRow(target, exactly, exactly, bound, inAll.exactUnderOthers.get(metric))
+    else TargetRow(target, inAll.of(metric), exactly, bound, inAll.underOthers.get(metric))
+
+  /** The basis matters only for people. */
+  private def isExact(target: Target): Boolean =
+    target.basis == Basis.Exact && People.Metrics(target.metric)
+
+  /** All that `programme` has of `counts`, the whole year's, whose `wholes` are of every programme.
+    */
+  private def inAll(
+      programme: Programme,
+      counts: Vector[ActivityCount],
+      affiliate: Affiliate,
+      wholes: Wholes,
+      register: Register
+  ): InAll =
+    val own = counts.filter(_.activity.programme == programme.id)
+    val among = Wholes(own.map(_.activity), register)
+    val all = Group(own, among)
+    // Each part of an activity in another programme, without what the year has by that one.
+    val shared =
+      for
+        part <- own
+        whole <- wholes.countedOf(part.activity).flatMap(of => counts.find(_.activity == of))
+        if whole.activity.programme != programme.id
+      yield Shared(part, beyond(part, whole), whole.activity.programme)
+    val restOf = shared.map(of => of.part.activity.id -> of.rest).toMap
+    val rest = Group(own.map(count => restOf.getOrElse(count.activity.id, count)), among)
+
+    def under(metric: Metric, n: Option[Long], left: Option[Long]): Option[UnderOthers] =
+      val others = shared.filter(_.has(metric)).map(_.programme).toSet
+      n.map(_ - left.getOrElse(0L))
+        .filter(_ > 0 && others.nonEmpty)
+        .map(UnderOthers(_, affiliate.programmes.filter(of => others(of.id))))
+
+    def underOf(metrics: Set[Metric])(n: Metric => Option[Long], left: Metric => Option[Long]) =
+      metrics.flatMap(metric => under(metric, n(metric), left(metric)).map(metric -> _)).toMap
+
+    val figures = overlapped(all.sum, programme)
+    val left = overlapped(rest.sum, programme)
+    val ofMethod = People.Metrics + Metric.Organisers + Metric.Partnerships
+    InAll(
+      figures,
+      all.exact,
+      all.content,
+      all.origins,
+      all.newUnknown,
+      underOf(ofMethod)(figures.of, left.of) ++
+        underOf(all.content.keySet)(all.content.get, rest.content.get),
+      underOf(People.Metrics)(all.exact.of, rest.exact.of),
+      all.partsNotAdded,
+      all.peopleNotAdded,
+      all.contestsNotAdded,
+      all.typedTooLow,
+      isTooLow(programme, all.sum)
+    )
+
+  /** A `part` of an activity in another `programme`, and the `rest` of it that the other lacks. */
+  private final case class Shared(part: ActivityCount, rest: ActivityCount, programme: String):
+
+    /** Whether the other has any of the part's `metric`. */
+    def has(metric: Metric): Boolean = amount(part, metric) > amount(rest, metric)
+
+    private def amount(count: ActivityCount, metric: Metric): Long =
+      count.people
+        .of(metric)
+        .getOrElse(
+          ActivityCount.sizeOf(count.found(metric)) + count.typed.getOrElse(metric, 0L)
+        )
+
+  /** The `part` without what its `whole` has too: the people it has in whatever way, the pages, the
+    * files, the contests, what it types a number for, and the typed numbers that it has room for.
+    */
+  private def beyond(part: ActivityCount, whole: ActivityCount): ActivityCount =
+    val types = whole.typed.keySet
+    def held(metric: Metric)(accounts: Set[String]) =
+      if types(metric) then accounts else Set.empty[String]
+    val people = whole.editors ++ whole.signedUp ++
+      held(Metric.Editors)(part.editors) ++ held(Metric.NewEditors)(part.newEditors) ++
+      held(Metric.NonEditors)(part.signedUp -- part.editors)
+    val pages = whole.created ++ whole.improved
+    def pagesLeft(of: Set[PageKey], metric: String => Metric) =
+      of.filterNot(page => pages(page) || types(metric(page.project)))
+    def contestsLeft(of: Option[Set[ContestNumber]], metric: Metric) =
+      val contests = whole.contests(metric).map(_.contest)
+      of.map(_.filterNot(own => types(metric) || contests(own.contest)))
+    // The new among the typed editors are the same people.
+    def isLeft(metric: Metric, n: Long): Boolean = (metric, part.typed.get(Metric.Editors)) match
+      case (Metric.NewEditors, Some(editors)) => lacks(whole, Metric.Editors, editors)
+      case _                                  => lacks(whole, metric, n)
+    part.copy(
+      editors = part.editors -- people,
+      newEditors = part.newEditors -- people,
+      signedUp = part.signedUp -- people,
+      created = pagesLeft(part.created, Metric.PagesCreated(_)),
+      improved = pagesLeft(part.improved, Metric.PagesImproved(_)),
+      files = if types(Metric.Files) then Set.empty else part.files -- whole.files,
+      pictured = part.pictured.copy(
+        objects = contestsLeft(part.pictured.objects, Metric.Objects),
+        first = contestsLeft(part.pictured.first, Metric.ObjectsFirst)
+      ),
+      typed = part.typed.filter(isLeft(_, _))
+    )
 
   /** `n` by a coefficient, rounded to a multiple of `to`, a half up. */
   private def times(n: Long, coefficient: BigDecimal, to: Int): Long =
@@ -603,7 +779,7 @@ object Year:
         (whole, parts) <- withParts
         part <- parts
         (metric, n) <- part.typed.toVector.sortBy((metric, _) => metric.id)
-        if n > 0 && isAdded(metric) && (!whole.has(metric) || n > roomFor(whole, metric))
+        if n > 0 && isAdded(metric) && lacks(whole, metric, n)
       yield PartNumber(part.activity, whole.activity, metric, n)
 
     def peopleNotAdded: Vector[PartPeople] =
@@ -646,6 +822,10 @@ object Year:
         ofParts = parts.filter(part => withContests(part.activity.id, metric).isEmpty)
         if ActivityCount.sizeOf(ofParts.flatMap(_.found(metric)).toSet -- own) > n
       yield TypedNumber(whole.activity, metric)
+
+  /** Whether `n`, typed for a part, cannot be in what the whole has of `metric`. */
+  private def lacks(whole: ActivityCount, metric: Metric, n: Long): Boolean =
+    !whole.has(metric) || n > roomFor(whole, metric)
 
   /** The most that a part may have of `metric` by what the whole counted and typed: who only signed
     * up for the part may have edited in the whole, any of the whole's editors may be new where that

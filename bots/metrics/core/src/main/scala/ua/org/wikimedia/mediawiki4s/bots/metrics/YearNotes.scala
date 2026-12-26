@@ -26,7 +26,7 @@ private[metrics] final class YearNotes(
     )
     val people = for
       row <- year.programmes
-      of <- row.peopleNotAdded
+      of <- (row.peopleNotAdded ++ row.inAll.peopleNotAdded).distinct
       // What the year lacks too is told below the activities.
       if !year.peopleNotAdded.contains(of)
     yield labels(
@@ -37,8 +37,10 @@ private[metrics] final class YearNotes(
       quoted(of.whole.name),
       quoted(of.parts.map(_.name))
     )
-    val tooLow = Option.when(year.overlapTooLow.nonEmpty)(
-      labels(Label.OverlapTooLow, quoted(year.overlapTooLow.map(_.name)))
+    val low = year.programmes
+      .filter(row => row.inAll.overlapTooLow || year.overlapTooLow.contains(row.programme))
+    val tooLow = Option.when(low.nonEmpty)(
+      labels(Label.OverlapTooLow, quoted(low.map(_.programme.name)))
     )
     tooLow.toVector ++ elsewhere ++ people
 
@@ -55,14 +57,18 @@ private[metrics] final class YearNotes(
         quoted(part.within.fold("")(activityName))
       )
     )
-    val notAdded = year.partsNotAdded.map(number =>
-      labels(
-        Label.PartNotAdded,
-        written(number.metric),
-        quoted(number.part.name),
-        number.n
+    val inAll = year.programmes.map(_.inAll)
+    // Those of a programme alone are within an activity that is itself a part of another's.
+    val notAdded = (year.partsNotAdded ++ inAll.flatMap(_.partsNotAdded))
+      .distinctBy(number => (number.part.id, number.metric))
+      .map(number =>
+        labels(
+          Label.PartNotAdded,
+          written(number.metric),
+          quoted(number.part.name),
+          number.n
+        )
       )
-    )
     val people = year.peopleNotAdded.map(of =>
       labels(
         Label.PeopleNotAdded,
@@ -72,7 +78,7 @@ private[metrics] final class YearNotes(
         quoted(of.parts.map(_.name))
       )
     )
-    val contests = year.contestsNotAdded.map(of =>
+    val contests = (year.contestsNotAdded ++ inAll.flatMap(_.contestsNotAdded)).distinct.map(of =>
       labels(
         Label.ContestsNotAdded,
         written(of.metric),
@@ -81,7 +87,7 @@ private[metrics] final class YearNotes(
         quoted(of.whole.name)
       )
     )
-    val tooLow = year.typedTooLow.map(number =>
+    val tooLow = (year.typedTooLow ++ inAll.flatMap(_.typedTooLow)).distinct.map(number =>
       labels(
         Label.TypedTooLow,
         written(number.metric),

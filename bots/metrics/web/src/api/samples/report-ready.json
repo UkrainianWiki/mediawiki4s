@@ -212,7 +212,8 @@
               "so-far"
             ]
           },
-          "percent": 52
+          "percent": 52,
+          "underOthers": null
         },
         {
           "year": 2025,
@@ -234,7 +235,8 @@
               "so-far"
             ]
           },
-          "percent": null
+          "percent": null,
+          "underOthers": null
         },
         {
           "year": 2025,
@@ -248,7 +250,36 @@
             "marks": []
           },
           "exact": null,
-          "percent": 80
+          "percent": 80,
+          "underOthers": null
+        },
+        {
+          "year": 2025,
+          "metric": "participants",
+          "programme": "training",
+          "target": 40,
+          "basis": "method",
+          "reached": {
+            "metric": "participants",
+            "value": 30,
+            "marks": [
+              "so-far"
+            ]
+          },
+          "exact": {
+            "metric": "participants",
+            "value": 28,
+            "marks": [
+              "so-far"
+            ]
+          },
+          "percent": 75,
+          "underOthers": {
+            "n": 15,
+            "programmes": [
+              "Contests"
+            ]
+          }
         }
       ],
       "people": [
@@ -345,6 +376,34 @@
               "value": 400,
               "marks": []
             }
+          ],
+          "inAll": [
+            {
+              "figure": {
+                "metric": "participants",
+                "value": 80,
+                "marks": [
+                  "incomplete"
+                ]
+              },
+              "exact": {
+                "metric": "participants",
+                "value": 100,
+                "marks": [
+                  "incomplete"
+                ]
+              },
+              "underOthers": null
+            },
+            {
+              "figure": {
+                "metric": "files",
+                "value": 400,
+                "marks": []
+              },
+              "exact": null,
+              "underOthers": null
+            }
           ]
         },
         {
@@ -365,6 +424,39 @@
               "metric": "files",
               "value": null,
               "marks": []
+            }
+          ],
+          "inAll": [
+            {
+              "figure": {
+                "metric": "participants",
+                "value": 30,
+                "marks": [
+                  "so-far"
+                ]
+              },
+              "exact": {
+                "metric": "participants",
+                "value": 28,
+                "marks": [
+                  "so-far"
+                ]
+              },
+              "underOthers": {
+                "n": 15,
+                "programmes": [
+                  "Contests"
+                ]
+              }
+            },
+            {
+              "figure": {
+                "metric": "files",
+                "value": null,
+                "marks": []
+              },
+              "exact": null,
+              "underOthers": null
             }
           ]
         }

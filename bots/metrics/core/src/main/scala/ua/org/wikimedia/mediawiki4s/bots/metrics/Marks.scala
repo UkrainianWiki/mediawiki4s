@@ -27,6 +27,23 @@ private[metrics] object Marks:
       programmes: Option[Set[String]],
       metrics: Set[Metric],
       bound: Option[Bound]
+  ): Vector[Mark] = marks(year, programmes, metrics, bound, year.doubtful(programmes))
+
+  /** The marks of a figure of all that a programme has ([[InAll]]). */
+  def inAll(
+      year: YearCount,
+      programme: String,
+      metric: Metric,
+      bound: Option[Bound]
+  ): Vector[Mark] =
+    marks(year, Some(Set(programme)), Set(metric), bound, year.doubtfulInAll(programme))
+
+  private def marks(
+      year: YearCount,
+      programmes: Option[Set[String]],
+      metrics: Set[Metric],
+      bound: Option[Bound],
+      doubtful: Set[Metric]
   ): Vector[Mark] =
     Vector(
       Option.when(year.isIncomplete(programmes, metrics))(Mark.Incomplete),
@@ -35,7 +52,7 @@ private[metrics] object Marks:
         case Bound.AtLeast => Mark.AtLeast
         case Bound.AtMost  => Mark.AtMost
       },
-      Option.when(year.doubtful(programmes).exists(metrics))(Mark.SeeNotes)
+      Option.when(doubtful.exists(metrics))(Mark.SeeNotes)
     ).flatten
 
   /** The marks of an activity that was counted. */

@@ -144,8 +144,19 @@ pages; the affiliate's staff check them and supply the typed numbers.
 Each file's header has every column listed for it, so that a misspelt one is not read as empty; a
 cell may be empty where there is a default, and columns of one's own are not read.
 
-A target of a programme is compared with the programme's row, before the direction's coefficients.
-The basis matters only for people.
+A target of a programme is compared with everybody who took part in that programme, before the direction's
+coefficients (the owner, 26 December 2026): its row and, beside it, what its row leaves out because it is a
+part of an activity of *another* programme, multiplied by the same `overlap`. A part of an activity of the
+same programme stays out, as in the row. The same holds for pages, files and typed numbers. The basis matters
+only for people.
+
+For example, a national contest has 138 participants, and is `within` an international contest of another
+programme that has 124 of them. Its programme's target is 150. The year and the directions have the
+international contest once, so the row of the national programme lacks the 138; its target is compared with all
+138, which is 92%, and the note says that 124 of them count in the year's totals under the other programme.
+The 14 left are those whom the other contest lacks: they are in the exact count of the year alone, and told.
+No total of the year or of a direction changes by this, so the figures beside the programmes' targets may add
+up to more than the year, and the report says so.
 
 ### `rules.tsv`, who counts
 
@@ -327,7 +338,7 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 | file | holds | names |
 |---|---|---|
-| `report.wiki` | totals against targets, programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
+| `report.wiki` | totals against targets (a programme's by all who took part in it), programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
 | `totals.tsv`, `activity-figures.tsv`, `retention.tsv` | the same as data (`activity-figures.tsv` is not called `activities.tsv`, so that it and the register may be in one folder) | none |
 | `notes.txt` | what was left out or needs a look and why, as counts, by the chosen rules only | none |
 | `local/people.tsv` | account, activities, new or not: to check a number | **yes, keep local** |

@@ -81,6 +81,14 @@ function rows(name: string | RegExp): string[][] {
   return [...table.rows].map((row) => [...row.cells].map(text))
 }
 
+/** The button `name` in the tree of the targets. */
+function inTargets(name: string): HTMLElement {
+  const buttons = [...byRole('region', 'Targets').querySelectorAll('button')]
+  const found = buttons.filter((one) => text(one) === name)
+  expect(found, name).toHaveLength(1)
+  return found[0]!
+}
+
 function messages(): HTMLElement[] {
   return [...panel().querySelectorAll<HTMLElement>('.cdx-message')]
 }
@@ -228,36 +236,78 @@ describe('The figures', () => {
     expect(headings().filter((heading) => order.includes(heading))).toEqual(order)
   })
 
-  it('of a target have its share, as the bot gives it, and the day of the year', async () => {
+  it('of the targets are a tree, whose directions are closed at first', async () => {
     changedReport((view) => (view.report.whole.targets[0]!.percent = 51))
     await opened()
-    const [participants, newEditors, files] = [...byRole('list', 'Targets').children].map(text)
-    expect(participants).toContain('Participants')
-    expect(participants).toContain('whole affiliate')
-    expect(participants).toContain('104 incomplete, so far')
-    expect(participants).toContain('Target: 200')
-    expect(participants).toContain('Reached: 51%, on day 152 of 365')
-    expect(participants).toContain('By the affiliate’s method, an estimate')
-    expect(participants).toContain('Exact count: 110')
-    expect(newEditors).toContain('Training')
-    expect(newEditors).toContain('not known')
-    expect(newEditors).not.toContain('Reached')
-    expect(newEditors).toContain('By the exact count')
-    expect(newEditors).not.toContain('Exact count:')
-    expect(files).toContain('Reached: 80%, on day 152 of 365')
-    expect(files).not.toContain('exact count')
+    expect(rows('Targets')).toEqual([
+      ['Programme', 'Participants', 'New editors', 'Files'],
+      ['Whole year', '104 / 200 51% incomplete, so far', 'not known', '400 / 500 80%'],
+      ['Content 1 programme']
+    ])
+    await click(inTargets('Content 1 programme'))
+    // The other programme has no target.
+    expect(rows('Targets').slice(3)).toEqual([
+      ['Training', '30 / 40 75% so far', 'not known, so far Target: 20', 'not known']
+    ])
+    await click(inTargets('Training'))
+    expect(rows('Targets').slice(4)).toEqual([
+      ['Example marathon incomplete, so far', '', 'not known', '']
+    ])
+    expect(shown()).toContain('Counted on day 152 of 365. The targets are for the whole year.')
   })
 
-  it('of a target after its year have no day, and a share of a bound is a bound too', async () => {
+  it('of the targets after their year have no day', async () => {
     changedReport((view) => {
       const { whole } = view.report as { whole: { day: number | null } }
       whole.day = null
-      view.report.whole.targets[2]!.reached.marks = ['at-least'] as never[]
     })
     await opened()
-    const files = text([...byRole('list', 'Targets').children][2]!)
-    expect(files).toContain('Reached: at least 80%')
-    expect(files).not.toContain('on day')
+    expect(shown()).not.toContain('Counted on day')
+  })
+
+  it('of a programme tell how they were counted, and what counts under another', async () => {
+    await opened()
+    await click(inTargets('Content 1 programme'))
+    await click(byRole('button', 'About “Participants”: Training'))
+    const info = text(byRole('dialog', 'Participants'))
+    expect(info).toContain('By the affiliate’s method, an estimate')
+    expect(info).toContain('Exact count: 28 (so far)')
+    expect(info).toContain('15 of them count in the year’s totals under the programme Contests.')
+    expect(info).toContain('Everybody who took part')
+    await new DOMWrapper(document.activeElement!).trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    await click(byRole('button', 'About “New editors”: Training'))
+    const exact = text(byRole('dialog', 'New editors'))
+    expect(exact).toContain('By the exact count')
+    expect(exact).not.toContain('Exact count:')
+    expect(exact).not.toContain('of them count')
+  })
+
+  it('of an older report are shown as they are, and a new count gives those of all', async () => {
+    calmReport((view) => {
+      for (const programme of view.report.whole.programmes as { inAll: unknown }[]) {
+        programme.inAll = null
+      }
+      for (const target of view.report.whole.targets as { underOthers: unknown }[]) {
+        target.underOthers = null
+      }
+      view.report.whole.targets[3]!.reached.value = 15
+      view.report.whole.targets[3]!.percent = 38
+    })
+    await opened()
+    const told = message('may lack people, pages or files that count under another programme')
+    expect(text(told)).toContain('Recount')
+    await click(inTargets('Content 1 programme'))
+    expect(rows('Targets')[3]!.slice(0, 2)).toEqual(['Training', '15 / 40 38% so far'])
+    // Without a target of a programme there is nothing to say.
+    calmReport((view) => {
+      for (const programme of view.report.whole.programmes as { inAll: unknown }[]) {
+        programme.inAll = null
+      }
+      view.report.whole.targets = view.report.whole.targets.filter((one) => one.programme === null)
+    })
+    await visibility('visible')
+    expect(shown()).not.toContain('that count under another programme')
   })
 
   it('without targets have no heading for them, and say so once', async () => {
@@ -267,16 +317,17 @@ describe('The figures', () => {
     expect(shown().split('There are no targets for 2025.')).toHaveLength(2)
   })
 
-  it('of targets of another year say of which, at the heading and at each', async () => {
+  it('of targets of another year say of which, at the heading and in the info of each', async () => {
     changedReport((view) => {
       for (const target of view.report.whole.targets) target.year = 2024
     })
     await opened()
     expect(headings()).not.toContain('Targets')
-    const cards = [...byRole('list', 'Targets of 2024, not of 2025').children].map(text)
-    expect(cards).toHaveLength(3)
-    for (const card of cards) expect(card).toContain('Target of 2024: ')
-    expect(cards[0]).not.toContain('Target: ')
+    byRole('region', 'Targets of 2024, not of 2025')
+    // The days are of the year of the report.
+    expect(shown()).toContain('Counted on day 152 of 365.')
+    await click(byRole('button', 'About “Files”: Whole year'))
+    expect(text(byRole('dialog', 'Files'))).toContain('Target of 2024: 500')
   })
 
   it('of targets that do not tell their year are shown as before', async () => {
@@ -284,7 +335,9 @@ describe('The figures', () => {
       for (const target of view.report.whole.targets as { year: number | null }[]) target.year = null
     })
     await opened()
-    expect(text(byRole('list', 'Targets').children[0]!)).toContain('Target: 200')
+    expect(rows('Targets')[1]![1]).toContain('104 / 200')
+    await click(byRole('button', 'About “Files”: Whole year'))
+    expect(text(byRole('dialog', 'Files'))).not.toContain('Target of')
   })
 
   it('of people have three columns, and the other totals one', async () => {
@@ -402,11 +455,11 @@ describe('The groups of the activities', () => {
     await opened()
     await click(byRole('button', /^Contests and campaigns/))
     expect(outline()).toEqual(all.filter((row) => !/photos|monuments/.test(row)))
-    await click(byRole('button', /^Content /))
+    await click(byRole('button', /^Content \d+ activities/))
     expect(outline()).toEqual([all[0]])
-    expect(byRole('button', /^Content /).getAttribute('aria-expanded')).toBe('false')
+    expect(byRole('button', /^Content \d+ activities/).getAttribute('aria-expanded')).toBe('false')
     expect(rows('Activities')).toHaveLength(7)
-    await click(byRole('button', /^Content /))
+    await click(byRole('button', /^Content \d+ activities/))
     await click(byRole('button', /^Contests and campaigns/))
     expect(outline()).toEqual(all)
   })
@@ -1178,12 +1231,7 @@ describe('What a measure means', () => {
 
   it('opens from a button by its name, wherever the measure heads figures', async () => {
     await opened()
-    const cards = byRole('list', 'Targets')
-    expect(
-      [...cards.querySelectorAll('button[aria-label^=About]')].map((one) =>
-        one.getAttribute('aria-label')
-      )
-    ).toEqual(['About “Participants”', 'About “New editors”', 'About “Files”'])
+    for (const measure of ['Participants', 'New editors', 'Files']) infoIn('Targets', measure)
     infoIn(/^People/, 'Returning editors')
     infoIn(/^Other totals/, 'Pages created, Wikipedia')
     infoIn('Programmes', 'Files')

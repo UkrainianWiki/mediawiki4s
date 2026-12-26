@@ -20,6 +20,7 @@ import ComparisonTable from '../parts/ComparisonTable.vue'
 import CopyReport from '../parts/CopyReport.vue'
 import DirectionTable from '../parts/DirectionTable.vue'
 import FailureReason from '../parts/FailureReason.vue'
+import { placesOf } from '../parts/groups'
 import NoteText from '../parts/NoteText.vue'
 import PeopleTable from '../parts/PeopleTable.vue'
 import ProgrammeTable from '../parts/ProgrammeTable.vue'
@@ -28,7 +29,8 @@ import { fileTexts, inputTexts } from '../parts/reportTexts'
 import RulesTable from '../parts/RulesTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText } from '../parts/runTexts'
-import TargetCards from '../parts/TargetCards.vue'
+import { targetRowsOf } from '../parts/targetRows'
+import TargetTree from '../parts/TargetTree.vue'
 import TotalsTable from '../parts/TotalsTable.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
@@ -42,13 +44,29 @@ const props = defineProps<{ project: ProjectView }>()
 
 /** Something to say above the figures. */
 interface Notice {
-  name: 'incomplete' | 'gaps' | 'changed' | 'newer' | 'kept' | 'lacks' | 'activities-only' | 'old'
+  name:
+    | 'incomplete'
+    | 'gaps'
+    | 'changed'
+    | 'newer'
+    | 'kept'
+    | 'lacks'
+    | 'activities-only'
+    | 'old'
+    | 'old-targets'
   type: 'warning' | 'notice'
   text: string
 }
 
 /** The notices that a new count would settle, the one to have the button first. */
-const settledByCount: Notice['name'][] = ['changed', 'old', 'activities-only', 'incomplete', 'kept']
+const settledByCount: Notice['name'][] = [
+  'changed',
+  'old',
+  'activities-only',
+  'incomplete',
+  'old-targets',
+  'kept'
+]
 
 /** The files without which there are no figures of a year. */
 const ofAYear: Role[] = ['programmes', 'directions']
@@ -93,6 +111,14 @@ const targetsOf = computed(() => {
   return of === report.value?.year ? undefined : of
 })
 
+const targetRows = computed(() => (report.value ? targetRowsOf(report.value) : undefined))
+
+/** Whether the report is of the time when a programme's target was compared with less. */
+const hasOldTargets = computed(() => {
+  const older = new Set(whole.value?.programmes.filter((one) => !one.inAll).map(({ id }) => id))
+  return whole.value?.targets.some(({ programme }) => programme !== null && older.has(programme))
+})
+
 /** Tells one report from another, for the parts that keep something of the one they show. */
 const reportKey = computed(() => `${year.value} ${report.value?.countedOn}`)
 
@@ -124,6 +150,7 @@ const notices = computed<Notice[]>(() => {
     if (lacking.length) add('lacks', 'notice', msg('activities-only-lacks', filesText(lacking)))
     else add('activities-only', 'notice', msg('activities-only', filesText(files)))
   }
+  if (hasOldTargets.value) add('old-targets', 'notice', msg('report-old-targets'))
   if (report.value?.oldAnswers) add('kept', 'notice', msg('kept-old'))
   return found
 })
@@ -289,7 +316,18 @@ function notBegun({ why }: NotCountedData): string | undefined {
                   : msg('heading-targets-of', targetsOf, report.year)
               }}
             </h3>
-            <target-cards :whole="whole" :of="targetsOf" :labelledby="`${id}-targets`" />
+            <p v-if="whole.day !== null">{{ msg('targets-day', whole.day, whole.days) }}</p>
+            <!-- In that of another report nothing is open. -->
+            <target-tree
+              v-if="targetRows"
+              :key="reportKey"
+              :whole="targetRows.whole"
+              :programmes="targetRows.programmes"
+              :places="placesOf(whole)"
+              :year="report.year"
+              :of="targetsOf"
+              :labelledby="`${id}-targets`"
+            />
           </section>
           <p v-else>{{ msg('no-targets', report.year) }}</p>
           <section v-if="whole.people.length">
