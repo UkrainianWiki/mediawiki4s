@@ -414,7 +414,8 @@ pull request as its first `docs.json`:
    in the order `ApiDocs()` searches the sets: `WriteExamples` then writes its
    `{Set}Examples.scala` beside the others;
 2. put its pack on `apidocs`' test classpath in `build.sbt` (`.dependsOn(core, extWikibase % Test,
-   extWikimedia % Test, …)`), so its examples, which build the pack's classes, compile;
+   extWikimedia % Test, extWikisource % Test, …)`), so its examples, which build the pack's classes,
+   compile;
 3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
    examples in `ExplainSpec`;
 4. run `sbt generateModules` and commit the new examples file with the rest.
@@ -532,9 +533,10 @@ module's generated metadata lists, or the binding refuses it.
 
 ## Extension packs
 
-`snapshots/` holds three sets: `core` (the stock container), `wikibase` (recorded from
-`www.wikidata.org`) and `wikimedia` (recorded from `commons.wikimedia.org`); the packs
-`ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. What a set's
+`snapshots/` holds four sets: `core` (the stock container), `wikibase` (recorded from
+`www.wikidata.org`), `wikimedia` (recorded from `commons.wikimedia.org`) and `wikisource`
+(recorded from `en.wikisource.org`); the packs `ext-wikibase`, `ext-wikimedia` and
+`ext-wikisource` generate their request sides from the last three. What a set's
 `set.json` holds (`moduleSources`, `enumsAsString`, `excludedExamples`, `excludedValues`,
 `docsOutput`) is under
 [A second snapshot set](#a-second-snapshot-set).

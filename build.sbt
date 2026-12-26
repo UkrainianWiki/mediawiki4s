@@ -252,6 +252,18 @@ lazy val extWikimedia = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+lazy val extWikisource = project
+  .in(file("ext-wikisource"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-ext-wikisource",
+    description := "Wikisource's ProofreadPage modules for mediawiki4s, generated from an en.wikisource.org snapshot",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // Unpublished generator of request-parameter classes from the paraminfo snapshots in snapshots/.
 lazy val codegen = project
   .in(file("codegen"))
@@ -303,7 +315,12 @@ lazy val apidocs = project
   .in(file("apidocs"))
   // core's tests for TypedBindingsSpec, which finds the bindings through core's BindingStyle; the
   // packs only for the tests: the generated examples of their sets build their classes.
-  .dependsOn(core % "compile->compile;test->test", extWikibase % Test, extWikimedia % Test)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    extWikibase % Test,
+    extWikimedia % Test,
+    extWikisource % Test
+  )
   .settings(
     compatSettings,
     styleChecks,
@@ -409,6 +426,7 @@ lazy val cli = project
     apidocs,
     extWikibase,
     extWikimedia,
+    extWikisource,
     tablesCsv,
     tablesJson
   )
@@ -952,6 +970,7 @@ lazy val root = project
     integrations,
     extWikibase,
     extWikimedia,
+    extWikisource,
     dumps,
     database,
     pageviews,

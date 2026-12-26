@@ -1,6 +1,6 @@
 # Wikisource proofreading in the library
 
-Status: draft, awaits the owner's approval. The owner asked for it on 2026-12-25.
+Status: approved by the owner on 2026-12-26, who asked for it on 2026-12-25.
 
 ## Why
 
@@ -11,8 +11,10 @@ ProofreadPage, is not in the library: no recorded wiki has the extension.
 ## A pack of its own
 
 `mediawiki4s-ext-wikisource` (`ext-wikisource/`, package `wikisource`), as the Wikibase and Wikimedia packs are: a snapshot
-set `wikisource` recorded from `en.wikisource.org` with the modules of ProofreadPage, three in number
-(<https://en.wikisource.org/w/api.php?action=help&modules=query>), and typed bindings beside the generated classes.
+set `wikisource` recorded from `en.wikisource.org` with the modules of ProofreadPage, three of them typed
+(<https://en.wikisource.org/w/api.php?action=help&modules=query>), with the bindings beside the generated classes. The recording
+found two more: `imageforpage` (addresses of a scan's image), which gets its parameters only, and `defaultcontentforpage`, which
+the extension marks internal and which is therefore not generated.
 
 Not in the Wikimedia pack: a set is recorded from one wiki, that one from Commons, which has no ProofreadPage.
 

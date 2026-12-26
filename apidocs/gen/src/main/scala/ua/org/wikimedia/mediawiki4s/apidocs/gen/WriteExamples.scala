@@ -128,16 +128,19 @@ object WriteExamples:
     val (header, code) = snippet.linesIterator.toVector.span(_.startsWith(ImportLine))
     Written(path, index, query, header.map(_.drop(ImportLine.length)), code.mkString("\n"))
 
-  private def written(module: ModuleDoc, index: Int, query: String, docs: ApiDocs): Written =
-    val snippet = Snippet.render(request(module, index, query, docs), docs, NoComments)
-    split(module.path, index, query, snippet)
-
-  /** The source of a set's file. */
+  /** The source of a set's file. The object is `@nowarn("cat=deprecation")` only when an example
+    * sets a parameter or a value the docs mark deprecated: the compiler refuses an annotation that
+    * suppresses nothing.
+    */
   def source(set: String, docs: ApiDocs): String =
-    val examples = for
+    val rendered = for
       module <- docs.modules.filter(_.set == set)
       (example, index) <- module.examples.zipWithIndex
-    yield written(module, index, example.query, docs)
+      request = this.request(module, index, example.query, docs)
+      snippet = Snippet.render(request, docs, NoComments)
+    yield split(module.path, index, example.query, snippet) -> deprecated(request, docs)
+    val examples = rendered.map((written, _) => written)
+    val annotated = rendered.exists((_, deprecated) => deprecated)
     // A package of the prelude is imported only when some snippet names a class of it.
     val used = examples.flatMap(e => names(e.code)).toSet
     val packages = PreludePackages.filter(pkg =>
@@ -145,12 +148,12 @@ object WriteExamples:
     )
     val imports =
       (PreludeNames ++ packages ++ examples.flatMap(_.imports) ++
-        Option.when(examples.nonEmpty)(classOf[nowarn].getName)).distinct
+        Option.when(annotated)(classOf[nowarn].getName)).distinct
     val name = objectName(set)
     val items =
       if examples.isEmpty then "Vector.empty"
       else examples.map(item).mkString("Vector(\n", ",\n", s"\n$ObjectIndent)")
-    val annotation = Option.when(examples.nonEmpty)("@nowarn(\"cat=deprecation\")")
+    val annotation = Option.when(annotated)("@nowarn(\"cat=deprecation\")")
     val apiRequest = classOf[ApiRequest].getSimpleName
     (Vector(
       s"$Header${resource(set)}.",
