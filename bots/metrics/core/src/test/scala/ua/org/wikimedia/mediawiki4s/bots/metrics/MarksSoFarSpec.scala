@@ -88,6 +88,26 @@ class MarksSoFarSpec extends AnyFlatSpec with Matchers with YearSoFar:
     objects(other) shouldBe Waiting
   }
 
+  it should "wait, not lack for good, where nothing is missing but what is to be counted" in {
+    val training = count(named("training", "community"), typed = Map(Metric.Organisers -> 5L))
+    val later = photosOf("later", "contests")
+    val lost = photosOf("lost", "contests")
+    // Nobody's rows ask for organisers but those of the training, which is counted.
+    def organisers(failed: (Activity, Failure)*) =
+      val year = dataOf(soFar(training)(failed*), apart(Photo)).whole.get
+      val row = year.programmes.find(_.id == "contests").get
+      val direction = year.directions.find(_.programmes.contains("contests")).get
+      Vector(year.content, row.figures, direction.figures)
+        .map(ofMetric(Metric.Organisers))
+        .map(marks)
+    val waits = later -> Failure.Waiting
+    organisers(waits) shouldBe Vector.fill(3)(Waiting)
+    for why <- Vector(NotRead, Failure.Skipped) do
+      organisers(waits, lost -> why) shouldBe Vector.fill(3)(Incomplete)
+    val data = dataOf(soFar(training)(waits), apart(Photo))
+    data.whole.get.marks.map(_.id).toSet shouldBe Waiting
+  }
+
   it should "not wait where only an activity that was counted lacks something" in {
     val scans = count(photosOf("one", "contests")).copy(pictured = Pictured(None, None, None))
     val data = dataOf(

@@ -11,7 +11,7 @@
       "oldAnswers": false,
       "completeness": "count-again",
       "historyAllowed": true,
-      "historyVersion": "2025-05",
+      "historyVersion": null,
       "from": {
         "register": "ab12",
         "zone": "UTC",
@@ -30,6 +30,11 @@
           ],
           "figures": [
             {
+              "metric": "participants",
+              "value": 100,
+              "marks": []
+            },
+            {
               "metric": "editors",
               "value": 100,
               "marks": []
@@ -40,15 +45,27 @@
               "marks": []
             },
             {
+              "metric": "returning_editors",
+              "value": 60,
+              "marks": []
+            },
+            {
+              "metric": "organisers",
+              "value": 3,
+              "marks": []
+            },
+            {
               "metric": "files",
               "value": 400,
               "marks": []
             }
           ],
-          "typed": {},
+          "typed": {
+            "organisers": 3
+          },
           "marks": [],
           "notes": [
-            "Decisions applied: 2."
+            "Decisions applied: 2"
           ]
         }
       ],
@@ -77,34 +94,37 @@
       ],
       "elsewhere": [],
       "notFollowed": [],
-      "comparisons": [
-        {
-          "activity": "photos",
-          "rule": "photo-person",
-          "value": "uploader",
-          "compare": "author",
-          "byValue": 101,
-          "byCompare": 99
-        }
-      ],
+      "comparisons": [],
       "rules": [
         {
           "scope": "",
           "rule": "photo-person",
           "value": "uploader",
-          "builtIn": false
-        },
-        {
-          "scope": "марафон",
-          "rule": "new",
-          "value": "wiki:2",
-          "builtIn": false
+          "builtIn": true
         },
         {
           "scope": "",
-          "rule": "year",
-          "value": "end",
+          "rule": "new",
+          "value": "wiki:0",
           "builtIn": true
+        },
+        {
+          "scope": "",
+          "rule": "improved",
+          "value": "added:1000",
+          "builtIn": true
+        },
+        {
+          "scope": "",
+          "rule": "small-group",
+          "value": "10",
+          "builtIn": true
+        },
+        {
+          "scope": "marathon",
+          "rule": "new",
+          "value": "wiki:2",
+          "builtIn": false
         }
       ],
       "whole": {
@@ -185,7 +205,7 @@
             "metric": "participants",
             "sum": {
               "metric": "participants",
-              "value": 115,
+              "value": 100,
               "marks": [
                 "incomplete",
                 "waiting"
@@ -193,7 +213,7 @@
             },
             "method": {
               "metric": "participants",
-              "value": 104,
+              "value": 100,
               "marks": [
                 "incomplete",
                 "waiting"
@@ -201,7 +221,34 @@
             },
             "exact": {
               "metric": "participants",
-              "value": 110,
+              "value": 100,
+              "marks": [
+                "incomplete",
+                "waiting"
+              ]
+            }
+          },
+          {
+            "metric": "editors",
+            "sum": {
+              "metric": "editors",
+              "value": 100,
+              "marks": [
+                "incomplete",
+                "waiting"
+              ]
+            },
+            "method": {
+              "metric": "editors",
+              "value": 100,
+              "marks": [
+                "incomplete",
+                "waiting"
+              ]
+            },
+            "exact": {
+              "metric": "editors",
+              "value": 100,
               "marks": [
                 "incomplete",
                 "waiting"
@@ -220,7 +267,7 @@
             },
             "method": {
               "metric": "new_editors",
-              "value": null,
+              "value": 40,
               "marks": [
                 "incomplete",
                 "waiting"
@@ -239,7 +286,7 @@
             "metric": "returning_editors",
             "sum": {
               "metric": "returning_editors",
-              "value": 75,
+              "value": 60,
               "marks": [
                 "incomplete",
                 "waiting"
@@ -247,7 +294,7 @@
             },
             "method": {
               "metric": "returning_editors",
-              "value": null,
+              "value": 60,
               "marks": [
                 "incomplete",
                 "waiting"
@@ -255,7 +302,34 @@
             },
             "exact": {
               "metric": "returning_editors",
-              "value": 70,
+              "value": 60,
+              "marks": [
+                "incomplete",
+                "waiting"
+              ]
+            }
+          },
+          {
+            "metric": "non_editors",
+            "sum": {
+              "metric": "non_editors",
+              "value": null,
+              "marks": [
+                "incomplete",
+                "waiting"
+              ]
+            },
+            "method": {
+              "metric": "non_editors",
+              "value": null,
+              "marks": [
+                "incomplete",
+                "waiting"
+              ]
+            },
+            "exact": {
+              "metric": "non_editors",
+              "value": null,
               "marks": [
                 "incomplete",
                 "waiting"
@@ -269,11 +343,51 @@
             "name": "Contests",
             "direction": "content",
             "section": "Contests and campaigns",
-            "overlap": "0.8",
+            "overlap": "1",
             "figures": [
               {
                 "metric": "participants",
-                "value": 80,
+                "value": 100,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "editors",
+                "value": 100,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "new_editors",
+                "value": 40,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "returning_editors",
+                "value": 60,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "non_editors",
+                "value": null,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "organisers",
+                "value": 3,
                 "marks": [
                   "incomplete",
                   "waiting"
@@ -292,7 +406,7 @@
               {
                 "figure": {
                   "metric": "participants",
-                  "value": 80,
+                  "value": 100,
                   "marks": [
                     "incomplete",
                     "waiting"
@@ -306,6 +420,94 @@
                     "waiting"
                   ]
                 },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "editors",
+                  "value": 100,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": {
+                  "metric": "editors",
+                  "value": 100,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "new_editors",
+                  "value": 40,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": {
+                  "metric": "new_editors",
+                  "value": 40,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "returning_editors",
+                  "value": 60,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": {
+                  "metric": "returning_editors",
+                  "value": 60,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "non_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": {
+                  "metric": "non_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "organisers",
+                  "value": 3,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": null,
                 "underOthers": null
               },
               {
@@ -331,7 +533,47 @@
             "figures": [
               {
                 "metric": "participants",
-                "value": 15,
+                "value": null,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "editors",
+                "value": null,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "new_editors",
+                "value": null,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "returning_editors",
+                "value": null,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "non_editors",
+                "value": null,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "organisers",
+                "value": null,
                 "marks": [
                   "incomplete",
                   "waiting"
@@ -350,7 +592,7 @@
               {
                 "figure": {
                   "metric": "participants",
-                  "value": 30,
+                  "value": null,
                   "marks": [
                     "incomplete",
                     "waiting"
@@ -358,18 +600,101 @@
                 },
                 "exact": {
                   "metric": "participants",
-                  "value": 28,
+                  "value": null,
                   "marks": [
                     "incomplete",
                     "waiting"
                   ]
                 },
-                "underOthers": {
-                  "n": 15,
-                  "programmes": [
-                    "Contests"
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
                   ]
-                }
+                },
+                "exact": {
+                  "metric": "editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "new_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": {
+                  "metric": "new_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "returning_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": {
+                  "metric": "returning_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "non_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": {
+                  "metric": "non_editors",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "underOthers": null
+              },
+              {
+                "figure": {
+                  "metric": "organisers",
+                  "value": null,
+                  "marks": [
+                    "incomplete",
+                    "waiting"
+                  ]
+                },
+                "exact": null,
+                "underOthers": null
               },
               {
                 "figure": {
@@ -394,22 +719,54 @@
               "Contests",
               "Training"
             ],
-            "people": "0.9",
+            "people": "1",
             "organisers": "0.5",
             "partnerships": "0.5",
             "partnershipsTo": "10",
             "figures": [
               {
                 "metric": "participants",
-                "value": 104,
+                "value": 100,
                 "marks": [
                   "incomplete",
                   "waiting"
                 ]
               },
               {
-                "metric": "files",
-                "value": 400,
+                "metric": "editors",
+                "value": 100,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "new_editors",
+                "value": 40,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "returning_editors",
+                "value": 60,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "non_editors",
+                "value": null,
+                "marks": [
+                  "incomplete",
+                  "waiting"
+                ]
+              },
+              {
+                "metric": "organisers",
+                "value": 0,
                 "marks": [
                   "incomplete",
                   "waiting"
@@ -421,15 +778,15 @@
         "content": [
           {
             "metric": "organisers",
-            "value": 3,
+            "value": 0,
             "marks": [
               "incomplete",
               "waiting"
             ]
           },
           {
-            "metric": "pages_created:wikipedia",
-            "value": 50,
+            "metric": "partnerships",
+            "value": null,
             "marks": [
               "incomplete",
               "waiting"
@@ -438,22 +795,6 @@
           {
             "metric": "files",
             "value": 400,
-            "marks": [
-              "incomplete",
-              "waiting"
-            ]
-          },
-          {
-            "metric": "objects",
-            "value": 61,
-            "marks": [
-              "incomplete",
-              "waiting"
-            ]
-          },
-          {
-            "metric": "objects_first",
-            "value": null,
             "marks": [
               "incomplete",
               "waiting"

@@ -167,6 +167,16 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
     ) shouldBe empty
   }
 
+  it should "end for two activities with one id, of which the first is within itself" in {
+    val of = affiliate(1, Target(2025, Metric.Files, None, 5, Basis.Method))
+    val one = count(named("one")).copy(files = photos(5))
+    val good = report(of, Set("one"))(one, count(named("two")))
+    val first = good.activities.head.copy(within = Some("one"))
+    Reached.certain(good.copy(activities = first +: good.activities)) should have size 1
+    // Whichever stands last is the one that counts, so here it is in a circle.
+    Reached.certain(good.copy(activities = good.activities :+ first)) shouldBe empty
+  }
+
   it should "be none of a report without the affiliate's files" in {
     val of = affiliate(1, Everyone)
     Reached.certain(report(of, Set("one"))(count(named("one"))).copy(whole = None)) shouldBe empty

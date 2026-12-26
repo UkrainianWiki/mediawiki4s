@@ -38,31 +38,45 @@ object Reached:
     for
       whole <- report.whole.toVector
       overlaps <- overlapsOf(whole).toVector
-      within = (report.notCounted.map(of => of.id -> of.within) ++
-        report.activities.map(of => of.id -> of.within)).toMap
-      if !within.keys.exists(isInCircle(_, within))
+      places = placesOf(report)
+      if !places.keys.exists(isInCircle(_, places))
       target <- whole.targets
       if target.reached.value.exists(_ >= target.target) &&
         !target.reached.marks.contains(Mark.AtMost) &&
-        (isWhole(target.reached) || mayOnlyGrow(target, overlaps, report))
+        (isWhole(target.reached) || mayOnlyGrow(target, overlaps, report.activities, places))
     yield ReachedTarget(target.metric, target.programme)
 
   /** What part of its editors each programme keeps; `None` when one is no number. */
   private def overlapsOf(whole: YearData): Option[Vector[BigDecimal]] =
     Try(whole.programmes.map(of => BigDecimal(of.overlap))).toOption
 
-  /** Whether what an activity is within, and what that is within, leads back to one of them, by
-    * what each activity of the report, counted or not, is `within`.
+  /** Where an activity stands: what it is `within` and its programme, when the report tells it. */
+  private final case class Place(
+      within: Option[String],
+      programme: Option[String],
+      isCounted: Boolean
+  )
+
+  /** The place of each activity by its id; of two with one id, which only a changed file has, that
+    * of the last, and of one that was counted before one that was not.
     */
+  private def placesOf(report: ReportData): Map[String, Place] =
+    val notCounted =
+      report.notCounted.map(of => of.id -> Place(of.within, of.programme, isCounted = false))
+    val counted =
+      report.activities.map(of => of.id -> Place(of.within, Some(of.programme), isCounted = true))
+    (notCounted ++ counted).toMap
+
+  /** Whether what an activity is within, and what that is within, leads back to one of them. */
   @tailrec private def isInCircle(
       id: String,
-      within: Map[String, Option[String]],
+      places: Map[String, Place],
       seen: Set[String] = Set.empty
   ): Boolean =
     if seen(id) then true
     else
-      within.get(id).flatten match
-        case Some(whole) => isInCircle(whole, within, seen + id)
+      places.get(id).flatMap(_.within) match
+        case Some(whole) => isInCircle(whole, places, seen + id)
         case None        => false
 
   /** Whether the figure lacks nothing. */
@@ -72,11 +86,12 @@ object Reached:
   private def mayOnlyGrow(
       target: TargetData,
       overlaps: Vector[BigDecimal],
-      report: ReportData
+      counted: Vector[ActivityData],
+      places: Map[String, Place]
   ): Boolean =
-    val own = report.activities.filter(of => target.programme.forall(_ == of.programme))
+    val own = counted.filter(of => target.programme.forall(_ == of.programme))
     val keepsAll = target.programme.nonEmpty || overlaps.forall(_ == 1)
-    !own.exists(of => lacksWhole(of.within, target.programme, report)) &&
+    !own.exists(of => lacksWhole(of.within, target.programme, places)) &&
     Metric.of(target.metric).exists(onlyGrows(_, target.basis == Figure.Exact.id, keepsAll))
 
   /** Whether what an activity is `within`, or what that is within and so on, is not counted and
@@ -86,20 +101,15 @@ object Reached:
   @tailrec private def lacksWhole(
       within: Option[String],
       programme: Option[String],
-      report: ReportData
+      places: Map[String, Place]
   ): Boolean =
     within match
       case None     => false
       case Some(id) =>
-        report.activities.find(_.id == id) match
-          case Some(whole) => lacksWhole(whole.within, programme, report)
-          case None        =>
-            val other = report.notCounted
-              .find(_.id == id)
-              .filter(_.programme.exists(of => programme.exists(_ != of)))
-            other match
-              case Some(whole) => lacksWhole(whole.within, programme, report)
-              case None        => true
+        def isElsewhere(of: Place) = of.programme.exists(own => programme.exists(_ != own))
+        places.get(id).filter(of => of.isCounted || isElsewhere(of)) match
+          case Some(whole) => lacksWhole(whole.within, programme, places)
+          case None        => true
 
   /** `keepsAll` tells that no programme's editors are cut before they are rounded for the year. */
   private def onlyGrows(metric: Metric, exact: Boolean, keepsAll: Boolean): Boolean =

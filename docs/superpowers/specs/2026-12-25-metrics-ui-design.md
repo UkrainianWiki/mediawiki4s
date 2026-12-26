@@ -356,8 +356,9 @@ Added by the owner on 26 December 2026:
   was found, never as 0 and never as failed. Who edited later, and some notes, come with the end of the count, which
   the page says.
 - Whether a figure waits is decided by the engine for the figure's own scope, the year or the programme: it has the mark
-  `waiting` beside `incomplete` when an activity still to be counted may give that measure. Without it, what is missing
-  failed or was skipped, and the page calls it neither waiting nor not counted yet.
+  `waiting` beside `incomplete` when an activity still to be counted may give that measure, or when nothing
+  is missing but such activities. Without it, what is missing failed, was skipped or is not known, and the page calls it
+  neither waiting nor not counted yet.
 - "At least" and "at most" stand beside a figure of a live or partial report only when what is missing cannot make them
   untrue (`Bounds`): "at most" when nothing of the scope is missing, "at least" when no part is counted before its whole.
 - The targets are there before anything is counted, with "waiting" in place of the figures, then "55% so far". A target is

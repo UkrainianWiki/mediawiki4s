@@ -8,8 +8,9 @@ enum Mark(val id: String):
   /** The figure lacks an activity or a part of one. */
   case Incomplete extends Mark("incomplete")
 
-  /** Something that may be of the figure has still to be counted, in a run that goes on. It stands
-    * beside [[Incomplete]], and never beside an activity or in a report that was written.
+  /** Something that may be of the figure has still to be counted, in a run that goes on, or nothing
+    * is missing but what has. It stands beside [[Incomplete]], and never beside an activity or in a
+    * report that was written.
     */
   case Waiting extends Mark("waiting")
 

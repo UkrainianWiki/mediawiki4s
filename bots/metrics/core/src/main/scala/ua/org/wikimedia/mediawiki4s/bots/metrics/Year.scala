@@ -386,13 +386,24 @@ final case class YearCount(
     */
   private[metrics] def isIncomplete(of: Option[Set[String]], metrics: Set[Metric]): Boolean =
     val lacks = lacking(of)
-    lacks.failed.nonEmpty || (lacks.objectsUnknown.nonEmpty && metrics(Metric.Objects)) ||
-    (lacks.withoutFirst.nonEmpty && metrics(Metric.ObjectsFirst)) ||
-    (lacks.notProofread.nonEmpty && metrics(YearCount.Proofread))
+    lacks.failed.nonEmpty || lacksOwn(lacks, metrics)
 
-  /** Whether an activity that is still to be counted may give one of such figures. */
+  /** Whether what one of such figures lacks may still come: an activity that is still to be counted
+    * is asked for it, or nothing is missing but such activities, so that nothing of it failed or
+    * was left out.
+    */
   private[metrics] def isWaiting(of: Option[Set[String]], metrics: Set[Metric]): Boolean =
-    lacking(of).waiting.exists(activity => metrics.exists(ActivityCount.isAsked(activity, _)))
+    val lacks = lacking(of)
+    def isAsked =
+      lacks.waiting.exists(activity => metrics.exists(ActivityCount.isAsked(activity, _)))
+    def isAll = lacks.failed.forall(lacks.waiting.contains) && !lacksOwn(lacks, metrics)
+    lacks.waiting.nonEmpty && (isAsked || isAll)
+
+  /** Whether an activity that was counted lacks one of the figures `metrics`. */
+  private def lacksOwn(lacks: Incomplete, metrics: Set[Metric]): Boolean =
+    (lacks.objectsUnknown.nonEmpty && metrics(Metric.Objects)) ||
+      (lacks.withoutFirst.nonEmpty && metrics(Metric.ObjectsFirst)) ||
+      (lacks.notProofread.nonEmpty && metrics(YearCount.Proofread))
 
   /** The metrics of the content that a programme, or the whole year, has or should have: the
     * objects too where they are not known, and so the pages proofread.

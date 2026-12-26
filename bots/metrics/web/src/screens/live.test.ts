@@ -213,6 +213,15 @@ describe('The report of a count that runs', () => {
     expect(text(byRole('dialog', 'incomplete'))).toContain('not counted yet')
   })
 
+  it('says so too of a figure that nothing still to be counted is asked for', async () => {
+    await opened()
+    const row = [...byRole('region', 'Other totals of the year').querySelectorAll('tr')].find((one) =>
+      text(one).startsWith('Organisers')
+    )!
+    await click([...row.querySelectorAll('button')].find((one) => text(one) === 'incomplete')!)
+    expect(text(byRole('dialog', 'incomplete'))).toContain('not counted yet')
+  })
+
   it('tells what waits from what failed, by the figure and not by the report', async () => {
     liveWith((view) => {
       ofContests(view)
