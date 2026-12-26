@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { applyChanges, takesAt, type Change, type Source } from './change.ts'
 import { readPage, valueOf, type Page } from './page.ts'
-import { workDone } from './follow.ts'
+import { unchangeable, workDone } from './follow.ts'
 import { reapply, type Conflict, type RowRules } from './reapply.ts'
 
 const T = { row: ['Row'], header: ['Head'] }
@@ -175,13 +175,14 @@ describe('delete and move', () => {
 
   test('a delete of a row that is not found is never dropped', () => {
     const bare = '{{Row|name=a|k=1}}\n'
-    for (const [before, after, at] of [
-      [two, row('1', 'a'), 1],
-      [bare, '{{Row|name=a|k=2}}\n', 0]
+    for (const [before, after, at, offered] of [
+      [two, row('1', 'a'), 1, {}],
+      // The row with its name is told of, not taken for it.
+      [bare, '{{Row|name=a|k=2}}\n', 0, { candidates: [0] }]
     ] as const) {
       const r = over(before, after, () => [del(at)])
       expect(r.changes).toEqual([])
-      expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'row-gone' }])
+      expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'row-gone', ...offered }])
     }
   })
 
@@ -812,7 +813,8 @@ describe('an id that the other person corrected', () => {
     ['the like row cannot be changed', church('11', 'year=1900|kind=A|text')]
   ])('but not when %s', (_, after) => {
     const rest = (after.includes('ID=2') ? '' : mill) + chapel
-    expect(asked(church('1') + mill + chapel, after + rest)).toEqual([['row-gone', undefined]])
+    // Told of as one it may be, by its place and what it has of the row.
+    expect(asked(church('1') + mill + chapel, after + rest)).toEqual([['row-gone', [0]]])
   })
 
   test('a row whose id still stands is decided as before', () => {
@@ -1263,7 +1265,7 @@ describe('a row that stands there broken', () => {
     reapply(page(before), page(after), gone.map(del), numbered).conflicts.map(c => [c.reason, c.row])
 
   test.each(['', '99-999-000', '99-999- 0002', 'S/N'])(
-    'and with the id "%s" is told where it can be no other',
+    'and with the id "%s" is told by its place and its name',
     id => {
       const three = church + mill + school
       expect(reasons(three, church + spoilt(id) + school, 1)).toEqual([['row-broken', 1]])
@@ -1289,6 +1291,53 @@ describe('a row that stands there broken', () => {
     expect(reasons(before, church + spoilt('') + school, 1, 2)).toEqual(lost)
   })
 
+  test.each(['99-999-0002', 'S/N'])(
+    'is row-gone where the broken row in the place of "%s" has another name',
+    id => {
+      // Another monument's row, added where the lost one stood.
+      const mine = row(id, 'mill')
+      const other = row('S/N', 'barn', '|photo=Example.jpg|thumb')
+      const gone = [['row-gone', undefined]]
+      expect(reasons(church + mine + school, church + other + school, 1)).toEqual(gone)
+      expect(reasons(church + mine, church + other, 1)).toEqual(gone)
+    }
+  )
+
+  test.each([
+    ['its name, though fields are common', ['city'], '|name=mill|city=Q', 'row-broken'],
+    ['a common value alone', ['city'], '|name=barn|city=P', 'row-gone'],
+    ['a value that another row has too', [], '|name=barn|city=P', 'row-gone']
+  ])('beside its place a row is told by %s', (_, commonFields, values, reason) => {
+    const made = (id: string, rest: string, more = ''): string => `{{Row|ID=${id}${rest}${more}}}
+`
+    const before = [made('99-999-0001', '|name=church|city=P'), made('S/N', '|name=mill|city=P')]
+    const after = [before[0]!, made('S/N', values, '|photo=Example.jpg|thumb')]
+    const rules = { ...numbered, commonFields }
+    const result = reapply(page(before.join('')), page(after.join('')), [del(1)], rules)
+    expect(result.conflicts.map(c => c.reason)).toEqual([reason])
+  })
+
+  test.each([
+    ['a name of its own', 'mill', 'row-broken'],
+    ['a name that further rows have', 'house', 'row-gone']
+  ])('beside its place a row and a broken one with %s', (_, name, reason) => {
+    // With fields named as common, so that the name is not one of them.
+    const rules = { ...numbered, commonFields: ['city'] }
+    const further = row('99-999-0003', 'house') + row('99-999-0004', 'house')
+    const before = church + row('S/N', name) + school + further
+    const after = church + row('S/N', name, '|photo=Example.jpg|thumb') + school + further
+    const result = reapply(page(before), page(after), [del(1)], rules)
+    expect(result.conflicts.map(c => c.reason)).toEqual([reason])
+  })
+
+  test('lists the broken row that a generic name leaves in doubt', () => {
+    const further = row('99-999-0003', 'house') + row('99-999-0004', 'house')
+    const before = church + row('S/N', 'house') + school + further
+    const after = church + row('S/N', 'house', '|photo=Example.jpg|thumb') + school + further
+    const result = reapply(page(before), page(after), [del(1)], numbered)
+    expect(result.conflicts).toEqual([{ change: del(1), reason: 'row-gone', candidates: [1] }])
+  })
+
   test('is row-gone for a row that the page as read lacks', () => {
     const old = page(church + mill)
     const changes: Change[] = [
@@ -1310,6 +1359,54 @@ describe('a row that stands there broken', () => {
       { change: del(1), ...offered },
       { change: move(1, 'start'), ...offered }
     ])
+  })
+})
+
+describe('the rows that a row not found may be', () => {
+  const full = (id: string, values: string): string => `{{Row|ID=${id}${values}}}\n`
+  const church = full('1', '|name=church|street=A|view=a')
+  const park = full('3', '|name=park|street=P|view=p')
+  const mill = full('2', '|name=mill|street=S|view=V|date=1900|type=T|photo=m.jpg')
+  const conflicts = (before: string, after: string, changes: Change[], commonFields: string[] = []) =>
+    reapply(page(before), page(after), changes, { idFields: ids, commonFields }).conflicts
+
+  test('are a renamed and renumbered one where it stood', () => {
+    const after = church + full('9', '|name=barn') + park
+    const changes = [del(1), move(1, 'start')]
+    expect(conflicts(church + mill + park, after, changes)).toEqual(
+      changes.map(change => ({ change, reason: 'row-gone', candidates: [1] }))
+    )
+  })
+
+  test('are ordered by place and value, then value, then place', () => {
+    const followed = full('4', '|name=hall|street=H|view=V')
+    const before = church + mill + park + followed
+    const there = full('5', '|name=x') + full('6', '|name=y|street=S')
+    const elsewhere = full('7', '|name=z|street=S') + full('8', '|name=w|street=S|view=V')
+    const [conflict] = conflicts(before, church + there + park + followed + elsewhere, [del(1)])
+    // Not the row that another of the old page was followed to, though it shares a value.
+    expect(conflict).toEqual({ change: del(1), reason: 'row-gone', candidates: [2, 6, 5, 1] })
+  })
+
+  test('are not those elsewhere that share with it one value that many rows have', () => {
+    const house = (id: string, more = ''): string => full(id, `|name=house${more}`)
+    const mine = house('2', '|street=S|view=V|date=1900|type=T|photo=m.jpg')
+    // Twelve of the same name, and two that have its street too, after a row that stayed.
+    const others = Array.from({ length: 12 }, (_, i) => house(`${20 + i}`, '|street=Z')).join('')
+    const same = house('40', '|street=S') + house('41', '|street=S')
+    const before = church + mine + park
+    const after = church + house('5') + park + others + same
+    const [conflict] = conflicts(before, after, [del(1)])
+    expect(conflict).toEqual({ change: del(1), reason: 'row-gone', candidates: [1, 15, 16] })
+  })
+
+  test.each([
+    ['nothing stands there and no value is shared', park, []],
+    ['only a common value is shared', park + full('9', '|name=barn|street=S'), ['street']]
+  ])('are not told where %s', (_, rest, commonFields) => {
+    const [conflict] = conflicts(church + mill + park, church + rest, [del(1)], commonFields)
+    expect(conflict!.reason).toBe('row-gone')
+    expect(conflict).not.toHaveProperty('candidates')
   })
 })
 
@@ -1534,7 +1631,7 @@ function takes(fresh: Page, conflict: Conflict): void {
   if (mine !== undefined) apply(mine)
   const placing = change.kind === 'add' || change.kind === 'move'
   if (reason === 'which-row' && because === undefined) expect(candidates!.length).toBeGreaterThan(0)
-  else if (!placing || !['which-section', 'id-taken'].includes(reason)) {
+  else if (reason !== 'row-gone' && (!placing || !['which-section', 'id-taken'].includes(reason))) {
     expect(candidates).toBeUndefined()
   } else if (candidates !== undefined) expect(candidates.length).toBeGreaterThan(0)
   if (reason === 'which-section') expect(tables!.length).toBeGreaterThan(0)
@@ -1554,13 +1651,15 @@ function takes(fresh: Page, conflict: Conflict): void {
     expect(mine).toBeUndefined()
   }
   if (reason === 'value') expect(mine).toBeDefined()
+  const broken = unchangeable(fresh)
   for (const candidate of candidates ?? []) {
+    if (reason === 'row-gone' && broken.has(candidate)) continue
     const table = fresh.tables.findIndex(t => t.rows.includes(candidate))
     if (change.kind === 'add') apply({ ...change, after: candidate, table })
     else if (change.kind === 'set') {
       apply({ ...change, row: candidate, from: valueOf(fresh.rows[candidate]!, change.field) })
     } else if (change.kind === 'delete') apply({ ...change, row: candidate })
-    else if (row === undefined || reason === 'which-row') apply({ ...change, row: candidate, after: null, table })
+    else if (row === undefined || reason !== 'which-section' && reason !== 'id-taken') apply({ ...change, row: candidate, after: null, table })
     else apply({ ...change, row, after: candidate, table })
   }
 }

@@ -12,6 +12,7 @@
     "broken": "node tools/broken.ts",
     "check": "vue-tsc --noEmit",
     "corpus": "node tools/corpus.ts",
+    "dev": "vite dev dev --config vite.config.ts --host 127.0.0.1",
     "test": "vitest run"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "6.1.2",
     "@vue/test-utils": "2.6.0",
+    "@wikimedia/codex-design-tokens": "2.9.0",
     "jsdom": "31.3.0",
     "typescript": "6.0.3",
     "vite": "8.4.6",

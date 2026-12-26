@@ -124,7 +124,8 @@ private[metrics] final class YearNotes(
       )
     )
     val own = Shown.inActivities(counted.counts).collect {
-      case own @ (Metric.Other(_) | Metric.Edits | Metric.PagesValidated(_)) =>
+      case own @ (Metric.Other(_) | Metric.Edits | Metric.EditsWithSources | Metric.SourcesAdded |
+          Metric.PagesValidated(_)) =>
         written(own)
     }
     val measures = Option.when(own.nonEmpty)(

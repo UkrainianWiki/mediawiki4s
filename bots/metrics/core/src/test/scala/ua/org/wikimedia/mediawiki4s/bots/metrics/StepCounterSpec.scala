@@ -42,9 +42,12 @@ class StepCounterSpec extends AnyFlatSpec with Matchers:
   "The steps of an activity" should "be those that its sources need, in their order" in {
     stepsOf(Photos) shouldBe Vector(Lists, Files, Accounts)
     stepsOf(Articles) shouldBe Vector(Lists, Beginnings, Edits, Accounts)
-    val tag = Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    val name = Hashtag.of("#ExampleWeek").get
+    val tag = Reading.Hashtag(name)
     stepsOf(Example.activity(Wikipedia -> tag)) shouldBe
       Vector(Lists, Beginnings, Edits, Tagged, Accounts)
+    stepsOf(Example.activity(Wikipedia -> Reading.Hashtag(name, sources = true))) shouldBe
+      Vector(Lists, Beginnings, Edits, Tagged, Accounts, Sources)
   }
 
   it should "have one more when it turns out to be needed" in {
@@ -122,6 +125,19 @@ class StepCounterSpec extends AnyFlatSpec with Matchers:
       fixture.after(1)
       fixture.steps.kept("editedIn", 5)
       fixture.last(2).done shouldBe 60
+    }
+  }
+
+  it should "count the changes to sources kept from before as done at once" in {
+    val tag = Reading.Hashtag(Hashtag.of("#ExampleWeek").get, sources = true)
+    val fixture = Fixture(Example.activity(Wikipedia -> tag))
+    fixture.steps.doing(Sources, Some(600)) {
+      fixture.after(1)
+      fixture.steps.kept("sourceChanges", 550)
+      fixture.last.last shouldBe StepAt(Sources, 550, Some(600), Doing, None, 550)
+      fixture.after(1)
+      fixture.steps.more(Sources, 50)
+      fixture.last.last shouldBe StepAt(Sources, 600, Some(600), Doing, None, 550)
     }
   }
 

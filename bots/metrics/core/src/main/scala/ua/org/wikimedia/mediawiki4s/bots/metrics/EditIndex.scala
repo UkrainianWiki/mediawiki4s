@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.history.{
   PartSpan,
   RevisionRow
 }
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
@@ -154,14 +154,15 @@ private[metrics] final case class IndexedEdit(
   */
 private[metrics] final case class IndexedBegun(at: Instant, first: Option[IndexedEdit])
 
-/** An edit whose summary has a hashtag. The namespace and the title of its page are those of the
-  * files' version, not of today, and `None` when the files do not give them: the page is told by
-  * its id.
+/** An edit whose summary has a hashtag, by its id. The namespace and the title of its page are
+  * those of the files' version, not of today, and `None` when the files do not give them: the page
+  * is told by its id.
   */
 private[metrics] final case class IndexedTag(
     page: PageId,
     ns: Option[Namespace],
     title: Option[TitleText],
+    revision: RevisionId,
     edit: IndexedEdit
 ) derives ReadWriter
 
@@ -553,7 +554,10 @@ private[metrics] object EditIndex:
         val kept = Kept(edit, row.pageBegun, first)
         edits.update(row.page, kept :: edits.getOrElse(row.page, Nil))
         if tags.nonEmpty then
-          tagged += KeptTag(tags, IndexedTag(row.page, row.namespace, row.title, edit))
+          tagged += KeptTag(
+            tags,
+            IndexedTag(row.page, row.namespace, row.title, row.revision, edit)
+          )
 
     /** Keeps of an edit deleted since only whose it was, and on which page and work. */
     def addDeleted(row: DeletedRow): Unit =

@@ -1,4 +1,4 @@
-2026-11-1beca33b0c3689e12cb6fba0e4ca9daa6b42cdaa76b03d62e198b7b975b1a201.jsonl.gz
+2026-11-c2666e04f70fb35011dc3b3bf00326d3ebe1bb07e4f92d8dae9fdc11a1073b3a.jsonl.gz
 ==== activity-figures.tsv
 activity	name	programme	start	end	within	final	participants	editors	new_editors	returning_editors	non_editors	organisers	partnerships	pages_created:wikipedia	pages_improved:wikipedia	files	typed
 large	large name	contests	2026-03-10	2026-03-20		yes	2	2	0	2				1	1		

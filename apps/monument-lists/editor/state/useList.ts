@@ -112,7 +112,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   /** What has been looked up for the checks. */
   const known = shallowRef<Known>({ missingFiles: new Set() })
 
-  let history: State[] = []
+  /** The states before each step, the last step last. */
+  const history = shallowRef<State[]>([])
   let nextKey = 0
   let reads = 0
   let saving = false
@@ -133,8 +134,9 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       held: [...held].map(([revision, changes]) => ({ revision, changes })),
       ...(sending !== undefined && { sent: sending })
     }
-    if (!writeRecord(storage, storageKey, record)) storageFailed.value = true
-    seen = recordText(storage, storageKey)
+    // After a failed write the storage may hold another tab's record, which is not ours to remove.
+    if (writeRecord(storage, storageKey, record)) seen = recordText(storage, storageKey)
+    else storageFailed.value = true
   }
 
   /** The pages that the conflicts speak of, to reapply them again when the page moves on. */
@@ -183,7 +185,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
         const arrived = sent.value !== undefined && sameText(fresh.text, sent.value)
         if (arrived) {
           entries.value = []
-          history = []
+          history.value = []
           outcome.value = { kind: 'saved', revision: fresh.id }
         }
         sent.value = undefined
@@ -241,7 +243,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     pending.value = carried.pending
     origins = carried.origins
     versionsUnused.value = carried.versionsUnused
-    history = []
+    history.value = []
     restored = true
     sent.value = undefined
     failure.value = null
@@ -268,7 +270,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     const before = { entries: entries.value, pending: pending.value }
     const after = { ...before, ...next }
     if (after.entries === before.entries && after.pending === before.pending) return
-    history.push(before)
+    history.value = [...history.value, before]
     entries.value = after.entries
     pending.value = after.pending
     persist()
@@ -338,10 +340,13 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   const move = (row: number, after: number | 'start' | null, table: number): void =>
     edit((sheet, list) => moveRow(sheet, list, row, after, table))
 
+  const canUndo = computed(() => history.value.length > 0 && editable() !== undefined)
+
   function undo(): void {
     if (!editable()) return
-    const before = history.pop()
+    const before = history.value.at(-1)
     if (!before) return
+    history.value = history.value.slice(0, -1)
     entries.value = before.entries
     pending.value = before.pending
     persist()
@@ -361,7 +366,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     if (status.value === 'loading' || status.value === 'saving') return
     entries.value = []
     pending.value = []
-    history = []
+    history.value = []
     sent.value = undefined
     arrivalUnknown.value = false
     restored = true
@@ -380,6 +385,16 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   function original(row: number): ReadonlyMap<string, string> {
     const read = base.value?.page.rows[row]
     return read ? valuesOf(read) : new Map()
+  }
+
+  /** Where a row of the page as read begins in the page's text. */
+  const offset = (row: number): number => base.value?.page.rows[row]?.span.start ?? 0
+
+  /** A row of the page as read, as it stands in the wikitext; '' for none. */
+  function wikitext(row: number): string {
+    const page = base.value?.page
+    const span = page?.rows[row]?.span
+    return span ? page!.text.slice(span.start, span.end) : ''
   }
 
   function summary(): string {
@@ -417,7 +432,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     if (result.kind === 'saved' || result.kind === 'unchanged') {
       arrivalUnknown.value = false
       entries.value = []
-      history = []
+      history.value = []
       persist()
       await load(true)
       return result
@@ -482,10 +497,13 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     remove,
     move,
     undo,
+    canUndo,
     resolve,
     drop,
     diff,
     original,
+    wikitext,
+    offset,
     summary,
     save,
     reload

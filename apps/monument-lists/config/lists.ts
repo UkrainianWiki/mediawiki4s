@@ -51,10 +51,16 @@ export interface IdSeries {
 export interface ListConfig {
   id: string
   wiki: string
+  /** The language of the wiki's own text. */
+  lang: string
   namespaces: number[]
+  /** What the wiki calls its file namespace, beside `File` and `Image`. */
+  filePrefixes?: string[]
   templates: Templates
   fields: Field[]
   order: string[]
+  /** The fields a screen shows at first, in its order; `order` where a country names none. */
+  columns?: string[]
   idFields: string[]
   idPattern?: string
   /** The length of the part before the running number. */
@@ -72,8 +78,6 @@ export interface ListConfig {
   displayOptions?: string[]
   /** Other names of the list's templates, which old versions use; read by the finder alone. */
   aliases?: { row: string[]; header: string[] }
-  /** The wiki's own names of the file namespace, beside `File` and `Image`. */
-  filePrefixes?: string[]
   /** The country's box: south, west, north, east. */
   bounds?: [number, number, number, number]
   references?: { template: string; titlesFrom: string }[]
@@ -123,6 +127,7 @@ export interface MoreConfig
   /** Fields that the source lacks. */
   added?: Record<string, FieldMore>
   order?: string[]
+  columns?: string[]
 }
 
 const kindOfDest: Partial<Record<string, Kind>> = {
@@ -164,6 +169,9 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   })
   const names = fields.map(field => field.name)
   refuse(id, 'unknown fields in the order', (order ?? []).filter(name => !names.includes(name)))
+  const { columns = [] } = rest
+  refuse(id, 'unknown columns', columns.filter(name => !names.includes(name)))
+  refuse(id, 'columns given twice', columns.filter((name, i) => columns.indexOf(name) !== i))
   const { complexField } = more
   if (complexField !== undefined && !names.includes(complexField)) {
     refuse(id, 'unknown complex field', [complexField])
@@ -179,6 +187,7 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   return {
     id,
     wiki: `${host}.org`,
+    lang: source.lang,
     namespaces: source.namespaces ?? [0],
     templates: {
       row: [source.rowTemplate, ...rows],

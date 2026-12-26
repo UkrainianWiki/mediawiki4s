@@ -42,6 +42,7 @@ class RetentionSpec extends AnyFlatSpec with Matchers:
     Set.empty,
     Pictured.Nothing,
     0,
+    None,
     typed,
     Vector.empty,
     Vector.empty,

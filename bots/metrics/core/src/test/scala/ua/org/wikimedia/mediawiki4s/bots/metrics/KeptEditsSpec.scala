@@ -102,7 +102,7 @@ class KeptEditsSpec extends AnyFlatSpec with Matchers:
   "The kept file" should "have the form of its number" in kept { (_, file) =>
     val read = lines(file)
     read.mkString("\n") shouldBe
-      """{"format":3,"version":"2026-11","wiki":"uk.wikipedia",
+      """{"format":4,"version":"2026-11","wiki":"uk.wikipedia",
       |"files":[["2026-11.ukwiki.2025.tsv.bz2","7001"]],
       |"wanted":[{"from":"2025-03-01T00:00:00Z","until":"2025-03-08T00:00:00Z","pages":[],"tags":[],
       |"accounts":[],"works":null,"editors":true},
@@ -123,7 +123,7 @@ class KeptEditsSpec extends AnyFlatSpec with Matchers:
       |"begun":"2025-03-04T00:00:00Z","first":true}]}
       |=
       |{"$type":"Tagged","tag":{"tags":["#ExampleWeek"],
-      |"tag":{"page":2,"ns":0,"title":"Example page",
+      |"tag":{"page":2,"ns":0,"title":"Example page","revision":7002,
       |"edit":{"user":{"$type":"Name","name":"ExampleUser"},"userId":1002,
       |"at":"2025-03-04T00:00:00Z","delta":-20,"reverted":true,"restores":true}}}}
       |=
@@ -159,7 +159,7 @@ class KeptEditsSpec extends AnyFlatSpec with Matchers:
 
   it should "have the tags and the restored texts that a pass picks for its number" in {
     // As above: another outcome here needs another number for `KeptEdits.Format`.
-    KeptEdits.Format shouldBe 3
+    KeptEdits.Format shouldBe 4
     temporary { folder =>
       val tagged = Untagged.zipWithIndex.map((summary, at) =>
         HistoryLines.edit(10L + at, this.at(1), "summary" -> summary)

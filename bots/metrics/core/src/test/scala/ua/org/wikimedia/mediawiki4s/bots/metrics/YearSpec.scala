@@ -87,6 +87,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     files,
     Pictured.Nothing,
     0,
+    None,
     typed,
     Vector.empty,
     Vector.empty,

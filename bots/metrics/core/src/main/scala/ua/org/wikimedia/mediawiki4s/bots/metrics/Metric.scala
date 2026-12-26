@@ -10,6 +10,11 @@ enum Metric:
 
   /** The edits with a hashtag, shown for their activity and never added up. */
   case Edits
+
+  /** Those of the edits with a hashtag that added a source to an article that was there before, and
+    * how many new sources they added; shown for their activity and never added up.
+    */
+  case EditsWithSources, SourcesAdded
   case PagesCreated(project: String)
   case PagesImproved(project: String)
 
@@ -31,17 +36,22 @@ enum Metric:
     case Organisers              => "organisers"
     case Partnerships            => "partnerships"
     case Edits                   => "edits"
+    case EditsWithSources        => "edits_with_sources"
+    case SourcesAdded            => "sources_added"
     case PagesCreated(project)   => s"${Metric.PagesCreatedName}:$project"
     case PagesImproved(project)  => s"${Metric.PagesImprovedName}:$project"
     case PagesValidated(project) => s"${Metric.PagesValidatedName}:$project"
     case Other(name)             => name
 
-  /** Whether a register may type a value for it: not for a sum of other metrics, nor for the edits,
-    * which only a hashtag gives, nor for the pages validated, which only a `proofread` row does.
+  /** Whether a register may type a value for it: not for a sum of other metrics, nor for the edits
+    * and their sources, which only a hashtag gives, nor for the pages validated, which only a
+    * `proofread` row does.
     */
   def mayBeTyped: Boolean = this match
-    case Participants | ReturningEditors | Edits | PagesValidated(_) => false
-    case _                                                           => true
+    case Participants | ReturningEditors | Edits | EditsWithSources | SourcesAdded |
+        PagesValidated(_) =>
+      false
+    case _ => true
 
 object Metric:
 
@@ -56,7 +66,7 @@ object Metric:
       Partnerships
     )
 
-  private val OfFiles = Vector(Files, Objects, ObjectsFirst, Edits)
+  private val OfFiles = Vector(Files, Objects, ObjectsFirst, Edits, EditsWithSources, SourcesAdded)
 
   /** The metrics as a reader looks for them: people, pages, files, edits, then those of a
     * register's own.
@@ -88,7 +98,9 @@ object Metric:
     ObjectsFirst,
     Organisers,
     Partnerships,
-    Edits
+    Edits,
+    EditsWithSources,
+    SourcesAdded
   ).map(metric => metric.id -> metric).toMap
 
   private val OfProject: Map[String, String => Metric] =

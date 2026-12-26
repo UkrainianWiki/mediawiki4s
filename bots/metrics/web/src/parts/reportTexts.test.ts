@@ -19,7 +19,9 @@ const measures = [
   'files',
   'objects',
   'objects_first',
-  'edits'
+  'edits',
+  'edits_with_sources',
+  'sources_added'
 ]
 
 afterEach(() => setLanguage('en'))

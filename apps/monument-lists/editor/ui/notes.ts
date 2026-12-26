@@ -1,0 +1,101 @@
+// What the table tells about each row in words: its warnings at their cells, and at the row's
+// number those that have no cell. A row's notes stay the same object while they say the same, so
+// that the other rows are not drawn again.
+import type { ListConfig } from '../../config/lists.ts'
+import type { Msg } from '../i18n/messages.ts'
+import type { ListFinding, RowView } from '../state/useList.ts'
+import { labelIn, type Column } from './columns.ts'
+
+export interface Note {
+  text: string
+  /** Whether the page cannot be saved with it. */
+  stops: boolean
+  /** The words of the text that name another row, and that row. */
+  link?: { label: string; key: number }
+}
+
+export interface RowNotes {
+  cells: Partial<Record<string, Note[]>>
+  row: Note[]
+}
+
+/** The value as a warning names it: one line, and not the whole of a long one. */
+const named = (value: string): string => {
+  const line = value.replace(/\s+/g, ' ').trim()
+  return line.length > 24 ? `${line.slice(0, 23)}…` : line
+}
+
+export function findingText(
+  msg: Msg,
+  finding: ListFinding,
+  numberOf: (key: number) => number,
+  value = ''
+): string {
+  const { kind, problem, reason, other } = finding
+  if (kind === 'value-unsafe') {
+    return problem === 'pipe'
+      ? msg('finding-value-pipe', '{{!}}', named(value))
+      : msg(`finding-value-${problem!}`, named(value))
+  }
+  if (kind === 'change-refused') return msg(`finding-refused-${reason!}`)
+  if (kind === 'id-twice' || kind === 'number-twice') {
+    return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))
+  }
+  return msg(`finding-${kind}`, named(value))
+}
+
+export function rowNotes(): (
+  rows: readonly RowView[],
+  findings: readonly ListFinding[],
+  columns: readonly Column[],
+  config: ListConfig,
+  language: string,
+  msg: Msg,
+  numberOf: (key: number) => number
+) => Map<number, RowNotes> {
+  let cache = new Map<number, { signature: string; notes: RowNotes }>()
+  return (rows, findings, columns, config, language, msg, numberOf) => {
+    const shown = new Set(columns.map(column => column.field.name))
+    const labels = new Map(config.fields.map(f => [f.name, labelIn(f.label, language, f.name)]))
+    const label = (name: string): string => labels.get(name) ?? name
+    const made = new Map<number, RowNotes>()
+    const notesOf = (key: number): RowNotes => {
+      let notes = made.get(key)
+      if (!notes) made.set(key, (notes = { cells: {}, row: [] }))
+      return notes
+    }
+    const values = new Map(rows.map(row => [row.key, row.values]))
+    for (const { key, changed, added, problem } of rows) {
+      // The fields of a new row are all the person's: the row is marked, not they.
+      if (added || problem) continue
+      for (const name of changed) {
+        if (!shown.has(name)) {
+          notesOf(key).row.push({ text: msg('row-changed', label(name)), stops: false })
+        }
+      }
+    }
+    for (const finding of findings) {
+      const { row, field, stops, other } = finding
+      if (row === undefined) continue
+      const value = field === undefined ? '' : values.get(row)?.get(field)
+      const text = findingText(msg, finding, numberOf, value)
+      const link =
+        other === undefined ? undefined : { label: msg('row-ref', numberOf(other)), key: other }
+      const notes = notesOf(row)
+      if (field !== undefined && shown.has(field)) {
+        ;(notes.cells[field] ??= []).push({ text, stops, link })
+      } else {
+        const worded = field === undefined ? text : msg('row-word', label(field), text)
+        notes.row.push({ text: worded, stops, link })
+      }
+    }
+    const next: typeof cache = new Map()
+    for (const [key, notes] of made) {
+      const signature = JSON.stringify(notes)
+      const old = cache.get(key)
+      next.set(key, old?.signature === signature ? old : { signature, notes })
+    }
+    cache = next
+    return new Map([...next].map(([key, { notes }]) => [key, notes]))
+  }
+}

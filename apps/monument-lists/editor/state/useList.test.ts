@@ -111,6 +111,20 @@ describe('reading', () => {
     wiki.done()
   })
 
+  test('gives the wikitext of a row as it stands', async () => {
+    const broken = '{{Row\n| ID = 4\n| Example.jpg|thumb\n| name = Barn\n}}'
+    const { list, wiki } = await opened(`${text}${broken}\n`)
+    const view = list.rows.value[3]!
+    expect(view.problem).toBe('positional')
+    expect(list.wikitext(view.row!)).toBe(broken)
+    expect(list.offset(view.row!)).toBe(text.length)
+    // As read, whatever has been changed since; nothing for a row that the page lacks.
+    list.set(list.rows.value[0]!.key, 'name', 'x')
+    expect(list.wikitext(0)).toBe(row('1', 'Mill').trimEnd())
+    expect(list.wikitext(9)).toBe('')
+    wiki.done()
+  })
+
   test('that fails is told, and can be tried again', async () => {
     let answering = scripted({ ...newest(1, text), error: new Error('offline') })
     const list = start({ get: p => answering.get(p), edit: p => answering.edit(p) })
@@ -281,6 +295,20 @@ describe('changes', () => {
   })
 })
 
+describe('undo', () => {
+  test('is there to do only while a step of this reading is kept', async () => {
+    const { list, keys } = await opened()
+    expect(list.canUndo.value).toBe(false)
+    list.set(keys[0]!, 'name', 'x')
+    expect(list.canUndo.value).toBe(true)
+    list.undo()
+    expect(list.canUndo.value).toBe(false)
+    list.set(keys[0]!, 'name', 'x')
+    list.drop()
+    expect(list.canUndo.value).toBe(false)
+  })
+})
+
 describe('findings', () => {
   test('are those of the checks, with the known data passed in', async () => {
     const two = listOf(row('1', 'Mill', '| picture = No.jpg\n'), row('1', 'b'))
@@ -433,6 +461,34 @@ describe('the stored changes', () => {
     const kept = a.storage.getItem(key)
     await b.reload()
     expect(a.storage.getItem(key)).toBe(kept)
+  })
+
+  test('of one tab are not removed by another whose own write failed', async () => {
+    let full = false
+    const storage = memory()
+    const filling: Storage = {
+      ...storage,
+      setItem: (name, value) => {
+        if (full) throw new Error('the storage is full')
+        storage.setItem(name, value)
+      }
+    }
+    const theirs = listOf(row('1', 'Mill'), row('2', 'Chapel'), row('3', 'School'))
+    const second = scripted(newest(1, text), newest(2, theirs), listing(1, 2, [1, 2]))
+    const b = start(second, filling)
+    await b.ready
+    const other = start(scripted(newest(1, text)), filling)
+    await other.ready
+    other.set(other.rows.value[0]!.key, 'name', 'Water mill')
+    const kept = storage.getItem(key)
+    full = true
+    b.set(b.rows.value[1]!.key, 'name', 'Chapel')
+    expect(b.storageFailed.value).toBe(true)
+    full = false
+    await b.reload()
+    second.done()
+    expect(b.changes.value).toEqual([])
+    expect(storage.getItem(key)).toBe(kept)
   })
 
   test('taken by a second tab are not written back over what the first did since', async () => {
@@ -867,6 +923,53 @@ describe('conflicts', () => {
     expect(freed!.because).toBeUndefined()
     expect(waiting!.because).toBe(freed!.change)
     expect(list.resolve(waiting!, 'mine')).toEqual({ kind: 'waits', for: freed!.change })
+  })
+
+  const house = (id: string, name: string, town: string): string =>
+    `{{Row\n| ID = ${id}\n| name = ${name}\n| town = ${town}\n}}\n`
+  const renameAndMove = (list: Opened['list'], key: number, name: string): void => {
+    list.set(key, 'name', name)
+    list.set(key, 'town', `${name} town`)
+  }
+  const valuesAsked = (list: Opened['list']) =>
+    list.conflicts.value.map(c => [c.reason, c.now])
+
+  test('choosing a row overwrites no value that was not asked about', async () => {
+    // Renumbered, renamed and in another town.
+    const newer = listOf(row('1', 'Mill'), house('9', 'Barn', 'Elsewhere'), school)
+    const list = await conflicting(newer, ({ list, keys }) => renameAndMove(list, keys[1]!, 'x'))
+    const [conflict] = list.conflicts.value
+    expect(list.resolve(conflict!, 'mine', { row: 1 })).toMatchObject({ kind: 'done' })
+    expect(list.changes.value).toEqual([])
+    expect(valuesAsked(list)).toEqual([
+      ['value', 'Barn'],
+      ['value', 'Elsewhere']
+    ])
+    list.undo()
+    expect(list.conflicts.value.map(c => c.reason)).toEqual([conflict!.reason, conflict!.reason])
+  })
+
+  test('the same row chosen for two rows keeps the values of the first', async () => {
+    const newer = listOf(row('1', 'Mill'), house('9', 'Barn', 'Elsewhere'))
+    const list = await conflicting(newer, ({ list, keys }) => {
+      renameAndMove(list, keys[1]!, 'x')
+      renameAndMove(list, keys[2]!, 'y')
+    })
+    const choose = (at: number) => list.resolve(list.conflicts.value[at]!, 'mine', { row: 1 })
+    choose(0)
+    // The two of the second row are the ones still asking which row they are of.
+    choose(2)
+    expect(list.changes.value).toEqual([])
+    const [xName, xTown, yName] = list.conflicts.value
+    list.resolve(xName!, 'mine')
+    list.resolve(xTown!, 'mine')
+    // Asked over 'Barn', which is no longer what the row has.
+    expect(list.resolve(yName!, 'mine')).toMatchObject({ kind: 'done', stayed: [yName!.change] })
+    expect(list.changes.value).toMatchObject([{ to: 'x' }, { to: 'x town' }])
+    expect(list.conflicts.value.find(c => c.change === yName!.change)).toMatchObject({
+      reason: 'value',
+      now: 'x'
+    })
   })
 
   test('a value for a row removed meanwhile is not made, and the removal stands', async () => {

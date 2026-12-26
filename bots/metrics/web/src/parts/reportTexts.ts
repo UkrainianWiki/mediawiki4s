@@ -37,7 +37,8 @@ interface Measure {
  * - `files`: `Rules.result` and `Year`'s `content`;
  * - `objects`, `objects_first`: `ContestPage`, `ContestNumber`, and `Register.badObjects` for typed
  *   ones;
- * - `edits`: `Rules.result`; that it and `pages_validated` are in no total: `Year.isAdded`.
+ * - `edits`: `Rules.result`; that it and `pages_validated` are in no total: `Year.isAdded`;
+ * - `edits_with_sources`, `sources_added`: `Citations` and `Rules.addedSources`; in no total either.
  */
 const metrics = {
   participants: {
@@ -73,7 +74,9 @@ const metrics = {
   files: { name: 'metric-files', hint: 'hint-files' },
   objects: { name: 'metric-objects', hint: 'hint-objects' },
   objects_first: { name: 'metric-objects-first', hint: 'hint-objects-first' },
-  edits: { name: 'metric-edits', hint: 'hint-edits' }
+  edits: { name: 'metric-edits', hint: 'hint-edits' },
+  edits_with_sources: { name: 'metric-edits-with-sources', hint: 'hint-edits-with-sources' },
+  sources_added: { name: 'metric-sources-added', hint: 'hint-sources-added' }
 } as const satisfies Record<string, Measure> & Record<PeopleCountAs, Measure>
 
 const projects: Record<string, MessageKey> = {
@@ -87,6 +90,7 @@ const rules: Record<string, MessageKey> = {
   'photo-person': 'rule-photo-person',
   new: 'rule-new',
   improved: 'rule-improved',
+  tagged: 'rule-tagged',
   year: 'rule-year',
   'small-group': 'rule-small-group'
 }
@@ -104,6 +108,8 @@ const values: Record<string, MessageKey> = {
   'improved added:n': 'value-added',
   'improved net:n': 'value-net',
   'improved edits:n': 'value-edits',
+  'tagged tag': 'value-tag',
+  'tagged source': 'value-source',
   'year end': 'value-year-end',
   'year start': 'value-year-start',
   'year days': 'value-year-days',

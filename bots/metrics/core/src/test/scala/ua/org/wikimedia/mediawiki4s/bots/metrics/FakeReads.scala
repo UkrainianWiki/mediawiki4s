@@ -4,7 +4,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
@@ -27,6 +27,7 @@ enum Call:
   case AccountsById(wiki: String, ids: Vector[UserId])
   case EditedIn(wiki: String, names: Vector[String], period: Period)
   case Tagged(wiki: String, account: String, tag: Hashtag, period: Period)
+  case SourceChanges(wiki: String, revisions: Vector[RevisionId])
   case HashtagTool(wiki: String, tag: Hashtag, period: Period)
   case RegisteredGlobally(name: String)
   case Works(wiki: String, page: Option[String])
@@ -49,6 +50,7 @@ enum Call:
   * asked for. A question about names takes `atOnce`, and one that asks who of some names edited
   * throws when a name of `lost` is among them. `userPrefixes` has what a wiki calls its user pages
   * beside `User`. `everyTagged` has the edits with a hashtag for a source that knows them all.
+  * `changes` has what an edit did to the sources of its page, none where a text cannot be read.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -75,6 +77,7 @@ final class FakeReads(
     userPrefixes: Map[String, Vector[String]] = Map.empty,
     temporary: Map[String, TemporaryNames] = Map.empty,
     everyTagged: Option[AllTagged] = None,
+    changes: Map[(String, RevisionId), SourceChange] = Map.empty,
     failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
 ) extends Wikis:
 
@@ -217,6 +220,11 @@ final class FakeReads(
       )
 
     def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = everyTagged
+
+    def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange] =
+      read(Call.SourceChanges(wiki, revisions))(
+        revisions.flatMap(id => changes.get((wiki, id)).map(id -> _)).toMap
+      )
 
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 
