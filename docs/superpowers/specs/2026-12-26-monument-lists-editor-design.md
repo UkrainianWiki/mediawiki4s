@@ -212,7 +212,8 @@ banana-i18n, with the interface in English and Ukrainian first.
   the number is a proposal and is checked again just before the save.
 - **Changing or removing an id that a row had** warns at once and shows where the old id is used: photos and categories on Commons,
   local files of the wiki, other lists, and the row's Wikidata item. (On 2026-12-26 Commons had some 491,000 files and 35,000
-  categories with the Ukrainian monument template, and the Ukrainian Wikipedia 1,357 local files.) Once the list is saved, the
+  categories with the Ukrainian monument template
+  ([Monument Ukraine](https://commons.wikimedia.org/wiki/Template:Monument_Ukraine), counted by the wikis' search), and the Ukrainian Wikipedia 1,357 local files.) Once the list is saved, the
   editor offers to change the id in those files and categories, and the person selects which. The photos' ids are not consistent
   either: some have the new id already, some have both, and some have the old one by mistake. So they are shown as thumbnails with
   their title, categories and distance from the row's point, in groups: **likely this monument** (the row's own photo, or in the row's
@@ -220,7 +221,7 @@ banana-i18n, with the interface in English and Ukrainian first.
   too far from it), not ticked; and those that have the new id already or both, shown apart, where the old one
   can be taken out. A group can be ticked at once, and a photo of another monument given that one's id **(my call)**. Each page is
   an edit of the person's own account, at a gentle pace, only the id in the template changed; it can be stopped, says
-  what was not done, and goes on from there later. Photos beyond 200 are given as a list for a bot instead **(my call)**.
+  what was not done, and goes on from there later. When there are over 200, none is edited here and all are given as a list for a bot **(my call)**.
   The Wikidata item is shown with the value to change, by hand until stage 4.
 - **How far is too far** depends on the size of the sight. Where [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) has its
   border, a photo is measured from the border: over 200 m outside speaks against, inside speaks for a sight whose border holds no
@@ -229,7 +230,7 @@ banana-i18n, with the interface in English and Ukrainian first.
   and 174 more WLE names are equal to a name on the map; 8,975 WLE rows give an area, whose circle has a radius of 198 m at the
   median and over 1 km for 12%. The borders come by Wikidata item from Wikimedia's own
   [map server](https://www.mediawiki.org/wiki/Help:Extension:Kartographer), which answers a wiki's page, so the script asks no
-  outside service; it limits requests, so a border is asked for the row at hand only. The row's map shows it, read only: borders are
+  outside service; it limits requests, so a border is asked for the row at hand only. From stage 2 the row's map shows it, read only: borders are
   detailed, so nobody draws or changes one here, a wrong or missing one is mended in OpenStreetMap, to which the map links. The outline is
   drawn exactly as received, every point of it at every zoom, since places are told by it: speed is the map component's work, and the
   component's own simplifying of lines, which some have on by default, is turned off. A row's point outside its
@@ -237,7 +238,7 @@ banana-i18n, with the interface in English and Ukrainian first.
 - **The exact border is OpenStreetMap's own.** The map server's is not quite it: of seven protected areas compared on 2026-12-26, each came with
   fewer points (177 of 234, 355 of 555), mostly within 0.3 m of the original but up to 14.7 m off at single points. So the site
   (stage 2) keeps the borders of the sights from OpenStreetMap whole and shows those. The script on the wiki may not send its reader's
-  address to an outside service without asking, so it shows the map server's, says that it is slightly simplified, and links to the original;
+  address to an outside service without asking, so where it shows a border it is the map server's, said to be slightly simplified, with a link to the original;
   whether the server can be asked for the whole one is tried when this is built.
 - **A move to another page** is two edits, so it comes with the site, which first adds the row, then removes it, and
   says so when the second did not succeed.
@@ -294,7 +295,7 @@ the old row under a new id: it was taken for the old one in 2.7% at three quarte
 
 **The versions in between are used too.** When several were saved since the page was read, rows are followed from each to the next,
 where the steps are smaller than from the first to the last, and an id that left the page and came back later on
-another monument is seen as such. With a single version in between this adds nothing.
+another monument is seen as such. When only one version was saved since the page was read, there is none in between and this adds nothing; over 50 are not fetched, and the first is compared with the last.
 
 **A known limit:** when somebody deletes a monument and gives its id to another one that resembles it, such as one in
 the same settlement with the same kind and dates, a change to the first may reach the second. In a test on real pages where the id was
