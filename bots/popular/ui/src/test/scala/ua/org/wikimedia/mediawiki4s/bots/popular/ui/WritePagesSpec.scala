@@ -100,7 +100,7 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     element(page, "write-message")
     element(page, "input-list").getAttribute("value") shouldBe "list-2026-01-01-to-2026-02-01.txt"
     element(page, "input-cards").getAttribute("value") shouldBe "cards-2026-01-01-to-2026-02-01"
-    element(page, "input-table").getAttribute("value") shouldBe fixture.review.toString
+    element(page, "input-table").getAttribute("value") shouldBe ""
     val chosen = element(page, "input-format").getElementsByTagName("option")
     val options = Vector.tabulate(chosen.getLength)(chosen.item).collect { case e: Element => e }
     options.map(_.getAttribute("value")) shouldBe Vector("text", "wiki", "tsv")
@@ -284,35 +284,85 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     val refused = write(routes, list, place.resolve("cards"), place.resolve("table.tsv"))
     refused.status shouldBe 409
     element(text(refused), "write-message").getTextContent should include("count first")
-    workspace.write(Format.Text, list, place.resolve("cards"), place.resolve("table.tsv")) shouldBe
+    workspace.write(Format.Text, list, place.resolve("cards"), None) shouldBe
       Left(WriteRefusal.NoRun(Workspace.CountFirst))
     Files.exists(list) shouldBe false
     get(routes, "write").status shouldBe 405
   }
 
-  it should "keep the files written before one that fails, and say why without a trace" in {
+  it should "write the other files when one fails, and say why without a trace" in {
     val fixture = counted(FakeSources(suggested))
     val table = fixture.place.resolve("no-such-folder").resolve("table.tsv")
     val response = write(fixture.routes, fixture.list, fixture.cards, table)
     response.status shouldBe 200
-    val said = lines(text(response))
-    said.head shouldBe s"list: ${fixture.list.toString}"
-    said.tail shouldBe Vector(
+    lines(text(response)) shouldBe Vector(
+      s"list: ${fixture.list.toString}",
       s"the review table could not be written: ${table.toString} (NoSuchFileException)"
-    )
+    ) ++ Cards.files(fixture.cards).map(file => s"card: ${file.toString}")
     Files.exists(fixture.list) shouldBe true
-    Files.exists(fixture.cards) shouldBe false
+    Cards.files(fixture.cards).forall(Files.isRegularFile(_)) shouldBe true
+  }
+
+  it should "save the decisions that could not be saved before, and say where" in {
+    val fixture = counted(FakeSources(suggested))
+    val review = run(fixture.workspace).reviewPath
+    Files.deleteIfExists(review)
+    Files.createDirectories(review.resolve("inside"))
+    def decide(why: String) =
+      post(fixture.routes, Vector("leave_out" -> "", "card_name" -> why), "review", "1")
+    decide("Uno").status shouldBe 200
+    fixture.workspace.unsaved should not be empty
+    // Still in the way: told, and everything else written.
+    val still = lines(text(write(fixture)))
+    still.head should startWith(s"the review table could not be written: ${review.toString}")
+    still should contain(s"list: ${fixture.list.toString}")
+    Files.delete(review.resolve("inside"))
+    Files.delete(review)
+    val response = text(write(fixture))
+    lines(response).head shouldBe s"decisions saved: ${review.toString}"
+    Files.readString(review, UTF_8) should include("Uno")
+    fixture.workspace.unsaved shouldBe None
+    element(response, "summary").getTextContent should not include "could not be written"
+    lines(text(write(fixture))).exists(_.startsWith("decisions saved")) shouldBe false
+  }
+
+  it should "put a file whose path is a folder into it, under its usual name" in {
+    val fixture = counted(FakeSources(suggested))
+    val folder = Files.createDirectory(fixture.place.resolve("folder"))
+    val said = lines(text(write(fixture.routes, folder, fixture.cards, folder)))
+    val named = WritePage.defaults(run(fixture.workspace)).toMap
+    said.take(2) shouldBe Vector(
+      s"list: ${folder.resolve(named("list")).toString}",
+      s"review table: ${folder.resolve("review.tsv").toString}"
+    )
+    Files.isRegularFile(folder.resolve("review.tsv")) shouldBe true
+  }
+
+  it should "write no copy of the review table unless a path is given, and say it is kept" in {
+    val fixture = counted(FakeSources(suggested))
+    val field = element(text(get(fixture.routes)), "field-table")
+    field.getTextContent should include("Leave it empty unless you want a copy")
+    field.getTextContent should not include "already saved"
+    element(text(get(fixture.routes)), "input-table").getAttribute("value") shouldBe ""
+    val fields = Vector(
+      "format" -> "text",
+      "list" -> fixture.list.toString,
+      "cards" -> fixture.cards.toString,
+      "table" -> " "
+    )
+    val response = post(fixture.routes, fields, "write")
+    response.status shouldBe 200
+    lines(text(response)).filter(_.contains("table")) shouldBe empty
+    Files.exists(fixture.cards) shouldBe true
   }
 
   it should "resolve a relative path against the working directory" in {
     val fixture = counted(FakeSources(suggested))
     val relative = Path.of("no-such-folder-of-the-write-spec", "list.txt")
-    val said = fixture.workspace.write(Format.Text, relative, fixture.cards, fixture.table)
+    val said = fixture.workspace.write(Format.Text, relative, fixture.cards, None)
     val absolute = relative.toAbsolutePath
-    said shouldBe Right(
-      Vector(s"the list could not be written: ${absolute.toString} (NoSuchFileException)")
-    )
-    Files.exists(fixture.table) shouldBe false
+    said.map(_.head) shouldBe
+      Right(s"the list could not be written: ${absolute.toString} (NoSuchFileException)")
   }
 
   it should "write the list and the table without names, and say why the cards are not" in {
