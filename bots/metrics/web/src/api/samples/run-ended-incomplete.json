@@ -41,7 +41,8 @@
       ],
       "notFinal": true,
       "steps": [],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": null
     },
     {
       "id": "contest",
@@ -54,7 +55,8 @@
       "figures": null,
       "notFinal": false,
       "steps": [],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": null
     }
   ],
   "programmes": [

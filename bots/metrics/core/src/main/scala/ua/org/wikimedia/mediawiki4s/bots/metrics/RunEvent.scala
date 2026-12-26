@@ -48,8 +48,8 @@ enum RunEvent:
   case Stages(all: Vector[RunStage])
 
   /** What there is to count, in the groups that are done one after another, as they share wikis,
-    * while the groups go on at once. Told before the first stage that works through the activities,
-    * whose own groups, which [[StageBegun]] tells, are these or parts of them.
+    * while the groups go on at once. Told before the activities are worked through; those that are
+    * typed alone may be counted by then, and each is a group of its own.
     */
   case InTurn(groups: Vector[Vector[RunUnit]])
 
@@ -60,10 +60,27 @@ enum RunEvent:
 
   /** How much the lists of the activities have, by their ids, as far as that is known before any of
     * them is read: people, articles and files together. One counted for its cohort too has the same
-    * lists there. Told before the first stage that works through the activities, whose lists may
-    * turn out to have more or less, and again when a wiki tells more of it later.
+    * lists there. Told before the activities are worked through, whose lists may turn out to have
+    * more or less, and again when a wiki tells more of it later.
     */
   case SizesKnown(things: Map[String, Int])
+
+  /** The passes over the edit history files that the run will make, in no order: each comes when
+    * its lists are read. Told before the activities are worked through, and only when the run uses
+    * the files.
+    */
+  case Passes(all: Vector[HistoryPass])
+
+  /** The pass over the files of these `wikis` has its turn. */
+  case PassBegun(wikis: Vector[String])
+
+  /** So many of the bytes of the pass over the files of `wikis` are done: those of the files alone
+    * that it has a question for.
+    */
+  case PassMeasured(wikis: Vector[String], done: Long, of: Long)
+
+  /** The pass over the files of `wikis` is made, or nobody needs it any more. */
+  case PassEnded(wikis: Vector[String])
 
   /** A stage begins; of the writing [[Writing]] tells. For one that works through the activities
     * `inTurn` has what it does: those of one group are done one after another, as they share wikis,
@@ -76,7 +93,9 @@ enum RunEvent:
     */
   case Measured(stage: RunStage, done: Long, of: Long)
 
-  /** An activity's turn has come, in the stage that runs. */
+  /** An activity's turn has come: to be counted or, when its edits come from the history files,
+    * first for its lists to be read, and again to be counted once the files are.
+    */
   case ActivityBegun(unit: RunUnit)
 
   /** How far the steps of an activity are. */
@@ -190,6 +209,10 @@ enum RunEvent:
     case SizesKnown(_)          => None
     case StageBegun(_, _)       => None
     case Measured(_, _, _)      => None
+    case Passes(_)              => None
+    case PassBegun(_)           => None
+    case PassMeasured(_, _, _)  => None
+    case PassEnded(_)           => None
     case ActivityBegun(_)       => None
     case ActivitySteps(_, _)    => None
     case PutOff(_)              => None

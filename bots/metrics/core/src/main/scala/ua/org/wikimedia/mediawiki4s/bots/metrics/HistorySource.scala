@@ -102,12 +102,14 @@ final class HistorySource(
   /** The edits that `wanted` has by wiki, each planned wiki's files read once for all of them. A
     * wiki of which nothing is wanted is not read. What is picked is kept in `cache` as
     * [[KeptEdits]] does, and a wiki of which an earlier run kept the very same is not read again:
-    * `tell` is told so. That it cannot be kept is told too, and fails nothing.
+    * `tell` is told so. That it cannot be kept is told too, and fails nothing. `measured` is given
+    * how many of all the bytes are done.
     */
   private[metrics] def read(
       plan: HistoryPlan,
       wanted: Vector[Map[String, Wanted]],
-      cache: Path
+      cache: Path,
+      measured: (Long, Long) => Unit
   ): Map[String, EditIndex] =
     val kept = KeptEdits(cache)
     val reads = for
@@ -116,7 +118,7 @@ final class HistorySource(
       if asked.nonEmpty
     yield (wiki, parts, asked)
     val measure =
-      Measure(RunStage.History, reads.flatMap((_, parts, _) => parts.map(sizeOf)).sum)
+      Measure(reads.flatMap((_, parts, _) => parts.map(sizeOf)).sum, measured)
     val indexes = reads.map { (wiki, parts, asked) =>
       val index = indexOf(wiki, plan.version, parts, asked, kept, measure)
       // Also those that nothing was read of.
@@ -125,8 +127,12 @@ final class HistorySource(
     }
     indexes.toMap
 
-  /** Tells how much is done of the `all` bytes of a stage's files. */
-  private final class Measure(stage: RunStage, all: Long):
+  /** How large the files of `wikis` in the `plan` are. */
+  private[metrics] def bytes(plan: HistoryPlan, wikis: Vector[String]): Long =
+    wikis.flatMap(plan.parts.get).flatten.map(sizeOf).sum
+
+  /** Gives `measured` how much is done of the `all` bytes of some files. */
+  private final class Measure(all: Long, measured: (Long, Long) => Unit):
     private val pace = OnceASecond(now)
     private val files = AtomicReference(Map.empty[PartName, Long])
 
@@ -145,7 +151,7 @@ final class HistorySource(
 
     // A file may turn out larger than its listing said.
     private def told(): Unit =
-      tell(RunEvent.Measured(stage, math.min(files.get.values.sum, all), all))
+      measured(math.min(files.get.values.sum, all), all)
 
   /** The part's length, 0 when it cannot be looked at: the read then says why. */
   private def sizeOf(part: HistoryPart): Long =
@@ -291,7 +297,10 @@ final class HistorySource(
       tell(RunEvent.HistoryUsed(chosen.version.text))
       val lacking = wanted.flatMap((_, parts) => parts).filterNot(part => ofFolder(store.has(part)))
       any(lacking.nonEmpty)
-      val measure = Measure(RunStage.Download, lacking.flatMap(_.size).sum)
+      val measure = Measure(
+        lacking.flatMap(_.size).sum,
+        (done, of) => tell(RunEvent.Measured(RunStage.Download, done, of))
+      )
       HistoryPlan(
         chosen.version,
         wanted.map((wiki, parts) => wiki -> parts.map(download(_, measure))).toMap,

@@ -12,7 +12,6 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   import RunEvent.{
     ActivityBegun as _,
     ActivitySteps as _,
-    InTurn as _,
     PutOff as _,
     Resumed as _,
     StageBegun as _,
@@ -46,7 +45,15 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   private def timesOf(
       stages: Map[String, Double],
       activities: Map[String, Map[String, Double]]
-  ): RunTimes = RunTimes(stages, activities, Map.empty)
+  ): RunTimes = RunTimes(stages, activities, Map.empty, Map.empty)
+
+  private val Wiki = Vector("uk.wikipedia")
+
+  /** The one pass of a run, over so many `bytes` for `ids`. */
+  private def pass(bytes: Long, ids: Vector[String]): RunEvent =
+    Passes(Vector(HistoryPass(Wiki, ids.map(RunUnit.ofYear), bytes)))
+
+  private def read(done: Long, of: Long): RunEvent = PassMeasured(Wiki, done, of)
 
   private def counted(id: String) = Counted(id, Vector.empty, notFinal = false)
   private def failed(id: String) = NotCounted(id, Failure("HttpError(503)", FailureKind.Wiki))
@@ -55,13 +62,16 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   private val All = RunStage.values.toVector
 
-  /** A run with every stage: two activities on one wiki and one on another, which fails. */
+  /** A run with every stage: two activities on one wiki, whose edits come from the history files,
+    * and one on another, which fails.
+    */
   private val Whole: Vector[(Long, RunEvent)] = Vector(
     0L -> Stages(All),
     1L -> StageBegun(Download, Vector.empty),
     5L -> Measured(Download, 50, 100),
     9L -> Measured(Download, 100, 100),
-    10L -> StageBegun(Lists, Vector(Vector("a", "b"), Vector("c"))),
+    10L -> pass(200, Vector("a", "b")),
+    10L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("c"))),
     10L -> ActivityBegun("a"),
     10L -> ActivityBegun("c"),
     20L -> files("a", 10, 100),
@@ -72,10 +82,10 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     40L -> ListsRead("a", NoSizes),
     40L -> ActivityBegun("b"),
     50L -> ListsRead("b", NoSizes),
-    50L -> StageBegun(History, Vector.empty),
-    60L -> Measured(History, 100, 200),
-    70L -> Measured(History, 200, 200),
-    70L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("c"))),
+    50L -> PassBegun(Wiki),
+    60L -> read(100, 200),
+    70L -> read(200, 200),
+    70L -> PassEnded(Wiki),
     70L -> ActivityBegun("a"),
     75L -> counted("a"),
     75L -> ActivityBegun("b"),
@@ -87,12 +97,15 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   )
 
   private val Times =
-    timesOf(
-      Map("lists" -> 1000, "history" -> 100, "counting" -> 60, "later" -> 30, "writing" -> 10),
+    RunTimes(
+      Map("counting" -> 1160, "later" -> 30, "writing" -> 10),
       Map(
-        "lists" -> Map("a" -> 900.0, "b" -> 100.0, "c" -> 10.0),
-        "counting" -> Map("a" -> 50.0, "b" -> 10.0)
-      )
+        "lists" -> Map("a" -> 900.0, "b" -> 100.0),
+        "counting" -> Map("a" -> 50.0, "b" -> 10.0),
+        "whole" -> Map("c" -> 10.0)
+      ),
+      Map("uk.wikipedia" -> PassTime(100, 200)),
+      Map.empty
     )
 
   "The percent of a run" should "never fall, and be below 100 until the report is written" in {
@@ -107,8 +120,9 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "go by how long each stage took in the last count" in {
-    val upTo = Whole.takeWhile { case (_, event) => event != StageBegun(History, Vector.empty) }
-    after(None, upTo*).view(at(50)).get.percent should be < 60
+    val upTo = Whole.takeWhile { case (_, event) => event != PassBegun(Wiki) }
+    // By their sizes the lists are three of four parts of the reading and counting.
+    after(None, upTo*).view(at(50)).get.percent should be < 72
     // Of 1200 s, and what a download may take beside them.
     after(Some(Times), upTo*).view(at(50)).get.percent should be > 75
   }
@@ -155,7 +169,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     val times = timesOf(
       Map("counting" -> 100, "writing" -> 1),
-      Map("counting" -> Map("a" -> 50.0, "b" -> 50.0, "c" -> 1.0))
+      Map("whole" -> Map("a" -> 50.0, "b" -> 50.0, "c" -> 1.0))
     )
     after(Some(times), begun*).view(at(60)).get.secondsLeft should not be None
     val off = begun :+ (60L -> PutOff("b"))
@@ -177,11 +191,13 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       val view = after(None, Whole.takeWhile((seconds, _) => seconds <= until)*).view(at(until)).get
       (view.stage, view.done, view.of, view.unit)
     told(5) shouldBe ("download", 50, 100, "percent")
-    told(21) shouldBe ("lists", 1, 3, "activities")
-    told(60) shouldBe ("history", 50, 100, "percent")
-    withClue("one that failed before is done with: ")(
-      told(75) shouldBe ("counting", 2, 3, "activities")
+    withClue("one that failed is done with: ")(
+      told(21) shouldBe ("counting", 1, 3, "activities")
     )
+    withClue("one whose lists are read is not counted: ")(
+      told(60) shouldBe ("counting", 1, 3, "activities")
+    )
+    told(75) shouldBe ("counting", 2, 3, "activities")
     told(81) shouldBe ("later", 0, 100, "percent")
     told(86) shouldBe ("writing", 0, 100, "percent")
     after(None, Whole*).view(at(86)).get.stages shouldBe All.map(_.id)
@@ -198,14 +214,13 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       Vector(Vector("old", "lost").map(RunUnit.ofCohort), Vector(RunUnit.ofYear("a")))
     val events = Vector(
       0L -> Stages(All.tail),
-      0L -> RunEvent.StageBegun(Lists, inTurn),
+      0L -> Passes(Vector(HistoryPass(Wiki, inTurn.head, 10))),
+      0L -> RunEvent.StageBegun(Counting, inTurn),
       1L -> CohortListsRead("old"),
       2L -> CohortNotCounted("lost", "IOException")
     )
-    after(None, events*).view(at(2)).get.done shouldBe 2
-    val counting =
-      events :+ (3L -> RunEvent.StageBegun(Counting, inTurn))
-    after(None, counting :+ (4L -> CohortCounted("old"))*).view(at(4)).get.done shouldBe 2
+    after(None, events*).view(at(2)).get.done shouldBe 1
+    after(None, events :+ (4L -> CohortCounted("old"))*).view(at(4)).get.done shouldBe 2
   }
 
   it should "count an activity and its cohort as two, each by itself" in {
@@ -227,7 +242,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     told(again, 15L -> CohortNotCounted("a", "skipped")) shouldBe (Some((1, 1)), false)
     told(again, 15L -> CohortNotCounted("a", "IOException")) shouldBe (Some((2, 2)), false)
     val whole = begun ++ Vector(again, 14L -> CohortCounted("a"), 20L -> RunEvent.Writing)
-    after(None, whole*).times.activities shouldBe Map("counting" -> Map("a" -> 10.0))
+    after(None, whole*).times.activities shouldBe Map("whole" -> Map("a" -> 10.0))
   }
 
   private def group(size: Int): Vector[Vector[String]] =
@@ -268,8 +283,12 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be from the last count at first, then by this run's pace" in {
-    val lists = StageBegun(Lists, Vector(Vector("a", "b"), Vector("c")))
-    val begun = Vector(0L -> Stages(All.tail), 0L -> lists, 0L -> ActivityBegun("a"))
+    val begun = Vector(
+      0L -> Stages(All.tail),
+      0L -> pass(200, Vector("a", "b")),
+      0L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("c"))),
+      0L -> ActivityBegun("a")
+    )
     after(Some(Times), begun*).view(at(0)).get.secondsLeft shouldBe Some(1200)
     // What took 900 s took 9: most answers were kept, so the rest will not take as long either.
     val quick = begun ++ Vector(9L -> ListsRead("a", NoSizes), 9L -> ActivityBegun("b"))
@@ -293,16 +312,17 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
 
   /** A run with the edit history files, an activity of which is listed first, and a contest on
-    * Commons alone, which is listed while it is counted, from the second 100 on.
+    * Commons alone, which is counted from the second 100 on, its lists read then too.
     */
   private val WithContest: Vector[(Long, RunEvent)] = Vector(
-    0L -> Stages(Vector(Lists, History, Counting, Writing)),
-    0L -> StageBegun(Lists, Vector(Vector("a"))),
+    0L -> Stages(Vector(Counting, Writing)),
+    0L -> pass(1, Vector("a")),
+    0L -> StageBegun(Counting, Vector(Vector("a"), Vector("photos"))),
     0L -> ActivityBegun("a"),
     50L -> ListsRead("a", NoSizes),
-    50L -> StageBegun(History, Vector.empty),
-    100L -> Measured(History, 1, 1),
-    100L -> StageBegun(Counting, Vector(Vector("a"), Vector("photos"))),
+    50L -> PassBegun(Wiki),
+    100L -> read(1, 1),
+    100L -> PassEnded(Wiki),
     100L -> ActivityBegun("a"),
     100L -> ActivityBegun("photos"),
     101L -> counted("a"),
@@ -311,8 +331,12 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   "A contest that is listed while it is counted" should "move the percentage and the time" in {
     val lastTime = timesOf(
-      Map("lists" -> 50, "history" -> 50, "counting" -> 2400, "writing" -> 1),
-      Map("lists" -> Map("a" -> 50), "counting" -> Map("a" -> 1, "photos" -> 2400))
+      Map("counting" -> 2500, "writing" -> 1),
+      Map(
+        "lists" -> Map("a" -> 50),
+        "counting" -> Map("a" -> 1),
+        "whole" -> Map("photos" -> 2400)
+      )
     )
     for times <- Vector(None, Some(lastTime)) do
       def at(second: Long, done: Int) =
@@ -379,16 +403,10 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   "One that failed" should "support no time and be no pace" in {
     val ids = Vector.tabulate(10)(n => s"a$n")
-    val lists = Vector(
-      0L -> Stages(Vector(Lists, History, Counting, Writing)),
-      0L -> StageBegun(Lists, Vector(ids))
-    ) ++ ids.take(3).map(id => 1L -> failed(id)) ++ ids
-      .drop(3)
-      .map(id => 2L -> ListsRead(id, NoSizes))
-    val counting = lists ++ Vector(
-      2L -> StageBegun(History, Vector.empty),
-      3L -> StageBegun(Counting, Vector(ids))
-    )
+    val counting = Vector(
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> StageBegun(Counting, Vector(ids))
+    ) ++ ids.take(3).map(id => 3L -> failed(id))
     def viewed(events: Vector[(Long, RunEvent)], second: Long, times: Option[RunTimes] = None) =
       after(times, events*).view(at(second)).get
     viewed(counting, 3).secondsLeft shouldBe None
@@ -400,53 +418,48 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       viewed(three, 33).secondsLeft.get should (be >= 40 and be < 45)
     )
     val lost = counting ++ ids.slice(3, 6).map(id => 4L -> failed(id))
-    withClue("three that failed in the counting itself: ") {
+    withClue("three more that failed: ") {
       viewed(lost, 4).secondsLeft shouldBe None
       viewed(lost, 4).percent shouldBe none
     }
     val last = timesOf(
-      Map("lists" -> 100, "history" -> 10, "counting" -> 100, "writing" -> 1),
-      Map("counting" -> ids.map(_ -> 10.0).toMap)
+      Map("counting" -> 100, "writing" -> 1),
+      Map("whole" -> ids.map(_ -> 10.0).toMap)
     )
     val begun = Vector(
       0L -> Stages(Vector(Counting, Writing)),
       0L -> StageBegun(Counting, Vector(ids))
     ) ++ ids.take(3).map(id => 0L -> failed(id))
-    withClue("by the last times: ")(
-      viewed(begun, 1, Some(last)).secondsLeft.get should be > 90
+    withClue("by the last times, those of the seven that are left: ")(
+      viewed(begun, 1, Some(last)).secondsLeft shouldBe Some(71)
     )
   }
 
-  it should "give no pace to the stages after the one it failed in" in {
+  it should "give no pace to the other groups" in {
     val last = timesOf(
-      Map("lists" -> 600, "history" -> 10, "counting" -> 2400, "writing" -> 1),
-      Map(
-        "lists" -> Map("a" -> 550, "b" -> 50),
-        "counting" -> Map("a" -> 10, "b" -> 10, "photos" -> 2400)
-      )
+      Map("counting" -> 2400, "writing" -> 1),
+      Map("whole" -> Map("a" -> 550, "b" -> 50, "photos" -> 2400))
     )
     def left(ofFirst: RunEvent) =
       val events = Vector(
-        0L -> Stages(Vector(Lists, History, Counting, Writing)),
-        0L -> StageBegun(Lists, Vector(Vector("a", "b"))),
+        0L -> Stages(Vector(Counting, Writing)),
+        0L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("photos"))),
         10L -> ofFirst,
-        60L -> ListsRead("b", NoSizes),
-        60L -> StageBegun(History, Vector.empty),
-        70L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("photos")))
+        60L -> counted("b")
       )
       after(Some(last), events*).view(at(70)).get.secondsLeft.get
-    withClue("a tenth of the last time: ")(left(ListsRead("a", NoSizes)) should be < 300)
+    withClue("a tenth of the last time: ")(left(counted("a")) should be < 300)
     left(failed("a")) should be >= 2400
   }
 
-  "A stage longer than the last time" should "tell no time left before it has a pace" in {
+  "An activity longer than the last time" should "tell no time left before it has a pace" in {
     val quick = timesOf(
-      Map("lists" -> 5, "history" -> 1, "counting" -> 5, "writing" -> 1),
-      Map("lists" -> Map("a" -> 5))
+      Map("counting" -> 5, "writing" -> 1),
+      Map("whole" -> Map("a" -> 5))
     )
     val begun = Vector(
-      0L -> Stages(Vector(Lists, History, Counting, Writing)),
-      0L -> StageBegun(Lists, Vector(Vector("a"))),
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> StageBegun(Counting, Vector(Vector("a"))),
       0L -> ActivityBegun("a"),
       0L -> files("a", 0, 82000)
     )
@@ -487,9 +500,9 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       )
     else photos(((second - listing) * 34).toInt, Photos)
 
-  /** A first count: 30 small activities on one wiki, listed before and counted in the first minute
-    * of the stage, which begins at 100, beside a contest alone on Commons. The events until
-    * `second` of the stage, the contest's told every ten seconds.
+  /** A first count: 30 small activities on one wiki, whose files are read by 100 and which are
+    * counted in the minute after that, beside a contest alone on Commons, which is begun then. The
+    * events until `second` after 100, the contest's told every ten seconds.
     */
   private def beside(second: Long): Vector[(Long, RunEvent)] =
     val small = Small.zipWithIndex.flatMap((id, n) =>
@@ -498,11 +511,12 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     val large = (0L to second by 10).toVector.map(at => at -> contest(at))
     val counting = (small ++ large).filter((at, _) => at <= second).sortBy((at, _) => at)
     Vector(
-      0L -> Stages(Vector(Lists, History, Counting, Writing)),
-      0L -> StageBegun(Lists, Vector(Small))
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> pass(200000000, Small),
+      0L -> StageBegun(Counting, Vector(Small, Vector("photos")))
     ) ++ Small.map(id => 50L -> ListsRead(id, articles(100))) ++ Vector(
-      50L -> StageBegun(History, Vector.empty),
-      100L -> StageBegun(Counting, Vector(Small, Vector("photos"))),
+      50L -> PassBegun(Wiki),
+      100L -> PassEnded(Wiki),
       100L -> ActivityBegun("photos")
     ) ++ counting.map((at, event) => (100 + at, event))
 
@@ -511,15 +525,14 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       def told(second: Long) =
         val view = after(None, beside(second)*).view(at(100 + second)).get
         (second, view.percent, view.secondsLeft, view.atLeast)
-      // The counting is the part from 79 to 97 of a count with these stages.
       Vector(30L, 60L, 180L, 290L, 310L, 1300L, 2480L).map(told) shouldBe Vector(
-        (30, 79, None, false),
-        (60, 79, Some(121), true),
-        (180, 80, None, false),
-        (290, 81, None, false),
-        (310, 81, Some(2282), true),
-        (1300, 87, Some(1465), false),
-        (2480, 95, Some(345), false)
+        (30, 7, None, false),
+        (60, 8, Some(121), true),
+        (180, 13, None, false),
+        (290, 17, None, false),
+        (310, 18, Some(2282), true),
+        (1300, 49, Some(1465), false),
+        (2480, 86, Some(345), false)
       )
       val percents = views(None, beside(2590)*).map(_.percent)
       percents shouldBe percents.sorted
@@ -535,40 +548,44 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       case other                                  => other
     }
     val view = after(None, events*).view(at(160)).get
-    (view.percent, view.secondsLeft) shouldBe (79, None)
+    (view.percent, view.secondsLeft) shouldBe (0, None)
   }
 
   "Activities counted in turn" should "weigh as much as their lists have" in {
-    def percent(sizes: Int*) =
-      val ids = sizes.indices.map(n => s"a$n").toVector
-      val listed = ids.zip(sizes).map((id, size) => 1L -> ListsRead(id, articles(size)))
+    def percent(sizesOf: Int*) =
+      val ids = sizesOf.indices.map(n => s"a$n").toVector
+      val sizes = ids.zip(sizesOf).toMap
       val events = Vector(
-        0L -> Stages(Vector(Lists, Counting)),
-        0L -> StageBegun(Lists, Vector(ids))
-      ) ++ listed ++ Vector(2L -> StageBegun(Counting, Vector(ids)), 3L -> counted("a0"))
+        0L -> Stages(Vector(Counting)),
+        0L -> SizesKnown(sizes),
+        0L -> StageBegun(Counting, Vector(ids)),
+        3L -> counted("a0")
+      )
       after(None, events*).view(at(3)).get.percent
-    // The lists are 75 of the hundred, the counting 25.
-    percent(100, 100) shouldBe 87
-    percent(900, 100) shouldBe 97
-    percent(100, 900) shouldBe 77
+    percent(100, 100) shouldBe 50
+    percent(900, 100) shouldBe 90
+    percent(100, 900) shouldBe 10
     withClue("people and files are as much as articles: ") {
       val people = NoSizes.copy(files = 300, signedUp = 400, named = 200)
       val events = Vector(
-        0L -> Stages(Vector(Lists, Counting)),
-        0L -> StageBegun(Lists, Vector(Vector("a", "b"))),
+        0L -> Stages(Vector(Counting)),
+        0L -> pass(1, Vector("a", "b")),
+        0L -> StageBegun(Counting, Vector(Vector("a", "b"))),
         1L -> ListsRead("a", people),
         1L -> ListsRead("b", articles(100)),
-        2L -> StageBegun(Counting, Vector(Vector("a", "b"))),
+        2L -> PassBegun(Wiki),
+        2L -> PassEnded(Wiki),
         3L -> counted("a")
       )
+      // The lists are three of four parts, the counting one.
       after(None, events*).view(at(3)).get.percent shouldBe 97
     }
   }
 
-  /** A run whose lists took until `counting`, with the `sizes` of all lists known before them: the
-    * small activities on one wiki, counted in the first minute of the counting as in [[beside]],
-    * and contests alone on Commons, counted in turn, each told every ten seconds. The events until
-    * `second` of the counting.
+  /** A run whose files were read by `counting`, with the `sizes` of all lists known before: the
+    * small activities on one wiki, counted in the minute after that as in [[beside]], and contests
+    * alone on Commons, begun then and counted in turn, each told every ten seconds. The events
+    * until `second` after `counting`.
     */
   private def inTurn(counting: Long, second: Long, contests: (String, Int)*) =
     val begins = contests.scanLeft(0L) { case (from, (_, size)) => from + secondsOf(size) }
@@ -582,12 +599,16 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     val told = (small ++ large).filter((at, _) => at <= second).sortBy((at, _) => at)
     Vector(
-      0L -> Stages(Vector(Lists, History, Counting, Writing)),
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> pass(200000000, Small),
       0L -> SizesKnown((Small.map(_ -> 100) ++ contests).toMap),
-      0L -> StageBegun(Lists, Vector(Small))
-    ) ++ Small.map(id => counting - 50 -> ListsRead(id, articles(100))) ++ Vector(
-      counting - 50 -> StageBegun(History, Vector.empty),
-      counting -> StageBegun(Counting, Vector(Small, contests.map((id, _) => id).toVector))
+      0L -> StageBegun(Counting, Vector(Small, contests.map((id, _) => id).toVector))
+    ) ++ Small.zipWithIndex.flatMap { (id, n) =>
+      def upTo(n: Int) = (counting - 50) * n / Small.size
+      Vector(upTo(n) -> ActivityBegun(id), upTo(n + 1) -> ListsRead(id, articles(100)))
+    } ++ Vector(
+      counting - 50 -> PassBegun(Wiki),
+      counting -> PassEnded(Wiki)
     ) ++ told.map((at, event) => (counting + at, event))
 
   /** A list has 455 pages a second, and the photos come 34 a second. */
@@ -632,15 +653,15 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     areNear(told)
     told.map((second, percent, _, _) => (second, percent)) shouldBe Vector(
-      (30, 79),
-      (60, 79),
-      (200, 80),
-      (310, 81),
-      (400, 81),
-      (480, 82),
-      (600, 83),
-      (1300, 87),
-      (2000, 91)
+      (30, 6),
+      (60, 7),
+      (200, 11),
+      (310, 14),
+      (400, 18),
+      (480, 21),
+      (600, 25),
+      (1300, 45),
+      (2000, 64)
     )
     withClue("from the second minute on: ")(
       told.drop(2).filter((_, _, left, _) => left.isEmpty) shouldBe empty
@@ -652,29 +673,30 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   /** The times of a last count with the small activities alone. */
   private val OfSmall = RunTimes(
-    Map("lists" -> 600, "history" -> 50, "counting" -> 60, "writing" -> 1),
+    Map("counting" -> 710, "writing" -> 1),
     Map(
       "lists" -> Small.map(_ -> 20.0).toMap,
       "counting" -> Small.map(_ -> 2.0).toMap
     ),
+    Map("uk.wikipedia" -> PassTime(50, 200000000)),
     Small.map(_ -> 100).toMap
   )
 
   "A contest that the last count did not have" should "weigh by its size, not as the others" in {
     val told = toldInTurn(Some(OfSmall), 650, "photos" -> 82000)(0, 60, 180, 290, 310, 1300, 2480)
     told.map((second, percent, _, _) => (second, percent)) shouldBe Vector(
-      (0, 28),
-      (60, 30),
-      (180, 34),
-      (290, 37),
-      (310, 37),
-      (1300, 62),
-      (2480, 91)
+      (0, 20),
+      (60, 24),
+      (180, 28),
+      (290, 31),
+      (310, 32),
+      (1300, 58),
+      (2480, 90)
     )
     told.map((_, _, left, _) => left).filter(_.isEmpty) shouldBe empty
-    withClue("before it has a pace, in the scale of the last count: ")(
+    withClue("before it has a pace, as so many photos usually take: ")(
       told.head match
-        case (_, _, left, _) => left.get should (be >= 1600 and be <= 1700)
+        case (_, _, left, _) => left.get should (be >= 2400 and be <= 2600)
     )
     // Of the last minutes the participants, who are still to be asked about, are a part.
     areNear(told.slice(2, 6))
@@ -682,7 +704,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   it should "do so too when it was much smaller then" in {
     val before = OfSmall.copy(
-      activities = OfSmall.activities.updatedWith("counting")(_.map(_ + ("photos" -> 3.0))),
+      activities = OfSmall.activities.updated("whole", Map("photos" -> 3.0)),
       sizes = OfSmall.sizes + ("photos" -> 100)
     )
     val told = toldInTurn(Some(before), 650, "photos" -> 82000)(0, 60, 180, 310, 1300)
@@ -693,7 +715,8 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   it should "take as much less as it has become smaller" in {
     val last = RunTimes(
       Map("counting" -> 1000, "writing" -> 1),
-      Map("counting" -> Map("a" -> 1000, "b" -> 100)),
+      Map("whole" -> Map("a" -> 1000, "b" -> 100)),
+      Map.empty,
       Map("a" -> 10000, "b" -> 9000)
     )
     val events = Vector(
@@ -726,8 +749,9 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     def percent(done: Int) =
       after(None, begun :+ (40L + done -> tagged(done))*).view(at(40L + done)).get.percent
-    percent(0) shouldBe 0
-    Vector(150, 300, 600).map(percent) shouldBe Vector(15, 31, 63)
+    // 5,000 articles, and 600 accounts that are as much as 6,000.
+    percent(0) shouldBe 44
+    Vector(150, 300, 600).map(percent) shouldBe Vector(53, 63, 82)
   }
 
   "The time that an activity took before it failed" should "be none of its group" in {
@@ -808,8 +832,8 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   it should "be the least that a first count still takes, while nothing else tells it" in {
     val lists = Vector(
-      0L -> Stages(Vector(Lists, History, Counting, Writing)),
-      0L -> StageBegun(Lists, Vector(Vector("photos", "a"), Vector("b"))),
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> StageBegun(Counting, Vector(Vector("photos", "a"), Vector("b"))),
       0L -> ActivityBegun("photos"),
       0L -> photos(0, 82000)
     )
@@ -827,15 +851,15 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   it should "be told as the least also after a last count, when it takes longer than the rest" in {
     val last = timesOf(
-      Map("lists" -> 900, "history" -> 1, "counting" -> 1, "writing" -> 1),
-      Map("lists" -> Map("a" -> 900, "photos" -> 100))
+      Map("counting" -> 900, "writing" -> 1),
+      Map("whole" -> Map("a" -> 900, "photos" -> 100))
     )
     val events = Vector(
-      0L -> Stages(Vector(Lists, History, Counting, Writing)),
-      0L -> StageBegun(Lists, Vector(Vector("a"), Vector("photos"))),
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> StageBegun(Counting, Vector(Vector("a"), Vector("photos"))),
       0L -> ActivityBegun("photos"),
       0L -> photos(0, 82000),
-      500L -> ListsRead("a", NoSizes),
+      500L -> counted("a"),
       600L -> photos(20500, 82000)
     )
     val view = after(Some(last), events*).view(at(600)).get
@@ -861,7 +885,9 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     kept() should not be empty
     kept(AnswersUsed(100, 100)) should not be empty
     kept(AnswersUsed(101, 100)) shouldBe None
-    kept(PickedUsed("en.wikipedia")) shouldBe None
+    withClue("the edits an earlier count picked were used, so there was no pass: ")(
+      kept(PickedUsed("uk.wikipedia")) shouldBe None
+    )
     kept(failed("c")) shouldBe None
     kept(CohortNotCounted("c", "IOException")) shouldBe None
   }
@@ -875,9 +901,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     val times = after(None, Whole :+ (90L -> Written)*).times
     times.stages shouldBe Map(
       "download" -> 9.0,
-      "lists" -> 40.0,
-      "history" -> 20.0,
-      "counting" -> 10.0,
+      "counting" -> 70.0,
       "later" -> 6.0,
       "writing" -> 4.0
     )
@@ -885,6 +909,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       "lists" -> Map("a" -> 30.0, "b" -> 10.0),
       "counting" -> Map("a" -> 5.0, "b" -> 5.0)
     )
+    times.passes shouldBe Map("uk.wikipedia" -> PassTime(20, 200))
   }
 
   private val Ten = Vector.tabulate(10)(n => s"a$n")
@@ -930,7 +955,8 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   "A size that is known of some rows only" should "leave the time of the last count as it was" in {
     val last = RunTimes(
       Map("counting" -> 1020, "writing" -> 1),
-      Map("counting" -> (Ten.map(_ -> 12.0) :+ ("campaign" -> 900.0)).toMap),
+      Map("whole" -> (Ten.map(_ -> 12.0) :+ ("campaign" -> 900.0)).toMap),
+      Map.empty,
       SmallSizes + ("campaign" -> 6040)
     )
     // 990, 960, 920, 902 and 899 s are left.
@@ -948,7 +974,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     val told = toldOfCampaign(None, SignedUpOnly)(moments*)
     told shouldBe toldOfCampaign(None, Vector(SizesKnown(SmallSizes)))(moments*)
     withClue("as far as the group has got, each activity as much as another: ")(
-      told.map((_, percent, _) => percent).take(5) shouldBe Vector(16, 40, 64, 72, 80)
+      told.map((_, percent, _) => percent).take(5) shouldBe Vector(17, 44, 70, 79, 88)
     )
     withClue("while it waits, the pace of the others tells nothing of it: ")(
       told.map((_, _, left) => left).take(4) shouldBe Vector(None, None, None, None)
@@ -958,7 +984,8 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   it should "raise what the activity had in the last count, and never lower it" in {
     val last = RunTimes(
       Map("counting" -> 200, "writing" -> 1),
-      Map("counting" -> Map("a" -> 100, "b" -> 100)),
+      Map("whole" -> Map("a" -> 100, "b" -> 100)),
+      Map.empty,
       Map("a" -> 1000, "b" -> 1000)
     )
     def left(least: Int) =
@@ -975,27 +1002,22 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     left(9000) should (be >= 900 and be <= 902)
   }
 
-  "Contests that share a wiki" should "be taken in turn before their stage begins" in {
+  "Contests that share a wiki" should "be taken in turn from the start" in {
     val five = Vector.tabulate(5)(n => s"c$n" -> 20000)
-    val groups = InTurn(Vector(Small, five.map((id, _) => id)))
     // Each takes 631 s, so 3155 s together, after 650 s of lists and edit history.
     def told(second: Long) =
       val events = inTurn(650, math.max(0, second - 650), five*).filter((at, _) => at <= second)
-      val view = after(Some(OfSmall), events.head +: (0L -> groups) +: events.tail*)
-        .view(at(second))
-        .get
+      val view = after(Some(OfSmall), events*).view(at(second)).get
       (second, view.percent, view.secondsLeft)
-    withClue("five times 400 s by the last count, not once: ")(
-      told(0) shouldBe (0, 0, Some(2651))
-    )
+    withClue("five times 600 s, not once: ")(told(0) shouldBe (0, 0, Some(3001)))
     val counting = Vector(650L, 1250L, 1850L, 2450L, 3050L, 3650L).map(told)
     counting.map((second, percent, _) => (second, percent)) shouldBe Vector(
-      (650, 24),
-      (1250, 37),
-      (1850, 51),
-      (2450, 66),
-      (3050, 80),
-      (3650, 95)
+      (650, 17),
+      (1250, 33),
+      (1850, 48),
+      (2450, 63),
+      (3050, 79),
+      (3650, 94)
     )
   }
 
@@ -1019,3 +1041,176 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       Vector(0, 450).map(percent) shouldBe Vector(25, 62)
       after(None, begun*).times.sizes shouldBe Map("articles" -> 300, "named" -> 900)
     }
+
+  private val Quotes = Vector("uk.wikiquote")
+
+  /** Two groups, "a" on one wiki and "q" on another, whose edits come from the history files, as
+    * the last count had them.
+    */
+  private val TwoGroups = Vector[(Long, RunEvent)](
+    0L -> Stages(Vector(Counting, Writing)),
+    0L -> Passes(
+      Vector(
+        HistoryPass(Wiki, Vector(RunUnit.ofYear("a")), 100),
+        HistoryPass(Quotes, Vector(RunUnit.ofYear("q")), 100)
+      )
+    ),
+    0L -> StageBegun(Counting, Vector(Vector("a"), Vector("q"))),
+    0L -> ActivityBegun("a"),
+    0L -> ActivityBegun("q")
+  )
+
+  private val OfTwo = RunTimes(
+    Map("counting" -> 240, "writing" -> 0.05),
+    Map("lists" -> Map("a" -> 100, "q" -> 10), "counting" -> Map("a" -> 20, "q" -> 30)),
+    Map("uk.wikipedia" -> PassTime(50, 100), "uk.wikiquote" -> PassTime(80, 100)),
+    Map.empty
+  )
+
+  "Groups in different phases" should "be told by the longest way, with one pass at a time" in {
+    def told(second: Long, events: (Long, RunEvent)*) =
+      val view = after(Some(OfTwo), TwoGroups ++ events*).view(at(second)).get
+      (view.percent, view.secondsLeft)
+    // "q" is read from 10 to 90, "a" from 100 to 150, and counted until 170: 290 s of work.
+    told(0) shouldBe (0, Some(171))
+    val listed = Vector(10L -> ListsRead("q", NoSizes), 10L -> PassBegun(Quotes))
+    told(50, listed :+ (50L -> PassMeasured(Quotes, 50, 100))*) match
+      case (percent, left) =>
+        percent shouldBe 17
+        withClue("what is left of the lists of the other, though not told: ")(
+          left shouldBe Some(171)
+        )
+    val slow = Vector(
+      10L -> ListsRead("q", NoSizes),
+      100L -> ListsRead("a", NoSizes),
+      100L -> PassBegun(Quotes),
+      140L -> PassMeasured(Quotes, 50, 100)
+    )
+    withClue("the pass of the one waits for that of the other, 40 and 50, then 20: ")(
+      told(140, slow*) shouldBe (51, Some(111))
+    )
+  }
+
+  it should "never let the percentage fall, nor be whole before the report is" in {
+    val events = TwoGroups ++ Vector(
+      5L -> ListsRead("q", NoSizes),
+      5L -> PassBegun(Quotes),
+      20L -> PassMeasured(Quotes, 50, 100),
+      40L -> PassEnded(Quotes),
+      40L -> ActivityBegun("q"),
+      45L -> ListsRead("a", NoSizes),
+      45L -> PassBegun(Wiki),
+      50L -> counted("q"),
+      60L -> PassMeasured(Wiki, 80, 100),
+      70L -> PassEnded(Wiki),
+      70L -> ActivityBegun("a"),
+      80L -> counted("a"),
+      80L -> RunEvent.Writing
+    )
+    for times <- Vector(None, Some(OfTwo)) do
+      val percents = views(times, events*).map(_.percent)
+      percents shouldBe percents.sorted
+      percents.distinct.size should be > 4
+      percents.last shouldBe (if times.isEmpty then 97 else 99)
+      after(times, events :+ (81L -> Written)*).view(at(81)).get.percent shouldBe 100
+  }
+
+  "The pass that is being made" should "be told with its wikis and the part that is done" in {
+    def told(until: Long) =
+      after(None, Whole.takeWhile((seconds, _) => seconds <= until)*).view(at(until)).get.pass
+    told(40) shouldBe None
+    told(60) shouldBe Some(PassView(Wiki, 50))
+    told(75) shouldBe None
+  }
+
+  it should "leave a first count without a time while nothing tells how fast it is" in {
+    val small = Vector.tabulate(5)(n => s"a$n")
+    val begun = Vector(
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> pass(1000, Vector("large")),
+      0L -> SizesKnown((small.map(_ -> 100) :+ ("large" -> 100)).toMap),
+      0L -> StageBegun(Counting, Vector(small, Vector("large"))),
+      0L -> ActivityBegun("large")
+    ) ++ small.map(id => 10L -> counted(id)) ++
+      Vector(10L -> ListsRead("large", articles(100)), 10L -> PassBegun(Wiki))
+    def left(second: Long, events: (Long, RunEvent)*) =
+      after(None, begun ++ events*).view(at(second)).get.secondsLeft
+    left(20) shouldBe None
+    left(110, 110L -> read(100, 1000)).get should (be >= 900 and be < 920)
+  }
+
+  it should "leave a count without a time when it takes much longer than the last" in {
+    val events = TwoGroups ++ Vector(
+      10L -> ListsRead("q", NoSizes),
+      10L -> PassBegun(Quotes),
+      100L -> ListsRead("a", NoSizes)
+    )
+    def left(second: Long) = after(Some(OfTwo), events*).view(at(second)).get.secondsLeft
+    left(80) should not be empty
+    left(200) shouldBe None
+  }
+
+  "Edits that an earlier count picked" should "tell nothing of how long another pass takes" in {
+    val events = TwoGroups ++ Vector(
+      10L -> ListsRead("q", NoSizes),
+      10L -> PassBegun(Quotes),
+      10L -> PickedUsed("uk.wikiquote"),
+      10L -> PassEnded(Quotes),
+      100L -> ListsRead("a", NoSizes)
+    )
+    // The pass of 50 s and the 20 of the counting.
+    after(Some(OfTwo), events*).view(at(100)).get.secondsLeft shouldBe Some(71)
+  }
+
+  "Activities counted before the files are chosen" should
+    "be counted ones of the stage, and tell nothing of the pace" in {
+      val typed = Vector.tabulate(5)(n => s"typed$n")
+      val events =
+        typed.flatMap(id => Vector(0L -> ActivityBegun(id), 0L -> counted(id))) ++ Vector(
+          0L -> Stages(Vector(Counting, Writing)),
+          0L -> StageBegun(Counting, typed.map(Vector(_)) :+ Vector("a", "b"))
+        )
+      val view = after(None, events*).view(at(10)).get
+      (view.done, view.of, view.percent, view.secondsLeft) shouldBe (5, 7, 0, None)
+      val times = after(None, events ++ Vector(9L -> RunEvent.Writing)*).times
+      times.activities shouldBe Map.empty
+    }
+
+  it should "be all there is when every activity is typed" in {
+    val events = Vector(
+      0L -> ActivityBegun("typed"),
+      0L -> counted("typed"),
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> StageBegun(Counting, Vector(Vector("typed")))
+    )
+    val view = after(None, events*).view(at(0)).get
+    (view.done, view.of, view.percent) shouldBe (1, 1, 97)
+    after(None, events :+ (0L -> RunEvent.Writing) :+ (1L -> Written)*)
+      .view(at(1))
+      .get
+      .percent shouldBe 100
+  }
+
+  "What was put off" should "make the count wait only when nothing else can go on" in {
+    val begun = Vector(
+      0L -> Stages(Vector(Counting, Writing)),
+      0L -> pass(100, Vector("a", "b")),
+      0L -> StageBegun(Counting, Vector(Vector("a", "b"), Vector("c"))),
+      0L -> ActivityBegun("a"),
+      1L -> PutOff("b"),
+      2L -> ListsRead("a", NoSizes)
+    )
+    def waits(events: (Long, RunEvent)*) = after(None, begun ++ events*).waits
+    waits() shouldBe false
+    withClue("the one whose lists are read waits behind it: ")(
+      waits(3L -> counted("c")) shouldBe true
+    )
+    val read = Vector(
+      3L -> counted("c"),
+      4L -> Resumed("b"),
+      4L -> ActivityBegun("b"),
+      5L -> ListsRead("b", NoSizes)
+    )
+    waits(read*) shouldBe false
+    waits(read :+ (5L -> PassBegun(Wiki))*) shouldBe false
+  }

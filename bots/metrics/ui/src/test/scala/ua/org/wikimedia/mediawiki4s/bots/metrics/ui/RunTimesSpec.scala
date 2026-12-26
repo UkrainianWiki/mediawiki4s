@@ -16,8 +16,9 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val Times =
     RunTimes(
-      Map("lists" -> 12.5),
+      Map("counting" -> 12.5),
       Map("lists" -> Map("photos" -> 11.0, "contest" -> 1.5)),
+      Map(RunTimes.keyOf(Vector("uk.wikiquote", "en.wikiquote")) -> PassTime(4.5, 1000)),
       Map("photos" -> 900)
     )
 
@@ -49,16 +50,18 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
     Files.writeString(file, "no gzip"): Unit
     RunTimes.read(of) shouldBe None
     val others = Vector("[]", """{"stages":{"lists":"x"},"activities":{}}""", """{"stages":{}}""")
-    for other <- others :+ """{"stages":{"lists":-1},"activities":{},"sizes":{}}""" :+
-        """{"stages":{},"activities":{},"sizes":{"a":-1}}"""
+    for other <- others :+
+        """{"stages":{"counting":-1},"activities":{},"passes":{},"sizes":{}}""" :+
+        """{"stages":{},"activities":{},"passes":{"a":{"seconds":-1,"bytes":1}},"sizes":{}}""" :+
+        """{"stages":{},"activities":{},"passes":{},"sizes":{"a":-1}}"""
     do
       KeptFile.write(file)(_.write(other.getBytes(UTF_8)))
       withClue(s"$other: ")(RunTimes.read(of) shouldBe None)
   }
 
-  it should "not be read from a file of an earlier form: of short recounts, or without sizes" in {
+  it should "not be read from a file of an earlier form: short recounts, no sizes, or stages in turn" in {
     val of = options(folder(), folder().resolve("cache"), 2025)
-    for form <- 1 to 2 do
+    for form <- 1 to 3 do
       val key = json((form, of.register.toAbsolutePath.toString, of.year))
       val file = of.cache.resolve(s"run-times-${KeptFile.digest(key)}.json.gz")
       KeptFile.write(file)(_.write(json(Times).getBytes(UTF_8)))

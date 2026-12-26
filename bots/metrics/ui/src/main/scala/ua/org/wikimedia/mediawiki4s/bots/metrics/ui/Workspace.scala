@@ -16,9 +16,12 @@ object StepView:
 
   /** The wikis are asked what they call their user pages, before any activity is known. */
   val UserPages: String = "user-pages"
-  val Lists: String = "lists"
+
+  /** The site is asked which edit history files there are. */
+  val Files: String = "files"
   val Download: String = "download"
-  val Read: String = "read"
+
+  /** The activities are read and counted, each group of them by itself. */
   val Count: String = "count"
   val LaterEdits: String = "later-edits"
 
@@ -57,7 +60,7 @@ object ActivityStepView:
   * with the edit history files, and `figures` once it is counted, as the report has them, with
   * `notFinal`, whether they may still change. `steps` are there while it is being counted, and
   * `waitsFor` is the id of the activity that has to be done before one that waits, when it is
-  * known.
+  * known. `history` is there while one whose lists are read waits for the edit history files.
   */
 final case class RunActivity(
     id: String,
@@ -70,13 +73,22 @@ final case class RunActivity(
     figures: Option[Vector[FigureData]],
     notFinal: Boolean,
     steps: Vector[ActivityStepView],
-    waitsFor: Option[String]
+    waitsFor: Option[String],
+    history: Option[HistoryView]
 )
+
+/** The pass over the edit history files of `wikis` that an activity waits for: `percent` of it is
+  * done, `None` before its turn comes.
+  */
+final case class HistoryView(wikis: Vector[String], percent: Option[Int])
 
 object RunActivity:
   val Waiting: String = "waiting"
 
-  /** Its lists are being read, or it is being counted. */
+  /** Its lists are being read, before the edit history files are. */
+  val Reading: String = "reading"
+
+  /** It is being counted, its lists read among it when it needs no edit history files. */
   val Counting: String = "counting"
   val Listed: String = "listed"
   val Counted: String = "counted"
@@ -421,18 +433,24 @@ object Workspace:
   /** A held report, and the messages of its count. */
   private final case class Kept(report: HeldReport, messages: Vector[String])
 
-  /** The activities, each that waits with the one of its group that is being counted, and the steps
-    * being done with how long they have left at the time `at`.
+  /** The activities, each that waits with what it waits for, one of its group that is being counted
+    * or the edit history files, and the steps being done with how long they have left at the time
+    * `at`.
     */
   private def waiting(as: State, at: Instant): Vector[RunActivity] =
     val counting = as.view.activities.filter(_.state == RunActivity.Counting).map(_.id)
     as.view.activities.map { one =>
+      val unit = RunUnit.ofYear(one.id)
+      val history = as.progress.historyOf(unit)
       if one.state == RunActivity.Counting then
-        timed(one, as.progress.leftOf(RunUnit.ofYear(one.id), at))
-      else if one.state != RunActivity.Waiting then one
-      else
-        val inTurn = as.progress.inTurnWith(RunUnit.ofYear(one.id))
+        val state = if history.isEmpty then one.state else RunActivity.Reading
+        timed(one, as.progress.leftOf(unit, at)).copy(state = state)
+      else if one.state == RunActivity.Listed && history.nonEmpty then
+        one.copy(history = history.map(_.view))
+      else if one.state == RunActivity.Waiting || one.state == RunActivity.Listed then
+        val inTurn = as.progress.inTurnWith(unit)
         one.copy(waitsFor = counting.find(id => inTurn.contains(RunUnit.ofYear(id))))
+      else one
     }
 
   private def timed(one: RunActivity, left: Option[Int]): RunActivity =
@@ -467,9 +485,8 @@ object Workspace:
       if unit.ofCohort then view else activity(unit.activity)(to)
     event match
       case RunEvent.Begun(activities, programmes) =>
-        // With history files the lists are read first, without them each activity is counted whole.
         val first =
-          if options.history == HistoryChoice.Off then StepView.Count else StepView.Lists
+          if options.history == HistoryChoice.Off then StepView.Count else StepView.Files
         at(StepView.of(first)).copy(
           activities = activities.map(one =>
             RunActivity(
@@ -483,21 +500,20 @@ object Workspace:
               None,
               false,
               Vector.empty,
+              None,
               None
             )
           ),
           programmes = programmes
         )
-      case RunEvent.AskingUserPages          => at(StepView.of(StepView.UserPages))
-      case RunEvent.HistoryUsed(_)           => at(StepView.of(StepView.Lists))
-      case RunEvent.HistoryNotCovering(_, _) => said.copy(step = Some(StepView.of(StepView.Count)))
-      case RunEvent.Downloading(file, size)  => at(StepView(StepView.Download, Some(file), size))
-      case RunEvent.Reading(file)            => at(StepView(StepView.Read, Some(file), None))
-      case RunEvent.ListsRead(id, listed)    =>
+      case RunEvent.AskingUserPages                  => at(StepView.of(StepView.UserPages))
+      case RunEvent.StageBegun(RunStage.Counting, _) => at(StepView.of(StepView.Count))
+      case RunEvent.HistoryNotCovering(_, _)         => said
+      case RunEvent.Downloading(file, size) => at(StepView(StepView.Download, Some(file), size))
+      case RunEvent.ListsRead(id, listed)   =>
         activity(id)(
           _.copy(state = RunActivity.Listed, listed = Some(listed), steps = Vector.empty)
         )
-          .copy(step = Some(StepView.of(StepView.Lists)))
       case RunEvent.Counted(id, figures, notFinal) =>
         activity(id)(
           _.copy(
@@ -506,7 +522,7 @@ object Workspace:
             notFinal = notFinal,
             steps = Vector.empty
           )
-        ).copy(step = Some(StepView.of(StepView.Count)))
+        )
       case RunEvent.NotCounted(id, Failure.Skipped) =>
         activity(id)(_.copy(state = RunActivity.Skipped, steps = Vector.empty))
       case RunEvent.NotCounted(id, Failure(why, kind)) =>
@@ -525,8 +541,6 @@ object Workspace:
       case RunEvent.PutOff(unit) =>
         ofYear(unit)(_.copy(state = RunActivity.PutOff, steps = Vector.empty))
       case RunEvent.Resumed(unit)             => ofYear(unit)(_.copy(state = RunActivity.Waiting))
-      case RunEvent.CohortListsRead(_)        => at(StepView.of(StepView.Lists))
-      case RunEvent.CohortCounted(_)          => at(StepView.of(StepView.Count))
       case RunEvent.LaterEdits(_, _, _, _)    => at(StepView.of(StepView.LaterEdits))
       case RunEvent.Writing                   => view.copy(state = RunView.Writing, step = None)
       case RunEvent.DecisionsDiffer(_)        => said
@@ -548,11 +562,19 @@ object Workspace:
       case RunEvent.Problem(_)    => view
       case RunEvent.PickedUsed(_) => view
       // The progress follows them.
-      case RunEvent.AnswersUsed(_, _) => view
-      case RunEvent.Stages(_)         => view
-      case RunEvent.InTurn(_)         => view
-      case RunEvent.SizesInPart(_)    => view
-      case RunEvent.SizesKnown(_)     => view
-      case RunEvent.StageBegun(_, _)  => view
-      case RunEvent.Measured(_, _, _) => view
-      case RunEvent.Written           => view.copy(written = true)
+      case RunEvent.AnswersUsed(_, _)     => view
+      case RunEvent.Stages(_)             => view
+      case RunEvent.InTurn(_)             => view
+      case RunEvent.SizesInPart(_)        => view
+      case RunEvent.SizesKnown(_)         => view
+      case RunEvent.StageBegun(_, _)      => view
+      case RunEvent.Measured(_, _, _)     => view
+      case RunEvent.Passes(_)             => view
+      case RunEvent.PassBegun(_)          => view
+      case RunEvent.PassMeasured(_, _, _) => view
+      case RunEvent.PassEnded(_)          => view
+      case RunEvent.HistoryUsed(_)        => view
+      case RunEvent.Reading(_)            => view
+      case RunEvent.CohortListsRead(_)    => view
+      case RunEvent.CohortCounted(_)      => view
+      case RunEvent.Written               => view.copy(written = true)

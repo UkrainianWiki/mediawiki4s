@@ -70,7 +70,7 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     val cache: Path = folder.resolve("cache")
 
     def read(plan: HistoryPlan, wanted: Map[String, Wanted]*): Map[String, EditIndex] =
-      source.read(plan, wanted.toVector, cache)
+      source.read(plan, wanted.toVector, cache, (_, _) => ())
 
     def refused(choice: HistoryChoice, needs: (String, Period)*): String =
       the[HistoryRefused] thrownBy plan(choice, needs*) match
@@ -300,8 +300,17 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     )
     (source, () => told.asScala.toVector)
 
-  private def measured(told: Vector[RunEvent], of: RunStage): Vector[(Long, Long)] =
-    told.collect { case RunEvent.Measured(`of`, done, all) => done -> all }
+  /** What a read by `source` of what is [[Asked]] of each wiki of `plan` gives as measured. */
+  private def measuredBy(source: HistorySource, plan: HistoryPlan, folder: Path) =
+    val measured = ConcurrentLinkedQueue[(Long, Long)]()
+    val wanted = Vector(plan.parts.map((wiki, _) => wiki -> Asked))
+    source.read(
+      plan,
+      wanted,
+      folder.resolve("cache"),
+      (done, of) => measured.add(done -> of): Unit
+    ): Unit
+    measured.asScala.toVector
 
   it should "tell before it whether there is any, and how much has come of all the files" in
     temporary { folder =>
@@ -332,7 +341,8 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
             ): Unit
         ): Unit
         before.get shouldBe Vector(!again -> 0)
-        val come = measured(told(), RunStage.Download)
+        val come =
+          told().collect { case RunEvent.Measured(RunStage.Download, done, of) => done -> of }
         if again then come shouldBe empty
         else
           val all = (large.length + small.length).toLong
@@ -445,7 +455,8 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       an[InterruptedException] should be thrownBy source.read(
         plan,
         Vector(wants(Wikipedia)),
-        folder.resolve("cache")
+        folder.resolve("cache"),
+        (_, _) => ()
       )
       withClue("the channel of the file is closed by it: ") {
         a[ClosedByInterruptException] should be thrownBy
@@ -532,14 +543,11 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       val sizes =
         Vector(year(2025), quotes()).map(name => Files.size(folder.resolve(name.fileName)))
       for kept <- Vector(false, true) do
-        val (source, told) = measuring(folder, HistoryLines.site(Map.empty))
+        val (source, _) = measuring(folder, HistoryLines.site(Map.empty))
         val plan = source.plan(Given, needs, Set.empty, Set.empty, Vector.empty).get
-        source.read(
-          plan,
-          Vector(Map(Wikipedia -> Asked, Quotes -> Asked)),
-          folder.resolve("cache")
-        ): Unit
-        val read = measured(told(), RunStage.History)
+        source.bytes(plan, Vector(Wikipedia, Quotes)) shouldBe sizes.sum
+        source.bytes(plan, Vector(Quotes)) shouldBe sizes.last
+        val read = measuredBy(source, plan, folder)
         withClue(s"kept: ${kept.toString}: ") {
           read.map((_, of) => of).distinct shouldBe Vector(sizes.sum)
           val done = read.map((done, _) => done)
@@ -552,18 +560,17 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
   it should "tell nothing twice within a second" in temporary { folder =>
     HistoryLines.part(folder, year(2025))(HistoryLines.edit(1, InMarch)): Unit
     val store = HistoryStore(folder)
-    val told = ConcurrentLinkedQueue[RunEvent]()
-    val source = HistorySource(
-      HistoryFiles(HistoryLines.site(Map.empty).http, store),
-      store,
-      told.add(_): Unit,
-      () => InMarch
-    )
+    val source =
+      HistorySource(
+        HistoryFiles(HistoryLines.site(Map.empty).http, store),
+        store,
+        _ => (),
+        () => InMarch
+      )
     val plan =
       source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty, Vector.empty).get
-    source.read(plan, Vector(Map(Wikipedia -> Asked)), folder.resolve("cache")): Unit
     // Its first piece, and that the file is done.
-    measured(told.asScala.toVector, RunStage.History) should have size 2
+    measuredBy(source, plan, folder) should have size 2
   }
 
   "What a read picked" should "be used by the next one of the same question, and told" in withFile {
@@ -651,7 +658,9 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       val plan =
         source.plan(Given, Map(Wikipedia -> Vector(March)), Set.empty, Set.empty, Vector.empty).get
       val cache = folder.resolve("cache")
-      source.read(plan, Vector(Map(Wikipedia -> Asked)), cache)(Wikipedia).size shouldBe 4
+      source
+        .read(plan, Vector(Map(Wikipedia -> Asked)), cache, (_, _) => ())(Wikipedia)
+        .size shouldBe 4
       Files.exists(cache) shouldBe false
       told.asScala.toVector.last shouldBe
         "uk.wikipedia: a history file changed while the files were read, so the edits picked from " +
@@ -674,7 +683,9 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     )
     val plan = HistoryPlan(November, Map(Wikipedia -> parts))
     val cache = folder.resolve("cache")
-    source.read(plan, Vector(Map(Wikipedia -> Asked)), cache)(Wikipedia).size shouldBe 2
+    source
+      .read(plan, Vector(Map(Wikipedia -> Asked)), cache, (_, _) => ())(Wikipedia)
+      .size shouldBe 2
     Files.exists(cache) shouldBe false
     told.asScala.toVector.last shouldBe
       "uk.wikipedia: a history file is gone or cannot be looked at since the files were read, so " +

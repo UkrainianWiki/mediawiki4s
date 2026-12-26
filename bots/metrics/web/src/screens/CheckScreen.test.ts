@@ -911,7 +911,8 @@ describe('A count', () => {
     ])
     expect(items('Contests and campaigns 1 of 3 counted')).toEqual([
       'Example photos counted so far Editors: 100 · New editors: not known · Files: 400',
-      'Example contest to be counted Found: 1,240 articles, 35 people signed up. ' +
+      'Example contest to be counted Waiting for the edit history of uk.wikipedia, 60% read. ' +
+        'Found: 1,240 articles, 35 people signed up. ' +
         'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource',
       'Example monuments counting Later Skip Photos and their authors: 31,500 of about 82,000, about 40 minutes left ' +
         'Finding its articles, photos and people: 82,000 done ' +
@@ -932,12 +933,12 @@ describe('A count', () => {
     ])
     expect(shown()).toContain('3 minutes so far, about 15 minutes left')
     expect(shown()).toContain('about 45%')
-    expect(shown()).toContain('Step 2 of 6: finding the articles, photos and people, 2 of 4')
+    expect(shown()).toContain('Step 2 of 4: reading and counting the activities, 2 of 4 counted')
     expect(document.title).toBe('45% · example-project')
-    const progress = { ...runCounting.progress, stage: 'history', unit: 'percent', done: 60, of: 100 }
+    const progress = { ...runCounting.progress, stage: 'later', unit: 'percent', done: 60, of: 100 }
     runs({ ...runCounting, progress })
     await aSecond()
-    expect(shown()).toContain("Step 3 of 6: reading the wikis' edit history, 60%")
+    expect(shown()).toContain("Step 3 of 4: checking who kept editing, 60%")
     runs({ ...runEnded, activities: [], messages: [] })
     await aSecond()
     expect(document.title).toBe('example-project')
@@ -1007,18 +1008,59 @@ describe('A count', () => {
     runs({ ...runCounting, progress: { ...runCounting.progress, percent: 46, done: 3 } })
     await aSecond()
     expect(told()).toBe(before)
-    runs({ ...runCounting, progress: { ...runCounting.progress, stage: 'counting' } })
+    runs({ ...runCounting, progress: { ...runCounting.progress, stage: 'later' } })
     await aSecond()
-    expect(told()).toBe('Step 4 of 6: counting each activity')
+    expect(told()).toBe('Step 3 of 4: checking who kept editing')
   })
 
   it('tells of files, versions and sizes only in the details, which are closed at first', async () => {
-    runs(runCounting)
+    const step = { kind: 'download', file: 'example.tsv.bz2', size: 240_000_000 }
+    runs({ ...runCounting, step, progress: { ...runCounting.progress, pass: null } })
     await openedAt()
     expect(shown()).not.toContain('example.tsv.bz2')
     expect(shown()).not.toContain('MB')
     await click(byRole('button', 'Details'))
     expect(shown()).toContain('Downloading the edit history file example.tsv.bz2, 240 MB')
+  })
+
+  it('tells of the edit history that is being read in the details', async () => {
+    runs(runCounting)
+    await openedAt()
+    await click(byRole('button', 'Details'))
+    expect(shown()).toContain('Reading the edit history of uk.wikipedia: 60%')
+    runs({ ...runCounting, progress: { ...runCounting.progress, pass: null } })
+    await aSecond()
+    expect(shown()).toContain('Reading and counting the activities')
+    expect(shown()).not.toContain('Reading the edit history of')
+  })
+
+  it('tells what each activity is at: its lists, the edit history or the counting', async () => {
+    const [, contest, monuments] = runCounting.activities
+    const row = () => text(document.querySelector('.activity')!)
+    const shows = async (activity: object) => {
+      runs({ ...runCounting, programmes: [], activities: [activity] })
+      await aSecond()
+      return row()
+    }
+    runs(runCounting)
+    await openedAt()
+    expect(await shows({ ...monuments!, state: 'reading' })).toMatch(
+      /^Example monuments reading its lists Later Skip Photos and their authors: 31,500/
+    )
+    const waiting = { ...contest!, history: { wikis: ['uk.wikipedia', 'uk.wikiquote'], percent: null } }
+    expect(await shows(waiting)).toMatch(
+      /^Example contest to be counted Waiting for the edit history of uk.wikipedia, uk.wikiquote. Found: /
+    )
+    expect(await shows({ ...contest!, history: null })).toMatch(
+      /^Example contest to be counted Found: /
+    )
+    const nothingYet = { ...contest!.listed!, articles: 0, signedUp: 0, hashtags: [], proofread: [] }
+    expect(await shows({ ...contest!, listed: nothingYet })).toBe(
+      'Example contest to be counted Waiting for the edit history of uk.wikipedia, 60% read'
+    )
+    setLanguage('uk')
+    await shows(contest!)
+    expect(shown()).toContain('Чекає на історію редагувань uk.wikipedia, прочитано 60%')
   })
 
   it('opens an activity of many pages by itself, unless a person closed it', async () => {
@@ -1102,7 +1144,7 @@ describe('A count', () => {
   ])('whose lists gave %o says so', async (sizes, words) => {
     const none = { articles: 0, files: 0, signedUp: 0, named: 0, objects: null }
     const listed = { ...none, hashtags: [], proofread: [], nothing: false, ...sizes }
-    const activities = [{ ...runCounting.activities[1]!, listed }]
+    const activities = [{ ...runCounting.activities[1]!, listed, history: null }]
     runs({ ...runCounting, activities, programmes: [] })
     await openedAt()
     expect(items('Activities')).toEqual([`Example contest to be counted ${words}`.trim()])
@@ -1303,7 +1345,7 @@ describe('A count', () => {
     await openedAt('2025-06-01T12:05:00Z')
     expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?минуло 5 хвилин/)
     expect(shown()).toContain('залишилося близько 15 хвилин')
-    expect(shown()).toContain('Крок 2 з 6: пошук статей, фотографій і людей, 2 з 4')
+    expect(shown()).toContain('Крок 2 з 4: читання й підрахунок заходів, підраховано 2 з 4')
     expect(shown()).toContain('Фотографії та їхні автори: 31 500 з приблизно 82 000')
   })
 })

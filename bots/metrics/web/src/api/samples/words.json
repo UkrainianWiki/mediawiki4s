@@ -27,6 +27,7 @@
   ],
   "activityStates": [
     "waiting",
+    "reading",
     "counting",
     "listed",
     "counted",
@@ -36,8 +37,6 @@
   ],
   "runStages": [
     "download",
-    "lists",
-    "history",
     "counting",
     "later",
     "writing"
@@ -61,9 +60,8 @@
   ],
   "stepKinds": [
     "user-pages",
-    "lists",
+    "files",
     "download",
-    "read",
     "count",
     "later-edits"
   ],

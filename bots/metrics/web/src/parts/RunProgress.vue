@@ -23,7 +23,7 @@ import GroupToggle from './GroupToggle.vue'
 import RunActivities from './RunActivities.vue'
 import RunGroups from './RunGroups.vue'
 import { controlKey } from './runControl'
-import { activityTexts, endOf, isOpen, leftText, runText, stageText } from './runTexts'
+import { activityTexts, endOf, isBeingDone, isOpen, leftText, runText, stageText } from './runTexts'
 
 /** A count that goes on or has ended. */
 const props = defineProps<{
@@ -67,8 +67,15 @@ const times = computed(() => {
 
 const stage = computed(() => (props.run.progress ? stageLine(props.run.progress) : undefined))
 
-/** The files and sizes, for who wants them. */
-const details = computed(() => (props.run.step ? stepText(props.run.step) : undefined))
+/** The edit history that is being read, or the files and sizes, for who wants them. */
+const details = computed(() => {
+  const { step, progress } = props.run
+  if (progress?.pass) {
+    const { wikis, percent } = progress.pass
+    return msg('step-pass', wikis.join(', '), percentText(percent))
+  }
+  return step ? stepText(step) : undefined
+})
 const detailsOpen = ref(false)
 
 /** The names of the activities by their ids, for those that wait for one. */
@@ -96,7 +103,7 @@ provide(controlKey, {
   isOn: computed(() => props.run.state === 'counting'),
   tell(word, activity) {
     // One put off is taken up again; one that only waits has taken no time yet.
-    if (word === 'skip' && activity.state === 'counting') asked.value = activity
+    if (word === 'skip' && isBeingDone(activity)) asked.value = activity
     else void say(word, activity)
   }
 })
@@ -173,14 +180,12 @@ function stepText({ kind, file, size }: StepView): string {
   switch (kind) {
     case 'user-pages':
       return msg('step-user-pages')
-    case 'lists':
-      return msg('step-lists')
+    case 'files':
+      return msg('step-files')
     case 'download':
       return size === null
         ? msg('step-download', file ?? '')
         : msg('step-download-size', file ?? '', megabytes(Number(size)))
-    case 'read':
-      return msg('step-read', file ?? '')
     case 'count':
       return msg('step-count')
     case 'later-edits':

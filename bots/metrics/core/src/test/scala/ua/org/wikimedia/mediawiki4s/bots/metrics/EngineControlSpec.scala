@@ -170,54 +170,17 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
           .toMap
       )
 
-  /** A run of `project` over `reads` on a thread of its own, with a control when `asked`. Each
-    * event is given to `watch` as it is told.
+  /** A run of `project` over `reads` that a person can say something of. Each event is given to
+    * `watch` as it is told.
     */
-  private final class Running(
+  private def Running(
       project: Project,
       reads: Wikis,
       site: HistorySite = HistorySite(Map.empty),
       options: Options => Options = identity,
       watch: (RunControl, RunEvent) => Unit = (_, _) => ()
-  ):
-    private val made = ConcurrentLinkedQueue[CountSoFar]()
-    val control: RunControl = RunControl(made.add(_): Unit)
-    private val heard = ConcurrentLinkedQueue[RunEvent]()
-    private val result = AtomicReference(Option.empty[Either[Throwable, Outcome]])
-    private val over = CountDownLatch(1)
-    val thread: Thread = Thread.ofVirtual.start { () =>
-      def told(event: RunEvent): Unit =
-        heard.add(event): Unit
-        watch(control, event)
-      val store = HistoryStore(project.dir.resolve("history"))
-      val history = HistorySource(HistoryFiles(site.http, store), store, told)
-      val engine = Engine(reads, history, told, () => Now, Engine.SizesPatience, Some(control))
-      // Of any kind, an interrupt too: the spec reads how it ended.
-      try result.set(Some(Right(engine.run(options(project.options)))))
-      catch case error: Throwable => result.set(Some(Left(error)))
-      finally over.countDown()
-    }
-
-    def events: Vector[RunEvent] = heard.asScala.toVector
-
-    /** What was counted at each moment, the least first. */
-    def soFar: Vector[CountSoFar] = made.asScala.toVector.sortBy(_.done)
-
-    /** How it ended. */
-    def ended: Either[Throwable, Outcome] =
-      over.await(LimitSeconds, TimeUnit.SECONDS) shouldBe true
-      result.get.get
-
-    def isOver: Boolean = over.getCount == 0
-
-    /** The ids of the activities counted, in the order in which they were. */
-    def counted: Vector[String] = events.collect { case RunEvent.Counted(id, _, _) => id }
-
-    def notCounted: Vector[(String, Failure)] =
-      events.collect { case RunEvent.NotCounted(id, why) => id -> why }
-
-    /** Waits until so many groups have only activities left that were put off. */
-    def waits(groups: Int): Unit = eventually(control.waitingGroups shouldBe groups): Unit
+  ): ControlledRun =
+    ControlledRun(project.dir, options(project.options), reads, site, () => Now)(watch)
 
   private def skipped(id: String): NotCountedData =
     NotCountedData(
@@ -548,7 +511,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     private val tool =
       HashtagTool(Http(wiki, UserAgent("Example/1.0 (https://example.org)"), _ => ()))
 
-    val run: Running = Running(
+    val run: ControlledRun = Running(
       project,
       LiveReads(
         site =>
@@ -578,7 +541,9 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
   /** Ends the listing of "one" by `act` in both ways an interrupt may end it, which `ended` then
     * looks at, and counts anew.
     */
-  private def cutThenCounted(act: Running => Unit)(ended: (Project, Running) => Unit): Unit =
+  private def cutThenCounted(act: ControlledRun => Unit)(
+      ended: (Project, ControlledRun) => Unit
+  ): Unit =
     for swallows <- Vector(false, true) do
       withClue(s"swallows: ${swallows.toString}: ") {
         val project = Project(One)
@@ -735,17 +700,20 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
   private val Late = lists("late", Quotes, start = "2026-12-01", end = "2026-12-03")
 
   /** A run with the files of `Wikipedia`, in which `One` is read from them and `Late` is not. */
-  private def withFiles(reads: Wikis, watch: (RunControl, RunEvent) => Unit): Running =
+  private def withFiles(reads: Wikis, watch: (RunControl, RunEvent) => Unit): ControlledRun =
     Running(Project(One, Late), reads, across, _.copy(history = HistoryChoice.Newest), watch)
 
   it should "skip what still waits while the history is read, and leave the rest" in {
     val answer = AtomicReference(Vector.empty[Boolean])
+    val reads = HeldReads(wikis, "late")
     val run = withFiles(
-      wikis,
+      reads,
       (control, event) =>
         event match
-          case RunEvent.Reading(_) => answer.updateAndGet(_ :+ control.finish()): Unit
-          case _                   => ()
+          case RunEvent.Reading(_) =>
+            reads.isAsked("late") shouldBe true
+            answer.updateAndGet(_ :+ control.finish()): Unit
+          case _ => ()
     )
     run.ended shouldBe Right(Outcome.Incomplete)
     answer.get.headOption shouldBe Some(true)
@@ -759,8 +727,6 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val run = withFiles(reads, (_, _) => ())
     reads.isAsked("late") shouldBe true
     eventually(run.counted shouldBe Vector("one"))
-    run.events.collect { case RunEvent.StageBegun(stage, _) => stage } should contain inOrder
-      (RunStage.Lists, RunStage.History, RunStage.Counting)
     run.control.skip("one") shouldBe false
     run.control.skip("late") shouldBe true
     reads.isCut("late") shouldBe true

@@ -3,7 +3,7 @@
   "year": 2025,
   "startedAt": "2025-06-01T12:00:00Z",
   "progress": {
-    "stage": "lists",
+    "stage": "counting",
     "done": 1,
     "of": 2,
     "unit": "activities",
@@ -12,15 +12,14 @@
     "atLeast": false,
     "stages": [
       "download",
-      "lists",
-      "history",
       "counting",
       "later",
       "writing"
-    ]
+    ],
+    "pass": null
   },
   "step": {
-    "kind": "lists",
+    "kind": "count",
     "file": null,
     "size": null
   },
@@ -61,7 +60,8 @@
       ],
       "notFinal": true,
       "steps": [],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": null
     },
     {
       "id": "contest",
@@ -74,7 +74,8 @@
       "figures": null,
       "notFinal": false,
       "steps": [],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": null
     },
     {
       "id": "training",
@@ -87,7 +88,8 @@
       "figures": null,
       "notFinal": false,
       "steps": [],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": null
     }
   ],
   "programmes": [

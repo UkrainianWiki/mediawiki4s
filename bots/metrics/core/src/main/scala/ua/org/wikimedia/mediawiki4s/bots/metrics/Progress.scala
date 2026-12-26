@@ -15,19 +15,21 @@ enum RunStage(val id: String):
   /** The edit history files that the folder lacks are downloaded, before any wiki is asked. */
   case Download extends RunStage("download")
 
-  /** The lists of the activities whose edits come from the files are read. */
-  case Lists extends RunStage("lists")
-
-  /** The edit history files are read. */
-  case History extends RunStage("history")
-
-  /** Each activity is counted; without the files its lists are read here too. */
+  /** Each activity is read and counted, those whose edits come from the files in three parts: its
+    * lists, the pass over the files of its wikis, and the counting itself.
+    */
   case Counting extends RunStage("counting")
 
   /** The editors of the cohorts are followed. */
   case Later extends RunStage("later")
 
   case Writing extends RunStage("writing")
+
+/** One pass over the edit history files of `wikis`, `bytes` of them, for the `units` whose edits
+  * come from these: it begins once the lists of all of them are read. A run makes one pass at a
+  * time, and reads each wiki's files in one alone.
+  */
+final case class HistoryPass(wikis: Vector[String], units: Vector[RunUnit], bytes: Long)
 
 /** What is done for an activity, in the order it is begun. */
 enum ActivityStep(val id: String):

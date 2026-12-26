@@ -191,6 +191,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     Some(Vector(figure("editors", 100), notKnown("new_editors"), figure("files", 400))),
     true,
     Vector.empty,
+    None,
     None
   )
 
@@ -202,17 +203,18 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       Some(
         ProgressView(
-          RunStage.Lists.id,
+          RunStage.Counting.id,
           2,
           4,
           ProgressView.Activities,
           45,
           Some(900),
           false,
-          RunStage.values.toVector.map(_.id)
+          RunStage.values.toVector.map(_.id),
+          Some(PassView(Vector("uk.wikipedia"), 60))
         )
       ),
-      Some(StepView(StepView.Download, Some("example.tsv.bz2"), Some(240000000L))),
+      Some(StepView(StepView.Count, None, None)),
       Vector(
         CountedPhotos,
         RunActivity(
@@ -237,7 +239,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           None,
           false,
           Vector.empty,
-          None
+          None,
+          Some(HistoryView(Vector("uk.wikipedia"), Some(60)))
         ),
         RunActivity(
           "monuments",
@@ -256,6 +259,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
               .copy(secondsLeft = Some(2400)),
             ActivityStepView.of(StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting))
           ),
+          None,
           None
         ),
         RunActivity(
@@ -269,7 +273,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           None,
           false,
           Vector.empty,
-          Some("monuments")
+          Some("monuments"),
+          None
         )
       ),
       Places,
@@ -285,7 +290,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   /** An activity without anything to tell but its `state`. */
   private def bare(id: String, name: String, programme: String, state: String): RunActivity =
-    RunActivity(id, name, programme, state, None, None, None, None, false, Vector.empty, None)
+    RunActivity(id, name, programme, state, None, None, None, None, false, Vector.empty, None, None)
 
   sample(
     "run-waits",
@@ -295,17 +300,18 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Started,
       Some(
         ProgressView(
-          RunStage.Lists.id,
+          RunStage.Counting.id,
           1,
           2,
           ProgressView.Activities,
           45,
           None,
           false,
-          RunStage.values.toVector.map(_.id)
+          RunStage.values.toVector.map(_.id),
+          None
         )
       ),
-      Some(StepView(StepView.Lists, None, None)),
+      Some(StepView(StepView.Count, None, None)),
       Vector(
         CountedPhotos,
         bare("contest", "Example contest", "contests", RunActivity.Skipped),
@@ -367,6 +373,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           None,
           false,
           Vector.empty,
+          None,
           None
         )
       ),
@@ -860,6 +867,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       ),
       activityStates = Vector(
         RunActivity.Waiting,
+        RunActivity.Reading,
         RunActivity.Counting,
         RunActivity.Listed,
         RunActivity.Counted,
@@ -873,9 +881,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       activityStepStates = StepState.values.toVector.map(ActivityStepView.stateOf),
       stepKinds = Vector(
         StepView.UserPages,
-        StepView.Lists,
+        StepView.Files,
         StepView.Download,
-        StepView.Read,
         StepView.Count,
         StepView.LaterEdits
       ),

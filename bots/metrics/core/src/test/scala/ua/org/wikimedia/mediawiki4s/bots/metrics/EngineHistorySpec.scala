@@ -260,15 +260,15 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     val whole = Vector(
       RunStage.Download,
-      RunStage.Lists,
-      RunStage.History,
       RunStage.Counting,
       RunStage.Writing
     )
     fixture.stages shouldBe whole
     fixture.begun shouldBe whole.init
     fixture.measured(RunStage.Download) shouldBe WikipediasFile.length
-    fixture.measured(RunStage.History) shouldBe WikipediasFile.length
+    fixture.events.collect { case RunEvent.PassMeasured(Vector(Wikipedia), done, of) =>
+      done -> of
+    }.last shouldBe (WikipediasFile.length, WikipediasFile.length)
 
     val before = fixture.events.size
     fixture.run() shouldBe Outcome.Done
@@ -283,28 +283,25 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     late.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
   }
 
-  it should "find the photos of a contest on Commons alone in the counting" in {
+  it should "read the list of a contest on Commons alone as it is counted" in {
     val photos = march("photos")("commons.wikimedia", "category", "Example photos")
     val fixture = Fixture(both(), Seq(Contest, photos))
     fixture.run() shouldBe Outcome.Done
-    val begun = fixture.events.collect { case RunEvent.StageBegun(stage, inTurn) =>
-      stage -> inTurn.flatten.map(_.activity).toSet
-    }.toMap
-    begun(RunStage.Lists) shouldBe Set("contest")
-    begun(RunStage.Counting) shouldBe Set("contest", "photos")
-    val (before, counting) =
-      fixture.events.span(event =>
-        event match
-          case RunEvent.StageBegun(RunStage.Counting, _) => false
-          case _                                         => true
-      )
-    def lists(events: Vector[RunEvent]) = events.collect {
+    val ids = fixture.events.collect { case RunEvent.StageBegun(RunStage.Counting, inTurn) =>
+      inTurn.map(_.map(_.activity))
+    }
+    ids shouldBe Vector(Vector(Vector("contest"), Vector("photos")))
+    val passes = fixture.events.collect { case RunEvent.Passes(all) => all.flatMap(_.units) }
+    passes shouldBe Vector(Vector(RunUnit.ofYear("contest")))
+    // One whose edits come from the files has two turns, and tells of its lists after the first.
+    def turns(of: String) = fixture.events.count(_ == YearEvents.ActivityBegun(of))
+    Vector("contest", "photos").map(turns) shouldBe Vector(2, 1)
+    fixture.listed.keySet shouldBe Set("contest")
+    fixture.events.collect {
       case RunEvent.ActivitySteps(RunUnit("photos", _), steps)
           if steps.exists(at => at.step == ActivityStep.Lists && at.state == StepState.Doing) =>
         steps
-    }
-    lists(before) shouldBe empty
-    lists(counting) should not be empty
+    } should not be empty
   }
 
   it should "have a stage for who kept editing, with a cohort" in {
@@ -506,13 +503,15 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "be refused, writing nothing, when a file is damaged" in {
     val cut = WikipediasFile.dropRight(8)
-    val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Seq(Contest, Late))
-    refusedWith(
-      fixture,
-      "damaged dump: 2026-11.ukwiki.2026.tsv.bz2: cut short or corrupt: delete the file from the " +
-        s"folder of the history files and run again, or $Instead"
-    )
-    fixture.askedForEdits shouldBe empty
+    // "late" is read from the wiki alone, which may have begun meanwhile.
+    for others <- Vector(Seq.empty, Seq(Late)) do
+      val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Contest +: others)
+      refusedWith(
+        fixture,
+        "damaged dump: 2026-11.ukwiki.2026.tsv.bz2: cut short or corrupt: delete the file from " +
+          s"the folder of the history files and run again, or $Instead"
+      )
+      if others.isEmpty then fixture.askedForEdits shouldBe empty
   }
 
   it should "take a given version from the folder without a request" in {
@@ -533,7 +532,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     names.map(fixture.text) shouldBe first
     val again = fixture.told.drop(told)
     again.filter(_.startsWith("reading ")) shouldBe empty
-    again.filter(_.contains("an earlier run picked")) shouldBe Vector(Wikipedia, Quotes)
+    // Two groups, whose passes come in the order in which their lists are read.
+    again.filter(_.contains("an earlier run picked")) should contain theSameElementsAs Vector(
+      Wikipedia,
+      Quotes
+    )
       .map(wiki => s"$wiki: the edits that an earlier run picked from the history files are used")
   }
 

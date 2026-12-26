@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.file.{Files, Path}
 import java.time.format.DateTimeFormatter
 import java.time.{Duration, Instant, LocalDate, ZoneId, ZoneOffset}
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
@@ -11,6 +12,7 @@ import scala.util.Using
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.{FanOut, SafeError}
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
@@ -139,29 +141,33 @@ final class Engine(
         inputs.affiliate.fold(Vector.empty)(_.places)
       )
     )
-    def soFar(plan: Option[HistoryPlan]) = SoFar { found =>
+    // Known once the activities that are typed alone are counted.
+    val planned = AtomicReference(Option.empty[HistoryPlan])
+    val soFar = SoFar { found =>
       def data(skipped: Set[String]) =
         val results = begun.map(activity =>
           found.getOrElse(activity, Left(Uncounted(activity, notYet(activity, skipped))))
         )
-        val report = reported(options, inputs, plan, started, results, later, Followed.Nobody)
+        val report =
+          reported(options, inputs, planned.get, started, results, later, Followed.Nobody)
         val (data, _) = dataOf(options, report, inputs, from.asRead)
         data
       val counts = found.values.flatMap(_.toOption).map(_.count).toVector
       control.foreach(_.tellSoFar(CountSoFar(found.size, data, counts)))
     }
-    soFar(None).begin()
-    def stages(first: Option[RunStage], withFiles: Boolean): Unit =
-      val ofFiles = if withFiles then Vector(RunStage.Lists, RunStage.History) else Vector.empty
+    soFar.begin()
+    val sizes = AnswerSizes()
+    val counting = RunCount(options, inputs, started, apart.toSet, cohorts, soFar, sizes)
+    def stages(first: Option[RunStage]): Unit =
       val later = Option.when(cohorts.nonEmpty)(RunStage.Later)
       tell(
-        RunEvent.Stages(
-          (first ++ ofFiles ++ Vector(RunStage.Counting) ++ later).toVector :+ RunStage.Writing
-        )
+        RunEvent.Stages((first ++ Vector(RunStage.Counting) ++ later).toVector :+ RunStage.Writing)
       )
     try
+      // They ask no wiki and no file, so nothing is waited for.
+      val typed = counting.typed(all.filter(isTyped))
       val needed = needs(all, options, started)(_.historyWikis)
-      // Before anything is counted, so that a run that cannot have its files stops early.
+      // Before anything is read, so that a run that cannot have its files stops early.
       val plan = history.plan(
         options.history,
         needed,
@@ -170,15 +176,14 @@ final class Engine(
         Retention.windows(cohorts, options.days, started),
         lacking =>
           val download = Option.when(lacking)(RunStage.Download)
-          stages(download, withFiles = true)
+          stages(download)
           download.foreach(begin)
       )
-      if plan.isEmpty then stages(None, withFiles = false)
-      val sizes = AnswerSizes()
-      val (each, indexes) =
-        countedOnes(all, apart.toSet, plan, options, inputs, started, sizes, soFar(plan))
-      val (results, ofCohorts) = each.splitAt(begun.size)
-      val counts = all.zip(results ++ ofCohorts).toMap
+      if plan.isEmpty then stages(None)
+      planned.set(plan)
+      val (read, indexes) = counting.inGroups(all, typed, plan)
+      val counts = typed ++ read
+      val results = begun.map(counts)
       val files = plan.map(_.version -> indexes)
       if cohorts.nonEmpty then begin(RunStage.Later)
       val retention =
@@ -238,145 +243,235 @@ final class Engine(
     yield wiki -> period
     each.distinct.groupMap((wiki, _) => wiki)((_, period) => period)
 
-  /** Each activity's counts or why it has none, in the order of `activities`. The lists of those
-    * that read files come first, then each file is read once for all of them, then all are counted.
-    * Of those `apart` it is told that they are counted for their retention. The same pass finds who
-    * edited in the plan's windows; what was picked of the files is given too. Those of the year are
-    * added to `soFar` as they are counted.
+  /** The counting of the activities of one run, which began at `started`: those `apart` are counted
+    * for their cohort alone, and are told so, while each of the year is added to `soFar` as it is
+    * counted. `cohorts` are those whose editors are followed.
     */
-  private def countedOnes(
-      activities: Vector[Activity],
-      apart: Set[Activity],
-      plan: Option[HistoryPlan],
+  private final class RunCount(
       options: Options,
       inputs: Inputs,
       started: Instant,
-      sizes: AnswerSizes,
-      soFar: SoFar
-  ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
-    val categories = categorySizes(activities, options)
-    try
-      tell(RunEvent.InTurn(sharingWikis(activities).map(_.map(unitOf(_, apart)))))
-      categories.begin(patience)
-      countedBy(
-        activities,
-        apart,
-        plan,
-        options,
-        inputs,
-        started,
-        sizes,
-        soFar,
-        () => categories.known
-      )
-    finally categories.close()
-
-  /** [[countedOnes]], each activity's steps counted by the sizes that `categories` has when it
-    * begins.
-    */
-  private def countedBy(
-      activities: Vector[Activity],
       apart: Set[Activity],
-      plan: Option[HistoryPlan],
-      options: Options,
-      inputs: Inputs,
-      started: Instant,
-      sizes: AnswerSizes,
+      cohorts: Vector[Activity],
       soFar: SoFar,
-      categories: () => CategorySizes
-  ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
-    def unit(activity: Activity) = unitOf(activity, apart)
-    def attempt[A](activity: Activity)(act: => A) = attempted(activity, unit(activity)) {
-      tellOf(unit(activity))(RunEvent.ActivityBegun(unit(activity)))
-      act
-    }
-    def found(activity: Activity, result: Either[Uncounted, Answered]) =
-      if !apart(activity) then soFar.add(activity, result)
+      sizes: AnswerSizes
+  ):
+    // Fair, so that the groups have their passes in the order in which they come to them.
+    private val onePass = Semaphore(1, true)
+
+    /** Those that may have editors to follow. */
+    private val followed = cohorts.filterNot(isTyped).map(unit)
+
+    /** The counts of the `activities` that are typed alone, but for one that a person put off. */
+    def typed(activities: Vector[Activity]): Counts =
+      oneByOne(activities, waits = false)(whole(_, () => CategorySizes.Unknown))
+
+    /** The counts of `all` the activities but those `counted`, or why one has none, and what was
+      * picked of the files of `plan`, by the wiki. The groups that share no wiki go on at once. The
+      * first of them to fail, as one whose files cannot be read does, ends the others.
+      */
+    def inGroups(
+        all: Vector[Activity],
+        counted: Counts,
+        plan: Option[HistoryPlan]
+    ): (Counts, Map[String, EditIndex]) =
+      val groups = sharingWikis(all)
+      val inTurn = groups.map(_.map(unit))
+      val categories = categorySizes(all, options)
+      try
+        tell(RunEvent.InTurn(inTurn))
+        categories.begin(patience)
+        plan.foreach(files => tell(RunEvent.Passes(groups.flatMap(passOf(files, _)))))
+        tell(RunEvent.StageBegun(RunStage.Counting, inTurn))
+        val each = ox.par(
+          groups
+            .map(_.filterNot(counted.contains))
+            .map(group => () => ofGroup(group, plan, () => categories.known))
+        )
+        val (counts, indexes) = each.toVector.unzip
+        (counts.flatten.toMap, indexes.flatten.toMap)
+      finally categories.close()
+
+    /** The counts of the activities of one group, and what was picked of the files of its wikis:
+      * first the lists of those that need the files are read, then these, and then each is counted.
+      * The files ask nothing of a wiki, so those that need none are counted meanwhile, as far as
+      * they were not put off.
+      */
+    private def ofGroup(
+        group: Vector[Activity],
+        plan: Option[HistoryPlan],
+        categories: () => CategorySizes
+    ): (Counts, Map[String, EditIndex]) =
+      plan.flatMap(files => passOf(files, group).map(files -> _)) match
+        case None                => (oneByOne(group, waits = true)(whole(_, categories)), Map.empty)
+        case Some((files, pass)) =>
+          val (byFiles, byWikis) = group.partition(usesFiles(files, _, options.days))
+          val lists = oneByOne(byFiles, waits = true)(listsOf(files, _, categories))
+          val (indexes, meanwhile) = ox.par(
+            picked(files, pass, lists.values.flatMap(_.toOption).toVector),
+            oneByOne(byWikis, waits = false)(whole(_, categories))
+          )
+          val rest = oneByOne(group.filterNot(meanwhile.contains), waits = true)(activity =>
+            lists
+              .get(activity)
+              .fold(whole(activity, categories))(_.flatMap(byIndexes(files, indexes, _)))
+          )
+          (meanwhile ++ rest, indexes)
+
+    /** The pass that the `group` needs over the `files`; `None` when none of it is read from them.
+      */
+    private def passOf(files: HistoryPlan, group: Vector[Activity]): Option[HistoryPass] =
+      val byFiles = group.filter(usesFiles(files, _, options.days))
+      Option.when(byFiles.nonEmpty) {
+        val wikis = group.flatMap(_.historyWikis).distinct.filter(files.parts.contains).sorted
+        HistoryPass(wikis, byFiles.map(unit), history.bytes(files, wikis))
+      }
+
+    /** What the files of the wikis of `pass` have for the activities `listed` and, for every cohort
+      * of the run, in the windows of `files`: all of it is asked at once, so that each wiki's files
+      * are read once in a run. It waits for the passes of the groups that came before.
+      */
+    private def picked(
+        files: HistoryPlan,
+        pass: HistoryPass,
+        listed: Vector[Listed]
+    ): Map[String, EditIndex] =
+      val editors = for
+        wiki <- pass.wikis
+        period <- files.windows.getOrElse(wiki, Vector.empty)
+      yield Map(wiki -> Wanted.editorsIn(period))
+      onePass.acquire()
+      val indexes =
+        try
+          // Nobody is left to count by them or to follow.
+          if control.exists(_.hasNothingLeft(pass.units ++ followed)) then Map.empty
+          else
+            tell(RunEvent.PassBegun(pass.wikis))
+            history.read(
+              files,
+              listed.map(_.gathered.wanted) ++ editors,
+              options.cache,
+              (done, of) => tell(RunEvent.PassMeasured(pass.wikis, done, of))
+            )
+        finally onePass.release()
+      tell(RunEvent.PassEnded(pass.wikis))
+      indexes
+
+    private def unit(activity: Activity): RunUnit = unitOf(activity, apart)
+
+    private def isOfYear(activity: Activity): Boolean = !apart(activity)
+
+    /** What `act` gives for the activity, whose turn it is, or why it fails. */
+    private def attempt[A](activity: Activity)(act: => A): Either[Uncounted, A] =
+      attempted(activity, unit(activity)) {
+        tellOf(unit(activity))(RunEvent.ActivityBegun(unit(activity)))
+        act
+      }
+
+    /** The `result` of the activity, which is over with it. */
+    private def ended(
+        activity: Activity,
+        result: Either[Uncounted, Answered]
+    ): Either[Uncounted, Answered] =
+      if isOfYear(activity) then soFar.add(activity, result)
       result
-    def stepsOf(activity: Activity) =
+
+    private def stepsOf(activity: Activity, categories: CategorySizes): StepCounter =
       StepCounter(
         activity,
-        categories(),
+        categories,
         now,
         steps => tellOf(unit(activity))(RunEvent.ActivitySteps(unit(activity), steps))
       )
-    def answers(steps: StepCounter) =
+
+    private def answers(steps: StepCounter): CachedReads =
       CachedReads(wikis.tellingTo(steps), options.cache, now, options.keep, steps.kept, sizes)
-    // Who is followed for a cohort alone needs no contest's page.
-    def collector(of: Wikis, activity: Activity, steps: StepCounter) =
-      val contestsAt = Option.when(!apart(activity))(started)
+
+    private def collector(of: Wikis, activity: Activity, steps: StepCounter): Collector =
       Collector(
         of,
         inputs.rules,
         inputs.decisions,
         inputs.notPeople,
-        contestsAt,
+        // Who is followed for a cohort alone needs no contest's page.
+        Option.when(isOfYear(activity))(started),
         options.days,
         steps
       )
-    def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
+
+    private def count(activity: Activity, cached: CachedReads)(collected: Collected): Answered =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
       val answered = Answered(counts, cached.oldestRead)
       tellOf(unit(activity))(
-        if apart(activity) then RunEvent.CohortCounted(activity.id)
-        else
+        if isOfYear(activity) then
           val notFinal = counts.isNotFinal(isOpen(answered, options, started))
           RunEvent.Counted(activity.id, FigureData.of(counts), notFinal)
+        else RunEvent.CohortCounted(activity.id)
       )
       answered
 
-    def listsOf(files: HistoryPlan)(activity: Activity) = attempt(activity) {
-      val steps = stepsOf(activity)
-      val cached = answers(steps)
-      val gathered =
-        collector(cached, activity, steps)
-          .gather(activity, files.covers(_, Period.of(activity, options.days)))
-      tellOf(unit(activity))(
-        if apart(activity) then RunEvent.CohortListsRead(activity.id)
-        else RunEvent.ListsRead(activity.id, gathered.listed)
-      )
-      Listed(cached, gathered, steps)
-    }
-    val lists = plan.fold(Map.empty)(files =>
-      byActivity(RunStage.Lists, activities.filter(usesFiles(files, _, options.days)), unit)(
-        activity =>
-          val listed = listsOf(files)(activity)
-          listed.left.foreach(why => found(activity, Left(why)))
-          listed
-      )
-    )
-    val indexes = plan.fold(Map.empty) { files =>
-      begin(RunStage.History)
-      val editors = for
-        (wiki, periods) <- files.windows.toVector
-        period <- periods
-      yield Map(wiki -> Wanted.editorsIn(period))
-      val wanted = lists.values.flatMap(_.toOption).map(_.gathered.wanted).toVector
-      // Nobody is left to count or to follow.
-      if control.exists(_.hasNothingLeft) then Map.empty
-      else history.read(files, wanted ++ editors, options.cache)
-    }
+    /** The lists of an activity that is then counted from the `files`. */
+    private def listsOf(
+        files: HistoryPlan,
+        activity: Activity,
+        categories: () => CategorySizes
+    ): Either[Uncounted, Listed] =
+      val lists = attempt(activity) {
+        val steps = stepsOf(activity, categories())
+        val cached = answers(steps)
+        val gathered =
+          collector(cached, activity, steps)
+            .gather(activity, files.covers(_, Period.of(activity, options.days)))
+        tellOf(unit(activity))(
+          if isOfYear(activity) then RunEvent.ListsRead(activity.id, gathered.listed)
+          else RunEvent.CohortListsRead(activity.id)
+        )
+        Listed(cached, gathered, steps)
+      }
+      lists.left.foreach(why => ended(activity, Left(why)))
+      lists
 
-    def one(activity: Activity): Either[Uncounted, Answered] =
-      (plan, lists.get(activity)) match
-        case (Some(files), Some(listed)) =>
-          listed.flatMap(of =>
-            attempt(activity)(count(activity, of.cached) {
-              val reads = HistoryReads(of.cached, indexes, files.version.until)
-              val collected = collector(reads, activity, of.steps).collect(of.gathered)
-              val unsized = Note.told(reads.articlesAskedOfWiki)(Note.Unsized(_))
-              collected.copy(notes = collected.notes ++ unsized)
-            })
-          )
-        case _ =>
-          attempt(activity) {
-            val steps = stepsOf(activity)
-            val cached = answers(steps)
-            count(activity, cached)(collector(cached, activity, steps).collect(activity))
-          }
-    val results =
-      byActivity(RunStage.Counting, activities, unit)(activity => found(activity, one(activity)))
-    (activities.map(results), indexes)
+    /** The counts of the activity whose lists are `listed`, from what was picked of the `files`. */
+    private def byIndexes(
+        files: HistoryPlan,
+        indexes: Map[String, EditIndex],
+        listed: Listed
+    ): Either[Uncounted, Answered] =
+      val activity = listed.gathered.activity
+      val counted = attempt(activity) {
+        val reads = HistoryReads(listed.cached, indexes, files.version.until)
+        val collected = collector(reads, activity, listed.steps).collect(listed.gathered)
+        val unsized = Note.told(reads.articlesAskedOfWiki)(Note.Unsized(_))
+        count(activity, listed.cached)(collected.copy(notes = collected.notes ++ unsized))
+      }
+      ended(activity, counted)
+
+    /** The counts of the activity, whose lists are read here too, from the wikis alone. */
+    private def whole(
+        activity: Activity,
+        categories: () => CategorySizes
+    ): Either[Uncounted, Answered] =
+      val counted = attempt(activity) {
+        val steps = stepsOf(activity, categories())
+        val cached = answers(steps)
+        count(activity, cached)(collector(cached, activity, steps).collect(activity))
+      }
+      ended(activity, counted)
+
+    /** What `act` gives for each of the `activities`, one after another, in their order unless a
+      * person has changed it. While all that are left were put off it `waits` for the person, or
+      * else it gives the others.
+      */
+    private def oneByOne[A](activities: Vector[Activity], waits: Boolean)(
+        act: Activity => Either[Uncounted, A]
+    ): Map[Activity, Either[Uncounted, A]] = control match
+      case None           => activities.map(activity => activity -> act(activity)).toMap
+      case Some(ofPerson) =>
+        val byUnit = activities.map(activity => unit(activity) -> activity).toMap
+        ofPerson.inTurn(activities.map(unit), waits)(one => act(byUnit(one))).map { (one, found) =>
+          val activity = byUnit(one)
+          activity -> found.getOrElse(Left(Uncounted(activity, Failure.Skipped)))
+        }
 
   /** Asks how large the categories of `activities` are, one question for each wiki, each on a
     * thread of its own; what is known of them is told as [[sizesTold]] tells it. They only show how
@@ -403,12 +498,13 @@ final class Engine(
     tell(RunEvent.SizesKnown((whole ++ least).toMap))
 
   /** What `act` gives, or why it fails, which is told of the `unit` that the activity is in the
-    * run.
+    * run. An interrupt is no failure of it, whatever a reader made of that.
     */
   private def attempted[A](activity: Activity, unit: RunUnit)(act: => A): Either[Uncounted, A] =
     try Right(act)
     catch
-      case NonFatal(e) =>
+      case NonFatal(e) if Http.interrupted(e) => throw InterruptedException()
+      case NonFatal(e)                        =>
         val failure = Failure.of(e)
         tellOf(unit)(
           if unit.ofCohort then RunEvent.CohortNotCounted(activity.id, failure.why)
@@ -460,37 +556,6 @@ final class Engine(
   private def isOpen(one: Answered, options: Options, started: Instant): Boolean =
     val until = Period.of(one.count.activity, options.days).until
     until.isAfter(started) || one.oldest.exists(until.isAfter)
-
-  /** What `act` gives for each of `activities` in a `stage`, which begins: at once for those that
-    * share no wiki. `unit` tells what each is in the run.
-    */
-  private def byActivity[A](
-      stage: RunStage,
-      activities: Vector[Activity],
-      unit: Activity => RunUnit
-  )(
-      act: Activity => Either[Uncounted, A]
-  ): Map[Activity, Either[Uncounted, A]] =
-    val inTurn = sharingWikis(activities)
-    tell(RunEvent.StageBegun(stage, inTurn.map(_.map(unit))))
-    FanOut
-      .each(inTurn, None)(oneByOne(_, unit)(act))
-      .flatMap(_.fold(error => throw error, identity))
-      .toMap
-
-  /** What `act` gives for each of the `activities`, one after another, in their order unless a
-    * person has changed it.
-    */
-  private def oneByOne[A](activities: Vector[Activity], unit: Activity => RunUnit)(
-      act: Activity => Either[Uncounted, A]
-  ): Vector[(Activity, Either[Uncounted, A])] = control match
-    case None           => activities.map(activity => activity -> act(activity))
-    case Some(ofPerson) =>
-      val byUnit = activities.map(activity => unit(activity) -> activity).toMap
-      val found = ofPerson.inTurn(activities.map(unit))(one => act(byUnit(one)))
-      activities.map(activity =>
-        activity -> found(unit(activity)).getOrElse(Left(Uncounted(activity, Failure.Skipped)))
-      )
 
   private def reported(
       options: Options,
@@ -727,6 +792,9 @@ object Engine:
       }
       notPeople ++ listed.flatten ++ decisions.map(_.account)
 
+  /** What came of activities. */
+  private type Counts = Map[Activity, Either[Uncounted, Answered]]
+
   /** An activity's counts, and when the oldest answer used for them was read. */
   private final case class Answered(count: ActivityCount, oldest: Option[Instant])
 
@@ -773,6 +841,14 @@ object Engine:
     */
   private def usesFiles(plan: HistoryPlan, activity: Activity, zone: ZoneId): Boolean =
     activity.historyWikis.exists(plan.covers(_, Period.of(activity, zone)))
+
+  /** Whether counting the activity asks no wiki and no file, as all of it is entered by hand. */
+  private def isTyped(activity: Activity): Boolean =
+    activity.sources.forall(source =>
+      source.reading match
+        case Reading.Typed(_, _) => true
+        case _                   => false
+    )
 
   private def hasBegun(activity: Activity, options: Options, started: Instant): Boolean =
     !Period.of(activity, options.days).from.isAfter(started)

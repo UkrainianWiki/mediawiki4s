@@ -252,7 +252,9 @@ object Api:
   given ReadWriter[ListedSizes] = macroRW
   given ReadWriter[RowsView] = macroRW
   given ReadWriter[ActivityStepView] = macroRW
+  given ReadWriter[PassView] = macroRW
   given ReadWriter[ProgressView] = macroRW
+  given ReadWriter[HistoryView] = macroRW
   given ReadWriter[RunActivity] = macroRW
   given ReadWriter[PartView] = macroRW
   given ReadWriter[RunView] = macroRW

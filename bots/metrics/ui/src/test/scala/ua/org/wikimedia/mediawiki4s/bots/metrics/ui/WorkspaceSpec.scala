@@ -211,8 +211,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         counted
           .engine { event =>
             heard.updateAndGet(_ :+ event)
-            // Told on the count's own thread; the activities are counted on others.
-            if event.isInstanceOf[RunEvent.StageBegun] then
+            // Told on the count's own thread, before any activity is.
+            if event.isInstanceOf[RunEvent.Begun] then
               workspace.stop()
               Thread.interrupted()
             else tell(event)
@@ -222,7 +222,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     )
     workspace.start(counted.options) shouldBe true
     ended(workspace, "stopped")
-    heard.get.dropWhile(!_.isInstanceOf[RunEvent.StageBegun]).drop(1) shouldBe
+    heard.get.dropWhile(!_.isInstanceOf[RunEvent.Begun]).drop(1) shouldBe
       Vector(YearEvents.ActivityBegun("photos"))
     counted.project.reports shouldBe empty
   }
@@ -332,6 +332,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         Some(Figures),
         true,
         Vector.empty,
+        None,
         None
       ),
       RunActivity(
@@ -345,6 +346,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         None,
         false,
         Vector.empty,
+        None,
         None
       )
     )
@@ -372,6 +374,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         None,
         false,
         Vector.empty,
+        None,
         None
       ),
       RunActivity(
@@ -385,6 +388,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         None,
         false,
         Vector.empty,
+        None,
         None
       )
     )
@@ -401,11 +405,11 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     def states(events: RunEvent*) =
       viewAfter(options, Begun +: events*).activities.map(of => (of.id, of.state, of.waitsFor))
     val turns = Vector(Vector("photos", "contest"))
-    val lists = YearEvents.StageBegun(RunStage.Lists, turns)
+    val lists = YearEvents.StageBegun(RunStage.Counting, turns)
     val photos = YearEvents.ActivityBegun("photos")
     states(lists, photos) shouldBe
       Vector(("photos", "counting", None), ("contest", "waiting", Some("photos")))
-    states(YearEvents.StageBegun(RunStage.Lists, turns.head.map(Vector(_))), photos) shouldBe
+    states(YearEvents.StageBegun(RunStage.Counting, turns.head.map(Vector(_))), photos) shouldBe
       Vector(("photos", "counting", None), ("contest", "waiting", None))
     val view = viewAfter(options, Begun, lists, photos, YearEvents.ActivitySteps("photos", steps))
     view.activities.head.steps shouldBe Vector(
@@ -425,8 +429,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     withClue("the next one's turn, then its counting: ") {
       val listed = Vector(lists, photos, RunEvent.ListsRead("photos", Lists))
       states(listed*) shouldBe Vector(("photos", "listed", None), ("contest", "waiting", None))
-      val counting = YearEvents.StageBegun(RunStage.Counting, turns)
-      states(listed ++ Vector(counting, photos)*) shouldBe
+      states(listed :+ photos*) shouldBe
         Vector(("photos", "counting", None), ("contest", "waiting", Some("photos")))
     }
     viewAfter(
@@ -490,7 +493,9 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     times shouldBe None
     count(identity, "done")
     times.map(_.stages.keySet) shouldBe Some(Set("counting", "writing"))
-    times.map(_.activities.keySet) shouldBe Some(Set("counting"))
+    withClue("its one activity is typed, so it is no work: ")(
+      times.map(_.activities) shouldBe Some(Map.empty)
+    )
   }
 
   it should "keep the earlier times after a count from saved answers" in {
@@ -600,27 +605,60 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     after.activities shouldBe before.activities
   }
 
+  it should "tell of one with edit history files what it reads and what it waits for" in {
+    val wikis = Vector("uk.wikipedia")
+    val units = Vector("photos", "contest").map(RunUnit.ofYear)
+    val (photos, contest) =
+      (YearEvents.ActivityBegun("photos"), YearEvents.ActivityBegun("contest"))
+    val begun = Vector(
+      Begun,
+      RunEvent.Passes(Vector(HistoryPass(wikis, units, 10))),
+      RunEvent.StageBegun(RunStage.Counting, Vector(units)),
+      photos
+    )
+    def states(events: RunEvent*) = viewAfter(options, begun ++ events*).activities
+      .map(of => (of.id, of.state, of.waitsFor, of.history))
+    states() shouldBe Vector(
+      ("photos", "reading", None, None),
+      ("contest", "waiting", Some("photos"), None)
+    )
+    val read = Vector(RunEvent.ListsRead("photos", Lists), contest)
+    val waits = Some(HistoryView(wikis, None))
+    states(read*) shouldBe
+      Vector(("photos", "listed", None, waits), ("contest", "reading", None, None))
+    val passing = read ++ Vector(
+      RunEvent.ListsRead("contest", Lists),
+      RunEvent.PassBegun(wikis),
+      RunEvent.PassMeasured(wikis, 6, 10)
+    )
+    val half = Some(HistoryView(wikis, Some(60)))
+    states(passing*) shouldBe
+      Vector(("photos", "listed", None, half), ("contest", "listed", None, half))
+    states(passing ++ Vector(RunEvent.PassEnded(wikis), photos)*) shouldBe Vector(
+      ("photos", "counting", None, None),
+      ("contest", "listed", Some("photos"), None)
+    )
+  }
+
   it should "tell the step of the count" in {
     def step(events: RunEvent*) = viewAfter(options, events*).step
-    val reading = RunEvent.Reading("example.tsv.bz2")
     step() shouldBe None
     step(RunEvent.AskingUserPages) shouldBe Some(StepView("user-pages", None, None))
     step(RunEvent.AskingUserPages, RunEvent.NamesAsWritten(PrefixesLeft(1, Vector.empty))) shouldBe
       Some(StepView("user-pages", None, None))
-    step(RunEvent.AskingUserPages, Begun) shouldBe Some(StepView("lists", None, None))
-    step(Begun) shouldBe Some(StepView("lists", None, None))
-    step(RunEvent.HistoryNotCovering("2025-05", "example")) shouldBe
-      Some(StepView("count", None, None))
-    step(RunEvent.Downloading("example.tsv.bz2", None)) shouldBe
-      Some(StepView("download", Some("example.tsv.bz2"), None))
-    step(RunEvent.HistoryUsed("2025-05")) shouldBe Some(StepView("lists", None, None))
-    step(reading, RunEvent.ListsRead("photos", Lists)) shouldBe Some(StepView("lists", None, None))
-    step(reading) shouldBe Some(StepView("read", Some("example.tsv.bz2"), None))
-    step(reading, RunEvent.Counted("photos", Figures, notFinal = true)) shouldBe Some(
-      StepView("count", None, None)
-    )
+    step(RunEvent.AskingUserPages, Begun) shouldBe Some(StepView("files", None, None))
+    step(Begun) shouldBe Some(StepView("files", None, None))
+    step(Begun, RunEvent.Counted("photos", Figures, notFinal = true)) shouldBe
+      Some(StepView("files", None, None))
+    val downloading = RunEvent.Downloading("example.tsv.bz2", None)
+    step(downloading) shouldBe Some(StepView("download", Some("example.tsv.bz2"), None))
+    val counting = YearEvents.StageBegun(RunStage.Counting, Vector(Vector("photos")))
+    val count = Some(StepView("count", None, None))
+    step(downloading, counting) shouldBe count
+    step(counting, RunEvent.Reading("example.tsv.bz2")) shouldBe count
+    step(counting, RunEvent.ListsRead("photos", Lists)) shouldBe count
     step(RunEvent.LaterEdits("photos", 1, 1, 2)) shouldBe Some(StepView("later-edits", None, None))
-    step(reading, RunEvent.Writing) shouldBe None
+    step(counting, RunEvent.Writing) shouldBe None
     viewAfter(options.copy(history = HistoryChoice.Off), Begun).step shouldBe
       Some(StepView("count", None, None))
   }

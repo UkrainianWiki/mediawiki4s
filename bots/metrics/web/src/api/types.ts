@@ -41,6 +41,7 @@ export type RunEnd = (typeof runEnds)[number]
 
 export const activityStates = [
   'waiting',
+  'reading',
   'counting',
   'listed',
   'counted',
@@ -53,8 +54,6 @@ export type ActivityState = (typeof activityStates)[number]
 /** The stages of a count, in their order; a count leaves out those it has no work for. */
 export const runStages = [
   'download',
-  'lists',
-  'history',
   'counting',
   'later',
   'writing'
@@ -82,9 +81,8 @@ export type ActivityStepState = (typeof activityStepStates)[number]
 /** The details of what a count is doing. */
 export const stepKinds = [
   'user-pages',
-  'lists',
+  'files',
   'download',
-  'read',
   'count',
   'later-edits'
 ] as const
@@ -257,6 +255,8 @@ export interface ProgressView {
   /** Whether that is only the least that it can be. */
   atLeast: boolean
   stages: RunStage[]
+  /** The pass over the edit history of some wikis that is being made; `null` without one. */
+  pass: { wikis: string[]; percent: number } | null
 }
 
 export interface ActivityStepView {
@@ -320,10 +320,15 @@ export interface RunActivity {
   figures: FigureData[] | null
   /** Whether the figures may still change. */
   notFinal: boolean
-  /** There while it is being counted. */
+  /** There while its lists are read or it is counted. */
   steps: ActivityStepView[]
   /** The id of the activity that has to be done before this one, which waits; `null` when unknown. */
   waitsFor: string | null
+  /**
+   * The edit history that one whose lists are read waits for: `percent` of it is read, `null` before
+   * its turn comes; `null` for one that waits for none.
+   */
+  history: { wikis: string[]; percent: number | null } | null
 }
 
 export interface RunView {

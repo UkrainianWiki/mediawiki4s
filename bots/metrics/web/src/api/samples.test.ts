@@ -162,7 +162,8 @@ describe('The samples of the API', () => {
       }
     }
     expect(runIdle.state).toBe('idle')
-    expect(runCounting.step.kind).toBe('download')
+    expect(runCounting.step.kind).toBe('count')
+    expect(runCounting.progress.pass).toEqual({ wikis: ['uk.wikipedia'], percent: 60 })
     expect(runCounting.progress.stages).toEqual(runStages)
     expect(progressUnits).toContain(runCounting.progress.unit)
     expect(runEndedIncomplete.ended).toBe('incomplete')

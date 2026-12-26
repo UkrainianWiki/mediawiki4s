@@ -23,8 +23,9 @@ import { controlKey } from './runControl'
 import {
   activityTexts,
   doingText,
+  foundLine,
+  isBeingDone,
   isOpen,
-  listedLine,
   listedTexts,
   mainFigures
 } from './runTexts'
@@ -45,6 +46,7 @@ const manyPages = 5000
 
 const chips = {
   waiting: 'notice',
+  reading: 'notice',
   counting: 'notice',
   listed: 'notice',
   counted: 'success',
@@ -59,7 +61,7 @@ const figures = computed(() => {
   const own = props.activity.figures ?? []
   return metricsOf([own]).flatMap((id) => own.find(({ metric }) => metric === id) ?? [])
 })
-const steps = computed(() => (props.activity.state === 'counting' ? props.activity.steps : []))
+const steps = computed(() => (isBeingDone(props.activity) ? props.activity.steps : []))
 const doing = computed(() => steps.value.find(({ state }) => state === 'doing'))
 const listed = computed(() =>
   props.activity.state === 'listed' && props.activity.listed ? props.activity.listed : undefined
@@ -113,7 +115,7 @@ const line = computed(() => {
   if (props.activity.state === 'put-off') return msg('activity-put-off-means')
   if (waitsFor.value !== undefined) return msg('activity-waits-for', waitsFor.value)
   if (doing.value) return doingText(doing.value)
-  return listed.value ? listedLine(listed.value) : mainFigures(figures.value)
+  return listed.value ? foundLine(props.activity) : mainFigures(figures.value)
 })
 </script>
 

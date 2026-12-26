@@ -10,7 +10,7 @@ import type {
   RunEnd,
   RunView
 } from '../api/types'
-import { numberText } from '../i18n/formats'
+import { numberText, percentText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import { metricText } from './reportTexts'
 
@@ -35,6 +35,7 @@ const ends: Record<RunEnd, EndText> = {
 /** The states of an activity in words. */
 export const activityTexts: Record<ActivityState, MessageKey> = {
   waiting: 'activity-waiting',
+  reading: 'activity-reading-lists',
   counting: 'activity-counting',
   listed: 'activity-listed',
   counted: 'activity-counted',
@@ -45,10 +46,18 @@ export const activityTexts: Record<ActivityState, MessageKey> = {
 
 /**
  * Whether a person can still skip an activity: not once its lists are read, as the edit history is
- * then read for all of them at once.
+ * then read for all of its wikis at once.
  */
-export function isOpen({ state, listed }: RunActivity): boolean {
-  return state === 'waiting' || state === 'put-off' || (state === 'counting' && listed === null)
+export function isOpen(activity: RunActivity): boolean {
+  const { state, listed } = activity
+  return (
+    state === 'waiting' || state === 'put-off' || (isBeingDone(activity) && listed === null)
+  )
+}
+
+/** Whether something is done for the activity right now, which its steps tell. */
+export function isBeingDone({ state }: RunActivity): boolean {
+  return state === 'reading' || state === 'counting'
 }
 
 /** How the count ended; none while it has not. */
@@ -114,13 +123,26 @@ const rowNames: Record<ActivityStep, MessageKey> = {
  * How far an activity is that a report of what is counted so far does not have yet, with what was
  * found of it.
  */
-export function pendingText({ state, steps, listed }: RunActivity): string {
-  const doing = state === 'counting' ? steps.find((step) => step.state === 'doing') : undefined
+export function pendingText(activity: RunActivity): string {
+  const { state, steps, listed } = activity
+  const doing = isBeingDone(activity) ? steps.find((step) => step.state === 'doing') : undefined
   if (doing) return msg('activity-reading', doingText(doing))
   if (state === 'listed' && listed && !listed.nothing) {
     return msg('activity-found', msg('activity-listed'), listedLine(listed))
   }
   return msg(activityTexts[state])
+}
+
+/** What one whose lists are read has, after the edit history that it waits for, if any. */
+export function foundLine({ history, listed }: RunActivity): string {
+  const found = listed ? listedLine(listed) : ''
+  if (history === null) return found
+  const wikis = history.wikis.join(', ')
+  const waits =
+    history.percent === null
+      ? msg('activity-waits-history', wikis)
+      : msg('activity-waits-history-read', wikis, percentText(history.percent))
+  return found ? msg('activity-found', waits, found) : waits
 }
 
 /** What is done for an activity, how far it is and, for a long list, how long it has left. */

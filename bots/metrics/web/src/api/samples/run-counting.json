@@ -3,7 +3,7 @@
   "year": 2025,
   "startedAt": "2025-06-01T12:00:00Z",
   "progress": {
-    "stage": "lists",
+    "stage": "counting",
     "done": 2,
     "of": 4,
     "unit": "activities",
@@ -12,17 +12,21 @@
     "atLeast": false,
     "stages": [
       "download",
-      "lists",
-      "history",
       "counting",
       "later",
       "writing"
-    ]
+    ],
+    "pass": {
+      "wikis": [
+        "uk.wikipedia"
+      ],
+      "percent": 60
+    }
   },
   "step": {
-    "kind": "download",
-    "file": "example.tsv.bz2",
-    "size": 240000000
+    "kind": "count",
+    "file": null,
+    "size": null
   },
   "activities": [
     {
@@ -61,7 +65,8 @@
       ],
       "notFinal": true,
       "steps": [],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": null
     },
     {
       "id": "contest",
@@ -87,7 +92,13 @@
       "figures": null,
       "notFinal": false,
       "steps": [],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": {
+        "wikis": [
+          "uk.wikipedia"
+        ],
+        "percent": 60
+      }
     },
     {
       "id": "monuments",
@@ -125,7 +136,8 @@
           "secondsLeft": null
         }
       ],
-      "waitsFor": null
+      "waitsFor": null,
+      "history": null
     },
     {
       "id": "training",
@@ -138,7 +150,8 @@
       "figures": null,
       "notFinal": false,
       "steps": [],
-      "waitsFor": "monuments"
+      "waitsFor": "monuments",
+      "history": null
     }
   ],
   "programmes": [
