@@ -1,0 +1,328 @@
+# An editor for monument lists: a gadget and a site (design, 26 December 2026)
+
+**Status:** draft, waiting for the owner's approval. Nothing is built. Points marked **(my call)** were
+decided by the writer of this document and not by the owner.
+
+## Intent
+
+The lists of Wiki Loves Monuments (WLM) and Wiki Loves Earth (WLE) are wiki pages of row templates, and
+today they are edited as wikitext. The owner finds that very tedious, down to typing into template fields.
+The work around an edit is tedious too: a ministry's order names dozens of monuments spread over many
+pages, each must be found, given its number and its reference, and often corrected on Wikidata as well.
+
+The editor is for the people who already keep these lists. It starts with Ukraine, and should be useful to
+the national team of any country whose lists have the same shape.
+
+## What the owner decided
+
+- A user interface in Vue with Wikimedia Codex, for the lists on the wiki and the matching Wikidata
+  properties.
+- It is for the lists' editors, not for readers.
+- Both a gadget and an app.
+- The app is a site on Toolforge, not a program that people install.
+- The tool should be useful for any national team, with the monuments database (ErfgoedBot) looked at for how.
+- The state register (e-Pamiatka) and the primary documents should be mapped to the lists.
+
+## Goals, in this order
+
+1. Nobody has to touch wikitext to change, add, move or remove a row.
+2. An order, or another document with many monuments, is worked through as one task over all lists.
+3. A row, its Wikidata item, its record in the state register and the documents behind it are seen side by
+   side, and a value is taken from one to another with one click.
+4. A country is added by configuration, without code.
+
+## Non-goals
+
+- A viewer, a map for the public or contest statistics. They exist:
+  [wlmua.toolforge.org](https://wlmua.toolforge.org/), [Monumental](https://monumental.toolforge.org/),
+  [the WLM map](https://maps.wikilovesmonuments.org/). The editor links to them.
+- Replacing the lists by Wikidata, or generating lists from it.
+- Unattended edits. Bots already fill photos and scores.
+- The four sources of the monuments database that are Wikidata queries and not wiki pages.
+- Rewriting the row templates.
+
+## Anti-goals
+
+- An edit that changes anything the person did not change: the order of fields, spaces, comments, or a field
+  the editor does not know.
+- A value copied from a register or from Wikidata without a person having seen it.
+- Losing work in an edit conflict.
+- An editor that works only for Ukraine because its field names are in the code.
+
+## What was found
+
+Measured on 2026-12-26 over all current Ukrainian lists, unless said otherwise.
+
+**The lists.** WLM: 1,560 pages with 116,249 rows, the median page 33 rows and the largest 592; 65 pages are
+over 200 KB. WLE: 90 pages with 9,206 rows. 344 ids stand in two or more rows, some on purpose.
+
+**Who edits, and what.** From the full history of 2,605 of the 4,362 pages (picked at random, and with
+former lists among them) since March 2012, people made some 32,000 edits that touched WLM rows, from 596
+accounts. In a year between 32% and 58% of the edits change one row and 15% to 35% change five or more.
+Yearly editors fell from 132 to 37, and since 2022 one account makes 55% to 62% of the edits. The fields
+edited most often are the photo, name, address, gallery, year, settlement, reference and protection number.
+Since 2025 the reference is changed in more rows than any other field.
+
+**Wikidata.** 115,695 WLM rows name an item that carries the row's id (P2186, written with the prefix `UA-`),
+412 rows have no item and 28 ids differ. The photo differs in 3,317 rows and is only in the list in 2,292.
+Only Wikidata has coordinates in 4,552 rows, only the list in 1,962, and in 289 they are over 500 m apart. Of
+the WLE rows 62% have an item, and almost none of those items has the id.
+
+**Other countries.** The [monuments database](https://commons.wikimedia.org/wiki/Commons:Monuments_database)
+has a configuration for each national list
+([source](https://github.com/wikimedia/labs-tools-heritage/tree/master/erfgoedbot/monuments_config), MIT
+licence, last changed this month): 118 sources, 114 of them wiki lists, about 104 countries, 34 languages. It
+names the row and header template, the id field or fields, the namespaces and the meaning of most fields. A
+sample of up to eight pages from each found rows in 104 of them (76,022 rows), 93 of those edited in 2026. In
+23 a row is mostly written on one line, in 47 the pages use parameters that the configuration lacks, and in 7
+sources the id is made of several fields. Ukraine's WLE lists are not in it.
+
+**The documents.** [wlmua.toolforge.org](https://wlmua.toolforge.org/?section=documents) has 768 legal
+documents, taken from the lists of documents in the
+[Ukrainian Wikisource](https://uk.wikisource.org/wiki/Вікіджерела:Вікіджерела_люблять_пам'ятки/Список_документів),
+each with the monuments that cite it, and 269 inventory documents. It has search by name, address, id and
+protection number over all lists. No API of it was found, and its `robots.txt` is Toolforge's default, which
+refuses crawlers. The WLM lists cite 232 different ministry orders by `{{нмку2|…}}`.
+
+**The state register.** The public search of [e-Pamiatka](https://arches.e-pamiatka.gov.ua/) gave 106,619
+records without a login. Of a sample of 200:
+
+| | records |
+|---|---|
+| with a point on the map | 183 |
+| with a full protection number (`2092-ІФ`) | 61 |
+| … that is in exactly one row of the lists | 53 |
+| … and whose name shares a word with the row's | 52 |
+| … and whose row has no coordinates | 28 |
+| … that is in several rows | 3 |
+| … that is in no row | 5 |
+
+The sample is from the first 10,000 results, which is all the search pages through, so it isn't random over
+the register. The records also name the decisions behind them (number, date, issuer). Its points and numbers
+are known to have mistakes. **The terms for reusing its data were not found.**
+
+**What a wiki and a site allow.** The Ukrainian Wikipedia's
+[gadget definitions](https://uk.wikipedia.org/wiki/MediaWiki:Gadgets-definition) already have at least seven
+gadgets on `vue` and `@wikimedia/codex`. The API answers a cross-site request with `crossorigin`, and Meta's
+OAuth 2 token address one from any site (both asked with a preflight request only; no sign-in was tried).
+
+**Existing editors.** The Russian Wikivoyage's
+[CulturalHeritageListingEditor](https://ru.wikivoyage.org/wiki/MediaWiki:Gadget-CulturalHeritageListingEditor.js)
+is a form for one row. AddCommonsCatLinks, a user script, adds photos and categories to registers and has an
+unverified entry for the Ukrainian template. Neither covers many rows, documents or Wikidata.
+
+## Approaches
+
+**How the gadget and the app relate.**
+
+1. **One editor, two shells, chosen.** The owner asked for both; one package with thin shells is my call. The
+   table, the forms, the checks and the change to the wikitext are one TypeScript package. The gadget gives it
+   the page it is on; the site gives it any list and adds what needs all lists at once. The cost is that the
+   package may not rely on either surrounding.
+2. **A gadget only.** Nothing to host, but a search over 1,650 pages, matching an order and a copy of a state
+   register do not fit in a browser tab.
+3. **A site only.** One thing to build, but people would have to leave the page they are looking at, and the
+   one-row corrections, a third to a half of all edits, would gain least.
+
+**Where the site is run.** The owner chose Toolforge over a program on the editor's computer: nothing to
+install, and one copy of the lists for all. The price is upkeep, and a consumer registered on Meta.
+
+**Which code changes the wikitext.**
+
+1. **TypeScript in the browser, chosen (my call).** The gadget has no server, so this code must exist anyway.
+2. **The Scala parser behind the site.** It is the better parser, but it would leave two pieces of code that
+   write lists. It is used instead to test the TypeScript one.
+
+**How a country is described.**
+
+1. **The monuments database's configuration with a small file of ours beside it, chosen (my call).** National
+   teams keep the first already.
+2. **A format of our own.** Free of the other's gaps, but nobody would fill it in for 104 countries.
+3. **TemplateData alone.** It has labels and types, but not which field is the id or the latitude.
+
+**The site and wlmua.toolforge.org.** They stay two tools **(my call)**: that one is a reference for readers of
+one country, this one an editor for any. Each links to the other's page for a monument, and its document links
+are reused if its maintainer gives an export. If its maintainer would rather have one site, that is worth
+talking about before stage 2; stage 1 does not depend on it.
+
+## The parts
+
+| part | what it is | stage |
+|---|---|---|
+| `apps/monument-lists/editor` | the npm package: reading and changing rows, fields, checks, the Vue components | 1 |
+| `apps/monument-lists/gadget` | the shell for a wiki page, built into the files of a gadget | 1 |
+| `apps/monument-lists/config` | the countries' files | 1 |
+| `apps/monument-lists/site` | the shell for the site | 2 |
+| `apps/monument-lists/server` | Scala, unpublished: the copy of all lists, search, matching, documents | 2 |
+
+The names are my call. The npm side follows `bots/metrics/web`: Vue 3, Codex, Vite, TypeScript, vitest,
+banana-i18n, with the interface in English and Ukrainian first.
+
+## The editor
+
+```
+ Kyiv oblast / Bila Tserkva                    [Search rows…]  [Only with problems]   3 changes  [Review]
+ ─────────────────────────────────────────────────────────────────────────────────────────────
+  ID            Photo   Name                    Address            Number      Reference      Coord.  WD
+  32-103-0001   [img]   House of merchants      Soborna Sq, 3      118-Кв      order 630/2020   ✓      ✓
+▸ 32-103-0002   [ + ]   Winter church           Hoholia St, 10    [241-Кв_]    + add            –      ≠
+  32-103-0003   [img]   Post station            Shevchenka, 164    ⚠ used in 32-103-0044         ✓      ✓
+```
+
+- **Two ways to edit:** a click on a cell edits it in place, and a click on the row opens a form with every
+  field. On a narrow screen only the form is used, with the rows as a list.
+- **Fields know their kind:** a photo is picked from the Commons files that carry the id; coordinates are typed,
+  pasted in the usual forms or set on a small map; a type is chosen from a list; a settlement suggests
+  articles; a reference is picked by the document's number and becomes the template the lists use
+  (`{{нмку2|630-2020}}`). A field of unknown kind is a plain text field and shows its wikitext.
+- **Many rows at once:** rows are ticked and one field set in all of them; a column can be pasted from a
+  spreadsheet, and the pairs of row and value are shown before they are taken.
+- **Rows:** add (with the next free id proposed), duplicate, move within a page and delete. A move to another
+  page is two edits, so it comes with the site, which first adds the row, then removes it, and says so when the
+  second did not succeed.
+- **Checks:** an id missing, of the wrong form or used twice, a number used twice, coordinates outside the
+  country, a file that does not exist, unbalanced brackets in a value. All are warnings, since legitimate
+  duplicates exist, but for unbalanced brackets, which would break the page and stop the save **(my call)**.
+- **Before saving** the changes are listed by row and field, old and new, with the wikitext difference behind a
+  click and a proposed edit summary. Only then is the page saved, as one edit **(my call)**.
+- **Unsaved changes** are kept in the browser per page until saved or dropped.
+
+### Changing the wikitext
+
+A page is read into spans: rows, their parameters, and everything else as it stands. A change replaces only the
+span of the value. A new parameter is written in the layout of its row, on its own line or on the same one, at
+the place the country's order of fields gives. Rows in comments and `nowiki` are not rows. A row that cannot be
+read safely is shown but can only be edited as wikitext, and does not stop the rest of the page.
+
+Tested so that this can be trusted:
+
+- reading and writing back any page without a change gives the same bytes, over all 1,650 Ukrainian lists and
+  the sampled pages of the 104 other sources;
+- the rows and values equal those of `mediawiki4s-wikitext` on the same pages;
+- for random changes, everything outside the changed values is byte for byte the same.
+
+The first two run on demand over pages in a cache folder, and a small made-up set runs in CI.
+
+### Edit conflicts
+
+The save names the revision the page was read at. If somebody saved since, the page is read again and each
+change applied to the row with the same id, when the old value is still what the person saw. What cannot be
+applied so is shown with both values, to choose from. Rows that share an id are told apart by their other
+values, and when that fails, the person is asked.
+
+## The countries' files
+
+The tool takes the monuments database's file for the templates, the id, the namespaces and the meaning of the
+fields, copied at a build with its commit noted, so that a change there never reaches editors unseen. The file
+beside it, optional, adds what is missing: labels, the kind of each field, allowed values, the order of fields,
+the form of an id and the prefix it has on Wikidata, the templates for references, the country's bounds, and
+where its register's records are. TemplateData fills in labels when there are none.
+
+With only the database's file a country gets the table, the form and the checks on ids and coordinates. Ukraine
+has two full files, WLM and WLE. The second needs both parts written by us; offering it to the monuments
+database is a separate step for the owner.
+
+**Another country in stage 1 (my call):** one with one-line rows is set up and tried on a copy of its pages, to
+prove goal 4 before the format settles. No gadget is offered to another wiki before its community asks.
+
+## The gadget
+
+It adds an "Edit the list" button to pages that hold the country's row template, and loads the editor only on a
+click. It saves with the reader's own session through `mediawiki.api`, so blocks, protection, filters and
+captchas apply as always, and their messages are shown. `vue` and `@wikimedia/codex` come from the wiki, so the
+package uses only what the wiki's version has.
+
+It is first a user script that a few editors load. Making it a gadget is a decision of the wiki's community and
+is done by an interface administrator there: this project writes the files, and posts nothing.
+
+## The site
+
+- **Its copy of the lists** is filled from the API and kept current from the recent changes. It is only for
+  searching and matching: before an edit the page is always read from the wiki.
+- **Signing in** is OAuth 2 with PKCE as a public client. The browser holds the token and saves to the wikis
+  itself; the server never sees it **(my call)**. This needs a consumer registered on Meta by the owner, for
+  this site's address, with the right to edit existing pages, create pages and edit Wikidata. If the browser way
+  fails when tried, the server keeps the session instead.
+- **Without signing in** everything can be read and prepared, and nothing saved.
+- **The server** asks Wikimedia with the project's User-Agent, and keeps no names of editors.
+
+### Working through a document
+
+1. A document is picked by its number, or a table is pasted from a spreadsheet, a PDF or a web page.
+2. Its lines become monuments: number, name, address, place, kind.
+3. Each line is matched with the rows of all lists: first by the protection number, then by place, name and
+   address. The result is "found", "several possible" or "not found", with what agreed and what did not.
+4. The person confirms, chooses another row or makes a new one, on the page the place belongs to and with the
+   next free id.
+5. The changes are reviewed by page and saved page by page, with the progress kept, so that a long order can be
+   finished another day. Progress is kept in the browser **(my call)**; sharing it between people is left out.
+
+Reading scanned documents is left out; the text must be there to paste.
+
+### The state register and the documents
+
+A row's side panel shows its Wikidata item, its register record and its documents, each value beside the row's
+own and a button to take it.
+
+- **A match** by a full protection number that is in one row, with a word of the name shared, is offered as
+  likely. Everything else is offered as possible, with the reasons. A match counts only once a person confirms
+  it. Of the sampled records 139 of 200 had no such number, so most of the register rests on the weaker match,
+  whose quality must be measured on a hand-checked sample before it is offered.
+- **Where confirmed matches are kept:** as the record's address in the site's own data at first **(my call)**. A
+  field in the row or a property on Wikidata would be better in the long run and is for the communities.
+- **Documents:** the lists in Wikisource are the source, since they can be read through the API. The decisions a
+  register record names are matched with them by number, year and issuer, and proposed as the row's reference.
+- **Nothing is copied from the register in bulk** until the ministry has said on what terms. Until then the panel
+  links to the record and reads only the one that is open. An existing export made by a member of the Ukrainian
+  team may save the reading, on the same terms.
+- **Each country's register** is a small adapter on the server that gives records in one common form. Only
+  Ukraine's is written.
+
+## Wikidata
+
+Compared, and saved when the person chooses: the id (P2186), the image (P18), the Commons category (P373), the
+coordinates (P625), the street address (P6375), the place (P131) and the heritage designation (P1435). The editor
+shows the row's and the item's value and never decides which is right. A value is added or replaced, with its
+qualifiers and references left alone; nothing is deleted. A row without an item can be given one after a search
+for an existing one, since duplicates are a known trouble. Statements say in their reference that they come from
+the wiki list or the document.
+
+The gadget saves there through `mediawiki.ForeignApi`, the site with its token. The list and the item are two
+saves, and the result of each is told.
+
+## Order of work
+
+Each stage has a plan and pull requests of its own, and is useful without the next.
+
+1. **The editor as a user script, then a gadget,** with the Ukrainian files and one other country's for proof.
+   No server and no consumer needed.
+2. **The site:** the same editor, search over all lists, free ids and duplicates, moves between pages.
+3. **Documents and the register:** working through an order, the panel, the matching.
+4. **Saving to Wikidata,** in both. Showing the differences comes with stage 1, since it only reads.
+
+The first plan is for stage 1 only.
+
+## Success
+
+- An editor who has never seen the row template corrects a number, adds a photo and adds a row unaided.
+- Over the lists used for testing, no save changes a byte outside the values changed.
+- An order of 50 monuments that already have rows is worked through in one sitting, without opening a page's
+  wikitext. The regular editors are asked for the time it takes today, for comparison.
+- Another country's team gets a working table from its existing configuration.
+
+## Risks and open points
+
+- **Terms of the register's data:** to be asked of the ministry by the owner. Stage 3's panel depends on it.
+- **The consumer on Meta** is the owner's to register before stage 2. The popular bot waits for one too; they are
+  separate, since the addresses differ.
+- **One person makes most edits.** Their way of working should be watched before stage 1's screens settle.
+- **Coordinates in wartime.** The editors have discussed this and add them, with care near the front. The editor
+  proposes no coordinates by itself; whether some regions need more is theirs to say.
+- **Large pages** are slow to save, and some come near the wiki's limit for expanded templates. The editor warns
+  when a page nears it; splitting pages stays by hand.
+
+## Left to the builder
+
+The layout beyond the sketch, the table's rendering for 592 rows, the storage of the site's copy, the map
+component (tiles must come from Wikimedia, as Toolforge's rules on third parties ask), the matching's scores,
+and the way the gadget's files are built and handed over.
