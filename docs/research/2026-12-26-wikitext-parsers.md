@@ -111,5 +111,43 @@ Tables, bold and italic and tags have no prototype. Links were judged on text wi
 from MediaWiki on 10, mwparserfromhell on 12, wikitextparser on 13. Sweble (344) and wikiparser-node (341) ran with English namespaces,
 which explains most of theirs.
 
+## 9. The parser of stage 1
+
+`mediawiki4s-wikitext` was compared with MediaWiki 1.47.1 with `scripts/wikitext-truth.sh` on 2026-12-26
+([CONTRIBUTING.md](../../CONTRIBUTING.md#the-wikitext-parser)).
+
+**Trees** of the preprocessor, links left as text: no difference on 30,000 texts of the tests' generator, on the
+13,781 texts of section 2 (the 10,000 real pages and the inputs of the three suites, 2,698 of them of
+`parserTests`) and on the 30,000 random texts.
+
+**Links.** Here MediaWiki's recorded links, files and categories of a text are compared, as a set, with the pages
+that the parser's links name. The texts are those of section 2, template calls replaced by `x`; comments and
+ignored marks stay. 11 of the 10,000 real pages differ, 23 of the 3,781 inputs of the suites, and 497 of 540,000
+made-up texts of links (half token soup, half nested links broken in up to three places). Every one is of a kind
+below.
+
+| Kind | A made-up example | Why | Stage that removes it | Pages / suites / made-up |
+| --- | --- | --- | --- | --- |
+| `link=` of a file | `[[File:a.jpg\|link=b]]` | MediaWiki records it as a link; it is a parameter of the file, not link markup | stays | 9 / 13 / 0 |
+| a name the codec writes otherwise | `[[ა]]`, `[[User:2001:db8::a]]`, `[[meatball::a]]`, `[[&#xFB2E;]]` | `TitleCodec`: Java capitalizes a Georgian letter that MediaWiki leaves; an IPv6 address of a user page, the Unicode normal form and a second `:` after an interwiki prefix are left to the server | stays in the parser; the codec's | 2 / 2 / 0 |
+| a made-up entity name | `[[a&b;c]]` | MediaWiki knows the names of HTML and refuses any other; the parser has those that decide something and takes any other for a character it does not know | 2 | 0 / 2 / 410 |
+| a heading's line | `[[a\|\n== h]] ==` | a link neither into nor out of a heading's line, as decided for this parser; MediaWiki reads headings after the preprocessor and links through them | stays | 0 / 0 / 81 |
+| a tag in a section's name | `[[a#<bar>]]` | `<` before a letter ends the target, as a tag would; MediaWiki keeps as text what is no tag of HTML | 2 | 0 / 2 / 1 |
+| markup in an HTML attribute | `<span title="[[a]]">b</span>` | MediaWiki takes the attribute before it looks for links | 2 | 0 / 3 / 0 |
+| a link on a table's own line | `{\|\n\|- [[a]]\n\|}` | what follows `\|-` is the row's attributes | 3 | 0 / 1 / 0 |
+| a web link in a caption | `[[File:a.jpg\|[//example.org b]] ]]` | MediaWiki reads it before the links, so its `]` is not the caption's | 2 | 0 / 0 / 2 |
+| a comment that a mark splits | `[[File:a\|<!<noinclude>--c-->]]` | MediaWiki takes the mark out first, and what is left is a comment | stays | 0 / 0 / 2 |
+| a relative link | `[[/&#58;//]]` | what it names depends on the page it stands on, which the parser does not know; the comparison names it as MediaWiki would, but for such odd ones | stays | 0 / 0 / 1 |
+| behaviour switches | `[[a\|__NOTOC__]]`, `[[__NOTOC__b]]`, `[__NOTOC__[c]]` | MediaWiki takes `__NOTOC__` and its like out before it looks for links: the first is then no link, the second names `b`, the third is a link to `c` | stays: no stage names them | none among these texts; checked by hand |
+
+The 10 differing pages that are articles or templates are those with the ids 967922, 1596454, 2754388, 2782907,
+4687494, 4876382, 5001200 and 5095951 (`link=`, also the template 1798183) and 1720497 (the Georgian letter);
+the eleventh has an IPv6 address in a link to a user page.
+
+This comparison does not see labels and the parts of a file. The experiment behind the parser's link reader, which
+patched MediaWiki's parser to record each link as written, found no difference on the 10,000 pages, and on made-up
+texts one more large kind: a `|` in the label of a link that stands in a file's caption, where MediaWiki sometimes
+parts the caption.
+
 The scripts, texts and results are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-parser-comparison/` and `…/2026-12-26-monument-lists/` and `…/2026-12-26-whole-wikis/`
-(else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository.
+(else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository. Those of section 9 are in `…/2026-12-26-wikitext-truth/`.
