@@ -192,6 +192,7 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
     def paired(figures: PublishedFigure*) = NoneYet.pairing(figures.toVector, Ours).of(first)
 
     paired(first, below) shouldBe None
+    paired(first, below.copy(metric = "editors", place = "2025 Results!C15")) shouldBe None
     paired(first, ofPlan, first.copy(metric = "editors", place = "2025 Results!C5")) shouldBe
       programmes("photos")
   }
@@ -249,8 +250,8 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
   }
 
   it should "be read as a spreadsheet program saves it, with several rows for one name" in {
-    val saved = "\uFEFFname\tprogramme\r\n\"Example, talks\"\tphotos\r\n\t\r\n" +
-      "example,  talks\tarticles\r\n#1 example\t-\r\n"
+    val saved = "\uFEFFname\tprogramme\tdirection\r\n\"Example, talks\"\tphotos\t\r\n\t\t\r\n" +
+      "example,  talks\tarticles\r\n#1 example\t-\t\r\n"
 
     Pairs.read(file(saved)).value shouldBe ofProgrammes(
       anywhere("Example, talks") -> Vector("photos", "articles"),
@@ -259,8 +260,15 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
   }
 
   it should "be read with every cell in quotation marks" in {
-    Pairs.read(file("\"name\"\t\"programme\"\n\"Example talks\"\t\"photos\"\n")).value shouldBe
+    Pairs
+      .read(file("\"name\"\t\"direction\"\t\"programme\"\n\"Example talks\"\t\t\"photos\"\n"))
+      .value shouldBe
       ofProgrammes(anywhere("Example talks") -> Vector("photos"))
+  }
+
+  it should "need the column direction, so that a misspelt one does not hold for any" in {
+    val told = Pairs.read(file("name\tdirecton\tprogramme\nTraining\tdirection 2\tphotos\n"))
+    told.left.value.map(_.message) shouldBe Vector("the header has no direction column")
   }
 
   it should "tell what does not read, with its line" in {

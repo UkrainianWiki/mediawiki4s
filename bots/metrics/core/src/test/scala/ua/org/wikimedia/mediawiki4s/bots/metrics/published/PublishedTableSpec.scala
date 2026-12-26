@@ -343,6 +343,11 @@ class PublishedTableSpec extends AnyFlatSpec with Matchers with EitherValues wit
     again(all*) shouldBe all
   }
 
+  it should "keep two rows that a sheet tells apart by quotation marks alone" in {
+    val quoted = Photos.copy(name = "\"Example photos\"", place = "2025 Plan!E6")
+    again(Photos, quoted) shouldBe Vector(Photos, quoted)
+  }
+
   it should "need every column, and be a file that can be read" in {
     PublishedTable
       .read(file(Header.stripSuffix("\ttimes") + "\n"))

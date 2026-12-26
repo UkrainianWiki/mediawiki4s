@@ -5,6 +5,9 @@ import java.nio.file.Path
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile, Metric}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
+/** A cell of a sheet, by the name of its tab. */
+private[published] final case class TabCell(tab: String, at: CellRef)
+
 /** The TSV file of a year's published figures, `published-{year}.tsv`, a row for each. A person may
   * edit it, or fill it in for a report that no form reads. Its header must have every column, so
   * that a misspelt one is not read as empty.
@@ -161,7 +164,9 @@ object PublishedTable:
       )
     yield Option.when(isKnown)(PublishedSum(rows, without, times, to))
 
-  /** What tells one figure from another. */
+  /** What tells one figure from another. Names are compared as [[ProgrammeSheet]] tells its rows
+    * apart, so that what it reads is never refused here.
+    */
   private final case class Key(
       part: Part,
       level: Level,
@@ -174,8 +179,8 @@ object PublishedTable:
   private def key(figure: PublishedFigure): Key = Key(
     figure.part,
     figure.level,
-    KeptCell.key(figure.name),
-    figure.direction.map(KeptCell.key),
+    PublishedText.name(figure.name),
+    figure.direction.map(PublishedText.name),
     figure.metric,
     source(figure)
   )
@@ -185,15 +190,15 @@ object PublishedTable:
     * name may stand in two directions.
     */
   private def source(figure: PublishedFigure): String =
-    val tab = tabOf(figure)
-    if tab.nonEmpty && figure.level == Level.Programme && figure.direction.isEmpty then figure.place
-    else tab
+    cellOf(figure).fold("")(cell =>
+      if figure.level == Level.Programme && figure.direction.isEmpty then figure.place
+      else cell.tab
+    )
 
-  /** The name of the tab whose cell a figure was read in; empty for any other place. */
-  private[published] def tabOf(figure: PublishedFigure): String =
-    Some(figure.place.lastIndexOf('!'))
-      .filter(at => at >= 0 && CellRef.read(figure.place.drop(at + 1)).isDefined)
-      .fold("")(figure.place.take)
+  /** The cell that a figure was read in; `None` where its place is no cell. */
+  private[published] def cellOf(figure: PublishedFigure): Option[TabCell] =
+    val (tab, cell) = figure.place.splitAt(figure.place.lastIndexOf('!'))
+    CellRef.read(cell.stripPrefix("!")).filter(_ => tab.nonEmpty).map(TabCell(tab, _))
 
   private def givenAgain(rows: Vector[(Record, PublishedFigure)]): Vector[ReadError] =
     for

@@ -59,6 +59,9 @@ final class Pairing private[published] (
     /** None of the project's, or one that it has no more. */
     case NotOurs
 
+  /** A row with figures of the programme `name`, as compared. */
+  private final case class SheetRow(name: String, part: Part, tab: String, row: Int)
+
   private val ofProgrammes = pairs.programmes.map((name, ids) => key(name) -> ids)
   private val ofDirections = pairs.directions.map((name, id) => KeptCell.key(name) -> id)
 
@@ -73,10 +76,14 @@ final class Pairing private[published] (
       .groupMapReduce(_.name)(_ => 1)(_ + _)
       .collect { case (name, times) if times > 1 => name }
     // Without a direction, two rows of a sheet with one name may be of two.
-    val byRow = programmeFigures
-      .filter(_.direction.isEmpty)
-      .groupBy(of => (KeptCell.key(of.name), of.part, of.metric, PublishedTable.tabOf(of)))
-      .collect { case ((name, _, _, _), same) if same.sizeIs > 1 => name }
+    val rows = for
+      figure <- programmeFigures
+      if figure.direction.isEmpty
+      cell <- PublishedTable.cellOf(figure)
+    yield SheetRow(KeptCell.key(figure.name), figure.part, cell.tab, cell.at.row)
+    val byRow = rows.distinct
+      .groupBy(of => (of.name, of.part, of.tab))
+      .collect { case ((name, _, _), several) if several.sizeIs > 1 => name }
     (byDirection ++ byRow).toSet
 
   /** What a figure is of; `None` for one of the year, and for a name that is not paired: with
@@ -140,10 +147,9 @@ final class Pairing private[published] (
         Option(equal).collect { case Vector(one) => PairedWith.Direction(one.id) }
 
 /** The TSV file of the pairs, `published-names.tsv`: a row for each name, or one for each programme
-  * where a name has several. The column `direction`, which the file may lack, is the published
-  * direction that a programme's name stands in, empty for any. In the column `programme` is a
-  * programme's id, or `-` for none of ours; for the name of a direction, `direction:{id}` or
-  * `direction:-`.
+  * where a name has several. The column `direction` is the published direction that a programme's
+  * name stands in, empty for any. In the column `programme` is a programme's id, or `-` for none of
+  * ours; for the name of a direction, `direction:{id}` or `direction:-`.
   */
 object Pairs:
 
@@ -195,8 +201,8 @@ object Pairs:
     InputFile
       .kept(
         file,
-        Vector(NameColumn, ProgrammeColumn),
-        Vector(DirectionColumn),
+        Written.headers,
+        Vector.empty,
         "the published names cannot be read"
       )
       .flatMap { kept =>
