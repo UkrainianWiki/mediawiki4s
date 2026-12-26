@@ -21,11 +21,13 @@ import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import { unlinked } from '../parts.ts'
 import type { RowView } from '../state/useList.ts'
+import type { Action } from './actions.ts'
 import { columnsOf } from './columns.ts'
 import { useEditor } from './context.ts'
 import { belowOf } from './layout.ts'
 import { plain } from './links.ts'
-import type { RowNotes } from './notes.ts'
+import type { Note, RowNotes } from './notes.ts'
+import QuickFix from './QuickFix.vue'
 import { smallSize, valueSize, wrappedLines } from './text.ts'
 import Thumb from './Thumb.vue'
 import { useInView } from './virtual.ts'
@@ -42,6 +44,8 @@ const props = defineProps<{
   config: ListConfig
   language: string
   label: string
+  /** The ways to mend what is told of a row, at a field or of the row as a whole. */
+  ask: (key: number, field?: string) => Action[]
 }>()
 const emit = defineEmits<{ open: [key: number] }>()
 
@@ -89,7 +93,7 @@ const bold = 1.08
 
 const shortOf = (row: RowView) => {
   const value = (name?: string): string => (name ? (row.values.get(name) ?? '') : '')
-  const wrong = row.problem
+  const wrong: Note[] = row.problem
     ? [{ text: props.faults(row), stops: false }]
     : belowOf(props.notes.get(row.key), columns.value, (label, text) =>
         msg('row-word', label, text)
@@ -237,7 +241,14 @@ defineExpose({ focusRow, refocus })
             class="ml-short__wrong"
             :class="{ 'ml-short__wrong--stops': note.stops }"
           >
-            <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+            <QuickFix
+              v-if="note.fix"
+              :ask="() => ask(item.row.key, note.field)"
+              :of="note"
+              :icon="note.stops ? cdxIconError : cdxIconAlert"
+              :manual="() => emit('open', item.row.key)"
+            />
+            <CdxIcon v-else :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
             <span>{{ note.text }}</span>
           </p>
         </div>
@@ -357,6 +368,17 @@ defineExpose({ focusRow, refocus })
   font-size: 0.75rem;
   line-height: 1rem;
   overflow-wrap: anywhere;
+}
+
+/* The sign that opens a menu is above the button that is laid over the entry. */
+.ml-short__wrong .ml-quickfix {
+  position: relative;
+  z-index: 1;
+}
+
+.ml-short__entry:has(.ml-quickfix [aria-expanded='true']) {
+  z-index: 3;
+  overflow: visible;
 }
 
 .ml-short__wrong .cdx-icon {

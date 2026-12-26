@@ -5,9 +5,7 @@
  */
 import { CdxButton, CdxIcon, CdxTextArea } from '@wikimedia/codex'
 import {
-  cdxIconAlert,
   cdxIconClose,
-  cdxIconError,
   cdxIconNext,
   cdxIconPrevious
 } from '@wikimedia/codex-icons'
@@ -22,10 +20,10 @@ import type { brokenRow } from './broken.ts'
 import BrokenRow from './BrokenRow.vue'
 import { labelIn } from './columns.ts'
 import { useEditor } from './context.ts'
+import FieldNotes from './FieldNotes.vue'
 import FormField from './FormField.vue'
 import CoordinateInput, { type Axis } from './inputs/CoordinateInput.vue'
 import { rowNotes, type Note } from './notes.ts'
-import NoteText from './NoteText.vue'
 
 const props = defineProps<{
   view: RowView
@@ -87,7 +85,19 @@ const notes = computed(() => {
   )
   return made.get(props.view.key)
 })
-const notesOf = (name: string): Note[] | undefined => notes.value?.cells[name]
+const isLocked = (name: string): boolean => {
+  const locked = props.view.locked
+  return locked !== undefined && (locked.fields === undefined || locked.fields.has(name))
+}
+/** What tells of the rows held stands beside each field it closes, else over them all. */
+const rowNoted = computed(() =>
+  (notes.value?.row ?? []).filter(note => !note.holds || note.holds.length === 0)
+)
+function notesOf(name: string): Note[] | undefined {
+  const own = notes.value?.cells[name]
+  const held = notes.value?.row.filter(note => note.holds?.includes(name)) ?? []
+  return held.length ? [...held, ...(own ?? [])] : own
+}
 
 const value = (name: string): string => props.view.values.get(name) ?? ''
 const changed = (name: string): boolean => !props.view.added && props.view.changed.has(name)
@@ -108,7 +118,7 @@ type Drawn = { field: Field; label: string; point?: { lat: Axis; lon: Axis } }
 const drawn = computed((): Drawn[] => {
   const lat = fields.value.find(one => one.field.kind === 'lat')
   const lon = fields.value.find(one => one.field.kind === 'lon')
-  if (!lat || !lon) return fields.value
+  if (!lat || !lon || isLocked(lat.field.name) || isLocked(lon.field.name)) return fields.value
   let placed = false
   return fields.value.flatMap((one): Drawn[] => {
     if (one !== lat && one !== lon) return [one]
@@ -135,7 +145,7 @@ const heading = useTemplateRef<HTMLElement>('heading')
 const area = (): HTMLTextAreaElement | null | undefined =>
   root.value?.querySelector<HTMLTextAreaElement>('.ml-form__mend textarea')
 
-const { askSign } = asking({
+const asked = asking({
   findings: () => props.findings,
   rows: () => props.rows,
   config,
@@ -147,10 +157,28 @@ const { askSign } = asking({
   go: key => emit('go', key)
 })
 
+const { askSign } = asked
+const ask = (field?: string) =>
+  asked.ask(props.view.key, new Set(fields.value.map(one => one.field.name)), field)
+
+/** The input of a field, for what is mended by hand. */
+const manualOf = (field?: string): (() => void) | undefined =>
+  field === undefined || isLocked(field) || !fields.value.some(one => one.field.name === field)
+    ? undefined
+    : () => inputFor(field)?.focus()
+const inputFor = (field: string): HTMLElement | null | undefined =>
+  root.value?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, textarea)`)
+
 /** «By hand» leads to where it is done. */
 function byHand(span?: Span): void {
   emit('mendAt', props.view.key, span)
-  area()?.focus()
+  const box = area()
+  if (!box) return
+  box.focus()
+  // The place is known in the wikitext as the page has it, not in what has been written over it.
+  if (!span || !unmended.value) return
+  const offset = props.broken!.offset
+  box.setSelectionRange(span.start - offset, span.end - offset)
 }
 
 const focusHeading = (): void => heading.value?.focus({ preventScroll: true })
@@ -226,15 +254,14 @@ function keydown(event: KeyboardEvent): void {
       <p v-if="row.added || row.moved" class="ml-form__state">
         {{ msg(row.added ? 'row-new' : 'row-moved') }}
       </p>
-      <p
-        v-for="(note, at) in notes?.row"
+      <FieldNotes
+        v-for="(note, at) in rowNoted"
         :key="at"
-        class="ml-note"
-        :class="{ 'ml-note--stops': note.stops }"
-      >
-        <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
-        <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
-      </p>
+        :notes="[note]"
+        :ask="() => ask(note.field)"
+        :manual="manualOf(note.field)"
+        @go="emit('go', $event)"
+      />
       <template v-if="row.problem && broken">
         <BrokenRow
           v-bind="broken"
@@ -273,11 +300,15 @@ function keydown(event: KeyboardEvent): void {
             :lat="one.point.lat"
             :lon="one.point.lon"
             :disabled="readonly"
+            :ask="ask"
             @commit="emit('commit', row.key, $event)"
             @go="emit('go', $event)"
           />
           <FormField
             v-else
+            :data-field="one.field.name"
+            :ask="() => ask(one.field.name)"
+            :locked="isLocked(one.field.name)"
             :field="one.field"
             :label="one.label"
             :value="value(one.field.name)"
@@ -359,6 +390,15 @@ function keydown(event: KeyboardEvent): void {
   align-self: stretch;
 }
 
+.ml-field__held {
+  max-height: 8rem;
+  margin: 0;
+  overflow: auto;
+  font-family: monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .ml-form__mend textarea {
   font-family: monospace;
 }
@@ -414,6 +454,10 @@ function keydown(event: KeyboardEvent): void {
   gap: 0.25rem;
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.ml-form .ml-note > span:last-child {
+  min-width: 0;
 }
 
 .ml-form .ml-note .cdx-icon {

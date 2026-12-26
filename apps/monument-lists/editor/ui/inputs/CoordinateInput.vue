@@ -5,15 +5,16 @@
  * pair is in the country.
  */
 import { CdxButton, CdxIcon, CdxTextInput } from '@wikimedia/codex'
-import { cdxIconAlert, cdxIconError, cdxIconLinkExternal } from '@wikimedia/codex-icons'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { cdxIconLinkExternal } from '@wikimedia/codex-icons'
+import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 
 import { useMessages } from '../../i18n/messages.ts'
 import { parseCoordinates, type Coordinates } from '../../coordinates.ts'
 import { useEditor } from '../context.ts'
 import { useDraft, useLeaving } from '../drafting.ts'
 import type { Note } from '../notes.ts'
-import NoteText from '../NoteText.vue'
+import type { Action } from '../actions.ts'
+import FieldNotes from '../FieldNotes.vue'
 
 export interface Axis {
   name: string
@@ -23,7 +24,13 @@ export interface Axis {
   notes?: Note[]
 }
 
-const props = defineProps<{ lat: Axis; lon: Axis; disabled?: boolean }>()
+const props = defineProps<{
+  lat: Axis
+  lon: Axis
+  disabled?: boolean
+  /** The ways to mend what is told at one of the two fields. */
+  ask?: (field: string) => Action[]
+}>()
 const emit = defineEmits<{
   /** The fields to set, at once. */
   commit: [values: [string, string][]]
@@ -91,6 +98,10 @@ function keydown(event: KeyboardEvent, side: Side): void {
   }
 }
 
+const root = useTemplateRef<HTMLElement>('root')
+const focus = (side: Side): void =>
+  root.value?.querySelectorAll('input')[sides.indexOf(side)]?.focus()
+
 const decimal = /^\s*-?\d+(?:\.\d+)?\s*$/
 
 /** The point of the two values, when both are numbers. */
@@ -117,7 +128,7 @@ const swapped = computed(() => {
 </script>
 
 <template>
-  <div class="ml-point">
+  <div ref="root" class="ml-point">
     <div
       v-for="side in sides"
       :key="side"
@@ -137,15 +148,12 @@ const swapped = computed(() => {
         @keydown="keydown($event, side)"
         @blur="commit(side)"
       />
-      <p
-        v-for="(note, at) in props[side].notes"
-        :key="at"
-        class="ml-note"
-        :class="{ 'ml-note--stops': note.stops }"
-      >
-        <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
-        <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
-      </p>
+      <FieldNotes
+        :notes="props[side].notes"
+        :ask="ask && (() => ask!(props[side].name))"
+        :manual="() => focus(side)"
+        @go="emit('go', $event)"
+      />
     </div>
     <p v-if="middle" class="ml-point__middle" role="status">{{ msg('coordinates-centre') }}</p>
     <div v-if="map || swapped" class="ml-point__actions">

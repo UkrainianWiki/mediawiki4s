@@ -17,6 +17,8 @@ export interface Note {
   fix?: true
   /** The field, of a warning told in the row's words. */
   field?: string
+  /** The fields that may not be set for what this tells of; none named where it is all of them. */
+  holds?: readonly string[]
 }
 
 export interface RowNotes {
@@ -105,7 +107,7 @@ export function rowNotes(): (
       const text = fields
         ? msg('field-holds', count, which, [...fields].map(label).join(', '))
         : msg('row-holds', count, which)
-      notesOf(key).row.push({ text, stops: false })
+      notesOf(key).row.push({ text, stops: false, holds: [...(fields ?? [])] })
     }
     for (const finding of findings) {
       const { row, field, stops, other } = finding

@@ -3,8 +3,6 @@
  * A field of the form: its label, its input and what is wrong with it. The value is taken when the
  * field is left or by Enter; Escape leaves it as it was.
  */
-import { CdxIcon } from '@wikimedia/codex'
-import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
 import { onBeforeUnmount, ref, useTemplateRef } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
@@ -13,8 +11,9 @@ import { useEditor } from './context.ts'
 import { chooses, settled, useDraft, useLeaving } from './drafting.ts'
 import FieldInput from './FieldInput.vue'
 import ReferenceInput from './inputs/ReferenceInput.vue'
+import type { Action } from './actions.ts'
+import FieldNotes from './FieldNotes.vue'
 import type { Note } from './notes.ts'
-import NoteText from './NoteText.vue'
 
 const props = defineProps<{
   field: Field
@@ -22,6 +21,10 @@ const props = defineProps<{
   value: string
   changed: boolean
   notes?: Note[]
+  /** The ways to mend what the notes tell of. */
+  ask?: () => Action[]
+  /** Whether the row holds other rows where this field is, so that it takes no input. */
+  locked?: boolean
   language: string
   /** The language of the wiki's text. */
   lang: string
@@ -114,42 +117,43 @@ const reference = config.references?.[0]
   >
     <span class="ml-field__label" @click="focusInput">{{ label }}</span>
     <span v-if="changed" class="ml-field__changed">{{ msg('changed') }}</span>
-    <ReferenceInput
-      v-if="field.kind === 'reference' && reference"
-      :value="draft"
-      :label="label"
-      :template="reference.template"
-      :titles-from="reference.titlesFrom"
-      :lang="lang"
-      :disabled="disabled"
-      @chosen="complete"
-    />
-    <FieldInput
-      class="ml-field__input"
-      :model-value="draft"
-      :field="field"
-      :initial="initial"
-      :committed="initial"
-      :language="language"
-      :label="label"
-      :lang="lang"
-      :id="id"
-      :disabled="disabled"
-      unfocused
-      full
-      @update:model-value="taken"
-      @chosen="complete()"
-      @told="(text: string) => (told = text)"
-    />
+    <!-- No input: what is set here would drop or carry off the rows inside. -->
+    <pre v-if="locked" class="ml-field__held" :lang="lang">{{ value }}</pre>
+    <template v-else>
+      <ReferenceInput
+        v-if="field.kind === 'reference' && reference"
+        :value="draft"
+        :label="label"
+        :template="reference.template"
+        :titles-from="reference.titlesFrom"
+        :lang="lang"
+        :disabled="disabled"
+        @chosen="complete"
+      />
+      <FieldInput
+        class="ml-field__input"
+        :model-value="draft"
+        :field="field"
+        :initial="initial"
+        :committed="initial"
+        :language="language"
+        :label="label"
+        :lang="lang"
+        :id="id"
+        :disabled="disabled"
+        unfocused
+        full
+        @update:model-value="taken"
+        @chosen="complete()"
+        @told="(text: string) => (told = text)"
+      />
+    </template>
     <p v-if="told" class="ml-field__told" role="status">{{ told }}</p>
-    <p
-      v-for="(note, at) in notes"
-      :key="at"
-      class="ml-note"
-      :class="{ 'ml-note--stops': note.stops }"
-    >
-      <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
-      <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
-    </p>
+    <FieldNotes
+      :notes="notes"
+      :ask="ask"
+      :manual="locked ? undefined : focusInput"
+      @go="emit('go', $event)"
+    />
   </div>
 </template>

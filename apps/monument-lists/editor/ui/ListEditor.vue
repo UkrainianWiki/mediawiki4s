@@ -37,6 +37,7 @@ import {
 import type { Apis } from '../wiki/lookups.ts'
 import type { Change } from '../wikitext/change.ts'
 import type { Span } from '../wikitext/page.ts'
+import { asking } from './asking.ts'
 import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
 import { columnsOf, labelIn } from './columns.ts'
 import { contextKey } from './context.ts'
@@ -247,6 +248,20 @@ const shortNotes = computed(() =>
       )
     : new Map()
 )
+
+const { ask } = asking({
+  findings: () => findings.value,
+  rows: () => rows.value,
+  config: props.config,
+  msg,
+  numberOf,
+  offers: list.offers,
+  apply: offers => void apply(offers),
+  commit: (key, field, value) => commit(key, field, value),
+  go: key => (opened.value = key)
+})
+const fieldNames = computed(() => new Set(columns.value.map(column => column.field.name)))
+const askShort = (key: number, field?: string) => ask(key, fieldNames.value, field)
 
 const short = useTemplateRef<InstanceType<typeof ShortList>>('short')
 
@@ -491,6 +506,7 @@ async function dropStored(): Promise<void> {
             :config="config"
             :language="language"
             :label="title"
+            :ask="askShort"
             @open="opened = $event"
           />
         </template>
