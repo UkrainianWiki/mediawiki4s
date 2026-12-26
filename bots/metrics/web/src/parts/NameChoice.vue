@@ -5,7 +5,7 @@ import { computed, useId } from 'vue'
 import type { OursView } from '../api/types'
 import { msg } from '../i18n/messages'
 import type { PublishedName } from '../state/publishedName'
-import { likelyOf, noneOfOurs } from './names'
+import { likelyOf, noneOfOurs, programmeText } from './names'
 
 /**
  * Which of the project's programmes, one or several, or which direction a published name is: with
@@ -27,18 +27,24 @@ const id = useId()
 const isProgramme = computed(() => props.name.kind === 'programme')
 
 const groups = computed(() => {
-  const { programmes, directions } = props.ours
+  const { directions } = props.ours
   if (!isProgramme.value) {
     const likely = likelyOf(props.name.name, directions)
     const others = directions.filter((one) => !likely.includes(one))
     const name = likely.length ? msg('names-others') : undefined
     return [{ name: msg('names-likely'), own: likely }, { name, own: others }].filter(hasSome)
   }
-  const likely = likelyOf(props.name.name, programmes)
-  const others = programmes.filter((one) => !likely.includes(one))
+  const likely = likelyOf(props.name.name, props.ours.programmes)
+  const others = props.ours.programmes
+    .filter((one) => !likely.includes(one))
+    .map((one) => ({ ...one, name: programmeText(props.ours, one) }))
   const isKnown = (direction: string) => directions.some(({ id }) => id === direction)
   return [
-    { name: msg('names-likely'), own: likely },
+    {
+      name: msg('names-likely'),
+      // No heading tells their directions.
+      own: likely.map((one) => ({ ...one, name: programmeText(props.ours, one, true) }))
+    },
     ...directions.map(({ id, name }) => ({
       name,
       own: others.filter(({ direction }) => direction === id)

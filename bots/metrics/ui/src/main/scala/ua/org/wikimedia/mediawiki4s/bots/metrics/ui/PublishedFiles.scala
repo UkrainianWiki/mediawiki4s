@@ -137,7 +137,7 @@ final class PublishedFiles private[ui] (
 
   /** Pairs the name of a programme, or takes its pair back. */
   def pair(year: Int, asked: PairRequest): Either[PublishedRefusal, Unit] =
-    changingNames(year, asked.version) { (names, pairs, affiliate) =>
+    changingNames(year, asked.version, asked.figures) { (names, pairs, affiliate) =>
       for
         _ <- Either.cond(names.exists(_.has(asked.name)), (), NoName)
         ids = asked.programmes.map(_.distinct)
@@ -147,7 +147,7 @@ final class PublishedFiles private[ui] (
 
   /** Pairs the name of a direction, or takes its pair back. */
   def pairDirection(year: Int, asked: DirectionPairRequest): Either[PublishedRefusal, Unit] =
-    changingNames(year, asked.version) { (names, pairs, affiliate) =>
+    changingNames(year, asked.version, asked.figures) { (names, pairs, affiliate) =>
       for
         _ <- Either.cond(names.exists(_.hasDirection(asked.name)), (), NoName)
         id = asked.direction.flatten
@@ -370,13 +370,17 @@ final class PublishedFiles private[ui] (
       case HeldFile.Read(bytes) => held.replaceHeld(write.file, version, bytes).isRight
       case _                    => held.removeHeld(write.file, version).isRight
 
-  /** Writes what `change` makes of the pairs, given the names of the report and of the pairs. */
-  private def changingNames(year: Int, version: String)(
+  /** Writes what `change` makes of the pairs, given the names of the report and of the pairs. It is
+    * asked for against the `version` of their file and that of the table of `figures`: another
+    * table may have other rows under the name of a direction that is called by its order.
+    */
+  private def changingNames(year: Int, version: String, figures: String)(
       change: (Vector[PublishedNames], Pairs, Affiliate) => Either[PublishedRefusal, Pairs]
   ): Either[PublishedRefusal, Unit] = locked {
     val state = this.state(year)
     for
       pairs <- state.names.writable(NamesFile, version)
+      _ <- Either.cond(figures == state.figures.version, (), OtherVersion(figuresFile(year)))
       names = Vector(PublishedNames.of(state.published), pairs.of(year).names)
       changed <- change(names, pairs, state.affiliate.getOrElse(NoAffiliate))
       _ <- replace(NamesFile, version, Pairs.write(changed))
@@ -442,6 +446,7 @@ final class PublishedFiles private[ui] (
       state.figures.isThere && state.isEdited,
       state.notRead.map(_.map(NotReadView.of)),
       state.published.map(PublishedFigureView.of(_, pairing)),
+      state.figures.version,
       state.report.exists(_.whole.isDefined),
       open.map((finding, _) => shown(finding)),
       explained.flatMap((finding, said) =>

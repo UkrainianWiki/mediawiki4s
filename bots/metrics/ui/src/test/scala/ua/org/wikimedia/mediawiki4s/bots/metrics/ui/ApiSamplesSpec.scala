@@ -1004,8 +1004,13 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     "published",
     ofPublished { of =>
       done(of.published.read(2025)): Unit
-      val names = viewOf(of).names
-      val walks = PairRequest(names.version, ProgrammeName("Example walks", None), Some(Vector()))
+      val read = viewOf(of)
+      val walks = PairRequest(
+        read.names.version,
+        read.figuresVersion,
+        ProgrammeName("Example walks", None),
+        Some(Vector())
+      )
       done(of.published.pair(2025, walks))
       val left = viewOf(of).findings.head
       val one = FindingRef(left.key, left.published, left.counted)
@@ -1055,11 +1060,16 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     ofPublished { of =>
       import PublishedFixture.{Fairs, OfYear, Rows, Walks, row}
       done(of.published.read(2025)): Unit
-      val names = viewOf(of).names
+      val read = viewOf(of)
       done(
         of.published.pairDirection(
           2025,
-          DirectionPairRequest(names.version, Fairs, Some(Some("contests")))
+          DirectionPairRequest(
+            read.names.version,
+            read.figuresVersion,
+            Fairs,
+            Some(Some("contests"))
+          )
         )
       )
       of.write("published-2025.tsv", of.text("published-2025.tsv").replace("\t200\t", "\t222\t"))

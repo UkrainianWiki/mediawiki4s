@@ -10,7 +10,15 @@ import { usePublished, type NotSaved } from '../state/usePublished'
 import ConfirmDialog from './ConfirmDialog.vue'
 import { isByOrder, placeLink, publishedDirection, type PublishedWords } from './findingTexts'
 import NameChoice from './NameChoice.vue'
-import { figuresOf, namePlaces, noneOfOurs, rowKey, rowsUnder } from './names'
+import {
+  basisOf,
+  figuresOf,
+  namePlaces,
+  noneOfOurs,
+  programmeText,
+  rowKey,
+  rowsUnder
+} from './names'
 import NotSavedText from './NotSavedText.vue'
 
 /**
@@ -23,24 +31,38 @@ const props = defineProps<{
   words: PublishedWords
   /** The ids of what it is matched with; not there for a name without a match. */
   matched?: string[]
-  /** There for a match that a person made: the other years whose report has it too. */
+  /** Whether it is one of those that a person matched, which can be changed and taken back. */
+  isMade?: boolean
+  /** The other years whose report has the match that a person made. */
   otherYears?: number[]
   save(ids: string[] | null): Promise<NotSaved | undefined>
 }>()
 
-const { choices } = usePublished()
+const { matching } = usePublished()
 
 const root = useTemplateRef('root')
-const problem = ref<NotSaved>()
-const isSaving = ref(false)
 /** What is saved once a person agrees that it holds for other years too; `null` to take back. */
 const asked = ref<{ ids: string[] | null }>()
 
-const isMade = computed(() => props.otherYears !== undefined)
-const key = computed(() => rowKey(props.view.year, props.name, isMade.value))
-const choice = computed(() => choices.get(key.value))
+const key = computed(() => rowKey(props.view.year, props.name, props.isMade))
+const basis = computed(() => basisOf(props.view, props.name))
+const state = computed(() => matching.get(key.value))
+const isSaving = computed(() => state.value?.isSaving === true)
+/** Whether what was chosen is dropped, since the report has other rows here than it was chosen by. */
+const isDropped = computed(
+  () => state.value?.ids !== undefined && state.value.basis !== basis.value
+)
+const ids = computed(() => {
+  const { programmes, directions } = props.view.names.ours
+  const own = props.name.kind === 'programme' ? programmes : directions
+  return new Set([noneOfOurs, ...own.map(({ id }) => id)])
+})
+/** What is chosen, of what the project still has. */
+const choice = computed(() =>
+  isDropped.value ? undefined : state.value?.ids?.filter((id) => ids.value.has(id))
+)
 const canChoose = computed(
-  () => props.view.names.canSave && (isMade.value || props.matched === undefined)
+  () => props.view.names.canSave && (props.isMade || props.matched === undefined)
 )
 const title = computed(() =>
   props.name.kind === 'direction' ? publishedDirection(props.name.name) : props.name.name
@@ -68,8 +90,11 @@ const places = computed(() =>
 const matchedText = computed(() => {
   if (!props.matched) return undefined
   if (!props.matched.length) return msg('names-matched-none')
-  const { programmes, directions } = props.view.names.ours
-  const own = props.name.kind === 'programme' ? programmes : directions
+  const { ours } = props.view.names
+  const own =
+    props.name.kind === 'programme'
+      ? ours.programmes.map((one) => ({ id: one.id, name: programmeText(ours, one) }))
+      : ours.directions
   const known = props.matched.map((id) => own.find((one) => one.id === id)?.name)
   const gone = props.matched.filter((_, at) => known[at] === undefined)
   const names = known.filter((name) => name !== undefined)
@@ -91,21 +116,17 @@ function nameOf(text: string): string {
 }
 
 async function open(): Promise<void> {
-  const { programmes, directions } = props.view.names.ours
-  const own = [...programmes, ...directions].map(({ id }) => id)
   const now = props.matched?.length === 0 ? [noneOfOurs] : (props.matched ?? [])
-  choices.set(
-    key.value,
-    now.filter((id) => id === noneOfOurs || own.includes(id))
-  )
+  matching.set(key.value, { ids: now, basis: basis.value })
   await nextTick()
-  root.value?.querySelector<HTMLElement>('input:checked, input')?.focus()
+  const inputs = [...(root.value?.querySelectorAll('input') ?? [])]
+  const first = inputs.find(({ checked }) => checked) ?? inputs[0]
+  first?.focus()
 }
 
 async function close(): Promise<void> {
   if (isSaving.value) return
-  choices.delete(key.value)
-  problem.value = undefined
+  matching.delete(key.value)
   await nextTick()
   root.value?.querySelector<HTMLElement>('[data-choose]')?.focus()
 }
@@ -122,7 +143,8 @@ async function agree(): Promise<void> {
   asked.value = undefined
   // The page can have the focus again only once the dialog is gone.
   await nextTick()
-  await give(ids)
+  // While it was asked, the report may have got other rows here.
+  if (ids === null || choice.value) await give(ids)
 }
 
 async function leave(): Promise<void> {
@@ -136,11 +158,13 @@ async function leave(): Promise<void> {
 
 async function give(ids: string[] | null): Promise<void> {
   if (isSaving.value) return
-  isSaving.value = true
-  problem.value = undefined
-  const found = await props.save(ids)
-  problem.value = found
-  isSaving.value = false
+  // The row may be gone when the answer comes, and another in its place, as after a change of tab.
+  const of = key.value
+  matching.set(of, { basis: basis.value, ...state.value, isSaving: true, problem: undefined })
+  const problem = await props.save(ids)
+  const now = matching.get(of)
+  if (now && problem === undefined) matching.delete(of)
+  else if (now) matching.set(of, { ...now, isSaving: false, problem })
   await nextTick()
   // The focus is lost with what could not be used, unless a person went elsewhere.
   if (document.activeElement === document.body) {
@@ -154,10 +178,16 @@ async function give(ids: string[] | null): Promise<void> {
     <h4 class="name__heading">{{ title }}</h4>
     <p class="name__about">
       {{ what }}
-      <template v-if="matched === undefined && count">
-        {{ msg('names-figures', count, numberText(count)) }}
+      <template v-if="count">
+        {{
+          msg(
+            matched === undefined ? 'names-figures' : 'names-figures-matched',
+            count,
+            numberText(count)
+          )
+        }}
       </template>
-      <template v-if="!count">{{ msg('names-not-here', view.year) }}</template>
+      <template v-else>{{ msg('names-not-here', view.year) }}</template>
     </p>
     <p v-if="places.length" class="name__places">
       <template v-for="place in places" :key="place.name">
@@ -182,7 +212,7 @@ async function give(ids: string[] | null): Promise<void> {
         :title="title"
         :ours="view.names.ours"
         :is-saving="isSaving"
-        @update:model-value="choices.set(key, $event)"
+        @update:model-value="matching.set(key, { ...state!, ids: $event })"
         @save="ask"
         @close="close"
       />
@@ -208,8 +238,9 @@ async function give(ids: string[] | null): Promise<void> {
       </p>
     </template>
     <p v-if="isSaving" class="name__about" role="status">{{ msg('being-saved') }}</p>
-    <p v-if="problem !== undefined" class="name__problem" role="alert">
-      <not-saved-text of="match" :problem="problem" />
+    <p v-if="canChoose && isDropped" class="name__problem" role="alert">{{ msg('names-dropped') }}</p>
+    <p v-else-if="state?.problem !== undefined" class="name__problem" role="alert">
+      <not-saved-text of="match" :problem="state.problem" />
     </p>
 
     <confirm-dialog

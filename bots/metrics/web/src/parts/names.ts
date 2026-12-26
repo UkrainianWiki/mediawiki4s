@@ -1,4 +1,5 @@
-import type { PublishedFigureView, PublishedNameLists, PublishedView } from '../api/types'
+import type { OursView, PublishedFigureView, PublishedNameLists, PublishedView } from '../api/types'
+import { msg } from '../i18n/messages'
 import { keyOfName, nameKey, type PublishedName } from '../state/publishedName'
 import { isByOrder } from './findingTexts'
 import { tabOf } from './findingCards'
@@ -63,11 +64,12 @@ export function figuresOf(
   })
 }
 
-/** The first place of `name` in each sheet, and in the page. */
+/** The first place of `name` in each of its rows in the sheets, and in the page. */
 export function namePlaces(view: Pick<PublishedView, 'figures'>, name: PublishedName): string[] {
   const places = new Map<string | null, string>()
   for (const { place } of figuresOf(view, name)) {
-    if (!places.has(tabOf(place))) places.set(tabOf(place), place)
+    const row = tabOf(place) === null ? null : place.replace(/![A-Z]+(\d+)$/, '!$1')
+    if (!places.has(row)) places.set(row, place)
   }
   return [...places.values()]
 }
@@ -88,7 +90,30 @@ export function rowsUnder({ figures }: Pick<PublishedView, 'figures'>, direction
   return [...new Map(rows.map(({ name }) => [nameKey(name), name])).values()]
 }
 
-/** How much of the shorter of two names has to be in the other for a likely match. */
+/**
+ * What tells a person which direction is meant by one that the report does not name: the rows under
+ * it, in any order. Empty for a name that is in no such direction, which says itself what it is of.
+ */
+export function basisOf(view: Pick<PublishedView, 'figures'>, of: PublishedName): string {
+  const direction = of.kind === 'direction' ? of.name : of.direction
+  if (direction === null || !isByOrder(nameKey(direction))) return ''
+  return JSON.stringify(rowsUnder(view, direction).map(nameKey).sort())
+}
+
+/** The name of a programme of the project's, with its direction where others have the name too, or
+ * always. */
+export function programmeText(
+  { programmes, directions }: OursView,
+  { name, direction }: OursView['programmes'][number],
+  isAlways = false
+): string {
+  const key = nameKey(name)
+  if (!isAlways && programmes.filter((one) => nameKey(one.name) === key).length < 2) return name
+  const within = directions.find(({ id }) => id === direction)?.name ?? direction
+  return msg('names-programme-of', name, within)
+}
+
+/** More than how much of the shorter of two names has to be in the other for a likely match. */
 const enough = 0.5
 
 /**
@@ -107,7 +132,7 @@ export function likelyOf<A extends { name: string }>(published: string, ours: A[
     .map(({ one, words }) => {
       const common = sum([...words].filter((word) => own.has(word)))
       const [shorter, longer] = [sum(own), sum(words)].sort((a, b) => a - b)
-      return { one, common, isLikely: common > 0 && common >= enough * shorter!, of: longer! }
+      return { one, common, isLikely: common > enough * shorter!, of: longer! }
     })
     .filter(({ isLikely }) => isLikely)
     .sort((a, b) => b.common / b.of - a.common / a.of)

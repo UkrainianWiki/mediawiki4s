@@ -44,6 +44,8 @@ interface Names {
   gone?: PublishedNameView[]
   canSave?: boolean
   version?: string
+  /** The version of the figures' table. */
+  figures?: string
 }
 
 let bot: FakeBot
@@ -111,7 +113,13 @@ function viewOf(names: Names, matched: Record<string, string[]> = {}): Published
     place: '2025 Results!B9',
     ours: directions.includes('direction 1') ? null : ['contests']
   })
-  return { ...published, findings: [], figures: [...figures, total], names: of }
+  return {
+    ...published,
+    findings: [],
+    figures: [...figures, total],
+    figuresVersion: names.figures ?? 't1',
+    names: of
+  }
 }
 
 function has(view: PublishedView): void {
@@ -219,7 +227,7 @@ describe('The choices', () => {
     await opened(viewOf({ programmes: ['Fair of spring'] }))
     await chooseFor('Fair of spring')
     expect(Object.entries(groups())).toEqual([
-      ['Likely', ['Spring fair']],
+      ['Likely', ['Spring fair (direction “Example meetings”)']],
       ['Example contests', ['Example photos', 'Example talks']]
     ])
     byRole('checkbox', 'None of yours')
@@ -243,6 +251,34 @@ describe('The choices', () => {
     await choose('None of yours', 'radio')
     await click(byRole('button', 'Save'))
     expect(bot.bodies(putDirection)).toMatchObject([{ directions: [] }])
+  })
+
+  it('of programmes with one name tell their directions', async () => {
+    const same = [
+      { id: 'one', name: 'Trainings', direction: 'contests' },
+      { id: 'two', name: 'Trainings', direction: 'meetings' }
+    ]
+    const programmes = [...ours.programmes, ...same]
+    const withSame = (view: PublishedView): PublishedView => ({
+      ...view,
+      names: { ...view.names, ours: { ...ours, programmes } }
+    })
+    const paired = [{ name: 'Walks', programmes: ['photos', 'two'] }]
+    const now = withSame(viewOf({ paired }, { Walks: ['photos', 'two'] }))
+    bot.replies[putName] = () => [200, now]
+    await opened(withSame(viewOf({ programmes: ['Trainings 2025', 'Walks'] })))
+    const [first, second] = ['Example contests', 'Example meetings'].map(
+      (direction) => `Trainings (direction “${direction}”)`
+    ) as [string, string]
+    await chooseFor('Trainings 2025')
+    expect(groups().Likely).toEqual([first, second])
+    await click(byRole('button', 'Cancel'))
+    await chooseFor('Walks', 'Example photos', second)
+    expect(groups()['Example contests']).toEqual(['Example photos', 'Example talks', first])
+    await click(byRole('button', 'Save'))
+    expect(row('Walks')).toContain(`Matched with Example photos and ${second}.`)
+    await click(byRole('button', 'Matched names (1)'))
+    expect(shown().split(second)).toHaveLength(3)
   })
 
   it('have no likely ones when no words are the same', async () => {
@@ -284,6 +320,67 @@ describe('The choices', () => {
   })
 })
 
+describe('A choice for a direction that the report does not name', () => {
+  const name = 'unnamed direction 1'
+  const dropped = 'has other rows here now'
+  const viewWith = (programme: string, figures: string) =>
+    viewOf({ directions: ['direction 1'], figures }, { [programme]: ['photos'] })
+  const before = viewWith('Example photos', 't1')
+
+  it('is dropped when other rows stand under it, which is told', async () => {
+    await opened(before)
+    await click(byRole('button', `${name}: choose`))
+    await choose('Example contests', 'radio')
+    has(viewWith('Example photos', 't2'))
+    await comeBack()
+    expect((byRole('radio', 'Example contests') as HTMLInputElement).checked).toBe(true)
+    has(viewWith('Example talks', 't3'))
+    await comeBack()
+    expect(allByRole('radio')).toEqual([])
+    expect(row(name)).toContain(dropped)
+    await click(byRole('button', `${name}: choose`))
+    expect(row(name)).not.toContain(dropped)
+    const all = allByRole('radio') as HTMLInputElement[]
+    expect(all.filter(({ checked }) => checked)).toEqual([])
+  })
+
+  it('and for a programme in it is dropped with it', async () => {
+    await opened(viewOf({ programmes: ['Walks'] }))
+    await chooseFor('Walks', 'Example photos')
+    has(viewOf({ programmes: ['Fairs', 'Walks'], figures: 't2' }))
+    await comeBack()
+    expect(allByRole('checkbox')).toEqual([])
+    expect(row('Walks')).toContain(dropped)
+  })
+
+  it('is dropped when the bot has another table than the page', async () => {
+    bot.replies[putDirection] = () => [412, { why: 'changed' }]
+    await opened(before)
+    await click(byRole('button', `${name}: choose`))
+    await choose('Example contests', 'radio')
+    has(viewWith('Example talks', 't2'))
+    await click(byRole('button', 'Save'))
+    expect(bot.bodies(putDirection)).toMatchObject([{ figures: 't1' }])
+    expect(row(name)).toContain(dropped)
+    expect(allByRole('radio')).toEqual([])
+    expect(focused()).toBe(`${name}: choose`)
+  })
+
+  it('is saved for the table that a person saw, whatever is loaded before its turn', async () => {
+    bot.replies[putDirection] = () => [412, { why: 'changed' }]
+    await opened(before)
+    await click(byRole('button', `${name}: choose`))
+    await choose('Example contests', 'radio')
+    const { reply, answer } = held()
+    bot.replies[get] = () => reply
+    await comeBack()
+    await click(byRole('button', 'Save'))
+    has(viewWith('Example talks', 't2'))
+    await answer(viewWith('Example talks', 't2'))
+    expect(bot.bodies(putDirection)).toMatchObject([{ figures: 't1' }])
+  })
+})
+
 describe('Saving', () => {
   const both = viewOf({ programmes: ['Fairs', 'Walks'] })
   const one = viewOf(
@@ -301,10 +398,11 @@ describe('Saving', () => {
     await chooseFor('Fairs', 'Spring fair', 'Example photos')
     await click(byRole('button', 'Save'))
     expect(bot.bodies(putName)).toEqual([
-      { version: 'v1', name: 'Fairs', direction: 'direction 1', programmes: ['photos', 'fairs'] }
+      { version: 'v1', figures: 't1', name: 'Fairs', direction: 'direction 1', programmes: ['photos', 'fairs'] }
     ])
     expect(names()).toEqual(['Fairs', 'Walks'])
     expect(row('Fairs')).toContain('Matched with Example photos and Spring fair.')
+    expect(row('Fairs')).toContain('2 figures.')
     expect(shown()).toContain('1 name in the report is not among')
     expect(shown()).toContain('Example photos: Files')
     expect(status()).toContain('Fairs: matched.')
@@ -352,7 +450,7 @@ describe('Saving', () => {
     await choose('Example contests', 'radio')
     await click(byRole('button', 'Save'))
     expect(bot.bodies(putDirection)).toEqual([
-      { version: 'v1', name: 'direction 1', directions: ['contests'] }
+      { version: 'v1', figures: 't1', name: 'direction 1', directions: ['contests'] }
     ])
     expect(row('unnamed direction 1')).toContain('Matched with Example contests.')
   })
@@ -379,6 +477,34 @@ describe('Saving', () => {
     await click(byRole('button', 'Save'))
     expect(text(byRole('alert'))).toBe('Not saved: the reason')
     expect((byRole('checkbox', 'Spring fair') as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('that is refused offers only what the project has now', async () => {
+    bot.replies[putName] = () => [422, { why: 'the project has no such programme' }]
+    await opened(both)
+    await chooseFor('Fairs', 'Spring fair', 'Example photos')
+    const programmes = ours.programmes.filter(({ id }) => id !== 'fairs')
+    has({ ...both, names: { ...both.names, ours: { ...ours, programmes } } })
+    await click(byRole('button', 'Save'))
+    expect(text(byRole('alert'))).toBe('Not saved: the project has no such programme')
+    expect(allByRole('checkbox', /Spring fair/)).toEqual([])
+    bot.replies[putName] = () => [200, one]
+    await click(byRole('button', 'Save'))
+    expect(bot.bodies(putName)[1]).toMatchObject({ programmes: ['photos'] })
+  })
+
+  it('goes on while another tab is open, and tells there what came of it', async () => {
+    const { reply, answer } = held()
+    bot.replies[putName] = () => reply
+    await opened(both)
+    await chooseFor('Fairs', 'Spring fair')
+    await click(byRole('button', 'Save'))
+    await click(byRole('tab', 'People'))
+    await click(byRole('tab', 'Compared with the report'))
+    expect(byRole('button', 'Save').hasAttribute('disabled')).toBe(true)
+    await answer({ why: 'the reason' }, 422)
+    expect(text(byRole('alert'))).toBe('Not saved: the reason')
+    expect(byRole('button', 'Save').hasAttribute('disabled')).toBe(false)
   })
 
   it('against a changed file loads it anew and keeps the choice', async () => {
@@ -462,13 +588,20 @@ describe('The matched names', () => {
     expect(focused()).toBe('Fairs: Change')
   })
 
+  it('are changed from what is chosen, wherever it stands', async () => {
+    await opened(viewOf({ paired: [pair] }, { Fairs: ['fairs'] }))
+    await click(byRole('button', 'Matched names (1)'))
+    await click(byRole('button', 'Fairs: Change'))
+    expect(document.activeElement).toBe(byRole('checkbox', 'Spring fair'))
+  })
+
   it('can be taken back, and then wait again', async () => {
     bot.replies[putName] = () => [200, viewOf({ programmes: ['Fairs'] })]
     await opened(viewOf({ paired: [pair] }, { Fairs: ['fairs'] }))
     await click(byRole('button', 'Matched names (1)'))
     await click(byRole('button', 'Fairs: Take back'))
     expect(bot.bodies(putName)).toEqual([
-      { version: 'v1', name: 'Fairs', direction: 'direction 1', programmes: null }
+      { version: 'v1', figures: 't1', name: 'Fairs', direction: 'direction 1', programmes: null }
     ])
     expect(row('Fairs')).toContain('2 figures wait')
     expect(status()).toContain('Fairs: no longer matched.')
@@ -492,7 +625,7 @@ describe('The matched names', () => {
       await click(byRole('button', 'Contests: Take back'))
       await click(byRole('button', 'Take back'))
       expect(bot.bodies(putDirection)).toEqual([
-        { version: 'v1', name: 'Contests', directions: null }
+        { version: 'v1', figures: 't1', name: 'Contests', directions: null }
       ])
     })
 
@@ -505,6 +638,29 @@ describe('The matched names', () => {
       await click(byRole('button', 'Change'))
       expect(bot.bodies(putDirection)).toMatchObject([{ directions: ['meetings'] }])
     })
+  })
+
+  it('with what the project has no more are asked about too, for other years', async () => {
+    const wide = { ...pair, programmes: ['old'], otherYears: [2024] }
+    const gone = [{ name: 'Fairs', direction: 'example fairs' }]
+    const view = viewOf({ programmes: ['Fairs'] })
+    const figures = view.figures.map((one) => ({ ...one, direction: 'example fairs' }))
+    const { names } = view
+    has({
+      ...view,
+      figures,
+      names: {
+        ...names,
+        unpaired: { programmes: gone, directions: [] },
+        gone: { programmes: gone, directions: [] },
+        paired: { programmes: [{ ...wide, direction: 'example fairs' }], directions: [] }
+      }
+    })
+    await opened()
+    await chooseFor('Fairs', 'Example talks')
+    await click(byRole('button', 'Save'))
+    expect(text(byRole('dialog'))).toContain('the report of 2024')
+    expect(bot.count(putName)).toBe(0)
   })
 
   it('without a name of their own are changed for their year alone, so without a question', async () => {
@@ -550,6 +706,19 @@ describe('Names that cannot be saved', () => {
     expect(shown()).toContain('columns of your own')
     await click(byRole('button', 'Matched names (1)'))
     expect(allByRole('button', /^Fairs: /)).toEqual([])
+  })
+})
+
+describe('The questions', () => {
+  it.each(['en', 'uk'] as const)('have buttons that differ: %s', async (language) => {
+    setLanguage(language)
+    const wide = { name: 'Contests', directions: ['contests'], otherYears: [2024] }
+    await opened(viewOf({ pairedDirections: [wide] }))
+    await click(document.querySelector<HTMLElement>('[data-made] button')!)
+    await click(document.querySelector<HTMLElement>('[data-back]')!)
+    const buttons = () => [...byRole('dialog').querySelectorAll('footer button')].map(text)
+    expect(new Set(buttons())).toHaveLength(2)
+    expect(buttons()).toHaveLength(2)
   })
 })
 

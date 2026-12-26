@@ -15,6 +15,7 @@ import { keyOfName, type PublishedName } from './publishedName'
 
 const notFound = 404
 const otherVersion = 412
+const notDoable = 422
 
 /** Why something was not done: no answer came, or what the bot said. */
 export type NotDone = 'no-answer' | { why: string }
@@ -42,6 +43,17 @@ export interface Reading {
  */
 export type NotSaved = 'changed' | 'gone' | 'unknown' | NotDone
 
+/** What a person is doing with a name and its match. */
+export interface Matching {
+  /** What is chosen and not saved, by the ids; not there while nothing is being chosen. */
+  ids?: string[]
+  /** What of the report the choice was made by: it does not hold for anything else. */
+  basis: string
+  isSaving?: boolean
+  /** Why the last save was not done. */
+  problem?: NotSaved
+}
+
 export interface Published {
   /** What the project has of the published report of the year; none before it is read. */
   view: Readonly<Ref<PublishedView | undefined>>
@@ -51,8 +63,8 @@ export interface Published {
   readings: ReadonlyMap<number, Reading>
   /** What a person typed as a reason and did not save, by the year and the card. */
   drafts: Map<string, string>
-  /** What a person chose for a name and did not save, by the year and the name. */
-  choices: Map<string, string[]>
+  /** What a person is doing with the names, by the year and the name. */
+  matching: Map<string, Matching>
   /** Asks again what the project has; what is shown stays until the answer is there. */
   again(): Promise<void>
   /** Reads the published report, which may take minutes. */
@@ -81,7 +93,7 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
   const refused = ref<string>()
   const readings = reactive(new Map<number, Reading>())
   const drafts = reactive(new Map<string, string>())
-  const choices = reactive(new Map<string, string[]>())
+  const matching = reactive(new Map<string, Matching>())
   // A reading is not in turn with the others: these go on while it does.
   const next = inTurn()
 
@@ -124,8 +136,8 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     if (of === undefined || !reading?.answer || reading.isKeeping || typeof id !== 'string') return
     const { answer: before } = reading
     readings.set(of, { isOn: false, answer: before, isKeeping: true })
+    const readBefore = view.value?.reading?.readAt
     await next(async () => {
-      const readBefore = view.value?.reading?.readAt
       const asked = await bot.ask(() => keepPublished(of, id))
       if (asked.answer) {
         // The names' pairs may have been changed since the reading, so the keeping tells its own.
@@ -155,10 +167,14 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     readings.set(year.value, { isOn: false, isDropped: true })
   }
 
-  /** Saves by `ask`, against what is shown; `isDone` tells whether a view has it. */
+  /**
+   * Saves by `ask`, against what is shown; `isDone` tells whether a view has it. What is shown is
+   * loaded anew after a refusal with one of the statuses `anew`.
+   */
   function save(
     ask: (of: number, now: PublishedView) => Promise<PublishedView>,
-    isDone: (found: PublishedView) => boolean
+    isDone: (found: PublishedView) => boolean,
+    anew = [notFound, otherVersion]
   ): Promise<NotSaved | undefined> {
     const of = year.value
     return next(async () => {
@@ -175,8 +191,8 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
         if (!found) return 'unknown'
         return isDone(found) ? undefined : 'no-answer'
       }
+      if (anew.includes(asked.status)) await load(of)
       if (asked.status !== notFound && asked.status !== otherVersion) return notDone(asked)
-      await load(of)
       return asked.status === notFound ? 'gone' : 'changed'
     })
   }
@@ -198,12 +214,16 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
 
   function match(of: PublishedName, ids: string[] | null): Promise<NotSaved | undefined> {
     const { kind, name, direction } = of
+    // Those that the person sees now; others may be loaded before its turn.
+    const figures = view.value?.figuresVersion ?? ''
     return save(
       (inYear, { names: { version } }) =>
         kind === 'direction'
-          ? putDirectionPair(inYear, { version, name, directions: ids })
-          : putPair(inYear, { version, name, direction, programmes: ids }),
-      (found) => isMatched(found, of, ids)
+          ? putDirectionPair(inYear, { version, figures, name, directions: ids })
+          : putPair(inYear, { version, figures, name, direction, programmes: ids }),
+      (found) => isMatched(found, of, ids),
+      // One that cannot be done may be with what the project has no more.
+      [notFound, otherVersion, notDoable]
     )
   }
 
@@ -231,7 +251,7 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     refused: readonly(refused),
     readings,
     drafts,
-    choices,
+    matching,
     again,
     read,
     keep,

@@ -40,6 +40,14 @@ describe('The likely ones', () => {
     expect(likelyOf('Contest of photos', several).map(({ id }) => id)).toEqual(['two', 'one'])
   })
 
+  it('are none by the words that a family of names has', () => {
+    const family = ['Wiki Loves Monuments', 'Wiki Loves Earth', 'Training for teachers'].map(
+      (name) => ({ id: name, name })
+    )
+    expect(likelyOf('Wiki Loves Africa', family)).toEqual([])
+    expect(likelyOf('Training of librarians', family)).toEqual([])
+  })
+
   it('are none for a direction that the report does not name', () => {
     expect(likelyOf('direction 1', [{ id: 'one', name: 'Direction 1' }])).toEqual([])
   })
@@ -89,8 +97,13 @@ describe('A name in the report', () => {
     expect(figuresOf(viewOf({ figures }, {}), { ...name, direction: null })).toHaveLength(4)
   })
 
-  it('stands at its first place of each sheet', () => {
-    expect(namePlaces(viewOf({ figures }, {}), name)).toEqual(['2025 Results!B2', '2025 Plan!B4'])
+  it('stands at the first place of each of its rows', () => {
+    const again = figure({ name: '"Example photos"', place: '2025 Results!B7' })
+    expect(namePlaces(viewOf({ figures: [...figures, again] }, {}), name)).toEqual([
+      '2025 Results!B2',
+      '2025 Plan!B4',
+      '2025 Results!B7'
+    ])
   })
 
   it('is matched with what its figures are of', () => {

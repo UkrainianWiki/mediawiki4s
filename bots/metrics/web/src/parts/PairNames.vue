@@ -22,10 +22,17 @@ import NotSavedText from './NotSavedText.vue'
 const props = defineProps<{ view: PublishedView; words: PublishedWords }>()
 const emit = defineEmits<{ told: [text: string] }>()
 
+/** A name in the upper list, with what it is matched with meanwhile. */
+interface Row {
+  name: PublishedName
+  matched?: string[]
+  otherYears?: number[]
+}
+
 /** The file of the matches, as the bot names it. */
 const file = 'published-names.tsv'
 
-const { match, choices } = usePublished()
+const { match, matching } = usePublished()
 
 const id = useId()
 const root = useTemplateRef('root')
@@ -39,8 +46,9 @@ const lost = ref<{ title: string; problem: NotSaved }>()
 const waiting = computed(() => waitingOf(props.view))
 const rows = computed(() => {
   const still = new Set(waiting.value.map(keyOfName))
-  return seen.value.flatMap((name): { name: PublishedName; matched?: string[] }[] => {
-    if (still.has(keyOfName(name))) return [{ name }]
+  return seen.value.flatMap((name): Row[] => {
+    // It may be matched with what the project has no more, in the reports of other years too.
+    if (still.has(keyOfName(name))) return [{ name, otherYears: yearsOf(name) }]
     const matched = matchedOf(props.view, name)
     return matched ? [{ name, matched }] : []
   })
@@ -72,6 +80,11 @@ const cannotSave = computed(() => {
   return msg(isBroken ? 'names-not-read' : 'names-own-columns', file)
 })
 
+/** The other years that have the match which a person made of `name`. */
+function yearsOf(name: PublishedName): number[] | undefined {
+  return made.value.find((one) => keyOfName(one.name) === keyOfName(name))?.otherYears
+}
+
 function titleOf({ kind, name }: PublishedName): string {
   return kind === 'direction' ? publishedDirection(name) : name
 }
@@ -99,9 +112,12 @@ async function save(
   const title = titleOf(name)
   lost.value = undefined
   const waited = rows.value.map((one) => rowKey(props.view.year, one.name, false))
+  const own = [false, true].map((isMade) => rowKey(props.view.year, name, isMade))
   const problem = await match(name, ids)
-  if (problem === undefined) choices.delete(from)
+  if (problem === undefined) own.forEach((key) => matching.delete(key))
   await nextTick()
+  // Another tab is open, or was: what came of it is told by the row itself.
+  if (!root.value) return problem
   const now = shownRows()
   const find = (key: string) => now.find((row) => row.dataset.name === key)
   const focused = document.activeElement
@@ -109,6 +125,7 @@ async function save(
   if (problem !== undefined) {
     if (find(from)) return problem
     lost.value = { title, problem }
+    matching.delete(from)
     await nextTick()
     if (isFree) lostWarning.value?.focus()
     return problem
@@ -164,12 +181,13 @@ usePageSeen(() => (seen.value = [...waiting.value]))
       </div>
       <ul v-if="rows.length" class="names__list" :aria-labelledby="`${id}-names`">
         <name-row
-          v-for="{ name, matched } in rows"
+          v-for="{ name, matched, otherYears } in rows"
           :key="keyOfName(name)"
           :name="name"
           :view="view"
           :words="words"
           :matched="matched"
+          :other-years="otherYears"
           :save="(ids) => save(name, ids, rowKey(view.year, name, false))"
         />
       </ul>
@@ -192,6 +210,7 @@ usePageSeen(() => (seen.value = [...waiting.value]))
             :view="view"
             :words="words"
             :matched="matched"
+            is-made
             :other-years="otherYears"
             :save="(ids) => save(name, ids, rowKey(view.year, name, true))"
           />

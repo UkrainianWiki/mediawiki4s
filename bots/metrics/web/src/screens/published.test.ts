@@ -188,7 +188,7 @@ describe('Before a reading', () => {
 
   it.each([
     ['not-wikimedia', 'only from a page of a Wikimedia wiki'],
-    ['no-contact', 'no contact of yours is set']
+    ['no-contact', 'MEDIAWIKI4S_USER_AGENT is set']
   ] as const)('tells why it cannot be read: %s', async (cannotRead, words) => {
     has({ ...nothing, cannotRead })
     await opened()
@@ -228,11 +228,12 @@ describe('What was read', () => {
     expect(shown()).toContain('Row 3')
   })
 
-  it('says so when that is not known, and when the table was changed by hand', async () => {
+  it('says so when that is not known, and when the table is none that the bot knows', async () => {
     has({ notRead: null, edited: true, reading: null })
     await opened()
     expect(shown()).toContain('What the bot could not read in the report is not known')
-    expect(shown()).toContain('was changed by hand')
+    expect(shown()).toContain('did not write this table')
+    expect(shown()).not.toContain('changed by hand')
     expect(shown()).toContain('It is not known when these figures were read')
   })
 

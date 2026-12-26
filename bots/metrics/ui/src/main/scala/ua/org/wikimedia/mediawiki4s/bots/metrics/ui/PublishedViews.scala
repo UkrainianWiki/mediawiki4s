@@ -353,6 +353,8 @@ final case class PublishedNamesView(
   *   what a sheet has, but for an edited table what was found in it as it was read, and still is
   * @param figures
   *   each once; the findings name them by their ids
+  * @param figuresVersion
+  *   the version of their table, which a pair gives back
   * @param compared
   *   whether the year's report has figures with which these are compared
   * @param explained
@@ -372,6 +374,7 @@ final case class PublishedView(
     edited: Boolean,
     notRead: Option[Vector[NotReadView]],
     figures: Vector[PublishedFigureView],
+    figuresVersion: String,
     compared: Boolean,
     findings: Vector[PublishedFindingView],
     explained: Vector[ExplainedView],
@@ -526,10 +529,12 @@ object ReadAnswer:
 
 /** Asks to pair the name of a programme, in the published `direction` or in any, with `programmes`
   * of the project's by their ids: with none of them when there are none, and `None` takes back what
-  * was said.
+  * was said. `version` is that of the names' file and `figures` that of the figures' table, as the
+  * view had them.
   */
 final case class PairRequest(
     version: String,
+    figures: String,
     name: ProgrammeName,
     programmes: Option[Vector[String]]
 )
@@ -537,6 +542,7 @@ final case class PairRequest(
 /** The same of the name of a direction, with one id at most. */
 final case class DirectionPairRequest(
     version: String,
+    figures: String,
     name: String,
     direction: Option[Option[String]]
 )

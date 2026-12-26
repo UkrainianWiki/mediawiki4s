@@ -1067,6 +1067,8 @@ export interface PublishedView {
    * was `edited` since: `findings` has what was found in it as it was read, and still is. */
   notRead: NotReadView[] | null
   figures: PublishedFigureView[]
+  /** That of their table, which `putPair` gives back. */
+  figuresVersion: string
   /** Whether the year's report has figures with which these are compared. */
   compared: boolean
   findings: PublishedFindingView[]
@@ -1123,6 +1125,8 @@ export interface ReadAnswer {
  * back, by the `direction` that `paired` has. */
 export interface PairRequest {
   version: string
+  /** The `figuresVersion` by which a person chose. */
+  figures: string
   name: string
   direction: string | null
   programmes: string[] | null
@@ -1131,6 +1135,7 @@ export interface PairRequest {
 /** The same of a direction, with one id at most. */
 export interface DirectionPairRequest {
   version: string
+  figures: string
   name: string
   directions: string[] | null
 }

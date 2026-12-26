@@ -57,11 +57,17 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
       .map(file => file.getFileName.toString -> Files.readString(file))
       .toMap
 
+  /** A pair as the page asks for it when it shows the `view`. */
+  private def asPaired(view: ujson.Value, pair: (String, ujson.Value)*) =
+    ujson.Obj.from(
+      Vector("version" -> view("names")("version"), "figures" -> view("figuresVersion")) ++ pair
+    )
+
   private def pair(of: PublishedFixture, name: String, direction: ujson.Value, ids: ujson.Value) =
     of.put(
       "names",
-      ujson.Obj(
-        "version" -> ok(of.get())("names")("version"),
+      asPaired(
+        ok(of.get()),
         "name" -> name,
         "direction" -> direction,
         "programmes" -> ids
@@ -71,8 +77,8 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
   private def pairDirection(of: PublishedFixture, name: String, ids: ujson.Value) =
     of.put(
       "directions",
-      ujson.Obj(
-        "version" -> ok(of.get())("names")("version"),
+      asPaired(
+        ok(of.get()),
         "name" -> name,
         "directions" -> ids
       )
@@ -602,6 +608,30 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     of.has(Names) shouldBe false
   }
 
+  it should "not be paired by a page that shows the figures of another table" in {
+    val of = fixture()
+    read(of): Unit
+    val old = ok(of.get())
+    of.gives(OfYear, Photos, Walks, Rows, row("Example fair", 5, "B5"))
+    read(of): Unit
+    def direction(view: ujson.Value) =
+      of.put("directions", asPaired(view, "name" -> Fairs, "directions" -> ujson.Arr("contests")))
+    def walks(view: ujson.Value) = of.put(
+      "names",
+      asPaired(
+        view,
+        "name" -> "Example walks",
+        "direction" -> Fairs,
+        "programmes" -> ujson.Arr("talks")
+      )
+    )
+    answer(direction(old), 412)("why").str should include(Figures)
+    answer(walks(old), 412): Unit
+    of.has(Names) shouldBe false
+    ok(direction(ok(of.get()))): Unit
+    ok(walks(ok(of.get()))): Unit
+  }
+
   it should "not be written over a file that was changed, or that has more or does not read" in {
     val of = fixture()
     read(of): Unit
@@ -609,6 +639,7 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
       "names",
       ujson.Obj(
         "version" -> version,
+        "figures" -> ok(of.get())("figuresVersion"),
         "name" -> "Example walks",
         "direction" -> ujson.Null,
         "programmes" -> ujson.Arr("talks")

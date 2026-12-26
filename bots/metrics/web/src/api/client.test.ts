@@ -191,8 +191,8 @@ describe('The client', () => {
   })
 
   it('asks for a published report, reads it and saves what a person says', async () => {
-    const pair = { version: 'ab12', name: 'Example walks', direction: null, programmes: [] }
-    const direction = { version: 'ab12', name: 'direction 1', directions: null }
+    const pair = { version: 'ab12', figures: 'cd34', name: 'Example walks', direction: null, programmes: [] }
+    const direction = { version: 'ab12', figures: 'cd34', name: 'direction 1', directions: null }
     const explained = { version: '', findings: [{ key: 'k', published: 1, counted: null }], reason: 'why' }
     for (const [call, method, path, body] of [
       [() => getPublished(2025), 'GET', '', undefined],

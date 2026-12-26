@@ -446,6 +446,7 @@ object Api:
     parsed(body)(json =>
       PairRequest(
         json("version").str,
+        json("figures").str,
         ProgrammeName(json("name").str, unlessNull(json("direction"))(_.str)),
         unlessNull(json("programmes"))(_.arr.map(_.str).toVector)
       )
@@ -455,6 +456,7 @@ object Api:
     parsed(body)(json =>
       DirectionPairRequest(
         json("version").str,
+        json("figures").str,
         json("name").str,
         unlessNull(json("directions")) { ids =>
           if ids.arr.sizeIs > 1 then

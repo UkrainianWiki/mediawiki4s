@@ -183,12 +183,13 @@ export function keepPublished(year: number, read: string): Promise<KeptView> {
   return ask('POST', published(year, 'keep'), { read })
 }
 
-/** Pairs the published name of a programme. Refused with 412 when the file was changed. */
+/** Pairs the published name of a programme. Refused with 412 when the file or the table of the
+ * figures was changed. */
 export function putPair(year: number, pair: PairRequest): Promise<PublishedView> {
   return ask('PUT', published(year, 'names'), pair)
 }
 
-/** Pairs the published name of a direction. Refused with 412 when the file was changed. */
+/** Pairs the published name of a direction. Refused with 412 as `putPair` is. */
 export function putDirectionPair(year: number, pair: DirectionPairRequest): Promise<PublishedView> {
   return ask('PUT', published(year, 'directions'), pair)
 }

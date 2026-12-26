@@ -134,7 +134,7 @@ watch(
         </p>
       </template>
       <cdx-message v-if="view.edited && hasFigures" class="source__notice">
-        {{ msg('published-edited') }}
+        {{ msg(view.reading ? 'published-edited' : 'published-typed') }}
       </cdx-message>
     </template>
     <p v-else-if="view.cannotRead !== 'no-address'">{{ msg('published-none') }}</p>
