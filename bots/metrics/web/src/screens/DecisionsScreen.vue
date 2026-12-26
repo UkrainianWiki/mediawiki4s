@@ -28,7 +28,7 @@ import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText } from '../parts/runTexts'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
-import { isUndecided, keyOfCard, useDecisions, type Outcome } from '../state/useDecisions'
+import { isRefused, isUndecided, keyOfCard, useDecisions, type Outcome } from '../state/useDecisions'
 import { useProject } from '../state/useProject'
 import { useRecount } from '../state/useRecount'
 import { useReport } from '../state/useReport'
@@ -47,6 +47,7 @@ const { view, missing, refused, undecided, unsaved, saving, saved, refusal, lock
 const { view: report, missing: noReport, again: readReport } = useReport(year)
 
 const id = useId()
+const root = useTemplateRef('root')
 const heading = useTemplateRef('heading')
 const progress = useTemplateRef('progress')
 
@@ -72,9 +73,15 @@ const told = ref('')
 const copied = ref('')
 /** What had the focus last. */
 let focused: Element | undefined
+/** The card in which that was, by `keyOfCard`. */
+let focusedCard: string | undefined
 
 const cards = computed(() => view.value?.cards ?? [])
 const questions = computed(() => cards.value.filter((card) => card.compared.length && card.canDecide))
+/** Those refused, which stand above all others whatever is chosen, and not below again. */
+const kept = computed(() =>
+  cards.value.filter((card) => isRefused(unsaved.value.get(keyOfCard(card))))
+)
 const chosen = computed(() =>
   cards.value.filter(
     (card) =>
@@ -88,6 +95,7 @@ const chosenQuestions = computed(() =>
 const shown = computed(() =>
   chosenQuestions.value.filter(
     (card) =>
+      !kept.value.includes(card) &&
       (!onlyUndecided.value ||
         isUndecided(card) ||
         justDecided.value.has(keyOfCard(card)) ||
@@ -95,8 +103,14 @@ const shown = computed(() =>
   )
 )
 /** Editors named without an edit, on whom nobody decides here. */
-const toLookAt = computed(() => chosen.value.filter((card) => card.compared.length && !card.canDecide))
-const notNeeded = computed(() => chosen.value.filter((card) => !card.compared.length))
+const toLookAt = computed(() =>
+  chosen.value.filter(
+    (card) => card.compared.length && !card.canDecide && !kept.value.includes(card)
+  )
+)
+const notNeeded = computed(() =>
+  chosen.value.filter((card) => !card.compared.length && !kept.value.includes(card))
+)
 const chosenKey = computed(() =>
   JSON.stringify([year.value, activity.value, rule.value, onlyUndecided.value])
 )
@@ -136,12 +150,36 @@ async function stopCount(): Promise<void> {
   await keepFocus()
 }
 
-/** Leads the focus of what went to the heading, and leaves that of a person who left it. */
+/**
+ * Leads the focus of what went to where it is wanted next, and leaves that of a person who left it:
+ * to its own card when that was refused, to the next refused one, to its card below, or to the
+ * heading.
+ */
 async function keepFocus(): Promise<void> {
   await nextTick()
   const isGone = focused !== undefined && !focused.isConnected
-  if (isGone && document.activeElement === document.body) heading.value?.focus()
+  if (!isGone || document.activeElement !== document.body) return
+  const all = [...(root.value?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
+  const refusedOnes = all.filter((card) => card.closest('.decisions__refused'))
+  const isOwn = (card: HTMLElement): boolean => card.dataset.card === focusedCard
+  const next = refusedOnes.find(isOwn) ?? refusedOnes[0] ?? all.find(isOwn)
+  // Who was typing goes on typing.
+  const wanted = focused?.matches('input') && next && isOwn(next) ? 'input' : 'button, input'
+  const field = next?.querySelector<HTMLElement>(`.decision__say :is(${wanted})`)
+  if (field) field.focus()
+  else focusYear()
 }
+
+function noteFocus({ target }: FocusEvent): void {
+  focused = target as Element
+  focusedCard = focused.closest<HTMLElement>('[data-card]')?.dataset.card
+}
+
+function focusYear(): void {
+  heading.value?.focus()
+}
+
+defineExpose({ focusYear })
 
 /** Tells it, also when the same was told before. */
 function tell(text: string, { number }: Outcome): void {
@@ -188,6 +226,11 @@ watch(
   { flush: 'sync' }
 )
 watch(
+  () => kept.value.map(keyOfCard).join('\n'),
+  () => void keepFocus(),
+  { flush: 'post' }
+)
+watch(
   refusal,
   (now) => {
     if (now) tell(msg('not-saved-of', now.account), now)
@@ -211,7 +254,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 </script>
 
 <template>
-  <div class="decisions" @focusin="focused = $event.target as Element">
+  <div ref="root" class="decisions" @focusin="noteFocus">
     <p class="page__unseen" role="status">{{ told }}</p>
 
     <template v-if="year === undefined">
@@ -275,6 +318,22 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       <p v-else-if="!view && !gone">{{ msg('decisions-loading') }}</p>
 
       <template v-else-if="view">
+        <!--
+          Codex's component is an alert, which would read the cards out as a person types in them.
+          The one status tells it, so this is the message by its styles alone.
+        -->
+        <div
+          v-if="kept.length"
+          role="group"
+          :aria-labelledby="`${id}-refused`"
+          class="cdx-message cdx-message--block cdx-message--error decisions__notice decisions__refused"
+        >
+          <span class="cdx-message__icon" />
+          <div class="cdx-message__content">
+            <p :id="`${id}-refused`"><strong>{{ msg('unsaved-here') }}</strong></p>
+            <decision-list :cards="kept" named :labelledby="`${id}-refused`" />
+          </div>
+        </div>
         <template v-if="questions.length">
           <p>{{ msg('decisions-means') }}</p>
           <p class="decisions__left">
@@ -322,7 +381,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
           :places="places"
           :chosen="chosenKey"
         />
-        <p v-else-if="questions.length && undecided">{{ msg('filter-nothing') }}</p>
+        <p v-else-if="questions.some((card) => isUndecided(card) && !kept.includes(card))">
+          {{ msg('filter-nothing') }}
+        </p>
 
         <section v-if="toLookAt.length">
           <h3 :id="`${id}-named`" class="decisions__others">
@@ -378,6 +439,15 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
 
 .decisions__notice {
   margin: 0.75rem 0;
+}
+
+.decisions__refused .cdx-message__content {
+  min-width: 0;
+}
+
+.decisions__refused :deep(.decision) {
+  color: var(--color-base);
+  background-color: var(--background-color-base);
 }
 
 .decisions__others {

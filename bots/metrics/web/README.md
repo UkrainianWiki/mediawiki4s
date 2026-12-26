@@ -52,7 +52,8 @@ program on this computer: stop it when you are done.
   number is a request of its own that names nobody (`getUndecided`); the names are asked for only while the tab is open. What a
   person typed or chose stands in `unsaved` until the bot has saved it, by the year and the card, so it outlives a
   reload, a refusal and another tab. Reads and saves go one after another, each save with the version of the last answer.
-  After 412 the cards are read anew, and what was refused waits for *Save again*. Every count waits for the saves
+  After 412 the cards are read anew, and what was refused waits for *Save again*: its card
+  stands in one message above the filters, whatever they, the groups and the pages of 50 hide, and not below as well. Every count waits for the saves
   (`settled`) and does not start when one was refused; *Recount* goes off only when one takes longer than a moment: a button that went off as a field is left would
   miss the click that left it. The screen is kept alive while another tab is open. Why somebody is asked is
   told in `src/parts/decisionTexts.ts`: a sentence for each rule, and for a new editor what each of the values says. What

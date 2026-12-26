@@ -119,7 +119,8 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    found no edit, or only edits deleted since; they count until you take them off the list that is told there.
    *Decisions without a question now* still apply to every count, so clearing one may change the figures. When you
    have changed the rules since the count, the page asks you to count again before it tells whom to decide on. A
-   decision that could not be saved is told on every tab, and nothing is counted until you have looked at it.
+   decision that could not be saved is told on every tab and stands at the top of *Decisions* until you save it again
+   or drop it, and nothing is counted until you have looked at it.
 
    You can go on using a spreadsheet for the same file. If you save it there while the page is open, the page
    writes nothing over it: it shows what the file says now beside what you typed, and *Save again* takes yours.

@@ -102,7 +102,7 @@ onDeactivated(gone)
 </script>
 
 <template>
-  <li ref="root" class="decision" :class="{ 'decision--open': isUndecided(card) }">
+  <li ref="root" :data-card="key" class="decision" :class="{ 'decision--open': isUndecided(card) }">
     <p class="decision__who">
       <bdi class="decision__account">{{ card.account }}</bdi>
       <span class="decision__rule">

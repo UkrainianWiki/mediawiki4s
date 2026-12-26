@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxMessage, CdxTab, CdxTabs } from '@wikimedia/codex'
-import { computed, onMounted, provide, useTemplateRef, watchEffect } from 'vue'
+import { computed, nextTick, onMounted, provide, useTemplateRef, watchEffect } from 'vue'
 
 import { numberText, percentText } from './i18n/formats'
 import { language, msg } from './i18n/messages'
@@ -46,6 +46,7 @@ const { gone } = bot
 const { project, problem, pick } = projectState
 const { unsavedYears } = decisions
 const tabList = useTemplateRef('tabList')
+const decisionsScreen = useTemplateRef('decisionsScreen')
 /** With how many accounts wait for a decision, once that is known. */
 const decisionsLabel = computed(() => {
   const { value } = decisions.undecided
@@ -55,6 +56,13 @@ const decisionsLabel = computed(() => {
 /** The one that is open keeps the rest of its address. */
 function open(name: string): void {
   if (name !== tab.value) go(name)
+}
+
+/** Leads to the decisions of `year`. The link goes, and only a change of the tab takes its focus. */
+async function toDecisions(year: number): Promise<void> {
+  pick(year)
+  await nextTick()
+  if (tab.value === 'decisions') decisionsScreen.value?.focusYear()
 }
 
 // A link in one tab may lead to the other, and goes with its own.
@@ -93,7 +101,7 @@ onMounted(() => {
       class="page__failure page__unsaved"
     >
       {{ msg('unsaved-year', year) }}{{ ' ' }}
-      <a class="page__link" href="#decisions" @click="pick(year)">{{ msg('to-decisions') }}</a>
+      <a class="page__link" href="#decisions" @click="toDecisions(year)">{{ msg('to-decisions') }}</a>
     </cdx-message>
     <main>
       <cdx-tabs
@@ -111,7 +119,11 @@ onMounted(() => {
         <cdx-tab name="decisions" :label="decisionsLabel">
           <!-- It keeps what a person chose, opened and typed in it. -->
           <keep-alive>
-            <decisions-screen v-if="project && tab === 'decisions'" :project="project" />
+            <decisions-screen
+              v-if="project && tab === 'decisions'"
+              ref="decisionsScreen"
+              :project="project"
+            />
           </keep-alive>
         </cdx-tab>
       </cdx-tabs>

@@ -219,6 +219,7 @@
 	"recount-unsaved": "Under the button {{msg-mw|recount}}, which is off. See {{msg-mw|save-again}} and {{msg-mw|drop-mine}}.",
 	"unsaved-year": "An error above all tabs, when a decision could not be saved and its place is not in sight. $1 is a year. {{msg-mw|to-decisions}} follows.",
 	"to-decisions": "A link to the tab {{msg-mw|tab-decisions}}.",
+	"unsaved-here": "An error above all accounts. Those whose decisions could not be saved follow, each with {{msg-mw|save-again}} and {{msg-mw|drop-mine}}.",
 	"decisions-locked": "Why the buttons on the tab {{msg-mw|tab-decisions}} are off.",
 	"decisions-held": "On the tab {{msg-mw|tab-decisions}}, before a link {{msg-mw|to-results}}.",
 	"to-results": "A link to the tab {{msg-mw|tab-results}}.",

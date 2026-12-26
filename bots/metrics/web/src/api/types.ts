@@ -662,7 +662,7 @@ export interface EditorList {
 /** An account on which a person decides, for one rule of one activity. It holds an account. */
 export interface CardView {
   activity: string
-  /** `null` when neither the register nor the report has the activity. */
+  /** `null` when nothing that can be read tells it. */
   activityName: string | null
   /** Its id; empty when nothing tells it. */
   programme: string

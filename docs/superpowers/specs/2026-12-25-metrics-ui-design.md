@@ -516,6 +516,7 @@ Added by the owner on 26 December 2026:
 - "The ways of counting agree on everybody" is said only of a count that compared them by the rules as they are now;
   else the year is to be counted first.
 - A save that was refused is told on every tab, with its year, and no count starts before a person has seen it.
+  On the screen the refused cards stand in one message above the filters, whatever is chosen, until each is saved or dropped.
 - *Recount* uses the saved answers, waits for a save that is under way, and is off while something was refused.
 
 ### 4. Editing the register

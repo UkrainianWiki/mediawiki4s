@@ -38,6 +38,8 @@ export interface Unsaved extends Said {
    * answer came, or what the bot said; nothing while it is being typed or saved.
    */
   problem?: 'changed' | 'locked' | 'no-answer' | { why: string }
+  /** Whether it was refused before what is being saved now. */
+  wasRefused?: boolean
 }
 
 /** What came of a save: the key of its card, its account, and a number of its own. */
@@ -111,6 +113,11 @@ export function keyOfCard({ activity, rule, account }: CardView): string {
 /** Whether a card waits for a person, by what the file has. */
 export function isUndecided({ compared, canDecide, verdict }: CardView): boolean {
   return compared.length > 0 && canDecide && verdict === null
+}
+
+/** Whether it was refused and is not saved since, also while it is being saved again. */
+export function isRefused(draft: Unsaved | undefined): boolean {
+  return draft !== undefined && (draft.problem !== undefined || draft.wasRefused === true)
 }
 
 export function newDecisions(
@@ -231,7 +238,7 @@ export function newDecisions(
   async function save(of: number, card: CardView, { verdict, reason }: Said): Promise<void> {
     const key = ofYear(of, keyOfCard(card))
     const said = { verdict, reason }
-    drafts.set(key, { card, year: of, ...said })
+    drafts.set(key, { card, year: of, ...said, wasRefused: isRefused(drafts.get(key)) })
     sent.set(key, said)
     waiting.value += 1
     try {
