@@ -404,6 +404,12 @@ function activate(key: number, col: number): void {
 
 async function edit(key: number, col: number): Promise<void> {
   if (props.readonly) return
+  const locked = rowsShown.value.find(one => one.key === key)?.locked
+  const field = columns.value[col - 1]?.field.name
+  if (locked && field !== undefined && (locked.fields === undefined || locked.fields.has(field))) {
+    await focusOn({ key, col })
+    return
+  }
   active.value = editing.value = { key, col }
   await nextTick()
   cellOf({ key, col })?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })

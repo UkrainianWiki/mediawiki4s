@@ -119,5 +119,9 @@
 	"lost-removal": "Above the text that was to go.",
 	"copy": "A button.",
 	"dismiss": "A button: the warning goes for good.",
-	"fix-none": "The only entry of a menu of fixes that found none."
+	"fix-none": "The only entry of a menu of fixes that found none.",
+	"row-holds": "A warning. $1 is the number of rows written inside the row, $2 their ids.",
+	"field-holds": "A warning. $1 is the number of rows, $2 their ids, $3 the name of the field that holds them.",
+	"finding-refused-held": "A change that stops the save.",
+	"rewrite-held": "The person’s wikitext is not taken. $1 is the number of rows it lost."
 }

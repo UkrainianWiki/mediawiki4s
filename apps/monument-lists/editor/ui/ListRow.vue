@@ -75,10 +75,16 @@ const below = computed(() =>
     : (props.notes?.row ?? [])
 )
 
+/** Whether the rows held inside the row keep this field from being set. */
+const isLocked = (field: string): boolean => {
+  const locked = props.view.locked
+  return locked !== undefined && (locked.fields === undefined || locked.fields.has(field))
+}
+
 /** By hand is in the cell of the field, where it has one. */
 function manualOf(field?: string): (() => void) | undefined {
   const at = props.columns.findIndex(column => column.field.name === field)
-  return at < 0 ? undefined : () => emit('edit', props.view.key, at + 1)
+  return at < 0 || isLocked(field!) ? undefined : () => emit('edit', props.view.key, at + 1)
 }
 
 const activate = (col: number): void => emit('activate', props.view.key, col)
@@ -163,6 +169,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :narrow="narrow"
         :active="active === at + 1"
         :editing="editing === at + 1"
+        :locked="isLocked(column.field.name)"
         :language="language"
         :lang="lang"
         :ask="() => ask(view.key, column.field.name)"

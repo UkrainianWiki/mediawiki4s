@@ -172,3 +172,41 @@ describe('what was not meant is refused', () => {
     expect(judged(result.replace('tail', ''), meant)).not.toEqual([])
   })
 })
+
+// The count of rows is the guard's own: it does not ask why a row is not read.
+describe('rows that are in the text but read as no row', () => {
+  const held = `${header}\n${row('0001', '\n|x = a<ref name="n">')}\n${row('0002')}\n${row('0003', '\n|x = <ref>c</ref>')}\n|}`
+  const lost = held.replace(/a<ref name="n">[\s\S]*<\/ref>/, 'z')
+
+  test('a value replaced with rows inside it is told', () => {
+    const before = read(held)
+    const meant: Meant[] = [{ kind: 'set', row: 0, field: 'x', to: 'z' }]
+    expect(unmeant(before, read(lost), meant)).toContainEqual({ what: 'held', count: 2 })
+  })
+
+  test.each(['<!-- ', '<nowiki>', '<gallery>', '{{x|', '[['])('%s left open loses none unseen', open => {
+    const text = `${header}\n${row('0001', `\n|x = ${open}`)}\n${row('0002')}\n|}`
+    const before = read(text)
+    const after = read(`${header}\n|}`)
+    expect(unmeant(before, after, [])).toContainEqual({ what: 'held', count: 2 })
+  })
+
+  test('a mend that takes rows with the one it replaces is told', () => {
+    const before = read(held)
+    const { start, end } = before.rows[0]!.span
+    const from = held.slice(start, end)
+    const meant: Meant[] = [{ kind: 'mend', at: start, from, to: row('0001') }]
+    const after = read(held.slice(0, start) + row('0001') + held.slice(end))
+    expect(unmeant(before, after, meant)).toEqual([{ what: 'held', count: 2 }])
+  })
+
+  test('a row deleted on purpose is no loss, and one brought back is none', () => {
+    const before = read(page)
+    const gone = applyChanges(before, [del(1)], layoutOf(wlm))
+    expect(unmeant(before, read(gone), [{ kind: 'delete', row: 1 }])).toEqual([])
+    const at = held.indexOf('a<ref name="n">')
+    const to = held.slice(0, at) + 'a<ref name="n"/>' + held.slice(at + 'a<ref name="n">'.length)
+    const mend: Meant = { kind: 'mend', at, from: 'a<ref name="n">', to: 'a<ref name="n"/>' }
+    expect(unmeant(read(held), read(to), [mend])).toEqual([])
+  })
+})

@@ -3,7 +3,7 @@
 // was applied to the whole page's text and that was read again: every other row is as it was, the
 // sign is gone, none is new, and every word that is gone is told in `loses`.
 import type { ListConfig } from '../config/lists.ts'
-import { damage, wordsGone } from './damage.ts'
+import { damage, rowStarts, wordsGone } from './damage.ts'
 import {
   filePrefix,
   found,
@@ -230,7 +230,7 @@ function loose(text: string, span: Span, close?: number): Fix[] {
     const found = linkClosing(text, start, end)
     return [...found, unopen]
   }
-  const ending = piece === '{{' ? '}}' : '-->'
+  const ending = piece === '{{' ? '}}' : piece === '-{' ? '}-' : '-->'
   const at = close ?? closing(text, end, piece)
   return [fix('close', [edit(at, at, ending)], { values: { text: ending } }), unopen]
 }
@@ -469,6 +469,11 @@ function tried(
       : sign.at
   })
   if (changed.length > 0 || fewer || outside) return undefined
+  // Nor may a row written and not read be taken: in a value, a comment or a tag left open.
+  const { templates } = config
+  // One of two openings of a row, which is all that a doubled one is, may go.
+  const spare = sign.kind === 'row-name' ? 1 : 0
+  if (rowStarts(after.text, templates) < rowStarts(page.text, templates) - spare) return undefined
   const from = origin(fix.edits)
   const same = own ? after.rows.find(r => from(r.span.start, r.span.start + 1) === row.span.start) : undefined
   // A fix of anything else leaves no row without its end: that break is mended first.

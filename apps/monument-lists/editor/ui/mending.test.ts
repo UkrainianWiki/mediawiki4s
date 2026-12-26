@@ -263,3 +263,30 @@ describe('the person’s own wikitext', () => {
     expect(kept().exists()).toBe(false)
   })
 })
+
+describe('a row that holds other rows', () => {
+  const held = listOf(
+    row('99-999-001', 'Mill<ref name="x">'),
+    row('99-999-002', 'Barn'),
+    row('99-999-003', 'Hall<ref>a</ref>')
+  )
+
+  test('says which rows are inside, and opens no input', async () => {
+    const { editor } = await open(held)
+    const told = rows(editor)[0]!.find('[data-below]').text()
+    expect(told).toContain('2 rows are hidden inside this one (99-999-002, 99-999-003)')
+    await cell(editor, 0, 'name').trigger('click')
+    await cell(editor, 0, 'ID').trigger('click')
+    expect(editor.find('.ml-cell__input').exists()).toBe(false)
+  })
+
+  test('is edited as ever once its tag is closed', async () => {
+    const { editor } = await open(held)
+    await idle()
+    const below = () => rows(editor)[0]!.find('[data-below]')
+    await choose(below() as ReturnType<typeof cell>, 'Add “/>”')
+    await cell(editor, 0, 'name').trigger('click')
+    expect(editor.find('.ml-cell__input').exists()).toBe(true)
+  })
+
+})

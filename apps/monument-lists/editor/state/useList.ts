@@ -34,7 +34,7 @@ import {
   type Resolution,
   type State
 } from './conflicts.ts'
-import { damage } from '../damage.ts'
+import { damage, rowStarts } from '../damage.ts'
 import { pieces } from '../detect.ts'
 import { signsOf } from '../signs.ts'
 import { findingsOf, type ListFinding } from './findings.ts'
@@ -85,6 +85,8 @@ export type Rewritten =
   | Applied
   | { kind: 'harms'; rows: number[]; around: boolean }
   | { kind: 'splits'; count: number }
+  /** The text is without `count` of the rows that the row holds inside. */
+  | { kind: 'held'; count: number }
 
 export type SaveOutcome =
   | Exclude<Saved, { kind: 'stale' }>
@@ -551,6 +553,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     const span = row === undefined ? undefined : sheet.page.rows[row]!.span
     if (!span) return 'gone'
     if (sheet.page.text.slice(span.start, span.end) === text) return 'done'
+    // Rows written inside go on being written: only the row itself may be taken off.
+    const old = sheet.page.text.slice(span.start, span.end)
+    const was = rowStarts(old, config.templates)
+    const is = rowStarts(text, config.templates)
+    if (was > 1 && is < was) return { kind: 'held', count: was - is }
     const next = mended(sheet, entries.value, [{ row, edits: [{ at: span, to: text }] }])
     if (!next) return 'gone'
     const harm = harmOf(sheet, next.base.page, span, text)
@@ -591,7 +598,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     const view = rows.value.find(one => one.key === row)
     if (!sheet || !sign || !view) return []
     const value = sign.field === undefined ? undefined : view.values.get(sign.field)
-    return offersOf(sheet.page, config, view.key, sign, value, safeOnly)
+    const made = offersOf(sheet.page, config, view.key, sign, value, safeOnly)
+    // A value of a field that may not be set is no fix.
+    const { locked } = view
+    if (!locked || (locked.fields && !locked.fields.has(sign.field ?? ''))) return made
+    return made.filter(offer => offer.fix.value === undefined || view.problem !== undefined)
   }
 
   function resolve(conflict: Conflict, side: 'mine' | 'theirs', choice?: Choice): Resolution {

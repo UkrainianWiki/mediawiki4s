@@ -37,6 +37,8 @@ const props = defineProps<{
   /** Whether it is the one cell of the grid that Tab reaches. */
   active: boolean
   editing: boolean
+  /** Whether the row holds other rows where this field is, so that it may not be set. */
+  locked?: boolean
   language: string
   /** The language of the wiki's text. */
   lang: string
@@ -154,6 +156,7 @@ function focusout(event: FocusEvent): void {
     }"
     role="gridcell"
     :aria-colindex="index + 1"
+    :aria-readonly="locked || undefined"
     :data-col="index"
     :tabindex="active && !editing ? 0 : -1"
     :title="editing ? undefined : choiceLabels || undefined"

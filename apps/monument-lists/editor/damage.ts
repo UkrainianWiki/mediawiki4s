@@ -5,7 +5,7 @@
 import type { ListConfig } from '../config/lists.ts'
 import { filePrefix, isPhoto } from './detect.ts'
 import type { Mend } from './wikitext/mend.ts'
-import { readPage, type Page, type Row, type Span } from './wikitext/page.ts'
+import { readPage, templateNames, type Page, type Row, type Span, type Templates } from './wikitext/page.ts'
 
 export interface Damage {
   /** Rows of `before`, not among those meant to change, that are not there byte for byte. */
@@ -253,16 +253,18 @@ export type Meant =
 /** Where a changed text is not what was meant. */
 export interface Unmeant {
   /**
+   * - 'held': `count` rows written in the text, read as rows or not, are gone and were not deleted;
    * - 'place': what was meant names a row or a table that the page does not have;
    * - 'rows': there are more rows, or fewer, than meant;
    * - 'row': a row is not the one that was to be there, or differs beyond its fields;
    * - 'field': a field of a row is not as it was, or not as meant;
    * - 'text': the text between the rows is another, or a row stands elsewhere than meant.
    */
-  what: 'place' | 'rows' | 'row' | 'field' | 'text'
+  what: 'held' | 'place' | 'rows' | 'row' | 'field' | 'text'
   /** The row of `before`. */
   row?: number
   field?: string
+  count?: number
 }
 
 /** A row that a save puts somewhere. */
@@ -518,6 +520,21 @@ function rowGone(before: Page, after: Page, { at, from, to }: Mend): number | un
  * the order they are meant in. A row moved to the place it already has among the rows may stay.
  * A mend is its `from` written as its `to`.
  */
+/**
+ * How many rows of the list are written in a text, whether they are read as rows or are held in a
+ * value, a comment or a tag that nothing closes. Counted without asking why.
+ */
+export function rowStarts(text: string, templates: Templates): number {
+  const templateOf = templateNames(templates)
+  let count = 0
+  for (const { index } of text.matchAll(/\{\{(?!\{)/g)) {
+    const name = /(?:<!--[\s\S]*?-->|[^|{}[\]<>])*/y
+    name.lastIndex = index + 2
+    if (templateOf(name.exec(text)![0]) === 'row') count += 1
+  }
+  return count
+}
+
 export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
   const mends = meant.filter(change => change.kind === 'mend')
   if (mends.length > 0) {
@@ -531,6 +548,11 @@ export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
       // What a mend is for is its own stretch: every other row is to stay a row, as it was.
       const gone = rowGone(page, next, mend)
       if (gone !== undefined) return [{ what: 'row', row: gone }]
+      // The stretch may take its own row, the only one it holds; none that another holds.
+      const { templates } = before
+      const only = rowStarts(from, templates) === 1 && rowStarts(to, templates) === 0
+      const lost = rowStarts(page.text, templates) - rowStarts(next.text, templates)
+      if (lost > (only ? 1 : 0)) return [{ what: 'held', count: lost }]
       page = next
     }
     const rest = meant.filter(change => change.kind !== 'mend')
@@ -551,6 +573,20 @@ export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
       sets.set(change.row, fields.set(change.field, trim(change.to)))
     }
   }
+  // A row written stays written, but for those deleted: what a value brings offsets no loss.
+  const brought = meant.reduce((sum, change) => {
+    if (change.kind === 'add') return sum + 1
+    if (change.kind !== 'set' || !whole.has(change.row)) return sum
+    const span = before.rows[change.row]!.params.findLast(p => p.name === change.field)?.value ?? ''
+    const more = rowStarts(change.to, before.templates) - rowStarts(span, before.templates)
+    return sum + Math.max(0, more)
+  }, 0)
+  const lost =
+    rowStarts(before.text, before.templates) +
+    brought -
+    deleted.size -
+    rowStarts(after.text, before.templates)
+  if (lost > 0) return [{ what: 'held', count: lost }]
   const puts: Placed[] = []
   for (const [order, change] of meant.entries()) {
     if (change.kind !== 'add' && change.kind !== 'move') continue

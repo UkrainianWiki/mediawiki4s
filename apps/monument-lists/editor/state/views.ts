@@ -1,6 +1,6 @@
 // The rows as the screens show them. A row stays the same object while nothing in it changes, so
 // that a screen of many hundred rows draws again only those that did.
-import type { Change } from '../wikitext/change.ts'
+import { lockOf, type Change } from '../wikitext/change.ts'
 import type { Row } from '../wikitext/page.ts'
 import { keyOf, layout, type Entry, type Sheet } from './rows.ts'
 
@@ -19,6 +19,8 @@ export interface RowView {
   /** Whether a fix, or the person's own wikitext, has written the row. */
   mended?: boolean
   problem?: Row['problem']
+  /** Where the row holds other rows inside: they, and the fields that may not be set, or none. */
+  locked?: { rows: string[]; fields?: ReadonlySet<string> }
 }
 
 type SetChange = Extract<Change, { kind: 'set' }>
@@ -47,6 +49,12 @@ function viewOf(
   const mended = sheet.mended?.get(key)
   const changed = new Set([...(mended ?? []), ...sets.map(set => set.field)])
   const { problem } = read
+  const lock = lockOf(sheet.page, read)
+  // Each from its opening to the next, or to the row's end.
+  const locked = lock && {
+    rows: lock.at.map((start, i) => sheet.page.text.slice(start, lock.at[i + 1] ?? read.span.end)),
+    ...(lock.fields && { fields: lock.fields })
+  }
   return {
     key,
     values,
@@ -56,7 +64,8 @@ function viewOf(
     moved: entry !== undefined,
     changed,
     ...(mended && { mended: true }),
-    ...(problem && { problem })
+    ...(problem && { problem }),
+    ...(locked && { locked })
   }
 }
 

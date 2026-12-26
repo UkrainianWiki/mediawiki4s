@@ -52,6 +52,17 @@ export function findingText(
   return msg(`finding-${kind}` as MessageKey, named(value))
 }
 
+const namedRows = 3
+
+/** The first of the id fields that a row written in a text has. */
+function idIn(text: string, { idFields }: ListConfig): string | undefined {
+  for (const field of idFields) {
+    const found = new RegExp(`\\|\\s*${field}\\s*=[ \\t]*([^|}\\n<]*)`).exec(text)?.[1]?.trim()
+    if (found) return found
+  }
+  return undefined
+}
+
 export function rowNotes(): (
   rows: readonly RowView[],
   findings: readonly ListFinding[],
@@ -82,6 +93,19 @@ export function rowNotes(): (
           notesOf(key).row.push({ text: msg('row-changed', label(name)), stops: false })
         }
       }
+    }
+    for (const { key, locked, problem } of rows) {
+      // A broken row has no inputs to close.
+      if (!locked || problem) continue
+      const { fields } = locked
+      if (fields?.size === 0) continue
+      const ids = locked.rows.slice(0, namedRows).map((text, at) => idIn(text, config) ?? `${at + 1}`)
+      const which = locked.rows.length > namedRows ? `${ids.join(', ')}, …` : ids.join(', ')
+      const count = locked.rows.length
+      const text = fields
+        ? msg('field-holds', count, which, [...fields].map(label).join(', '))
+        : msg('row-holds', count, which)
+      notesOf(key).row.push({ text, stops: false })
     }
     for (const finding of findings) {
       const { row, field, stops, other } = finding

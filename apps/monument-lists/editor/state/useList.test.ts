@@ -1054,6 +1054,31 @@ describe('the person’s own wikitext of a row', () => {
   })
 })
 
+describe('rows hidden inside a row', () => {
+  const held = listOf(
+    row('1', 'Mill<ref name="x">'),
+    row('2', 'Church'),
+    row('3', 'School<ref>a</ref>')
+  )
+
+  test('a change of the holder is refused and stops the save', async () => {
+    const { list, keys } = await opened(held)
+    list.set(keys[0]!, 'name', 'Barn')
+    expect(list.findings.value).toContainEqual(
+      expect.objectContaining({ kind: 'change-refused', reason: 'held', stops: true })
+    )
+    expect(list.diff()).toBe(held)
+  })
+
+  test('wikitext without them is not taken', async () => {
+    const { list, keys } = await opened(held)
+    expect(list.rows.value[0]!.locked).toEqual({ rows: expect.any(Array) })
+    const without = row('1', 'Mill').trimEnd()
+    expect(list.rewrite(keys[0]!, without, true)).toEqual({ kind: 'held', count: 2 })
+    expect(list.count.value).toBe(0)
+  })
+})
+
 describe('a mend whose place is gone', () => {
   const broken = listOf(row('1', 'Mill'), row('2', 'Church'))
   const moved = listOf(row('1', 'Mill'), row('2', 'Chapel'))

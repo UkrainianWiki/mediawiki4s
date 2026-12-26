@@ -26,7 +26,7 @@ export interface Shown {
   preview?: Fix
 }
 
-const closers: Record<string, string> = { '[[': ']]', '{{': '}}', '<!--': '-->' }
+const closers: Record<string, string> = { '[[': ']]', '{{': '}}', '-{': '}-', '<!--': '-->' }
 
 /** What closes a piece that opens something; none for a piece that closes. */
 function closerOf(piece: string): string | undefined {

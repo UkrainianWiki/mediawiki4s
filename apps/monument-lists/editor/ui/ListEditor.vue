@@ -166,6 +166,7 @@ const refusal = computed((): string => {
     return msg('fix-left', places.join('; '))
   }
   if (told.kind === 'splits') return ''
+  if (told.kind === 'held') return msg('rewrite-held', told.count)
   return told.rows.length > 0
     ? msg('rewrite-harms', told.rows.length, told.rows.join(', '))
     : msg('rewrite-around')

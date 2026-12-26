@@ -404,9 +404,10 @@ function opening({ text }: Page, { span }: Row): Span {
   const plain = skipped.reduce((left, { start, end }) => blanked(left, start, end), own)
   const stack: { at: number; bracket: string }[] = []
   let last: { open: number; close: number } | undefined
-  for (const { index, 0: bracket } of plain.matchAll(/\{\{|\}\}|\[\[|\]\]/g)) {
-    if (bracket === '{{' || bracket === '[[') stack.push({ at: index, bracket })
-    else if (stack.at(-1)?.bracket === (bracket === '}}' ? '{{' : '[[')) {
+  const openers: Record<string, string> = { '}}': '{{', ']]': '[[', '}-': '-{' }
+  for (const { index, 0: bracket } of plain.matchAll(/-\{(?!\{)|\{\{|\}\}|\}-|\[\[|\]\]/g)) {
+    if (openers[bracket] === undefined) stack.push({ at: index, bracket })
+    else if (stack.at(-1)?.bracket === openers[bracket]) {
       const open = stack.pop()!.at
       if (bracket === '}}') last = { open, close: index }
     }
