@@ -16,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+import ua.org.wikimedia.mediawiki4s.wikisource.{PageLevel, PageLevels}
 import upickle.default.{ReadWriter, read as parsed, readwriter, write}
 
 import EditIndexCodecs.given
@@ -32,6 +33,10 @@ private[metrics] object EditIndexCodecs:
     case Temp(name: UserName)
     case Ip(address: String)
     case Interwiki(name: String)
+
+  /** By its name (`Proofread`). */
+  given ReadWriter[PageLevel] =
+    readwriter[String].bimap[PageLevel](_.toString, PageLevel.valueOf)
 
   given ReadWriter[UserTarget.Actor] = readwriter[Written].bimap[UserTarget.Actor](
     {
@@ -107,30 +112,16 @@ private[metrics] object Wanted:
   def editorsIn(period: Period): Wanted =
     Wanted(period, Set.empty, Set.empty, Set.empty, editors = true)
 
-/** How far a scanned page is, as the marks of its edits say, from the lowest level on. */
-private[metrics] enum Level derives ReadWriter:
-  case WithoutText, NotProofread, Problematic, Proofread, Validated
-
-private[metrics] object Level:
-
-  /** The mark of an edit that gives a page the level of the number that follows. */
-  private val Tag = "proofreadpage-quality"
-
-  private val ByTag: Map[String, Level] =
-    values.map(level => s"$Tag${level.ordinal.toString}" -> level).toMap
-
-  /** The level that an edit with `tags` gives, the highest should it have several. Another rule
-    * needs another [[KeptEdits.Format]].
-    */
-  def of(tags: Set[String]): Option[Level] = tags.flatMap(ByTag.get).maxByOption(_.ordinal)
+private[metrics] object ContestRule:
 
   /** Whether an edit that finds a page at `from` and leaves it at `to` raised it to proofread, or
-    * to validated. Another rule needs another [[KeptEdits.Format]].
+    * to validated. Another rule needs another [[KeptEdits.Format]], as does another reading of the
+    * tags by [[PageLevel.ofTags]].
     */
-  def isRaise(from: Option[Level], to: Level): Boolean = to match
-    case Proofread => from.forall(_.ordinal < to.ordinal)
-    case Validated => !from.contains(Validated)
-    case _         => false
+  def isRaise(from: Option[PageLevel], to: PageLevel): Boolean = to match
+    case PageLevel.Proofread => from.forall(_.ordinal < to.ordinal)
+    case PageLevel.Validated => !from.contains(PageLevel.Validated)
+    case _                   => false
 
 /** One edit, as the history files have it.
   *
@@ -287,14 +278,14 @@ private[metrics] final class EditIndex private (
       accounts(raise.account) && period.contains(raise.at) &&
         works.has(works.read.pages, raise.work)
     )
-    def pages(to: Level)(is: Raise => Boolean): Set[PageId] =
+    def pages(to: PageLevel)(is: Raise => Boolean): Set[PageId] =
       made.filter(raise => raise.to == to && is(raise)).map(_.page).toSet
-    val validated = pages(Level.Validated)(_.from.nonEmpty)
+    val validated = pages(PageLevel.Validated)(_.from.nonEmpty)
     ProofreadRead(
-      pages(Level.Proofread)(_ => true),
+      pages(PageLevel.Proofread)(_ => true),
       validated,
-      pages(Level.Proofread)(_.isUnknown).size,
-      pages(Level.Validated)(_.from.isEmpty) -- validated,
+      pages(PageLevel.Proofread)(_.isUnknown).size,
+      pages(PageLevel.Validated)(_.from.isEmpty) -- validated,
       broughtToProblematic(works, accounts, period)
     )
 
@@ -349,8 +340,8 @@ private[metrics] object EditIndex:
       account: UserId,
       work: String,
       page: PageId,
-      from: Option[Level],
-      to: Level,
+      from: Option[PageLevel],
+      to: PageLevel,
       isUnknown: Boolean
   ) derives ReadWriter
 
@@ -511,10 +502,8 @@ private[metrics] object EditIndex:
     private val works = wanted.flatMap(_.works).distinct
     private val raises = Vector.newBuilder[Raise]
 
-    /** The last level of each scanned page of the wanted works, by the page's id: one number for
-      * each, as all works of a wiki may have millions of pages.
-      */
-    private val levels = mutable.LongMap[Level]()
+    /** The levels of the scanned pages of the wanted works. */
+    private val levels = PageLevels()
 
     /** The stays at problematic that ended, and by the page's id those that did not yet. */
     private val stays = Vector.newBuilder[Stay]
@@ -578,18 +567,17 @@ private[metrics] object EditIndex:
     private def addLevel(row: RevisionRow, asking: Vector[Wanted]): Unit =
       for (work, on) <- workOf(row.namespace, row.title, asking) do
         worksBy.add(row.userId, on)(work)
-        Level.of(row.tags).foreach { to =>
-          val from = levels.get(row.page.value)
-          levels.update(row.page.value, to)
+        levels.add(row.page, row.tags).foreach { change =>
+          val PageLevels.Change(from, to) = change
           for
             account <- row.userId
-            if on.nonEmpty && Level.isRaise(from, to)
+            if on.nonEmpty && ContestRule.isRaise(from, to)
           do
             val unknown = from.isEmpty && row.parent.nonEmpty
             raises += Raise(row.at, account, work, row.page, from, to, unknown)
           if !from.contains(to) then
             staying.remove(row.page.value).foreach(stay => stays += stay.copy(until = Some(row.at)))
-            if on.nonEmpty && to == Level.Problematic then
+            if on.nonEmpty && to == PageLevel.Problematic then
               staying.update(row.page.value, Stay(row.at, row.userId, work, row.page, until = None))
         }
 
