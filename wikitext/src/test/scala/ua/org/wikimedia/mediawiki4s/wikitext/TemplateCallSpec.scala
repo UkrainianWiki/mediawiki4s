@@ -21,7 +21,8 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
     namespace(Namespace.Talk, "Обговорення", "Talk"),
     namespace(Namespace.User, "Користувач", "User"),
     namespace(Namespace.File, "Файл", "File"),
-    namespace(Namespace.Template, "Шаблон", "Template")
+    namespace(Namespace.Template, "Шаблон", "Template"),
+    namespace(Namespace.Special, "Спеціальна", "Special")
   )
 
   private val interwiki =
@@ -184,6 +185,40 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
       withClue(s"$source: "):
         call(source).isFunction shouldBe false
         call(source).title should not be None
+
+  it should "be false for a word without # that names a namespace" in {
+    call("{{Special:A}}").isFunction shouldBe false
+    call("{{Special:A}}").title shouldBe Some(PageTitle("Спеціальна:A"))
+    names("{{special:a/b}}", "Special:A/b") shouldBe Vector("special:a/b")
+    call("{{#special:A}}").isFunction shouldBe true
+    call("{{lc:A}}").isFunction shouldBe true
+  }
+
+  it should "be false for the wiki's own name of a namespace and for its alias" in {
+    val words = MarkupWords(
+      Set.empty,
+      Set("Спеціальна", "Псевдонім").map(MarkupWords.Word(_, caseSensitive = false)),
+      Set.empty,
+      Vector.empty
+    )
+    val titles =
+      TitleCodec(namespaces, Vector(SiteInfo.NamespaceAlias(Namespace.Special, "Псевдонім")))
+    val page = Wikitext.parse("{{спеціальна:A}}{{Псевдонім:A}}", WikiSyntax.of(titles, words))
+    page.templates.map(_.isFunction) shouldBe Vector(false, false)
+    page.templates.flatMap(_.title) shouldBe Vector.fill(2)(PageTitle("Спеціальна:A"))
+  }
+
+  behavior of "TemplateCall.isCallable"
+
+  it should "be false for a link or a tag with a call inside it" in
+    Vector("{{[[{{a}}]]}}", "{{a<ref>{{b}}</ref>}}").foreach: source =>
+      withClue(s"$source: "):
+        call(source).isCallable shouldBe false
+
+  it should "be true for a link or a tag with a call beside it" in
+    Vector("{{{{a}}[[b]]}}", "{{a<ref/>{{{1}}}}}").foreach: source =>
+      withClue(s"$source: "):
+        call(source).isCallable shouldBe true
 
   behavior of "TemplateCall.values"
 

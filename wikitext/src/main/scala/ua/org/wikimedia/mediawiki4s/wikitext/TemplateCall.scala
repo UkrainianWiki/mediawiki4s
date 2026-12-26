@@ -28,12 +28,14 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
 
   /** Whether this is a parser function or a variable. A name with `#` first is taken for a
     * function, and so is a function's word before a `:`, with `#` or without it, since the wiki
-    * does not tell which of the two it takes: `{{if:x}}` is read so too.
+    * does not tell which of the two it takes: `{{if:x}}` is read so too. A word without `#` that
+    * names a namespace of the wiki is that namespace's: `{{Special:A}}` is a page.
     */
   def isFunction: Boolean = called == CalledName.Function
 
-  /** `false` only for a name without templates and parameters that no page can have, such as
-    * `{{a[b}}`: the wiki shows the call as text.
+  /** `false` for a name that no page can have, such as `{{a[b}}`: the wiki shows the call as text.
+    * A template or a parameter in the name makes this `true`, since only the wiki can tell what it
+    * gives, but not one that is inside a link or a tag of the name.
     */
   def isCallable: Boolean = called != CalledName.Impossible
 
