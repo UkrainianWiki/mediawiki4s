@@ -7,6 +7,7 @@ import scala.concurrent.duration.DurationInt
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Container
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.replicas.{NeedsReplicaContainer, ReplicaContainer}
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.title.NamespaceInfo.Case.FirstLetter
@@ -35,7 +36,9 @@ class LiveTablesContainerSpec extends AnyFlatSpec with Matchers with NeedsReplic
       def linksLag = 1.second
 
   private def reads(wiki: String): WikiReads =
-    new ReplicaReads(FakeReads(), tables, _ => codec, () => Instant.now())(wiki)
+    new ReplicaReads(FakeReads(), tables, _ => codec, (_, _, _) => Map.empty, () => Instant.now())(
+      wiki
+    )
 
   "The lags" should "be asked of both servers" taggedAs Container in {
     val live = LiveTables(ReplicaContainer.replicas.wiki("commons.wikimedia"))
@@ -58,6 +61,36 @@ class LiveTablesContainerSpec extends AnyFlatSpec with Matchers with NeedsReplic
   "The pages with a template" should "be articles and talk pages" taggedAs Container in {
     reads("uk.wikipedia").template("приклад з 'лапками'").map(_.ns) shouldBe
       Vector(Namespace.Main, Namespace.Main, Namespace.Talk)
+  }
+
+  private val All =
+    Period(Instant.parse("2000-01-01T00:00:00Z"), Instant.parse("2027-01-01T00:00:00Z"))
+
+  private val page =
+    PageFacts(PageId(101), Namespace.Main, PageTitle("Example"), redirect = false)
+
+  "The edits of a page" should "be in order, the first by who began it" taggedAs Container in {
+    val wiki = reads("uk.wikipedia")
+    val edits = wiki.edits(Vector(page), All)(page.id)
+    edits should have size 3
+    edits.map(_.at) shouldBe sorted
+    edits.map(_.actor) should contain(Actor.Ip)
+    wiki.creators(Vector(page)).get(page.id) shouldBe edits.headOption.map(_.actor)
+    wiki.begun(Vector(page), All).get(page.id).map(_.at) shouldBe edits.headOption.map(_.at)
+  }
+
+  "Who edited" should "be found among names" taggedAs Container in {
+    reads("uk.wikipedia").editedIn(Set("192.0.2.1", "Nobody here"), All) shouldBe Set("192.0.2.1")
+  }
+
+  "Edits with a hashtag" should "be found in any case, with their pages" taggedAs Container in {
+    val January =
+      Period(Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-02-01T00:00:00Z"))
+    def found(tag: String) =
+      reads("uk.wikipedia").allTagged(Hashtag.of(tag).get, January).toVector.flatMap(_.edits)
+    found("#ПРИКЛАД").map((actor, edit) => (actor, edit.pageId, edit.reverted)) shouldBe
+      Vector((Actor.Ip, Some(page.id), true))
+    found("#при") shouldBe empty
   }
 
   "An account" should "be found by its name" taggedAs Container in {

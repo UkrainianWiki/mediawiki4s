@@ -48,7 +48,7 @@ enum Call:
   * wiki without an entry for the page has no ProofreadPage. `texts` has the pages whose text is
   * asked for. A question about names takes `atOnce`, and one that asks who of some names edited
   * throws when a name of `lost` is among them. `userPrefixes` has what a wiki calls its user pages
-  * beside `User`.
+  * beside `User`. `everyTagged` has the edits with a hashtag for a source that knows them all.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -74,6 +74,7 @@ final class FakeReads(
     lost: Set[String] = Set.empty,
     userPrefixes: Map[String, Vector[String]] = Map.empty,
     temporary: Map[String, TemporaryNames] = Map.empty,
+    everyTagged: Option[AllTagged] = None,
     failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
 ) extends Wikis:
 
@@ -215,7 +216,7 @@ final class FakeReads(
         hashtagged.getOrElse((wiki, account), Vector.empty).filter(edit => period.contains(edit.at))
       )
 
-    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = everyTagged
 
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 

@@ -321,6 +321,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
   }
 
   /** The wikis with their replicas, all of which are `tables`. */
+  /** The wikis, with `tables` as the replica of each. */
   private def overReplicas(tables: WikiTables): ReplicaReads =
     val codec = TitleCodec(
       Vector(
@@ -333,7 +334,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
         )
       )
     )
-    new ReplicaReads(wikis, _ => tables, _ => codec, () => Now)
+    new ReplicaReads(wikis, _ => tables, _ => codec, (_, _, _) => Map.empty, () => Now)
 
   /** Replicas with the category of each activity, all of the one article. */
   private def replicated: FakeTables =
@@ -371,6 +372,12 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val lists = last.values.flatten.filter(_.step == ActivityStep.Lists)
     lists.map(of => (of.done, of.of, of.kept, of.state)).toSet shouldBe
       Set((1, Some(1), 0, StepState.Done))
+    val articles = Set(ActivityStep.Beginnings, ActivityStep.Edits)
+    // The other has the same article, whose answers are then kept.
+    last("one")
+      .filter(of => articles(of.step))
+      .map(of => (of.step, of.done, of.of, of.kept))
+      .toSet shouldBe articles.map((_, 1, Some(1), 0))
   }
 
   "A skip" should "leave the parts of a whole as they count when the whole fails" in {

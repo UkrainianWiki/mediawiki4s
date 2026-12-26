@@ -15,7 +15,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title as TitleOf, TitleText}
 import upickle.default.{ReadWriter, read, write as json}
 
 class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
@@ -71,6 +71,20 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     categories = Map((Wiki, "Example category") -> category),
     templates = Map((Wiki, "Example template") -> category.pages),
     links = Map((Wiki, "Project:Example") -> Vector(User)),
+    everyTagged = Some(
+      AllTagged(
+        Vector(
+          Actor.Account(User) -> tagged,
+          Actor.Ip -> tagged.copy(pageId = None),
+          Actor.Temporary -> tagged,
+          Actor.Hidden -> tagged
+        ),
+        Vector(
+          GonePage(gone.id, Some(TitleOf(Namespace.Talk, TitleText("Gone")))),
+          GonePage(PageId(110), None)
+        )
+      )
+    ),
     texts = Map((Wiki, "Project:Example") -> text),
     works = Map((Wiki, Some("Project:Example")) -> WorksRead(Namespace(250), Set("Example.djvu"))),
     pages = Map(
@@ -517,9 +531,16 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       file: String,
       answer: String
   ):
+    /** The wikis `under`, read from where they tell this kind. */
+    def of(under: FakeReads): Wikis = if kind == "allTagged" then replicated(under) else under
     def name: String = s"$file.json.gz"
     def json: String =
       s"""{"at":"2025-03-01T10:00:00Z","value":${answer.stripMargin.replace("\n", "")}}"""
+
+  /** The same wikis, read from their replicas. */
+  private def replicated(under: FakeReads): Wikis = new Wikis:
+    export under.{apply, editedAnywhereBefore, hashtagTool, ready, registeredGlobally, timed}
+    def source: ReadSource = ReadSource.Replicas
 
   "The answers kept of a list" should "be told, by their method, before the others are asked" in {
     val in = folder()
@@ -824,6 +845,21 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       """null"""
     ),
     Form(
+      "allTagged",
+      1,
+      _(Wiki).allTagged(Tag, March),
+      "4310e5782386488378f914decbf0f2d397c4bed216c6b5e953c179fa2a6d9c46",
+      """{"edits":[[{"$type":"Account","name":"ExampleUser"},{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |["Ip",{"pageId":null,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |["Temporary",{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |["Hidden",{"pageId":101,"page":{"ns":0,"title":"Example article"},
+        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]],
+        |"gone":[[109,[1,"Gone"]],[110,null]]}"""
+    ),
+    Form(
       "hashtagTool",
       8,
       _.hashtagTool(Wiki, Tag, March),
@@ -850,8 +886,11 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val in = folder()
     Forms.foreach(form => KeptFile.write(in.resolve(form.name))(_.write(form.json.getBytes(UTF_8))))
     val under = fake()
-    val reads = cached(under, in, Clock())
-    Forms.foreach(form => withClue(s"${form.kind}: ")(form.read(reads) shouldBe form.read(fake())))
+    Forms.foreach(form =>
+      withClue(s"${form.kind}: ")(
+        form.read(cached(form.of(under), in, Clock())) shouldBe form.read(fake())
+      )
+    )
     under.calls shouldBe empty
   }
 
@@ -862,7 +901,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       Forms.filter(_.kind == kind).foreach { form =>
         CachedReads.Versions.get(kind) shouldBe Some(form.version)
         val in = folder()
-        form.read(cached(fake(), in, Clock())): Unit
+        form.read(cached(form.of(fake()), in, Clock())): Unit
         names(in) shouldBe Vector(form.name)
         KeptFile.read(in.resolve(form.name))(file => String(file.readAllBytes(), UTF_8)) shouldBe
           Some(form.json)
@@ -879,7 +918,6 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       "source",
       "ready",
       "namesAtOnce",
-      "allTagged",
       "editedPages",
       "proofread",
       "editedWorks"

@@ -375,18 +375,23 @@ register:
 - accounts: when they were registered and whether they are bots;
 - the pages of a category or with a template;
 - the photos of a category and who uploaded them, unless the rules ask for a photo's author, who is named in the
-  text of its page.
+  text of its page;
+- what the files of edit history do not have, or all of it with `--no-history`: who began an article, the edits of
+  the listed articles, every edit with a hashtag, and who still edited months later.
 
-All else comes from the wikis and the files of edit history as before.
+The files of edit history stay the first source of edits. All else comes from the wikis as before, also the log of new
+pages, by which the bot tells who began an article in an activity of up to a month, and the edits of an article of
+which a text was hidden, since a replica does not tell how long it was. Where this guide or a line of the run says
+that the wikis are asked about edits, their replicas are asked instead.
 
 **When.** On Toolforge the bot reads the replicas by itself, with the account that Toolforge gives each tool and
 member (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`). On your own computer it reads
 them only through an SSH tunnel, which you open and describe in `MEDIAWIKI4S_REPLICA_TUNNEL`: a port for each wiki,
-and one for Commons' links, as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. Open it with
+and one for Commons' links (with a `cohort` to follow, every wiki of the register), as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. Open it with
 `ssh -o ServerAliveInterval=30 …`, so that a broken connection is noticed within two minutes. The run then begins with
 
 ```text
-accounts, categories, templates and who uploaded files are read from the wikis' replicas
+accounts, categories, templates, who uploaded files and the edits that are not in the history files are read from the wikis' replicas
 ```
 
 and `notes.txt` says so too. Without this line everything is asked of the wikis. `--no-replicas` turns the
@@ -415,6 +420,7 @@ same tunnel as before; it need not be open while every answer is kept.
 **What a replica does not show:**
 
 - an account that was blocked with its name hidden: nobody finds it there, so when it was registered is not known;
+- a page deleted since: its edits with a hashtag are not found, and nothing tells you;
 - in a category of another wiki than Commons, a photo of Commons that was renamed there since: the wiki still shows it
   by its old name, and the replica does not, so it is not counted. `notes.txt` counts it among the pages without a
   file.
@@ -633,7 +639,7 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
 - Every edit with the tag is found in the [files of edit history](#where-the-edits-come-from), whoever made
   it. The figures may be higher than those of the [hashtag tool](https://hashtags.wmcloud.org/), which
   misses edits. An edit whose summary is hidden is not found.
-- Where the bot does not read the files, it [goes by the tool](#without-the-files-by-the-hashtag-tool).
+- Where the bot reads neither the files nor [the replicas](#on-toolforge-the-wikis-replicas), it [goes by the tool](#without-the-files-by-the-hashtag-tool).
 - The tag is found whole and in any case: `#ExampleWeek` is not found in `#ExampleWeek2026`. It is `#`, then
   letters, digits or `_`, and not digits alone. Tell participants to **put a space before it**: a tag glued
   to a word (`sources#ExampleWeek`) is not found, and nothing tells you of it.

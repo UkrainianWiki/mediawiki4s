@@ -143,7 +143,7 @@ private[cli] object Counting:
         )
       val reads = replicas.fold[Wikis](live) { access =>
         tell(RunEvent.ReplicasUsed(ReplicaChoice.line(access)))
-        ReplicaReads(live, Replicas(access), live.titles, () => Instant.now())
+        ReplicaReads(live, Replicas(access), live.titles, live.creations, () => Instant.now())
       }
       try
         val now = () => Instant.now()

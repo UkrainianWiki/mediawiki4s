@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, readwriter}
 
@@ -112,12 +112,21 @@ final case class TaggedEdit(
   */
 final case class GonePage(id: PageId, title: Option[Title])
 
+object GonePage:
+
+  /** Kept as the namespace and the text of its title. */
+  given ReadWriter[GonePage] = readwriter[(PageId, Option[(Namespace, TitleText)])].bimap(
+    page => page.id -> page.title.map(title => title.ns -> title.text),
+    (id, title) => GonePage(id, title.map((ns, text) => Title(ns, text)))
+  )
+
 /** Every edit of a period with a hashtag, oldest first, and who made it. Its pages are looked up on
   * the wiki, so each edit's page has its id and today's namespace and title. The edits of a page
   * that is gone are left out, and `gone` has the page, once. An edit imported from another wiki is
   * left out as well: nobody made it here.
   */
 final case class AllTagged(edits: Vector[(Actor, TaggedEdit)], gone: Vector[GonePage])
+    derives ReadWriter
 
 /** What the hashtag tool has for a tag: how many edits of each account, its name as
   * [[AccountName.normal]] writes it.
@@ -317,7 +326,8 @@ enum ReadSource:
   case Replicas
 
 /** How old an answer is: it tells the wikis as they were `at` that time. One that `wasSaved` was
-  * kept from before, at least in part, so it took hardly any time; else it was asked for now.
+  * kept from before, at least in part, so it took hardly any time; else it was asked for now, as
+  * one for which a replica was asked is.
   */
 final case class AnswerAge(at: Instant, wasSaved: Boolean)
 

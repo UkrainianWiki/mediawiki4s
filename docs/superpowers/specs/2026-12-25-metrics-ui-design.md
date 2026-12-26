@@ -386,7 +386,8 @@ before and 8.1 and 7.7 s after.
 
 **With the wikis' replicas** ([their design](2026-12-26-metrics-replicas-design.md)), which the count reads when the
 environment of the bot says how to reach them, the messages say so. A question to a replica tells its things at once,
-when it is answered: it takes seconds. Such a count goes by the times of the last one that read the replicas, and
+when it is answered: it takes seconds, and minutes for the edits with a hashtag, of which nothing is told before all
+are found. What the wiki is asked in the replica's place it tells itself. Such a count goes by the times of the last one that read the replicas, and
 without one by its own pace, since the wikis' API takes far longer for the same lists. A skip, *Later* or *Stop* ends a
 question to a replica as it ends a request, and says nothing of the replica. One that cannot be read ends the count as
 `no-replicas`, whatever a person skipped or put off, and nothing is saved.

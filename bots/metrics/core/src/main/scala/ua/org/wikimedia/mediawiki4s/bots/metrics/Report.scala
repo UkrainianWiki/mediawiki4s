@@ -304,9 +304,10 @@ object Report:
   private[metrics] final case class Person(activity: String, account: String, as: Metric)
 
   private val FromReplicas =
-    "Accounts, categories, templates and who uploaded files are read from the wikis' replicas, " +
-      "which do not have an account that a block hides. The authors that file pages name are read " +
-      "from the wikis."
+    "Accounts, categories, templates, who uploaded files and the edits that are not in the " +
+      "history files are read from the wikis' replicas, which have neither an account that a block " +
+      "hides nor the edits on a page deleted since. The authors that file pages name, and the " +
+      "edits of an article of which a text was hidden, are read from the wikis."
 
   private def second(at: Instant): String = at.truncatedTo(SECONDS).toString
 
@@ -373,9 +374,7 @@ object Report:
       .map(version => s"Edits: from the edit history files of version ${version.text}.")
     val wikis = counted.ofWikis
       .get(activity.id)
-      .map(of =>
-        s"Edits on ${of.mkString(", ")}: read from the wiki, not from the edit history files."
-      )
+      .map(of => s"Edits on ${of.mkString(", ")}: not read from the edit history files.")
     files.toVector ++ wikis
 
   /** Which files the pages proofread come from, and what is not among them. */
@@ -526,7 +525,7 @@ object Report:
       s"Line ${line.toString} of the register: its objects count whole in ${year.toString}, the " +
         "year of the last day, and not here"
     case Note.Unsized(n) =>
-      "Articles whose edits were read from the wiki, as the edit history files lack the size of a " +
+      "Articles whose edits were not read from the edit history files, as those lack the size of a " +
         s"change: ${n.toString}"
     case Note.TaggedUndone(n) =>
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
