@@ -207,7 +207,7 @@ export function configFor(wiki: string, templatesOnPage: string[]): ListConfig |
 
 ### Task 6: The wiki: reading, looking up, saving
 
-**Files:** Create `editor/wiki/api.ts`, `editor/wiki/pages.ts`, `editor/wiki/lookups.ts`; tests beside them, over a scripted `WikiApi` in `editor/testing/wiki.ts`.
+**Files:** Create `editor/wiki/api.ts`, `editor/wiki/pages.ts`, `editor/wiki/lookups.ts`; modify `editor/wikitext/reapply.ts`; tests beside them, over a scripted `WikiApi` in `editor/testing/wiki.ts`.
 
 **Interfaces:**
 - Produces:
@@ -218,6 +218,7 @@ export class WikiError extends Error { code: string; html?: string }
 export interface Revision { title: string; id: number; text: string }
 export function readRevision(api: WikiApi, title: string, id?: number): Promise<Revision>   // the newest without an id
 export function latestRevision(api: WikiApi, title: string): Promise<number>
+export function revisionsBetween(api: WikiApi, title: string, after: number, until: number): Promise<Revision[] | null>   // oldest first, neither end; null when over 50
 export type Saved = { kind: 'saved'; revision: number } | { kind: 'unchanged' } | { kind: 'stale' } | { kind: 'refused'; code: string; message: string }
 export function save(api: WikiApi, base: Revision, text: string, summary: string): Promise<Saved>
 export interface Apis { list: WikiApi; commons: WikiApi; wikidata: WikiApi }
@@ -231,7 +232,7 @@ export function wikidataValues(apis: Apis, items: string[]): Promise<Map<string,
 ```
 
 - [ ] **Step 1: Write the failing tests:** `save` asks for the newest revision first and gives `stale` when it is not `base.id`, sending no edit; it sends `baserevid`, `nocreate`, `text`, `summary` and `assert=user`; `blocked`, `protectedpage`, `abusefilter-disallowed`, `assertuserfailed`, `captcha` become `refused` with the wiki's message; `editconflict` is `stale`; a request without an answer rejects and is not sent again. `orders` reads `|630-2020=Наказ …` lines of the template's text into 1 key each and strips markup from titles. `nextId` for `99-999` with 0007 on the page, 0012 in a search result's text and 0015 on a Commons file gives `99-999-0016`; it fails when a search is cut short by its limit, and never gives a guess. `missingFiles` asks in groups of 50 and counts a file on Commons as present.
-- [ ] **Step 2: Implement.** Searches are `insource:"99-999-"` in the config's namespaces and `insource:"99-999-"` in files on Commons, following `continue`, the ids then read from the found pages' texts. Wikidata's `P2186`, `P18`, `P373`, `P625` come from `wbgetentities`, 50 a request, `props=claims`.
+- [ ] **Step 2: Implement.** Searches are `insource:"99-999-"` in the config's namespaces and `insource:"99-999-"` in files on Commons, following `continue`, the ids then read from the found pages' texts. `reapply` gets a last, optional parameter `between: Page[]`: rows are followed from each page to the next by the same rules, a row that is in doubt at any step is in doubt, an id that left the page and returned on another row is not the old row's, and values are compared between the first and the last page only; tests: an id changed in one version and the name in the next is followed, an id deleted in one and given to another monument in the next is not taken. Wikidata's `P2186`, `P18`, `P373`, `P625` come from `wbgetentities`, 50 a request, `props=claims`.
 - [ ] **Step 3: Run `npm test -- wiki`, commit** `Monument lists: read, look up and save`.
 
 ### Task 7: The state of an edited page

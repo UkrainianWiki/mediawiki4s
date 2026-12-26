@@ -254,6 +254,17 @@ agree; the row cannot be read safely any more. A row that somebody changed is no
 deletion whose row is not found is told, and what depends on a change that waits, such as an id not yet freed, waits
 with it. Among tables with equal headings the one that holds the old table's rows is taken.
 
+**When the id itself was changed** by somebody else, the row is found by its previous id: the old id is gone, and a row with an id new to
+the page keeps most of the other values, at least one of them its own (a name, an address, a coordinate) and not
+shared with its neighbours. The lists' history bears this out. Of 119,668 saved versions 3,610 take an id off a page and put another on
+it. In a sample of 649 such edits with at most five ids gone, 1,123 ids went; for 309 a new row clearly
+carried the old one on with at least two thirds of its values, and only for 232 of these with all of them. The rest were empty rows,
+deletions and other monuments.
+
+**The versions in between are used too.** When several were saved since the page was read, rows are followed from each to the next,
+where the steps are smaller than from the first to the last, and an id that left the page and came back later on
+another monument is seen as such. With a single version in between this adds nothing.
+
 **A known limit:** when somebody deletes a monument and gives its id to another one that resembles it, such as one in
 the same settlement with the same kind and dates, a change to the first may reach the second. In a test on real pages where the id was
 reused on purpose for a copy of a neighbouring row, this happened in 13 of 565 WLM, 3 of 252 WLE and 167 of 2,182 other rows. The review before the
@@ -357,6 +368,9 @@ with a design of its own, written from a trial on real orders, and this document
 - **The test set is the editors' own work:** about 33,000 references to ministry orders in the lists. An order is matched
   against the rows as they were before the edit that cited it, and compared with what the editor chose. A wrong
   match counts as much worse than a missed one.
+- **Former ids.** The lists' history gives the ids that rows once had. Photos on Commons, Wikidata items and older
+  documents may still carry them, so a table of former and present ids belongs to the matching, and a new id is never
+  one that a monument has had before.
 - **To be settled there:** reading Word, Excel and PDF files, scans, a page for a place that has none, complexes
   and their parts, and orders that remove or change monuments.
 
