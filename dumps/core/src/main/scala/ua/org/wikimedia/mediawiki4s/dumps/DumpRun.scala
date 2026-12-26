@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{InputStream, OutputStream}
-import java.nio.file.{Files, NoSuchFileException, Path}
+import java.nio.file.{NoSuchFileException, Path}
 import java.security.{DigestInputStream, MessageDigest}
 import java.time.LocalDate
 import java.util.HexFormat
@@ -147,7 +147,7 @@ private[dumps] final class SiteFiles(
 
   /** The kept `file`; [[DumpError.NoFile]] when another process has removed it by now. */
   private def opened(file: Path): InputStream =
-    try Files.newInputStream(file)
+    try FolderFiles.open(file)
     catch case _: NoSuchFileException => throw DumpError.NoFile(file.toString)
 
   private def dumpOf(table: String): TableDump =
@@ -177,7 +177,7 @@ private[dumps] object TableDump:
   /** The SHA-1 of `file`, all of which is read. */
   def sha1(file: Path): String =
     val digest = MessageDigest.getInstance("SHA-1")
-    Using.resource(DigestInputStream(Files.newInputStream(file), digest)) { in =>
+    Using.resource(DigestInputStream(FolderFiles.open(file), digest)) { in =>
       in.transferTo(OutputStream.nullOutputStream()): Unit
     }
     HexFormat.of().formatHex(digest.digest())

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.dumps
 import java.io.{ByteArrayInputStream, IOException, UncheckedIOException}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.attribute.{FileTime, PosixFilePermissions}
-import java.nio.file.{AccessDeniedException, Files, NoSuchFileException, Path}
+import java.nio.file.{AccessDeniedException, FileSystemException, Files, NoSuchFileException, Path}
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.stream.Stream
@@ -331,6 +331,18 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
       an[AccessDeniedException] should be thrownBy DumpFolder(folder).run(Wiki, December)
     finally
       Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------")): Unit
+  }
+
+  "A file of a folder" should "be named by a read of it that fails, with the reason" in temporary {
+    root =>
+      // A folder opens as a file does on Linux, and only its read fails, without a path.
+      val folder = Files.createDirectory(root.resolve("folder"))
+      Using.resource(FolderFiles.open(folder)) { in =>
+        for read <- Vector(() => in.read(), () => in.read(Array.ofDim[Byte](4), 0, 4)) do
+          val failed = the[FileSystemException] thrownBy read()
+          failed.getFile shouldBe folder.toString
+          failed.getMessage shouldBe s"$folder: ${failed.getCause.getMessage}"
+      }
   }
 
   "A store" should "keep the status, so that the run opens from its folder" in temporary { folder =>

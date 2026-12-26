@@ -7,7 +7,7 @@ import java.time.{Instant, LocalDate, YearMonth, ZoneOffset}
 import scala.annotation.tailrec
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, SiteLayout}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, FolderFiles, SiteLayout}
 
 /** The time whose events one file of a wiki holds. The site splits the largest wikis by month,
   * others by year, and gives the rest one file.
@@ -153,7 +153,7 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
         s"a span from ${from.toString} to ${until.toString} ends before it starts"
       )
     val file =
-      try Files.newInputStream(path)
+      try FolderFiles.open(path)
       catch case _: NoSuchFileException => throw DumpError.NoFile(path.toString)
     HistoryPart.read(name, file, from, until, deleted)(standing)
 

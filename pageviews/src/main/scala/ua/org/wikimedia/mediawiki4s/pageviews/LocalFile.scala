@@ -1,10 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
-import java.io.IOException
 import java.nio.ByteBuffer
-import java.nio.channels.{ClosedByInterruptException, FileChannel}
+import java.nio.channels.FileChannel
 import java.nio.file.attribute.{BasicFileAttributes, FileTime}
-import java.nio.file.{FileSystemException, Files, NoSuchFileException, Path}
+import java.nio.file.{Files, NoSuchFileException, Path}
 
 import scala.annotation.tailrec
 import scala.util.Using
@@ -63,21 +62,9 @@ private[pageviews] object LocalFile:
       @tailrec
       def fill(): Unit =
         if buffer.hasRemaining && channel.read(buffer, from + buffer.position()) >= 0 then fill()
-      naming(file)(fill())
+      FolderFiles.naming(file)(fill())
     }
     buffer.array.take(buffer.position())
-
-  /** `read`, whose failure names `file`: that of a read from an open channel does not. An interrupt
-    * stays what it is.
-    */
-  private def naming(file: Path)(read: => Unit): Unit =
-    try read
-    catch
-      case e: ClosedByInterruptException => throw e
-      case e: IOException                =>
-        val named = FileSystemException(file.toString, Option.empty[String].orNull, e.getMessage)
-        named.initCause(e): Unit
-        throw named
 
   /** What tells a file from another in its place. The size and the time alone would not: a file
     * made again can have both, when its time is set to that of the site's.

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.{InputStream, UncheckedIOException}
+import java.io.{FilterInputStream, IOException, InputStream, UncheckedIOException}
+import java.nio.channels.ClosedByInterruptException
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.{FileSystemException, Files, NoSuchFileException, NotDirectoryException, Path}
 import java.time.LocalDate
@@ -166,7 +167,7 @@ private[dumps] final class FolderFiles(
   private def opened(file: Path, dump: Option[TableDump]): InputStream =
     try
       dump.foreach(check(file, _))
-      Files.newInputStream(file)
+      FolderFiles.open(file)
     catch case _: NoSuchFileException => throw DumpError.NoFile(file.toString)
 
   private def fileOf(table: String): Path =
@@ -231,6 +232,29 @@ private[mediawiki4s] object FolderFiles:
     catch
       case _: NoSuchFileException                    => None
       case _: FileSystemException if underFile(path) => None
+
+  /** `file` opened for reading. One that is not there or may not be read fails as the `IOException`
+    * that names it, and so does a read that fails later ([[naming]]).
+    */
+  def open(file: Path): InputStream = Named(Files.newInputStream(file), file)
+
+  /** What `read` gives of `file`, which is open. A failure of such a read has no name of its own,
+    * so it is given one: the `FileSystemException` thrown names `file`, with the failure as its
+    * cause. An interrupt stays what it is.
+    */
+  def naming[A](file: Path)(read: => A): A =
+    try read
+    catch
+      case e: ClosedByInterruptException => throw e
+      case e: IOException                =>
+        val named = FileSystemException(file.toString, Option.empty[String].orNull, e.getMessage)
+        named.initCause(e): Unit
+        throw named
+
+  private final class Named(opened: InputStream, file: Path) extends FilterInputStream(opened):
+    override def read(): Int = naming(file)(super.read())
+    override def read(bytes: Array[Byte], from: Int, length: Int): Int =
+      naming(file)(super.read(bytes, from, length))
 
   /** Whether what should be a folder above `path` is a file, so that nothing can be at `path`. The
     * system tells that by no exception of its own.
