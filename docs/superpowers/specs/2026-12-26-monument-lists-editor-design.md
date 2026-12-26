@@ -60,12 +60,12 @@ Measured on 2026-12-26 over all current Ukrainian lists, unless said otherwise.
 commented-out ones), the median page 33 rows and the largest 592; 65 pages are
 over 200 KB. WLE: 90 pages with 9,206 rows. 344 ids stand in two or more rows, some on purpose.
 
-**Who edits, and what.** From the full history of 2,605 of the 4,362 pages (picked at random, and with
-former lists among them) since March 2012, people made some 32,000 edits that touched WLM rows, from 596
-accounts. In a year between 32% and 58% of the edits change one row and 15% to 35% change five or more.
-Yearly editors fell from 132 to 37, and since 2022 one account makes 55% to 62% of the edits. The fields
-edited most often are the photo, name, address, gallery, year, settlement, reference and protection number.
-Since 2025 the reference is changed in more rows than any other field.
+**Who edits, and what.** From the full history of all 4,362 pages (former lists among them), 119,668 revisions
+since March 2012: people made 52,411 edits that touched WLM rows, from 796 accounts. In a year between 32% and
+61% of the edits change one row and 13% to 34% change five or more. Yearly editors fell from 179 in 2012 to 45 in
+2026, and since 2022 one account makes 53% to 63% of the edits. The fields edited most often are the photo, name,
+address, gallery, year, settlement, reference and protection number. Since 2025 the reference is changed in more
+rows than any other field. WLE rows had 8,623 edits from 264 accounts, and 12 people edited them in 2026.
 
 **Wikidata.** 115,695 WLM rows name an item that carries the row's id (P2186, written with the prefix `UA-`),
 412 rows have no item and 28 ids differ. The photo differs in 3,317 rows and is only in the list in 2,292.
@@ -131,7 +131,7 @@ unverified entry for the Ukrainian template. Neither covers many rows, documents
 2. **A gadget only.** Nothing to host, but a search over 1,650 pages, matching an order and a copy of a state
    register do not fit in a browser tab.
 3. **A site only.** One thing to build, but people would have to leave the page they are looking at, and the
-   one-row corrections, a third to a half of all edits, would gain least.
+   one-row corrections, a third or more of each year's edits, would gain least.
 
 **Where the site is run.** The owner chose Toolforge over a program on the editor's computer: nothing to
 install, and one copy of the lists for all. The price is upkeep, and a consumer registered on Meta.
