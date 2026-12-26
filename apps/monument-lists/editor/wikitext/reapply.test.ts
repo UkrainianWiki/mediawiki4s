@@ -32,6 +32,9 @@ function over(before: string, after: string, make: (p: Page) => Change[], idFiel
 }
 
 const two = row('1', 'a') + row('2', 'b')
+// With a field that stays, so that a new name does not leave the row in doubt.
+const keep = (id: string, name: string): string => row(id, name, '|k=1')
+const kept = keep('1', 'a') + keep('2', 'b')
 
 describe('set', () => {
   test('follows its row when rows are added above it', () => {
@@ -48,20 +51,19 @@ describe('set', () => {
   })
 
   test('the same field changed to another value is a conflict', () => {
-    const r = over(two, row('1', 'theirs') + row('2', 'b'), p => [set(p, 0, 'name', 'z')])
+    const r = over(kept, keep('1', 'theirs') + keep('2', 'b'), p => [set(p, 0, 'name', 'z')])
     expect(r.changes).toEqual([])
     expect(r.conflicts).toEqual([{ change: r.made[0], now: 'theirs', reason: 'value' }])
   })
 
   test('the same field already at the wanted value drops the change', () => {
-    const r = over(two, row('1', 'z') + row('2', 'b'), p => [set(p, 0, 'name', ' z\n')])
+    const r = over(kept, keep('1', 'z') + keep('2', 'b'), p => [set(p, 0, 'name', ' z\n')])
     expect(r).toMatchObject({ changes: [], conflicts: [] })
   })
 
   test('of the sets of one field the last counts', () => {
-    const r = over(two, two, p => [set(p, 0, 'name', 'z'), set(p, 0, 'name', 'a')])
+    const r = over(two, row('0') + two, p => [set(p, 0, 'name', 'z'), set(p, 0, 'name', 'a')])
     expect(r).toMatchObject({ changes: [], conflicts: [] })
-    expect(r.text()).toBe(two)
   })
 
   test('of an id field follows the row by its old id', () => {
@@ -153,9 +155,18 @@ describe('delete and move', () => {
     expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'value' }])
   })
 
-  test('a delete of a row already gone is dropped', () => {
-    const r = over(two, row('1', 'a'), () => [del(1)])
-    expect(r).toMatchObject({ changes: [], conflicts: [] })
+  test('a delete of a row that is not found is never dropped', () => {
+    const bare = '{{Row|name=a|k=1}}\n'
+    for (const [before, after, at] of [
+      [two, row('1', 'a'), 1],
+      [two, row('11', 'a') + row('2', 'b'), 0],
+      [bare, '{{Row|name=a|k=2}}\n', 0],
+      [bare, '{{Row|ID=5|name=a|k=1}}\n', 0]
+    ] as const) {
+      const r = over(before, after, () => [del(at)])
+      expect(r.changes).toEqual([])
+      expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'row-gone' }])
+    }
   })
 
   test('a move follows its row and the one it goes after', () => {
@@ -188,7 +199,7 @@ describe('add', () => {
   })
 
   test('of an id that the page had already is kept', () => {
-    const r = over(two, two, () => [add(0, '2'), add(0, '')])
+    const r = over(two, row('0') + two, () => [add(0, '2'), add(0, '')])
     expect(r.conflicts).toEqual([])
     expect(r.changes).toHaveLength(2)
   })
@@ -219,4 +230,385 @@ describe('tables', () => {
 test('the order of the changes is kept', () => {
   const r = over(two, row('0') + two, p => [del(1), add(0, '3'), set(p, 0, 'name', 'z')])
   expect(r.changes.map(c => c.kind)).toEqual(['delete', 'add', 'set'])
+})
+
+describe('a doubtful pairing is a question, never taken', () => {
+  const monument = (id: string, name: string, city = 'P', more = ''): string =>
+    `{{Row|ID=${id}|name=${name}|city=${city}|photo=${more}}}\n`
+  const church = monument('1', 'church')
+  const mill = monument('2', 'mill')
+  const photo = (at: number) => (p: Page) => [set(p, at, 'photo', 'x.jpg')]
+  const asked = (before: string, after: string, make: (p: Page) => Change[]): string[] => {
+    const r = over(before, after, make)
+    expect(r.changes).toEqual([])
+    return r.conflicts.map(c => c.reason)
+  }
+
+  test('ids swapped', () =>
+    expect(asked(church + mill, monument('2', 'church') + monument('1', 'mill'), photo(0))).toEqual([
+      'which-row'
+    ]))
+
+  test('ids shifted after a row was inserted', () => {
+    const after = monument('1', 'bridge') + monument('2', 'church') + monument('3', 'mill')
+    const make = (p: Page): Change[] => [...photo(0)(p), ...photo(1)(p)]
+    expect(asked(church + mill, after, make)).toEqual(['which-row', 'which-row'])
+  })
+
+  test('a shared id that another row got', () => {
+    const sn = (name: string, year: string, city = 'P'): string =>
+      `{{Row|ID=S/N|name=${name}|city=${city}|year=${year}|photo=}}\n`
+    const before = sn('church', '1700') + sn('mill', '1800', 'Q')
+    expect(asked(before, sn('bridge', '1900') + sn('mill', '1800', 'Q'), photo(0))).toEqual([
+      'which-row'
+    ])
+  })
+
+  test('a duplicate id corrected while its twin is edited', () => {
+    const before = church + monument('1', 'mill', 'Q')
+    const after = monument('3', 'church') + monument('1', 'watermill')
+    expect(asked(before, after, photo(0))).toEqual(['which-row'])
+  })
+
+  test('a row with a problem now, beside a sound one with its id', () => {
+    const after = monument('1', 'church', 'P', '|text') + monument('1', 'mill')
+    expect(asked(church, after, photo(0))).toEqual(['which-row'])
+  })
+
+  test('another row of the old page took the id of a deleted one', () =>
+    expect(asked(church + mill, monument('1', 'mill'), photo(0))).toEqual(['which-row']))
+
+  test('no filled value shared', () =>
+    expect(asked(church, monument('1', 'bridge', 'Q'), photo(0))).toEqual(['which-row']))
+
+  test('but an edit of one or two fields under an id of its own is followed', () => {
+    const before = '{{Row|ID=1|name=a|city=P|year=1|photo=}}\n{{Row|ID=2|name=b|city=P|year=2|photo=}}\n'
+    const r = over(before, before.replace('name=a', 'name=c').replace('year=1', 'year=3'), photo(0))
+    expect(r.conflicts).toEqual([])
+    expect(r.changes).toMatchObject([{ row: 0 }])
+  })
+
+  test('and so is a row with an id alone', () => {
+    const r = over('{{Row|ID=1}}\n', '{{Row|ID=1|name=a}}\n', photo(0))
+    expect(r.changes).toHaveLength(1)
+  })
+})
+
+describe('an add or a move to the end of a table, when the headings changed', () => {
+  const table = (...rows: string[]): string => '== A ==\n{{Head}}\n' + rows.map(id => row(id)).join('')
+
+  test('goes to the table that holds its rows', () => {
+    const r = over(table('1'), table('5') + table('1'), () => [add(null, '2')])
+    expect(r.conflicts).toEqual([])
+    expect(r.changes).toMatchObject([{ table: 1 }])
+    const gone = over(table('1') + table('2') + table('3'), table('2') + table('3'), () => [
+      add(null, '4', 1),
+      move(0, null, 2)
+    ])
+    expect(gone.changes).toMatchObject([{ table: 0 }])
+  })
+
+  test.each([
+    ['they are spread over two', table('1', '2'), table('1') + table('2'), 0],
+    ['it had none', table() + table('1'), table('1'), 0],
+    ['none is followed', table('1'), table('5') + table('6'), 0],
+    ['that in its place holds only rows of another', table('1') + table('2'), table('2') + table('5'), 0],
+    ['they went to another table of the same number', table('1') + table('2'), table('3') + table('1'), 0]
+  ])('is row-gone when %s', (_, before, after, at) => {
+    const r = over(before, after, () => [add(null, '9', at)])
+    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone'])
+  })
+})
+
+describe('an id that now exists', () => {
+  test('is not set on another row', () => {
+    const r = over(two, two + row('3', 'c'), p => [set(p, 0, 'ID', '3')])
+    expect(r.changes).toEqual([])
+    expect(r.conflicts).toEqual([{ change: r.made[0], now: '3', reason: 'value' }])
+  })
+
+  test('that the page had already is set', () => {
+    const r = over(two, row('0') + two, p => [set(p, 0, 'ID', '2')])
+    expect(r.changes).toMatchObject([{ row: 1 }])
+  })
+})
+
+describe('a delete that conflicts holds what goes with it', () => {
+  test('the changes of its row, and what brings its id', () => {
+    const before = kept + keep('3', 'c')
+    const after = keep('1', 'theirs') + keep('2', 'b') + keep('3', 'c')
+    const r = over(before, after, p => [
+      set(p, 0, 'name', 'z'),
+      del(0),
+      add(1, '1'),
+      set(p, 2, 'ID', '1'),
+      set(p, 1, 'name', 'y')
+    ])
+    expect(r.changes).toMatchObject([{ row: 1, to: 'y' }])
+    expect(r.conflicts.map(c => [r.made.indexOf(c.change), c.reason])).toEqual([
+      [0, 'value'],
+      [1, 'value'],
+      [2, 'value'],
+      [3, 'value']
+    ])
+  })
+
+  test('also when its row is gone', () => {
+    const r = over(two, row('2', 'b'), () => [del(0), add(null, '1')])
+    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone', 'row-gone'])
+  })
+})
+
+describe('a row that stands in another', () => {
+  const nested = row('1', 'a') + `{{Row|ID=2|name=b|x=${row('3', 'c').trim()}}}\n`
+
+  test('is row-gone, and the rest is applied', () => {
+    const before = two + row('3', 'c')
+    const r = over(before, nested, p => [set(p, 1, 'name', 'y'), set(p, 2, 'name', 'z'), set(p, 0, 'name', 'x')])
+    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone', 'row-gone'])
+    expect(() => r.text()).not.toThrow()
+  })
+
+  test('is not added after at the end of its table', () => {
+    const r = over(two, nested, () => [add(null, '9')])
+    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone'])
+  })
+})
+
+describe('rows equal in every value', () => {
+  const twins = row('1') + row('1')
+
+  test('are taken in order when both pages have as many', () => {
+    const r = over(twins, row('0') + twins, p => [set(p, 1, 'name', 'z')])
+    expect(r.conflicts).toEqual([])
+    expect(r.changes).toMatchObject([{ row: 2 }])
+  })
+
+  test('are not told apart when their number differs', () => {
+    const r = over(twins, row('0') + twins + row('1'), p => [set(p, 1, 'name', 'z')])
+    expect(r.conflicts.map(c => c.reason)).toEqual(['which-row'])
+  })
+})
+
+test('every change of an unchanged text is returned as it is', () => {
+  const text = row('1') + row('1') + row('1')
+  const r = over(text, text, p => [set(p, 0, 'name', 'z'), set(p, 0, 'name', 'n'), add(0, '1'), del(2)])
+  expect(r.changes).toEqual(r.made)
+  expect(r.conflicts).toEqual([])
+})
+
+// Random edits by another person, against a model that knows which monument each row is, which the
+// text does not tell. Two things no rule over the text can see, so they are told apart:
+// a monument added under an id that was in use, and one given another id and rewritten at once.
+
+const fields = ['ID', 'name', 'address', 'city', 'type', 'photo'] as const
+type Field = (typeof fields)[number]
+type Monument = { key: number } & Record<Field, string>
+interface Section { key: number; heading: string; rows: Monument[] }
+
+const ordinary = ['edit', 'delete', 'add', 'move']
+const everything = [...ordinary, 'correct', 'share', 'swap', 'renumber', 'reuse', 'newTable', 'dropTable']
+const values = ['name', 'address', 'city', 'type', 'photo'] as const
+
+const render = (list: Section[]): string =>
+  list
+    .map(section => {
+      const rows = section.rows.map(m => `{{Row|${fields.map(f => `${f}=${m[f]}`).join('|')}}}\n`)
+      return `== ${section.heading} ==\n{{Head}}\n${rows.join('')}`
+    })
+    .join('')
+
+/** mulberry32: the same numbers on every run. */
+function random(seed: number): (below: number) => number {
+  let state = seed
+  return below => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) % below
+  }
+}
+
+/** A page of lists, what another person made of it, and the changes of a person who read the first. */
+function scene(pick: (below: number) => number, operations: string[]) {
+  let last = 0
+  const one = <T>(from: readonly T[]): T => from[pick(from.length)]!
+  const monument = (id?: string): Monument => {
+    const key = ++last
+    const usual = pick(8) === 0 ? 'S/N' : pick(8) === 0 ? '' : String(key)
+    return {
+      key,
+      ID: id ?? usual,
+      name: `n${key}`,
+      address: pick(4) ? `a${key}` : '',
+      city: one(['P', 'Q']),
+      type: one(['T', 'U']),
+      photo: pick(3) ? '' : `p${key}`
+    }
+  }
+  const section = (rows: Monument[]): Section => ({ key: ++last, heading: one(['A', 'A', 'B']), rows })
+  const all = (list: Section[]): Monument[] => list.flatMap(s => s.rows)
+  const old = Array.from({ length: 1 + pick(3) }, () =>
+    section(Array.from({ length: pick(4) }, () => monument()))
+  )
+  if (all(old).length === 0) old[0]!.rows.push(monument())
+  const fresh = structuredClone(old)
+  const reused = new Set<number>()
+  for (let edits = 1 + pick(3); edits > 0; edits -= 1) {
+    const rows = all(fresh)
+    const operation = one(operations)
+    const some = rows.length ? one(rows) : undefined
+    const remove = (gone: Monument): void =>
+      fresh.forEach(s => (s.rows = s.rows.filter(m => m !== gone)))
+    const put = (m: Monument): void => {
+      if (!fresh.length) fresh.push(section([]))
+      const to = one(fresh).rows
+      to.splice(pick(to.length + 1), 0, m)
+    }
+    if (operation === 'add') put(monument(String(last + 1)))
+    else if (operation === 'reuse') {
+      const added = monument(one([...all(old).map(m => m.ID), 'S/N']))
+      reused.add(added.key)
+      put(added)
+    } else if (operation === 'newTable') {
+      fresh.splice(pick(fresh.length + 1), 0, section(pick(2) ? [monument()] : []))
+    } else if (operation === 'dropTable') fresh.splice(pick(fresh.length), 1)
+    else if (operation === 'renumber') rows.forEach((m, i) => (m.ID = String(i + 1)))
+    else if (some === undefined) continue
+    else if (operation === 'edit') {
+      for (let n = pick(2); n >= 0; n -= 1) {
+        const field = one(values)
+        if (field === 'city') some.city = one(['P', 'Q'])
+        else if (field === 'type') some.type = one(['T', 'U'])
+        else some[field] = `${field}${++last}`
+      }
+    } else if (operation === 'delete') remove(some)
+    else if (operation === 'move') {
+      remove(some)
+      put(some)
+    } else if (operation === 'correct') some.ID = `c${++last}`
+    else if (operation === 'share') some.ID = one([...rows.map(m => m.ID), 'S/N'])
+    else if (operation === 'swap') {
+      const other = one(rows)
+      ;[some.ID, other.ID] = [other.ID, some.ID]
+    }
+  }
+
+  const olds = all(old)
+  const changes: Change[] = []
+  const set = new Set<string>()
+  for (let c = 0, count = 1 + pick(4); c < count; c += 1) {
+    // Each change has a source of its own, by which it is known again in the result.
+    const source: Source = { kind: 'data', name: String(changes.length) }
+    const at = pick(olds.length)
+    const table = pick(old.length)
+    const anchor = old[table]!.rows.length && pick(2) ? olds.indexOf(one(old[table]!.rows)) : null
+    const kind = one(['set', 'set', 'setId', 'delete', 'move', 'add'])
+    if (kind === 'set' || kind === 'setId') {
+      const field = kind === 'setId' ? 'ID' : one(values)
+      const to = kind === 'setId' ? one([`w${c}`, one(olds).ID]) : one([`z${c}`, 'P', ''])
+      const from = olds[at]![field]
+      if (to === from || set.has(`${at} ${field}`)) continue
+      set.add(`${at} ${field}`)
+      changes.push({ kind: 'set', row: at, field, from, to, source })
+    } else if (kind === 'delete') changes.push({ kind: 'delete', row: at, source })
+    else if (kind === 'move') changes.push({ kind: 'move', row: at, after: anchor, table, source })
+    else changes.push({ kind: 'add', after: anchor, table, values: [['ID', `new${c}`]], source })
+  }
+  return { old, fresh, reused, changes }
+}
+
+function compare(seed: number, cases: number, operations: string[]) {
+  const pick = random(seed)
+  const all = (list: Section[]): Monument[] => list.flatMap(s => s.rows)
+  const count = { changes: 0, kept: 0, dropped: 0, conflicts: 0, limits: 0 }
+  // Changes of a row with an id of its own that is still there, and how many came back asked.
+  const there = { changes: 0, asked: 0 }
+  const wrong: string[] = []
+  for (let i = 0; i < cases; i += 1) {
+    const { old, fresh, reused, changes } = scene(pick, operations)
+    const before = render(old)
+    const after = render(fresh)
+    // Nothing tells the rows of equal texts apart.
+    if (before === after) continue
+    const olds = all(old)
+    const news = all(fresh)
+    const result = reapply(page(before), page(after), changes, ids)
+    const nameOf = (change: Change): string => (change.source as { name: string }).name
+    const kept = new Map(result.changes.map(change => [nameOf(change), change]))
+    const conflicts = new Map(result.conflicts.map(c => [nameOf(c.change), c.reason]))
+    applyChanges(page(after), result.changes, { rowTemplate: 'Row', order: [] })
+
+    /** Whether the fresh monument is one that the text cannot tell from the one meant. */
+    const hidden = (m: Monument | undefined): boolean => {
+      if (m === undefined) return false
+      const was = olds.find(o => o.key === m.key)
+      const rewritten = was !== undefined && was.ID !== m.ID && values.some(f => was[f] !== m[f])
+      return reused.has(m.key) || rewritten
+    }
+    changes.forEach((change, at) => {
+      count.changes += 1
+      const meant = 'row' in change ? olds[change.row]! : undefined
+      const reason = conflicts.get(String(at))
+      const alone = meant && olds.filter(m => m.ID === meant.ID).length === 1 && meant.ID !== ''
+      if (alone && news.some(m => m.key === meant.key)) {
+        there.changes += 1
+        if (reason === 'which-row' || reason === 'row-gone') there.asked += 1
+      }
+      const got = kept.get(String(at))
+      const fault = (what: string, taken: (Monument | undefined)[]): void => {
+        if (taken.some(hidden)) count.limits += 1
+        else wrong.push(`${what} in case ${i}: ${JSON.stringify({ before, after, change })}`)
+      }
+      if (got === undefined && reason !== undefined) count.conflicts += 1
+      else if (got === undefined) {
+        count.dropped += 1
+        // Only a set of a value that its monument has already may vanish.
+        const now = news.find(m => m.key === meant!.key)
+        const done = change.kind === 'set' && now?.[change.field as Field] === change.to
+        if (!done) fault('vanished', news.filter(m => m.ID === meant!.ID))
+      } else {
+        count.kept += 1
+        if ('row' in got && news[got.row]!.key !== meant!.key) fault('wrong row', [news[got.row]])
+        const placed = got.kind === 'add' || got.kind === 'move'
+        if (placed && (change.kind === 'add' || change.kind === 'move')) {
+          if (change.after !== null) {
+            const anchor = news[got.after!]
+            if (anchor?.key !== olds[change.after]!.key) fault('after a wrong row', [anchor])
+          } else {
+            const was = old[change.table]!
+            const is = fresh[got.table]!
+            const mine = new Set(was.rows.map(m => m.key))
+            const others = new Set(olds.map(m => m.key).filter(key => !mine.has(key)))
+            // A table is nothing but its rows: with none of them left, any empty of others' will do.
+            const left = news.some(m => mine.has(m.key))
+            const right =
+              is.key === was.key ||
+              (left
+                ? is.rows.some(m => mine.has(m.key))
+                : !is.rows.some(m => others.has(m.key)))
+            const takers = news.filter(m => olds.some(o => o.ID === m.ID))
+            if (got.after !== null || !right) fault('wrong table', takers)
+          }
+        }
+      }
+    })
+  }
+  return { count, there, wrong }
+}
+
+describe('against a model that knows each row', () => {
+  test('no change reaches another row or vanishes, but where the text cannot tell', () => {
+    const { count, wrong } = compare(2026, 4000, everything)
+    expect(wrong).toEqual([])
+    expect(count.kept).toBeGreaterThan(4000)
+    expect(count.limits).toBeLessThanOrEqual(5)
+  }, 30_000)
+
+  test('after ordinary edits nothing is wrong and little is asked', () => {
+    const { count, there, wrong } = compare(12, 4000, ordinary)
+    expect(wrong).toEqual([])
+    expect(count.limits).toBe(0)
+    expect(there.asked / there.changes).toBeLessThan(0.05)
+  }, 30_000)
 })

@@ -13,44 +13,77 @@ export interface Conflict {
 
 type Add = Extract<Change, { kind: 'add' }>
 type Move = Extract<Change, { kind: 'move' }>
+type SetChange = Extract<Change, { kind: 'set' }>
 
 /**
- * Where a row of the old page stands in the new one: its index there, or that it is gone, that it
- * cannot be told which row it is, or that it may only be one that has a problem now.
+ * Where a row of the old page stands in the new one: its index there, or that it is not found, or
+ * that it cannot be told which row it is.
  */
-type Found = number | 'gone' | 'unsure' | 'broken'
+type Found = number | 'gone' | 'unsure'
 
 /** What a change becomes: the change of the new page, a conflict, or nothing left to do. */
 type Outcome = Change | Conflict | undefined
 
-/** The changes of `old` that hold on `fresh`, speaking of its rows and tables, and the rest. */
+/**
+ * The changes of `old` that hold on `fresh`, speaking of its rows and tables, and the rest.
+ * A doubt is a conflict: a needless question costs a click, a wrong row somebody's work.
+ */
 export function reapply(
   old: Page,
   fresh: Page,
   changes: Change[],
   idFields: string[]
 ): { changes: Change[]; conflicts: Conflict[] } {
-  const found = follow(old.rows, fresh.rows, idFields)
+  if (old.text === fresh.text) return { changes: [...changes], conflicts: [] }
+  const unusable = unchangeable(fresh)
+  const found = follow(old.rows, fresh.rows, unusable, idFields)
   const rowAt = (index: number): Found => found[index] ?? 'gone'
+  const setKey = (row: number, field: string): string => JSON.stringify([row, field])
   // Of the sets of a field the last counts, so the earlier ones must not be judged by themselves.
-  const lastSets = new Map<string, Change>()
+  const lastSets = new Map<string, SetChange>()
   for (const change of changes) {
-    if (change.kind === 'set') lastSets.set(JSON.stringify([change.row, change.field]), change)
+    if (change.kind === 'set') lastSets.set(setKey(change.row, change.field), change)
   }
 
-  const set = (change: Extract<Change, { kind: 'set' }>): Outcome => {
-    if (lastSets.get(JSON.stringify([change.row, change.field])) !== change) return undefined
+  /** The ids that an add or a set of an id field gives a row, when it gives any. */
+  const broughtIds = (change: Change): string[] | undefined => {
+    let ids: string[]
+    if (change.kind === 'add') {
+      const values = new Map(change.values)
+      ids = idFields.map(field => trimmed(values.get(field) ?? ''))
+    } else if (change.kind === 'set' && idFields.includes(change.field)) {
+      const row = old.rows[change.row]
+      if (row === undefined) return undefined
+      ids = idFields.map(field => {
+        const to = lastSets.get(setKey(change.row, field))?.to
+        return to === undefined ? valueOf(row, field) : trimmed(to)
+      })
+    } else return undefined
+    return ids.some(id => id !== '') ? ids : undefined
+  }
+
+  /** The conflict of a change that gives an id which rows have now that did not have it. */
+  const idTaken = (change: Change): Conflict | undefined => {
+    const ids = broughtIds(change)
+    if (ids === undefined) return undefined
+    const holding = (page: Page): number =>
+      page.rows.filter(row => idFields.every((field, i) => valueOf(row, field) === ids[i])).length
+    if (holding(fresh) <= holding(old)) return undefined
+    return { change, now: ids.filter(id => id !== '').join(' '), reason: 'value' }
+  }
+
+  const set = (change: SetChange): Outcome => {
+    if (lastSets.get(setKey(change.row, change.field)) !== change) return undefined
     const row = rowAt(change.row)
     if (typeof row !== 'number') return lost(change, row)
     const now = valueOf(fresh.rows[row]!, change.field)
     if (now === trimmed(change.to)) return undefined
     if (now !== change.from) return { change, now, reason: 'value' }
-    return { ...change, row, from: now }
+    return idTaken(change) ?? { ...change, row, from: now }
   }
 
   const remove = (change: Extract<Change, { kind: 'delete' }>): Outcome => {
     const row = rowAt(change.row)
-    if (row === 'gone') return undefined
     if (typeof row !== 'number') return lost(change, row)
     if (!sameValues(old.rows[change.row]!, fresh.rows[row]!)) return { change, reason: 'value' }
     return { ...change, row }
@@ -58,14 +91,17 @@ export function reapply(
 
   /** The place of an added or moved row in the new page. */
   const place = <C extends Add | Move>(change: C): C | Conflict => {
+    const gone: Conflict = { change, reason: 'row-gone' }
     if (change.after !== null) {
       const after = rowAt(change.after)
       if (typeof after !== 'number') return lost(change, after)
       // The table is that of the row, which somebody may have moved to another.
-      return { ...change, after, table: fresh.tables.findIndex(t => t.rows.includes(after)) }
+      return { ...change, after, table: tableOf(fresh, after) }
     }
-    const table = tableIn(old, fresh, change.table)
-    return table === undefined ? { change, reason: 'row-gone' } : { ...change, table }
+    const table = tableIn(old, fresh, change.table, found)
+    if (table === undefined) return gone
+    const last = fresh.tables[table]!.rows.at(-1)
+    return last !== undefined && unusable.has(last) ? gone : { ...change, table }
   }
 
   const move = (change: Move): Outcome => {
@@ -75,37 +111,97 @@ export function reapply(
     return 'reason' in placed ? placed : { ...placed, row }
   }
 
-  const add = (change: Add): Outcome => {
-    const values = new Map(change.values.map(([name, value]) => [name, trimmed(value)]))
-    const ids = idFields.map(field => values.get(field) ?? '')
-    const holding = (page: Page): number =>
-      page.rows.filter(row => idFields.every((field, i) => valueOf(row, field) === ids[i])).length
-    if (ids.some(id => id !== '') && holding(fresh) > holding(old)) {
-      return { change, now: ids.filter(id => id !== '').join(' '), reason: 'value' }
-    }
-    return place(change)
-  }
-
   const outcomes = changes.map(change => {
     if (change.kind === 'set') return set(change)
     if (change.kind === 'delete') return remove(change)
-    return change.kind === 'move' ? move(change) : add(change)
+    return change.kind === 'move' ? move(change) : (idTaken(change) ?? place(change))
   })
+  const held = holdBack(old, changes, outcomes, broughtIds, idFields)
   return {
-    changes: outcomes.filter(o => o !== undefined && 'kind' in o),
-    conflicts: outcomes.filter(o => o !== undefined && 'reason' in o)
+    changes: held.filter(o => o !== undefined && 'kind' in o),
+    conflicts: held.filter(o => o !== undefined && 'reason' in o)
   }
+}
+
+/**
+ * A delete that conflicts keeps with it the other changes of its row, and what would bring its id
+ * to another: applied without it, they would leave the list with the row twice or half changed.
+ */
+function holdBack(
+  old: Page,
+  changes: Change[],
+  outcomes: Outcome[],
+  broughtIds: (change: Change) => string[] | undefined,
+  idFields: string[]
+): Outcome[] {
+  const rows = new Map<number, Conflict['reason']>()
+  const ids = new Map<string, Conflict['reason']>()
+  for (const outcome of outcomes) {
+    if (outcome === undefined || !('reason' in outcome) || outcome.change.kind !== 'delete') continue
+    const { row } = outcome.change
+    rows.set(row, outcome.reason)
+    const deleted = old.rows[row]
+    if (deleted === undefined) continue
+    const values = idFields.map(field => valueOf(deleted, field))
+    if (values.some(id => id !== '')) ids.set(JSON.stringify(values), outcome.reason)
+  }
+  return outcomes.map((outcome, i) => {
+    if (outcome === undefined || 'reason' in outcome) return outcome
+    const change = changes[i]!
+    const reason =
+      (change.kind === 'add' ? undefined : rows.get(change.row)) ??
+      ids.get(JSON.stringify(broughtIds(change)))
+    return reason === undefined ? outcome : { change, reason }
+  })
 }
 
 function lost(change: Change, found: Exclude<Found, number>): Conflict {
   return { change, reason: found === 'unsure' ? 'which-row' : 'row-gone' }
 }
 
-/** The table of the new page with the heading of the old one, the same in order among such. */
-function tableIn(old: Page, fresh: Page, table: number): number | undefined {
-  const heading = old.tables[table]?.heading
-  const order = old.tables.slice(0, table).filter(t => t.heading === heading).length
-  return fresh.tables.flatMap((t, i) => (t.heading === heading ? [i] : []))[order]
+function tableOf(page: Page, row: number): number {
+  return page.tables.findIndex(table => table.rows.includes(row))
+}
+
+/**
+ * The table of the new page that an old one is. While as many tables have its heading, it is the
+ * same in order among them, unless its rows went to another of them or that one holds only rows of
+ * other tables; else the one table that holds the rows that are found. Nothing when neither tells.
+ */
+function tableIn(old: Page, fresh: Page, table: number, found: Found[]): number | undefined {
+  const source = old.tables[table]
+  if (source === undefined) return undefined
+  const named = (page: Page): number[] =>
+    page.tables.flatMap((t, i) => (t.heading === source.heading ? [i] : []))
+  const before = named(old)
+  const after = named(fresh)
+  const tablesWith = (rows: number[]): Set<number> =>
+    new Set(
+      rows.flatMap(row => {
+        const at = found[row]
+        return typeof at === 'number' ? [tableOf(fresh, at)] : []
+      })
+    )
+  const holding = tablesWith(source.rows)
+  if (before.length !== after.length) return holding.size === 1 ? [...holding][0] : undefined
+  const same = after[before.indexOf(table)]!
+  if (holding.has(same)) return same
+  const others = tablesWith(old.tables.flatMap((t, i) => (i === table ? [] : t.rows)))
+  return others.has(same) || after.some(t => holding.has(t)) ? undefined : same
+}
+
+/** The rows that applyChanges refuses to change: with a problem, or standing one in another. */
+function unchangeable(page: Page): Set<number> {
+  const rows = new Set<number>()
+  let outer: Row | undefined
+  // In the order of their starts, so a row that ends within the last outer one stands in it.
+  for (const row of page.rows) {
+    if (row.problem) rows.add(row.index)
+    if (outer !== undefined && row.span.end <= outer.span.end) {
+      rows.add(row.index).add(outer.index)
+    } else outer = row
+  }
+  return rows
 }
 
 function sameValues(a: Row, b: Row): boolean {
@@ -119,34 +215,73 @@ interface Pair {
   score: number
 }
 
+/** What the matching compares of a row, worked out once. */
+interface Seen {
+  index: number
+  /** The ids, or, without any, every value. */
+  key: string
+  /** Every value, an empty one as an absent one. */
+  values: string
+  /** The values that are filled, but the ids. */
+  filled: Map<string, string>
+}
+
+function see(row: Row, idFields: string[]): Seen {
+  const all = [...new Set(row.params.map(p => p.name))]
+    .sort()
+    .flatMap((name): [string, string][] => {
+      const value = valueOf(row, name)
+      return value === '' ? [] : [[name, value]]
+    })
+  const values = JSON.stringify(all)
+  const ids = idFields.map(field => valueOf(row, field))
+  const key = ids.some(id => id !== '') ? JSON.stringify(ids) : values
+  const filled = new Map(all.filter(([name]) => !idFields.includes(name)))
+  return { index: row.index, key, values, filled }
+}
+
+/** How many of the filled values of a row, beside the ids, another has too. */
+function agreement(row: Seen, other: Seen): number {
+  let agreed = 0
+  for (const [name, value] of row.filled) if (other.filled.get(name) === value) agreed += 1
+  return agreed
+}
+
 /**
  * Where each row of the old page stands in the new one. A row may be one that has the same ids, or,
- * without any id, the same values. The pairs with more equal values are taken first; a pair is
- * taken only when neither row has another that is as good, so no two rows land on one.
+ * without any id, the same values. Rows equal in every value are taken in order when both pages
+ * have as many of them. Then the pairs with more equal values are taken first, and a pair is taken
+ * only when neither row has another that is as good, so no two rows land on one. A pair that is
+ * taken may still be in doubt.
  */
-function follow(old: Row[], fresh: Row[], idFields: string[]): Found[] {
-  const keyOf = (row: Row): string => {
-    const ids = idFields.map(field => valueOf(row, field))
-    return ids.some(id => id !== '') ? JSON.stringify(ids) : valuesOf(row)
-  }
-  const sound = new Map<string, number[]>()
-  const broken = new Set<string>()
-  for (const row of fresh) {
-    const key = keyOf(row)
-    if (row.problem) broken.add(key)
-    else if (sound.has(key)) sound.get(key)!.push(row.index)
-    else sound.set(key, [row.index])
+function follow(old: Row[], fresh: Row[], unusable: Set<number>, idFields: string[]): Found[] {
+  const olds = old.map(row => see(row, idFields))
+  const news = fresh.map(row => see(row, idFields))
+  const sound = news.filter(row => !unusable.has(row.index))
+  const found: Found[] = old.map(() => 'gone')
+  const taken = new Set<number>()
+  const placed = new Set<number>()
+  const take = (from: number, to: number): void => {
+    found[from] = to
+    placed.add(from)
+    taken.add(to)
   }
 
-  const pairs: Pair[] = old.flatMap(row =>
-    (sound.get(keyOf(row)) ?? []).map(to => {
-      return { from: row.index, to, score: score(row, fresh[to]!, idFields) }
+  const twins = groupBy(sound, row => row.values)
+  const changeable = olds.filter(row => !old[row.index]!.problem)
+  for (const [values, rows] of groupBy(changeable, row => row.values)) {
+    const same = twins.get(values)
+    if (same?.length === rows.length) rows.forEach((row, i) => take(row.index, same[i]!.index))
+  }
+
+  const byKey = groupBy(sound, row => row.key)
+  const pairs: Pair[] = olds.flatMap(row =>
+    (byKey.get(row.key) ?? []).map(other => {
+      const score = row.values === other.values ? Infinity : agreement(row, other)
+      return { from: row.index, to: other.index, score }
     })
   )
-  const found: Found[] = old.map(row => (broken.has(keyOf(row)) ? 'broken' : 'gone'))
-  const taken = new Set<number>()
   const contested = new Set<number>()
-  const placed = new Set<number>()
   for (const level of [...new Set(pairs.map(p => p.score))].sort((a, b) => b - a)) {
     let open = pairs.filter(p => p.score === level && !placed.has(p.from) && !taken.has(p.to))
     while (open.length > 0) {
@@ -154,11 +289,7 @@ function follow(old: Row[], fresh: Row[], idFields: string[]): Found[] {
       const tos = countBy(open, p => p.to)
       const sure = open.filter(p => froms.get(p.from) === 1 && tos.get(p.to) === 1)
       if (sure.length === 0) break
-      for (const { from, to } of sure) {
-        found[from] = to
-        placed.add(from)
-        taken.add(to)
-      }
+      for (const { from, to } of sure) take(from, to)
       open = open.filter(p => !placed.has(p.from) && !taken.has(p.to))
     }
     // What is left cannot be told apart, and no lesser pair may take one of these rows.
@@ -169,27 +300,43 @@ function follow(old: Row[], fresh: Row[], idFields: string[]): Found[] {
       taken.add(to)
     }
   }
-  // A row whose only likeness went to a doubt is not known to be gone.
+  // A row whose only likeness went to a doubt is in doubt too.
   for (const { from, to } of pairs) {
     if (!placed.has(from) && contested.has(to)) found[from] = 'unsure'
   }
-  return found
+
+  const held = [countBy(olds, row => row.key), countBy(news, row => row.key)]
+  const broken = new Set([...unusable].map(index => news[index]!.key))
+  return found.map((at, from) => {
+    if (typeof at !== 'number') return at
+    const row = olds[from]!
+    const match = news[at]!
+    const agreed = agreement(row, match)
+    const doubtful =
+      // Nothing but the id says that it is the row.
+      (row.filled.size > 0 && agreed === 0) ||
+      // Many rows have the id, and most of this one is not there.
+      (held.some(counts => (counts.get(row.key) ?? 0) > 1) && agreed * 2 < row.filled.size) ||
+      // A row that may not be taken has the id too.
+      broken.has(row.key) ||
+      // A row with another id is more like it, or the one taken is more like another row of the
+      // old page: the ids may have changed hands. No row can agree in more than is filled.
+      (agreed < row.filled.size &&
+        news.some(other => other.key !== row.key && agreement(row, other) > agreed)) ||
+      (agreed < match.filled.size &&
+        olds.some(other => other.key !== row.key && agreement(other, match) > agreed))
+    return doubtful ? 'unsure' : at
+  })
 }
 
-/** Every value of a row, an empty one as an absent one. */
-function valuesOf(row: Row): string {
-  const names = [...new Set(row.params.map(p => p.name))].sort()
-  return JSON.stringify(
-    names.flatMap(name => (valueOf(row, name) === '' ? [] : [[name, valueOf(row, name)]]))
-  )
-}
-
-/** How many filled values the two rows share, beside the ids; a row alike in all comes first. */
-function score(a: Row, b: Row, idFields: string[]): number {
-  if (valuesOf(a) === valuesOf(b)) return Infinity
-  const names = new Set(a.params.map(p => p.name).filter(name => !idFields.includes(name)))
-  return [...names].filter(name => valueOf(a, name) !== '' && valueOf(a, name) === valueOf(b, name))
-    .length
+function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>()
+  for (const item of items) {
+    const group = groups.get(key(item))
+    if (group) group.push(item)
+    else groups.set(key(item), [item])
+  }
+  return groups
 }
 
 function countBy<T, K>(items: T[], key: (item: T) => K): Map<K, number> {
