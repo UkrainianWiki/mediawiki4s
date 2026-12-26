@@ -37,6 +37,8 @@ export interface Page {
   text: string
   rows: Row[]
   tables: Table[]
+  /** Where the lines start that are read as headings, those within templates and links too. */
+  headingLines: number[]
   /** What the page was read with, to read a changed text the same way. */
   templates: Templates
 }
@@ -102,6 +104,7 @@ export function readPage(text: string, templates: Templates): Page {
   const templateOf = templateNames(templates)
   const stack: Open[] = []
   const marks: Mark[] = []
+  const headingLines: number[] = []
   const comments: Comments = { starts: [], startByEnd: new Map() }
   const tags: Tags = { unclosed: new Set(), nextEnd: 0 }
   // Where in the stack the outermost open row is, -1 when no row is open.
@@ -194,6 +197,7 @@ export function readPage(text: string, templates: Templates): Page {
         // A single `=` that the part waits for separates it; any other starts a heading.
         if (count > 1 || part === undefined || part.equals !== undefined) {
           stack.push({ bracket: '=', start: at, count, parts: [] })
+          headingLines.push(at)
           at += count
           continue
         }
@@ -205,7 +209,7 @@ export function readPage(text: string, templates: Templates): Page {
   while (stack[stack.length - 1]?.bracket === '=') endHeading(text.length)
   if (openRow >= 0) unclosedRow(text.length)
 
-  return { text, templates, ...tablesOf(marks) }
+  return { text, headingLines, templates, ...tablesOf(marks) }
 }
 
 /** '' when absent; the last of a repeated name, as MediaWiki has it. */

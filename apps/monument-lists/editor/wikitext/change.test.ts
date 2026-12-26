@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { applyChanges, valueProblem, type Change, type Source } from './change.ts'
+import { applyChanges, ChangeError, valueProblem, type Change, type Source } from './change.ts'
 import { readPage, valueOf, type Page, type Param } from './page.ts'
 
 const T = { row: ['Row'], header: ['Head'] }
@@ -71,7 +71,7 @@ test('refuses a stale "from", a row with a problem and a value that would break 
 })
 
 test('tells what is wrong with a value', () => {
-  for (const v of ['', 'a', 'a=b', '[[a|b]]', '{{x|y=z}}', '<ref name="a|b">c|d}}</ref>', '<ref/>', '<!-- | -->', 'a{b}'])
+  for (const v of ['', 'a', 'a=b', '[[a|b]]', '{{x|y=z}}', '<ref name="a|b">c|d}}</ref>', '<ref/>', '<!-- | -->', 'a{b}c'])
     expect(valueProblem(v), v).toBeNull()
   for (const v of ['a|b', 'a|x=1', '[[a]]|b']) expect(valueProblem(v), v).toBe('pipe')
   for (const v of ['}}', '{{a', '[[a', '{{{a', '<ref>', 'a</ref>', '<!-- a', '<nowiki>']) 
@@ -79,12 +79,133 @@ test('tells what is wrong with a value', () => {
 })
 
 test.each([
-  ['a line that starts with =', 'x\n== h =='],
-  ['a brace that joins the end of the row', 'x}'],
-  ['blanks around it, which are not part of a value', ' x ']
-])('refuses %s', (_, value) =>
-  expect(() => apply('{{Row|a=1}}', [set(0, 'a', value)])).toThrow(/wikitext/)
-)
+  ['6|', 'pipe'],
+  ['|', 'pipe'],
+  ['a|\n', 'pipe'],
+  ['[[a|b]]|', 'pipe'],
+  ['a| <!-- c -->', 'pipe'],
+  ['a\n=b', 'heading'],
+  ['=b', 'heading'],
+  ['x\n== h ==', 'heading'],
+  [' \n=b|c', 'heading'],
+  ['{{Row|a=1}}', 'template'],
+  ['x {{Head}}', 'template'],
+  ['x}', 'brackets'],
+  ['{a}', 'brackets'],
+  ['{{a}}}', 'brackets'],
+  ['a<ref', 'brackets'],
+  [' x \r\n', null],
+  ['{{a}}', null],
+  ['{{{a}}}', null],
+  ['a{', null],
+  ['a]]', null],
+  ['{{x|\n=y}}', null],
+  ['<ref>\n=y</ref>', null],
+  ['<!--\n=y -->', null],
+  ['{{{!}}\n{{!}} a=b\n{{!}}} c', null],
+  ['{{{!}}\n{{!}} a=b\n{{!}}}', 'brackets'],
+  ['<ref>{{Row}}</ref>', null]
+])('the problem of the value %j is %s', (value, problem) => {
+  expect(valueProblem(value, T)).toBe(problem)
+})
+
+const rowStyles = [
+  '{{Row\n| ID = 1\n| name = x\n}}',
+  '{{Row|ID=1|name=x}}',
+  '{{Row|\n ID = 1 |\n name = x\n}}',
+  '{{Row|ID=\n1|name=\nx}}'
+]
+const tabled = [
+  '', 'a', '6|', '|', 'a|\n', '[[a|b]]|', 'a| <!-- c -->', 'a\n=b', '=b', '{{Row|a=1}}', 'x}', '{a}', '{', '}',
+  ' x ', '\n\nx\n', '[[a|b]]', '{{a|b}}', '<ref>a|b</ref>', 'a\nb', '{{Head}}', '<ref', '[', ']', '<!--', '-->'
+]
+const atoms = [
+  ...['a', 'b', ' ', '\n', '\r\n', '|', '=', '==', '{', '}', '{{', '}}', '{{{', '}}}', '[', ']', '[[', ']]'],
+  ...['<', '>', '/', '<!--', '-->', '<ref>', '</ref>', '<ref', '<nowiki>', '</nowiki>', 'Row', '{{Head}}', '{{Row|']
+]
+
+test('every value is named by valueProblem or is applied and read back', () => {
+  const pick = random(7)
+  const generated = Array.from({ length: 1000 }, () =>
+    Array.from({ length: 1 + pick(6) }, () => atoms[pick(atoms.length)]!).join('')
+  )
+  let applied = 0
+  for (const value of [...tabled, ...generated]) {
+    const problem = valueProblem(value, T)
+    const written = value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+    for (const style of rowStyles) {
+      const text = `== A ==\n${style}\n${style}\n== B ==\n${style}`
+      const builds = [set(0, 'ID', value), set(1, 'name', value), set(1, 'new', value), add(2, [['name', value]], 1)]
+      if (problem !== null) {
+        for (const build of builds) {
+          expect(() => apply(text, [build]), JSON.stringify([value, style])).toThrow(ChangeError)
+        }
+        continue
+      }
+      let changed: string
+      try {
+        changed = apply(text, builds)
+      } catch (error) {
+        throw new Error(`${JSON.stringify([value, style])}: ${error}`)
+      }
+      const after = page(changed)
+      const read = [[0, 'ID'], [1, 'name'], [1, 'new'], [3, 'name']] as const
+      expect(read.map(([row, field]) => valueOf(after.rows[row]!, field)), JSON.stringify([value, style])).toEqual(
+        read.map(() => written)
+      )
+      applied += 1
+    }
+  }
+  expect(applied).toBeGreaterThan(500)
+}, 30_000)
+
+function refusal(text: string, builds: Build[], rowTemplate = 'Row') {
+  const p = page(text)
+  const changes = builds.map(build => build(p))
+  try {
+    applyChanges(p, changes, { rowTemplate, order: [] })
+  } catch (error) {
+    expect(error).toBeInstanceOf(ChangeError)
+    const { reason, change, message } = error as ChangeError
+    return { reason, at: change === undefined ? undefined : changes.indexOf(change), message }
+  }
+  throw new Error('Nothing was refused')
+}
+
+const three = '{{Row|a=1}}\n{{Row|x|a=2}}\n{{Row|a=3}}\n'
+const stale: Build = () => ({ kind: 'set', row: 2, field: 'a', from: 'other', to: '4', source })
+
+test.each<[string, Build, string, RegExp]>([
+  ['a bad value', set(2, 'a', 'x|y'), 'value', /value of a has a pipe/],
+  ['a stale value', stale, 'stale', /a has changed/],
+  ['a row with a problem', set(1, 'a', '4'), 'wikitext', /Row 1 .*wikitext/],
+  ['a bad field name', set(2, 'a|b', '4'), 'name', /a\|b/],
+  ['a row that is not there', del(9), 'place', /no row 9/],
+  ['a table that is not there', add(null, [], 4), 'place', /no table 4/],
+  ['a bad value of a new row', add(2, [['b', '}}']]), 'value', /value of b/],
+  ['a field named twice', add(2, [['b', '1'], ['b', '2']]), 'name', /b twice/]
+])('a refusal names the change at fault: %s', (_, bad, reason, message) => {
+  const found = refusal(three, [set(0, 'a', '5'), bad, set(2, 'a', '6')])
+  expect(found).toMatchObject({ reason, at: 1 })
+  expect(found.message).toMatch(message)
+})
+
+test('the read-back check names the row that differs and its change', () => {
+  const found = refusal(three, [set(0, 'a', '5'), add(0, [['a', '4']]), set(2, 'a', '6')], 'Other')
+  expect(found).toMatchObject({ reason: 'wikitext', at: 1 })
+  expect(found.message).toMatch(/new row .*wikitext/)
+})
+
+test('the read-back check of the tables names no change', () =>
+  expect(refusal('{{Row|a=1}}== H ==\n{{Row|a=2}}', [del(0)])).toMatchObject({
+    reason: 'wikitext',
+    at: undefined
+  }))
+
+test('writes a value without the blanks around it', () => {
+  expect(apply('{{Row|a=1}}', [set(0, 'a', ' 2\r\n'), add(0, [['a', '\n3 ']])])).toBe('{{Row|a=2}}\n{{Row|a=3}}')
+  expect(apply('{{Row|a=1}}', [set(0, 'a', ' 1 '), set(0, 'b', ' ')])).toBe('{{Row|a=1}}')
+})
 
 test.each(['', 'a|b', 'a=b', 'a}}', 'a{', ' a', 'a\nb'])('refuses the field name %j', field => {
   expect(() => apply('{{Row|a=1}}', [set(0, field, '2')])).toThrow(/field name/)

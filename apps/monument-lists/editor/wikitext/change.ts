@@ -1,6 +1,15 @@
 // Changing a list page: every change becomes a replacement of a span of the text as read, and the
 // new text is read again to see that it holds exactly what was asked. Nothing else is touched.
-import { opaqueTags, readPage, valueOf, type Page, type Param, type Row, type Span } from './page.ts'
+import {
+  opaqueTags,
+  readPage,
+  valueOf,
+  type Page,
+  type Param,
+  type Row,
+  type Span,
+  type Templates
+} from './page.ts'
 
 export type Source = { kind: 'person' } | { kind: 'data'; name: string; record?: string }
 
@@ -16,6 +25,21 @@ export type Change =
 export interface Layout {
   rowTemplate: string
   order: string[]
+}
+
+export type ValueProblem = 'brackets' | 'pipe' | 'heading' | 'template'
+
+/** A refusal of the changes, with the change at fault where one is. */
+export class ChangeError extends Error {
+  readonly reason: 'value' | 'stale' | 'wikitext' | 'name' | 'place'
+  readonly change?: Change
+
+  constructor(reason: ChangeError['reason'], message: string, change?: Change) {
+    super(message)
+    this.name = 'ChangeError'
+    this.reason = reason
+    this.change = change
+  }
 }
 
 type Add = Extract<Change, { kind: 'add' }>
@@ -42,10 +66,14 @@ interface Form {
 
 /** A row that the new text must hold. */
 interface Expected {
+  /** Its index in the page as read; a new row has none. */
+  index?: number
   text: string
   params: [string, string][]
   table: number
   problem?: Row['problem']
+  /** The change that touched it. */
+  change?: Change
 }
 
 interface Placed extends Expected {
@@ -63,6 +91,12 @@ interface Rewritten {
   params: [string, string][]
 }
 
+/** The value a field is to get, and the change that says so. */
+interface Setting {
+  value: string
+  change: Change
+}
+
 /** Where rows may be written after a row or a header. */
 interface Spot {
   at: number
@@ -70,7 +104,6 @@ interface Spot {
   ownLine: boolean
 }
 
-const lineStartsWithEquals = /\n=/
 const plainName = /^[^|={}[\]<>\r\n]+$/
 const comment = /<!--[\s\S]*?(?:-->|$)/g
 const blanks = ' \t\r\n'
@@ -80,37 +113,64 @@ const wholeElement = new RegExp(
   `<!--[\\s\\S]*?-->|<(${tagNames})(?=[\\s/>])(?:[^>]*/>|[^>]*>[\\s\\S]*?</\\1\\s*>)`,
   'gi'
 )
-const halfElement = new RegExp(`<!--|</?(?:${tagNames})(?=[\\s/>])`, 'i')
+const halfElement = new RegExp(`<!--|</?(?:${tagNames})(?=[\\s/>]|$)`, 'i')
 const probeName = 'Probe of a value'
 
 /**
- * What keeps a value from standing in a parameter: brackets, comments or tags that are not
- * closed, or a `|` outside links and templates.
+ * What keeps a value from standing in a parameter. The blanks and line ends around it do not
+ * count, since they are never written.
+ * - 'brackets': brackets, comments or tags that are not closed, or a `}` at its end that would
+ *   join the closing braces of the row;
+ * - 'pipe': a `|` outside links and templates;
+ * - 'heading': a line, the first included, that starts with `=` and would be read as a heading;
+ * - 'template': a row or header template of `templates`.
  */
-export function valueProblem(value: string): 'brackets' | 'pipe' | null {
-  if (halfElement.test(value.replace(wholeElement, ''))) return 'brackets'
-  const probe = `{{${probeName}|a=${value}\n|b=}}`
-  const row = readPage(probe, { row: [probeName], header: [] }).rows[0]
-  if (row === undefined || row.problem === 'unclosed' || row.span.end !== probe.length) {
-    return 'brackets'
-  }
-  return row.params.map(param => param.name).join('|') === 'a|b' && !row.problem ? null : 'pipe'
+export function valueProblem(value: string, templates?: Templates): ValueProblem | null {
+  const written = trimmed(value)
+  if (halfElement.test(written.replace(wholeElement, ''))) return 'brackets'
+  const probes = { row: [probeName], header: [] }
+  // The value on lines of its own, with a parameter after it.
+  const before = `{{${probeName}|a=\n`
+  const probe = `${before}${written}\n|b=}}`
+  const read = readPage(probe, probes)
+  if (read.headingLines.some(start => start >= before.length)) return 'heading'
+  const row = read.rows[0]!
+  if (row.problem === 'unclosed' || row.span.end !== probe.length) return 'brackets'
+  const names = row.params.map(param => param.name)
+  if (row.problem || names.join('|') !== 'a|b' || row.params[0]!.value !== written) return 'pipe'
+  // The value right before the braces that close the row.
+  const last = `{{${probeName}|a=${written}}}`
+  const closed = readPage(last, probes).rows[0]!
+  if (closed.problem === 'unclosed' || closed.span.end !== last.length) return 'brackets'
+  if (templates === undefined) return null
+  const held = readPage(written, templates)
+  const holdsOne = held.rows.length > 0 || held.tables.some(table => table.header !== undefined)
+  return holdsOne ? 'template' : null
+}
+
+/** Without the blanks and line ends that MediaWiki trims from the edges of a value. */
+function trimmed(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && blanks.includes(value[start]!)) start += 1
+  while (end > start && blanks.includes(value[end - 1]!)) end -= 1
+  return value.slice(start, end)
 }
 
 /** The text of the page with the changes, all of which speak of the rows as read. */
 export function applyChanges(page: Page, changes: Change[], layout: Layout): string {
-  const sets = new Map<number, Map<string, string>>()
+  const sets = new Map<number, Map<string, Setting>>()
   const deleted = new Set<number>()
   const moves = new Map<number, Move>()
   for (const change of changes) {
     if (change.kind === 'add') continue
-    const row = changeableRow(page, change.row)
+    const row = changeableRow(page, change)
     if (change.kind === 'delete') deleted.add(row.index)
     else if (change.kind === 'move') moves.set(row.index, change)
     else {
-      checkSet(row, change)
-      const fields = sets.get(row.index) ?? new Map<string, string>()
-      sets.set(row.index, fields.set(change.field, change.to))
+      const value = checkSet(page, row, change)
+      const fields = sets.get(row.index) ?? new Map<string, Setting>()
+      sets.set(row.index, fields.set(change.field, { value, change }))
     }
   }
 
@@ -126,7 +186,10 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
       edits.push({ ...removal(page.text, row.span), text: '' })
     } else {
       edits.push(...replacements)
-      kept.push({ row, expected: { ...next, table: tableOf(page, row.index), problem: row.problem } })
+      const change = [...(sets.get(row.index)?.values() ?? [])].at(-1)?.change
+      const table = tableOf(page, row.index)
+      const { index, problem } = row
+      kept.push({ row, expected: { ...next, index, table, problem, change } })
     }
   }
 
@@ -141,14 +204,14 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
     const written =
       change.kind === 'add'
         ? newRow(page, change, anchor, layout, eol)
-        : rewritten[change.row]!
+        : { ...rewritten[change.row]!, index: change.row }
     // At the very end of a text whose last line goes, no line end is left to add.
     const onGoneLine =
       anchor !== undefined && (deleted.has(anchor.index) || moves.has(anchor.index)) &&
       !spot.ownLine && spot.at === page.text.length && standsAlone(page.text, anchor.span) &&
       !usedSpots.has(spot.at)
     usedSpots.add(spot.at)
-    edits.push(insertion(spot, written, change.table, eol, onGoneLine))
+    edits.push(insertion(spot, written, change, eol, onGoneLine))
   }
 
   // An insertion goes before a removal that starts where it stands; equal ones keep their order.
@@ -158,12 +221,14 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
   return text
 }
 
-function changeableRow(page: Page, index: number): Row {
-  const row = page.rows[index]
-  if (row === undefined) throw new Error(`The page has no row ${index}`)
-  if (row.problem) refuse(`Row ${index} has a problem (${row.problem})`)
+function changeableRow(page: Page, change: Exclude<Change, Add>): Row {
+  const row = page.rows[change.row]
+  if (row === undefined) {
+    throw new ChangeError('place', `The page has no row ${change.row}`, change)
+  }
+  if (row.problem) refuse(`Row ${row.index} has a problem (${row.problem})`, change)
   if (page.rows.some(other => other !== row && (holds(other, row) || holds(row, other)))) {
-    refuse(`Row ${index} stands in a row or holds one`)
+    refuse(`Row ${row.index} stands in a row or holds one`, change)
   }
   return row
 }
@@ -172,32 +237,40 @@ function holds(outer: Row, inner: Row): boolean {
   return outer.span.start <= inner.span.start && inner.span.end <= outer.span.end
 }
 
-function refuse(reason: string): never {
-  throw new Error(`${reason}: it can only be changed as wikitext`)
+function refuse(found: string, change?: Change): never {
+  throw new ChangeError('wikitext', `${found}: it can only be changed as wikitext`, change)
 }
 
-function checkSet(row: Row, change: Extract<Change, { kind: 'set' }>): void {
+/** The value to write, once the change is found to be sound. */
+function checkSet(page: Page, row: Row, change: Extract<Change, { kind: 'set' }>): string {
   if (valueOf(row, change.field) !== change.from) {
-    throw new Error(`Row ${row.index}: ${change.field} has changed since it was read`)
+    const message = `Row ${row.index}: ${change.field} has changed since it was read`
+    throw new ChangeError('stale', message, change)
   }
-  checkName(change.field)
-  if (change.to !== change.from) checkValue(change.field, change.to)
+  checkName(change.field, change)
+  const value = trimmed(change.to)
+  if (value !== change.from) checkValue(page, change.field, value, change)
+  return value
 }
 
-function checkName(field: string): void {
+function checkName(field: string, change: Change): void {
   if (!plainName.test(field) || field !== field.trim()) {
-    throw new Error(`Not a field name: ${JSON.stringify(field)}`)
+    throw new ChangeError('name', `Not a field name: ${JSON.stringify(field)}`, change)
   }
 }
 
-function checkValue(field: string, value: string): void {
-  const problem = valueProblem(value)
-  if (problem === 'brackets') throw new Error(`The value of ${field} has unclosed brackets or tags`)
-  if (problem === 'pipe') {
-    throw new Error(`The value of ${field} has a pipe outside a link or a template`)
+const problemTexts: Record<ValueProblem, string> = {
+  brackets: 'has unclosed brackets or tags',
+  pipe: 'has a pipe outside a link or a template',
+  heading: 'has a line that starts with =, which would be read as a heading',
+  template: 'holds a row or a header of a list'
+}
+
+function checkValue(page: Page, field: string, value: string, change: Change): void {
+  const problem = valueProblem(value, page.templates)
+  if (problem !== null) {
+    throw new ChangeError('value', `The value of ${field} ${problemTexts[problem]}`, change)
   }
-  // Such a line may be read as a heading, which would split the table.
-  if (lineStartsWithEquals.test(value)) refuse(`A line of the value of ${field} starts with =`)
 }
 
 /**
@@ -207,14 +280,14 @@ function checkValue(field: string, value: string): void {
 function setValues(
   page: Page,
   row: Row,
-  values: Map<string, string> = new Map(),
+  settings: Map<string, Setting> = new Map(),
   layout: Layout,
   eol: string
 ): { replacements: Replacement[]; params: [string, string][] } {
   const replacements: Replacement[] = []
   const params: [string, string][] = row.params.map(param => [param.name, param.value])
   const added: [string, string][] = []
-  for (const [field, value] of values) {
+  for (const [field, { value }] of settings) {
     if (value === valueOf(row, field)) continue
     const at = row.params.findLastIndex(param => param.name === field)
     if (at < 0) {
@@ -366,17 +439,19 @@ function newRow(
   eol: string
 ): Rewritten {
   const names = new Set<string>()
-  for (const [name, value] of change.values) {
-    checkName(name)
-    checkValue(name, value)
-    if (names.has(name)) throw new Error(`A new row names ${name} twice`)
+  const values = change.values.map(([name, given]): [string, string] => {
+    const value = trimmed(given)
+    checkName(name, change)
+    checkValue(page, name, value, change)
+    if (names.has(name)) throw new ChangeError('name', `A new row names ${name} twice`, change)
     names.add(name)
-  }
+    return [name, value]
+  })
   const form = formNear(page, anchor, eol)
-  const written = change.values.map(([name, value]) => parameter(form.spacing(name), name, value))
+  const written = values.map(([name, value]) => parameter(form.spacing(name), name, value))
   return {
     text: `{{${layout.rowTemplate}${written.join('')}${form.close}}}`,
-    params: change.values
+    params: values
   }
 }
 
@@ -438,15 +513,18 @@ function spotAfterRow(text: string, { start, end }: Span): Spot {
 /** Where a row of an `add` or a `move` goes, and the row it follows there. */
 function spotOf(page: Page, change: Add | Move): { spot: Spot; anchor?: Row } {
   const table = page.tables[change.table]
-  if (table === undefined) throw new Error(`The page has no table ${change.table}`)
+  if (table === undefined) {
+    throw new ChangeError('place', `The page has no table ${change.table}`, change)
+  }
   if (change.after !== null && !table.rows.includes(change.after)) {
-    throw new Error(`Row ${change.after} is not in table ${change.table}`)
+    const message = `Row ${change.after} is not in table ${change.table}`
+    throw new ChangeError('place', message, change)
   }
   const index = change.after ?? table.rows.at(-1)
   const anchor = index === undefined ? undefined : page.rows[index]!
-  if (anchor?.problem === 'unclosed') refuse(`Row ${anchor.index} is not closed`)
+  if (anchor?.problem === 'unclosed') refuse(`Row ${anchor.index} is not closed`, change)
   if (anchor !== undefined && page.rows.some(other => other !== anchor && holds(other, anchor))) {
-    refuse(`Row ${anchor.index} stands in a row`)
+    refuse(`Row ${anchor.index} stands in a row`, change)
   }
   // A table without rows has a header.
   const spot =
@@ -456,14 +534,14 @@ function spotOf(page: Page, change: Add | Move): { spot: Spot; anchor?: Row } {
   const around = page.rows.find(
     row => row.problem === 'unclosed' && row.span.start < spot.at && spot.at <= row.span.end
   )
-  if (around !== undefined) refuse(`Row ${around.index} is not closed`)
+  if (around !== undefined) refuse(`Row ${around.index} is not closed`, change)
   return { spot, anchor }
 }
 
 function insertion(
   { at, ownLine }: Spot,
-  { text, params }: Rewritten,
-  table: number,
+  { index, text, params }: Rewritten & { index?: number },
+  change: Add | Move,
   eol: string,
   onGoneLine: boolean
 ): Edit {
@@ -472,7 +550,7 @@ function insertion(
     start: at,
     end: at,
     text: before + text + (ownLine ? eol : ''),
-    row: { start: before.length, text, params, table }
+    row: { start: before.length, index, text, params, table: change.table, change }
   }
 }
 
@@ -505,9 +583,12 @@ function verify(
   expected.sort((a, b) => a.start - b.start)
 
   const read = readPage(text, page.templates)
-  const sameRows =
-    read.rows.length === expected.length &&
-    read.rows.every((row, i) => isAsMeant(text, row, expected[i]!))
+  const differs = expected.findIndex((meant, i) => !isAsMeant(text, read.rows[i], meant))
+  if (differs >= 0) {
+    const { index, change } = expected[differs]!
+    const name = index === undefined ? 'The new row' : `Row ${index}`
+    refuse(`${name} would not be read back as made`, change)
+  }
   const meant = page.tables
     .map((table, index) => ({
       heading: table.heading,
@@ -520,13 +601,13 @@ function verify(
     header: table.header && text.slice(table.header.start, table.header.end),
     rows: table.rows.length
   }))
-  if (!sameRows || JSON.stringify(meant) !== JSON.stringify(found)) {
-    refuse('The change would not be read back as made')
+  if (read.rows.length !== expected.length || JSON.stringify(meant) !== JSON.stringify(found)) {
+    refuse('The changes would not be read back as made')
   }
 }
 
-function isAsMeant(text: string, row: Row, meant: Expected & { start: number }): boolean {
-  if (row.span.start !== meant.start || row.problem !== meant.problem) return false
+function isAsMeant(text: string, row: Row | undefined, meant: Placed): boolean {
+  if (row === undefined || row.span.start !== meant.start || row.problem !== meant.problem) return false
   const written = text.slice(row.span.start, row.span.end)
   // An unclosed row runs to the next one, so what follows it may join its last value.
   if (meant.problem === 'unclosed') {
