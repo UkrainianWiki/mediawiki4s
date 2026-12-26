@@ -232,7 +232,8 @@ private[metrics] final class Following(
             .copy(ofFiles = told(activity, reads).map(FromFiles(version, _)))
       Right(cohort -> kept.oldestRead)
     catch
-      case NonFatal(e) =>
+      case refused: ReplicaRefused => throw refused
+      case NonFatal(e)             =>
         val failure = Failure.of(e)
         tell(RunEvent.CohortNotCounted(activity.id, failure.why))
         Left(activity -> failure)
@@ -255,7 +256,7 @@ private[metrics] final class Following(
 
 /** The wikis of `under`; `asking` is called before each question about who edited. */
 private final class Telling(under: Wikis, asking: () => Unit) extends Wikis:
-  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+  export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
 
   def apply(wiki: String): WikiReads = TellingWiki(under(wiki))
 

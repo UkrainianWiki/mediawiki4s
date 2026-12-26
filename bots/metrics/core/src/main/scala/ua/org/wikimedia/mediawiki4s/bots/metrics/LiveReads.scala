@@ -58,6 +58,15 @@ final class LiveReads(
   def timed[A](read: => A): (A, Option[Instant]) =
     answers.fold((read, None))(_.timed(read))
 
+  def source: ReadSource = ReadSource.Api
+
+  /** A wiki that does not answer keeps no other from being counted, so nothing is asked here. */
+  def ready(wikis: Vector[String]): Unit = ()
+
+  /** How a wiki, by its id, writes its titles. */
+  def titles(wiki: String): TitleCodec =
+    ofSite(answers)(wikiOf(Site.wikimediaWiki(wiki)).site.titleCodec)
+
   def apply(wiki: String): WikiReads =
     LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers, userOf)
 
@@ -448,11 +457,14 @@ private object LiveReads:
       all.findLast(_.timestamp.nonEmpty).orElse(all.lastOption).orElse(file.versions.lastOption)
 
     def accounts(names: Vector[String]): Map[String, AccountFacts] =
-      val found = names
-        .grouped(Users.MaxNames)
-        .flatMap(asked => accountsOf(Users.byNames(asked.map(UserName(_)), AccountFields)))
-        .map(account => account.name -> account)
-        .toMap
+      val found =
+        if names.isEmpty then Map.empty
+        else
+          names
+            .grouped(namesAtOnce)
+            .flatMap(asked => accountsOf(Users.byNames(asked.map(UserName(_)), AccountFields)))
+            .map(account => account.name -> account)
+            .toMap
       val answered = for
         name <- names
         written <- AccountName.normal(name)

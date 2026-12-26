@@ -18,7 +18,7 @@ final class WikidataNames(wikidata: Wiki[Identity], site: String, language: Stri
 
   def labels(titles: Vector[String]): Map[String, String] =
     titles
-      .grouped(WbGetEntities.MaxIds)
+      .grouped(wikidata.multiValueLimit)
       .flatMap { chunk =>
         val params = WbGetEntitiesParams()
           .sites(site)

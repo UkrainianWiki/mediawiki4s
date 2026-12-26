@@ -136,6 +136,7 @@ again. It does the same when the report would be written over one of the files y
 | `--keep` | reuse kept answers however old they are, to repeat a count (see below) |
 | `--no-history` | ask the wikis for every edit, and read no [files of edit history](#where-the-edits-come-from) |
 | `--history-version` | the version of these files, as `2026-11`; the newest without it |
+| `--no-replicas` | ask the wikis for everything, and read no [replicas of their databases](#on-toolforge-the-wikis-replicas) |
 
 The program ends with status 0 when everything was counted, 1 when an activity could not be counted
 (the report is then marked `incomplete`) or the run failed, and 2 when it was refused.
@@ -297,6 +298,59 @@ These only tell you something, and the count goes on:
   list in an earlier run: it still counts.
 - A wiki whose files have a name that the bot does not know, as Wikitech and Test Commons: use
   `--no-history`.
+
+## On Toolforge: the wikis' replicas
+
+[Toolforge](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas) has a copy of each wiki's database, a
+replica, which answers in one question what takes the wiki hundreds. The bot reads there, for every wiki of the
+register:
+
+- accounts: when they were registered and whether they are bots;
+- the pages of a category or with a template;
+- the photos of a category and who uploaded them, unless the rules ask for a photo's author, who is named in the
+  text of its page.
+
+All else comes from the wikis and the files of edit history as before.
+
+**When.** On Toolforge the bot reads the replicas by itself, with the account that Toolforge gives each tool and
+member (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`). On your own computer it reads
+them only through an SSH tunnel, which you open and describe in `MEDIAWIKI4S_REPLICA_TUNNEL`: a port for each wiki,
+and one for Commons' links, as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. Open it with
+`ssh -o ServerAliveInterval=30 …`, so that a broken connection is noticed within two minutes. The run then begins with
+
+```text
+accounts, categories, templates and who uploaded files are read from the wikis' replicas
+```
+
+and `notes.txt` says so too. Without this line everything is asked of the wikis. `--no-replicas` turns the
+replicas off; for the page, unset the tunnel's variable (on Toolforge the page has no way to
+turn them off: count on the command line).
+
+**A replica is a little behind its wiki**, mostly by seconds. The bot asks how far and takes the answers to be
+that much older, so an activity that ended an hour ago is `Not final` when the replica is two hours behind.
+
+**When one does not answer**, or is more than a day behind, the run stops with status 2 and writes nothing. It never
+goes on with the wiki instead: nobody could tell then where a figure came from. What was read is kept, so the next run
+goes on from there. The message begins with `the replica of {wiki} cannot be read` and says why:
+
+| message | what to do |
+|---|---|
+| `no port for {host} in the tunnel: open one with ssh …` | open the tunnel with this port too and add it to the variable |
+| `cannot reach {host}` | look whether the tunnel is open and the wiki's name in the register is right; on Toolforge, run again later. A private wiki has no replica, and one with an unusual database name, as Wikitech, is not found: use `--no-replicas` |
+| `the query of … was stopped by the server` or `the connection ended …` | a query took over 10 minutes, or the connection broke: run again |
+| `it is {n} hours behind the wiki` | run again later |
+| `MEDIAWIKI4S_REPLICA_TUNNEL does not read …` or `no account found: …` | correct the variable, or give the account |
+
+`--no-replicas` helps with each of them. Answers of the replicas and of the wikis are kept apart, so with it the
+bot asks the wikis anew. To [repeat a count](#the-final-count-and-the-same-figures-again) with `--keep`, describe the
+same tunnel as before; it need not be open while every answer is kept.
+
+**What a replica does not show:**
+
+- an account that was blocked with its name hidden: nobody finds it there, so when it was registered is not known;
+- in a category of another wiki than Commons, a photo of Commons that was renamed there since: the wiki still shows it
+  by its old name, and the replica does not, so it is not counted. `notes.txt` counts it among the pages without a
+  file.
 
 ## The register
 

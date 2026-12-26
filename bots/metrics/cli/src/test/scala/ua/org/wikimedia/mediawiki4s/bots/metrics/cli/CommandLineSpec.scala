@@ -40,7 +40,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
         keep = false,
         None,
         Labels.English,
-        HistoryChoice.Newest
+        HistoryChoice.Newest,
+        replicas = true
       )
     )
   }
@@ -88,9 +89,14 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
           )
         ),
         Labels.of("uk").toOption.get,
-        HistoryChoice.Of(HistoryVersion(YearMonth.of(2026, 11)))
+        HistoryChoice.Of(HistoryVersion(YearMonth.of(2026, 11))),
+        replicas = true
       )
     )
+  }
+
+  it should "turn the replicas off" in {
+    parse((Needed :+ "--no-replicas")*).map(_.replicas) shouldBe Right(false)
   }
 
   it should "refuse an unknown time zone" in {

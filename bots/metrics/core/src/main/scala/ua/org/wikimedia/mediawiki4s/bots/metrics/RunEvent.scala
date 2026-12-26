@@ -19,6 +19,14 @@ enum RunEvent:
   /** The activities that are to be counted, each by its id and name. */
   case Begun(activities: Vector[(String, String)])
 
+  /** What is read from the wikis' replicas, as `line` says. */
+  case ReplicasUsed(how: String)
+
+  /** A replica cannot be read, or none can be reached as the environment says; `why` ends with what
+    * to do.
+    */
+  case NoReplicas(why: String)
+
   /** The history files that are read are those of `source`, as a `DumpSource` names itself. */
   case HistoryFrom(source: String)
 
@@ -163,6 +171,8 @@ enum RunEvent:
     case Reading(file) =>
       Some(s"reading $file: a year of a large wiki takes a minute or more")
     case NoHistory(why)            => Some(why)
+    case ReplicasUsed(how)         => Some(how)
+    case NoReplicas(why)           => Some(why)
     case ListsRead(activity)       => Some(s"$activity: its lists are read")
     case Counted(activity)         => Some(s"$activity: counted")
     case NotCounted(activity, of)  => Some(s"$activity: not counted: ${of.why}")

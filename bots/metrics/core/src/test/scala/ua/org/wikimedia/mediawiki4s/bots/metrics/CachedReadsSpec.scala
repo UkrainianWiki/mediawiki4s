@@ -443,6 +443,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val both = CyclicBarrier(2)
     val under = fake()
     val gated = new Wikis:
+      export under.{ready, source}
       def apply(wiki: String): WikiReads = under(wiki)
       def registeredGlobally(name: String): Option[Instant] =
         both.await(10, TimeUnit.SECONDS)

@@ -13,7 +13,8 @@ final case class AffiliateFiles(programmes: Path, directions: Path, targets: Opt
   * report's folder. Answers are kept in `cache`, for a day or, with `keep`, for good, and there
   * too, for good, the edits picked from the history files. The year as a whole is reported, in the
   * language of `labels`, only when the affiliate's files are given. `history` tells which edit
-  * history files the edits are read from.
+  * history files the edits are read from, and `replicas` whether the wikis' replicas may be read
+  * where they can be reached.
   */
 final case class Options(
     year: Int,
@@ -27,7 +28,8 @@ final case class Options(
     keep: Boolean,
     affiliate: Option[AffiliateFiles],
     labels: Messages,
-    history: HistoryChoice
+    history: HistoryChoice,
+    replicas: Boolean
 ):
 
   /** The time zone of the register's days: the one given, else UTC. */
