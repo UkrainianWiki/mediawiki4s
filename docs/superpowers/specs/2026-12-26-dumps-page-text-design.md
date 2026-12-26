@@ -85,7 +85,8 @@ Memory is a few blocks for each thread and the longest page.
 
 **What fails.** `DumpError`, as in the other modules: a file cut short or not XML (`Damaged`, with the file's name and the id of the last whole
 page), another checksum (`Mismatch`), a file that is not there (`NoFile`). Never a title, an account or a text. Pages before the damage have been
-given; `foreach` returns the number of pages only when the file was read to its end.
+given; `foreach` returns the number of pages only when the file was read to its end. A page of over 64 MB of XML is `Damaged` too, since only a
+file with older revisions, or without any page, is known to look so, and gathering it to find out could fill the memory.
 
 **Keeping files.** By the `DumpSource`, as for the tables:
 

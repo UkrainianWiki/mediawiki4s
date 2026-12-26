@@ -1,8 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.dumps.pages
 
-import java.io.{ByteArrayInputStream, IOException, InputStream, SequenceInputStream}
+import java.io.{
+  ByteArrayInputStream,
+  FilterInputStream,
+  IOException,
+  InputStream,
+  SequenceInputStream
+}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicLong, AtomicReference}
 import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, Semaphore, TimeUnit}
 
 import scala.annotation.tailrec
@@ -265,6 +271,49 @@ class PagePiecesSpec extends AnyFlatSpec with Matchers:
     drained(PagePieces(endless(Array.emptyByteArray), Name, 2)) should matchPattern {
       case (_, Some(NoExport)) =>
     }
+  }
+
+  /** The most of a page's XML that is read. */
+  private val LongestPage = 64 << 20
+
+  private val TooLong = DumpError.Damaged(
+    s"$Name: over 64 MB without an end of a page: " +
+      "the file seems to hold older revisions too, or no pages at all"
+  )
+
+  it should "tell a page without end before it fills the memory" in {
+    val top = MadeExport.Head + MadeExport.page(1, "Example", "text") + "  <page>\n"
+    val taken = AtomicLong()
+    val counted = new FilterInputStream(endless(bytesOf(top))):
+      override def read(into: Array[Byte], from: Int, length: Int): Int =
+        val count = super.read(into, from, length)
+        taken.addAndGet(count): Unit
+        count
+    val (pieces, failure) = drained(PagePieces(counted, Name, 2))
+    failure shouldBe Some(TooLong)
+    pieces.map(latin).mkString shouldBe latin(bytesOf(top.stripSuffix("  <page>\n")))
+    // What is read at a time is 1 MB.
+    taken.get should be <= LongestPage + (2L << 20)
+  }
+
+  it should "read a page of up to 64 MB, wherever its end is in what is read, and none longer" in {
+    val start = bytesOf("  <page>\n")
+    val end = bytesOf("</page>\n")
+    def file(length: Int): InputStream =
+      val text = Array.fill(length - start.length - end.length)('a'.toByte)
+      val after = MadeExport.page(2, "Example", "text") + MadeExport.End
+      SequenceInputStream(
+        Iterator(bytesOf(MadeExport.Head), start, text, end, bytesOf(after))
+          .map(input)
+          .asJavaEnumeration
+      )
+    val (pieces, failure) = drained(PagePieces(file(LongestPage), Name, 2))
+    failure shouldBe None
+    pieces.map(_.length.toLong).sum should be > LongestPage.toLong
+    // Its end comes with the page after it, in the part in which the limit is passed.
+    val (before, refused) = drained(PagePieces(file(LongestPage + 1), Name, 2))
+    refused shouldBe Some(TooLong)
+    before.map(latin) shouldBe Vector(latin(bytesOf(MadeExport.Head)))
   }
 
   private def plantBlockMark(bytes: Array[Byte], at: Long): Unit =

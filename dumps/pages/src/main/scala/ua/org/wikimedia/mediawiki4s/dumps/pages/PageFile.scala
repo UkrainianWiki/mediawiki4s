@@ -17,7 +17,8 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   * (`mediawiki_content_current`) and `pages-articles` dumps are such files.
   *
   * A file with older revisions too, or one of stubs, which has no texts, is `DumpError.Damaged`,
-  * which says what the file seems to be. One that is not there is `DumpError.NoFile`, when it is
+  * which says what the file seems to be, and so is one with over 64 MB of XML before the end of a
+  * page, which is taken for one of these. One that is not there is `DumpError.NoFile`, when it is
   * read and not before. A failure to read it stays the `IOException` it is. No checksum is
   * compared: a file that was damaged in a way that still reads is not noticed.
   */

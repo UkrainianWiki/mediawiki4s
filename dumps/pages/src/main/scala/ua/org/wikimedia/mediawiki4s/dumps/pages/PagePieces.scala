@@ -17,12 +17,14 @@ import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
   * name, after the pieces that are whole before the damage; so the last piece comes only from a
   * file read whole. Of a packed file that is cut, the pages that end in its last block are lost
   * too, also when the cut is right after it: only the mark that follows a block tells its end. A
-  * failure to read the file stays what it is, and an interrupt of the caller's thread is an
-  * `InterruptedException`. Any failure is final: `next` gives it again.
+  * page of over 64 MB is damage too: it would be read whole before anything could tell that it has
+  * older revisions. A failure to read the file stays what it is, and an interrupt of the caller's
+  * thread is an `InterruptedException`. Any failure is final: `next` gives it again.
   *
   * `next` reads the file on the caller's thread, and other threads unpack it. It holds at most
   * [[UnpackedText.HeldPerThread]] unpacked blocks for each of them, the one last given included,
-  * and what has come of a page longer than a block. One thread at a time may use it.
+  * and what has come of a page longer than a block, at most 64 MB and a block. One thread at a time
+  * may use it.
   */
 private[pages] final class PagePieces private (parts: TextParts, name: String)
     extends Iterator[Array[Byte]],
@@ -51,7 +53,7 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
     * bytes, in which an end may begin.
     */
   private var held = Vector.empty[Array[Byte]]
-  private var heldLength = 0L
+  private var heldLength = 0
   private var seam = Array.emptyByteArray
 
   /** What followed the first piece in its part. */
@@ -87,7 +89,7 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
     nextPart() match
       case None       => lastPiece()
       case Some(part) =>
-        val cut = if atTop then firstCut(part) else lastCut(part)
+        val cut = if atTop then firstCut(part, TopEnd) else lastCut(part)
         if cut == NoCut then
           hold(part)
           piece()
@@ -101,6 +103,7 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
     waiting.orElse(parts.next())
 
   private def cutAt(part: Array[Byte], cut: Int): Array[Byte] =
+    if !atTop && isTooLong(part, cut) then throw damaged(NoPageEnd)
     val whole = joined(part, cut)
     held = Vector.empty
     heldLength = 0
@@ -113,19 +116,21 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
     else hold(after)
     whole
 
+  /** Whether the page of which the start is held is over the limit: it ends at `cut` or before. */
+  private def isTooLong(part: Array[Byte], cut: Int): Boolean =
+    heldLength + cut > LongestPage && heldLength + firstCut(part, PageEnd) > LongestPage
+
   private def hold(part: Array[Byte]): Unit =
     if part.nonEmpty then
       held = held :+ part
       heldLength += part.length
       seam = (seam ++ part.takeRight(SeamLength)).takeRight(SeamLength)
       if atTop && heldLength > LongestTop then throw damaged(NoExport)
-      if heldLength > LongestPiece then throw damaged(TooLong)
+      if heldLength > LongestPage then throw damaged(NoPageEnd)
 
   /** What is held and the first `length` bytes of `part`. */
   private def joined(part: Array[Byte], length: Int): Array[Byte] =
-    val total = heldLength + length
-    if total > LongestPiece then throw damaged(TooLong)
-    val whole = new Array[Byte](total.toInt)
+    val whole = new Array[Byte](heldLength + length)
     val end = held.foldLeft(0) { (at, piece) =>
       System.arraycopy(piece, 0, whole, at, piece.length)
       at + piece.length
@@ -142,11 +147,11 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
     over = true
     left
 
-  /** Where the first `</siteinfo>` ends, counted in `part`; it may have begun in what is held. */
-  private def firstCut(part: Array[Byte]): Int =
-    val acrossTwo = cutAcross(part, TopEnd)
+  /** Where the first `end` ends, counted in `part`; it may have begun in what is held. */
+  private def firstCut(part: Array[Byte], end: Array[Byte]): Int =
+    val acrossTwo = cutAcross(part, end)
     if acrossTwo != NoCut then acrossTwo
-    else afterEnd(part, first(part, TopEnd, 0), TopEnd)
+    else afterEnd(part, first(part, end, 0), end)
 
   /** Where the last `</page>` ends, counted in `part`; it may have begun in what is held. */
   private def lastCut(part: Array[Byte]): Int =
@@ -193,10 +198,14 @@ private[pages] object PagePieces:
   /** The end of the XML, with the blanks that may stand around it. */
   private val LongestEnd = 64
 
-  /** The largest array. */
-  private val LongestPiece = Int.MaxValue - 8
+  /** Far more than the XML of a page with one revision has: MediaWiki's texts are of 2 MB at most
+    * unless a wiki says otherwise. What is longer is a page with its older revisions, or a file
+    * that has no page, and is not to be kept.
+    */
+  private val LongestPage = 64 << 20
 
-  private val TooLong = "a page is too long to read"
+  private val NoPageEnd = "over 64 MB without an end of a page: " +
+    "the file seems to hold older revisions too, or no pages at all"
   private val NoExport = "not an export of pages, or cut short before the first of them"
 
   /** Where the `end` found at `at` ends, its line end included. */
