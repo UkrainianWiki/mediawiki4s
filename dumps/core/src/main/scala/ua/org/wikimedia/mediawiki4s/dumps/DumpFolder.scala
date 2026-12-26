@@ -48,13 +48,8 @@ final class DumpFolder private[dumps] (root: Path, verify: Boolean, checked: Pat
 
   /** The days that `wiki` has a run's folder for, whatever is in it, the newest first. */
   private[dumps] def dated(wiki: String): Vector[LocalDate] =
-    val days =
-      for
-        folder <- listed(SiteLayout.in(root, Vector(DatabaseDumps.database(wiki))))
-        date <- DatabaseDumps.date(folder.getFileName.toString)
-        if FolderFiles.isFolder(folder)
-      yield date
-    days.sorted(using Ordering[LocalDate].reverse)
+    val ofWiki = SiteLayout.in(root, Vector(DatabaseDumps.database(wiki)))
+    DumpFolder.runFolders(listed(ofWiki)).keys.toVector.sorted(using Ordering[LocalDate].reverse)
 
   /** The status of `wiki`'s run of `date`, `None` when there is none. */
   private[dumps] def status(wiki: String, date: LocalDate): Option[RunStatus] =
@@ -123,6 +118,20 @@ final class DumpFolder private[dumps] (root: Path, verify: Boolean, checked: Pat
     */
   private def requireRoot(): Unit =
     if !FolderFiles.isFolder(root) then throw DumpError.NoFile(root.toString)
+
+private[mediawiki4s] object DumpFolder:
+
+  /** Those of `entries`, what stands in the folder of a wiki's runs, that are the folder of a run,
+    * by its day; the others are never looked into.
+    */
+  def runFolders(entries: Vector[Path]): Map[LocalDate, Path] =
+    val folders =
+      for
+        folder <- entries
+        date <- DatabaseDumps.date(folder.getFileName.toString)
+        if FolderFiles.isFolder(folder)
+      yield date -> folder
+    folders.toMap
 
 /** The files of one run in its `folder`: those `found`, by table, and what its `status` lists as
   * finished. With `verify` their SHA-1s are compared too. `checked` is told of each file between

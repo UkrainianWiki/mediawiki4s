@@ -2,15 +2,14 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.{IOException, Writer}
 import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
-import java.nio.file.{Files, NoSuchFileException, NotDirectoryException, Path}
+import java.nio.file.{Files, Path}
 
-import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
-import ua.org.wikimedia.mediawiki4s.dumps.SiteLayout
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpFolder, FolderFiles, SiteLayout}
 
 /** A file to write, and what writes it. */
 private[cli] final case class Output(file: Path, write: Writer => Unit)
@@ -89,18 +88,16 @@ private[cli] object Inputs:
     * @param kept
     *   the folder of the kept files, the tool's own as a whole
     * @param dumps
-    *   the folder of the wiki's runs, each a folder of its own, which may hold other files too
+    *   the folder of the wiki's runs, each a folder of its own, which may hold other files too;
+    *   what is no run's folder is not looked into
     * @param statements
     *   the statements' file, when one was named
     */
   def of(rules: Path, kept: Path, dumps: Option[Path], statements: Option[Path]): Inputs =
     // One of them may be a link to a folder that stands elsewhere, as a file of them may.
     val folders = Vector(rules, kept) ++ Rulebook.Folders.map(rules.resolve)
-    val files =
-      folders.flatMap(listed) ++ dumps.toVector
-        .flatMap(listed)
-        .flatMap(listed)
-        .filter(isTable) ++ statements
+    val runs = DumpFolder.runFolders(dumps.toVector.flatMap(listed)).values.toVector
+    val files = folders.flatMap(listed) ++ runs.flatMap(listed).filter(isTable) ++ statements
     Inputs(
       folders.filter(Files.isDirectory(_)).map(_.toRealPath()),
       files.filter(Files.exists(_)).map(_.toRealPath()).toSet
@@ -108,8 +105,7 @@ private[cli] object Inputs:
 
   /** What stands in `folder`, nothing when it is no folder. */
   private def listed(folder: Path): Vector[Path] =
-    try Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
-    catch case _: (NoSuchFileException | NotDirectoryException) => Vector.empty
+    FolderFiles.listed(folder).getOrElse(Vector.empty)
 
   private def isTable(file: Path): Boolean =
     val name = file.getFileName.toString

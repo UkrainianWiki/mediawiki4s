@@ -955,6 +955,9 @@ are not the last ones.
    Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about
    two months. To use them again put them back into their places in the
    [folder](#where-the-edits-come-from). On Toolforge copy them from the mounted folder, which loses them too.
+   There the bot reads only the mounted folder, so to use them again put them into a folder of your own, laid
+   out as the dumps' site is (`{folder}/other/mediawiki_history/2026-11/ukwiki/`), and set
+   `MEDIAWIKI4S_DUMPS` to `{folder}` for that run.
 
 Do not make the final count with `--keep`: it would use answers of earlier runs during the year too.
 A later run without `--keep` on the same cache replaces old answers with new ones; to keep those of

@@ -14,8 +14,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
 /** The graphs and the statements kept in `folder`, by their names: `graph-{wiki}-{yyyyMMdd}.bin` of
   * the wiki's run of that day, with an empty `graph-{wiki}-{yyyyMMdd}.checked` beside it when the
   * run's files were checked, or `graph-{wiki}-{yyyyMMdd}.mounted` when they lay in a mounted copy
-  * of the site, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on that day. Nothing is ever
-  * removed.
+  * of the site with their run's status, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on
+  * that day. Nothing is ever removed.
   */
 final class Kept(val folder: Path):
   import Kept.*

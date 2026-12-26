@@ -696,6 +696,19 @@ class MainSpec extends AnyFlatSpec with Matchers:
     finally permit("rwx------")
   }
 
+  it should "not look into a folder beside the runs of a wiki" in fixture { fx =>
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    val other = Files.createDirectory(fx.folder.resolve("xxwiki").resolve("other"))
+    def permit(permissions: String): Unit =
+      Files.setPosixFilePermissions(other, PosixFilePermissions.fromString(permissions)): Unit
+    permit("---------")
+    try
+      assume(!Files.isReadable(other), "this account reads anything")
+      val list = Vector("--topic", "Фізика", "--out", fx.path("f"))
+      fx.offline("list", (list ++ Vector("--folder", fx.folder.toString))*) shouldBe ExitStatus.Ok
+    finally permit("rwx------")
+  }
+
   it should "refuse a folder in the place of the file about the list" in fixture { fx =>
     Files.createDirectory(fx.folder.resolve("f.about.txt"))
     fx.offline("list", "--topic", "Physics", "--out", fx.path("f")) shouldBe ExitStatus.Usage

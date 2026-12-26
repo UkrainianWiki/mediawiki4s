@@ -12,12 +12,12 @@ enum Checking:
   /** They were checked against their run's status. */
   case Checked
 
-  /** They lay in a mounted copy of the site, where nobody can make them better and only their sizes
-    * are compared.
+  /** They lay in a mounted copy of the site with their run's status, where nobody can make them
+    * better and only their sizes are compared with it.
     */
   case Mounted
 
-  /** Nothing is known. */
+  /** Nothing is known: their run had no status, in a mounted copy too. */
   case Unchecked
 
 /** Where the runs of the wikis' database dumps are: the site or a folder. */
@@ -53,9 +53,9 @@ trait Runs:
 
   /** What a graph of `run`, one of these, is remembered as. */
   final def checking(run: DumpRun): Checking =
-    if mounted then Checking.Mounted
-    else if run.described then Checking.Checked
-    else Checking.Unchecked
+    if !run.described then Checking.Unchecked
+    else if mounted then Checking.Mounted
+    else Checking.Checked
 
 object Runs:
 

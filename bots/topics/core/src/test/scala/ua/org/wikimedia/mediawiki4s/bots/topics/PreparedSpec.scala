@@ -298,6 +298,18 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       }
   }
 
+  it should "be made each time of a mounted run without a status, of whose files nothing is known" in
+    temporary { folder =>
+      val fx = Fixture(folder)
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      (1 to 2).foreach { _ =>
+        fx.told.clear()
+        fx.preparation.graph(Wiki, Some(Day), mountedIn(folder)) shouldBe Day
+        fx.told.head shouldBe Preparing.Reading(Day, Unchecked)
+        fx.kept.checking(Wiki, Day) shouldBe Unchecked
+      }
+    }
+
   it should "stay as it is when the mounted folder has its run no more" in temporary { root =>
     val fx = Fixture(root)
     val own = root.resolve("own")

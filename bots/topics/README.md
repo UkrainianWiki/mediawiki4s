@@ -302,7 +302,7 @@ selects and decides.
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 32 MB |
-| the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run | empty |
+| the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
 
 `$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself. Any of
@@ -359,8 +359,9 @@ Wikidata's service.
 
 Nobody checks these files by their SHA-1, only by their size, so `prepare` and `status` say that they are
 not known to have been checked. `list` and `explain` do not, since nothing can be done about it there. The
-graph of a run is made once and kept, as anywhere, but one that `--folder` made of files without a
-`dumpstatus.json` is made again. When a `prepare` with the same kept files later reads
+graph of a run is made once and kept, as anywhere. Of a run without a `dumpstatus.json`, which is taken only
+with `--run`, not even the sizes are compared: every command says so, and each `prepare` makes the graph
+again. So it does with a graph that `--folder` made of such files. When a `prepare` with the same kept files later reads
 the dumps' site instead, it makes that graph again from checked files.
 
 ## What is not there yet
