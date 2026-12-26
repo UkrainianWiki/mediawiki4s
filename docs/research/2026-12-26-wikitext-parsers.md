@@ -17,7 +17,8 @@ So a parser is checked against MediaWiki, not against a text.
 
 ## 2. Templates
 
-13,781 texts: 10,000 real pages (5,000 articles, 1,500 templates and 1,500 other pages of Wikipedia, 2,000 file pages of Commons), and the
+13,781 texts: 10,000 real pages (at random from the dump of the Ukrainian Wikipedia: 5,000 articles, 1,500 templates and 1,500
+other pages; 2,000 file pages of Commons, at random from those the metrics bot had read), and the
 inputs of three test suites. How many of the 10,000 real pages have a template, name or parameter that differs from MediaWiki's:
 
 | Parser | Pages that differ | CPU time, 5,000 pages | What it reads in that time |
@@ -32,7 +33,7 @@ inputs of three test suites. How many of the 10,000 real pages have a template, 
 | Sweble 4.1.0, full parse | not compared | 5.6 to 5.9 s | everything |
 
 Beyond names and parameters, the whole trees of the prototype and of MediaWiki were compared over all 13,781 texts and 30,000 made-up ones
-(brackets, tags and comments at random): none differs. Some of the others' differences are deliberate, such as a refused name.
+(brackets, tags and comments at random, of which only 3,326 hold a whole template): none differs. Pages of other languages were not tried. Some of the others' differences are deliberate, such as a refused name.
 
 ## 3. Hostile input
 

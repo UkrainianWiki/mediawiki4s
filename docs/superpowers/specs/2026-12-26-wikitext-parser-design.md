@@ -1,6 +1,6 @@
 # A wikitext parser of our own: `mediawiki4s-wikitext`
 
-Status: a draft for the owner's approval, 2026-12-26. The owner reversed decision 19 of the
+Status: approved by the owner, 2026-12-26. The owner reversed decision 19 of the
 [architecture design](2026-11-30-api-client-architecture-design.md) that day, and asked that the parser be checked on the Ukrainian monument
 lists and at least pass the tests of mwparserfromhell and Sweble. What was measured is in
 [the research note](../../research/2026-12-26-wikitext-parsers.md).
@@ -109,6 +109,7 @@ Each stage is useful alone and lands as its own pull requests.
 **What "passes" means.** The two suites contradict MediaWiki in places, so all of their cases cannot pass as written while MediaWiki
 decides. Every case is run and either passes, or stands in a table of exceptions with its reason and what MediaWiki 1.47 gives. A case that
 fails and is not in the table fails the build, and so does an entry that is no longer needed. The table is part of each pull request's review.
+A case that needs what a later stage reads stands in a second table, "not yet", with its stage; that table is empty after stage 3.
 
 | Suite | Now, with the prototype | At the end |
 | --- | --- | --- |
@@ -126,7 +127,19 @@ and talk pages with account names. They are fetched once at a pinned commit, che
 bot's fonts are.
 
 **MediaWiki as the judge.** A script, run by hand as the version scan is, compares whole trees with MediaWiki's preprocessor in a container:
-the suites' texts, made-up texts from a fixed seed, and a folder of pages. No difference is accepted in the first step.
+the suites' texts, 30,000 or more made-up texts with a new seed each time, and a folder of pages. No difference is accepted in the first step.
+
+**Saved trees.** So that every build compares with MediaWiki without Docker, about 3,000 made-up texts are kept in the repository with
+MediaWiki's trees, one readable case a line, at most 2 MB, with the version that gave them. Only the script writes that file. A made-up text is
+valid nested markup from a generator, broken in one or two places; of the 30,000 random ones of the note only 3,326 hold a whole template. The
+kept ones cover each kind of element and each pair of kinds, and every text on which a parser of the note disagreed with MediaWiki. A text
+that finds a bug is added.
+
+**The pages.** The 10,000 of the note are of the Ukrainian Wikipedia and of the metrics bot's files of Commons only. Before stage 1 is merged
+also: random pages of the English, German, French, Polish, Russian, Chinese and Arabic Wikipedias, a Wikisource, a Wiktionary and Commons; and
+pages chosen for being hard (the longest, the most templates, the deepest nesting, brackets or comments that do not close, those that the wiki's
+Lint reports list). Once, the parser and Sweble's preprocessor read the whole dump of the Ukrainian Wikipedia, and MediaWiki judges each page on
+which they differ.
 
 That tree has no links, tables or styles. Links are judged by what MediaWiki records for a page (its links, files and categories) after the
 templates are taken out, as in the note: stage 1 has to explain every page of the 10,000 that differs. In stages 2 and 3 addresses are judged
