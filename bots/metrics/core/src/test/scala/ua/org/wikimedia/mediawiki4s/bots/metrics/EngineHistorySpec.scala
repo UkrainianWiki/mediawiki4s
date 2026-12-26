@@ -165,7 +165,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     /** The report has no word of the edit history files, and neither has its data. */
     def saysNoFiles(): Unit =
       text("report.wiki") should not include "edit history"
-      text("report.wiki") should not include "not from the files"
+      text("report.wiki") should not include "not read from the files"
       ReportData.read(text("report.json")).get.historyVersion shouldBe None
 
     /** The rows of the differences, without their header. */
@@ -225,7 +225,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should include(
       "* The edits come from Wikimedia’s monthly files of edit history, version 2026-11. "
     )
-    fixture.text("report.wiki") should not include "not from the files"
+    fixture.text("report.wiki") should not include "not read from the files"
 
     fixture.run(fixture.options.copy(labels = Labels.of("uk").toOption.get)) shouldBe Outcome.Done
     fixture.text("report.wiki") should include(
@@ -285,11 +285,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe Set("contest" -> InFiles, "late" -> OnWiki)
     fixture.text("notes.txt") should include(
-      "late: late name\n- Edits on uk.wikipedia: read from the wiki, not from the edit history " +
+      "late: late name\n- Edits on uk.wikipedia: not read from the edit history " +
         "files.\n"
     )
     fixture.text("report.wiki") should include(
-      "* The edits of these activities were read from the wikis themselves, not from the files: " +
+      "* The edits of these activities were not read from the files: " +
         "“late name”."
     )
   }
@@ -313,10 +313,10 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.editors shouldBe Set("contest" -> InFiles, "contest" -> OnWiki)
     fixture.askedForEdits shouldBe Vector(Quotes)
     fixture.text("notes.txt") should include(
-      "version 2026-11.\n- Edits on uk.wikiquote: read from the wiki, not from"
+      "version 2026-11.\n- Edits on uk.wikiquote: not read from the edit"
     )
     fixture.text("report.wiki") should include(
-      "* Some of the edits of these activities were read from the wikis themselves, not from the " +
+      "* Some of the edits of these activities were not read from the " +
         "files: “contest name”."
     )
   }
@@ -341,7 +341,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.askedForEdits shouldBe Vector(Wikipedia)
     val notes = fixture.text("notes.txt")
     notes should include(
-      "- Articles whose edits were read from the wiki, as the edit history files lack the size " +
+      "- Articles whose edits were not read from the edit history files, as those lack the size " +
         "of a change: 1\n"
     )
     notes should include(
@@ -670,7 +670,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     val notes = fixture.text("notes.txt")
     notes should include(s"${Without}1\n")
-    notes should include("- Edits on uk.wikiquote: read from the wiki")
+    notes should include("- Edits on uk.wikiquote: not read from the edit history files")
     notes should not include "- Edits: from"
     fixture.text("report.wiki") should not include "Some of the edits"
   }

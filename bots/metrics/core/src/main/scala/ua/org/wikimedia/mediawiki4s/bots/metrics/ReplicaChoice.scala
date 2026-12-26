@@ -48,4 +48,5 @@ object ReplicaChoice:
     val how = access match
       case Access.Tunnel(_, _) => " through the tunnel"
       case _                   => ""
-    s"accounts, categories, templates and who uploaded files are read from the wikis' replicas$how"
+    "accounts, categories, templates, who uploaded files and the edits that are not in the " +
+      s"history files are read from the wikis' replicas$how"

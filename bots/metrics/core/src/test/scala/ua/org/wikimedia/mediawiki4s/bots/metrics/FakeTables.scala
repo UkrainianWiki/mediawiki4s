@@ -6,8 +6,13 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.duration.*
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
-import ua.org.wikimedia.mediawiki4s.record.{Contributor, FileSummary, FileVersionRecord}
-import ua.org.wikimedia.mediawiki4s.replicas.{Account, Page, ReplicaError}
+import ua.org.wikimedia.mediawiki4s.record.{
+  Contributor,
+  FileSummary,
+  FileVersionRecord,
+  RevisionRecord
+}
+import ua.org.wikimedia.mediawiki4s.replicas.{Account, Page, ReplicaError, Revision}
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
@@ -19,6 +24,9 @@ final class FakeTables(
     categories: Map[CategoryName, Vector[Page]] = Map.empty,
     templates: Map[TitleText, Vector[Page]] = Map.empty,
     files: Map[FileName, FileSummary] = Map.empty,
+    revisions: Vector[Revision] = Vector.empty,
+    tags: Map[RevisionId, Set[String]] = Map.empty,
+    standing: Vector[Page] = Vector.empty,
     behind: FiniteDuration = Duration.Zero,
     linksBehind: FiniteDuration = Duration.Zero,
     broken: Option[ReplicaError] = None,
@@ -62,10 +70,80 @@ final class FakeTables(
   def uploads(asked: Vector[FileName]): Map[FileName, FileSummary] =
     ask("uploads")(files.filter((name, _) => asked.contains(name)))
 
+  def pages(ids: Vector[PageId]): Map[PageId, Page] =
+    ask("pages")(standing.filter(page => ids.contains(page.id)).map(page => page.id -> page).toMap)
+
+  def firstRevisions(pages: Vector[PageId]): Map[PageId, Revision] =
+    ask("firstRevisions") {
+      val of = for
+        one <- revisions
+        page <- one.record.pageId
+        if pages.contains(page)
+      yield page -> one
+      of.groupMapReduce((page, _) => page)((_, one) => one)((a, b) =>
+        if a.record.timestamp.isAfter(b.record.timestamp) then b else a
+      )
+    }
+
+  private def in(period: Period): Vector[Revision] =
+    revisions.filter(one => period.contains(one.record.timestamp))
+
+  def revisionsOf(pages: Vector[PageId], period: Period): Vector[Revision] =
+    ask("revisionsOf")(in(period).filter(_.record.pageId.exists(pages.contains)))
+
+  def mentioning(text: String, period: Period)(isWanted: Revision => Boolean): Vector[Revision] =
+    ask(s"mentioning $text")(
+      in(period)
+        .filter(_.record.comment.exists(_.toLowerCase.contains(text.toLowerCase)))
+        .filter(isWanted)
+    )
+
+  def editorsAmong(users: Vector[UserName], period: Period): Set[Contributor] =
+    ask("editorsAmong") {
+      val names = users.map(_.value)
+      in(period)
+        .flatMap(_.record.contributor)
+        .filter {
+          case Contributor.Named(_, name)     => names.contains(name.value)
+          case Contributor.Temporary(_, name) => names.contains(name.value)
+          case Contributor.Ip(address)        => names.contains(address)
+          case Contributor.Unregistered(name) => names.contains(name)
+          case Contributor.Hidden             => false
+        }
+        .toSet
+    }
+
+  def tagsOf(revisions: Vector[RevisionId]): Map[RevisionId, Set[String]] =
+    ask("tagsOf")(tags.filter((id, _) => revisions.contains(id)))
+
 object FakeTables:
 
   def page(id: Long, ns: Namespace, text: String, redirect: Boolean = false): Page =
     Page(PageId(id), Title(ns, TitleText(text)), redirect, 100, RevisionId(id + 7000))
+
+  def revision(
+      id: Long,
+      page: Long,
+      at: Instant,
+      by: Contributor,
+      bytes: Option[Long] = Some(100),
+      parent: Revision.Parent = Revision.Parent.First,
+      summary: String = ""
+  ): Revision =
+    val record = RevisionRecord(
+      RevisionId(id),
+      Some(PageId(page)),
+      None,
+      at,
+      Some(by),
+      Some(summary),
+      None,
+      bytes,
+      None,
+      None,
+      None
+    )
+    Revision(record, parent)
 
   /** The versions of a file by its first, uploaded `at` by `contributor`. */
   def file(

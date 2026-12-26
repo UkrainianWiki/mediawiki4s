@@ -6,16 +6,17 @@ import scala.concurrent.duration.DurationInt
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.record.Contributor
-import ua.org.wikimedia.mediawiki4s.replicas.{Account, ReplicaError}
+import ua.org.wikimedia.mediawiki4s.replicas.{Account, ReplicaError, Revision}
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.title.NamespaceInfo.Case.FirstLetter
 import ua.org.wikimedia.mediawiki4s.user.UserName
+import upickle.default.{read as fromJson, write as toJson}
 
 class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
-  import FakeTables.{file, page}
+  import FakeTables.{file, page, revision}
 
   private val Wiki = "uk.wikipedia"
   private val Commons = "commons.wikimedia"
@@ -34,7 +35,21 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   )
 
   private def reads(under: FakeReads, tables: (String, FakeTables)*): ReplicaReads =
-    new ReplicaReads(under, tables.toMap, _ => codec, () => Now)
+    logged(under, Map.empty, tables*)
+
+  /** With what the wikis' logs have of created pages. */
+  private def logged(
+      under: FakeReads,
+      creations: Map[PageId, Begun],
+      tables: (String, FakeTables)*
+  ): ReplicaReads =
+    new ReplicaReads(
+      under,
+      tables.toMap,
+      _ => codec,
+      (_, pages, _) => creations.filter((id, _) => pages(id)),
+      () => Now
+    )
 
   private def account(id: Long, name: String, groups: UserGroup*) =
     Account(UserId(id), UserName(name), Some(Uploaded), Some(5), false, groups.toSet)
@@ -183,6 +198,178 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     reads(under, Wiki -> tables)(Wiki).files("Example photos", true)
     under.calls shouldBe Vector(Call.Files(Wiki, "Example photos", true))
     tables.calls shouldBe empty
+  }
+
+  private val Dates = Period(Uploaded, Uploaded.plus(Duration.ofDays(20)))
+  private val Tag = Hashtag.of("#ExampleWeek").get
+  private def inDays(n: Int) = Uploaded.plus(Duration.ofDays(n))
+  private def facts(id: Long) =
+    PageFacts(PageId(id), Namespace.Main, PageTitle("Example"), redirect = false)
+
+  "Who began a page" should "be told by the wiki's log, and else by its first revision" in {
+    val older = Uploaded.minus(Duration.ofDays(900))
+    val tables = FakeTables(revisions =
+      Vector(
+        revision(7001, 1, older, named),
+        revision(7002, 2, inDays(1), Contributor.Ip("192.0.2.1")),
+        revision(7003, 2, inDays(2), named)
+      )
+    )
+    val byLog = Begun(inDays(3), Some(Actor.Account("ExampleBot")))
+    val wiki = logged(FakeReads(), Map(PageId(1) -> byLog), Wiki -> tables)(Wiki)
+    val pages = Vector(facts(1), facts(2), facts(9))
+    wiki.begun(pages, Dates) shouldBe
+      Map(PageId(1) -> byLog, PageId(2) -> Begun(inDays(1), Some(Actor.Ip)))
+    wiki.creators(pages) shouldBe
+      Map(PageId(1) -> Actor.Account("ExampleUser"), PageId(2) -> Actor.Ip)
+  }
+
+  it should "be asked of the wiki for a page that the replica does not have yet" in {
+    val under = FakeReads()
+    val wiki = reads(under, Wiki -> FakeTables())(Wiki)
+    wiki.begun(Vector(facts(9)), Dates) shouldBe empty
+    wiki.creators(Vector(facts(9))) shouldBe empty
+    under.calls shouldBe
+      Vector(Call.Begun(Wiki, Vector(PageId(9)), Dates), Call.Creators(Wiki, Vector(PageId(9))))
+  }
+
+  it should "be an address also when its end is hidden" in {
+    val tables = FakeTables(revisions =
+      Vector(revision(1, 1, inDays(1), Contributor.Unregistered("192.0.2.xxx")))
+    )
+    reads(FakeReads(), Wiki -> tables)(Wiki).creators(Vector(facts(1))) shouldBe
+      Map(PageId(1) -> Actor.Ip)
+  }
+
+  "Edits" should "be those of the period in order, with their sizes and marks" in {
+    val tables = FakeTables(
+      revisions = Vector(
+        revision(
+          7005,
+          1,
+          inDays(2),
+          Contributor.Hidden,
+          Some(80),
+          Revision.Parent.Known(RevisionId(7004), 80)
+        ),
+        revision(7004, 1, inDays(2), named, Some(80), Revision.Parent.Known(RevisionId(7003), 100)),
+        revision(7003, 1, inDays(0), named),
+        revision(7006, 1, inDays(3), Contributor.Unregistered("w>Old"), Some(90)),
+        revision(7007, 1, inDays(20), named)
+      ),
+      tags = Map(
+        RevisionId(7003) -> Set("mw-reverted", "visualeditor"),
+        RevisionId(7004) -> Set("mw-undo")
+      )
+    )
+    val user = Actor.Account("ExampleUser")
+    reads(FakeReads(), Wiki -> tables)(Wiki).edits(Vector(facts(1), facts(2)), Dates) shouldBe Map(
+      PageId(1) -> Vector(
+        Edit(user, inDays(0), 100, reverted = true, restores = false),
+        Edit(user, inDays(2), -20, reverted = false, restores = true),
+        Edit(Actor.Hidden, inDays(2), 0, reverted = false, restores = false),
+        Edit(Actor.Account("w>Old"), inDays(3), 90, reverted = false, restores = false)
+      ),
+      PageId(2) -> Vector.empty
+    )
+  }
+
+  it should "be asked of the wiki for a page with a change of unknown size" in {
+    val tables = FakeTables(revisions =
+      Vector(
+        revision(7001, 1, inDays(1), named, None),
+        revision(7002, 1, inDays(2), named, Some(90), Revision.Parent.Unreadable),
+        revision(7003, 2, inDays(2), named)
+      )
+    )
+    val title = PageTitle("Example")
+    val exact = Vector(Edit(Actor.Account("ExampleUser"), inDays(1), 70, false, false))
+    val under = FakeReads(
+      pages = Map((Wiki, title) -> ArticleFacts(facts(1), inDays(0), None)),
+      history = Map((Wiki, title) -> exact)
+    )
+    val edits = reads(under, Wiki -> tables)(Wiki).edits(Vector(facts(1), facts(2)), Dates)
+    edits(PageId(1)) shouldBe exact
+    edits(PageId(2)) should have size 1
+    under.calls shouldBe Vector(Call.Edits(Wiki, Vector(PageId(1)), Dates))
+  }
+
+  "Every edit with a hashtag" should "be found by its summary, with its page of today" in {
+    val tables = FakeTables(
+      revisions = Vector(
+        revision(7002, 3, inDays(2), Contributor.Ip("192.0.2.1"), summary = "#exampleweek"),
+        revision(7001, 1, inDays(1), named, summary = "more #ExampleWeek"),
+        revision(7003, 1, inDays(3), named, summary = "#ExampleWeek2"),
+        revision(7004, 1, inDays(3), Contributor.Unregistered("w>Old"), summary = "#ExampleWeek"),
+        revision(7005, 8, inDays(4), named, summary = "#ExampleWeek")
+      ),
+      tags = Map(RevisionId(7001) -> Set("mw-reverted")),
+      standing = articles
+    )
+    val under = FakeReads()
+    val user = Actor.Account("ExampleUser")
+    reads(under, Wiki -> tables)(Wiki).allTagged(Tag, Dates) shouldBe Some(
+      AllTagged(
+        Vector(
+          user -> TaggedEdit(
+            Some(PageId(1)),
+            PageRef(Namespace.Main, PageTitle("First")),
+            inDays(1),
+            reverted = true,
+            restores = false
+          ),
+          Actor.Ip -> TaggedEdit(
+            Some(PageId(3)),
+            PageRef(Namespace.Talk, PageTitle("Обговорення:Second")),
+            inDays(2),
+            reverted = false,
+            restores = false
+          )
+        ),
+        Vector(GonePage(PageId(8), None))
+      )
+    )
+    under.calls shouldBe empty
+    tables.calls.count(_ == "mentioning #") shouldBe 3
+  }
+
+  it should "be found once on the border of two weeks, and not at the end" in {
+    val at = Vector(0, 7, 14, 20).map(inDays)
+    val standing = FakeTables(
+      revisions =
+        at.zipWithIndex.map((time, i) => revision(i + 1L, 1, time, named, summary = Tag.text)),
+      standing = articles
+    )
+    val edits = reads(FakeReads(), Wiki -> standing)(Wiki).allTagged(Tag, Dates)
+    edits.map(_.edits.map((_, edit) => edit.at)) shouldBe Some(at.init)
+  }
+
+  it should "be kept, a page that is gone among them" in {
+    val in = folder()
+    val tables =
+      FakeTables(revisions = Vector(revision(1, 8, inDays(4), named, summary = Tag.text)))
+    def read() =
+      CachedReads(reads(FakeReads(), Wiki -> tables), in, () => Now, keep = false)(Wiki)
+        .allTagged(Tag, Dates)
+    read() shouldBe Some(AllTagged(Vector.empty, Vector(GonePage(PageId(8), None))))
+    read() shouldBe read()
+    tables.calls.count(_ == "pages") shouldBe 1
+  }
+
+  "A page that is gone" should "be kept with its title" in {
+    val page = GonePage(PageId(8), Some(Title(Namespace.Talk, TitleText("Приклад"))))
+    fromJson[GonePage](toJson(page)) shouldBe page
+  }
+
+  "Who edited in a period" should "be found among the names, each as it was asked" in {
+    val tables = FakeTables(revisions =
+      Vector(revision(7001, 1, inDays(1), named), revision(7002, 1, inDays(30), Contributor.Hidden))
+    )
+    val wiki = reads(FakeReads(), Wiki -> tables)(Wiki)
+    wiki.editedIn(Set("exampleUser", "ExampleBot", " "), Dates) shouldBe Set("exampleUser")
+    wiki.editedIn(Set.empty, Dates) shouldBe empty
+    wiki.namesAtOnce shouldBe 500
+    tables.calls shouldBe Vector("editorsAmong")
   }
 
   "What a replica does not tell" should "be asked of the wiki" in {

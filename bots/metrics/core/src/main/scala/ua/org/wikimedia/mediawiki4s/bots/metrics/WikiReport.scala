@@ -424,8 +424,11 @@ private[metrics] final class WikiReport(
       Column.text[SettingRow](labels(Label.SettingColumn))(_.means)
     )
     val activities = counted.counts.map(_.activity)
-    val (inFiles, byTool) =
+    val (inFiles, others) =
       activities.filter(_.hasHashtag).partition(counted.findsTagsInFiles)
+    val otherHashtags = counted.source match
+      case ReadSource.Api      => Label.ByHashtag
+      case ReadSource.Replicas => Label.ByHashtagInReplicas
     val named = activities.filter(_.hasNamedEditors)
     val divided = activities.filter(_.lacksDays)
     val proofread =
@@ -437,7 +440,7 @@ private[metrics] final class WikiReport(
         Option.when(inFiles.nonEmpty)(
           labels(Label.ByHashtagInFiles, quoted(inFiles.map(_.name)))
         ) ++
-        Option.when(byTool.nonEmpty)(labels(Label.ByHashtag, quoted(byTool.map(_.name)))) ++
+        Option.when(others.nonEmpty)(labels(otherHashtags, quoted(others.map(_.name)))) ++
         Option.when(named.nonEmpty)(labels(Label.ByName, quoted(named.map(_.name)))) ++
         Option.when(proofread.nonEmpty)(
           labels(Label.ByProofreading, quoted(proofread.map(_.name)))
