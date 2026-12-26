@@ -7,6 +7,7 @@ import java.nio.file.{Files, NoSuchFileException, Path}
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
 import scala.util.Try
@@ -58,6 +59,9 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
 
   private val site = ReentrantLock()
 
+  /** The thread that reads a file as it streams, and so has the site until it has read it. */
+  private val streaming = AtomicReference[Option[Thread]](None)
+
   def runs(database: String): Option[Vector[LocalDate]] =
     listing(SiteLayout.Content :+ database).map(text =>
       ContentParts.days(SiteListing.folders(text))
@@ -101,11 +105,14 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
     alone(DatabaseDumps.listing(http, SiteLayout.at(root, parts).addPath("")))
       .map(String(_, UTF_8))
 
-  /** What `ask` gives, once no other request is under way. */
+  /** What `ask` gives, once no other request is under way. A caller's function that asks while its
+    * own read streams would wait for that read, which waits for it, so it is refused.
+    */
   private def alone[A](ask: => A): A =
-    if site.isHeldByCurrentThread then
+    if streaming.get.exists(PageThreads.isWaitedForBy) then
       throw IllegalStateException(
-        "a file is being read as it streams, and the site is asked one thing at a time"
+        "asked within the read of a file that streams, while the site is asked one thing at a time: " +
+          "ask before the read, also for the run's head, or keep the files in a folder"
       )
     site.lockInterruptibly()
     try Interruptible(ask)
@@ -131,11 +138,14 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
       */
     private def streamed[A](use: SummedBody => A): A =
       val made = alone {
-        val response = http.stream(address) { in =>
-          try Right(use(SummedBody(in)))
-          catch case e: Throwable => Left(e)
-        }
-        DatabaseDumps.streamed(response, address)
+        streaming.set(Some(Thread.currentThread))
+        try
+          val response = http.stream(address) { in =>
+            try Right(use(SummedBody(in)))
+            catch case e: Throwable => Left(e)
+          }
+          DatabaseDumps.streamed(response, address)
+        finally streaming.set(None)
       }
       made.fold(throw _, identity)
 

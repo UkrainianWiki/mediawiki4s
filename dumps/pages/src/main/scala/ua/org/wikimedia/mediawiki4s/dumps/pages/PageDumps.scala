@@ -18,11 +18,12 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
   * its end.
   *
   * One `PageDumps` asks the site one thing at a time, also when several threads use it: a call
-  * waits for the one before it, a download and a file that streams included. So what is done with
-  * the pages of a file that streams must ask the same `PageDumps` for nothing: on the caller's
-  * thread that is an `IllegalStateException`, and in `fold`'s `add` it would wait for ever. A
-  * refusal is [[DumpError.Http]]; a connection that never opens stays sttp's `SttpClientException`,
-  * after the attempts of `http`.
+  * waits for the one before it, a download and a file that streams included. So the functions given
+  * to a read of a run that streams must ask the same `PageDumps`, or a run of it, for nothing, its
+  * `head` included: that is an `IllegalStateException`, on the caller's thread and on those of the
+  * read. (From a thread that such a function starts and waits for, it would wait for ever.) Ask
+  * before the read. A refusal is [[DumpError.Http]]; a connection that never opens stays sttp's
+  * `SttpClientException`, after the attempts of `http`.
   *
   * Of a [[DumpSource.Folder]] nothing is asked of the network (`http` is not used) and nothing is
   * written. A folder that is itself not there, or has no `other/mediawiki_content_current`, is

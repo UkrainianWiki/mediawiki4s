@@ -267,6 +267,78 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
     assertWhole(run)
   }
 
+  /** What `read` ended with on a thread of its own, which is interrupted when it takes too long. */
+  private def inTime[A](read: => A): Either[Throwable, A] =
+    val result = AtomicReference[Option[Either[Throwable, A]]](None)
+    val caller = Thread
+      .ofPlatform()
+      .daemon()
+      .start { () =>
+        val ended =
+          try Right(read)
+          catch case e: Throwable => Left(e)
+        result.set(Some(ended))
+      }
+    caller.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds))
+    if caller.isAlive then
+      caller.interrupt()
+      fail("the read waits for ever")
+    result.get.getOrElse(fail("the read did not end"))
+
+  it should "refuse it from the threads of fold too, and from those of a read within" in
+    temporary { root =>
+      val inner = PageFile(Files.write(root.resolve("inner.xml.bz2"), low.bytes))
+      val dumps = both.streamed
+      val run = dumps.run(XX, Newest)
+      def ask(): Int = run.head.namespaces.size
+      val reads = Vector[(String, () => Any)](
+        "add" -> (() => run.fold(2)(0)((n, _) => n + ask(), _ + _)),
+        "zero" -> (() => run.fold(2)(ask())((n, _) => n, _ + _)),
+        "a filter" -> (() => run.pages(_ => ask() > 0).fold(2)(0)((n, _) => n, _ + _)),
+        "join" -> (() => run.fold(2)(0)((n, _) => n, (_, _) => ask())),
+        "add of a fold within foreach" ->
+          (() => run.foreach(_ => inner.fold(2)(0)((n, _) => n + ask(), _ + _): Unit)),
+        "add of a fold within add" ->
+          (() => run.fold(2)(0)((_, _) => inner.fold(2)(0)((n, _) => n + ask(), _ + _), _ + _))
+      )
+      for (what, read) <- reads do
+        withClue(s"$what: ") {
+          val failure = inTime(read()).left.toOption
+          failure.map(_.getClass) shouldBe Some(classOf[IllegalStateException])
+          failure.map(_.getMessage).getOrElse("") should include("before the read")
+        }
+      assertWhole(run)
+    }
+
+  it should "let another read's threads wait for their turn" in temporary { root =>
+    val other = PageFile(Files.write(root.resolve("other.xml.bz2"), low.bytes))
+    val dumps = both.streamed
+    val run = dumps.run(XX, Newest)
+    val asking = AtomicReference[Option[Thread]](None)
+    val found = AtomicReference[Option[Either[Throwable, Int]]](None)
+    val reader = Thread.ofPlatform().daemon().unstarted { () =>
+      found.set(Some(inTime {
+        other.fold(1)(0)(
+          (n, page) =>
+            if page.id.value == 2 then
+              asking.set(Some(Thread.currentThread))
+              dumps.runs(XX).size
+            else n,
+          _ + _
+        )
+      }))
+    }
+    def waits: Boolean = asking.get.exists(_.getState == Thread.State.WAITING)
+    run.foreach { page =>
+      if page.id.value == 2 then
+        reader.start()
+        // Until it waits for this read to end, or has failed.
+        while !waits && found.get.isEmpty do Thread.onSpinWait()
+    } shouldBe 60
+    reader.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds))
+    found.get shouldBe Some(Right(1))
+  }
+
   it should "be told when it is gone, or the site refuses" in {
     val some = site(low)
     val run = some.streamed.run(XX, Newest)
