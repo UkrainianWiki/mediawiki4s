@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's database dumps snippet. Compiled, never run. */
+/** The README's database dumps snippets. Compiled, never run. */
 object DumpTables:
 
   def largest(): Unit =
@@ -24,3 +24,21 @@ object DumpTables:
       val bytes = run.fold(PageTable)(PageTable.length)(0L)((sum, page) => sum + page.length, _ + _)
       println(s"$bytes bytes of text")
     }
+
+  def sources(): Unit =
+    import java.time.LocalDate
+    import sttp.client4.DefaultSyncBackend
+    import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
+    import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
+    import ua.org.wikimedia.mediawiki4s.pageviews.*
+
+    val source = DumpSource.fromEnv()
+    println(s"reading ${source.line}")
+    val http = Http(DefaultSyncBackend())
+    val tables = DatabaseDumps(http, source)
+    val edits = HistoryFiles(http, source)
+    val views = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)), source)
+    println(tables.runs("uk.wikipedia").take(3))
+    println(edits.versions)
+    val day = DumpFile(DumpSpan.Day(LocalDate.of(2026, 12, 1)), Agent.User)
+    println(views.counts("uk.wikipedia", day).pages.top(3))
