@@ -48,6 +48,11 @@ describe('the configuration', () => {
 
   test('is taken as it stands, naming no fields', () => expect(configFrom(config)).toBe(config))
 
+  test('is a source even without a row template, to be told so', () => {
+    const { rowTemplate: _, ...bare } = source
+    expect(() => configFrom(bare)).toThrow('xx_en has no rowTemplate')
+  })
+
   test('is made of a source and what is beside it, naming their fields', () => {
     expect(configFrom(source, { added: { extra: {} } })).toEqual({
       templates: { row: ['Row'], header: [], prefixes: ['Template'] },

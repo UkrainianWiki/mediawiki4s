@@ -40,7 +40,7 @@ const shown = 100
 
 /** What the checks take, of a config file as read: itself, or made of a source. */
 export function configFrom(json: Config | ErfgoedSource, more?: MoreConfig): Config {
-  if (!('rowTemplate' in json)) return json as Config
+  if ('templates' in json) return json
   const { templates, idFields, fields } = listConfig(json, more)
   return { templates, idFields, named: fields.map(field => field.name) }
 }

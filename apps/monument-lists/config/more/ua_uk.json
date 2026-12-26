@@ -98,7 +98,8 @@
       "label": {
         "uk": "Охор. номер",
         "en": "Protection no."
-      }
+      },
+      "kind": "number"
     },
     "тип": {
       "label": {
@@ -110,169 +111,169 @@
         {
           "value": "А-нац",
           "label": {
-            "uk": "А-нац",
-            "en": "А-нац"
+            "uk": "архітектура, національного значення",
+            "en": "architecture, national importance"
           }
         },
         {
           "value": "А-місц",
           "label": {
-            "uk": "А-місц",
-            "en": "А-місц"
+            "uk": "архітектура, місцевого значення",
+            "en": "architecture, local importance"
           }
         },
         {
           "value": "А-щв",
           "label": {
-            "uk": "А-щв",
-            "en": "А-щв"
+            "uk": "архітектура, щойно виявлений",
+            "en": "architecture, newly discovered"
           }
         },
         {
           "value": "І-нац",
           "label": {
-            "uk": "І-нац",
-            "en": "І-нац"
+            "uk": "історія, національного значення",
+            "en": "history, national importance"
           }
         },
         {
           "value": "І-місц",
           "label": {
-            "uk": "І-місц",
-            "en": "І-місц"
+            "uk": "історія, місцевого значення",
+            "en": "history, local importance"
           }
         },
         {
           "value": "І-щв",
           "label": {
-            "uk": "І-щв",
-            "en": "І-щв"
+            "uk": "історія, щойно виявлений",
+            "en": "history, newly discovered"
           }
         },
         {
           "value": "М-нац",
           "label": {
-            "uk": "М-нац",
-            "en": "М-нац"
+            "uk": "монументальне мистецтво, національного значення",
+            "en": "monumental art, national importance"
           }
         },
         {
           "value": "М-місц",
           "label": {
-            "uk": "М-місц",
-            "en": "М-місц"
+            "uk": "монументальне мистецтво, місцевого значення",
+            "en": "monumental art, local importance"
           }
         },
         {
           "value": "М-щв",
           "label": {
-            "uk": "М-щв",
-            "en": "М-щв"
+            "uk": "монументальне мистецтво, щойно виявлений",
+            "en": "monumental art, newly discovered"
           }
         },
         {
           "value": "Х-нац",
           "label": {
-            "uk": "Х-нац",
-            "en": "Х-нац"
+            "uk": "археологія, національного значення",
+            "en": "archaeology, national importance"
           }
         },
         {
           "value": "Х-місц",
           "label": {
-            "uk": "Х-місц",
-            "en": "Х-місц"
+            "uk": "археологія, місцевого значення",
+            "en": "archaeology, local importance"
           }
         },
         {
           "value": "Х-щв",
           "label": {
-            "uk": "Х-щв",
-            "en": "Х-щв"
+            "uk": "археологія, щойно виявлений",
+            "en": "archaeology, newly discovered"
           }
         },
         {
           "value": "НТ-нац",
           "label": {
-            "uk": "НТ-нац",
-            "en": "НТ-нац"
+            "uk": "наука і техніка, національного значення",
+            "en": "science and technology, national importance"
           }
         },
         {
           "value": "НТ-місц",
           "label": {
-            "uk": "НТ-місц",
-            "en": "НТ-місц"
+            "uk": "наука і техніка, місцевого значення",
+            "en": "science and technology, local importance"
           }
         },
         {
           "value": "НТ-щв",
           "label": {
-            "uk": "НТ-щв",
-            "en": "НТ-щв"
+            "uk": "наука і техніка, щойно виявлений",
+            "en": "science and technology, newly discovered"
           }
         },
         {
           "value": "СП-нац",
           "label": {
-            "uk": "СП-нац",
-            "en": "СП-нац"
+            "uk": "садово-паркове мистецтво, національного значення",
+            "en": "garden and park art, national importance"
           }
         },
         {
           "value": "СП-місц",
           "label": {
-            "uk": "СП-місц",
-            "en": "СП-місц"
+            "uk": "садово-паркове мистецтво, місцевого значення",
+            "en": "garden and park art, local importance"
           }
         },
         {
           "value": "СП-щв",
           "label": {
-            "uk": "СП-щв",
-            "en": "СП-щв"
+            "uk": "садово-паркове мистецтво, щойно виявлений",
+            "en": "garden and park art, newly discovered"
           }
         },
         {
           "value": "Л-нац",
           "label": {
-            "uk": "Л-нац",
-            "en": "Л-нац"
+            "uk": "ландшафт, національного значення",
+            "en": "landscape, national importance"
           }
         },
         {
           "value": "Л-місц",
           "label": {
-            "uk": "Л-місц",
-            "en": "Л-місц"
+            "uk": "ландшафт, місцевого значення",
+            "en": "landscape, local importance"
           }
         },
         {
           "value": "Л-щв",
           "label": {
-            "uk": "Л-щв",
-            "en": "Л-щв"
+            "uk": "ландшафт, щойно виявлений",
+            "en": "landscape, newly discovered"
           }
         },
         {
           "value": "МБ-нац",
           "label": {
-            "uk": "МБ-нац",
-            "en": "МБ-нац"
+            "uk": "містобудування, національного значення",
+            "en": "urban planning, national importance"
           }
         },
         {
           "value": "МБ-місц",
           "label": {
-            "uk": "МБ-місц",
-            "en": "МБ-місц"
+            "uk": "містобудування, місцевого значення",
+            "en": "urban planning, local importance"
           }
         },
         {
           "value": "МБ-щв",
           "label": {
-            "uk": "МБ-щв",
-            "en": "МБ-щв"
+            "uk": "містобудування, щойно виявлений",
+            "en": "urban planning, newly discovered"
           }
         }
       ],
@@ -368,57 +369,57 @@
         {
           "value": "1",
           "label": {
-            "uk": "1",
-            "en": "1"
+            "uk": "сам комплекс",
+            "en": "the complex itself"
           }
         },
         {
           "value": "begin",
           "label": {
-            "uk": "begin",
-            "en": "begin"
+            "uk": "перша частина",
+            "en": "first part"
           }
         },
         {
           "value": "2",
           "label": {
-            "uk": "2",
-            "en": "2"
+            "uk": "частина",
+            "en": "part"
           }
         },
         {
           "value": "end",
           "label": {
-            "uk": "end",
-            "en": "end"
+            "uk": "остання частина",
+            "en": "last part"
           }
         },
         {
           "value": "begin3",
           "label": {
-            "uk": "begin3",
-            "en": "begin3"
+            "uk": "перша підчастина",
+            "en": "first subpart"
           }
         },
         {
           "value": "3",
           "label": {
-            "uk": "3",
-            "en": "3"
+            "uk": "підчастина",
+            "en": "subpart"
           }
         },
         {
           "value": "begin4",
           "label": {
-            "uk": "begin4",
-            "en": "begin4"
+            "uk": "перша підпідчастина",
+            "en": "first sub-subpart"
           }
         },
         {
           "value": "4",
           "label": {
-            "uk": "4",
-            "en": "4"
+            "uk": "підпідчастина",
+            "en": "sub-subpart"
           }
         }
       ]

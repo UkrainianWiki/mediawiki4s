@@ -141,6 +141,7 @@ describe('the configuration of a page', () => {
     expect(wle.id).toBe('ua-wle_uk')
     expect(configFor('uk.wikipedia.org', ['reflist', 'Шаблон:вЛП-рядок'])).toBe(wlm)
     expect(configFor('nl.wikipedia.org', ['tabelrij_rijksmonument'])?.id).toBe('nl_nl')
+    expect(configFor('nl.wikipedia.org', ['Sjabloon:Tabelrij rijksmonument'])?.id).toBe('nl_nl')
   })
 
   test('is none for another template or another wiki', () => {
@@ -206,6 +207,27 @@ describe('the configuration of a page', () => {
     const names = ['ID', 'широта', 'довгота', 'фото', 'галерея', 'wikidata', 'скасовано']
     const kinds = ['id', 'lat', 'lon', 'photo', 'commonscat', 'wikidata', 'flag']
     expect(kindsOf(wle, names)).toEqual(kinds)
+  })
+
+  test('makes a number of the register number only', () => {
+    expect(fieldOf(wlm, 'охоронний номер')?.kind).toBe('number')
+    // Areas have decimal commas and words.
+    expect(fieldOf(wle, 'площа')?.kind).toBe('text')
+  })
+
+  test('says what the choices of a type and of a complex mean', () => {
+    const labelOf = (name: string, value: string) =>
+      fieldOf(wlm, name)?.choices?.find(c => c.value === value)?.label
+    expect(labelOf('тип', 'А-нац')).toEqual({
+      uk: 'архітектура, національного значення',
+      en: 'architecture, national importance'
+    })
+    expect(labelOf('тип', 'Х-щв')).toEqual({
+      uk: 'археологія, щойно виявлений',
+      en: 'archaeology, newly discovered'
+    })
+    expect(labelOf('комплекс', '1')).toEqual({ uk: 'сам комплекс', en: 'the complex itself' })
+    expect(labelOf('комплекс', 'end')).toEqual({ uk: 'остання частина', en: 'last part' })
   })
 
   test('has labels in its languages for every field and choice', () => {

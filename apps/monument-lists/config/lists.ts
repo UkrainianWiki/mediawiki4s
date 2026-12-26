@@ -25,6 +25,10 @@ const kinds = [
   'hidden'
 ] as const
 
+/**
+ * What a field holds. A `number` is the register's number of a monument, which no two rows share,
+ * not any figure. A `flag` is set by writing `1`.
+ */
 export type Kind = (typeof kinds)[number]
 
 export interface Field {
@@ -50,6 +54,7 @@ export interface ListConfig {
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
   summaryLink?: string
+  /** The country's box: south, west, north, east. */
   bounds?: [number, number, number, number]
   references?: { template: string; titlesFrom: string }[]
 }
