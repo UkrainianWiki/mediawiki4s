@@ -509,9 +509,20 @@ lazy val dumpsHistory = project
     )
   )
 
+lazy val dumpsPages = project
+  .in(file("dumps/pages"))
+  .dependsOn(dumpsCore % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-pages",
+    description := "The text of a wiki's pages, read from Wikimedia's content file exports, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val dumps = project
   .in(file("dumps"))
-  .aggregate(dumpsCore, dumpsCategories, dumpsHistory)
+  .aggregate(dumpsCore, dumpsCategories, dumpsHistory, dumpsPages)
   .settings(compatNotPublished, publish / skip := true)
 
 // Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.
