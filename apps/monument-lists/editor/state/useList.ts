@@ -133,8 +133,9 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       held: [...held].map(([revision, changes]) => ({ revision, changes })),
       ...(sending !== undefined && { sent: sending })
     }
-    if (!writeRecord(storage, storageKey, record)) storageFailed.value = true
-    seen = recordText(storage, storageKey)
+    // After a failed write the storage may hold another tab's record, which is not ours to remove.
+    if (writeRecord(storage, storageKey, record)) seen = recordText(storage, storageKey)
+    else storageFailed.value = true
   }
 
   /** The pages that the conflicts speak of, to reapply them again when the page moves on. */

@@ -435,6 +435,34 @@ describe('the stored changes', () => {
     expect(a.storage.getItem(key)).toBe(kept)
   })
 
+  test('of one tab are not removed by another whose own write failed', async () => {
+    let full = false
+    const storage = memory()
+    const filling: Storage = {
+      ...storage,
+      setItem: (name, value) => {
+        if (full) throw new Error('the storage is full')
+        storage.setItem(name, value)
+      }
+    }
+    const theirs = listOf(row('1', 'Mill'), row('2', 'Chapel'), row('3', 'School'))
+    const second = scripted(newest(1, text), newest(2, theirs), listing(1, 2, [1, 2]))
+    const b = start(second, filling)
+    await b.ready
+    const other = start(scripted(newest(1, text)), filling)
+    await other.ready
+    other.set(other.rows.value[0]!.key, 'name', 'Water mill')
+    const kept = storage.getItem(key)
+    full = true
+    b.set(b.rows.value[1]!.key, 'name', 'Chapel')
+    expect(b.storageFailed.value).toBe(true)
+    full = false
+    await b.reload()
+    second.done()
+    expect(b.changes.value).toEqual([])
+    expect(storage.getItem(key)).toBe(kept)
+  })
+
   test('taken by a second tab are not written back over what the first did since', async () => {
     const a = await opened()
     a.list.set(a.keys[0]!, 'name', 'x')
