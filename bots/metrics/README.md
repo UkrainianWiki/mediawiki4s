@@ -71,13 +71,14 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    targets are. When only other years have targets, nothing is compared unless you choose one of them there.
 
    If one activity takes too long, press *Later* beside it: the bot goes on with the others and reads this
-   one when you press *Continue*. Once only such activities are left, the count waits for you. *Skip* leaves
-   an activity out of this count, and *Finish with what is counted* leaves out all that are not read yet. If
-   the bot was reading the activity, what it had read of the list is lost. The report is then a **partial**
-   one: it names what is missing, and its totals are marked incomplete. If the year has a report already,
-   the partial one does not replace it. You find it under *Results*, where you can save it. Until you do,
-   the bot keeps it only as long as it runs and you start no other count. *Count the missing* counts the
-   year again and uses the saved answers, so that it asks mostly for what is missing.
+   one when you press *Continue*. When the count can go no further without such an activity, it waits for
+   you. *Skip* leaves an activity out of this count, and *Finish with what is counted* leaves out all that
+   are not read yet. If the bot was reading the activity, what it had read of the list is lost. The report
+   is then a **partial** one: it names what is missing, and its totals are marked incomplete. If the year
+   has a report already, the partial one does not replace it. You find it under *Results*, where you can
+   save it. Until you do, the bot keeps it only as long as it runs and you start no other count. *Count
+   the missing* counts the year again and uses the saved answers, so that it asks mostly for what is
+   missing.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
    people. The targets are a table: open a direction to see its programmes, and a programme to see its
    activities. *Only what is behind its target* leaves those whose target is not reached. The *i* beside the

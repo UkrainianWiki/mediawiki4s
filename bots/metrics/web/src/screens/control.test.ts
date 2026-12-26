@@ -155,7 +155,9 @@ describe('A count', () => {
     bot.replies[current] = () => [200, runWaits]
     document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
-    expect(shown()).toContain('The count waits for you')
+    expect(shown()).toContain(
+      'The count waits for you. It goes on once you continue or skip each activity that was put off.'
+    )
     expect(text(byRole('status'))).toContain('The count waits for you')
     expect(names('button', /^(Skip|Later|Continue): /)).toEqual([
       'Continue: Example training',
@@ -289,6 +291,60 @@ describe('A held report', () => {
     expect(bot.bodies('POST api/runs')).toEqual([{ year: 2025, keep: true, history: false }])
   })
 
+  it('stays until the saved one is read, so that the old one is not taken for it', async () => {
+    const saved = { ...runHeld, held: null, written: true, ended: 'incomplete' }
+    let answer: (reply: [number, object]) => void = () => undefined
+    bot.replies[save] = () => {
+      bot.replies[current] = () => [200, saved]
+      bot.replies['GET api/reports/2025'] = () => new Promise((resolve) => (answer = resolve))
+      return [200, saved]
+    }
+    await opened('results', runHeld)
+    await click(byRole('button', 'Save this report'))
+    await click(inDialog('Replace the saved report'))
+    expect(shown()).toContain('Partial: 1 of 3 activities')
+    expect(shown()).not.toContain('Example marathon')
+    expect(text(byRole('status'))).not.toBe('The report is saved.')
+    await click(byRole('button', 'Save this report'))
+    expect(allByRole('dialog')).toEqual([])
+    answer([200, held.report])
+    await flushPromises()
+    expect(bot.count(save)).toBe(1)
+    expect(allByRole('button', 'Save this report')).toEqual([])
+    expect(shown()).not.toContain('Example marathon')
+    expect(text(byRole('status'))).toBe('The report is saved.')
+  })
+
+  it('stays while the bot is gone before the saved one is read', async () => {
+    const saved = { ...runHeld, held: null, written: true, ended: 'incomplete' }
+    bot.replies[save] = () => {
+      bot.replies[current] = () => [200, saved]
+      bot.replies['GET api/reports/2025'] = () => [200, held.report]
+      bot.running = false
+      return [200, saved]
+    }
+    await opened('results', runHeld)
+    await click(byRole('button', 'Save this report'))
+    await click(inDialog('Replace the saved report'))
+    expect(shown()).toContain('Example contest: skipped during the count')
+    expect(shown()).not.toContain('Example marathon')
+    bot.running = true
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(allByRole('button', 'Save this report')).toEqual([])
+    expect(shown()).not.toContain('Example marathon')
+    expect(text(byRole('status'))).toBe('The report is saved.')
+  })
+
+  it('that lacks only later edits says so', async () => {
+    bot.replies['GET api/runs/current/report'] = () => [200, { ...held, report: withoutLater() }]
+    await opened('results', runHeld)
+    expect(shown()).toContain('Partial: 1 of 1 activity')
+    expect(shown()).toContain(laterEdits)
+    await click(byRole('button', 'Save this report'))
+    expect(dialog()).toContain(laterEdits)
+  })
+
   it('is told in Ukrainian too', async () => {
     setLanguage('uk')
     await opened('results', runHeld)
@@ -297,7 +353,26 @@ describe('A held report', () => {
   })
 })
 
+const laterEdits = 'who edited later was not looked at'
+
+/** The held report, had only the editors of an activity of the year before been skipped. */
+function withoutLater(): typeof held.report {
+  const view = structuredClone(held.report)
+  const [contest] = view.report.notCounted
+  view.report.notCounted = []
+  view.report.notFollowed = [contest!] as never
+  return view
+}
+
 describe('A partial report that is saved', () => {
+  it('and lacks only later edits says that, and not that activities were skipped', async () => {
+    bot.replies['GET api/reports/2025'] = () => [200, withoutLater()]
+    await opened('results', runIdle)
+    expect(shown()).toContain('Partial: 1 of 1 activity.')
+    expect(shown()).toContain(laterEdits)
+    expect(shown()).not.toContain('The others were skipped')
+  })
+
   it('says so, and lets the missing be counted', async () => {
     bot.replies['GET api/reports/2025'] = () => [200, held.report]
     bot.replies['POST api/runs'] = () => [202, runCounting]

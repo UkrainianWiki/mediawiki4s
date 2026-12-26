@@ -144,6 +144,24 @@ export function partialText({ activities, notCounted }: ReportData): string {
   return msg('partial', activities.length, activities.length + missing)
 }
 
+/**
+ * Whether a person skipped only the later edits of some activities: the report has their figures, or
+ * they are of the year before.
+ */
+export function lacksLaterEdits({ notCounted, notFollowed }: ReportData): boolean {
+  const missing = new Set(notCounted.map(({ id }) => id))
+  return notFollowed.some(({ id, failure }) => failure === 'skipped' && !missing.has(id))
+}
+
+/** What a partial report lacks, beside how many of its activities it has. */
+export function partialMeans(report: ReportData): string {
+  const lacks = report.notCounted.some(({ why }) => why !== null)
+  return [
+    ...(lacks ? [msg('partial-means')] : []),
+    ...(lacksLaterEdits(report) ? [msg('partial-later')] : [])
+  ].join(' ')
+}
+
 /** A word that stands for a number or beside it, and what it means. */
 export const markTexts = {
   'not-known': { word: 'mark-not-known', means: 'mark-not-known-means' },

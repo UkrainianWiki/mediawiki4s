@@ -6,12 +6,13 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
   useId,
   useTemplateRef,
   watch
 } from 'vue'
 
-import type { NotCountedData, ProjectView, Role, RunView } from '../api/types'
+import type { HeldReportView, NotCountedData, ProjectView, Role, RunView } from '../api/types'
 import { instantText, knownZone, listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import ActivityTable from '../parts/ActivityTable.vue'
@@ -27,7 +28,7 @@ import NoteText from '../parts/NoteText.vue'
 import PeopleTable from '../parts/PeopleTable.vue'
 import ProgrammeTable from '../parts/ProgrammeTable.vue'
 import ProjectLinks from '../parts/ProjectLinks.vue'
-import { fileTexts, inputTexts, partialText } from '../parts/reportTexts'
+import { fileTexts, inputTexts, partialMeans, partialText } from '../parts/reportTexts'
 import RulesTable from '../parts/RulesTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText } from '../parts/runTexts'
@@ -79,7 +80,10 @@ const { year } = useProject()
 const { run, start, stop, saveHeld, gone } = useRun()
 const { checked, refused: checkRefused, again: checkFiles } = useCheck()
 const { view: saved, missing, refused, again } = useReport(year)
-const held = useHeld(year)
+const heldNow = useHeld(year)
+/** The held report once it is saved, until the year's report is read again. */
+const justSaved = shallowRef<HeldReportView>()
+const held = computed(() => heldNow.value ?? justSaved.value)
 
 const id = useId()
 const progress = useTemplateRef('progress')
@@ -159,7 +163,7 @@ const notices = computed<Notice[]>(() => {
   }
   const completeness = report.value?.completeness
   if (isPartial.value && report.value && !showsHeld.value) {
-    add('partial', 'warning', `${partialText(report.value)}. ${msg('partial-means')}`)
+    add('partial', 'warning', `${partialText(report.value)}. ${partialMeans(report.value)}`)
   }
   if (completeness === 'count-again' && hasFailed.value) add('incomplete', 'warning', msg('report-incomplete'))
   if (completeness === 'gaps') {
@@ -240,11 +244,20 @@ let saving = false
 async function save(): Promise<void> {
   if (saving) return
   saving = true
+  justSaved.value = heldNow.value
   const { done, why } = await saveHeld()
   notSaved.value = why
   saving = false
-  if (!done) return
+  if (!done) {
+    justSaved.value = undefined
+    return
+  }
   await again()
+}
+
+/** The year's report was read once the held one was saved, and takes its place. */
+async function replaced(): Promise<void> {
+  justSaved.value = undefined
   told.value = msg('held-saved')
   await nextTick()
   heading.value?.focus()
@@ -294,7 +307,20 @@ function lookWhenSeen(): void {
   if (document.visibilityState === 'visible') void again()
 }
 
-watch(year, () => (notStarted.value = undefined))
+watch(year, () => {
+  notStarted.value = undefined
+  justSaved.value = undefined
+})
+watch(
+  [saved, refused],
+  () => {
+    if (!saving && justSaved.value) void replaced()
+  },
+  { flush: 'sync' }
+)
+watch(gone, (isGone) => {
+  if (!isGone && justSaved.value) void again()
+})
 watch([year, held], () => {
   showsSaved.value = false
   notSaved.value = undefined
@@ -348,6 +374,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
         :held="held"
         :has-saved="!missing"
         :shows-saved="showsSaved"
+        :is-saved="heldNow === undefined"
         :problem="notSaved"
         @toggle="showsSaved = !showsSaved"
         @missing="recountAsked(true)"

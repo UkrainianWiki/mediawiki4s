@@ -332,7 +332,7 @@ export interface RunView {
   written: boolean
   /** What went otherwise than asked. */
   messages: string[]
-  /** Whether it waits for a person, as only activities that were put off are left. */
+  /** Whether it goes on only once a person continues or skips the activities that were put off. */
   waits: boolean
   /** How much the report has that the bot holds in memory, not saved; `null` without one. */
   held: PartView | null

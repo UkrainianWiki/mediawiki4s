@@ -339,12 +339,15 @@ Added by the owner on 26 December 2026:
   *Finish with what is counted* skips all that is left. They hold until the lists of the activity are read or, for one
   read from the wikis alone, until it is counted. The pass over the edit history is one for all activities and is not
   cut. Of an activity that is being read, what was read of the list is lost, which the page says before.
-- When only activities are left that were put off, the count waits for the person and says so. That may be before the
-  edit history is read, though activities read from the wikis alone are still to come after it.
+- When nothing can be read before an activity that was put off, the count waits for the person and says so. That may be
+  before the edit history is read, though activities read from the wikis alone are still to come after it.
 - The engine has one `RunControl` for a run, which only the page gives it: the command line counts as before. Each
   activity is then read on a thread of its own, and only that one is interrupted. Each event of an activity goes
   through the control under one lock, so an activity is either counted or skipped, whichever came first, and the
-  answer to the request says which.
+  answer to the request says which. The bot's lines for the terminal are printed outside that lock, in their order.
+- The control goes by the unit of work (`RunUnit`), not by the activity's id: under the rule `year = days` one activity
+  may be counted for its year and once more, whole, for its cohort. What a person says of it is for both. Once its
+  year's count can no longer be skipped neither can the cohort's, but by *Finish with what is counted*.
 - A skipped activity goes the way of one that failed, with a kind of its own (`skipped`): the report names it, each
   total that it belongs to is marked incomplete, and `completeness` is `count-again`. The parts of a skipped whole
   count for themselves, as when the whole fails.
@@ -352,6 +355,8 @@ Added by the owner on 26 December 2026:
   stays as it is until a person presses *Save this report* and confirms, having been told which of the two has more
   activities. It is lost when the bot ends or another count begins, and the page asks before that. Until it is saved
   the page gives no files of it, no wikitext to copy and no names.
+- A report that lacks only later edits, as a cohort alone was skipped, says so rather than that activities were
+  skipped.
 - *Count the missing* counts the whole year with the saved answers, so the wikis are asked mostly for what is missing.
 - When nothing was counted there is no report, and the last one stays.
 - Skipped activities are neither done nor failed in the progress. Once one is put off no time left is told for
