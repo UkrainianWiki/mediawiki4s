@@ -213,11 +213,14 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
       "query+proofreadinfo",
       ProofreadInfo().request.params.filterNot((name, _) => name == "meta")
     )
-    ParamInfoOracle.generatorViolations(
-      list.generatorParams,
-      snapshot.info("query+proofreadpagesinindex"),
-      SetSnapshot("core").info("query")
-    ) shouldBe empty
+    // As a generator: core's snapshot, whose query names the generators, knows none of a pack's.
+    snapshot.info("query+proofreadpagesinindex").generator shouldBe true
+    check(
+      "query+proofreadpagesinindex",
+      list.generatorParams.collect {
+        case (name, value) if name != "generator" => name.stripPrefix("g") -> value
+      }
+    )
   }
 
   // The binding style, as BindingStyleSpec checks it for core
