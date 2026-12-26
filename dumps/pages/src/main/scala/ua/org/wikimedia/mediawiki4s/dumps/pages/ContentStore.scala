@@ -20,9 +20,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
   * that keeps a list at the files, the one that downloads a file at the list. So whichever comes
   * second sees the other. When the list has another checksum for the file since the download began,
   * the file does not stay, and the download is a [[DumpError.Mismatch]]. What stays open is a
-  * process killed, or failing to read, between its renaming and that look, and a list that gave
-  * another checksum already when the download began, which is not noticed: an older file of the
-  * same size can then lie under a newer list. One of another size is downloaded again.
+  * process killed, interrupted or failing to read between its renaming and that look, and a list
+  * that gave another checksum already when the download began, which is not noticed: an older file
+  * of the same size can then lie under a newer list. One of another size is downloaded again.
   *
   * `placing` and `placed` are told of a download or a list just before and just after its renaming,
   * so that a spec can hold it there.
