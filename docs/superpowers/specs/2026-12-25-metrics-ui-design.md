@@ -223,32 +223,51 @@ problems and the notes come from the engine and are in English at first (see "Kn
 
 ```
 │ ⚠ The register has changed since this count.                       [Recount]  │
-│ Participants   1 042 of 1 000   104%      New editors   at least 187 of 200   │
-│ Counted 25 Dec 2025, so far: day 359 of 365. Oldest answer: 24 Dec            │
+│ Counted on day 359 of 365. The targets are for the whole year.                │
+│ 2 activities were not counted. Show in the table                              │
 │                                                                               │
-│ People                  sum     method    exact                               │
-│  Editors              1 310      1 040    1 012                               │
-│ Activity        editors   new   created   improved   files                    │
-│  ▸ Marathon ⓘ       42     17        88         31                            │
-│    2 articles listed as created were begun outside the days                   │
-│                                                                               │
-│ [Copy the wikitext]   [Download totals.tsv]   [Download activity-figures.tsv] │
+│ Everything | People | Pages and files | Other rules (3) | How it is counted | Files
+│ [Open all] [Close all]  ☐ Only what is behind its target                      │
+│ Direction, programme, activity   Participants   Editors   New editors         │
+│ Whole year                       1 042          310       at least 187        │
+│                                  / 1 000 ⓘ                / 200 ⓘ             │
+│                                  104%                                         │
+│ ▾ Content                        640            201       90                  │
+│     Contests                                                                  │
+│   ▾ Marathons                    120            42        17                  │
+│     ▸ Example marathon           120            42        17                  │
+│ ▸ Education                      402            109       97                  │
 ```
 
-- The targets first, as a tree that is a table: a column for each measure with a target, a row for the whole
-  year, and under the directions, closed at first, and their sections a row for each programme with a target,
-  which opens to its activities. A cell is `138 / 150` with `92%` and its marks under it; the way it was
-  counted, the exact count and how many of it count under another programme are in what its button opens. The
-  day of the year, and another year's targets, are told once above. "Only what is behind its target" leaves the
-  rows with a target not reached, all open. In a narrow window the cells stand under each other in their row.
-  A programme that had no activity reads "nothing counted in 2025". The table of the programmes stays beside
-  it: its rows are what the directions are made of, for every programme, with the coefficients.
-- Then the people in three figures, the programmes, the directions, the activities, and
-  what other rules would give.
+The owner, on 26 December 2026, of a year with 91 activities, 39 programmes and 4 directions: the same names stood in
+four tables one under another, so the figures are one grouped table, and what else there is stands in tabs.
+
+- The figures are a tree that is a table: the whole year, then direction, programme and activity, and what an
+  activity opens to: its notes, what was typed and, only when asked for, its people with what each counts as. A
+  section is a heading between the programmes of an open direction. The directions are closed at first; what a person
+  opened stays while the screen lives, also over a new live report.
+- A second set of tabs shows one thing at a time. "Everything" has all columns under the headings "People" and "Pages
+  and files", and "Other measures" for the register's own; it alone scrolls sideways, by itself, with the names and
+  the headings in sight. "People" and "Pages and files" are the same tree with a half of the columns. "Other rules"
+  has the comparisons whose figures differ and tells how many do not. "How it is counted" has the year's people in
+  three figures, the notes on the totals, what the report was made of and, folded, the activities of other years
+  (`elsewhere`), those whose editors could not be followed (`notFollowed`), the coefficients and the rules used, with
+  each setting in words and who set it. "Files" has the files and the copying. A tab with nothing to show is not
+  there, and the open one is in the address (`#results/pages`).
+- A cell has the figure and, where there is a target, the target, the percentage and "Target reached", with the marks
+  under it; the way it was counted, the exact count, how many of it count under another programme and what the
+  totals have of it are in what its button opens. The page sums nothing. Of a direction there are no pages and files,
+  which a line under the table says once. An empty cell means that nothing is asked, "not known" that something was.
+  A programme without activities or figures is in "N programmes without figures", at the end of its direction.
+  In a narrow window each row is a card, its figures one in a line.
+- The day of the year, and another year's targets, are told once above the tabs. "Only what is behind its target"
+  leaves the rows with a target not reached, all open.
+- The activities not counted are told by their number above the tabs, with a link to their places in the tree, where
+  each has its reason. For a failure the engine tells its kind, a wiki or something else, which the page puts into
+  words, with the failure's name in brackets. A finished report does not tell their programme, so there they are a
+  group of their own.
 - Each mark is a word beside its figure, never colour alone, with its meaning in a popover. An unknown
   figure reads "not known".
-- An activity opens to its notes and to what was typed. Its people are listed only when asked for, with what
-  each counts as, to check a figure.
 - Whether a report is complete is told by the engine, in `report.json` (`completeness`), never judged by the
   page. `count-again`, exactly when the run's outcome is incomplete: a warning not to publish it, with
   *Recount*, and a word beside the copy button. `gaps`, when figures are marked incomplete though nothing
@@ -256,10 +275,6 @@ problems and the notes come from the engine and are in English at first (see "Kn
   count may not fill them, and a short word beside the copy button. When the history files were off for
   that count, the notice adds that a count with them may fill some. The engine tells also whether kept
   answers were over a day old at the count (`oldAnswers`), which brings the advice to count without them.
-- Below the figures stand the activities not counted, those counted in another year (`elsewhere`) and those
-  whose editors could not be followed (`notFollowed`), each with its reason. For a failure the engine tells
-  its kind, a wiki or something else, which the page puts into words, with the failure's name in brackets.
-- The rules used, with each setting in words and who set it, are folded shut below.
 - Files of the report changed after `report.json` are named above the figures (`newer`), without claiming
   that they are wrong.
 - *Recount* checks the files first and leads to the first screen when they have problems. It uses no kept
@@ -330,7 +345,7 @@ Added by the owner on 26 December 2026:
 - Results can be opened at any moment of a count and show what is there so far, with the targets from the start. Nothing
   is saved by it, and a partial report never replaces a fuller one unless a person says so.
 - Targets are of a year, which `targets.tsv` must name. Those of another year are used only when chosen, and are marked.
-- Targets are shown as a tree: the whole year, then direction, section and programme. A programme's target is compared
+- The figures, with their targets, are shown as a tree: the whole year, then direction, section and programme. A programme's target is compared
   with all who took part in it, those counted in a larger activity of another programme too, with a note; the
   year's totals do not change.
 - Each measure has a hint: what it counts, and what the grant calls it, with links to the grant request and the

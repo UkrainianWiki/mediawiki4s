@@ -79,21 +79,29 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    replace it. You find it under *Results*, where you can save it. Until you do, the bot keeps it only as long
    as it runs and you start no other count. *Count the missing* counts the year again and uses the saved
    answers, so that it asks mostly for what is missing.
-4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
-   people. You can open it while the bot counts: it then shows what is counted so far beside the targets of
-   the year, *waiting* where nothing is counted yet, and *Target reached* only where counting more cannot
-   change that; where it can, the *i* of the figure says that the number may still fall. None of it is
-   saved before the count ends. A button there shows the saved report instead, and *Activities and details*
+4. *Results* shows the report. You can open it while the bot counts: it then shows what is counted so far beside
+   the targets of the year, *waiting* where nothing is counted yet, and *Target reached* only where counting
+   more cannot change that; where it can, the *i* of the figure says that the number may still fall. None of it
+   is saved before the count ends. A button there shows the saved report instead, and *Activities and details*
    leads back to the activities, where you can skip one or put it off.
 
-   The targets are a table: open a direction to see its programmes, and a programme to see its activities. *Only what is behind its target* leaves those whose target is not reached. The *i* beside the
-   name of a measure opens what it counts, whether the bot finds it or you enter it in the register, and
-   what a grant's report form calls it; beside a figure also how that figure was counted. A dotted word
-   beside a number, such as *incomplete*, opens what it means. When the targets are of another year, the
-   heading and the *i* of each figure say so. *Copy the wikitext* gives you the report for a wiki page. When
-   you change your files afterwards, the page says so and offers *Recount*, which compares with the targets
-   of the same year as before while the file has some. The files are in the folder `report-{year}` in your
-   folder and [are described below](#what-to-look-at-first).
+   The figures are one table: the whole year, then its directions. Open a direction to see its programmes, a
+   programme to see its activities, and an activity to see its notes and, when you ask, its people. *Open all*
+   and *Close all* do it for the whole table. *Everything* has all figures side by side; *People* and *Pages and
+   files* have a half each. A figure with a target stands beside it with its percentage, and *Only what is
+   behind its target* leaves those whose target is not reached. Pages and files are not counted for a direction,
+   so its cells are empty there. *Other rules* shows where another rule would give another number. *How it is
+   counted* has the year's people in three ways, the coefficients, the rules used, the activities of other years
+   and those whose editors could not be followed. *Files* has the report's files and *Copy the wikitext*, which
+   gives you the report for a wiki page. Activities that were not counted are told above the tabs, with a link
+   to their places.
+
+   The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter it in the
+   register, and what a grant's report form calls it; beside a figure also how that figure was counted. A dotted
+   word beside a number, such as *incomplete*, opens what it means. When the targets are of another year, the
+   heading and the *i* of each figure say so. When you change your files afterwards, the page says so and offers
+   *Recount*, which compares with the targets of the same year as before while the file has some. The files are
+   in the folder `report-{year}` in your folder and [are described below](#what-to-look-at-first).
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
