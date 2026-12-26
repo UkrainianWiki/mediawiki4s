@@ -61,7 +61,8 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes, and a contest
    with tens of thousands of photos longer still. The page shows the step, how much is done, the time so far
-   and, once it can tell, about how long is left. It goes by the times of the last count of the year that had
+   and, once it can tell, about how long is left. The percentage is the time gone of all
+   that the count takes, as far as the bot can tell. It goes by the times of the last count of the year that had
    all the work to do: one that failed in part, or took most answers from those saved before, is not used. While
    only a long list tells how long the count takes, the page says *at least*.
    An activity that is being counted shows its own steps, and a long list how long it has left. Below each

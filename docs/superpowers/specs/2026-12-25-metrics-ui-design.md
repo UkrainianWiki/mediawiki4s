@@ -311,12 +311,13 @@ never an input of the report; a file of an earlier form is ignored), else fixed 
 
 **Group by group** (26 December 2026; before, every activity waited for the slowest list and then for the pass over
 all files). Reading the lists, reading the edit history and counting are one stage, "reading and counting the
-activities", told as *N of M counted*, where one that failed is done with too:
+activities", told as *N of M done*, where one that failed is done with too:
 
 - What is only typed is counted as the run begins, before the edit history files are chosen or downloaded.
 - The activities that share a wiki are a group, over those of the year and of the cohorts. The groups go on at once.
   Each reads its lists one after another, makes one pass over the files of its own wikis, with the windows of the
-  cohorts there, and counts. What needs no files is counted beside that pass. The question about a wiki's edits is
+  cohorts there, and counts. What needs no files is counted beside that pass, and earlier while only lists are left
+  that a person put off. The question about a wiki's edits is
   the one it was before, so the edits kept from an earlier count are found again.
 - One pass is made at a time, in the order in which the groups come to it.
 - Files that cannot be read, a stop or an interrupt end all groups at once. The report does not depend on the order in
@@ -324,9 +325,17 @@ activities", told as *N of M counted*, where one that failed is done with too:
 - An activity's row says what it is at: *reading its lists*; *waiting for the edit history of uk.wikipedia*, with the
   part that is read once the pass is made; or *counting*. "Details" tells of the pass too.
 
-The percentage is by the work of all groups together, their passes among it. The time left is that of the longest way:
-what each group has left, with the passes in one queue. Each group goes by its own pace, or while it has none by that
-of all, and a pass by that of the passes. What an earlier count picked of the files is no pass and no pace.
+The percentage and the time left come from one reckoning: the percentage is the time gone of the time gone and left
+(since 26 December 2026; as a share of the work it said 93 % for the whole of a count whose answers were saved, as the
+contest that had taken most of the last count was read in moments, and the passes were still to come). The time left is
+that of the longest way: what each group has left, with the passes in one queue. Each group goes by its own pace, or
+while it has none by that of all, and a pass by that of the passes. What an earlier count picked of the files is no
+pass and no pace: once the lists of a group are read, the bot looks whether the picks are there (`PassKept`), and
+until then the pass is in the time left. Time in which the count waited for a person is not counted as gone.
+
+While no time is told, or only the least, the percentage goes by what is to be expected (`RunReckoning.expected`): what
+has no pace takes as long as in the last count, or as it usually does, and what was begun lasts at least as long again
+as it did so far. While the size of something still to be done is not known, no more than half is said to be done.
 
 The work of an activity is its size: the people, articles and files of its lists together, and ten for each account that
 is asked for its edits with a hashtag. The sizes of all categories are asked before the first stage that goes by
@@ -339,11 +348,13 @@ stopped one too. A size that is known of some rows only (a category of those who
 as the least that the lists can have (`SizesInPart`): it may raise what the activity had in the last count, never
 lower it, and makes nothing known of an activity without such a time. The last count only gives the scale: an activity takes as long as it
 did, and what it has more, or all of a new one, as long as so many things took on average; the counting is as long as
-its longest way when that is more than it took. Until the size of each activity still to be done is known, it is as
-far as its least advanced group. The time left is then from this run's own pace; in a first count once a tenth of the
+its longest way when that is more than it took. Until the size of each activity still to be done is known, each
+weighs as much as another. The time left is then from this run's own pace; in a first count once a tenth of the
 activities, three at least, are counted, each being counted has a pace of its own or is at most twenty times what
 is counted by then, once sizes are known none that still waits is without one, and no pass is to come while none has
-told how fast the files are read. Those that are only typed do not count for that. Otherwise, and whenever it takes
+told how fast the files are read, and the group with the most to ask has a pace of its own (how fast short lists come
+tells nothing of the files of a contest; after a last count the time is then told as the least). Lists that were read
+tell nothing either of the step after them. Those that are only typed do not count for that. Otherwise, and whenever it takes
 longer than all the rest, the longest list that is being read gives the least that it can be (`atLeast`), told as "at
 least about 40 minutes left"; a list tells its own time once a twentieth and a minute of it are done. The times of a run are kept only when nothing failed, no edits picked by an
 earlier run were used and at least half of the answers, by their size, were asked anew (`AnswersUsed`); an activity or a
