@@ -73,7 +73,8 @@ the central wiki `centralauth-lock` and `centralauth-suppress`.
 
 ### The User-Agent
 
-Set `MEDIAWIKI4S_USER_AGENT` to a User-Agent that carries the operator's contact, such as
+The oversight bot has no contact of its own, unlike the other bots, which name this project's page:
+set `MEDIAWIKI4S_USER_AGENT` to a User-Agent that carries the operator's contact, such as
 `{tool}/{version} ({contact page}; {address})`. On a Wikimedia host the bot refuses to start
 without one (exit 2): it writes, so the wiki's operators must be able to reach a person.
 

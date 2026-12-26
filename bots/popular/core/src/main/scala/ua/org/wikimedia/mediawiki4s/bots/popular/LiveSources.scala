@@ -37,7 +37,7 @@ final class LiveSources(
   private def ranked(options: Options, reading: ReadingSite, tell: Event => Unit): Report =
     val line = (text: String) => tell(Event.Line(text))
     line(readingAs(reading))
-    val http = Http(backend)
+    val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
     val dumps = Dumps(http, SliceStore(options.cache), DumpsSite, options.connections)
     val api = PageviewsApi(http)
     val views = new ViewSource:

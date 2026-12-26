@@ -10,12 +10,12 @@ import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
-import ua.org.wikimedia.mediawiki4s.bots.MessagesNotRead
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.publish.{ListPage, LivePublishing}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
 import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Ui, UiPublishing}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, Serving, SignIn, WikimediaSignIn}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, MessagesNotRead}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -61,6 +61,8 @@ object Main:
       case RunFailure.Failed(_)  => ExitStatus.Failed
       case RunFailure.Stopped(_) => ExitStatus.Transport
 
+  private def agent(env: Map[String, String]): UserAgent = BotConfig.userAgent("popular", env)
+
   /** Serves the UI until the JVM stops, then gives `None`, the server being stopped and the backend
     * closed. A server that cannot start gives its status, and one without a `browser`, whose
     * address goes to the standard output, ends well when the standard input does, whose lines are
@@ -72,10 +74,11 @@ object Main:
       signInFromInput: Boolean
   ): Option[ExitStatus] =
     val backend = DefaultSyncBackend()
+    val userAgent = agent(sys.env)
     // The sign-in is made in the person's own browser, whatever shows the page.
     val signIn = WikimediaSignIn.clientId(sys.env).map { id =>
       SignIn(
-        WikimediaSignIn(id, UserAgent.fromEnv, backend, tell),
+        WikimediaSignIn(id, userAgent, backend, tell),
         Browser.desktop(tell),
         Option.when(signInFromInput)(Pipes.keeper(write(System.out, _))),
         body => Thread.ofVirtual.name(SignInThread).start(() => body()): Unit,
@@ -93,7 +96,7 @@ object Main:
           wiki,
           comment,
           backend,
-          UserAgent.fromEnv,
+          userAgent,
           credentials(),
           say,
           stop
@@ -104,7 +107,7 @@ object Main:
       if signInFromInput then Pipes.follow(_, signIn) else Serving.untilClosed
     try
       val inputEnded = Serving.run(browser, surroundings, read, () => backend.close()) { open =>
-        val sources = LiveSources(backend, UserAgent.fromEnv, () => credentials())
+        val sources = LiveSources(backend, userAgent, () => credentials())
         val today = () => LocalDate.now(ZoneOffset.UTC)
         Ui.start(sources, today, cache, tell, Some(publishing), open)
       }
@@ -161,7 +164,7 @@ object Main:
   private def counted(options: Options, wiring: Wiring)(using ApiRuntime[Identity]): ExitStatus =
     // The review is read before anything is counted, so a wrong table costs no download.
     val decisions = options.review.fold(Right(Vector.empty))(ReviewFiles.read)
-    val userAgent = UserAgent.from(wiring.env)
+    val userAgent = agent(wiring.env)
     val credentials = Credentials.from(wiring.env)
     val stop = StopSignal()
     // Logged in and the rights checked before anything is counted, so a missing right costs no

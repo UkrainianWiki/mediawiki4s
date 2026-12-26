@@ -161,6 +161,21 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
     fx.installed shouldBe empty
   }
 
+  it should "need no contact, and refuse a User-Agent set without one" in {
+    val unset = Fixture(
+      listPage(confirm = false),
+      Map.empty,
+      lagged(EditTesting.read(10, current).anonymous)
+    )
+    unset.run() shouldBe ExitStatus.Ok
+    unset.scripted.assertExhausted()
+    val nameless =
+      Fixture(listPage(confirm = false), Map("MEDIAWIKI4S_USER_AGENT" -> "Example/1.0"))
+    nameless.run() shouldBe ExitStatus.Usage
+    nameless.told.last shouldBe "set MEDIAWIKI4S_USER_AGENT with an operator contact"
+    nameless.sources.calls shouldBe empty
+  }
+
   it should "install the Ctrl-C handler only when it confirms writes" in {
     val reads = Fixture(None, Map.empty)
     reads.run() shouldBe ExitStatus.Ok

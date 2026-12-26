@@ -41,6 +41,9 @@ final class Workspace(
   // Decisions one at a time, each read, applied, stored and saved whole; the poll takes no lock.
   private val deciding = ReentrantLock()
 
+  // What was changed on an ended count, for the next one.
+  private val chosen = AtomicReference(Chosen.Nothing)
+
   // The cards' fonts and logos, kept after the first load that succeeds.
   private val assets = AtomicReference(Option.empty[CardAssets])
   private val loading = ReentrantLock()
@@ -93,6 +96,27 @@ final class Workspace(
       yield
         save(decided)
         decided
+    finally deciding.unlock()
+
+  /** Changes the settings of the ended count that only show it, its cards' or its mobile limits, by
+    * `change`, which reads them from its options or refuses; saves the table, which has the flags,
+    * and keeps them for the next count. Refused without a count to change ([[WriteRefusal.NoRun]])
+    * and with `change`'s refusals ([[WriteRefusal.Fields]]).
+    */
+  def adjust(
+      change: Options => Either[Vector[(Field, String)], Options]
+  ): Either[WriteRefusal, CountedRun] =
+    deciding.lock()
+    try
+      for
+        run <- counted.left.map(WriteRefusal.NoRun(_))
+        options <- change(run.options).left.map(WriteRefusal.Fields(_))
+        adjusted = run.copy(options = options)
+        _ <- stored(run, adjusted).left.map(WriteRefusal.NoRun(_))
+      yield
+        chosen.updateAndGet(_.changed(run.options, options)): Unit
+        save(adjusted)
+        adjusted
     finally deciding.unlock()
 
   /** The four cards of the ended count's list as they would be written, or why there are none. The
@@ -253,7 +277,7 @@ final class Workspace(
       val read =
         try claimed(reviewPath)
         finally deciding.unlock()
-      read.flatMap(decisions => started(options, reviewPath, decisions))
+      read.flatMap(decisions => started(chosen.get.in(options), reviewPath, decisions))
 
   /** Claims the run for a count and reads the review table's decisions; on a refusal the run is as
     * it was. A failure of the read ends the run as failed rather than leave it counting.
@@ -436,7 +460,9 @@ object Workspace:
   /** Why the review leaves `run`'s list unfit to write, as the summary tells it. */
   private def held(run: CountedRun, reviewed: Reviewed): Option[Vector[String]] =
     val short =
-      Option.when(reviewed.shortBy > 0)(s"list short by ${reviewed.shortBy.toString}: raise spare")
+      Option.when(reviewed.shortBy > 0)(
+        s"list short by ${reviewed.shortBy.toString}: raise Extra articles and count again"
+      )
     val why = run.conflicts ++ short
     Option.when(why.nonEmpty)(why)
 

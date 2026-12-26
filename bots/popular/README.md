@@ -16,7 +16,6 @@ Java ([The native executable](#the-native-executable)), and as
 [a desktop app](../../apps/popular-desktop/README.md), the page of `popular ui` in a window of its own.
 
 ```bash
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
 JAR=bots/popular/cli/target/mediawiki4s-popular.jar
 
 # The 50 most read articles of a year, with all traffic beside the readers', as a wikitext table
@@ -30,7 +29,16 @@ java -jar "$JAR" --wiki {language}.wikipedia --from 2026-01-01 --to 2026-11-30 \
 java -jar "$JAR" ui
 ```
 
-Wikimedia asks for a contact in the User-Agent; without one the bot does not start.
+Wikimedia asks every program for a contact in its
+[User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
+the place it writes to when a program causes trouble. The bot names this project's page. To give your own,
+which is better when you run it often or on a server, set it before the start:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+A User-Agent set without a contact is refused.
 
 Without credentials the bot reads the wiki anonymously. With a bot password in the environment
 (`MEDIAWIKI4S_BOT_USER` as `{account}@{bot name}` and `MEDIAWIKI4S_BOT_PASSWORD`, or an OAuth 2
@@ -181,8 +189,7 @@ the broader right and, without it, stops before counting.
 
 A bot password is made on one wiki and works on every Wikimedia wiki
 ([Manual:Bot passwords](https://www.mediawiki.org/wiki/Manual:Bot_passwords)), so one with these
-grants serves both. Wikimedia asks for a contact in the User-Agent on every request, a dry run's included:
-without `MEDIAWIKI4S_USER_AGENT` naming one, the bot does not start.
+grants serves both.
 
 ### The list's page
 
@@ -463,17 +470,24 @@ has that program keep the sign-in ([below](#signing-in-and-publishing)), a line 
 `keep {token}`, answered with `kept` or `not-kept`, and `forget`; the program gives the kept token back
 with `sign-in {token}` at the next start, or says `nothing-kept`.
 
-The page has six steps:
+The page has six steps, a tab each. The tab of a step with nothing to show yet cannot be chosen.
+Progress opens when a count starts:
 
-1. **Run:** the wiki, the period and the other options of a count, with the review table's path.
-   A path that names nothing (or an empty file) starts a new table; the progress's first line says
-   so, or how many decisions the table held.
+1. **Run:** the wiki, by its language and project (the language's field finds one by its code or
+   name, and takes a wiki's whole address too), the period, where the current year is counted up to
+   yesterday, and how many articles. What you decided in the Review step for this wiki before is used
+   again: the bot keeps it in `review-{language}.{project}.tsv` in the folder it was started in, or in
+   the file given under "More settings". A path that names nothing (or an empty file) starts a new
+   table; the progress's first line says so, or how many decisions the table held.
 2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
    closing the tab does not stop it, and the page shows where it is when opened again.
 3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and
    `card_name`. Each decision is saved into the review table as it is made, so the table on disk
-   stays the record and a spreadsheet can still edit it between sessions.
-4. **Cards:** the cards as they would be written, drawn again after each decision.
+   stays the record and a spreadsheet can still edit it between sessions. The limits of the mobile
+   share that flag an article can be changed here, without another count.
+4. **Cards:** the cards as they would be written, drawn again after each decision and each change of
+   their settings, the rows of a card and the bar width for a Figma template. What was changed here or
+   in the Review step is used by the next count too, until the bot stops.
 5. **Write:** the list, the cards and the review table, each where the page says. Nothing is
    written before this step but the review table.
 6. **Publish:** the list on a page of the wiki, the cards on Wikimedia Commons, for an account that is

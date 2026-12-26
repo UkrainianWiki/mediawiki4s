@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-one artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -25,6 +25,7 @@ Twenty artifacts, all under the organization `ua.org.wikimedia` and all at one v
 | `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
+| `mediawiki4s-wikitext-sweble` | the templates, links and other parts of a wikitext, read with the Sweble parser |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -213,6 +214,26 @@ println(wiki.site.info.namespaces.size) // a second run within a day sends nothi
 ```
 
 Only answers to reads are kept: no error, no write, no login, and nothing sent with a token or a password. An answer to an account is given to that account only. An answer is as old as it is, so do not give such a wiki to code that must see the wiki as it is now: `wiki.pages.edit` and `save` read the page before they write it. The files may name accounts; only you can read them, and nothing removes them but you. For now it takes the blocking backend only.
+
+## Reading wikitext
+
+`mediawiki4s-wikitext-sweble` reads wikitext with the [Sweble parser](https://github.com/sweble/sweble-wikitext), without asking a wiki. `TemplateParser` finds the calls of a template, by any way to write its name and inside other templates too, and gives their parameters as text; everything else is Sweble's own nodes:
+
+```scala
+import org.sweble.wikitext.parser.nodes.WtInternalLink
+import ua.org.wikimedia.mediawiki4s.wikitext.TemplateParser
+
+val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
+val author = TemplateParser.parseOne(text, "information").flatMap(_.getParamOpt("author"))
+val links = author.toVector.flatMap { value =>
+  TemplateParser.collectNodes(TemplateParser.parsePage(value)) { case link: WtInternalLink =>
+    TemplateParser.getText(link.getTarget)
+  }
+}
+println(links) // Vector(User:ExampleUser)
+```
+
+Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Sweble leaves the markup in a parameter's value as plain text, so parse the value, as here, or read a page with `nodesWithValues`. A `<nowiki>`, `<pre>` or `<ref>` that is never closed takes the rest of the page with it, where a wiki shows the tag as text. It knows the namespaces of the English Wikipedia; another wiki's word for `Template:` is not dropped from a name. The module brings Sweble 3.1.9 and its Java libraries, which log through `slf4j`.
 
 ## Page views
 
@@ -531,7 +552,7 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 - The REST API.
 - OAuth 1.0a, and OAuth 2 for a client that holds a secret.
 - A Wikibase datamodel and typed Wikibase edits.
-- Wikitext parsing.
+- A wikitext parser of our own, and changing a page's markup through one: `mediawiki4s-wikitext-sweble` reads with Sweble's.
 - A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.

@@ -722,5 +722,5 @@ from a live wiki get their account names and ids replaced. A person's contact fo
 from the environment (`MEDIAWIKI4S_USER_AGENT`), never from the code; the only contact in the code is
 the project page, in three places, each used unless that variable is set: the snapshot crawler's
 (`codegen.Main.ProjectAgent`), the popular bot's desktop app's (`agent` in
-`apps/popular-desktop/src-tauri/src/bot.rs`) and the metrics page's (`Counting.ofPage`). A real hit is
-fixed, not bypassed (no `--no-verify`).
+`apps/popular-desktop/src-tauri/src/bot.rs`) and the popular, topics and metrics bots'
+(`BotConfig.userAgent`). A real hit is fixed, not bypassed (no `--no-verify`).

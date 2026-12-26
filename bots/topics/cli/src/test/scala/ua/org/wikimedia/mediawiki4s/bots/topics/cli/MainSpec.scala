@@ -240,13 +240,32 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told.last shouldBe s"$Wiki has no complete run"
   }
 
-  it should "need a contact for the network, and none for a folder" in temporary { folder =>
+  it should "name the project's page to the network when no contact is set" in temporary { folder =>
     val fx = Fixture(folder, Map.empty)
     fx.write(book)
-    fx.offline("prepare") shouldBe ExitStatus.Usage
-    fx.told.toVector shouldBe Vector("set MEDIAWIKI4S_USER_AGENT with an operator contact")
-    MadeRun.write(folder, "20261201", MadeRun.whole)
-    fx.offline("prepare", "--folder", folder.toString) shouldBe ExitStatus.Ok
+    val named = ArrayBuffer.empty[UserAgent]
+    val online = Online("20261201")
+    fx.run(
+      agent =>
+        named += agent
+        online.network(agent)
+      ,
+      "prepare",
+      "--wiki",
+      Wiki
+    ) shouldBe ExitStatus.Ok
+    named.map(_.value).toVector shouldBe
+      Vector("mediawiki4s-topics/0.1 (https://github.com/UkrainianWiki/mediawiki4s)")
+  }
+
+  it should "refuse a name without a contact for the network, and need none for a folder" in temporary {
+    folder =>
+      val fx = Fixture(folder, Map("MEDIAWIKI4S_USER_AGENT" -> "Example/1.0"))
+      fx.write(book)
+      fx.offline("prepare") shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      fx.offline("prepare", "--folder", folder.toString) shouldBe ExitStatus.Ok
   }
 
   it should "stop at a missing run, naming the nearest ones" in fresh { fx =>
