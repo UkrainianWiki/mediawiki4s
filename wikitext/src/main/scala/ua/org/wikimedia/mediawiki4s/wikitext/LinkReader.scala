@@ -124,11 +124,11 @@ private final class LinkReader(source: String, siblings: Siblings, syntax: WikiS
     then from
     else endOfTarget(from + 1, piece)
 
-  /** Whether an HTML tag may begin at `at`. MediaWiki has any other `<`, and every `>`, as `&lt;`
-    * and `&gt;` by now. Those end no target, though only the name of a section can have them.
+  /** Whether an HTML tag begins at `at`. MediaWiki has any other `<`, and every `>`, as `&lt;` and
+    * `&gt;` by now. Those end no target, though only the name of a section can have them.
     */
   private def beginsTag(at: Int): Boolean =
-    text.charAt(at) == '<' && at + 1 < text.length && beginsTagName(text.charAt(at + 1))
+    text.charAt(at) == '<' && HtmlTags.beginsAt(text, at)
 
   /** Whether a call stands at `at` whose name no page can have. The wiki shows it as it is written,
     * and no target can have its braces.
@@ -244,9 +244,6 @@ private[wikitext] object LinkReader:
 
   private def isNeverInTarget(char: Char): Boolean =
     "[]{}|".indexOf(char) >= 0 || char < ' ' || char == '\u007f'
-
-  private def beginsTagName(char: Char): Boolean =
-    char == '/' || (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z')
 
   /** The parts of `whole` before, between and after `spans`, which stand in it in order. */
   def spansBetween(whole: Span, spans: Vector[Span]): Vector[Span] =

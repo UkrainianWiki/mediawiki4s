@@ -193,6 +193,20 @@ class LinkReaderSpec extends AnyFlatSpec with Matchers:
       "[[a%7Fb]]" -> Vector.empty,
       "[[a&#127;b]]" -> Vector.empty
     ),
+    "a link to a section with what looks like a tag, but none with a tag of HTML" -> Vector(
+      "[[a#<maplink>|b <code><maplink></code>]]" ->
+        Vector(link("a#<maplink>", "b <code><maplink></code>")),
+      "[[a#</maplink>]]" -> Vector(link("a#</maplink>")),
+      "[[a#<b|c]]" -> Vector(link("a#<b", "c")),
+      "[[a#<b |c<]] >" -> Vector(link("a#<b ", "c<")),
+      "[[File:a.jpg|b [[c#<maplink>]]]]" ->
+        Vector(link("File:a.jpg", "b [[c#<maplink>]]"), link("c#<maplink>")),
+      "[[a<maplink>]]" -> Vector.empty,
+      "[[a#<B>]]" -> Vector.empty,
+      "[[a#</b>]]" -> Vector.empty,
+      "[[a#<b/>]]" -> Vector.empty,
+      "[[a#<b |c]] d>" -> Vector.empty
+    ),
     "a link around other nodes" -> Vector(
       "[[a|{{b}}]]" -> Vector(link("a", "{{b}}")),
       "[[a|{{b|c}}|{{{d|e}}}]]" -> Vector(link("a", "{{b|c}}|{{{d|e}}}")),
