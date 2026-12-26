@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Method, Request, Response}
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
@@ -100,10 +100,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
         history: Boolean,
         targetsOf: Option[Int]
     ): Unit =
-      val store = HistoryStore(folder())
-      val site = HistoryFiles(HistorySite(Map.empty).http, store)
+      val files = HistorySite(Map.empty).files(folder())
       val options = project.options(2025, keep, history, targetsOf).fold(fail(_), identity)
-      Engine(reads, HistorySource(site, store, _ => ()), _ => (), () => Now)
+      Engine(reads, HistorySource(files, _ => ()), _ => (), () => Now)
         .run(options) shouldBe Outcome.Done: Unit
 
     /** What the report of 2025 is told to differ in from the files of now. */
@@ -552,8 +551,8 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     val fixture = Fixture(
       None,
       (options, control, tell) =>
-        val store = HistoryStore(folder())
-        val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, tell)
+        val files = HistorySite(Map.empty).files(folder())
+        val history = HistorySource(files, tell)
         Engine(reads, history, tell, () => Now, Engine.SizesPatience, Some(control)).run(options)
     )
     val rows = ids.map(id =>

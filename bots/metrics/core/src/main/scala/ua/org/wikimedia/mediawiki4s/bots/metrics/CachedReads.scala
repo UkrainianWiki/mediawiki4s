@@ -283,7 +283,9 @@ object CachedReads:
     * The first kinds begin at 8, which was the one number of them all, so the files kept until then
     * are found; a later one begins at 1. A file's author is told since 9 by what the wiki that the
     * link leads to calls its user pages, and since 10 by the Sweble parser; 9 and 10 were numbers
-    * of all the kinds in another line of the program, so `files` went on from 8 to 11.
+    * of all the kinds in another line of the program, so `files` went on from 8 to 11. So did
+    * `works`, since a wiki is asked whether it has ProofreadPage: before, one whose namespaces have
+    * other canonical names was taken for one without.
     */
   private[metrics] val Versions: Map[String, Int] = Map(
     "userPages" -> 1,
@@ -303,7 +305,7 @@ object CachedReads:
     "accountsById" -> 8,
     "editedIn" -> 8,
     "tagged" -> 8,
-    "works" -> 8,
+    "works" -> 11,
     "registeredGlobally" -> 8,
     "editedAnywhereBefore" -> 8,
     "hashtagTool" -> 8

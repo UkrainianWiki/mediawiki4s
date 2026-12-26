@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.io.IOException
 import java.nio.file.{Files, Path}
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
@@ -25,12 +25,22 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   * @param readTable
   *   reads a review table that exists and is not empty: `ReviewFiles.read` in the UI, a held read
   *   in the specs
+  * @param now
+  *   the time, for how long a count takes
   */
 final class Workspace(
     engineFor: (Event => Unit) => Engine,
     start: (() => Unit) => Unit,
-    readTable: Path => Either[String, Vector[Decision]]
+    readTable: Path => Either[String, Vector[Decision]],
+    now: () => Instant
 ):
+
+  /** A workspace that tells the time by the clock. */
+  def this(
+      engineFor: (Event => Unit) => Engine,
+      start: (() => Unit) => Unit,
+      readTable: Path => Either[String, Vector[Decision]]
+  ) = this(engineFor, start, readTable, () => Instant.now())
 
   /** A workspace that reads its review tables with `ReviewFiles.read`. */
   def this(engineFor: (Event => Unit) => Engine, start: (() => Unit) => Unit) =
@@ -38,20 +48,37 @@ final class Workspace(
 
   private val state = AtomicReference(Snapshot(Stage.Idle, Vector.empty, None))
 
+  // The thread of the count under way, to be interrupted by a stop.
+  private val counter = AtomicReference(Option.empty[Thread])
+
   // Decisions one at a time, each read, applied, stored and saved whole; the poll takes no lock.
   private val deciding = ReentrantLock()
 
   // What was changed on an ended count, for the next one.
   private val chosen = AtomicReference(Chosen.Nothing)
 
+  // The folder the files were last written to or that was chosen for them.
+  private val place = AtomicReference(Folders.started)
+
   // The cards' fonts and logos, kept after the first load that succeeds.
   private val assets = AtomicReference(Option.empty[CardAssets])
   private val loading = ReentrantLock()
+
+  /** The time, as the count's own is told. */
+  private[ui] def time: Instant = now()
 
   /** Where the run is, its lines and what the table on disk lacks, read at one moment: a page that
     * shows more than one of them reads them here, so they agree.
     */
   def snapshot: Snapshot = state.get
+
+  /** The folder the files go to: the one last chosen or written to, else the one the bot was
+    * started in.
+    */
+  def folder: Path = place.get
+
+  /** Remembers `folder` as the one the files go to. */
+  def choose(folder: Path): Unit = place.set(folder)
 
   /** Where the run is. */
   def stage: Stage = state.get.stage
@@ -137,55 +164,64 @@ final class Workspace(
         catch case NonFatal(e) => Left(Workspace.notDrawn(e))
     yield rendered
 
-  /** Writes the ended count's list in `format` to `list`, its review table to `table` and its cards
-    * to the folder `cards`, through the engine as the command line writes them, and gives what each
-    * wrote, every file named by its absolute path (a relative path is taken from the working
-    * directory). Refused, with nothing written, while a count runs or before one has ended
-    * ([[WriteRefusal.NoRun]]), when the paths break the rule that the files are apart, or the list
-    * file or the table is the cards' folder ([[WriteRefusal.Fields]]), and when the review has two
-    * rows for one article or leaves the list short ([[WriteRefusal.Held]]). The run is taken as it
-    * stands, no decision landing halfway, and its cards are drawn afresh. A file that cannot be
-    * written ends the write with a line saying why, the files before it kept; the cards that cannot
-    * be drawn or written are a line too, the list and the table kept.
+  /** Writes the ended count's list in `format`, its cards and, with `copy`, a copy of its review
+    * table into `folder`, by the names of [[WriteFiles]], through the engine as the command line
+    * writes them, and gives what each wrote, every file named by its absolute path (a relative
+    * folder is taken from the working directory). Refused, with nothing written, while a count runs
+    * or before one has ended ([[WriteRefusal.NoRun]]), when the folder is not there or a file would
+    * be written over the review table that was read ([[WriteRefusal.Fields]]), and when the review
+    * has two rows for one article or leaves the list short ([[WriteRefusal.Held]]). The run is
+    * taken as it stands, no decision landing halfway, and its cards are drawn afresh. A file that
+    * cannot be written, and cards that cannot be drawn, are a line saying why, and the others are
+    * written. Decisions that could not be saved when they were made are saved first, as far as they
+    * can be now, which a line tells. The folder is remembered ([[Workspace.folder]]).
     */
   def write(
       format: Format,
-      list: Path,
-      cards: Path,
-      table: Path
+      folder: Path,
+      copy: Boolean
   ): Either[WriteRefusal, Vector[String]] =
     deciding.lock()
     try
+      val at = folder.toAbsolutePath
       for
         run <- counted.left.map(why =>
           WriteRefusal.NoRun(if why == Workspace.NoCount then Workspace.CountFirst else why)
         )
+        _ <- Either.cond(
+          Files.isDirectory(at),
+          (),
+          WriteRefusal.Fields(Vector(Field.Out -> s"there is no folder ${at.toString}"))
+        )
+        places = WriteFiles.of(run.options, format).in(at)
         options = run.options.copy(
           format = format,
-          out = Some(list.toAbsolutePath),
-          reviewOut = Some(table.toAbsolutePath),
-          cards = run.options.cards.map(_.copy(folder = cards.toAbsolutePath))
+          out = Some(places.list),
+          reviewOut = Option.when(copy)(places.table),
+          cards = run.options.cards.map(_.copy(folder = places.cards))
         )
         _ <- Workspace.filesApart(options).toLeft(()).left.map(WriteRefusal.Fields(_))
         reviewed = run.reviewed
         _ <- Workspace.held(run, reviewed).toLeft(()).left.map(WriteRefusal.Held(_))
-      yield written(run, options, reviewed)
+      yield
+        choose(at)
+        written(run, options, reviewed)
     finally deciding.unlock()
 
-  /** Writes the list, then the table, then the cards, stopping at the first file that fails. */
+  /** Writes the list, the table and the cards, each whether or not another fails. */
   private def written(run: CountedRun, options: Options, reviewed: Reviewed): Vector[String] =
     val lines = Vector.newBuilder[String]
-    val engine = engineFor(event => lines += event.text)
-    def step(what: String, path: Path, body: () => Unit): Boolean =
-      try
-        body()
-        true
+    val engine = engineFor(event => lines ++= event.line)
+    def step(what: String, path: Path, body: () => Unit): Unit =
+      try body()
       catch
-        case e: IOException =>
-          lines += Workspace.notWritten(what, path, e)
-          false
+        case e: IOException => lines += Workspace.notWritten(what, path, e)
+    // Decisions that could not be saved when they were made: the list and the cards have them.
+    if unsaved.nonEmpty then
+      save(run)
+      lines += unsaved.getOrElse(s"decisions saved: ${run.reviewPath.toString}")
     val names = run.names.getOrElse(Map.empty)
-    val wrote = options.out.forall(path =>
+    options.out.foreach(path =>
       step(
         "the list",
         path,
@@ -193,17 +229,17 @@ final class Workspace(
           engine.writeList(options, reviewed, _ => ())
           lines += s"list: ${path.toString}"
       )
-    ) && options.reviewOut.forall(path =>
+    )
+    options.reviewOut.foreach(path =>
       step(
         "the review table",
         path,
         () => engine.writeTable(path, run.report, run.decisions, names, options)
       )
     )
-    if wrote then
-      options.cards.foreach(card =>
-        engine.writeCards(options, card, reviewed, run.names, () => cardAssets(options.cache)): Unit
-      )
+    options.cards.foreach(card =>
+      engine.writeCards(options, card, reviewed, run.names, () => cardAssets(options.cache)): Unit
+    )
     lines.result()
 
   /** The ended count when its list is fit to publish, as it is to write, or why not. */
@@ -217,9 +253,9 @@ final class Workspace(
 
   /** The ended count, or why there is none. */
   private def counted: Either[String, CountedRun] = state.get.stage match
-    case Stage.Counted(run)   => Right(run)
-    case Stage.Counting(_, _) => Left(Workspace.Running)
-    case _                    => Left(Workspace.NoCount)
+    case Stage.Counted(run) => Right(run)
+    case Stage.Counting(_)  => Left(Workspace.Running)
+    case _                  => Left(Workspace.NoCount)
 
   /** Puts `decided` in place of `run`, unless a count has started since. */
   @tailrec
@@ -229,8 +265,8 @@ final class Workspace(
       case Stage.Counted(current) if current eq run =>
         if state.compareAndSet(now, now.copy(stage = Stage.Counted(decided))) then Right(())
         else stored(run, decided)
-      case Stage.Counting(_, _) => Left(Workspace.Running)
-      case _                    => Left(Workspace.NoCount)
+      case Stage.Counting(_) => Left(Workspace.Running)
+      case _                 => Left(Workspace.NoCount)
 
   /** Writes `run`'s table to its review path and records whether it could. */
   private def save(run: CountedRun): Unit =
@@ -279,15 +315,27 @@ final class Workspace(
         finally deciding.unlock()
       read.flatMap(decisions => started(chosen.get.in(options), reviewPath, decisions))
 
+  /** Asks the count under way to stop: its thread is interrupted, and the next thing it tells ends
+    * it should it have missed that. It has stopped once [[stage]] says so; without a count nothing
+    * happens. What it fetched whole stays on the disk.
+    */
+  def stop(): Unit =
+    val asked = state.updateAndGet { now =>
+      now.stage match
+        case Stage.Counting(count) => now.copy(stage = Stage.Counting(count.copy(stopping = true)))
+        case _                     => now
+    }
+    if Workspace.stopping(asked.stage) then counter.get.foreach(_.interrupt())
+
   /** Claims the run for a count and reads the review table's decisions; on a refusal the run is as
     * it was. A failure of the read ends the run as failed rather than leave it counting.
     */
   private def claimed(reviewPath: Path): Either[String, Vector[Decision]] =
-    val counting = Snapshot(Stage.Counting(0, 0), Vector.empty, None)
+    val counting = Snapshot(Stage.Counting(Ongoing(now())), Vector.empty, None)
     val running = (now: Snapshot) =>
       now.stage match
-        case Stage.Counting(_, _) => true
-        case _                    => false
+        case Stage.Counting(_) => true
+        case _                 => false
     Workspace.claim(state, running, counting) match
       case None         => Left(Workspace.Running)
       case Some(before) =>
@@ -336,22 +384,26 @@ final class Workspace(
       case Some(refused) => refused
 
   private def run(options: Options, reviewPath: Path, decisions: Vector[Decision]): Unit =
+    counter.set(Some(Thread.currentThread))
     val ended =
       try
-        val engine = engineFor(tell)
+        val engine = engineFor(told)
         val report = engine.count(options)
         val names = engine.names(options, report.ranking.rows)
         Stage.Counted(CountedRun(options, reviewPath, report, decisions, names))
       catch
         case NonFatal(e)             => Stage.Failed(RunFailure.of(e).text)
-        case _: InterruptedException =>
-          Thread.currentThread.interrupt()
-          Stage.Failed(Workspace.Interrupted)
-        case fatal: Throwable =>
+        case _: InterruptedException => Stage.Failed(Workspace.Interrupted)
+        case fatal: Throwable        =>
           // The run must not stay counting for the life of the server: told, then let go on.
+          counter.set(None)
           failed(fatal): Unit
           throw fatal
-    state.updateAndGet(_.copy(stage = ended)): Unit
+    counter.set(None)
+    // However a count ends that was asked to stop, the stop is why.
+    state.updateAndGet(now =>
+      now.copy(stage = if Workspace.stopping(now.stage) then Stage.Stopped else ended)
+    ): Unit
 
   /** Ends the run as failed with `error`'s description, the lines kept; the description. */
   private def failed(error: Throwable): String =
@@ -359,12 +411,22 @@ final class Workspace(
     state.updateAndGet(_.copy(stage = Stage.Failed(why))): Unit
     why
 
+  /** [[tell]] for the count itself, which a stop ends here when nothing it waited for did. */
+  private def told(event: Event): Unit =
+    tell(event)
+    if Workspace.stopping(state.get.stage) then throw InterruptedException(Workspace.Interrupted)
+
   private def tell(event: Event): Unit =
-    state.updateAndGet { now =>
-      val stage = event match
-        case Event.Counted(_, done, total) => Stage.Counting(done, total)
-        case Event.Line(_)                 => now.stage
-      now.copy(stage = stage, lines = (now.lines :+ event.text).takeRight(Workspace.LineLimit))
+    val time = now()
+    state.updateAndGet { before =>
+      val stage = (before.stage, Workspace.progress(event)) match
+        case (Stage.Counting(count), Some(progress)) =>
+          Stage.Counting(count.advanced(progress, time))
+        case (stage, _) => stage
+      before.copy(
+        stage = stage,
+        lines = (before.lines ++ event.line).takeRight(Workspace.LineLimit)
+      )
     }: Unit
 
 object Workspace:
@@ -404,6 +466,17 @@ object Workspace:
       .map(_.map(c => if c == '\t' || c == '\r' || c == '\n' then ' ' else c).trim)
       .filter(_.nonEmpty)
 
+  private def stopping(stage: Stage): Boolean = stage match
+    case Stage.Counting(count) => count.stopping
+    case _                     => false
+
+  /** How far `event` says the count is. */
+  private def progress(event: Event): Option[Progress] = event match
+    case Event.Line(_)                 => None
+    case Event.Advanced(progress)      => Some(progress)
+    case Event.Counted(_, done, total) =>
+      Some(Progress(Phase.Views, done.toLong, Some(total.toLong)))
+
   /** `decisions` with `decision` in place of the one that applies to `article` (by page id, else a
     * row by title alone), or added after them.
     */
@@ -437,28 +510,19 @@ object Workspace:
   private def notWritten(what: String, path: Path, error: IOException): String =
     s"$what could not be written: ${path.toString} (${error.getClass.getSimpleName})"
 
-  /** The refusals of the rule that the files are apart, at each setting it is about, and of a list
-    * file or a review table that is the cards' folder itself, at both. Only the files' rules are
-    * read: the rest were checked when the count started.
+  /** The refusals of the rule that the files are apart, at each setting it is about. Only the
+    * files' rules are read: the rest were checked when the count started.
     */
   private def filesApart(options: Options): Option[Vector[(Field, String)]] =
     val apart = Options
       .problems(options, LocalDate.MAX)
-      .filter(_.fields.exists(FileFields.contains))
       .flatMap(problem =>
         problem.fields.filter(FileFields.contains).map(_ -> problem.text(RunForm.label))
       )
-    val folder = options.cards.map(_.folder.normalize)
-    val atFolder = Vector(Field.Out -> options.out, Field.ReviewOut -> options.reviewOut).collect {
-      case (field, Some(path)) if folder.contains(path.normalize) =>
-        val text = s"${RunForm.label(field)} and ${RunForm.label(Field.Cards)} are one path: " +
-          "give each its place"
-        Vector(field -> text, Field.Cards -> text)
-    }.flatten
-    Option.when(apart.nonEmpty || atFolder.nonEmpty)((apart ++ atFolder).distinct)
+    Option.when(apart.nonEmpty)(apart.distinct)
 
   /** Why the review leaves `run`'s list unfit to write, as the summary tells it. */
-  private def held(run: CountedRun, reviewed: Reviewed): Option[Vector[String]] =
+  private[ui] def held(run: CountedRun, reviewed: Reviewed): Option[Vector[String]] =
     val short =
       Option.when(reviewed.shortBy > 0)(
         s"list short by ${reviewed.shortBy.toString}: raise Extra articles and count again"

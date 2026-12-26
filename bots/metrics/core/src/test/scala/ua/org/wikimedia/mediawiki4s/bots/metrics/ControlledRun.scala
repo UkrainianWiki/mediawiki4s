@@ -39,8 +39,8 @@ final class ControlledRun(
     def told(event: RunEvent): Unit =
       heard.add(event): Unit
       watch(control, event)
-    val store = HistoryStore(dir.resolve("history"))
-    val history = HistorySource(HistoryFiles(site.http, store), store, told)
+    val files = site.files(dir.resolve("history"))
+    val history = HistorySource(files, told)
     val engine = Engine(reads, history, told, now, Engine.SizesPatience, Some(control))
     // Of any kind, an interrupt too: the spec reads how it ended.
     try result.set(Some(Right(engine.run(options))))

@@ -809,16 +809,16 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "works",
-      8,
+      11,
       _(Wiki).works(Some("Project:Example")),
-      "e839f1b7a99ff9ab091ce2ab8e8c8d4aec0f05e21a94ff38af59cd7402d71dd6",
+      "b8220a937bff003b2a797fd00864ab39c5102d5e77275d2ed9491333f8ef81ac",
       """{"pages":250,"titles":["Example.djvu"]}"""
     ),
     Form(
       "works",
-      8,
+      11,
       _(Wiki).works(None),
-      "e899cf6f4366db42a9fd80e7e683009202b21f61c8a35d74532e7982825e34af",
+      "06771e9edbcff98c6627d8d315ec2810e2b9ccb14b43cd18af671369a6419f54",
       """null"""
     ),
     Form(

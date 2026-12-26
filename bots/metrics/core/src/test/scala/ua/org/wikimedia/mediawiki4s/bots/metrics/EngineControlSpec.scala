@@ -868,8 +868,8 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
       options: Options => Options
   ): (Outcome, Vector[RunEvent]) =
     val heard = ConcurrentLinkedQueue[RunEvent]()
-    val store = HistoryStore(project.dir.resolve("history"))
-    val history = HistorySource(HistoryFiles(site.http, store), store, heard.add(_): Unit)
+    val files = site.files(project.dir.resolve("history"))
+    val history = HistorySource(files, heard.add(_): Unit)
     val outcome =
       Engine(reads, history, heard.add(_): Unit, () => Now).run(options(project.options))
     (outcome, heard.asScala.toVector)
@@ -926,9 +926,9 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val run = Running(with_, wikis)
     run.ended shouldBe Right(Outcome.Done)
     val heard = ConcurrentLinkedQueue[RunEvent]()
-    val store = HistoryStore(without.dir.resolve("history"))
+    val files = HistorySite(Map.empty).files(without.dir.resolve("history"))
     val history =
-      HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, heard.add(_): Unit)
+      HistorySource(files, heard.add(_): Unit)
     Engine(wikis, history, heard.add(_): Unit, () => Now).run(without.options) shouldBe Outcome.Done
     run.events shouldBe heard.asScala.toVector
     with_.files shouldBe without.files

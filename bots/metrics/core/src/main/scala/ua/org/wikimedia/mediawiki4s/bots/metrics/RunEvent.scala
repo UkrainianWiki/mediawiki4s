@@ -106,6 +106,14 @@ enum RunEvent:
   /** How far the steps of an activity are. */
   case ActivitySteps(unit: RunUnit, steps: Vector[StepAt])
 
+  /** The history files that are read are those of `source`, as a `DumpSource` names itself. */
+  case HistoryFrom(source: String)
+
+  /** The files of `version` are not read although it is newer than those that are: the folder of
+    * dumps lacks some of `wiki`.
+    */
+  case HistoryPassedOver(version: String, wiki: String)
+
   /** Edits are read from the history files of `version`. */
   case HistoryUsed(version: String)
 
@@ -205,28 +213,34 @@ enum RunEvent:
 
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
-    case AskingUserPages        => None
-    case Begun(_, _)            => None
-    case AnswersUsed(_, _)      => None
-    case Stages(_)              => None
-    case InTurn(_)              => None
-    case SizesInPart(_)         => None
-    case SizesKnown(_)          => None
-    case StageBegun(_, _)       => None
-    case Measured(_, _, _)      => None
-    case Passes(_)              => None
-    case PassKept(_)            => None
-    case PassBegun(_)           => None
-    case PassMeasured(_, _, _)  => None
-    case PassEnded(_)           => None
-    case ActivityBegun(_)       => None
-    case ActivitySteps(_, _)    => None
-    case PutOff(_)              => None
-    case Resumed(_)             => None
-    case Problem(error)         => Some(error.text)
-    case DecisionsDiffer(error) => Some(error.text)
-    case NamesAsWritten(left)   => Some(left.lines.mkString(" "))
-    case HistoryUsed(version)   =>
+    case AskingUserPages                  => None
+    case Begun(_, _)                      => None
+    case AnswersUsed(_, _)                => None
+    case Stages(_)                        => None
+    case InTurn(_)                        => None
+    case SizesInPart(_)                   => None
+    case SizesKnown(_)                    => None
+    case StageBegun(_, _)                 => None
+    case Measured(_, _, _)                => None
+    case Passes(_)                        => None
+    case PassKept(_)                      => None
+    case PassBegun(_)                     => None
+    case PassMeasured(_, _, _)            => None
+    case PassEnded(_)                     => None
+    case ActivityBegun(_)                 => None
+    case ActivitySteps(_, _)              => None
+    case PutOff(_)                        => None
+    case Resumed(_)                       => None
+    case Problem(error)                   => Some(error.text)
+    case DecisionsDiffer(error)           => Some(error.text)
+    case NamesAsWritten(left)             => Some(left.lines.mkString(" "))
+    case HistoryFrom(source)              => Some(s"the history files are those of $source")
+    case HistoryPassedOver(version, wiki) =>
+      Some(
+        s"version $version of the history files is passed over: the folder lacks files of $wiki " +
+          "in it, and may still be being filled"
+      )
+    case HistoryUsed(version) =>
       Some(s"edits are read from the history files of version $version")
     case HistoryNotCovering(version, instead) =>
       Some(s"no activity was over by the end of the history files of version $version: $instead")

@@ -283,6 +283,16 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
   private val scans =
     namespaces(s"${namespace(250, "Сторінка", "Page")},${namespace(252, "Покажчик", "Index")}")
 
+  /** How the wiki has ProofreadPage set up, which is asked before its page of works. */
+  private def proofreadInfo(answer: String): Step =
+    query("meta" -> "proofreadinfo", "prpiprop" -> "namespaces|qualitylevels")(answer)
+
+  private val setup = proofreadInfo(
+    """{"batchcomplete":true,"query":{
+      |"proofreadnamespaces":{"index":{"id":252},"page":{"id":250}},
+      |"proofreadqualitylevels":[{"id":0,"category":"Без тексту"}]}}"""
+  )
+
   private val indexLinks = Seq(
     "prop" -> "links",
     "titles" -> "Project:Example",
@@ -294,7 +304,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
   "works" should "be the index pages linked, by their old and new titles without a prefix" in {
     val linked = "Покажчик:One.djvu|Покажчик:Old.djvu"
     wiki(
-      scans,
+      setup,
       pages(indexLinks*)(
         """{"pageid":1,"ns":4,"title":"Project:Example","links":[
           |{"ns":252,"title":"Покажчик:One.djvu"},{"ns":252,"title":"Покажчик:Old.djvu"}]}"""
@@ -304,20 +314,30 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
           |"redirects":[{"from":"Покажчик:Old.djvu","to":"Покажчик:New.djvu"}],"pages":[
           |{"pageid":2,"ns":252,"title":"Покажчик:One.djvu"},
           |{"pageid":3,"ns":252,"title":"Покажчик:New.djvu"}]}}"""
-      )
+      ),
+      scans
     )(_.works(Some("Project:Example"))) shouldBe
       Some(WorksRead(Namespace(250), Set("One.djvu", "Old.djvu", "New.djvu")))
   }
 
   it should "be none for a page without such links, and ask for no page without one" in {
-    wiki(scans, pages(indexLinks*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
+    wiki(setup, pages(indexLinks*)("""{"ns":4,"title":"Project:Example","missing":true}"""))(
       _.works(Some("Project:Example"))
     ) shouldBe Some(WorksRead(Namespace(250), Set.empty))
-    wiki(scans)(_.works(None)) shouldBe Some(WorksRead(Namespace(250), Set.empty))
+    wiki(setup)(_.works(None)) shouldBe Some(WorksRead(Namespace(250), Set.empty))
+  }
+
+  it should "fail, not read as a wiki without them, when the wiki refuses the question" in {
+    val refused = proofreadInfo("""{"errors":[{"code":"readapidenied","text":"x"}]}""")
+    an[ApiError] should be thrownBy wiki(refused)(_.works(Some("Project:Example")))
   }
 
   it should "not be known on a wiki without ProofreadPage, nor the levels from any wiki" in {
-    wiki(siteinfo)(_.works(Some("Project:Example"))) shouldBe None
+    val lacking = proofreadInfo(
+      """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x",
+        |"data":{"values":["proofreadinfo"]},"module":"query"}]}"""
+    )
+    wiki(lacking)(_.works(Some("Project:Example"))) shouldBe None
     wiki()(on =>
       on.proofread(WorksRead(Namespace(250), Set.empty), all = true, Set(UserId(1)), March)
     ) shouldBe None

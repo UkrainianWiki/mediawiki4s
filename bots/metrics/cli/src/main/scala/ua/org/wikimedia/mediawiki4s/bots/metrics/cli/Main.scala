@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{ProjectFolder, Ui}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, Outcome, RunControl, RunEvent}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.CacheFolder
+import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, DumpSource}
 
 /** The entry point. Everything it says goes to the standard error, and a count's report to `--out`.
   * It only reads the wikis, logged in when credentials are set. `metrics ui` serves the page of a
@@ -35,10 +35,11 @@ object Main:
         shown(tell)(stop.text)
         sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
       case Right(Invocation.Count(options)) =>
-        sys.exit(run(options, sys.env, backend, tell).code)
+        sys.exit(run(options, sys.env, DumpSource.fromEnv(_), backend, tell).code)
       // Without a status it returns only while the JVM stops, with nothing left to exit with.
       case Right(ui: Invocation.Ui) =>
-        serve(ui, sys.env, backend, tell, Serving.Surroundings.ofProcess(shown(tell)))
+        val surroundings = Serving.Surroundings.ofProcess(shown(tell))
+        serve(ui, sys.env, DumpSource.fromEnv(_), backend, tell, surroundings)
           .foreach(status => sys.exit(status.code))
 
   private def tell(line: String): Unit = System.err.print(line + "\n")
@@ -46,17 +47,19 @@ object Main:
   /** `tell` with what would act on the terminal escaped, as an activity's id may hold it. */
   private def shown(tell: String => Unit): String => Unit = line => tell(Shown.lines(line))
 
-  /** A run with the environment and the backend given, telling through `tell`, and its exit status:
-    * 0 when done, 1 when the report is incomplete or the run failed, 2 when it was refused.
+  /** A run with the environment, the `source` of the history files by it and the backend given,
+    * telling through `tell`, and its exit status: 0 when done, 1 when the report is incomplete or
+    * the run failed, 2 when it was refused.
     */
   private[cli] def run(
       options: Options,
       env: Map[String, String],
+      source: Map[String, String] => DumpSource,
       backend: () => Backend[Identity],
       tell: String => Unit
   ): ExitStatus =
     val say = shown(tell)
-    try status(Counting.run(options, env, backend, _.line.foreach(say), say, None))
+    try status(Counting.run(options, env, source, backend, _.line.foreach(say), say, None))
     catch case NonFatal(e) => failed(e, say)
 
   /** Serves the page that `ui` asks for, each of its counts with a `backend` of its own, until the
@@ -66,6 +69,7 @@ object Main:
   private[cli] def serve(
       ui: Invocation.Ui,
       env: Map[String, String],
+      source: Map[String, String] => DumpSource,
       backend: () => Backend[Identity],
       tell: String => Unit,
       surroundings: Serving.Surroundings
@@ -78,7 +82,7 @@ object Main:
       def told(event: RunEvent): Unit =
         watch(event)
         event.line.foreach(printer.print)
-      try Counting.run(options, env, backend, told, printer.print, Some(control))
+      try Counting.run(options, env, source, backend, told, printer.print, Some(control))
       finally printer.settle()
     try
       val project = ProjectFolder(ui.folder, CacheFolder.of(CacheName, env))

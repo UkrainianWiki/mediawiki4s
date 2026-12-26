@@ -158,6 +158,8 @@ final case class Proofreader(wiki: String, account: String, read: ProofreadRead)
   *   the wikis of the works
   * @param unread
   *   whether pages of some wiki are not known, as its edit history files are not read
+  * @param unavailable
+  *   whether a row asks for the pages of a wiki that has no proofreading
   */
 final case class Proofreading(
     by: Vector[Proofreader],
@@ -165,8 +167,12 @@ final case class Proofreading(
     outside: Vector[String],
     onlyDeleted: Vector[String],
     on: Vector[String],
-    unread: Boolean
+    unread: Boolean,
+    unavailable: Boolean
 ):
+
+  /** Whether the pages proofread are not known, for either reason. */
+  private[metrics] def isUnknown: Boolean = unread || unavailable
 
   /** The accounts that raised a page. */
   private[metrics] def raisedBy: Set[String] =
@@ -183,7 +189,8 @@ object Proofreading:
       Vector.empty,
       Vector.empty,
       Vector.empty,
-      unread = false
+      unread = false,
+      unavailable = false
     )
 
 /** What was left out of an activity's counts, or needs a look. It never holds a name. */
@@ -295,6 +302,11 @@ enum Note:
 
   /** The pages proofread of some wiki are not known, since its edit history files are not read. */
   case NotProofread
+
+  /** The row of this line asks for the pages proofread on `wiki`, which has no proofreading: the
+    * extension ProofreadPage is not installed there.
+    */
+  case NoProofreading(line: Long, wiki: String)
 
   /** Pages counted as proofread whose earlier edits tell no level: they may have been so before. */
   case LevelUnknown(n: Int)
@@ -553,7 +565,7 @@ final class Collector private[metrics] (
     val byHashtag = ByHashtag(edits, more.articles)
     val proofread =
       proofreading(gathered, mayEdit ++ signedUp, namedEditors, evidence)
-    val atWork = Option.when(days.isDivided && !proofread.unread) {
+    val atWork = Option.when(days.isDivided && !proofread.isUnknown) {
       if byHand.isEmpty then Set.empty
       else
         editorsOf(gathered.pages, period) ++ creatorsOf(listed ++ more.articles) ++
@@ -644,7 +656,10 @@ final class Collector private[metrics] (
       // Nothing but the files tells of its pages, so without them its page is not read either.
       case Reading.Proofread(_) if !inFiles(source.wiki) => Row(apart = true)
       case Reading.Proofread(page)                       =>
-        Row(works = wiki.works(page).map(WantedWorks(_, all = page.isEmpty)))
+        wiki.works(page) match
+          case Some(works) => Row(works = Some(WantedWorks(works, all = page.isEmpty)))
+          case None        =>
+            Row(apart = true, notes = Vector(Note.NoProofreading(source.line, source.wiki)))
       // Its page is read by `contestsOf`.
       case Reading.Wlx(_) => Row(apart = true)
     val on = row.copy(wiki = source.wiki)
@@ -973,7 +988,7 @@ final class Collector private[metrics] (
       if activity.peopleWikis.isEmpty then named
       else evidence.accounts.keysIterator.map((_, name) => name).toSet
     val outside =
-      if works.isEmpty || gathered.unread then Set.empty
+      if works.isEmpty || gathered.unread || gathered.unavailable then Set.empty
       else (named -- evidence.notPeople).intersect(known) -- inWorks -- byBots.map(_.account)
     val (onlyDeleted, without) = outside.toVector.sorted.partition(onDeleted)
     Proofreading(
@@ -982,7 +997,8 @@ final class Collector private[metrics] (
       without,
       onlyDeleted,
       works.map((wiki, _) => wiki),
-      gathered.unread
+      gathered.unread,
+      gathered.unavailable
     )
 
   /** What the editors named did on the wikis of their rows. `evidence` tells whom a wiki has where
@@ -1114,6 +1130,13 @@ private object Collector:
       private[Collector] val unread: Boolean,
       private[Collector] val contests: Vector[ContestRead]
   ):
+
+    /** Whether a row asks for the pages of a wiki that has no proofreading. */
+    private[Collector] def unavailable: Boolean =
+      rows.flatMap(_.notes).exists {
+        case Note.NoProofreading(_, _) => true
+        case _                         => false
+      }
 
     /** The hashtags, each with its row's line and wiki. */
     private[Collector] def tags: Vector[(Long, String, Hashtag)] =

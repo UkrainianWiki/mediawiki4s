@@ -90,6 +90,27 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
     wiki.site.temporaryNames shouldBe TemporaryNames(Vector("~2$1"))
   }
 
+  private val markupWords = Step.api(
+    "action" -> "query",
+    "meta" -> "siteinfo",
+    "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords"
+  )
+
+  "site.markupWords" should "be asked once per Wiki, again after a failed answer" in {
+    val broken = """{"query":{"extensiontags":1}}"""
+    val good = """{"query":{"extensiontags":["<ref>"]}}"""
+    val backend = ScriptedBackend.sync(
+      markupWords(Reply.json(broken)),
+      markupWords(Reply.json(good))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    a[DecodeError] should be thrownBy wiki.site.markupWords
+    wiki.site.markupWords.extensionTags shouldBe Set("ref")
+    wiki.site.markupWords.extensionTags shouldBe Set("ref")
+    backend.sent should have size 2
+    backend.assertExhausted()
+  }
+
   "A site" should "not fetch when the Wiki is built, and fail inside F" in {
     val sync = ScriptedBackend.sync()
     Wiki(TestWiki.config, sync)

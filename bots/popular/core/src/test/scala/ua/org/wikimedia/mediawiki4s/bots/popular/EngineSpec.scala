@@ -7,6 +7,7 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import scala.collection.mutable.ArrayBuffer
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -66,16 +67,10 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     def run(options: Options, decisions: Either[String, Vector[Decision]]): Outcome =
       engine.run(options, decisions, printed += _)
 
-    def texts: Vector[String] = events.toVector.map(_.text)
+    def texts: Vector[String] = events.toVector.flatMap(_.line)
 
   /** The fake's report for `options`, counted again without telling. */
   private def reportOf(options: Options): Report = FakeSources(names).count(options, _ => ())
-
-  "Event" should "be printed as its text, a counted file as its name" in {
-    Event.Line("reading 2 files").text shouldBe "reading 2 files"
-    Event.Counted("pageviews-202601-user.bz2", 1, 2).text shouldBe
-      "counted pageviews-202601-user.bz2"
-  }
 
   "run" should "run a whole count in the command line's order" in {
     val sources = FakeSources(names)
@@ -84,8 +79,8 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val report = reportOf(fx.options)
     val reviewed = Review(report.ranking.rows, Vector.empty, fx.options.selection)
     fx.texts shouldBe Vector(
-      "counted pageviews-202601-user.bz2",
-      "counted pageviews-20260201-user.bz2",
+      "page views of January 2026 (1 of 2)",
+      "page views of 1 February 2026 (2 of 2)",
       "redirects from 1970-01-01T00:00:00Z",
       s"review table: ${fx.table.toString}"
     ) ++ Render.notes(report, reviewed, fx.options.selection, fx.options.flag) ++
@@ -185,6 +180,21 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val error = IOException("fonts out of reach")
     fx.engine.writeCards(fx.options, card, reviewed, Some(names), () => throw error) shouldBe false
     fx.texts shouldBe Vector(s"cards not written: ${Cards.describe(error)}")
+    fx.events.clear()
+    // A card whose name a folder with something in it has: told by name, the others written.
+    val taken = Cards.files(fx.cards).head
+    Files.delete(taken)
+    Files.createDirectories(taken.resolve("inside"))
+    val others = Cards.files(fx.cards).tail
+    others.foreach(Files.delete(_))
+    fx.engine.writeCards(fx.options, card, reviewed, Some(names), assets) shouldBe false
+    fx.texts.filter(_.startsWith("card: ")) shouldBe others.map(file => s"card: ${file.toString}")
+    fx.texts.filterNot(_.startsWith("card: ")) should have size 1
+    fx.texts.filterNot(_.startsWith("card: ")).head should startWith(
+      s"card not written: ${taken.toString} ("
+    )
+    others.forall(Files.isRegularFile(_)) shouldBe true
+    Using.resource(Files.list(fx.cards))(_.count) shouldBe 5
     fx.events.clear()
     val none = Review(Vector.empty, Vector.empty, fx.options.selection)
     fx.engine.writeCards(fx.options, card, none, Some(names), assets) shouldBe true
@@ -487,5 +497,5 @@ class EngineSpec extends AnyFlatSpec with Matchers:
     val fx = Fixture(FakeSources(names))
     val options = publishing(fx, list = true, None).copy(cards = None)
     engine.run(options, Right(Vector.empty), _ => ()) shouldBe Outcome.Incomplete
-    told.last.text shouldBe "nothing published: this run cannot publish"
+    told.last.line shouldBe Some("nothing published: this run cannot publish")
   }

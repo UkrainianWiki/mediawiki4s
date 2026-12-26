@@ -2,13 +2,15 @@ package ua.org.wikimedia.mediawiki4s.dumps.history
 
 import java.io.{ByteArrayInputStream, IOException, InputStream}
 import java.nio.file.attribute.PosixFilePermission.{OWNER_READ, OWNER_WRITE}
-import java.nio.file.{Files, Path}
+import java.nio.file.attribute.{FileTime, PosixFilePermissions}
+import java.nio.file.{AccessDeniedException, Files, Path}
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{CountDownLatch, FutureTask, TimeUnit}
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
+import scala.util.Using
 
 import org.scalatest.concurrent.Eventually.{eventually, timeout}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.{ResponseStub, StubBody}
 import sttp.model.{Header, StatusCode}
-import ua.org.wikimedia.mediawiki4s.dumps.DumpError
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpSource}
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 
 class HistoryFilesSpec extends AnyFlatSpec with Matchers:
@@ -30,7 +32,7 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
   private val Address = folder("xxwiki") + Name.fileName
 
   private def files(site: HistorySite, kept: Path): HistoryFiles =
-    HistoryFiles(site.http, HistoryStore(kept))
+    site.files(kept)
 
   /** The names listed in `lines` as the files of `xx.wikipedia`. */
   private def listed(lines: String*): Vector[PartFile] =
@@ -112,6 +114,10 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
     val none = HistorySite(Map.empty)
     files(none, Path.of("unused")).parts(November, "xx.wikisource") shouldBe empty
     none.requests shouldBe Vector(folder("xxwikisource"))
+    withClue("a wiki mistyped so that it names no folder is not asked about: ") {
+      files(none, Path.of("unused")).parts(November, "xx/wikipedia") shouldBe empty
+      none.requests should have size 1
+    }
     val broken =
       HistorySite(Map(folder("xxwiki") -> (() => failing(StatusCode.InternalServerError))))
     the[DumpError.Http] thrownBy
@@ -121,10 +127,11 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
 
   "HistoryFiles.file" should "download a file once, under its name, into a folder it creates" in
     temporary { root =>
-      val kept = root.resolve("mediawiki4s").resolve("history")
+      val kept = root.resolve("mediawiki4s").resolve("dumps")
       val site = whole()
       val part = files(site, kept).file(Part)
       part.name shouldBe Name
+      part.path shouldBe place(kept, Name)
       Files.readAllBytes(part.path) shouldBe Content
       names(kept) shouldBe Vector(Name.fileName)
       Files.getPosixFilePermissions(part.path).asScala shouldBe Set(OWNER_READ, OWNER_WRITE)
@@ -134,7 +141,7 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
 
   it should "download a kept file of another size than the listed again, and replace it" in
     temporary { kept =>
-      val path = Files.write(kept.resolve(Name.fileName), Content.take(10))
+      val path = put(kept, Name, Content.take(10))
       val site = whole()
       files(site, kept).file(PartFile(Name, None)).path shouldBe path
       Files.size(path) shouldBe 10
@@ -147,7 +154,7 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
 
   it should "leave a kept file of another size as it is when the download fails" in
     temporary { kept =>
-      val path = Files.write(kept.resolve(Name.fileName), Content.take(10))
+      val path = put(kept, Name, Content.take(10))
       a[DumpError.NoFile] should be thrownBy files(HistorySite(Map.empty), kept).file(Part)
       Files.readAllBytes(path) shouldBe Content.take(10)
     }
@@ -166,11 +173,51 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
       told() shouldBe empty
     }
 
+  it should "tell nothing of a folder's file as downloaded" in temporary { root =>
+    HistorySite.put(root, Name, Content): Unit
+    val folder = HistoryFiles(whole().http, DumpSource.folder(root))
+    folder.file(Part, _ => fail("a download was told")).size shouldBe Length
+  }
+
   it should "take a file from another root" in temporary { kept =>
-    val address = s"https://example.org/mirror/2026-11/xxwiki/${Name.fileName}"
+    val address =
+      s"https://example.org/mirror/other/mediawiki_history/2026-11/xxwiki/${Name.fileName}"
     val site = HistorySite(Map(address -> body(ByteArrayInputStream(Content), Some(Length))))
-    HistoryFiles(site.http, uri"https://example.org/mirror", HistoryStore(kept)).file(Part): Unit
+    val mirror = DumpSource.Site(uri"https://example.org/mirror", Some(kept))
+    HistoryFiles(site.http, mirror).file(Part): Unit
     names(kept) shouldBe Vector(Name.fileName)
+  }
+
+  it should "neither read nor remove what an older version kept in the folder itself" in
+    temporary { kept =>
+      val old = Files.write(kept.resolve(Name.fileName), Content)
+      val site = whole()
+      files(site, kept).kept.versions shouldBe empty
+      files(site, kept).file(Part).path shouldBe place(kept, Name)
+      site.requests shouldBe Vector(Address)
+      Files.exists(old) shouldBe true
+    }
+
+  it should "write a download beside its place, where no other program takes it for the file" in
+    temporary { kept =>
+      val beside = besideDownload(kept) { shared =>
+        val folder = place(kept, Name).getParent
+        names(folder) should have size 1
+        names(folder).head should (startWith(".mediawiki4s-") and endWith(".part"))
+        val other = HistoryStore(kept)
+        other.versions shouldBe empty
+        other.parts(November, "xx.wikipedia") shouldBe empty
+        other.has(Name) shouldBe false
+        shared.kept.has(Part) shouldBe false
+        shared.versions: Unit
+      }
+      beside shouldBe Vector(Address, Root)
+    }
+
+  it should "need a site source that keeps its files" in {
+    val streaming = DumpSource.Site(DatabaseDumps.Root, None)
+    an[IllegalArgumentException] should be thrownBy
+      HistoryFiles(HistorySite(Map.empty).http, streaming)
   }
 
   private def refused(answer: () => Response[StubBody], part: PartFile, kept: Path): Unit =
@@ -292,4 +339,133 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
 
   it should "download a file once for two threads that ask for it" in temporary { kept =>
     besideDownload(kept)(_.file(Part): Unit) shouldBe Vector(Address)
+  }
+
+  /** The history files of the dumps under `root`, tried by `test`, which asks no site anything and
+    * leaves everything under `root` as it was.
+    */
+  private def reading(root: Path)(test: HistoryFiles => Any): Unit =
+    val site = HistorySite(Map.empty)
+    val before = listing(root)
+    test(HistoryFiles(site.http, DumpSource.folder(root))): Unit
+    site.requests shouldBe empty
+    listing(root) shouldBe before: Unit
+
+  /** Every file and folder under `root`, with the time of its last change. */
+  private def listing(root: Path): Vector[(Path, FileTime)] =
+    Using.resource(Files.walk(root)) {
+      _.iterator.asScala.map(path => path -> Files.getLastModifiedTime(path)).toVector
+    }
+
+  private def missing(asked: => Any, path: Path): Unit =
+    (the[DumpError.NoFile] thrownBy asked) shouldBe DumpError.NoFile(path.toString): Unit
+
+  private val NewYear = Name.copy(span = PartSpan.OfYear(2026))
+
+  "A folder of the dumps" should "list its versions and files by their names" in temporary { root =>
+    put(root, NewYear, Content.take(7))
+    put(root, Name, Content)
+    put(root, Name.copy(version = October), Content)
+    val history = root.resolve("other").resolve("mediawiki_history")
+    Files.write(history.resolve("readme.html"), Content.take(1))
+    Files.createDirectory(history.resolve("latest"))
+    Files.write(place(root, Name).resolveSibling("readme.html"), Content.take(1))
+    reading(root) { files =>
+      files.versions shouldBe Vector(November, October)
+      files.parts(November, "xx.wikipedia") shouldBe Vector(Part, PartFile(NewYear, Some(7)))
+    }
+  }
+
+  it should "give a file where it lies" in temporary { root =>
+    put(root, Name, Content)
+    reading(root) { files =>
+      for part <- Vector(Part, PartFile(Name, None)) do
+        val found = files.file(part)
+        found.name shouldBe Name
+        found.path shouldBe place(root, Name)
+        found.size shouldBe Length
+      files.kept.has(Part) shouldBe true
+    }
+  }
+
+  it should "tell a file that is not there by its path, and never download it" in temporary {
+    root =>
+      put(root, NewYear, Content)
+      reading(root) { files =>
+        missing(files.file(Part), place(root, Name))
+        val older = Name.copy(version = October)
+        missing(files.file(PartFile(older, None)), place(root, older))
+        val outside = PartFile(Name.copy(database = "/../../xxwiki"), None)
+        a[DumpError.NoFile] should be thrownBy files.file(outside)
+      }
+  }
+
+  it should "refuse a file that is no longer of the size it was listed with" in temporary { root =>
+    put(root, Name, Content.take(10))
+    reading(root) { files =>
+      (the[DumpError.Mismatch] thrownBy files.file(Part)) shouldBe
+        DumpError.Mismatch(place(root, Name).toString)
+    }
+  }
+
+  it should "have no files of a wiki or a version that is not there" in temporary { root =>
+    put(root, Name, Content)
+    reading(root) { files =>
+      files.parts(November, "xx.wikisource") shouldBe empty
+      files.parts(October, "xx.wikipedia") shouldBe empty
+    }
+  }
+
+  it should "have no versions while its folder is empty" in temporary { root =>
+    Files.createDirectories(root.resolve("other").resolve("mediawiki_history"))
+    reading(root)(_.versions shouldBe empty)
+  }
+
+  /** Everything asked of the files under `root` tells that `path` is missing. */
+  private def allMissing(root: Path, path: Path): Unit =
+    val files = HistoryFiles(HistorySite(Map.empty).http, DumpSource.folder(root))
+    missing(files.versions, path)
+    missing(files.parts(November, "xx.wikipedia"), path)
+    missing(files.file(Part), path)
+
+  it should "be told missing, itself or its folder of the history, not taken for an empty one" in
+    temporary { root =>
+      val never = root.resolve("never")
+      allMissing(never, never)
+      Files.exists(never) shouldBe false
+      val file = Files.write(root.resolve("file"), Content.take(1))
+      allMissing(file, file)
+      val history = root.resolve("other").resolve("mediawiki_history")
+      allMissing(root, history)
+      val other = Files.write(root.resolve("other"), Content.take(1))
+      allMissing(root, history)
+      Files.delete(other)
+      Files.createDirectory(other)
+      allMissing(root, history)
+      Files.write(history, Content.take(1))
+      allMissing(root, history)
+    }
+
+  it should "tell what may not be read, never taking it for absent" in temporary { root =>
+    val file = put(root, Name, Content)
+    val wiki = file.getParent
+    val version = wiki.getParent
+    val history = version.getParent
+
+    /** `asked` while `closed` may not be read. */
+    def refused(closed: Path)(asked: HistoryFiles => Any): Unit =
+      Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("---------"))
+      try
+        assume(!Files.isReadable(closed), "this account reads anything")
+        val files = HistoryFiles(HistorySite(Map.empty).http, DumpSource.folder(root))
+        val error = the[AccessDeniedException] thrownBy asked(files)
+        error.getMessage should include(closed.toString)
+      finally
+        Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("rwx------")): Unit
+    for closed <- Vector(history, version, wiki) do
+      withClue(s"$closed: ") {
+        refused(closed)(_.versions)
+        refused(closed)(_.parts(November, "xx.wikipedia"))
+        refused(closed)(_.file(Part))
+      }
   }

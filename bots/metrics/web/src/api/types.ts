@@ -345,7 +345,7 @@ export interface RunView {
   ended: RunEnd | null
   /** Whether it wrote the whole report. */
   written: boolean
-  /** What went otherwise than asked. */
+  /** Where the history files are from, and what went otherwise than asked. */
   messages: string[]
   /** Whether it goes on only once a person continues or skips the activities that were put off. */
   waits: boolean

@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
 /** Counts of the real engine in which a person skips activities or puts them off. */
 class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
@@ -38,8 +38,8 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
 
     val workspace: Workspace = Workspace(
       (of, control, tell) =>
-        val store = HistoryStore(dir.resolve("history"))
-        val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, tell)
+        val files = HistorySite(Map.empty).files(dir.resolve("history"))
+        val history = HistorySource(files, tell)
         Engine(reads, history, tell, () => Now, Engine.SizesPatience, Some(control)).run(of)
       ,
       () => Now
@@ -107,8 +107,8 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
             _ :+ (event, states, view.progress.map(of => (of.done, of.of)))
           ): Unit
           act(made.get.get, event)
-        val store = HistoryStore(dir.resolve("history"))
-        val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+        val files = HistorySite(Map.empty).files(dir.resolve("history"))
+        val history = HistorySource(files, told)
         Engine(FakeReads(), history, told, () => Now, Engine.SizesPatience, Some(control)).run(of)
       ,
       () => Now

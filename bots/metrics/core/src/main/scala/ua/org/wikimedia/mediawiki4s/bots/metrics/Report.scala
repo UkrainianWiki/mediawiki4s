@@ -472,6 +472,9 @@ object Report:
     case Note.NotProofread =>
       "Pages proofread were not counted: only the edit history files tell of them, and they were " +
         "not read for this activity"
+    case Note.NoProofreading(line, wiki) =>
+      s"Line ${line.toString} of the register: $wiki has no proofreading (the extension " +
+        "ProofreadPage is not installed there), so the pages proofread are not known"
     case Note.LevelUnknown(n) =>
       "Pages counted as proofread whose earlier edits tell no level, so that they may have been " +
         s"proofread before the activity: ${n.toString}"

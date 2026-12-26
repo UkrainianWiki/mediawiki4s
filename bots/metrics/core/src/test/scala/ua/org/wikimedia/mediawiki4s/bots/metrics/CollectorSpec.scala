@@ -959,6 +959,10 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       works = Map(("uk.wikisource", Some("Project:Example")) -> works)
     )
     listed(withWorks, pages(Listed.Auto), scans).nothing shouldBe false
+    val without = listed(empty, scans)
+    withClue("a wiki without proofreading: ")(
+      (without.proofread, without.nothing) shouldBe (Vector.empty, false)
+    )
   }
 
   it should "tell a row that names no editor, whose figure is 0" in {

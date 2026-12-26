@@ -8,37 +8,47 @@ import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, Site, Sites}
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, Http}
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
-/** A run's data from the network: the dumps, the REST API and the wikis on `backend`, asked with
-  * `userAgent`, the wiki read as the account of `credentials`, asked for at each count, when they
-  * give any.
+/** A run's data: the dumps from where `source` says, the REST API and the wikis on `backend`, asked
+  * with `userAgent`, the wiki read as the account of `credentials` when they give any. Both
+  * functions are asked at each count. An `IllegalArgumentException` of `source`, which is a wrong
+  * setting, ends the count as a [[UsageError]] before anything is asked.
   */
 final class LiveSources(
     backend: Backend[Identity],
     userAgent: UserAgent,
-    credentials: () => Option[Credentials]
+    credentials: () => Option[Credentials],
+    source: () => DumpSource
 ) extends Sources:
   import LiveSources.*
 
   def count(options: Options, tell: Event => Unit): Report =
     val line = (text: String) => tell(Event.Line(text))
+    val dumps = chosen(source())
+    line(s"page views and redirect tables: ${dumps.line}")
     val config = BotConfig.forSite(Site.wikimediaWiki(options.wiki), userAgent, line)
     // Logged in before anything is counted, so a wrong password costs no download.
     val reading = Sites.reader(credentials(), config, backend)
-    try ranked(options, reading, tell)
+    try ranked(options, reading, dumps, tell)
     finally reading.close()
 
-  private def ranked(options: Options, reading: ReadingSite, tell: Event => Unit): Report =
+  private def ranked(
+      options: Options,
+      reading: ReadingSite,
+      source: DumpSource,
+      tell: Event => Unit
+  ): Report =
     val line = (text: String) => tell(Event.Line(text))
     line(readingAs(reading))
     val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
-    val dumps = Dumps(http, SliceStore(options.cache), options.connections)
+    val dumps = Dumps(http, SliceStore(options.cache), source, options.connections)
     val api = PageviewsApi(http)
     val views = new ViewSource:
       def allTraffic(title: PageTitle): Long =
@@ -46,13 +56,15 @@ final class LiveSources(
       def wikiTotal: Long =
         api.total(options.wiki, Agent.User, options.from, options.to)
     def counts(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
-      line(s"reading ${files.size.toString} files, ${Dumps.FilesAtOnce.toString} at once")
+      line(Spans.fetching(files.map(_.span)))
+      tell(Event.Advanced(Progress(Phase.Views, 0, Some(files.size.toLong))))
       val done = AtomicInteger()
       dumps.counts(options.wiki, files) { slice =>
-        tell(Event.Counted(slice.file.name, done.incrementAndGet(), files.size))
+        tell(Event.Counted(slice.file.span, done.incrementAndGet(), files.size))
         use(slice)
       }
-    Run(options, counts, views, directory(options, reading.wiki, http, line)).report()
+    val database = DatabaseDumps(http, tables(source))
+    Run(options, counts, views, directory(options, reading.wiki, database, tell)).report()
 
   def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
     val language = wiki.takeWhile(_ != '.')
@@ -84,6 +96,19 @@ object LiveSources:
   private val Commons = "commons.wikimedia"
   private val Wikidata = "www.wikidata"
 
+  /** `source`; an `IllegalArgumentException` of it, which is a wrong setting, as a [[UsageError]].
+    */
+  private[popular] def chosen(source: => DumpSource): DumpSource =
+    try source
+    catch case e: IllegalArgumentException => throw UsageError(e.getMessage)
+
+  /** Where the redirect tables are read: from `source`, those of the site as they stream, since
+    * they are read once and a month's are large.
+    */
+  private[popular] def tables(source: DumpSource): DumpSource = source match
+    case site: DumpSource.Site     => site.streaming
+    case folder: DumpSource.Folder => folder
+
   /** The folder of the cache the cards' fonts are kept in. */
   val FontsFolder: String = "fonts"
 
@@ -102,31 +127,34 @@ object LiveSources:
   private def directory(
       options: Options,
       wiki: Wiki[Identity],
-      http: Http,
-      tell: String => Unit
+      database: DatabaseDumps,
+      tell: Event => Unit
   ): PageDirectory =
+    val line = (text: String) => tell(Event.Line(text))
+    val advanced = (progress: Progress) => tell(Event.Advanced(progress))
     val store = RedirectStore(options.cache.resolve(RedirectStore.Folder))
     val now = () => Instant.now()
     val read = new PageDirectory:
-      private val directory = WikiPageDirectory(wiki, now)
+      private val directory = WikiPageDirectory(wiki, now, advanced)
       def lookup(ids: Vector[PageId]): Map[PageId, PageNow] = directory.lookup(ids)
       def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
         directory.redirectsOf(ids)
       def redirectTargets(): RedirectTargets =
-        tell("reading the wiki's redirects")
+        line("asking the wiki for its redirects")
+        advanced(Progress(Phase.Redirects, 0, None))
         val redirects = directory.redirectTargets()
-        tell(s"${redirects.size.toString} redirects")
+        line(s"${redirects.size.toString} redirects")
         redirects
       def redirectChangesSince(since: Instant): RedirectChanges =
-        tell(s"reading the changes to redirects since ${since.toString}")
+        line(s"asking the wiki what has changed since ${Spans.text(since)}")
         directory.redirectChangesSince(since)
       def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
-        tell(s"resolving ${titles.size.toString} redirect targets")
+        line(s"asking the wiki where ${titles.size.toString} redirect targets lead")
         directory.resolve(titles)
-    val tables = DumpTables(DatabaseDumps(http), options.wiki)
+    val tables = DumpTables(database, options.wiki)
     val mainPage = () => wiki.site.info.general.mainpage
     CachedDirectory(
-      DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),
+      DumpedRedirects(read, tables, mainPage, now, step => line(told(step)), advanced),
       store,
       options.wiki,
       now
@@ -134,18 +162,21 @@ object LiveSources:
 
   private def told(step: RedirectStep): String = step match
     case RedirectStep.FromDump(run, redirects, pages) =>
-      s"the dump of ${run.toString}: ${redirects.toString} rows of its redirect table, " +
-        s"${pages.toString} of its page table"
+      s"read the wiki's dump of ${Spans.text(DumpSpan.Day(run))}: ${redirects.toString} redirects, " +
+        s"${pages.toString} pages"
     case RedirectStep.ChangedSince(since, removed, redirects) =>
-      s"since ${since.toString}: ${removed.toString} pages may no longer be redirects, " +
+      s"since ${Spans.text(since)}: ${removed.toString} pages may no longer be redirects, " +
         s"${redirects.toString} are"
     case RedirectStep.HiddenChanges(since, entries) =>
-      s"${entries.toString} log entries since ${since.toString} are hidden from this reader; " +
+      s"${entries.toString} log entries since ${Spans.text(since)} are hidden from this reader; " +
         "what they changed is left as it was"
     case RedirectStep.NoDump          => "no dump of the page and redirect tables"
     case RedirectStep.DumpTooOld(run) =>
-      s"the newest dump of the page and redirect tables, of ${run.toString}, " +
+      s"the newest dump of the page and redirect tables, of ${Spans.text(DumpSpan.Day(run))}, " +
         "is older than the recent changes"
-    case RedirectStep.DumpUnreadable(why) => s"the dump of the tables was not read: $why"
+    case RedirectStep.DumpUnreadable(why)     => s"the dump of the tables was not read: $why"
+    case RedirectStep.Known(settled, targets) =>
+      s"${settled.toString} of ${targets.toString} redirect targets resolved from the dump"
     case RedirectStep.ResolvedOffline(offline, asked) =>
-      s"${offline.toString} redirect targets resolved from the dump, ${asked.toString} to ask"
+      s"where redirects lead: ${offline.toString} targets known from the dump, " +
+        s"${asked.toString} to ask the wiki about"

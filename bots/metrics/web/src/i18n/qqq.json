@@ -75,7 +75,7 @@
 	"use-kept": "A choice before a count. The bot keeps what the wikis answered to earlier counts.",
 	"use-kept-help": "Below {{msg-mw|use-kept}}.",
 	"use-history": "A choice before a count. Wikimedia publishes these files each month, with every edit of a wiki.",
-	"use-history-help": "Below {{msg-mw|use-history}}.",
+	"use-history-help": "Below {{msg-mw|use-history}}. MEDIAWIKI4S_DUMPS is the name of an environment variable and is not translated. Toolforge is Wikimedia's hosting for tools.",
 	"targets-of-own": "Beside the button {{msg-mw|count-year}}. $1 is the year that is counted. A count is compared with the targets of this year; no other year has any.",
 	"targets-year": "A choice in the list {{msg-mw|role-targets}}. $1 is a year; read with the name of the list: \"Targets: of 2025\".",
 	"year-without-targets": "The name of a list with the choices {{msg-mw|compare-with-none}} and {{msg-mw|compare-with-targets}}. $1 is the year that is counted.",

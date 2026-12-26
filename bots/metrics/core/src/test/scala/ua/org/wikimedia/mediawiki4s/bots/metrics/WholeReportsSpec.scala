@@ -86,9 +86,8 @@ class WholeReportsSpec extends AnyFlatSpec with Matchers with SeveralWikis:
       tell: RunEvent => Unit
   ): String =
     val project = Project(of.register*)
-    val store = HistoryStore(project.dir.resolve("history"))
     val history =
-      HistorySource(HistoryFiles(HistoryLines.site(Contents).http, store), store, tell)
+      HistorySource(HistoryLines.site(Contents).files(project.dir.resolve("history")), tell)
     val engine =
       Engine(reads, history, tell, () => Now, Engine.SizesPatience, control)
     engine.run(of.options(project)) shouldBe

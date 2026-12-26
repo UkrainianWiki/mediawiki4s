@@ -110,16 +110,16 @@ object PartView:
     PartView(counted, counted + report.notCounted.count(_.why.nonEmpty))
 
 /** The last count, at one moment. `state` and `ended`, which says how it ended, are constants of
-  * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` what
-  * went otherwise than asked. `progress` tells how far a count that runs has got, once its stages
-  * are known, and `step` the details of it. `programmes` tells where the activities stand in the
-  * affiliate's report, and is empty for a count without the affiliate's files. `waits` tells that a
-  * count goes on only once a person continues or skips the activities that were put off, though
-  * others may wait behind them. `held` is there while the report of the count is kept in memory,
-  * since activities were skipped and the year has a report already: how much it has. `live` is
-  * there while a count runs that has a report of what is counted so far: the number of that report,
-  * another one each time it is made again; `liveFailed` tells that the last could not be made, for
-  * which `messages` has the reason. It names no account.
+  * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` where
+  * its history files are from and what went otherwise than asked. `progress` tells how far a count
+  * that runs has got, once its stages are known, and `step` the details of it. `programmes` tells
+  * where the activities stand in the affiliate's report, and is empty for a count without the
+  * affiliate's files. `waits` tells that a count goes on only once a person continues or skips the
+  * activities that were put off, though others may wait behind them. `held` is there while the
+  * report of the count is kept in memory, since activities were skipped and the year has a report
+  * already: how much it has. `live` is there while a count runs that has a report of what is
+  * counted so far: the number of that report, another one each time it is made again; `liveFailed`
+  * tells that the last could not be made, for which `messages` has the reason. It names no account.
   */
 final case class RunView(
     state: String,
@@ -510,6 +510,8 @@ object Workspace:
         )
       case RunEvent.AskingUserPages                  => at(StepView.of(StepView.UserPages))
       case RunEvent.StageBegun(RunStage.Counting, _) => at(StepView.of(StepView.Count))
+      case RunEvent.HistoryFrom(_)                   => said
+      case RunEvent.HistoryPassedOver(_, _)          => said
       case RunEvent.HistoryNotCovering(_, _)         => said
       case RunEvent.Downloading(file, size) => at(StepView(StepView.Download, Some(file), size))
       case RunEvent.ListsRead(id, listed)   =>

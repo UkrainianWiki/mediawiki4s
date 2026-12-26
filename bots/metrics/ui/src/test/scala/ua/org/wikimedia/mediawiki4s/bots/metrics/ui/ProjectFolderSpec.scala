@@ -20,7 +20,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{
   Outcome,
   TargetsFile
 }
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
 class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -353,8 +353,8 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
         "d\tDirection\t\t\t\t"
       )
       file("targets.tsv", "year\tmetric\tprogramme\ttarget\tbasis", "2024\tfiles\t\t5\t")
-      val store = HistoryStore(folder())
-      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
+      val files = HistorySite(Map.empty).files(folder())
+      val history = HistorySource(files, _ => ())
       val now = Instant.parse("2026-01-10T12:00:00Z")
       project
         .options(2025, keep = false, history = true, Some(2024))

@@ -16,6 +16,6 @@ object Step:
 
   /** The steps that show something at `stage`; the tabs of the others cannot be chosen. */
   def ready(stage: Stage): Vector[Step] = stage match
-    case Stage.Idle                             => Vector(Run)
-    case Stage.Counting(_, _) | Stage.Failed(_) => Vector(Run, Progress)
-    case Stage.Counted(_)                       => values.toVector
+    case Stage.Idle                                          => Vector(Run)
+    case Stage.Counting(_) | Stage.Failed(_) | Stage.Stopped => Vector(Run, Progress)
+    case Stage.Counted(_)                                    => values.toVector

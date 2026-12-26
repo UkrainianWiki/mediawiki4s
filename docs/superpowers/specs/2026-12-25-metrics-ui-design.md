@@ -371,7 +371,8 @@ neither work done nor work to do, and the time it took is left out of its group'
 history, such as a contest on Commons alone, has its lists as a part of its counting. A step of several rows, or wikis,
 is done after the last; while the size of some row is not known it tells the row ("category 3 of 30"). The files of
 edit history are downloaded before the lists are read, so that a run that cannot have them ends at once, and read after
-them. Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another
+them. Of a folder of dumps (`MEDIAWIKI4S_DUMPS`, or Toolforge's own) nothing is downloaded: such a run has no download
+stage, and the messages say where the files are. Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another
 build beside them): a file of 240 MB took 153 and 155 s before and 152 and 132 s after, one of 13 MB 7.9 and 8.6 s
 before and 8.1 and 7.7 s after.
 

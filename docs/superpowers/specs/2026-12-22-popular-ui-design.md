@@ -125,7 +125,7 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
 │             check: dumps 580 072 367, REST API 580 129 125, under 1% apart       │
 │ 3 Review    the table: place, title, views, mobile, flag, leave out, card name   │
 │ 4 Cards     the four previews, redrawn after each edit                           │
-│ 5 Write     [list → list-2026.txt]  [cards → cards-2026/]  [table → …tsv]        │
+│ 5 Write     folder [/home/…] [Browse…]  list-uk.wikipedia-2026.txt [Download] …  │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -137,21 +137,34 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    take are shown, those seldom changed are under "More settings", and a help button explains a
    field; an empty review path is `review-{wiki}.tsv` in the folder the bot was started in, and the
    field is under "More settings", since the Review step is where decisions are made. The steps are
-   tabs (radio buttons and CSS, no script). The cards' rows and bar width are set in the Cards step
-   (`POST cards`) and the mobile limits in the Review step (`POST flags`), both on an ended count.
-2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
-   notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
-   not stop it, and the page shows where it is when opened again. One count at a time: a second
-   `Count` while one runs is refused with a message, and so is a `Count` while a decision or a write
-   is being saved, so a count never reads the table without a decision made.
+   tabs (radio buttons and CSS, no script). The cards' rows and, for `cards.csv`
+   alone, the bar width are set in the Cards step (`POST cards`) and the mobile limits in the Review
+   step (`POST flags`), both on an ended count and applied shortly after the typing stops.
+   The answer replaces the cards or the table, never the form, so that nothing typed meanwhile is
+   lost.
+2. **Progress:** the step the count is at (`Phase`, five in all), a bar with its percent (a moving
+   bar where nobody knows how much there is), the time so far and about how long the step still
+   takes, by its own pace (`Ongoing`; a month kept from an earlier count says nothing of the pace),
+   and the run's lines as the command line prints them. `Stop` (`POST count/stop`) interrupts the
+   count, which then ends as stopped, not as failed. A count runs on a thread of its own; closing the
+   tab does not stop it, and the page shows where it is when opened again. One count at a time: the
+   button `Count` is off while one runs, and a second count from another tab is refused with a
+   message, and so is a `Count` while a decision or a write is being saved, so a count never reads
+   the table without a decision made.
 3. **Review:** one row per article of the table. A change of `leave_out` or `card_name` is sent at
    once (`hx-post`, on `change`), applied to the run's table, saved to the table's file and answered
    with the list's summary (`list: 48 of 50 …`, or `list short by 3: raise Extra articles and count again`) and the card
    previews; nothing is swapped into the row, where the person may be typing in its other field.
 4. **Cards:** the four SVGs inline, as `CardSvg.render` draws them for the list's first card rows,
    the fonts and logos loaded once per server.
-5. **Write:** the list, the cards and the sheet, and the table, each to a path the person gives,
-   with what each wrote and any refusal (`--out` among the cards' files) shown in place.
+5. **Write:** the list, the cards and the sheet, and, when a path is given, a copy of the table, each
+   to a path the person gives (a folder gets the file inside it), with what each wrote and any
+   refusal (`--out` among the cards' files) shown in place. One that fails does not stop the others.
+   Amended 2026-12-26: they go into one folder (`WriteFiles` names them by wiki and period), typed or
+   chosen among the folders that the page lists (`POST write/folders`, `POST write/folder`, `Folders`),
+   since a browser tells no page the path of a folder picked in the system's dialog; a folder that is
+   not there is refused, never made. Each file is a download too (`GET download/…`, `Downloads`), made
+   when asked for. A list that the review holds back is told in the step at once.
 
 ## Safety
 

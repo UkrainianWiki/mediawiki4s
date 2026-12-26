@@ -64,9 +64,8 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
     val written = post(
       "write",
       "format" -> "wiki",
-      "list" -> page.resolve("list.txt").toString,
-      "cards" -> page.resolve("cards").toString,
-      "table" -> page.resolve("table.tsv").toString
+      "folder" -> page.toString,
+      "copy" -> "on"
     )
     written.status shouldBe 200
 
@@ -88,11 +87,14 @@ class UiRunSpec extends AnyFlatSpec with Matchers:
       Outcome.Done
     printed.result() shouldBe Vector.empty[String]
 
+    val named = "xx.wiki-2026-01-01-to-2026-02-01"
     def bytes(path: Path): Vector[Byte] = Files.readAllBytes(path).toVector
-    bytes(page.resolve("list.txt")) shouldBe bytes(line.resolve("list.txt"))
-    bytes(page.resolve("table.tsv")) shouldBe bytes(line.resolve("table.tsv"))
-    val cards = Cards.files(page.resolve("cards")).zip(Cards.files(line.resolve("cards")))
+    bytes(page.resolve(s"list-$named.txt")) shouldBe bytes(line.resolve("list.txt"))
+    bytes(page.resolve(s"review-$named.tsv")) shouldBe bytes(line.resolve("table.tsv"))
+    val cards = Cards.files(page.resolve(s"cards-$named")).zip(Cards.files(line.resolve("cards")))
     cards.size shouldBe 5
     cards.foreach((ours, theirs) => bytes(ours) shouldBe bytes(theirs))
-    Files.readString(page.resolve("cards").resolve("cards.csv"), UTF_8) should include("Uno & one")
+    Files.readString(page.resolve(s"cards-$named").resolve("cards.csv"), UTF_8) should include(
+      "Uno & one"
+    )
   }

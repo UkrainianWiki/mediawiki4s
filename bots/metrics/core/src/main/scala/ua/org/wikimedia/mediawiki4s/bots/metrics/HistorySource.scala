@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.{IOException, UncheckedIOException}
-import java.nio.file.Path
+import java.nio.file.{FileSystemException, Path}
 import java.time.{Duration, Instant, LocalDate, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -10,7 +10,7 @@ import scala.util.control.NonFatal
 import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource, Http}
 
 /** Which edit history files a run reads. */
 enum HistoryChoice:
@@ -43,21 +43,24 @@ final case class HistoryPlan(
   */
 private[metrics] final class HistoryRefused(val line: String) extends RuntimeException(line)
 
-/** Chooses, downloads and reads the edit history files of a run: `store` is the folder of `files`,
-  * and `tell` is told of each download and each read before it begins, and, at most once a second
-  * by `now`, how far they are. A file or a listing that cannot be had or read is a
-  * [[HistoryRefused]]; an interrupt stays what it is.
+/** Chooses, downloads and reads the edit history files of a run. `tell` is told where the `files`
+  * are from, and of each download and each read before it begins, and, at most once a second by
+  * `now`, how far they are; of a folder none is downloaded. A file or a listing that cannot be had
+  * or read is a [[HistoryRefused]], which names the folder where there is one; an interrupt stays
+  * what it is.
   */
-final class HistorySource(
-    files: HistoryFiles,
-    store: HistoryStore,
-    tell: RunEvent => Unit,
-    now: () => Instant
-):
+final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit, now: () => Instant):
   import HistorySource.*
 
-  def this(files: HistoryFiles, store: HistoryStore, tell: RunEvent => Unit) =
-    this(files, store, tell, () => Instant.now())
+  def this(files: HistoryFiles, tell: RunEvent => Unit) = this(files, tell, () => Instant.now())
+
+  /** The folder that the site's files are downloaded into, or that of the dumps. */
+  private val store = files.kept
+
+  /** The folder of dumps that has the files, when they are not the site's. */
+  private val folder: Option[Folder] = files.source match
+    case DumpSource.Folder(root, _) => Some(Folder(root))
+    case _: DumpSource.Site         => None
 
   /** The files for the periods that `needs` has by wiki, downloaded where the folder lacks them.
     *
@@ -236,22 +239,25 @@ final class HistorySource(
       parts: Vector[HistoryPart],
       wanted: Vector[Wanted]
   ): PickedFrom =
-    val sized = parts.map(part => part.name -> orRefused(part.name.fileName)(part.size))
+    val sized = parts.map(part => part.name -> had(part.name.fileName)(part.size))
     PickedFrom(version, wiki, sized, wanted)
 
   private[metrics] def readOne(name: PartName, read: () => Unit): Unit =
     val file = name.fileName
     tell(RunEvent.Reading(file))
-    try orRefused(file)(read())
+    try had(file)(read())
     catch
       case e: DumpError.Damaged =>
-        throw HistoryRefused(
-          s"${e.getMessage}: delete the file from the folder of the history files and run again, " +
-            s"or $Instead"
-        )
+        throw folder.fold(
+          HistoryRefused(
+            s"${e.getMessage}: delete the file from the folder of the history files and run " +
+              s"again, or $Instead"
+          )
+        )(_.damaged(e))
 
   /** The newest version that has the files for all it covers of `needs`. An older one that covers
-    * nothing of them is no choice.
+    * nothing of them is no choice. In a folder a version that is seen to lack files gives way to an
+    * older one that is not, since it may still be being copied; that is told.
     */
   private def newest(
       needs: Map[String, Vector[Period]],
@@ -260,7 +266,9 @@ final class HistorySource(
   ): Option[Chosen] =
     val all = versions
     val latest =
-      all.headOption.getOrElse(throw HistoryRefused(s"the site lists no history files: $Instead"))
+      all.headOption.getOrElse(
+        throw folder.fold(HistoryRefused(s"the site lists no history files: $Instead"))(_.noFiles)
+      )
     if covered(needs, latest).isEmpty then nothingCovered(latest, without)
     else
       // Lazy, so that an older version is asked about only when a newer one lacks a wiki.
@@ -272,9 +280,21 @@ final class HistorySource(
           val found = wanted.map((wiki, of) => wiki -> listed(version, wiki, of, windows))
           Chosen(version, found, wanted)
         )
-      tried.find(_.lacking.isEmpty).orElse(tried.headOption).map(whole)
+      val chosen = tried
+        .find(one => if folder.isEmpty then one.lacking.isEmpty else one.missing.isEmpty)
+        .orElse(tried.find(_.lacking.isEmpty))
+        .orElse(tried.headOption)
+      if folder.isDefined then
+        for
+          one <- chosen
+          newer <- tried.takeWhile(_.version != one.version)
+          wiki <- newer.missing
+        do tell(RunEvent.HistoryPassedOver(newer.version.text, wiki))
+      chosen.map(whole)
 
-  /** `version`, each wiki's files from the folder when it has all, else as the site lists them. */
+  /** `version`, each wiki's files as the source lists them; of the site's those that were
+    * downloaded are taken first, and the site is asked only about a wiki that lacks some.
+    */
   private def of(
       version: HistoryVersion,
       needs: Map[String, Vector[Period]],
@@ -284,22 +304,31 @@ final class HistorySource(
     val wanted = covered(needs, version)
     if wanted.isEmpty then nothingCovered(version, without)
     else
-      val found = wanted.map { (wiki, periods) =>
-        val kept = Found.of(ofFolder(store.parts(version, wiki)), periods, windows, version)
-        val all = kept.split match
-          case Split.Lacking              => fromSite(version, wiki, periods, windows)
-          case _ if kept.unlisted.isEmpty => kept
-          case _                          =>
-            val site = listed(version, wiki, periods, windows)
-            if site.windows.size > kept.windows.size then site else kept
-        wiki -> all
-      }
+      val has = if folder.isEmpty then downloadedFirst else fromSource
+      val found = wanted.map((wiki, periods) => wiki -> has(version, wiki, periods, windows))
       Some(whole(Chosen(version, found, wanted)))
 
-  /** What the site lists. A version that it does not keep any more tells nothing of a wiki, whose
+  private def downloadedFirst(
+      version: HistoryVersion,
+      wiki: String,
+      periods: Vector[Period],
+      windows: Vector[Period]
+  ): Found =
+    // Without their sizes: a file replaced since is then taken as it is, and one removed since is
+    // downloaded by the site's size, not by that of the one that was here.
+    val here = ofFolder(store.parts(version, wiki)).map(_.copy(size = None))
+    val kept = Found.of(here, periods, windows, version)
+    kept.split match
+      case Split.Lacking              => fromSource(version, wiki, periods, windows)
+      case _ if kept.unlisted.isEmpty => kept
+      case _                          =>
+        val site = listed(version, wiki, periods, windows)
+        if site.windows.size > kept.windows.size then site else kept
+
+  /** What the source lists. A version that it does not keep any more tells nothing of a wiki, whose
     * files the folder never has when they are split by month: the newest version tells that.
     */
-  private def fromSite(
+  private def fromSource(
       version: HistoryVersion,
       wiki: String,
       periods: Vector[Period],
@@ -322,9 +351,8 @@ final class HistorySource(
   /** `chosen`, refused when it lacks a wiki's files. */
   private def whole(chosen: Chosen): Chosen =
     chosen.lacking.foreach { wiki =>
-      throw HistoryRefused(
-        s"no history files of $wiki at version ${chosen.version.text}: $Instead"
-      )
+      val lacks = s"no history files of $wiki at version ${chosen.version.text}"
+      throw folder.fold(HistoryRefused(s"$lacks: $Instead"))(_.refused(lacks))
     }
     chosen
 
@@ -340,10 +368,14 @@ final class HistorySource(
         tell(RunEvent.HistoryByMonth(wiki, instead))
       if of.unlisted.nonEmpty then tell(RunEvent.HistoryLacksWindows(wiki, chosen.version.text))
     }
-    val wanted = found.collect { case (wiki, Found(Split.Files(parts), _, _)) => wiki -> parts }
+    val wanted = found.collect { case (wiki, Found(Split.Files(parts), _, _, _)) => wiki -> parts }
     Option.when(wanted.nonEmpty) {
+      tell(RunEvent.HistoryFrom(files.source.line))
       tell(RunEvent.HistoryUsed(chosen.version.text))
-      val lacking = wanted.flatMap((_, parts) => parts).filterNot(part => ofFolder(store.has(part)))
+      // Of a folder of dumps none is downloaded, also when it was replaced since the look at it.
+      val lacking =
+        if folder.isDefined then Vector.empty
+        else wanted.flatMap((_, parts) => parts).filterNot(part => ofFolder(store.has(part)))
       any(lacking.nonEmpty)
       val measure = Measure(
         lacking.flatMap(_.size).sum,
@@ -351,11 +383,16 @@ final class HistorySource(
       )
       HistoryPlan(
         chosen.version,
-        wanted.map((wiki, parts) => wiki -> parts.map(download(_, measure))).toMap,
+        wanted.map((wiki, parts) => wiki -> parts.map(fileOf(_, measure))).toMap,
         chosen.found.map((wiki, of) => wiki -> of.windows),
         chosen.periods
       )
     }
+
+  private def fileOf(part: PartFile, measure: Measure): HistoryPart =
+    // By its name alone: one that was replaced since the look at the folder is as good.
+    if folder.isDefined then had(part.name.fileName)(files.file(part.copy(size = None)))
+    else download(part, measure)
 
   private def download(part: PartFile, measure: Measure): HistoryPart =
     val file = part.name.fileName
@@ -366,11 +403,11 @@ final class HistorySource(
     if lacking then measure.done(part.name, part.size.getOrElse(0))
     downloaded
 
-  /** The site's versions, the newest first; none also when it has no listing of them. */
+  /** The versions there are, the newest first; none also when the site has no listing of them. */
   private def versions: Vector[HistoryVersion] =
-    orAgain("the list of the history files' versions") {
+    asked("the list of the history files' versions") {
       try files.versions
-      catch case _: DumpError.NoFile => Vector.empty
+      catch case _: DumpError.NoFile if folder.isEmpty => Vector.empty
     }
 
   private def listed(
@@ -379,15 +416,58 @@ final class HistorySource(
       periods: Vector[Period],
       windows: Vector[Period]
   ): Found =
-    val parts = orAgain(s"the list of the history files of $wiki at version ${version.text}")(
+    val parts = asked(s"the list of the history files of $wiki at version ${version.text}")(
       files.parts(version, wiki)
     )
     Found.of(parts, periods, windows, version)
+
+  /** `ask` for a list `what`, its failure told as the folder's or as one of the site, which another
+    * run may not have.
+    */
+  private def asked[A](what: String)(ask: => A): A =
+    folder.fold(orAgain(what)(ask))(_.had(what)(ask))
+
+  /** `ask` of a file `what`, by the same rule; a damaged file is left to the caller. */
+  private def had[A](what: String)(ask: => A): A =
+    folder.fold(orRefused(what)(ask))(_.had(what)(ask))
 
 private[metrics] object HistorySource:
 
   /** What every refusal ends with. */
   private val Instead = "run with --no-history to ask the wikis instead"
+
+  /** The refusal of a run whose environment names no place of the files, for the reason `why`. */
+  def misplaced(why: String): String = s"$why: set it right, or $Instead"
+
+  /** What is told of the files in the folder of dumps `root`, which the bot only reads: nothing
+    * there can be deleted or downloaded again.
+    */
+  private final case class Folder(root: Path):
+
+    def refused(why: String): HistoryRefused =
+      HistoryRefused(s"$why in the dumps in ${root.toString}: $Instead")
+
+    def noFiles: HistoryRefused =
+      HistoryRefused(s"the dumps in ${root.toString} have no history files: $Instead")
+
+    def damaged(error: DumpError.Damaged): HistoryRefused =
+      HistoryRefused(
+        s"${error.getMessage}: it may still be being copied: run again later, or $Instead"
+      )
+
+    /** `ask`, its failure told by the place it names, else as one of `what`; a damaged file is left
+      * to the caller.
+      */
+    def had[A](what: String)(ask: => A): A =
+      def unread(place: String, why: Throwable) =
+        HistoryRefused(s"$place cannot be read: ${SafeError.describe(why)}: $Instead")
+      try ask
+      catch
+        case DumpError.NoFile(place) => throw HistoryRefused(s"$place is not there: $Instead")
+        case e: FileSystemException if Option(e.getFile).isDefined && !Http.interrupted(e) =>
+          throw unread(e.getFile, reasonOf(e))
+        case e: IOException if !Http.interrupted(e) =>
+          throw unread(s"$what in ${root.toString}", e)
 
   /** What a run goes without where only the editors named needed the files. */
   private val NotChecked = "whether those named as editors edited is not checked"
@@ -426,7 +506,13 @@ private[metrics] object HistorySource:
 
     /** The first wiki, by its id, that has no files for its periods. */
     def lacking: Option[String] =
-      found.collect { case (wiki, Found(Split.Lacking, _, _)) => wiki }.minOption
+      found.collect { case (wiki, Found(Split.Lacking, _, _, _)) => wiki }.minOption
+
+    /** The first wiki, by its id, that is seen to lack a file, needed or not. */
+    def missing: Option[String] =
+      found.collect {
+        case (wiki, of) if of.split == Split.Lacking || !of.complete => wiki
+      }.minOption
 
   /** The share of the time of a year's file that lies before `until`; 1 for any other. */
   private def shareBefore(until: Instant, name: PartName): Double = name.span match
@@ -440,9 +526,15 @@ private[metrics] object HistorySource:
     case PartSpan.AllTime | PartSpan.OfMonth(_) => 1
 
   /** What a list of a wiki's files has: those for the periods needed and for `windows`, and the
-    * windows `unlisted`, for which it lacks a file.
+    * windows `unlisted`, for which it lacks a file. `complete` says that no other year is seen to
+    * be missing either.
     */
-  private final case class Found(split: Split, windows: Vector[Period], unlisted: Vector[Period])
+  private final case class Found(
+      split: Split,
+      windows: Vector[Period],
+      unlisted: Vector[Period],
+      complete: Boolean
+  )
 
   private object Found:
 
@@ -460,8 +552,18 @@ private[metrics] object HistorySource:
         case Split.Files(_) =>
           val (listed, unlisted) =
             windows.filter(_.isOverBy(version.until)).partition(window => has(Vector(window)))
-          Found(Split.of(parts, periods ++ listed), listed, unlisted)
-        case none => Found(none, Vector.empty, Vector.empty)
+          Found(Split.of(parts, periods ++ listed), listed, unlisted, isComplete(parts, version))
+        case none => Found(none, Vector.empty, Vector.empty, true)
+
+    /** A wiki whose files are split by year has one for each year from its first to that of the
+      * version; of any other nothing shows that a file is missing.
+      */
+    private def isComplete(parts: Vector[PartFile], version: HistoryVersion): Boolean =
+      val spans = parts.map(_.name.span)
+      val years = spans.collect { case PartSpan.OfYear(year) => year }
+      spans.contains(PartSpan.AllTime) || years.minOption.forall { first =>
+        (first to version.month.getYear).forall(years.contains)
+      }
 
   /** What a list of a wiki's files has for some periods. */
   private enum Split:
@@ -534,6 +636,11 @@ private[metrics] object HistorySource:
       case _: DumpError.NoFile       => throw again(s"$what: there is no such file")
       case e: DumpError              => throw again(e.getMessage)
       case e: (SttpClientException | IOException) if !Http.interrupted(e) =>
-        throw again(s"$what: ${SafeError.describe(e)}")
+        throw again(s"$what: ${SafeError.describe(reasonOf(e))}")
+
+  /** What made the read of a file fail, when `error` only gives it the file's name. */
+  private def reasonOf(error: Throwable): Throwable = error match
+    case named: FileSystemException => Option(named.getCause).getOrElse(named)
+    case other                      => other
 
   private def again(why: String): HistoryRefused = HistoryRefused(s"$why: run again, or $Instead")

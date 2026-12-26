@@ -75,7 +75,7 @@
 	"use-kept": "Use saved answers, however old",
 	"use-kept-help": "Without this, answers older than a day are asked for again.",
 	"use-history": "Use the edit history files",
-	"use-history-help": "The bot downloads these files once; for a large wiki they are hundreds of megabytes. Without them it asks the wikis for every edit, which takes longer.",
+	"use-history-help": "The bot downloads these files once; for a large wiki they are hundreds of megabytes. Without them it asks the wikis for every edit, which takes longer. Nothing is downloaded when the bot reads a folder of dumps: the one that MEDIAWIKI4S_DUMPS names, or Toolforge's own.",
 	"targets-of-own": "Targets: of $1",
 	"targets-year": "of $1",
 	"year-without-targets": "$1 has no targets",

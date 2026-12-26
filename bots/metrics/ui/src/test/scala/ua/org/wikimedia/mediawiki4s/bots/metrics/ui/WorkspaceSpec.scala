@@ -12,7 +12,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
@@ -89,8 +89,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       project.options(2025, keep = false, history = false, None).fold(fail(_), identity)
 
     def engine(tell: RunEvent => Unit): Engine =
-      val store = HistoryStore(dir.resolve("history"))
-      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, tell)
+      val files = HistorySite(Map.empty).files(dir.resolve("history"))
+      val history = HistorySource(files, tell)
       Engine(FakeReads(), history, tell, () => Began)
 
   "Workspace" should "be idle before any count" in {
@@ -669,8 +669,10 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Some(StepView("count", None, None))
   }
 
-  it should "keep the lines of what went otherwise than asked, and of nothing else" in {
+  it should "keep where the files are from and what went otherwise than asked, no other line" in {
     val kept = Vector(
+      RunEvent.HistoryFrom("the dumps in /example"),
+      RunEvent.HistoryPassedOver("2025-06", "en.wikipedia"),
       RunEvent.HistoryNotCovering("2025-05", "example"),
       RunEvent.HistoryByMonth("en.wikipedia", "example"),
       RunEvent.HistoryLacksWindows("en.wikipedia", "2025-05"),

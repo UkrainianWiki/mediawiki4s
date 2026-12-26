@@ -168,11 +168,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       heard.asScala.collect { case RunEvent.ListsRead(id, sizes) => id -> sizes }.toMap
 
     def run(of: Options = options, at: Instant = Now): Outcome =
-      val store = HistoryStore(kept)
+      val files = site.files(kept)
       val told: RunEvent => Unit = event =>
         event.line.foreach(lines.add(_): Unit)
         heard.add(event): Unit
-      val source = HistorySource(HistoryFiles(site.http, store), store, told)
+      val source = HistorySource(files, told)
       Engine(reads, source, told, () => at).run(of)
 
     /** The names of the files in the cache folder. */
@@ -510,15 +510,15 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Contest +: others)
       refusedWith(
         fixture,
-        "damaged dump: 2026-11.ukwiki.2026.tsv.bz2: cut short or corrupt: delete the file from " +
-          s"the folder of the history files and run again, or $Instead"
+        s"damaged dump: ${HistorySite.place(fixture.kept, Year)}: cut short or corrupt: delete " +
+          s"the file from the folder of the history files and run again, or $Instead"
       )
       if others.isEmpty then fixture.askedForEdits shouldBe empty
   }
 
   it should "take a given version from the folder without a request" in {
     val fixture = Fixture(HistoryLines.site(Map.empty), Seq(Contest))
-    Files.write(fixture.kept.resolve(Year.fileName), WikipediasFile)
+    HistorySite.put(fixture.kept, Year, WikipediasFile)
     fixture.run(fixture.options.copy(history = HistoryChoice.Of(November))) shouldBe Outcome.Done
     fixture.requests shouldBe empty
     fixture.editors shouldBe Set("contest" -> InFiles)
@@ -1178,6 +1178,32 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
+  it should "say that a wiki has no proofreading, and mark the pages as not known" in {
+    val site = scans(leveled(1, InFiles, 3))
+    // The made-up wiki answers so for a page that it was not given.
+    val without = proofreading("Project:Without the extension")
+    // Alone, and beside a row whose pages are counted: the year has those, and says that some lack.
+    val runs = Vector((Seq(without), 2, "not known"), (Seq(proofreading(), without), 3, "1"))
+    for (rows, line, ofYear) <- runs do
+      val fixture = Fixture(site, rows :+ Naming).naming(InFiles, OnWiki)
+      fixture.run() shouldBe Outcome.Done
+      figure(fixture, Created) shouldBe Map("results" -> "")
+      figure(fixture, Validated) shouldBe Map("results" -> "")
+      val notes = fixture.text("notes.txt")
+      notes should include(
+        s"- Line ${line.toString} of the register: $Scans has no proofreading (the extension " +
+          "ProofreadPage is not installed there), so the pages proofread are not known\n"
+      )
+      notes should not include "gave nothing"
+      notes should not include NotCountedNote
+      notes should not include Outside
+      notes should not include "- Pages proofread: from the edit history files"
+      ReportData.read(fixture.text("report.json")).get.completeness shouldBe Completeness.Gaps
+      fixture.text("report.wiki") should include(
+        s"| Pages created, Wikisource || whole affiliate || $ofYear || count || – || incomplete"
+      )
+  }
+
   it should "count those of editors named without a wiki, asking the Wikisource of no newness" in {
     val site = scans(leveled(1, InFiles, 3))
     val anywhere = editorsOf(march("results")("", "accounts", Results))
@@ -1434,7 +1460,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       edited(Early, "2025-03-16"),
       edited(InFiles, "2025-05-10")
     )
-    Files.write(fixture.kept.resolve(Old.fileName), old)
+    HistorySite.put(fixture.kept, Old, old)
     val chosen = In2025(fixture.showing).copy(history = HistoryChoice.Of(November))
     fixture.run(chosen) shouldBe Outcome.Done
     fixture.retention(1) shouldBe

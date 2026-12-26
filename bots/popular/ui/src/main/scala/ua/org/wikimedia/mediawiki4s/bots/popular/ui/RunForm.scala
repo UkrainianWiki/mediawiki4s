@@ -64,7 +64,7 @@ object RunForm:
     case Field.CardRows     => "Card rows"
     case Field.BarWidth     => "Bar width"
     case Field.ReviewIn     => "Review table"
-    case Field.ReviewOut    => "Review table to write"
+    case Field.ReviewOut    => "Save a copy of the review table to"
     case Field.Out          => "List file"
     case Field.Cards        => "Cards folder"
     case Field.PublishList  => "List page"

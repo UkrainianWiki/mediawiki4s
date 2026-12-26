@@ -12,7 +12,7 @@ import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -123,8 +123,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     def runOver(wikis: Wikis): Outcome = runOf(wikis, options, Now)
 
     private def runOf(wikis: Wikis, of: Options, at: Instant): Outcome =
-      val store = HistoryStore(dir.resolve("history"))
-      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+      val files = HistorySite(Map.empty).files(dir.resolve("history"))
+      val history = HistorySource(files, told)
       Engine(wikis, history, told, () => at).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
@@ -625,8 +625,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     private val result = AtomicReference(Option.empty[Either[Throwable, Outcome]])
     val over: CountDownLatch = CountDownLatch(1)
     val thread: Thread = Thread.ofVirtual.start { () =>
-      val store = HistoryStore(fixture.dir.resolve("history"))
-      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
+      val files = HistorySite(Map.empty).files(fixture.dir.resolve("history"))
+      val history = HistorySource(files, _ => ())
       def told(event: RunEvent): Unit =
         heard.add(event): Unit
         tell(event)

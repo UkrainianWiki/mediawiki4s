@@ -40,8 +40,9 @@ private[ui] object FieldHelp:
         "review, for you to look at."
     ),
     "connections" -> (
-      "How many files the bot downloads from Wikimedia at once, 1 to " +
-        s"${Dumps.SiteConnections.toString}. Lower it on a slow connection."
+      "How many connections the bot opens to Wikimedia's dumps at once, 1 to " +
+        s"${Dumps.SiteConnections.toString}. Lower it on a slow connection. When the dumps are in " +
+        "a folder of this computer, it is how many parts of them are read at once."
     ),
     "card-rows" -> "How many articles, from the top of the list, a card shows.",
     "bar-width" -> (
