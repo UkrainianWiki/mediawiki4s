@@ -699,14 +699,14 @@ nothing supports it.
 
 #### Subtasks of a big activity
 
-Asked for by the owner on 2026-12-25, for photo contests such as an international one of over 80,000 files.
+Asked for by the owner on 2026-12-25, for photo contests such as one of many tens of thousands of files.
 
 - An activity's steps are told as a list, each `{ step, done, of | null, state }`, only those that its sources need: listing the category (`Wikis.category`), its files with their
   authors (`files`), the accounts (registration, bots), the edits of articles. They come from what `Collector` and `LiveReads` do, named once in the engine. The row on the page opens to them; for an
   activity being counted that has more than 5,000 pages it is open by itself, unless a person closed it.
 - The bot reads a category flat: subcategories are only told in the notes, so there is nothing by country to show. The number of files is known beforehand from the
   binding `CategoryInfo`, one request; it is the total for listing and for the files ("about", since a redirect is left out later).
-- A waiting activity says what it waits for when that is known: "waiting for Wiki Loves Earth 2025 (the same wiki)", since activities that share a wiki are read in turn.
+- A waiting activity says what it waits for when that is known: "waiting for Example contest (the same wiki)", since activities that share a wiki are read in turn.
 - Tell steps at most once a second for each activity, from the collector through the port that the first part makes; an answer kept from before counts as done at once.
 
 #### Plain words (the owner, 2026-12-25: "megabytes downloaded - it's technical"). Wins over the above

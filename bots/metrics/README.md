@@ -68,8 +68,9 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    An activity that is being counted shows its own steps, and a long list how long it has left. Below each
    activity the page shows how much its lists have and, once the activity is counted, its figures; *Nothing
    found* may mean a wrong category or template in the register. *Stop* ends the count, and the last report
-   stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
-   targets are. When only other years have targets, nothing is compared unless you choose one of them there.
+   stays as it was: the figures shown until then are not saved, so the page asks first when there are some.
+   Above *Count* the page says of which year the targets are. When only other years have targets, nothing is
+   compared unless you choose one of them there.
 
    What is only typed in the register is counted at once. The rest goes wiki by wiki: activities that share a
    wiki are read one after another, those of other wikis at the same time, so the first figures come while a
@@ -80,11 +81,11 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    when you press *Continue*. If it was reading the activity already, it begins its lists again with the answers
    it has saved, and asks the wikis only for what is missing or too old. When the count can go no further
    without such an activity, it waits for you. *Skip* leaves an activity out of this count, and *Finish with
-   what is counted* leaves out all that are not read yet. The report is then a **partial** one: it names what is
-   missing, and its totals are marked incomplete. If the year has a report already, the partial one does not
-   replace it. You find it under *Results*, where you can save it. Until you do, the bot keeps it only as long
-   as it runs and you start no other count. *Count the missing* counts the year again and uses the saved
-   answers, so that it asks mostly for what is missing.
+   what is counted* leaves out all that are not read yet, and who edited later where that is still looked for.
+   The report is then a **partial** one: it names what is missing, and its totals are marked incomplete. If the
+   year has a report already, the partial one does not replace it. You find it under *Results*, where you can
+   save it. Until you do, the bot keeps it only as long as it runs and you start no other count. *Count the
+   missing* counts the year again and uses the saved answers, so that it asks mostly for what is missing.
 4. *Results* shows the report. You can open it while the bot counts: it then shows what is counted so far beside
    the targets of the year, *waiting* where nothing is counted yet, and *Target reached* only where counting
    more cannot change that; where it can, the *i* of the figure says that the number may still fall. None of it
@@ -95,12 +96,12 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    programme to see its activities, and an activity to see its notes and, when you ask, its people. *Open all*
    and *Close all* do it for the whole table. *Everything* has all figures side by side; *People* and *Pages and
    files* have a half each. A figure with a target stands beside it with its percentage, and *Only what is
-   behind its target* leaves those whose target is not reached. Pages and files are not counted for a direction,
-   so its cells are empty there. *Other rules* shows where another rule would give another number. *How it is
-   counted* has the year's people in three ways, the coefficients, the rules used, the activities of other years
-   and those whose editors could not be followed. *Files* has the report's files and *Copy the wikitext*, which
-   gives you the report for a wiki page. Activities that were not counted are told above the tabs, with a link
-   to their places.
+   behind its target* leaves those whose target is not reached or may turn out not to be, among the columns of
+   the tab that is open. Pages and files are not counted for a direction, so its cells are empty there. *Other
+   rules* shows where another rule would give another number. *How it is counted* has the year's people in three
+   ways, the coefficients, the rules used, the activities of other years and those whose editors could not be
+   followed. *Files* has the report's files and *Copy the wikitext*, which gives you the report for a wiki page.
+   Activities that were not counted are told above the tabs, with a link to their places.
 
    The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter it in the
    register, and what a grant's report form calls it; beside a figure also how that figure was counted. A dotted
@@ -417,8 +418,9 @@ A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `objects_first`, `organisers`,
 `partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only,
 and `pages_validated:wikisource` for a `proofread` row only. A typed number is added to what the bot finds for
-the same activity, so type only what it cannot find. Pages proofread are the exception: beside a `proofread`
-row `pages_created:wikisource` cannot be typed, and a register with both is refused. When you type `editors`,
+the same activity, so type only what it cannot find. Two things cannot be typed beside a row that finds them, and a
+register with both is refused: `pages_created:wikisource` beside a `proofread` row, and `objects` or
+`objects_first` beside a `wlx` row. When you type `editors`,
 type `new_editors` too, `0` when there were none: without it the activity's new and returning editors are not
 known, and their cells are empty.
 

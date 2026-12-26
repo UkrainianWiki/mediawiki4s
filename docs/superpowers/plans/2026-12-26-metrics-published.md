@@ -161,7 +161,7 @@ object Findings:
   - `a row taken away`, with the comment of its name in `comments`.
   - `a total with its coefficient`: 505 × 0.9 to 10 is 450: no finding (rounded half up, as `Year` does it); 0.8 where `directions.tsv` has 0.9 → `coefficient`.
   - `people's parts`: editors 5000, new 5000, returning 5000 → `people-parts`; 5000, 4000, 1000 → none; one of the three missing → none.
-  - `counted`: the year by `method`, never `exact`; at least 4,070 against 4,060 → a finding, against 4,100 → none; `waiting` or `incomplete` figure → none for it, and once `counted` told as not compared; a direction only for people, organisers and partnerships; a programme paired with two → pages added, people not compared; what the bot counts in `inAll` alone named so.
+  - `counted`: the year by `method`, never `exact`; at least 1,000 against 990 → a finding, against 1,100 → none; `waiting` or `incomplete` figure → none for it, and once `counted` told as not compared; a direction only for people, organisers and partnerships; a programme paired with two → pages added, people not compared; what the bot counts in `inAll` alone named so.
   - `the bot counts a page once`: created and improved in two programmes: the finding's `names` give the part explained by it.
   - `one side only`; `none of ours` in neither.
   - `targets`: `pages:wikipedia` 8,000 published and none in `targets.tsv` → `target-differs` with other `None`; reached 6,000 + 2,500 of 8,000 is 106 %.

@@ -4,9 +4,8 @@ Status: approved by the owner on 2026-12-26; the workbook given as a file, and i
 
 ## Why
 
-An affiliate publishes its year's metrics in a report. When its figures were compared by hand with a count of the bot, the published totals turned out to leave out whole programmes: one because the sum's range in a spreadsheet ended a row too
-early, one because it was subtracted to avoid counting its photos twice, and its articles went with them. Nobody had noticed, and the same formula stood in the next year's plan. The owner wants the tool to find omissions and
-inconsistencies like these.
+An affiliate publishes its year's metrics in a report, often from a spreadsheet. Published totals can leave out a whole programme: when a sum's range ends a row too early, or when a programme is subtracted so that its photos do not count twice, and its articles go
+with them. The owner wants the tool to find omissions and inconsistencies like these.
 
 ## Goals
 
@@ -46,7 +45,7 @@ A **published source** is an address in the project's settings: the report of a 
 A page is read through the library's bindings (its wikitext, with its revision and time). A linked spreadsheet is fetched as one tab by the document's and the tab's id taken from the link, over https, without cookies or credentials, from the
 spreadsheet service's own hosts alone, redirects included. Limits: 10 MB, 30 s, a workbook's XML read without DTDs or outside entities. Nothing of the project is sent. A person sees the address before it is asked.
 
-**A workbook as a file.** The same spreadsheet downloaded as `.xlsx` holds the comments of its cells, which the public link leaves out, and they often explain a figure ("only ancillary activities; the main contest is counted elsewhere", "an estimate"). So a person may put the file into the project's folder and choose it there (`published`
+**A workbook as a file.** The same spreadsheet downloaded as `.xlsx` holds the comments of its cells, which the public link leaves out, and they often explain a figure ("without the workshops, see the row below", "rounded"). So a person may put the file into the project's folder and choose it there (`published`
 in `project.json`, by year); it is then read in place of the sheet that the page links to. A comment is kept as its text alone, without who wrote it, and without what the program that saved it added; it is shown beside every finding on its cell, its row's name or its column's heading, and explains nothing by itself.
 
 **An adapter** is a value with a name, a test whether a document is of its form, and a reading:

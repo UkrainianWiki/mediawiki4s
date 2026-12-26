@@ -239,8 +239,9 @@ problems and the notes come from the engine and are in English at first (see "Kn
 │ ▸ Education                      402            109       97                  │
 ```
 
-The owner, on 26 December 2026, of a year with 91 activities, 39 programmes and 4 directions: the same names stood in
-four tables one under another, so the figures are one grouped table, and what else there is stands in tabs.
+The owner, on 26 December 2026, of a year with some ninety activities, some forty programmes and a few directions: the
+same names stood in four tables one under another, so the figures are one grouped table, and what else there is stands
+in tabs.
 
 - The figures are a tree that is a table: the whole year, then direction, programme and activity, and what an
   activity opens to: its notes, what was typed and, only when asked for, its people with what each counts as. A
@@ -261,7 +262,11 @@ four tables one under another, so the figures are one grouped table, and what el
   A programme without activities or figures is in "N programmes without figures", at the end of its direction.
   In a narrow window each row is a card, its figures one in a line.
 - The day of the year, and another year's targets, are told once above the tabs. "Only what is behind its target"
-  leaves the rows with a target not reached, all open.
+  leaves the rows with a target not reached, or that may turn out not to be, all open. It goes by the columns of the
+  tab: where these have no such target, the page says so of this tab and names another that has one.
+- A line below the table says how its people were counted: by the exact count, by the affiliate's method, an estimate,
+  or, for what no coefficient changes in a programme, as a plain sum. Which figures of the programmes are estimates is
+  told by the server (`ReportView.estimated`), as is what a report lacks (`ReportView.lacks`).
 - The activities not counted are told by their number above the tabs, with a link to their places in the tree, where
   each has its reason. For a failure the engine tells its kind, a wiki or something else, which the page puts into
   words, with the failure's name in brackets. A finished report does not tell their programme, so there they are a
@@ -286,8 +291,9 @@ four tables one under another, so the figures are one grouped table, and what el
 - A report without a `report.json` of its year that can be read, such as one of an earlier version, is offered
   to be counted again. Its files can still be downloaded, but there is no copy button.
 
-- The screen opens on the newest year that has a report or a running count, else on the newest. The first screen
-  opens on the newest without a report. A year that a person picks is that of both.
+- The screen opens on the year of the count that runs or whose report is held, else on the newest year that has a
+  report, else on the newest. The first screen opens on the newest without a report. A year that a person picks is that
+  of both, and the link *See the results* picks that of its count.
 
 ### While a count runs, and groups of activities
 
@@ -311,7 +317,9 @@ never an input of the report; a file of an earlier form is ignored), else fixed 
 
 **Group by group** (26 December 2026; before, every activity waited for the slowest list and then for the pass over
 all files). Reading the lists, reading the edit history and counting are one stage, "reading and counting the
-activities", told as *N of M done*, where one that failed is done with too:
+activities", told as *N of M done*. M is the activities of the year, each once, those skipped among them; N those that
+are counted or failed. How many were skipped is told apart, as beside the groups, and one that is counted for its
+cohort alone is in none of these numbers:
 
 - What is only typed is counted as the run begins, before the edit history files are chosen or downloaded.
 - The activities that share a wiki are a group, over those of the year and of the cohorts. The groups go on at once.
@@ -372,7 +380,7 @@ history, such as a contest on Commons alone, has its lists as a part of its coun
 is done after the last; while the size of some row is not known it tells the row ("category 3 of 30"). The files of
 edit history are downloaded before the lists are read, so that a run that cannot have them ends at once, and read after
 them. Of a folder of dumps (`MEDIAWIKI4S_DUMPS`, or Toolforge's own) nothing is downloaded: such a run has no download
-stage, and the messages say where the files are. Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another
+stage, and the messages say where the files are; that they are the site's is told under "Details" alone. Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another
 build beside them): a file of 240 MB took 153 and 155 s before and 152 and 132 s after, one of 13 MB 7.9 and 8.6 s
 before and 8.1 and 7.7 s after.
 
@@ -419,17 +427,19 @@ Added by the owner on 26 December 2026:
   pages created only grow, while pages improved, returning editors and objects may fall, and any figure may while a part
   is counted and its whole is not. Of a target that is met but not yet certain, the figure's *i* says that the number may
   still fall. A partial report says both too; a finished one is as it was. "Only what is behind its
-  target" is not offered while the count runs.
+  target" shows such a target too, and is not offered while the count runs.
 - The people of a counted activity can be listed, from memory, and those of the saved report from its file: two requests,
   so that neither stands in the way of the other.
 
 #### Skipping, putting off and finishing
 
-- *Skip* leaves an activity out of this count, *Later* puts it off, *Continue* puts it first in the queue of its wiki,
-  *Finish with what is counted* skips all that is left. They hold until the lists of the activity are read or, for one
-  read from the wikis alone, until it is counted. The pass over the edit history is one for its group and is not
-  cut; an activity that was put off holds up its own group alone. The lists of an activity that was being read are begun again from the saved answers of the wikis, and only what
-  is missing or too old is asked. So *Later* asks nothing before; *Skip* does, since the report will lack the activity.
+- *Skip* leaves an activity out of this count, *Later* puts it off, *Continue* puts it first in the queue of its
+  wiki, *Finish with what is counted* skips all that is left, also when that is only who edited later. *Skip*
+  asks first whatever the activity is at, and *Stop* once something is counted. They hold until the lists of the
+  activity are read or, for one read from the wikis alone, until it is counted. The pass over the edit history
+  is one for its group and is not cut; an activity that was put off holds up its own group alone. The lists of
+  an activity that was being read are begun again from the saved answers of the wikis, and only what is missing
+  or too old is asked. So *Later* asks no question before; *Skip* does, since the report will lack the activity.
 - When no group can go on before an activity that was put off, the count waits for the person and says so. That may be
   before the edit history of its wiki is read, though others of its group are still to come after it.
 - The engine has one `RunControl` for a run, which only the page gives it: the command line counts as before. Each
@@ -606,6 +616,16 @@ each of them untrue.
 - Java 21 and a terminal are still needed to start it.
 - The page does not hold the folder against other programs: a save is refused when a file changed, but two
   saves at the same instant are not told apart.
+- The page was tried in Chromium alone: not in Safari or Firefox, and with no screen reader.
+- The percentage and the time left are estimates. A held report is lost when the bot ends or another count begins.
+- `Handlers` has two tables of routes: that by which it answers, and that by which a request with another method is
+  told which ones the address has.
+- Whether a figure is behind its target, whether that is not known and whether it may still fall is compared by the page
+  (`isBehind`, `isUnsure` and `mayStillFall` of `targetRows.ts`). The figures, marks and `certain` it goes by are the
+  engine's, but the comparison may drift from `Reached`. To be moved into Scala.
+- A saved report does not tell the programme of an activity that was not counted or that counts in another year, so on
+  the page these stand in a group of their own. To be added to `report.json`, optional, since the reports of today lack
+  it.
 - The people of an activity whose id is exactly `.` or `..` cannot be listed on the page, since a browser
   resolves such a part of an address; `local/people.tsv` has them.
 

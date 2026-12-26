@@ -28,7 +28,7 @@ In `budget/` of the project's folder, TSV read as the other tables are, problems
 | `lines.tsv` | a budget line | `fund`, `year` (empty when not `by_year`), `key`, `under`, `number`, `name`, `requested`, `granted`, `reported`, `programme`, `activity`, `note`, and where each came from: `name_from`, `requested_from`, `granted_from`, `reported_from` |
 | `sources.tsv` | where sums were read | `id`, `kind` (`address`, `file`, `typed`), `where`, `sheet`, `read_on` |
 | `expense-lines.tsv` | how the accounting names a line | `fund`, `year`, `written`, `key` |
-| `rates.tsv` | a rate | `currency`, `local`, `period` (`2026-03` or `2026`), `rate`: how much local money is one of `currency` (41.67) |
+| `rates.tsv` | a rate | `currency`, `local`, `period` (`2026-03` or `2026`), `rate`: how much local money is one of `currency` (12.5) |
 | `moves.tsv` | money moved | `date`, `fund`, `year`, `from`, `to`, `amount`, `reason` |
 
 All sums of `lines.tsv` are in the fund's currency. Empty is not known, `0` is nothing; a zero with a note shows the note.
