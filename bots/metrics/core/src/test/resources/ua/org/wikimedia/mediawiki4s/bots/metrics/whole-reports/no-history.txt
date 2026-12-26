@@ -78,7 +78,7 @@ scans: scans name
 * This report counts the activities that began in 2026.
 * The year is not over: this count was made on day 339 of 365.
 * “not known”: nothing was counted or typed in for this figure, or it could not be found out. It does not mean 0.
-* “incomplete” also stands beside numbers of pages created on Wikisource that leave out pages proofread. The bot counts these only from Wikimedia’s files of edit history, which it did not read for these activities: “scans name”.
+* “incomplete” also stands beside numbers of pages created on Wikisource that leave out pages proofread. The bot could not count these where it did not read Wikimedia’s files of edit history, or where the wiki does not mark pages as proofread. The activities: “scans name”.
 * Some numbers were typed in by hand, as the organisers gave them. They are not matched to accounts or pages, so wherever they are included the same person or page may be counted more than once.
 
 == Totals ==

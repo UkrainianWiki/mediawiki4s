@@ -22,7 +22,7 @@
 	"metrics-intro-skipped": "“$1”: the total lacks $3 {{PLURAL:$3|activity|activities}} that {{PLURAL:$3|was|were}} left out of this count on purpose: $2.",
 	"metrics-intro-objects": "“$1” also stands beside numbers of objects pictured that leave some contests out. For these activities the bot found no total of the objects on the contest’s page: $2.",
 	"metrics-intro-objects-first": "“$1” also stands beside numbers of objects pictured for the first time that leave some contests out. For these activities the bot found no such total on the contest’s page: $2.",
-	"metrics-intro-not-proofread": "“$1” also stands beside numbers of pages created on Wikisource that leave out pages proofread. The bot counts these only from Wikimedia’s files of edit history, which it did not read for these activities: $2.",
+	"metrics-intro-not-proofread": "“$1” also stands beside numbers of pages created on Wikisource that leave out pages proofread. The bot could not count these where it did not read Wikimedia’s files of edit history, or where the wiki does not mark pages as proofread. The activities: $2.",
 	"metrics-intro-not-final": "“$1”: the total may still change, since these activities were not over when they were counted, or when the data used for them was made: $2.",
 	"metrics-intro-not-begun": "“$1”: the total lacks activities that have not begun yet: $2.",
 	"metrics-intro-see-notes": "“$1”: something below the tables of this report changes how the figure is to be read.",
