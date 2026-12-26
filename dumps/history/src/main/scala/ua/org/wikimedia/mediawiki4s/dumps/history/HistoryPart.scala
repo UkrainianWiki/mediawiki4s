@@ -7,7 +7,7 @@ import java.time.{Instant, LocalDate, YearMonth, ZoneOffset}
 import scala.annotation.tailrec
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.dumps.DumpError
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, FolderFiles, SiteLayout}
 
 /** The time whose events one file of a wiki holds. The site splits the largest wikis by month,
   * others by year, and gives the rest one file.
@@ -55,7 +55,22 @@ final case class PartName(version: HistoryVersion, database: String, span: PartS
   /** The file's name at the site: `2026-11.ukwiki.2025.tsv.bz2`. */
   def fileName: String = s"${version.text}.$database.${span.text}.tsv.bz2"
 
+  /** Where the file lies under the root of the dumps; `None` for a name that no file of the site
+    * has, which could lead out of the folder.
+    */
+  private[mediawiki4s] def place: Option[Vector[String]] =
+    for
+      _ <- PartName.parse(fileName).filter(_ == this)
+      folder <- PartName.folder(version, database)
+    yield folder :+ fileName
+
 object PartName:
+
+  /** The folder of the files of `database` in `version`, under the root of the dumps; `None` for a
+    * database that names no folder, as that of a mistyped wiki may.
+    */
+  private[history] def folder(version: HistoryVersion, database: String): Option[Vector[String]] =
+    Option.when(SiteLayout.isName(database))(SiteLayout.History ++ Vector(version.text, database))
 
   private val FileName = """([^.]+)\.([a-z0-9_]+)\.([^.]+)\.tsv\.bz2""".r
 
@@ -75,8 +90,8 @@ object PartName:
 /** A part and what its listing says of it.
   *
   * @param size
-  *   the file's length in bytes, as the site lists it; `None` for a file of a folder, and when the
-  *   site gives none
+  *   the file's length in bytes, as the site lists it or as the file in the folder has it; `None`
+  *   when the site gives none
   */
 final case class PartFile(name: PartName, size: Option[Long])
 
@@ -99,7 +114,7 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
   /** The file's length in bytes as it is now; [[DumpError.NoFile]] when it is gone. */
   def size: Long =
     try Files.size(path)
-    catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
+    catch case _: NoSuchFileException => throw DumpError.NoFile(path.toString)
 
   /** Gives `use` the edits saved from `from` on and before `until`, in the order of time, on the
     * caller's thread, and tells how many there were. The file is streamed and read only up to the
@@ -108,10 +123,10 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
     *
     * A deleted revision is counted and not given: [[edits]] gives those too. A file that is cut
     * short or corrupt, a row of another layout and one earlier than a row before it are
-    * [[DumpError.Damaged]]; `use` may have been given rows from before the damage, which are then
-    * not all there are. A file that is gone is [[DumpError.NoFile]]. A failure to read the file and
-    * one of `use` stay what they are. `from` after `until` is an `IllegalArgumentException`, before
-    * the file is opened.
+    * [[DumpError.Damaged]], naming the file's place; `use` may have been given rows from before the
+    * damage, which are then not all there are. A file that is gone is [[DumpError.NoFile]]. A
+    * failure to read the file and one of `use` stay what they are. `from` after `until` is an
+    * `IllegalArgumentException`, before the file is opened.
     *
     * When the thread is interrupted the read ends with an `InterruptedException`, and the thread's
     * interrupt is then cleared. It looks for one each time it unpacks more of the file, so `use`
@@ -138,24 +153,24 @@ final class HistoryPart private[history] (val name: PartName, private[history] v
         s"a span from ${from.toString} to ${until.toString} ends before it starts"
       )
     val file =
-      try Files.newInputStream(path)
-      catch case _: NoSuchFileException => throw DumpError.NoFile(name.fileName)
-    HistoryPart.read(name, file, from, until, deleted)(standing)
+      try FolderFiles.open(path)
+      catch case _: NoSuchFileException => throw DumpError.NoFile(path.toString)
+    HistoryPart.read(this, file, from, until, deleted)(standing)
 
 private[history] object HistoryPart:
 
-  /** [[HistoryPart.revisions]] of the part `name` whose file is `file`, which is closed, and
+  /** [[HistoryPart.revisions]] of `part`, whose file is open as `file`, which is closed, and
     * [[HistoryPart.edits]] when there is a function for the `deleted` ones.
     */
   def read(
-      name: PartName,
+      part: HistoryPart,
       file: InputStream,
       from: Instant,
       until: Instant,
       deleted: Option[DeletedRow => Unit] = None
   )(standing: RevisionRow => Unit): HistoryRead =
     Using.resource(file) { in =>
-      val rows = PackedRows(in, name)
+      val rows = PackedRows(in, part)
 
       def inside(at: Instant): Boolean = !at.isBefore(from) && at.isBefore(until)
 
@@ -163,10 +178,10 @@ private[history] object HistoryPart:
       def loop(last: Instant, read: HistoryRead): HistoryRead =
         if !rows.next() then read
         else
-          val line = RowReader.read(rows.bytes, rows.start, rows.end, rows.number, name)(inside)
+          val line = RowReader.read(rows.bytes, rows.start, rows.end, rows.number, part)(inside)
           line.time match
             case None                           => loop(last, read)
-            case Some(at) if at.isBefore(last)  => throw RowReader.early(name, rows.number)
+            case Some(at) if at.isBefore(last)  => throw RowReader.early(part, rows.number)
             case Some(at) if at.isBefore(from)  => loop(at, read)
             case Some(at) if at.isBefore(until) => loop(at, counted(line, read))
             case Some(_)                        => read

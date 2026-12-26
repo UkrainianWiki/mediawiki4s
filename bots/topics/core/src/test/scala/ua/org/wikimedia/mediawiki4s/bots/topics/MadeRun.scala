@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path}
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.dumps.DumpSite
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.sha1
 
 /** A made-up run of `xx.wikipedia` in today's form: the category `Наука` holds `Фізика`, which
   * holds the article `Атом`.
@@ -43,12 +44,30 @@ object MadeRun:
     DumpSite.waiting("page_props")
   )
 
-  /** Writes the files of `jobs` to `folder` as the site names them, without the run's status. */
+  /** Writes the files of `jobs` to `folder` as the site lays them out, without the run's status. */
   def write(folder: Path, day: String, jobs: Vector[DumpSite.Job]): Unit =
+    val run = Files.createDirectories(folder.resolve("xxwiki").resolve(day))
     for
       job <- jobs
       body <- job.body
     do
       Using.resource(body()) { in =>
-        Files.write(folder.resolve(s"xxwiki-$day-${job.table}.sql.gz"), in.readAllBytes())
+        Files.write(run.resolve(s"xxwiki-$day-${job.table}.sql.gz"), in.readAllBytes())
       }
+
+  /** Writes the status of the run of `day` in `folder`: every table whose file is there is done.
+    */
+  def describe(folder: Path, day: String): Unit =
+    val run = folder.resolve("xxwiki").resolve(day)
+    val jobs = whole.map(_.table).flatMap { table =>
+      val name = s"xxwiki-$day-$table.sql.gz"
+      Option.when(Files.exists(run.resolve(name))) {
+        val bytes = Files.readAllBytes(run.resolve(name))
+        s""""${table.replace("_", "")}table": {"status": "done", "files":
+           | {"$name": {"size": ${bytes.length}, "sha1": "${sha1(bytes)}"}}}""".stripMargin
+      }
+    }
+    Files.writeString(
+      run.resolve("dumpstatus.json"),
+      jobs.mkString("""{"jobs": {""", ",", "}}")
+    ): Unit

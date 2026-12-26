@@ -6,12 +6,14 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.net.{URI, URLDecoder, URLEncoder}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.Duration
+import java.time.{Duration, LocalDate, ZoneOffset}
 import java.util.concurrent.{CompletableFuture, TimeUnit}
 
 import scala.annotation.tailrec
 import scala.util.Using
 import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main
 
 /** What a program's runs left: the files by their scenario and path, what went wrong, and the lines
   * in which Java (or the executable's own runtime) warns of something.
@@ -31,6 +33,9 @@ object Scenarios:
   private val IdleMillis = 1000L
   private val Ok = 200
   private val CardFiles = 4
+
+  /** How many days ago the run of the dumps' tables began. */
+  private val RunAge = 3L
   private val AddressLine = "popular ui: "
 
   /** What `java` and a native executable print when a library uses what Java is to remove. */
@@ -44,6 +49,7 @@ object Scenarios:
       "help" -> (() => runs.help()),
       "count" -> (() => runs.count()),
       "reviewed" -> (() => runs.reviewed()),
+      "folder" -> (() => runs.folder()),
       "ui" -> (() => runs.ui()),
       "signed" -> (() => runs.signed()),
       // The last one: it is killed, and the tracing agent then lets no other run start.
@@ -70,14 +76,20 @@ object Scenarios:
   private final class Runs(program: Program, proxy: OfflineProxy, base: Path):
     private val cache = base.resolve("cache")
 
+    /** A folder of dumps with the day's page views and a run of the tables. */
+    private val dumps = cache.resolve("folder")
+
     private def start(scenario: String, stdout: Option[String], words: Seq[String]): Process =
       val folder = base.resolve(scenario)
-      val builder = ProcessBuilder((program.command(proxy.settings) ++ words)*)
+      // Without this a machine that has the dumps mounted would read those.
+      val settings = proxy.settings :+ s"-D${Main.MountedAt}=${base.resolve("not-mounted")}"
+      val builder = ProcessBuilder((program.command(settings) ++ words)*)
       val environment = builder.environment
       environment.keySet.removeIf(_.startsWith("MEDIAWIKI4S_"))
       // The bot's default cache, which the UI uses.
       environment.put("XDG_CACHE_HOME", cache.toString)
       environment.put("MEDIAWIKI4S_OAUTH2_CLIENT_ID", OfflineSites.ClientId)
+      if scenario == "folder" then environment.put("MEDIAWIKI4S_DUMPS", dumps.toString)
       // No browser is found there, so none opens.
       if scenario == "service" || scenario == "signed" then environment.put("PATH", "/nonexistent")
       stdout.foreach(name => builder.redirectOutput(folder.resolve(name).toFile))
@@ -117,7 +129,7 @@ object Scenarios:
         lacks("the help", said, "popular ui", "--publish-cards")
       }
 
-    private val day = Vector(
+    private def dayIn(kept: String) = Vector(
       "--wiki",
       OfflineSites.WikiName,
       "--from",
@@ -131,8 +143,10 @@ object Scenarios:
       "--card-rows",
       "3",
       "--cache",
-      cache.resolve("cli").toString
+      cache.resolve(kept).toString
     )
+
+    private val day = dayIn("cli")
 
     def count(): Vector[String] =
       val words = day ++ Vector(
@@ -143,17 +157,42 @@ object Scenarios:
         "--cards",
         at("count", "cards")
       )
-      whole("count", "out.txt", words*) { _ =>
+      whole("count", "out.txt", words*) { said =>
         val rows = text("count", "list.txt").linesIterator.toVector
         val order = Vector("Приклад", "Зразок", "Калина")
         val places = order.map(title => rows.indexWhere(_.contains(title)))
         val ordered = places.forall(_ >= 0) && places == places.sorted
         val cards = Folders.files(base.resolve("count/cards"))
-        Option.when(!ordered)(s"the list is not $order: $rows").toVector ++
+        val source = "page views and redirect tables: the dumps' site"
+        lacks("the count", said, source) ++
+          Option.when(!ordered)(s"the list is not $order: $rows") ++
           cards.collect {
             case (name, svg) if name.endsWith(".svg") =>
               lacks(name, String(svg, UTF_8), "січня")
           }.flatten
+      }
+
+    /** The count from a folder of dumps, its redirects read from the tables there and not from the
+      * wiki, gives the list that the site's dumps give.
+      */
+    def folder(): Vector[String] =
+      val file = dumps.resolve(OfflineSites.place(OfflineSites.Day))
+      Files.createDirectories(file.getParent)
+      Files.write(file, OfflineSites.Dump)
+      // By this day's date, since the bot passes over an old run.
+      val run = LocalDate.now(ZoneOffset.UTC).minusDays(RunAge)
+      OfflineSites.writeTables(dumps, run)
+      val words = dayIn("folder-counts") ++ Vector("--cards", at("folder", "cards"))
+      whole("folder", "list.txt", words*) { said =>
+        val same = text("folder", "list.txt") == text("count", "list.txt")
+        lacks(
+          "the folder's count",
+          said,
+          s"page views and redirect tables: the dumps in $dumps",
+          s"the dump of $run: 1 rows of its redirect table, 7 of its page table",
+          "1 of 1 redirect targets resolved from the dump"
+        ) ++
+          Option.when(!same)("the list differs from that of the site's dumps")
       }
 
     def reviewed(): Vector[String] =

@@ -198,7 +198,7 @@ export interface RunView {
   ended: RunEnd | null
   /** Whether it wrote the whole report. */
   written: boolean
-  /** What went otherwise than asked. */
+  /** Where the history files are from, and what went otherwise than asked. */
   messages: string[]
 }
 

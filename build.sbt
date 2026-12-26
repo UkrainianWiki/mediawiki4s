@@ -733,7 +733,7 @@ lazy val botsMetricsUi = project
   )
 
 // The metrics bot's command line: decline, `Main` and the one jar with the page (`metricsPage`);
-// dumpsCore for the cache's folder.
+// dumpsCore for the cache's folder and the source of the history files.
 lazy val botsMetricsCli = project
   .in(file("bots/metrics/cli"))
   .dependsOn(botsMetrics % "compile->compile;test->test", botsMetricsUi, cli, dumpsCore)

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.io.IOException
+import java.io.{IOException, UncheckedIOException}
+import java.nio.file.AccessDeniedException
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -32,6 +33,15 @@ class RunFailureSpec extends AnyFlatSpec with Matchers:
   it should "tell a file's failure without its message" in {
     RunFailure.of(IOException("/a/private/path")) shouldBe
       RunFailure.Failed("a file could not be read or written: IOException")
+  }
+
+  it should "name the file that the system refused, also from within a stream of files" in {
+    val refused = AccessDeniedException("/public/dumps/public/file.bz2")
+    val told = RunFailure.Failed(
+      "a file could not be read or written: /public/dumps/public/file.bz2 (AccessDeniedException)"
+    )
+    RunFailure.of(refused) shouldBe told
+    RunFailure.of(UncheckedIOException(refused)) shouldBe told
   }
 
   it should "tell anything else by its class and code only" in {
