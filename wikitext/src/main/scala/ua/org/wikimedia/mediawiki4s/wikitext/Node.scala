@@ -10,6 +10,9 @@ final case class Argument(name: Option[Part], value: Part)
 
 /** A piece of a page's source as the parser reads it. New cases may be added, so a `match` needs a
   * last `case _`.
+  *
+  * `==`, `hashCode` and `toString` call themselves for each level of nodes, so they are for small
+  * trees only: a hostile page nests tens of thousands of nodes. [[Document.all]] walks any tree.
   */
 enum Node:
 
@@ -32,7 +35,7 @@ enum Node:
 
   /** An extension's tag, such as `<ref>…</ref>`: its name `tag`, the span of what is between the
     * opening and the closing tag (`None` for `<ref />`) and, for a tag that holds wikitext, the
-    * nodes of that content.
+    * nodes of that content; for any other tag `children` is empty.
     */
   case Extension(span: Span, tag: String, content: Option[Span], children: Vector[Node])
 

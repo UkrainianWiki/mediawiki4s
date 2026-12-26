@@ -107,5 +107,6 @@ class WikiSyntaxSpec extends AnyFlatSpec with Matchers:
   }
 
   "WikiSyntax.WikitextTags" should "be the extension tags whose content is wikitext" in {
-    WikiSyntax.WikitextTags shouldBe Set("ref", "references", "poem", "indicator", "section")
+    WikiSyntax.WikitextTags shouldBe
+      Set("ref", "references", "poem", "indicator", "section", "abschnitt")
   }

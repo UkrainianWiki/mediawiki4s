@@ -26,10 +26,10 @@ object WikiSyntax:
   def wikimedia(titles: TitleCodec): WikiSyntax = of(titles, WikimediaWords)
 
   /** The extension tags whose content is wikitext. No wiki tells which they are, so this list is
-    * kept by hand.
+    * kept by hand. `abschnitt` is the German name of `section`.
     */
   private[wikitext] val WikitextTags: Set[String] =
-    Set("ref", "references", "poem", "indicator", "section")
+    Set("ref", "references", "poem", "indicator", "section", "abschnitt")
 
   private def split(words: String): Vector[String] = words.stripMargin.split("\\s+").toVector
 

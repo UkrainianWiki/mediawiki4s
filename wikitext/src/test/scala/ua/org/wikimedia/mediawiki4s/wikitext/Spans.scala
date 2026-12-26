@@ -11,7 +11,7 @@ object Spans:
   private final case class Run(span: Span, nodes: Vector[Node])
 
   /** Whether `nodes` follow one another without a gap over the whole of `within`, and so do the
-    * nodes of every name, value and heading in them.
+    * nodes of every name, value, heading and content that is wikitext in them.
     */
   def areWhole(within: Span, nodes: Vector[Node]): Boolean =
     runs(List(Run(within, nodes)), Vector.empty).forall: run =>
@@ -38,7 +38,9 @@ object Spans:
     case Template(_, name, arguments) => parts(name, arguments)
     case Parameter(_, name, defaults) => parts(name, defaults)
     case Heading(span, _, children)   => Vector(Run(span, children))
-    case _                            => Vector.empty
+    case Extension(_, tag, Some(content), children) if WikiSyntax.WikitextTags(tag) =>
+      Vector(Run(content, children))
+    case _ => Vector.empty
 
   private def parts(name: Part, arguments: Vector[Argument]): Vector[Run] =
     (name +: arguments.flatMap(argument => argument.name.toVector :+ argument.value))

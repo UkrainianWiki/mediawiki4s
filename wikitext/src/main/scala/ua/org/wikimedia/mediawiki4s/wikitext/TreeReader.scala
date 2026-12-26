@@ -13,8 +13,10 @@ import TreeReader.*
   * It goes over the text once. Every bracket that opens is put on a stack and its characters are
   * kept as text; the nodes that follow it are added to the one list of [[nodes]]. When it closes,
   * the nodes after it are taken from the list's end and become one node. So a bracket that never
-  * closes needs nothing done: it is text already, and what it held stands after it. No nesting is a
-  * call inside a call, and no node is moved more than once for each element it is in.
+  * closes needs nothing done: it is text already, and what it held stands after it. No nesting of
+  * brackets is a call inside a call, and no node is moved more than once for each element it is in.
+  * The content of a tag that holds wikitext is read by a reader of its own; a tag cannot hold
+  * itself, so such readers are never more deeply nested than there are such tags.
   */
 private final class TreeReader(source: String, within: Span, syntax: WikiSyntax):
 
@@ -325,8 +327,14 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
     val span = Span(at, end)
     add(
       if tag == IncludeOnly then Node.Ignored(span)
-      else Node.Extension(span, tag, content, Vector.empty)
+      else Node.Extension(span, tag, content, childrenOf(tag, content))
     )
+
+  /** The nodes of the content of `tag`, if that is wikitext: it is read as a text of its own. */
+  private def childrenOf(tag: String, content: Option[Span]): Vector[Node] =
+    content
+      .filter(_ => WikiSyntax.WikitextTags(tag))
+      .fold(Vector.empty[Node])(TreeReader.read(source, _, syntax))
 
   private def closingTag(tag: String, from: Int): Option[Span] =
     val found = if unclosed(tag) then None else text.closingTag(tag, from)
@@ -336,7 +344,7 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
 private[wikitext] object TreeReader:
 
   /** The nodes of the part `within` of `source`, read as if it stood alone; the spans are those of
-    * `source`. An [[Node.Extension]] has no children yet, and links are still text.
+    * `source`. Links are still text.
     */
   def read(source: String, within: Span, syntax: WikiSyntax): Vector[Node] =
     TreeReader(source, within, syntax).read()

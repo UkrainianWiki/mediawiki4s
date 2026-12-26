@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.lang.management.ManagementFactory
-import java.util.concurrent.{Callable, FutureTask}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +13,6 @@ import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 class HostileInputSpec extends AnyFlatSpec with Matchers:
 
   private val Times = 100_000
-  private val StackSize = 256L * 1024
   private val MostNanos = 1_000_000_000L
 
   private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
@@ -66,23 +64,21 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "headings" -> times("\n== a =="),
     "blanks in a heading" -> ("==a" + times(" ") + "b" + times(" ")),
     "closing brackets" -> ("{{a|" + times("}")),
-    "closing brackets of the other kind" -> ("[[" + times("}}]"))
+    "closing brackets of the other kind" -> ("[[" + times("}}]")),
+    "tags that hold wikitext" -> times("<ref>{{a}}</ref>"),
+    "open brackets in a tag" -> ("<ref>" + times("{{a|") + "</ref>"),
+    "deep braces in a tag" -> ("<ref>" + times("{") + times("}") + "</ref>"),
+    "open tags in a tag" -> ("<poem>" + times("<ref>") + "</poem>")
   )
 
   private final case class Reading(nodes: Vector[Node], nanos: Long)
 
   /** Reads `text` on a thread with a small stack, and tells the CPU time of that thread. */
-  private def read(text: String): Reading =
-    val reading = FutureTask(
-      new Callable[Reading]:
-        def call(): Reading =
-          val threads = ManagementFactory.getThreadMXBean
-          val before = threads.getCurrentThreadCpuTime
-          val nodes = TreeReader.read(text, Span(0, text.length), syntax)
-          Reading(nodes, threads.getCurrentThreadCpuTime - before)
-    )
-    Thread(null, reading, "hostile", StackSize).start() // scalafix:ok DisableSyntax.null
-    reading.get
+  private def read(text: String): Reading = SmallStack:
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    val nodes = TreeReader.read(text, Span(0, text.length), syntax)
+    Reading(nodes, threads.getCurrentThreadCpuTime - before)
 
   behavior of "TreeReader"
 
