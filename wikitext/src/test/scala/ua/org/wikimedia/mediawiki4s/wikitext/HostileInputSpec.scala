@@ -1,0 +1,103 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import java.lang.management.ManagementFactory
+import java.util.concurrent.{Callable, FutureTask}
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+
+/** Texts made to be slow or to overflow the stack: each is read in time that grows with its length,
+  * and nesting takes no stack.
+  */
+class HostileInputSpec extends AnyFlatSpec with Matchers:
+
+  private val Times = 100_000
+  private val StackSize = 256L * 1024
+  private val MostNanos = 1_000_000_000L
+
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+
+  private def times(text: String): String = text * Times
+
+  /** Unclosed tags of every name the wiki has, one after another. */
+  private val everyTag =
+    syntax.words.extensionTags.toVector.sorted.map(tag => s"<$tag>").mkString
+
+  private val inputs = Vector(
+    "{{" -> times("{{"),
+    "{{a|" -> times("{{a|"),
+    "{{{" -> times("{{{"),
+    "[[" -> times("[["),
+    "[[a|" -> times("[[a|"),
+    "-{" -> times("-{"),
+    "<ref>" -> times("<ref>"),
+    "<ref " -> times("<ref "),
+    "<!--" -> times("<!--"),
+    "a line of ==" -> times("\n=="),
+    "{{a}}" -> times("{{a}}"),
+    "{{a| closed" -> (times("{{a|") + times("}}")),
+    "{ closed" -> (times("{") + times("}")),
+    "[[a closed" -> (times("[[a") + times("]]")),
+    "-{a closed" -> (times("-{a") + times("}-")),
+    "-{{{a| closed" -> (times("-{{{a|") + times("}}}-")),
+    "brackets of every kind" -> times("{{a|[[b|-{c|\n==d"),
+    "comments between many open brackets" ->
+      ("[[a" * 5000 + times("<!--c-->x") + "]]" * 5000),
+    "comments on one line" -> times("<!--c-->"),
+    "comments on one line of their own" -> ("\n" + times("<!--c--> ") + "x"),
+    "comments with lines of their own" -> times("\n <!--c--> <!--d--> "),
+    "comments in a heading" -> ("==a==" + times(" <!--c-->")),
+    "blanks before comments" -> ("\n" + times(" ") + times("<!--c-->")),
+    "comments without >" -> ("\n" + times("<!--c")),
+    "tags of every name" -> everyTag * (Times / syntax.words.extensionTags.size),
+    "tags of names no wiki has" -> (1 to Times).map(n => s"<a$n>").mkString,
+    "< without >" -> times("<"),
+    "one long name after <" -> ("<" + times("a")),
+    "a closing tag without >" -> ("<ref>" + times("</ref ")),
+    "closing tags of others" -> ("<ref>" * 100 + times("</pre>")),
+    "blanks after a closing tag" -> ("<ref></ref" + times(" ")),
+    "<includeonly in capitals" -> times("<INCLUDEONLY>"),
+    "arguments" -> ("{{a" + times("|b=c=d") + "}}"),
+    "= in one argument" -> ("{{a|" + times("=") + "}}"),
+    "a line of =" -> times("="),
+    "lines of one =" -> ("{{a|" + times("\n=")),
+    "headings" -> times("\n== a =="),
+    "blanks in a heading" -> ("==a" + times(" ") + "b" + times(" ")),
+    "closing brackets" -> ("{{a|" + times("}")),
+    "closing brackets of the other kind" -> ("[[" + times("}}]"))
+  )
+
+  private final case class Reading(nodes: Vector[Node], nanos: Long)
+
+  /** Reads `text` on a thread with a small stack, and tells the CPU time of that thread. */
+  private def read(text: String): Reading =
+    val reading = FutureTask(
+      new Callable[Reading]:
+        def call(): Reading =
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          val nodes = TreeReader.read(text, Span(0, text.length), syntax)
+          Reading(nodes, threads.getCurrentThreadCpuTime - before)
+    )
+    Thread(null, reading, "hostile", StackSize).start() // scalafix:ok DisableSyntax.null
+    reading.get
+
+  behavior of "TreeReader"
+
+  inputs.foreach: (what, text) =>
+    it should s"read $what, $Times times, in under a second" in {
+      read(text): Unit
+      val reading = read(text)
+      info(s"${reading.nanos / 1_000_000} ms, ${text.length} characters")
+      reading.nanos should be < MostNanos
+      Spans.areWhole(Span(0, text.length), reading.nodes) shouldBe true
+    }
+
+  it should "read many small parts of a long text without looking at the rest" in {
+    val source = times("<ref>x")
+    val nodes =
+      (0 until Times).map(n => TreeReader.read(source, Span(n * 6, n * 6 + 6), syntax))
+    nodes.count(_.size == 1) shouldBe Times
+  }
