@@ -13,8 +13,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
 
 /** The graphs and the statements kept in `folder`, by their names: `graph-{wiki}-{yyyyMMdd}.bin` of
   * the wiki's run of that day, with an empty `graph-{wiki}-{yyyyMMdd}.checked` beside it when the
-  * run's files were checked, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on that day.
-  * Nothing is ever removed.
+  * run's files were checked, or `graph-{wiki}-{yyyyMMdd}.mounted` when they lay in a mounted copy
+  * of the site, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on that day. Nothing is ever
+  * removed.
   */
 final class Kept(val folder: Path):
   import Kept.*
@@ -27,25 +28,30 @@ final class Kept(val folder: Path):
 
   /** Keeps `graph` in its [[graphFile]], which it gives.
     *
-    * @param checked
-    *   whether the files of the graph's run were checked against the run's status; told by
-    *   [[isChecked]] from then on
+    * @param checking
+    *   what is known of the files of the graph's run; told by [[checking]] from then on
     */
-  def keep(graph: CategoryGraph, checked: Boolean): Path =
+  def keep(graph: CategoryGraph, checking: Checking): Path =
     val file = graphFile(graph.wiki, graph.date)
-    val mark = checkedFile(graph.wiki, graph.date)
-    // Without its mark a graph is not checked, so whatever ends this between two steps is safe.
-    Files.deleteIfExists(mark): Unit
+    // Without a mark nothing is known of a graph, so whatever ends this between two steps is safe.
+    Marks.values.foreach(mark => Files.deleteIfExists(markFile(graph.wiki, graph.date, mark)))
     CategoryGraph.save(graph, file)
-    if checked then Files.write(mark, Array.emptyByteArray): Unit
+    Marks
+      .get(checking)
+      .map(markFile(graph.wiki, graph.date, _))
+      .foreach(Files.write(_, Array.emptyByteArray))
     file
 
-  /** Whether the kept graph was made of files that were checked. */
-  def isChecked(wiki: String, run: LocalDate): Boolean =
-    Files.isRegularFile(checkedFile(wiki, run))
+  /** What is known of the files that the kept graph was made of. */
+  def checking(wiki: String, run: LocalDate): Checking =
+    Marks
+      .collectFirst {
+        case (checking, mark) if Files.isRegularFile(markFile(wiki, run, mark)) => checking
+      }
+      .getOrElse(Checking.Unchecked)
 
-  private def checkedFile(wiki: String, run: LocalDate): Path =
-    folder.resolve(s"$Graph-$wiki-${stamp(run)}$CheckedEnding")
+  private def markFile(wiki: String, run: LocalDate, mark: String): Path =
+    folder.resolve(s"$Graph-$wiki-${stamp(run)}$mark")
 
   /** The days of the runs of `wiki` whose graphs are kept, the newest first. */
   def graphs(wiki: String): Vector[LocalDate] = days(s"$Graph-$wiki-", GraphEnding)
@@ -68,7 +74,10 @@ object Kept:
 
   private val Graph = "graph"
   private val GraphEnding = ".bin"
-  private val CheckedEnding = ".checked"
+
+  /** The endings of the empty files that say what is known of a graph's files. */
+  private val Marks = Map(Checking.Checked -> ".checked", Checking.Mounted -> ".mounted")
+
   private val OfStatements = "statements"
   private val StatementsEnding = ".tsv.gz"
 

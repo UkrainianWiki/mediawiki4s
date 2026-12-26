@@ -67,11 +67,11 @@ object PrepareError:
 /** What the preparing tells as it goes. */
 enum Preparing:
 
-  /** The graph is being read from the run; `checked` says whether its files can be checked. */
-  case Reading(run: LocalDate, checked: Boolean)
+  /** The graph is being read from the run, whose files are as `checking` says. */
+  case Reading(run: LocalDate, checking: Checking)
 
-  /** The graph of the run is kept already; `checked` as in [[Prepared]]. */
-  case GraphKept(run: LocalDate, file: Path, checked: Boolean)
+  /** The graph of the run is kept already; `checking` as in [[Prepared]]. */
+  case GraphKept(run: LocalDate, file: Path, checking: Checking)
   case GraphMade(file: Path, categories: Int, articles: Int, links: Int)
 
   /** The statements of this day are kept already. */
@@ -91,7 +91,8 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
 
   /** Makes the graph of the run `asked` for, or of the newest one that has the tables it takes, and
     * gives the run's day. The graph of a run of the site is not made again when it is kept whole
-    * and was made of files that were checked; that of a folder always is ([[Runs.remade]]).
+    * and was made of files that were checked, that of a mounted run when it is kept whole
+    * ([[Runs.mounted]]); that of a folder always is ([[Runs.remade]]).
     *
     * The site removes its runs after some months: a run asked for that it has no more keeps the
     * graph that was made of it, checked or not. A run asked for that is missing otherwise, not
@@ -99,15 +100,16 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     */
   def graph(wiki: String, asked: Option[LocalDate], runs: Runs): LocalDate =
     def enough(day: LocalDate): Boolean =
-      isKept(wiki, day, true) || (runs.open(wiki, day).isEmpty && isKept(wiki, day, false))
+      isKept(wiki, day, !runs.mounted) || (runs.open(wiki, day).isEmpty && isKept(wiki, day, false))
     asked.filter(day => !runs.remade && enough(day)).getOrElse {
       val run = asked match
         case None      => runs.newest(wiki).getOrElse(throw PrepareError.NoRuns(wiki))
         case Some(day) => Prepared.finished(runs, wiki, day)
-      if runs.remade || !isKept(wiki, run.date, true) then
-        tell(Preparing.Reading(run.date, run.described))
+      if runs.remade || !isKept(wiki, run.date, !runs.mounted) then
+        val checking = runs.checking(run)
+        tell(Preparing.Reading(run.date, checking))
         val graph = Prepared.read(runs, run)
-        val file = kept.keep(graph, run.described)
+        val file = kept.keep(graph, checking)
         tell(Preparing.GraphMade(file, graph.categories, graph.articles, graph.links))
       run.date
     }
@@ -117,10 +119,10 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     */
   private def isKept(wiki: String, day: LocalDate, needsChecked: Boolean): Boolean =
     val file = kept.graphFile(wiki, day)
-    val checked = kept.isChecked(wiki, day)
-    val whole = Files.isRegularFile(file) && (checked || !needsChecked) &&
+    val checking = kept.checking(wiki, day)
+    val whole = Files.isRegularFile(file) && (checking == Checking.Checked || !needsChecked) &&
       CategoryGraph.load(file).isDefined
-    if whole then tell(Preparing.GraphKept(day, file, checked))
+    if whole then tell(Preparing.GraphKept(day, file, checking))
     whole
 
   /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
@@ -156,11 +158,10 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
 
 /** The graph and the statements that a command works on.
   *
-  * @param checked
-  *   whether the files that the graph is made of were checked against their run's status, now or
-  *   when it was kept
+  * @param checking
+  *   what is known of the files that the graph is made of, now or when it was kept
   */
-final case class Prepared(graph: CategoryGraph, statements: Statements, checked: Boolean):
+final case class Prepared(graph: CategoryGraph, statements: Statements, checking: Checking):
 
   /** How many days the statements are from the run, when that is more than [[Prepared.Near]]. */
   def apart: Option[Long] = Prepared.apart(graph.date, statements.date)
@@ -197,10 +198,10 @@ object Prepared:
         val found = run match
           case None      => runs.newest(wiki).getOrElse(throw PrepareError.NoRuns(wiki))
           case Some(day) => finished(runs, wiki, day)
-        Prepared(read(runs, found), facts, found.described)
+        Prepared(read(runs, found), facts, runs.checking(found))
       case None =>
         val graph = keptGraph(wiki, run, kept)
-        Prepared(graph, facts, kept.isChecked(wiki, graph.date))
+        Prepared(graph, facts, kept.checking(wiki, graph.date))
 
   private def asked(wiki: String, file: Path): Statements =
     if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)

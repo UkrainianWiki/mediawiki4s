@@ -18,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
 }
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource, Http}
 
 /** What `prepare` asks of the network. */
 private[cli] trait Network extends AutoCloseable:
@@ -49,7 +49,8 @@ object Main:
       program,
       Path.of("bots", "topics", "rules"),
       () => LocalDate.now(ZoneOffset.UTC),
-      userAgent => Live(userAgent),
+      DumpSource.fromEnv(_),
+      Live(_, _),
       written(out, _),
       line =>
         err.print(line + "\n")
@@ -73,12 +74,13 @@ object Main:
       .filter(path => path.endsWith(".jar") && !path.contains(File.pathSeparator))
       .fold("topics")(jar => s"java -jar ${Shell.quoted(jar)}")
 
-  /** The site of the dumps, whose tables are kept in the dumps' own store, and Wikidata's service.
+  /** The dumps of `source`, whose tables are kept in the dumps' own store when it is the site, and
+    * Wikidata's service.
     */
-  private final class Live(userAgent: UserAgent) extends Network:
+  private final class Live(userAgent: UserAgent, source: DumpSource) extends Network:
     private val backend = DefaultSyncBackend()
     private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
-    val runs: Runs = Runs.site(DatabaseDumps(http, DumpSource.site(sys.env)))
+    val runs: Runs = Runs.of(http, source)
     val statements: StatementSource = StatementSource.wikidata(userAgent)
     def close(): Unit = backend.close()
 
@@ -90,15 +92,19 @@ object Main:
     *   the folder that holds a rulebook's folder for each wiki
     * @param today
     *   the day, in UTC
+    * @param source
+    *   chooses by the environment where the dumps are read from; an `IllegalArgumentException` says
+    *   what is wrong with it
     * @param network
-    *   opens the network with a User-Agent
+    *   opens the network with a User-Agent, and the dumps of the source
     */
   private[cli] final case class Wiring(
       env: Map[String, String],
       program: String,
       rules: Path,
       today: () => LocalDate,
-      network: UserAgent => Network,
+      source: Map[String, String] => DumpSource,
+      network: (UserAgent, DumpSource) => Network,
       stdout: String => Unit,
       tell: String => Unit
   )

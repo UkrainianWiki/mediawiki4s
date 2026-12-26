@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path}
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.dumps.DumpSite
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.sha1
 
 /** A made-up run of `xx.wikipedia` in today's form: the category `Наука` holds `Фізика`, which
   * holds the article `Атом`.
@@ -53,3 +54,20 @@ object MadeRun:
       Using.resource(body()) { in =>
         Files.write(run.resolve(s"xxwiki-$day-${job.table}.sql.gz"), in.readAllBytes())
       }
+
+  /** Writes the status of the run of `day` in `folder`: every table whose file is there is done.
+    */
+  def describe(folder: Path, day: String): Unit =
+    val run = folder.resolve("xxwiki").resolve(day)
+    val jobs = whole.map(_.table).flatMap { table =>
+      val name = s"xxwiki-$day-$table.sql.gz"
+      Option.when(Files.exists(run.resolve(name))) {
+        val bytes = Files.readAllBytes(run.resolve(name))
+        s""""${table.replace("_", "")}table": {"status": "done", "files":
+           | {"$name": {"size": ${bytes.length}, "sha1": "${sha1(bytes)}"}}}""".stripMargin
+      }
+    }
+    Files.writeString(
+      run.resolve("dumpstatus.json"),
+      jobs.mkString("""{"jobs": {""", ",", "}}")
+    ): Unit

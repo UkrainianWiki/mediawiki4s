@@ -3,8 +3,22 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 import java.nio.file.Path
 import java.time.LocalDate
 
+import ua.org.wikimedia.mediawiki4s.dumps.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpFolder, DumpRun, DumpTable}
+
+/** What is known of the files that a graph was made of. */
+enum Checking:
+
+  /** They were checked against their run's status. */
+  case Checked
+
+  /** They lay in a mounted copy of the site, where nobody can make them better and only their sizes
+    * are compared.
+    */
+  case Mounted
+
+  /** Nothing is known. */
+  case Unchecked
 
 /** Where the runs of the wikis' database dumps are: the site or a folder. */
 trait Runs:
@@ -25,22 +39,43 @@ trait Runs:
     */
   def remade: Boolean
 
+  /** Whether the files are those of a mounted copy of the site. A graph that is kept of such a run
+    * is good enough, whether its files were checked or not: read again it would be the same.
+    */
+  def mounted: Boolean
+
+  /** What a graph of `run`, one of these, is remembered as. */
+  final def checking(run: DumpRun): Checking =
+    if mounted then Checking.Mounted
+    else if run.described then Checking.Checked
+    else Checking.Unchecked
+
 object Runs:
 
+  /** The runs of `source`: the site, asked with `http`, or a mounted copy of it. */
+  def of(http: Http, source: DumpSource): Runs =
+    val dumps = DatabaseDumps(http, source)
+    source match
+      case _: DumpSource.Site   => site(dumps)
+      case _: DumpSource.Folder => Asked(dumps, true)
+
   /** The runs of the site that `dumps` reads. */
-  def site(dumps: DatabaseDumps): Runs = new Runs:
+  def site(dumps: DatabaseDumps): Runs = Asked(dumps, false)
+
+  private final class Asked(dumps: DatabaseDumps, val mounted: Boolean) extends Runs:
     def dates(wiki: String): Vector[LocalDate] = dumps.runs(wiki)
     def open(wiki: String, date: LocalDate): Option[DumpRun] = opened(dumps.run(wiki, date))
     def newest(wiki: String): Option[DumpRun] = dumps.latest(wiki, CategoryGraph.Tables)
     val remade: Boolean = false
 
-  /** The runs whose files are in `path`, laid out as at the dumps' site; nothing is asked of the
-    * network. The SHA-1s are compared, so that a graph made of a run with its status is one of
-    * checked files.
+  /** The runs whose files a person put in `path`, laid out as at the dumps' site; nothing is asked
+    * of the network. The SHA-1s are compared, so that a graph made of a run with its status is one
+    * of checked files.
     */
   def in(path: Path): Runs = new Runs:
     private val folder = DumpFolder(path, true)
     val remade: Boolean = true
+    val mounted: Boolean = false
     def dates(wiki: String): Vector[LocalDate] = folder.runs(wiki)
     def open(wiki: String, date: LocalDate): Option[DumpRun] = opened(folder.run(wiki, date))
     def newest(wiki: String): Option[DumpRun] =
