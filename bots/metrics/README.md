@@ -697,8 +697,11 @@ that is `within` one of another programme and so counts in the year's totals the
 138 participants, and 124 of them are also in the international contest that it is a part of, in another
 programme. With a target of 150 the national programme has reached 138, which is 92%. The page says that 124 of
 them count in the year's totals under the other programme. So the figures beside the programmes' targets may
-add up to more than the whole organisation has. The totals of the year and of the directions have each activity
-once, as below, and a part of an activity in the *same* programme is not added there either.
+add up to more than the whole organisation has. When the international contest only types a number, say 100
+editors, no more than 100 are told to count there, however many the national one found: the year's totals have
+the 100, and a note tells that the typed number is lower than what was counted for its parts. The totals of the
+year and of the directions have each activity once, as below, and a part of an activity in the *same* programme
+is not added there either.
 
 A report is compared with the targets of its own year. With the file above the report of 2025 has three
 targets and that of 2026 two. The report of 2027 has none and says so: the bot never takes another year's by

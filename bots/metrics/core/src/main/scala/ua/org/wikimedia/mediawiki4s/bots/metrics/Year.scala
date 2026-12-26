@@ -654,13 +654,23 @@ object Year:
     val left = overlapped(rest.sum, programme)
 
     /** Those of the figure `of` that are not in what is `left`, but for those whom the numbers
-      * typed for the others have no room for.
+      * typed for the others have no room for, `tooMany`.
       */
-    def under(metric: Metric, n: Long, coefficient: BigDecimal): Option[(Metric, UnderOthers)] =
+    def under(metric: Metric, n: Long, tooMany: Long): Option[(Metric, UnderOthers)] =
       val others = shared.filter(_.has(metric)).map(_.whole.activity.programme).toSet
-      Some(n - times(excess(shared, metric), coefficient, 1))
+      Some(n - tooMany)
         .filter(_ > 0 && others.nonEmpty)
         .map(metric -> UnderOthers(_, affiliate.programmes.filter(of => others(of.id))))
+
+    /** The excess as the figure has it: of the participants the coefficient takes the editors
+      * alone.
+      */
+    def excessByMethod(metric: Metric): Long = metric match
+      case Metric.Participants =>
+        excessByMethod(Metric.Editors) + excessByMethod(Metric.NonEditors)
+      case _ =>
+        val coefficient = if Overlapped(metric) then programme.overlap else BigDecimal(1)
+        times(excess(shared, metric), coefficient, 1)
 
     def byMethod(metric: Metric): Option[(Metric, UnderOthers)] =
       figures.of(metric).flatMap { n =>
@@ -668,17 +678,18 @@ object Year:
         val least = metric match
           case Metric.ReturningEditors => shareOfReturning(n, all.sum.people, rest.sum.people)
           case _                       => 0L
-        val coefficient = if Overlapped(metric) then programme.overlap else BigDecimal(1)
-        under(metric, lost.max(least), coefficient)
+        under(metric, lost.max(least), excessByMethod(metric))
       }
 
     val exactly = for
       metric <- People.Metrics
       _ <- all.exact.of(metric)
-      of <- under(metric, lostOf(metric, all, rest), 1)
+      of <- under(metric, lostOf(metric, all, rest), excess(shared, metric))
     yield of
     val ofContent =
-      all.content.keySet.flatMap(metric => under(metric, lostOf(metric, all, rest), 1))
+      all.content.keySet.flatMap(metric =>
+        under(metric, lostOf(metric, all, rest), excess(shared, metric))
+      )
     val ofMethod = People.Metrics + Metric.Organisers + Metric.Partnerships
     InAll(
       figures,

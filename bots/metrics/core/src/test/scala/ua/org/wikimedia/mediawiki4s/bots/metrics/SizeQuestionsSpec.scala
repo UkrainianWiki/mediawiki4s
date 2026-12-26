@@ -4,6 +4,7 @@ import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
+import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -79,4 +80,24 @@ class SizeQuestionsSpec extends AnyFlatSpec with Matchers:
     asked.await()
     questions.close()
     isOver.get shouldBe true
+  }
+
+  they should "be waited for no longer than a moment when a thread ignores the interrupt" in {
+    val (asked, open) = (CountDownLatch(1), CountDownLatch(1))
+    @tailrec def deaf(): Unit =
+      val isOpen =
+        try open.await(Limit.toSeconds, TimeUnit.SECONDS)
+        catch case _: InterruptedException => false
+      if !isOpen then deaf()
+    val questions = SizeQuestions.asking(Map(Commons -> Vector("Example")), _ => ()) { (_, _) =>
+      asked.countDown()
+      deaf()
+      Map.empty
+    }
+    try
+      asked.await()
+      val closing = Thread.ofVirtual.start(() => questions.close())
+      withClue("it is closed: ")(closing.join(Limit) shouldBe true)
+      withClue("the wiki has answered: ")(questions.allAnswered(Duration.ZERO) shouldBe false)
+    finally open.countDown()
   }

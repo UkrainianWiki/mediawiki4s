@@ -920,6 +920,27 @@ class YearSpec extends AnyFlatSpec with Matchers:
     ofNational(half, typed, Country).underOthers(Metric.Editors).n shouldBe 50
   }
 
+  it should "take no coefficient of who only signed up, of whom the other types fewer" in {
+    val half = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, OfCountry.copy(overlap = 0.5))
+    )
+    val world = count(named("world", "international"), typed = Map(Metric.NonEditors -> 10))
+    val part = count(
+      named("country", "national", within = "world"),
+      people(1 to 20*),
+      signedUp = people(101 to 130*)
+    )
+    val inAll = ofNational(half, world, part)
+    // 20 × 0.5 editors and all 30 others.
+    inAll.of(Metric.Participants) shouldBe Some(40)
+    // The others count there as the 10 that it types.
+    inAll.underOthers(Metric.NonEditors).n shouldBe 10
+    inAll.underOthers(Metric.Participants).n shouldBe 10
+    // Of the editors too it types fewer: 5 of the 20, so 0.5 of 5 beside the 10.
+    val both = world.copy(typed = Map(Metric.Editors -> 5, Metric.NonEditors -> 10))
+    ofNational(half, both, part).underOthers(Metric.Participants).n shouldBe 12
+  }
+
   it should "tell what counts elsewhere where the rest counts as something else" in {
     val world = count(
       named("world", "international"),

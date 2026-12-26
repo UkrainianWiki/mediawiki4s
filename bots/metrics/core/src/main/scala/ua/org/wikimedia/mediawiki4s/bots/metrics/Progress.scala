@@ -187,11 +187,11 @@ private[metrics] final class SizeQuestions private (wikis: Int, tell: CategorySi
     * for one that takes no notice of the interrupt; an interrupt of its own cuts no wait short.
     */
   def close(): Unit =
-    // Not within the lock, which a thread that has its answer needs.
     locked(phase.set(Phase.Closed))
     val asking = threads.get
     asking.foreach(_.interrupt())
     val until = System.nanoTime + EndLimit.toNanos
+    // Not within the lock, which a thread that has its answer needs.
     uninterruptible(
       asking.foreach(one => one.join(Duration.ofNanos(math.max(until - System.nanoTime, 0))): Unit)
     )
