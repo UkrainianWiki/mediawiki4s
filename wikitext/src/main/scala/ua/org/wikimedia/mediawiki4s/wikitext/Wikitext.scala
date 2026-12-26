@@ -7,9 +7,4 @@ object Wikitext:
     * read: what MediaWiki would show as text is text here.
     */
   def parse(source: String, syntax: WikiSyntax): Document =
-    val whole = Span(0, source.length)
-    new Document(
-      source,
-      TreeReader.read(source, whole, syntax, LinkReader.read(source, _, syntax)),
-      syntax
-    )
+    new Document(source, syntax)

@@ -9,14 +9,21 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
   * MediaWiki removes (comments, `<noinclude>` marks): templates inside are left as written, and
   * nothing is expanded. An extension's tag is kept with all that is in it.
   */
-final class TemplateCall private[wikitext] (document: Document, val node: Node.Template):
+final class TemplateCall private[wikitext] (
+    document: Document,
+    // The call with its links still text.
+    private[wikitext] val plain: Node.Template
+):
 
-  private lazy val called = TemplateNames.of(document, node)
+  /** The call as it is among the nodes of the document. */
+  lazy val node: Node.Template = document.withLinks(plain)
+
+  private[wikitext] lazy val called: CalledName = document.calledBy(plain)
 
   /** The name as written, without blanks around; of a function, its first argument too, which
     * follows the `:`.
     */
-  def name: String = Blanks.trimmed(document.kept(node.name))
+  def name: String = Blanks.trimmed(document.kept(plain.name))
 
   /** The page that is called. `None` for a function, for a name with a template or a parameter in
     * it or one that no page can have, for a page of another wiki (`{{w:x}}`), and for a subpage
@@ -40,7 +47,7 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
   def isCallable: Boolean = called != CalledName.Impossible
 
   /** The value of the argument `name`; one without a name has its number, `"1"` for the first. */
-  def value(name: String): Option[String] = values.get(name)
+  def value(name: String): Option[String] = position(name).map(valueAt)
 
   /** The values by name, in the order of the text. Of a name given twice the last value counts, and
     * it stands where the name was first given. An argument without a name is numbered among those
@@ -80,16 +87,18 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
 
   /** The arguments with their names, a number for one without a name. */
   private[wikitext] lazy val parameters: Vector[CallParameter] =
-    val numbers = node.arguments.scanLeft(1): (number, argument) =>
+    val numbers = plain.arguments.iterator.scanLeft(1): (number, argument) =>
       if argument.name.isEmpty then number + 1 else number
-    node.arguments
+    plain.arguments.iterator
       .zip(numbers)
       .map: (argument, number) =>
         val name =
           argument.name.fold(number.toString)(part => Blanks.trimmed(document.kept(part)))
         CallParameter(name, argument)
+      .toVector
 
-  private lazy val positions: Map[String, Int] = parameters.map(_.name).zipWithIndex.toMap
+  private lazy val positions: Map[String, Int] =
+    parameters.iterator.map(_.name).zipWithIndex.toMap
 
   /** Which of [[parameters]] counts for `name`: the last one. */
   private[wikitext] def position(name: String): Option[Int] = positions.get(name)
@@ -97,7 +106,7 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
   private[wikitext] def repeatsName: Boolean = positions.size < parameters.size
 
   /** Whether the page may have another call here, or none, where it is transcluded. */
-  private[wikitext] lazy val isCut: Boolean = document.surroundings.isCut(node.span)
+  private[wikitext] lazy val isCut: Boolean = document.surroundings.isCut(plain.span)
 
   /** The value of the parameter at `n`. */
   private[wikitext] def valueAt(n: Int): String =
@@ -106,7 +115,7 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
     if argument.name.isEmpty then kept else Blanks.trimmed(kept)
 
   private[wikitext] lazy val lastNamed: Option[NamedArgument] =
-    node.arguments.reverseIterator
+    plain.arguments.reverseIterator
       .collectFirst { case Argument(Some(name), value) => NamedArgument(name, value) }
 
 /** An argument with the `name` that counts, its number when it is written without one. */

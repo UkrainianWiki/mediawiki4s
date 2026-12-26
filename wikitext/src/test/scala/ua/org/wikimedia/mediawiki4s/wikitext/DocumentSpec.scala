@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
 
 import Node.*
 
@@ -91,11 +91,14 @@ class DocumentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give a link's target and then its parts" in {
-    val source = "[[a|b|c]]"
-    def part(at: Int): Part = Part(Span(at, at + 1), Vector(Text(Span(at, at + 1))))
-    val link = Link(Span(0, source.length), part(2), Vector(part(4), part(6)))
-    val page = Document(source, Vector(link), syntax)
-    page.all.map(node => page.text(node.span)).toVector shouldBe Vector(source, "a", "b", "c")
+    val files = TitleCodec(
+      Vector(
+        NamespaceInfo(Namespace.File, "Файл", Some("File"), NamespaceInfo.Case.FirstLetter)
+      )
+    )
+    val source = "[[File:a|b|c]]"
+    val page = Wikitext.parse(source, WikiSyntax.wikimedia(files))
+    page.all.map(node => page.text(node.span)).toVector shouldBe Vector(source, "File:a", "b", "c")
   }
 
   it should "start anew each time" in {

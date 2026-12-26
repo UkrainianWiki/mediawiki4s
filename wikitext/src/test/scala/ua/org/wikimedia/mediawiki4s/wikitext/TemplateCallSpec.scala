@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import java.util.concurrent.FutureTask
+
 import scala.collection.immutable.SeqMap
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -105,6 +107,41 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
     Vector("", "a[b", "#if:a", "w:a", "/a").foreach: asked =>
       withClue(s"$asked: "):
         parse("{{}}{{a[b}}{{#if:a}}{{w:a}}{{/a}}").templates(asked) shouldBe empty
+  }
+
+  it should "read a page for several threads at once" in {
+    val source = "{{a|b={{c|[[d]]}}}}{{a_b}}[[{{a}}]]" * 100
+    val alone = parse(source).templates.map(call => (call.title, call.node, call.values))
+    val page = parse(source)
+    val threads = Vector.fill(8)(
+      FutureTask(() =>
+        page.templates.map: call =>
+          (call.title, call.node, call.values)
+      )
+    )
+    threads.foreach(Thread(_).start())
+    threads.foreach(_.get shouldBe alone)
+  }
+
+  behavior of "TemplateCall.node"
+
+  it should "be the node among those of the document, with its links" in
+    Vector(
+      "{{a[[{{b}}]]}}",
+      "{{a|b=[[c|{{d}}]]|[[e]]}}",
+      "[[a|{{b|[[c]]}}]]",
+      "<ref>{{a|[[b]]}}</ref>"
+    ).foreach: source =>
+      withClue(s"$source: "):
+        val page = parse(source)
+        page.templates.map(_.node) shouldBe
+          page.all.collect { case node: Node.Template => node }.toVector
+
+  it should "hold the links of the name" in {
+    val outer = call("{{a[[{{b}}]]}}")
+    outer.node.name.nodes.map(_.span) shouldBe Vector(Span(2, 3), Span(3, 12))
+    outer.isCallable shouldBe false
+    outer.name shouldBe "a[[{{b}}]]"
   }
 
   behavior of "TemplateCall.title"

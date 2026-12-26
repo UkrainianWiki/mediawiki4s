@@ -127,7 +127,7 @@ private[wikitext] final class ArgumentEdit(
   // A parameter that is not there
 
   private def added: Edit.Change =
-    val at = call.node.span.end - "}}".length
+    val at = call.plain.span.end - "}}".length
     val layout = call.lastNamed.fold(ArgumentLayout.Plain)(ArgumentLayout.of(page, _))
     val written = layout.argument(name, value)
     checkNamed(written, at)
@@ -148,7 +148,7 @@ private[wikitext] final class ArgumentEdit(
     val last = call.parameters.size - 1
     val text = page.text(Span(written.span.start, old.span.end)) + line
     if !readsAs(text, Some(call.parameters(last).name), call.valueAt(last)) ||
-      Surroundings.mayOpenTag(Wikitext.parse(text, page.syntax))
+      Surroundings.mayOpenTag(text, page.syntax)
     then refuse("the last parameter of the call would read differently")
 
   // Checks
@@ -177,7 +177,7 @@ private[wikitext] final class ArgumentEdit(
   /** Whether `argument`, what follows a `|`, is one argument with this name and value. */
   private def readsAs(argument: String, name: Option[String], value: String): Boolean =
     val alone = Wikitext.parse(s"{{t|$argument}}", page.syntax)
-    alone.nodes match
+    alone.nodesWithoutLinks match
       case Vector(node @ Node.Template(_, _, Vector(read))) =>
         val call = TemplateCall(alone, node)
         read.name.isDefined == name.isDefined && name.forall(call.position(_).isDefined) &&

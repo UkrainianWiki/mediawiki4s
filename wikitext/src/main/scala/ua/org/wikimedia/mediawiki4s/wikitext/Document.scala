@@ -1,29 +1,44 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.annotation.tailrec
+import scala.collection.concurrent.TrieMap
+import scala.collection.mutable
 
 import Document.*
 
-/** A page as [[Wikitext.parse]] read it: its `source`, the `nodes` it is made of, one after
-  * another, and the `syntax` it was read by. Two documents are equal only when they are the same
-  * one.
+/** A page's `source`, read by `syntax`; [[Wikitext.parse]] makes it. Two documents are equal only
+  * when they are the same one.
+  *
+  * It reads the source when it is first asked, and only as far as it has to: finding calls, their
+  * values and changing them does not read links. Several threads may ask one document.
   */
-final class Document private[wikitext] (
-    val source: String,
-    val nodes: Vector[Node],
-    val syntax: WikiSyntax
-):
+final class Document private[wikitext] (val source: String, val syntax: WikiSyntax):
+
+  /** What the page is made of, one after another. */
+  lazy val nodes: Vector[Node] =
+    TreeReader.read(source, whole, syntax, LinkReader.read(source, _, syntax))
+
+  /** The same with the links still text. */
+  private[wikitext] lazy val nodesWithoutLinks: Vector[Node] =
+    TreeReader.read(source, whole, syntax)
+
+  private def whole: Span = Span(0, source.length)
 
   /** Every node at any depth, in the order of the text, a parent before its children. The nodes are
     * found as they are asked for, and no depth of nesting takes stack.
     */
-  def all: Iterator[Node] = walk(nodes, inside)
+  def all: Iterator[Node] = Walk(nodes, inside)
+
+  /** The same with the links still text. */
+  private[wikitext] def allWithoutLinks: Iterator[Node] = Walk(nodesWithoutLinks, inside)
 
   /** Every call of `{{…}}` at any depth, in the order of the text: of templates, of parser
     * functions and variables, and those whose name no page can have.
     */
-  def templates: Vector[TemplateCall] =
-    all.collect { case node: Node.Template => TemplateCall(this, node) }.toVector
+  def templates: Vector[TemplateCall] = calls
+
+  private lazy val calls: Vector[TemplateCall] =
+    allWithoutLinks.collect { case node: Node.Template => TemplateCall(this, node) }.toVector
 
   /** The calls of the template `name` at any depth, in the order of the text. Names are compared as
     * the wiki compares them: with the namespace's name or without it, `_` as a space, the first
@@ -54,56 +69,72 @@ final class Document private[wikitext] (
   /** What changes of this page have to heed. */
   private[wikitext] lazy val surroundings: Surroundings = Surroundings(this)
 
-  /** The source of `part` without what MediaWiki removes from a text: comments, and what a page
-    * that is viewed does not take as text. An extension's tag keeps all that is in it.
+  /** `call`, of [[nodesWithoutLinks]], as it is among [[nodes]]. */
+  private[wikitext] def withLinks(call: Node.Template): Node.Template =
+    callsWithLinks(call.span.start)
+
+  /** The calls by the place where they begin: no two begin at one place. */
+  private lazy val callsWithLinks: Map[Int, Node.Template] =
+    all.collect { case call: Node.Template => call.span.start -> call }.toMap
+
+  private val calledNames = TrieMap.empty[WrittenName, CalledName]
+
+  /** What `call`, of [[nodesWithoutLinks]], calls. A page calls few templates many times, so a name
+    * is remembered as it is written.
     */
-  private[wikitext] def kept(part: Part): String =
-    val removed = walk(part.nodes, insideKept).flatMap(removedBy).toVector.sortBy(_.start)
-    val whole = part.span
+  private[wikitext] def calledBy(call: Node.Template): CalledName =
+    def called = TemplateNames.of(source, call, syntax)
+    if TemplateNames.mayHoldLinks(source, call.name) then
+      TemplateNames.of(source, withLinks(call), syntax)
+    else if TemplateNames.isText(call.name) then
+      calledNames.getOrElseUpdate(WrittenName(kept(call.name), call.arguments.isEmpty), called)
+    else called
+
+  /** The source of `part`, whose links are still text, without what MediaWiki removes from a text:
+    * comments, and what a page that is viewed does not take as text. An extension's tag keeps all
+    * that is in it.
+    */
+  private[wikitext] def kept(part: Part): String = part.nodes match
+    // Nearly every name and value.
+    case Vector() | Vector(_: Node.Text) => text(part.span)
+    case nodes                           =>
+      val removed = Walk(nodes, insideKept).collect { case node: (Node.Comment | Node.Ignored) =>
+        node.span
+      }
+      textWithout(removed.toVector, part.span)
+
+  /** The source of `whole` without `removed`, spans in it in the order of the text. */
+  private def textWithout(removed: Vector[Span], whole: Span): String =
     val starts = whole.start +: removed.map(_.end)
     val ends = removed.map(_.start) :+ whole.end
     val out = StringBuilder()
     starts.zip(ends).foreach((from, until) => out.underlying.append(source, from, until))
     out.result()
 
-  private def removedBy(node: Node): Iterator[Span] = node match
-    case Node.Comment(span) => Iterator.single(span)
-    case Node.Ignored(span) => Iterator.single(span)
-    case link: Node.Link    => removedBetweenPartsOf(link)
-    case _                  => Iterator.empty
-
-  /** A comment between two brackets of a link is in no node, so the text around the parts is read
-    * once more.
-    */
-  private def removedBetweenPartsOf(link: Node.Link): Iterator[Span] =
-    LinkReader
-      .spansBetween(link.span, (link.target +: link.parts).map(_.span))
-      .iterator
-      .filter(text(_).contains('<'))
-      .flatMap(TreeReader.read(source, _, syntax))
-      .collect:
-        case Node.Comment(span) => span
-        case Node.Ignored(span) => span
-
 object Document:
 
-  private def walk(nodes: Vector[Node], inside: Node => Iterator[Node]): Iterator[Node] =
-    Iterator.unfold(List(nodes.iterator))(nextNode(_, inside))
-
-  /** The next node, and what is left to walk: the siblings still to come at each depth, the deepest
-    * first.
+  /** `first` and every node they hold, each found by `inside`. The siblings still to come at each
+    * depth are kept, those of the deepest on top.
     */
-  @tailrec
-  private def nextNode(
-      left: List[Iterator[Node]],
-      inside: Node => Iterator[Node]
-  ): Option[(Node, List[Iterator[Node]])] =
-    left match
-      case Nil                               => None
-      case siblings :: _ if siblings.hasNext =>
-        val node = siblings.next()
-        Some((node, inside(node) :: left))
-      case _ :: outer => nextNode(outer, inside)
+  private final class Walk(first: Vector[Node], inside: Node => Iterator[Node])
+      extends Iterator[Node]:
+
+    private val left = mutable.Stack(first.iterator)
+
+    def hasNext: Boolean =
+      dropEnded()
+      left.nonEmpty
+
+    @tailrec
+    private def dropEnded(): Unit =
+      if left.headOption.exists(!_.hasNext) then
+        left.pop(): Unit
+        dropEnded()
+
+    def next(): Node =
+      val node = if hasNext then left.top.next() else Iterator.empty.next()
+      left.push(inside(node)): Unit
+      node
 
   /** The nodes that `node` holds, in the order of the text. */
   private def inside(node: Node): Iterator[Node] = node match
@@ -121,5 +152,5 @@ object Document:
 
   private def ofCall(name: Part, arguments: Vector[Argument]): Iterator[Node] =
     name.nodes.iterator ++ arguments.iterator.flatMap(argument =>
-      argument.name.iterator.flatMap(_.nodes) ++ argument.value.nodes
+      argument.name.fold(argument.value.nodes)(_.nodes ++ argument.value.nodes)
     )

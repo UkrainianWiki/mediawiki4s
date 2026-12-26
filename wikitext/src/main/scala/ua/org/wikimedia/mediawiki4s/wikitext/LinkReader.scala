@@ -129,8 +129,7 @@ private final class LinkReader(source: String, siblings: Siblings, syntax: WikiS
   private def isCallAsText(at: Int): Boolean =
     text.charAt(at) == Siblings.Unknown && (siblings.nodeAt(at) match
       case call: Node.Template =>
-        val page = new Document(source, siblings.nodes, syntax)
-        !TemplateCall(page, call).isCallable
+        TemplateNames.of(source, call, syntax) == CalledName.Impossible
       case _ => false)
 
   private def kindOf(piece: Piece, targetEnd: Int): Option[LinkTarget] =

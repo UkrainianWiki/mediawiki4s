@@ -21,6 +21,11 @@ private[wikitext] enum CalledName:
 
   case Page(title: PageTitle)
 
+/** The `text` of a name with nothing but text in it, and whether its call has `noArguments`: they
+  * decide what is called.
+  */
+private[wikitext] final case class WrittenName(text: String, noArguments: Boolean)
+
 /** Reads the names of calls as `Parser::braceSubstitution` of MediaWiki 1.47 does. */
 private[wikitext] object TemplateNames:
 
@@ -30,21 +35,29 @@ private[wikitext] object TemplateNames:
       case CalledName.Page(title) => Some(title)
       case _                      => None
 
-  /** What `call` of `document` calls. */
-  def of(document: Document, call: Node.Template): CalledName =
-    val syntax = document.syntax
+  /** Whether a link may stand in `name`, whose links are still text. */
+  def mayHoldLinks(source: String, name: Part): Boolean = name.nodes.exists:
+    case Node.Text(span) => span.in(source).contains('[')
+    case _: Node.Heading => true
+    case _               => false
+
+  /** Whether `name` is nothing but text, with comments and marks in it. */
+  def isText(name: Part): Boolean = name.nodes.forall(isPlain)
+
+  /** What `call`, a node of `source` with its links read, calls. */
+  def of(source: String, call: Node.Template, syntax: WikiSyntax): CalledName =
     val (plain, rest) = call.name.nodes.span(isPlain)
     val whole = rest.isEmpty
     // The text before the first node that is not text: the whole name, when there is none.
     val start = withoutSubst(trimmed(plain.collect { case Node.Text(span) =>
-      document.text(span)
+      span.in(source)
     }.mkString))
     val name = withoutModifiers(start)
     if whole && call.arguments.isEmpty && syntax.isVariable(start) then CalledName.Function
     else if isFunction(name, syntax) then CalledName.Function
     else if rest.exists(holdsCall) then CalledName.Unread
     else
-      val text = call.name.nodes.map(textOf(document, _)).mkString
+      val text = call.name.nodes.map(textOf(source, _)).mkString
       pageOf(withoutModifiers(withoutSubst(trimmed(text))), syntax)
 
   private def isPlain(node: Node): Boolean = node match
@@ -61,17 +74,17 @@ private[wikitext] object TemplateNames:
     case _ => false
 
   /** The text of `node`, of a name without templates and parameters, as far as a title needs it. */
-  private def textOf(document: Document, node: Node): String = node match
-    case Node.Heading(_, _, children) => children.map(textInLine(document, _)).mkString
-    case _                            => textInLine(document, node)
+  private def textOf(source: String, node: Node): String = node match
+    case Node.Heading(_, _, children) => children.map(textInLine(source, _)).mkString
+    case _                            => textInLine(source, node)
 
   /** What holds other nodes has a bracket for its text: a link begins with one, a tag with `<`, and
     * a heading in a heading follows an open one. No title can have it, but after a `#` anything may
     * stand. So names in names are not read again at every level. Only a U+FFFD in such a node is
     * missed: MediaWiki refuses a name that has one anywhere.
     */
-  private def textInLine(document: Document, node: Node): String = node match
-    case Node.Text(span)                  => document.text(span)
+  private def textInLine(source: String, node: Node): String = node match
+    case Node.Text(span)                  => span.in(source)
     case _: (Node.Comment | Node.Ignored) => ""
     case _                                => "["
 

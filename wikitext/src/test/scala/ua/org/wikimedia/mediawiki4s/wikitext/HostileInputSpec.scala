@@ -16,6 +16,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
   private val Times = 100_000
   private val NestedTimes = 20_000
 
+  /** Nearly as many as MediaWiki reads, with room for those of a value. */
+  private val DeepTimes = 4_900
+
   /** Far above the time of a reader whose time grows with the text, on a slow machine too, and
     * below that of one that looks at the rest of the text again and again.
     */
@@ -150,6 +153,8 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "one name of many comments" -> ("{{" + times("a<!--c-->") + "}}"),
     "one name of codes" -> ("{{" + times("&amp;") + "}}"),
     "one call with many arguments" -> ("{{a" + times("|b<!--c-->=d") + times("|e") + "}}"),
+    "one call with many names" ->
+      ("{{a" + (1 to NestedTimes).map(n => s"|$n=b").mkString + "}}"),
     "one value of many comments" -> ("{{a|" + times("b<!--c-->") + "}}"),
     "one value of many links" -> ("{{a|" + times("[<!--c-->[b]]") + "}}")
   )
@@ -181,6 +186,10 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "many new parameters of one call" -> ("{{a}}", (1 to Times).map(n => s"b$n")),
     "one parameter of many without a name" -> ("{{a" + times("|b") + "}}", Vector("1")),
     "calls after many open tags" -> (times("<ref> ") + times("{{a|b=c}}"), Vector("b")),
+    "nested calls after a mark" -> (
+      "<noinclude></noinclude>" + s"{{a|b=c|${"x" * 200}|" * DeepTimes + "}}" * DeepTimes,
+      Vector("b")
+    ),
     "calls in many tags" -> (times("<ref>{{a|b=c}}</ref>"), Vector("b"))
   )
 
