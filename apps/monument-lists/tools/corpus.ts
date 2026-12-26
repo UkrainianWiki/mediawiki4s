@@ -2,7 +2,8 @@
 //   npm run corpus -- {folder} {config} [--compare {file}]
 // Every *.jsonl of the folder holds pages as lines of {title, text}; the config is JSON with the
 // templates of the lists and their id fields; the file to compare with holds another reading of the
-// pages as lines of {title, rows: [[name, value], ...][]}.
+// pages as lines of {title, rows: [[name, value], ...][]}. The rows of the two readings are matched
+// by what they hold: their order is not compared.
 import { createReadStream, readdirSync, readFileSync } from 'node:fs'
 
 import { applyChanges, ChangeError, type Change } from '../editor/wikitext/change.ts'
@@ -17,6 +18,10 @@ export interface Checked {
   rows: number
   /** The rows that may not be changed, by their problem. */
   problems: Partial<Record<NonNullable<Row['problem']>, number>>
+  /** The sound rows whose value was changed and set back. */
+  changed: number
+  /** The sound rows left alone, having no filled field but ids. */
+  unfilled: number
   /** What did not give the text of the page again. */
   failures: string[]
 }
@@ -38,19 +43,25 @@ export function checkPage(text: string, { templates, idFields }: Config): Checke
   const failures: string[] = []
   const layout = { rowTemplate: templates.row[0]!, order: [] }
   const write = (on: Page, changes: Change[]): string => applyChanges(on, changes, layout)
+  let changed = 0
+  let unfilled = 0
   try {
     if (write(page, []) !== text) failures.push('No change gives another text')
     let changes: SetChange[] = page.rows.flatMap(row => {
       const param = row.params.find(p => p.value !== '' && !idFields.includes(p.name))
-      if (row.problem || param === undefined) return []
+      if (row.problem) return []
+      if (param === undefined) {
+        unfilled += 1
+        return []
+      }
       const { name: field, value: from } = param
       return [{ kind: 'set', row: row.index, field, from, to: probe, source: { kind: 'person' } }]
     })
     // A refusal names the change at fault: it is told, and the others are tried without it.
-    let changed: string | undefined
-    while (changed === undefined) {
+    let written: string | undefined
+    while (written === undefined) {
       try {
-        changed = write(page, changes)
+        written = write(page, changes)
       } catch (error) {
         const at = changes.indexOf((error as ChangeError).change as SetChange)
         if (at < 0) throw error
@@ -59,14 +70,20 @@ export function checkPage(text: string, { templates, idFields }: Config): Checke
       }
     }
     const back = changes.map(change => ({ ...change, from: probe, to: change.from }))
-    if (write(readPage(changed, templates), back) !== text) {
+    changed = changes.length
+    if (write(readPage(written, templates), back) !== text) {
       failures.push('The values set back give another text')
     }
   } catch (error) {
     if (!(error instanceof ChangeError)) throw error
     failures.push(error.message)
   }
-  return { rows: page.rows.length, problems, failures }
+  return { rows: page.rows.length, problems, changed, unfilled, failures }
+}
+
+/** The titles of another reading that no page of the folder has. */
+export function lacking(titles: Iterable<string>, read: Set<string>): string[] {
+  return [...titles].filter(title => !read.has(title))
 }
 
 /** Where the rows read here differ from those of another reading. */
@@ -160,8 +177,11 @@ async function main(args: string[]): Promise<void> {
     console.error('No *.jsonl in the folder')
     process.exitCode = 2
   }
+  const read = new Set<string>()
   for (const file of files) {
     let pages = 0
+    let changed = 0
+    let unfilled = 0
     let rows = 0
     let failed = 0
     let differing = 0
@@ -170,7 +190,10 @@ async function main(args: string[]): Promise<void> {
     for await (const { title, text } of records<{ title: string; text: string }>(`${folder}/${file}`)) {
       const checked = checkPage(text, config)
       pages += 1
+      read.add(title)
       rows += checked.rows
+      changed += checked.changed
+      unfilled += checked.unfilled
       for (const [kind, count] of Object.entries(checked.problems)) {
         problems[kind] = (problems[kind] ?? 0) + count
       }
@@ -188,12 +211,16 @@ async function main(args: string[]): Promise<void> {
     }
     const counted = Object.entries(problems).map(([kind, count]) => `${kind} ${count}`)
     console.log(
-      `${file}: ${pages} pages, ${rows} rows, problems: ${counted.join(', ') || 'none'}; ` +
+      `${file}: ${pages} pages, ${rows} rows, ${changed} changed, ` +
+        `${unfilled} with nothing to change, problems: ${counted.join(', ') || 'none'}; ` +
         `pages that do not give their text again: ${failed}` +
         (compares ? `; pages that differ: ${differing}, not in the comparison: ${alone}` : '')
     )
     if (failed > 0) process.exitCode = 1
   }
+  const missing = lacking(theirs.keys(), read)
+  for (const title of missing) console.log(`${title}: in the comparison, not in the folder`)
+  if (compares) console.log(`titles of the comparison that the folder lacks: ${missing.length}`)
 }
 
 if (import.meta.main) await main(process.argv.slice(2))

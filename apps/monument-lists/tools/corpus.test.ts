@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
 
-import { checkPage, differences, lines } from './corpus.ts'
+import { checkPage, differences, lacking, lines } from './corpus.ts'
 
 const config = { templates: { row: ['Row'], header: ['Head'] }, idFields: ['ID'] }
 
@@ -12,6 +12,8 @@ describe('the round trip', () => {
     expect(checkPage(text, config)).toEqual({
       rows: 4,
       problems: { positional: 1, 'duplicate-param': 1 },
+      changed: 1,
+      unfilled: 1,
       failures: []
     })
   })
@@ -52,6 +54,9 @@ describe('the comparison with another reading', () => {
       'row 2 only there: {"1":"x"}'
     ]))
 })
+
+test('the titles of the comparison that the folder lacks are told', () =>
+  expect(lacking(['a', 'b', 'c'], new Set(['b']))).toEqual(['a', 'c']))
 
 test('lines are split at line feeds alone', async () => {
   async function* chunks(): AsyncIterable<string> {
