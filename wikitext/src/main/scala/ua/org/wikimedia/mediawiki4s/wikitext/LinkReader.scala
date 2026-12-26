@@ -228,7 +228,7 @@ private[wikitext] object LinkReader:
     char == '/' || (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z')
 
   /** The parts of `whole` before, between and after `spans`, which stand in it in order. */
-  private def spansBetween(whole: Span, spans: Vector[Span]): Vector[Span] =
+  def spansBetween(whole: Span, spans: Vector[Span]): Vector[Span] =
     val starts = whole.start +: spans.map(_.end)
     val ends = spans.map(_.start) :+ whole.end
     starts.zip(ends).map(Span(_, _))

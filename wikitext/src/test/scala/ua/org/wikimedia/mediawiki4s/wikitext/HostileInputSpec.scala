@@ -126,6 +126,39 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       Spans.areWhole(Span(0, text.length), reading.nodes) shouldBe true
     }
 
+  /** Pages whose calls are many or deep, or whose names and values are long. */
+  private val calls = Vector(
+    "many calls" -> times("{{a|b}}"),
+    "calls nested in names" -> (times("{{") + "a" + times("}} ")),
+    "calls nested in names of functions" -> (times("{{") + "a" + times("}}:")),
+    "calls nested in names with arguments" -> (times("{{") + "a" + times("|b}}")),
+    "one name of many comments" -> ("{{" + times("a<!--c-->") + "}}"),
+    "one name of codes" -> ("{{" + times("&amp;") + "}}"),
+    "one call with many arguments" -> ("{{a" + times("|b<!--c-->=d") + times("|e") + "}}"),
+    "one value of many comments" -> ("{{a|" + times("b<!--c-->") + "}}"),
+    "one value of many links" -> ("{{a|" + times("[<!--c-->[b]]") + "}}")
+  )
+
+  behavior of "Document.templates"
+
+  calls.foreach: (what, text) =>
+    it should s"read $what without looking at the rest again and again" in {
+      val page = SmallStack(Wikitext.parse(text, syntax))
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        page.templates("a"): Unit
+        // The first call holds the others, so its name and values are the longest.
+        page.templates.headOption.foreach: call =>
+          call.name: Unit
+          (1 to Times).foreach(n => call.value(n.toString))
+        threads.getCurrentThreadCpuTime - before
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  behavior of "TreeReader"
+
   it should "read many small parts of a long text without looking at the rest" in {
     val source = times("<ref>x")
     val nodes =

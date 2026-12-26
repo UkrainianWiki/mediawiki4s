@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import java.util.Locale
+
 import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, TitleCodec}
 
 /** What a wiki decides about how its wikitext reads: the names of its pages and namespaces
@@ -10,7 +12,18 @@ final class WikiSyntax private (val titles: TitleCodec, val words: MarkupWords):
   /** What begins an address and no page's name, in lower case. */
   private[wikitext] val protocols: Vector[String] = words.protocols.map(Stretch.lowerCase)
 
+  /** Whether `written` is the word of a parser function, or of a variable. */
+  private[wikitext] val isFunction: String => Boolean = WikiSyntax.anyOf(words.functions)
+  private[wikitext] val isVariable: String => Boolean = WikiSyntax.anyOf(words.variables)
+
 object WikiSyntax:
+
+  /** Tells whether a text is one of `words`, without looking at each of them. */
+  private def anyOf(words: Set[MarkupWords.Word]): String => Boolean =
+    val (sensitive, others) = words.partition(_.caseSensitive)
+    val exact = sensitive.map(_.text)
+    val lowerCase = others.map(word => word.text.toLowerCase(Locale.ROOT))
+    written => exact(written) || lowerCase(written.toLowerCase(Locale.ROOT))
 
   /** The syntax of a wiki, from its own words (`wiki.site.markupWords`) and titles
     * (`wiki.site.titleCodec`).

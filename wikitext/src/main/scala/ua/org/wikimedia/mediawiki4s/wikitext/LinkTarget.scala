@@ -37,7 +37,7 @@ private[wikitext] object LinkTarget:
   /** The title of the page called `name`, which the codec reads, but for what it leaves to the wiki
     * (`TitleParser::splitTitleString`).
     */
-  private def titleOf(name: String, titles: TitleCodec): Option[Title] =
+  def titleOf(name: String, titles: TitleCodec): Option[Title] =
     titles
       .parse(name)
       .toOption
@@ -55,8 +55,16 @@ private[wikitext] object LinkTarget:
     * is not known here, so some text stands for that page.
     */
   private def nameOf(target: String): String =
-    val name = PagesAbove.replaceFirstIn(target, s"${Siblings.Unknown}/")
-    Escapes.referencesDecoded(name).filterNot(isDirection)
+    decoded(fromSomePage(target))
+
+  /** `target` with some text for the pages that a `../` at its beginning goes up to. */
+  def fromSomePage(target: String): String =
+    PagesAbove.replaceFirstIn(target, s"${Siblings.Unknown}/")
+
+  /** `name` as MediaWiki reads a title: references to characters decoded, and without the marks of
+    * direction.
+    */
+  def decoded(name: String): String = Escapes.referencesDecoded(name).filterNot(isDirection)
 
   private val PagesAbove = """^(?:\.\./)++""".r
 
