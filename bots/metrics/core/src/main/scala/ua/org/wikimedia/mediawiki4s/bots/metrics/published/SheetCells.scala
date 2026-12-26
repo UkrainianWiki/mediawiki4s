@@ -2,6 +2,12 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import scala.collection.mutable
 
+/** The cells of a sheet, and the ranges of those that are merged. */
+private[published] final case class SheetContent(
+    cells: Map[CellRef, SheetCell],
+    merged: Vector[CellRange]
+)
+
 /** Reads the cells of one sheet, whose strings are among the workbook's `strings`. */
 private[published] final class SheetCells private (
     xml: PartXml,
@@ -19,10 +25,15 @@ private[published] final class SheetCells private (
   /** The cells that share a formula which another cell has, with its number. */
   private val sharing = mutable.HashMap.empty[CellRef, String]
 
-  private def read(): Map[CellRef, SheetCell] =
-    xml.children(()) {
-      case (_, "sheetData") => xml.children(-1)((before, _) => row(before + 1)): Unit
-      case _                => xml.skip()
+  private def read(): SheetContent =
+    val merged = xml.children(Vector.empty[CellRange]) {
+      case (before, "sheetData") =>
+        xml.children(-1)((before, _) => row(before + 1)): Unit
+        before
+      case (before, "mergeCells") => xml.children(before)((ranges, _) => ranges :+ range())
+      case (before, _)            =>
+        xml.skip()
+        before
     }
     sharing.foreach { (at, number) =>
       for
@@ -32,7 +43,13 @@ private[published] final class SheetCells private (
         text <- formula.at(at)
       do cells.updateWith(at)(_.map(_.copy(formula = Some(text)))): Unit
     }
-    cells.toMap
+    SheetContent(cells.toMap, merged)
+
+  private def range(): CellRange =
+    parts.things.take(1)
+    val range = CellRange.read(xml.required("ref")).getOrElse(throw damaged)
+    xml.skip()
+    range
 
   /** Reads a row, `next` its number where it tells none, and gives its number. */
   private def row(next: Int): Int =
@@ -53,7 +70,11 @@ private[published] final class SheetCells private (
         xml.skip()
         before
     }
-    val cell = SheetCell(found.value.getOrElse(""), found.formula, None)
+    val cell = SheetCell(
+      PublishedText.cut(found.value.getOrElse(""), Workbook.MostLetters),
+      found.formula,
+      None
+    )
     if cell != Empty || sharing.contains(place) then
       parts.things.take(1)
       if cells.put(place, cell).isDefined then throw damaged
@@ -84,12 +105,12 @@ private[published] final class SheetCells private (
 
 private[published] object SheetCells:
 
-  /** The cells of the sheet that is `part`; one with nothing in it is left out. */
+  /** The sheet that is `part`; a cell with nothing in it is left out. */
   def read(
       parts: WorkbookParts,
       part: String,
       strings: Vector[String]
-  ): Map[CellRef, SheetCell] =
+  ): SheetContent =
     PartXml.read(parts.take(part), "worksheet")(SheetCells(_, parts, strings).read())
 
   private final case class Found(value: Option[String], formula: Option[String])

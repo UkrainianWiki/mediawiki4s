@@ -10,8 +10,19 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
   */
 final case class SheetCell(value: String, formula: Option[String], comment: Option[String])
 
-/** A sheet of a workbook. A cell that has nothing but its look is not among the `cells`. */
-final case class Sheet(name: String, cells: Map[CellRef, SheetCell])
+/** A sheet of a workbook. A cell that has nothing but its look is not among the `cells`. Of the
+  * cells of a `merged` range only the first is shown.
+  */
+final case class Sheet(
+    name: String,
+    cells: Map[CellRef, SheetCell],
+    private[published] val merged: Vector[CellRange]
+)
+
+object Sheet:
+
+  /** Without merged cells. */
+  def apply(name: String, cells: Map[CellRef, SheetCell]): Sheet = Sheet(name, cells, Vector.empty)
 
 /** Why a file gives no sheets. `text` quotes nothing of the file. */
 enum WorkbookError(val text: String):
@@ -23,6 +34,11 @@ enum WorkbookError(val text: String):
   * bounds, its XML has no document type, and no address in it is opened.
   */
 object Workbook:
+
+  /** The letters that a cell of a spreadsheet can have; a longer text is cut, so that a small file
+    * cannot make the reading of its sheets slow.
+    */
+  private[published] val MostLetters: Int = 32_767
 
   /** The sheets with cells, hidden ones too, in the workbook's order; one of charts is left out. */
   def read(bytes: Array[Byte]): Either[WorkbookError, Vector[Sheet]] =
@@ -47,7 +63,10 @@ object Workbook:
       val link = links.getOrElse(sheet.link, throw Refusal(WorkbookError.Damaged))
       Option.when(link.kind == "worksheet") {
         val values = SheetCells.read(parts, link.part, strings)
-        Commented(Sheet(sheet.name, values), SheetComments.read(parts, link.part))
+        Commented(
+          Sheet(sheet.name, values.cells, values.merged),
+          SheetComments.read(parts, link.part)
+        )
       }
     }
     val persons = all
@@ -65,7 +84,11 @@ object Workbook:
     def told(people: ListedPeople): Sheet =
       sheet.copy(cells = comments.texts(people).foldLeft(sheet.cells) { case (cells, (at, text)) =>
         cells.updatedWith(at)(cell =>
-          Some(cell.getOrElse(SheetCell("", None, None)).copy(comment = Some(text)))
+          Some(
+            cell
+              .getOrElse(SheetCell("", None, None))
+              .copy(comment = Some(PublishedText.cut(text, MostLetters)))
+          )
         )
       })
 
@@ -89,7 +112,7 @@ object Workbook:
   private def texts(xml: PartXml, things: Allowance): Vector[String] =
     xml.children(Vector.empty[String]) { (before, _) =>
       things.take(1)
-      before :+ xml.richText()
+      before :+ PublishedText.cut(xml.richText(), MostLetters)
     }
 
   private def personsOf(xml: PartXml, things: Allowance): Vector[String] =

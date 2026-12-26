@@ -39,6 +39,12 @@ private[published] final case class CellRange private (first: CellRef, last: Cel
 
   def size: Long = (last.column - first.column + 1).toLong * (last.row - first.row + 1)
 
+  /** Whether it goes over several columns. */
+  def isWide: Boolean = last.column > first.column
+
+  /** Whether it goes over several rows. */
+  def isTall: Boolean = last.row > first.row
+
   def contains(ref: CellRef): Boolean =
     ref.column >= first.column && ref.column <= last.column &&
       ref.row >= first.row && ref.row <= last.row

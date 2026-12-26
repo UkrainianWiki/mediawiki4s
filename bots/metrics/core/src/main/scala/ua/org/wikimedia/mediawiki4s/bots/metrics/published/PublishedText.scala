@@ -32,6 +32,23 @@ private[published] object PublishedText:
   private val YearPart =
     """(?i)[\s,(\[–-]{0,9}(?<![\w])(?:year\s*[0-9]{1,2}|20[0-9]{2})(?!\w)[)\]]*""".r
 
+  /** The longest text that is looked at as a name, or as one that says that there is no figure. */
+  private val MostName = 200
+
+  /** What of a text may be a name or a figure: a long one is cut, by which it is neither. */
+  def short(text: String): String = cut(text, MostName)
+
+  /** A text of at most so many letters, `…` in place of the others. */
+  def cut(text: String, most: Int): String =
+    if text.length <= most then text else start(text, most) + "…"
+
+  private def start(text: String, most: Int): String =
+    text.take(if text.charAt(most - 1).isHighSurrogate then most - 1 else most)
+
+  /** A name on one line, a long one [[short]]. */
+  def shortLine(text: String): String =
+    if text.length <= MostName then line(text) else line(start(text, MostName)) + "…"
+
   /** On one line, with single spaces. */
   def line(text: String): String = Spaces.replaceAllIn(OtherSpace.replaceAllIn(text, " "), " ").trim
 

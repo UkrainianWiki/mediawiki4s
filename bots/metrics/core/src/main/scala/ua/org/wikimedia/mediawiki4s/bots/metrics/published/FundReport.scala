@@ -78,15 +78,6 @@ object FundReport extends PublishedForm:
     /** Where the row of the columns' names is, and in it the column of the rows' names. */
     private final case class Head(row: Int, names: Int)
 
-  /** What a part of the page gave. */
-  private final case class Partly(figures: Vector[PublishedFigure], notRead: Vector[NotRead])
-
-  private object Partly:
-    def told(place: String, why: String): Partly = Partly(Vector.empty, Vector(NotRead(place, why)))
-    def all(parts: Vector[Partly]): Partly =
-      Partly(parts.flatMap(_.figures), parts.flatMap(_.notRead))
-    val Nothing: Partly = Partly(Vector.empty, Vector.empty)
-
   private def readKind(kind: FundTable, tables: Vector[Headed]): Partly = tables match
     case Vector(one) if !one.table.isLaidOut =>
       Partly.told(kind.place, "the table's merged cells make it too big")
@@ -122,18 +113,11 @@ object FundReport extends PublishedForm:
           )
         )
 
-  /** The longest text that is looked at as a name, or as one that says that there is no figure. */
-  private val MostName = 200
-
   /** A name's text, a long one cut with `…`, by which it is no name that the form has. */
-  private def named(cell: PageCell): String =
-    if cell.text.length <= MostName then PublishedText.line(cell.text)
-    else
-      val end = if cell.text.charAt(MostName - 1).isHighSurrogate then MostName - 1 else MostName
-      PublishedText.line(cell.text.take(end)) + "…"
+  private def named(cell: PageCell): String = PublishedText.shortLine(cell.text)
 
   private def isBlank(cell: PageCell): Boolean =
-    cell.text.length <= MostName && PublishedText.isBlank(cell.text)
+    PublishedText.isBlank(PublishedText.short(cell.text))
 
   /** A row's name as rows are told apart by it, `None` for a row without one. */
   private def rowName(table: Headed, row: PageTableRow): Option[String] =

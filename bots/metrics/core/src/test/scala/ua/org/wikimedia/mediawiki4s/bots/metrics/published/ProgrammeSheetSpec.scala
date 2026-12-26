@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import scala.concurrent.duration.*
+
+import org.scalatest.concurrent.TimeLimits.failAfter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -114,6 +117,12 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
           Some(of.getOrElse(SheetCell("", None, None)).copy(comment = Some(text)))
         )
       )
+    private def merging(range: String): Sheet =
+      sheet.copy(merged = sheet.merged ++ CellRange.read(range))
+
+    /** The formula of a program that does not calculate. */
+    private def uncalculated(cell: String): Sheet =
+      sheet.copy(cells = sheet.cells.updatedWith(ref(cell))(_.map(_.copy(value = ""))))
     private def withoutRows(rows: Int*): Sheet =
       sheet.copy(cells = sheet.cells.filterNot((at, _) => rows.contains(at.row + 1)))
 
@@ -225,16 +234,16 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
         .comment("A5", "of the row")
         .comment("B5", "of the cell")
     at(commented, "B5").comment shouldBe Some("of the cell\nof the row\nof the column")
-    at(commented, "B4").comment shouldBe Some("of the column")
+    at(commented, "B4").comment shouldBe Some("a note\nof the column")
     at(commented, "C5").comment shouldBe Some("of the row")
-    at(commented, "C4").comment shouldBe None
+    at(commented, "C4").comment shouldBe Some("a note")
   }
 
   "The year and the part" should "be those of the tab's name" in {
     read(Results.copy(name = "2024 Results")) shouldBe None
     read(Results.copy(name = "2024-2025 Results")) shouldBe None
     reading(Results.copy(name = "Results")).figures.size shouldBe reading(Results).figures.size
-    reading(Results.copy(name = "2025 plan")).figures.map(_.part).distinct shouldBe
+    reading(Plan.copy(name = "2025 plan")).figures.map(_.part).distinct shouldBe
       Vector(Part.Target)
     read(Results.copy(name = "2025 Plan and results")) shouldBe None
   }
@@ -395,8 +404,220 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
   }
 
   "A total without rows or a heading" should "be told and not read" in {
-    val more = Results.having("A16", "Total").having("B16", "80")
-    told(more) shouldBe Vector("2025 Results!A16" -> "a total without rows of its own")
+    val more = Results.having("A16", "Example maps").having("A17", "Total").having("B17", "80")
+    told(more) shouldBe Vector("2025 Results!A17" -> "a total without rows of its own")
+    told(Results.having("A16", "Total").having("B16", "80")) shouldBe
+      Vector("2025 Results!A14" -> Several, "2025 Results!A16" -> Several)
+  }
+
+  private val Several = "several totals follow each other"
+
+  "Totals that follow each other" should "all be told, and none of that kind read" in {
+    val more = Results
+      .having("A9", "Total 2024")
+      .having("A10", "Total 2025")
+      .having("B10", "30")
+    told(more) shouldBe Vector("2025 Results!A9" -> Several, "2025 Results!A10" -> Several)
+    of(more, Level.Rows, "new_editors") shouldBe
+      Vector("Example contests" -> 10L, "Example lessons" -> 70L)
+    of(more, Level.Direction, "new_editors") shouldBe Vector("Example lessons" -> 70L)
+  }
+
+  "A total named by another year" should "be told and not read" in {
+    val old = Results.having("A9", "Total 2024").having("A2", "Grand total 2024")
+    told(old).toSet shouldBe Set(
+      "2025 Results!A9" -> "a total of another year",
+      "2025 Results!A2" -> "a total of another year",
+      "2025 Results!A3" -> """the direction has no row "Total""""
+    )
+    reading(old).figures.map(_.level) should not contain Level.Year
+    told(Results.having("A9", "Total 2025")) shouldBe empty
+  }
+
+  "Totals above their rows" should "be told and given to no direction" in {
+    val above = grid(
+      "2025 Results",
+      Head,
+      row("Grand total", "=B4+B8 -> 80"),
+      row("Preliminary total", "=SUM(B5:B6) -> 30"),
+      row("Total", "=B3 -> 30"),
+      row("Example articles", "10"),
+      row("Example photos", "20"),
+      row("Preliminary total", "=SUM(B9:B9) -> 50"),
+      row("Total", "=B7 -> 50"),
+      row("Example courses", "50")
+    )
+    reading(above).figures.map(_.level).toSet shouldBe Set(Level.Year, Level.Programme)
+    reading(above).figures.flatMap(_.direction) shouldBe empty
+    told(above).map((place, _) => place) should contain allOf
+      ("2025 Results!A3", "2025 Results!A4", "2025 Results!A7")
+  }
+
+  "Text between the two totals" should "take the total to no other direction" in {
+    val unheaded = Results.withoutRows(3, 11)
+    val moved = unheaded.copy(cells = unheaded.cells.map { (at, cell) =>
+      if at.row < 8 then at -> cell
+      else
+        at.copy(row = at.row + 1) -> cell.copy(formula =
+          cell.formula.map(
+            CellName.replaceAllIn(
+              _,
+              of =>
+                val row = of.group(2).toInt
+                s"${of.group(1)}${if row < 9 then row else row + 1}"
+            )
+          )
+        )
+    })
+    val text = moved.having("A9", "Counted by hand")
+    of(text, Level.Rows, "new_editors") shouldBe Vector("direction 1" -> 10L)
+    of(text, Level.Direction, "new_editors") shouldBe empty
+    at(text, "B13").direction shouldBe None
+    told(text).map((place, _) => place) shouldBe
+      Vector("2025 Results", "2025 Results!A4", "2025 Results!A10", "2025 Results!A13")
+  }
+
+  "A direction after one that is not sure" should "have no number, but its own heading" in {
+    val typed =
+      Vector("B", "E", "H").foldLeft(Bare)((sheet, column) => sheet.having(s"${column}8", "10"))
+    at(typed, "B14").name shouldBe "Example lessons"
+    val unheaded = typed.withoutRows(11)
+    of(unheaded, Level.Direction, "new_editors") shouldBe empty
+    at(unheaded, "B12").direction shouldBe None
+    told(unheaded).lastOption shouldBe Some(
+      "2025 Results!A12" ->
+        "it cannot be told which direction this is, so its totals are not read"
+    )
+  }
+
+  "A heading that is written as a number of the bot" should "be no name" in {
+    of(Results.having("A3", "Direction 2"), Level.Direction, "new_editors") shouldBe
+      Vector("direction 1" -> 10L, "Example lessons" -> 70L)
+  }
+
+  "A formula without its value" should "be told, and not be passed over in a sum" in {
+    val lacking = "a formula without its value"
+    val empty = Results.uncalculated("B8")
+    told(empty) shouldBe Vector("2025 Results!B8" -> lacking)
+    at(empty, "B9").sum.map(_.rows) shouldBe Some(Vector("Preliminary total"))
+    val unnamed = Results
+      .having("A6", "")
+      .having("B6", "1")
+      .formula("B6", "B4")
+      .uncalculated("B6")
+    at(unnamed, "B2").sum.isDefined shouldBe true
+    at(unnamed, "B8").sum shouldBe None
+  }
+
+  "A second row of headings" should "end what is read, and be told" in {
+    val both = Results
+      .having("B16", "Editors (total)")
+      .having("C16", "Participants (total)")
+      .having("D16", "Editors (new)")
+      .having("A17", "Example maps")
+      .having("B17", "500")
+    told(both) shouldBe
+      Vector("2025 Results!A16" -> "a second table, of which nothing is read")
+    reading(both).figures.map(_.place) shouldBe reading(Results).figures.map(_.place)
+    told(Results.having("D16", "Editors (new)")).size shouldBe 1
+  }
+
+  "The sheet's own comments" should "stand after those of the row's name, each once" in {
+    val said = Results
+      .comment("B1", "of the column")
+      .comment("A4", "of the row")
+      .comment("B4", "of the cell")
+    at(said, "B4").comment shouldBe Some("of the cell\nof the row\na note\nof the column")
+    at(Results.comment("B4", "a note"), "B4").comment shouldBe Some("a note")
+    at(Results.having("I1", "Comments"), "B4").comment shouldBe Some("a note")
+    at(Results, "B5").comment shouldBe None
+  }
+
+  "A merged cell" should "be told where it has a figure, and be no name of several rows" in {
+    val merged = "the cell is merged with others"
+    told(Results.merging("B4:B5")).filter((_, why) => why == merged) should contain(
+      "2025 Results!B4" -> merged
+    )
+    told(Results.merging("D4:E4")) shouldBe
+      Vector("2025 Results!D4" -> merged, "2025 Results!E4" -> merged)
+    told(Results.merging("A6:A7")).map((place, _) => place) shouldBe
+      Vector("2025 Results!A6", "2025 Results!A7")
+    told(Results.merging("A3:H3")) shouldBe empty
+  }
+
+  it should "be no heading of its first column alone" in {
+    val wide = Results.merging("B1:C1")
+    told(wide).map((place, _) => place) should contain("2025 Results!B1")
+    reading(wide).figures.map(_.metric) should not contain "new_editors"
+  }
+
+  "A row that says of its figures that there are none" should "be a programme, not a heading" in {
+    val none = Results.withoutRows(3).having("B4", "-").having("C4", "N/A")
+    val bare = none.copy(cells =
+      none.cells.filterNot((at, _) => at.row == ref("A4").row && at.column > ref("C4").column)
+    )
+    told(bare) shouldBe Vector("2025 Results" -> s"${Ordered}direction 1")
+    at(bare, "B8").sum.map(_.rows.size) shouldBe Some(3)
+  }
+
+  "A name without figures right above what a total takes" should "leave the totals unread" in {
+    val short = Vector("B", "E", "H").foldLeft(Bare)((sheet, column) =>
+      sheet.formula(s"${column}8", s"SUM(${column}7:${column}7)")
+    )
+    told(short).map((place, _) => place) shouldBe Vector("2025 Results!A6")
+    of(short, Level.Rows, "new_editors") shouldBe Vector("Example lessons" -> 70L)
+  }
+
+  "The names' column" should "be the one with the grand total where two have totals" in {
+    told(Plan.having("A4", "Total")) shouldBe empty
+    val unclear = Plan.having("A4", "Grand total")
+    reading(unclear).figures shouldBe empty
+    told(unclear) shouldBe Vector("2025 Plan" -> "several columns name totals")
+  }
+
+  "A column that is not counted" should "be told for figures that are no whole numbers too" in {
+    told(Results.having("J1", "Example hours").having("J4", "~100").having("K4", "1.5")) shouldBe
+      Vector(
+        "2025 Results!J1" -> "the bot does not count this column",
+        "2025 Results!K1" -> "the bot does not count this column"
+      )
+  }
+
+  "The part of the tab's name" should "be told where the columns are those of the other" in {
+    told(Results.copy(name = "2025 Plan")) shouldBe
+      Vector("2025 Plan: headings" -> "its columns are those of results; read as a plan")
+  }
+
+  "A sheet made to be slow" should "be read within bounds" in {
+    val many = grid("2025 Results", Rows.take(2)*)
+    val totals = (0 until 4000).flatMap { at =>
+      val row = 2 + at * 2
+      Vector(CellRef(0, row) -> SheetCell(s"n$at", None, None)) ++
+        Vector(1, 2, 3, 4).map(CellRef(_, row) -> SheetCell("1", None, None)) ++
+        Vector(CellRef(0, row + 1) -> SheetCell("Total", None, None)) ++
+        Vector("B", "C", "D", "E").zipWithIndex.map((letter, column) =>
+          CellRef(column + 1, row + 1) ->
+            SheetCell("1", Some(s"SUM(${letter}3:${letter}10002)"), None)
+        )
+    }
+    val long = "x" * 1_000_000
+    val texts = (0 until 5000).map(at => CellRef(9, at) -> SheetCell(long, None, Some(long)))
+    failAfter(30.seconds) {
+      val slow = many.copy(cells = many.cells ++ totals)
+      told(slow).count((_, why) => why.startsWith("the formulas of its totals")) shouldBe 1
+      val wide = Results.copy(cells = texts.toMap ++ Results.cells)
+      reading(wide).figures.size shouldBe reading(Results).figures.size
+      val loud = many
+        .copy(cells = many.cells ++ totals.map((at, cell) => at -> cell.copy(formula = None)))
+        .comment("B1", "x" * 32_767)
+        .comment("B2", "of the cell")
+      told(loud).count((_, why) => why.startsWith("it has more comments")) shouldBe 1
+    }
+  }
+
+  it should "be of no form when it has far more cells than any table of programmes" in {
+    val cells = (0 until 50_001).map(at => CellRef(12, at) -> SheetCell("x", None, None))
+    read(Results.copy(cells = Results.cells ++ cells)) shouldBe None
   }
 
   "Text below the table" should "be no direction" in {

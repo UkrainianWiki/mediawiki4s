@@ -19,80 +19,109 @@ private[published] object MetricColumn:
   val Together: String = "pages"
 
 /** The row of a [[ProgrammeSheet]] that names its columns, and what they are: `names` the column of
-  * the rows' names, `metrics` those read, and `counted` all that hold figures, those not read too.
+  * the rows' names, `metrics` those read, `counted` all that hold figures, those not read too, and
+  * `comments` those with a text on each row. The table goes down to the row `end`, without it.
   */
 private[published] final case class SheetHead(
     row: Int,
+    end: Int,
     names: Int,
     metrics: Vector[MetricColumn],
     counted: Vector[Int],
+    comments: Vector[Int],
     notRead: Vector[NotRead]
 )
 
 private[published] object SheetHead:
 
-  /** `None` for a sheet without such a row, or without a column that names totals. */
-  def of(sheet: Sheet): Option[SheetHead] =
-    val headings = sheet.cells.toVector
-      .groupMap((at, _) => at.row)((at, cell) => Heading(at, PublishedText.heading(cell.value)))
+  /** `None` for a sheet without such a row or without a column that names totals; why nothing of it
+    * is read where it cannot be told which column that is.
+    */
+  def of(sheet: SheetView): Option[Either[NotRead, SheetHead]] =
+    val headings = sheet.rows.map((row, columns) =>
+      HeadingRow(
+        row,
+        columns.map(at => Heading(at, PublishedText.heading(sheet.text(CellRef(at, row)))))
+      )
+    )
     for
-      row <- headings.collect { case (row, own) if isHead(own.map(_.text)) => row }.minOption
-      own = headings(row).sortBy(_.at.column)
-      metrics = own.flatMap(of => metric(of.text).map(MetricColumn(of.at.column, _)))
-      first <- metrics.map(_.at).minOption
-      names <- namesColumn(sheet, row, first)
-    yield head(sheet, own.map(of => of.at.column -> of.text).toMap, SheetPlace(row, names), metrics)
+      own <- headings.find(_.isHead)
+      first <- own.metrics.map(_.at).minOption
+      // A row with the name of any column of figures begins another table.
+      second = headings.find(of => of.row > own.row && of.metrics.exists(_.at >= first))
+      end = second.fold(Int.MaxValue)(_.row)
+      names <- namesColumn(headings.filter(of => of.row > own.row && of.row < end), first)
+    yield names match
+      case None     => Left(NotRead(sheet.name, "several columns name totals"))
+      case Some(at) => Right(head(sheet, own, Below(end, at)))
 
-  private final case class Heading(at: CellRef, text: String)
-  private final case class SheetPlace(row: Int, names: Int)
+  private final case class Heading(at: Int, text: String)
+
+  private final case class HeadingRow(row: Int, cells: Vector[Heading]):
+    def isHead: Boolean =
+      cells.exists(_.text == "editors (total)") && cells.exists(_.text.startsWith(AllParticipants))
+    def metrics: Vector[MetricColumn] =
+      cells.flatMap(of => metric(of.text).map(MetricColumn(of.at, _)))
+
+  /** What stands below the headings: where it ends, and the column of its rows' names. */
+  private final case class Below(end: Int, names: Int)
 
   private val AllParticipants = "participants (total"
 
-  private def isHead(headings: Vector[String]): Boolean =
-    headings.contains("editors (total)") && headings.exists(_.startsWith(AllParticipants))
+  /** The one column left of the figures that names a total, or of several the one that has the
+    * grand total; `Some(None)` where that is not one either.
+    */
+  private def namesColumn(rows: Vector[HeadingRow], before: Int): Option[Option[Int]] =
+    def having(names: Set[String]): Vector[Int] =
+      rows.flatMap(_.cells.filter(of => of.at < before && names(of.text)).map(_.at)).distinct
+    val all = having(Set(SheetLine.GrandTotal, SheetLine.Total))
+    val grand = having(Set(SheetLine.GrandTotal))
+    Option.when(all.nonEmpty)(Vector(all, grand).collectFirst { case Vector(one) => one })
 
-  /** The first column left of the figures that names a total. */
-  private def namesColumn(sheet: Sheet, row: Int, before: Int): Option[Int] =
-    sheet.cells.collect {
-      case (at, cell)
-          if at.row > row && at.column < before && isWholeTotal(
-            PublishedText.heading(cell.value)
-          ) =>
-        at.column
-    }.minOption
-
-  private def isWholeTotal(name: String): Boolean =
-    name == SheetLine.GrandTotal || name == SheetLine.Total
-
-  private def head(
-      sheet: Sheet,
-      headings: Map[Int, String],
-      place: SheetPlace,
-      metrics: Vector[MetricColumn]
-  ): SheetHead =
+  private def head(sheet: SheetView, own: HeadingRow, below: Below): SheetHead =
+    val metrics = own.metrics
     val times = metrics.groupMapReduce(_.metric)(_ => 1)(_ + _)
     val (single, several) = metrics.partition(of => times(of.metric) == 1)
-    val withNumbers = sheet.cells.collect {
-      case (at, cell) if at.row > place.row && at.column > place.names && isNumber(cell) =>
-        at.column
-    }.toSet
-    val others = (withNumbers -- metrics.map(_.at)).toVector.sorted
-      .filterNot(at => headings.get(at).exists(_.startsWith("comment")))
-    def told(at: Int, why: String): NotRead = NotRead(sheet.place(CellRef(at, place.row)), why)
+    val (wide, read) =
+      single.partition(of => sheet.merge(CellRef(of.at, own.row)).exists(_.isWide))
+    val headings = own.cells.map(of => of.at -> of.text).toMap
+    def isCalled(at: Int, name: String => Boolean): Boolean = headings.get(at).exists(name)
+    val others = sheet.rows
+      .filter((row, _) => row > own.row && row < below.end)
+      .flatMap((row, columns) => columns.filter(at => isNumber(sheet, CellRef(at, row))))
+      .distinct
+      .sorted
+      .filterNot(at =>
+        at <= below.names || metrics.exists(_.at == at) || isCalled(at, Comments.matches)
+      )
+    def told(at: Int, why: String): NotRead = NotRead(sheet.place(CellRef(at, own.row)), why)
     SheetHead(
-      place.row,
-      place.names,
-      single,
+      own.row,
+      below.end,
+      below.names,
+      read,
       (metrics.map(_.at) ++ others).sorted,
+      own.cells.filter(of => of.at > below.names && Comments.matches(of.text)).map(_.at),
       several.map(of => told(of.at, "several columns have this meaning")) ++
+        wide.map(of => told(of.at, "the heading is merged over several columns")) ++
         others
-          .filterNot(at => headings.get(at).exists(_.startsWith("content pages (total")))
-          .map(told(_, "the bot does not count this column"))
+          .filterNot(isCalled(_, _.startsWith("content pages (total")))
+          .map(told(_, "the bot does not count this column")) ++
+        Option.when(below.end < Int.MaxValue)(
+          NotRead(
+            sheet.place(CellRef(below.names, below.end)),
+            "a second table, of which nothing is read"
+          )
+        )
     )
 
-  private def isNumber(cell: SheetCell): Boolean = PublishedText.figure(cell.value) match
-    case CellFigure.Whole(_) => true
-    case _                   => false
+  private val Comments = "comments?".r
+
+  /** Something with a digit and no letter: `120`, `~100`, `1.5`. */
+  private val Number = """[^\p{L}0-9]*[0-9][^\p{L}]*""".r
+
+  private def isNumber(sheet: SheetView, at: CellRef): Boolean =
+    sheet.lacksValue(at) || Number.matches(sheet.text(at))
 
   private val People: Map[String, Metric] = Map(
     "editors (returning)" -> Metric.ReturningEditors,
@@ -126,8 +155,5 @@ private[published] object SheetHead:
 
   /** Pages created and improved in one number; those of Commons are its files. */
   private def together(project: String): String =
-    if project == FundTable.Commons then Metric.Files.id else s"${MetricColumn.Together}:$project"
-
-/** A cell as a person is told of it, `2025 Results!B19`. */
-extension (sheet: Sheet)
-  private[published] def place(at: CellRef): String = s"${sheet.name}!${at.text}"
+    if project == FundTable.Commons then Metric.Files.id
+    else s"${MetricColumn.Together}:$project"

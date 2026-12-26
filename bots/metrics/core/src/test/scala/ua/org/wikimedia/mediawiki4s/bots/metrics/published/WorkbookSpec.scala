@@ -122,6 +122,29 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "tell which cells are merged" in {
+    val merged = TestWorkbook("""<row r="1"><c r="A1"><v>1</v></c></row>""").having(
+      SheetPart,
+      sheet("""<row r="1"><c r="A1"><v>1</v></c></row>""").replace(
+        "<pageMargins",
+        """<mergeCells count="2"><mergeCell ref="A1:A3"/><mergeCell ref="C2:D2"/></mergeCells><pageMargins"""
+      )
+    )
+    Workbook.read(merged.bytes).map(_.flatMap(_.merged)) shouldBe
+      Right(Vector("A1:A3", "C2:D2").flatMap(CellRange.read))
+  }
+
+  it should "have a text cut where no spreadsheet lets a cell go on" in {
+    val long = "x" * 40_000
+    val cells = cellsOf(
+      TestWorkbook(
+        s"""<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="str"><v>$long</v></c></row>""",
+        s"<t>$long</t>"
+      )
+    )
+    Vector("A1", "B1").foreach(at => cells(at).value shouldBe "x" * 32_767 + "…")
+  }
+
   "A shared formula" should "be given to each cell that shares it, moved" in {
     val cells = cellsOf(
       TestWorkbook(
@@ -502,7 +525,7 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     val text = "&lt;" * 200000
     cellsOf(
       TestWorkbook("""<row r="1"><c r="A1" t="s"><v>0</v></c></row>""", s"<t>$text</t>")
-    ) shouldBe Map("A1" -> typed("<" * 200000))
+    ) shouldBe Map("A1" -> typed("<" * 32_767 + "…"))
   }
 
   "A damaged workbook" should "be told so, never thrown" in {
