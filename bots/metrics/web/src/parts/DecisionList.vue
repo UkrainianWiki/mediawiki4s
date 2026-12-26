@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxButton } from '@wikimedia/codex'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import type { CardView } from '../api/types'
 import { numberText } from '../i18n/formats'
@@ -15,6 +15,8 @@ const props = defineProps<{
   named?: boolean
   label?: string
   labelledby?: string
+  /** A card that is to be in sight, by `keyOfCard`. */
+  wanted?: string
 }>()
 
 const atOnce = 50
@@ -23,6 +25,15 @@ const list = useTemplateRef('list')
 const most = ref(atOnce)
 const shown = computed(() => props.cards.slice(0, most.value))
 const more = computed(() => Math.min(props.cards.length - shown.value.length, atOnce))
+
+watch(
+  () => props.wanted,
+  (key) => {
+    const at = props.cards.findIndex((card) => keyOfCard(card) === key)
+    while (at >= most.value) most.value += atOnce
+  },
+  { immediate: true }
+)
 
 async function showMore(): Promise<void> {
   const first = shown.value.length

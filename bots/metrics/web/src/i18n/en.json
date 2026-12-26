@@ -220,6 +220,7 @@
 	"unsaved-year": "Some decisions for $1 are not saved.",
 	"to-decisions": "Open “Decisions”",
 	"unsaved-here": "What you said here is not saved. Save it again, or drop it.",
+	"all-above": "What was here stands at the top, as it is not saved.",
 	"decisions-locked": "A count is running. You can decide again when it ends.",
 	"decisions-held": "The last count is incomplete and its report is not saved yet. What you see here belongs to the saved report.",
 	"to-results": "Open “Results”",

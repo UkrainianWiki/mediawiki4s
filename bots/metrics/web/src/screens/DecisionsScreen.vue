@@ -11,7 +11,7 @@ import {
   watch
 } from 'vue'
 
-import type { ProjectView } from '../api/types'
+import type { CardView, ProjectView } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import ComparedValues from '../parts/ComparedValues.vue'
@@ -20,6 +20,7 @@ import DecisionGroups from '../parts/DecisionGroups.vue'
 import DecisionList from '../parts/DecisionList.vue'
 import { activityText, saidText } from '../parts/decisionTexts'
 import DropHeldDialog from '../parts/DropHeldDialog.vue'
+import { focusSay } from '../parts/focusSay'
 import { placesOf } from '../parts/groups'
 import GroupToggle from '../parts/GroupToggle.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
@@ -75,6 +76,8 @@ const copied = ref('')
 let focused: Element | undefined
 /** The card in which that was, by `keyOfCard`. */
 let focusedCard: string | undefined
+/** The card below that is to be in sight, by `keyOfCard`, whatever is closed around it. */
+const wanted = ref<string>()
 
 const cards = computed(() => view.value?.cards ?? [])
 const questions = computed(() => cards.value.filter((card) => card.compared.length && card.canDecide))
@@ -82,6 +85,7 @@ const questions = computed(() => cards.value.filter((card) => card.compared.leng
 const kept = computed(() =>
   cards.value.filter((card) => isRefused(unsaved.value.get(keyOfCard(card))))
 )
+const above = computed(() => new Set(kept.value.map(keyOfCard)))
 const chosen = computed(() =>
   cards.value.filter(
     (card) =>
@@ -92,10 +96,10 @@ const chosen = computed(() =>
 const chosenQuestions = computed(() =>
   chosen.value.filter((card) => card.compared.length && card.canDecide)
 )
+/** Those too that stand above, so that the groups stay as they are. */
 const shown = computed(() =>
   chosenQuestions.value.filter(
     (card) =>
-      !kept.value.includes(card) &&
       (!onlyUndecided.value ||
         isUndecided(card) ||
         justDecided.value.has(keyOfCard(card)) ||
@@ -105,11 +109,11 @@ const shown = computed(() =>
 /** Editors named without an edit, on whom nobody decides here. */
 const toLookAt = computed(() =>
   chosen.value.filter(
-    (card) => card.compared.length && !card.canDecide && !kept.value.includes(card)
+    (card) => card.compared.length && !card.canDecide && !above.value.has(keyOfCard(card))
   )
 )
 const notNeeded = computed(() =>
-  chosen.value.filter((card) => !card.compared.length && !kept.value.includes(card))
+  chosen.value.filter((card) => !card.compared.length && !above.value.has(keyOfCard(card)))
 )
 const chosenKey = computed(() =>
   JSON.stringify([year.value, activity.value, rule.value, onlyUndecided.value])
@@ -150,24 +154,52 @@ async function stopCount(): Promise<void> {
   await keepFocus()
 }
 
+/** Whether what had the focus went with it, and nothing else has it since. */
+function isFocusLost(): boolean {
+  return focused?.isConnected === false && document.activeElement === document.body
+}
+
+function cardsIn(place: string): HTMLElement[] {
+  return [...(root.value?.querySelectorAll<HTMLElement>(`${place} [data-card]`) ?? [])]
+}
+
+function isOwn(card: HTMLElement): boolean {
+  return card.dataset.card === focusedCard
+}
+
 /**
- * Leads the focus of what went to where it is wanted next, and leaves that of a person who left it:
- * to its own card when that was refused, to the next refused one, to its card below, or to the
- * heading.
+ * Leads the focus of what went to where it is wanted next, and leaves that of a person who left it.
+ * Who types goes on in the same field, as the next key would press a button of another card. From a
+ * button it goes to the next refused card, or to the same card below. Else to the heading.
  */
 async function keepFocus(): Promise<void> {
   await nextTick()
-  const isGone = focused !== undefined && !focused.isConnected
-  if (!isGone || document.activeElement !== document.body) return
-  const all = [...(root.value?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
-  const refusedOnes = all.filter((card) => card.closest('.decisions__refused'))
-  const isOwn = (card: HTMLElement): boolean => card.dataset.card === focusedCard
-  const next = refusedOnes.find(isOwn) ?? refusedOnes[0] ?? all.find(isOwn)
-  // Who was typing goes on typing.
-  const wanted = focused?.matches('input') && next && isOwn(next) ? 'input' : 'button, input'
-  const field = next?.querySelector<HTMLElement>(`.decision__say :is(${wanted})`)
-  if (field) field.focus()
+  if (!isFocusLost()) return
+  if (focused instanceof HTMLInputElement) return keepTyping(focused)
+  const refusedOnes = cardsIn('.decisions__refused')
+  const next = refusedOnes.find(isOwn) ?? refusedOnes[0] ?? cardsIn('').find(isOwn)
+  if (next) focusSay(next)
   else focusYear()
+}
+
+async function keepTyping(before: HTMLInputElement): Promise<void> {
+  if (!cardsIn('').some(isOwn)) {
+    openListOf(focusedCard)
+    await nextTick()
+    wanted.value = undefined
+    if (!isFocusLost()) return
+  }
+  const field = cardsIn('').find(isOwn)?.querySelector<HTMLInputElement>('.decision__say input')
+  if (!field) return focusYear()
+  field.focus()
+  field.setSelectionRange(before.selectionStart, before.selectionEnd)
+}
+
+function openListOf(key: string | undefined): void {
+  const isIn = (list: CardView[]): boolean => list.some((card) => keyOfCard(card) === key)
+  wanted.value = key
+  if (isIn(toLookAt.value)) namedOpen.value = true
+  if (isIn(notNeeded.value)) goneOpen.value = true
 }
 
 function noteFocus({ target }: FocusEvent): void {
@@ -380,10 +412,10 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
           :all="chosenQuestions"
           :places="places"
           :chosen="chosenKey"
+          :above="above"
+          :wanted="wanted"
         />
-        <p v-else-if="questions.some((card) => isUndecided(card) && !kept.includes(card))">
-          {{ msg('filter-nothing') }}
-        </p>
+        <p v-else-if="questions.length && undecided">{{ msg('filter-nothing') }}</p>
 
         <section v-if="toLookAt.length">
           <h3 :id="`${id}-named`" class="decisions__others">
@@ -393,7 +425,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
               @toggle="namedOpen = !namedOpen"
             />
           </h3>
-          <decision-list v-if="namedOpen" :cards="toLookAt" named :labelledby="`${id}-named`" />
+          <decision-list v-if="namedOpen" :cards="toLookAt" named :wanted="wanted" :labelledby="`${id}-named`" />
         </section>
         <section v-if="notNeeded.length">
           <h3 :id="`${id}-gone`" class="decisions__others">
@@ -405,7 +437,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
           </h3>
           <template v-if="goneOpen">
             <p>{{ msg('gone-means') }}</p>
-            <decision-list :cards="notNeeded" named :labelledby="`${id}-gone`" />
+            <decision-list :cards="notNeeded" named :wanted="wanted" :labelledby="`${id}-gone`" />
           </template>
         </section>
         <compared-values

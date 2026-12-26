@@ -16,6 +16,7 @@ import {
   verdictText,
   whyAsked
 } from './decisionTexts'
+import { focusSay } from './focusSay'
 import GroupToggle from './GroupToggle.vue'
 import { contributionsOf } from './links'
 import { ruleText, valueText } from './reportTexts'
@@ -72,24 +73,20 @@ async function clear(): Promise<void> {
   void decide(props.card, null, '')
   // The button goes with what it cleared.
   await nextTick()
-  focusFirst()
+  focusSay(root.value)
 }
 
 async function dropMine(): Promise<void> {
   drop(key.value)
   await nextTick()
-  focusFirst()
+  focusSay(root.value)
 }
 
 async function saveAgain(): Promise<void> {
   void decide(props.card, said.value.verdict, said.value.reason)
   // The button goes with what it saves.
   await nextTick()
-  focusFirst()
-}
-
-function focusFirst(): void {
-  root.value?.querySelector<HTMLElement>('.decision__say button, .decision__say input')?.focus()
+  focusSay(root.value)
 }
 
 /** The field goes without being left, as when its group is closed or another tab is opened. */

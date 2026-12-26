@@ -4,7 +4,7 @@ import { computed, ref, useId, watch } from 'vue'
 import type { CardView, ProgrammePlace } from '../api/types'
 import { msg } from '../i18n/messages'
 import { useClosed } from '../state/useClosed'
-import { isUndecided } from '../state/useDecisions'
+import { isUndecided, keyOfCard } from '../state/useDecisions'
 import DecisionList from './DecisionList.vue'
 import { activityText, toDecideText } from './decisionTexts'
 import { groupsOf, type Group, type Part } from './groups'
@@ -12,13 +12,17 @@ import GroupToggle from './GroupToggle.vue'
 
 /** Cards under their activities, and these under the directions and the parts of the report. */
 const props = defineProps<{
-  /** Those that are shown. */
+  /** Those that are shown, here or above. */
   cards: CardView[]
   /** Those too that are not shown as they were decided, by which each group tells how many wait. */
   all: CardView[]
   places: ProgrammePlace[]
   /** Changes when a person chooses to see others. */
   chosen: string
+  /** Those that stand above the groups and not in them, by `keyOfCard`. */
+  above: Set<string>
+  /** A card whose groups are to be open, by `keyOfCard`. */
+  wanted?: string
 }>()
 
 /** An activity with its cards. */
@@ -86,6 +90,10 @@ function activityHeading(group: Group<Item>): string {
   return group.name === null ? 'h4' : 'h5'
 }
 
+function below({ cards }: Item): CardView[] {
+  return cards.filter((card) => !props.above.has(keyOfCard(card)))
+}
+
 function toggleActivity(of: string): void {
   if (!opened.value.delete(of)) opened.value.add(of)
 }
@@ -97,6 +105,20 @@ watch(
     for (const item of items.value) opened.value.add(item.id)
   },
   { immediate: true }
+)
+watch(
+  () => props.wanted,
+  (key) => {
+    const isIn = (item: Item): boolean => item.cards.some((card) => keyOfCard(card) === key)
+    for (const group of groups.value) {
+      for (const part of group.parts) {
+        const item = part.items.find(isIn)
+        if (!item) continue
+        opened.value.add(item.id)
+        for (const one of [group.key, part.key]) if (!isOpen(one)) toggle(one)
+      }
+    }
+  }
 )
 </script>
 
@@ -135,12 +157,16 @@ watch(
             <span class="group__size">{{ sizeText([item]) }}</span>
           </group-toggle>
         </component>
-        <decision-list
-          v-if="opened.has(item.id)"
-          :key="chosen"
-          :cards="item.cards"
-          :labelledby="`${id}-${at}-${of}-${index}`"
-        />
+        <template v-if="opened.has(item.id)">
+          <decision-list
+            v-if="below(item).length"
+            :key="chosen"
+            :cards="below(item)"
+            :labelledby="`${id}-${at}-${of}-${index}`"
+            :wanted="wanted"
+          />
+          <p v-else>{{ msg('all-above') }}</p>
+        </template>
       </div>
     </div>
   </template>

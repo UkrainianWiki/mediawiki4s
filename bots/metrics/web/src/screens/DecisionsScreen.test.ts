@@ -844,6 +844,174 @@ describe('What was refused', () => {
     expect(document.activeElement).toBe(byRole('heading', 'Decisions for 2025'))
   })
 
+  /** Refuses what is said on each of them. */
+  async function refuseOn(...accounts: string[]): Promise<void> {
+    bot.replies[save] = () => full
+    for (const account of accounts) await click(button(account, 'Count as new'))
+  }
+
+  /** Presses the space bar where the focus is, as a browser does. */
+  async function pressSpace(): Promise<void> {
+    const on = document.activeElement
+    if (on instanceof HTMLButtonElement) await click(on)
+    if (on instanceof HTMLInputElement) await new DOMWrapper(on).setValue(`${on.value} `)
+  }
+
+  function field(account: string): HTMLInputElement {
+    return byRole('textbox', `Reason: ${account}`) as HTMLInputElement
+  }
+
+  it('never leads who types to the card of another', async () => {
+    table.cards = many(4)
+    await opened()
+    await refuseOn('ExampleUser1', 'ExampleUser2')
+    const answer = held()
+    await click(button('ExampleUser1', 'Save again'))
+    field('ExampleUser1').focus()
+    await answer()
+    expect(above()).toEqual(['ExampleUser2'])
+    expect(document.activeElement).toBe(field('ExampleUser1'))
+    const saves = bot.count(save)
+    await pressSpace()
+    expect(bot.count(save)).toBe(saves)
+    expect(field('ExampleUser1').value).toBe(' ')
+    expect(isPressed('ExampleUser2', 'Do not count as new')).toBe(false)
+  })
+
+  it('stays while more is typed than was saved, and then leads to its own card', async () => {
+    table.cards = many(4)
+    await opened()
+    await refuseOn('ExampleUser1', 'ExampleUser2')
+    const answer = held()
+    await click(button('ExampleUser1', 'Save again'))
+    const typed = await types('ExampleUser1', 'met')
+    await answer()
+    expect(above()).toEqual(['ExampleUser1', 'ExampleUser2'])
+    expect(document.activeElement).toBe(typed)
+    await new DOMWrapper(typed).trigger('keydown', { key: 'Enter' })
+    await answer()
+    expect(above()).toEqual(['ExampleUser2'])
+    expect(document.activeElement).toBe(field('ExampleUser1'))
+    expect(field('ExampleUser1').value).toBe('met')
+  })
+
+  it.each([
+    ['its activity is closed', 30, 'ExampleUser29'],
+    ['it is past the first 50', 120, 'ExampleUser119']
+  ])('opens what hides the card of who types: %s', async (_, size, account) => {
+    table.cards = many(size)
+    await opened()
+    const activity = /^Example marathon/
+    await click(byRole('button', activity))
+    if (size > 100) await click(byRole('button', 'Show 10 more'))
+    const refuse = refusing()
+    await click(button(account, 'Count as new'))
+    // It is closed, and opened again with its first 50.
+    await choose('Year', '2024')
+    await refuse()
+    await choose('Year', '2025')
+    const answer = held()
+    await click(button(account, 'Save again'))
+    field(account).focus()
+    await answer()
+    expect(above()).toEqual([])
+    expect(document.activeElement).toBe(field(account))
+    expect(byRole('button', activity).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it.each([
+    [/^Names on your lists/, 'ExampleSigner'],
+    [/^Decisions without a question/, 'ExampleGone']
+  ])('opens the list of who types: %s', async (list, account) => {
+    await opened()
+    await click(byRole('button', list))
+    const refuse = refusing()
+    await leaves(await types(account, 'mine'))
+    await click(byRole('button', list))
+    await refuse()
+    const answer = held()
+    await click(button(account, 'Save again'))
+    field(account).focus()
+    await answer()
+    expect(above()).toEqual([])
+    expect(document.activeElement).toBe(field(account))
+  })
+
+  it('opens the direction and the programme of who types', async () => {
+    table.cards = many(4)
+    await opened()
+    await refuseOn('ExampleUser1')
+    const isOpen = (toggle: HTMLElement): boolean => toggle.getAttribute('aria-expanded') === 'true'
+    const toggles = [byRole('button', /^Content/), byRole('button', /^Training/)]
+    for (const toggle of toggles.reverse()) await click(toggle)
+    expect(toggles.map(isOpen)).toEqual([false, false])
+    const answer = held()
+    await click(button('ExampleUser1', 'Save again'))
+    field('ExampleUser1').focus()
+    await answer()
+    expect(document.activeElement).toBe(field('ExampleUser1'))
+  })
+
+  it('leads who types to the heading when a filter hides the card', async () => {
+    table.cards = many(4)
+    await opened()
+    await refuseOn('ExampleUser1', 'ExampleUser2')
+    await choose('Activity', 'Example photos')
+    const answer = held()
+    await click(button('ExampleUser1', 'Save again'))
+    field('ExampleUser1').focus()
+    await answer()
+    expect(above()).toEqual(['ExampleUser2'])
+    expect(document.activeElement).toBe(byRole('heading', 'Decisions for 2025'))
+  })
+
+  it('keeps the caret and what is selected as a card moves', async () => {
+    await opened()
+    bot.replies[save] = () => full
+    const typed = await types('ExampleUser', 'met in person')
+    typed.setSelectionRange(4, 6)
+    await new DOMWrapper(typed).trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(above()).toEqual(['ExampleUser'])
+    const now = field('ExampleUser')
+    expect(document.activeElement).toBe(now)
+    expect([now.selectionStart, now.selectionEnd]).toEqual([4, 6])
+  })
+
+  it('takes the focus to the field while a count of another window turns the buttons off', async () => {
+    await opened()
+    bot.replies[save] = () => {
+      bot.replies[current] = () => [200, runCounting]
+      return [409, { why: 'counting' }]
+    }
+    await click(button('ExampleUser', 'Count as new'))
+    expect(above()).toEqual(['ExampleUser'])
+    expect(button('ExampleUser', 'Count as new').disabled).toBe(true)
+    expect(document.activeElement).toBe(field('ExampleUser'))
+  })
+
+  it('leaves its activity and the numbers of the groups as they were', async () => {
+    table.cards = many(3)
+    await opened()
+    const sizes = (): string[] => [...document.querySelectorAll('.group')].map(text)
+    const before = sizes()
+    await refuseOn('ExampleUser2')
+    expect(above()).toEqual(['ExampleUser2'])
+    expect(sizes()).toEqual(before)
+    expect(shown()).toContain('What was here stands at the top, as it is not saved.')
+  })
+
+  it('finds its activity open again', async () => {
+    table.cards = many(3)
+    await opened()
+    await refuseOn('ExampleUser2')
+    await choose('Year', '2024')
+    await choose('Year', '2025')
+    await click(button('ExampleUser2', 'Drop mine'))
+    expect(above()).toEqual([])
+    expect(document.activeElement).toBe(button('ExampleUser2', 'Count as new'))
+  })
+
   it('is told once, in the one status, and no filter is said to hide it', async () => {
     await opened()
     bot.replies[save] = () => full
