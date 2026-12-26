@@ -303,6 +303,29 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     Cards.files(fixture.cards).forall(Files.isRegularFile(_)) shouldBe true
   }
 
+  it should "save the decisions that could not be saved before, and say where" in {
+    val fixture = counted(FakeSources(suggested))
+    val review = run(fixture.workspace).reviewPath
+    Files.deleteIfExists(review)
+    Files.createDirectories(review.resolve("inside"))
+    def decide(why: String) =
+      post(fixture.routes, Vector("leave_out" -> "", "card_name" -> why), "review", "1")
+    decide("Uno").status shouldBe 200
+    fixture.workspace.unsaved should not be empty
+    // Still in the way: told, and everything else written.
+    val still = lines(text(write(fixture)))
+    still.head should startWith(s"the review table could not be written: ${review.toString}")
+    still should contain(s"list: ${fixture.list.toString}")
+    Files.delete(review.resolve("inside"))
+    Files.delete(review)
+    val response = text(write(fixture))
+    lines(response).head shouldBe s"decisions saved: ${review.toString}"
+    Files.readString(review, UTF_8) should include("Uno")
+    fixture.workspace.unsaved shouldBe None
+    element(response, "summary").getTextContent should not include "could not be written"
+    lines(text(write(fixture))).exists(_.startsWith("decisions saved")) shouldBe false
+  }
+
   it should "put a file whose path is a folder into it, under its usual name" in {
     val fixture = counted(FakeSources(suggested))
     val folder = Files.createDirectory(fixture.place.resolve("folder"))
@@ -318,7 +341,8 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
   it should "write no copy of the review table unless a path is given, and say it is kept" in {
     val fixture = counted(FakeSources(suggested))
     val field = element(text(get(fixture.routes)), "field-table")
-    field.getTextContent should include("already saved")
+    field.getTextContent should include("Leave it empty unless you want a copy")
+    field.getTextContent should not include "already saved"
     element(text(get(fixture.routes)), "input-table").getAttribute("value") shouldBe ""
     val fields = Vector(
       "format" -> "text",

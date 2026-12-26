@@ -140,6 +140,8 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    tabs (radio buttons and CSS, no script). The cards' rows and, for `cards.csv`
    alone, the bar width are set in the Cards step (`POST cards`) and the mobile limits in the Review
    step (`POST flags`), both on an ended count and applied shortly after the typing stops.
+   The answer replaces the cards or the table, never the form, so that nothing typed meanwhile is
+   lost.
 2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
    notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
    not stop it, and the page shows where it is when opened again. One count at a time: a second
