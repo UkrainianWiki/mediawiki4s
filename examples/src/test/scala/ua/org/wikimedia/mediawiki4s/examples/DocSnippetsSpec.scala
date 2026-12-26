@@ -90,6 +90,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "Three response tiers",
       "Extension packs",
       "Keeping answers",
+      "Reading wikitext",
       "Page views",
       "Database dumps",
       "The wiki replicas",
@@ -113,7 +114,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
 
   it should "state as many artifacts as its install table lists" in {
     val all = lines(Readme)
-    val Count = """^(\w+) artifacts, .*""".r
+    val Count = """^([\w-]+) artifacts, .*""".r
     val stated = all.collectFirst { case Count(word) => word.toLowerCase }
     val Words = Vector(
       "one",
@@ -135,7 +136,8 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "seventeen",
       "eighteen",
       "nineteen",
-      "twenty"
+      "twenty",
+      "twenty-one"
     )
     val rows = all.count(_.matches("""^\| `mediawiki4s-[a-z-]+` \|.*"""))
     stated.map(word => Words.indexOf(word) + 1) shouldBe Some(rows)
