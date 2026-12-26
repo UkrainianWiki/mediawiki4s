@@ -99,9 +99,10 @@ object PartView:
   * went otherwise than asked. `progress` tells how far a count that runs has got, once its stages
   * are known, and `step` the details of it. `programmes` tells where the activities stand in the
   * affiliate's report, and is empty for a count without the affiliate's files. `waits` tells that a
-  * count goes on only once a person continues or skips an activity, as only those are left that
-  * were put off. `held` is there while the report of the count is kept in memory, since activities
-  * were skipped and the year has a report already: how much it has. It names no account.
+  * count goes on only once a person continues or skips the activities that were put off, though
+  * others may wait behind them. `held` is there while the report of the count is kept in memory,
+  * since activities were skipped and the year has a report already: how much it has. It names no
+  * account.
   */
 final case class RunView(
     state: String,
@@ -371,11 +372,12 @@ object Workspace:
   private def waiting(as: State, at: Instant): Vector[RunActivity] =
     val counting = as.view.activities.filter(_.state == RunActivity.Counting).map(_.id)
     as.view.activities.map { one =>
-      if one.state == RunActivity.Counting then timed(one, as.progress.leftOf(one.id, at))
+      if one.state == RunActivity.Counting then
+        timed(one, as.progress.leftOf(RunUnit.ofYear(one.id), at))
       else if one.state != RunActivity.Waiting then one
       else
-        val inTurn = as.progress.inTurnWith(one.id)
-        one.copy(waitsFor = counting.find(inTurn.contains))
+        val inTurn = as.progress.inTurnWith(RunUnit.ofYear(one.id))
+        one.copy(waitsFor = counting.find(id => inTurn.contains(RunUnit.ofYear(id))))
     }
 
   private def timed(one: RunActivity, left: Option[Int]): RunActivity =
@@ -405,6 +407,9 @@ object Workspace:
     def said = view.copy(messages = view.messages ++ event.line)
     def activity(id: String)(to: RunActivity => RunActivity) =
       view.copy(activities = view.activities.map(one => if one.id == id then to(one) else one))
+    // The rows are the year's: what is done for a cohort besides changes none of them.
+    def ofYear(unit: RunUnit)(to: RunActivity => RunActivity) =
+      if unit.ofCohort then view else activity(unit.activity)(to)
     event match
       case RunEvent.Begun(activities, programmes) =>
         // With history files the lists are read first, without them each activity is counted whole.
@@ -457,12 +462,13 @@ object Workspace:
             steps = Vector.empty
           )
         )
-      case RunEvent.ActivityBegun(id)        => activity(id)(_.copy(state = RunActivity.Counting))
-      case RunEvent.ActivitySteps(id, steps) =>
-        activity(id)(_.copy(steps = steps.map(ActivityStepView.of)))
-      case RunEvent.PutOff(id) =>
-        activity(id)(_.copy(state = RunActivity.PutOff, steps = Vector.empty))
-      case RunEvent.Resumed(id)               => activity(id)(_.copy(state = RunActivity.Waiting))
+      case RunEvent.ActivityBegun(unit) =>
+        ofYear(unit)(_.copy(state = RunActivity.Counting))
+      case RunEvent.ActivitySteps(unit, steps) =>
+        ofYear(unit)(_.copy(steps = steps.map(ActivityStepView.of)))
+      case RunEvent.PutOff(unit) =>
+        ofYear(unit)(_.copy(state = RunActivity.PutOff, steps = Vector.empty))
+      case RunEvent.Resumed(unit)             => ofYear(unit)(_.copy(state = RunActivity.Waiting))
       case RunEvent.CohortListsRead(_)        => at(StepView.of(StepView.Lists))
       case RunEvent.CohortCounted(_)          => at(StepView.of(StepView.Count))
       case RunEvent.LaterEdits(_, _, _, _)    => at(StepView.of(StepView.LaterEdits))

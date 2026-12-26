@@ -424,16 +424,16 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val stages = Vector(RunStage.Counting, RunStage.Writing)
     fixture.events.collect { case RunEvent.Stages(all) => all } shouldBe Vector(stages)
     fixture.events.collect { case begun: RunEvent.StageBegun => begun } shouldBe Vector(
-      RunEvent.StageBegun(
+      YearEvents.StageBegun(
         RunStage.Counting,
         Vector(Vector("lost"), Vector("photos", "more"))
       )
     )
     val ofPhotos = fixture.events.collect {
-      case RunEvent.ActivityBegun(id)    => s"$id begun"
+      case RunEvent.ActivityBegun(of)    => s"${of.activity} begun"
       case RunEvent.Counted(id, _, _)    => s"$id counted"
       case RunEvent.NotCounted(id, _)    => s"$id not counted"
-      case RunEvent.ActivitySteps(id, _) => s"$id steps"
+      case RunEvent.ActivitySteps(of, _) => s"${of.activity} steps"
     }
     ofPhotos.filter(_.startsWith("lost")) shouldBe
       Vector("lost begun", "lost steps", "lost not counted")
@@ -505,7 +505,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val fixture = Fixture(Seq(Photos, Lost, row("more", Commons, "category", "Example photos")))
     fixture.run() shouldBe Outcome.Incomplete
     val events = fixture.events
-    events.collect { case RunEvent.InTurn(groups) => groups } shouldBe
+    events.collect { case RunEvent.InTurn(groups) => groups.map(_.map(_.activity)) } shouldBe
       Vector(Vector(Vector("lost"), Vector("photos", "more")))
     events.indexWhere(_.isInstanceOf[RunEvent.InTurn]) should be <
       events.indexWhere(_.isInstanceOf[RunEvent.SizesKnown])
@@ -604,7 +604,9 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       }
       run.ended shouldBe Some(Right(Outcome.Done))
       sizesOf(run.events) shouldBe Vector(Map.empty -> 0, Map("photos" -> 1) -> 1)
-      val steps = run.events.collectFirst { case RunEvent.ActivitySteps("photos", steps) => steps }
+      val steps = run.events.collectFirst {
+        case RunEvent.ActivitySteps(RunUnit("photos", _), steps) => steps
+      }
       withClue("an activity that begins after them goes by them: ")(
         steps.flatMap(_.headOption) shouldBe
           Some(StepAt(ActivityStep.Lists, 0, Some(1), StepState.Doing))

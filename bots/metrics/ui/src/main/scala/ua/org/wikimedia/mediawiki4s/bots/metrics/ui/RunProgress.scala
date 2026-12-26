@@ -34,21 +34,22 @@ object ProgressView:
   * and files of its lists together. Of an activity of which that is known of some rows only,
   * `atLeast` has what those rows have: the least that its lists can have, which is not its size;
   * `inPart` are the activities of which the sizes that are told next are such. `groups` are the
-  * activities that are done in turn, as that is told before their stage begins. `isWhole` tells
-  * whether the times of this count are those of the whole work.
+  * units of work that are done in turn, as that is told before their stage begins. An activity
+  * counted for its cohort too is two of them, each done, skipped or put off by itself, with the
+  * same lists. `isWhole` tells whether the times of this count are those of the whole work.
   */
 private[ui] final case class RunProgress private (
     last: Option[RunTimes],
     stages: Vector[RunStage],
     past: Vector[RunProgress.StageRun],
     current: Option[RunProgress.StageRun],
-    failed: Set[String],
-    skipped: Set[String],
-    putOff: Set[String],
+    failed: Set[RunUnit],
+    skipped: Set[RunUnit],
+    putOff: Set[RunUnit],
     sizes: Map[String, Int],
     atLeast: Map[String, Int],
     inPart: Set[String],
-    groups: Vector[Vector[String]],
+    groups: Vector[Vector[RunUnit]],
     isWhole: Boolean,
     percent: Int
 ):
@@ -64,22 +65,21 @@ private[ui] final case class RunProgress private (
           if inPart(id) then run.copy(atLeast = run.atLeast.updated(id, size))
           else run.sized(id, Some(size))
         }
-      case RunEvent.StageBegun(stage, inTurn) => begun(stage, inTurn, at)
-      case RunEvent.Writing                   => begun(RunStage.Writing, Vector.empty, at)
-      case RunEvent.Measured(stage, done, of) => in(stage)(_.copy(done = done, of = of))
-      case RunEvent.ActivityBegun(id)         => working(id)(_.copy(begunAt = Some(at)))
-      case RunEvent.ActivitySteps(id, steps)  =>
-        working(id)(_.stepped(steps, at)).sized(id, sizeBy(steps))
-      case RunEvent.ListsRead(id, listed) => finished(id, at).sized(id, Some(sizeOf(listed)))
-      case RunEvent.CohortListsRead(id)   => finished(id, at)
-      case RunEvent.Counted(id, _, _)     => finished(id, at)
-      case RunEvent.CohortCounted(id)     => finished(id, at)
-      case RunEvent.NotCounted(id, why)   =>
-        val without = ofFailed(id, at)
-        if why == Failure.Skipped then without.copy(skipped = skipped + id) else without
-      case RunEvent.CohortNotCounted(id, _)   => ofFailed(id, at)
-      case RunEvent.PutOff(id)                => ofPutOff(id)
-      case RunEvent.Resumed(id)               => copy(putOff = putOff - id)
+      case RunEvent.StageBegun(stage, inTurn)  => begun(stage, inTurn, at)
+      case RunEvent.Writing                    => begun(RunStage.Writing, Vector.empty, at)
+      case RunEvent.Measured(stage, done, of)  => in(stage)(_.copy(done = done, of = of))
+      case RunEvent.ActivityBegun(unit)        => working(unit)(_.copy(begunAt = Some(at)))
+      case RunEvent.ActivitySteps(unit, steps) =>
+        working(unit)(_.stepped(steps, at)).sized(unit.activity, sizeBy(steps))
+      case RunEvent.ListsRead(id, listed) =>
+        finished(RunUnit.ofYear(id), at).sized(id, Some(sizeOf(listed)))
+      case RunEvent.CohortListsRead(id)       => finished(RunUnit.ofCohort(id), at)
+      case RunEvent.Counted(id, _, _)         => finished(RunUnit.ofYear(id), at)
+      case RunEvent.CohortCounted(id)         => finished(RunUnit.ofCohort(id), at)
+      case RunEvent.NotCounted(id, why)       => without(RunUnit.ofYear(id), why.why, at)
+      case RunEvent.CohortNotCounted(id, why) => without(RunUnit.ofCohort(id), why, at)
+      case RunEvent.PutOff(unit)              => ofPutOff(unit)
+      case RunEvent.Resumed(unit)             => copy(putOff = putOff - unit)
       case RunEvent.AnswersUsed(saved, asked) => copy(isWhole = isWhole && saved <= asked)
       case RunEvent.PickedUsed(_)             => copy(isWhole = false)
       case RunEvent.Written                   => ended(at)
@@ -116,15 +116,15 @@ private[ui] final case class RunProgress private (
     left.nonEmpty && left.subsetOf(putOff)
   }
 
-  /** The activities that are done in turn with `id` in this stage, itself among them. */
-  def inTurnWith(id: String): Vector[String] =
-    current.flatMap(_.inTurn.find(_.contains(id))).getOrElse(Vector.empty)
+  /** What is done in turn with `unit` in this stage, itself among it. */
+  def inTurnWith(unit: RunUnit): Vector[RunUnit] =
+    current.flatMap(_.inTurn.find(_.contains(unit))).getOrElse(Vector.empty)
 
-  /** About how many seconds the step that is being done for the activity `id` has left, as
-    * [[Work.stepLeft]] tells it.
+  /** About how many seconds the step that is being done for `unit` has left, as [[Work.stepLeft]]
+    * tells it.
     */
-  def leftOf(id: String, at: Instant): Option[Int] =
-    current.flatMap(_.works.get(id)).filterNot(_.isDone).flatMap(_.stepLeft(at)).map(rounded)
+  def leftOf(unit: RunUnit, at: Instant): Option[Int] =
+    current.flatMap(_.works.get(unit)).filterNot(_.isDone).flatMap(_.stepLeft(at)).map(rounded)
 
   /** The [[times]], when the next count can go by them: `None` when something failed, was skipped
     * or was put off, when the edits that an earlier count picked of the history files were used, or
@@ -134,7 +134,8 @@ private[ui] final case class RunProgress private (
   def timesToKeep: Option[RunTimes] = Option.when(isWhole && failed.isEmpty)(times)
 
   /** How long each stage took that ended, and in it each activity that was not a failure, with how
-    * much the lists of each had.
+    * much the lists of each had. Of one counted for its cohort too it is the year's count, which
+    * comes first and asks the wikis.
     */
   def times: RunTimes =
     val ofStages = for
@@ -143,13 +144,21 @@ private[ui] final case class RunProgress private (
     yield run.stage.id -> seconds(run.begunAt, ended)
     val ofActivities = for
       run <- past
-      took = run.works.removedAll(failed).flatMap((id, work) => work.took.map(id -> _))
+      took = timesOf(run)
       if took.nonEmpty
     yield run.stage.id -> took
     RunTimes(ofStages.toMap, ofActivities.toMap, sizes)
 
-  private def begun(stage: RunStage, inTurn: Vector[Vector[String]], at: Instant): RunProgress =
-    val works = inTurn.flatten.map(id => id -> Work.waiting.copy(isDone = failed(id))).toMap
+  private def timesOf(run: StageRun): Map[String, Double] =
+    val each = for
+      (unit, work) <- run.works.removedAll(failed)
+      if !unit.ofCohort || !run.works.contains(RunUnit.ofYear(unit.activity))
+      took <- work.took
+    yield unit.activity -> took
+    each.toMap
+
+  private def begun(stage: RunStage, inTurn: Vector[Vector[RunUnit]], at: Instant): RunProgress =
+    val works = inTurn.flatten.map(unit => unit -> Work.waiting.copy(isDone = failed(unit))).toMap
     val run =
       StageRun(stage, at, None, inTurn, works, 0, 0, hasFailed = false, putOff.nonEmpty)
     ended(at).copy(current = Some(run))
@@ -165,27 +174,34 @@ private[ui] final case class RunProgress private (
   private def in(stage: RunStage)(to: StageRun => StageRun): RunProgress =
     copy(current = current.map(run => if run.stage == stage then to(run) else run))
 
-  private def working(id: String)(to: Work => Work): RunProgress =
-    copy(current = current.map(run => run.copy(works = run.works.updatedWith(id)(_.map(to)))))
+  private def working(unit: RunUnit)(to: Work => Work): RunProgress =
+    copy(current = current.map(run => run.copy(works = run.works.updatedWith(unit)(_.map(to)))))
 
   private def sized(id: String, size: Option[Int]): RunProgress =
     size.fold(this)(things =>
       copy(sizes = sizes.updatedWith(id)(known => Some(math.max(known.getOrElse(0), things))))
     )
 
-  private def finished(id: String, at: Instant): RunProgress =
-    working(id)(_.copy(isDone = true, endedAt = Some(at)))
+  private def finished(unit: RunUnit, at: Instant): RunProgress =
+    working(unit)(_.copy(isDone = true, endedAt = Some(at)))
 
-  /** One that failed is done with, in this stage and those after it. */
-  private def ofFailed(id: String, at: Instant): RunProgress =
-    finished(id, at).copy(failed = failed + id, putOff = putOff - id)
+  /** One that failed is done with, in this stage and those after it; so is one that a person
+    * skipped, as `why` then says.
+    */
+  private def without(unit: RunUnit, why: String, at: Instant): RunProgress =
+    val isSkipped = why == Failure.Skipped.why
+    finished(unit, at).copy(
+      failed = failed + unit,
+      skipped = if isSkipped then skipped + unit else skipped,
+      putOff = putOff - unit
+    )
 
   /** What was done for it is lost, and the time that this took is part of no pace. */
-  private def ofPutOff(id: String): RunProgress =
-    val cut = working(id)(_ => Work.waiting)
+  private def ofPutOff(unit: RunUnit): RunProgress =
+    val cut = working(unit)(_ => Work.waiting)
     cut.copy(
       current = cut.current.map(_.copy(hadPutOff = true)),
-      putOff = putOff + id,
+      putOff = putOff + unit,
       isWhole = false
     )
 
@@ -214,9 +230,14 @@ private[ui] final case class RunProgress private (
     if last.flatMap(_.activities.get(stage.id)).forall(_.isEmpty) then 0
     else
       val weigh = weights(stage)
-      def told = if groups.nonEmpty then groups else sizes.keys.toVector.map(Vector(_))
+      def told =
+        if groups.nonEmpty then groups
+        else sizes.keys.toVector.map(id => Vector(RunUnit.ofYear(id)))
       val inTurn = (past ++ current).find(_.stage == stage).fold(told)(_.inTurn)
-      inTurn.map(_.filterNot(failed).flatMap(weigh(_)).sum).maxOption.getOrElse(0)
+      inTurn
+        .map(_.filterNot(failed).flatMap(unit => weigh(unit.activity)).sum)
+        .maxOption
+        .getOrElse(0)
 
   /** How many seconds the work of an activity in `stage` is, by the last count: as long as it took
     * there, and for what its lists have more by now, or for all of one that is new, as long as so
@@ -266,16 +287,18 @@ private[ui] final case class RunProgress private (
     else if inTurn.isEmpty then Reached(1, Vector.empty)
     else
       val weigh = weights(run.stage)
-      def left(id: String) = run.works.get(id).fold(0.0)(work => 1 - partOf(id, work, run.stage))
-      def isKnown(id: String) = weigh(id).nonEmpty || run.works.get(id).exists(_.isDone)
+      def left(unit: RunUnit) =
+        run.works.get(unit).fold(0.0)(work => 1 - partOf(unit, work, run.stage))
+      def isKnown(unit: RunUnit) =
+        weigh(unit.activity).nonEmpty || run.works.get(unit).exists(_.isDone)
+      def weightOf(unit: RunUnit) = weigh(unit.activity).getOrElse(LeastSeconds)
       if inTurn.flatten.forall(isKnown) then
-        def whole(ids: Vector[String]) = ids.map(weigh(_).getOrElse(LeastSeconds)).sum
-        def ofWhole(ids: Vector[String]) =
-          ids.map(id => weigh(id).getOrElse(LeastSeconds) * left(id)).sum
+        def whole(units: Vector[RunUnit]) = units.map(weightOf).sum
+        def ofWhole(units: Vector[RunUnit]) = units.map(one => weightOf(one) * left(one)).sum
         val by = inTurn.maxBy(ofWhole)
         Reached(1 - ofWhole(by) / inTurn.map(whole).max, by)
       else
-        def done(ids: Vector[String]) = 1 - ids.map(left).sum / ids.size
+        def done(units: Vector[RunUnit]) = 1 - units.map(left).sum / units.size
         val by = inTurn.minBy(done)
         Reached(done(by), by)
 
@@ -285,9 +308,9 @@ private[ui] final case class RunProgress private (
   private def spent(run: StageRun, at: Instant): Double =
     val by = reached(run).by
     val lost = for
-      id <- run.inTurn.find(ids => by.exists(ids.contains)).getOrElse(Vector.empty)
-      if failed(id)
-      took <- run.works.get(id).flatMap(_.took)
+      unit <- run.inTurn.find(units => by.exists(units.contains)).getOrElse(Vector.empty)
+      if failed(unit)
+      took <- run.works.get(unit).flatMap(_.took)
     yield took
     math.max(0, seconds(run.begunAt, run.endedAt.getOrElse(at)) - lost.sum)
 
@@ -295,18 +318,18 @@ private[ui] final case class RunProgress private (
     * the counting only when the stage before did not have them: that lists only the activities
     * whose edits come from the files, so not a contest on Commons alone.
     */
-  private def partOf(id: String, work: Work, stage: RunStage): Double =
+  private def partOf(unit: RunUnit, work: Work, stage: RunStage): Double =
     val here = work.steps.filter { of =>
       if stage == RunStage.Lists then OfLists(of.step)
-      else !(OfLists(of.step) && wasListed(id))
+      else !(OfLists(of.step) && wasListed(unit))
     }
     if work.isDone then 1
     else if here.isEmpty then 0
     else
       here.map(of => StepWeight(of.step) * ofStep(of)).sum / here.map(of => StepWeight(of.step)).sum
 
-  private def wasListed(id: String): Boolean =
-    past.exists(run => run.stage == RunStage.Lists && run.works.contains(id))
+  private def wasListed(unit: RunUnit): Boolean =
+    past.exists(run => run.stage == RunStage.Lists && run.works.contains(unit))
 
   private def secondsLeft(run: StageRun, at: Instant): Option[Left] =
     if last.nonEmpty then byLast(run, at) else byPace(run, at)
@@ -344,9 +367,13 @@ private[ui] final case class RunProgress private (
       works = counting.works.removedAll(failed).values
       if works.count(_.isDone) >=
         math.max(FewestCounted, math.ceil(works.size * PartCounted))
-      if run.works.forall((id, work) => !work.isBeingDone || work.hasPace(at) || isSmall(id, run))
+      if run.works.forall((unit, work) =>
+        !work.isBeingDone || work.hasPace(at) || isSmall(unit, run)
+      )
       // Once sizes are known, one that still waits without one tells nothing of how long it takes.
-      if sizes.isEmpty || run.works.forall((id, work) => !work.isWaiting || sizes.contains(id))
+      if sizes.isEmpty || run.works.forall((unit, work) =>
+        !work.isWaiting || sizes.contains(unit.activity)
+      )
       here <-
         if run.stage == RunStage.Counting then ownLeft(run, at).map(orLongest(_, run, at))
         else Some(Left(0, isLeast = false))
@@ -360,10 +387,12 @@ private[ui] final case class RunProgress private (
       val after = stagesAfter(run).filterNot(_ == RunStage.Writing)
       here.and(ofLater + after.map(expected).sum)
 
-  /** Whether what `run` has counted by now is at least [[PartWithPace]] of the activity `id`. */
-  private def isSmall(id: String, run: StageRun): Boolean =
+  /** Whether what `run` has counted by now is at least [[PartWithPace]] of `unit`. */
+  private def isSmall(unit: RunUnit, run: StageRun): Boolean =
     val counted = run.works.removedAll(failed).filter((_, work) => work.isDone).keys.toVector
-    sizes.get(id).exists(_ * PartWithPace <= counted.flatMap(sizes.get).sum)
+    sizes
+      .get(unit.activity)
+      .exists(_ * PartWithPace <= counted.flatMap(one => sizes.get(one.activity)).sum)
 
   private def stagesAfter(run: StageRun): Vector[RunStage] =
     stages.dropWhile(_ != run.stage).drop(1)
@@ -491,21 +520,21 @@ private[ui] object RunProgress:
         .orElse(step.rows.map(_.part))
         .getOrElse(0)
 
-  /** The `part` of a stage that is done, told `by` the activities of one of its groups; by none for
-    * a stage without any.
+  /** The `part` of a stage that is done, told `by` the units of one of its groups; by none for a
+    * stage without any.
     */
-  private final case class Reached(part: Double, by: Vector[String])
+  private final case class Reached(part: Double, by: Vector[RunUnit])
 
-  /** A stage that was begun: `inTurn` and `works` have its activities, by their ids, and `done` of
-    * `of` is the measure of one without any. `hasFailed` tells, once it ended, whether an activity
-    * of it had failed by then, and `hadPutOff` whether one was put off in it.
+  /** A stage that was begun: `inTurn` and `works` have its units of work, and `done` of `of` is the
+    * measure of one without any. `hasFailed` tells, once it ended, whether an activity of it had
+    * failed by then, and `hadPutOff` whether one was put off in it.
     */
   final case class StageRun(
       stage: RunStage,
       begunAt: Instant,
       endedAt: Option[Instant],
-      inTurn: Vector[Vector[String]],
-      works: Map[String, Work],
+      inTurn: Vector[Vector[RunUnit]],
+      works: Map[RunUnit, Work],
       done: Long,
       of: Long,
       hasFailed: Boolean,

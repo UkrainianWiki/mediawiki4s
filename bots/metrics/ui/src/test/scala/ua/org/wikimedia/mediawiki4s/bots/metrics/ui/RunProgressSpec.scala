@@ -8,8 +8,18 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 
 class RunProgressSpec extends AnyFlatSpec with Matchers:
 
-  import RunEvent.{Writing => _, *}
+  import RunEvent.{
+    ActivityBegun as _,
+    ActivitySteps as _,
+    InTurn as _,
+    PutOff as _,
+    Resumed as _,
+    StageBegun as _,
+    Writing as _,
+    *
+  }
   import RunStage.*
+  import YearEvents.*
 
   private val Start = Instant.parse("2025-06-01T12:00:00Z")
   private val NoSizes =
@@ -183,16 +193,40 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "count one of a retention like the others" in {
+    val inTurn =
+      Vector(Vector("old", "lost").map(RunUnit.ofCohort), Vector(RunUnit.ofYear("a")))
     val events = Vector(
       0L -> Stages(All.tail),
-      0L -> StageBegun(Lists, Vector(Vector("old", "lost"), Vector("a"))),
+      0L -> RunEvent.StageBegun(Lists, inTurn),
       1L -> CohortListsRead("old"),
       2L -> CohortNotCounted("lost", "IOException")
     )
     after(None, events*).view(at(2)).get.done shouldBe 2
     val counting =
-      events :+ (3L -> StageBegun(Counting, Vector(Vector("old", "lost"), Vector("a"))))
+      events :+ (3L -> RunEvent.StageBegun(Counting, inTurn))
     after(None, counting :+ (4L -> CohortCounted("old"))*).view(at(4)).get.done shouldBe 2
+  }
+
+  it should "count an activity and its cohort as two, each by itself" in {
+    val (year, cohort) = (RunUnit.ofYear("a"), RunUnit.ofCohort("a"))
+    val begun = Vector(
+      0L -> Stages(Vector(Counting, Later, RunStage.Writing)),
+      0L -> RunEvent.StageBegun(Counting, Vector(Vector(year, cohort))),
+      0L -> RunEvent.ActivityBegun(year),
+      10L -> counted("a")
+    )
+    def told(events: (Long, RunEvent)*) =
+      val progress = after(None, begun ++ events*)
+      progress.view(at(20)).map(view => (view.done, view.of)) -> progress.waits
+    told() shouldBe (Some((1, 2)), false)
+    val again = 10L -> RunEvent.ActivityBegun(cohort)
+    told(again) shouldBe (Some((1, 2)), false)
+    told(again, 15L -> CohortCounted("a")) shouldBe (Some((2, 2)), false)
+    told(again, 15L -> RunEvent.PutOff(cohort)) shouldBe (Some((1, 2)), true)
+    told(again, 15L -> CohortNotCounted("a", "skipped")) shouldBe (Some((1, 1)), false)
+    told(again, 15L -> CohortNotCounted("a", "IOException")) shouldBe (Some((2, 2)), false)
+    val whole = begun ++ Vector(again, 14L -> CohortCounted("a"), 20L -> RunEvent.Writing)
+    after(None, whole*).times.activities shouldBe Map("counting" -> Map("a" -> 10.0))
   }
 
   private def group(size: Int): Vector[Vector[String]] =
@@ -496,8 +530,8 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       Vector(StepAt(ActivityStep.Lists, 5000, None, StepState.Doing))
     )
     val events = beside(60).filter { case (_, event) => event != contest(0) }.collect {
-      case (second, ActivitySteps(_, _)) => second -> unknown
-      case other                         => other
+      case (second, RunEvent.ActivitySteps(_, _)) => second -> unknown
+      case other                                  => other
     }
     val view = after(None, events*).view(at(160)).get
     (view.percent, view.secondsLeft) shouldBe (79, None)
@@ -750,14 +784,14 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
   "A long list" should "tell its own time once a twentieth and a minute of it are done" in {
     def left(done: Int, second: Long) =
       val events = WithContest :+ (second -> photos(done, 82000))
-      after(None, events*).leftOf("photos", at(second))
+      after(None, events*).leftOf(RunUnit.ofYear("photos"), at(second))
     left(41000, 160) shouldBe None
     left(4000, 701) shouldBe None
     left(4100, 701) shouldBe Some(11400)
     left(41000, 161) shouldBe Some(60)
     val events = WithContest :+ (701L -> photos(20500, 82000))
-    after(None, events*).leftOf("a", at(701)) shouldBe None
-    after(None, events*).leftOf("unknown", at(701)) shouldBe None
+    after(None, events*).leftOf(RunUnit.ofYear("a"), at(701)) shouldBe None
+    after(None, events*).leftOf(RunUnit.ofYear("unknown"), at(701)) shouldBe None
   }
 
   it should "leave what was kept from before out of its pace" in {
@@ -767,7 +801,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     val events = WithContest ++ Vector(102L -> edits(0, 0), 202L -> edits(600, 500))
     withClue("a hundred in 100 s: ")(
-      after(None, events*).leftOf("photos", at(202)) shouldBe Some(400)
+      after(None, events*).leftOf(RunUnit.ofYear("photos"), at(202)) shouldBe Some(400)
     )
   }
 

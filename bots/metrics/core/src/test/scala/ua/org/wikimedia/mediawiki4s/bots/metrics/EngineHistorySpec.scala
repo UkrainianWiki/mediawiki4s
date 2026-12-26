@@ -288,7 +288,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(both(), Seq(Contest, photos))
     fixture.run() shouldBe Outcome.Done
     val begun = fixture.events.collect { case RunEvent.StageBegun(stage, inTurn) =>
-      stage -> inTurn.flatten.toSet
+      stage -> inTurn.flatten.map(_.activity).toSet
     }.toMap
     begun(RunStage.Lists) shouldBe Set("contest")
     begun(RunStage.Counting) shouldBe Set("contest", "photos")
@@ -299,7 +299,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
           case _                                         => true
       )
     def lists(events: Vector[RunEvent]) = events.collect {
-      case RunEvent.ActivitySteps("photos", steps)
+      case RunEvent.ActivitySteps(RunUnit("photos", _), steps)
           if steps.exists(at => at.step == ActivityStep.Lists && at.state == StepState.Doing) =>
         steps
     }

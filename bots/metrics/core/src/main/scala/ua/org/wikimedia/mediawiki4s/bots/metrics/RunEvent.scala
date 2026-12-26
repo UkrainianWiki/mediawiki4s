@@ -5,6 +5,16 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 /** An activity that is to be counted, `programme` the id of its programme. */
 final case class BegunActivity(id: String, name: String, programme: String)
 
+/** One piece of a run's work: the activity with this id as the year counts it, or, `ofCohort`, the
+  * whole of it counted for its retention alone. A run may have both of one activity, whose id alone
+  * then does not tell which of the two is meant.
+  */
+final case class RunUnit(activity: String, ofCohort: Boolean)
+
+object RunUnit:
+  def ofYear(activity: String): RunUnit = RunUnit(activity, ofCohort = false)
+  def ofCohort(activity: String): RunUnit = RunUnit(activity, ofCohort = true)
+
 /** What an [[Engine]] and its [[HistorySource]] tell of a run. No event names an account. */
 enum RunEvent:
 
@@ -24,11 +34,11 @@ enum RunEvent:
   /** The stages that the run has, before the first of them begins. */
   case Stages(all: Vector[RunStage])
 
-  /** The activities, by their ids, in the groups that are done one after another, as they share
-    * wikis, while the groups go on at once. Told before the first stage that works through the
-    * activities, whose own groups, which [[StageBegun]] tells, are these or parts of them.
+  /** What there is to count, in the groups that are done one after another, as they share wikis,
+    * while the groups go on at once. Told before the first stage that works through the activities,
+    * whose own groups, which [[StageBegun]] tells, are these or parts of them.
     */
-  case InTurn(groups: Vector[Vector[String]])
+  case InTurn(groups: Vector[Vector[RunUnit]])
 
   /** Of these activities [[SizesKnown]], which is told next, has only what some of their rows have:
     * the least that their lists can have, and not their size.
@@ -36,17 +46,17 @@ enum RunEvent:
   case SizesInPart(activities: Set[String])
 
   /** How much the lists of the activities have, by their ids, as far as that is known before any of
-    * them is read: people, articles and files together. Told before the first stage that works
-    * through the activities, whose lists may turn out to have more or less, and again when a wiki
-    * tells more of it later.
+    * them is read: people, articles and files together. One counted for its cohort too has the same
+    * lists there. Told before the first stage that works through the activities, whose lists may
+    * turn out to have more or less, and again when a wiki tells more of it later.
     */
   case SizesKnown(things: Map[String, Int])
 
   /** A stage begins; of the writing [[Writing]] tells. For one that works through the activities
-    * `inTurn` has their ids: those of one group are done one after another, as they share wikis,
+    * `inTurn` has what it does: those of one group are done one after another, as they share wikis,
     * and the groups at once.
     */
-  case StageBegun(stage: RunStage, inTurn: Vector[Vector[String]])
+  case StageBegun(stage: RunStage, inTurn: Vector[Vector[RunUnit]])
 
   /** How much of a stage without activities is done, in its own measure: the bytes of the files, or
     * the windows after the activities.
@@ -54,10 +64,10 @@ enum RunEvent:
   case Measured(stage: RunStage, done: Long, of: Long)
 
   /** An activity's turn has come, in the stage that runs. */
-  case ActivityBegun(activity: String)
+  case ActivityBegun(unit: RunUnit)
 
   /** How far the steps of an activity are. */
-  case ActivitySteps(activity: String, steps: Vector[StepAt])
+  case ActivitySteps(unit: RunUnit, steps: Vector[StepAt])
 
   /** Edits are read from the history files of `version`. */
   case HistoryUsed(version: String)
@@ -110,10 +120,10 @@ enum RunEvent:
   case NotCounted(activity: String, failure: Failure)
 
   /** A person put an activity off: it is read only once it is [[Resumed]]. */
-  case PutOff(activity: String)
+  case PutOff(unit: RunUnit)
 
   /** A person took up an activity again that was put off. */
-  case Resumed(activity: String)
+  case Resumed(unit: RunUnit)
 
   /** The lists of an activity counted for its retention alone, so not one of those [[Begun]], are
     * read.

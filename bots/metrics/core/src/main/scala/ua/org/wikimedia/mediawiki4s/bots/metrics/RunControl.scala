@@ -10,6 +10,9 @@ import scala.annotation.tailrec
   * thread, and each answers at once whether it holds: an activity is either counted or skipped,
   * whichever came first. A `false` changed nothing.
   *
+  * A run may count an activity twice, for its year and for its cohort: what a person says of it is
+  * for both, and holds as long as it can for the year's, which is the one that a person sees.
+  *
   * Only an activity whose lists are still to be read can be told so, or one that is read from the
   * wikis alone and is not counted yet: the edit history files are read for all of them at once.
   *
@@ -27,17 +30,17 @@ final class RunControl:
 
   // Changed only under the lock.
   private val now = AtomicReference(
-    State(Vector.empty, Map.empty, Set.empty, Vector.empty, 0, _ => ())
+    State(Vector.empty, Map.empty, Vector.empty, 0, _ => ())
   )
 
   private def state: State = now.get
 
   /** Leaves the activity out of the run and ends the reading of it. */
   def skip(activity: String): Boolean = locked {
-    state.places.get(activity) match
+    placeOf(activity) match
       case Some(Place.Skipped)         => true
       case Some(place) if place.isOpen =>
-        skipping(activity, place)
+        openOf(activity).foreach(skipping)
         true
       case _ => false
   }
@@ -46,51 +49,58 @@ final class RunControl:
     * was read of its lists is lost.
     */
   def later(activity: String): Boolean = locked {
-    state.places.get(activity) match
+    placeOf(activity) match
       case Some(Place.PutOff)          => true
       case Some(place) if place.isOpen =>
-        moved(activity, Place.PutOff, RunEvent.PutOff(activity))
-        ended(place)
+        for (unit, place) <- openOf(activity) do
+          moved(unit, Place.PutOff, RunEvent.PutOff(unit))
+          ended(place)
         true
       case _ => false
   }
 
   /** Lets an activity that was put off be read, before the others that share its wikis. */
   def resume(activity: String): Boolean = locked {
-    val isPutOff = state.places.get(activity).contains(Place.PutOff)
-    if isPutOff then
-      moved(activity, Place.Waiting, RunEvent.Resumed(activity))
-      now.set(state.copy(first = activity +: state.first.filterNot(_ == activity)))
+    val putOff = state.unitsOf(activity).filter(isAt(_, Place.PutOff))
+    putOff.foreach(unit => moved(unit, Place.Waiting, RunEvent.Resumed(unit)))
+    if putOff.nonEmpty then
+      now.set(state.copy(first = putOff ++ state.first.filterNot(putOff.contains)))
       said.signalAll()
-    isPutOff
+    putOff.nonEmpty
   }
 
   /** Skips every activity that can still be, so that the run counts those whose lists are read and
     * makes its report; `false` when there is none.
     */
   def finish(): Boolean = locked {
-    val open = for
-      activity <- state.order
-      place <- state.places.get(activity)
-      if place.isOpen
-    yield activity -> place
+    val open = openAmong(state.order)
     open.foreach(skipping)
     open.nonEmpty
   }
 
+  /** Where the activity is that a person sees: the year's, or the cohort's of one that the year
+    * lacks.
+    */
+  private def placeOf(activity: String): Option[Place] =
+    state.unitsOf(activity).headOption.flatMap(state.places.get)
+
+  /** What of the activity can still be skipped, with where it is. */
+  private def openOf(activity: String): Vector[(RunUnit, Place)] =
+    openAmong(state.unitsOf(activity))
+
+  private def openAmong(units: Vector[RunUnit]): Vector[(RunUnit, Place)] =
+    for
+      unit <- units
+      place <- state.places.get(unit)
+      if place.isOpen
+    yield unit -> place
+
   /** How many groups have only activities left that were put off. */
   private[metrics] def waitingGroups: Int = locked(state.waiting)
 
-  /** Begins a run of `activities`, by their ids; those `apart` are counted for their retention
-    * alone. Their events go to `tell`.
-    */
-  private[metrics] def begin(
-      activities: Vector[String],
-      apart: Set[String],
-      tell: RunEvent => Unit
-  ): Unit = locked {
-    val places = activities.map(_ -> Place.Waiting).toMap
-    now.set(State(activities, places, apart, Vector.empty, 0, tell))
+  /** Begins a run of `units`, whose events go to `tell`. */
+  private[metrics] def begin(units: Vector[RunUnit], tell: RunEvent => Unit): Unit = locked {
+    now.set(State(units, units.map(_ -> Place.Waiting).toMap, Vector.empty, 0, tell))
   }
 
   /** Whether a person skipped so much that no activity is left to count. */
@@ -100,40 +110,45 @@ final class RunControl:
     places.forall(place => place == Place.Skipped || place == Place.Over)
   }
 
-  /** Tells an `event` of the activity, and with it that the activity's lists are read or that it is
-    * over. One that was skipped or put off meanwhile tells nothing more: the event ends its
-    * reading, also when something swallowed the interrupt.
+  /** Tells an `event` of the unit, and with it that the unit's lists are read or that it is over.
+    * One that was skipped or put off meanwhile tells nothing more: the event ends its reading, also
+    * when something swallowed the interrupt.
     */
-  private[metrics] def told(activity: String, event: RunEvent): Unit = locked {
-    state.places.get(activity) match
-      case Some(place) if !place.isCut => moved(activity, after(place, event), event)
+  private[metrics] def told(unit: RunUnit, event: RunEvent): Unit = locked {
+    state.places.get(unit) match
+      case Some(place) if !place.isCut => moved(unit, after(place, event), event)
       case _                           => throw InterruptedException()
   }
 
-  /** What `act` gives for each of the activities `ids`, one after another as a person leaves them;
-    * `None` for one that was skipped. Each is read on a thread of its own, which alone an interrupt
-    * ends. While only activities are left that were put off, it waits.
+  /** What `act` gives for each of the `units`, one after another as a person leaves them; `None`
+    * for one that was skipped. Each is read on a thread of its own, which alone an interrupt ends.
+    * While only activities are left that were put off, it waits.
     */
-  private[metrics] def inTurn[A](ids: Vector[String])(act: String => A): Map[String, Option[A]] =
-    @tailrec def next(left: Vector[String], done: Map[String, Option[A]]): Map[String, Option[A]] =
+  private[metrics] def inTurn[A](units: Vector[RunUnit])(
+      act: RunUnit => A
+  ): Map[RunUnit, Option[A]] =
+    @tailrec def next(
+        left: Vector[RunUnit],
+        done: Map[RunUnit, Option[A]]
+    ): Map[RunUnit, Option[A]] =
       nextOf(left) match
-        case None     => done ++ left.map(_ -> None)
-        case Some(id) =>
+        case None       => done ++ left.map(_ -> None)
+        case Some(unit) =>
           // The scope ends the thread, and waits for its end, when this one is interrupted.
-          ox.unsupervised(ox.forkUnsupervised(reading(id)(act)).join()) match
+          ox.unsupervised(ox.forkUnsupervised(reading(unit)(act)).join()) match
             // It was skipped or put off, which the next choice takes into account.
             case None  => next(left, done)
-            case found => next(left.filterNot(_ == id), done.updated(id, found))
-    next(ids, Map.empty)
+            case found => next(left.filterNot(_ == unit), done.updated(unit, found))
+    next(units, Map.empty)
 
-  /** The one of `ids` to read next, waited for while all that is left was put off; `None` once
+  /** The one of `units` to read next, waited for while all that is left was put off; `None` once
     * nothing is.
     */
-  private def nextOf(ids: Vector[String]): Option[String] =
+  private def nextOf(units: Vector[RunUnit]): Option[RunUnit] =
     lock.lockInterruptibly()
     try
-      @tailrec def choose(): Option[String] =
-        val left = ids.filterNot(isAt(_, Place.Skipped))
+      @tailrec def choose(): Option[RunUnit] =
+        val left = units.filterNot(isAt(_, Place.Skipped))
         val ready = left.filterNot(isAt(_, Place.PutOff))
         if left.isEmpty then None
         else if ready.nonEmpty then state.first.find(ready.contains).orElse(ready.headOption)
@@ -145,50 +160,50 @@ final class RunControl:
       choose()
     finally lock.unlock()
 
-  /** What `act` gives for the activity on this thread; `None` when it was skipped or put off before
+  /** What `act` gives for the unit on this thread; `None` when it was skipped or put off before
     * that was told.
     */
-  private def reading[A](id: String)(act: String => A): Option[A] =
+  private def reading[A](unit: RunUnit)(act: RunUnit => A): Option[A] =
     val isRead = locked {
-      if isAt(id, Place.Waiting) then
-        now.set(state.at(id, Place.Reading(Thread.currentThread)))
+      if isAt(unit, Place.Waiting) then
+        now.set(state.at(unit, Place.Reading(Thread.currentThread)))
         true
       // Its lists are read, or it failed: nobody can end it now.
-      else !isCut(id)
+      else !isCut(unit)
     }
     if !isRead then None
     else
       val found =
-        try Some(act(id))
-        catch case _: InterruptedException if locked(isCut(id)) => None
-      found.filterNot(_ => locked(isCut(id)))
+        try Some(act(unit))
+        catch case _: InterruptedException if locked(isCut(unit)) => None
+      found.filterNot(_ => locked(isCut(unit)))
 
-  private def isAt(id: String, place: Place): Boolean = state.places.get(id).contains(place)
+  private def isAt(unit: RunUnit, place: Place): Boolean = state.places.get(unit).contains(place)
 
-  private def isCut(id: String): Boolean = state.places.get(id).exists(_.isCut)
+  private def isCut(unit: RunUnit): Boolean = state.places.get(unit).exists(_.isCut)
 
-  private def skipping(activity: String, place: Place): Unit =
+  private def skipping(unit: RunUnit, place: Place): Unit =
     val event =
-      if state.apart(activity) then RunEvent.CohortNotCounted(activity, Failure.Skipped.why)
-      else RunEvent.NotCounted(activity, Failure.Skipped)
-    moved(activity, Place.Skipped, event)
+      if unit.ofCohort then RunEvent.CohortNotCounted(unit.activity, Failure.Skipped.why)
+      else RunEvent.NotCounted(unit.activity, Failure.Skipped)
+    moved(unit, Place.Skipped, event)
     ended(place)
     said.signalAll()
 
-  /** The activity goes to `place`, which `event` tells; an event that cannot be told, as the run is
+  /** The unit goes to `place`, which `event` tells; an event that cannot be told, as the run is
     * being stopped, changes nothing.
     */
-  private def moved(activity: String, place: Place, event: RunEvent): Unit =
+  private def moved(unit: RunUnit, place: Place, event: RunEvent): Unit =
     val before = state
-    now.set(state.at(activity, place))
+    now.set(state.at(unit, place))
     try state.tell(event)
     catch
       case error: Throwable =>
         now.set(before)
         throw error
 
-  /** Ends the reading of an activity that was at `place`: under the lock, so that its thread is
-    * still at that activity.
+  /** Ends the reading of a unit that was at `place`: under the lock, so that its thread is still at
+    * that unit.
     */
   private def ended(place: Place): Unit = place match
     case Place.Reading(by) => by.interrupt()
@@ -201,7 +216,7 @@ final class RunControl:
 
 private object RunControl:
 
-  /** Where an activity is. */
+  /** Where a unit is. */
   private enum Place:
     case Waiting, PutOff, Listed, Over, Skipped
 
@@ -218,7 +233,7 @@ private object RunControl:
       case Waiting | PutOff | Skipped => true
       case Listed | Over | Reading(_) => false
 
-  /** Where an activity at `place` is once `event` of it is told. */
+  /** Where a unit at `place` is once `event` of it is told. */
   private def after(place: Place, event: RunEvent): Place = event match
     case RunEvent.ListsRead(_, _) | RunEvent.CohortListsRead(_) => Place.Listed
     case RunEvent.Counted(_, _, _) | RunEvent.CohortCounted(_) | RunEvent.NotCounted(_, _) |
@@ -226,15 +241,18 @@ private object RunControl:
       Place.Over
     case _ => place
 
-  /** The activities in their `order`, those `apart` for their retention alone and those that go
-    * `first`; `waiting` groups wait for a person.
+  /** What there is to count in its `order`, and what of it goes `first`; `waiting` groups wait for
+    * a person.
     */
   private final case class State(
-      order: Vector[String],
-      places: Map[String, Place],
-      apart: Set[String],
-      first: Vector[String],
+      order: Vector[RunUnit],
+      places: Map[RunUnit, Place],
+      first: Vector[RunUnit],
       waiting: Int,
       tell: RunEvent => Unit
   ):
-    def at(activity: String, place: Place): State = copy(places = places.updated(activity, place))
+    def at(unit: RunUnit, place: Place): State = copy(places = places.updated(unit, place))
+
+    /** What is counted of the activity, that of the year first. */
+    def unitsOf(activity: String): Vector[RunUnit] =
+      Vector(RunUnit.ofYear(activity), RunUnit.ofCohort(activity)).filter(places.contains)

@@ -36,17 +36,60 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcounts\tcohort\twithin"
 
   /** An activity that lists the category of its own id. */
-  private def lists(id: String, wiki: String, cohort: String = "", within: String = ""): String =
-    s"$id\t$id name\tcontests\t2026-03-10\t2026-03-20\t$wiki\tcategory\t$id\t\t$cohort\t$within"
+  private def lists(
+      id: String,
+      wiki: String,
+      cohort: String = "",
+      within: String = "",
+      start: String = "2026-03-10",
+      end: String = "2026-03-20"
+  ): String =
+    s"$id\t$id name\tcontests\t$start\t$end\t$wiki\tcategory\t$id\t\t$cohort\t$within"
 
   private val One = lists("one", Wikipedia)
   private val Two = lists("two", Wikipedia)
   private val Three = lists("three", Wikipedia)
   private val Quoted = lists("quoted", Quotes)
 
-  private val Ids = Vector("one", "two", "three", "quoted")
+  private val Ids = Vector("one", "two", "three", "quoted", "late", "turn", "old")
 
-  private def wikis: FakeReads =
+  /** Who edited the article, and when: in the days of each activity. */
+  private val Edited = Vector(
+    "ExampleSpring" -> Instant.parse("2025-03-15T12:00:00Z"),
+    "ExampleAutumn" -> Instant.parse("2025-12-25T12:00:00Z"),
+    "ExampleWinter" -> Instant.parse("2026-01-05T12:00:00Z"),
+    "ExampleLive" -> Inside
+  )
+
+  /** The same edits in the history files of both wikis. */
+  private def across: HistorySite =
+    def lines(database: String, year: Int) =
+      Edited
+        .filter((_, at) => at.toString.startsWith(year.toString))
+        .map((name, at) =>
+          HistoryLines.edit(
+            1,
+            at,
+            "wiki" -> database,
+            "user" -> name,
+            "userId" -> Example.account(name, None).id.value.toString,
+            "delta" -> "2000",
+            "pageBegun" -> HistoryLines.time(Example.Before)
+          )
+        )
+    val files = for
+      database <- Vector("ukwiki", "ukwikiquote")
+      year <- Vector(2025, 2026)
+    yield PartName(November, database, PartSpan.OfYear(year)) ->
+      HistoryLines.packed(lines(database, year)*)
+    HistoryLines.site(files.toMap)
+
+  /** The wikis with the edits of [[Edited]]. */
+  private def edited: FakeReads = reads(Edited)
+
+  private def wikis: FakeReads = reads(Vector("ExampleLive" -> Inside))
+
+  private def reads(edits: Vector[(String, Instant)]): FakeReads =
     val article = Example.facts(1, "Old", "ExampleFounder", Example.Before)
     val listed = CategoryRead(Vector(PageRef(Namespace.Main, PageTitle("Old"))), 0)
     val both = Vector(Wikipedia, Quotes)
@@ -58,12 +101,13 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
       pages = both.map(wiki => (wiki, article.page.title) -> article).toMap,
       history = both
         .map(wiki =>
-          (wiki, article.page.title) -> Vector(Example.edit("ExampleLive", 2000, Inside))
+          (wiki, article.page.title) -> edits.map((by, at) => Example.edit(by, 2000, at))
         )
         .toMap,
-      users = both
-        .map(wiki => (wiki, "ExampleLive") -> Example.account("ExampleLive", Some(Example.Before)))
-        .toMap
+      users = (for
+        wiki <- both
+        (name, _) <- edits
+      yield (wiki, name) -> Example.account(name, Some(Example.Before))).toMap
     )
 
   /** The folder of a register. */
@@ -96,6 +140,10 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
       Labels.English,
       HistoryChoice.Off
     )
+
+    /** With the days of an activity in each year that has them, and small groups shown. */
+    def byDays(options: Options): Options =
+      options.copy(rules = Some(file("rules.tsv", "rule\tvalue", "year\tdays", "small-group\t1")))
 
     def data: ReportData = ReportData.read(Files.readString(out.resolve("report.json"))).get
 
@@ -333,8 +381,8 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     run.counted shouldBe Vector("two", "one")
     run.notCounted shouldBe empty
     run.events.collect {
-      case RunEvent.PutOff(id)  => s"$id later"
-      case RunEvent.Resumed(id) => s"$id again"
+      case RunEvent.PutOff(of)  => s"${of.activity} later"
+      case RunEvent.Resumed(of) => s"${of.activity} again"
     } shouldBe Vector("one later", "one again")
     // The report has the order of the register.
     project.data.activities.map(_.id) shouldBe Vector("one", "two")
@@ -343,7 +391,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
 
   it should "come first in its wiki's queue once it is continued" in {
     val reads = HeldReads(wikis, "one", "two", "three")
-    Ids.foreach(id => if id != "quoted" then reads.open(id))
+    Vector("one", "two", "three").foreach(reads.open)
     val held = HeldReads(reads, "two")
     val run = Running(Project(One, Two, Three), held)
     // The first two were let go already, so the second is held at its own gate.
@@ -507,6 +555,43 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     Files.exists(project.out) shouldBe false
   }
 
+  /** An activity whose days are not all in the files yet, so it is read from the wiki alone. */
+  private val Late = lists("late", Quotes, start = "2026-12-01", end = "2026-12-03")
+
+  /** A run with the files of `Wikipedia`, in which `One` is read from them and `Late` is not. */
+  private def withFiles(reads: Wikis, watch: (RunControl, RunEvent) => Unit): Running =
+    Running(Project(One, Late), reads, across, _.copy(history = HistoryChoice.Newest), watch)
+
+  it should "skip what still waits while the history is read, and leave the rest" in {
+    val answer = AtomicReference(Vector.empty[Boolean])
+    val run = withFiles(
+      wikis,
+      (control, event) =>
+        event match
+          case RunEvent.Reading(_) => answer.updateAndGet(_ :+ control.finish()): Unit
+          case _                   => ()
+    )
+    run.ended shouldBe Right(Outcome.Incomplete)
+    answer.get.headOption shouldBe Some(true)
+    answer.get.drop(1).distinct should (be(empty) or be(Vector(false)))
+    run.counted shouldBe Vector("one")
+    run.notCounted shouldBe Vector("late" -> Failure.Skipped)
+  }
+
+  "One read from the wikis alone" should "be skipped while the others are counted by files" in {
+    val reads = HeldReads(wikis, "late")
+    val run = withFiles(reads, (_, _) => ())
+    reads.isAsked("late") shouldBe true
+    eventually(run.counted shouldBe Vector("one"))
+    run.events.collect { case RunEvent.StageBegun(stage, _) => stage } should contain inOrder
+      (RunStage.Lists, RunStage.History, RunStage.Counting)
+    run.control.skip("one") shouldBe false
+    run.control.skip("late") shouldBe true
+    reads.isCut("late") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.notCounted shouldBe Vector("late" -> Failure.Skipped)
+  }
+
   private def held(outcome: Either[Throwable, Outcome]): HeldReport = outcome match
     case Right(Outcome.Held(report)) => report
     case other                       => fail(s"not held: $other")
@@ -546,7 +631,128 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     project.files.keySet should contain("local/differences-new.tsv")
   }
 
-  "A control that nobody uses" should "change neither what is told nor what is written" in {
+  /** One across the new year whose editors are followed: its days of a year are counted for that,
+    * and all of them once more for its cohort.
+    */
+  private val Turn =
+    lists("turn", Wikipedia, cohort = "yes", start = "2025-12-20", end = "2026-01-10")
+
+  "An activity counted for its year and for its cohort" should "be skipped for both" in {
+    val project = Project(Turn, Two)
+    val reads = HeldReads(edited, "turn")
+    val run = Running(project, reads, options = project.byDays)
+    reads.isAsked("turn") shouldBe true
+    run.control.skip("turn") shouldBe true
+    run.control.skip("turn") shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    reads.left("turn") shouldBe (0, 1)
+    run.counted shouldBe Vector("two")
+    run.notCounted shouldBe Vector("turn" -> Failure.Skipped)
+    run.events should contain(RunEvent.CohortNotCounted("turn", "skipped"))
+    project.data.notCounted shouldBe Vector(skipped("turn"))
+    project.data.notFollowed shouldBe Vector(skipped("turn"))
+  }
+
+  it should "be put off for both, and count as ever once it is continued" in {
+    val (project, plain) = (Project(Turn, Two), Project(Turn, Two))
+    val reads = HeldReads(edited, "turn")
+    val run = Running(project, reads, options = project.byDays)
+    reads.isAsked("turn") shouldBe true
+    run.control.later("turn") shouldBe true
+    run.control.later("turn") shouldBe true
+    run.waits(1)
+    run.counted shouldBe Vector("two")
+    run.events should not contain RunEvent.CohortCounted("turn")
+    run.control.resume("turn") shouldBe true
+    run.control.resume("turn") shouldBe false
+    reads.open("turn")
+    run.ended shouldBe Right(Outcome.Done)
+    run.counted shouldBe Vector("two", "turn")
+    run.events should contain(RunEvent.CohortCounted("turn"))
+    without(plain, edited, HistorySite(Map.empty), plain.byDays): Unit
+    project.files shouldBe plain.files
+  }
+
+  it should "be left as it is once its year is counted" in {
+    val answers = AtomicReference(Vector.empty[Boolean])
+    val project = Project(Turn)
+    val run = Running(
+      project,
+      edited,
+      options = project.byDays,
+      watch = (control, event) =>
+        event match
+          case RunEvent.Counted(id, _, _) =>
+            answers.set(Vector(control.skip(id), control.later(id), control.resume(id)))
+          case _ => ()
+    )
+    run.ended shouldBe Right(Outcome.Done)
+    answers.get shouldBe Vector(false, false, false)
+    project.data.notFollowed shouldBe empty
+  }
+
+  /** The events and the outcome of a run of `project` without a control, as the command line's. */
+  private def without(
+      project: Project,
+      reads: Wikis,
+      site: HistorySite,
+      options: Options => Options
+  ): (Outcome, Vector[RunEvent]) =
+    val heard = ConcurrentLinkedQueue[RunEvent]()
+    val store = HistoryStore(project.dir.resolve("history"))
+    val history = HistorySource(HistoryFiles(site.http, store), store, heard.add(_): Unit)
+    val outcome =
+      Engine(reads, history, heard.add(_): Unit, () => Now).run(options(project.options))
+    (outcome, heard.asScala.toVector)
+
+  private val WithoutUse = Vector(
+    "days of two years, counted for the cohort too" -> Vector(Turn, Two),
+    "parts and wholes" -> Vector(
+      One,
+      lists("two", Wikipedia, within = "one"),
+      lists("quoted", Quotes, within = "one")
+    ),
+    "two groups that share a wiki each" -> Vector(
+      One,
+      Quoted,
+      Two,
+      lists("three", Quotes, cohort = "yes")
+    ),
+    "a cohort of the year before" -> Vector(
+      One,
+      lists("old", Wikipedia, cohort = "yes", start = "2025-03-10", end = "2025-03-20")
+    )
+  )
+
+  "A control that nobody uses" should "write the same report, file for file" in {
+    for
+      (name, register) <- WithoutUse
+      choice <- Vector(HistoryChoice.Off, HistoryChoice.Newest)
+    do
+      withClue(s"$name, $choice: ") {
+        val (used, plain) = (Project(register*), Project(register*))
+        def of(project: Project)(options: Options) =
+          project.byDays(options).copy(history = choice)
+        val run = Running(used, edited, across, of(used))
+        val (outcome, events) = without(plain, edited, across, of(plain))
+        outcome shouldBe Outcome.Done
+        run.ended shouldBe Right(outcome)
+        // The groups go on at once, so their events have no order of their own.
+        run.events should contain theSameElementsAs events
+        used.files shouldBe plain.files
+        // Not only a header, so that people of other days would be seen.
+        used.files("local/people.tsv").linesIterator.size should be > 1
+      }
+  }
+
+  it should "count of a year only the days that are in it" in {
+    val project = Project(Turn, Two)
+    Running(project, edited, options = project.byDays).ended shouldBe Right(Outcome.Done)
+    project.files("local/people.tsv") should include("turn\tExampleWinter")
+    project.files("local/people.tsv") should not include "ExampleAutumn"
+  }
+
+  it should "change neither what is told nor what is written" in {
     val (with_, without) = (Project(One, Two, Three), Project(One, Two, Three))
     val run = Running(with_, wikis)
     run.ended shouldBe Right(Outcome.Done)

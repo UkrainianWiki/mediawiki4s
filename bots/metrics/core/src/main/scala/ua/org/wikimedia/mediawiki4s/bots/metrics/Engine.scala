@@ -89,7 +89,7 @@ final class Engine(
     val apart = cohorts.filterNot(begun.toSet)
     val all = begun ++ apart
     // Before they are told, so that a person who is shown one can skip it.
-    control.foreach(_.begin(all.map(_.id), apart.map(_.id).toSet, tell))
+    control.foreach(_.begin(all.map(unitOf(_, apart.toSet)), tell))
     tell(
       RunEvent.Begun(
         begun.map(activity => BegunActivity(activity.id, activity.name, activity.programme)),
@@ -151,9 +151,13 @@ final class Engine(
       Outcome.Held(HeldReport(data, written(options, report, inputs, fingerprint, _)))
     else written(options, report, inputs, fingerprint, tell)
 
-  /** Tells an event of the activity, unless a person has skipped it or put it off. */
-  private def tellOf(activity: Activity)(event: RunEvent): Unit =
-    control.fold(tell(event))(_.told(activity.id, event))
+  /** What `activity` is in the run, where those `apart` are counted for their cohort alone. */
+  private def unitOf(activity: Activity, apart: Set[Activity]): RunUnit =
+    RunUnit(activity.id, apart(activity))
+
+  /** Tells an event of the unit, unless a person has skipped it or put it off. */
+  private def tellOf(unit: RunUnit)(event: RunEvent): Unit =
+    control.fold(tell(event))(_.told(unit, event))
 
   /** Tells that a stage begins that does not go by activities. */
   private def begin(stage: RunStage): Unit = tell(RunEvent.StageBegun(stage, Vector.empty))
@@ -191,7 +195,7 @@ final class Engine(
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     val categories = categorySizes(activities, options)
     try
-      tell(RunEvent.InTurn(sharingWikis(activities).map(_.map(_.id))))
+      tell(RunEvent.InTurn(sharingWikis(activities).map(_.map(unitOf(_, apart)))))
       categories.begin(patience)
       countedBy(activities, apart, plan, options, inputs, started, sizes, () => categories.known)
     finally categories.close()
@@ -209,8 +213,9 @@ final class Engine(
       sizes: AnswerSizes,
       categories: () => CategorySizes
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
-    def attempt[A](activity: Activity)(act: => A) = attempted(activity, apart(activity)) {
-      tellOf(activity)(RunEvent.ActivityBegun(activity.id))
+    def unit(activity: Activity) = unitOf(activity, apart)
+    def attempt[A](activity: Activity)(act: => A) = attempted(activity, unit(activity)) {
+      tellOf(unit(activity))(RunEvent.ActivityBegun(unit(activity)))
       act
     }
     def stepsOf(activity: Activity) =
@@ -218,7 +223,7 @@ final class Engine(
         activity,
         categories(),
         now,
-        steps => tellOf(activity)(RunEvent.ActivitySteps(activity.id, steps))
+        steps => tellOf(unit(activity))(RunEvent.ActivitySteps(unit(activity), steps))
       )
     def answers(steps: StepCounter) =
       CachedReads(wikis.tellingTo(steps), options.cache, now, options.keep, steps.kept, sizes)
@@ -237,7 +242,7 @@ final class Engine(
     def count(activity: Activity, cached: CachedReads)(collected: => Collected) =
       val counts = Rules.count(collected, inputs.rules.of(activity), inputs.decisions)
       val answered = Answered(counts, cached.oldestRead)
-      tellOf(activity)(
+      tellOf(unit(activity))(
         if apart(activity) then RunEvent.CohortCounted(activity.id)
         else
           val notFinal = counts.isNotFinal(isOpen(answered, options, started))
@@ -251,14 +256,14 @@ final class Engine(
       val gathered =
         collector(cached, activity, steps)
           .gather(activity, files.covers(_, Period.of(activity, options.days)))
-      tellOf(activity)(
+      tellOf(unit(activity))(
         if apart(activity) then RunEvent.CohortListsRead(activity.id)
         else RunEvent.ListsRead(activity.id, gathered.listed)
       )
       Listed(cached, gathered, steps)
     }
     val lists = plan.fold(Map.empty)(files =>
-      byActivity(RunStage.Lists, activities.filter(usesFiles(files, _, options.days)))(
+      byActivity(RunStage.Lists, activities.filter(usesFiles(files, _, options.days)), unit)(
         listsOf(files)
       )
     )
@@ -291,7 +296,7 @@ final class Engine(
             val cached = answers(steps)
             count(activity, cached)(collector(cached, activity, steps).collect(activity))
           }
-    val results = byActivity(RunStage.Counting, activities)(one)
+    val results = byActivity(RunStage.Counting, activities, unit)(one)
     (activities.map(results), indexes)
 
   /** Asks how large the categories of `activities` are, one question for each wiki, each on a
@@ -318,16 +323,16 @@ final class Engine(
     tell(RunEvent.SizesInPart(least.map((id, _) => id).toSet))
     tell(RunEvent.SizesKnown((whole ++ least).toMap))
 
-  /** What `act` gives, or why it fails, which is told of the activity or, when `apart`, of its
-    * cohort alone.
+  /** What `act` gives, or why it fails, which is told of the `unit` that the activity is in the
+    * run.
     */
-  private def attempted[A](activity: Activity, apart: Boolean)(act: => A): Either[Uncounted, A] =
+  private def attempted[A](activity: Activity, unit: RunUnit)(act: => A): Either[Uncounted, A] =
     try Right(act)
     catch
       case NonFatal(e) =>
         val failure = Failure.of(e)
-        tellOf(activity)(
-          if apart then RunEvent.CohortNotCounted(activity.id, failure.why)
+        tellOf(unit)(
+          if unit.ofCohort then RunEvent.CohortNotCounted(activity.id, failure.why)
           else RunEvent.NotCounted(activity.id, failure)
         )
         Left(Uncounted(activity, failure))
@@ -378,30 +383,34 @@ final class Engine(
     until.isAfter(started) || one.oldest.exists(until.isAfter)
 
   /** What `act` gives for each of `activities` in a `stage`, which begins: at once for those that
-    * share no wiki.
+    * share no wiki. `unit` tells what each is in the run.
     */
-  private def byActivity[A](stage: RunStage, activities: Vector[Activity])(
+  private def byActivity[A](
+      stage: RunStage,
+      activities: Vector[Activity],
+      unit: Activity => RunUnit
+  )(
       act: Activity => Either[Uncounted, A]
   ): Map[Activity, Either[Uncounted, A]] =
     val inTurn = sharingWikis(activities)
-    tell(RunEvent.StageBegun(stage, inTurn.map(_.map(_.id))))
+    tell(RunEvent.StageBegun(stage, inTurn.map(_.map(unit))))
     FanOut
-      .each(inTurn, None)(oneByOne(_)(act))
+      .each(inTurn, None)(oneByOne(_, unit)(act))
       .flatMap(_.fold(error => throw error, identity))
       .toMap
 
   /** What `act` gives for each of the `activities`, one after another, in their order unless a
     * person has changed it.
     */
-  private def oneByOne[A](activities: Vector[Activity])(
+  private def oneByOne[A](activities: Vector[Activity], unit: Activity => RunUnit)(
       act: Activity => Either[Uncounted, A]
   ): Vector[(Activity, Either[Uncounted, A])] = control match
     case None           => activities.map(activity => activity -> act(activity))
     case Some(ofPerson) =>
-      val byId = activities.map(activity => activity.id -> activity).toMap
-      val found = ofPerson.inTurn(activities.map(_.id))(id => act(byId(id)))
+      val byUnit = activities.map(activity => unit(activity) -> activity).toMap
+      val found = ofPerson.inTurn(activities.map(unit))(one => act(byUnit(one)))
       activities.map(activity =>
-        activity -> found(activity.id).getOrElse(Left(Uncounted(activity, Failure.Skipped)))
+        activity -> found(unit(activity)).getOrElse(Left(Uncounted(activity, Failure.Skipped)))
       )
 
   private def reported(

@@ -5,7 +5,8 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class RunEventSpec extends AnyFlatSpec with Matchers:
-  import RunEvent.*
+  import RunEvent.{ActivityBegun as _, ActivitySteps as _, InTurn as _, StageBegun as _, *}
+  import YearEvents.{ActivityBegun, ActivitySteps, InTurn, StageBegun}
 
   private val File = "2026-11.xxwiki.2025.tsv.bz2"
   private val Aside = "local/differences-before-20250601-120000.tsv"

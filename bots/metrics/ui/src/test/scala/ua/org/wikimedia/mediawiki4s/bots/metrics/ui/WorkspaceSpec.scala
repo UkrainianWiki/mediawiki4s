@@ -220,7 +220,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     workspace.start(counted.options) shouldBe true
     ended(workspace, "stopped")
     heard.get.dropWhile(!_.isInstanceOf[RunEvent.StageBegun]).drop(1) shouldBe
-      Vector(RunEvent.ActivityBegun("photos"))
+      Vector(YearEvents.ActivityBegun("photos"))
     counted.project.reports shouldBe empty
   }
 
@@ -398,13 +398,13 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     def states(events: RunEvent*) =
       viewAfter(options, Begun +: events*).activities.map(of => (of.id, of.state, of.waitsFor))
     val turns = Vector(Vector("photos", "contest"))
-    val lists = RunEvent.StageBegun(RunStage.Lists, turns)
-    val photos = RunEvent.ActivityBegun("photos")
+    val lists = YearEvents.StageBegun(RunStage.Lists, turns)
+    val photos = YearEvents.ActivityBegun("photos")
     states(lists, photos) shouldBe
       Vector(("photos", "counting", None), ("contest", "waiting", Some("photos")))
-    states(RunEvent.StageBegun(RunStage.Lists, turns.head.map(Vector(_))), photos) shouldBe
+    states(YearEvents.StageBegun(RunStage.Lists, turns.head.map(Vector(_))), photos) shouldBe
       Vector(("photos", "counting", None), ("contest", "waiting", None))
-    val view = viewAfter(options, Begun, lists, photos, RunEvent.ActivitySteps("photos", steps))
+    val view = viewAfter(options, Begun, lists, photos, YearEvents.ActivitySteps("photos", steps))
     view.activities.head.steps shouldBe Vector(
       ActivityStepView("lists", 9, Some(9), "done", None, None),
       ActivityStepView("files", 5, Some(10), "doing", None, None),
@@ -416,13 +416,13 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Begun,
       lists,
       photos,
-      RunEvent.ActivitySteps("photos", Vector(row))
+      YearEvents.ActivitySteps("photos", Vector(row))
     ).activities.head.steps shouldBe
       Vector(ActivityStepView("files", 5, None, "doing", Some(RowsView(3, 30)), None))
     withClue("the next one's turn, then its counting: ") {
       val listed = Vector(lists, photos, RunEvent.ListsRead("photos", Lists))
       states(listed*) shouldBe Vector(("photos", "listed", None), ("contest", "waiting", None))
-      val counting = RunEvent.StageBegun(RunStage.Counting, turns)
+      val counting = YearEvents.StageBegun(RunStage.Counting, turns)
       states(listed ++ Vector(counting, photos)*) shouldBe
         Vector(("photos", "counting", None), ("contest", "waiting", Some("photos")))
     }
@@ -430,15 +430,16 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       options,
       Begun,
       lists,
-      RunEvent.ActivityBegun("contest"),
-      RunEvent.ActivitySteps("contest", steps),
+      YearEvents.ActivityBegun("contest"),
+      YearEvents.ActivitySteps("contest", steps),
       RunEvent.NotCounted("contest", NotRead)
     ).activities(1).steps shouldBe empty
   }
 
   it should "tell how far the count has got, until it ends" in {
     val stages = RunEvent.Stages(Vector(RunStage.Counting, RunStage.Writing))
-    val begun = RunEvent.StageBegun(RunStage.Counting, Vector(Vector("photos"), Vector("contest")))
+    val begun =
+      YearEvents.StageBegun(RunStage.Counting, Vector(Vector("photos"), Vector("contest")))
     viewAfter(options, Begun).progress shouldBe None
     val one = RunEvent.Counted("photos", Figures, notFinal = false)
     viewAfter(options, Begun, stages, begun, one).progress.map(of =>
@@ -458,8 +459,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val held = CountDownLatch(1)
     val workspace = running { tell =>
       tell(Begun)
-      tell(RunEvent.StageBegun(RunStage.Counting, Vector(Vector("photos", "contest"))))
-      tell(RunEvent.ActivityBegun("photos"))
+      tell(YearEvents.StageBegun(RunStage.Counting, Vector(Vector("photos", "contest"))))
+      tell(YearEvents.ActivityBegun("photos"))
       held.countDown()
       CountDownLatch(1).await()
       Outcome.Done
@@ -491,7 +492,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   it should "keep the earlier times after a count from saved answers" in {
     val stages = RunEvent.Stages(Vector(RunStage.Counting, RunStage.Writing))
-    val begun = RunEvent.StageBegun(RunStage.Counting, Vector(Vector("photos")))
+    val begun = YearEvents.StageBegun(RunStage.Counting, Vector(Vector("photos")))
     val of = CountedProject().options
     def count(used: RunEvent, took: Long): Option[Double] =
       val time = AtomicReference(Began)
@@ -517,7 +518,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val done = CountDownLatch(1)
     val workspace = Workspace(
       (_, _, tell) =>
-        def files(done: Int) = RunEvent.ActivitySteps(
+        def files(done: Int) = YearEvents.ActivitySteps(
           "photos",
           Vector(StepAt(ActivityStep.Files, done, Some(82000), StepState.Doing))
         )
@@ -525,8 +526,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         Vector(
           Begun,
           RunEvent.Stages(Vector(RunStage.Counting, RunStage.Writing)),
-          RunEvent.StageBegun(RunStage.Counting, turns),
-          RunEvent.ActivityBegun("photos"),
+          YearEvents.StageBegun(RunStage.Counting, turns),
+          YearEvents.ActivityBegun("photos"),
           files(0)
         ).foreach(tell)
         time.set(Began.plusSeconds(600))

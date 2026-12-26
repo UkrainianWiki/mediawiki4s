@@ -82,6 +82,85 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     project.ended("held")
     project
 
+  /** What the view had of a count after each event: the activities' states, by their ids, and how
+    * many were done of how many.
+    */
+  private def followed(rows: String*)(
+      act: (Workspace, RunEvent) => Unit
+  ): Vector[(RunEvent, Map[String, String], Option[(Int, Int)])] =
+    val dir = folder()
+    val header = "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcohort"
+    write(dir.resolve("activities.tsv"), header +: rows)
+    write(dir.resolve("rules.tsv"), Seq("rule\tvalue", "year\tdays"))
+    val options = ProjectFolder(dir, dir.resolve("cache"))
+      .options(2025, keep = false, history = false, None)
+      .fold(fail(_), identity)
+    val seen = AtomicReference(Vector.empty[(RunEvent, Map[String, String], Option[(Int, Int)])])
+    val made = AtomicReference(Option.empty[Workspace])
+    val workspace = Workspace(
+      (of, control, tell) =>
+        def told(event: RunEvent): Unit =
+          tell(event)
+          val view = made.get.get.view
+          val states = view.activities.map(one => one.id -> one.state).toMap
+          seen.updateAndGet(
+            _ :+ (event, states, view.progress.map(of => (of.done, of.of)))
+          ): Unit
+          act(made.get.get, event)
+        val store = HistoryStore(dir.resolve("history"))
+        val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+        Engine(FakeReads(), history, told, () => Now, Engine.SizesPatience, Some(control)).run(of)
+      ,
+      () => Now
+    )
+    made.set(Some(workspace))
+    workspace.start(options) shouldBe true
+    eventually(workspace.view.state shouldBe "ended")
+    seen.get
+
+  private def row(id: String, start: String, end: String): String =
+    s"$id\t$id name\tcontests\t$start\t$end\tuk.wikipedia\tcategory\t$id\tyes"
+
+  private val Turn = row("turn", "2024-12-20", "2025-01-10")
+
+  "An activity counted once more for its cohort" should "be shown as its year's count is" in {
+    val seen = followed(Turn)((_, _) => ())
+    val since = seen.dropWhile((event, _, _) => !event.isInstanceOf[RunEvent.Counted])
+    since.map((_, states, _) => states("turn")).distinct shouldBe Vector("counted")
+    since.head.last shouldBe Some((1, 2))
+    val cohort = since.find((event, _, _) => event == RunEvent.CohortCounted("turn"))
+    cohort.map(_.last) shouldBe Some(Some((2, 2)))
+  }
+
+  it should "be shown as put off and skipped with the two of them" in {
+    val isFirst = AtomicReference(true)
+    val seen = followed(Turn, row("two", "2025-03-10", "2025-03-20")) { (workspace, event) =>
+      event match
+        case RunEvent.ActivityBegun(_) if isFirst.getAndSet(false) =>
+          workspace.later("turn") shouldBe true
+          workspace.view.activities.map(_.state) shouldBe Vector("put-off", "waiting")
+          workspace.skip("turn") shouldBe true: Unit
+        case _ => ()
+    }
+    val (_, states, _) = seen.last
+    states shouldBe Map("turn" -> "skipped", "two" -> "counted")
+    val counted = seen.collect { case (RunEvent.Counted("two", _, _), _, progress) => progress }
+    counted shouldBe Vector(Some((1, 1)))
+  }
+
+  "One counted for its cohort alone" should "not be work to do once it is skipped" in {
+    val seen = followed(
+      row("one", "2025-03-10", "2025-03-20").stripSuffix("yes"),
+      row("old", "2024-03-10", "2024-03-20")
+    ) { (workspace, event) =>
+      event match
+        case RunEvent.Counted("one", _, _) => workspace.finish() shouldBe true: Unit
+        case _                             => ()
+    }
+    val skipped = seen.find((event, _, _) => event == RunEvent.CohortNotCounted("old", "skipped"))
+    skipped.map(_.last) shouldBe Some(Some((1, 1)))
+  }
+
   "A skipped activity" should "be shown as such, and be neither done nor to be done" in {
     val project = Project("one", "two")
     import project.*
@@ -222,7 +301,7 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     val kept = AtomicReference(Option.empty[RunControl])
     val workspace = Workspace(
       (_, control, tell) =>
-        control.begin(Vector("one"), Set.empty, tell)
+        control.begin(Vector(RunUnit.ofYear("one")), tell)
         tell(RunEvent.Begun(Vector(BegunActivity("one", "One", "contests")), Vector.empty))
         kept.set(Some(control))
         Outcome.Done
