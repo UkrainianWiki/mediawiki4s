@@ -179,6 +179,8 @@ private final class SummedBody(in: InputStream) extends InputStream, BrokenOff:
     if count > 0 then digest.update(bytes, from, count)
     count
 
+  override def close(): Unit = in.close()
+
 /** A file that was found to have the checksum `sha256`. */
 private final case class Verified(file: CheckedFile, sha256: String)
 

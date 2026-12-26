@@ -100,11 +100,16 @@ private[pages] object Sha256:
   /** What `digest` was given, in lower-case hex; it then starts anew. */
   def text(digest: MessageDigest): String = HexFormat.of().formatHex(digest.digest())
 
-  /** That of `file`, all of which is read. */
+  /** That of `file`, all of which is read. Neither the reading nor the digest is ended by an
+    * interrupt, so it is looked for at each buffer, and is an `InterruptedException`.
+    */
   def of(file: Path): String =
     val all = digest()
     Using.resource(DigestInputStream(FolderFiles.open(file), all)) { in =>
       val buffer = new Array[Byte](BufferSize)
-      Iterator.continually(in.read(buffer)).takeWhile(_ >= 0).foreach(_ => ())
+      def next(): Int =
+        if Thread.interrupted() then throw InterruptedException()
+        in.read(buffer)
+      Iterator.continually(next()).takeWhile(_ >= 0).foreach(_ => ())
     }
     text(all)

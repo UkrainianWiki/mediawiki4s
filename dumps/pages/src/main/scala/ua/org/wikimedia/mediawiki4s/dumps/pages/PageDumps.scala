@@ -39,7 +39,7 @@ final class PageDumps(http: Http, source: DumpSource):
     */
   def runs(wiki: String): Vector[LocalDate] =
     val database = DatabaseDumps.database(wiki)
-    content.runs(database).getOrElse(throw noFiles(database, wiki))
+    content.runs(database).getOrElse(throw none(wiki, "content files"))
 
   /** `wiki`'s run of `date`; [[DumpError.NoFile]] when it has no `SHA256SUMS`, which is written
     * once all files are there. A list that does not read, or names what is no file of the run or
@@ -59,7 +59,7 @@ final class PageDumps(http: Http, source: DumpSource):
     runs(wiki).iterator
       .flatMap(opened(wiki, _))
       .nextOption()
-      .getOrElse(throw noFiles(DatabaseDumps.database(wiki), wiki))
+      .getOrElse(throw none(wiki, "finished content files"))
 
   private def opened(wiki: String, date: LocalDate): Option[PageRun] =
     val folder = ContentFolder(DatabaseDumps.database(wiki), date)
@@ -67,6 +67,7 @@ final class PageDumps(http: Http, source: DumpSource):
       .files(folder)
       .map(files => PageRun(wiki, date, files, files.map(content.source(folder, _))))
 
-  private def noFiles(database: String, wiki: String): DumpError =
-    val place = content.place(SiteLayout.Content :+ database)
-    DumpError.NoFile(s"$place: no finished content files of $wiki")
+  /** That `wiki` has no `files`, with the place where its folder is or would be. */
+  private def none(wiki: String, files: String): DumpError =
+    val place = content.place(SiteLayout.Content :+ DatabaseDumps.database(wiki))
+    DumpError.NoFile(s"$place (no $files of $wiki)")

@@ -27,10 +27,10 @@ object DumpSource:
     * It is not shared between accounts, since a kept file is readable by its owner only, nor
     * between two sites: where their files differ, each removes the other's, so a mirror needs a
     * folder other than [[defaultFolder]]. A folder that cannot be written fails the read of a table
-    * that is not kept yet: then use the site [[streaming]]. A process that is killed can leave a
-    * file `.mediawiki4s-*.part`, which is never read and is safe to delete. Files put there by hand
-    * need their run's `dumpstatus.json` beside them (`SHA256SUMS` for the content files), or they
-    * are hashed when the run is read.
+    * or a content file that is not kept yet: then use the site [[streaming]]. A process that is
+    * killed can leave a file `.mediawiki4s-*.part`, which is never read and is safe to delete.
+    * Files put there by hand need their run's `dumpstatus.json` beside them (`SHA256SUMS` for the
+    * content files), or they are hashed when the run is read.
     */
   final case class Site(root: Uri, keptIn: Option[Path]) extends DumpSource:
 

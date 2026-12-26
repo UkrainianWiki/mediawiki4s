@@ -5,11 +5,11 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Random
+import scala.util.{Random, Try}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -108,13 +108,14 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "name a wiki without content files, and ask for nothing else" in {
+    val place = Wiki.stripSuffix("/")
     for ask <- Vector[PageDumps => Any](_.runs(XX), _.latest(XX)) do
       val none = ContentSite()
-      noFile(ask(none.streamed)) should (startWith(Wiki.stripSuffix("/")) and include(XX))
+      noFile(ask(none.streamed)) shouldBe s"$place (no content files of $XX)"
       none.requests shouldBe Vector(Wiki)
     val unfinished = ContentSite()
     unfinished.list(December)
-    noFile(unfinished.streamed.latest(XX)) should include(XX)
+    noFile(unfinished.streamed.latest(XX)) shouldBe s"$place (no finished content files of $XX)"
   }
 
   it should "give the files in the order of page ids with their sizes, before any is asked for" in {
@@ -273,6 +274,33 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
       (the[Throwable] thrownBy run.foreach(_ => throw failure)) should be theSameInstanceAs failure
       (the[Throwable] thrownBy run.fold(2)(0)((_, _) => throw failure, _ + _)) should
         be theSameInstanceAs failure
+  }
+
+  it should "be closed however its read ends" in {
+    val mine = IllegalStateException("mine")
+    val cut = low.bytes.dropRight(20)
+    for (what, bytes, use) <- Vector[(String, Array[Byte], PageText => Unit)](
+        ("a whole read", low.bytes, _ => ()),
+        ("a caller's failure", low.bytes, _ => throw mine),
+        ("a damaged file", cut, _ => ())
+      )
+    do
+      val closed = AtomicInteger()
+      val some = site(low)
+      some.answer(
+        folder(December) + low.name,
+        () =>
+          new ByteArrayInputStream(bytes):
+            override def close(): Unit = closed.incrementAndGet(): Unit
+      )
+      val end = Try(some.streamed.run(XX, Newest).foreach(use))
+      withClue(s"$what, $end: ")(closed.get should be > 0)
+    // By itself too, whatever the HTTP client does.
+    val closed = AtomicInteger()
+    val body = SummedBody(new ByteArrayInputStream(low.bytes):
+      override def close(): Unit = closed.incrementAndGet(): Unit)
+    body.close()
+    closed.get shouldBe 1
   }
 
   it should "refuse another question to the site from within" in {
@@ -601,6 +629,23 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
       names(root) shouldBe Set("SHA256SUMS")
     }
 
+  it should "end with an InterruptedException when they are hashed, and write no list" in
+    temporary { root =>
+      put(root, December, low.name, low.bytes): Unit
+      val some = site(low)
+      // The last answer before the files are hashed.
+      some.answer(
+        folder(December),
+        () =>
+          Thread.currentThread.interrupt()
+          ByteArrayInputStream(listing(low))
+      )
+      val dumps = some.keptIn(root)
+      an[InterruptedException] should be thrownBy dumps.run(XX, Newest)
+      withClue("the flag is still set: ")(Thread.interrupted() shouldBe false)
+      names(root) shouldBe Set(low.name)
+    }
+
   "A folder" should "be read where it lies" in temporary { root =>
     fill(root, high, low)
     put(root, October, "other.txt", Array.emptyByteArray): Unit
@@ -621,6 +666,23 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
     read(verifying(root).latest(XX)) shouldBe
       (Vector.empty, Left(DumpError.Mismatch(place.toString)))
   }
+
+  it should "end with an InterruptedException when a checksum is taken, and not count it as compared" in
+    temporary { root =>
+      fill(root, low)
+      val run = verifying(root).latest(XX)
+      Thread.currentThread.interrupt()
+      val (found, end) = read(run)
+      withClue("the flag is still set: ")(Thread.interrupted() shouldBe false)
+      (found, end.left.toOption.map(_.getClass)) shouldBe
+        (Vector.empty, Some(classOf[InterruptedException]))
+      // Other bytes in the very same file, which only a new comparison notices.
+      val place = placeOf(root, December).resolve(low.name)
+      val time = Files.getLastModifiedTime(place)
+      Files.write(place, low.bytes.updated(low.bytes.length / 2, 0.toByte)): Unit
+      Files.setLastModifiedTime(place, time): Unit
+      read(run) shouldBe (Vector.empty, Left(DumpError.Mismatch(place.toString)))
+    }
 
   it should "compare a file again when the list has another checksum for it" in temporary { root =>
     fill(root, low)
