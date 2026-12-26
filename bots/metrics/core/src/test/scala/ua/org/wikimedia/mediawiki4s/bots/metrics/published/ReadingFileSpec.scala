@@ -14,7 +14,7 @@ class ReadingFileSpec extends AnyFlatSpec with Matchers with OptionValues:
   private val Read = ReadingFile(
     2025,
     Instant.parse("2026-02-03T04:05:06Z"),
-    "0a1b",
+    "part\tfigure\nresult\t\"5\"\n",
     Some("example.xlsx"),
     Vector(
       SourceRead.Page(Page, RevisionId(7001), Instant.parse("2026-01-02T03:04:05Z"), "Fund"),

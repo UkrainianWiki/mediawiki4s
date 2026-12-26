@@ -350,7 +350,7 @@ final case class PublishedNamesView(
   *   whether the table of the figures is not as the bot wrote it
   * @param notRead
   *   `None` when it is not known, as for a table that was edited since; then nothing is found of
-  *   what a sheet has
+  *   what a sheet has, but for an edited table what was found in it as it was read, and still is
   * @param figures
   *   each once; the findings name them by their ids
   * @param compared

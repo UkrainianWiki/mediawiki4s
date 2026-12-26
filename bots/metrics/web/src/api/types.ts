@@ -1063,8 +1063,8 @@ export interface PublishedView {
   reading: PublishedReadingView | null
   /** Whether the table of the figures is not as the bot wrote it. */
   edited: boolean
-  /** `null` when it is not known, as for a table that was edited since; then nothing is found of
-   * what a sheet has. */
+  /** `null` when it is not known. Then nothing is found of what a sheet has, but for a table that
+   * was `edited` since: `findings` has what was found in it as it was read, and still is. */
   notRead: NotReadView[] | null
   figures: PublishedFigureView[]
   /** Whether the year's report has figures with which these are compared. */

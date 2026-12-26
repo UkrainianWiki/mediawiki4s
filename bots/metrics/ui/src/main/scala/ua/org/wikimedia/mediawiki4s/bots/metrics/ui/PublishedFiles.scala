@@ -340,7 +340,7 @@ final class PublishedFiles private[ui] (
           Write(
             reading,
             state.readingFile,
-            ReadingFile.write(pending.kept(KeptFile.digest(text)))
+            ReadingFile.write(pending.kept(text))
           )
         )
       _ <- writeAll(writes).left.map { failed =>
@@ -517,8 +517,8 @@ object PublishedFiles:
       workbook: Option[String],
       version: String
   ):
-    def kept(figures: String): ReadingFile =
-      ReadingFile(year, readAt, figures, workbook, report.sources, Some(report.notRead))
+    def kept(table: String): ReadingFile =
+      ReadingFile(year, readAt, table, workbook, report.sources, Some(report.notRead))
 
   /** A file that a person may edit, as it was read once; `hasMore` tells of columns of their own.
     */
@@ -561,17 +561,32 @@ object PublishedFiles:
       explained.content.getOrElse(Vector.empty).filter(_.year == year)
 
     /** Whether the table is not the one that the bot wrote, or that cannot be told. */
-    def isEdited: Boolean = !reading.exists(_.figures == figures.version)
+    val isEdited: Boolean =
+      !reading.exists(of => KeptFile.digest(of.table) == figures.version)
 
     /** None by names or programmes that do not read: a finding must be certain. */
     lazy val findings: Vector[Finding] =
+      reading.filter(_ => isEdited).flatMap(of => of.notRead.map(of.table -> _)) match
+        case Some((table, notRead)) =>
+          val read = PublishedTable.read(Path.of(""), table.getBytes(UTF_8)).getOrElse(Vector.empty)
+          Findings.ofEdited(
+            findingsOf(published, Some(notRead)),
+            findingsOf(read, Some(notRead)),
+            findingsOf(published, None)
+          )
+        case None => findingsOf(published, notRead)
+
+    private def findingsOf(
+        figures: Vector[PublishedFigure],
+        notRead: Option[Vector[NotRead]]
+    ): Vector[Finding] =
       val found = for
         pairs <- names.content.toOption
         affiliate <- affiliate.toOption
-        if published.nonEmpty
+        if figures.nonEmpty
       yield Findings.of(
         year,
-        published,
+        figures,
         notRead,
         pairs.of(year),
         affiliate,

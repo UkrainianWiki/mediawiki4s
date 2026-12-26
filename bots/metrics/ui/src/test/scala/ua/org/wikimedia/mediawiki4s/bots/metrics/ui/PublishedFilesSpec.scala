@@ -425,13 +425,66 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     of.write(Figures, PublishedTable.write(Published.map(of => of.copy(comment = Some("why")))))
     val edited = ok(of.get())
     edited("notRead") shouldBe ujson.Null
-    edited("findings") shouldBe ujson.Arr()
+    edited("findings").arr should have size 1
     edited("reading")("readAt").str shouldBe Now.toString
     of.write(Figures, table)
     ok(of.get())("findings").arr should have size 1
   }
 
-  it should "wait when pairs are to be dropped from names that do not read" in {
+  "An edited table" should "keep the findings that its correction does not touch" in {
+    val of = fixture()
+    read(of): Unit
+    val table = of.text(Figures)
+    val found = ok(of.get())("findings")
+    found.arr should have size 1
+    def after(edited: String): ujson.Value =
+      edited should not be table
+      of.write(Figures, edited)
+      val view = ok(of.get())
+      view("edited").bool shouldBe true
+      view("notRead") shouldBe ujson.Null
+      view("findings")
+    after(table.replace("\n", "\r\n")) shouldBe found
+    val told = after(table.replace("two walks", "three walks"))
+    told(0)("key") shouldBe found(0)("key")
+    strings(told(0)("comments")) shouldBe Vector("three walks")
+    after(PublishedTable.write(Published.updated(0, OfYear.copy(figure = 120)))) shouldBe found
+    // It is of the row that is another now, and what the correction makes is not certain.
+    after(table.replace("\t200\t", "\t201\t")) shouldBe ujson.Arr()
+    // One that takes the difference away.
+    after(table.replace("\t200\t", "\t0\t")) shouldBe ujson.Arr()
+  }
+
+  it should "tell at once what a corrected figure of the page makes" in {
+    val of = fixture()
+    val editors = OfYear.copy(metric = "editors", place = "People: editors")
+    val fresh = editors.copy(metric = "new_editors", figure = 90)
+    of.gives(OfYear, editors, fresh, Photos, Walks, Rows)
+    read(of): Unit
+    def kinds = ok(of.get())("findings").arr.map(_("kind").str).toVector
+    kinds shouldBe Vector("rows-left-out")
+    of.write(Figures, of.text(Figures).replace("\t90\t", "\t900\t"))
+    kinds shouldBe Vector("people-parts", "rows-left-out")
+    of.write(Figures, of.text(Figures).replace("\t900\t", "\t80\t"))
+    kinds shouldBe Vector("rows-left-out")
+  }
+
+  it should "be silent when it is an older one, put back beside a later reading" in {
+    val of = fixture()
+    val total = Rows.copy(
+      figure = 300,
+      sum = Some(PublishedSum(Vector("Example photos", "Example walks"), Vector.empty, None, None))
+    )
+    // Its reading told that a row was not read, so that nothing was found.
+    val older = PublishedTable.write(Vector(OfYear, Photos, total))
+    of.gives(OfYear, Photos, Walks, total)
+    read(of): Unit
+    ok(of.get())("findings") shouldBe ujson.Arr()
+    of.write(Figures, older)
+    ok(of.get())("findings") shouldBe ujson.Arr()
+  }
+
+  "A reading that drops pairs" should "wait when pairs are to be dropped from names that do not read" in {
     val of = fixture()
     of.write(Names, "name\tdirection\tprogramme\nExample\t\t\n")
     val asked = read(of)

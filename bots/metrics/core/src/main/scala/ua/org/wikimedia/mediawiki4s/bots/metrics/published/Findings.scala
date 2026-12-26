@@ -48,9 +48,27 @@ object Findings:
         against(_, results, notRead.getOrElse(Vector.empty), isWhole, pairing, affiliate)
       ) ++
       TargetFindings(targets.filter(_.year == year), aimed.year, aimed.rows).all
-    all
-      .distinctBy(same)
-      .sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
+    ordered(all.distinctBy(same))
+
+  /** The findings of a table that a person edited after the bot wrote it. What was not read is
+    * known only of the table as it was `read`, so that of the findings that the table gives `now`
+    * with that those hold which it gave then too, with the same figures and names. Beside them hold
+    * those that are `sure`, given without knowing what was not read.
+    */
+  def ofEdited(
+      now: Vector[Finding],
+      read: Vector[Finding],
+      sure: Vector[Finding]
+  ): Vector[Finding] =
+    def isIn(all: Vector[Finding])(one: Finding) = all.exists(of =>
+      of.key == one.key && of.published == one.published && of.other == one.other &&
+        of.names == one.names
+    )
+    val held = now.filter(isIn(read))
+    ordered(held ++ sure.filterNot(isIn(held)))
+
+  private def ordered(all: Vector[Finding]): Vector[Finding] =
+    all.sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
 
   /** Those that lean on nothing that may not have been read: none in a cell, nor what a person
     * added to a sheet that has such.
