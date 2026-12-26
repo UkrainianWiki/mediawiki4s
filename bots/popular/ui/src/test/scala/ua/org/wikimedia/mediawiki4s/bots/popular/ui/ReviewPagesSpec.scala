@@ -194,8 +194,14 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
       within(full, "img").map(_.getAttribute("src")) shouldBe Vector(image.getAttribute("src"))
       within(full, "button").map(_.getAttribute("popovertargetaction")) shouldBe Vector("hide")
       val file = within(figure, "a").head
-      file.getAttribute("href") shouldBe image.getAttribute("src")
-      file.getAttribute("download")
+      val name = file.getAttribute("download")
+      // Never the image's data address, which the desktop app's window does not open
+      file.getAttribute("href") shouldBe s"download/cards/$name"
+      val saved = get(fixture.routes, "download", "cards", name)
+      saved.status shouldBe 200
+      val shown = image.getAttribute("src").drop("data:image/svg+xml;base64,".length)
+      Base64.getEncoder.encodeToString(saved.body) shouldBe shown
+      name
     }
     files shouldBe
       Vector("blue-square.svg", "blue-story.svg", "codex-square.svg", "codex-story.svg")

@@ -357,13 +357,15 @@ $rows
         html"""<div class="card-previews">$images</div>$cut"""
     html"""<div id="card-drawings">$shown</div>"""
 
-  /** A card's image, which a click opens in full over the page, and a link that saves its file. */
+  /** A card's image, which a click opens in full over the page, and a link that saves its file: by
+    * its own address, since the desktop app's window opens no `data:` address.
+    */
   private def preview(svg: RenderedSvg): Html =
     val data = Base64.getEncoder.encodeToString(svg.svg.getBytes(UTF_8))
     val source = s"data:image/svg+xml;base64,$data"
     val name = s"${svg.look.name.capitalize} ${svg.shape.fileName}"
     val full = s"full-${svg.look.name}-${svg.shape.fileName}"
-    html"""<figure><button type="button" class="card-preview" popovertarget="$full" aria-label="$name card in full"><img src="$source" alt="$name card" /></button><figcaption>$name <a class="cdx-button cdx-button--fake-button cdx-button--fake-button--enabled" href="$source" download="${svg.fileName}">Download SVG</a></figcaption><div id="$full" class="card-full" popover="auto"><button type="button" class="cdx-button" popovertarget="$full" popovertargetaction="hide">Close</button><img src="$source" alt="$name card" /></div></figure>"""
+    html"""<figure><button type="button" class="card-preview" popovertarget="$full" aria-label="$name card in full"><img src="$source" alt="$name card" /></button><figcaption>$name <a class="cdx-button cdx-button--fake-button cdx-button--fake-button--enabled" href="download/cards/${svg.fileName}" download="${svg.fileName}">Download SVG</a></figcaption><div id="$full" class="card-full" popover="auto"><button type="button" class="cdx-button" popovertarget="$full" popovertargetaction="hide">Close</button><img src="$source" alt="$name card" /></div></figure>"""
 
   /** The cards' settings, posted at each change: the answer is the cards drawn with them, or why
     * they were refused.
