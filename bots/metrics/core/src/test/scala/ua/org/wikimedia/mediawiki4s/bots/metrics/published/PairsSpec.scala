@@ -33,134 +33,216 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
     Vector.empty
   )
 
-  private val NoneYet = Pairs(Map.empty)
+  private val NoneYet = Pairs(Map.empty, Map.empty)
 
-  private def programmes(ids: String*): PairedWith = PairedWith.Programmes(ids.toVector)
+  private def ofProgrammes(pairs: (ProgrammeName, Vector[String])*): Pairs =
+    Pairs(pairs.toMap, Map.empty)
 
+  private def ofDirections(pairs: (String, Option[String])*): Pairs =
+    Pairs(Map.empty, pairs.toMap)
+
+  private def anywhere(name: String): ProgrammeName = ProgrammeName(name, None)
+
+  private def programmes(ids: String*): Option[PairedWith] =
+    Some(PairedWith.Programmes(ids.toVector))
+
+  private def figure(level: Level, name: String, in: Option[String]): PublishedFigure =
+    PublishedFigure(Part.Result, level, name, in, "files", 1, "", None, None)
+
+  /** What the one figure of a programme is. */
   private def ofProgramme(
       pairs: Pairs,
       name: String,
       in: Option[String]
-  ): Option[PairedWith] = pairs.of(name, Level.Programme, in, Ours)
+  ): Option[PairedWith] = of(pairs, figure(Level.Programme, name, in))
+
+  private def of(pairs: Pairs, one: PublishedFigure): Option[PairedWith] =
+    pairs.pairing(Vector(one), Ours).of(one)
 
   private def file(text: String): Path =
     Files.writeString(folder().resolve("published-names.tsv"), text, UTF_8)
 
   private def read(rows: String*): Checked[Pairs] =
-    Pairs.read(file(("name\tprogramme" +: rows).mkString("", "\n", "\n")))
+    Pairs.read(file(("name\tdirection\tprogramme" +: rows).mkString("", "\n", "\n")))
 
   "A published name" should "pair with an equal one, in any case and with other spaces" in {
-    ofProgramme(NoneYet, "example  PHOTOS ", None) shouldBe Some(programmes("photos"))
+    ofProgramme(NoneYet, "example  PHOTOS ", None) shouldBe programmes("photos")
+    ofProgramme(NoneYet, "\"Example photos\"", None) shouldBe programmes("photos")
     ofProgramme(NoneYet, "Example photo", None) shouldBe None
     for level <- Vector(Level.Direction, Level.Rows) do
-      NoneYet.of("EXAMPLE contests:", level, None, Ours) shouldBe
+      of(NoneYet, figure(level, "EXAMPLE contests:", None)) shouldBe
         Some(PairedWith.Direction("contests"))
-      NoneYet.of("Example photos", level, None, Ours) shouldBe None
+      of(NoneYet, figure(level, "Example photos", None)) shouldBe None
     ofProgramme(NoneYet, "Example contests", None) shouldBe None
-    NoneYet.of("", Level.Year, None, Ours) shouldBe None
+    of(NoneYet, figure(Level.Year, "", None)) shouldBe None
   }
 
   it should "pair by itself with neither of two in two directions, unless the direction is equal" in {
     ofProgramme(NoneYet, "Training", None) shouldBe None
     ofProgramme(NoneYet, "Training", Some("direction 2")) shouldBe None
     ofProgramme(NoneYet, "Training", Some("example People")) shouldBe
-      Some(programmes("people-training"))
+      programmes("people-training")
   }
 
   it should "go by a direction that a person paired as by an equal one" in {
-    val pairs = Pairs(Map("direction 2" -> PairedWith.Direction("people")))
+    val pairs = ofDirections("direction 2" -> Some("people"))
 
-    ofProgramme(pairs, "Training", Some("Direction 2")) shouldBe
-      Some(programmes("people-training"))
+    ofProgramme(pairs, "Training", Some("Direction 2")) shouldBe programmes("people-training")
     ofProgramme(pairs, "Training", Some("direction 1")) shouldBe None
   }
 
   it should "not pair by itself with a programme of another direction than its own" in {
     ofProgramme(NoneYet, "Example photos", Some("Example people")) shouldBe None
-    ofProgramme(NoneYet, "Example photos", Some("Example contests")) shouldBe
-      Some(programmes("photos"))
-    ofProgramme(NoneYet, "Example photos", Some("direction 1")) shouldBe
-      Some(programmes("photos"))
+    ofProgramme(NoneYet, "Example photos", Some("Example contests")) shouldBe programmes("photos")
+    ofProgramme(NoneYet, "Example photos", Some("direction 1")) shouldBe programmes("photos")
+  }
+
+  it should "pair only by a person's own row in a direction that is none of ours or gone" in {
+    for id <- Vector(None, Some("gone")) do
+      val pairs = Pairs(
+        Map(anywhere("Example talks") -> Vector("photos")),
+        Map("direction 2" -> id)
+      )
+      ofProgramme(pairs, "Example photos", Some("direction 2")) shouldBe None
+      ofProgramme(pairs, "Training", Some("direction 2")) shouldBe None
+      ofProgramme(pairs, "Example talks", Some("direction 2")) shouldBe programmes("photos")
   }
 
   it should "pair as the file says, before any equal name" in {
     val pairs = Pairs(
       Map(
-        "Example Photos" -> programmes("articles", "people-training"),
-        "Example articles" -> PairedWith.NoneOfOurs,
-        "Example people" -> PairedWith.Direction("contests")
-      )
+        anywhere("Example Photos") -> Vector("articles", "people-training"),
+        anywhere("Example articles") -> Vector.empty
+      ),
+      Map("Example people" -> Some("contests"), "Example contests" -> None)
     )
 
     ofProgramme(pairs, "example photos", Some("Example contests")) shouldBe
-      Some(programmes("articles", "people-training"))
+      programmes("articles", "people-training")
     ofProgramme(pairs, "Example articles", None) shouldBe Some(PairedWith.NoneOfOurs)
-    pairs.of("Example people", Level.Direction, None, Ours) shouldBe
+    of(pairs, figure(Level.Direction, "Example people", None)) shouldBe
       Some(PairedWith.Direction("contests"))
+    of(pairs, figure(Level.Rows, "Example contests", None)) shouldBe Some(PairedWith.NoneOfOurs)
   }
 
-  it should "pair by itself as a programme when the file has it as a direction, and the reverse" in {
-    val pairs = Pairs(
-      Map(
-        "Example photos" -> PairedWith.Direction("people"),
-        "Example contests" -> programmes("articles")
-      )
+  it should "pair by the row for its direction before the one for any" in {
+    val pairs = ofProgrammes(
+      anywhere("Example talks") -> Vector("photos"),
+      ProgrammeName("example talks", Some("Direction 2")) -> Vector("articles"),
+      ProgrammeName("Example talks", Some("direction 3")) -> Vector.empty,
+      ProgrammeName("Example photos", Some("direction 3")) -> Vector("articles")
     )
 
-    ofProgramme(pairs, "Example photos", None) shouldBe Some(programmes("photos"))
-    pairs.of("Example contests", Level.Rows, None, Ours) shouldBe
-      Some(PairedWith.Direction("contests"))
+    ofProgramme(pairs, "Example talks", Some("direction 1")) shouldBe programmes("photos")
+    ofProgramme(pairs, "Example talks", Some("direction 2")) shouldBe programmes("articles")
+    ofProgramme(pairs, "Example talks", Some("direction 3")) shouldBe Some(PairedWith.NoneOfOurs)
+    ofProgramme(pairs, "Example photos", Some("direction 1")) shouldBe programmes("photos")
   }
 
-  it should "not pair with what the project has no more" in {
+  it should "pair as a programme and as a direction apart" in {
+    val pairs = Pairs(
+      Map(anywhere("Example talks") -> Vector.empty),
+      Map("Example talks" -> Some("people"))
+    )
+
+    ofProgramme(pairs, "Example talks", None) shouldBe Some(PairedWith.NoneOfOurs)
+    of(pairs, figure(Level.Direction, "Example talks", None)) shouldBe
+      Some(PairedWith.Direction("people"))
+  }
+
+  it should "not pair with what the project has no more, which is told" in {
     val pairs = Pairs(
       Map(
-        "Example photos" -> programmes("articles", "gone"),
-        "Example contests" -> PairedWith.Direction("gone")
-      )
+        anywhere("Example photos") -> Vector("articles", "gone"),
+        anywhere("Example articles") -> Vector("photos")
+      ),
+      Map("Example contests" -> Some("gone"), "Example people" -> None)
     )
 
     ofProgramme(pairs, "Example photos", None) shouldBe None
-    pairs.of("Example contests", Level.Direction, None, Ours) shouldBe None
+    of(pairs, figure(Level.Direction, "Example contests", None)) shouldBe None
+    pairs.gone(Ours) shouldBe
+      PublishedNames(Vector(anywhere("Example photos")), Vector("Example contests"))
+  }
+
+  "One name in two published directions" should "pair with none where nothing tells them apart" in {
+    val first = figure(Level.Programme, "Example photos", Some("direction 1"))
+    val second = figure(Level.Programme, "Example photos", Some("direction 2"))
+    val both = Vector(first, second, first.copy(metric = "editors"))
+    def paired(pairs: Pairs) = Vector(first, second).map(pairs.pairing(both, Ours).of)
+
+    paired(NoneYet) shouldBe Vector(None, None)
+    NoneYet.pairing(both, Ours).unpaired shouldBe PublishedNames(
+      Vector(
+        ProgrammeName("Example photos", Some("direction 1")),
+        ProgrammeName("Example photos", Some("direction 2"))
+      ),
+      Vector.empty
+    )
+    paired(ofDirections("direction 1" -> Some("contests"))) shouldBe
+      Vector(programmes("photos"), None)
+    paired(ofProgrammes(anywhere("Example photos") -> Vector("photos"))) shouldBe
+      Vector(programmes("photos"), programmes("photos"))
+  }
+
+  it should "pair with none where two rows of a sheet have it and no direction is known" in {
+    val first = figure(Level.Programme, "Example photos", None).copy(place = "2025 Results!B5")
+    val below = first.copy(place = "2025 Results!B15")
+    val ofPlan = first.copy(part = Part.Target, place = "2025 Plan!B5")
+    def paired(figures: PublishedFigure*) = NoneYet.pairing(figures.toVector, Ours).of(first)
+
+    paired(first, below) shouldBe None
+    paired(first, ofPlan, first.copy(metric = "editors", place = "2025 Results!C5")) shouldBe
+      programmes("photos")
   }
 
   "The unpaired names" should "be told once each, without the year and those of none of ours" in {
-    def figure(level: Level, name: String, in: Option[String], metric: String) =
-      PublishedFigure(Part.Result, level, name, in, metric, 1, "", None, None)
     val contests = Some("Example contests")
-    val pairs = Pairs(Map("Example grants" -> PairedWith.NoneOfOurs))
+    val pairs = ofProgrammes(anywhere("Example grants") -> Vector.empty)
 
-    pairs.unpaired(
+    pairs
+      .pairing(
+        Vector(
+          figure(Level.Year, "", None),
+          figure(Level.Programme, "Example photos", contests),
+          figure(Level.Programme, "Example talks", contests),
+          figure(Level.Programme, "example  talks", contests).copy(metric = "editors"),
+          figure(Level.Programme, "Example grants", contests),
+          figure(Level.Direction, "direction 2", Some("direction 2")),
+          figure(Level.Rows, "direction 2", Some("direction 2")),
+          figure(Level.Programme, "Training", Some("direction 2"))
+        ),
+        Ours
+      )
+      .unpaired shouldBe PublishedNames(
       Vector(
-        figure(Level.Year, "", None, "files"),
-        figure(Level.Programme, "Example photos", contests, "files"),
-        figure(Level.Programme, "Example talks", contests, "files"),
-        figure(Level.Programme, "example  talks", contests, "editors"),
-        figure(Level.Programme, "Example grants", contests, "files"),
-        figure(Level.Direction, "direction 2", Some("direction 2"), "files"),
-        figure(Level.Programme, "Training", Some("direction 2"), "files")
+        ProgrammeName("Example talks", contests),
+        ProgrammeName("Training", Some("direction 2"))
       ),
-      Ours
-    ) shouldBe Vector("Example talks", "direction 2", "Training")
+      Vector("direction 2")
+    )
   }
 
   "The file of names" should "be written and read back the same" in {
     val pairs = Pairs(
       Map(
-        "Example talks" -> programmes("photos", "articles"),
-        "#1 example" -> PairedWith.NoneOfOurs,
-        "\"Example\"" -> programmes("photos"),
-        "direction 1" -> PairedWith.Direction("people")
-      )
+        anywhere("Example talks") -> Vector("photos", "articles"),
+        ProgrammeName("Example talks", Some("direction 1")) -> Vector("articles"),
+        anywhere("#1 example") -> Vector.empty,
+        anywhere("\"Example\"") -> Vector("photos")
+      ),
+      Map("direction 1" -> Some("people"), "Example talks" -> None)
     )
 
     Pairs.write(pairs) shouldBe Vector(
-      "name\tprogramme",
-      "\"\"\"Example\"\"\"\tphotos",
-      "\"#1 example\"\t-",
-      "Example talks\tphotos",
-      "Example talks\tarticles",
-      "direction 1\tdirection:people"
+      "name\tdirection\tprogramme",
+      "Example talks\t\tdirection:-",
+      "direction 1\t\tdirection:people",
+      "\"\"\"Example\"\"\"\t\tphotos",
+      "#1 example\t\t-",
+      "Example talks\t\tphotos",
+      "Example talks\t\tarticles",
+      "Example talks\tdirection 1\tarticles"
     ).mkString("", "\n", "\n")
     Pairs.read(file(Pairs.write(pairs))).value shouldBe pairs
     Pairs.read(file(Pairs.write(NoneYet))).value shouldBe NoneYet
@@ -168,45 +250,53 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
 
   it should "be read as a spreadsheet program saves it, with several rows for one name" in {
     val saved = "\uFEFFname\tprogramme\r\n\"Example, talks\"\tphotos\r\n\t\r\n" +
-      "example,  talks\tarticles\r\n"
+      "example,  talks\tarticles\r\n#1 example\t-\r\n"
 
-    Pairs.read(file(saved)).value shouldBe
-      Pairs(Map("Example, talks" -> programmes("photos", "articles")))
+    Pairs.read(file(saved)).value shouldBe ofProgrammes(
+      anywhere("Example, talks") -> Vector("photos", "articles"),
+      anywhere("#1 example") -> Vector.empty
+    )
+  }
+
+  it should "be read with every cell in quotation marks" in {
+    Pairs.read(file("\"name\"\t\"programme\"\n\"Example talks\"\t\"photos\"\n")).value shouldBe
+      ofProgrammes(anywhere("Example talks") -> Vector("photos"))
   }
 
   it should "tell what does not read, with its line" in {
-    read("\tphotos", "Example talks\t", "Example grants\tdirection:").left.value
-      .map(problem => (problem.line, problem.column)) shouldBe Vector(
+    read(
+      "\t\tphotos",
+      "Example talks\t\t",
+      "Example grants\t\tdirection:",
+      "direction 1\tdirection 1\tdirection:people",
+      "Example talks\t\tphotos\tarticles"
+    ).left.value.map(problem => (problem.line, problem.column)) shouldBe Vector(
       (Some(2L), Some("name")),
       (Some(3L), Some("programme")),
-      (Some(4L), Some("programme"))
+      (Some(4L), Some("programme")),
+      (Some(5L), Some("direction")),
+      (Some(6L), None)
     )
     Pairs.read(folder().resolve("none.tsv")).left.value.map(_.message) shouldBe
       Vector("the published names cannot be read")
   }
 
   it should "tell a name given twice alike, or in ways that cannot be together" in {
+    val other = "pairs this name with something else: only programmes can be several for one name"
     read(
-      "Example talks\tphotos",
-      "Example grants\tarticles",
-      "example talks\tphotos",
-      "Example grants\t-",
-      "direction 1\tdirection:people",
-      "direction 1\tdirection:contests",
-      "direction 1\tphotos"
+      "Example talks\t\tphotos",
+      "Example grants\tdirection 1\tarticles",
+      "example talks\t\tphotos",
+      "Example grants\tDirection 1\t-",
+      "direction 1\t\tdirection:people",
+      "direction 1\t\tdirection:contests",
+      "direction 1\t\tdirection:-",
+      "direction 1\t\tphotos",
+      "Example grants\t\t-"
     ).left.value.map(problem => (problem.line, problem.message)) shouldBe Vector(
       (Some(4L), "line 2 pairs this name with the same"),
-      (
-        Some(5L),
-        "line 3 pairs this name with something else: only programmes can be several for one name"
-      ),
-      (
-        Some(7L),
-        "line 6 pairs this name with something else: only programmes can be several for one name"
-      ),
-      (
-        Some(8L),
-        "line 6 pairs this name with something else: only programmes can be several for one name"
-      )
+      (Some(5L), s"line 3 $other"),
+      (Some(7L), s"line 6 $other"),
+      (Some(8L), s"line 6 $other")
     )
   }

@@ -83,7 +83,11 @@ checks say that it is missing. A number is digits with spaces or commas as separ
 
 Beside it `published-{year}.json`: the sources with revision or time of reading, the form's name, and what was not read. Reading again shows first what changed, and asks before it replaces a file that a person edited.
 
-**Names of programmes** differ between the report and the programmes of the project. `published-names.tsv` (`name`, `programme`) pairs them: equal names, case and spaces aside, pair by themselves; for the others the page offers a choice once, with "none of ours" among the answers. Directions are paired in the same way. Several names may go to one programme, and one name to several: their pages and files are then added before they are compared, their people are not compared, since one person may be in several. An unpaired name is told, and its figures are in no comparison by programme.
+**Names of programmes** differ between the report and the programmes of the project. `published-names.tsv` (`name`, `direction`, `programme`) pairs them: equal names, case and spaces aside, pair by themselves; for the others the page offers a choice once, with "none of ours" among the answers. Directions are paired in the same way, in rows of their own. Several names may go to one programme, and one name to several: their pages and files are then added before they are compared, their people are not compared, since one person may be in several. An unpaired name is told, and its figures are in no comparison by programme.
+
+In the file `programme` holds a programme's id, or `-` for none of ours; in the row of a direction it is `direction:{id}`, or `direction:-` for none of ours, so a programme and a direction of one name are paired apart. `direction` is the published direction in which a programme's name stands; empty, or without the column, the row holds for any, and a row for the direction itself comes first. An equal name does not pair by itself with a programme of another direction than the published one, where that is paired; nor in a direction that is none of ours or is paired with an id that the project has no more; nor where the name stands in two published directions and its own is not paired. Such a name is told among the unpaired, once for each direction.
+
+Both files are read as a spreadsheet program saves them: a line that begins with `#` is a row and no comment, quotation marks around a cell are taken away, and a row with more cells than the header is told.
 
 ### The checks
 

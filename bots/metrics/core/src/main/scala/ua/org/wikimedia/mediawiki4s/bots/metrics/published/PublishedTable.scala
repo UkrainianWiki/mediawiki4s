@@ -11,8 +11,7 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, 
   */
 object PublishedTable:
 
-  import InputFile.problem
-  import KeptCell.filled
+  import InputFile.{cell, filled, problem}
 
   private val PartColumn = "part"
   private val LevelColumn = "level"
@@ -60,12 +59,13 @@ object PublishedTable:
   /** The figures of `file` in its order, or every problem of it. The messages quote no cell. */
   def read(file: Path): Checked[Vector[PublishedFigure]] =
     InputFile
-      .records(file, Written.headers, Vector.empty, "the published figures cannot be read")
-      .flatMap { records =>
-        val rows = records.map(record => record -> figure(record))
+      .kept(file, Written.headers, Vector.empty, "the published figures cannot be read")
+      .flatMap { kept =>
+        val rows = kept.records.map(record => record -> figure(record))
         val figures = rows.flatMap((record, read) => read.toOption.map(record -> _))
-        val problems = rows.flatMap((_, read) => read.left.getOrElse(Vector.empty)) ++
-          givenAgain(figures)
+        val problems =
+          kept.problems ++ rows.flatMap((_, read) => read.left.getOrElse(Vector.empty)) ++
+            givenAgain(figures)
         Either.cond(problems.isEmpty, figures.map((_, figure) => figure), problems.sortBy(_.line))
       }
 
@@ -75,14 +75,14 @@ object PublishedTable:
     val name = level.fold(_ => Right(""), named(record, _))
     val direction = level.fold(_ => Right(None), directionOf(record, _))
     val metric = metricOf(record)
-    val number = PublishedText.figure(KeptCell.read(record, FigureColumn)) match
+    val number = PublishedText.figure(cell(record, FigureColumn)) match
       case CellFigure.Whole(figure) => Right(figure)
       case _ => Left(problem(record, FigureColumn, "figure is a whole number, as in 1200"))
     val sum = sumOf(record)
     (part, level, name, direction, metric, number, sum) match
       case (Right(p), Right(l), Right(of), Right(in), Right(id), Right(figure), Right(made)) =>
-        val comment = Some(KeptCell.read(record, CommentColumn)).filter(_.nonEmpty)
-        val place = KeptCell.read(record, PlaceColumn)
+        val comment = Some(cell(record, CommentColumn)).filter(_.nonEmpty)
+        val place = cell(record, PlaceColumn)
         Right(PublishedFigure(p, l, of, in, id, figure, place, comment, made))
       case _ =>
         val read = Vector(part, level, name, direction, metric, number, sum)
@@ -94,7 +94,7 @@ object PublishedTable:
       words: Map[String, A]
   ): Either[ReadError, A] =
     words
-      .get(KeptCell.read(record, column))
+      .get(cell(record, column))
       .toRight(problem(record, column, s"$column is ${words.keys.toVector.sorted.mkString(", ")}"))
 
   private def named(record: Record, level: Level): Either[ReadError, String] =
@@ -103,41 +103,45 @@ object PublishedTable:
 
   private def directionOf(record: Record, level: Level): Either[ReadError, Option[String]] =
     if level == Level.Year then ofYear(record, DirectionColumn).map(_ => None)
-    else Right(Some(KeptCell.read(record, DirectionColumn)).filter(_.nonEmpty))
+    else Right(Some(cell(record, DirectionColumn)).filter(_.nonEmpty))
 
   private def ofYear(record: Record, column: String): Either[ReadError, Unit] =
     Either.cond(
-      KeptCell.read(record, column).isEmpty,
+      cell(record, column).isEmpty,
       (),
       problem(record, column, s"a figure of the year has no $column: leave it empty")
     )
 
-  private val Together = s"${MetricColumn.Together}:[a-z][a-z0-9_]*".r
+  private val Projects: Vector[String] = FundTable.ProjectOf.values.toVector.distinct.sorted
 
-  /** The id of a metric that the bot knows, or of a project's pages created and improved together.
+  /** The id of a metric that the bot knows, or of a project's pages created and improved together;
+    * a project must be one that the forms know, so that a misspelt one is told.
     */
   private def metricOf(record: Record): Either[ReadError, String] =
-    def isKnown(id: String) = Together.matches(id) || Metric.of(id).exists {
+    def refused(message: String) = problem(record, MetricColumnName, message)
+    val id = cell(record, MetricColumnName)
+    val project = Some(id.indexOf(':')).filter(_ >= 0).map(at => id.drop(at + 1))
+    val isMetric = id.startsWith(s"${MetricColumn.Together}:") || Metric.of(id).exists {
       case Metric.Other(_) => false
       case _               => true
     }
-    Some(KeptCell.read(record, MetricColumnName))
-      .filter(isKnown)
-      .toRight(
-        problem(
-          record,
-          MetricColumnName,
+    if !isMetric then
+      Left(
+        refused(
           "metric is not a metric's id, as in files, pages_created:wikipedia or pages:wikipedia"
         )
       )
+    else if !project.forall(Projects.contains) then
+      Left(refused(s"the project of the metric is not one of ${Projects.mkString(", ")}"))
+    else Right(id)
 
   /** `None` when both cells are empty. A coefficient of unknown rows would tell nothing. */
   private def sumOf(record: Record): Either[ReadError, Option[PublishedSum]] =
     val names = SumText
-      .readNames(KeptCell.read(record, SumsColumn))
+      .readNames(cell(record, SumsColumn))
       .toRight(problem(record, SumsColumn, "sums has a - without a name after it"))
     val scale = SumText
-      .readScale(KeptCell.read(record, TimesColumn))
+      .readScale(cell(record, TimesColumn))
       .toRight(
         problem(
           record,
@@ -170,22 +174,26 @@ object PublishedTable:
   private def key(figure: PublishedFigure): Key = Key(
     figure.part,
     figure.level,
-    PublishedText.name(figure.name),
-    figure.direction.map(PublishedText.name),
+    KeptCell.key(figure.name),
+    figure.direction.map(KeptCell.key),
     figure.metric,
     source(figure)
   )
 
   /** The tab that a figure stands in, or nothing for a page. A page and a sheet may both have a
-    * figure of one metric. A programme whose direction is not known is told by its whole place,
-    * since one name may stand in two directions.
+    * figure of one metric. A programme whose direction is not known is told by its cell, since one
+    * name may stand in two directions.
     */
   private def source(figure: PublishedFigure): String =
-    if figure.level == Level.Programme && figure.direction.isEmpty then figure.place
-    else
-      Some(figure.place.lastIndexOf('!'))
-        .filter(at => at >= 0 && CellRef.read(figure.place.drop(at + 1)).isDefined)
-        .fold("")(figure.place.take)
+    val tab = tabOf(figure)
+    if tab.nonEmpty && figure.level == Level.Programme && figure.direction.isEmpty then figure.place
+    else tab
+
+  /** The name of the tab whose cell a figure was read in; empty for any other place. */
+  private[published] def tabOf(figure: PublishedFigure): String =
+    Some(figure.place.lastIndexOf('!'))
+      .filter(at => at >= 0 && CellRef.read(figure.place.drop(at + 1)).isDefined)
+      .fold("")(figure.place.take)
 
   private def givenAgain(rows: Vector[(Record, PublishedFigure)]): Vector[ReadError] =
     for

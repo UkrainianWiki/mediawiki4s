@@ -179,6 +179,73 @@ class PublishedTableSpec extends AnyFlatSpec with Matchers with EitherValues wit
       Vector(OfYear.copy(comment = Some("see \"Example\", below")))
   }
 
+  it should "be read with every cell in quotation marks" in {
+    def quoted(line: String) = line.split("\t", -1).map(cell => s"\"$cell\"").mkString("\t")
+    val text = PublishedTable.write(Vector(OfYear, Photos, Total)).linesIterator.map(quoted)
+
+    PublishedTable.read(file(text.mkString("\uFEFF", "\r\n", "\r\n"))).value shouldBe
+      Vector(OfYear, Photos, Total)
+  }
+
+  it should "be read with the columns in another order, a column of a person's own and names after #" in {
+    val text = Vector(
+      "name\tmy note\tfigure\tpart\tlevel\tdirection\tmetric\tplace\tcomment\tsums\ttimes\t",
+      tsv(
+        "#1 example",
+        "ask",
+        "1\u00a0200",
+        "target",
+        "programme",
+        "A",
+        "files",
+        "",
+        "",
+        "",
+        "",
+        ""
+      )
+    ).mkString("", "\n", "\n")
+
+    PublishedTable.read(file(text)).value shouldBe Vector(
+      PublishedFigure(
+        Part.Target,
+        Level.Programme,
+        "#1 example",
+        Some("A"),
+        "files",
+        1200,
+        "",
+        None,
+        None
+      )
+    )
+  }
+
+  it should "tell a comment with a line break in quotation marks, whatever its second line is" in {
+    val row = tsv("result", "rows", "Example contests", "", "files", "5", "", "\"see")
+    problems(row, tsv("#1 example\"", "A; B", "0.9")).map((line, _) => line).distinct shouldBe
+      Vector(Some(3L))
+  }
+
+  it should "tell a row with more cells than the header, but not with empty ones" in {
+    val row = tsv("result", "year", "", "", "files", "1", "", "a", "", "")
+    read(s"$row\t\t ").value should have size 1
+    read(tsv("result", "year", "", "", "files", "1", "", "a", "b", "", "0.9"), row).left.value
+      .map(problem => (problem.line, problem.message)) shouldBe
+      Vector((Some(2L), "the row has more cells than the header has columns"))
+  }
+
+  it should "tell a project that the bot does not know" in {
+    val told = read(
+      tsv("result", "year", "", "", "pages:wikipidia", "1"),
+      tsv("result", "year", "", "", "pages_created:wikipidia", "1"),
+      tsv("result", "year", "", "", "pages_improved:wikidata", "1")
+    ).left.value
+    told.map(problem => (problem.line, problem.column)) shouldBe
+      Vector((Some(2L), Some("metric")), (Some(3L), Some("metric")))
+    told.map(_.message).filter(_.contains("wikipidia")) shouldBe empty
+  }
+
   it should "be read as a person fills them in, spaces and all" in {
     read(
       tsv("result", "rows", "Example contests", "", "files", "1 200", "", "", " A ;- B; ", " 0.9 "),
@@ -257,6 +324,12 @@ class PublishedTableSpec extends AnyFlatSpec with Matchers with EitherValues wit
 
     found.map(problem => (problem.line, problem.message)) shouldBe
       Vector((Some(4L), "this figure is given on line 2 too"))
+  }
+
+  it should "tell it of a programme without a direction too, where the places are no cells" in {
+    def row(place: String) =
+      tsv("result", "programme", "Example photos", "", "files", "5", place)
+    problems(row("p. 4"), row("p. 5")) shouldBe Vector((Some(3L), Some("figure")))
   }
 
   it should "keep a figure of the page beside that of the sheet, and one name in two directions" in {
