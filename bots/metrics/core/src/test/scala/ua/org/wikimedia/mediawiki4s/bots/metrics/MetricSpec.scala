@@ -17,6 +17,8 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
     Metric.NonEditors -> "non_editors",
     Metric.Files -> "files",
     Metric.Edits -> "edits",
+    Metric.EditsWithSources -> "edits_with_sources",
+    Metric.SourcesAdded -> "sources_added",
     Metric.Objects -> "objects",
     Metric.ObjectsFirst -> "objects_first",
     Metric.Organisers -> "organisers",
@@ -61,6 +63,8 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
       Metric.Participants,
       Metric.ReturningEditors,
       Metric.Edits,
+      Metric.EditsWithSources,
+      Metric.SourcesAdded,
       Metric.PagesValidated("wikisource")
     )
     for (metric, _) <- ids do metric.mayBeTyped shouldBe !not.contains(metric)

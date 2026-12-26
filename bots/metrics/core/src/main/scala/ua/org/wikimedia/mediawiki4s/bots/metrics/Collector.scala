@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, ZoneId}
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
@@ -57,20 +57,38 @@ final case class HashtagEdit(wiki: String, account: String, edit: TaggedEdit):
   /** Whether it makes its account an editor, and its page an article of the activity. */
   private[metrics] def isKept: Boolean = !edit.reverted && !edit.restores
 
+  private[metrics] def key: (String, RevisionId) = (wiki, edit.revision)
+
+  /** Whether it is of an article. */
+  private[metrics] def isOfArticle: Boolean =
+    edit.page.ns == Namespace.Main && !PageKey.isCommons(wiki)
+
 /** What an activity's hashtags give: the edits, each once, those of names that are not people
   * included, and the articles of those that count which no other row lists. Nobody but the accounts
   * of the edits is an editor by them, so the articles have no edits here.
+  *
+  * `sources` has what the edits did to the sources of their articles, by wiki and edit, for those
+  * that a row asks about and that are kept, `None` where a text cannot be read.
   */
-final case class ByHashtag(edits: Vector[HashtagEdit], articles: Vector[Article]):
+final case class ByHashtag(
+    edits: Vector[HashtagEdit],
+    articles: Vector[Article],
+    sources: Map[(String, RevisionId), Option[SourceChange]]
+):
 
-  /** Whom the edits make an editor, whatever the rules say. */
-  private[metrics] def credits: Vector[Credit] =
+  /** Whom the edits make an editor by `rule`. An edit of which nobody asked or could tell whether
+    * it added a source does.
+    */
+  private[metrics] def credits(rule: TaggedRule): Vector[Credit] =
+    def counts(of: HashtagEdit) = rule match
+      case TaggedRule.Tag    => true
+      case TaggedRule.Source => sources.get(of.key).flatten.forall(_.givesSource)
     edits
-      .filter(_.isKept)
+      .filter(of => of.isKept && counts(of))
       .map(of => Credit(Actor.Account(of.account), of.wiki, of.edit.page.title.value))
 
 object ByHashtag:
-  val Nothing: ByHashtag = ByHashtag(Vector.empty, Vector.empty)
+  val Nothing: ByHashtag = ByHashtag(Vector.empty, Vector.empty, Map.empty)
 
 /** What is known of the people of an activity, each by the name [[AccountName.normal]] gives.
   *
@@ -353,6 +371,27 @@ enum Note:
     */
   case TaggedUndone(n: Int)
 
+  /** Edits with a hashtag of which it is not known whether they added a source, as a text of the
+    * article is hidden or was deleted.
+    */
+  case SourcesUnread(n: Int)
+
+  /** Articles begun with a tagged edit, and the sources they had then: neither is in the figures of
+    * the sources added.
+    */
+  case SourcesOfNew(articles: Int, sources: Int)
+
+  /** Edits, among those that added a source, that only cite one that the article had already. */
+  case SourcesCitedAgain(n: Int)
+
+  /** Edits that added an external link and no source: they are not among those that added one. */
+  case OnlyLinks(n: Int)
+
+  /** Wikis in whose language the headings of literature and sources are not known, so that only
+    * footnotes are found there.
+    */
+  case OnlyFootnotes(wikis: Vector[String])
+
   /** Pages that were articles when an edit with a hashtag was read, and are in another namespace
     * now: they are no articles of the activity, and their edits count.
     */
@@ -504,7 +543,7 @@ final class Collector(
     def people(as: PeopleAs) = rows.filter(_.as == as).flatMap(_.people).toSet
     val signedUp = people(PeopleAs.SignedUp)
     val namedEditors = people(PeopleAs.Editors)
-    val tags = gathered.tags.map((line, wiki, tag) =>
+    val tags = gathered.tags.map((line, wiki, tag, _) =>
       tagged(line, wiki, tag, signedUp ++ namedEditors, period)
     )
     val gone = tags.flatMap(_.gone)
@@ -518,6 +557,12 @@ final class Collector(
     val evidence = evidenceOn(activity, ruleSet, mayEdit, rows)
     val (kept, undone) =
       edits.filterNot(of => evidence.notPeople(of.account)).partition(_.isKept)
+    val asked = gathered.tags
+      .zip(tags)
+      .collect { case ((_, _, _, true), of) => of.edits.map(_.key) }
+      .flatten
+      .toSet
+    val sources = sourcesOf(kept.filter(of => asked(of.key)))
     val more = articlesOf(kept, rows.flatMap(_.listings), found.pages, days)
     // Whom a compared value alone would count is not told as left out.
     val chosen = credits.byChosenOf(ruleSet)
@@ -529,6 +574,7 @@ final class Collector(
       rows.flatMap(_.notes),
       tags.flatMap(_.notes),
       Note.told(undone.size)(Note.TaggedUndone(_)),
+      ofSources(activity, sources.values.toVector),
       Note.told(more.elsewhere)(Note.TaggedElsewhere(_)),
       Note.told(found.redirects + more.redirects)(Note.Redirects(_)),
       Note.told(found.missing + more.missing + goneBesides)(Note.Missing(_)),
@@ -546,7 +592,7 @@ final class Collector(
       leftOut(notCounted, evidence.nameless ++ tagging, chosen ++ tags.flatMap(_.unnamed)),
       ofObjects(gathered)
     ).flatten
-    val byHashtag = ByHashtag(edits, more.articles)
+    val byHashtag = ByHashtag(edits, more.articles, sources)
     val proofread =
       proofreading(gathered, mayEdit ++ signedUp, namedEditors, evidence)
     val atWork = Option.when(days.isDivided && !proofread.isUnknown) {
@@ -570,6 +616,33 @@ final class Collector(
       picturedIn(gathered),
       notes
     )
+
+  /** What each of `edits` did to the sources of its article; one of another page added none. */
+  private def sourcesOf(
+      edits: Vector[HashtagEdit]
+  ): Map[(String, RevisionId), Option[SourceChange]] =
+    val (ofArticles, others) = edits.partition(_.isOfArticle)
+    val read = byKey(ofArticles)(_.wiki).flatMap { (wiki, onWiki) =>
+      val changes = wikis(wiki).sourceChanges(onWiki.map(_.edit.revision))
+      onWiki.map(of => of.key -> changes.get(of.edit.revision))
+    }
+    (read ++ others.map(_.key -> Some(SourceChange.Nothing))).toMap
+
+  /** What is told of the sources that the edits added, beside the figures. */
+  private def ofSources(
+      activity: Activity,
+      changes: Vector[Option[SourceChange]]
+  ): Vector[Note] =
+    val known = changes.flatten
+    val begun = known.filter(_.begins)
+    val unread = activity.sourcesWikis.filterNot(Citations.knows)
+    Vector(
+      Note.told(changes.count(_.isEmpty))(Note.SourcesUnread(_)),
+      Option.when(begun.nonEmpty)(Note.SourcesOfNew(begun.size, begun.map(_.added).sum)),
+      Note.told(known.count(of => of.hasSource && of.added == 0))(Note.SourcesCitedAgain(_)),
+      Note.told(known.count(of => !of.begins && !of.hasSource && of.links))(Note.OnlyLinks(_)),
+      Option.when(unread.nonEmpty)(Note.OnlyFootnotes(unread))
+    ).flatten
 
   /** The contests whose objects count for `activity`, each with its page. */
   private def contestsOf(activity: Activity): Vector[ContestRead] =
@@ -643,7 +716,7 @@ final class Collector(
         Row(people = names.flatMap(AccountName.normal), as = as)
       case Reading.Typed(_, _) => Row(apart = true)
       // Its edits are read once everyone whom the other rows name is known, by `tagged`.
-      case Reading.Hashtag(_) => Row(apart = true)
+      case Reading.Hashtag(_, _) => Row(apart = true)
       // Nothing but the files tells of its pages, so without them its page is not read either.
       case Reading.Proofread(_) if !inFiles(source.wiki) => Row(apart = true)
       case Reading.Proofread(page)                       =>
@@ -736,8 +809,9 @@ final class Collector(
   ): ArticlesFound =
     val listed = listings.map(of => (of.wiki, of.title)).toSet
     val tagged = edits.filter(of =>
-      of.edit.page.ns == Namespace.Main && !PageKey.isCommons(of.wiki) &&
-        !of.edit.pageId.fold(listed((of.wiki, of.edit.page.title)))(id => known((of.wiki, id)))
+      of.isOfArticle && !of.edit.pageId.fold(listed((of.wiki, of.edit.page.title)))(id =>
+        known((of.wiki, id))
+      )
     )
     val found =
       for (wiki, onWiki) <- byKey(tagged)(_.wiki)
@@ -1084,10 +1158,10 @@ private object Collector:
         case _                         => false
       }
 
-    /** The hashtags, each with its row's line and wiki. */
-    private[Collector] def tags: Vector[(Long, String, Hashtag)] =
-      activity.sources.collect { case Source(line, wiki, Reading.Hashtag(tag)) =>
-        (line, wiki, tag)
+    /** The hashtags, each with its row's line and wiki, and whether the row asks for sources. */
+    private[Collector] def tags: Vector[(Long, String, Hashtag, Boolean)] =
+      activity.sources.collect { case Source(line, wiki, Reading.Hashtag(tag, sources)) =>
+        (line, wiki, tag, sources)
       }
 
     /** The articles listed that do not exist, by wiki and title. */
@@ -1110,7 +1184,7 @@ private object Collector:
       val accounts =
         (named ++ onWorks).groupMapReduce((wiki, _) => wiki)((_, ids) => ids.values.toSet)(_ ++ _)
       val ofWorks = works.toMap
-      val tagged = tags.groupMap((_, wiki, _) => wiki)((_, _, tag) => tag)
+      val tagged = tags.groupMap((_, wiki, _, _) => wiki)((_, _, tag, _) => tag)
       val all = for
         wiki <- byWiki.keySet ++ tagged.keySet ++ accounts.keySet ++ ofWorks.keySet
         ids = byWiki.getOrElse(wiki, Set.empty)

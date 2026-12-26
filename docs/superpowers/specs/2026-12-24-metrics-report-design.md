@@ -106,7 +106,7 @@ One row per **source**; an activity with several sources has several rows with t
 | `start`, `end` | first and last day, both included, in `--zone` (default UTC) |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … (`Site.wikimediaWiki`) |
 | `source`, `value` | what to read, below |
-| `counts` | `created`, `improved` or `auto` for pages; empty for `hashtag` and `proofread`; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
+| `counts` | `created`, `improved` or `auto` for pages; empty or `sources` ([design](2026-12-26-added-sources-design.md)) for `hashtag`; empty for `proofread`; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
 | `cohort` | `yes` to follow this activity's editors for retention |
 | `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again. When no activity that it is within is among the year's counts, it is added, and told |
 
@@ -157,6 +157,7 @@ id; the narrowest wins), `value`, and `compare`, other values to count beside it
 | `photo-person` | `uploader`: the account that uploaded the file's first version; `author`: the account that the file page's author field links to, and the uploader where it links to none | `uploader` |
 | `new` | `wiki:{days}`: registered on the activity's wiki on or after its first day less so many days; `global:{days}`: the same for the unified account's registration; `no-edits-before:{days}`: no edit on any wiki before that day | `wiki:0` |
 | `improved` | `added:{bytes}`: the sum of the positive size changes of the person's edits is at least so much; `net:{bytes}`: the sum of all their size changes is; `edits:{n}`: at least so many edits. Reverted edits never count, nor do edits that only bring an earlier text back (the wiki tags them as an undo, a rollback or a manual revert) | `added:1000`, measured in step 1 |
+| `tagged` | `tag`: whoever made an edit with the hashtag; `source`: whoever added a source with one, where the register asks for sources ([design](2026-12-26-added-sources-design.md)) | `tag`, compared with `source` |
 | `year` | `end`, `start`: an activity across the new year counts whole in the year of its last or first day; `days`: in each year by its days there. A part goes with its whole ([design](2026-12-24-edit-history-files-design.md#the-year-of-an-activity-across-the-new-year)) | `end` |
 | `small-group` | the least number of people a retention group must have for its windows to be shown; `1` shows all | `10` |
 

@@ -391,7 +391,7 @@ first row.
 | `start`, `end` | the first and the last day, both included, as `2025-03-01` |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … |
 | `source`, `value` | what to read, below |
-| `counts` | for pages `created`, `improved` or `auto` (empty is `auto`); empty for `hashtag` and `proofread`; for people empty when they signed up, `editors` when they are [known to have edited](#a-contest-with-a-results-table); for a typed number what it counts |
+| `counts` | for pages `created`, `improved` or `auto` (empty is `auto`); for `hashtag` empty, or `sources` to count [the sources added](#the-sources-that-tagged-edits-added); empty for `proofread`; for people empty when they signed up, `editors` when they are [known to have edited](#a-contest-with-a-results-table); for a typed number what it counts |
 | `cohort` | `yes` to tell [how many of its editors still edit](#who-still-edits) months later |
 | `within` | the activity this one is a part of |
 
@@ -410,7 +410,8 @@ first row.
 `auto` means: an article begun during the activity's days is created, one begun before is improved.
 A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created:wikipedia`,
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `objects_first`, `organisers`,
-`partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only, and
+`partnerships`, or a measure of your own such as `course_completed`. `edits`, `edits_with_sources` and
+`sources_added` are counted for a hashtag only, and
 `pages_validated:wikisource` for a `proofread` row only. When you type `editors`, type `new_editors` too,
 `0` when there were none: without it the activity's new and returning editors are not known, and their
 cells are empty.
@@ -575,8 +576,8 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
   typed beside these does, and so does a link's label (`[[Page|#ExampleWeek]]`).
 - Whoever made a tagged edit is an editor, however small the edit: the rule `improved` is not asked. An
   edit that was reverted, or that undoes another, makes nobody an editor.
-- An editor by a hashtag cannot be left out of one activity: no row of the decisions does it. `--not-people`
-  leaves an account out of all activities.
+- To leave an editor by a hashtag out of one activity, write a decision `leave-out` for the rule `tagged` in
+  [the differences](#working-with-differencestsv). `--not-people` leaves an account out of all activities.
 - An article with such an edit counts as `auto` says: created if it was begun during the activity's days,
   by whomever, else improved. One that another row lists counts as that row says. An edit of another
   page, a talk page too, is an edit and no article.
@@ -587,6 +588,49 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
   addresses.
 - On Commons a tagged upload is an edit, not a file of the activity: list the files by a category. A gallery
   is an edit too, and no article.
+
+#### The sources that tagged edits added
+
+Some campaigns, such as [#1Lib1Ref](https://meta.wikimedia.org/wiki/The_Wikipedia_Library/1Lib1Ref), ask
+for one thing: add a source. With `counts` `sources` in the `hashtag` row the bot reads the text of each
+article before and after each tagged edit and compares them:
+
+```tsv
+activity	name	programme	start	end	wiki	source	value	counts	cohort	within
+week	Example week	content	2026-02-19	2026-03-11	en.wikipedia	hashtag	#ExampleWeek	sources		
+```
+
+- `edits_with_sources` is how many edits added a source to an article that was there before, and
+  `sources_added` how many new sources they added. Like `edits`, both are the activity's own and never
+  added up to the year. Edits that were reverted, or that undo another, are in neither.
+- **A source is** a footnote with a text of its own; an entry of a section of literature or sources; or an
+  entry of a section of external links that describes a printed work (a template for a book or an article,
+  an ISBN, or pages). The same text in several footnotes is one source. A footnote of a group
+  (`<ref group="note">`) is a comment and no source.
+- An edit that only cites once more a source that the article had already is one that added a source, but adds
+  no new one. Where one source took another's place, nothing was added.
+- An edit that only added another external link is not counted; `notes.txt` says how many there are.
+- **Articles begun with a tagged edit** are in neither figure: `notes.txt` gives their number and that of their
+  sources.
+- An edit of which a text is hidden or was deleted is not checked, and `notes.txt` says how many there are.
+- The headings of these sections are known in English and Ukrainian. On a wiki of another language only
+  footnotes are found, and `notes.txt` says so. A source under a heading that the bot does not know, or
+  behind markup that is never closed, is missed.
+- Templates are read as they are written: a source that a template brings by itself is not seen.
+
+Everyone with a tagged edit stays an editor. Who would not be one if only edits with a source counted is in
+`local/differences.tsv`, under the rule `tagged`. To count only those, set the rule:
+
+```tsv
+rule	scope	value	compare
+tagged	week	source	
+```
+
+Then an account is an editor by an edit that added a source, began an article with one, or could not be checked.
+
+In two rounds of a campaign on the Ukrainian Wikipedia in 2026 nine tagged edits of ten that stood added a
+source. Of 50 of these taken at random none was wrong; all 99 that the bot took for having no source were
+read too, and 3 had one ([how it was measured](../../docs/superpowers/specs/2026-12-26-added-sources-design.md#measured)).
 
 #### Without the files: by the hashtag tool
 
@@ -703,6 +747,7 @@ year	winter	days
 | `photo-person` | `uploader`: the account that uploaded the file first; `author`: the account that the file page's author field links to, and the uploader where it links to none | `uploader` |
 | `new` | `wiki:{days}`: registered on the activity's wiki on or after its first day less so many days; `global:{days}`: the same for the unified account; `no-edits-before:{days}`: no edit on any wiki before that day | `wiki:0` |
 | `improved` | `added:{bytes}`, `net:{bytes}` or `edits:{n}`: what it takes to have improved an article | `added:1000` |
+| `tagged` | `tag`: whoever made an edit with the hashtag; `source`: whoever [added a source](#the-sources-that-tagged-edits-added) with one. Only for a `hashtag` row with `counts` `sources` | `tag`, compared with `source` |
 | `year` | `end`, `start` or `days`: which year [an activity across the new year](#an-activity-across-the-new-year) counts in; it takes no `compare` | `end` |
 | `small-group` | the least number of people a group must have to be shown in the table of [who still edits](#who-still-edits); `1` shows all | `10` |
 

@@ -79,11 +79,12 @@ final case class Counted(
       counts.exists(count => ofFiles(count.activity.id) || isProofreadFromFiles(count))
     )
 
-  /** Whether the report is to tell the setting of the rule `id`: the rule `year` only where it says
-    * something.
+  /** Whether the report is to tell the setting of the rule `id`: the rules `year` and `tagged` only
+    * where they say something.
     */
   private[metrics] def tellsRule(id: String): Boolean =
-    id != RuleName.Year.id || isAcrossYears
+    if id == RuleName.Year.id then isAcrossYears
+    else id != RuleName.Tagged.id || counts.exists(_.activity.asksForSources)
 
   /** Whether every edit with a hashtag of `activity` was looked for in the files. */
   private[metrics] def findsTagsInFiles(activity: Activity): Boolean =
@@ -519,6 +520,21 @@ object Report:
     case Note.TaggedUndone(n) =>
       "Edits with a hashtag that were reverted or restore an earlier text, among the edits but " +
         s"making nobody an editor and no article: ${n.toString}"
+    case Note.SourcesUnread(n) =>
+      "Edits with a hashtag of which it is not known whether they added a source, as a text of the " +
+        s"article is hidden or was deleted: ${n.toString}"
+    case Note.SourcesOfNew(articles, sources) =>
+      "Articles begun with a tagged edit, in neither figure of the sources added: " +
+        s"${articles.toString}, with ${sources.toString} sources"
+    case Note.SourcesCitedAgain(n) =>
+      "Edits, among those that added a source, that only cite one the article had already: " +
+        n.toString
+    case Note.OnlyLinks(n) =>
+      "Edits that added an external link and no source, not among those that added one: " +
+        n.toString
+    case Note.OnlyFootnotes(wikis) =>
+      s"Sources are found only in footnotes on ${wikis.mkString(", ")}: what its articles call " +
+        "their lists of literature and sources is not known to the bot"
 
   private def firstUnknown(why: ContestGap): String = why match
     case ContestGap.NoColumn(_) => s"${why.text}, which it has for its newest year only"

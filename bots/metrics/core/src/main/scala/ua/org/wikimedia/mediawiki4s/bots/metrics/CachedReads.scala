@@ -6,7 +6,7 @@ import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
@@ -25,10 +25,10 @@ import InstantCodec.given
   * name. The files do hold account names. A list of titles, names or ids is asked sorted and
   * without repeats, so their order makes no other read. What is asked of pages (when they were
   * begun, by whom, their edits) is kept a file for each page, so a list asks only for the pages
-  * that no earlier one had, and whether somebody edited is kept a file for each account. A file is
-  * written beside and moved into place, so it is there whole or not at all, also with several
-  * threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder that
-  * cannot be written fails the read.
+  * that no earlier one had, and whether somebody edited is kept a file for each account, and what
+  * an edit did to the sources a file for each edit. A file is written beside and moved into place,
+  * so it is there whole or not at all, also with several threads; one that cannot be read is read
+  * anew. A read that fails keeps nothing. A folder that cannot be written fails the read.
   */
 final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Boolean)
     extends Wikis:
@@ -152,6 +152,12 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       case ReadSource.Replicas =>
         of("allTagged", between(period) :+ tag.text*)(_.allTagged(tag, period))
 
+    def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange] =
+      val asked = revisions.sortBy(_.value)
+      keptEach("sourceChanges", asked, Seq.empty, LiveReads.TextsAtOnce)(_.toString)(
+        _.sourceChanges(_)
+      )
+
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 
     def works(page: Option[String]): Option[WorksRead] = of("works", page.toSeq*)(_.works(page))
@@ -243,9 +249,10 @@ object CachedReads:
     * what is asked of a page is kept by its id, one file a page, accounts and tagged edits have
     * ids, and a file's title has the canonical prefix. Since 9 a file's author is told by what the
     * wiki that the link leads to calls its user pages. Since 10 the page is read by the Sweble
-    * parser.
+    * parser. Since 11 tagged edits have ids of their own. What [[Citations]] takes for a source is
+    * a part of an answer's meaning too.
     */
-  private val Format = 10
+  private val Format = 11
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
     * loses no more. The wiki is asked about each page by itself, so it costs no request; a replica

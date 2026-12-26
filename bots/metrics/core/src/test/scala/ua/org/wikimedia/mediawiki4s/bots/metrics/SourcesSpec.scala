@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Collected as Facts
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** The rules over both sources of edits: one made-up wiki, given as it answers today and as the
@@ -418,7 +418,14 @@ object SourcesSpec:
       val byTag = edits.filter(made => made.tag && made.page.today && !made.by.imported)
       val tagged = byTag.groupMap(_.by.name) { made =>
         val on = PageRef(Namespace.Main, PageTitle(made.page.title))
-        TaggedEdit(Some(PageId(made.page.id)), on, made.at, made.reverted, made.restores)
+        TaggedEdit(
+          Some(PageId(made.page.id)),
+          on,
+          RevisionId(1),
+          made.at,
+          made.reverted,
+          made.restores
+        )
       }
       val users = for
         wiki <- Vector(Wikipedia, Quotes)

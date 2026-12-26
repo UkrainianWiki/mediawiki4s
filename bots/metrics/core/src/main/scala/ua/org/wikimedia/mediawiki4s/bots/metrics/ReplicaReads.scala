@@ -272,6 +272,7 @@ final class ReplicaReads private[metrics] (
         madeBy(one) -> TaggedEdit(
           Some(id),
           refOf(page.title),
+          one.record.revId,
           one.record.timestamp,
           marks.contains(LiveReads.RevertedTag),
           marks.exists(LiveReads.RestoringTags)

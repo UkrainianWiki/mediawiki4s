@@ -92,7 +92,7 @@ private[metrics] object KeptEdits:
     * read, a hashtag found, a level told. KeptEditsSpec shows the form and what is picked of a
     * small file, and fails when either changes there.
     */
-  val Format: Int = 3
+  val Format: Int = 4
 
   private val Extension = ".jsonl.gz"
 

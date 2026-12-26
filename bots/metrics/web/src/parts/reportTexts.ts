@@ -22,7 +22,9 @@ const metrics = {
   files: 'metric-files',
   objects: 'metric-objects',
   objects_first: 'metric-objects-first',
-  edits: 'metric-edits'
+  edits: 'metric-edits',
+  edits_with_sources: 'metric-edits-with-sources',
+  sources_added: 'metric-sources-added'
 } as const satisfies Record<string, MessageKey> & Record<PeopleCountAs, MessageKey>
 
 const projects: Record<string, MessageKey> = {
@@ -36,6 +38,7 @@ const rules: Record<string, MessageKey> = {
   'photo-person': 'rule-photo-person',
   new: 'rule-new',
   improved: 'rule-improved',
+  tagged: 'rule-tagged',
   year: 'rule-year',
   'small-group': 'rule-small-group'
 }
@@ -53,6 +56,8 @@ const values: Record<string, MessageKey> = {
   'improved added:n': 'value-added',
   'improved net:n': 'value-net',
   'improved edits:n': 'value-edits',
+  'tagged tag': 'value-tag',
+  'tagged source': 'value-source',
   'year end': 'value-year-end',
   'year start': 'value-year-start',
   'year days': 'value-year-days',

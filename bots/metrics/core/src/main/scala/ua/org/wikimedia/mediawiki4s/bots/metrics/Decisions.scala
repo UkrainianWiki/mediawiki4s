@@ -271,7 +271,7 @@ object Decisions:
       .filter(_.nonEmpty)
       .toRight(problem(record, ActivityColumn, "a decision without an activity"))
     val rule = ruleOf(record).toRight(
-      problem(record, RuleColumn, "a decision is on photo-person, new or improved")
+      problem(record, RuleColumn, "a decision is on photo-person, new, improved or tagged")
     )
     val account =
       accountOf(record).toRight(problem(record, AccountColumn, "a decision without an account"))

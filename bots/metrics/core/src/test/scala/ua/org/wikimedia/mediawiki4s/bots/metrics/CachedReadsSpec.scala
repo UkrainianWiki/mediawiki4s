@@ -49,7 +49,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val account = AccountFacts(UserId(1001), User, Some(Start), false)
   private val Tag = Hashtag.of("#ExampleWeek").get
   private val tagged =
-    TaggedEdit(Some(page.id), PageRef(Namespace.Main, Title), Start, false, true)
+    TaggedEdit(Some(page.id), PageRef(Namespace.Main, Title), RevisionId(7001), Start, false, true)
   private val undated = AccountFacts(UserId(1002), "ExampleBot", None, true)
 
   private val text = PageText(page.id, RevisionId(7001), Start, "{|\n| Total || 5\n|}")
@@ -395,6 +395,23 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val again = under()
     cached(again, in, Clock())(Wiki).editedIn(people, March) shouldBe people
     again.calls shouldBe Vector(Call.EditedIn(Wiki, Vector("ExampleUser5"), March))
+  }
+
+  it should "keep what an edit did to the sources, or that nobody can tell, for each edit" in {
+    val in = folder()
+    val (known, unread, later) = (RevisionId(7001), RevisionId(7002), RevisionId(7003))
+    val change = SourceChange(begins = false, added = 2, cites = true, links = false)
+    val under = FakeReads(changes = Map((Wiki, known) -> change))
+    val clock = Clock()
+    cached(under, in, clock)(Wiki).sourceChanges(Vector(unread, known)) shouldBe
+      Map(known -> change)
+    names(in) should have size 2
+    cached(under, in, clock)(Wiki).sourceChanges(Vector(later, known, unread)) shouldBe
+      Map(known -> change)
+    under.calls shouldBe Vector(
+      Call.SourceChanges(Wiki, Vector(known, unread)),
+      Call.SourceChanges(Wiki, Vector(later))
+    )
   }
 
   it should "keep nothing of a read that failed" in {

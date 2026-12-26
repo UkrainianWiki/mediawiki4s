@@ -11,6 +11,9 @@ enum RuleName(val id: String):
   case PhotoPerson extends RuleName("photo-person")
   case New extends RuleName("new")
   case Improved extends RuleName("improved")
+
+  /** Whom an edit with a hashtag makes an editor, where the register asks for its sources. */
+  case Tagged extends RuleName("tagged")
   case SmallGroup extends RuleName("small-group")
 
   /** Which year an activity across the new year counts in. */
@@ -113,6 +116,26 @@ object ImprovedRule:
     case Numbered(EditsWord, n)     => n.toIntOption.filter(_ >= 1).map(Edits(_))
     case _                          => None
 
+/** Which edits with a hashtag make their account an editor, where a row of the register asks which
+  * of them added a source; elsewhere each does. Edits that were reverted, and edits that restore an
+  * earlier text, never do.
+  */
+enum TaggedRule(val text: String):
+  /** Each, however small. */
+  case Tag extends TaggedRule("tag")
+
+  /** One that added a source to an article, or began an article with one, and one of which nobody
+    * could tell.
+    */
+  case Source extends TaggedRule("source")
+
+object TaggedRule:
+
+  private[metrics] val Forms = "tag or source"
+
+  /** The value written as [[TaggedRule.text]] writes it. */
+  def of(text: String): Option[TaggedRule] = values.find(_.text == text)
+
 /** Which year an activity across the new year counts in. One within a year counts in that year by
   * each of them.
   */
@@ -147,6 +170,7 @@ final case class RuleSet(
     photoPerson: Setting[PhotoPerson],
     newEditor: Setting[NewRule],
     improved: Setting[ImprovedRule],
+    tagged: Setting[TaggedRule],
     smallGroup: Int,
     year: YearRule
 )
@@ -166,6 +190,7 @@ object RuleSet:
     Setting(PhotoPerson.Uploader, Vector.empty, builtIn = true),
     Setting(NewRule.Wiki(0), Vector.empty, builtIn = true),
     Setting(ImprovedRule.Added(CalibratedBytes), Vector.empty, builtIn = true),
+    Setting(TaggedRule.Tag, Vector(TaggedRule.Source), builtIn = true),
     BuiltInSmallGroup,
     YearRule.End
   )
@@ -255,6 +280,7 @@ object RuleBook:
       case RuleName.PhotoPerson => Some(rules.photoPerson.value.text)
       case RuleName.New         => Some(rules.newEditor.value.text)
       case RuleName.Improved    => Some(rules.improved.value.text)
+      case RuleName.Tagged      => Some(rules.tagged.value.text)
       case RuleName.SmallGroup  => Some(rules.smallGroup.toString)
       case RuleName.Year        => Some(rules.year.text)
       case RuleName.Named       => None
@@ -276,6 +302,11 @@ object RuleBook:
         compared(record, RuleName.Improved, ImprovedRule.Forms, ImprovedRule.of, _.text)(
           RuleSet.BuiltIn.improved.value,
           (rules, setting) => rules.copy(improved = setting)
+        )
+      case Some(RuleName.Tagged) =>
+        compared(record, RuleName.Tagged, TaggedRule.Forms, TaggedRule.of, _.text)(
+          RuleSet.BuiltIn.tagged.value,
+          (rules, setting) => rules.copy(tagged = setting)
         )
       case Some(RuleName.SmallGroup)   => smallGroup(record)
       case Some(RuleName.Year)         => year(record)

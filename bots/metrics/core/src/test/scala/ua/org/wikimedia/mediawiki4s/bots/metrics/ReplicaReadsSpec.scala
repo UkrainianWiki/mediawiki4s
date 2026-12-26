@@ -314,6 +314,7 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
           user -> TaggedEdit(
             Some(PageId(1)),
             PageRef(Namespace.Main, PageTitle("First")),
+            RevisionId(7001),
             inDays(1),
             reverted = true,
             restores = false
@@ -321,6 +322,7 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
           Actor.Ip -> TaggedEdit(
             Some(PageId(3)),
             PageRef(Namespace.Talk, PageTitle("Обговорення:Second")),
+            RevisionId(7002),
             inDays(2),
             reverted = false,
             restores = false

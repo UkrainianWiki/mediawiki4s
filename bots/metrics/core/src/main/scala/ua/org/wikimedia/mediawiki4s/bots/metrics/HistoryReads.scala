@@ -69,6 +69,7 @@ private[metrics] final class HistoryReads(
       namesAtOnce,
       pageText,
       pages,
+      sourceChanges,
       tagged,
       template,
       temporaryNames,
@@ -130,12 +131,18 @@ private[metrics] final class HistoryReads(
         val standing = for
           of <- made
           page <- pages.get(of.page)
-        yield of.edit -> page
-        val names = namesOf(standing.map((edit, _) => edit))
-        val edits = standing.map { (edit, page) =>
+        yield of -> page
+        val names = namesOf(standing.map((of, _) => of.edit))
+        val edits = standing.map { (of, page) =>
           val on = PageRef(page.ns, page.title)
-          actor(edit, names) ->
-            TaggedEdit(Some(page.id), on, edit.at, edit.reverted, edit.restores)
+          actor(of.edit, names) -> TaggedEdit(
+            Some(page.id),
+            on,
+            of.revision,
+            of.edit.at,
+            of.edit.reverted,
+            of.edit.restores
+          )
         }
         val lost = made.filterNot(of => pages.contains(of.page)).distinctBy(_.page)
         Some(AllTagged(edits, lost.map(gone)))

@@ -31,8 +31,10 @@ enum Reading:
   /** A page whose links to user and talk pages name the accounts. */
   case PeoplePage(title: String, as: PeopleAs = PeopleAs.SignedUp)
 
-  /** The edits whose summary has the tag. */
-  case Hashtag(tag: SummaryTag)
+  /** The edits whose summary has the tag; with `sources` also which of them added a source to an
+    * article, and how many.
+    */
+  case Hashtag(tag: SummaryTag, sources: Boolean = false)
 
   /** The accounts named in `file`. */
   case Accounts(file: Path, names: Vector[String], as: PeopleAs = PeopleAs.SignedUp)
@@ -132,7 +134,7 @@ final case class Activity(
   def wikis: Vector[String] =
     val ofEditors = sources.filter(source =>
       source.reading match
-        case Reading.Category(_, _) | Reading.Template(_, _) | Reading.Hashtag(_) => true
+        case Reading.Category(_, _) | Reading.Template(_, _) | Reading.Hashtag(_, _) => true
         case reading => Reading.namesEditors(reading)
     )
     // A file of editors may have no wiki.
@@ -170,10 +172,22 @@ final case class Activity(
     wikisOf(
       sources.filter(source =>
         source.reading match
-          case Reading.Hashtag(_) => true
-          case _                  => false
+          case Reading.Hashtag(_, _) => true
+          case _                     => false
       )
     )
+
+  /** The wikis of the rows that ask which edits with their hashtag added a source. */
+  private[metrics] def sourcesWikis: Vector[String] =
+    wikisOf(
+      sources.filter(source =>
+        source.reading match
+          case Reading.Hashtag(_, sources) => sources
+          case _                           => false
+      )
+    )
+
+  private[metrics] def asksForSources: Boolean = sourcesWikis.nonEmpty
 
   /** The wikis of the rows that name editors. */
   private[metrics] def namingWikis: Vector[String] =
@@ -355,6 +369,7 @@ object Register:
   private val AutoCounts = "auto"
   private val CreatedCounts = "created"
   private val ImprovedCounts = "improved"
+  private val SourcesCounts = "sources"
   private val EditorsCounts = Metric.Editors.id
 
   /** What pages proofread count as. */
@@ -650,12 +665,24 @@ object Register:
         .of(value)
         .toRight(problem(record, ValueColumn, "value is not a hashtag, as in #ExampleWeek2026"))
     )
-    val counts = Either.cond(
-      Set("", AutoCounts).contains(cell(record, CountsColumn)),
-      (),
-      problem(record, CountsColumn, s"counts is $AutoCounts or empty for a hashtag")
-    )
-    both(one(tag), one(counts)).map((of, _) => Reading.Hashtag(of))
+    val sources = cell(record, CountsColumn) match
+      case "" | AutoCounts => Right(false)
+      case SourcesCounts   =>
+        val wiki = cell(record, WikiColumn).toLowerCase(Locale.ROOT)
+        Either.cond(
+          !PageKey.isCommons(wiki),
+          true,
+          problem(record, CountsColumn, "Commons has no articles to add sources to")
+        )
+      case _ =>
+        Left(
+          problem(
+            record,
+            CountsColumn,
+            s"counts is $AutoCounts, $SourcesCounts or empty for a hashtag"
+          )
+        )
+    both(one(tag), one(sources)).map(Reading.Hashtag(_, _))
 
   private def proofread(record: Record): Checked[Reading] =
     val wiki = cell(record, WikiColumn).toLowerCase(Locale.ROOT)
@@ -700,6 +727,13 @@ object Register:
         case Metric.Edits =>
           Left(
             counts("edits are only counted, for a hashtag: name a measure of your own otherwise")
+          )
+        case Metric.EditsWithSources | Metric.SourcesAdded =>
+          Left(
+            counts(
+              s"$id is only counted, for a hashtag with counts $SourcesCounts: name a measure of " +
+                "your own otherwise"
+            )
           )
         case Metric.PagesValidated(_) =>
           Left(
