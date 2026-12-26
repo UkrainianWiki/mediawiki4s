@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.IOException
+import java.io.{IOException, InputStream}
 import java.nio.file.{Files, NoSuchFileException, Path}
 import java.security.MessageDigest
 import java.util.HexFormat
@@ -32,10 +32,11 @@ import java.util.HexFormat
   * Two programs may use one folder without a lock. Each looks again after its own renaming: the one
   * that keeps a status at the files, the one that downloads a file at the status. So whichever
   * comes second sees the other, and a file of an older status is removed. The other's new file may
-  * be removed too, which costs a download or a [[DumpError.NoFile]], never wrong rows. What stays
-  * open is a process killed, or failing to read, between its renaming and that look, and an older
-  * status and its file placed in the moment before another program's renaming: an older file of the
-  * same size can then stay under a newer status.
+  * be removed too, which costs a download or a [[DumpError.NoFile]], never wrong rows. A file that
+  * another takes the place of between its check and its opening is not read either: it is checked
+  * again ([[CheckedFile]]). What stays open is a process killed, or failing to read, between its
+  * renaming and that look, and an older status and its file placed in the moment before another
+  * program's renaming: an older file of the same size can then stay under a newer status.
   *
   * A table made again at the site is so closed to [[DumpFolder]] until it is read online once. A
   * status that cannot be written is left out, without a failure; a table's file that cannot be
@@ -49,6 +50,17 @@ private[dumps] final class DumpStore(root: Path, at: DumpStore.Step => Unit):
   /** The store of the files under `root`. */
   def this(root: Path) = this(root, _ => ())
 
+  /** The kept file of `dump` in the folder `run`, opened: the very file that [[checked]] gave, also
+    * when another program puts another one in its place meanwhile ([[CheckedFile.open]]). One that
+    * is gone by then is [[DumpError.NoFile]], naming its place.
+    */
+  def open(http: Http, dump: TableDump, run: Vector[String]): InputStream =
+    val name = fileName(dump)
+    try CheckedFile.open(name, () => at(Step.Checked(name)))(checked(http, dump, run))
+    catch
+      case _: NoSuchFileException =>
+        throw DumpError.NoFile(SiteLayout.in(root, run :+ name).toString)
+
   /** The kept file of `dump` in the folder `run`, downloaded when it is not there or is not the
     * announced one: it has another size, or the kept status does not give it the announced SHA-1
     * and its own is another. A missing file is [[DumpError.NoFile]], a refusal [[DumpError.Http]],
@@ -59,22 +71,29 @@ private[dumps] final class DumpStore(root: Path, at: DumpStore.Step => Unit):
     * written is still read. A failure to write to the folder stays the `IOException` it is, and a
     * connection that never opens stays sttp's `SttpClientException`.
     */
-  def file(http: Http, dump: TableDump, run: Vector[String]): Path =
+  def checked(http: Http, dump: TableDump, run: Vector[String]): CheckedFile =
     val name = fileName(dump)
     val file = SiteLayout.in(root, run :+ name)
+    // Before the status is read: a newer file is placed only after its status, so a file seen before
+    // an older status is not the newer one.
+    val there = CheckedFile.stateOf(file)
     val described = keptEntry(run, dump)
-    if !isAnnounced(file, dump, described) then
-      PartialFile.write(SiteLayout.in(root, run), name) { partial =>
+    val state = there.filter(_ => isAnnounced(file, dump, described)).getOrElse {
+      val written = PartialFile.write(SiteLayout.in(root, run), name) { partial =>
         download(http, dump, name, partial)
         if overtaking(run, dump, described).isDefined then throw DumpError.Mismatch(name)
         at(Step.Written(name))
+        // The renaming keeps it.
+        CheckedFile.stateOf(partial)
       }
       at(Step.Placed(name))
       overtaking(run, dump, described).foreach { newer =>
         removeUnlessAnnounced(file, newer)
         throw DumpError.Mismatch(name)
       }
-    file
+      written.getOrElse(throw NoSuchFileException(file.toString))
+    }
+    CheckedFile(file, state)
 
   /** What the kept status says of the file of `dump` when it says so since it `described` it, and
     * means another file.
@@ -118,7 +137,8 @@ private[dumps] final class DumpStore(root: Path, at: DumpStore.Step => Unit):
 
 private[dumps] object DumpStore:
 
-  /** Where the writing of the file `name` is, told so that a spec can hold it there. */
+  /** Where the writing or the opening of the file `name` is, told so that a spec can hold it there.
+    */
   private[dumps] enum Step:
 
     /** The temporary file is whole and is renamed next. */
@@ -126,6 +146,9 @@ private[dumps] object DumpStore:
 
     /** The file has its name; what follows is checked next. */
     case Placed(name: String)
+
+    /** The file was checked and is opened next. */
+    case Checked(name: String)
 
   /** The name of `dump`'s file, the last part of its address. It comes from the site's status:
     * [[SiteLayout.in]] refuses one that would lead out of the folder.

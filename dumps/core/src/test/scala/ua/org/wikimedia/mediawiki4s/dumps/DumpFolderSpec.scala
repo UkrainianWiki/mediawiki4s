@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{ByteArrayInputStream, IOException, UncheckedIOException}
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.attribute.{FileTime, PosixFilePermissions}
 import java.nio.file.{AccessDeniedException, FileSystemException, Files, NoSuchFileException, Path}
 import java.time.LocalDate
@@ -174,6 +175,28 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
       run.raw("page")(_ => ()) shouldBe 2L
       put(folder, PageName, PageFile :+ 0.toByte)
       a[DumpError.Mismatch] should be thrownBy run.raw("page")(_ => ())
+  }
+
+  /** The folder of the runs, where `bytes` take the place of the page table's file each time that
+    * it was checked.
+    */
+  private def replacing(root: Path, verify: Boolean, bytes: Array[Byte]): DumpFolder =
+    DumpFolder(
+      root,
+      verify,
+      file => Files.move(write(root.resolve("other"), bytes), file, REPLACE_EXISTING): Unit
+    )
+
+  it should "not give the rows of a file that took the place of the checked one" in temporary {
+    folder =>
+      describe(folder, entry("page", PageFile))
+      val larger = PageFile :+ 0.toByte
+      Vector(true -> Altered, true -> larger, false -> larger).foreach { (verify, other) =>
+        put(folder, PageName, PageFile)
+        val run = replacing(folder, verify, other).run(Wiki, December)
+        the[DumpError.Mismatch] thrownBy run.raw("page")(_ => fail("a row was given")) shouldBe
+          DumpError.Mismatch(place(folder, PageName).toString)
+      }
   }
 
   it should "name the place of a damaged file" in temporary { folder =>

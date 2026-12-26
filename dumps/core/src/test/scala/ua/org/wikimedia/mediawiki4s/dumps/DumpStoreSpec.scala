@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException, InputStream}
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
@@ -75,6 +76,10 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   private def answering(code: StatusCode): Server =
     Server(() => ResponseStub.adjust(Array.emptyByteArray, code))
+
+  extension (store: DumpStore)
+    private def file(http: Http, dump: TableDump, run: Vector[String]): Path =
+      store.checked(http, dump, run).path
 
   /** The names in the run's folder of `root`; none when it is not there. */
   private def names(root: Path): Vector[String] =
@@ -328,6 +333,55 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     val run = DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), server.http, Some(store), status)
     the[DumpError.NoFile] thrownBy run.raw("page")(_ => ()) shouldBe
       DumpError.NoFile(file.toString)
+  }
+
+  private def opened(store: DumpStore, http: Http): Array[Byte] =
+    Using.resource(store.open(http, Dump, Run))(_.readAllBytes())
+
+  it should "not open the file made again that took the place of the checked one" in
+    temporary { root =>
+      keep(DumpStore(root), statusOf(Content))
+      DumpStore(root).file(whole().http, Dump, Run)
+      val store = holding(root, DumpStore.Step.Checked(Name)) {
+        keep(DumpStore(root), statusOf(Regenerated))
+        DumpStore(root).file(serves(Regenerated), dumpOf(Regenerated), Run): Unit
+      }
+      the[DumpError.Mismatch] thrownBy opened(store, serves(Regenerated)) shouldBe
+        DumpError.Mismatch(Name)
+      Files.readAllBytes(runIn(root).resolve(Name)) shouldBe Regenerated
+    }
+
+  it should "open its download only while that is in its place" in temporary { root =>
+    val file = runIn(root).resolve(Name)
+    val store = holding(root, DumpStore.Step.Checked(Name)) {
+      Files.move(Files.write(root.resolve("other"), Regenerated), file, REPLACE_EXISTING): Unit
+    }
+    val server = whole()
+    opened(store, server.http) shouldBe Content
+    server.requests should have size 2
+  }
+
+  it should "open the same file put in its place again, without a download" in temporary { root =>
+    val file = DumpStore(root).file(whole().http, Dump, Run)
+    val store = holding(root, DumpStore.Step.Checked(Name)) {
+      Files.move(Files.write(root.resolve("other"), Content), file, REPLACE_EXISTING): Unit
+    }
+    val server = whole()
+    opened(store, server.http) shouldBe Content
+    server.requests shouldBe empty
+  }
+
+  it should "give up on a file that is replaced each time" in temporary { root =>
+    val file = DumpStore(root).file(whole().http, Dump, Run)
+    val store = DumpStore(
+      root,
+      {
+        case DumpStore.Step.Checked(_) =>
+          Files.move(Files.write(root.resolve("other"), Content), file, REPLACE_EXISTING): Unit
+        case _ => ()
+      }
+    )
+    the[DumpError.Mismatch] thrownBy opened(store, whole().http) shouldBe DumpError.Mismatch(Name)
   }
 
   it should "keep a download when the status of its run could not be kept" in temporary { root =>

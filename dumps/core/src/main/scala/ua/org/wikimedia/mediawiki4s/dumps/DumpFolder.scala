@@ -31,7 +31,10 @@ import scala.util.Using
   * Such a table is [[DumpError.NoFile]] here, or [[DumpError.NoTable]] while its job is running
   * again, until it is read online once.
   */
-final class DumpFolder(root: Path, verify: Boolean):
+final class DumpFolder private[dumps] (root: Path, verify: Boolean, checked: Path => Unit):
+
+  /** The runs under `root`, the SHA-1s of their files compared when `verify` says so. */
+  def this(root: Path, verify: Boolean) = this(root, verify, _ => ())
 
   /** The runs under `root`, the SHA-1s of their files not compared. */
   def this(root: Path) = this(root, false)
@@ -85,7 +88,11 @@ final class DumpFolder(root: Path, verify: Boolean):
     val run = parts(wiki, date)
     val folder = SiteLayout.in(root, run)
     val prefix = SiteLayout.filePrefix(run)
-    DumpRun(wiki, date, FolderFiles(name(wiki, date), folder, prefix, status, found, verify))
+    DumpRun(
+      wiki,
+      date,
+      FolderFiles(name(wiki, date), folder, prefix, status, found, verify, checked)
+    )
 
   private def parts(wiki: String, date: LocalDate): Vector[String] =
     SiteLayout.run(DatabaseDumps.database(wiki), date)
@@ -118,7 +125,8 @@ final class DumpFolder(root: Path, verify: Boolean):
     if !FolderFiles.isFolder(root) then throw DumpError.NoFile(root.toString)
 
 /** The files of one run in its `folder`: those `found`, by table, and what its `status` lists as
-  * finished. With `verify` their SHA-1s are compared too.
+  * finished. With `verify` their SHA-1s are compared too. `checked` is told of each file between
+  * its check and its opening, so that a spec can hold it there.
   */
 private[dumps] final class FolderFiles(
     run: String,
@@ -126,7 +134,8 @@ private[dumps] final class FolderFiles(
     prefix: String,
     status: Option[RunStatus],
     found: Map[String, Path],
-    verify: Boolean
+    verify: Boolean,
+    checked: Path => Unit
 ) extends RunFiles:
 
   private val finished: Map[String, TableDump] = status.fold(Map.empty)(_.finished)
@@ -161,13 +170,11 @@ private[dumps] final class FolderFiles(
     val dump = status.flatMap(_.siteInfo)
     Using.resource(opened(siteInfoFile, dump))(TableReader.unpacked(_, source)(use))
 
-  /** `file`, checked against `dump`, its entry in the status. One removed since the run was opened
-    * is [[DumpError.NoFile]].
+  /** `file`, checked against `dump`, its entry in the status, and then opened, the very same file
+    * ([[CheckedFile.open]]). One removed since the run was opened is [[DumpError.NoFile]].
     */
   private def opened(file: Path, dump: Option[TableDump]): InputStream =
-    try
-      dump.foreach(check(file, _))
-      FolderFiles.open(file)
+    try dump.fold(FolderFiles.open(file))(openChecked(file, _))
     catch case _: NoSuchFileException => throw DumpError.NoFile(file.toString)
 
   private def fileOf(table: String): Path =
@@ -183,12 +190,20 @@ private[dumps] final class FolderFiles(
     if found.contains(table) then s"$run (its kept status does not list the table as finished)"
     else run
 
+  private def openChecked(file: Path, dump: TableDump): InputStream =
+    val opened = CheckedFile.open(file.toString, () => checked(file)) {
+      val state = CheckedFile.stateOf(file).getOrElse(throw NoSuchFileException(file.toString))
+      check(file, dump)
+      CheckedFile(file, state)
+    }
+    if verify then verified.add(dump.name): Unit
+    opened
+
   private def check(file: Path, dump: TableDump): Unit =
     def mismatch: DumpError = DumpError.Mismatch(file.toString)
     if Files.size(file) != dump.size then throw mismatch
-    if verify && !verified.contains(dump.name) then
-      if !dump.hasSha1(TableDump.sha1(file)) then throw mismatch
-      verified.add(dump.name): Unit
+    if verify && !verified.contains(dump.name) && !dump.hasSha1(TableDump.sha1(file)) then
+      throw mismatch
 
 /** Looks at files and folders, telling what is not there from what may not be read. */
 private[mediawiki4s] object FolderFiles:

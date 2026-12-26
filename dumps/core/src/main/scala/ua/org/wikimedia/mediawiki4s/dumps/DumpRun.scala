@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{InputStream, OutputStream}
-import java.nio.file.{NoSuchFileException, Path}
+import java.nio.file.Path
 import java.security.{DigestInputStream, MessageDigest}
 import java.time.LocalDate
 import java.util.HexFormat
@@ -141,14 +141,8 @@ private[dumps] final class SiteFiles(
   private def read[A](dump: TableDump, source: String)(use: InputStream => A): A =
     store match
       case Some(kept) =>
-        val file = kept.file(http, dump, parts)
-        Using.resource(opened(file))(TableReader.unpacked(_, source)(use))
+        Using.resource(kept.open(http, dump, parts))(TableReader.unpacked(_, source)(use))
       case None => streamed(dump, source)(use)
-
-  /** The kept `file`; [[DumpError.NoFile]] when another process has removed it by now. */
-  private def opened(file: Path): InputStream =
-    try FolderFiles.open(file)
-    catch case _: NoSuchFileException => throw DumpError.NoFile(file.toString)
 
   private def dumpOf(table: String): TableDump =
     finished.getOrElse(table, throw DumpError.NoTable(table, run))
