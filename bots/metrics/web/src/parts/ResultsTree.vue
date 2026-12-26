@@ -7,13 +7,14 @@ import { daysText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import type { Tree } from '../state/useTree'
 import ActivityDetails from './ActivityDetails.vue'
+import Bases, { type CountedFigure } from './Bases.vue'
 import FailureReason from './FailureReason.vue'
 import FigureText from './Figure.vue'
 import { groupsOf, keyOf, type Part } from './groups'
 import GroupToggle from './GroupToggle.vue'
 import MarkWords from './MarkWords.vue'
 import MeasureName from './MeasureName.vue'
-import { isToCome, type MeasureKind, metricText } from './reportTexts'
+import { isToCome, kindOf, type MeasureKind, metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 import TargetFigure from './TargetFigure.vue'
 import {
@@ -110,6 +111,25 @@ const blocks = computed<Block[]>(() => {
     { key: 'no-direction', lines: [...untold, ...undirected] },
     ...(behind.value ? [] : loose.map((one) => ({ key: one.key, lines: looseLines(one) })))
   ].filter(({ lines }) => lines.length)
+})
+
+/** The figures of people in the rows that are shown; one not known counts only beside a target. */
+const people = computed<CountedFigure[]>(() => {
+  const isShownHere = (metric: string) => kindOf(metric) === 'people' && metrics.value.includes(metric)
+  return blocks.value.flatMap(({ lines }) =>
+    lines.flatMap<CountedFigure>(({ kind, name, cells = [], activity }) => {
+      if (kind === 'activity') {
+        return (activity?.data?.figures ?? [])
+          .filter(({ metric, value }) => value !== null && isShownHere(metric))
+          .map(({ metric }) => ({ metric, row: name, level: kind }))
+      }
+      if (kind !== 'whole' && kind !== 'direction' && kind !== 'programme') return []
+      return cells
+        .filter(({ figure, target }) => (figure.value ?? target) !== null)
+        .filter(({ figure }) => isShownHere(figure.metric))
+        .map(({ figure, basis }) => ({ metric: figure.metric, row: name, level: kind, basis }))
+    })
+  )
 })
 
 /** Whether a direction has no figure in some columns only since such are not counted for it. */
@@ -416,6 +436,7 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
     </table-box>
   </div>
   <template v-if="blocks.length">
+    <bases :figures="people" />
     <p>{{ msg('targets-empty-cell') }}</p>
     <p v-if="lacksPages">{{ msg('directions-no-pages') }}</p>
   </template>

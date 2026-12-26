@@ -70,11 +70,11 @@ function place(id: string, direction: string, section: string | null = null): Pr
   return { id, name: `${id} name`, direction, directionName: `${direction} name`, section }
 }
 
-function shown(programmes: TargetRow[], places: ProgrammePlace[], more: Partial<TreeRows> = {}): void {
+function shown(programmes: TargetRow[], places: ProgrammePlace[], more: Partial<TreeRows> = {}) {
   const ids = new Map(places.map((one) => [one.direction, one.directionName]))
   const directions = [...ids].map(([id, name]) => ({ id, name, cells: [] }))
   const rows: TreeRows = { directions, programmes, loose: [], ...more }
-  mount(ResultsTree, {
+  return mount(ResultsTree, {
     props: {
       rows,
       places,
@@ -271,15 +271,80 @@ describe('The tree', () => {
     ])
   })
 
-  it('tells how a figure without a target was counted too, where that may differ', async () => {
-    const people = { ...cell(5, 0), figure: figure('organisers', 5), target: null, basis: 'method' }
-    const files = { ...cell(7, 0), target: null }
-    const none = { ...people, figure: figure('partnerships', null) }
-    shown([{ ...row('a'), cells: [people, files, none] }], [])
-    await press('About “Organisers”: a name')
-    expect(text(byRole('dialog', 'Organisers'))).toContain('By the affiliate’s method, an estimate')
-    expect(allByRole('button', 'About “Files”: a name')).toEqual([])
-    expect(allByRole('button', 'About “Partnerships”: a name')).toEqual([])
+  it('tells once below how the people are counted, of the rows that are shown', async () => {
+    const people = (metric: string, value: number | null, basis = 'method') => ({
+      ...cell(value, 0),
+      figure: figure(metric, value),
+      target: basis === 'exact' ? 5 : null,
+      basis
+    })
+    const contests = {
+      ...row('a'),
+      cells: [people('editors', 4), people('participants', 9, 'exact')],
+      activities: [activity('photos', 'a', [figure('editors', 4)])]
+    }
+    const training = { ...row('c'), cells: [people('participants', 7, 'exact')] }
+    const whole = { ...row('', undefined, 0), name: 'Whole year', cells: [people('editors', 4)] }
+    const directions = [{ id: 'One', name: 'One name', cells: [people('organisers', 3)] }]
+    shown([contests, training], places, { whole, directions })
+    const below = () => [...document.querySelectorAll('.tree__room ~ p')].map(text)[0]
+    expect(below()).toBe(
+      'People by the affiliate’s method, an estimate: the whole year and the directions.'
+    )
+    await press('One name 2 programmes')
+    const exact = 'People by the exact count: Participants (a name and c name).'
+    const others =
+      'Other people by the affiliate’s method, an estimate: the whole year, the directions, and the programmes.'
+    expect(below()).toBe(`${exact} ${others}`)
+    await press('a name 1 activity')
+    expect(below()).toBe(
+      `${exact} ${others} People of the activities: as counted or typed for each, without coefficients.`
+    )
+  })
+
+  it('has no such line where no people are shown', () => {
+    shown([row('a', cell(5, 10, 50))], [])
+    expect(text(document.body)).not.toContain('People')
+  })
+
+  it('has an info at a figure only when there is more to tell than how it was counted', () => {
+    const of = (id: string, more: Partial<TargetCell>) => ({
+      ...row(id, undefined, 0),
+      cells: [{ ...cell(5, 0), figure: figure('organisers', 5), target: null, basis: 'method', ...more }]
+    })
+    const underOthers = { n: 2, programmes: ['Contests'], isRough: false }
+    shown(
+      [
+        of('plain', {}),
+        of('same', { exact: figure('organisers', 5) }),
+        of('other', { exact: figure('organisers', 6) }),
+        of('target', { target: 9 }),
+        of('part', { underOthers })
+      ],
+      []
+    )
+    expect(allByRole('button', /^About “Organisers”: /).map((one) =>
+      one.getAttribute('aria-label')
+    )).toEqual([
+      'About “Organisers”: other name',
+      'About “Organisers”: target name',
+      'About “Organisers”: part name'
+    ])
+  })
+
+  it('keeps the rows of a group when another comes to stand first in it', async () => {
+    const loose = (...ids: string[]) => ({
+      directions: [],
+      programmes: [],
+      loose: [{ key: 'all', activities: ids.map((id) => activity(id, '', [figure('files', 1)])) }]
+    })
+    const tree = shown([], [], loose('late'))
+    const toggle = byRole('button', 'late')
+    toggle.focus()
+    await tree.setProps({ rows: loose('early', 'late') })
+    expect(names()).toHaveLength(2)
+    expect(byRole('button', 'late')).toBe(toggle)
+    expect(document.activeElement).toBe(toggle)
   })
 
   it('has in their programme the activities that wait and those not counted', async () => {

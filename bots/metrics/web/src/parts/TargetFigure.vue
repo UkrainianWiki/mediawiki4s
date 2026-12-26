@@ -5,8 +5,8 @@ import { numberText, percentText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import MarkWords from './MarkWords.vue'
 import MeasureInfo from './MeasureInfo.vue'
-import { basisTexts, isBound, markTexts } from './reportTexts'
-import { isUnsure, type TargetCell } from './targetRows'
+import { isBound, markTexts } from './reportTexts'
+import { isSame, isUnsure, type TargetCell } from './targetRows'
 
 /** What was reached of a target and its share, or a figure alone, with what is to be known of it. */
 const props = defineProps<{
@@ -19,11 +19,10 @@ const props = defineProps<{
   nothing?: string
 }>()
 
-/** Whether there is more to say of a figure without a target than of its measure. */
+/** Whether there is more to say of a figure without a target than the table says of all. */
 const hasMore = computed(() => {
-  const { figure, basis, exact, beside, underOthers } = props.cell
-  const isCounted = figure.value !== null && basis in basisTexts
-  return isCounted || Boolean(exact ?? beside ?? underOthers)
+  const { figure, exact, beside, underOthers } = props.cell
+  return Boolean((exact && !isSame(figure, exact)) || beside || underOthers)
 })
 const marks = computed(() => props.cell.figure.marks.filter((mark) => !isBound(mark)))
 const bound = computed(() => props.cell.figure.marks.find(isBound))

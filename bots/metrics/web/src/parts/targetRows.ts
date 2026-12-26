@@ -308,7 +308,7 @@ function targeted(of: TargetData, soFar?: SoFar): TargetCell {
   }
 }
 
-function isSame(one: FigureData, other: FigureData | undefined): boolean {
+export function isSame(one: FigureData, other: FigureData | undefined): boolean {
   return one.value === other?.value && one.marks.join() === other.marks.join()
 }
 

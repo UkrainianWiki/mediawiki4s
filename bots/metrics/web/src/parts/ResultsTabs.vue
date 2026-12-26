@@ -146,8 +146,10 @@ function joinPanels(): void {
 
 /** Codex looks for the panel by an id of its own, which it has no more once the tabs changed. */
 function toPanel(event: KeyboardEvent): void {
-  const panel = (event.target as Element).getAttribute('aria-controls')
-  if (panel === null) return
+  const tab = event.target as Element
+  const panel = tab.getAttribute('aria-controls')
+  // What opens in a panel names what it controls too, and leaves the key to the page.
+  if (tab.getAttribute('role') !== 'tab' || panel === null) return
   event.preventDefault()
   event.stopPropagation()
   document.getElementById(panel)?.focus()

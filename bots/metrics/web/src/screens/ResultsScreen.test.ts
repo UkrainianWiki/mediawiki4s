@@ -307,6 +307,17 @@ describe('The tabs of the results', () => {
     expect(document.activeElement!.getAttribute('role')).toBe('tabpanel')
   })
 
+  it('leave the arrow down to what is open in them', async () => {
+    await opened()
+    await click(byRole('button', 'Content 2 programmes'))
+    const toggle = byRole('button', 'Content 2 programmes')
+    expect(toggle.getAttribute('aria-controls')).not.toBeNull()
+    const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    toggle.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(toggle)
+  })
+
   it('are kept in the address, and follow it', async () => {
     await opened()
     await click(byRole('tab', 'People'))
@@ -449,7 +460,7 @@ describe('The figures', () => {
     await openAll()
     await click(byRole('button', 'About “Participants”: Training'))
     const info = text(byRole('dialog', 'Participants'))
-    expect(info).toContain('By the affiliate’s method, an estimate')
+    expect(info).not.toContain('estimate')
     expect(info).toContain('Exact count: 28 (so far)')
     expect(info).toContain('15 of them count in the year’s totals under the programme Contests.')
     expect(info).toContain('Everybody who took part')
@@ -457,9 +468,9 @@ describe('The figures', () => {
     await flushPromises()
     await click(byRole('button', 'About “New editors”: Training'))
     const exact = text(byRole('dialog', 'New editors'))
-    expect(exact).toContain('By the exact count')
     expect(exact).not.toContain('Exact count:')
     expect(exact).not.toContain('of them count')
+    expect(shown()).toContain('People by the exact count: New editors (Training).')
   })
 
   it('tell how many count under another programme as an estimate, by a coefficient', async () => {
