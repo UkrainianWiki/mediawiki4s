@@ -40,6 +40,13 @@ export interface Field {
   several?: string
 }
 
+/** One of the ranges in which the running numbers of ids are given. */
+export interface IdSeries {
+  from: number
+  to: number
+  label: Record<string, string>
+}
+
 export interface ListConfig {
   id: string
   wiki: string
@@ -51,6 +58,12 @@ export interface ListConfig {
   idPattern?: string
   /** The length of the part before the running number. */
   idPrefixLength?: number
+  /** What stands between that part and the running number. */
+  idSeparator?: string
+  /** The series of running numbers, the usual one first. */
+  idSeries?: IdSeries[]
+  /** The category of Commons whose files are sorted by a space and the id. */
+  commonsTrackerCategory?: string
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
   summaryLink?: string
@@ -69,6 +82,7 @@ export interface ErfgoedSource {
   namespaces?: number[]
   rowTemplate?: string
   headerTemplate?: string
+  commonsTrackerCategory?: string
   /** Where the fields of the id go, by their `dest`. */
   primkey?: string | string[]
   fields?: { source: string; dest?: string }[]
@@ -82,6 +96,8 @@ export interface MoreConfig
     ListConfig,
     | 'idPattern'
     | 'idPrefixLength'
+    | 'idSeparator'
+    | 'idSeries'
     | 'wikidataPrefix'
     | 'summaryLink'
     | 'bounds'
@@ -157,6 +173,7 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
     fields,
     order: order ?? names,
     idFields,
+    commonsTrackerCategory: source.commonsTrackerCategory,
     ...rest
   }
 }

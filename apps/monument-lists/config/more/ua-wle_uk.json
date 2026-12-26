@@ -5,6 +5,10 @@
   ],
   "idPattern": "^\\d\\d-\\d{3}-\\d{4}$",
   "idPrefixLength": 6,
+  "idSeparator": "-",
+  "idSeries": [
+    { "from": 5001, "to": 8999, "label": { "uk": "звичайні", "en": "ordinary" } }
+  ],
   "bounds": [
     44.0,
     22.0,

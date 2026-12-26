@@ -8,6 +8,7 @@
   "primkey": "id",
   "headerTemplate": "ВЛЗ-шапка",
   "rowTemplate": "ВЛЗ-рядок",
+  "commonsTrackerCategory": "Natural heritage sites in Ukraine with known IDs",
   "fields": [
     {
       "dest": "id",

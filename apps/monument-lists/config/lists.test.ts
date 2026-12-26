@@ -169,6 +169,8 @@ describe('the configuration of a page', () => {
       idFields: ['ID'],
       idPattern: '^\\d\\d-\\d{3}-\\d{4}$',
       idPrefixLength: 6,
+      idSeparator: '-',
+      commonsTrackerCategory: 'Cultural heritage monuments in Ukraine with known IDs',
       wikidataPrefix: 'UA-',
       bounds: [44.0, 22.0, 52.5, 40.3],
       references: [{ template: 'нмку2', titlesFrom: 'Шаблон:Нмку' }]
@@ -202,6 +204,8 @@ describe('the configuration of a page', () => {
       idFields: ['ID'],
       idPattern: wlm.idPattern,
       idPrefixLength: 6,
+      idSeparator: '-',
+      commonsTrackerCategory: 'Natural heritage sites in Ukraine with known IDs',
       bounds: wlm.bounds
     })
     expect(wle.wikidataPrefix).toBeUndefined()
@@ -212,6 +216,18 @@ describe('the configuration of a page', () => {
     const names = ['ID', 'широта', 'довгота', 'фото', 'галерея', 'wikidata', 'скасовано']
     const kinds = ['id', 'lat', 'lon', 'photo', 'commonscat', 'wikidata', 'flag']
     expect(kindsOf(wle, names)).toEqual(kinds)
+  })
+
+  test('has the series of the running numbers of an id', () => {
+    expect(wlm.idSeries).toEqual([
+      { from: 1, to: 4999, label: { uk: 'звичайні', en: 'ordinary' } },
+      {
+        from: 9001,
+        to: 9999,
+        label: { uk: 'комплекси й додані редакторами', en: 'complexes and added by editors' }
+      }
+    ])
+    expect(wle.idSeries).toEqual([{ from: 5001, to: 8999, label: { uk: 'звичайні', en: 'ordinary' } }])
   })
 
   test('makes a number of the register number only', () => {
