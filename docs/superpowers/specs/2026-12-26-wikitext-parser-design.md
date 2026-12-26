@@ -33,7 +33,7 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
 
 - `Wikitext.parse` gives a `Document`: the source and its nodes. It takes a `WikiSyntax`.
 - `WikiSyntax` is what a wiki decides: extension tags, the words of its parser functions and variables, URL protocols, and names through
-  `TitleCodec`. Which tags hold wikitext (`<ref>`, `<references>`, `<poem>`, `<indicator>`, `<section>`) no wiki tells, so that is a list
+  `TitleCodec`. Which tags hold wikitext (`<ref>`, `<references>`, `<poem>`, `<indicator>`, `<section>` and its German name `<abschnitt>`) no wiki tells, so that is a list
   kept by hand; the content of any other tag, `<gallery>` included, is given as text.
   `WikiSyntax.of(…)` builds it from the wiki's site info; `WikiSyntax.wikimedia(codec)` has the tags of Wikimedia's wikis for use offline.
 - `Node` is a sealed type with a case for each kind. `Document.all` walks every node at any depth, in the order of the text.
