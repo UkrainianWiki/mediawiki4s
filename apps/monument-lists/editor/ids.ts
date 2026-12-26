@@ -28,3 +28,25 @@ export function nextId(id: string, used: Iterable<string>, config: ListConfig): 
   }
   return next > series.to ? undefined : prefix + String(next).padStart(own.length, '0')
 }
+
+/**
+ * The id that a new row may be given: the next of the usual series after those `used`, with the
+ * prefix of the first of `around`, its neighbours from the nearest, that has one of this form.
+ */
+export function proposedId(
+  around: Iterable<string>,
+  used: Iterable<string>,
+  config: ListConfig
+): string | undefined {
+  const { idSeries, idPrefixLength, idSeparator = '', idPattern } = config
+  const usual = idSeries?.[0]
+  if (!usual || idPrefixLength === undefined) return undefined
+  const pattern = idPattern === undefined ? undefined : new RegExp(idPattern)
+  for (const id of around) {
+    const prefix = id.slice(0, idPrefixLength) + idSeparator
+    const number = id.slice(prefix.length)
+    if (!id.startsWith(prefix) || !/^\d+$/.test(number) || pattern?.test(id) === false) continue
+    return nextId(prefix + String(usual.from).padStart(number.length, '0'), used, config)
+  }
+  return undefined
+}

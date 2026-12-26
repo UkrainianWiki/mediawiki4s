@@ -13,7 +13,7 @@ import {
   type Revision,
   type Saved
 } from '../wiki/pages.ts'
-import type { Change } from '../wikitext/change.ts'
+import type { Change, Layout } from '../wikitext/change.ts'
 import { mendedText, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page, type Span } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
@@ -55,6 +55,7 @@ import {
   keyOf,
   moveRow,
   removeRow,
+  restoreRow,
   setValue,
   withField,
   type Entry,
@@ -88,6 +89,36 @@ export type Rewritten =
   | { kind: 'splits'; count: number }
   /** The text is without `count` of the rows that the row holds inside. */
   | { kind: 'held'; count: number }
+
+/** Why something cannot be done with a row, or with the place asked for. */
+export type Blocked =
+  /** Its markup is broken: it can only be mended. */
+  | { kind: 'broken' }
+  /** It holds `count` rows inside, which would be lost, carried off or written twice. */
+  | { kind: 'held'; count: number }
+  /** It stands inside another row. */
+  | { kind: 'nested' }
+  /** No row can be put there, for the broken markup that stands by it. */
+  | { kind: 'place' }
+  /** It is the first, or the last, of its section. */
+  | { kind: 'first' | 'last' }
+
+/** What was done with a row, `key` telling it or the one made; else why not. */
+export type Placed = { kind: 'done'; key: number } | { kind: 'busy' } | { kind: 'gone' } | Blocked
+
+export type Way = 'up' | 'down'
+
+/** Why each action of a row's menu cannot be taken; none where it can. */
+export interface RowBlocks {
+  add?: Blocked
+  addEnd?: Blocked
+  duplicate?: Blocked
+  remove?: Blocked
+  up?: Blocked
+  down?: Blocked
+  /** Of every other section. */
+  toSection?: Blocked
+}
 
 /** One value of a row to be written, with the value that it is to take the place of. */
 export interface Write {
@@ -126,7 +157,16 @@ const codeOf = (error: unknown): string | undefined =>
   error instanceof WikiError ? error.code : undefined
 
 /** The fields of these kinds tell one monument from another, so a duplicate leaves them empty. */
-const ownKinds = new Set(['id', 'wikidata', 'photo', 'commonscat'])
+const ownKinds = new Set(['id', 'wikidata', 'photo', 'commonscat', 'lat', 'lon'])
+
+/** Whether rows can be put so: the values do not matter to where a row may stand. */
+function placeable(sheet: Sheet, entries: Entry[], layout: Layout): boolean {
+  const places = entries.flatMap(({ change }): Change[] => {
+    if (change.kind === 'set') return []
+    return [change.kind === 'add' ? { ...change, values: [] } : change]
+  })
+  return refusalOf(sheet, places, layout) === undefined
+}
 
 /**
  * The page is read at once; `ready` is over when that has ended, however it did.
@@ -330,7 +370,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   }
 
   const views = rowViews()
-  const rows = computed(() => (base.value ? views(base.value, entries.value) : []))
+  const listed = computed(() => (base.value ? views(base.value, entries.value) : []))
+  const rows = computed(() => {
+    const all = listed.value
+    return all.some(row => row.removed) ? all.filter(row => !row.removed) : all
+  })
   const tables = computed(() => (base.value?.page.tables ?? []).map(({ heading }) => ({ heading })))
   const changes = computed(() => entries.value.map(entry => entry.change))
   const conflicts = computed(() => pending.value.map(p => p.conflict))
@@ -408,45 +452,164 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     return 'done'
   }
 
-  /** The key of the row made, when one is. */
-  function insert(
-    after: number | 'start' | null,
-    table: number,
-    values: [string, string][]
-  ): number | undefined {
-    const key = nextKey
-    const before = entries.value
-    edit((sheet, list) => addRow(sheet, list, key, values, after, table))
-    if (entries.value === before) return undefined
-    nextKey += 1
-    return key
+  const viewOf = (key: number): RowView | undefined => rows.value.find(row => row.key === key)
+
+  /** What keeps a row from being copied, moved or removed. */
+  function unchangeable(view: RowView): Blocked | undefined {
+    if (view.problem) return { kind: 'broken' }
+    if (view.locked) return { kind: 'held', count: view.locked.rows.length }
+    return view.nested ? { kind: 'nested' } : undefined
   }
 
-  const add = (after: number | 'start' | null, table: number): number | undefined =>
-    insert(after, table, [])
+  /** The entries that a step makes, where it changes anything and rows can stand so. */
+  function tried(step: (sheet: Base, list: Entry[]) => Entry[]): Entry[] | undefined {
+    const sheet = base.value!
+    const next = step(sheet, entries.value)
+    if (next === entries.value) return undefined
+    // Where the changes are refused already, no action is judged by that.
+    const fits =
+      placeable(sheet, next, written) || !placeable(sheet, entries.value, written)
+    return fits ? next : undefined
+  }
 
-  function duplicate(key: number): number | undefined {
-    const view = rows.value.find(row => row.key === key)
-    // A copy of a row that holds others would write them twice.
-    if (!view || view.locked) return undefined
+  type Plan = { next: Entry[]; key: number } | Blocked | { kind: 'gone' }
+
+  function planAdd(after: number | 'start' | null, table: number, values: [string, string][]): Plan {
+    const view = typeof after === 'number' ? viewOf(after) : undefined
+    // What stands in a row can be followed only by the end of that row.
+    if (view?.nested) return { kind: 'nested' }
+    const key = nextKey
+    const next = tried((sheet, list) => addRow(sheet, list, key, values, after, table))
+    return next ? { next, key } : { kind: 'place' }
+  }
+
+  /** The row that the last one of a section goes after, `own` left out. */
+  function endOf(table: number, own?: number): number | 'start' {
+    const last = rows.value.findLast(r => r.table === table && !r.nested && r.key !== own)
+    return last?.key ?? 'start'
+  }
+
+  function planDuplicate(key: number): Plan {
+    const view = viewOf(key)
+    if (!view) return { kind: 'gone' }
+    const why = unchangeable(view)
+    if (why) return why
     // In the order the row is written in, a field it lacked going where applyChanges puts it.
     let values = [...(view.row === undefined ? view.values : original(view.row))]
     for (const [name, value] of view.values) {
       values = withField(values, written.order, name, value)
     }
     const own = new Set(config.fields.filter(f => ownKinds.has(f.kind)).map(f => f.name))
-    return insert(
+    return planAdd(
       key,
       view.table,
       values.map(([name, value]) => [name, own.has(name) ? '' : value])
     )
   }
 
-  const remove = (row: number): void => edit((sheet, list) => removeRow(sheet, list, row))
+  function planRemove(key: number): Plan {
+    const view = viewOf(key)
+    if (!view) return { kind: 'gone' }
+    // A new row is not on the page, and goes whatever it holds.
+    const why = view.added ? undefined : unchangeable(view)
+    if (why) return why
+    return { next: removeRow(base.value!, entries.value, key), key }
+  }
+
+  function planMove(key: number, after: number | 'start', table: number): Plan {
+    const next = tried((sheet, list) => moveRow(sheet, list, key, after, table))
+    return next ? { next, key } : { kind: 'place' }
+  }
+
+  function planBy(key: number, way: Way): Plan {
+    const view = viewOf(key)
+    if (!view) return { kind: 'gone' }
+    const why = unchangeable(view)
+    if (why) return why
+    // A row and those that stand in it are one place.
+    const section = rows.value.filter(r => r.table === view.table && !r.nested)
+    const at = section.findIndex(r => r.key === key)
+    if (way === 'up') {
+      if (at === 0) return { kind: 'first' }
+      return planMove(key, section[at - 2]?.key ?? 'start', view.table)
+    }
+    const next = section[at + 1]
+    return next ? planMove(key, next.key, view.table) : { kind: 'last' }
+  }
+
+  function planToEnd(key: number, table: number): Plan {
+    const view = viewOf(key)
+    if (!view) return { kind: 'gone' }
+    const why = unchangeable(view)
+    if (why) return why
+    return planMove(key, endOf(table, key), table)
+  }
+
+  /** Takes a plan as one step of `undo`. */
+  function place(plan: () => Plan): Placed {
+    if (!editable()) return { kind: 'busy' }
+    const made = plan()
+    if (!('next' in made)) return made
+    if (made.key === nextKey) nextKey += 1
+    act({ entries: made.next })
+    return { kind: 'done', key: made.key }
+  }
+
+  const keyIn = (made: Placed): number | undefined => (made.kind === 'done' ? made.key : undefined)
+
+  /** The key of the row made, when one is. */
+  const add = (after: number | 'start' | null, table: number): number | undefined =>
+    keyIn(place(() => planAdd(after, table, [])))
+
+  /** A new row at the end of a section. */
+  const addAtEnd = (table: number): number | undefined => add(endOf(table), table)
+
+  const duplicate = (key: number): Placed => place(() => planDuplicate(key))
+
+  const remove = (key: number): Placed => place(() => planRemove(key))
+
+  function restore(key: number): Placed {
+    const sheet = editable()
+    if (!sheet) return { kind: 'busy' }
+    const next = restoreRow(sheet, entries.value, key)
+    if (next === entries.value) return { kind: 'gone' }
+    act({ entries: next })
+    return { kind: 'done', key }
+  }
+
+  /** One place up or down in its section. */
+  const moveBy = (key: number, way: Way): Placed => place(() => planBy(key, way))
+
+  const moveToEnd = (key: number, table: number): Placed => place(() => planToEnd(key, table))
 
   /** A move after a row goes into that row's table, whatever `table` says. */
   const move = (row: number, after: number | 'start' | null, table: number): void =>
     edit((sheet, list) => moveRow(sheet, list, row, after, table))
+
+  const why = (plan: Plan): Blocked | undefined =>
+    'next' in plan || plan.kind === 'gone' ? undefined : plan
+
+  /** Why no row can be added at the end of a section. */
+  const blockedEnd = (table: number): Blocked | undefined =>
+    base.value && why(planAdd(endOf(table), table, []))
+
+  /** What a row's menu cannot do, and why. */
+  function blocked(key: number): RowBlocks {
+    const view = viewOf(key)
+    if (!view) return {}
+    const sections = tables.value.map((_, at) => at).filter(at => at !== view.table)
+    const elsewhere = sections.map(at => why(planToEnd(key, at)))
+    const found: [keyof RowBlocks, Blocked | undefined][] = [
+      ['add', why(planAdd(key, view.table, []))],
+      ['addEnd', blockedEnd(view.table)],
+      ['duplicate', why(planDuplicate(key))],
+      ['remove', why(planRemove(key))],
+      ['up', why(planBy(key, 'up'))],
+      ['down', why(planBy(key, 'down'))],
+      ['toSection', elsewhere.every(Boolean) ? (elsewhere[0] ?? { kind: 'place' }) : undefined]
+    ]
+    return Object.fromEntries(found.filter(([, one]) => one))
+  }
 
   const canUndo = computed(() => history.value.length > 0 && editable() !== undefined)
 
@@ -782,6 +945,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   return {
     ready: reload(),
     rows,
+    /** The rows and, in their places, those to be removed. */
+    listed,
     tables,
     changes,
     findings,
@@ -821,9 +986,15 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     setValues,
     setEach,
     add,
+    addAtEnd,
     duplicate,
     remove,
+    restore,
+    moveBy,
+    moveToEnd,
     move,
+    blocked,
+    blockedEnd,
     undo,
     canUndo,
     resolve,

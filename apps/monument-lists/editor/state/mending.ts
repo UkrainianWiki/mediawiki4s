@@ -157,7 +157,12 @@ export function remapped(
   for (const entry of entries) {
     const change = changeOf(entry.change)
     if (!change) return undefined
-    made.push({ ...entry, change })
+    // What a removal would give back is told by rows too; what no longer fits is left out.
+    const was = entry.was?.flatMap(old => {
+      const still = changeOf(old.change)
+      return still ? [{ ...old, change: still }] : []
+    })
+    made.push({ ...entry, change, ...(was && { was }) })
   }
   return {
     sheet: { page: next, first: sheet.first, keys, mended, removed },

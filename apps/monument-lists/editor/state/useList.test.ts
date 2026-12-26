@@ -241,8 +241,8 @@ describe('changes', () => {
   test('a duplicate leaves the fields of one monument alone empty', async () => {
     const whole = row('1', 'Mill', '| item = Q101\n| picture = Mill.jpg\n| gallery = Mills\n')
     const { list, keys } = await opened(listOf(whole, row('2', 'Church')))
-    const copy = list.duplicate(keys[0]!)!
-    expect(list.rows.value[1]!.key).toBe(copy)
+    const copy = list.duplicate(keys[0]!)
+    expect(copy).toEqual({ kind: 'done', key: list.rows.value[1]!.key })
     expect([...list.rows.value[1]!.values]).toEqual([
       ['ID', ''],
       ['name', 'Mill'],
@@ -1136,7 +1136,7 @@ describe('rows hidden inside a row', () => {
 
   test('the holder is not duplicated, which would write its rows twice', async () => {
     const { list, keys } = await opened(held)
-    expect(list.duplicate(keys[0]!)).toBeUndefined()
+    expect(list.duplicate(keys[0]!)).toEqual({ kind: 'held', count: 2 })
     expect(list.count.value).toBe(0)
   })
 

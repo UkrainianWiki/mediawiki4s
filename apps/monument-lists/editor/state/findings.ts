@@ -1,8 +1,10 @@
 // What is wrong with the rows as they would be saved: the warnings of the checks, and the refusal
 // of applyChanges, which stops the save.
 import type { ListConfig } from '../../config/lists.ts'
-import { check, type Finding, type Known } from '../checks.ts'
+import { check, shownText, type Finding, type Known } from '../checks.ts'
+import { proposedId } from '../ids.ts'
 import type { ChangeError, Layout } from '../wikitext/change.ts'
+import { valueOf } from '../wikitext/page.ts'
 import { refusalOf } from './conflicts.ts'
 import { keyOf, type Entry, type Sheet } from './rows.ts'
 import type { RowView } from './views.ts'
@@ -14,6 +16,39 @@ export interface ListFinding extends Omit<Finding, 'row' | 'kind'> {
   reason?: ChangeError['reason']
   /** What the row is told by, where a refused removal has taken it from the screen. */
   gone?: string
+  /** Of a new row without an id, one that it may be given. */
+  proposal?: string
+}
+
+/**
+ * The id proposed for a new row: by the prefix of the nearest row of its section, above it first,
+ * else by the one prefix of the whole page. None for a row that was read, or an id of several parts.
+ */
+function proposals(
+  sheet: Sheet,
+  rows: RowView[],
+  config: ListConfig
+): (key: number) => string | undefined {
+  const [field, ...more] = config.idFields
+  if (field === undefined || more.length > 0) return () => undefined
+  let ids: string[] | undefined
+  let used: string[] | undefined
+  return key => {
+    const at = rows.findIndex(row => row.key === key)
+    const own = rows[at]
+    if (!own?.added) return undefined
+    ids ??= rows.map(row => shownText(row.values.get(field) ?? ''))
+    // The id of a removed row, or one that was changed, is not to be given again.
+    used ??= [...ids, ...sheet.page.rows.map(row => shownText(valueOf(row, field)))]
+    const here = (i: number): boolean => rows[i]!.table === own.table
+    const above = [...ids.keys()].slice(0, at).filter(here).reverse()
+    const below = [...ids.keys()].slice(at + 1).filter(here)
+    const near = [...above, ...below].map(i => ids![i]!)
+    const prefix = (id: string): string => id.slice(0, config.idPrefixLength)
+    const filled = used.filter(Boolean)
+    const one = new Set(filled.map(prefix)).size === 1
+    return proposedId(one ? [...near, ...filled] : near, used, config)
+  }
 }
 
 export function findingsOf(
@@ -24,6 +59,8 @@ export function findingsOf(
   config: ListConfig,
   known: Known
 ): ListFinding[] {
+  // A row to be removed has nothing to be told of it.
+  rows = rows.filter(row => !row.removed)
   // The checks know a row by its place in the page's text, which the page's signs are told by; a
   // new row has a number past those.
   const keys: number[] = []
@@ -37,11 +74,17 @@ export function findingsOf(
       changed: changed as Set<string>
     }
   })
-  const found: ListFinding[] = check(checked, config, known, sheet.page).map(finding => ({
-    ...finding,
-    row: keys[finding.row]!,
-    ...(finding.other !== undefined && { other: keys[finding.other]! })
-  }))
+  const propose = proposals(sheet, rows, config)
+  const found: ListFinding[] = check(checked, config, known, sheet.page).map(finding => {
+    const row = keys[finding.row]!
+    const proposal = finding.kind === 'id-missing' ? propose(row) : undefined
+    return {
+      ...finding,
+      row,
+      ...(finding.other !== undefined && { other: keys[finding.other]! }),
+      ...(proposal !== undefined && { proposal })
+    }
+  })
   const refusal = refusalOf(sheet, entries.map(entry => entry.change), written)
   if (!refusal) return found
   const { change, reason } = refusal

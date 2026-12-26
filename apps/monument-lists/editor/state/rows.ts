@@ -7,6 +7,8 @@ import { valueOf, type Page } from '../wikitext/page.ts'
 export interface Entry {
   change: Change
   key?: number
+  /** Of a removal, the changes of the row that it took the place of, which restoring gives back. */
+  was?: Entry[]
 }
 
 /** A page and the keys of its rows. */
@@ -25,7 +27,9 @@ export interface Sheet {
 export const keyOf = (sheet: Sheet, row: number): number => sheet.keys?.[row] ?? sheet.first + row
 
 /** A row where it will stand: one of the page, or one that an add or a move puts there. */
-export type Slot = { row: number; entry?: Entry } | { row?: undefined; entry: Entry }
+export type Slot =
+  | { row: number; entry?: Entry; removed?: true }
+  | { row?: undefined; entry: Entry; removed?: undefined }
 
 type Add = Extract<Change, { kind: 'add' }>
 type Move = Extract<Change, { kind: 'move' }>
@@ -51,13 +55,18 @@ function gap(page: Page, { after, table }: Add | Move): string {
   return `${table} ${after ?? page.tables[table]?.rows.at(-1) ?? 'start'}`
 }
 
-/** The rows of each table in the order they will have. */
-export function layout({ page }: Sheet, entries: Entry[]): Slot[][] {
+/**
+ * The rows of each table in the order they will have. With `removed`, those that are to be removed
+ * stand where they were read.
+ */
+export function layout({ page }: Sheet, entries: Entry[], removed = false): Slot[][] {
   const gone = new Set<number>()
+  const deleted = new Set<number>()
   const gaps = new Map<string, Slot[]>()
   for (const entry of entries) {
     const { change } = entry
     if (change.kind === 'delete' || change.kind === 'move') gone.add(change.row)
+    if (change.kind === 'delete') deleted.add(change.row)
     if (change.kind !== 'add' && change.kind !== 'move') continue
     if (change.kind === 'move' && isDeleted(entries, change.row)) continue
     const at = gap(page, change)
@@ -66,13 +75,24 @@ export function layout({ page }: Sheet, entries: Entry[]): Slot[][] {
     if (there) there.push(slot)
     else gaps.set(at, [slot])
   }
-  return page.tables.map((table, t) => [
-    ...(gaps.get(`${t} start`) ?? []),
-    ...table.rows.flatMap(row => [
-      ...(gone.has(row) ? [] : [{ row }]),
-      ...(gaps.get(`${t} ${row}`) ?? [])
-    ])
-  ])
+  return page.tables.map((table, t) => {
+    const made: Slot[] = [...(gaps.get(`${t} start`) ?? [])]
+    // What comes after a row that holds others is written after those too, so it is seen there.
+    const held: { end: number; slots: Slot[] }[] = []
+    const close = (before: number): void => {
+      while (held.length > 0 && held.at(-1)!.end <= before) made.push(...held.pop()!.slots)
+    }
+    for (const row of table.rows) {
+      const { span } = page.rows[row]!
+      close(span.start)
+      if (!gone.has(row)) made.push({ row })
+      else if (removed && deleted.has(row)) made.push({ row, removed: true })
+      const slots = gaps.get(`${t} ${row}`)
+      if (slots) held.push({ end: span.end, slots })
+    }
+    close(Infinity)
+    return made
+  })
 }
 
 const orderOf = (sheet: Sheet, entries: Entry[]): string =>
@@ -157,8 +177,23 @@ export function removeRow(sheet: Sheet, entries: Entry[], key: number): Entry[] 
   if (addOf(entries, key)) return entries.filter(entry => entry.key !== key)
   const row = indexOf(sheet, key)
   if (row === undefined || isDeleted(entries, row)) return entries
-  const others = entries.filter(({ change }) => change.kind === 'add' || change.row !== row)
-  return [...others, { change: { kind: 'delete', row, source: person } }]
+  const own = ({ change }: Entry): boolean => change.kind !== 'add' && change.row === row
+  const taken = entries.filter(own)
+  const made: Entry = {
+    change: { kind: 'delete', row, source: person },
+    ...(taken.length > 0 && { was: taken })
+  }
+  // In the place of its move, which tells where it stands among the rows put at one place.
+  const moved = entries.findIndex(entry => own(entry) && entry.change.kind === 'move')
+  const at = moved < 0 ? entries.length : entries.slice(0, moved).filter(e => !own(e)).length
+  return entries.filter(entry => !own(entry)).toSpliced(at, 0, made)
+}
+
+/** The removal of a row taken back, with what had been changed in it. */
+export function restoreRow(sheet: Sheet, entries: Entry[], key: number): Entry[] {
+  const row = indexOf(sheet, key)
+  const at = entries.findIndex(({ change }) => change.kind === 'delete' && change.row === row)
+  return at < 0 ? entries : entries.toSpliced(at, 1, ...(entries[at]!.was ?? []))
 }
 
 /** The pairs with the field set, a new one placed by the order of fields. */
