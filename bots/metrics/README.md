@@ -337,8 +337,14 @@ A typed number may count `editors`, `new_editors`, `non_editors`, `pages_created
 `pages_improved:wikipedia` (or another project), `files`, `objects`, `objects_first`, `organisers`,
 `partnerships`, or a measure of your own such as `course_completed`. `edits` is counted for a hashtag only,
 and `pages_validated:wikisource` for a `proofread` row only. A typed number is added to what the bot finds for
-the same activity, so type only what it cannot find. When you type `editors`, type `new_editors` too, `0` when
-there were none: without it the activity's new and returning editors are not known, and their cells are empty.
+the same activity, so type only what it cannot find. Pages proofread are the exception: beside a `proofread`
+row `pages_created:wikisource` cannot be typed, and a register with both is refused. When you type `editors`,
+type `new_editors` too, `0` when there were none: without it the activity's new and returning editors are not
+known, and their cells are empty.
+
+When an activity has parts (`within` names it), a number typed for the whole stands in the place of what the
+bot found for its parts, in the exact count of people and in the year's totals of pages, files and objects: so
+type for the whole also what only its parts have.
 
 ### A contest with a results table
 
