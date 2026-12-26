@@ -279,7 +279,14 @@ The work of an activity is its size: the people, articles and files of its lists
 is asked for its edits with a hashtag. The sizes of all categories are asked before the first stage that goes by
 activities (`SizesKnown`; `categoryinfo`, one question for each wiki and 50 categories, in place of the one for each
 category that was asked before), so a large contest that comes last in its group is known from the start. A failure of
-that question changes nothing but what is shown. The last count only gives the scale: an activity takes as long as it
+that question changes nothing but what is shown, and the count does not wait for it: each wiki is asked on a thread of
+its own, the activities begin once all have answered or after three seconds (`Engine.SizesPatience`), what comes later
+is told when it comes and counts for the activities that begin after it, and the questions end with the count, a
+stopped one too. A size that is known of some rows only (a category of those who signed up beside a hashtag) is told
+as the least that the lists can have (`SizesInPart`): it may raise what the activity had in the last count, never
+lower it, and makes nothing known of an activity without such a time. The groups that are counted in turn are told
+with the sizes (`InTurn`), so a stage that has not begun is as long as its longest group, not its longest activity.
+The last count only gives the scale: an activity takes as long as it
 did, and what it has more, or all of a new one, as long as so many things took on average; a stage is as long as its
 longest group when that is more than it took. Until the size of each activity still to be done is known, the stage is as
 far as its least advanced group. The time left is then from this run's own pace; in a first count once a tenth of the

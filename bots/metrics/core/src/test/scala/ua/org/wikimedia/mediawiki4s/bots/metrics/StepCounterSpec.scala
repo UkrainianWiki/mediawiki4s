@@ -237,8 +237,23 @@ class StepCounterSpec extends AnyFlatSpec with Matchers:
     of(photos, Wikipedia -> Reading.PeopleCategory("People"), Wikipedia -> names) shouldBe
       Some(82042)
     of(Commons -> Reading.Typed(Metric.Organisers, 5)) shouldBe Some(0)
-    withClue("a part is better than nothing: ")(of(photos, gone, tag) shouldBe Some(82000))
+    withClue("a part is not the whole: ")(of(photos, gone, tag) shouldBe None)
     of(gone) shouldBe None
     of(tag) shouldBe None
     of(Wikipedia -> Reading.Template("Example", Listed.Auto)) shouldBe None
+  }
+
+  it should "be only the least that they can have while a row's is not known" in {
+    val sizes = CategorySizes(Map((Commons, "Photos") -> CategorySize(82000, 82000)))
+    def atLeast(rows: (String, Reading)*) = sizes.atLeast(Example.activity(rows*))
+    val photos = Commons -> Reading.Category("Photos", Listed.Auto)
+    val gone = Commons -> Reading.Category("Gone", Listed.Auto)
+    val tag = Wikipedia -> Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    atLeast(photos, gone, tag) shouldBe Some(82000)
+    atLeast(photos, tag) shouldBe Some(82000)
+    withClue("the whole is no least: ")(atLeast(photos) shouldBe None)
+    withClue("nothing is known of it: ") {
+      atLeast(gone) shouldBe None
+      atLeast(tag, Commons -> Reading.Typed(Metric.Organisers, 5)) shouldBe None
+    }
   }

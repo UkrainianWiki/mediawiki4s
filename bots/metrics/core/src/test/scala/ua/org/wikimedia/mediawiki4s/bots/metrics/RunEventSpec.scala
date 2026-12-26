@@ -33,6 +33,10 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
     events.flatMap(_.line) shouldBe empty
   }
 
+  it should "be none for the groups and for the sizes known in part" in {
+    Vector(InTurn(Vector(Vector("a", "b"))), SizesInPart(Set("a"))).flatMap(_.line) shouldBe empty
+  }
+
   "The line of an event of the history files" should "name the version read" in {
     HistoryUsed("2026-11").line shouldBe
       Some("edits are read from the history files of version 2026-11")

@@ -791,3 +791,133 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       "counting" -> Map("a" -> 5.0, "b" -> 5.0)
     )
   }
+
+  private val Ten = Vector.tabulate(10)(n => s"a$n")
+
+  /** The steps of a campaign with 40 people who signed up, `asked` of whose 600 accounts are asked
+    * for their edits with a hashtag.
+    */
+  private def campaign(asked: Int): RunEvent = ActivitySteps(
+    "campaign",
+    Vector(
+      StepAt(ActivityStep.Lists, 40, Some(40), StepState.Done),
+      StepAt(ActivityStep.Tagged, asked, Some(600), StepState.Doing),
+      StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting)
+    )
+  )
+
+  /** Ten small activities of 100 articles on one wiki, 12 s each, then a campaign that is read
+    * live: its 600 accounts are known only when its turn comes, at 120, and take 900 s. The events
+    * until `second`, with `sizes` told before the stage.
+    */
+  private def thenCampaign(second: Long, sizes: RunEvent*): Vector[(Long, RunEvent)] =
+    val small = Ten.zipWithIndex.flatMap((id, n) =>
+      Vector(n * 12L -> ActivityBegun(id), n * 12L + 12 -> counted(id))
+    )
+    val large = (120L -> ActivityBegun("campaign")) +:
+      (121L +: (130L to 1020L by 10).toVector).map(at => at -> campaign(((at - 120) * 2 / 3).toInt))
+    val begun = (0L -> Stages(Vector(Counting, Writing))) +: sizes.toVector.map(0L -> _) :+
+      (0L -> StageBegun(Counting, Vector(Ten :+ "campaign")))
+    begun ++ (small ++ large).filter((at, _) => at <= second)
+
+  private val SmallSizes = Ten.map(_ -> 100).toMap
+
+  /** What is known of the campaign from the start: only those who signed up. */
+  private val SignedUpOnly =
+    Vector(SizesInPart(Set("campaign")), SizesKnown(SmallSizes + ("campaign" -> 40)))
+
+  private def toldOfCampaign(times: Option[RunTimes], sizes: Seq[RunEvent])(seconds: Long*) =
+    seconds.toVector.map { second =>
+      val view = after(times, thenCampaign(second, sizes*)*).view(at(second)).get
+      (second, view.percent, view.secondsLeft)
+    }
+
+  "A size that is known of some rows only" should "leave the time of the last count as it was" in {
+    val last = RunTimes(
+      Map("counting" -> 1020, "writing" -> 1),
+      Map("counting" -> (Ten.map(_ -> 12.0) :+ ("campaign" -> 900.0)).toMap),
+      SmallSizes + ("campaign" -> 6040)
+    )
+    // 990, 960, 920, 902 and 899 s are left.
+    toldOfCampaign(Some(last), SignedUpOnly)(30, 60, 100, 118, 121) shouldBe Vector(
+      (30, 2, Some(997)),
+      (60, 5, Some(961)),
+      (100, 9, Some(964)),
+      (118, 10, Some(998)),
+      (121, 19, Some(513))
+    )
+  }
+
+  it should "make nothing known of the activity in a first count" in {
+    val moments = Vector(30L, 60L, 100L, 118L, 121L, 300L)
+    val told = toldOfCampaign(None, SignedUpOnly)(moments*)
+    told shouldBe toldOfCampaign(None, Vector(SizesKnown(SmallSizes)))(moments*)
+    withClue("as far as the group has got, each activity as much as another: ")(
+      told.map((_, percent, _) => percent).take(5) shouldBe Vector(16, 40, 64, 72, 80)
+    )
+  }
+
+  it should "raise what the activity had in the last count, and never lower it" in {
+    val last = RunTimes(
+      Map("counting" -> 200, "writing" -> 1),
+      Map("counting" -> Map("a" -> 100, "b" -> 100)),
+      Map("a" -> 1000, "b" -> 1000)
+    )
+    def left(least: Int) =
+      val events = Vector(
+        0L -> Stages(Vector(Counting, Writing)),
+        0L -> SizesInPart(Set("b")),
+        0L -> SizesKnown(Map("a" -> 1000, "b" -> least)),
+        0L -> StageBegun(Counting, Vector(Vector("a", "b"))),
+        100L -> counted("a")
+      )
+      after(Some(last), events*).view(at(100)).get.secondsLeft.get
+    withClue("as long as it took: ")(left(40) shouldBe 101)
+    // What it has more takes as long as so many things took: 8,000 at a tenth of a second.
+    left(9000) should (be >= 900 and be <= 902)
+  }
+
+  "Contests that share a wiki" should "be taken in turn before their stage begins" in {
+    val five = Vector.tabulate(5)(n => s"c$n" -> 20000)
+    val groups = InTurn(Vector(Small, five.map((id, _) => id)))
+    // Each takes 631 s, so 3155 s together, after 650 s of lists and edit history.
+    def told(second: Long) =
+      val events = inTurn(650, math.max(0, second - 650), five*).filter((at, _) => at <= second)
+      val view = after(Some(OfSmall), events.head +: (0L -> groups) +: events.tail*)
+        .view(at(second))
+        .get
+      (second, view.percent, view.secondsLeft)
+    withClue("five times 400 s by the last count, not once: ")(
+      told(0) shouldBe (0, 0, Some(2651))
+    )
+    val counting = Vector(650L, 1250L, 1850L, 2450L, 3050L, 3650L).map(told)
+    counting.map((second, percent, _) => (second, percent)) shouldBe Vector(
+      (650, 24),
+      (1250, 37),
+      (1850, 51),
+      (2450, 66),
+      (3050, 80),
+      (3650, 95)
+    )
+  }
+
+  "An activity that has only its accounts to ask about" should
+    "weigh as many things as it has questions" in {
+      def asked(done: Int) = ActivitySteps(
+        "named",
+        Vector(StepAt(ActivityStep.Accounts, done, Some(900), StepState.Doing))
+      )
+      val begun = Vector(
+        0L -> Stages(Vector(Counting)),
+        0L -> SizesKnown(Map("articles" -> 300)),
+        0L -> StageBegun(Counting, Vector(Vector("articles", "named"))),
+        0L -> asked(0),
+        9L -> counted("articles"),
+        9L -> ActivityBegun("named")
+      )
+      def percent(done: Int) =
+        after(None, begun :+ (9L + done -> asked(done))*).view(at(9L + done)).get.percent
+      // 300 articles of 1,200 things, then half of the 900 questions.
+      Vector(0, 450).map(percent) shouldBe Vector(25, 62)
+      after(None, begun*).times.sizes shouldBe Map("articles" -> 300, "named" -> 900)
+    }

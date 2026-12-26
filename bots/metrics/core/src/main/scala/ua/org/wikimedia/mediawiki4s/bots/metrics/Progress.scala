@@ -2,6 +2,12 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.{CountDownLatch, TimeUnit}
+
+import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 
 /** The stages of a run, in the order it has them; a run leaves out those it has no work for. */
 enum RunStage(val id: String):
@@ -105,19 +111,27 @@ private object OnceASecond:
   */
 private[metrics] final case class CategorySizes(known: Map[(String, String), CategorySize]):
 
-  /** How much the lists of `activity` have, by the rows of which that is known; `None` when it is
-    * of none.
-    */
+  /** How much the lists of `activity` have; `None` while that is not known of each of its rows. */
   def of(activity: Activity): Option[Int] =
-    val rows = activity.sources.map { source =>
+    val rows = rowsOf(activity)
+    Option.when(rows.forall(_.nonEmpty))(rows.flatten.sum)
+
+  /** What the lists of `activity` have at least: that of the rows of which it is known, when it is
+    * not known of them all; `None` when those have nothing, and when [[of]] tells the whole.
+    */
+  def atLeast(activity: Activity): Option[Int] =
+    val rows = rowsOf(activity)
+    Option.when(rows.exists(_.isEmpty))(rows.flatten.sum).filter(_ > 0)
+
+  /** How much each row of `activity` lists, where that is known. */
+  private def rowsOf(activity: Activity): Vector[Option[Int]] =
+    activity.sources.map { source =>
       source.reading match
         case Reading.Accounts(_, names, _)                               => Some(names.size)
         case Reading.Typed(_, _) | Reading.Wlx(_) | Reading.Proofread(_) => Some(0)
         case Reading.Category(_, _) | Reading.PeopleCategory(_, _) => of(source).map(_.members)
         case Reading.Template(_, _) | Reading.PeoplePage(_, _) | Reading.Hashtag(_) => None
     }
-    val all = rows.flatten.sum
-    Option.when(all > 0 || rows.forall(_.nonEmpty))(all)
 
   /** How large the category of the row `source` is, when it has one that is known. */
   def of(source: Source): Option[CategorySize] =
@@ -131,6 +145,82 @@ private[metrics] object CategorySizes:
     case Reading.Category(title, _)       => Some(source.wiki -> title)
     case Reading.PeopleCategory(title, _) => Some(source.wiki -> title)
     case _                                => None
+
+/** The sizes of categories, each wiki asked on a thread of its own, so that a wiki that does not
+  * answer holds up nothing: `known` has what has come so far, and `tell` is given all of it, first
+  * by [[begin]] and then whenever a wiki tells more, never after [[close]].
+  */
+private[metrics] final class SizeQuestions private (wikis: Int, tell: CategorySizes => Unit):
+  import SizeQuestions.*
+
+  // Every `tell` is made under it, so that none comes before that of `begin` or after `close`.
+  private val lock = ReentrantLock()
+  private val sizes = AtomicReference(CategorySizes.Unknown)
+  private val phase = AtomicReference(Phase.Asking)
+  private val answered = CountDownLatch(wikis)
+  private val stopped = AtomicReference(Option.empty[Throwable])
+  private val threads = AtomicReference(Vector.empty[Thread])
+
+  /** What the wikis have told by now. */
+  def known: CategorySizes = sizes.get
+
+  /** Waits until every wiki has answered or failed, for `patience` at most, and tells what is known
+    * then. An interrupt ends the wait, and a question that an interrupt ended fails this too.
+    */
+  def begin(patience: Duration): Unit =
+    allAnswered(patience): Unit
+    stopped.get.foreach(throw _)
+    locked(if phase.compareAndSet(Phase.Asking, Phase.Telling) then tell(sizes.get))
+
+  /** Whether every wiki has answered or failed, waited for as long as `patience` at most. */
+  def allAnswered(patience: Duration): Boolean =
+    answered.await(patience.toMillis, TimeUnit.MILLISECONDS)
+
+  /** Ends the questions that are still asked; nothing is told from now on. */
+  def close(): Unit =
+    locked(phase.set(Phase.Closed))
+    threads.get.foreach(_.interrupt())
+
+  /** Takes the `answer` of a wiki. One that fails tells nothing, as the sizes are only shown. */
+  private def taking(answer: => Map[(String, String), CategorySize]): Unit =
+    try
+      val more = answer
+      locked {
+        sizes.updateAndGet(all => CategorySizes(all.known ++ more)): Unit
+        if phase.get == Phase.Telling && more.nonEmpty then tell(sizes.get)
+      }
+    catch
+      case error @ (NonFatal(_) | _: InterruptedException) =>
+        if Http.interrupted(error) then stopped.compareAndSet(None, Some(error)): Unit
+    finally answered.countDown()
+
+  private def locked[A](act: => A): A =
+    lock.lock()
+    try act
+    finally lock.unlock()
+
+private[metrics] object SizeQuestions:
+
+  /** The name of the virtual threads that ask. */
+  val ThreadName: String = "metrics-sizes"
+
+  private enum Phase:
+    case Asking, Telling, Closed
+
+  /** Asks at once, by `ask`, how large the categories of each wiki of `byWiki` are. */
+  def asking(byWiki: Map[String, Vector[String]], tell: CategorySizes => Unit)(
+      ask: (String, Vector[String]) => Map[String, CategorySize]
+  ): SizeQuestions =
+    val questions = new SizeQuestions(byWiki.size, tell)
+    val threads = byWiki.toVector.map { (wiki, titles) =>
+      Thread.ofVirtual
+        .name(ThreadName)
+        .start(() =>
+          questions.taking(ask(wiki, titles).map((title, size) => (wiki, title) -> size))
+        )
+    }
+    questions.threads.set(threads)
+    questions
 
 /** Counts how far each step of an activity is, those of `initial` and any other that is done, and
   * gives them all to `tell`: when a step begins, and within one at most once a second.

@@ -4,8 +4,8 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.{Files, Path}
 import java.time.{Duration, Instant}
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -487,6 +487,144 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     )
     an[IOException] should be thrownBy fixture.runOver(stopped)
     stopped.calls shouldBe Vector(Call.CategorySizes(Broken, Vector("Example articles")))
+  }
+
+  it should "tell a size that is of some rows only as the least, before it" in {
+    val more = row("more", Commons, "category", "Example photos")
+    val fixture = Fixture(Seq(Photos, SignUp, more))
+    fixture.run() shouldBe Outcome.Done
+    val events = fixture.events
+    withClue("the page of those who signed up tells no size: ")(
+      events.collect { case RunEvent.SizesInPart(of) => of } shouldBe Vector(Set("photos"))
+    )
+    events.indexWhere(_.isInstanceOf[RunEvent.SizesInPart]) should be <
+      events.indexWhere(_.isInstanceOf[RunEvent.SizesKnown])
+  }
+
+  it should "tell with the sizes which activities are counted in turn" in {
+    val fixture = Fixture(Seq(Photos, Lost, row("more", Commons, "category", "Example photos")))
+    fixture.run() shouldBe Outcome.Incomplete
+    val events = fixture.events
+    events.collect { case RunEvent.InTurn(groups) => groups } shouldBe
+      Vector(Vector(Vector("lost"), Vector("photos", "more")))
+    events.indexWhere(_.isInstanceOf[RunEvent.InTurn]) should be <
+      events.indexWhere(_.isInstanceOf[RunEvent.SizesKnown])
+  }
+
+  /** `reads`, but for the sizes of the categories of `wiki`: that question waits until `open` is,
+    * having told `asked`, and tells `ended` when it is interrupted meanwhile.
+    */
+  private final class SlowSizes(reads: Wikis, wiki: String) extends Wikis:
+    val asked: CountDownLatch = CountDownLatch(1)
+    val open: CountDownLatch = CountDownLatch(1)
+    val ended: CountDownLatch = CountDownLatch(1)
+
+    def apply(of: String): WikiReads =
+      val inner = reads(of)
+      if of != wiki then inner
+      else
+        new WikiReads:
+          export inner.{categorySizes as _, *}
+          def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+            asked.countDown()
+            try open.await()
+            catch
+              case stopped: InterruptedException =>
+                ended.countDown()
+                throw stopped
+            inner.categorySizes(titles)
+
+    export reads.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+
+  private val LimitSeconds = 20L
+
+  private def reached(gate: CountDownLatch): Boolean = gate.await(LimitSeconds, TimeUnit.SECONDS)
+
+  /** A run of the register of `fixture` over `wikis` on a thread of its own, which waits so long
+    * for the sizes and gives each event to `tell`.
+    */
+  private final class Running(fixture: Fixture, wikis: Wikis, patience: Duration)(
+      tell: RunEvent => Unit
+  ):
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
+    private val result = AtomicReference(Option.empty[Either[Throwable, Outcome]])
+    val over: CountDownLatch = CountDownLatch(1)
+    val thread: Thread = Thread.ofVirtual.start { () =>
+      val store = HistoryStore(fixture.dir.resolve("history"))
+      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
+      def told(event: RunEvent): Unit =
+        heard.add(event): Unit
+        tell(event)
+      val engine = Engine(wikis, history, told, () => Now, patience)
+      // Of any kind, an interrupt too: the spec reads how it ended.
+      try result.set(Some(Right(engine.run(fixture.options))))
+      catch case error: Throwable => result.set(Some(Left(error)))
+      finally over.countDown()
+    }
+
+    def events: Vector[RunEvent] = heard.asScala.toVector
+
+    /** How it ended, when it has. */
+    def ended: Option[Either[Throwable, Outcome]] =
+      reached(over): Unit
+      result.get
+
+  private def sizesOf(events: Vector[RunEvent]): Vector[(Map[String, Int], Int)] =
+    events.zipWithIndex.collect { case (RunEvent.SizesKnown(things), at) =>
+      things -> events.take(at).count(_.isInstanceOf[RunEvent.StageBegun])
+    }
+
+  it should "not wait for the sizes of a wiki that does not answer, and end its question" in {
+    val fixture = Fixture(Seq(Photos))
+    val slow = SlowSizes(fixture.reads, Commons)
+    try
+      val run = Running(fixture, slow, Duration.ZERO) {
+        // The run goes on once the wiki is being asked, so that the order is the same each time.
+        case RunEvent.InTurn(_) => reached(slow.asked): Unit
+        case _                  => ()
+      }
+      run.ended shouldBe Some(Right(Outcome.Done))
+      sizesOf(run.events) shouldBe Vector(Map.empty -> 0)
+      fixture.text(Figures) should include("\nphotos\t")
+      withClue("the question is over with the run: ")(reached(slow.ended) shouldBe true)
+    finally slow.open.countDown()
+  }
+
+  it should "take in the sizes that a wiki tells later, when they come" in {
+    val fixture = Fixture(Seq(Photos))
+    val slow = SlowSizes(fixture.reads, Commons)
+    val came = CountDownLatch(1)
+    try
+      val run = Running(fixture, slow, Duration.ZERO) {
+        case RunEvent.StageBegun(RunStage.Counting, _)      => slow.open.countDown()
+        case RunEvent.SizesKnown(things) if things.nonEmpty => came.countDown()
+        // The activity goes on once its size has come, so that the order is the same each time.
+        case RunEvent.ActivityBegun(_) => reached(came): Unit
+        case _                         => ()
+      }
+      run.ended shouldBe Some(Right(Outcome.Done))
+      sizesOf(run.events) shouldBe Vector(Map.empty -> 0, Map("photos" -> 1) -> 1)
+      val steps = run.events.collectFirst { case RunEvent.ActivitySteps("photos", steps) => steps }
+      withClue("an activity that begins after them goes by them: ")(
+        steps.flatMap(_.headOption) shouldBe
+          Some(StepAt(ActivityStep.Lists, 0, Some(1), StepState.Doing))
+      )
+    finally
+      slow.open.countDown()
+      came.countDown()
+  }
+
+  it should "end the question about the sizes when it is stopped while it waits for them" in {
+    val fixture = Fixture(Seq(Photos))
+    val slow = SlowSizes(fixture.reads, Commons)
+    try
+      val run = Running(fixture, slow, Duration.ofSeconds(LimitSeconds))(_ => ())
+      reached(slow.asked) shouldBe true
+      run.thread.interrupt()
+      run.ended.map(_.left.map(_.getClass)) shouldBe Some(Left(classOf[InterruptedException]))
+      reached(slow.ended) shouldBe true
+      run.events.collect { case begun: RunEvent.ActivityBegun => begun } shouldBe empty
+    finally slow.open.countDown()
   }
 
   it should "tell, before it writes, how much was saved before and how much it asked" in {

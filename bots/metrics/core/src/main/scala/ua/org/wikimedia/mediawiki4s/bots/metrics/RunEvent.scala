@@ -24,9 +24,21 @@ enum RunEvent:
   /** The stages that the run has, before the first of them begins. */
   case Stages(all: Vector[RunStage])
 
+  /** The activities, by their ids, in the groups that are done one after another, as they share
+    * wikis, while the groups go on at once. Told before the first stage that works through the
+    * activities, whose own groups, which [[StageBegun]] tells, are these or parts of them.
+    */
+  case InTurn(groups: Vector[Vector[String]])
+
+  /** Of these activities [[SizesKnown]], which is told next, has only what some of their rows have:
+    * the least that their lists can have, and not their size.
+    */
+  case SizesInPart(activities: Set[String])
+
   /** How much the lists of the activities have, by their ids, as far as that is known before any of
     * them is read: people, articles and files together. Told before the first stage that works
-    * through the activities, whose lists may turn out to have more or less.
+    * through the activities, whose lists may turn out to have more or less, and again when a wiki
+    * tells more of it later.
     */
   case SizesKnown(things: Map[String, Int])
 
@@ -143,6 +155,8 @@ enum RunEvent:
     case Begun(_, _)          => None
     case AnswersUsed(_, _)    => None
     case Stages(_)            => None
+    case InTurn(_)            => None
+    case SizesInPart(_)       => None
     case SizesKnown(_)        => None
     case StageBegun(_, _)     => None
     case Measured(_, _, _)    => None

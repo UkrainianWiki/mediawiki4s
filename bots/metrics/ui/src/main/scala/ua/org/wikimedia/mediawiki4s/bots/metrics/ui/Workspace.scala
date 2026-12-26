@@ -362,6 +362,8 @@ object Workspace:
       // The progress follows them.
       case RunEvent.AnswersUsed(_, _) => view
       case RunEvent.Stages(_)         => view
+      case RunEvent.InTurn(_)         => view
+      case RunEvent.SizesInPart(_)    => view
       case RunEvent.SizesKnown(_)     => view
       case RunEvent.StageBegun(_, _)  => view
       case RunEvent.Measured(_, _, _) => view
