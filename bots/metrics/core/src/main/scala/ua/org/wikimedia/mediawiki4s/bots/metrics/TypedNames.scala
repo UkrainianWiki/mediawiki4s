@@ -38,7 +38,7 @@ private[metrics] object TypedNames:
 
   /** Whether `name` begins with what may be a prefix: a colon that is not of an IP address. */
   def isPrefixed(name: String): Boolean =
-    name.contains(':') && !AccountName.isUnregistered(name)
+    name.contains(':') && !AccountName.isAddress(name)
 
 /** What is not known of the prefixes in the files: how many `names` still have one that none of the
   * wikis asked calls its user pages by, and the wikis that did not answer.

@@ -7,6 +7,7 @@ import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.{TemporaryNames, UserName}
 
 class SiteOpsSpec extends AnyFlatSpec with Matchers:
 
@@ -38,7 +39,58 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  it should "not fetch when the Wiki is built, and fail inside F" in {
+  private val temporaryNames = Step.api(
+    "action" -> "query",
+    "meta" -> "siteinfo",
+    "siprop" -> "autocreatetempuser"
+  )
+
+  "site.temporaryNames" should "be the wiki's own patterns, asked once" in {
+    val answer =
+      """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1","*$1"]}}}"""
+    val backend = ScriptedBackend.sync(temporaryNames(Reply.json(answer)))
+    val wiki = Wiki(TestWiki.config, backend)
+    wiki.site.temporaryNames shouldBe TemporaryNames(Vector("~2$1", "*$1"))
+    wiki.site.temporaryNames.matches(UserName("~2025-1")) shouldBe true
+    backend.assertExhausted()
+  }
+
+  it should "be none for a wiki without such accounts, and for one that does not know them" in {
+    for answer <- Vector(
+        """{"query":{"autocreatetempuser":{"enabled":false}}}""",
+        """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues",
+          |"text":"Unrecognized value for parameter siprop","module":"query+siteinfo"}]}""".stripMargin
+      )
+    do
+      val backend = ScriptedBackend.sync(temporaryNames(Reply.json(answer)))
+      Wiki(TestWiki.config, backend).site.temporaryNames shouldBe TemporaryNames.None
+  }
+
+  it should "be read as MediaWiki 1.41 and 1.42 give them, one or several" in {
+    for (written, patterns) <- Vector(
+        "\"~$1\"" -> Vector("~$1"),
+        "[\"~2$1\",\"*$1\"]" -> Vector("~2$1", "*$1")
+      )
+    do
+      val answer = s"""{"query":{"autocreatetempuser":{"enabled":true,"genPattern":"~$$1",
+        |"matchPattern":$written}}}""".stripMargin
+      val backend = ScriptedBackend.sync(temporaryNames(Reply.json(answer)))
+      Wiki(TestWiki.config, backend).site.temporaryNames shouldBe TemporaryNames(patterns)
+  }
+
+  it should "ask again after a failed answer" in {
+    val broken = """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":{"a":1}}}}"""
+    val good = """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1"]}}}"""
+    val backend = ScriptedBackend.sync(
+      temporaryNames(Reply.json(broken)),
+      temporaryNames(Reply.json(good))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    a[DecodeError] should be thrownBy wiki.site.temporaryNames
+    wiki.site.temporaryNames shouldBe TemporaryNames(Vector("~2$1"))
+  }
+
+  "A site" should "not fetch when the Wiki is built, and fail inside F" in {
     val sync = ScriptedBackend.sync()
     Wiki(TestWiki.config, sync)
     sync.sent shouldBe empty

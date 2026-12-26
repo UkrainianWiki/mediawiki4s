@@ -4,7 +4,9 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.title.Title
 
-/** One version (upload) of a file, from any source. `archiveName` is set for an older version. */
+/** One version (upload) of a file, from any source. `archiveName` is set for an older version, and
+  * is empty when the wiki has lost it. The API does not give it for a version whose file is hidden.
+  */
 final case class FileVersionRecord(
     file: Title,
     timestamp: Option[Instant],
