@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
 import { listConfig, type ListConfig } from '../../config/lists.ts'
-import { get, scripted, type Expected, type ScriptedWiki } from '../testing/wiki.ts'
+import { get, post, scripted, type Expected, type ScriptedWiki } from '../testing/wiki.ts'
 import type { Params } from './api.ts'
 import {
+  account,
+  compare,
   idTaken,
   idsOnLists,
   lookUpFiles,
@@ -667,4 +669,77 @@ test('a list that the search names and whose text never comes is told as not rea
   )
   expect(ids).toEqual(['99-999-0001'])
   expect(complete).toBe(false)
+})
+
+describe('the account the wiki sees', () => {
+  const asked = { action: 'query', meta: 'userinfo' }
+  const answering = async (userinfo: object) => {
+    const api = scripted(get(asked, { query: { userinfo } }))
+    const found = await account({ list: api, commons: api, wikidata: api })
+    api.done()
+    return found
+  }
+
+  test('is told by name', async () => {
+    expect(await answering({ id: 7, name: 'ExampleUser' })).toEqual({ name: 'ExampleUser' })
+  })
+
+  test('is none for who is not logged in', async () => {
+    expect(await answering({ id: 0, name: '192.0.2.1', anon: true })).toEqual({ anonymous: true })
+  })
+})
+
+describe('the difference a save would make', () => {
+  const sent = {
+    action: 'compare',
+    fromrev: 7,
+    toslots: 'main',
+    'totext-main': 'new',
+    topst: true,
+    prop: 'diff',
+    uselang: 'uk'
+  }
+  const differs = async (body: string) => {
+    const api = scripted(post(sent, { compare: { body } }))
+    const found = await compare({ list: api, commons: api, wikidata: api }, 7, 'new', 'uk')
+    api.done()
+    return found
+  }
+  const cell = (kind: string, text: string) => `<td class="diff-${kind}"><div>${text}</div></td>`
+  const marker = '<td class="diff-marker"></td>'
+  const lineno =
+    '<tr><td colspan="2" class="diff-lineno">Рядок 3:</td>' +
+    '<td colspan="2" class="diff-lineno">Рядок 3:</td></tr>'
+
+  test('is read from the wiki’s table into lines with their changed parts', async () => {
+    const context = cell('context', '| name = Mill')
+    const body =
+      lineno +
+      `<tr>${marker}${context}${marker}${context}</tr>` +
+      `<tr>${marker}${cell('deletedline', '| a = <del class="diffchange">old</del> x')}` +
+      `${marker}${cell('addedline', '| a = <ins class="diffchange">new</ins> x')}</tr>` +
+      `<tr><td colspan="2" class="diff-empty"></td>${marker}${cell('addedline', 'more')}</tr>`
+    expect(await differs(body)).toEqual([
+      { kind: 'place', text: 'Рядок 3:' },
+      { kind: 'context', parts: [{ text: '| name = Mill' }] },
+      { kind: 'removed', parts: [{ text: '| a = ' }, { text: 'old', changed: true }, { text: ' x' }] },
+      { kind: 'added', parts: [{ text: '| a = ' }, { text: 'new', changed: true }, { text: ' x' }] },
+      { kind: 'added', parts: [{ text: 'more' }] }
+    ])
+  })
+
+  test('keeps markup of the page as text, and nothing of what the answer adds to it', async () => {
+    const body = `<tr>${cell('addedline', '&lt;script&gt;x&lt;/script&gt;<img src=x onerror=a><a href="x">y</a>')}</tr>`
+    expect(await differs(body)).toEqual([
+      { kind: 'added', parts: [{ text: '<script>x</script>' }, { text: 'y' }] }
+    ])
+  })
+
+  test('is nothing for equal texts', async () => {
+    expect(await differs('')).toEqual([])
+  })
+
+  test('is not told from an answer that is no table of lines', async () => {
+    await expect(differs('<p>something else</p>')).rejects.toThrow()
+  })
 })

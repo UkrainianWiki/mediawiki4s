@@ -58,6 +58,7 @@ function wikiOf(wiki: Wiki) {
       if (params.srnamespace === '6|14') return hits(has(wiki.photos, query) ? ['File:A.jpg'] : [])
       return hits(has(wiki.lists, query) ? ['Other list'] : [])
     },
+    post: async () => ({}),
     edit: async () => ({})
   }
   return { api, asked }

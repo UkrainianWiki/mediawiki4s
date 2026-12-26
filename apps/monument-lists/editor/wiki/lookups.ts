@@ -467,3 +467,83 @@ export async function wikidataValues(
   }
   return rows
 }
+
+/** The account that the wiki sees in this session: its name, or that nobody is logged in. */
+export async function account(
+  apis: Apis
+): Promise<{ name: string; anonymous?: undefined } | { anonymous: true; name?: undefined }> {
+  const answer: { query: { userinfo: { name: string; anon?: boolean } } } = await apis.list.get({
+    action: 'query',
+    meta: 'userinfo'
+  })
+  const { name, anon } = answer.query.userinfo
+  return anon ? { anonymous: true } : { name }
+}
+
+export interface DiffPart {
+  text: string
+  changed?: true
+}
+
+export type DiffLine =
+  /** Where the lines after it stand, in the wiki's words. */
+  | { kind: 'place'; text: string }
+  | { kind: 'context' | 'removed' | 'added'; parts: DiffPart[] }
+
+/** The text of a cell of the difference, with what the wiki marks as changed in it. */
+function partsOf(cell: Element): DiffPart[] {
+  const parts: DiffPart[] = []
+  for (const node of (cell.querySelector('div') ?? cell).childNodes) {
+    const text = node.textContent ?? ''
+    if (text === '') continue
+    const changed = node.nodeName === 'DEL' || node.nodeName === 'INS'
+    parts.push(changed ? { text, changed } : { text })
+  }
+  return parts
+}
+
+/**
+ * The rows of the wiki's difference table as data. Only the text is taken from it, so that no
+ * markup of the answer reaches the page; a parsed document runs no script and loads nothing.
+ */
+function diffLines(body: string): DiffLine[] {
+  const parsed = new DOMParser().parseFromString(`<table><tbody>${body}</tbody></table>`, 'text/html')
+  const lines: DiffLine[] = []
+  for (const row of parsed.querySelectorAll('tr')) {
+    const cell = (kind: string): Element | null => row.querySelector(`td.diff-${kind}`)
+    const place = cell('lineno')
+    const context = cell('context')
+    if (place) lines.push({ kind: 'place', text: (place.textContent ?? '').trim() })
+    else if (context) lines.push({ kind: 'context', parts: partsOf(context) })
+    else {
+      const removed = cell('deletedline')
+      const added = cell('addedline')
+      if (removed) lines.push({ kind: 'removed', parts: partsOf(removed) })
+      if (added) lines.push({ kind: 'added', parts: partsOf(added) })
+    }
+  }
+  if (lines.length === 0 && body.trim() !== '') throw new Error('the difference cannot be read')
+  return lines
+}
+
+/**
+ * What a save of the text would change in the revision, as the wiki compares them, with what it
+ * does to a text before saving it, such as signatures.
+ */
+export async function compare(
+  apis: Apis,
+  revision: number,
+  text: string,
+  language: string
+): Promise<DiffLine[]> {
+  const answer: { compare: { body: string } } = await apis.list.post({
+    action: 'compare',
+    fromrev: revision,
+    toslots: 'main',
+    'totext-main': text,
+    topst: true,
+    prop: 'diff',
+    uselang: language
+  })
+  return diffLines(answer.compare.body)
+}

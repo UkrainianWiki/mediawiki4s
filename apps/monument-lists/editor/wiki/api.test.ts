@@ -14,13 +14,19 @@ function answering(outcome: { answer?: unknown; failure?: [unknown, unknown?] })
       }
     }
   }
-  const api: MwApi = { get: request, postWithToken: request }
+  const api: MwApi = { get: request, post: request, postWithToken: request }
   return { api: mwApi(api), asked }
 }
 
 const fixed = { format: 'json', formatversion: 2, errorformat: 'html' }
 
 describe('mw.Api as a WikiApi', () => {
+  test('posts a long read with the fixed parameters and no token', async () => {
+    const { api, asked } = answering({ answer: { compare: {} } })
+    expect(await api.post({ action: 'compare' })).toEqual({ compare: {} })
+    expect(asked).toEqual([[{ action: 'compare', ...fixed }]])
+  })
+
   test('gets with the fixed parameters', async () => {
     const { api, asked } = answering({ answer: { query: {} } })
     expect(await api.get({ action: 'query' })).toEqual({ query: {} })

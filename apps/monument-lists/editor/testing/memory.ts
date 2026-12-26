@@ -1,6 +1,7 @@
 // A wiki in memory for the tests of the screens and the page of `npm run dev`: pages with their
 // revisions, answering the requests that reading and saving a page make, and no other.
 import { WikiError, type Params, type WikiApi } from '../wiki/api.ts'
+import { differenceTable } from './difference.ts'
 
 export interface MemoryWiki extends WikiApi {
   /** A new revision of a page, as somebody else would save it. */
@@ -111,12 +112,24 @@ export function memoryWiki(
     async get(params) {
       asked.push(params)
       if (params.action === 'query') {
+        if (params.meta === 'userinfo') return { query: { userinfo: { id: 1, name: 'ExampleUser' } } }
         if (params.prop === 'revisions') return query(params)
         if (params.generator === 'search') return search(params)
         if (params.prop === 'imageinfo') return fileInfo(params)
         if (params.list === 'prefixsearch') return prefixed(params)
       }
       throw new WikiError('unknownaction', 'the wiki in memory cannot answer this')
+    },
+    async post(params) {
+      asked.push(params)
+      if (params.action !== 'compare') {
+        throw new WikiError('unknownaction', 'the wiki in memory cannot answer this')
+      }
+      for (const list of revisions.values()) {
+        const from = list.find(revision => revision.id === Number(params.fromrev))
+        if (from) return { compare: { body: differenceTable(from.text, String(params['totext-main'])) } }
+      }
+      throw new WikiError('nosuchrevid', 'no such revision')
     },
     async edit(params) {
       const title = String(params.title)

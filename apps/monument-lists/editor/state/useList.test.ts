@@ -128,7 +128,11 @@ describe('reading', () => {
 
   test('that fails is told, and can be tried again', async () => {
     let answering = scripted({ ...newest(1, text), error: new Error('offline') })
-    const list = start({ get: p => answering.get(p), edit: p => answering.edit(p) })
+    const list = start({
+      get: p => answering.get(p),
+      post: p => answering.post(p),
+      edit: p => answering.edit(p)
+    })
     expect(list.status.value).toBe('loading')
     await list.ready
     expect(list.status.value).toBe('failed')
@@ -143,6 +147,7 @@ describe('reading', () => {
     const answers: ((answer: unknown) => void)[] = []
     const list = start({
       get: () => new Promise(resolve => answers.push(resolve)),
+      post: () => Promise.reject(new Error('no post')),
       edit: () => Promise.reject(new Error('no edit'))
     })
     const second = list.reload()
