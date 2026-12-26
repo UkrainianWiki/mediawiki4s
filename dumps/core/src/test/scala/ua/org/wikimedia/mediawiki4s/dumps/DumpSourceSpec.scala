@@ -190,6 +190,8 @@ class DumpSourceSpec extends AnyFlatSpec with Matchers:
       (the[DumpError.NoFile] thrownBy dumps.run(Wiki, December)) shouldBe missing: Unit
     val never = root.resolve("never")
     told(dumps(never), never)
+    (the[DumpError.NoFile] thrownBy dumps(never).runs(Wiki)) should have message
+      s"no such dump file or folder: $never"
 
     val mounted = Files.createDirectory(root.resolve("mounted"))
     putRun(mounted, Newer)

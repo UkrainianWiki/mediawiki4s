@@ -14,7 +14,7 @@ object DumpError:
   /** The file is not published (yet), or is not in the folder a run is read from, or that folder of
     * dumps is itself not there and is what `path` names.
     */
-  final case class NoFile(path: String) extends DumpError(s"no such dump file: $path")
+  final case class NoFile(path: String) extends DumpError(s"no such dump file or folder: $path")
 
   /** The file does not read as what it should be, or nothing tells whether all of it has come. */
   final case class Damaged(what: String) extends DumpError(s"damaged dump: $what")
