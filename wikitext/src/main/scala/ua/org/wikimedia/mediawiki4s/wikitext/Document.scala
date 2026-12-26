@@ -52,6 +52,22 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
+  /** The links that put the page in a category, at any depth and in the order of the text; a
+    * category that is named twice is given twice. A link to a category's page,
+    * `[[:Category:Example files]]`, is none of them.
+    *
+    * These are the ones that the page's own text has. A template that the page calls may add
+    * others, and one in a parameter counts only if the template shows it. Left out is a link whose
+    * name cannot be told without the wiki: one with a call or a parameter in the name, or with a
+    * character written as `&eacute;`, by a name that is neither a mark of wikitext nor a space.
+    */
+  def categories: Vector[CategoryLink] =
+    for
+      link <- links
+      if TemplateNames.isText(link.target)
+      name <- LinkTarget.category(kept(link.target), syntax.titles)
+    yield CategoryLink(name, link.parts.headOption.map(kept), link)
+
   /** The source that `span` covers. */
   def text(span: Span): String = span.in(source)
 

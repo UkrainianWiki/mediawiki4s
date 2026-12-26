@@ -4,8 +4,9 @@
 // without an id has its number. MODE is
 //   trees    {"id","text","tree"}: the preprocessor's tree of the text, in the form of the tests'
 //            TreeJson (neighbouring texts joined). Links are still text.
-//   links    {"id","text","links"}: the text with each call as `x`, and the links, files and
-//            categories that the parser records for it, each [namespace, title, interwiki]
+//   links    {"id","text","links","sortKeys"}: the text with each call as `x`, the links, files and
+//            categories that the parser records for it, each [namespace, title, interwiki], and the
+//            sort key of each category, "" for one without its own, the last one of a name
 //   site     {"site"}: the wiki's namespaces, aliases, interwiki prefixes and URL protocols
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
@@ -101,8 +102,8 @@ class Truth extends Maintenance {
                 $this->write($this->json(['id' => $id, 'text' => $text, 'tree' => $tree]));
             } else {
                 $text = $this->withoutCalls($this->tree($case['text']));
-                $links = $this->links($text, $tracking);
-                $this->write($this->json(['id' => $id, 'text' => $text, 'links' => $links]));
+                $this->write($this->json(['id' => $id, 'text' => $text]
+                    + $this->links($text, $tracking)));
             }
         }
     }
@@ -216,6 +217,7 @@ class Truth extends Maintenance {
     private function links($text, $tracking) {
         $output = $this->parser->parse($text, $this->page(), ParserOptions::newFromAnon());
         $found = [];
+        $sortKeys = [];
         $types = [
             ParserOutputLinkTypes::LOCAL, ParserOutputLinkTypes::MEDIA,
             ParserOutputLinkTypes::CATEGORY, ParserOutputLinkTypes::SPECIAL,
@@ -228,10 +230,13 @@ class Truth extends Maintenance {
                 if ($type === ParserOutputLinkTypes::CATEGORY && isset($tracking[$key])) {
                     continue;
                 }
+                if ($type === ParserOutputLinkTypes::CATEGORY) {
+                    $sortKeys[str_replace('_', ' ', $key)] = $item['sort'];
+                }
                 $found[] = [$link->getNamespace(), str_replace('_', ' ', $key), $link->getInterwiki()];
             }
         }
-        return $found;
+        return ['links' => $found, 'sortKeys' => (object)$sortKeys];
     }
 
     private function site() {

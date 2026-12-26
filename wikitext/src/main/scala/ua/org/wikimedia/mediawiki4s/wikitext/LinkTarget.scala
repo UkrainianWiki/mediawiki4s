@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, Title, TitleCodec}
 
 /** What the target of a link names. */
 private[wikitext] enum LinkTarget:
@@ -26,6 +26,16 @@ private[wikitext] object LinkTarget:
         else
           titleOf(name, syntax.titles).map: title =>
             if isFile(title) && !written.startsWith(":") then File else Page
+
+  /** The category that a link with this `target` puts its page in. */
+  def category(target: String, titles: TitleCodec): Option[CategoryName] =
+    val written = Escapes.percentDecoded(target).dropWhile(_ == ' ')
+    Option
+      .unless(written.startsWith(":"))(nameOf(written))
+      .filterNot(_.contains(Siblings.Unknown))
+      .flatMap(titleOf(_, titles))
+      .filter(title => title.ns == Namespace.Category && title.interwiki.isEmpty)
+      .map(title => CategoryName(title.text.value))
 
   private def hasProtocol(target: String, syntax: WikiSyntax): Boolean =
     val lowerCase = Stretch.lowerCase(target)
