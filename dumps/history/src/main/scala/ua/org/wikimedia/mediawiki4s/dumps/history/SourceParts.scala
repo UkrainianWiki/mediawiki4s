@@ -4,10 +4,8 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Path
 import java.util.concurrent.locks.ReentrantLock
 
-import scala.util.matching.Regex
-
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, FolderFiles, Http, SiteLayout}
+import ua.org.wikimedia.mediawiki4s.dumps.*
 
 /** The history files of a source, as [[HistoryFiles]] asks for them: of the site ([[SiteParts]]) or
   * of a folder ([[FolderParts]]).
@@ -28,7 +26,6 @@ private[history] trait SourceParts:
   */
 private[history] final class SiteParts(http: Http, root: Uri, store: HistoryStore)
     extends SourceParts:
-  import SiteParts.*
 
   private val site = ReentrantLock()
 
@@ -36,10 +33,7 @@ private[history] final class SiteParts(http: Http, root: Uri, store: HistoryStor
     val address = SiteLayout.at(root, SiteLayout.History).addPath("")
     val listed = listing(address).getOrElse(throw DumpError.NoFile(address.toString))
     HistoryVersion.newestFirst(
-      VersionLink
-        .findAllMatchIn(listed)
-        .flatMap(link => HistoryVersion.parse(link.group(1)))
-        .toVector
+      SiteListing.folders(listed).flatMap(HistoryVersion.parse)
     )
 
   def parts(version: HistoryVersion, wiki: String): Vector[PartFile] =
@@ -51,10 +45,10 @@ private[history] final class SiteParts(http: Http, root: Uri, store: HistoryStor
       yield text
     val files =
       for
-        case Regex.Groups(link, size) <- FileLink.findAllMatchIn(listed.getOrElse(""))
-        name <- PartName.parse(link)
-      yield PartFile(name, Option(size).flatMap(_.toLongOption))
-    PartFile.of(files.toVector, version, database)
+        file <- listed.fold(Vector.empty)(SiteListing.files)
+        name <- PartName.parse(file.name)
+      yield PartFile(name, file.size)
+    PartFile.of(files, version, database)
 
   def file(part: PartFile, seen: Long => Unit): HistoryPart =
     // Looked at again in its turn: another thread may have downloaded it while this one waited.
@@ -75,14 +69,6 @@ private[history] final class SiteParts(http: Http, root: Uri, store: HistoryStor
     site.lockInterruptibly()
     try ask
     finally site.unlock()
-
-private[history] object SiteParts:
-
-  /** A version's folder in the listing of the history's folder. */
-  private val VersionLink = """href="([^"/]+)/"""".r
-
-  /** A link of a wiki's listing to a file beside it, with the size when the line ends with one. */
-  private val FileLink = """(?m)href="([^"/]+)"(?:.*[ \t]([0-9]+)[ \t]*$)?""".r
 
 /** The files in the folder of dumps `root`, whose history files `store` reads. */
 private[history] final class FolderParts(root: Path, store: HistoryStore) extends SourceParts:

@@ -169,7 +169,7 @@ Starts when `dump-sources` is on `main`; read its `SourceParts.scala`, `SiteLayo
 - Produces:
 
 ```scala
-final class PageDumps(source: DumpSource, http: Http):
+final class PageDumps(http: Http, source: DumpSource):
   def runs(wiki: String): Vector[LocalDate]            // the newest first; finished or not
   def run(wiki: String, date: LocalDate): PageRun
   def latest(wiki: String): PageRun

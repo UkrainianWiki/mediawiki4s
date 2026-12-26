@@ -24,6 +24,9 @@ The number of pages is that of the `<page>` lines which `bzcat | grep -c` counts
 | Ukrainian Wikivoyage | 3,598 | 3,547 | 0 | 51 | 0 |
 | Commons, one file of 402 MB | 224,719 | 428,944 | 0 | 7 | 0 |
 
+- **Through `PageDumps`** (the same day, by hand): the newest run of the Ukrainian Wikivoyage, 4,959,813 bytes, gave 3,598 pages
+  streamed, downloaded into a folder and read from that folder with `verify`; the Ukrainian Wikipedia's two files, read as one run from a
+  folder by `fold` on 4 threads, 5,413,891, as above.
 - **The 16 texts with another SHA-1 are the files' own.** Cut out of `bzcat`'s output without an XML parser and given to `sha1sum`, each has a
   SHA-1 other than the file says, the one the library found, while its neighbours' fit.
 - **On Commons** 204,232 pages have a second text, their structured data (`mediainfo`); the texts of both kinds are counted.

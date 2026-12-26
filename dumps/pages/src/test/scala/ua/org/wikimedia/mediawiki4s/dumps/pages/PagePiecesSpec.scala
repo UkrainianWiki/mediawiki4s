@@ -605,6 +605,25 @@ class PagePiecesSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "end with an InterruptedException when a damaged end is found just after an interrupt" in {
+    val made = MadeExport(pages(3, 10))
+    val blocks = Vector(MadeExport.Head, made.pages.mkString).map(textBlock)
+    // The end is looked for while the blocks before it are begun and none was given.
+    val cut = new Iterator[Bzip2.Block]:
+      private val whole = blocks.iterator
+      def hasNext: Boolean =
+        if !whole.hasNext then
+          Thread.currentThread.interrupt()
+          throw CutShort
+        true
+      def next(): Bzip2.Block = whole.next()
+    val (pieces, error) =
+      drained(PagePieces.ofBlocks(cut, Name, 2, block => Some(block.bytes)))
+    withClue("the flag is still set: ")(Thread.interrupted() shouldBe false)
+    pieces shouldBe empty
+    error.toVector.map(_.getClass) shouldBe Vector(classOf[InterruptedException])
+  }
+
   it should "refuse fewer threads than one before it reads" in {
     val untouched = new InputStream:
       override def read(): Int = fail("the file was read")

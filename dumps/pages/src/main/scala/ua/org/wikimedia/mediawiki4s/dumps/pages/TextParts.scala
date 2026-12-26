@@ -1,19 +1,28 @@
 package ua.org.wikimedia.mediawiki4s.dumps.pages
 
-import java.io.{IOException, InputStream, PushbackInputStream}
+import java.io.{InputStream, PushbackInputStream}
 import java.nio.charset.StandardCharsets.US_ASCII
 import java.util.{Arrays, NoSuchElementException}
 
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
 
 /** The text of a file in its order, in arrays of any length that belong to whoever takes them. */
 private[pages] trait TextParts extends AutoCloseable:
 
   /** The next part; `None` when the file has ended, whole. */
   def next(): Option[Array[Byte]]
+
+  /** The failure that ended the file before its end, by its class; `None` when none is known. */
+  def brokenOff: Option[String] = None
+
+/** A file that ends where it could not be read further, so that what came before is not lost. */
+private[pages] trait BrokenOff:
+
+  /** The failure that ended it, by its class; `None` when it has ended by itself, or not yet. */
+  def brokenOff: Option[String]
 
 private[pages] object TextParts:
 
@@ -23,26 +32,38 @@ private[pages] object TextParts:
   def damaged(name: String, what: String): DumpError = DumpError.Damaged(s"$name: $what")
 
   /** The text of the file `in`, unpacked on `threads` when it is packed with bzip2. Nothing is read
-    * before the first part is asked for. Both are closed with it.
+    * before the first part is asked for. The file is closed with it, the threads are not.
     */
   def ofFile(in: InputStream, name: String, threads: PageThreads): TextParts =
-    OfFile(PushbackInputStream(in, PackedStart.length), name, threads)
+    OfFile(
+      PushbackInputStream(in, PackedStart.length),
+      name,
+      threads,
+      () =>
+        in match
+          case broken: BrokenOff => broken.brokenOff
+          case _                 => None
+    )
 
   /** What a file packed with bzip2 begins with, before the size of its blocks, a digit. */
   private val PackedStart = "BZh".getBytes(US_ASCII)
 
-  private final class OfFile(in: PushbackInputStream, name: String, threads: PageThreads)
-      extends TextParts:
+  private final class OfFile(
+      in: PushbackInputStream,
+      name: String,
+      threads: PageThreads,
+      failure: () => Option[String]
+  ) extends TextParts:
     // scalafix:off DisableSyntax.var
     private var opened = Option.empty[TextParts]
     // scalafix:on DisableSyntax.var
 
     def next(): Option[Array[Byte]] = opened.getOrElse(open()).next()
 
+    override def brokenOff: Option[String] = failure()
+
     def close(): Unit =
-      try
-        opened.foreach(_.close())
-        threads.close()
+      try opened.foreach(_.close())
       finally in.close()
 
     /** Looks at the first bytes. */
@@ -62,12 +83,7 @@ private[pages] object TextParts:
   private def read(in: InputStream, size: Int): Array[Byte] =
     if Thread.interrupted() then throw InterruptedException()
     val bytes = new Array[Byte](size)
-    val length =
-      try in.readNBytes(bytes, 0, size)
-      catch
-        case e: IOException if Http.interrupted(e) =>
-          Thread.interrupted(): Unit
-          throw InterruptedException(e.getMessage)
+    val length = Interruptible(in.readNBytes(bytes, 0, size))
     if length == size then bytes else Arrays.copyOf(bytes, length)
 
   private final class PlainText(in: InputStream) extends TextParts:
@@ -116,7 +132,7 @@ private[pages] object TextParts:
     */
   private val LongestBlock = 1 << 23
 
-/** The text of `blocks`, unpacked by `unpack` on `threads`, which are closed with it, and given in
+/** The text of `blocks`, unpacked by `unpack` on `threads`, which its owner closes, and given in
   * their order. The blocks themselves are taken on the caller's thread, and a failure to take one
   * is told after the blocks before it.
   */
@@ -145,9 +161,7 @@ private[pages] final class UnpackedText(
       case Left(block) => repaired(block, MostJoined)
     }
 
-  def close(): Unit =
-    threads.close()
-    unpacked.clear()
+  def close(): Unit = unpacked.clear()
 
   /** The text of a block that does not unpack: a mark by accident may have parted it, and then it
     * goes on in the next ones, none of which unpacks alone either. The block's checksum tells when

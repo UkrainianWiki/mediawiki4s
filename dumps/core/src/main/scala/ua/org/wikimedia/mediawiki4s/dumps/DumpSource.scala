@@ -22,14 +22,15 @@ object DumpSource:
     * `keptIn`, in the site's layout, each checked before it has its name there; without one a file
     * is read as it streams. The edit history files are always kept, so they need one.
     *
-    * The folder grows until its owner clears it: only a table that the site has made again is
-    * removed, when its run is next read. Programs of one account may use it at once. It is not
-    * shared between accounts, since a kept file is readable by its owner only, nor between two
-    * sites: where their files differ, each removes the other's, so a mirror needs a folder other
-    * than [[defaultFolder]]. A folder that cannot be written fails the read of a table that is not
-    * kept yet: then use the site [[streaming]]. A process that is killed can leave a file
-    * `.mediawiki4s-*.part`, which is never read and is safe to delete. Files put there by hand need
-    * their run's `dumpstatus.json` beside them, or they are hashed when the run is read.
+    * The folder grows until its owner clears it: only a table or a content file that the site has
+    * made again is removed, when its run is next read. Programs of one account may use it at once.
+    * It is not shared between accounts, since a kept file is readable by its owner only, nor
+    * between two sites: where their files differ, each removes the other's, so a mirror needs a
+    * folder other than [[defaultFolder]]. A folder that cannot be written fails the read of a table
+    * or a content file that is not kept yet: then use the site [[streaming]]. A process that is
+    * killed can leave a file `.mediawiki4s-*.part`, which is never read and is safe to delete.
+    * Files put there by hand need their run's `dumpstatus.json` beside them (`SHA256SUMS` for the
+    * content files), or they are hashed when the run is read.
     */
   final case class Site(root: Uri, keptIn: Option[Path]) extends DumpSource:
 
@@ -42,7 +43,8 @@ object DumpSource:
 
   /** The files under the folder `root`, which is only read: nothing is asked of the network and
     * nothing is written. The size of a table's file is compared with its run's status, and with
-    * `verify` its SHA-1 too, which reads the whole file once more ([[DumpFolder]]).
+    * `verify` its SHA-1 too, which reads the whole file once more ([[DumpFolder]]); of a content
+    * file only the checksum is compared, with `verify`, since its list has no sizes.
     */
   final case class Folder(root: Path, verify: Boolean) extends DumpSource:
 
