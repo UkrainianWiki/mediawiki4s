@@ -150,6 +150,54 @@ patched MediaWiki's parser to record each link as written, found no difference o
 texts one more large kind: a `|` in the label of a link that stands in a file's caption, where MediaWiki sometimes
 parts the caption.
 
+### The monument lists
+
+The 1,650 pages of section 6, as fetched on 2026-12-26, read and changed with the module's classes. MediaWiki 1.47 read
+the pages before and after each change, and scalawiki's changed pages: none of these 13,200 texts has another tree.
+
+**Reading.** 125,398 rows with 1,860,126 parameters: 0 rows differ from MediaWiki in a name, a value or their order.
+That is 3 rows more than in section 6, where a row with a comment beside the template's name was not counted.
+scalawiki's rows differ from MediaWiki's in these ways, and in each MediaWiki reads as the module does:
+
+| Kind | A made-up example | Rows |
+| --- | --- | ---: |
+| a comment is kept in the value | `\| a = 1 <!-- b -->` | 204 |
+| a parameter without a name is numbered among all, and loses its blanks | `\| a = 1 \|b` | 8 |
+| the row is not found, since a comment stands beside its name | `{{t <!-- a --> \| b = 1}}` | 3 |
+
+The comments and the 3 rows are kinds that section 6 does not have: it compared values with their comments, and names
+only as written.
+
+**The update** of scalawiki's list updater, a photo in every row without one, sets 77,455 values and adds 100
+parameters. Its pages differ from ours on 51:
+
+| Kind | Places | Pages | Which is right |
+| --- | ---: | ---: | --- |
+| a missing parameter is added with other blanks | 100 | 14 | both read the same; ours is laid out as the row's last parameter, scalawiki's always as `\| a = 1` |
+| scalawiki also changes rows that are commented out | 33 | 32 | ours, as decided in the design |
+| scalawiki does not find the row with a comment beside its name | 3 | 3 | ours |
+| an empty value of two blanks: ours keeps both, scalawiki one | 2 | 2 | both read the same |
+| the photo is named twice: scalawiki sets the first, the wiki shows the last | 1 | 1 | ours |
+| the photo is only a comment: scalawiki takes it for a photo | 1 | 1 | ours |
+
+With a new parameter in every row the first three kinds are all there is: 24,522 places on 274 pages, 56 on 53, and 3
+on 3.
+
+**What a change leaves alone.** Five changes were made in every row: the photo where there is none, a new parameter,
+another name of the monument, `remove` of the photo and `remove` of the last parameter. None of the 579,147 changes was
+refused. On every page the text outside the rows is the same to the character, and so is each other argument of each
+row; of a changed value the blanks and comments around it are the same. The page read again, by the module and by
+MediaWiki, has the change and nothing else. A page without a change comes back as it was.
+
+**Time**, for all 1,650 pages in one thread, each step on the pages' texts anew. The two programs ran in turn, twice,
+three rounds each: CPU time from the least to the most of the rounds after the first of each run, OpenJDK 21.0.13,
+Intel Core i7-8700K (12 threads), load average 3 to 8 from other programs. The shares hold; the seconds are good to some 30 %.
+
+| | Module | scalawiki (Sweble 3.1.9, everything parsed) |
+| --- | ---: | ---: |
+| every parameter of every row | 1.9 to 2.8 s, 4.4 GB allocated | 9.0 to 12.2 s, 20.7 GB |
+| the update | 2.4 to 3.4 s, 5.3 GB | 9.8 to 13.1 s, 19.4 GB |
+
 ### Speed
 
 Measured on 2026-12-26 before and after links were read only when asked for, a template's name resolved once for each
@@ -187,4 +235,5 @@ pages and 60,000 made-up texts, and on the real ones so are the sort keys. On th
 differ, each with markup or a new line in it: MediaWiki records what it makes of them, the parser gives them as they are written.
 
 The scripts, texts and results are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-parser-comparison/` and `…/2026-12-26-monument-lists/` and `…/2026-12-26-whole-wikis/`
-(else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository. Those of section 9 are in `…/2026-12-26-wikitext-truth/` and `…/2026-12-26-only-what-is-asked/`.
+(else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository. Those of section 9 are in `…/2026-12-26-wikitext-truth/`,
+`…/2026-12-26-monument-lists-stage-1/` and `…/2026-12-26-only-what-is-asked/`.
