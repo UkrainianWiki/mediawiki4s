@@ -520,11 +520,22 @@ describe('The rows of a report', () => {
       ['returning_editors', null, null],
       ['organisers', 3, null],
       ['pages_created:wikipedia', 50, null],
+      ['pages:wikipedia', 1100, 1000],
       ['files', 400, 500],
       ['objects', 61, null],
       ['objects_first', null, null]
     ])
     expect(cellOf(whole!, 'returning_editors').exact?.value).toBe(70)
+  })
+
+  it('have a target of a measure that this page does not know, by its id', () => {
+    const target = { ...report.whole!.targets[2]!, metric: 'later:wikipedia' }
+    const of = { ...target, reached: figure('later:wikipedia', 400) }
+    const rows = treeRowsOf({ ...report, whole: { ...report.whole!, targets: [of] } })
+    expect(numbers([cellOf(rows.whole!, 'later:wikipedia')])).toEqual([
+      ['later:wikipedia', 400, 500]
+    ])
+    expect(columnsOf(rows).at(-1)!.metrics).toContain('later:wikipedia')
   })
 
   it('have of a direction its own figures', () => {
@@ -612,7 +623,10 @@ describe('The rows of a report', () => {
         kind: 'people',
         metrics: ['participants', 'editors', 'new_editors', 'returning_editors', 'organisers']
       },
-      { kind: 'pages', metrics: ['pages_created:wikipedia', 'files', 'objects', 'objects_first'] },
+      {
+        kind: 'pages',
+        metrics: ['pages_created:wikipedia', 'pages:wikipedia', 'files', 'objects', 'objects_first']
+      },
       { kind: 'other', metrics: ['course_completed'] }
     ])
   })

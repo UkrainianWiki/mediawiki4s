@@ -29,7 +29,7 @@ private[metrics] enum Figure(val id: String):
   */
 private[metrics] final case class Total(
     programme: Option[String],
-    metric: Metric,
+    metric: TargetMetric,
     figure: Figure,
     value: Option[Long],
     bound: Option[Bound],
@@ -46,7 +46,9 @@ private[metrics] object Totals:
   /** How the figure that a target is compared with is reached; that of a programme is of all that
     * it has.
     */
-  def figureOf(target: Target): Figure = figureOf(target.metric, target.basis)
+  def figureOf(target: Target): Figure = target.metric match
+    case TargetMetric.Counted(metric) => figureOf(metric, target.basis)
+    case TargetMetric.Pages(_)        => Figure.Count
 
   /** The figure that a target of the metric would be compared with. */
   def figureOf(metric: Metric, basis: Basis): Figure =
@@ -74,7 +76,7 @@ private[metrics] object Totals:
 
   private def whole(year: YearCount): Vector[Total] =
     def row(metric: Metric, figure: Figure, value: Option[Long]) =
-      total(None, metric, figure, value, year.bounds.of(None, metric, year.newUnknown))
+      ofMetric(None, metric, figure, value, year.bounds.of(None, metric, year.newUnknown))
     val people = ByMethod.flatMap { metric =>
       val added = Vector(
         row(metric, Figure.Sum, year.sum.of(metric)),
@@ -94,13 +96,13 @@ private[metrics] object Totals:
     val id = Some(row.programme.id)
     ByMethod.map(metric =>
       val bound = year.bounds.of(Some(Set(row.programme.id)), metric, row.newUnknown)
-      total(id, metric, Figure.Method, row.figures.of(metric), bound)
+      ofMetric(id, metric, Figure.Method, row.figures.of(metric), bound)
     ) ++ content(id, year.contentMetrics(id), row.content) ++
       Metric
         .inOrder(ByMethod.toSet ++ year.contentMetrics(id) ++ row.inAll.content.keySet)
         .map(metric =>
           val bound = year.bounds.inAll(row.programme.id, metric, row.inAll.newUnknown)
-          total(id, metric, Figure.InAll, row.inAll.of(metric), bound)
+          ofMetric(id, metric, Figure.InAll, row.inAll.of(metric), bound)
         )
 
   private def content(
@@ -110,36 +112,46 @@ private[metrics] object Totals:
   ): Vector[Total] =
     Metric
       .inOrder(metrics)
-      .map(metric => total(programme, metric, Figure.Count, found.get(metric), None))
+      .map(metric => ofMetric(programme, metric, Figure.Count, found.get(metric), None))
 
   private def ofTarget(row: TargetRow): Vector[Total] =
     val metric = row.target.metric
-    val exact = Option.when(People.Metrics(metric))(Figure.Exact -> row.exact)
+    val exact = Option.when(metric.metrics.exists(People.Metrics))(Figure.Exact -> row.exact)
     (Vector(rowOf(row.target) -> row.reached) ++ exact).distinct
       .map((figure, value) => total(row.target.programme, metric, figure, value, row.bound))
 
-  private def total(
+  private def ofMetric(
       programme: Option[String],
       metric: Metric,
       figure: Figure,
       value: Option[Long],
       bound: Option[Bound]
+  ): Total = total(programme, TargetMetric.Counted(metric), figure, value, bound)
+
+  private def total(
+      programme: Option[String],
+      metric: TargetMetric,
+      figure: Figure,
+      value: Option[Long],
+      bound: Option[Bound]
   ): Total = Total(programme, metric, figure, value, bound.filter(_ => value.nonEmpty), None, None)
 
-  private def key(row: Total): (Option[String], Metric, Figure) =
+  private def key(row: Total): (Option[String], TargetMetric, Figure) =
     (row.programme, row.metric, row.figure)
 
-  private def key(row: TargetRow, figure: Figure): (Option[String], Metric, Figure) =
+  private def key(row: TargetRow, figure: Figure): (Option[String], TargetMetric, Figure) =
     (row.target.programme, row.target.metric, figure)
 
   /** The columns, for the rows of `year`. */
   def columns(year: YearCount): Columns[Total] =
     def said(is: Boolean): String = if is then InputFile.Yes else InputFile.No
     def among(row: Total): Option[Set[String]] = row.programme.map(Set(_))
-    def isDoubtful(row: Total) = (row.programme, row.figure) match
-      case (Some(id), Figure.InAll | Figure.Exact) => year.doubtfulInAll(id)(row.metric)
-      case _                                       => year.doubtful(among(row))(row.metric)
-    def isIncomplete(row: Total) = year.isIncomplete(among(row), Set(row.metric))
+    def isDoubtful(row: Total) =
+      val doubtful = (row.programme, row.figure) match
+        case (Some(id), Figure.InAll | Figure.Exact) => year.doubtfulInAll(id)
+        case _                                       => year.doubtful(among(row))
+      row.metric.metrics.exists(doubtful)
+    def isIncomplete(row: Total) = year.isIncomplete(among(row), row.metric.metrics)
     Columns[Total](
       Column.optionalText("programme")(_.programme),
       Column.text("metric")(_.metric.id),

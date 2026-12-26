@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Metric
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, TargetMetric}
 
 /** A column of figures, and the id of the metric that they are of. */
 private[published] final case class MetricColumn(at: Int, metric: String):
@@ -16,7 +16,7 @@ private[published] final case class MetricColumn(at: Int, metric: String):
 private[published] object MetricColumn:
 
   /** The metric of a project's pages, created and improved in one number. */
-  val Together: String = "pages"
+  val Together: String = TargetMetric.PagesName
 
 /** The row of a [[ProgrammeSheet]] that names its columns, and what they are: `names` the column of
   * the rows' names, `metrics` those read, `counted` all that hold figures, those not read too, and

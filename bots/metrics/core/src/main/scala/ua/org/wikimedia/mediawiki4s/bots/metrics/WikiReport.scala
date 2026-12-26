@@ -64,7 +64,7 @@ private[metrics] final class WikiReport(
     })
     def isDoubtfulTarget(id: String) = year.targets
       .map(_.target)
-      .exists(of => of.programme.contains(id) && year.doubtfulInAll(id)(of.metric))
+      .exists(of => of.programme.contains(id) && of.metric.metrics.exists(year.doubtfulInAll(id)))
     val doubts = (None +: year.programmes.map(row => Some(row.programme.id)))
       .exists(id => year.doubtful(id.map(Set(_))).nonEmpty || id.exists(isDoubtfulTarget))
     val bySkip = counted.failed.collect { case (activity, Failure.Skipped) => activity }
@@ -100,7 +100,7 @@ private[metrics] final class WikiReport(
 
   /** A target and what was reached of it, or a figure of the year that has no target. */
   private final case class TotalRow(
-      metric: Metric,
+      metric: TargetMetric,
       programme: Option[String],
       target: Option[Long],
       figure: Figure,
@@ -125,15 +125,18 @@ private[metrics] final class WikiReport(
     val another = year.targets.headOption.map(_.target.year).filter(_ != counted.year)
     val withTarget = aimed.filter(_.programme.isEmpty).map(_.metric).toSet
     val others = (Shown.OfPeople ++ Shown.ofYear(year))
-      .filterNot(withTarget)
+      .filterNot(metric => withTarget(TargetMetric.Counted(metric)))
       .map(metric =>
         val reached = Shown.value(year, metric)
         val bound = year.bounds.of(None, metric, year.newUnknown)
         val figure = Totals.figureOf(metric, Basis.Method)
-        TotalRow(metric, None, None, figure, reached, year.exact.of(metric), bound)
+        val exact = year.exact.of(metric)
+        TotalRow(TargetMetric.Counted(metric), None, None, figure, reached, exact, bound)
       )
     val columns = Vector(
-      Some(Column.text[TotalRow](labels(Label.FigureColumn))(row => name(row.metric))),
+      Some(
+        Column.text[TotalRow](labels(Label.FigureColumn))(row => MetricText.of(row.metric, labels))
+      ),
       Some(
         Column.text[TotalRow](labels(Label.ProgrammeColumn))(
           _.programme.fold(labels(Label.WholeAffiliate))(programmeName)
@@ -155,7 +158,8 @@ private[metrics] final class WikiReport(
       Some(Column.text[TotalRow](labels(Label.BasisColumn))(basis)),
       Some(
         Column.text[TotalRow](labels(exactColumn))(row =>
-          if People.Metrics(row.metric) then number(row.exact, row.bound) else NoFigure
+          if row.metric.metrics.exists(People.Metrics) then number(row.exact, row.bound)
+          else NoFigure
         )
       )
     ).flatten
@@ -171,8 +175,8 @@ private[metrics] final class WikiReport(
       if aimed.isEmpty then labels(Label.TotalsHeading)
       else another.fold(labels(Label.TargetsHeading))(labels(Label.TargetsOfHeading, _)),
       table(aimed ++ others, columns)(row =>
-        row.programme.fold(remarks(None, Set(row.metric)))(id =>
-          words(Marks.inAll(year, id, row.metric, None)).map(labels(_))
+        row.programme.fold(remarks(None, row.metric.metrics))(id =>
+          words(Marks.inAll(year, id, row.metric.metrics, None)).map(labels(_))
         )
       ),
       notes.flatten
@@ -192,7 +196,7 @@ private[metrics] final class WikiReport(
         val origins = row.programme.fold(year.origins)(id =>
           year.programmes.find(_.programme.id == id).fold(Map.empty)(_.inAll.origins)
         )
-        val of = origins.getOrElse(row.metric, Set.empty)
+        val of = row.metric.metrics.flatMap(origins.getOrElse(_, Set.empty))
         if !of(Origin.Typed) then Label.ByCount
         else if of(Origin.Counted) then Label.ByCountTyped
         else Label.ByTyped

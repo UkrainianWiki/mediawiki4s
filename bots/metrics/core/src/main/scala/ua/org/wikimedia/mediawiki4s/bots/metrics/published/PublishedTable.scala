@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import java.nio.file.Path
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile, Metric}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile, Metric, TargetMetric}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** A cell of a sheet, by the name of its tab. */
@@ -124,9 +124,9 @@ object PublishedTable:
     def refused(message: String) = problem(record, MetricColumnName, message)
     val id = cell(record, MetricColumnName)
     val project = Some(id.indexOf(':')).filter(_ >= 0).map(at => id.drop(at + 1))
-    val isMetric = id.startsWith(s"${MetricColumn.Together}:") || Metric.of(id).exists {
-      case Metric.Other(_) => false
-      case _               => true
+    val isMetric = TargetMetric.of(id).exists {
+      case TargetMetric.Counted(Metric.Other(_)) => false
+      case _                                     => true
     }
     if !isMetric then
       Left(

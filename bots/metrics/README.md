@@ -806,6 +806,7 @@ year	metric	programme	target	basis
 2025	participants		1000	
 2025	new_editors		200	exact
 2025	pages_created:wikipedia	community	100	
+2025	pages:wikipedia		900	
 2026	participants		1200	
 2026	new_editors		250	exact
 ```
@@ -815,7 +816,9 @@ for a metric and a programme. A file made before there was this column is refuse
 header and the year first in every other line, each with a tab after it.
 
 `metric` is one of those a typed number may count (not a measure of your own), or `participants` or
-`returning_editors`. An empty `programme` stands for the whole organisation. Any other must be in
+`returning_editors`. It may also be `pages:{project}`, as in `pages:wikipedia`, for a plan that sets one number
+for the pages created and improved together: what is reached is the two added up. Only a target can have it, not
+the register. An empty `programme` stands for the whole organisation. Any other must be in
 `programmes.tsv`, in the rows of every year: when you take a programme out there, take its old targets out
 too, or no year can be counted. `basis` says which figure of people the target is compared with: `method`
 (also when empty), your organisation's method, or `exact`, the exact count.
@@ -831,7 +834,7 @@ the 100, and a note tells that the typed number is lower than what was counted f
 year and of the directions have each activity once, as below, and a part of an activity in the *same* programme
 is not added there either.
 
-A report is compared with the targets of its own year. With the file above the report of 2025 has three
+A report is compared with the targets of its own year. With the file above the report of 2025 has four
 targets and that of 2026 two. The report of 2027 has none and says so: the bot never takes another year's by
 itself. To see how 2027 does against the targets of 2026, add `--targets-of 2026`, or choose them on the page
 beside *Count*. The report then says at each place of which year the targets are. A year that has none in the
@@ -1131,7 +1134,8 @@ year that the `target` beside it was set for, and `figure` is one of these:
 - `in_all`: all that a programme has, by your method or counted, also what counts under another programme. The
   targets of the programmes stand here, or at `exact`, which for a programme has these people too.
 - `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
-- `count`: pages, files and objects, each once, and the ones you typed.
+- `count`: pages, files and objects, each once, and the ones you typed. A target of `pages:{project}` has a row of
+  its own, with the created and improved pages added; a programme's is at `in_all`.
 
 In `activity-figures.tsv` a cell is empty when nothing in the activity's rows could give the figure,
 such as the files of a training.

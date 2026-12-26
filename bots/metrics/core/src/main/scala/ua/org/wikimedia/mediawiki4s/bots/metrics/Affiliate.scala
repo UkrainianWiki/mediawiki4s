@@ -46,7 +46,7 @@ enum Basis:
 /** A target for `year`, of one programme or, without one, of the whole affiliate. */
 final case class Target(
     year: Int,
-    metric: Metric,
+    metric: TargetMetric,
     programme: Option[String],
     target: Long,
     basis: Basis
@@ -386,15 +386,17 @@ object Affiliate:
       case _ => Left(Vector(year, metric, count, basis).flatMap(_.left.toOption))
 
   /** The target's metric, which must be one that a year adds up. */
-  private def added(record: Record): Either[ReadError, Metric] =
+  private def added(record: Record): Either[ReadError, TargetMetric] =
     def refused(message: String) = problem(record, MetricColumn, message)
-    Metric
+    TargetMetric
       .of(cell(record, MetricColumn))
       .left
       .map(_ => refused("metric is not a metric's id, as in files or pages_created:wikipedia"))
       .flatMap {
-        case Metric.Other(_) | Metric.Edits | Metric.EditsWithSources | Metric.SourcesAdded |
-            Metric.PagesValidated(_) =>
+        case TargetMetric.Counted(
+              Metric.Other(_) | Metric.Edits | Metric.EditsWithSources | Metric.SourcesAdded |
+              Metric.PagesValidated(_)
+            ) =>
           Left(refused("a year does not add this metric up: it has no target"))
         case of => Right(of)
       }
