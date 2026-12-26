@@ -21,7 +21,7 @@ import {
   type ListConfig,
   type MoreConfig
 } from '../config/lists.ts'
-import { signsOf, type Sign } from '../editor/signs.ts'
+import { found, type Found } from '../editor/detect.ts'
 import { readPage, valueOf, type Page } from '../editor/wikitext/page.ts'
 import { lines } from './corpus.ts'
 
@@ -41,7 +41,7 @@ export interface Deps {
 }
 
 export interface Broken {
-  kind: Sign['kind']
+  kind: Found['kind']
   row?: number
   id: string
   field?: string
@@ -105,9 +105,13 @@ function brokenOf(page: Page, config: ListConfig): Broken[] {
     const parts = config.idFields.map(field => valueOf(row, field).replace(/<!--[\s\S]*?-->/g, ''))
     return parts.every(part => part.trim() === '') ? '' : clean(parts.map(p => p.trim()).join('-'))
   })
-  return signsOf(page, config).map(({ row, ...sign }) => ({
-    ...sign,
+  return found(page, config).map(({ kind, row, field, name, near, count }) => ({
+    kind,
     ...(row !== undefined && { row }),
+    ...(field !== undefined && { field }),
+    ...(name !== undefined && { name }),
+    ...(near !== undefined && { near }),
+    ...(count !== undefined && { count }),
     id: (row === undefined ? undefined : ids[row]) ?? ''
   }))
 }

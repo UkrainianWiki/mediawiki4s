@@ -8,12 +8,15 @@ import { readPage } from './wikitext/page.ts'
 
 const wlm = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
 
+const valueSigns_ = (field: string, value: string) => valueSigns(field, value, wlm).map(bare)
 const header = '{{WLM-шапка}}\n'
 const row = (body: string, id = '0001'): string => `{{ВЛП-рядок\n|ID = 99-999-${id}\n${body}\n}}`
 
-const signs = (text: string): Sign[] => signsOf(readPage(text, wlm.templates), wlm)
+/** A sign without its places and fixes, which fixes.test.ts tells. */
+const bare = ({ at: _a, inValue: _i, text: _t, fixes: _f, values: _v, ...sign }: Sign) => sign
+const signs = (text: string) => signsOf(readPage(text, wlm.templates), wlm).map(bare)
 /** The signs of one row under a header. */
-const inRow = (body: string): Sign[] => signs(header + row(body))
+const inRow = (body: string) => signs(header + row(body))
 
 describe('a sound page', () => {
   test('has none', () => {
@@ -81,7 +84,7 @@ describe('a lost bar', () => {
 
   test('not a line of another word, nor one in a comment or a template', () => {
     const body = '|назва = a\n x = b\n<!--\nадреса = c\n-->\n{{t\n|адреса = d}}'
-    expect(valueSigns('назва', '{{t|{{u}}\n адреса = d}}', wlm)).toEqual([])
+    expect(valueSigns_('назва', '{{t|{{u}}\n адреса = d}}')).toEqual([])
     expect(inRow(body)).toEqual([])
   })
 })
@@ -125,7 +128,7 @@ describe('what does not pair in a value', () => {
     'a<ref name="x">b',
     'a</ref>'
   ])('%s', value => {
-    expect(valueSigns('назва', value, wlm)).toEqual(unbalanced)
+    expect(valueSigns_('назва', value)).toEqual(unbalanced)
   })
 
   test('a comment left open before the end of the page', () => {

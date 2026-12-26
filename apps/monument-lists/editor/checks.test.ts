@@ -24,6 +24,10 @@ const found = (values: Values[], known: { missing?: string[]; orders?: string[] 
     orders: known.orders && new Set(known.orders)
   })
 
+/** Findings without what a sign tells of its place. */
+const bare = (findings: Finding[]) =>
+  findings.map(({ at: _a, inValue: _i, text: _t, fixes: _f, values: _v, ...finding }) => finding)
+
 const kinds = (...values: Values[]) => found(values).map(f => [f.row, f.kind, f.field])
 
 describe('ids', () => {
@@ -186,7 +190,8 @@ describe('photos', () => {
     ]
     const findings = found(written.map(value => ({ фото: value })), { missing })
     // The third is also told as a name in a wrong form.
-    expect(findings.filter(f => f.kind !== 'photo-form').map(f => [f.row, f.kind, f.field])).toEqual([
+    const others = findings.filter(f => f.kind !== 'photo-form')
+    expect(others.map(f => [f.row, f.kind, f.field])).toEqual([
       [0, 'file-missing', 'фото'],
       [1, 'file-missing', 'фото'],
       [2, 'file-missing', 'фото']
@@ -303,7 +308,7 @@ describe('values that cannot be written', () => {
 describe('signs of broken markup', () => {
   test('of a value as it stands, without the page', () => {
     const value = { назва: 'a\n адреса = b [[c', фото: 'File:x.jpg', 'назва-учтон': 'a', zzz: 'b' }
-    expect(found([value])).toEqual([
+    expect(bare(found([value]))).toEqual([
       { row: 0, field: 'назва', kind: 'lost-bar', name: 'адреса', stops: false },
       { row: 0, field: 'назва', kind: 'unbalanced', stops: false },
       { row: 0, field: 'фото', kind: 'photo-form', stops: false },
@@ -330,7 +335,7 @@ describe('signs of broken markup', () => {
     const given = rows({}, {})
     const known = { missingFiles: new Set<string>() }
     expect(check(given, wlm, known)).toEqual([])
-    expect(check(given, wlm, known, page)).toEqual([
+    expect(bare(check(given, wlm, known, page))).toEqual([
       { row: 0, field: 'ID', kind: 'positional', stops: false },
       { row: 0, kind: 'stray-close', stops: false },
       { row: 0, kind: 'no-header', stops: false }

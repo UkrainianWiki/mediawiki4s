@@ -1,0 +1,243 @@
+// @vitest-environment node
+import { describe, expect, test } from 'vitest'
+
+import { configFor } from '../config/lists.ts'
+import { check } from './checks.ts'
+import { signsOf, valueSigns, type Fix, type Sign } from './signs.ts'
+import { readPage, type Page } from './wikitext/page.ts'
+
+const wlm = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
+
+const header = '{{WLM-шапка}}\n'
+const row = (body: string, id = '0001'): string => `{{ВЛП-рядок\n|ID = 99-999-${id}\n${body}\n}}`
+/** A page of the tested row between two sound ones. */
+const before = `${header}${row('|назва = first', '0000')}\n`
+const after = `\n${row('|назва = last', '0009')}\n|}`
+const around = (tested: string): string => before + tested + after
+
+const read = (text: string): Page => readPage(text, wlm.templates)
+const signs = (text: string): Sign[] => signsOf(read(text), wlm)
+
+const apply = (text: string, fix: Fix): string =>
+  fix.edits
+    .toSorted((a, b) => b.at.start - a.at.start)
+    .reduce((left, { at, to }) => left.slice(0, at.start) + to + left.slice(at.end), text)
+
+/** The one sign of a kind that the tested row has, its pieces, and the row after each fix. */
+function told(tested: string, kind: Sign['kind']) {
+  const text = around(tested)
+  const found = signs(text).filter(sign => sign.kind === kind)
+  expect(found).toHaveLength(1)
+  const sign = found[0]!
+  const fixes = sign.fixes.map(fix => {
+    const fixed = apply(text, fix)
+    // The sign is gone, none is new, and the other rows are as they were.
+    const left = signs(fixed).map(s => s.kind)
+    expect(left).not.toContain(kind)
+    const known = new Set(signs(text).map(s => s.kind))
+    expect(left.filter(k => !known.has(k))).toEqual([])
+    expect(fixed.startsWith(before) && fixed.endsWith(after)).toBe(true)
+    const result = fixed.slice(before.length, fixed.length - after.length)
+    return [fix.kind, fix.safe, result, ...(fix.loses === undefined ? [] : [fix.loses])]
+  })
+  return { sign, pieces: sign.at.map(({ start, end }) => text.slice(start, end)), fixes }
+}
+
+describe('text without a field', () => {
+  test('a display option after a photo is taken off', () => {
+    const found = told(row('|фото = Example.jpg|thumb\n|назва = a'), 'positional')
+    expect(found.pieces).toEqual(['|thumb'])
+    expect(found.sign).toMatchObject({ field: 'фото', text: '|thumb' })
+    expect(found.fixes[0]).toEqual([
+      'remove',
+      true,
+      row('|фото = Example.jpg\n|назва = a'),
+      '|thumb'
+    ])
+    expect(found.fixes.filter(([, safe]) => safe)).toHaveLength(1)
+  })
+
+  test('other text is joined to the value before it, or removed', () => {
+    const found = told(row('|назва = a\n| b c\n|адреса = d'), 'positional')
+    expect(found.pieces).toEqual(['| b c'])
+    expect(found.fixes).toEqual([
+      ['join', false, row('|назва = a{{!}} b c\n|адреса = d')],
+      ['remove', false, row('|назва = a\n|адреса = d'), '| b c']
+    ])
+  })
+
+  test('a field name without its = gets one', () => {
+    const found = told(row('|назва = a\n|адреса d'), 'positional')
+    expect(found.fixes[0]).toEqual(['add-equals', false, row('|назва = a\n|адреса= d')])
+  })
+})
+
+describe('a doubled field', () => {
+  test('with one value written twice, one goes', () => {
+    const found = told(row('|назва = a\n|назва = a'), 'duplicate-param')
+    expect(found.pieces).toEqual(['назва = a', 'назва = a'])
+    expect(found.sign.values).toEqual({ first: 'a', second: 'a', same: true })
+    expect(found.fixes).toEqual([['remove', true, row('|назва = a')]])
+  })
+
+  test('the empty one goes, wherever it stands', () => {
+    expect(told(row('|назва =\n|назва = a'), 'duplicate-param').fixes).toEqual([
+      ['remove', true, row('|назва = a')]
+    ])
+    expect(told(row('|назва = a\n|назва ='), 'duplicate-param').fixes).toEqual([
+      ['remove', true, row('|назва = a')]
+    ])
+  })
+
+  test('two values are for the person to choose', () => {
+    const found = told(row('|назва = a\n|назва = b'), 'duplicate-param')
+    expect(found.fixes).toEqual([
+      ['keep-first', false, row('|назва = a'), 'b'],
+      ['keep-second', false, row('|назва = b'), 'a']
+    ])
+  })
+})
+
+describe('a misspelt field', () => {
+  test('is renamed when the right one is not there', () => {
+    const found = told(row('|назва-учтон = a'), 'unknown-field')
+    expect(found.pieces).toEqual(['назва-учтон'])
+    expect(found.fixes).toEqual([['rename', true, row('|назва-уточн = a')]])
+  })
+
+  test('with the right one there, either value is kept', () => {
+    const found = told(row('|назва-уточн = a\n|назва-учтон = b'), 'unknown-field')
+    expect(found.fixes).toEqual([
+      ['keep-first', false, row('|назва-уточн = a'), 'b'],
+      ['keep-second', false, row('|назва-уточн = b'), 'a']
+    ])
+    const empty = told(row('|назва-уточн =\n|назва-учтон = b'), 'unknown-field')
+    expect(empty.fixes).toEqual([['keep-second', true, row('|назва-уточн = b')]])
+  })
+})
+
+describe('a photo in a wrong form', () => {
+  test.each([
+    ['File:Example.jpg', ['File:'], true],
+    ['[[File:Example.jpg|thumb]]', ['[[File:', '|thumb]]'], true],
+    ['Example.jpg{{!}}thumb', ['{{!}}thumb'], true],
+    ['[[File:Example.jpg|thumb|A house]]', ['[[File:', '|thumb|A house]]'], false]
+  ])('%s', (value, pieces, safe) => {
+    const found = told(row(`|фото = ${value}`), 'photo-form')
+    expect(found.pieces).toEqual(pieces)
+    expect(found.fixes[0]!.slice(0, 3)).toEqual(['remove', safe, row('|фото = Example.jpg')])
+  })
+})
+
+describe('what does not pair', () => {
+  test('a link left open in a row that therefore does not end', () => {
+    const found = told(row('|назва = [[a b, c'), 'unclosed')
+    expect(found.pieces).toEqual(['[['])
+    expect(found.fixes).toEqual([
+      ['close', false, row('|назва = [[a b]], c')],
+      ['unopen', false, row('|назва = a b, c')]
+    ])
+  })
+
+  test('a row that does not end by itself', () => {
+    const found = told('{{ВЛП-рядок\n|ID = 99-999-0001\n|назва = a', 'unclosed')
+    expect(found.pieces).toEqual(['{{'])
+    expect(found.fixes).toEqual([['close', false, row('|назва = a')]])
+  })
+
+  test('brackets that close nothing', () => {
+    const found = told(row('|назва = a]] b'), 'unbalanced')
+    expect(found.pieces).toEqual([']]'])
+    expect(found.fixes).toEqual([['remove', false, row('|назва = a b'), ']]']])
+  })
+
+  test('a reference left open', () => {
+    const found = told(row('|назва = a<ref name="x">b'), 'unbalanced')
+    expect(found.pieces).toEqual(['<ref name="x">'])
+    expect(found.fixes).toEqual([
+      ['close', false, row('|назва = a<ref name="x">b</ref>')],
+      ['unopen', false, row('|назва = ab')]
+    ])
+  })
+
+  test('a reference that swallows rows', () => {
+    const tested = `${row('|назва = b<ref>c')}\n${row('|назва = d<ref>e</ref>', '0002')}`
+    const found = told(tested, 'swallowed')
+    expect(found.pieces).toEqual(['<ref>'])
+    expect(found.fixes.map(([kind]) => kind)).toEqual(['close', 'unopen'])
+  })
+})
+
+describe('around a row', () => {
+  test('braces that close nothing', () => {
+    const found = told(`${row('|назва = a')}}}`, 'stray-close')
+    expect(found.pieces).toEqual(['}}'])
+    expect(found.fixes).toEqual([['remove', false, row('|назва = a'), '}}']])
+  })
+
+  test('text on the line of its end', () => {
+    const found = told(`${row('|назва = a')} left over  `, 'text-after')
+    expect(found.pieces).toEqual(['left over'])
+    expect(found.fixes).toEqual([
+      ['remove', false, `${row('|назва = a')}   `, 'left over'],
+      ['comment', false, `${row('|назва = a')} <!--left over-->  `]
+    ])
+  })
+
+  test('a long piece is cut in what is told', () => {
+    const long = 'word '.repeat(30).trim()
+    const found = told(`${row('|назва = a')} ${long}`, 'text-after')
+    expect(found.sign.text).toBe(`${long.slice(0, 60)}…`)
+  })
+
+  test('a fix that would not mend is not offered', () => {
+    // A comment cannot hold the end of one.
+    const found = told(`${row('|назва = a')} left --> over`, 'text-after')
+    expect(found.fixes.map(([kind]) => kind)).toEqual(['remove'])
+  })
+})
+
+test('a lost bar is put back, unless the field is there already', () => {
+  const found = told(row('|назва = a\n адреса = b'), 'lost-bar')
+  expect(found.pieces).toEqual(['адреса ='])
+  expect(found.fixes).toEqual([['add-bar', true, row('|назва = a\n |адреса = b')]])
+  const twice = told(row('|адреса = c\n|назва = a\n адреса = b'), 'lost-bar')
+  expect(twice.fixes).toEqual([])
+})
+
+test('the wiki’s own words for how a file is shown are taken off too', () => {
+  expect(told(row('|фото = Example.jpg|міні|200пкс'), 'positional').fixes[0]).toMatchObject([
+    'remove',
+    true,
+    row('|фото = Example.jpg'),
+    '|міні|200пкс'
+  ])
+})
+
+test('the sign of a value tells its places in the value too', () => {
+  const [sign] = valueSigns('назва', 'a]] b', wlm)
+  expect(sign).toMatchObject({ kind: 'unbalanced', at: [], inValue: [{ start: 1, end: 3 }] })
+  expect(sign!.fixes).toEqual([
+    { kind: 'remove', edits: [], safe: false, loses: ']]', value: 'a b' }
+  ])
+})
+
+test('the findings carry the places, the texts and the fixes', () => {
+  const text = around(row('|назва = a]] b'))
+  const page = read(text)
+  const rows = page.rows.map(({ index, params }) => ({
+    row: index,
+    values: new Map(params.map(p => [p.name, p.value]))
+  }))
+  const known = { missingFiles: new Set<string>() }
+  const [finding] = check(rows, wlm, known, page)
+  expect(finding!.text).toBe(']]')
+  expect(finding!.at!.map(s => text.slice(s.start, s.end))).toEqual([']]'])
+  expect(finding!.inValue).toEqual([{ start: 1, end: 3 }])
+  expect(apply(text, finding!.fixes![0]!)).toBe(around(row('|назва = a b')))
+  // A value changed since is not the page's: it has places in itself only.
+  rows[1]!.values.set('назва', 'z]]')
+  const [changed] = check(rows, wlm, known, page)
+  expect(changed).toMatchObject({ at: [], inValue: [{ start: 1, end: 3 }] })
+  expect(changed!.fixes![0]).toMatchObject({ edits: [], value: 'z' })
+})

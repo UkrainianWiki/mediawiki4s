@@ -68,6 +68,8 @@ export interface ListConfig {
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
   summaryLink?: string
+  /** The wiki's own words for how a file is shown, beside the English ones. */
+  displayOptions?: string[]
   /** Other names of the list's templates, which old versions use; read by the finder alone. */
   aliases?: { row: string[]; header: string[] }
   /** The wiki's own names of the file namespace, beside `File` and `Image`. */
@@ -106,6 +108,7 @@ export interface MoreConfig
     | 'wikidataPrefix'
     | 'summaryLink'
     | 'filePrefixes'
+    | 'displayOptions'
     | 'aliases'
     | 'bounds'
     | 'references'

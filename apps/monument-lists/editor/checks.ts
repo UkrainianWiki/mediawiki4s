@@ -3,9 +3,9 @@
 // checked is the configuration's.
 import type { Kind, ListConfig } from '../config/lists.ts'
 import { partsFrom, type Part } from './parts.ts'
-import { pageSigns, valueSigns, type Sign } from './signs.ts'
+import { signsOf, valueSigns, type Doubled, type Fix, type Sign } from './signs.ts'
 import { valueProblem, type ValueProblem } from './wikitext/change.ts'
-import { templateNames, type Page } from './wikitext/page.ts'
+import { templateNames, type Page, type Span } from './wikitext/page.ts'
 
 export interface RowValues {
   row: number
@@ -36,6 +36,12 @@ export interface Finding {
   count?: number
   /** For an unknown field, the known one that it is likely a misspelling of. */
   near?: string
+  /** Of a sign: its places in the page's text, where it is the page's, and in the value. */
+  at?: Span[]
+  inValue?: Span[]
+  text?: string
+  values?: Doubled
+  fixes?: Fix[]
   problem?: ValueProblem
   /** Whether the page cannot be saved with it. */
   stops: boolean
@@ -71,11 +77,11 @@ export function check(
   page?: Page
 ): Finding[] {
   const unsafe = unsafeValues(rows, config)
-  const signs = valueFindings(rows, config, unsafe)
+  const signs = valueFindings(rows, config, unsafe, page)
   const found: Finding[] = [
     ...unsafe,
     ...signs,
-    ...(page === undefined ? [] : pageFindings(rows, page)),
+    ...(page === undefined ? [] : pageFindings(rows, config, page)),
     ...ids(rows, config),
     ...numbers(rows, config),
     ...coordinates(rows, config),
@@ -91,32 +97,84 @@ export function check(
 
 const cell = ({ row, field }: Finding): string => `${row}\n${field}`
 
-function valueFindings(rows: RowValues[], config: ListConfig, unsafe: Finding[]): Finding[] {
-  // Why a value cannot be saved says more than how it reads.
-  const refused = new Set(unsafe.map(cell))
-  const found: Finding[] = []
-  for (const { row, values } of rows) {
-    for (const [name, value] of values) {
-      for (const sign of valueSigns(name, value, config)) {
-        if (sign.kind === 'commented-out') continue
-        // An unknown field like no known one is most often meant.
-        if (sign.kind === 'unknown-field' && sign.near === undefined) continue
-        const finding: Finding = { ...sign, kind: sign.kind, row, stops: false }
-        const said = sign.kind === 'photo-form' || sign.kind === 'unbalanced'
-        if (!said || !refused.has(cell(finding))) found.push(finding)
-      }
-    }
-  }
-  return found
+/** The sign as a finding of the row. */
+function told({ kind, row: _, count, ...sign }: Sign, row: number): Finding[] {
+  if (kind === 'commented-out') return []
+  // An unknown field like no known one is most often meant.
+  if (kind === 'unknown-field' && sign.near === undefined) return []
+  return [{ ...sign, kind, row, ...(count !== undefined && { count }), stops: false }]
 }
 
-function pageFindings(rows: RowValues[], page: Page): Finding[] {
-  const checked = new Set(rows.map(({ row }) => row))
-  return pageSigns(page).flatMap(({ kind, row, ...rest }): Finding[] =>
-    kind === 'commented-out' || row === undefined || !checked.has(row)
-      ? []
-      : [{ ...rest, kind, row, stops: false }]
+// The kinds that the value of a cell tells.
+const ofValues: Sign['kind'][] = ['photo-form', 'lost-bar', 'unbalanced', 'unknown-field']
+
+const rowsOfSigns = new WeakMap<Sign[], Map<number, Sign[]>>()
+
+function byRow(signs: Sign[]): Map<number, Sign[]> {
+  let rows = rowsOfSigns.get(signs)
+  if (!rows) {
+    rows = new Map()
+    for (const sign of signs) {
+      if (sign.row === undefined) continue
+      const of = rows.get(sign.row)
+      if (of) of.push(sign)
+      else rows.set(sign.row, [sign])
+    }
+    rowsOfSigns.set(signs, rows)
+  }
+  return rows
+}
+
+/** The signs of a cell as it stands: the page's, where its value is still the page's. */
+function cellSigns(
+  row: number,
+  name: string,
+  value: string,
+  config: ListConfig,
+  page: Page | undefined
+): Sign[] {
+  const signs = valueSigns(name, value, config)
+  // Most cells have none, and the page's are those of its values.
+  if (signs.length === 0 || page === undefined) return signs
+  const param = page.rows[row]?.params.findLast(p => p.name === name)
+  if (param?.value !== value) return signs
+  return (byRow(signsOf(page, config)).get(row) ?? []).filter(
+    sign =>
+      sign.field === name &&
+      ofValues.includes(sign.kind) &&
+      sign.at.every(a => param.nameSpan.start <= a.start && a.end <= param.valueSpan.end)
   )
+}
+
+function valueFindings(
+  rows: RowValues[],
+  config: ListConfig,
+  unsafe: Finding[],
+  page: Page | undefined
+): Finding[] {
+  // Why a value cannot be saved says more than how it reads.
+  const refused = new Set(unsafe.map(cell))
+  return rows.flatMap(({ row, values }) =>
+    [...values].flatMap(([name, value]) =>
+      cellSigns(row, name, value, config, page)
+        .flatMap(sign => told(sign, row))
+        .filter(
+          finding =>
+            (finding.kind !== 'photo-form' && finding.kind !== 'unbalanced') ||
+            !refused.has(cell(finding))
+        )
+    )
+  )
+}
+
+function pageFindings(rows: RowValues[], config: ListConfig, page: Page): Finding[] {
+  const checked = new Set(rows.map(({ row }) => row))
+  return signsOf(page, config).flatMap(sign => {
+    const { row, field } = sign
+    if (row === undefined || !checked.has(row)) return []
+    // Those of a cell are told with it; a comment left open outside the rows has none.
+    return ofValues.includes(sign.kind) && field !== undefined ? [] : told(sign, row)
+  })
 }
 
 /** A value as the wiki shows it, without its comments. */
