@@ -48,7 +48,7 @@ jobs:
       targets: ${{ steps.targets.outputs.targets }}
     steps:
       # The oldest Linux offered, whose glibc every newer one has. GitHub often has no free runner for
-      # macOS on Apple silicon, so that target is built only for a release and by hand.
+      # macOS, so its targets are built only for a release and by hand.
       - name: Targets
         id: targets
         env:
@@ -63,7 +63,7 @@ jobs:
             ]
         run: |
           jq --compact-output --argjson all "$ALL" \
-            'map(select($all or .target != "macos-arm64")) | "targets=\(.)"' --raw-output \
+            'map(select($all or (.target | startswith("macos-") | not))) | "targets=\(.)"' --raw-output \
             <<< "$TARGETS" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
