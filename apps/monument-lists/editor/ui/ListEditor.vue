@@ -5,6 +5,7 @@
  */
 import {
   CdxButton,
+  CdxDialog,
   CdxIcon,
   CdxMessage,
   CdxProgressBar,
@@ -16,10 +17,17 @@ import { computed, nextTick, provide, ref, shallowRef, useTemplateRef } from 'vu
 
 import type { ListConfig } from '../../config/lists.ts'
 import { messagesIn, messagesKey } from '../i18n/messages.ts'
-import { useList, type Applied, type Offer, type RowView } from '../state/useList.ts'
+import {
+  useList,
+  type Offer,
+  type Partly,
+  type Rewritten,
+  type RowView
+} from '../state/useList.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { Change } from '../wikitext/change.ts'
 import type { Span } from '../wikitext/page.ts'
+import { fixLabel } from './broken.ts'
 import { labelIn } from './columns.ts'
 import ListTable from './ListTable.vue'
 import { findingText } from './notes.ts'
@@ -138,10 +146,32 @@ async function undo(): Promise<void> {
   if (!canUndo.value) table.value?.refocus()
 }
 
-/** Why the last fix was not made. */
-const refused = shallowRef<Exclude<Applied, 'done'>>()
+/** Why the last fix, or the person's wikitext, was not made, or what of many was left. */
+const refused = shallowRef<Exclude<Rewritten | Partly, 'done'>>()
 
-async function made(applied: Applied): Promise<void> {
+const refusal = computed((): string => {
+  const told = refused.value
+  // A question is asked in a dialog, not told here.
+  if (told === undefined) return ''
+  if (typeof told === 'string') return msg(told === 'conflicts' ? 'fix-wait' : 'fix-gone')
+  if (told.kind === 'left') {
+    const numbers = new Map(rows.value.map((row, i) => [row.key, i + 1]))
+    const places = told.offers.map(({ key, field, sign, fix }) => {
+      const number = numbers.get(key) ?? 0
+      const what = fixLabel(msg, sign, fix)
+      if (field === undefined) return msg('fix-safe-row', number, what)
+      const found = props.config.fields.find(one => one.name === field)
+      return msg('fix-safe-item', number, found ? labelIn(found.label, props.language, field) : field, what)
+    })
+    return msg('fix-left', places.join('; '))
+  }
+  if (told.kind === 'splits') return ''
+  return told.rows.length > 0
+    ? msg('rewrite-harms', told.rows.length, told.rows.join(', '))
+    : msg('rewrite-around')
+})
+
+async function made(applied: Rewritten | Partly): Promise<void> {
   refused.value = applied === 'done' ? undefined : applied
   await nextTick()
   keepFocus()
@@ -162,11 +192,26 @@ function commit(key: number, field: string, value: string): void {
 }
 
 const apply = (offers: Offer[]) => made(list.apply(offers))
-function rewrite(key: number, text: string, done: () => void): void {
-  const applied = list.rewrite(key, text)
+/** The person's text that waits to be agreed to. */
+const asked = shallowRef<{ key: number; text: string; done: () => void; count: number }>()
+
+function rewrite(key: number, text: string, done: () => void, agreed = false): void {
+  asked.value = undefined
+  const applied = list.rewrite(key, text, agreed)
   if (applied === 'done') done()
+  if (typeof applied === 'object' && applied.kind === 'splits') {
+    asked.value = { key, text, done, count: applied.count }
+  }
   void made(applied)
 }
+
+function agree(): void {
+  const { key, text, done } = asked.value!
+  rewrite(key, text, done, true)
+}
+
+// A browser may refuse the clipboard; the text stands there to be selected.
+const copy = (text: string): void => void navigator.clipboard?.writeText(text).catch(() => {})
 
 /** What the search and the filter leave, told as it changes. */
 const found = computed(() => {
@@ -265,10 +310,32 @@ async function dropStored(): Promise<void> {
     <CdxMessage v-if="conflicts.length" type="warning">
       {{ msg('conflicts', conflicts.length) }}
     </CdxMessage>
-    <CdxMessage v-if="refused" type="warning">
-      {{ msg(refused === 'conflicts' ? 'fix-wait' : 'fix-gone') }}
+    <CdxMessage v-if="refusal" type="warning">{{ refusal }}</CdxMessage>
+    <CdxMessage v-for="(mend, at) in lost" :key="`lost ${at}`" class="ml-lost" type="warning">
+      <p>{{ msg(mend.to === '' ? 'lost-removal' : 'lost-mend') }}</p>
+      <textarea
+        readonly
+        :lang="config.lang"
+        :value="mend.to || mend.from"
+        :rows="Math.min(8, (mend.to || mend.from).split('\n').length)"
+        :aria-label="msg(mend.to === '' ? 'lost-removal' : 'lost-mend')"
+      />
+      <CdxButton @click="copy(mend.to || mend.from)">{{ msg('copy') }}</CdxButton>
+      <CdxButton @click="list.dismiss(mend)">{{ msg('dismiss') }}</CdxButton>
     </CdxMessage>
-    <CdxMessage v-if="lost.length" type="warning">{{ msg('fixes-lost', lost.length) }}</CdxMessage>
+    <CdxDialog
+      :open="asked !== undefined"
+      :title="msg('rewrite-title')"
+      :primary-action="{ label: msg('mend-apply'), actionType: 'progressive' }"
+      :default-action="{ label: msg('cancel') }"
+      @primary="agree"
+      @default="asked = undefined"
+      @update:open="asked = undefined"
+    >
+      <p v-if="asked">
+        {{ asked.count ? msg('rewrite-splits', asked.count) : msg('rewrite-removes') }}
+      </p>
+    </CdxDialog>
     <CdxMessage v-if="arrivalUnknown" type="warning">{{ msg('arrival-unknown') }}</CdxMessage>
     <CdxMessage v-if="versionsUnused" type="warning">{{ msg('versions-unused') }}</CdxMessage>
     <CdxMessage v-if="storageFailed" type="warning">{{ msg('storage-failed') }}</CdxMessage>
@@ -364,6 +431,14 @@ async function dropStored(): Promise<void> {
   .ml-editor .ml-bar__word {
     display: none;
   }
+}
+
+.ml-editor .ml-lost textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  font-family: monospace;
 }
 
 .ml-editor .cdx-message p {

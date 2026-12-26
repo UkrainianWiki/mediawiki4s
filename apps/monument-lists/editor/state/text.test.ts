@@ -57,3 +57,13 @@ describe('the text to save', () => {
     }
   )
 })
+
+describe('a mend that does more than its own row', () => {
+  const layout = layoutOf(config)
+  const hiding: Mend = { at: text.indexOf(row('0001')), from: '{{', to: '<!--{{' }
+
+  test('is refused, though the text holds the mend as it was written', () => {
+    const made = textToSave(read(text), read(mendedText(text, [hiding])!), [hiding], [], layout)
+    expect(made).toEqual({ refused: [expect.objectContaining({ what: 'row' })] })
+  })
+})

@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { listConfig } from '../../config/lists.ts'
-import { cell, changes, closeEditors, listOf, openEditor, rows } from './testing.ts'
+import { cell, changes, closeEditors, listOf, openEditor, rows, title } from './testing.ts'
 
 const settings = listConfig(
   {
@@ -70,7 +70,7 @@ describe('a warning in a cell', () => {
   test('mends a field name written inside a value', async () => {
     const { editor } = await open(listOf(row('99-999-001', 'Mill\n name = Barn')))
     const at = cell(editor, 0, 'name')
-    expect(at.text()).toContain('a bar is missing before “name”')
+    expect(at.text()).toContain('Field “name” has got inside')
     await at.find('.ml-quickfix button').trigger('click')
     await flushPromises()
     expect(at.findAll('.cdx-menu-item').at(-1)!.text()).toBe('Fix by hand')
@@ -211,5 +211,55 @@ describe('a menu', () => {
     // The removed entry of the menu tells that the focus left the cell.
     await second(editor).trigger('focusout')
     expect(second(editor).find('input').exists()).toBe(true)
+  })
+})
+
+describe('the person’s own wikitext', () => {
+  const page = listOf(
+    row('99-999-001', 'Mill', '| stray\n'),
+    row('99-999-002', 'Barn'),
+    row('99-999-003', 'Church')
+  )
+  async function written(editor: Editor, make: (text: string) => string) {
+    await idle()
+    const broken = editor.find('.ml-broken')
+    await choose(broken as ReturnType<typeof cell>, 'Fix by hand')
+    const area = broken.find('textarea')
+    await area.setValue(make((area.element as HTMLTextAreaElement).value))
+    await button(editor, 'Apply')!.trigger('click')
+    await flushPromises()
+  }
+
+  test('that would hide other rows is refused with their numbers, and stays', async () => {
+    const { editor } = await open(page)
+    await written(editor, text => `${text}<!--`)
+    expect(editor.text()).toContain('2 other rows: 2, 3')
+    expect(changes(editor)).toBe('')
+    expect((editor.find('textarea').element as HTMLTextAreaElement).value).toContain('<!--')
+  })
+
+  test('that removes the row is asked about first', async () => {
+    const { editor } = await open(page)
+    await written(editor, () => '')
+    expect(changes(editor)).toBe('')
+    const dialog = document.querySelector('.cdx-dialog')!
+    expect(dialog.textContent).toContain('The row will be removed')
+    const confirm = dialog.querySelector<HTMLButtonElement>('.cdx-dialog__footer__primary-action')!
+    confirm.click()
+    await flushPromises()
+    expect(changes(editor)).toBe('1 change')
+    expect(rows(editor)).toHaveLength(2)
+  })
+
+  test('that lost its place is shown to be copied until it is dismissed', async () => {
+    const { editor, wiki } = await open(page)
+    await written(editor, text => text.replace('| stray\n', '').replace('Mill', 'Water mill'))
+    wiki.change(title, text => text.replace('| name = Mill', '| name = Windmill'))
+    await (editor.vm as unknown as { list: { reload(): Promise<void> } }).list.reload()
+    await flushPromises()
+    const kept = () => editor.find<HTMLTextAreaElement>('.ml-lost textarea')
+    expect(kept().element.value).toContain('Water mill')
+    await button(editor, 'Dismiss')!.trigger('click')
+    expect(kept().exists()).toBe(false)
   })
 })

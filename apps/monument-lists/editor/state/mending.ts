@@ -5,6 +5,7 @@ import type { Change, Place } from '../wikitext/change.ts'
 import type { Mend } from '../wikitext/mend.ts'
 import { valueOf, type Page, type Span } from '../wikitext/page.ts'
 import { keyOf, type Entry, type Sheet } from './rows.ts'
+import { valuesOf } from './views.ts'
 
 export interface Edit {
   at: Span
@@ -82,12 +83,31 @@ export function remapped(
     const found = at === undefined ? undefined : starts.get(at)
     if (found !== undefined) rowOf.set(row.index, found)
   }
+  // A row written anew need not begin where it did: those left over are paired in their order.
+  const taken = new Set(rowOf.values())
+  const fresh = next.rows.filter(row => !taken.has(row.index))
+  const written = (start: number): boolean =>
+    edits.some(({ at }) => at.start <= start && start < at.end)
+  let pair = 0
+  for (const row of old.rows) {
+    if (rowOf.has(row.index) || !written(row.span.start)) continue
+    const found = fresh[pair]
+    if (found) rowOf.set(row.index, found.index)
+    pair += 1
+  }
   const oldOf = new Map([...rowOf].map(([a, b]) => [b, a]))
   const keys = next.rows.map(row => {
     const was = oldOf.get(row.index)
     return was === undefined ? newKey() : keyOf(sheet, was)
   })
   const mended = new Map(sheet.mended)
+  const removed = new Map(sheet.removed)
+  for (const row of old.rows) {
+    if (rowOf.has(row.index)) continue
+    const key = keyOf(sheet, row.index)
+    removed.set(key, valuesOf(row))
+    mended.delete(key)
+  }
   for (const row of next.rows) {
     const was = oldOf.get(row.index)
     const before = was === undefined ? undefined : old.rows[was]!
@@ -140,7 +160,7 @@ export function remapped(
     made.push({ ...entry, change })
   }
   return {
-    sheet: { page: next, first: sheet.first, keys, mended },
+    sheet: { page: next, first: sheet.first, keys, mended, removed },
     entries: made
   }
 }

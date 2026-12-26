@@ -17,6 +17,8 @@ export interface Sheet {
   /** The keys by the rows' places, once mends have added or taken rows. */
   keys?: number[]
   /** By key, the rows that a mend has written, with the fields whose values it changed. */
+  /** The values of the rows that a mend took off the page, by key. */
+  removed?: ReadonlyMap<number, ReadonlyMap<string, string>>
   mended?: ReadonlyMap<number, ReadonlySet<string>>
 }
 

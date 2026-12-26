@@ -15,7 +15,7 @@ import {
 } from '../wiki/pages.ts'
 import type { Change } from '../wikitext/change.ts'
 import { mendedText, type Mend } from '../wikitext/mend.ts'
-import { readPage, type Page } from '../wikitext/page.ts'
+import { readPage, type Page, type Span } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
 import {
   readGroups,
@@ -35,6 +35,7 @@ import {
   type State
 } from './conflicts.ts'
 import { damage } from '../damage.ts'
+import { pieces } from '../detect.ts'
 import { signsOf } from '../signs.ts'
 import { findingsOf, type ListFinding } from './findings.ts'
 import { mendsOf, remapped, type Edit } from './mending.ts'
@@ -50,6 +51,7 @@ import {
 import {
   addRow,
   indexOf,
+  keyOf,
   moveRow,
   removeRow,
   setValue,
@@ -67,6 +69,22 @@ export type { Choice, ListConflict, ListFinding, Offer, Resolution, RowView }
  * person's changes; 'conflicts' while changes wait to be settled, which speak of rows by number.
  */
 export type Applied = 'done' | 'gone' | 'conflicts' | 'busy'
+
+/** All done but these, which write over what another of them wrote: to be taken after it. */
+export interface Partly {
+  kind: 'left'
+  offers: Offer[]
+}
+
+/**
+ * 'harms' where the person's text would change or remove other rows, `rows` their numbers, or what
+ * stands between them (`around`); 'splits' where it makes of the row another number than one,
+ * which is to be agreed to.
+ */
+export type Rewritten =
+  | Applied
+  | { kind: 'harms'; rows: number[]; around: boolean }
+  | { kind: 'splits'; count: number }
 
 export type SaveOutcome =
   | Exclude<Saved, { kind: 'stale' }>
@@ -157,7 +175,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
         changes,
         ...(origins.get(revision)?.mends.length && { mends: origins.get(revision)!.mends })
       })),
-      ...(sending !== undefined && { sent: sending })
+      ...(sending !== undefined && { sent: sending }),
+      ...(lost.value.length > 0 && { lost: lost.value })
     }
     // After a failed write the storage may hold another tab's record, which is not ours to remove.
     if (writeRecord(storage, storageKey, record)) seen = recordText(storage, storageKey)
@@ -168,7 +187,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   let origins = new Map<number, { page: Page; mends: Mend[] }>()
 
   /** The changes to carry to a newer page: those in memory, or else those stored. */
-  function held(): { groups: Held[]; sent?: string } {
+  function held(): { groups: Held[]; sent?: string; lost?: Mend[] } {
     const current = base.value
     if (current) {
       const revisions = [...new Set(pending.value.map(p => p.revision))]
@@ -183,14 +202,16 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
         mends: mends.value,
         changes: entries.value.map(entry => entry.change)
       }
-      return { groups: [...conflicted, own], sent: sent.value }
+      return { groups: [...conflicted, own], sent: sent.value, lost: lost.value }
     }
     if (restored) return { groups: [] }
     const { stored, failed } = readRecord(storage, storageKey)
     if (failed) storageFailed.value = true
     // What cannot be read is left as it is: it may be of a newer version of the editor.
     seen = stored ? recordText(storage, storageKey) : null
-    return stored ? { groups: [...stored.held, stored], sent: stored.sent } : { groups: [] }
+    return stored
+      ? { groups: [...stored.held, stored], sent: stored.sent, lost: stored.lost }
+      : { groups: [] }
   }
 
   /** A reading has found that the save with no answer is not there, or that it cannot tell. */
@@ -225,7 +246,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
         return arrived ? 'arrived' : 'same'
       }
       const page = readPage(fresh.text, config.templates)
-      const { groups, sent: unanswered } = held()
+      const { groups, sent: unanswered, lost: before = [] } = held()
       const { read, arrived, unchecked, dropped } = await readGroups(
         apis.list,
         title,
@@ -237,13 +258,20 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       )
       if (run !== reads) return undefined
       if (dropped) storageFailed.value = true
-      take(fresh, page, arrived ? [] : read)
+      take(fresh, page, arrived ? [] : read, before)
       if (unchecked) arrivalUnknown.value = true
       if (arrived) outcome.value = { kind: 'saved', revision: fresh.id }
       if (unanswered !== undefined) {
         unsettle()
         persist()
-      } else if (count.value === 0 && pending.value.length === 0 && seen !== null) {
+      } else if (lost.value.length > before.length) {
+        persist()
+      } else if (
+        count.value === 0 &&
+        pending.value.length === 0 &&
+        lost.value.length === 0 &&
+        seen !== null
+      ) {
         // The page has every change already: kept longer, they would be asked about again.
         if (!removeRecord(storage, storageKey, seen)) storageFailed.value = true
       }
@@ -261,13 +289,13 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     }
   }
 
-  function take(revision: Revision, page: Page, read: Carried[]): void {
+  function take(revision: Revision, page: Page, read: Carried[], before: Mend[]): void {
     const sheet = { page, first: nextKey }
     nextKey += page.rows.length
     const carried = reapplyGroups(sheet, read, config, written, newKey)
     base.value = { ...carried.sheet, revision, read: page }
     mends.value = carried.mends
-    lost.value = carried.lost
+    lost.value = [...before, ...carried.lost]
     entries.value = carried.entries
     pending.value = carried.pending
     origins = carried.origins
@@ -437,13 +465,18 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   }
 
   /** The offers as one step; those whose text another one takes already are left for later. */
-  function taken(sheet: Base, offers: Offer[]): Parameters<typeof act>[0] | undefined {
+  function taken(
+    sheet: Base,
+    offers: Offer[]
+  ): { next: Parameters<typeof act>[0]; left: Offer[] } | undefined {
     let list = entries.value
     const fixes: { row?: number; edits: Edit[] }[] = []
     const touched: number[] = []
     let used: Edit[] = []
     const set = new Set<string>()
-    for (const { key, fix, field, value, page } of offers) {
+    const left: Offer[] = []
+    for (const offer of offers) {
+      const { key, fix, field, value, page } = offer
       const row = indexOf(sheet, key)
       const view = rows.value.find(one => one.key === key)
       if (!view || (field !== undefined && value !== undefined && view.values.get(field) !== value)) {
@@ -453,44 +486,64 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       const problem = row === undefined ? undefined : sheet.page.rows[row]!.problem
       if (fix.value !== undefined && field !== undefined && !problem) {
         // A second fix of one value was made of it without the first, and waits.
-        if (set.has(`${key} ${field}`)) continue
+        if (set.has(`${key} ${field}`)) {
+          left.push(offer)
+          continue
+        }
         set.add(`${key} ${field}`)
         list = setValue(sheet, list, written.order, key, field, fix.value)
         continue
       }
       if (row === undefined || page !== sheet.page) return undefined
+      // Pieces that only touch are both written; two put at one place have no order.
       const clash = fix.edits.some(edit =>
-        used.some(other => edit.at.start <= other.at.end && other.at.start <= edit.at.end)
+        used.some(
+          other =>
+            (edit.at.start < other.at.end && other.at.start < edit.at.end) ||
+            edit.at.start === other.at.start
+        )
       )
-      if (clash && offers.length > 1) continue
+      if (clash && offers.length > 1) {
+        left.push(offer)
+        continue
+      }
       used = [...used, ...fix.edits]
       fixes.push({ row, edits: fix.edits })
       touched.push(row)
     }
-    if (fixes.length === 0) return { entries: list }
+    if (fixes.length === 0) return { next: { entries: list }, left }
     const next = mended(sheet, list, fixes)
     if (!next || (goes(sheet, list) && !goes(next.base, next.entries))) return undefined
     if (offers.length > 1 && !harmless(sheet, next.base, touched, next.edits)) return undefined
-    return { base: next.base, entries: next.entries, mends: next.mends }
+    return { next: { base: next.base, entries: next.entries, mends: next.mends }, left }
   }
 
   /**
    * Takes the fixes as one step of `undo`. Where many at once would not leave the rest of the page
    * as it was, none of them is taken.
    */
-  function apply(offers: Offer[]): Applied {
+  function apply(offers: Offer[]): Applied | Partly {
     const sheet = editable()
     if (!sheet) return 'busy'
     if (pending.value.length > 0) return 'conflicts'
     if (offers.length === 0) return 'gone'
-    const next = taken(sheet, offers)
-    if (!next) return 'gone'
-    act(next)
-    return 'done'
+    const made = taken(sheet, offers)
+    if (!made) return 'gone'
+    act(made.next)
+    return made.left.length > 0 ? { kind: 'left', offers: made.left } : 'done'
   }
 
-  /** The person's own wikitext in the place of a row's, or of a part of the page. */
-  function rewrite(key: number, text: string): Applied {
+  /** The person is done with a mend that could not be carried over. */
+  function dismiss(mend: Mend): void {
+    lost.value = lost.value.filter(one => one !== mend)
+    persist()
+  }
+
+  /**
+   * The person's own wikitext in the place of a row's. Nothing but that row may change; that it is
+   * to be gone, or become several, is made only once `agreed`.
+   */
+  function rewrite(key: number, text: string, agreed = false): Rewritten {
     const sheet = editable()
     if (!sheet) return 'busy'
     if (pending.value.length > 0) return 'conflicts'
@@ -500,8 +553,36 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     if (sheet.page.text.slice(span.start, span.end) === text) return 'done'
     const next = mended(sheet, entries.value, [{ row, edits: [{ at: span, to: text }] }])
     if (!next) return 'gone'
+    const harm = harmOf(sheet, next.base.page, span, text)
+    if (harm) return harm
+    const count = next.base.page.rows.filter(
+      r => r.span.start >= span.start && r.span.start < span.start + text.length
+    ).length
+    if (count !== 1 && !agreed) return { kind: 'splits', count }
     act({ base: next.base, entries: next.entries, mends: next.mends })
     return 'done'
+  }
+
+  /** What the person's text in the place of a row would do beside it. */
+  function harmOf(sheet: Base, next: Page, span: Span, text: string): Rewritten | undefined {
+    const inside = sheet.page.rows.filter(
+      r => r.span.start >= span.start && r.span.start < span.end
+    )
+    const found = damage(sheet.page, next, config, {
+      rows: inside.map(r => r.index),
+      spans: [span]
+    })
+    // A comment left open hides what follows, though not a byte of it is another.
+    const hides = (piece: string): boolean => pieces(piece).some(one => one.comment && one.open)
+    const around =
+      found.outside || (hides(text) && !hides(sheet.page.text.slice(span.start, span.end)))
+    if (found.changed.length === 0 && !around) return undefined
+    const numbers = new Map(rows.value.map((row, at) => [row.key, at + 1]))
+    return {
+      kind: 'harms',
+      rows: found.changed.flatMap(row => numbers.get(keyOf(sheet, row)) ?? []),
+      around
+    }
   }
 
   /** The fixes of a finding that is a sign, each tried on the page. */
@@ -667,6 +748,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     known,
     count,
     lost,
+    dismiss,
     /** The page with its mends, another one after each. */
     page: computed(() => base.value?.page),
     offers,

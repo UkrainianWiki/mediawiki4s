@@ -493,6 +493,21 @@ function newRowHolds(page: Page, row: Row, values: [string, string][]): boolean 
   )
 }
 
+/** A row outside the stretch of a mend that the page no longer has as it was; rows may appear. */
+function rowGone(before: Page, after: Page, { at, from, to }: Mend): number | undefined {
+  const end = at + from.length
+  const rows = new Map(after.rows.map(row => [row.span.start, row.span.end]))
+  return before.rows.find(({ span, problem }) => {
+    // An unclosed row ends wherever the next begins.
+    if (problem === 'unclosed' || (span.start < end && span.end > at)) return false
+    const start = span.start < at ? span.start : span.start - from.length + to.length
+    const found = rows.get(start)
+    return (
+      found === undefined || after.text.slice(start, found) !== before.text.slice(span.start, span.end)
+    )
+  })?.index
+}
+
 /**
  * Where `after` is not `before` with what was meant done to it; nothing when it is. Outside the
  * rows that are meant to change, the two are the same text. A deleted or a moved row takes its
@@ -507,13 +522,19 @@ export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
   const mends = meant.filter(change => change.kind === 'mend')
   if (mends.length > 0) {
     // Made here anew, so that a mistake of the one who makes the mends shows.
-    let { text } = before
-    for (const { at, from, to } of mends) {
-      if (text.slice(at, at + from.length) !== from) return [{ what: 'place' }]
-      text = text.slice(0, at) + to + text.slice(at + from.length)
+    let page = before
+    for (const mend of mends) {
+      const { at, from, to } = mend
+      if (page.text.slice(at, at + from.length) !== from) return [{ what: 'place' }]
+      const text = page.text.slice(0, at) + to + page.text.slice(at + from.length)
+      const next = readPage(text, before.templates)
+      // What a mend is for is its own stretch: every other row is to stay a row, as it was.
+      const gone = rowGone(page, next, mend)
+      if (gone !== undefined) return [{ what: 'row', row: gone }]
+      page = next
     }
     const rest = meant.filter(change => change.kind !== 'mend')
-    return unmeant(readPage(text, before.templates), after, rest)
+    return unmeant(page, after, rest)
   }
   const rows = wholeRows(before)
   const whole = new Set(rows.map(row => row.index))

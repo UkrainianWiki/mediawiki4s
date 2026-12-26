@@ -17,6 +17,8 @@ export interface Stored extends Group {
   held: Group[]
   /** The text of a save that no answer has told the end of. */
   sent?: string
+  /** Mends that found no place in a newer page, until the person has seen to them. */
+  lost?: Mend[]
 }
 
 const version = 1
@@ -56,8 +58,8 @@ export function removeRecord(storage: Storage, key: string, text: string): boole
 /** Removes the record when there is nothing to keep. False when the storage threw. */
 export function writeRecord(storage: Storage, key: string, stored: Stored): boolean {
   try {
-    const { changes, mends = [], held, sent } = stored
-    const empty = changes.length === 0 && mends.length === 0 && held.length === 0
+    const { changes, mends = [], held, sent, lost = [] } = stored
+    const empty = [changes, mends, held, lost].every(list => list.length === 0)
     if (empty && sent === undefined) storage.removeItem(key)
     else storage.setItem(key, JSON.stringify({ version, ...stored }))
     return true
@@ -118,6 +120,11 @@ function isGroup(value: unknown): boolean {
 }
 
 function isStored(value: Fields): value is Fields & Stored {
-  const { held, sent } = value
-  return isGroup(value) && isList(held, isGroup) && (sent === undefined || isText(sent))
+  const { held, sent, lost } = value
+  return (
+    isGroup(value) &&
+    isList(held, isGroup) &&
+    (sent === undefined || isText(sent)) &&
+    (lost === undefined || isList(lost, isMend))
+  )
 }

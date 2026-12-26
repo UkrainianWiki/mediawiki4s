@@ -51,6 +51,9 @@ export function editedRows(
     if (!row) edited.set(key, (row = { id: now ? idOf(now.values) : '', fields: [], marks: [] }))
     if (!row.marks.includes('mend')) row.marks.push('mend')
   }
+  for (const values of sheet.removed?.values() ?? []) {
+    edited.set(-edited.size - 1, { id: idOf(values), fields: [], marks: ['delete'] })
+  }
   return [...edited.values()]
 }
 
@@ -60,6 +63,8 @@ export function summaryOf(rows: Edited[], link?: string): string {
     return `${id || '?'}: ${what.join(', ')}`
   })
   if (rows.length > rowsNamed) named.push('…')
+  // A mend of the page's text alone touches no row, which is not to be told as none edited.
+  if (rows.length === 0) return ['✓', link].filter(Boolean).join(' ')
   const end = [` (∑ ${rows.length})`, link].filter(Boolean).join(' ')
   const list = [...named.join('; ')]
   const room = longest - [...end].length

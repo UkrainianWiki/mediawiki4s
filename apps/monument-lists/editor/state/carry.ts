@@ -11,6 +11,7 @@ import { readPage, type Page } from '../wikitext/page.ts'
 import { reapply, type Conflict } from '../wikitext/reapply.ts'
 import { withChange, type ListConflict, type Pending } from './conflicts.ts'
 import { fits, type Group } from './record.ts'
+import { remapped } from './mending.ts'
 import type { Entry, Sheet } from './rows.ts'
 import { valuesOf } from './views.ts'
 
@@ -150,22 +151,14 @@ export function reapplyGroups(
   const pending: Pending[] = []
   const origins = new Map<number, { page: Page; mends: Mend[] }>()
   let versionsUnused = false
-  const { text, made, lost } = mendsIn(sheet.page, read.flatMap(group => group.mends ?? []))
+  const { made, lost } = mendsIn(sheet.page, read.flatMap(group => group.mends ?? []))
+  // One after another, as they were made, so that each row keeps its key.
   let mended = sheet
-  if (made.length > 0) {
-    const page = pageOf(text)
-    // The rows that the mends wrote are those whose text the newer page did not have.
-    const was = new Set(sheet.page.rows.map(r => sheet.page.text.slice(r.span.start, r.span.end)))
-    const rewritten = page.rows.filter(r => !was.has(page.text.slice(r.span.start, r.span.end)))
-    const keys = page.rows.map(r => sheet.first + r.index)
-    mended = {
-      ...sheet,
-      page,
-      keys,
-      mended: new Map(rewritten.map(r => [keys[r.index]!, new Set<string>()]))
-    }
-    // Past every key given, so that a row added later takes none of these.
-    for (let i = sheet.page.rows.length; i < page.rows.length; i += 1) keys[i] = newKey()
+  for (const mend of made) {
+    const { page } = mended
+    const next = pageOf(mendedText(page.text, [mend])!)
+    const edit = { at: { start: mend.at, end: mend.at + mend.from.length }, to: mend.to }
+    mended = remapped(mended, [], next, [edit], newKey)!.sheet
   }
   for (const { revision, old, mends = [], changes, between } of read) {
     const before = mends.length ? pageOf(mendedText(old.text, mends)!) : old
