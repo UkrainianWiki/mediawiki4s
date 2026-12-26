@@ -157,6 +157,10 @@ body:has(#step-publish:checked) #publish {
   background: rgb(0 0 0 / 60%);
 }
 
+#folder-place {
+  margin-top: 1rem;
+}
+
 #folder-browse {
   margin-top: 0.5rem;
 }

@@ -144,11 +144,14 @@ ${shown.toVector}
     val none = Option.when(inside.isEmpty && why.isEmpty)(html"<p>No folders inside.</p>")
     html"""<div id="folder-shown"><p id="folder-at"><strong>${listing.at.toString}</strong></p>
 <ul id="folder-list">${up.toVector ++ inside}</ul>${why.toVector ++ none}
-<div class="folder-choice"><button type="button" id="folder-use" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary" name="at" value="${listing.at.toString}" hx-post="write/folder" hx-target="#folder-place" hx-swap="outerHTML">Use this folder</button>
+<div class="folder-choice"><button type="button" id="folder-use" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary" hx-vals="${sending(listing.at)}" hx-post="write/folder" hx-target="#folder-place" hx-swap="outerHTML">Use this folder</button>
 <button type="button" class="cdx-button" popovertarget="folder-browser" popovertargetaction="hide">Cancel</button></div></div>"""
 
+  /** The folder a button sends, as htmx reads it: it leaves out the value of a button in a form. */
+  private def sending(folder: Path): String = ujson.Obj("at" -> folder.toString).render()
+
   private def goTo(path: Path, shown: String): Html =
-    html"""<li><button type="button" class="cdx-button cdx-button--weight-quiet" name="at" value="${path.toString}" hx-post="write/folders" hx-target="#folder-shown" hx-swap="outerHTML">$shown</button></li>"""
+    html"""<li><button type="button" class="cdx-button cdx-button--weight-quiet" hx-vals="${sending(path)}" hx-post="write/folders" hx-target="#folder-shown" hx-swap="outerHTML">$shown</button></li>"""
 
   private def valueOf(format: Format): String =
     Formats.collectFirst { case (`format`, value, _) => value }.getOrElse(format.toString)

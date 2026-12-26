@@ -425,6 +425,9 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     get(fixture.routes, "download", "cards", "cards.csv").status shouldBe 409
   }
 
+  /** The folder a button sends: htmx leaves out the value of a button inside a form. */
+  private def sent(button: Element): String = ujson.read(button.getAttribute("hx-vals"))("at").str
+
   "browsing" should "show the folders of the one typed, and lead into them and out" in {
     val fixture = counted(FakeSources(suggested))
     val place = fixture.place
@@ -432,9 +435,8 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     Files.writeString(place.resolve("notes.txt"), "mine", UTF_8)
     val shown = text(post(fixture.routes, Vector("folder" -> place.toString), "write", "folders"))
     val buttons = within(shown, "folder-list", "button")
-    buttons.map(_.getAttribute("value")) shouldBe
+    buttons.map(sent) shouldBe
       Vector(place.getParent, place.resolve("Alpha"), place.resolve("beta")).map(_.toString)
-    buttons.map(_.getAttribute("name")).distinct shouldBe Vector("at")
     buttons.map(_.getAttribute("type")).distinct shouldBe Vector("button")
     element(shown, "folder-list").getTextContent should not include "notes.txt"
     element(shown, "folder-at").getTextContent should include(place.toString)
@@ -442,16 +444,16 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     val inside = Vector("folder" -> place.toString, "at" -> place.resolve("beta").toString)
     val beta = text(post(fixture.routes, inside, "write", "folders"))
     element(beta, "folder-at").getTextContent should include(place.resolve("beta").toString)
-    element(beta, "folder-use").getAttribute("value") shouldBe place.resolve("beta").toString
+    sent(element(beta, "folder-use")) shouldBe place.resolve("beta").toString
   }
 
   it should "begin at the nearest folder that is there" in {
     val fixture = counted(FakeSources(suggested))
     val missing = fixture.place.resolve("no").resolve("such")
     val shown = text(post(fixture.routes, Vector("folder" -> missing.toString), "write", "folders"))
-    element(shown, "folder-use").getAttribute("value") shouldBe fixture.place.toString
+    sent(element(shown, "folder-use")) shouldBe fixture.place.toString
     val nothing = text(post(fixture.routes, Vector("folder" -> " "), "write", "folders"))
-    element(nothing, "folder-use").getAttribute("value") shouldBe
+    sent(element(nothing, "folder-use")) shouldBe
       Path.of("").toAbsolutePath.toString
   }
 
