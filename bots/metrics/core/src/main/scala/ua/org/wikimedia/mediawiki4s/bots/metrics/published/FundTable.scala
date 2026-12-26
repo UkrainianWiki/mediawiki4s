@@ -42,6 +42,9 @@ private[published] enum FundTable(
     case Projects => FundTable.ProjectOf.get(name).map(column.ofPages)
     case Others   => FundTable.OfOthers.get(name)
 
+  /** Whether the row `name` is one of the form, though the bot does not count its figures. */
+  def isNotCounted(name: String): Boolean = this == People && name == FundTable.NewOrganisers
+
 private[published] object FundTable:
 
   private val OfPeople: Map[String, Metric] = Map(
@@ -51,6 +54,8 @@ private[published] object FundTable:
     "number of retained editors" -> Metric.ReturningEditors,
     "number of all organizers" -> Metric.Organisers
   )
+
+  private val NewOrganisers = "number of new organizers"
 
   private val OfOthers: Map[String, Metric] = Map("partnerships" -> Metric.Partnerships)
 

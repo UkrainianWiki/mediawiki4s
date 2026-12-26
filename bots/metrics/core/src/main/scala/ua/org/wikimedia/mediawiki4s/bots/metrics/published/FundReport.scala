@@ -29,18 +29,26 @@ object FundReport extends PublishedForm:
       }
     case _ => None
 
-  /** Whether `title` names `year`, or none. The last part of a title is the report's own, and one
-    * before it tells the report's year only when it is nothing but a year: the grant's name may say
-    * when it began.
+  /** Whether `title` names `year` and no other, or none. The last part of a title is the report's
+    * own, and one before it tells the report's year only when it is nothing but years: the grant's
+    * name may say when it began. Of several years none is chosen.
     */
   private def isOf(title: String, year: Int): Boolean =
-    val parts = title.split('/').toVector.reverse
-    val own = parts.take(1).flatMap(PublishedText.years)
-    val before = parts.drop(1).find(BareYear.matches).toVector.flatMap(PublishedText.years)
-    val named = if own.nonEmpty then own else before
-    named.isEmpty || named.contains(year)
+    val parts = CutYears.replaceAllIn(title, "$1-$2").split('/').toVector.reverse
+    val own = parts.take(1).flatMap(years)
+    val before = parts.drop(1).filter(OnlyYears.matches).map(years).find(_.nonEmpty)
+    val named = if own.nonEmpty then own else before.getOrElse(Vector.empty)
+    named.forall(_ == year)
 
-  private val BareYear = """\s*[0-9]{4}\s*""".r
+  /** The years of a text; `2024-25` names two. */
+  private def years(text: String): Vector[Int] =
+    PublishedText.years(ShortSpan.replaceAllIn(text, "$1 20$2"))
+
+  private val ShortSpan = """(?<![0-9])(20[0-9]{2}) ?[-–—] ?([0-9]{2})(?![0-9])""".r
+
+  /** Two years that the `/` between them makes two parts of a title. */
+  private val CutYears = """(?<![0-9])(20[0-9]{2})/([0-9]{2})(?![0-9])""".r
+  private val OnlyYears = """[\s0-9–—-]+""".r
 
   /** A table of a kind, cut at the row of its columns' names, and the column of its rows' names. */
   private final case class Headed(
@@ -56,16 +64,19 @@ object FundReport extends PublishedForm:
 
     /** `None` unless exactly one row names the columns, one of them of figures. */
     def of(kind: FundTable, table: PageTable): Option[Headed] =
-      val heads = table.rows.zipWithIndex.flatMap { (row, at) =>
-        row.cells.zipWithIndex.collect {
-          case (cell, names)
-              if !cell.isRepeated && PublishedText.heading(cell.text) == kind.names =>
-            Headed(kind, table, row.cells, names, table.rows.drop(at + 1))
-        }
-      }
-      Option(heads).collect {
-        case Vector(one) if one.headings.exists(of => kind.columns.exists(_.mayBe(of))) => one
-      }
+      val heads = for
+        (row, at) <- table.rows.zipWithIndex
+        (cell, names) <- row.cells.zipWithIndex
+        if !cell.isRepeated && PublishedText.heading(cell.text) == kind.names
+      yield Head(at, names)
+      heads match
+        case Vector(Head(at, names)) =>
+          Some(Headed(kind, table, table.rows(at).cells, names, table.rows.drop(at + 1)))
+            .filter(_.headings.exists(of => kind.columns.exists(_.mayBe(of))))
+        case _ => None
+
+    /** Where the row of the columns' names is, and in it the column of the rows' names. */
+    private final case class Head(row: Int, names: Int)
 
   /** What a part of the page gave. */
   private final case class Partly(figures: Vector[PublishedFigure], notRead: Vector[NotRead])
@@ -77,6 +88,8 @@ object FundReport extends PublishedForm:
     val Nothing: Partly = Partly(Vector.empty, Vector.empty)
 
   private def readKind(kind: FundTable, tables: Vector[Headed]): Partly = tables match
+    case Vector(one) if !one.table.isLaidOut =>
+      Partly.told(kind.place, "the table's merged cells make it too big")
     case Vector(one) => readTable(one)
     case Vector()    => Partly.told(kind.place, "the page has no such table")
     case _           => Partly.told(kind.place, "the page has several such tables")
@@ -91,7 +104,10 @@ object FundReport extends PublishedForm:
       val isOnly = rowName(table, row).forall(rowsOf(_).size == 1)
       readRow(table, columns, row, isOnly)
     }
-    Partly.all(Partly(Vector.empty, lacking) +: rows)
+    val loose = Option.when(table.table.hasLooseText)(
+      NotRead(table.kind.place, "it has text in no cell, which is not read")
+    )
+    Partly.all(Partly(Vector.empty, lacking ++ loose) +: rows)
 
   /** The one column that could be this one, when it has its very name. */
   private def placed(table: Headed, column: FundColumn): Either[NotRead, Placed] =
@@ -106,14 +122,22 @@ object FundReport extends PublishedForm:
           )
         )
 
+  /** The longest text that is looked at as a name, or as one that says that there is no figure. */
+  private val MostName = 200
+
+  /** A name's text, a long one cut with `…`, by which it is no name that the form has. */
+  private def named(cell: PageCell): String =
+    if cell.text.length <= MostName then PublishedText.line(cell.text)
+    else
+      val end = if cell.text.charAt(MostName - 1).isHighSurrogate then MostName - 1 else MostName
+      PublishedText.line(cell.text.take(end)) + "…"
+
+  private def isBlank(cell: PageCell): Boolean =
+    cell.text.length <= MostName && PublishedText.isBlank(cell.text)
+
   /** A row's name as rows are told apart by it, `None` for a row without one. */
   private def rowName(table: Headed, row: PageTableRow): Option[String] =
-    row.cells
-      .lift(table.names)
-      .map(cell => PublishedText.name(cell.text))
-      .filterNot(
-        PublishedText.isBlank
-      )
+    row.cells.lift(table.names).filterNot(isBlank).map(cell => PublishedText.name(named(cell)))
 
   private def readRow(
       table: Headed,
@@ -122,14 +146,14 @@ object FundReport extends PublishedForm:
       isOnly: Boolean
   ): Partly =
     val name = row.cells.lift(table.names)
-    val title = name.map(cell => PublishedText.line(cell.text)).filterNot(PublishedText.isBlank)
+    val title = name.filterNot(isBlank).map(named)
     val place = title.fold(table.kind.place)(of => s"${table.kind.place}: $of")
     // A name that goes on over the other columns heads the rows below it.
-    def saysMore(cell: PageCell): Boolean = !PublishedText.isBlank(cell.text) &&
+    def saysMore(cell: PageCell): Boolean = !isBlank(cell) &&
       !name.exists(of => of.isMerged && cell.isRepeated && cell.text == of.text)
     val isWhole = row.cells.size == table.header.size
     val figures = columns.flatMap(of => row.cells.lift(of.at).filter(saysMore).map(of -> _))
-    if !isWhole && row.cells.patch(table.names, Nil, 1).exists(saysMore) then
+    if !isWhole && !row.cells.filterNot(_.isRepeated).forall(isBlank) then
       Partly.told(place, "the row has not as many cells as the table has columns")
     else if figures.isEmpty then Partly.Nothing
     else if title.isEmpty then Partly.told(place, "a row without a name")
@@ -138,7 +162,9 @@ object FundReport extends PublishedForm:
       val counted = figures.flatMap((of, cell) =>
         rowName(table, row).flatMap(table.kind.metric(_, of.column)).map(Counted(of, cell, _))
       )
-      if counted.isEmpty then Partly.told(place, "the bot does not count this")
+      if rowName(table, row).exists(table.kind.isNotCounted) then
+        Partly.told(place, "the bot does not count this")
+      else if counted.isEmpty then Partly.told(place, "a row that the bot does not know")
       else Partly.all(counted.map(figure(table, place, comment(table, row), _)))
 
   /** A cell under one of the columns, with the metric that it is of. */
@@ -150,7 +176,7 @@ object FundReport extends PublishedForm:
       comment: Option[String],
       of: Counted
   ): Partly =
-    val cellPlace = s"$place, ${PublishedText.line(table.header(of.under.at).text)}"
+    val cellPlace = s"$place, ${named(table.header(of.under.at))}"
     PublishedText.figure(of.cell.text) match
       case _ if of.cell.isMerged    => Partly.told(cellPlace, "the cell is merged with another")
       case CellFigure.Nothing       => Partly.Nothing
@@ -171,10 +197,12 @@ object FundReport extends PublishedForm:
 
   private def comment(table: Headed, row: PageTableRow): Option[String] =
     table.headings.zipWithIndex.collect {
-      case (heading, at) if heading.startsWith("comments") => at
+      case (heading, at) if Comments.matches(heading) => at
     } match
-      case Vector(at) => row.cells.lift(at).map(_.text).filterNot(PublishedText.isBlank)
+      case Vector(at) => row.cells.lift(at).filterNot(isBlank).map(_.text)
       case _          => None
+
+  private val Comments = """comments?\b.*""".r
 
   private val YearOfGrant = """(?i)\byear\s*([0-9]{1,2})\b""".r
   private val SwitchedBy = """(?i)#switch:\s*(year\s*[0-9]{1,2})\s*\|""".r
@@ -191,7 +219,7 @@ object FundReport extends PublishedForm:
     val switches = for
       table <- tables
       row <- table.rows
-      cell <- row.cells
+      cell <- row.cells.filterNot(_.isRepeated)
       switch <- SwitchedBy.findAllMatchIn(cell.source)
     yield switch.group(1)
     val ofPage = YearOfPage.findFirstMatchIn(text).map(_.group(1)).toVector
@@ -215,7 +243,7 @@ object FundReport extends PublishedForm:
   private def sheets(table: Headed): Vector[SheetAddress] =
     for
       row <- table.rows
-      cell <- row.cells
+      cell <- row.cells.filterNot(_.isRepeated)
       address <- SheetLink.findAllMatchIn(cell.text).collect { case SheetLink(document, rest) =>
         SheetAddress(document, tab(rest))
       }

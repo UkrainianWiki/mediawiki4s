@@ -19,11 +19,16 @@ private[metrics] final case class PageCell(
 /** The cells of a row, one for each column, up to the first column that has none. */
 private[metrics] final case class PageTableRow(cells: Vector[PageCell])
 
-/** A table, with the heading of the section in which it stands. */
+/** A table, with the heading of the section in which it stands. It is not `isLaidOut` when its
+  * merged cells would make it huge: each of them is then only in its own row, and a cell's place is
+  * not its column. `hasLooseText` tells of text in no cell, as that of a template that makes rows.
+  */
 private[metrics] final case class PageTable(
     section: Option[String],
     caption: Option[String],
-    rows: Vector[PageTableRow]
+    rows: Vector[PageTableRow],
+    isLaidOut: Boolean,
+    hasLooseText: Boolean
 )
 
 /** Reads the tables of a page's wikitext, as MediaWiki cuts them. */
@@ -42,8 +47,8 @@ private[metrics] object PageTables:
   private val Link = "[["
   private val HeadingMark = "="
 
-  private val Rowspan = """(?i)(?<![\w-])rowspan\s*=\s*["']?\s*([0-9]+)""".r
-  private val Colspan = """(?i)(?<![\w-])colspan\s*=\s*["']?\s*([0-9]+)""".r
+  private val Rowspan = """(?i)(?<![\w-])rowspan\s*+=\s*+["']?+\s*+([0-9]+)""".r
+  private val Colspan = """(?i)(?<![\w-])colspan\s*+=\s*+["']?+\s*+([0-9]+)""".r
 
   /** As many rows and columns as a browser lets one cell cover. */
   private val MostRows = 65534
@@ -53,7 +58,7 @@ private[metrics] object PageTables:
   private val MostRepeated = 100_000L
 
   /** All tables, in the order in which they begin. The table in a cell is one of its own, and the
-    * cell keeps the mark of its beginning. One whose merged cells would make it huge is left out.
+    * cell keeps the mark of its beginning.
     */
   def read(text: String): Vector[PageTable] =
     WikiTemplates
@@ -62,15 +67,16 @@ private[metrics] object PageTables:
       .map(_.trim)
       .foldLeft(Tables(Vector.empty, Nil, None))(_.next(_))
       .all
-      .flatMap(_.laid)
+      .map(_.laid)
 
-  /** A comment that does not end is text. */
+  /** A comment that does not end hides all that follows, as on the wiki. */
   @tailrec
   private def withoutComments(text: String, from: Int, before: Vector[String]): String =
     val start = text.indexOf(CommentStart, from)
+    val shown = before :+ text.substring(from, if start < 0 then text.length else start)
     val end = if start < 0 then start else text.indexOf(CommentEnd, start + CommentStart.length)
-    if end < 0 then (before :+ text.substring(from)).mkString
-    else withoutComments(text, end + CommentEnd.length, before :+ text.substring(from, start))
+    if end < 0 then shown.mkString
+    else withoutComments(text, end + CommentEnd.length, shown)
 
   /** What a text says without its marks. */
   private def plain(text: String): String =
@@ -90,11 +96,12 @@ private[metrics] object PageTables:
     /** With a line that belongs to it. */
     def continued(line: String): RawCell = copy(more = more :+ line)
 
-    val rows: Int = span(Rowspan, MostRows) match
+    /** Worked out once, when the cell has all its lines. */
+    lazy val rows: Int = span(Rowspan, MostRows) match
       case 0     => MostRows
       case count => count
 
-    val columns: Int = span(Colspan, MostColumns).max(1)
+    lazy val columns: Int = span(Colspan, MostColumns).max(1)
 
     def cell: PageCell = PageCell(
       plain((content(first) +: more).mkString("\n")),
@@ -113,7 +120,8 @@ private[metrics] object PageTables:
       section: Option[String],
       caption: Option[Vector[String]],
       isInCaption: Boolean,
-      rows: Vector[Vector[RawCell]]
+      rows: Vector[Vector[RawCell]],
+      hasLooseText: Boolean
   ):
 
     def next(line: String): RawTable =
@@ -128,18 +136,22 @@ private[metrics] object PageTables:
 
     def continued(line: String): RawTable =
       if isInCaption then copy(caption = caption.map(_ :+ line))
+      else if rows.lastOption.forall(_.isEmpty) then copy(hasLooseText = true)
       else withLast(row => row.dropRight(1) ++ row.lastOption.map(_.continued(line)))
 
     /** Laid out as a grid; a row without a cell is none, as in the page itself. */
-    def laid: Option[PageTable] =
-      rows
-        .filter(_.nonEmpty)
-        .foldLeft(Option(Grid(Vector.empty, Map.empty, 0)))((grid, row) =>
-          grid.flatMap(_.next(row))
-        )
-        .map(grid =>
-          PageTable(section, caption.map(lines => plain(lines.mkString("\n"))), grid.rows)
-        )
+    def laid: PageTable =
+      val filled = rows.filter(_.nonEmpty)
+      val grid = filled.foldLeft(Option(Grid(Vector.empty, Map.empty, 0)))((grid, row) =>
+        grid.flatMap(_.next(row))
+      )
+      PageTable(
+        section,
+        caption.map(lines => plain(lines.mkString("\n"))),
+        grid.fold(filled.map(row => PageTableRow(row.map(_.cell))))(_.rows),
+        isLaidOut = grid.isDefined,
+        hasLooseText
+      )
 
     private def newRow: RawTable = copy(isInCaption = false, rows = rows :+ Vector.empty)
 
@@ -162,7 +174,11 @@ private[metrics] object PageTables:
     def next(line: String): Tables = open match
       case _ if line.startsWith(TableStart) =>
         val outer = open.headOption.fold(this)(of => changed(of)(_.continued(TableStart)))
-        Tables(outer.all :+ RawTable(section, None, false, Vector.empty), all.size :: open, section)
+        Tables(
+          outer.all :+ RawTable(section, None, false, Vector.empty, false),
+          all.size :: open,
+          section
+        )
       case Nil if line.startsWith(HeadingMark) && line.endsWith(HeadingMark) =>
         copy(section = Some(plain(line.dropWhile(_ == '=').reverse.dropWhile(_ == '=').reverse)))
       case Nil                                     => this

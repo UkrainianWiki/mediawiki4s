@@ -1,10 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import org.scalatest.concurrent.TimeLimits
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.{Seconds, Span}
 
 /** The page of a fund's report in its real form, with made-up figures. */
-class FundReportSpec extends AnyFlatSpec with Matchers:
+class FundReportSpec extends AnyFlatSpec with Matchers with TimeLimits:
 
   private val Results = "https://docs.google.com/spreadsheets/d/Example_Sheet-1"
 
@@ -269,13 +271,24 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
       }
   }
 
-  it should "tell a figure that the bot does not count" in {
+  it should "tell a figure that the bot does not count, and one that it does not know" in {
     val organisers = Text.replace("|\n|}", "|40\n|}")
     results(organisers) shouldBe AllResults
     told(organisers) shouldBe
       Vector(s"${InPeople}Number of new organizers" -> "the bot does not count this")
-    told(Text.replace("|Wikipedia\n", "|Example wiki\n")) shouldBe
-      Vector(s"${InProjects}Example wiki" -> "the bot does not count this")
+    for name <- Vector("Example wiki", "[[Wikipedia]]") do
+      told(Text.replace("|Wikipedia\n", s"|$name\n")) shouldBe
+        Vector(s"$InProjects$name" -> "a row that the bot does not know")
+  }
+
+  it should "cut a long name" in {
+    val long = "Wikipedia" + "\u00a0" * 300 + "of others"
+    val whole = reading(Text.replace("|Wikipedia\n", s"|$long\n"))
+    whole.figures.filter(_.metric.contains("wikipedia")) shouldBe empty
+    whole.notRead.map(_.place) shouldBe Vector(s"${InProjects}Wikipedia…")
+    val place =
+      told(Text.replace("|Wikipedia\n", s"|${"x" * 5000}\n")).map((place, _) => place).mkString
+    place shouldBe s"$InProjects${"x" * 200}…"
   }
 
   it should "tell two rows of one metric and read neither" in {
@@ -305,6 +318,55 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "tell the rows that a dash without a space makes of one" in {
+    val dash = Text.replace(
+      "|{{#switch:Year 2|Year 1 = 500|Year 2 =N/A |Year 3 =N/A}}\n|410\n",
+      "|-\n|410\n"
+    )
+    // The comment beside them covers one row too few then.
+    val broken = Vector("Number of new editors", "410", "Number of retained editors")
+    results(dash) shouldBe AllResults - "new_editors" - "returning_editors"
+    told(dash) shouldBe broken.map(name =>
+      s"$InPeople$name" -> "the row has not as many cells as the table has columns"
+    )
+  }
+
+  it should "tell a row that a template makes" in {
+    told(Text.replace("|-\n|Wikipedia\n", "|-\n{{Row|Wikidata|5}}\n|-\n|Wikipedia\n")) shouldBe
+      Vector("Contributions to Wikimedia Projects" -> "it has text in no cell, which is not read")
+  }
+
+  it should "tell a table that is too big, and read nothing of it" in {
+    val big = Projects.replace("|33\n", s"|33\n${"|-\n| rowspan=9999 colspan=999 | x\n" * 200}")
+    results(People + big + Others).keys.filter(_.startsWith("pages")) shouldBe empty
+    told(People + big + Others) shouldBe
+      Vector("Contributions to Wikimedia Projects" -> "the table's merged cells make it too big")
+  }
+
+  it should "have the comments of a column with a singular name too" in {
+    val one = reading(Text.replace("!Comments and tools used", "!Comment"))
+    one.figures.find(_.metric == "editors").flatMap(_.comment) shouldBe Some("About editors")
+  }
+
+  it should "be read soon, whatever its page repeats" in {
+    val size = 100_000
+    def table(rows: String) = s"{|\n! Wikimedia Metrics !! Results !! Comments\n$rows\n|}"
+    def many(part: String) = part * (size / part.length)
+    val texts = Vector("<!--", "{{", "[[", "<nowiki>", "{|\n", "=", "|", "(", "6 ", "&nbsp;", "a\n")
+      .flatMap(part =>
+        Vector(many(part), table(s"|-\n| ${many(part)} || ${many(part)}"))
+      ) ++ Vector(
+      table(s"|-\n| rowspan=${many(" ")}x | a"),
+      table(s"|-\n| colspan${many(" ")}x | a"),
+      table(s"|-\n| ${many("a ")}| b\n${many("c\n")}"),
+      table(s"|-\n! ${many("Wikimedia Metrics !! ")}"),
+      table(s"|-\n| a || 1 || rowspan=9999 | ${many("Year 2 ")}\n${many("|-\n| a || 1\n")}"),
+      table(s"|-\n| rowspan=9999 | ${many("Year 2 ")} || 1 || c\n${many("|-\n| 1 || c\n")}"),
+      table(s"|-\n| a || rowspan=9999 | ${many("&nbsp;")} || c\n${many("|-\n| b || c\n")}")
+    )
+    for (text, at) <- texts.zipWithIndex do withClue(at)(failAfter(Span(5, Seconds))(read(text)))
+  }
+
   it should "tell a figure of a cell that several rows share" in {
     val shared = Text
       .replace("|410\n", "|rowspan=2|410\n")
@@ -325,6 +387,23 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
     isRead("Grants:Example/2025/Report", 2025) shouldBe true
     isRead("Grants:Example/2025/Report", 2026) shouldBe false
     isRead("Grants:Example, 2024 and beyond", 2025) shouldBe false
+    isRead("Grants:Example, 2024 and beyond", 2024) shouldBe true
+    isRead("Grants:Example, 2024-2026/Report 2025", 2025) shouldBe true
+  }
+
+  it should "not be chosen from several that the title names" in {
+    val titles = Vector(
+      "Report 2024-2025",
+      "Report 2024–25",
+      "Report 2024/25",
+      "Report 2025 (submitted 2026)",
+      "2024-25/Report",
+      "2024-2025/Report",
+      "2025/26/Report"
+    )
+    for title <- titles; year <- 2024 to 2026 do
+      withClue(s"$title $year")(isRead(s"Grants:Example/$title", year) shouldBe false)
+    isRead("Grants:Example/Report 2025 (of 2025)", 2025) shouldBe true
   }
 
   it should "be the one asked for where the title has none" in {

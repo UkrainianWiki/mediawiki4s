@@ -1,11 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import org.scalatest.concurrent.TimeLimits
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.time.{Seconds, Span}
 
-class PageTablesSpec extends AnyFlatSpec with Matchers with TimeLimits:
+class PageTablesSpec extends AnyFlatSpec with Matchers:
 
   /** The texts of every row of the tables. */
   private def texts(text: String): Vector[Vector[Vector[String]]] =
@@ -105,13 +103,26 @@ class PageTablesSpec extends AnyFlatSpec with Matchers with TimeLimits:
            ||}""".stripMargin) shouldBe Vector(Vector("a", "b", "c"), Vector("d"))
   }
 
-  it should "leave out a table whose spans would make it huge" in {
-    val row = "|-\n| rowspan=9999 colspan=999 | x\n"
-    texts(s"{|\n${row * 1000}|}\n{|\n| a\n|}") shouldBe Vector(Vector(Vector("a")))
+  it should "not be laid out where its merged cells would make it huge, and say so" in {
+    val row = "|-\n| rowspan=9999 colspan=999 | x || y\n"
+    val tables = PageTables.read(s"{|\n${row * 1000}|}\n{|\n| a\n|}")
+    tables.map(_.isLaidOut) shouldBe Vector(false, true)
+    tables.map(_.rows.map(_.cells.size).distinct) shouldBe Vector(Vector(2), Vector(1))
     only("{|\n| rowspan=99999999999 | a\n|-\n| b\n|}") shouldBe Vector(
       Vector("a"),
       Vector("a", "b")
     )
+  }
+
+  it should "tell that it has text in no cell" in {
+    def hasLoose(rows: String) = PageTables.read(s"{|\n$rows\n|}").map(_.hasLooseText)
+    hasLoose("|-\n{{Row|One|2}}\n|-\n| Two") shouldBe Vector(true)
+    hasLoose("{{Row}}\n|-\n| Two") shouldBe Vector(true)
+    hasLoose("|+ Caption\ngoes on\n|-\n\n| Two\n{{goes on}}") shouldBe Vector(false)
+  }
+
+  it should "hide everything after a comment that does not end" in {
+    texts("{|\n| a\n|}\n<!-- {|\n| b\n|}") shouldBe Vector(Vector(Vector("a")))
   }
 
   it should "not be cut inside a template" in {
@@ -126,12 +137,6 @@ class PageTablesSpec extends AnyFlatSpec with Matchers with TimeLimits:
     )
     only("{|\n| <nowiki>}} {{ | || </nowiki> || 7\n|}") shouldBe
       Vector(Vector("<nowiki>}} {{ | || </nowiki>", "7"))
-  }
-
-  it should "be read soon, whatever is opened and never closed" in {
-    val many = 300_000
-    for part <- Vector("<!--", "{{", "[[", "<nowiki>", "{|\n", "=", "|") do
-      withClue(part)(failAfter(Span(20, Seconds))(PageTables.read(part * many + "x")))
   }
 
   private def cell(text: String): String = only(s"{|\n| $text\n|}").flatten.mkString("#")
