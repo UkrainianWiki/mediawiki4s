@@ -869,6 +869,53 @@ describe('conflicts', () => {
     expect(list.resolve(waiting!, 'mine')).toEqual({ kind: 'waits', for: freed!.change })
   })
 
+  const house = (id: string, name: string, town: string): string =>
+    `{{Row\n| ID = ${id}\n| name = ${name}\n| town = ${town}\n}}\n`
+  const renameAndMove = (list: Opened['list'], key: number, name: string): void => {
+    list.set(key, 'name', name)
+    list.set(key, 'town', `${name} town`)
+  }
+  const valuesAsked = (list: Opened['list']) =>
+    list.conflicts.value.map(c => [c.reason, c.now])
+
+  test('choosing a row overwrites no value that was not asked about', async () => {
+    // Renumbered, renamed and in another town.
+    const newer = listOf(row('1', 'Mill'), house('9', 'Barn', 'Elsewhere'), school)
+    const list = await conflicting(newer, ({ list, keys }) => renameAndMove(list, keys[1]!, 'x'))
+    const [conflict] = list.conflicts.value
+    expect(list.resolve(conflict!, 'mine', { row: 1 })).toMatchObject({ kind: 'done' })
+    expect(list.changes.value).toEqual([])
+    expect(valuesAsked(list)).toEqual([
+      ['value', 'Barn'],
+      ['value', 'Elsewhere']
+    ])
+    list.undo()
+    expect(list.conflicts.value.map(c => c.reason)).toEqual([conflict!.reason, conflict!.reason])
+  })
+
+  test('the same row chosen for two rows keeps the values of the first', async () => {
+    const newer = listOf(row('1', 'Mill'), house('9', 'Barn', 'Elsewhere'))
+    const list = await conflicting(newer, ({ list, keys }) => {
+      renameAndMove(list, keys[1]!, 'x')
+      renameAndMove(list, keys[2]!, 'y')
+    })
+    const choose = (at: number) => list.resolve(list.conflicts.value[at]!, 'mine', { row: 1 })
+    choose(0)
+    // The two of the second row are the ones still asking which row they are of.
+    choose(2)
+    expect(list.changes.value).toEqual([])
+    const [xName, xTown, yName] = list.conflicts.value
+    list.resolve(xName!, 'mine')
+    list.resolve(xTown!, 'mine')
+    // Asked over 'Barn', which is no longer what the row has.
+    expect(list.resolve(yName!, 'mine')).toMatchObject({ kind: 'done', stayed: [yName!.change] })
+    expect(list.changes.value).toMatchObject([{ to: 'x' }, { to: 'x town' }])
+    expect(list.conflicts.value.find(c => c.change === yName!.change)).toMatchObject({
+      reason: 'value',
+      now: 'x'
+    })
+  })
+
   test('a value for a row removed meanwhile is not made, and the removal stands', async () => {
     const list = await conflicting(theirs, ({ list, keys }) => list.set(keys[0]!, 'name', 'x'))
     const [conflict] = list.conflicts.value

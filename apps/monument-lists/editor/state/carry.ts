@@ -128,7 +128,7 @@ export function reapplyGroups(
     }
     for (const conflict of result.conflicts) {
       origins.set(revision, old)
-      pending.push({ revision, conflict: shown(old, conflict) })
+      pending.push({ revision, rules, conflict: shown(old, conflict) })
     }
   }
   return { entries, pending, origins, versionsUnused }

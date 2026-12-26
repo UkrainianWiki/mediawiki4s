@@ -97,22 +97,59 @@ describe('a row that was not found for sure', () => {
   const made = (state: State | undefined) => state?.entries.map(entry => entry.change)
 
   test('is asked for among the rows that it may be, and the set is made on the chosen', () => {
-    const { state, answer } = reading(renamed, [rename])
-    expect(state.pending[0]!.conflict).toMatchObject({ reason: 'row-gone', candidates: [1] })
+    const { state, answer } = reading(listOf(church, row('9', 'Barn', 'S'), park), [readdress])
+    expect(state.pending[0]!.conflict).toMatchObject({ reason: 'which-row', candidates: [1] })
     const needs = { resolution: { kind: 'needs-row', candidates: [1] } }
     expect(answer(state, 0, 'mine')).toEqual(needs)
     expect(answer(state, 0, 'mine', { row: 2 })).toEqual(needs)
     const { resolution, next } = answer(state, 0, 'mine', { row: 1 })
     expect(resolution).toEqual({ kind: 'done' })
-    expect(made(next)).toMatchObject([{ kind: 'set', row: 1, from: 'Barn', to: 'Windmill' }])
+    expect(made(next)).toMatchObject([{ kind: 'set', row: 1, from: 'S', to: 'R' }])
     expect(next!.pending).toEqual([])
   })
 
-  test('is dropped by theirs, one change at a time', () => {
-    const { state, answer } = reading(renamed, [rename, readdress])
-    const { next } = answer(state, 0, 'theirs')
+  test('that holds another value is asked about that before the set is made', () => {
+    const { state, answer } = reading(renamed, [rename])
+    const { resolution, next } = answer(state, 0, 'mine', { row: 1 })
+    expect(resolution).toEqual({ kind: 'done', stayed: [rename] })
     expect(made(next)).toEqual([])
+    expect(next!.pending.map(p => p.conflict)).toMatchObject([
+      { change: rename, reason: 'value', row: 1, now: 'Barn', mine: { row: 1, from: 'Barn' } }
+    ])
+    const insisted = answer(next!, 0, 'mine')
+    expect(insisted.resolution).toEqual({ kind: 'done' })
+    expect(made(insisted.next)).toMatchObject([{ row: 1, from: 'Barn', to: 'Windmill' }])
+  })
+
+  test('is dropped by theirs with every change of it', () => {
+    const { state, answer } = reading(renamed, [rename, move, readdress])
+    const { next } = answer(state, 0, 'theirs')
+    expect(next).toEqual({ entries: [], pending: [] })
+  })
+
+  test('keeps a change that the page would refuse, and makes the rest', () => {
+    const barred = set('street', 'S', 'a|b')
+    const newer = listOf(church, row('9', 'Windmill', 'S'), park)
+    const { state, answer } = reading(newer, [rename, barred])
+    const { resolution, next } = answer(state, 0, 'mine', { row: 1 })
+    expect(resolution).toEqual({ kind: 'done', stayed: [barred] })
     expect(next!.pending).toEqual([state.pending[1]])
+    // Asked about by itself, the refusal is the answer.
+    expect(answer(next!, 0, 'mine', { row: 1 }).resolution).toEqual({
+      kind: 'refused',
+      reason: 'value'
+    })
+  })
+
+  test('keeps a set of an id that another row has as id-taken', () => {
+    const newId = set('ID', '2', '3')
+    const { state, answer } = reading(two, [rename, newId])
+    const { resolution, next } = answer(state, 0, 'mine', { row: 1 })
+    expect(resolution).toEqual({ kind: 'done', stayed: [newId] })
+    expect(made(next)).toMatchObject([{ field: 'name' }])
+    expect(next!.pending.map(p => p.conflict)).toMatchObject([
+      { change: newId, reason: 'id-taken', now: '3', row: 1, mine: { row: 1, from: '2' } }
+    ])
   })
 
   test('cannot be insisted on where no row may be it', () => {
@@ -129,12 +166,16 @@ describe('a row that was not found for sure', () => {
     // Once the row is sound, the same answer goes through.
     const mended = reading(renamed, [rename, readdress])
     const { resolution, next } = mended.answer(mended.state, 0, 'mine', { row: 1 })
-    expect(resolution).toEqual({ kind: 'done' })
-    expect(made(next)).toMatchObject([{ to: 'Windmill' }, { from: 'T', to: 'R' }])
+    // The row is chosen; it holds other values than the person saw, which are asked about.
+    expect(resolution).toEqual({ kind: 'done', stayed: [rename, readdress] })
+    expect(next!.pending.map(p => p.conflict)).toMatchObject([
+      { reason: 'value', now: 'Barn' },
+      { reason: 'value', now: 'T' }
+    ])
   })
 
   test.each([
-    ['not found', renamed, 'row-gone', 1],
+    ['like none but one', listOf(church, row('9', 'Mill', 'S'), park), 'which-row', 1],
     ['one of two', two, 'which-row', 2]
   ])('is asked for once for all its changes: %s', (_, newer, reason, at) => {
     const { state, answer } = reading(newer, [rename, readdress])
@@ -148,8 +189,19 @@ describe('a row that was not found for sure', () => {
     ])
   })
 
+  test('and not found at all is chosen once, and every value of it asked about', () => {
+    const { state, answer } = reading(renamed, [rename, readdress])
+    expect(state.pending.map(p => p.conflict.reason)).toEqual(['row-gone', 'row-gone'])
+    const { next } = answer(state, 1, 'mine', { row: 1 })
+    expect(next!.pending.map(p => p.conflict)).toMatchObject([
+      { reason: 'value', row: 1, now: 'Barn' },
+      { reason: 'value', row: 1, now: 'T' }
+    ])
+  })
+
   test('and moved is then asked for its place, its other changes being made', () => {
-    const { state, answer } = reading(renamed, [move, rename])
+    const newer = listOf(church, row('9', 'Barn', 'S'), park)
+    const { state, answer } = reading(newer, [move, readdress])
     const first = answer(state, 0, 'mine', { row: 1 })
     expect(first.resolution).toEqual({ kind: 'needs-place', tables: [0] })
     expect(made(first.next)).toMatchObject([{ kind: 'set', row: 1 }])
