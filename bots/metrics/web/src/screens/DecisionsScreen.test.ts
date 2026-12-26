@@ -557,12 +557,10 @@ describe('A reason', () => {
     await click(button('ExampleUser', 'Count as new'))
     await click(button('ExampleUser', 'Do not count as new'))
     await click(button('ExampleUser', 'Count as new'))
-    await answer()
-    // The third is sent once the second is answered.
+    // The second is not sent, as the third took its place.
     bot.replies[save] = () => [422, { why: 'no space is left' }]
     await answer()
-    expect(bot.count(save)).toBe(3)
-    expect(table.cards[0]!.verdict).toBe('leave-out')
+    expect(bot.bodies(save)).toMatchObject([{ verdict: 'count' }, { verdict: 'count' }])
     expect(above()).toEqual(['ExampleUser'])
     expect(shown()).toContain('no space is left')
     expect(isPressed('ExampleUser', 'Count as new')).toBe(true)
@@ -927,6 +925,25 @@ describe('What was refused', () => {
     expect(text(byRole('status'))).not.toContain('not saved')
     await answer()
     expect(table.cards[0]!.verdict).toBe('leave-out')
+    expect(asks()).toBe(false)
+  })
+
+  it('is not saved when it is given up while the choice after it still waits', async () => {
+    await opened()
+    const answer = held()
+    await click(button('ExampleUser', 'Count as new'))
+    await click(button('ExampleUser', 'Do not count as new'))
+    // Somebody else decided on it, which is still being read.
+    table = changed(({ cards }) => (cards[0]!.reason = 'theirs'))
+    let end = (): void => undefined
+    bot.replies[read] = () => new Promise((resolve) => (end = () => resolve([200, table])))
+    await answer()
+    await click(button('ExampleUser', 'Drop mine'))
+    end()
+    await flushPromises()
+    await answer()
+    expect(bot.count(save)).toBe(1)
+    expect(table.cards[0]!).toMatchObject({ verdict: null, reason: 'theirs' })
     expect(asks()).toBe(false)
   })
 

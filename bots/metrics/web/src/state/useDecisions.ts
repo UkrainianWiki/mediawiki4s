@@ -267,6 +267,8 @@ export function newDecisions(
   }
 
   async function send(of: number, key: string, card: CardView, said: Said): Promise<void> {
+    // Given up while it waited for its turn, or another choice took its place and waits for its own.
+    if (drafts.get(key)?.sent !== said) return
     const version = versions.get(of)
     // Its card was changed while it waited for its turn, so a person looks at that first.
     if (version === undefined || drafts.get(key)?.problem === 'changed') {
