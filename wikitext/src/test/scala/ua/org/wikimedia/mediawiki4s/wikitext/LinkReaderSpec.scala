@@ -192,6 +192,10 @@ class LinkReaderSpec extends AnyFlatSpec with Matchers:
       "[[File:a{{[b}}|c [[d]]]]" -> Vector(link("d")),
       "[[a{{[[b]]}}c]]" -> Vector(link("b")),
       "[[a|{{[b}}]]" -> Vector(link("a", "{{[b}}")),
+      "[[a{{b<nowiki/>}}]]" -> Vector.empty,
+      "[[a{{b#<nowiki/>}}]]" -> Vector(link("a{{b#<nowiki/>}}")),
+      "[[a{{b#[[c]]}}]]" -> Vector(link("a{{b#[[c]]}}"), link("c")),
+      "[[a{{b#\n==[[c]]==\n}}]]" -> Vector(link("a{{b#\n==[[c]]==\n}}"), link("c")),
       "[[a{{#if:b}}{{PAGENAME}}{{c{{d}}}}]]" -> Vector(link("a{{#if:b}}{{PAGENAME}}{{c{{d}}}}"))
     ),
     "a link as if it had no comments and no ignored marks" -> Vector(

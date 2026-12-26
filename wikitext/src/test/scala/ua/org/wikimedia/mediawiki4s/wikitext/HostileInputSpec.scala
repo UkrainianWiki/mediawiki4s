@@ -112,6 +112,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "links in headings of names" -> nested("[[x{{\n=", "=\n}}]]"),
     "links around headings of names" -> nested("=[[x{{\n", "\n}}]]=\n"),
     "headings in headings of names" -> nested("[[x{{\n=-{\n=", "=\n}-=\n}}]]"),
+    "links in headings after a # of names" -> nested("[[x{{a#\n=", "=\n}}]]"),
+    "links after a # of names" -> nested("[[x{{a#", "}}]]"),
+    "headings in headings after a # of names" -> nested("[[x{{a#\n=-{\n=", "=\n}-=\n}}]]"),
     "names with comments and marks in headings" ->
       nested("[[x{{<!--c-->\n=<noinclude>", "</noinclude>=<!--c-->\n}}]]"),
     "single [" -> times("[ "),

@@ -117,6 +117,30 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
     call("{{a&amp;b}}").title shouldBe Some(PageTitle("Шаблон:A&b"))
   }
 
+  it should "be the page before a #, whatever follows it" in
+    Vector(
+      "{{a#[b}}",
+      "{{a#[[b]]}}",
+      "{{a#<nowiki/>}}",
+      "{{a#<ref>b</ref>|c}}",
+      "{{a#[[{{b}}]]}}",
+      "{{a&#35;[[b]]}}",
+      "{{a&num;[[b]]}}",
+      "{{a&#<!--b-->35;[[c]]}}",
+      "{{a#\n== [[b]] ==\n}}",
+      "{{a&#35;\n== [[b]] ==\n}}",
+      "{{a#\n== b<nowiki/> ==\n}}",
+      "{{a#\n== -{b\n== c ==\n}- ==\n}}"
+    ).foreach: source =>
+      withClue(s"$source: "):
+        val outer = parse(source).templates.head
+        outer.title shouldBe Some(PageTitle("Шаблон:A"))
+        outer.isCallable shouldBe true
+
+  it should "be the page before a # in a heading's line" in {
+    call("{{\n==a#[[b]]==\n}}").title shouldBe Some(PageTitle("Шаблон:==a"))
+  }
+
   it should "be None for a page of another wiki, which can be called" in {
     call("{{w:a}}").title shouldBe None
     call("{{w:a}}").isCallable shouldBe true
@@ -143,6 +167,13 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
       "{{\n== [[a]] ==\n}}",
       "{{\n== a<nowiki/> ==\n}}",
       "{{\n== -{a\n== b ==\n}- ==\n}}",
+      "{{a[[b#c]]}}",
+      "{{a[#[[b]]}}",
+      "{{a<nowiki/>#b}}",
+      "{{a\n== [[b]] # ==\n}}",
+      "{{a%23[[b]]}}",
+      "{{a#\ufffd[[b]]}}",
+      "{{a#[[b]]\ufffd}}",
       "{{/a[b}}",
       "{{talk:file:a}}",
       "{{Шаблон:}}"

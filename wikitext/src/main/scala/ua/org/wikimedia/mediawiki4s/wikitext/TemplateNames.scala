@@ -42,10 +42,10 @@ private[wikitext] object TemplateNames:
     val name = withoutModifiers(start)
     if whole && call.arguments.isEmpty && syntax.isVariable(start) then CalledName.Function
     else if isFunction(name, syntax) then CalledName.Function
-    else if whole then pageOf(name, syntax)
     else if rest.exists(holdsCall) then CalledName.Unread
-    else if rest.exists(isNeverInName) then CalledName.Impossible
-    else pageOf(withoutModifiers(withoutSubst(trimmed(document.kept(call.name)))), syntax)
+    else
+      val text = call.name.nodes.map(textOf(document, _)).mkString
+      pageOf(withoutModifiers(withoutSubst(trimmed(text))), syntax)
 
   private def isPlain(node: Node): Boolean = node match
     case _: (Node.Text | Node.Comment | Node.Ignored) => true
@@ -60,17 +60,20 @@ private[wikitext] object TemplateNames:
         case _                                   => false
     case _ => false
 
-  /** Whether no title can have `node`: a link has `[` and a tag `<`, and between a heading's line
-    * and a heading in it stands an open bracket. So what is left for [[Document.kept]] to read
-    * holds no other nodes, and names in names are not read again at every level.
+  /** The text of `node`, of a name without templates and parameters, as far as a title needs it. */
+  private def textOf(document: Document, node: Node): String = node match
+    case Node.Heading(_, _, children) => children.map(textInLine(document, _)).mkString
+    case _                            => textInLine(document, node)
+
+  /** What holds other nodes has a bracket for its text: a link begins with one, a tag with `<`, and
+    * a heading in a heading follows an open one. No title can have it, but after a `#` anything may
+    * stand. So names in names are not read again at every level. Only a U+FFFD in such a node is
+    * missed: MediaWiki refuses a name that has one anywhere.
     */
-  private def isNeverInName(node: Node): Boolean = node match
-    case _: (Node.Link | Node.Extension) => true
-    case Node.Heading(_, _, children)    =>
-      children.exists:
-        case _: (Node.Link | Node.Extension | Node.Heading) => true
-        case _                                              => false
-    case _ => false
+  private def textInLine(document: Document, node: Node): String = node match
+    case Node.Text(span)                  => document.text(span)
+    case _: (Node.Comment | Node.Ignored) => ""
+    case _                                => "["
 
   private val Substitutions = Vector("safesubst:", "subst:")
   private val Messages = Vector("msgnw:", "msg:")
