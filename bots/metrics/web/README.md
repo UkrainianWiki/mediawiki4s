@@ -61,6 +61,16 @@ program on this computer: stop it when you are done.
   told in `src/parts/decisionTexts.ts`: a sentence for each rule, and for a new editor what each of the values says. What
   the bot found comes as data (`found`), so a new rule, value or kind of finding needs its text there.
   An account's name goes only into the page and into the link to its contributions.
+- The published report is one state too, `src/state/usePublished.ts`: a reading goes on while another tab or year
+  is shown, what was typed or chosen and not saved outlives both, and each save has the version of the last answer.
+  When no answer came, the state is read anew before the page says whether something was saved. `PublishedTab.vue`
+  puts the tab together: `PublishedSource.vue` and `ReadingAnswer.vue` (where it was read, and what a reading came
+  to), `PairNames.vue` with `NameRow.vue` and `NameChoice.vue` (the names to match), and `FindingCard.vue`. The bot
+  tells single findings; `findingCards.ts` joins into one card those whose figures show that they have one cause,
+  and a card is explained as a whole. `publishedRows.ts` puts the published figures into the rows of
+  `ResultsTree.vue`, and `names.ts` finds the likely matches, which are only offered, never chosen. The sentences
+  are in `findingTexts.ts`: a new kind of finding, remark or reason of the bot needs its text there. A sentence
+  says only what is known: an empty cell is "no number found in the report", not that the report has none.
 - Codex shows arrows over tabs that fit once the page is scrolled past them, so `useShownTab` marks the tabs that do not
   fit and `App.vue` hides the arrows of the others.
 - An address that a person typed makes a link only through `src/parts/links.ts`. The bot asks for the same form
