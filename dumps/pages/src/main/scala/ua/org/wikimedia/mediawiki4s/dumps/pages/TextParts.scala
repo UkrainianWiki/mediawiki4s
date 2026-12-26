@@ -23,7 +23,7 @@ private[pages] object TextParts:
   def damaged(name: String, what: String): DumpError = DumpError.Damaged(s"$name: $what")
 
   /** The text of the file `in`, unpacked on `threads` when it is packed with bzip2. Nothing is read
-    * before the first part is asked for. Both are closed with it.
+    * before the first part is asked for. The file is closed with it, the threads are not.
     */
   def ofFile(in: InputStream, name: String, threads: PageThreads): TextParts =
     OfFile(PushbackInputStream(in, PackedStart.length), name, threads)
@@ -40,9 +40,7 @@ private[pages] object TextParts:
     def next(): Option[Array[Byte]] = opened.getOrElse(open()).next()
 
     def close(): Unit =
-      try
-        opened.foreach(_.close())
-        threads.close()
+      try opened.foreach(_.close())
       finally in.close()
 
     /** Looks at the first bytes. */
@@ -111,7 +109,7 @@ private[pages] object TextParts:
     */
   private val LongestBlock = 1 << 23
 
-/** The text of `blocks`, unpacked by `unpack` on `threads`, which are closed with it, and given in
+/** The text of `blocks`, unpacked by `unpack` on `threads`, which its owner closes, and given in
   * their order. The blocks themselves are taken on the caller's thread, and a failure to take one
   * is told after the blocks before it.
   */
@@ -140,9 +138,7 @@ private[pages] final class UnpackedText(
       case Left(block) => repaired(block, MostJoined)
     }
 
-  def close(): Unit =
-    threads.close()
-    unpacked.clear()
+  def close(): Unit = unpacked.clear()
 
   /** The text of a block that does not unpack: a mark by accident may have parted it, and then it
     * goes on in the next ones, none of which unpacks alone either. The block's checksum tells when

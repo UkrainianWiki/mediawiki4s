@@ -1,22 +1,23 @@
 package ua.org.wikimedia.mediawiki4s.dumps.pages
 
-/** The pages of a wiki, each with its newest revision, as files of the dumps give them. Every call
-  * reads the files anew, and holds a few MB for each thread and the longest page, never all pages.
-  * It is not for callers to implement.
+/** The pages of a wiki, each with its newest revision, as one file of the dumps gives them
+  * ([[PageFile]]) or all files of a run, one after another ([[PageRun]]). Every call reads the
+  * files anew, and holds a few MB for each thread and the longest page, never all pages. It is not
+  * for callers to implement.
   *
   * What does not read is `DumpError.Damaged`, with the file's name and the id of the last whole
-  * page before the damage. A packed file that is cut short also loses the pages that end in its
-  * last block: about 900 kB of text, more when it repeats itself. A failure to read a file stays
-  * the `IOException` it is. What a caller's own function throws reaches the caller as it is. When
-  * the caller's thread is interrupted the read ends with an `InterruptedException`, and the
-  * thread's interrupt is then cleared. However a read ends, its threads, named `dump-pages-` and a
-  * number, have ended before it does.
+  * page of that file before the damage, when it has one. A packed file that is cut short also loses
+  * the pages that end in its last block: about 900 kB of text, more when it repeats itself. A
+  * failure to read a file stays the `IOException` it is. What a caller's own function throws
+  * reaches the caller as it is. When the caller's thread is interrupted the read ends with an
+  * `InterruptedException`, and the thread's interrupt is then cleared. However a read ends, its
+  * threads, named `dump-pages-` and a number, have ended before it does.
   */
 trait Pages:
 
-  /** Gives `use` every page in the file's order, on the caller's thread, and gives their number
-    * once the file was read to its end; other threads unpack it, at most four. When it fails, `use`
-    * has been given the pages before the damage.
+  /** Gives `use` every page in the order of the files, on the caller's thread, and gives their
+    * number once all was read to its end; other threads unpack it, at most four. When it fails,
+    * `use` has been given the pages before the damage.
     */
   def foreach(use: PageText => Unit): Long
 

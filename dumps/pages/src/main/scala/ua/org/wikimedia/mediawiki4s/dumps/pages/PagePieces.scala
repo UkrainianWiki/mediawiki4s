@@ -26,8 +26,11 @@ import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
   * and what has come of a page longer than a block, at most 64 MB and a block. One thread at a time
   * may use it.
   */
-private[pages] final class PagePieces private (parts: TextParts, name: String)
-    extends Iterator[Array[Byte]],
+private[pages] final class PagePieces private (
+    parts: TextParts,
+    name: String,
+    own: Option[PageThreads]
+) extends Iterator[Array[Byte]],
       AutoCloseable:
 
   import PagePieces.*
@@ -37,14 +40,19 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
     * @param name
     *   how a failure names the file
     * @param threads
-    *   those that unpack, closed with this. They may be given other work too, none of which may
-    *   wait for a piece
+    *   those that unpack, which the caller closes. They may be given other work too, none of which
+    *   may wait for a piece
     */
   def this(in: InputStream, name: String, threads: PageThreads) =
-    this(TextParts.ofFile(in, name, threads), name)
+    this(TextParts.ofFile(in, name, threads), name, None)
+
+  /** With threads of its own, closed with this. */
+  private def this(parts: PageThreads => TextParts, name: String, own: PageThreads) =
+    this(parts(own), name, Some(own))
 
   /** With `threads` threads of its own; fewer than one are an `IllegalArgumentException`. */
-  def this(in: InputStream, name: String, threads: Int) = this(in, name, PageThreads(threads))
+  def this(in: InputStream, name: String, threads: Int) =
+    this(TextParts.ofFile(in, name, _), name, PageThreads(threads))
 
   // The state of a stream.
   // scalafix:off DisableSyntax.var
@@ -75,14 +83,15 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
         failure = Some(e)
         throw e
 
-  /** Ends the threads, waiting for the blocks they are at, and closes the file. Unless the last
-    * piece was given, `next` fails from now on. Closing it again does nothing.
+  /** Closes the file, having ended the threads of its own and waited for the blocks they are at.
+    * Unless the last piece was given, `next` fails from now on. Closing it again does nothing.
     */
   def close(): Unit =
     failure = failure.orElse(Some(IllegalStateException(s"$name: closed before its end")))
     held = Vector.empty
     rest = None
-    parts.close()
+    try own.foreach(_.close())
+    finally parts.close()
 
   @tailrec
   private def piece(): Array[Byte] =
@@ -177,7 +186,8 @@ private[pages] object PagePieces:
       name: String,
       threads: Int,
       unpack: Bzip2.Block => Option[Array[Byte]]
-  ): PagePieces = PagePieces(UnpackedText(blocks, name, PageThreads(threads), unpack), name)
+  ): PagePieces =
+    new PagePieces(UnpackedText(blocks, name, _, unpack), name, PageThreads(threads))
 
   private val NoCut = -1
 

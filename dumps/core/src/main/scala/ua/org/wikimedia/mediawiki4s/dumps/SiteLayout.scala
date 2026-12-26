@@ -15,6 +15,7 @@ import sttp.model.Uri
   * {db}/{yyyyMMdd}/{db}-{yyyyMMdd}-siteinfo-namespaces.json.gz
   * other/mediawiki_history/{version}/{db}/{file}
   * other/pageview_complete/{path of DumpFile}
+  * other/mediawiki_content_current/{db}/{yyyy-MM-dd}/xml/bzip2/{file}
   * }}}
   */
 private[mediawiki4s] object SiteLayout:
@@ -30,6 +31,13 @@ private[mediawiki4s] object SiteLayout:
 
   /** The folder of the page view files. */
   val Pageviews: Vector[String] = Vector("other", "pageview_complete")
+
+  /** The folder of the content files, which have the text of every page. */
+  val Content: Vector[String] = Vector("other", "mediawiki_content_current")
+
+  /** The folder of the content files of the run of `date`. */
+  def content(database: String, date: LocalDate): Vector[String] =
+    Content ++ Vector(database, date.toString, "xml", "bzip2")
 
   /** The folder of the run of `date`. */
   def run(database: String, date: LocalDate): Vector[String] =
