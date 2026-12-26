@@ -1254,11 +1254,62 @@ describe('a row that stands there broken', () => {
     expect(result.conflicts).toEqual([{ change: del(1), reason: 'row-broken', row: 1 }])
   })
 
-  test('is row-gone where its id is one written in place of one', () => {
-    const old = page(church + row('S/N', 'mill', '|photo='))
-    const fresh = page(church + row('S/N', 'mill', '|photo=Example.jpg|thumb'))
-    const result = reapply(old, fresh, [del(1)], { ...plain, idPattern: '^\\d\\d-\\d{3}-\\d{4}$' })
-    expect(result.conflicts).toEqual([{ change: del(1), reason: 'row-gone' }])
+  const numbered = { ...plain, idPattern: '^\\d\\d-\\d{3}-\\d{4}$' }
+  const school = row('99-999-0003', 'school')
+  const park = row('99-999-0004', 'park')
+  /** A broken row whose id does not tell which it is. */
+  const spoilt = (id: string): string => row(id, 'mill', '|photo=Example.jpg|thumb')
+  const reasons = (before: string, after: string, ...gone: number[]) =>
+    reapply(page(before), page(after), gone.map(del), numbered).conflicts.map(c => [c.reason, c.row])
+
+  test.each(['', '99-999-000', '99-999- 0002', 'S/N'])(
+    'and with the id "%s" is told where it can be no other',
+    id => {
+      const three = church + mill + school
+      expect(reasons(three, church + spoilt(id) + school, 1)).toEqual([['row-broken', 1]])
+      // Between a followed row and the start or the end of its table.
+      expect(reasons(church + mill, church + spoilt(id), 1)).toEqual([['row-broken', 1]])
+      expect(reasons(mill + school, spoilt(id) + school, 0)).toEqual([['row-broken', 0]])
+    }
+  )
+
+  test.each([
+    ['another broken row stands there too', church + spoilt('') + spoilt('') + school],
+    ['a sound row that nothing was followed to does', church + spoilt('') + park + school],
+    ['the broken row has another id', church + spoilt('99-999-0009') + school],
+    ['the broken row stands elsewhere', spoilt('') + church + school],
+    ['no row beside it is followed', spoilt('')]
+  ])('and without its id is row-gone where %s', (_, after) => {
+    expect(reasons(church + mill + school, after, 1)).toEqual([['row-gone', undefined]])
+  })
+
+  test('and without its id is row-gone where two rows are lost for one broken one', () => {
+    const before = church + mill + park + school
+    const lost = [['row-gone', undefined], ['row-gone', undefined]]
+    expect(reasons(before, church + spoilt('') + school, 1, 2)).toEqual(lost)
+  })
+
+  test('is row-gone for a row that the page as read lacks', () => {
+    const old = page(church + mill)
+    const changes: Change[] = [
+      { kind: 'delete', row: 9, source },
+      { kind: 'move', row: 9, after: 'start', table: 0, source },
+      { kind: 'set', row: 9, field: 'name', from: '', to: 'z', source }
+    ]
+    const result = reapply(old, page(church + thumb), changes, numbered)
+    expect(result.conflicts.map(c => c.reason)).toEqual(['row-gone', 'row-gone', 'row-gone'])
+  })
+
+  test('is told beside the sound rows that the change’s row may be', () => {
+    const twin = (name: string): string => row('99-999-0002', name)
+    const before = church + twin('mill')
+    const after = church + thumb + twin('barn') + twin('shed')
+    const result = reapply(page(before), page(after), [del(1), move(1, 'start')], numbered)
+    const offered = { reason: 'which-row', candidates: [2, 3], row: 1 }
+    expect(result.conflicts).toEqual([
+      { change: del(1), ...offered },
+      { change: move(1, 'start'), ...offered }
+    ])
   })
 })
 
@@ -1509,7 +1560,7 @@ function takes(fresh: Page, conflict: Conflict): void {
     else if (change.kind === 'set') {
       apply({ ...change, row: candidate, from: valueOf(fresh.rows[candidate]!, change.field) })
     } else if (change.kind === 'delete') apply({ ...change, row: candidate })
-    else if (row === undefined) apply({ ...change, row: candidate, after: null, table })
+    else if (row === undefined || reason === 'which-row') apply({ ...change, row: candidate, after: null, table })
     else apply({ ...change, row, after: candidate, table })
   }
 }

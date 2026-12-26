@@ -23,8 +23,9 @@ export interface Conflict {
    * that an add or a set would give.
    *
    * Of the row of a set, a delete or a move: 'which-row', it must be chosen; 'row-broken', it is
-   * there, or a row with its id is, but cannot be changed as it is written; 'row-gone', it is not
-   * there.
+   * there, or a row with its id is, or one with no id to tell it by stands where it did and can be
+   * no other, but cannot be changed as it is written; 'row-gone', it was not found, which includes
+   * a broken one without a usable id that could be another.
    *
    * Of the place of an add or of a move whose row is found: 'which-section', a table must be chosen,
    * as when the row to go after is gone or cannot be changed, or a table or a row to go after, as
@@ -33,7 +34,11 @@ export interface Conflict {
   reason: 'value' | 'id-taken' | 'row-gone' | 'row-broken' | 'which-row' | 'which-section'
   /** The value that the field has on the new page, or the id that is taken. */
   now?: string
-  /** The row of the change on the new page, when it is known; for 'row-broken', the broken one. */
+  /**
+   * The row of the change on the new page, when it is known; for 'row-broken', the broken one. For
+   * 'which-row', a broken row with the change's id, which is none of the candidates and may be the
+   * row itself.
+   */
   row?: number
   /**
    * For 'which-row', the rows of the new page that the changed row may be, the likeliest first. The
@@ -112,24 +117,75 @@ export function reapply(
     if (change.kind === 'set') lastSets.set(setKey(change.row, change.field), change)
   }
 
+  const idsOf = (row: Row): string[] => idFields.map(field => valueOf(row, field))
+  const tells = (ids: string[]): boolean => ids.some(id => id !== '') && !tellsNone(ids)
+
+  /** The first row that cannot be changed, has these ids and that no row was followed to. */
+  const brokenWith = (ids: string[]): number | undefined =>
+    tells(ids)
+      ? [...unusable].find(
+          other => !found.includes(other) && hasIds(fresh.rows[other]!, ids, idFields)
+        )
+      : undefined
+
   /**
-   * The row of the new page that cannot be changed and that a row of the old one was followed to,
-   * else the first such row that no other was followed to and that has its ids.
+   * The broken row without a telling id that stands where the old one did and can be no other: that
+   * one is the only row lost between the rows followed around it, or between one of them and the
+   * start or the end of its table, and the broken one is the only row there that none was followed
+   * to. No row of the new page may have the old one's ids.
+   */
+  const brokenInPlace = (index: number): number | undefined => {
+    const table = old.tables.find(t => t.rows.includes(index))
+    if (table === undefined) return undefined
+    const ids = idsOf(old.rows[index]!)
+    if (tells(ids) && fresh.rows.some(row => hasIds(row, ids, idFields))) return undefined
+    const followed = (row: number): boolean => typeof found[row] === 'number'
+    const at = table.rows.indexOf(index)
+    const before = table.rows.slice(0, at).findLast(followed)
+    const next = table.rows.slice(at + 1).find(followed)
+    if (before === undefined && next === undefined) return undefined
+    const lostThere = table.rows
+      .slice(
+        before === undefined ? 0 : table.rows.indexOf(before) + 1,
+        next === undefined ? table.rows.length : table.rows.indexOf(next)
+      )
+      .filter(row => !followed(row))
+    if (lostThere.length !== 1) return undefined
+    const first = before === undefined ? undefined : (found[before] as number)
+    const last = next === undefined ? undefined : (found[next] as number)
+    const rows = fresh.tables[tableOf(fresh, first ?? last!)]?.rows ?? []
+    if (last !== undefined && !rows.includes(last)) return undefined
+    const there = rows
+      .slice(
+        first === undefined ? 0 : rows.indexOf(first) + 1,
+        last === undefined ? rows.length : rows.indexOf(last)
+      )
+      .filter(row => !found.includes(row))
+    const [only] = there
+    if (there.length !== 1 || !unusable.has(only!)) return undefined
+    return tells(idsOf(fresh.rows[only!]!)) ? undefined : only
+  }
+
+  /**
+   * The row of the new page that cannot be changed and is that of an old one: the one it was
+   * followed to, else one with its ids, else one told by its place.
    */
   const brokenRow = (index: number): number | undefined => {
     const at = rowAt(index)
     if (typeof at === 'number') return unusable.has(at) ? at : undefined
-    const ids = idFields.map(field => valueOf(old.rows[index]!, field))
-    if (ids.every(id => id === '') || tellsNone(ids)) return undefined
-    return [...unusable].find(
-      other => !found.includes(other) && hasIds(fresh.rows[other]!, ids, idFields)
-    )
+    const row = old.rows[index]
+    if (row === undefined) return undefined
+    return brokenWith(idsOf(row)) ?? brokenInPlace(index)
   }
   /** The conflict of a change whose own row is not found for sure, or cannot be changed. */
   const lost = (change: Change, index: number): Conflict => {
     const state = ownRow(index)
     const may = state === 'unsure' ? likely(index).filter(at => !unusable.has(at)) : []
-    if (may.length > 0) return { change, reason: 'which-row', candidates: may }
+    if (may.length > 0) {
+      const broken = brokenWith(idsOf(old.rows[index]!))
+      const beside = broken === undefined ? {} : { row: broken }
+      return { change, reason: 'which-row', candidates: may, ...beside }
+    }
     const broken = brokenRow(index)
     return broken === undefined
       ? { change, reason: 'row-gone' }
