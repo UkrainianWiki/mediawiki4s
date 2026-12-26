@@ -1030,6 +1030,9 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     dismiss,
     drafts,
     keepDrafts,
+    /** The page as read and with its mends, and those: what a review of the changes is made of. */
+    written: () =>
+      base.value && { read: base.value.read, page: base.value.page, mends: mends.value },
     /** The page with its mends, another one after each. */
     page: computed(() => base.value?.page),
     offers,
