@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import scala.annotation.tailrec
+import scala.util.Try
+
 /** The target of a report for `metric`, by its id, of one programme or of the whole year. A report
   * has one for each metric of either.
   */
@@ -9,7 +12,9 @@ final case class ReachedTarget(metric: String, programme: Option[String])
   * figure that another activity may lower is certain only once nothing of it is missing.
   *
   * Any figure may fall when a part is counted and its whole is not: the whole's people and typed
-  * numbers come in place of the part's, and may be fewer. Otherwise:
+  * numbers come in place of the part's, and may be fewer. To a programme's target only a whole of
+  * the same programme does that, as the target is compared with the programme's own activities
+  * alone ([[InAll]]). Otherwise:
   *
   *   - New editors, organisers, partnerships, pages created and files only grow: they are numbers
   *     added up, or accounts, pages and files that are each counted once.
@@ -26,15 +31,39 @@ final case class ReachedTarget(metric: String, programme: Option[String])
   */
 object Reached:
 
-  /** The targets of `report` that are reached whatever is counted beside it, in its order. */
+  /** The targets of `report` that are reached whatever is counted beside it, in its order; none of
+    * a report that makes no sense, as somebody has changed its file.
+    */
   def certain(report: ReportData): Vector[ReachedTarget] =
     for
       whole <- report.whole.toVector
+      overlaps <- overlapsOf(whole).toVector
+      within = (report.notCounted.map(of => of.id -> of.within) ++
+        report.activities.map(of => of.id -> of.within)).toMap
+      if !within.keys.exists(isInCircle(_, within))
       target <- whole.targets
       if target.reached.value.exists(_ >= target.target) &&
         !target.reached.marks.contains(Mark.AtMost) &&
-        (isWhole(target.reached) || mayOnlyGrow(target, whole, report.activities))
+        (isWhole(target.reached) || mayOnlyGrow(target, overlaps, report))
     yield ReachedTarget(target.metric, target.programme)
+
+  /** What part of its editors each programme keeps; `None` when one is no number. */
+  private def overlapsOf(whole: YearData): Option[Vector[BigDecimal]] =
+    Try(whole.programmes.map(of => BigDecimal(of.overlap))).toOption
+
+  /** Whether what an activity is within, and what that is within, leads back to one of them, by
+    * what each activity of the report, counted or not, is `within`.
+    */
+  @tailrec private def isInCircle(
+      id: String,
+      within: Map[String, Option[String]],
+      seen: Set[String] = Set.empty
+  ): Boolean =
+    if seen(id) then true
+    else
+      within.get(id).flatten match
+        case Some(whole) => isInCircle(whole, within, seen + id)
+        case None        => false
 
   /** Whether the figure lacks nothing. */
   private def isWhole(of: FigureData): Boolean =
@@ -42,20 +71,35 @@ object Reached:
 
   private def mayOnlyGrow(
       target: TargetData,
-      whole: YearData,
-      counted: Vector[ActivityData]
+      overlaps: Vector[BigDecimal],
+      report: ReportData
   ): Boolean =
-    val own = counted.filter(of => target.programme.forall(_ == of.programme))
-    val keepsAll =
-      target.programme.nonEmpty || whole.programmes.forall(of => BigDecimal(of.overlap) == 1)
-    !own.exists(lacksWhole(_, counted)) &&
+    val own = report.activities.filter(of => target.programme.forall(_ == of.programme))
+    val keepsAll = target.programme.nonEmpty || overlaps.forall(_ == 1)
+    !own.exists(of => lacksWhole(of.within, target.programme, report)) &&
     Metric.of(target.metric).exists(onlyGrows(_, target.basis == Figure.Exact.id, keepsAll))
 
-  /** Whether what the activity is a part of, followed through those that are counted, is not
-    * counted itself.
+  /** Whether what an activity is `within`, or what that is within and so on, is not counted and
+    * would bring its numbers in place of the activity's to a target of `programme`, or of the year
+    * without one. An activity that the report does not tell enough of is taken to.
     */
-  private def lacksWhole(part: ActivityData, counted: Vector[ActivityData]): Boolean =
-    part.within.exists(id => counted.find(_.id == id).forall(lacksWhole(_, counted)))
+  @tailrec private def lacksWhole(
+      within: Option[String],
+      programme: Option[String],
+      report: ReportData
+  ): Boolean =
+    within match
+      case None     => false
+      case Some(id) =>
+        report.activities.find(_.id == id) match
+          case Some(whole) => lacksWhole(whole.within, programme, report)
+          case None        =>
+            val other = report.notCounted
+              .find(_.id == id)
+              .filter(_.programme.exists(of => programme.exists(_ != of)))
+            other match
+              case Some(whole) => lacksWhole(whole.within, programme, report)
+              case None        => true
 
   /** `keepsAll` tells that no programme's editors are cut before they are rounded for the year. */
   private def onlyGrows(metric: Metric, exact: Boolean, keepsAll: Boolean): Boolean =

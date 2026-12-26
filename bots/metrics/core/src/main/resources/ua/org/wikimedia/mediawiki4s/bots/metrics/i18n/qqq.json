@@ -108,6 +108,7 @@
 	"metrics-people-exact-typed": "A note below the table of people, on the column {{msg-mw|metrics-column-exact-typed}}. $1 is a list of figures by name, such as \"Editors: 15; New editors: 5\".",
 	"metrics-people-new-unknown": "A note below the table of people. $1 is the number of such editors, for PLURAL. If your language has one form for 1, 21, 31 and so on, give 1 its own form (1=…) where the sentence speaks of a single person.",
 	"metrics-people-new-not-known": "A note below the table of people, used in place of {{msg-mw|metrics-people-new-unknown}} when no number of new editors is known. $1 is the number of such editors, for PLURAL.",
+	"metrics-people-new-so-far": "A note below the table of people, used in place of {{msg-mw|metrics-people-new-unknown}} in a report from which a person left out some activities. $1 is the number of such editors, for PLURAL. If your language has one form for 1, 21, 31 and so on, give 1 its own form (1=…) where the sentence speaks of a single person.",
 	"metrics-programmes-rows": "A note below the table of programmes, on how its rows are worked out.",
 	"metrics-programmes-not-added": "A note below the table of programmes.",
 	"metrics-programmes-overlap-too-low": "A note below the table of programmes, on the column {{msg-mw|metrics-column-overlap}}. $1 is a list of the programmes' names in quotation marks.",

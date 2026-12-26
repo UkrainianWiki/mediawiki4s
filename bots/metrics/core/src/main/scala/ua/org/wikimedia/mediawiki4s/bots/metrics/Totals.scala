@@ -74,7 +74,7 @@ private[metrics] object Totals:
 
   private def whole(year: YearCount): Vector[Total] =
     def row(metric: Metric, figure: Figure, value: Option[Long]) =
-      total(None, metric, figure, value, Bound.of(metric, year.newUnknown))
+      total(None, metric, figure, value, year.bounds.of(None, metric, year.newUnknown))
     val people = ByMethod.flatMap { metric =>
       val added = Vector(
         row(metric, Figure.Sum, year.sum.of(metric)),
@@ -93,13 +93,13 @@ private[metrics] object Totals:
   private def programme(year: YearCount, row: ProgrammeRow): Vector[Total] =
     val id = Some(row.programme.id)
     ByMethod.map(metric =>
-      val bound = Bound.of(metric, row.newUnknown)
+      val bound = year.bounds.of(Some(Set(row.programme.id)), metric, row.newUnknown)
       total(id, metric, Figure.Method, row.figures.of(metric), bound)
     ) ++ content(id, year.contentMetrics(id), row.content) ++
       Metric
         .inOrder(ByMethod.toSet ++ year.contentMetrics(id) ++ row.inAll.content.keySet)
         .map(metric =>
-          val bound = Bound.of(metric, row.inAll.newUnknown)
+          val bound = year.bounds.inAll(row.programme.id, metric, row.inAll.newUnknown)
           total(id, metric, Figure.InAll, row.inAll.of(metric), bound)
         )
 

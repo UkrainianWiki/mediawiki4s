@@ -106,8 +106,13 @@ final case class Counted(
     counts
       .filter(count => count.pictured.objects.nonEmpty && count.pictured.first.isEmpty)
       .map(_.activity),
-    counts.filter(_.notProofread).map(_.activity)
+    counts.filter(_.notProofread).map(_.activity),
+    failedAs(FailureKind.Waiting),
+    failedAs(FailureKind.Skipped)
   )
+
+  private def failedAs(kind: FailureKind): Vector[Activity] =
+    failed.collect { case (activity, why) if why.kind == kind => activity }
 
 /** The report's texts. Only [[people]] names accounts. */
 object Report:

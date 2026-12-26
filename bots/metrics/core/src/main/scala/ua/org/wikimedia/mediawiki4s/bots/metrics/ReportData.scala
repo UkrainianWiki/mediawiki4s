@@ -79,13 +79,17 @@ enum Completeness(val id: String):
 
 /** An activity that was not counted, or whose editors could not be followed: `why`, the name of an
   * error or that a person skipped it, with the kind of the `failure`. Both are `None` for one that
-  * was not counted because it had not begun.
+  * was not counted because it had not begun. `within`, what it is a part of, and its `programme`
+  * are told only in the report of a part of the year's activities ([[Reached]] needs them), so that
+  * every other one is written as before.
   */
 final case class NotCountedData(
     id: String,
     name: String,
     why: Option[String],
-    failure: Option[FailureKind]
+    failure: Option[FailureKind],
+    within: Option[String] = None,
+    programme: Option[String] = None
 ) derives ReadWriter
 
 /** An activity with days in the year that counts whole in another, `year`. */
@@ -294,6 +298,13 @@ object ReportData:
     )
     val notBegun =
       counted.notBegun.map(activity => NotCountedData(activity.id, activity.name, None, None))
+    val notCounted = withWhy(counted.failed) ++ notBegun
+    val missing = counted.failed.map((activity, _) => activity) ++ counted.notBegun
+    val placed = notCounted
+      .zip(missing)
+      .map((of, activity) =>
+        of.copy(within = activity.within, programme = Some(activity.programme))
+      )
     val activities = counted.counts.map(activity(counted, _))
     val ofYear = year.map(whole(_, counted, labels, today))
     ReportData(
@@ -308,7 +319,7 @@ object ReportData:
       counted.historyOfYear.map(_.text),
       from,
       activities,
-      withWhy(counted.failed) ++ notBegun,
+      if counted.incomplete.isOfPart then placed else notCounted,
       counted.leftOut.map((activity, year) => ElsewhereData(activity.id, activity.name, year)),
       withWhy(counted.retention.failed),
       counted.counts.flatMap(count => count.comparisons.map(comparison(count.activity, _))),
@@ -368,7 +379,7 @@ object ReportData:
       val known = bound.filter(_ => value.nonEmpty)
       FigureData(metric.id, value, Marks.of(year, programmes, Set(metric), known))
     def ofYear(metric: Metric, value: Option[Long]) =
-      figure(None, Bound.of(metric, year.newUnknown))(metric, value)
+      figure(None, year.bounds.of(None, metric, year.newUnknown))(metric, value)
 
     /** A figure of all that a programme has. */
     def inAll(programme: String, bound: Option[Bound])(metric: Metric, value: Option[Long]) =
@@ -404,14 +415,16 @@ object ReportData:
         Shown
           .ofProgrammes(year)
           .map(metric =>
-            val bound = Bound.of(metric, row.newUnknown)
-            figure(Some(Set(of.id)), bound)(metric, Shown.value(row, metric))
+            val own = Some(Set(of.id))
+            val bound = year.bounds.of(own, metric, row.newUnknown)
+            figure(own, bound)(metric, Shown.value(row, metric))
           ),
         Some(
           Shown
             .inAll(year)
             .map { metric =>
-              val all = inAll(of.id, Bound.of(metric, row.inAll.newUnknown))(metric, _)
+              val bound = year.bounds.inAll(of.id, metric, row.inAll.newUnknown)
+              val all = inAll(of.id, bound)(metric, _)
               InAllData(
                 all(row.inAll.of(metric)),
                 Option.when(People.Metrics(metric))(all(row.inAll.exact.of(metric))),
@@ -435,8 +448,9 @@ object ReportData:
         Shown
           .ofDirections(year)
           .map(metric =>
-            val bound = Bound.of(metric, row.newUnknown)
-            figure(Some(own.map(_.id).toSet), bound)(metric, row.figures.of(metric))
+            val ids = Some(own.map(_.id).toSet)
+            val bound = year.bounds.of(ids, metric, row.newUnknown)
+            figure(ids, bound)(metric, row.figures.of(metric))
           )
       )
     }

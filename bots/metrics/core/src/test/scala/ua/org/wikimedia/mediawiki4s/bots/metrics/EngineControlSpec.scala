@@ -206,7 +206,13 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     def waits(groups: Int): Unit = eventually(control.waitingGroups shouldBe groups): Unit
 
   private def skipped(id: String): NotCountedData =
-    NotCountedData(id, s"$id name", Some("skipped"), Some(FailureKind.Skipped))
+    NotCountedData(
+      id,
+      s"$id name",
+      Some("skipped"),
+      Some(FailureKind.Skipped),
+      programme = Some("contests")
+    )
 
   "A skip" should "end the list that is being read, and let the wiki's next activity go on" in {
     val project = Project(One, Two)
@@ -362,7 +368,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     reads.isAsked("one") shouldBe true
     run.control.skip("one") shouldBe true
     run.ended shouldBe Right(Outcome.Incomplete)
-    project.data.notFollowed shouldBe Vector(skipped("one"))
+    project.data.notFollowed shouldBe Vector(skipped("one").copy(programme = None))
   }
 
   "An activity put off" should "be read again from its start once it is continued" in {
@@ -654,7 +660,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     run.notCounted shouldBe Vector("turn" -> Failure.Skipped)
     run.events should contain(RunEvent.CohortNotCounted("turn", "skipped"))
     project.data.notCounted shouldBe Vector(skipped("turn"))
-    project.data.notFollowed shouldBe Vector(skipped("turn"))
+    project.data.notFollowed shouldBe Vector(skipped("turn").copy(programme = None))
   }
 
   it should "be put off for both, and count as ever once it is continued" in {
@@ -779,7 +785,13 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     options.copy(affiliate = options.affiliate.map(_.copy(targets = Some(TargetsFile(file, None)))))
 
   private def waiting(id: String): NotCountedData =
-    NotCountedData(id, s"$id name", Some("not counted yet"), Some(FailureKind.Waiting))
+    NotCountedData(
+      id,
+      s"$id name",
+      Some("not counted yet"),
+      Some(FailureKind.Waiting),
+      programme = Some("contests")
+    )
 
   private val Reading = Vector(HistoryChoice.Off, HistoryChoice.Newest)
 
@@ -800,7 +812,8 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
       data.notCounted shouldBe Vector(waiting("one"), waiting("two"))
       data.whole.get.targets.map(of => (of.programme, of.target, of.reached.value)) shouldBe
         Vector((None, 10, None), (Some("contests"), 1, None))
-      data.whole.get.targets.flatMap(_.reached.marks).distinct shouldBe Vector(Mark.Incomplete)
+      data.whole.get.targets.flatMap(_.reached.marks).distinct shouldBe
+        Vector(Mark.Incomplete, Mark.Waiting)
       Vector("one", "two").foreach(reads.open)
       run.ended shouldBe Right(Outcome.Done)
   }

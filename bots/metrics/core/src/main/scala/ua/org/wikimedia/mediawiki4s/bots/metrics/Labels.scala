@@ -111,6 +111,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ExactTyped extends Label("metrics-people-exact-typed", Text)
   case NewUnknown extends Label("metrics-people-new-unknown", Number)
   case NewNotKnown extends Label("metrics-people-new-not-known", Number)
+  case NewSoFar extends Label("metrics-people-new-so-far", Number)
   case RowsMean extends Label("metrics-programmes-rows")
   case RowsDoNotAdd extends Label("metrics-programmes-not-added")
   case OverlapTooLow extends Label("metrics-programmes-overlap-too-low", Text)

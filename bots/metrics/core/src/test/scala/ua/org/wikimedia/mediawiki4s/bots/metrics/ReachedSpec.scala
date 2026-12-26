@@ -7,40 +7,11 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** Which targets are reached for certain while activities are still to be counted. */
-class ReachedSpec extends AnyFlatSpec with Matchers with MadeUpYear:
+class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
 
   import Example.Wikipedia
 
   private val Improved = Metric.PagesImproved("wikipedia")
-
-  private def named(id: String, programme: String = "contests", within: String = ""): Activity =
-    Contest.copy(
-      id = id,
-      programme = programme,
-      within = Some(within).filter(_.nonEmpty),
-      sources = Vector.empty
-    )
-
-  /** An affiliate whose two programmes keep `overlap` of their editors. */
-  private def affiliate(overlap: BigDecimal, targets: Target*): Affiliate = Affiliate(
-    Vector("contests", "community").map(id => Programme(id, id, "content", overlap, None)),
-    Vector(Direction("content", "Content", 1, 1, 1, 10)),
-    targets.toVector
-  )
-
-  /** The report of the activities `counted`, while the others of `all` wait. */
-  private def report(of: Affiliate, counted: Set[String])(all: ActivityCount*): ReportData =
-    val (now, later) = all.toVector.partition(count => counted(count.activity.id))
-    val soFar = this.counted(now*).copy(failed = later.map(_.activity -> Failure.Waiting))
-    ReportData.of(
-      soFar,
-      Some(yearOf(soFar, of)),
-      Labels.English,
-      Today,
-      keptAnswers = false,
-      historyAllowed = true,
-      Map.empty
-    )
 
   private def valueOf(report: ReportData): Option[Long] =
     report.whole.get.targets.head.reached.value
@@ -145,6 +116,55 @@ class ReachedSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       Vector(ReachedTarget("returning_editors", None), ReachedTarget("editors", None))
     val typed = count(named("one"), typed = Map(Metric.Editors -> 30L))
     Reached.certain(report(of, Set("one"))(typed)) shouldBe Vector(ReachedTarget("editors", None))
+  }
+
+  it should "be certain in its programme while a whole in another programme is still to come" in {
+    val of = affiliate(1, Target(2025, Metric.Editors, Some("contests"), 30, Basis.Method))
+    val part = count(named("part", within = "whole"), accounts(1 to 30*))
+    val other = count(named("other"), accounts(1 to 3*))
+    val whole = count(named("whole", "community"), accounts(1 to 2*))
+    val ofContests = ReachedTarget("editors", Some("contests"))
+    Reached.certain(report(of, Set("part"))(part, other, whole)) shouldBe Vector(ofContests)
+    // The other programme's is itself a part of one that brings its own numbers here.
+    val typed = Map[Metric, Long](Metric.Editors -> 10)
+    val outer = count(named("outer"), typed = typed)
+    val between = count(named("whole", "community", within = "outer"), accounts(1 to 2*))
+    val own = part.copy(typed = Map(Metric.Editors -> 40))
+    val meanwhile = report(of, Set("part"))(own, between, outer)
+    val after = report(of, Set("part", "whole", "outer"))(own, between, outer)
+    valueOf(after).get should be < valueOf(meanwhile).get
+    Reached.certain(meanwhile) shouldBe empty
+  }
+
+  it should "be none of a report whose file somebody has changed into nonsense" in {
+    val of = affiliate(1, Target(2025, Metric.Files, None, 5, Basis.Method))
+    val one = count(named("one")).copy(files = photos(5))
+    val two = count(named("two")).copy(files = photos(5))
+    val good = report(of, Set("one"))(one, two)
+    Reached.certain(good) should have size 1
+    def within(whole: String*) =
+      val activities = whole.toVector.zipWithIndex.map((of, at) =>
+        good.activities.head.copy(id = s"a${at.toString}", within = Some(of))
+      )
+      Reached.certain(good.copy(activities = activities))
+    for circle <- Vector(within("a0"), within("a1", "a0"), within("a1", "a2", "a1")) do
+      circle shouldBe empty
+    val overlap = good.whole.map(year =>
+      year.copy(programmes = year.programmes.map(_.copy(overlap = "most of them")))
+    )
+    Reached.certain(good.copy(whole = overlap)) shouldBe empty
+  }
+
+  it should "end for a circle through an activity of another programme that was not counted" in {
+    val of = affiliate(1, Target(2025, Metric.Files, Some("contests"), 5, Basis.Method))
+    val one = count(named("one")).copy(files = photos(5))
+    val good = report(of, Set("one"))(one, count(named("two")))
+    Reached.certain(good) should have size 1
+    val part = good.activities.head.copy(within = Some("whole"))
+    val whole = NotCountedData("whole", "", None, None, Some("one"), Some("another"))
+    Reached.certain(
+      good.copy(activities = Vector(part), notCounted = Vector(whole))
+    ) shouldBe empty
   }
 
   it should "be none of a report without the affiliate's files" in {

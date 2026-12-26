@@ -128,7 +128,7 @@ private[metrics] final class WikiReport(
       .filterNot(withTarget)
       .map(metric =>
         val reached = Shown.value(year, metric)
-        val bound = Bound.of(metric, year.newUnknown)
+        val bound = year.bounds.of(None, metric, year.newUnknown)
         val figure = Totals.figureOf(metric, Basis.Method)
         TotalRow(metric, None, None, figure, reached, year.exact.of(metric), bound)
       )
@@ -205,7 +205,7 @@ private[metrics] final class WikiReport(
   private def people: String =
     def column(label: Label)(of: Metric => Option[Long]) =
       Column.text[Metric](labels(label))(metric =>
-        number(of(metric), Bound.of(metric, year.newUnknown))
+        number(of(metric), year.bounds.of(None, metric, year.newUnknown))
       )
     val columns = Vector(
       Column.text[Metric](labels(Label.FigureColumn))(name),
@@ -224,7 +224,10 @@ private[metrics] final class WikiReport(
       Vector(year.sum.of, year.method.of, year.exact.of).exists(_(Metric.NewEditors).nonEmpty)
     val newUnknown = Option.when(year.newUnknown > 0)(
       labels(
-        if newShown then Label.NewUnknown else Label.NewNotKnown,
+        // The other two say of the numbers that they are bounds.
+        if counted.incomplete.isOfPart then Label.NewSoFar
+        else if newShown then Label.NewUnknown
+        else Label.NewNotKnown,
         year.newUnknown
       )
     )
@@ -266,7 +269,8 @@ private[metrics] final class WikiReport(
       )
     ) ++ metrics.map(metric =>
       Column.text[ProgrammeRow](name(metric))(row =>
-        number(Shown.value(row, metric), Bound.of(metric, row.newUnknown))
+        val bound = year.bounds.of(Some(Set(row.programme.id)), metric, row.newUnknown)
+        number(Shown.value(row, metric), bound)
       )
     )
     section(
@@ -306,7 +310,8 @@ private[metrics] final class WikiReport(
       )
     ) ++ metrics.map(metric =>
       Column.text[DirectionRow](name(metric))(row =>
-        number(row.figures.of(metric), Bound.of(metric, row.newUnknown))
+        val bound = year.bounds.of(Some(own(row).map(_.id).toSet), metric, row.newUnknown)
+        number(row.figures.of(metric), bound)
       )
     )
     section(

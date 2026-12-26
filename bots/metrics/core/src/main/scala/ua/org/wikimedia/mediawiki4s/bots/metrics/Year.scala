@@ -114,7 +114,8 @@ final case class Exact(
 /** The activities that a year's totals lack or may still change by: those that failed, those that
   * had not begun, and those counted before they were over. The totals lack also the objects of
   * those in `objectsUnknown`, the objects pictured for the first time of those in `firstUnknown`,
-  * and the pages proofread of those in `notProofread`.
+  * and the pages proofread of those in `notProofread`. Of the `failed` those in `waiting` have only
+  * still to be counted, in a run that goes on, and those in `skipped` a person left out.
   */
 final case class Incomplete(
     failed: Vector[Activity],
@@ -122,11 +123,18 @@ final case class Incomplete(
     notFinal: Vector[Activity],
     objectsUnknown: Vector[Activity],
     firstUnknown: Vector[Activity],
-    notProofread: Vector[Activity]
+    notProofread: Vector[Activity],
+    waiting: Vector[Activity],
+    skipped: Vector[Activity]
 ):
 
   /** Those whose objects pictured for the first time are not in the totals. */
   private[metrics] def withoutFirst: Vector[Activity] = objectsUnknown ++ firstUnknown
+
+  /** Whether the totals are of a part of the activities alone, as those of a run that goes on or of
+    * which a person left something out.
+    */
+  private[metrics] def isOfPart: Boolean = waiting.nonEmpty || skipped.nonEmpty
 
   /** Those of one programme. */
   def of(programme: String): Incomplete = of(Set(programme))
@@ -140,12 +148,16 @@ final case class Incomplete(
       own(notFinal),
       own(objectsUnknown),
       own(firstUnknown),
-      own(notProofread)
+      own(notProofread),
+      own(waiting),
+      own(skipped)
     )
 
 object Incomplete:
   val Nothing: Incomplete =
     Incomplete(
+      Vector.empty,
+      Vector.empty,
       Vector.empty,
       Vector.empty,
       Vector.empty,
@@ -245,6 +257,41 @@ object Bound:
     case Metric.ReturningEditors if newUnknown > 0 => Some(AtMost)
     case _                                         => None
 
+/** A part that was counted while `whole`, which it is within, was not and may still be. */
+private[metrics] final case class PartBefore(part: Activity, whole: Activity)
+
+/** Which bounds hold for the figures of a year that lacks what is in `incomplete`. In a finished
+  * report each does. While activities are missing on purpose, still waiting or left out by a
+  * person, a figure is at most so many only where nothing of its own is missing, since any activity
+  * may bring more; and at least so many only where no part was counted before its whole, whose own
+  * numbers may be fewer ([[Reached]] has the reasons).
+  */
+private[metrics] final case class Bounds(incomplete: Incomplete, partsBefore: Vector[PartBefore]):
+
+  /** That of a figure of some programmes, or of the year without any given, among whose editors are
+    * so many of whom it is not known whether they are new.
+    */
+  def of(programmes: Option[Set[String]], metric: Metric, newUnknown: Long): Option[Bound] =
+    def in(activity: Activity) = programmes.forall(_(activity.programme))
+    held(metric, newUnknown)(in, before => in(before.part))
+
+  /** That of a figure of all that a programme has ([[InAll]]), from which a whole in another
+    * programme takes nothing.
+    */
+  def inAll(programme: String, metric: Metric, newUnknown: Long): Option[Bound] =
+    def in(activity: Activity) = activity.programme == programme
+    held(metric, newUnknown)(in, before => in(before.part) && in(before.whole))
+
+  private def held(metric: Metric, newUnknown: Long)(
+      isOwn: Activity => Boolean,
+      isBefore: PartBefore => Boolean
+  ): Option[Bound] =
+    Bound.of(metric, newUnknown).filter { bound =>
+      !incomplete.isOfPart || (bound match
+        case Bound.AtMost  => !incomplete.failed.exists(isOwn)
+        case Bound.AtLeast => !partsBefore.exists(isBefore))
+    }
+
 /** What was reached of a target, by its basis, `None` where nothing was counted or typed for it;
   * and for a metric of people the exact count. With a `bound` the report has to say that both are
   * at least, or at most, so many. For a target of a programme both are of all that it has
@@ -310,6 +357,7 @@ final case class PartElsewhere(part: Activity, whole: Activity, typed: Set[Metri
   *   - `overlapTooLow` are the programmes whose `overlap` leaves fewer editors than the new ones
   *     alone are: they have no returning editors, and as many editors as new ones.
   *   - `names` are those of the register's activities by their ids, of every year.
+  *   - `bounds` tells which figures are at least or at most so many.
   */
 final case class YearCount(
     programmes: Vector[ProgrammeRow],
@@ -329,7 +377,8 @@ final case class YearCount(
     contestsNotAdded: Vector[PartContests],
     typedTooLow: Vector[TypedNumber],
     overlapTooLow: Vector[Programme],
-    names: Map[String, String]
+    names: Map[String, String],
+    private[metrics] val bounds: Bounds
 ):
 
   /** Whether any of the figures `metrics` of the programmes, or of the whole year without any
@@ -340,6 +389,10 @@ final case class YearCount(
     lacks.failed.nonEmpty || (lacks.objectsUnknown.nonEmpty && metrics(Metric.Objects)) ||
     (lacks.withoutFirst.nonEmpty && metrics(Metric.ObjectsFirst)) ||
     (lacks.notProofread.nonEmpty && metrics(YearCount.Proofread))
+
+  /** Whether an activity that is still to be counted may give one of such figures. */
+  private[metrics] def isWaiting(of: Option[Set[String]], metrics: Set[Metric]): Boolean =
+    lacking(of).waiting.exists(activity => metrics.exists(ActivityCount.isAsked(activity, _)))
 
   /** The metrics of the content that a programme, or the whole year, has or should have: the
     * objects too where they are not known, and so the pages proofread.
@@ -475,8 +528,19 @@ object Year:
     }
     val byMethod = byDirection.map(_.figures).foldLeft(Figures.Nothing)(_ + _)
     val inAllOf = rows.map(row => row.programme.id -> row.inAll).toMap
+    val missing = incomplete.failed ++ incomplete.notBegun
+    val bounds = Bounds(
+      incomplete,
+      for
+        part <- activities
+        id <- wholes.of(part.id)
+        whole <- missing.find(_.id == id)
+      yield PartBefore(part, whole)
+    )
     val targets = affiliate.targets.map(target =>
-      target.programme.fold(reached(target, year, byMethod))(id => reached(target, inAllOf(id)))
+      target.programme.fold(reached(target, year, byMethod, bounds))(id =>
+        reached(target, id, inAllOf(id), bounds)
+      )
     )
     YearCount(
       rows,
@@ -501,7 +565,8 @@ object Year:
       year.contestsNotAdded,
       year.typedTooLow,
       groups.collect { case (programme, group) if isTooLow(programme, group.sum) => programme },
-      register.activities.map(activity => activity.id -> activity.name).toMap
+      register.activities.map(activity => activity.id -> activity.name).toMap,
+      bounds
     )
 
   /** The editors that the programme's coefficient leaves of the sum. */
@@ -516,18 +581,28 @@ object Year:
     sum.copy(people = sum.people.copy(returning = returning))
 
   /** What was reached of a target of the whole affiliate. */
-  private def reached(target: Target, year: Group, byMethod: Figures): TargetRow =
+  private def reached(
+      target: Target,
+      year: Group,
+      byMethod: Figures,
+      bounds: Bounds
+  ): TargetRow =
     val metric = target.metric
     val exactly = year.exact.of(metric)
     val people = if isExact(target) then exactly else byMethod.of(metric)
-    val bound = Bound.of(metric, year.newUnknown)
+    val bound = bounds.of(None, metric, year.newUnknown)
     TargetRow(target, people.orElse(year.content.get(metric)), exactly, bound, None)
 
-  /** What was reached of a target of a programme that has `inAll`. */
-  private def reached(target: Target, inAll: InAll): TargetRow =
+  /** What was reached of a target of `programme`, which has `inAll`. */
+  private def reached(
+      target: Target,
+      programme: String,
+      inAll: InAll,
+      bounds: Bounds
+  ): TargetRow =
     val metric = target.metric
     val exactly = inAll.exact.of(metric)
-    val bound = Bound.of(metric, inAll.newUnknown)
+    val bound = bounds.inAll(programme, metric, inAll.newUnknown)
     if isExact(target) then
       TargetRow(target, exactly, exactly, bound, inAll.exactUnderOthers.get(metric))
     else TargetRow(target, inAll.of(metric), exactly, bound, inAll.underOthers.get(metric))
