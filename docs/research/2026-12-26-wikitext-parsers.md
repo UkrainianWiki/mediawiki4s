@@ -91,11 +91,25 @@ Reading took the prototype 3.4 s, scalawiki 48 s in all (its full parse, four pr
 scalawiki turns `<!--` into a tag before it parses, so that the comments survive, and then finds the rows inside. 36 rows name a parameter
 twice.
 
-## 7. What was not tested
+## 7. Whole wikis
+
+The prototype and the preprocessor of MediaWiki 1.47 read every page whose content is wikitext, of all namespaces, from the content exports of
+2026-12-01 (`ukwikinews`: `pages-articles` of the same date). Every call was compared: its name, its parameters' names and their values.
+
+| | Pages | Calls | Pages that differ |
+| --- | ---: | ---: | ---: |
+| Ukrainian Wikipedia | 5,404,911 | 39,800,237 | 0 |
+| Ukrainian Wikisource | 568,862 | 1,213,590 | 0 |
+| Ukrainian Wikiquote, Wikivoyage, Wiktionary, Wikinews, Wikibooks, the Crimean Tatar Wikipedia, Wikimedia Ukraine's wiki | 205,772 | 1,513,688 | 0 |
+| File pages of Commons in the metrics bot's kept answers | 45,679 | 429,300 | 0 |
+
+Links, headings and comments were not compared in this run.
+
+## 8. What was not tested
 
 Tables, bold and italic and tags have no prototype. Links were judged on text without templates: of the 10,000 pages, the prototype differs
 from MediaWiki on 10, mwparserfromhell on 12, wikitextparser on 13. Sweble (344) and wikiparser-node (341) ran with English namespaces,
 which explains most of theirs.
 
-The scripts, texts and results are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-parser-comparison/` and `…/2026-12-26-monument-lists/`
+The scripts, texts and results are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-parser-comparison/` and `…/2026-12-26-monument-lists/` and `…/2026-12-26-whole-wikis/`
 (else `~/.cache/…`). They hold texts that name accounts, so they stay out of the repository.
