@@ -1,0 +1,101 @@
+# How the parser reads and edits: decisions and known gaps
+
+MediaWiki 1.47 decides how a text reads. This list has the places where that left a choice, where the parser reads otherwise, and what `set` and
+`remove` do. The reasons at length are in [the design](../docs/superpowers/specs/2026-12-26-wikitext-parser-design.md), the measurements in
+[the research note](../docs/research/2026-12-26-wikitext-parsers.md#9-the-parser-of-stage-1), and the rules for pages that are broken already in
+[the note on editing them](../docs/research/2026-12-26-editing-broken-wikitext.md). A new decision or gap goes here.
+
+## Reading
+
+### Templates and functions
+
+- **Functions without `#`:** the API does not tell which functions need the `#`, so a function's word before a `:` counts with it or without it.
+  `{{if:x}}` is a function here, while the wiki reads the template `If:x`.
+- **A function's word** is kept as the wiki gives it, a leading `#` included.
+- **Namespaces first:** a word without `#` that names a namespace of the wiki is no function: `{{Special:A}}` is a page.
+- **`subst:`, `safesubst:`, `msg:`, `msgnw:`, `raw:`** are known in English only. A call with the wiki's own word for one reads as a template of that
+  name.
+- **Capital letters and length:** on a wiki whose template namespace alone keeps the case of the first letter, a name of nearly 255 bytes whose capital
+  takes more bytes is read as no page's, unless `Template:` stands before it.
+
+### Tags
+
+- **Tags that hold wikitext** are a list kept by hand, since no wiki tells them: `ref`, `references`, `poem`, `indicator`, `section` and its German name
+  `abschnitt`. What any other tag holds, `<gallery>` included, is text.
+- **`WikiSyntax.wikimedia`** has the tags of ten wikis together, so a tag that one wiki lacks is read as a tag there too. `WikiSyntax.of` with the wiki's
+  own words is exact.
+- **`<ref=`** opens no tag, as in MediaWiki, so it may stand in a value.
+
+### Links and categories
+
+- **Which `[[` is a link:** the text is cut at every `[[`. A piece is a link when a target that a title may have is followed by `]]`, or by `|`, at least
+  one character and then `]]`. So `[[a|]]` is none, and of links in links only the innermost is one.
+- **Files:** a caption may hold links. The pieces after the file's are taken while each has exactly one `]]`; one with two ends the file, and one with
+  none makes the file text.
+- **Targets:** one that no page can have makes no link. One with a template or a parameter in it is a link whose name is not known; one with an
+  extension tag is none.
+- **Behaviour switches** stay as text, while MediaWiki takes them out before it looks for links: `[[a|__NOTOC__]]` is a link here, and `[[__NOTOC__b]]`
+  is not one to `b`.
+- **Headings:** no link reaches into or out of a heading's line (`[[a|\n== h]] ==`), though MediaWiki links through it.
+- **`link=` of a file** is a part of the file and no link of its own, though MediaWiki records its page as linked.
+- **`[[Category:A|]]`** is no link in MediaWiki, so it gives no category.
+- **A sort key** is given as written, its calls and markup too.
+- **Redirects:** `categories` gives the target of `#REDIRECT [[Category:Example files]]`, though MediaWiki does not put the page there: the wiki's words
+  for a redirect are not known.
+
+### Headings
+
+- The headings are the preprocessor's, which are the page's sections. One between `<noinclude>` marks on its own line (`<noinclude>== a ==</noinclude>`)
+  is none, though the page shows one.
+
+### Not read yet
+
+Until stage 2:
+
+- A character by its name (`&eacute;`) is not read, but for the marks of wikitext and the spaces (`&amp;`, `&nbsp;`). A link to `[[a&eacute;b]]` has no
+  known name, a category written so is not in `categories`, and `{{caf&eacute;}}` has no `title`, so `templates(name)` does not find it.
+- A link to the web in a file's caption is not read first (`[[File:a.jpg|[//example.org b]] ]]`), so its `]` may end the file.
+- `<meta itemprop="a" content="b">` and `<link itemprop="a" href="b">` in a link's target are text; MediaWiki keeps them as tags and makes no link.
+- A link in an HTML tag (`<span title="[[a]]">`) is given, though the page has none.
+- A comment after a tag that does not close (`<ref <!-- … -->`) stays text.
+
+Until stage 3:
+
+- A link on a table's own line (`|- [[a]]`) is given, and one over two cells (`| [[a||b]]`) is read as one link.
+
+### No reading without a tree
+
+A second way of reading, which gives values without building a tree, was not worth it: collecting the garbage took under 4 % of the time. A tree takes about five times
+the memory of its text, so a tool that reads many pages keeps the values and not the trees.
+
+## Editing
+
+- **Nothing else changes:** after an edit every other parameter and call reads as before, also where another page transcludes this one. Where that cannot
+  be promised the edit is refused, so a few odd values are refused that would have been right.
+- **Blanks:** a named value with blanks at its ends is refused, since it would be read back without them. The caller trims.
+- **Functions** and names that no page can have cannot be edited.
+- **Layout:** a new parameter is laid out as the last named one of its call. An empty value without a blank gets none: `| photo =` becomes
+  `| photo =E.jpg`.
+- **Several edits at once:** two of one parameter are refused, and so are one inside a value that another replaces and two of unnamed parameters where one
+  has to write the other's number. Setting and removing one parameter is refused where the call has it; where it lacks it, the parameter is added.
+  Several new parameters come in the order of the edits.
+- **Edits inside a parameter's name** may make it equal to another name. Then the later one counts, as in MediaWiki; this is not refused.
+- **Refusals** are an `IllegalArgumentException`, never a value, and some messages do not name the parameter.
+
+### Pages that are broken already
+
+- **Rows in a value:** a tag that is not closed can make the next rows a part of a value. `set` and `remove` refuse to take away another call of the same
+  template, unless they are given `Swallowed.Drop`. A template that rightly stands in itself needs that too.
+- **What this does not see:** a call without a `title` (a template or a character by its name in the name, a page of another wiki), one whose name is
+  followed by a comment with the closing tag in it (`{{Row <!-- </ref> -->`), and one after a `<!--` that never ends.
+- **No report:** nothing tells a caller that a page is broken. A parameter given twice or a tag that does not close is edited or refused without a word of it.
+
+## How this is checked
+
+- **The suites of other parsers:** where they and MediaWiki disagree, MediaWiki is right. Each such case is an `exception` in
+  `src/test/resources/suites/{suite}.tsv` with its reason and MediaWiki's answer: 33 of mwparserfromhell, 7 of Sweble.
+- **Hostile texts:** `HostileInputSpec` reads long and deep texts, up to 100,000 openings that never close, and allows 10 s of CPU time for each, so that it never
+  fails by chance on a busy computer. It finds quadratic time, not a parser that has become a few times slower: measure that by hand.
+- **The metrics bot's authors:** three pages of `AuthorFieldSpec` are read otherwise than with Sweble's parser, each as MediaWiki reads it. A `[[` that is never
+  closed keeps the `}}` after it from ending the template, so the page names no author; a page with 20,000 templates in one another is read, where Sweble's
+  parser gave up; and `[[User:ExampleUser\t]]`, with a tab, is no link.

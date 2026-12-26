@@ -1,0 +1,178 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.suites
+
+import java.io.{ByteArrayInputStream, IOException, UncheckedIOException}
+import java.net.URI
+import java.net.http.{HttpClient, HttpRequest, HttpResponse}
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{FileSystemException, Files, NoSuchFileException, Path, StandardCopyOption}
+import java.security.MessageDigest
+import java.time.Duration
+import java.util.HexFormat
+import java.util.zip.GZIPInputStream
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+import org.apache.commons.compress.archivers.tar.{TarArchiveEntry, TarArchiveInputStream}
+
+/** The test files of other parsers. They are downloaded once, at a pinned commit, into the cache
+  * folder and never copied into the repository, since they hold whole pages that name accounts.
+  */
+object SuiteFiles:
+
+  /** The files of `folder` in a GitHub `repository` at `commit`. `sha256` is the [[hash]] they must
+    * have: that of the files and not of the archive, which GitHub may pack anew.
+    */
+  final case class Suite(
+      name: String,
+      repository: String,
+      commit: String,
+      folder: String,
+      sha256: String
+  ):
+
+    private[SuiteFiles] def archive: URI =
+      URI(s"https://codeload.github.com/$repository/tar.gz/$commit")
+
+    /** What the paths of the files begin with in the archive. */
+    private[SuiteFiles] def root: String = s"${repository.split('/').last}-$commit/$folder/"
+
+  val MwParserFromHell: Suite = Suite(
+    name = "mwparserfromhell",
+    repository = "earwig/mwparserfromhell",
+    commit = "83758238bd392847816d269652e60eddc1561949",
+    folder = "tests/tokenizer",
+    sha256 = "f59ebb9236eee5f591cd4ca3fcbcb36dba1f5b31a96404fe36e91df764fa122e"
+  )
+
+  val Sweble: Suite = Suite(
+    name = "sweble-wikitext",
+    repository = "rzo1/sweble-wikitext",
+    commit = "8d0bb4aac52ce2a79687231b3a3c7052712aad3c",
+    folder = "sweble-wikitext-components-parent/swc-parser-lazy/src/test/resources",
+    sha256 = "5e10d5f9e0493cef24bc147dabe69db93a92accd3064166c462273cd8dc05484"
+  )
+
+  /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
+  val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
+
+  /** The files of `suite` by their paths in its folder. */
+  def load(suite: Suite): Map[String, Array[Byte]] = load(suite, cacheFolder(sys.env), download)
+
+  /** The same from the folder `cache`, or, when they are not there as pinned, from `fetch`. */
+  def load(suite: Suite, cache: Path, fetch: URI => Array[Byte]): Map[String, Array[Byte]] =
+    val folder = cache.resolve(s"${suite.name}-${suite.commit}")
+    kept(folder)
+      .filter(isPinned(suite, _))
+      .getOrElse:
+        val files = unpacked(suite, fetched(suite, fetch))
+        if !isPinned(suite, files) then
+          throw IllegalStateException(
+            s"${suite.archive} holds ${files.size} files of ${suite.folder}, but not the files " +
+              s"that are pinned: their hash is ${hash(files)}"
+          )
+        keep(files, folder)
+        files
+
+  /** The SHA-256 of the sorted paths, each with the SHA-256 of its file. */
+  def hash(files: Map[String, Array[Byte]]): String =
+    val lines =
+      files.toVector.sortBy((path, _) => path).map((path, file) => s"$path\t${sha(file)}\n")
+    sha(lines.mkString.getBytes(UTF_8))
+
+  def cacheFolder(env: Map[String, String]): Path =
+    env
+      .get("XDG_CACHE_HOME")
+      .filter(_.nonEmpty)
+      .fold(Path.of(sys.props("user.home"), ".cache"))(Path.of(_))
+      .resolve("mediawiki4s")
+      .resolve("suites")
+
+  private def isPinned(suite: Suite, files: Map[String, Array[Byte]]): Boolean =
+    hash(files) == suite.sha256
+
+  private def sha(bytes: Array[Byte]): String =
+    HexFormat.of.formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+  // The download
+
+  private val ConnectTimeout = Duration.ofSeconds(30)
+  private val AnswerTimeout = Duration.ofMinutes(5)
+  private val Ok = 200
+
+  private def download(uri: URI): Array[Byte] =
+    val request =
+      HttpRequest.newBuilder(uri).header("User-Agent", UserAgent).timeout(AnswerTimeout).build()
+    Using.resource(HttpClient.newBuilder().connectTimeout(ConnectTimeout).build()): client =>
+      val answer = client.send(request, HttpResponse.BodyHandlers.ofByteArray())
+      if answer.statusCode != Ok then throw IOException(s"HTTP status ${answer.statusCode}")
+      answer.body
+
+  private def fetched(suite: Suite, fetch: URI => Array[Byte]): Array[Byte] =
+    try fetch(suite.archive)
+    catch
+      case e: IOException =>
+        throw IllegalStateException(
+          s"The tests of ${suite.name} could not be downloaded from ${suite.archive} ($e). " +
+            "They are downloaded once and then kept: run the tests again with a network.",
+          e
+        )
+
+  private def unpacked(suite: Suite, archive: Array[Byte]): Map[String, Array[Byte]] =
+    Using.resource(TarArchiveInputStream(GZIPInputStream(ByteArrayInputStream(archive)))): tar =>
+      Iterator
+        .continually(Option(tar.getNextEntry))
+        .takeWhile(_.isDefined)
+        .flatten
+        .filter(entry => entry.isFile && entry.getName.startsWith(suite.root))
+        .map(entry => pathIn(suite, entry) -> tar.readAllBytes())
+        .toMap
+
+  private def pathIn(suite: Suite, entry: TarArchiveEntry): String =
+    val path = entry.getName.stripPrefix(suite.root)
+    if path.split('/').contains("..") || Path.of(path).isAbsolute then
+      throw IllegalStateException(s"${suite.archive}: the path of a file leaves its folder")
+    path
+
+  // The cache
+
+  /** The files of `folder`, `None` without one. Another build may be putting it in its place, so
+    * what cannot be read is as good as missing.
+    */
+  private def kept(folder: Path): Option[Map[String, Array[Byte]]] =
+    try
+      Option.when(Files.isDirectory(folder)):
+        filesIn(folder)
+          .filter(Files.isRegularFile(_))
+          .map(file =>
+            folder.relativize(file).iterator.asScala.mkString("/") -> Files.readAllBytes(file)
+          )
+          .toMap
+    catch case _: (IOException | UncheckedIOException) => None
+
+  /** Writes the files beside `folder` and then moves them into its place, so that nobody sees a
+    * part of them. Another build may have done the same meanwhile; then its files stay.
+    */
+  private def keep(files: Map[String, Array[Byte]], folder: Path): Unit =
+    Files.createDirectories(folder.getParent)
+    val work = Files.createTempDirectory(folder.getParent, ".part-")
+    try
+      val ours = work.resolve("new")
+      files.foreach: (path, bytes) =>
+        val file = ours.resolve(path)
+        Files.createDirectories(file.getParent)
+        Files.write(file, bytes)
+      if Files.exists(folder) then
+        // Another build may have moved it away first.
+        try move(folder, work.resolve("old"))
+        catch case _: NoSuchFileException => ()
+      try move(ours, folder)
+      catch case _: FileSystemException if Files.isDirectory(folder) => ()
+    finally filesIn(work).reverse.foreach(Files.delete)
+
+  private def move(from: Path, to: Path): Unit =
+    Files.move(from, to, StandardCopyOption.ATOMIC_MOVE): Unit
+
+  /** `folder` and all that is in it, a folder before its files. */
+  private def filesIn(folder: Path): Vector[Path] =
+    Using.resource(Files.walk(folder))(_.iterator().asScala.toVector)
