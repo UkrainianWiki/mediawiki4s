@@ -5,13 +5,15 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, People}
 /** The figures of one part, results or targets, in one document: a tab, or without one the page.
   * `told` are the cells of the tab of which something was told and not read, and `hasUnknownColumn`
   * whether it has figures under a heading that the bot does not know, which may be of any metric.
-  * `ownFormulas` are the cells of programmes whose formula the bot does not follow.
+  * `unread` are those of them that a programme's row may have, and `ownFormulas` are the cells of
+  * programmes whose formula the bot does not follow.
   */
 private[published] final case class PublishedPart(
     part: Part,
     tab: Option[String],
     figures: Vector[PublishedFigure],
     told: Vector[CellRef],
+    unread: Vector[CellRef],
     hasUnknownColumn: Boolean,
     ownFormulas: Set[CellRef]
 ):
@@ -84,6 +86,22 @@ private[published] final case class PublishedPart(
     val rows = cells.values.map(_.row).toSet
     told.exists(cell => !rows(cell.row))
 
+  /** Whether the row of the figure has something that was not read and may be of the metric: a cell
+    * of its column, or of one that no figure tells the metric of.
+    */
+  def isUnread(of: PublishedFigure, metric: String): Boolean =
+    cells.get(of).exists(at => told.exists(cell => cell.row == at.row && mayBeOf(cell, metric)))
+
+  /** Whether a row without any figure may be a programme's, with one of the metric that was not
+    * read.
+    */
+  def hasUnreadRow(metric: String): Boolean =
+    val rows = cells.values.map(_.row).toSet
+    unread.exists(cell => !rows(cell.row) && mayBeOf(cell, metric))
+
+  private def mayBeOf(cell: CellRef, metric: String): Boolean =
+    isOf(cell, metric) || !cells.values.exists(_.column == cell.column)
+
   private def isOf(cell: CellRef, metric: String): Boolean =
     isName(cell) || figures.exists(of =>
       of.metric == metric && cells.get(of).exists(_.column == cell.column)
@@ -101,6 +119,7 @@ private[published] object PublishedPart:
   def all(figures: Vector[PublishedFigure], notRead: Vector[NotRead]): Vector[PublishedPart] =
     def cells(of: Vector[NotRead]) = of.flatMap(one => PublishedTable.cellAt(one.place))
     val told = cells(notRead.filterNot(of => LeavesNothing(of.reason)))
+    val ofRows = cells(notRead.filter(of => OfRow(of.reason)))
     val own = cells(notRead.filter(_.reason == Reason.OwnFormula))
     val unknown = cells(notRead.filter(_.reason == Reason.ColumnUnknown)).map(_.tab).toSet
     val documents = for
@@ -111,6 +130,7 @@ private[published] object PublishedPart:
       tab,
       ofPart,
       told.filter(of => tab.contains(of.tab)).map(_.at),
+      ofRows.filter(of => tab.contains(of.tab)).map(_.at),
       tab.exists(unknown),
       own.filter(of => tab.contains(of.tab)).map(_.at).toSet
     )
@@ -118,6 +138,17 @@ private[published] object PublishedPart:
 
   /** What is told and leaves no figure open that the bot looks for. */
   private val LeavesNothing = Set(Reason.ColumnNotCounted, Reason.OwnFormula)
+
+  /** What is told of the row of a programme, or of a cell in it. */
+  private val OfRow = Set(
+    Reason.Nameless,
+    Reason.SeveralRows,
+    Reason.SeveralInDirection,
+    Reason.LikeTotal,
+    Reason.Merged,
+    Reason.NotWhole,
+    Reason.NoValue
+  )
 
   private type Document = (Option[String], Vector[PublishedFigure])
 
@@ -135,29 +166,25 @@ private[published] object PublishedPart:
         all.filter((_, figures) => figures.nonEmpty)
       case _ => tabs.map(tab => tab -> figures.filter(tabOf(_) == tab))
 
-  /** Those of the added figures that the sheet's `own` have not, each in the direction of the one
-    * row with its name where it has none.
+  /** Those of the added figures that the sheet's `own` have not, each with the name and in the
+    * direction of the one row that it can be of.
     */
   private def missing(
       added: Vector[PublishedFigure],
       own: Vector[PublishedFigure]
   ): Vector[PublishedFigure] =
-    val lines = own.map(PublishedLine.of).distinct
-    def isSame(line: PublishedLine, of: PublishedFigure) =
-      line.level == of.level && line.name == key(of.name)
+    val rows = own.distinctBy(PublishedLine.of)
     added
       .map(of =>
-        lines.filter(isSame(_, of)) match
-          case Vector(one) if of.direction.isEmpty =>
-            val direction = own.find(PublishedLine.of(_) == one).flatMap(_.direction)
-            of.copy(direction = direction)
-          case _ => of
+        rows.filter(isSameRow(_, of)) match
+          case Vector(row) => of.copy(name = row.name, direction = row.direction)
+          case _           => of
       )
-      .filterNot(of => own.exists(isGiven(_, of)))
+      .filterNot(of => own.exists(one => one.metric == of.metric && isSameRow(one, of)))
 
-  /** Whether `one` is the figure that `added` gives again. */
-  private def isGiven(one: PublishedFigure, added: PublishedFigure): Boolean =
-    one.level == added.level && one.metric == added.metric && key(one.name) == key(added.name) &&
+  /** Whether `added` may be of the row of `one`. */
+  private def isSameRow(one: PublishedFigure, added: PublishedFigure): Boolean =
+    one.level == added.level && key(one.name) == key(added.name) &&
       (added.direction.isEmpty || one.direction.map(key) == added.direction.map(key))
 
   private def tabOf(figure: PublishedFigure): Option[String] =

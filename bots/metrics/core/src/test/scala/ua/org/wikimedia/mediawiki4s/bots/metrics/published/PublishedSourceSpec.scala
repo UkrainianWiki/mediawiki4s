@@ -361,6 +361,37 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     participants(read(both)) should contain theSameElementsAs OfPage ++ ofTab(Part.Result, 1200)
   }
 
+  it should "read no tab of another document in place of a linked one that was not had" in {
+    val other = SheetAddress("Example_Sheet-2", None)
+    val link = s"https://docs.google.com/spreadsheets/d/${other.document}/edit"
+    def from(links: String*)(sheets: (SheetAddress, Either[FetchProblem, Vector[Sheet]])*) =
+      val page = pageOf(links*)
+      val both = page.copy(text = page.text.replaceFirst("https:", s"$link https:"))
+      read(Script(Right(both), sheets.toMap))
+    val draft = other -> Right(Vector(Results, Plan))
+    val missed = from("#gid=11")(draft, ResultsTab -> Left(FetchProblem.NoAnswer))
+    participants(missed) should contain theSameElementsAs OfPage
+    missed.notRead should contain(NotRead("2025 Results", Reason.TabNotHad))
+    missed.notRead should contain(NotRead("2025 Plan", Reason.TabNotHad))
+    // One that was had has the results, so that the other can only be the plan.
+    val half = from("#gid=11", "#gid=12")(
+      other -> Right(Vector(Plan)),
+      ResultsTab -> Right(Vector(Results)),
+      PlanTab -> Left(FetchProblem.NoAnswer)
+    )
+    participants(half) should contain theSameElementsAs OfPage ++ ofTab(Part.Result, 1300)
+    // All tabs of a document came with it, so none is missing.
+    val whole = Script(
+      Right(pageOf("", "#gid=11")),
+      Map(
+        SheetAddress(Document1, None) -> Right(Vector(Results, Plan)),
+        ResultsTab -> Left(FetchProblem.NoAnswer)
+      )
+    )
+    participants(read(whole)) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+  }
+
   it should "know a tab by its document and name, though its cells came otherwise" in {
     val other = tab("2025 Results", 1300, "SUM(#REF!)")
     val whole = SheetAddress(Document1, None) -> Right(Vector(other, Plan))

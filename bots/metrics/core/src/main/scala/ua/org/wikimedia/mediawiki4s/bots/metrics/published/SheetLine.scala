@@ -9,7 +9,7 @@ private[published] enum LineKind:
 
 /** A row with a name or a figure. `hasFigures` too when it says of one that there is none, as `-`
   * does; `isApart` when an empty row stands right above it; `isOtherYear` for a total that names
-  * another year.
+  * another year, also beside this one.
   */
 private[published] final case class SheetLine(
     row: Int,
@@ -50,7 +50,7 @@ private[published] object SheetLine:
             own.kind,
             figures.exists(at => sheet.lacksValue(at) || !sheet.text(at).isBlank),
             above.lastOption.exists(_.row + 1 < row),
-            years.nonEmpty && !years.contains(year)
+            years.exists(_ != year)
           )
       }
 

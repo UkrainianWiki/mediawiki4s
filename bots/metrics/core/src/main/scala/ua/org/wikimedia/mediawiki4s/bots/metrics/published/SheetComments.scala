@@ -44,12 +44,17 @@ private[published] object SheetComments:
     }
     SheetComments(notes.flatMap(_.authors), notes.flatMap(_.notes), threads)
 
+  /** A name as the file has it, and as it reads where some of its characters are codes: a comment
+    * may have either.
+    */
+  def namesIn(text: String): Vector[String] = Vector(text, PartXml.plain(text)).distinct
+
   private def notesOf(xml: PartXml, things: Allowance): SheetComments =
     xml.children(SheetComments(Vector.empty, Vector.empty, Vector.empty)) {
       case (before, "authors") =>
         before.copy(authors = xml.children(before.authors) { (authors, _) =>
           things.take(1)
-          authors :+ xml.text()
+          authors ++ namesIn(xml.text())
         })
       case (before, "commentList") =>
         before.copy(notes = before.notes ++ commentsOf(xml, things)(_.richText()))

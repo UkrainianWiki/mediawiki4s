@@ -120,5 +120,5 @@ object Workbook:
       things.take(1)
       val name = xml.attribute("displayName")
       xml.skip()
-      before ++ name
+      before ++ name.toVector.flatMap(SheetComments.namesIn)
     }

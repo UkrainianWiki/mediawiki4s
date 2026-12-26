@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Direction, Metric, People, Year}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Finding as _, *}
 
 /** The totals of directions whose formula has another coefficient or rounding than the affiliate's
   * direction, where that makes another figure.
@@ -61,11 +61,15 @@ private[published] object CoefficientFindings:
   /** A coefficient, and what is rounded to. */
   final case class Scale(times: BigDecimal, to: Int)
 
+  private val AsTheyAre = Scale(BigDecimal(1), 1)
+
   /** Pages and files are taken as they are. */
   def scaleOf(direction: Direction, metric: String): Option[Scale] =
-    Metric.of(metric).toOption.collect {
-      case people if People.Metrics(people) => Scale(direction.people, Year.RoundedTo)
-      case Metric.Organisers                => Scale(direction.organisers, Year.RoundedTo)
-      case Metric.Partnerships => Scale(direction.partnerships, direction.partnershipsTo)
-      case _ if PublishedPart.isOfPages(metric) => Scale(BigDecimal(1), 1)
+    TargetMetric.of(metric).toOption.collect {
+      case TargetMetric.Pages(_)                          => AsTheyAre
+      case _ if PublishedPart.isOfPages(metric)           => AsTheyAre
+      case TargetMetric.Counted(of) if People.Metrics(of) => Scale(direction.people, Year.RoundedTo)
+      case TargetMetric.Counted(Metric.Organisers)   => Scale(direction.organisers, Year.RoundedTo)
+      case TargetMetric.Counted(Metric.Partnerships) =>
+        Scale(direction.partnerships, direction.partnershipsTo)
     }

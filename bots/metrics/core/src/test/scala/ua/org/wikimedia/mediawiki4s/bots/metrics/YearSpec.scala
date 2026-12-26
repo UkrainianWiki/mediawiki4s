@@ -971,6 +971,23 @@ class YearSpec extends AnyFlatSpec with Matchers:
     ofNational(half, both, part).underOthers(Metric.Participants).n shouldBe 12
   }
 
+  it should "not take a page that stays the programme's own from those that count elsewhere" in {
+    val world = count(named("world", "international"), created = Set(page(1)))
+      .copy(typed = Map(Articles -> 0))
+    val country = count(
+      named("country", "national", within = "world"),
+      created = Set(page(1), page(2))
+    )
+    def under(own: ActivityCount) =
+      ofNational(TwoDirections, world, country, own).pagesUnderOthers.view.mapValues(_.n).toMap
+    // The second page counts as improved here, whatever the other types.
+    under(count(named("talk", "national"), improved = Set(page(2)))) shouldBe Map("wikipedia" -> 1)
+    // Without that it counts nowhere, for which the other has no room.
+    under(count(named("talk", "national"))) shouldBe Map("wikipedia" -> 1)
+    val again = count(named("talk", "national"), created = Set(page(2)))
+    ofNational(TwoDirections, world, country, again).underOthers(Articles).n shouldBe 1
+  }
+
   it should "tell what counts elsewhere where the rest counts as something else" in {
     val world = count(
       named("world", "international"),

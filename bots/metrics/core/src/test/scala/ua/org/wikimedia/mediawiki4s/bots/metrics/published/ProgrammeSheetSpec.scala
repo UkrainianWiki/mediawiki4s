@@ -603,6 +603,15 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     at(Results.formula("C4", "D4*0.3"), "C4").figure shouldBe 100
   }
 
+  "A total of the year with another" should "be told and not read" in {
+    val both = Results.having("A2", "Grand total (2024, 2025)").having("A9", "Total (2024, 2025)")
+    told(both).toSet shouldBe Set(
+      "2025 Results!A9" -> "a total of another year",
+      "2025 Results!A2" -> "a total of another year"
+    )
+    reading(both).figures.map(_.level) should not contain Level.Year
+  }
+
   "A merged cell" should "be told where it has a figure, and be no name of several rows" in {
     val merged = "the cell is merged with others"
     told(Results.merging("B4:B5")).filter((_, why) => why == merged) should contain(
@@ -613,6 +622,18 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     told(Results.merging("A6:A7")).map((place, _) => place) shouldBe
       Vector("2025 Results!A6", "2025 Results!A7", "2025 Results!A6")
     told(Results.merging("A3:H3")) shouldBe empty
+  }
+
+  it should "be told of a cell that is empty in the file, as the first has its figure" in {
+    val merged = "the cell is merged with others"
+    def without(sheet: Sheet, cells: String*) = sheet.copy(cells = sheet.cells -- cells.map(ref))
+    told(without(Results.merging("D4:E4"), "E4")) shouldBe
+      Vector("2025 Results!D4" -> merged, "2025 Results!E4" -> merged)
+    told(without(Results.merging("D4:D5"), "D5")) shouldBe
+      Vector("2025 Results!D4" -> merged, "2025 Results!D5" -> merged)
+    // Nothing is hidden where the first has no figure, or is the row's name.
+    told(without(Results.merging("D4:E4"), "D4", "E4")) shouldBe empty
+    told(without(Results.merging("A4:B4"), "B4")) shouldBe empty
   }
 
   it should "be no heading of its first column alone" in {

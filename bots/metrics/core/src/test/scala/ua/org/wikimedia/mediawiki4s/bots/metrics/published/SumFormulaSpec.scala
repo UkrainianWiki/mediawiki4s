@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import java.util.Locale
 
+import scala.concurrent.duration.*
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -70,6 +72,14 @@ class SumFormulaSpec extends AnyFlatSpec with Matchers:
       SumText.readScale(SumText.scale(kept)) shouldBe Some((sum.times, sum.roundedTo))
     SumText.readScale("0.9 to 9999999999") shouldBe None
     SumText.readScale("to 2147483648") shouldBe None
+  }
+
+  "The names of a sum" should "be read in one go, however long one is" in {
+    val long = "x" * 400_000
+    val began = System.nanoTime()
+    SumText.readNames(s"$long; -a\\;b; \\-c;; d\\\\; e") shouldBe
+      Some((Vector(long, "-c", "d\\", "e"), Vector("a;b")))
+    (System.nanoTime() - began).nanos should be < 3.seconds
   }
 
   "Any other formula" should "not be known" in {

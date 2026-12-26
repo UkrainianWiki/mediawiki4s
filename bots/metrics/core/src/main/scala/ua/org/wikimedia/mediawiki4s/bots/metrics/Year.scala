@@ -706,7 +706,11 @@ object Year:
     yield of
     val ofContent =
       all.content.keySet.flatMap(metric =>
-        under(metric, lostOf(Set(metric), all, rest), excess(shared, metric))
+        under(
+          metric,
+          lostOf(Set(metric), all, rest),
+          excess(shared, metric, rest.members(metric))
+        )
       )
     val projects = all.content.keySet.collect {
       case Metric.PagesCreated(project)  => project
@@ -715,7 +719,8 @@ object Year:
     val ofPages = for
       project <- projects
       metrics = TargetMetric.Pages(project).metrics
-      tooMany = metrics.toVector.map(excess(shared, _)).sum
+      kept = metrics.flatMap(rest.members)
+      tooMany = metrics.toVector.map(excess(shared, _, kept)).sum
       of <- underAny(metrics, lostOf(metrics, all, rest), tooMany)
     yield project -> of
     val ofMethod = People.Metrics + Metric.Organisers + Metric.Partnerships
@@ -756,7 +761,15 @@ object Year:
   /** How many of `metric` the parts have that count nowhere: they are taken for those whom the
     * whole typed, and are more than its number.
     */
-  private def excess(shared: Vector[Shared], metric: Metric): Long = metric match
+  private def excess(shared: Vector[Shared], metric: Metric): Long =
+    excess(shared, metric, Set.empty)
+
+  /** The same without the `kept`, which count under the programme itself. */
+  private def excess(
+      shared: Vector[Shared],
+      metric: Metric,
+      kept: Set[ActivityCount.Found]
+  ): Long = metric match
     case Metric.Participants =>
       excess(shared, Metric.Editors) + excess(shared, Metric.NonEditors)
     case Metric.ReturningEditors =>
@@ -765,7 +778,7 @@ object Year:
       val ofWholes = for
         (whole, parts) <- shared.groupBy(_.whole).toVector
         typed <- whole.typed.get(metric)
-        taken = parts.flatMap(_.part.found(metric)).toSet -- heldBy(whole, metric)
+        taken = parts.flatMap(_.part.found(metric)).toSet -- heldBy(whole, metric) -- kept
       yield (ActivityCount.sizeOf(taken) - typed).max(0)
       ofWholes.sum
 

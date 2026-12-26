@@ -241,7 +241,8 @@ object ProgrammeSheet extends PublishedForm:
     ): Partly[PublishedFigure] =
       val at = CellRef(column.at, line.row)
       def unread(reason: Reason) = Partly.told(sheet.place(at), reason)
-      if sheet.isBlank(at) then Partly.Nothing
+      if isHidden(at) then unread(Reason.Merged)
+      else if sheet.isBlank(at) then Partly.Nothing
       else if sheet.merge(at).isDefined then unread(Reason.Merged)
       else if sheet.lacksValue(at) then unread(Reason.NoValue)
       else
@@ -265,6 +266,16 @@ object ProgrammeSheet extends PublishedForm:
               PublishedPart.isOfPeople(column.metric) && !formulas.isFollowed(at)
             val note = Option.when(isOwn)(NotRead(sheet.place(at), Reason.OwnFormula))
             Partly(Vector(read), note.toVector)
+
+    /** Whether the figure of a cell may stand in the first of those that it is merged with. A name
+      * that goes over a row's cells hides none.
+      */
+    private def isHidden(at: CellRef): Boolean = sheet
+      .merge(at)
+      .map(_.first)
+      .exists(first =>
+        first != at && first.row > head.row && first.column > head.names && !sheet.isBlank(first)
+      )
 
     /** What the formula of a total takes, `None` when that is not all of its column's `known` rows.
       * A cell without a figure in another row adds nothing, and is left out.

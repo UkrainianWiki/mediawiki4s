@@ -417,6 +417,17 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     read.values.toSet shouldBe Set("Asked …")
   }
 
+  it should "lack a name that the file writes with codes" in {
+    val coded = "Al_x0069_ce Example"
+    commentsOf(noted(comments(Vector(coded), note("B1", s"As $coded said")))) shouldBe
+      Map("B1" -> "As … said")
+    commentsOf(noted(comments(Vector(coded), note("B1", "As Alice Example said")))) shouldBe
+      Map("B1" -> "As … said")
+    for text <- Vector(coded, "Alice Example") do
+      commentsOf(threaded(persons(coded), thread("B1", s"As $text said"))) shouldBe
+        Map("B1" -> "As … said")
+  }
+
   it should "have no name of an author of another sheet's comments" in {
     val row = """<row r="1"><c r="A1"><v>1</v></c></row>"""
     val two = noted(comments(Vector("ExampleUser"), note("A1", "ExampleUser:\nmine")))

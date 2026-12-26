@@ -316,6 +316,29 @@ class PublishedTableSpec extends AnyFlatSpec with Matchers with EitherValues wit
     )
   }
 
+  it should "tell a total that is given again with its own name as its direction" in {
+    for level <- Vector("direction", "rows") do
+      val total = tsv("result", level, "Example contests", "", "files", "5", "2025 Results!H7")
+      val named = tsv(
+        "result",
+        level,
+        "Example contests",
+        "Example contests",
+        "files",
+        "5",
+        "2025 Results!H7"
+      )
+      read(total, named).left.value.map(_.message) shouldBe
+        Vector("this figure is given on line 2 too")
+  }
+
+  it should "tell a figure of one cell that is given again, however the cell is written" in {
+    def of(at: String) =
+      tsv("result", "programme", "Example", "", "files", "5", s"2025 Results!$at")
+    read(of("H5"), of("$h$5")).left.value.map(_.line) shouldBe Vector(Some(3L))
+    read(of("H5"), of("H6")).value should have size 2
+  }
+
   it should "tell a line for a figure that another line gives" in {
     val row = tsv("result", "programme", "Example photos", "A", "files", "5", "2025 Results!H5")
     val altered =

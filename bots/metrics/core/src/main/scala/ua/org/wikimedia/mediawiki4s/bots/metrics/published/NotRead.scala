@@ -58,6 +58,10 @@ enum Reason(val id: String, val text: String):
         "empty-targets",
         "the page links to another tab with the year's targets, which gave no figure"
       )
+
+  /** The other may have the year's results or its targets. */
+  case TabNotHad
+      extends Reason("tab-not-had", "the page links to another tab, which could not be had")
   case NoProgrammes extends Reason("no-programmes", "figures by programme are missing")
   case NoResults extends Reason("no-results", "the year's results by programme are missing")
   case NoTargets extends Reason("no-targets", "the year's targets by programme are missing")

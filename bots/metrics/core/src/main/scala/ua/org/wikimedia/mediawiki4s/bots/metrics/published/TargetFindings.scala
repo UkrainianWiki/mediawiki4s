@@ -25,8 +25,13 @@ private[published] final class TargetFindings(
 
   /** Those of a programme. Of several names of it only pages and files can be added. */
   private def figuresOf(row: PairedRows): Vector[PublishedFigure] =
-    if row.only.isDefined then row.figures
-    else row.figures.map(_.metric).distinct.filter(TargetFindings.isAdded).flatMap(row.together)
+    row.figures
+      .map(_.metric)
+      .distinct
+      .filter(metric =>
+        (row.only.isDefined || TargetFindings.isAdded(metric)) && row.isWhole(metric)
+      )
+      .flatMap(row.together)
 
   private def differing(figures: Vector[PublishedFigure], programme: Option[String]) =
     val ours = targets

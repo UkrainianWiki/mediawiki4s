@@ -144,9 +144,15 @@ private[published] final class OneSideFindings(
     for
       own <- if isSure then whole.programmes else Vector.empty
       if !published(own.id)
-      figures = own.figures.flatMap(data => data.value.filter(_ > 0).map(data.metric -> _))
+      figures = own.figures
+        .filterNot(mayBeLess)
+        .flatMap(data => data.value.filter(_ > 0).map(data.metric -> _))
       if figures.nonEmpty
     yield programme(FindingKind.OnlyCounted, own.name, None, figures)
+
+  /** Whether the counted figure may be none after all. */
+  private def mayBeLess(counted: FigureData): Boolean =
+    isOpen(counted) || counted.marks.contains(Mark.AtMost)
 
   private def programme(
       kind: FindingKind,
@@ -188,6 +194,6 @@ private[published] final class OneSideFindings(
       counted <- programme.figures
       value <- counted.value.filter(_ > 0)
       metric = counted.metric
-      if isCompared(metric) && row.of(metric).isEmpty && isRead(metric)
-      if !isOpen(counted) && !counted.marks.contains(Mark.AtMost)
+      if isCompared(metric) && row.of(metric).isEmpty && isRead(metric) && !row.mayLack(metric)
+      if !mayBeLess(counted)
     yield counts(Level.Programme, Some(row.name), direction, metric, value)
