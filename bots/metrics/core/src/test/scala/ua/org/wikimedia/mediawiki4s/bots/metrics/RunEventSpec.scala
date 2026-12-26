@@ -30,6 +30,7 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
       StageBegun(RunStage.Counting, Vector(Vector("a"))),
       Measured(RunStage.Download, 1, 2),
       Passes(Vector(HistoryPass(Vector("uk.wikipedia"), Vector(RunUnit.ofYear("a")), 2))),
+      PassKept(Vector("uk.wikipedia")),
       PassBegun(Vector("uk.wikipedia")),
       PassMeasured(Vector("uk.wikipedia"), 1, 2),
       PassEnded(Vector("uk.wikipedia")),

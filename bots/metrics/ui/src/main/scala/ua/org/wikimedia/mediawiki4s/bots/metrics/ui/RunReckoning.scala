@@ -4,10 +4,10 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 
-/** Reckons how far the reading and counting of the activities is and how long it still takes, by
-  * what is done of the `works`, in the groups `inTurn`, and of the `passes` over the history files.
-  * Those that `failed` are neither work done nor work to do, and their time is nobody's. `last` has
-  * the times of the last whole count, and `sizes` and `atLeast` are those of [[RunProgress]].
+/** Reckons how long the reading and counting of the activities still takes, by what is done of the
+  * `works`, in the groups `inTurn`, and of the `passes` over the history files. Those that `failed`
+  * are neither work done nor work to do, and their time is nobody's. `last` has the times of the
+  * last whole count, and `sizes` and `atLeast` are those of [[RunProgress]].
   */
 private[ui] final class RunReckoning(
     last: Option[RunTimes],
@@ -35,13 +35,13 @@ private[ui] final class RunReckoning(
     Phase.values.map(phase => phase -> weights(phase)).toMap
 
   /** Whether it is known how much work each is that is still to be done. */
-  private val areKnown: Boolean =
+  val areKnown: Boolean =
     groups.flatMap(_.units).forall { (unit, work) =>
       work.isDone || work.phases.forall((phase, _) => weigh(phase)(unit.activity).nonEmpty)
     }
 
   /** While they are not, each activity weighs as much as another, all together as much as the
-    * counting took in the last count.
+    * counting took in the last count, or each what is [[Usual]].
     */
   private val scale: Double =
     val equal = groups.map { group =>
@@ -49,31 +49,18 @@ private[ui] final class RunReckoning(
       each + group.pass.fold(0.0)(equalOf)
     }
     val took = last.flatMap(_.stages.get(RunStage.Counting.id)).map(math.max(_, LeastSeconds))
-    took.fold(1.0)(_ / equal.maxOption.getOrElse(1.0))
+    took.fold(Usual)(_ / equal.maxOption.getOrElse(1.0))
 
   /** How long all of it takes, in the seconds of the last count: the longest way of a group. */
   def whole: Double = longest(groups.map(wayOf(_, isLeft = false, 1, _ => 1)))
-
-  /** The part of the work of all groups that is done. While the work of one that is still to be
-    * done is not known, it is as far as the group that has done the smallest part of its own.
-    */
-  def part: Double =
-    if groups.isEmpty then 1
-    else if areKnown then partOf(groups)
-    else groups.map(group => partOf(Vector(group))).min
-
-  private def partOf(some: Vector[Group]): Double =
-    val asked =
-      some.flatMap(pieces).map(piece => (piece.cost, piece.cost * piece.work.part(piece.phase)))
-    val read = some.flatMap(_.pass).map(pass => (costOf(pass), costOf(pass) * pass.part))
-    val both = asked ++ read
-    both.map((_, done) => done).sum / both.map((all, _) => all).sum
 
   /** How many seconds are left at the time `at`: those of the longest way, each group by the pace
     * at which it asks the wikis, or while it has none by that of all, and each pass by the pace at
     * which files are read. `None` while something that takes longer than it should, for longer than
     * all the rest does, has no pace: nothing then tells how much longer. Without the last count it
-    * is `None` too while a group, or a pass that is still to come, has no pace to go by.
+    * is `None` too while a group, or a pass that is still to come, has no pace to go by, and while
+    * the one that has the most to ask has none of its own: how fast short lists came tells nothing
+    * of a contest's files.
     */
   def left(at: Instant): Option[Double] =
     val ofAll = pace(at)
@@ -83,7 +70,7 @@ private[ui] final class RunReckoning(
     val paces = groups.map(group => paceOf(group, at).orElse(ofAll).orElse(asBefore))
     def readAt(pass: PassWork) = paceOf(pass, at).orElse(ofPasses).orElse(asBefore)
     val open = groups.zip(paces).filterNot((group, _) => group.isDone)
-    val areToldAll = open.forall((group, pace) =>
+    val areToldAll = (last.nonEmpty || isLargestPaced(at)) && open.forall((group, pace) =>
       pace.nonEmpty && group.pass.forall(pass => pass.isEnded || readAt(pass).nonEmpty)
     )
     Option
@@ -102,6 +89,57 @@ private[ui] final class RunReckoning(
         Option.unless(isLonger)(end)
       }
 
+  /** Whether the group that has the most to ask, if any, has a pace of its own. */
+  def isLargestPaced(at: Instant): Boolean =
+    groups.filterNot(_.isDone).maxByOption(toAsk).forall(paceOf(_, at).nonEmpty)
+
+  /** How many seconds are left as far as anybody can say at the time `at`, also while [[left]]
+    * tells none: what has no pace takes as long as in the last count, or as it usually does, and
+    * what was begun and has shown none lasts at least as long again as it did so far, or by the
+    * little of it that is done.
+    */
+  def expected(at: Instant): Double =
+    val ofOthers = atLeastAsBefore(pace(at))
+    val ofPasses = passPace(at).getOrElse(1.0)
+    longest(groups.filterNot(_.isDone).map { group =>
+      val asked = paceOf(group, at).getOrElse(ofOthers)
+      def of(phase: Phase) = pieces(group)
+        .filter(_.phase == phase)
+        .map { piece =>
+          val part = piece.work.part(phase)
+          lasting(
+            piece.cost * asked,
+            part,
+            piece.work.spent(at).filter(_ => piece.work.isBeingDone)
+          )
+        }
+        .sum
+      Way(
+        of(Phase.Lists),
+        group.pass
+          .filterNot(_.isEnded)
+          .map(pass =>
+            lasting(costOf(pass) * paceOf(pass, at).getOrElse(ofPasses), pass.part, pass.spent(at))
+          ),
+        group.pass.exists(_.isBeingMade),
+        of(Phase.Whole),
+        of(Phase.Rest)
+      )
+    })
+
+  /** What is left of `whole` seconds of which a `part` is done, and that has taken `spent`. */
+  private def lasting(whole: Double, part: Double, spent: Option[Double]): Double =
+    val left = whole * (1 - part)
+    if part >= PartWithPace then left
+    else
+      math.max(left, spent.fold(0.0)(took => if part > 0 then took * (1 - part) / part else took))
+
+  private def atLeastAsBefore(pace: Option[Double]): Double = math.max(pace.getOrElse(1.0), 1)
+
+  /** How long the group still asks the wikis, in the seconds of the last count. */
+  private def toAsk(group: Group): Double =
+    pieces(group).map(piece => piece.cost * (1 - piece.work.part(piece.phase))).sum
+
   /** By how much more time than in the last count the wikis are asked; `None` while too little is
     * done to tell it. What an activity took that has not told yet how far it is tells nothing.
     */
@@ -113,8 +151,9 @@ private[ui] final class RunReckoning(
     paceOf(pieces(group), asked(group), at)
 
   private def paceOf(of: Vector[Piece], all: Double, at: Instant): Option[Double] =
-    val timed =
-      of.flatMap(piece => piece.work.spent(at).map(_ -> piece.cost * piece.work.part(piece.phase)))
+    val timed = of
+      .filter(piece => piece.work.isDone || piece.work.tellsPace)
+      .flatMap(piece => piece.work.spent(at).map(_ -> piece.cost * piece.work.part(piece.phase)))
     val done = timed.map((_, done) => done).sum
     Option.when(done > 0 && done >= all * PartWithPace)(timed.map((spent, _) => spent).sum / done)
 
@@ -180,8 +219,7 @@ private[ui] final class RunReckoning(
       Piece(phase, ofPhase, cost)
 
   private def costOf(pass: PassWork): Double =
-    if areKnown then secondsOf(pass.of)
-    else equalOf(pass) * scale
+    if pass.seemsKept then LeastSeconds else secondsOf(pass.of)
 
   private def equalOf(pass: PassWork): Double =
     EqualPass * math.max(pass.of.units.count(!failed(_)), 1)
@@ -221,6 +259,9 @@ private[ui] final class RunReckoning(
       work.map(math.max(_, LeastSeconds))
 
 private[ui] object RunReckoning:
+
+  /** How many seconds an activity takes of which nothing is known at all. */
+  private val Usual = 30.0
 
   /** So little a stage or an activity takes at least, as a share of nothing tells nothing. */
   val LeastSeconds: Double = 0.05

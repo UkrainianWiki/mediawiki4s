@@ -244,6 +244,23 @@ class EngineGroupsSpec extends AnyFlatSpec with Matchers with Eventually with Se
     project.files shouldBe plain(register, _.options)
   }
 
+  it should "let those of its group that need no files be counted before it is continued" in {
+    val register = Vector(One, Two, ongoing("late", Wikipedia))
+    val reads = HeldReads(wikis, "one")
+    val project = Project(register*)
+    val run = running(project, reads)(PartialFunction.empty)
+    reads.isAsked("one") shouldBe true
+    run.control.later("one") shouldBe true
+    eventually(run.counted shouldBe Vector("late"))
+    run.waits(1)
+    passes(run) shouldBe empty
+    run.control.resume("one") shouldBe true
+    reads.open("one")
+    run.ended shouldBe Right(Outcome.Done)
+    run.counted.toSet shouldBe Set("late", "one", "two")
+    project.files shouldBe plain(register, _.options)
+  }
+
   it should "be counted last when it needs no files and those of its wiki are read" in {
     val gate = Gate()
     val register = Vector(One, ongoing("late", Wikipedia))
@@ -260,6 +277,16 @@ class EngineGroupsSpec extends AnyFlatSpec with Matchers with Eventually with Se
     reads.open("late")
     run.ended shouldBe Right(Outcome.Done)
     project.files shouldBe plain(register, _.options)
+  }
+
+  "A pass whose picks were kept" should "be told as such before it has its turn" in {
+    val project = Project(One, Quoted)
+    def kept(): Vector[Vector[String]] =
+      val run = running(project, wikis)(PartialFunction.empty)
+      run.ended shouldBe Right(Outcome.Done)
+      run.events.collect { case PassKept(wikis) => wikis }
+    kept() shouldBe empty
+    kept().toSet shouldBe Set(Vector(Wikipedia), Vector(Quotes))
   }
 
   /** Where the group of "one" is while that of "two" reads its list. */

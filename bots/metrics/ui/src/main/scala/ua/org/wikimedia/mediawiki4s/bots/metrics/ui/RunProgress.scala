@@ -6,10 +6,11 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 
 /** How far a count has got. `stage` is one of `stages`, the ids of those that this count has, in
   * order; of it `done` of `of` are done, in `unit`: activities, or a percentage (the constants of
-  * [[ProgressView$ ProgressView]]). `percent` is that of the whole count: it never falls, and is
-  * 100 only once the report is written. `secondsLeft` is an estimate, `None` while nothing supports
-  * one; with `atLeast` it is only the least that it can be, what one long list still takes. `pass`
-  * is there while the edit history files of some wikis are read.
+  * [[ProgressView$ ProgressView]]). `percent` is that of the whole count, the time gone of all that
+  * it takes: it never falls, and is 100 only once the report is written. `secondsLeft` is an
+  * estimate, `None` while nothing supports one; with `atLeast` it is only the least that it can be,
+  * what one long list still takes. `pass` is there while the edit history files of some wikis are
+  * read.
   */
 final case class ProgressView(
     stage: String,
@@ -42,8 +43,8 @@ final case class PassView(wikis: Vector[String], percent: Int)
   * for its cohort too is two units of work, each done, skipped or put off by itself, with the same
   * lists. The groups go on at once, and make their `passes` over the history files one after
   * another; [[RunReckoning]] tells how far they are together. Those counted `before` the stage
-  * begins, as they are typed alone, are work of no time. `isWhole` tells whether the times of this
-  * count are those of the whole work.
+  * begins, as they are typed alone, are work of no time. `seenAt` is when the last event came.
+  * `isWhole` tells whether the times of this count are those of the whole work.
   */
 private[ui] final case class RunProgress private (
     last: Option[RunTimes],
@@ -58,6 +59,7 @@ private[ui] final case class RunProgress private (
     inPart: Set[String],
     passes: Vector[PassWork],
     before: Set[RunUnit],
+    seenAt: Option[Instant],
     isWhole: Boolean,
     percent: Int
 ):
@@ -65,7 +67,19 @@ private[ui] final case class RunProgress private (
   import Work.{LongSeconds, PartWithPace, secondsBetween}
 
   def after(event: RunEvent, at: Instant): RunProgress =
-    val next = event match
+    val now = since(at)
+    val next = now.told(event, at)
+    val reached = if event == RunEvent.Written then Whole else next.byTime(at)
+    // Of an event that tells nothing of it nothing changes.
+    if next eq now then this else next.copy(percent = math.max(percent, reached))
+
+  /** At the time `at`: while the count waited for a person until then, nothing was done. */
+  private def since(at: Instant): RunProgress =
+    val idle = if waits then seenAt.fold(0.0)(secondsBetween(_, at)) else 0.0
+    copy(current = current.map(run => run.copy(idle = run.idle + idle)), seenAt = Some(at))
+
+  private def told(event: RunEvent, at: Instant): RunProgress =
+    event match
       case RunEvent.Stages(all)        => copy(stages = all)
       case RunEvent.SizesInPart(ids)   => copy(inPart = ids)
       case RunEvent.SizesKnown(things) =>
@@ -82,7 +96,8 @@ private[ui] final case class RunProgress private (
       case RunEvent.Passes(all)                   => copy(passes = all.map(PassWork.of))
       case RunEvent.PassBegun(wikis)              => reading(wikis)(_.copy(begunAt = Some(at)))
       case RunEvent.PassMeasured(wikis, done, of) =>
-        reading(wikis)(_.copy(done = done, all = of))
+        reading(wikis)(_.measured(done, of))
+      case RunEvent.PassKept(wikis)       => reading(wikis)(_.copy(seemsKept = true))
       case RunEvent.PassEnded(wikis)      => reading(wikis)(_.copy(endedAt = Some(at)))
       case RunEvent.ListsRead(id, listed) =>
         listsRead(RunUnit.ofYear(id), at).sized(id, Some(sizeOf(listed)))
@@ -100,8 +115,6 @@ private[ui] final case class RunProgress private (
         copy(isWhole = false, passes = kept)
       case RunEvent.Written => ended(at)
       case _                => this
-    val reached = if event == RunEvent.Written then Whole else math.min(next.byWeights, Whole - 1)
-    next.copy(percent = math.max(percent, reached))
 
   /** What is shown at the time `at`; `None` before the first stage begins. */
   def view(at: Instant): Option[ProgressView] =
@@ -114,7 +127,7 @@ private[ui] final case class RunProgress private (
           (works.count(_.isDone), works.size, ProgressView.Activities)
       val least = longestLeft(run, at).filter(_ >= LongSeconds).map(Left(_, isLeast = true))
       val left =
-        if putOff.nonEmpty || run.hadPutOff then None else secondsLeft(run, at).orElse(least)
+        if putOff.nonEmpty then None else secondsLeft(run, at).orElse(least)
       val pass = passes
         .find(_.isBeingMade)
         .map(one => PassView(one.of.wikis, one.percent))
@@ -136,17 +149,27 @@ private[ui] final case class RunProgress private (
     groups.exists(_.nonEmpty) && !groups.filter(_.nonEmpty).exists(goesOn(run, _))
   }
 
-  /** Whether something can be done of the units `left` of a group: its lists come first, then the
-    * pass over the files, and then all others.
+  /** Whether something can be done of the units `left` of a group: its lists come first, or while
+    * these were put off what needs no files, then the pass over the files, and then all others.
     */
   private def goesOn(run: StageRun, left: Vector[RunUnit]): Boolean =
     val toList = left.filterNot(unit => run.works.get(unit).forall(_.areListsDone))
-    if toList.nonEmpty then !toList.forall(putOff)
+    if toList.nonEmpty then
+      val beside = left.filter(historyOf(_).isEmpty)
+      !(toList ++ beside).forall(putOff)
     else left.flatMap(historyOf).nonEmpty || !left.forall(putOff)
 
   /** The pass over the history files that `unit` needs, until it is made. */
   def historyOf(unit: RunUnit): Option[PassWork] =
     passes.find(_.of.units.contains(unit)).filterNot(_.isEnded)
+
+  /** Those of the group of `unit` whose lists were put off, so that the pass over its files cannot
+    * come before a person continues them.
+    */
+  def putOffBefore(unit: RunUnit): Vector[RunUnit] =
+    inTurnWith(unit).filter(other =>
+      putOff(other) && current.exists(_.works.get(other).exists(!_.areListsDone))
+    )
 
   /** What is done in turn with `unit` in this stage, itself among it. */
   def inTurnWith(unit: RunUnit): Vector[RunUnit] =
@@ -173,7 +196,7 @@ private[ui] final case class RunProgress private (
     val ofStages = for
       run <- past
       ended <- run.endedAt
-    yield run.stage.id -> secondsBetween(run.begunAt, ended)
+    yield run.stage.id -> run.spent(ended)
     val ofActivities = for
       run <- past
       (unit, work) <- run.works.removedAll(failed)
@@ -203,7 +226,7 @@ private[ui] final case class RunProgress private (
       val isOver = failed(unit) || before(unit)
       unit -> (if isOver then UnitWork.over(byFiles(unit)) else UnitWork.waiting(byFiles(unit)))
     }.toMap
-    val run = StageRun(stage, at, None, inTurn, works, 0, 0, putOff.nonEmpty)
+    val run = StageRun(stage, at, None, inTurn, works, 0, 0, 0)
     ended(at).copy(current = Some(run))
 
   private def ended(at: Instant): RunProgress =
@@ -262,7 +285,6 @@ private[ui] final case class RunProgress private (
   private def ofPutOff(unit: RunUnit): RunProgress =
     val cut = changed(unit)(work => UnitWork.waiting(work.lists.nonEmpty))
     cut.copy(
-      current = cut.current.map(_.copy(hadPutOff = true)),
       putOff = putOff + unit,
       isWhole = false
     )
@@ -297,18 +319,45 @@ private[ui] final case class RunProgress private (
   private def reckoned(run: StageRun): RunReckoning =
     RunReckoning(last, sizes, atLeast, failed, run.inTurn, run.works, passes)
 
-  /** The percentage of the count that its stages so far weigh. */
-  private def byWeights: Int =
-    val before = past.map(_.stage).toSet
-    val done = stages.filter(before).map(weight).sum
-    val now = current.fold(0.0)(run => weight(run.stage) * part(run))
-    val all = stages.map(weight).sum
-    if all > 0 then math.floor(Whole * (done + now) / all).toInt else 0
+  /** The percentage that the time gone by `at` is of all the time that the count takes: with the
+    * time left that is told, or while none is, or only the least, with what is to be expected.
+    */
+  private def byTime(at: Instant): Int = current.fold(0) { run =>
+    val told = if putOff.isEmpty then secondsLeft(run, at) else None
+    val left = told
+      .filterNot(_.isLeast)
+      .fold(math.max(expectedLeft(run, at), told.fold(0.0)(_.seconds)))(_.seconds)
+    val gone = (past :+ run).map(_.spent(at)).sum
+    // What nobody knows the size of may take long: until then no more than half is said to be done.
+    val isOpen = run.isCounting && !reckoned(run).areKnown && told.forall(_.isLeast)
+    val still = if isOpen then math.max(left, gone) else left
+    if still > 0 then math.min(math.floor(Whole * gone / (gone + still)).toInt, Whole - 1)
+    else Whole - 1
+  }
 
+  /** How many seconds are left as far as anybody can say, also while [[secondsLeft]] tells none. */
+  private def expectedLeft(run: StageRun, at: Instant): Double =
+    def whole =
+      if last.nonEmpty then asBefore(run.stage, run, at)
+      else if run.stage == RunStage.Download then UsualDownload
+      else asUsual(run.stage, run, 0, at)
+    val here =
+      if run.isCounting then
+        math.max(reckoned(run).expected(at), longestLeft(run, at).getOrElse(0.0))
+      else ownLeft(run, at).getOrElse(math.max(whole * (1 - part(run)), run.spent(at)))
+    val later = stagesAfter(run).map(stage =>
+      if last.nonEmpty then asBefore(stage, run, at) else asUsual(stage, run, here, at)
+    )
+    here + later.sum
+
+  /** How long `stage` takes by the last count, the one that asks the wikis by the pace of this. */
+  private def asBefore(stage: RunStage, run: StageRun, at: Instant): Double =
+    val pace = (past :+ run).find(_.isCounting).flatMap(reckoned(_).pace(at))
+    weight(stage) * (if stage == RunStage.Later then pace.getOrElse(1.0) else 1)
+
+  /** The part of a stage that has a measure of its own. */
   private def part(run: StageRun): Double =
-    if run.isCounting then reckoned(run).part
-    else if run.of > 0 then math.min(1, run.done.toDouble / run.of)
-    else 0
+    if run.of > 0 then math.min(1, run.done.toDouble / run.of) else 0
 
   private def secondsLeft(run: StageRun, at: Instant): Option[Left] =
     if last.nonEmpty then byLast(run, at) else byPace(run, at)
@@ -319,15 +368,17 @@ private[ui] final case class RunProgress private (
     * would by this count's pace: nothing then tells how much longer.
     */
   private def byLast(run: StageRun, at: Instant): Option[Left] =
-    val pace = (past :+ run).find(_.isCounting).filterNot(_.hadPutOff).flatMap(reckoned(_).pace(at))
-    def expected(stage: RunStage) =
-      weight(stage) * (if stage == RunStage.Later then pace.getOrElse(1.0) else 1)
     def byExpected =
-      val whole = expected(run.stage)
+      val whole = asBefore(run.stage, run, at)
       Option.unless(run.spent(at) > math.min(whole, weight(run.stage)))(whole * (1 - part(run)))
     val here =
       if run.isCounting then reckoned(run).left(at) else ownLeft(run, at).orElse(byExpected)
-    here.map(orLongest(_, run, at).and(stagesAfter(run).map(expected).sum))
+    // The largest may be asked anew, while what has shown a pace came from saved answers.
+    val isLeast = run.isCounting && !reckoned(run).isLargestPaced(at) &&
+      reckoned(run).pace(at).exists(_ < 1)
+    here.map(of =>
+      orLongest(of, run, at).leastIf(isLeast).and(stagesAfter(run).map(asBefore(_, run, at)).sum)
+    )
 
   /** Without them only by the pace of the activities counted, once there are enough of them, and
     * while each that is being counted has a pace of its own, or is not too large for that of the
@@ -336,7 +387,6 @@ private[ui] final case class RunProgress private (
   private def byPace(run: StageRun, at: Instant): Option[Left] =
     for
       counting <- (past :+ run).find(_.isCounting)
-      if !counting.hadPutOff
       works = counting.works.removedAll(failed ++ before).values
       if works.count(_.isDone) >=
         math.max(FewestCounted, math.ceil(works.size * PartCounted))
@@ -351,14 +401,20 @@ private[ui] final case class RunProgress private (
         if run.isCounting then reckoned(run).left(at).map(orLongest(_, run, at))
         else Some(Left(0, isLeast = false))
     yield
-      val whole = counting.spent(at) + here.seconds
-      def expected(stage: RunStage) = whole * Usual(stage) / Usual(RunStage.Counting)
       val ofLater =
         if run.isCounting || run.stage == RunStage.Writing then 0.0
-        else ownLeft(run, at).getOrElse(expected(run.stage) * (1 - part(run)))
-      // The report is written in moments.
-      val after = stagesAfter(run).filterNot(_ == RunStage.Writing)
-      here.and(ofLater + after.map(expected).sum)
+        else ownLeft(run, at).getOrElse(asUsual(run.stage, run, 0, at) * (1 - part(run)))
+      here.and(ofLater + stagesAfter(run).map(asUsual(_, run, here.seconds, at)).sum)
+
+  /** How long `stage` takes beside `run`, which has `here` seconds left, in a count without a last
+    * one: as much longer or shorter as it usually is. The report is written in moments.
+    */
+  private def asUsual(stage: RunStage, run: StageRun, here: Double, at: Instant): Double =
+    if stage == RunStage.Writing then 0
+    else
+      val known = (past :+ run).find(_.isCounting).getOrElse(run)
+      val whole = known.spent(at) + (if known.stage == run.stage then here else 0)
+      whole * Usual(stage) / Usual(known.stage)
 
   /** Whether what `run` has counted by now is at least [[PartWithPace]] of `unit`. */
   private def isSmall(unit: RunUnit, run: StageRun): Boolean =
@@ -402,6 +458,7 @@ private[ui] object RunProgress:
       Set.empty,
       Vector.empty,
       Set.empty,
+      None,
       isWhole = true,
       0
     )
@@ -421,8 +478,12 @@ private[ui] object RunProgress:
     RunStage.Writing -> 2
   )
 
+  /** How many seconds the download takes while nothing tells it. */
+  private val UsualDownload = 60.0
+
   /** How many seconds are left, or are at least. */
   private final case class Left(seconds: Double, isLeast: Boolean):
+    def leastIf(is: Boolean): Left = copy(isLeast = isLeast || is)
     def and(more: Double): Left = copy(seconds = seconds + more)
 
   private def sizeOf(listed: ListedSizes): Int =
@@ -447,8 +508,8 @@ private[ui] object RunProgress:
   private def rounded(left: Double): Int = math.max(0, math.ceil(left)).toInt
 
   /** A stage that was begun: `inTurn` and `works` have the units of work of the counting, and
-    * `done` of `of` is the measure of another. `hadPutOff` tells whether an activity was put off in
-    * it.
+    * `done` of `of` is the measure of another. For `idle` seconds of it the count waited for a
+    * person.
     */
   final case class StageRun(
       stage: RunStage,
@@ -458,8 +519,10 @@ private[ui] object RunProgress:
       works: Map[RunUnit, UnitWork],
       done: Long,
       of: Long,
-      hadPutOff: Boolean
+      idle: Double
   ):
     def isCounting: Boolean = stage == RunStage.Counting
 
-    def spent(at: Instant): Double = secondsBetween(begunAt, endedAt.getOrElse(at))
+    /** How long it was worked at by `at`. */
+    def spent(at: Instant): Double =
+      math.max(0, secondsBetween(begunAt, endedAt.getOrElse(at)) - idle)

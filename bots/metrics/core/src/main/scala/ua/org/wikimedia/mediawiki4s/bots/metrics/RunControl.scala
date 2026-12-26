@@ -139,37 +139,48 @@ final class RunControl(soFar: CountSoFar => Unit):
 
   /** What `act` gives for each of the `units`, one after another as a person leaves them; `None`
     * for one that was skipped. Each is read on a thread of its own, which alone an interrupt ends.
-    * While only activities are left that were put off, it waits, or without `waits` it ends, and
-    * those are not in what it gives.
+    * While only activities are left that were put off, it goes on with those `beside`, which it
+    * leaves out otherwise, and then waits, or without `waits` ends. What was not come to is not in
+    * what it gives.
     */
-  private[metrics] def inTurn[A](units: Vector[RunUnit], waits: Boolean)(
+  private[metrics] def inTurn[A](
+      units: Vector[RunUnit],
+      beside: Vector[RunUnit],
+      waits: Boolean
+  )(
       act: RunUnit => A
   ): Map[RunUnit, Option[A]] =
     @tailrec def next(
-        left: Vector[RunUnit],
         done: Map[RunUnit, Option[A]]
     ): Map[RunUnit, Option[A]] =
-      nextOf(left, waits) match
+      val left = units.filterNot(done.contains)
+      nextOf(left, beside.filterNot(done.contains), waits) match
         case None => done ++ left.filter(unit => locked(isAt(unit, Place.Skipped))).map(_ -> None)
         case Some(unit) =>
           // The scope ends the thread, and waits for its end, when this one is interrupted.
           ox.unsupervised(ox.forkUnsupervised(reading(unit)(act)).join()) match
             // It was skipped or put off, which the next choice takes into account.
-            case None  => next(left, done)
-            case found => next(left.filterNot(_ == unit), done.updated(unit, found))
-    next(units, Map.empty)
+            case None  => next(done)
+            case found => next(done.updated(unit, found))
+    next(Map.empty)
 
   /** The one of `units` to read next; `None` once nothing is left. While all that is left was put
-    * off it `waits`, or gives `None` too.
+    * off it is one of those `beside`; without one it `waits`, or gives `None` too.
     */
-  private def nextOf(units: Vector[RunUnit], waits: Boolean): Option[RunUnit] =
+  private def nextOf(
+      units: Vector[RunUnit],
+      beside: Vector[RunUnit],
+      waits: Boolean
+  ): Option[RunUnit] =
     lock.lockInterruptibly()
     try
       @tailrec def choose(): Option[RunUnit] =
-        val left = units.filterNot(isAt(_, Place.Skipped))
-        val ready = left.filterNot(isAt(_, Place.PutOff))
-        if left.isEmpty || (ready.isEmpty && !waits) then None
-        else if ready.nonEmpty then state.first.find(ready.contains).orElse(ready.headOption)
+        def ready(of: Vector[RunUnit]) =
+          val open = of.filterNot(unit => isAt(unit, Place.Skipped) || isAt(unit, Place.PutOff))
+          state.first.find(open.contains).orElse(open.headOption)
+        val next = ready(units).orElse(ready(beside))
+        if units.forall(isAt(_, Place.Skipped)) then None
+        else if next.nonEmpty || !waits then next
         else
           now.set(state.copy(waiting = state.waiting + 1))
           try said.await()

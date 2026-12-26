@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
+import java.util.concurrent.ConcurrentLinkedQueue
 
+import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -75,12 +77,20 @@ class WholeReportsSpec extends AnyFlatSpec with Matchers with SeveralWikis:
     * picked of the history is kept: a name has the digest of all that was asked.
     */
   private def reportOf(of: Whole, control: Option[RunControl]): String =
+    reportOf(of, control, wikis(of.broken), _ => ())
+
+  private def reportOf(
+      of: Whole,
+      control: Option[RunControl],
+      reads: Wikis,
+      tell: RunEvent => Unit
+  ): String =
     val project = Project(of.register*)
     val store = HistoryStore(project.dir.resolve("history"))
     val history =
-      HistorySource(HistoryFiles(HistoryLines.site(Contents).http, store), store, _ => ())
+      HistorySource(HistoryFiles(HistoryLines.site(Contents).http, store), store, tell)
     val engine =
-      Engine(wikis(of.broken), history, _ => (), () => Now, Engine.SizesPatience, control)
+      Engine(reads, history, tell, () => Now, Engine.SizesPatience, control)
     engine.run(of.options(project)) shouldBe
       (if of.broken.isEmpty then Outcome.Done else Outcome.Incomplete)
     val files = project.files.toVector
@@ -108,5 +118,32 @@ class WholeReportsSpec extends AnyFlatSpec with Matchers with SeveralWikis:
         else
           report shouldBe kept(of.name)
           reportOf(of, Some(RunControl())) shouldBe kept(of.name)
+      }
+  }
+
+  it should "be the same in whichever order the groups end" in {
+    val groups = Vector("one", "quoted")
+    for
+      of <- Reports.filter(of => Set("several-groups", "cohorts")(of.name))
+      order <- Vector(groups, groups.reverse)
+    do
+      withClue(s"${of.name}, ${order.mkString(" before ")}: ") {
+        val reads = HeldReads(wikis(None), groups*)
+        val counted = ConcurrentLinkedQueue[String]()
+        reads.open(order.head)
+        // The other list is let go once the first group is counted.
+        val report = reportOf(
+          of,
+          None,
+          reads,
+          {
+            case RunEvent.Counted(id, _, _) =>
+              counted.add(id): Unit
+              if id == order.head then reads.open(order.last)
+            case _ => ()
+          }
+        )
+        report shouldBe kept(of.name)
+        counted.asScala.toVector.filter(groups.contains) shouldBe order
       }
   }

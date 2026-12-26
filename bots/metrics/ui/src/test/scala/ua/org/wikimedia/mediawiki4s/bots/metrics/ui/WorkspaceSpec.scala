@@ -638,6 +638,12 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       ("photos", "counting", None, None),
       ("contest", "listed", Some("photos"), None)
     )
+    withClue("the pass cannot come before a person continues the other: ")(
+      states(read :+ RunEvent.PutOff(RunUnit.ofYear("contest"))*) shouldBe Vector(
+        ("photos", "listed", Some("contest"), None),
+        ("contest", "put-off", None, None)
+      )
+    )
   }
 
   it should "tell the step of the count" in {

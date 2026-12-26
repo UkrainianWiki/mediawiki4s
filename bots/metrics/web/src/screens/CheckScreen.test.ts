@@ -933,7 +933,7 @@ describe('A count', () => {
     ])
     expect(shown()).toContain('3 minutes so far, about 15 minutes left')
     expect(shown()).toContain('about 45%')
-    expect(shown()).toContain('Step 2 of 4: reading and counting the activities, 2 of 4 counted')
+    expect(shown()).toContain('Step 2 of 4: reading and counting the activities, 2 of 4 done')
     expect(document.title).toBe('45% · example-project')
     const progress = { ...runCounting.progress, stage: 'later', unit: 'percent', done: 60, of: 100 }
     runs({ ...runCounting, progress })
@@ -1053,6 +1053,13 @@ describe('A count', () => {
     )
     expect(await shows({ ...contest!, history: null })).toMatch(
       /^Example contest to be counted Found: /
+    )
+    const blocked = { ...contest!, history: null, waitsFor: 'monuments' }
+    expect(await shows(blocked)).toMatch(/^Example contest to be counted Found: /)
+    runs({ ...runCounting, activities: [blocked, monuments!], programmes: [] })
+    await aSecond()
+    expect(row()).toMatch(
+      /^Example contest to be counted Waiting for “?Example monuments”? \(the same wiki\)\.? Found: /
     )
     const nothingYet = { ...contest!.listed!, articles: 0, signedUp: 0, hashtags: [], proofread: [] }
     expect(await shows({ ...contest!, listed: nothingYet })).toBe(
@@ -1345,7 +1352,7 @@ describe('A count', () => {
     await openedAt('2025-06-01T12:05:00Z')
     expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?минуло 5 хвилин/)
     expect(shown()).toContain('залишилося близько 15 хвилин')
-    expect(shown()).toContain('Крок 2 з 4: читання й підрахунок заходів, підраховано 2 з 4')
+    expect(shown()).toContain('Крок 2 з 4: читання й підрахунок заходів, опрацьовано 2 з 4')
     expect(shown()).toContain('Фотографії та їхні автори: 31 500 з приблизно 82 000')
   })
 })

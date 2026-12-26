@@ -71,6 +71,11 @@ enum RunEvent:
     */
   case Passes(all: Vector[HistoryPass])
 
+  /** An earlier run seems to have kept all that the pass over the files of `wikis` would pick. Told
+    * before the pass has its turn, for the time left alone.
+    */
+  case PassKept(wikis: Vector[String])
+
   /** The pass over the files of these `wikis` has its turn. */
   case PassBegun(wikis: Vector[String])
 
@@ -210,6 +215,7 @@ enum RunEvent:
     case StageBegun(_, _)       => None
     case Measured(_, _, _)      => None
     case Passes(_)              => None
+    case PassKept(_)            => None
     case PassBegun(_)           => None
     case PassMeasured(_, _, _)  => None
     case PassEnded(_)           => None

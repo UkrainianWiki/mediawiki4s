@@ -96,7 +96,8 @@ watch(
 
 const waitsFor = computed(() => {
   const { state, waitsFor } = props.activity
-  return state === 'waiting' && waitsFor !== null ? props.names?.get(waitsFor) : undefined
+  return (state === 'waiting' || state === 'listed') && waitsFor !== null
+    ? props.names?.get(waitsFor) : undefined
 })
 
 /** Says that the activity is to be skipped, put off or taken up again; none when nobody can. */
@@ -113,9 +114,10 @@ onUpdated(() => {
 
 const line = computed(() => {
   if (props.activity.state === 'put-off') return msg('activity-put-off-means')
-  if (waitsFor.value !== undefined) return msg('activity-waits-for', waitsFor.value)
+  if (props.activity.state === 'waiting' && waitsFor.value !== undefined)
+    return msg('activity-waits-for', waitsFor.value)
   if (doing.value) return doingText(doing.value)
-  return listed.value ? foundLine(props.activity) : mainFigures(figures.value)
+  return listed.value ? foundLine(props.activity, waitsFor.value) : mainFigures(figures.value)
 })
 </script>
 

@@ -264,7 +264,7 @@ final class Engine(
 
     /** The counts of the `activities` that are typed alone, but for one that a person put off. */
     def typed(activities: Vector[Activity]): Counts =
-      oneByOne(activities, waits = false)(whole(_, () => CategorySizes.Unknown))
+      oneByOne(activities, Vector.empty, waits = false)(whole(_, () => CategorySizes.Unknown))
 
     /** The counts of `all` the activities but those `counted`, or why one has none, and what was
       * picked of the files of `plan`, by the wiki. The groups that share no wiki go on at once. The
@@ -303,15 +303,32 @@ final class Engine(
         categories: () => CategorySizes
     ): (Counts, Map[String, EditIndex]) =
       plan.flatMap(files => passOf(files, group).map(files -> _)) match
-        case None                => (oneByOne(group, waits = true)(whole(_, categories)), Map.empty)
+        case None =>
+          (oneByOne(group, Vector.empty, waits = true)(whole(_, categories)), Map.empty)
         case Some((files, pass)) =>
           val (byFiles, byWikis) = group.partition(usesFiles(files, _, options.days))
-          val lists = oneByOne(byFiles, waits = true)(listsOf(files, _, categories))
-          val (indexes, meanwhile) = ox.par(
-            picked(files, pass, lists.values.flatMap(_.toOption).toVector),
-            oneByOne(byWikis, waits = false)(whole(_, categories))
+          // Those that need no files are counted already while only lists are left that were put off.
+          val first = oneByOne(byFiles, byWikis, waits = true)(activity =>
+            if byFiles.contains(activity) then listsOf(files, activity, categories).map(Left(_))
+            else whole(activity, categories).map(Right(_))
           )
-          val rest = oneByOne(group.filterNot(meanwhile.contains), waits = true)(activity =>
+          val lists: Map[Activity, Either[Uncounted, Listed]] = first.collect {
+            case (activity, Right(Left(listed)))                     => activity -> Right(listed)
+            case (activity, Left(why)) if byFiles.contains(activity) => activity -> Left(why)
+          }
+          val early: Counts = first.collect {
+            case (activity, Right(Right(counted)))                   => activity -> Right(counted)
+            case (activity, Left(why)) if byWikis.contains(activity) => activity -> Left(why)
+          }
+          val (indexes, beside) = ox.par(
+            picked(files, pass, lists.values.flatMap(_.toOption).toVector),
+            oneByOne(byWikis.filterNot(early.contains), Vector.empty, waits = false)(
+              whole(_, categories)
+            )
+          )
+          val meanwhile = early ++ beside
+          val left = group.filterNot(meanwhile.contains)
+          val rest = oneByOne(left, Vector.empty, waits = true)(activity =>
             lists
               .get(activity)
               .fold(whole(activity, categories))(_.flatMap(byIndexes(files, indexes, _)))
@@ -340,6 +357,9 @@ final class Engine(
         wiki <- pass.wikis
         period <- files.windows.getOrElse(wiki, Vector.empty)
       yield Map(wiki -> Wanted.editorsIn(period))
+      val wanted = listed.map(_.gathered.wanted) ++ editors
+      if history.areKept(files, pass.wikis, wanted, options.cache) then
+        tell(RunEvent.PassKept(pass.wikis))
       onePass.acquire()
       try
         // Nobody is left to count by them or to follow.
@@ -349,7 +369,7 @@ final class Engine(
             tell(RunEvent.PassBegun(pass.wikis))
             history.read(
               files,
-              listed.map(_.gathered.wanted) ++ editors,
+              wanted,
               options.cache,
               (done, of) => tell(RunEvent.PassMeasured(pass.wikis, done, of))
             )
@@ -463,16 +483,22 @@ final class Engine(
       * person has changed it. While all that are left were put off it `waits` for the person, or
       * else it gives the others.
       */
-    private def oneByOne[A](activities: Vector[Activity], waits: Boolean)(
+    private def oneByOne[A](
+        activities: Vector[Activity],
+        beside: Vector[Activity],
+        waits: Boolean
+    )(
         act: Activity => Either[Uncounted, A]
     ): Map[Activity, Either[Uncounted, A]] = control match
       case None           => activities.map(activity => activity -> act(activity)).toMap
       case Some(ofPerson) =>
-        val byUnit = activities.map(activity => unit(activity) -> activity).toMap
-        ofPerson.inTurn(activities.map(unit), waits)(one => act(byUnit(one))).map { (one, found) =>
-          val activity = byUnit(one)
-          activity -> found.getOrElse(Left(Uncounted(activity, Failure.Skipped)))
-        }
+        val byUnit = (activities ++ beside).map(activity => unit(activity) -> activity).toMap
+        ofPerson
+          .inTurn(activities.map(unit), beside.map(unit), waits)(one => act(byUnit(one)))
+          .map { (one, found) =>
+            val activity = byUnit(one)
+            activity -> found.getOrElse(Left(Uncounted(activity, Failure.Skipped)))
+          }
 
   /** Asks how large the categories of `activities` are, one question for each wiki, each on a
     * thread of its own; what is known of them is told as [[sizesTold]] tells it. They only show how

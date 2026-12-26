@@ -434,8 +434,8 @@ object Workspace:
   private final case class Kept(report: HeldReport, messages: Vector[String])
 
   /** The activities, each that waits with what it waits for, one of its group that is being counted
-    * or the edit history files, and the steps being done with how long they have left at the time
-    * `at`.
+    * one that was put off before it, or the edit history files, and the steps being done with how
+    * long they have left at the time `at`.
     */
   private def waiting(as: State, at: Instant): Vector[RunActivity] =
     val counting = as.view.activities.filter(_.state == RunActivity.Counting).map(_.id)
@@ -446,7 +446,9 @@ object Workspace:
         val state = if history.isEmpty then one.state else RunActivity.Reading
         timed(one, as.progress.leftOf(unit, at)).copy(state = state)
       else if one.state == RunActivity.Listed && history.nonEmpty then
-        one.copy(history = history.map(_.view))
+        as.progress.putOffBefore(unit) match
+          case Vector() => one.copy(history = history.map(_.view))
+          case before   => one.copy(waitsFor = before.map(_.activity).find(_ != one.id))
       else if one.state == RunActivity.Waiting || one.state == RunActivity.Listed then
         val inTurn = as.progress.inTurnWith(unit)
         one.copy(waitsFor = counting.find(id => inTurn.contains(RunUnit.ofYear(id))))
@@ -562,19 +564,19 @@ object Workspace:
       case RunEvent.Problem(_)    => view
       case RunEvent.PickedUsed(_) => view
       // The progress follows them.
-      case RunEvent.AnswersUsed(_, _)     => view
-      case RunEvent.Stages(_)             => view
-      case RunEvent.InTurn(_)             => view
-      case RunEvent.SizesInPart(_)        => view
-      case RunEvent.SizesKnown(_)         => view
-      case RunEvent.StageBegun(_, _)      => view
-      case RunEvent.Measured(_, _, _)     => view
-      case RunEvent.Passes(_)             => view
-      case RunEvent.PassBegun(_)          => view
-      case RunEvent.PassMeasured(_, _, _) => view
-      case RunEvent.PassEnded(_)          => view
-      case RunEvent.HistoryUsed(_)        => view
-      case RunEvent.Reading(_)            => view
-      case RunEvent.CohortListsRead(_)    => view
-      case RunEvent.CohortCounted(_)      => view
-      case RunEvent.Written               => view.copy(written = true)
+      case RunEvent.AnswersUsed(_, _)                => view
+      case RunEvent.Stages(_)                        => view
+      case RunEvent.InTurn(_)                        => view
+      case RunEvent.SizesInPart(_)                   => view
+      case RunEvent.SizesKnown(_)                    => view
+      case RunEvent.StageBegun(_, _)                 => view
+      case RunEvent.Measured(_, _, _)                => view
+      case RunEvent.Passes(_) | RunEvent.PassKept(_) => view
+      case RunEvent.PassBegun(_)                     => view
+      case RunEvent.PassMeasured(_, _, _)            => view
+      case RunEvent.PassEnded(_)                     => view
+      case RunEvent.HistoryUsed(_)                   => view
+      case RunEvent.Reading(_)                       => view
+      case RunEvent.CohortListsRead(_)               => view
+      case RunEvent.CohortCounted(_)                 => view
+      case RunEvent.Written                          => view.copy(written = true)

@@ -98,7 +98,7 @@
 	"run-left-moments": "залишилося менш як хвилина",
 	"run-percent": "приблизно $1",
 	"run-step": "Крок $1 з $2: $3",
-	"run-step-activities": "$1, підраховано $2 з $3",
+	"run-step-activities": "$1, опрацьовано $2 з $3",
 	"run-step-percent": "$1, $2",
 	"stage-download": "отримання історії редагувань вікі",
 	"stage-counting": "читання й підрахунок заходів",

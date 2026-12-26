@@ -98,7 +98,7 @@
 	"run-left-moments": "less than a minute left",
 	"run-percent": "about $1",
 	"run-step": "Step $1 of $2: $3",
-	"run-step-activities": "$1, $2 of $3 counted",
+	"run-step-activities": "$1, $2 of $3 done",
 	"run-step-percent": "$1, $2",
 	"stage-download": "getting the wikis' edit history",
 	"stage-counting": "reading and counting the activities",

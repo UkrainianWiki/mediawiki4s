@@ -39,6 +39,11 @@ private[ui] final case class Work(
   def hasPace(at: Instant): Boolean =
     !doing(steps).exists(_.step == ActivityStep.Lists) && stepLeft(at).nonEmpty
 
+  /** Whether enough of the step being done is done to tell how long things take: lists that were
+    * saved tell nothing of the files that are asked after them.
+    */
+  def tellsPace: Boolean = doing(steps).forall(ofStep(_) >= PartWithPace)
+
   def stepped(now: Vector[StepAt], at: Instant): Work =
     def step(of: Vector[StepAt]) = doing(of).map(_.step)
     if step(now) == step(steps) then copy(steps = now)
@@ -164,7 +169,8 @@ private[ui] object UnitWork:
     work.copy(isDone = true, begunAt = work.begunAt.orElse(Some(since)), endedAt = Some(at))
 
 /** How far the pass `of` is: `done` of its `all` bytes. `isKept` tells that the edits that an
-  * earlier count picked are used for it, so that it is no work and has no pace.
+  * earlier count picked are used for it, so that it is no work and has no pace, and `seemsKept`
+  * that these are there, before anybody has read them.
   */
 private[ui] final case class PassWork(
     of: HistoryPass,
@@ -172,7 +178,8 @@ private[ui] final case class PassWork(
     endedAt: Option[Instant],
     done: Long,
     all: Long,
-    isKept: Boolean
+    isKept: Boolean,
+    seemsKept: Boolean
 ):
   def isEnded: Boolean = endedAt.nonEmpty
 
@@ -180,6 +187,10 @@ private[ui] final case class PassWork(
 
   def part: Double =
     if isEnded then 1 else if all > 0 then math.min(1, done.toDouble / all) else 0
+
+  /** With `done` of `all` read. When only a part is, the files are read after all. */
+  def measured(done: Long, all: Long): PassWork =
+    copy(done = done, all = all, seemsKept = seemsKept && done >= all)
 
   def percent: Int = math.floor(part * PassWork.Whole).toInt
 
@@ -192,7 +203,8 @@ private[ui] final case class PassWork(
 private[ui] object PassWork:
   private val Whole = 100
 
-  def of(pass: HistoryPass): PassWork = PassWork(pass, None, None, 0, pass.bytes, isKept = false)
+  def of(pass: HistoryPass): PassWork =
+    PassWork(pass, None, None, 0, pass.bytes, isKept = false, seemsKept = false)
 
 /** What a group of activities that are counted in turn has to do, in seconds: its `lists`, then the
   * `pass` over the files, `beside` which it counts what needs none, and then the `rest`. Without a

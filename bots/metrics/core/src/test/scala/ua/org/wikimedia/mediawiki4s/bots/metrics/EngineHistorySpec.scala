@@ -437,7 +437,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe
       Set("contest", "other", "week", "quoting").map(activity => activity -> InFiles)
-    fixture.told.filter(_.startsWith("reading ")).map(_.takeWhile(_ != ':')) shouldBe
+    fixture.told.filter(_.startsWith("reading ")).map(_.takeWhile(_ != ':')).sorted shouldBe
       Vector(s"reading ${Year.fileName}", s"reading ${Quoted.fileName}")
   }
 

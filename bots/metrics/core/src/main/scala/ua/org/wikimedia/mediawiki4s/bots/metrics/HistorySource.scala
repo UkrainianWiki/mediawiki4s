@@ -127,6 +127,24 @@ final class HistorySource(
     }
     indexes.toMap
 
+  /** Whether an earlier run seems to have kept in `cache` all that `wanted` has of the `wikis`, so
+    * that [[read]] will need no pass; `false` when that cannot be told.
+    */
+  private[metrics] def areKept(
+      plan: HistoryPlan,
+      wikis: Vector[String],
+      wanted: Vector[Map[String, Wanted]],
+      cache: Path
+  ): Boolean =
+    val kept = KeptEdits(cache)
+    wikis.forall { wiki =>
+      val asked = wanted.flatMap(_.get(wiki))
+      asked.isEmpty || plan.parts.get(wiki).exists { parts =>
+        try kept.seemsToHave(questionOf(wiki, plan.version, parts, asked))
+        catch case _: HistoryRefused => false
+      }
+    }
+
   /** How large the files of `wikis` in the `plan` are. */
   private[metrics] def bytes(plan: HistoryPlan, wikis: Vector[String]): Long =
     wikis.flatMap(plan.parts.get).flatten.map(sizeOf).sum
@@ -167,12 +185,7 @@ final class HistorySource(
       kept: KeptEdits,
       measure: Measure
   ): EditIndex =
-    def question = PickedFrom(
-      version,
-      wiki,
-      parts.map(part => part.name -> orRefused(part.name.fileName)(part.size)),
-      wanted
-    )
+    def question = questionOf(wiki, version, parts, wanted)
     val asked = question
     kept.find(asked) match
       case Some(index) =>
@@ -191,6 +204,15 @@ final class HistorySource(
           case NonFatal(e) if !Http.interrupted(e) =>
             tell(RunEvent.PickedNotKept(wiki, SafeError.describe(e)))
         index
+
+  private def questionOf(
+      wiki: String,
+      version: HistoryVersion,
+      parts: Vector[HistoryPart],
+      wanted: Vector[Wanted]
+  ): PickedFrom =
+    val sized = parts.map(part => part.name -> orRefused(part.name.fileName)(part.size))
+    PickedFrom(version, wiki, sized, wanted)
 
   private[metrics] def readOne(name: PartName, read: () => Unit): Unit =
     val file = name.fileName

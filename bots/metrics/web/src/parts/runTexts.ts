@@ -133,13 +133,18 @@ export function pendingText(activity: RunActivity): string {
   return msg(activityTexts[state])
 }
 
-/** What one whose lists are read has, after the edit history that it waits for, if any. */
-export function foundLine({ history, listed }: RunActivity): string {
+/**
+ * What one whose lists are read has, after the edit history or the activity `before` it that it
+ * waits for, if any.
+ */
+export function foundLine({ history, listed }: RunActivity, before?: string): string {
   const found = listed ? listedLine(listed) : ''
-  if (history === null) return found
-  const wikis = history.wikis.join(', ')
+  if (history === null && before === undefined) return found
+  const wikis = history?.wikis.join(', ') ?? ''
   const waits =
-    history.percent === null
+    before !== undefined
+      ? msg('activity-waits-for', before)
+      : history?.percent == null
       ? msg('activity-waits-history', wikis)
       : msg('activity-waits-history-read', wikis, percentText(history.percent))
   return found ? msg('activity-found', waits, found) : waits
