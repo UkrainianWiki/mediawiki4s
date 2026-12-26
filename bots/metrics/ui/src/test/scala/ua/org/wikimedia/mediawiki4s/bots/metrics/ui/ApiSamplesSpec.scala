@@ -64,7 +64,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     "project",
     ProjectView(
       "example-project",
-      Settings("Europe/Paris", "uk"),
+      Settings(
+        "Europe/Paris",
+        "uk",
+        Links(
+          Some("https://example.org/grant"),
+          Map(2025 -> "https://example.org/report-2025")
+        )
+      ),
       Languages,
       files(Set(Role.Register, Role.Programmes, Role.Directions, Role.NotPeople)),
       Vector(2024, 2025),
@@ -675,6 +682,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   private val RoleIds = Role.values.toVector.map(_.id)
+
+  // Both sides take the same addresses.
+  sample("addresses", Map("taken" -> LinksSpec.Taken, "refused" -> LinksSpec.Refused))
 
   sample(
     "words",

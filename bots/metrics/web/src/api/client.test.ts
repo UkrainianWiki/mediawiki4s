@@ -52,6 +52,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetched)
 })
 
+const links = { grant: null, reports: { 2025: 'https://example.org/r' } }
+
 describe('The client', () => {
   it('gives the answer of the API', async () => {
     answers(200, JSON.stringify(project))
@@ -121,10 +123,10 @@ describe('The client', () => {
       return [request?.method, address, request?.body]
     }
     expect(await asked(getProject)).toEqual(['GET', 'api/project', undefined])
-    expect(await asked(() => putSettings({ zone: 'UTC', language: 'uk' }))).toEqual([
+    expect(await asked(() => putSettings({ zone: 'UTC', language: 'uk', links }))).toEqual([
       'PUT',
       'api/project/settings',
-      '{"zone":"UTC","language":"uk"}'
+      '{"zone":"UTC","language":"uk","links":{"grant":null,"reports":{"2025":"https://example.org/r"}}}'
     ])
     expect(await asked(() => getDocument('not-people'))).toEqual([
       'GET',
@@ -196,7 +198,7 @@ describe('The client', () => {
 
   it('marks every changing request as JSON, a stop without a body too', async () => {
     for (const call of [
-      () => putSettings({ zone: 'UTC', language: 'en' }),
+      () => putSettings({ zone: 'UTC', language: 'en', links }),
       () => check(2025),
       () => startRun(2025, false, true),
       () => putDecision(2025, decision),

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { CdxPopover } from '@wikimedia/codex'
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
 
 import { msg } from '../i18n/messages'
 import { markTexts } from './reportTexts'
+import { useMeaning } from './useMeaning'
 
 /** A word that says how a number is to be read, which opens what it means. */
 const props = defineProps<{ mark: keyof typeof markTexts }>()
@@ -11,20 +12,9 @@ const props = defineProps<{ mark: keyof typeof markTexts }>()
 const id = useId()
 const button = useTemplateRef('button')
 const meaning = useTemplateRef('meaning')
-const open = ref(false)
+const { open, setOpen } = useMeaning(button, meaning)
 
 const word = computed(() => msg(markTexts[props.mark].word))
-
-async function setOpen(isOpen: boolean): Promise<void> {
-  // Read before it goes: the focus is to stay where a person has moved it.
-  const hadFocus = meaning.value?.closest('[role=dialog]')?.contains(document.activeElement)
-  open.value = isOpen
-  // The popover looks first at whether its button has the focus, and then leaves it there.
-  await nextTick()
-  await nextTick()
-  if (isOpen) meaning.value?.focus({ preventScroll: true })
-  else if (hadFocus) button.value?.focus()
-}
 </script>
 
 <template>

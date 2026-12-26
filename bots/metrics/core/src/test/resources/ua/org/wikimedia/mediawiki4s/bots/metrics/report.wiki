@@ -27,7 +27,7 @@
 |-
 | Returning editors || whole affiliate || – || at most 110 || – || affiliate’s method || at most 115 || incomplete, so far
 |-
-| Participants who did not edit || whole affiliate || – || 230 || – || affiliate’s method || 230 || incomplete, so far
+| Came or signed up, no edits || whole affiliate || – || 230 || – || affiliate’s method || 230 || incomplete, so far
 |-
 | Partnerships || whole affiliate || – || 10 || – || affiliate’s method || – || incomplete, so far
 |-
@@ -53,19 +53,19 @@
 |-
 | Returning editors || at most 130 || at most 110 || at most 115 || incomplete, so far
 |-
-| Participants who did not edit || 230 || 230 || 230 || incomplete, so far
+| Came or signed up, no edits || 230 || 230 || 230 || incomplete, so far
 |}
 * Participants are the editors and those who signed up or came and did not edit. Where one of the two is not known, the participants are the other alone.
 * Returning editors are all the editors less the new ones. This is not retention: it does not say that they came back.
 * Sum of the activities: whoever took part in several activities is counted in each of them.
 * Affiliate’s method: an estimate. The editors of each programme are multiplied by the programme’s coefficient, then the people of each direction by the direction’s, and rounded to tens. Organisers and partnerships have coefficients of their own and are rounded too.
 * Exact count: each account once for the whole year.
-* The exact count includes these people typed in by hand, who are not matched to accounts: Editors: 15; Participants who did not edit: 200 (incomplete, so far).
+* The exact count includes these people typed in by hand, who are not matched to accounts: Editors: 15; Came or signed up, no edits: 200 (incomplete, so far).
 * 15 editors were typed in without saying how many of them are new. They are among the returning editors. So the new editors are at least as many as shown, and the returning ones at most.
 
 == Programmes ==
 {| class="wikitable"
-! Programme !! Coefficient !! Participants !! Editors !! New editors !! Returning editors !! Participants who did not edit !! Organisers !! Partnerships !! Pages created, Wikipedia !! Pages improved, Wikipedia !! Files !! Remarks
+! Programme !! Coefficient !! Participants !! Editors !! New editors !! Returning editors !! Came or signed up, no edits !! Organisers !! Partnerships !! Pages created, Wikipedia !! Pages improved, Wikipedia !! Files !! Remarks
 |-
 | Contests || 0.8 || 80 || 80 || 40 || 40 || not known || not known || not known || not known || not known || 400 || incomplete, so far
 |-
@@ -81,18 +81,18 @@
 
 == Directions ==
 {| class="wikitable"
-! Direction !! Programmes !! Coefficient for people !! Coefficient for organisers !! Coefficient for partnerships !! Partnerships rounded to !! Participants !! Editors !! New editors !! Returning editors !! Participants who did not edit !! Organisers !! Partnerships !! Remarks
+! Direction !! Programmes !! Coefficient for people !! Coefficient for organisers !! Coefficient for partnerships !! Partnerships rounded to !! Participants !! Editors !! New editors !! Returning editors !! Came or signed up, no edits !! Organisers !! Partnerships !! Remarks
 |-
 | Content || Contests, Community || 0.9 || 0.5 || 0.5 || 10 || 180 || 150 || 60 || 90 || 30 || not known || not known || incomplete, so far
 |-
 | Learning || Education, Talks || 1 || 1 || 1 || 10 || 220 || 20 || not known || at most 20 || 200 || 10 || 10 ||
 |}
-* These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for the participants who did not edit. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient; partnerships are rounded to the number given in the table.
+* These are the figures after the coefficients. To work them out from the programmes above, add up the returning editors of the direction’s programmes, multiply them by the coefficient for people and round to tens, a half up; then do the same for the new editors, and for those who came or signed up without editing. Editors and participants are the sums of these rounded numbers. Organisers and partnerships are worked out in the same way, each by its own coefficient; partnerships are rounded to the number given in the table.
 * The directions added up are the totals of the whole affiliate by its method. A figure that is not known adds nothing.
 
 == Activities ==
 {| class="wikitable"
-! Activity !! Programme !! Days !! Part of !! Participants !! Editors !! New editors !! Returning editors !! Participants who did not edit !! Organisers !! Partnerships !! Pages created, Wikipedia !! Pages improved, Wikipedia !! Files !! course_completed !! Of these, typed in by hand !! Remarks
+! Activity !! Programme !! Days !! Part of !! Participants !! Editors !! New editors !! Returning editors !! Came or signed up, no edits !! Organisers !! Partnerships !! Pages created, Wikipedia !! Pages improved, Wikipedia !! Files !! course_completed !! Of these, typed in by hand !! Remarks
 |-
 ! colspan="17" | Content
 |-
@@ -116,7 +116,7 @@
 |-
 ! colspan="17" style="text-align: left" | Education: 1 activity
 |-
-| Example training || Education || 2025-04-12 – 2025-04-12 ||  || 215 || 15 || not known || not known || 200 || 13 || 12 ||  ||  ||  || 18 || Editors: 15; Participants who did not edit: 200; Organisers: 13; Partnerships: 12; course_completed: 18 ||
+| Example training || Education || 2025-04-12 – 2025-04-12 ||  || 215 || 15 || not known || not known || 200 || 13 || 12 ||  ||  ||  || 18 || Editors: 15; Came or signed up, no edits: 200; Organisers: 13; Partnerships: 12; course_completed: 18 ||
 |}
 * An empty cell under a figure: it was not counted for that activity, and nothing was typed in. It does not mean 0.
 * An activity that was not counted or has not begun shows no figures, not even those typed in.

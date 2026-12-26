@@ -469,7 +469,7 @@ describe('The names of a list', () => {
 
 describe('The settings', () => {
   it('are changed in a dialog, after which the files are checked again', async () => {
-    const changed = { ...project, settings: { zone: 'UTC', language: 'en' } }
+    const changed = { ...project, settings: { ...project.settings, zone: 'UTC', language: 'en' } }
     bot.replies['PUT api/project/settings'] = () => [200, changed]
     await opened()
     await click(byRole('button', 'Settings'))
@@ -479,10 +479,97 @@ describe('The settings', () => {
     await new DOMWrapper(zone).setValue('UTC')
     await choose('Language of the report', 'English')
     await click(byRole('button', 'Save'))
-    expect(bot.bodies('PUT api/project/settings')).toEqual([{ zone: 'UTC', language: 'en' }])
+    expect(bot.bodies('PUT api/project/settings')).toEqual([
+      { zone: 'UTC', language: 'en', links: project.settings.links }
+    ])
     expect(allByRole('dialog')).toEqual([])
     expect(bot.count('POST api/check')).toBe(2)
     expect(document.activeElement).toBe(byRole('button', 'Settings'))
+  })
+
+  describe('take addresses', () => {
+    const grant = 'Address of the grant request'
+    const wrong = 'This is not an address of a page. It begins with https://'
+
+    function field(name: string): HTMLInputElement {
+      return byRole('textbox', name) as HTMLInputElement
+    }
+
+    async function type(name: string, value: string): Promise<void> {
+      await new DOMWrapper(field(name)).setValue(value)
+    }
+
+    function sent(): unknown[] {
+      return bot
+        .bodies('PUT api/project/settings')
+        .map((body) => (body as typeof project.settings).links)
+    }
+
+    beforeEach(() => {
+      bot.replies['PUT api/project/settings'] = () => [200, project]
+    })
+
+    it('of the grant request, and of the report of each year', async () => {
+      const links = { ...project.settings.links, reports: { 2019: 'https://example.org/2019' } }
+      const settings = { ...project.settings, links }
+      bot.replies['GET api/project'] = () => [
+        200,
+        { ...project, years: [2025, 2026], reports: [2024], settings }
+      ]
+      await opened()
+      await click(byRole('button', 'Settings'))
+      expect(field(grant).value).toBe('https://example.org/grant')
+      const years = allByRole('textbox', /^Address of the report of/).map(
+        (one) => (one as HTMLInputElement).labels![0]!.textContent!.match(/\d+/)![0]
+      )
+      expect(years).toEqual(['2026', '2025', '2024', '2019'])
+      expect(field('Address of the report of 2019').value).toBe('https://example.org/2019')
+      await type(grant, ' https://example.org/new ')
+      await type('Address of the report of 2019', '')
+      await type('Address of the report of 2025', 'https://example.org/2025')
+      await click(byRole('button', 'Save'))
+      expect(sent()).toEqual([
+        { grant: 'https://example.org/new', reports: { 2025: 'https://example.org/2025' } }
+      ])
+    })
+
+    it('and none of them is needed', async () => {
+      await opened()
+      await click(byRole('button', 'Settings'))
+      await type(grant, ' ')
+      await type('Address of the report of 2025', '')
+      await click(byRole('button', 'Save'))
+      expect(sent()).toEqual([{ grant: null, reports: {} }])
+    })
+
+    it('but nothing else, which is told beside its field', async () => {
+      await opened()
+      await click(byRole('button', 'Settings'))
+      const report = 'Address of the report of 2025'
+      await type(report, 'http://example.org/report')
+      expect(text(byRole('dialog'))).not.toContain(wrong)
+      await click(byRole('button', 'Save'))
+      expect(sent()).toEqual([])
+      expect(document.activeElement).toBe(field(report))
+      expect(field(report).getAttribute('aria-invalid')).toBe('true')
+      expect(describedBy(field(report))).toContain(wrong)
+      expect(field(grant).getAttribute('aria-invalid')).not.toBe('true')
+      expect(describedBy(field(grant))).not.toContain(wrong)
+      await type(report, 'https://example.org/report')
+      expect(text(byRole('dialog'))).not.toContain(wrong)
+      await click(byRole('button', 'Save'))
+      expect(sent()).toHaveLength(1)
+    })
+
+    it('and show at once one in the file that is wrong', async () => {
+      const links = { grant: 'http://example.org', reports: {} }
+      const settings = { ...project.settings, links }
+      bot.replies['GET api/project'] = () => [200, { ...project, settings }]
+      await opened()
+      await click(byRole('button', 'Settings'))
+      expect(field(grant).value).toBe('http://example.org')
+      expect(describedBy(field(grant))).toContain(wrong)
+    })
   })
 
   it('that are refused stay in the dialog, with the reason', async () => {

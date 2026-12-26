@@ -207,7 +207,7 @@ describe('The report', () => {
   })
 
   it('has its times in UTC when the browser does not know the zone', async () => {
-    const settings = { zone: 'Nowhere/Example', language: 'en' }
+    const settings = { ...project.settings, zone: 'Nowhere/Example' }
     bot.replies['GET api/project'] = () => [200, { ...project, years: [2025], settings }]
     await opened()
     expect(shown()).toContain('Counted: June 1, 2025 at 12:00 PM (time zone UTC)')
@@ -492,7 +492,7 @@ describe('An activity', () => {
     expect(rows('People of Example marathon')).toEqual([
       ['Account', 'Group'],
       ['ExampleEditor', 'Returning editors'],
-      ['ExampleSigner', 'Participants who did not edit'],
+      ['ExampleSigner', 'Came or signed up, no edits'],
       ['ExampleUser', 'New editors']
     ])
     expect(document.activeElement).not.toBe(document.body)
@@ -1160,5 +1160,101 @@ describe('Recount', () => {
     expect(shown()).toContain('broke off because of an error')
     expect(shown()).toContain('made up')
     expect(headings()).toContain('Activities')
+  })
+})
+
+describe('What a measure means', () => {
+  function infoIn(name: string | RegExp, measure: string): HTMLElement {
+    const inside = [...byRole('region', name).querySelectorAll<HTMLElement>('button')]
+    const found = inside.filter((one) => one.getAttribute('aria-label') === `About “${measure}”`)
+    expect(found, measure).toHaveLength(1)
+    return found[0]!
+  }
+
+  function withLinks(links: { grant: string | null; reports: Record<string, string> }): void {
+    const settings = { ...project.settings, links }
+    bot.replies['GET api/project'] = () => [200, { ...project, years: [2025], settings }]
+  }
+
+  it('opens from a button by its name, wherever the measure heads figures', async () => {
+    await opened()
+    const cards = byRole('list', 'Targets')
+    expect(
+      [...cards.querySelectorAll('button[aria-label^=About]')].map((one) =>
+        one.getAttribute('aria-label')
+      )
+    ).toEqual(['About “Participants”', 'About “New editors”', 'About “Files”'])
+    infoIn(/^People/, 'Returning editors')
+    infoIn(/^Other totals/, 'Pages created, Wikipedia')
+    infoIn('Programmes', 'Files')
+    infoIn('Directions', 'Participants')
+    infoIn('Activities', 'Objects pictured for the first time')
+  })
+
+  it('is a dialog with the focus in it, which goes back to the button', async () => {
+    await opened()
+    const button = infoIn(/^People/, 'Participants')
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    await click(button)
+    const dialog = byRole('dialog', 'Participants')
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(text(dialog)).toContain('Everybody who took part')
+    expect(text(dialog)).toContain('In a grant’s report form: Number of all participants')
+    expect(text(dialog.querySelector('[lang=en]')!)).toBe('Number of all participants')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    await new DOMWrapper(document.activeElement!).trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(allByRole('dialog')).toEqual([])
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('is not offered for a measure of the register’s own', async () => {
+    await opened()
+    expect(rows('Activities')[0]).toContain('course_completed')
+    expect(allByRole('button', /course_completed/)).toEqual([])
+  })
+
+  it('leads to the grant request and the report of the year, in a new tab', async () => {
+    await opened()
+    const links = (within: Element): string[][] =>
+      [...within.querySelectorAll<HTMLElement>('a[target]')].map((one) => [
+        text(one),
+        one.getAttribute('href')!,
+        one.getAttribute('target')!,
+        one.getAttribute('rel')!
+      ])
+    const both = [
+      ['Grant request', 'https://example.org/grant', '_blank', 'noopener noreferrer'],
+      [
+        'Published report of 2025',
+        'https://example.org/report-2025',
+        '_blank',
+        'noopener noreferrer'
+      ]
+    ]
+    expect(links(byRole('list', 'Links of 2025'))).toEqual(both)
+    await click(infoIn(/^People/, 'Participants'))
+    expect(links(byRole('dialog', 'Participants'))).toEqual(both)
+  })
+
+  it('has the links where there is no report of the bot’s yet', async () => {
+    bot = new FakeBot()
+    await opened()
+    expect(shown()).toContain('There is no report of 2025 yet.')
+    byRole('link', 'Grant request')
+  })
+
+  it('has no link, and no place for one, without an address', async () => {
+    withLinks({ grant: null, reports: { 2024: 'https://example.org/report-2024' } })
+    await opened()
+    expect(allByRole('list', 'Links of 2025')).toEqual([])
+    await click(infoIn(/^People/, 'Participants'))
+    expect(byRole('dialog', 'Participants').querySelectorAll('a, ul')).toHaveLength(0)
+  })
+
+  it('makes no link of what is no address with https', async () => {
+    withLinks({ grant: 'javascript:alert(1)', reports: { 2025: 'http://example.org/report' } })
+    await opened()
+    expect(allByRole('link', /Grant request|Published report/)).toEqual([])
   })
 })

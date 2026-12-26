@@ -77,7 +77,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture()
     import fixture.*
     project.name shouldBe "example-project"
-    project.settings shouldBe Settings("UTC", "en")
+    project.settings shouldBe Settings("UTC", "en", Links.Empty)
     project.years shouldBe empty
     project.reports shouldBe empty
     Role.values.filter(project.has) shouldBe empty
@@ -384,8 +384,8 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
   "The settings" should "be saved, and used by the options" in {
     val fixture = Fixture()
     import fixture.*
-    project.save(Settings("Europe/Paris", "uk")) shouldBe Right(())
-    project.settings shouldBe Settings("Europe/Paris", "uk")
+    project.save(Settings("Europe/Paris", "uk", Links.Empty)) shouldBe Right(())
+    project.settings shouldBe Settings("Europe/Paris", "uk", Links.Empty)
     listed shouldBe Vector("project.json")
     options.zone shouldBe Some(ZoneId.of("Europe/Paris"))
     options.labels.language shouldBe "uk"
@@ -395,7 +395,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture()
     import fixture.*
     text("project.json", """{"title": "Example", "zone": "UTC", "language": "en", "more": [1]}""")
-    project.save(Settings("Europe/Paris", "uk")) shouldBe Right(())
+    project.save(Settings("Europe/Paris", "uk", Links.Empty)) shouldBe Right(())
     ujson.read(Files.readString(dir.resolve("project.json"))) shouldBe ujson.Obj(
       "title" -> "Example",
       "zone" -> "Europe/Paris",
@@ -407,19 +407,59 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "not be saved with an unknown zone or a language without texts" in {
     val fixture = Fixture()
     import fixture.*
-    for wrong <- Vector(Settings("Nowhere", "en"), Settings("", "en"), Settings("UTC", "xx")) do
-      project.save(wrong).isLeft shouldBe true
+    for wrong <- Vector(
+        Settings("Nowhere", "en", Links.Empty),
+        Settings("", "en", Links.Empty),
+        Settings("UTC", "xx", Links.Empty)
+      )
+    do project.save(wrong).isLeft shouldBe true
     listed shouldBe empty
+  }
+
+  it should "keep the addresses, beside what else their file holds" in {
+    val fixture = Fixture()
+    import fixture.*
+    text("project.json", """{"zone": "UTC", "language": "en", "links": {"more": 1}}""")
+    val links =
+      Links(Some("https://example.org/grant"), Map(2025 -> "https://example.org/report-2025"))
+    project.save(Settings("UTC", "en", links)) shouldBe Right(())
+    project.settings.links shouldBe links
+    ujson.read(Files.readString(dir.resolve("project.json")))("links") shouldBe ujson.Obj(
+      "more" -> 1,
+      "grant" -> "https://example.org/grant",
+      "reports" -> ujson.Obj("2025" -> "https://example.org/report-2025")
+    )
+  }
+
+  it should "not be saved with an address that is not one" in {
+    val fixture = Fixture()
+    import fixture.*
+    val wrong = Links(Some("http://example.org/grant"), Map.empty)
+    project.save(Settings("UTC", "en", wrong)).left.toOption.get should
+      startWith("the address of the grant request")
+    listed shouldBe empty
+  }
+
+  it should "let a year be counted whatever address their file holds" in {
+    val fixture = Fixture()
+    import fixture.*
+    text(
+      "project.json",
+      """{"zone": "UTC", "language": "en", "links": {"grant": "http://example.org"}}"""
+    )
+    project.settings.links.grant shouldBe Some("http://example.org")
+    options.labels.language shouldBe "en"
   }
 
   it should "stop a count when their file has an unknown zone or language, until they are saved" in {
     val fixture = Fixture()
     import fixture.*
-    for wrong <- Vector(Settings("Nowhere", "en"), Settings("UTC", "xx")) do
+    for wrong <- Vector(Settings("Nowhere", "en", Links.Empty), Settings("UTC", "xx", Links.Empty))
+    do
       text("project.json", s"""{"zone": "${wrong.zone}", "language": "${wrong.language}"}""")
       project.settings shouldBe wrong
       project.options(2025, keep = false, history = true, None).isLeft shouldBe true
-      project.save(Settings("UTC", "en")) shouldBe Right(())
+      project.save(Settings("UTC", "en", Links.Empty)) shouldBe Right(())
       project.options(2025, keep = false, history = true, None).isRight shouldBe true
   }
 
@@ -438,7 +478,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
         text("project.json", content)
         val refusals = Vector(
           project.options(2025, keep = false, history = true, None),
-          project.save(Settings("UTC", "en"))
+          project.save(Settings("UTC", "en", Links.Empty))
         ).map(_.left.toOption)
         refusals.distinct shouldBe
           Vector(Some("project.json does not hold the page's settings: correct it or delete it"))
@@ -450,6 +490,6 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture()
     import fixture.*
     Files.delete(dir)
-    project.save(Settings("UTC", "en")) shouldBe
+    project.save(Settings("UTC", "en", Links.Empty)) shouldBe
       Left("project.json cannot be written: NoSuchFileException")
   }

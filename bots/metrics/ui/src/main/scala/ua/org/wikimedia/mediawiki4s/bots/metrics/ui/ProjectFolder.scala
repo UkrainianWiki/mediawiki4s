@@ -25,15 +25,15 @@ enum Role(val id: String, val file: String):
   case Rules extends Role("rules", "rules.tsv")
   case NotPeople extends Role("not-people", "not-people.txt")
 
-/** The page's settings of a project: the time zone of the register's days and the language of the
-  * report.
+/** The page's settings of a project: the time zone of the register's days, the language of the
+  * report, and the addresses that the page links to.
   */
-final case class Settings(zone: String, language: String)
+final case class Settings(zone: String, language: String, links: Links)
 
 object Settings:
 
   /** Those of a project without a file of settings. */
-  val Default: Settings = Settings("UTC", Messages.English)
+  val Default: Settings = Settings("UTC", Messages.English, Links.Empty)
 
 /** A list of names that the page asks for by its name. */
 enum NamesFile:
@@ -96,6 +96,7 @@ final class ProjectFolder(folder: Path, cache: Path):
   def save(settings: Settings): Either[String, Unit] =
     for
       _ <- usable(settings)
+      _ <- settings.links.problem.toLeft(())
       earlier <- kept
       _ <- written(settings, earlier.json)
     yield ()
@@ -480,7 +481,8 @@ final class ProjectFolder(folder: Path, cache: Path):
     else
       try
         val json = ujson.read(Files.readString(settingsFile, UTF_8))
-        Right(Kept(Settings(json(ZoneKey).str, json(LanguageKey).str), json))
+        val settings = Settings(json(ZoneKey).str, json(LanguageKey).str, Links.in(json))
+        Right(Kept(settings, json))
       catch
         case NonFatal(_) =>
           Left(s"$SettingsFile does not hold the page's settings: correct it or delete it")
@@ -491,6 +493,7 @@ final class ProjectFolder(folder: Path, cache: Path):
   private def written(settings: Settings, json: ujson.Value): Either[String, Unit] =
     json(ZoneKey) = settings.zone
     json(LanguageKey) = settings.language
+    Links.put(settings.links, json)
     try Right(replace(settingsFile, ujson.write(json, Indent) + "\n"))
     catch case e: IOException => Left(s"$SettingsFile cannot be written: ${SafeError.describe(e)}")
 

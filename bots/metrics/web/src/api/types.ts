@@ -140,6 +140,15 @@ export interface Settings {
   zone: string
   /** The language of the report, not of the page. */
   language: string
+  links: Links
+}
+
+/** The addresses that the page links to, as they were typed: look at each before it makes a link. */
+export interface Links {
+  /** That of the grant request. */
+  grant: string | null
+  /** Those of the published reports, by year. */
+  reports: Record<string, string>
 }
 
 export interface FileView {

@@ -367,7 +367,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     of("Participants") shouldBe Vector("180", "220")
     of("Returning editors") shouldBe Vector("90", "at most 20")
     of("New editors") shouldBe Vector("60", "not known")
-    of("Participants who did not edit") shouldBe Vector("30", "200")
+    of("Came or signed up, no edits") shouldBe Vector("30", "200")
     of("Organisers") shouldBe Vector("not known", "10")
     of("Remarks") shouldBe Vector("incomplete, so far", "")
   }
@@ -455,17 +455,17 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       case (_, rows) => rows.map(row => row.head -> row.last).toMap
     programmes("Contests") shouldBe "see the notes"
     text should include(
-      "* Participants who did not edit, the programme “Contests”: 2 people were counted for the " +
+      "* Came or signed up, no edits, the programme “Contests”: 2 people were counted for the " +
         "parts of “Example photo contest” (“National part”), but not for “Example photo contest” " +
         "itself. So the row of the programme does not count them for this activity, while an exact " +
         "count for the programme does. Whoever of them edited in another programme is an editor in " +
         "the exact count of the year.\n"
     )
-    text should include("* Participants who did not edit: 1 person was counted for the parts")
+    text should include("* Came or signed up, no edits: 1 person was counted for the parts")
     // Where the year lacks the same people, it is told once.
     val same = wiki(counted(count(Contest, accounts(3)), signed))
     same should not include "the programme “Contests”:"
-    same should include("* Participants who did not edit: 2 people were counted for the parts")
+    same should include("* Came or signed up, no edits: 2 people were counted for the parts")
   }
 
   it should "mark the content that a programme lacks of its part's typed numbers" in {

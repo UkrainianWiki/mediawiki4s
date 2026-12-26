@@ -3,7 +3,8 @@ import type { TargetData, YearData } from '../api/types'
 import { numberText, percentText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import FigureText from './Figure.vue'
-import { isBound, markTexts, metricText } from './reportTexts'
+import MeasureName from './MeasureName.vue'
+import { isBound, markTexts } from './reportTexts'
 
 /** What was reached of each target, `of` being the year of the targets when it is another. */
 const props = defineProps<{ whole: YearData; of?: number; labelledby: string }>()
@@ -37,7 +38,7 @@ function reached({ percent, reached }: TargetData): string {
 <template>
   <ul class="targets" :aria-labelledby="labelledby">
     <li v-for="(target, index) in whole.targets" :key="index" class="targets__card">
-      <p class="targets__name">{{ metricText(target.metric) }}</p>
+      <p class="targets__name"><measure-name :metric="target.metric" /></p>
       <p class="targets__whom">{{ ofWhom(target) }}</p>
       <p class="targets__figure"><figure-text :figure="target.reached" /></p>
       <p>{{ wanted(target) }}</p>

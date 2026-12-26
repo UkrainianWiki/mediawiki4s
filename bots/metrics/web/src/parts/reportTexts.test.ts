@@ -1,0 +1,74 @@
+import { afterEach, describe, expect, it } from 'vitest'
+
+import en from '../i18n/en.json'
+import { setLanguage } from '../i18n/messages'
+import { measureHint, metricText } from './reportTexts'
+
+const measures = [
+  'participants',
+  'editors',
+  'new_editors',
+  'returning_editors',
+  'non_editors',
+  'organisers',
+  'partnerships',
+  'pages_created:wikipedia',
+  'pages_improved:wikipedia',
+  'pages_validated:wikisource',
+  'files',
+  'objects',
+  'objects_first',
+  'edits'
+]
+
+afterEach(() => setLanguage('en'))
+
+describe('The hint of a measure', () => {
+  it('is there for each that the bot has, and each has its own', () => {
+    const hints = measures.map((measure) => measureHint(measure)?.text)
+    expect(hints).not.toContain(undefined)
+    expect(new Set(hints).size).toBe(measures.length)
+    // No hint is left without its measure.
+    const keys = Object.keys(en).filter((key) => key.startsWith('hint-') && key !== 'hint-grant')
+    expect(keys).toHaveLength(measures.length)
+  })
+
+  it('is the same for the pages of every project', () => {
+    expect(measureHint('pages_created:wikiquote')).toEqual(measureHint('pages_created:wikipedia'))
+    expect(measureHint('pages_created:elsewhere')).toBeDefined()
+  })
+
+  it('is not there for a measure of the register’s own', () => {
+    for (const own of ['course_completed', 'pages_created', 'files:wikipedia', 'toString', '']) {
+      expect(measureHint(own), own).toBeUndefined()
+      expect(metricText(own)).toBe(own)
+    }
+  })
+
+  it('has the name by which a grant asks for it, in English in every language', () => {
+    const named = (): object =>
+      Object.fromEntries(
+        measures.flatMap((measure) => {
+          const grant = measureHint(measure)?.grant
+          return grant === undefined ? [] : [[measure, grant]]
+        })
+      )
+    const names = {
+      participants: 'Number of all participants',
+      editors: 'Number of all editors',
+      new_editors: 'Number of new editors',
+      organisers: 'Number of all organizers',
+      partnerships: 'Partnerships'
+    }
+    expect(named()).toEqual(names)
+    setLanguage('uk')
+    expect(named()).toEqual(names)
+  })
+
+  it('does not take returning editors for a grant’s retained ones', () => {
+    const hint = measureHint('returning_editors')
+    expect(hint?.grant).toBeUndefined()
+    expect(hint?.text).toContain('A grant may ask for “retained editors”')
+    expect(hint?.text).toContain('is for your organisation to say')
+  })
+})

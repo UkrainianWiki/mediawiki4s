@@ -55,8 +55,9 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 
 1. Choose the year. The page has checked the files already. Under *problems* it shows each mistake with its
    row: correct it in your spreadsheet or text editor, save, come back to the page and press *Check again*.
-2. Under *Settings* choose the time zone of the register's days and the language of the report. They are kept
-   in the file `project.json` in your folder.
+2. Under *Settings* choose the time zone of the register's days and the language of the report. There you can
+   also give the address of your grant request and that of the report you published for each year: the page
+   then links to them. They are kept [in the file `project.json`](#the-settings-in-projectjson) in your folder.
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes, and a contest
    with tens of thousands of photos longer still. The page shows the step, how much is done, the time so far
@@ -69,7 +70,8 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
    targets are. When only other years have targets, nothing is compared unless you choose one of them there.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
-   people. A dotted word beside a number, such as *incomplete*, opens what it means. When the targets are of
+   people. The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter it
+   in the register, and what a grant's report form calls it. A dotted word beside a number, such as *incomplete*, opens what it means. When the targets are of
    another year, the heading and each target say so. *Copy the wikitext* gives you the report for a wiki
    page. When you change your files afterwards, the page says so and offers
    *Recount*, which compares with the targets of the same year as before while the file has some. The files are
@@ -85,9 +87,30 @@ the page. When what you set has no page or address in it, the page checks your f
 The page counts as the command below does, with the decisions from `report-{year}/local/differences.tsv` when that file is there, so you can use
 either on the same folder. To open another folder than the one you are in, give its path after `ui`.
 
+The problems found in your files are told in English, also when the page is in Ukrainian.
+
 (For a program that shows the page itself there is `ui --no-browser`: no browser is opened, the address
 stands alone on the first line of the standard output, everything else goes to the standard error, and the
 bot stops with status 0 when its standard input closes, also while a count runs.)
+
+### The settings in `project.json`
+
+The page writes this file, and you can also edit it yourself:
+
+```json
+{
+  "zone": "Europe/Paris",
+  "language": "en",
+  "links": {
+    "grant": "https://example.org/grant",
+    "reports": { "2025": "https://example.org/report-2025" }
+  }
+}
+```
+
+`links` and everything in it may be left out. An address begins with `https://`: the page saves no other, and
+makes no link of another that it finds in the file. No figure depends on the links. What else the file holds
+stays when the page writes it.
 
 ## Running it
 

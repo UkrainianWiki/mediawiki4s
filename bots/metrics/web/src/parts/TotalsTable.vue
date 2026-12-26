@@ -2,6 +2,7 @@
 import type { FigureData } from '../api/types'
 import { msg } from '../i18n/messages'
 import FigureText from './Figure.vue'
+import MeasureName from './MeasureName.vue'
 import { metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 
@@ -19,7 +20,9 @@ defineProps<{ figures: FigureData[]; labelledby: string }>()
     </thead>
     <tbody>
       <tr v-for="figure in figures" :key="figure.metric">
-        <th scope="row">{{ metricText(figure.metric) }}</th>
+        <th scope="row" :abbr="metricText(figure.metric)">
+          <measure-name :metric="figure.metric" />
+        </th>
         <td><figure-text :figure="figure" /></td>
       </tr>
     </tbody>

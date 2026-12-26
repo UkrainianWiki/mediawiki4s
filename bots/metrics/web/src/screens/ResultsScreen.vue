@@ -23,6 +23,7 @@ import FailureReason from '../parts/FailureReason.vue'
 import NoteText from '../parts/NoteText.vue'
 import PeopleTable from '../parts/PeopleTable.vue'
 import ProgrammeTable from '../parts/ProgrammeTable.vue'
+import ProjectLinks from '../parts/ProjectLinks.vue'
 import { fileTexts, inputTexts } from '../parts/reportTexts'
 import RulesTable from '../parts/RulesTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
@@ -238,6 +239,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
       <year-select />
       <run-progress v-if="shownRun" ref="progress" :run="shownRun" @stop="stopCount" />
       <h2 ref="heading" class="results__year" tabindex="-1">{{ msg('results-of', year) }}</h2>
+      <project-links />
 
       <template v-if="missing">
         <p>{{ msg('no-report', year) }}</p>

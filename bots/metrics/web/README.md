@@ -38,6 +38,12 @@ program on this computer: stop it when you are done.
   not in the built page.
 - The texts are in `src/i18n`, in MediaWiki's format: `en.json`, `uk.json` and `qqq.json`, which explains each text to
   translators. A new text goes in all three. `msg` gives plain text: never show it with `v-html`.
+- What the page says of a measure is in one table, `metrics` in `src/parts/reportTexts.ts`: its name, its hint
+  (`hint-…`) and what a grant's report form calls it. `MeasureInfo.vue` is the button that opens the hint, by the id
+  of the measure alone, and `MeasureName.vue` the name with that button. Check a hint against the engine before
+  you change it: a wrong one is worse than none.
+- An address that a person typed makes a link only through `src/parts/links.ts`. The bot has the same rule
+  (`Links.scala`), and the sample `addresses.json` holds both to it.
 - The chosen language is kept in the cookie `metrics-language`, not in the browser's storage: storage is kept for each
   port, and the bot takes another port at each start.
 - The theme is chosen beside the language: as the system is, light or dark. The choice is kept in the cookie

@@ -7,23 +7,51 @@ import { msg, type MessageKey } from '../i18n/messages'
  * named, is shown as it is.
  */
 
+/** What a measure of the bot is called and what it is. */
+interface Measure {
+  name: MessageKey
+  hint: MessageKey
+  /** What a grant's report form calls it, which is in English. */
+  grant?: string
+}
+
 /** The metrics in the order of their columns. */
 const metrics = {
-  participants: 'metric-participants',
-  editors: 'metric-editors',
-  new_editors: 'metric-new-editors',
-  returning_editors: 'metric-returning-editors',
-  non_editors: 'metric-non-editors',
-  organisers: 'metric-organisers',
-  partnerships: 'metric-partnerships',
-  pages_created: 'metric-pages-created',
-  pages_improved: 'metric-pages-improved',
-  pages_validated: 'metric-pages-validated',
-  files: 'metric-files',
-  objects: 'metric-objects',
-  objects_first: 'metric-objects-first',
-  edits: 'metric-edits'
-} as const satisfies Record<string, MessageKey> & Record<PeopleCountAs, MessageKey>
+  participants: {
+    name: 'metric-participants',
+    hint: 'hint-participants',
+    grant: 'Number of all participants'
+  },
+  editors: {
+    name: 'metric-editors',
+    hint: 'hint-editors',
+    grant: 'Number of all editors'
+  },
+  new_editors: {
+    name: 'metric-new-editors',
+    hint: 'hint-new-editors',
+    grant: 'Number of new editors'
+  },
+  returning_editors: { name: 'metric-returning-editors', hint: 'hint-returning-editors' },
+  non_editors: { name: 'metric-non-editors', hint: 'hint-non-editors' },
+  organisers: {
+    name: 'metric-organisers',
+    hint: 'hint-organisers',
+    grant: 'Number of all organizers'
+  },
+  partnerships: {
+    name: 'metric-partnerships',
+    hint: 'hint-partnerships',
+    grant: 'Partnerships'
+  },
+  pages_created: { name: 'metric-pages-created', hint: 'hint-pages-created' },
+  pages_improved: { name: 'metric-pages-improved', hint: 'hint-pages-improved' },
+  pages_validated: { name: 'metric-pages-validated', hint: 'hint-pages-validated' },
+  files: { name: 'metric-files', hint: 'hint-files' },
+  objects: { name: 'metric-objects', hint: 'hint-objects' },
+  objects_first: { name: 'metric-objects-first', hint: 'hint-objects-first' },
+  edits: { name: 'metric-edits', hint: 'hint-edits' }
+} as const satisfies Record<string, Measure> & Record<PeopleCountAs, Measure>
 
 const projects: Record<string, MessageKey> = {
   wikipedia: 'project-wikipedia',
@@ -103,12 +131,26 @@ export function isBound(mark: Mark): boolean {
 
 /** A metric by its id, such as `files` or `pages_created:wikipedia`. */
 export function metricText(id: string): string {
-  const [metric = '', project] = id.split(':')
-  const key = keyOf(metrics, metric)
-  if (!key || (project === undefined) === key.startsWith('metric-pages-')) return id
-  if (project === undefined) return msg(key)
+  const measure = measureOf(id)
+  if (!measure) return id
+  const project = id.split(':')[1]
+  if (project === undefined) return msg(measure.name)
   const known = keyOf(projects, project)
-  return msg(key, known ? msg(known) : project)
+  return msg(measure.name, known ? msg(known) : project)
+}
+
+/** What a metric is, by its id, and what a grant calls it; nothing for one without words here. */
+export function measureHint(id: string): { text: string; grant?: string } | undefined {
+  const measure = measureOf(id)
+  return measure && { text: msg(measure.hint), grant: measure.grant }
+}
+
+/** The measure of an id; pages are always of a project, and nothing else is. */
+function measureOf(id: string): Measure | undefined {
+  const [metric = '', project] = id.split(':')
+  const measure = keyOf<Measure>(metrics, metric)
+  const isOfProject = measure?.name.startsWith('metric-pages-') ?? false
+  return isOfProject === (project !== undefined) ? measure : undefined
 }
 
 /** The metrics that some of `lists` have, each once, those with words first and in one order. */
@@ -138,6 +180,6 @@ export function valueText(rule: string, value: string): string {
     : value
 }
 
-function keyOf(texts: Record<string, MessageKey>, id: string): MessageKey | undefined {
+function keyOf<T = MessageKey>(texts: Record<string, T>, id: string): T | undefined {
   return Object.hasOwn(texts, id) ? texts[id] : undefined
 }

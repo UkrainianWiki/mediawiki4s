@@ -2,7 +2,11 @@
   "name": "example-project",
   "settings": {
     "zone": "UTC",
-    "language": "en"
+    "language": "en",
+    "links": {
+      "grant": null,
+      "reports": {}
+    }
   },
   "languages": [
     "en",

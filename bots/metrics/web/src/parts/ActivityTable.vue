@@ -10,6 +10,7 @@ import FigureCells from './FigureCells.vue'
 import { groupsOf, placesOf } from './groups'
 import GroupToggle from './GroupToggle.vue'
 import MarkWords from './MarkWords.vue'
+import MeasureName from './MeasureName.vue'
 import { metricsOf, metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 
@@ -50,7 +51,9 @@ function shownIf(open: boolean): { visibility?: 'collapse' } {
       <tr>
         <th scope="col">{{ msg('column-activity') }}</th>
         <th scope="col">{{ msg('column-days') }}</th>
-        <th v-for="metric in metrics" :key="metric" scope="col">{{ metricText(metric) }}</th>
+        <th v-for="metric in metrics" :key="metric" scope="col" :abbr="metricText(metric)">
+          <measure-name :metric="metric" />
+        </th>
       </tr>
     </thead>
     <template v-for="(group, at) in groups" :key="group.key">

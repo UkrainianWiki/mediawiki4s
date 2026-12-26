@@ -124,7 +124,7 @@ A project is a folder, and its files have the names the README uses:
 | `programmes.tsv`, `directions.tsv`, `targets.tsv` | for the report of the year |
 | `rules.tsv`, `not-people.txt` | optional |
 | files that the register's `accounts` rows name | beside the register |
-| `project.json` | the page's settings: the time zone and the report's language |
+| `project.json` | the page's settings: the time zone, the report's language and the addresses of the grant request and of each year's published report |
 | `report-{year}/` | the report, as the command line writes it |
 
 `metrics ui` takes the current folder, or `metrics ui {folder}`. A folder without `project.json` is opened
@@ -149,7 +149,7 @@ it does not open it. The engine and the command line do not change.
 | request | |
 |---|---|
 | `GET api/project` | the settings, which files are there, the years of the register, the reports there are, whether a count can start |
-| `PUT api/project/settings` | the time zone, the language |
+| `PUT api/project/settings` | the time zone, the language, the links |
 | `GET api/documents/{role}` | a table's columns and its rows with their line numbers |
 | `GET api/names/{file}` | an accounts file or `not-people.txt`; **names accounts** |
 | `POST api/check` | the problems for a year |

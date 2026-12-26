@@ -155,6 +155,11 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       Right(Vector.empty)
     )
 
+  /** The body that asks for these settings, with no address. */
+  private def settings(zone: String, language: String): String =
+    import Api.given
+    Api.text(Settings(zone, language, Links.Empty))
+
   private def status(response: Response, expected: Int): ujson.Value =
     withClue(text(response))(response.status shouldBe expected)
     json(response)
@@ -166,7 +171,11 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     file("report-2023/notes.txt", "notes")
     val view = status(get("api/project"), 200)
     view("name").str shouldBe "example-project"
-    view("settings") shouldBe ujson.Obj("zone" -> "UTC", "language" -> "en")
+    view("settings") shouldBe ujson.Obj(
+      "zone" -> "UTC",
+      "language" -> "en",
+      "links" -> ujson.Obj("grant" -> ujson.Null, "reports" -> ujson.Obj())
+    )
     view("settingsProblem") shouldBe ujson.Null
     view("languages").arr.map(_.str) shouldBe Vector("en", "uk")
     view("files").arr.map(f => (f("role").str, f("file").str, f("there").bool)) shouldBe
@@ -203,14 +212,31 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
   "PUT api/project/settings" should "save them and give the project" in {
     val fixture = Fixture()
     import fixture.*
-    val view = status(put("api/project/settings", """{"zone": "UTC", "language": "uk"}"""), 200)
+    val view = status(put("api/project/settings", settings("UTC", "uk")), 200)
     view("settings")("language").str shouldBe "uk"
-    project.settings shouldBe Settings("UTC", "uk")
+    project.settings shouldBe Settings("UTC", "uk", Links.Empty)
+  }
+
+  it should "save the addresses that the page links to" in {
+    val fixture = Fixture()
+    import fixture.*
+    val links = ujson.Obj(
+      "grant" -> "https://example.org/grant",
+      "reports" -> ujson.Obj("2025" -> "https://example.org/report-2025")
+    )
+    val asked = ujson.Obj("zone" -> "UTC", "language" -> "en", "links" -> links)
+    status(put("api/project/settings", ujson.write(asked)), 200)("settings")("links") shouldBe links
+    status(get("api/project"), 200)("settings") shouldBe asked
+    asked("links")("grant") = "http://example.org/grant"
+    val refused = put("api/project/settings", ujson.write(asked))
+    status(refused, 422)
+    why(refused) should startWith("the address of the grant request is not one that begins with")
+    project.settings.links.grant shouldBe Some("https://example.org/grant")
   }
 
   it should "refuse wrong settings with 422" in {
     val fixture = Fixture()
-    val refused = fixture.put("api/project/settings", """{"zone": "Nowhere", "language": "en"}""")
+    val refused = fixture.put("api/project/settings", settings("Nowhere", "en"))
     status(refused, 422)
     why(refused) should startWith("the time zone")
   }
@@ -232,7 +258,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     status(post("api/runs", run), 202)("state").str shouldBe "counting"
     held.await(LimitSeconds, TimeUnit.SECONDS) shouldBe true
     status(post("api/runs", run), 409)
-    status(put("api/project/settings", """{"zone": "UTC", "language": "uk"}"""), 409)
+    status(put("api/project/settings", settings("UTC", "uk")), 409)
     withClue("before it is looked for: ") {
       status(put(Decisions, asking("", "ExampleUser", None, "")), 409)
       status(post(Restore, "{}"), 409)
@@ -687,8 +713,14 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     import fixture.*
     register(Photos)
     count(keep = false, history = false)
-    put("api/project/settings", """{"zone": "UTC", "language": "uk"}""").status shouldBe 200
+    put("api/project/settings", settings("UTC", "uk")).status shouldBe 200
     changed shouldBe Vector("language")
+    // No figure depends on an address.
+    file(
+      "project.json",
+      """{"zone": "UTC", "language": "en", "links": {"grant": "https://example.org/grant"}}"""
+    )
+    changed shouldBe empty
     file("project.json", "nothing")
     changed shouldBe Vector("language", "zone")
   }
@@ -1308,8 +1340,13 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       withClue(body)(status(post("api/check", body), 400))
     for body <- bodies ++ Vector("""{"year": 2025, "keep": "no", "history": true}""") do
       withClue(body)(status(post("api/runs", body), 400))
-    for body <- bodies ++ Vector("""{"zone": null, "language": "en"}""") do
-      withClue(body)(status(put("api/project/settings", body), 400))
+    val asked = settings("UTC", "en")
+    for body <- bodies ++ Vector(
+        asked.replace("\"UTC\"", "null"),
+        """{"zone": "UTC", "language": "en"}""",
+        asked.replace("\"grant\":null", "\"grant\":5")
+      )
+    do withClue(body)(status(put("api/project/settings", body), 400))
     val decision = asking("", "ExampleUser", None, "")
     for body <- bodies ++ Vector(
         decision.replace("null", "\"perhaps\""),
@@ -1378,7 +1415,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       get("api/reports/2025/files/people.tsv"),
       get("api/reports/2025/people/photos"),
       get("api/project"),
-      put("api/project/settings", """{"zone": "UTC", "language": "en"}"""),
+      put("api/project/settings", settings("UTC", "en")),
       get("api/documents/register"),
       get("api/documents/not-people"),
       get("api/names/gone.txt"),

@@ -225,6 +225,7 @@ object Api:
   private val TargetsOfKey = "targetsOf"
 
   given ReadWriter[Instant] = readwriter[String].bimap[Instant](_.toString, Instant.parse(_))
+  given ReadWriter[Links] = readwriter[ujson.Value].bimap[Links](Links.json, Links.asked)
   given ReadWriter[Settings] = macroRW
   given ReadWriter[TableRow] = macroRW
   given ReadWriter[ProjectView] = macroRW
@@ -243,7 +244,9 @@ object Api:
 
   /** The settings in `body`; `None` for a body that does not hold them. */
   def settings(body: Vector[Byte]): Option[Settings] =
-    parsed(body)(json => Settings(json("zone").str, json("language").str))
+    parsed(body)(json =>
+      Settings(json("zone").str, json("language").str, Links.asked(json("links")))
+    )
 
   def checkRequest(body: Vector[Byte]): Option[CheckRequest] =
     parsed(body)(json => CheckRequest(year(json, YearKey)))

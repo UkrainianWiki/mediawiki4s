@@ -5,6 +5,7 @@ import type { ProgrammeData } from '../api/types'
 import { decimalText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import FigureCells from './FigureCells.vue'
+import MeasureName from './MeasureName.vue'
 import { metricsOf, metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 
@@ -19,7 +20,9 @@ const metrics = computed(() => metricsOf(props.programmes.map((row) => row.figur
       <tr>
         <th scope="col">{{ msg('column-programme') }}</th>
         <th scope="col">{{ msg('column-coefficient') }}</th>
-        <th v-for="metric in metrics" :key="metric" scope="col">{{ metricText(metric) }}</th>
+        <th v-for="metric in metrics" :key="metric" scope="col" :abbr="metricText(metric)">
+          <measure-name :metric="metric" />
+        </th>
       </tr>
     </thead>
     <tbody>
