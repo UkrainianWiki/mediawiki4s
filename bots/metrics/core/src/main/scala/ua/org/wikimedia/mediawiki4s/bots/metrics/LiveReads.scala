@@ -67,6 +67,16 @@ final class LiveReads(
   def titles(wiki: String): TitleCodec =
     ofSite(answers)(wikiOf(Site.wikimediaWiki(wiki)).site.titleCodec)
 
+  /** The creations of `pages` that a wiki, by its id, logged in `period`, by the page's id, which a
+    * move keeps; none for a period too long to read its log. A creation that is hidden, older than
+    * the log or made without an entry (an import) is not there.
+    */
+  private[metrics] def creations(
+      wiki: String,
+      pages: Set[PageId],
+      period: Period
+  ): Map[PageId, Begun] = creationsIn(wikiOf(Site.wikimediaWiki(wiki)), period, pages)
+
   def apply(wiki: String): WikiReads =
     LiveWiki(() => readingOf(Site.wikimediaWiki(wiki)), answers, userOf)
 
@@ -142,12 +152,36 @@ private object LiveReads:
     */
   private val StandInMargin = Duration.ofMinutes(5)
 
+  /** As [[LiveReads.creations]]. */
+  private def creationsIn(
+      wiki: Wiki[Identity],
+      period: Period,
+      pages: Set[PageId]
+  ): Map[PageId, Begun] =
+    val days = Duration.between(period.from, period.until).toDays
+    if pages.isEmpty || days > LoggedDays then Map.empty
+    else
+      val params = LogEventsParams()
+        .`type`(LogEventsParams.Type.Create)
+        .namespace(Namespace.Main)
+        .start(period.from)
+        .end(lastSecondBefore(period.until))
+        .dir(LogEventsParams.Dir.Newer)
+      wiki
+        .pager(LogEvents(CreationFields, params))
+        .foldLeft(Map.empty[PageId, Begun]) { (seen, entry) =>
+          entry.logpage.filter(id => pages(id) && !seen.contains(id)).fold(seen) { id =>
+            val by = actor(entry.user, entry.userhidden)
+            seen.updated(id, Begun(entry.timestamp, Some(by)))
+          }
+        }
+
   /** The longest period whose creations are read from the log, in whole days: a month, also one
     * with the hour more of a clock change.
     */
   private val LoggedDays = 31
 
-  private val RevertedTag = "mw-reverted"
+  private[metrics] val RevertedTag = "mw-reverted"
 
   private val UndoTag = "mw-undo"
   private val RollbackTag = "mw-rollback"
@@ -321,35 +355,12 @@ private object LiveReads:
 
     def begun(pages: Vector[PageFacts], period: Period): Map[PageId, Begun] =
       val ids = pages.map(_.id).distinct
-      val logged = creationsIn(period, ids.toSet)
+      val logged = creationsIn(wiki, period, ids.toSet)
       val found = for
         id <- ids
         begun <- logged.get(id).orElse(firstRevision(id))
       yield id -> begun
       found.toMap
-
-    /** The creations of `pages` the wiki logged in `period`, by the page's id, which a move keeps;
-      * none for a period too long to read its log. A creation that is hidden, older than the log or
-      * made without an entry (an import) is not there.
-      */
-    private def creationsIn(period: Period, pages: Set[PageId]): Map[PageId, Begun] =
-      val days = Duration.between(period.from, period.until).toDays
-      if pages.isEmpty || days > LoggedDays then Map.empty
-      else
-        val params = LogEventsParams()
-          .`type`(LogEventsParams.Type.Create)
-          .namespace(Namespace.Main)
-          .start(period.from)
-          .end(lastSecondBefore(period.until))
-          .dir(LogEventsParams.Dir.Newer)
-        wiki
-          .pager(LogEvents(CreationFields, params))
-          .foldLeft(Map.empty[PageId, Begun]) { (seen, entry) =>
-            entry.logpage.filter(id => pages(id) && !seen.contains(id)).fold(seen) { id =>
-              val by = actor(entry.user, entry.userhidden)
-              seen.updated(id, Begun(entry.timestamp, Some(by)))
-            }
-          }
 
     private def firstRevision(page: PageId): Option[Begun] =
       val params = RevisionsParams().dir(RevisionsParams.Dir.Newer).limit(1)
