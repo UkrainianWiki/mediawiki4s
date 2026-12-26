@@ -27,9 +27,9 @@ const settings: ListConfig = {
   fields: config.fields.map(field => (field.name === 'type' ? { ...field, choices } : field))
 }
 
-async function editing(held: string) {
+async function editing(held: string, of: ListConfig = settings) {
   const page = listOf(row('01-001', 'Mill', { type: held }))
-  const { editor } = await openEditor(page, { settings })
+  const { editor } = await openEditor(page, { settings: of })
   await cell(editor, 0, 'Type').trigger('click')
   return editor
 }
@@ -113,4 +113,53 @@ describe('a field of several choices', () => {
     expect(holds(editor)).toBe('А-місц')
     expect(changes(editor)).toBe('')
   })
+})
+
+/** The settings with other choices for the type, of several values or of one. */
+const offering = (offered: typeof choices, several?: string): ListConfig => ({
+  ...config,
+  fields: config.fields.map(field =>
+    field.name === 'type' ? { ...field, choices: offered, several } : field
+  )
+})
+
+describe('an entry reached and then typed past', () => {
+  test('is not taken by Enter, though the menu no longer shows it', async () => {
+    const editor = await editing('А-місц')
+    await type('І')
+    await press(editor, 'ArrowDown')
+    await type('М-нац')
+    await press(editor, 'Enter')
+    expect(holds(editor)).toBe('М-нац')
+  })
+
+  test('nor by Enter or Tab after another value is typed beside', async () => {
+    for (const key of ['Enter', 'Tab']) {
+      const editor = await editing('А-місц')
+      await press(editor, 'ArrowDown')
+      await type('А-місц, Х')
+      await press(editor, key)
+      expect(holds(editor), key).toBe('А-місц, Х')
+      closeEditors()
+    }
+  })
+
+  test('nor in a field of one value, where the menu still shows it', async () => {
+    const editor = await editing('А-місц', offering(choices))
+    await press(editor, 'ArrowDown')
+    await type('Х')
+    await press(editor, 'Enter')
+    expect(holds(editor)).toBe('Х')
+  })
+})
+
+test('the choices whose value begins as typed come before those with such a word', async () => {
+  const offered = [
+    { value: 'mill', label: { en: 'water house' } },
+    { value: 'barn', label: { en: 'stone' } },
+    { value: 'wall', label: { en: 'stone' } }
+  ]
+  const editor = await editing('', offering(offered, ', '))
+  await type('wa')
+  expect(listed(editor).slice(0, -1)).toEqual(['wall', 'mill'])
 })

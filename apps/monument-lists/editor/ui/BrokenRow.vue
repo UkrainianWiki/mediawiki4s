@@ -9,6 +9,7 @@ import { computed, shallowRef } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import { boxHeight, brokenLines, signText } from './broken.ts'
+import BrokenLines from './BrokenLines.vue'
 import QuickFix from './QuickFix.vue'
 import type { Fix, Sign } from './standin.ts'
 
@@ -48,8 +49,11 @@ const lines = computed(() => brokenLines(shown.value))
 // The height is that of the text as it is, so that looking at a fix moves nothing.
 const height = computed(() => boxHeight({ ...shown.value, preview: undefined }))
 
-const tags = { mark: 'mark', del: 'del', ins: 'ins' } as const
-const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
+/** A sign's marked lines, short enough for its menu. */
+const marked = (sign: Sign) =>
+  brokenLines({ ...shown.value, signs: [sign], whole: false, most: 32 })
+    .filter(line => line.some(piece => piece.as))
+    .slice(0, 2)
 </script>
 
 <template>
@@ -77,7 +81,13 @@ const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
         :tabbable="tabbable !== false"
         @fix="emit('fix', sign, $event)"
         @preview="preview = $event"
-      />
+      >
+        <template v-if="sign.at.length" #line>
+          <span class="ml-broken__line" :lang="lang"
+            ><BrokenLines :lines="marked(sign)" :ui-lang="uiLang"
+          /></span>
+        </template>
+      </QuickFix>
     </div>
     <pre
       :class="{ 'ml-broken__all': whole }"
@@ -86,7 +96,7 @@ const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
       role="group"
       :lang="lang"
       tabindex="-1"
-    ><template v-for="(line, at) in lines" :key="at">{{ at ? '\n' : '' }}<template v-for="(piece, i) in line" :key="i"><component :is="tags[piece.as]" v-if="piece.as"><span class="ml-hidden" :lang="uiLang">{{ msg(told[piece.as]) }}</span>{{ piece.text }}</component><template v-else>{{ piece.text }}</template></template></template></pre>
+    ><BrokenLines :lines="lines" :ui-lang="uiLang" /></pre>
   </div>
 </template>
 
@@ -157,7 +167,17 @@ const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
   white-space: pre-wrap;
 }
 
-.ml-broken__inner pre .ml-hidden {
+.ml-broken__line {
+  display: block;
+  font-family: monospace;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ml-broken__inner pre .ml-hidden,
+.ml-broken__line .ml-hidden {
   user-select: none;
 }
 

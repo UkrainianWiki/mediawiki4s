@@ -1,4 +1,5 @@
 {
+  "filePrefixes": ["Файл", "Зображення"],
   "prefixes": [
     "Шаблон",
     "Template"

@@ -111,6 +111,20 @@ describe('a broken row', () => {
     expect(row.findAll('button').map(button => button.attributes('tabindex'))).toEqual(['-1', '-1'])
   })
 
+  test('repeats the marked line at the top of the menu, as each fix would make it', async () => {
+    const row = show([{ ...sign, fixes: [sign.fixes![0]!, { ...sign.fixes![0]!, edits: [] }] }])
+    await row.find('.ml-quickfix button').trigger('click')
+    await flushPromises()
+    const items = () => row.findAll('.cdx-menu-item')
+    const line = () => items()[0]!
+    expect(line().attributes('aria-disabled')).toBe('true')
+    expect(line().find('mark').text()).toContain('|thumb')
+    await items()[1]!.trigger('mousemove')
+    await flushPromises()
+    expect(line().find('del').text()).toContain('|thumb')
+    expect(row.find('pre del').text()).toContain('|thumb')
+  })
+
   test('has no fix to offer without one, and does the one safe fix at once', async () => {
     expect(show([{ ...sign, fixes: undefined }]).find('.ml-quickfix').exists()).toBe(false)
     const row = show([sign])

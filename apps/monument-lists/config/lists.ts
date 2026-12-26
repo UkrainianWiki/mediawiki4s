@@ -54,6 +54,8 @@ export interface ListConfig {
   /** The language of the wiki's own text. */
   lang: string
   namespaces: number[]
+  /** What the wiki calls its file namespace, beside `File` and `Image`. */
+  filePrefixes?: string[]
   templates: Templates
   fields: Field[]
   order: string[]
@@ -108,6 +110,7 @@ export interface MoreConfig
     | 'bounds'
     | 'references'
     | 'complexField'
+    | 'filePrefixes'
   > {
   /** The local names of the template namespace. */
   prefixes?: string[]

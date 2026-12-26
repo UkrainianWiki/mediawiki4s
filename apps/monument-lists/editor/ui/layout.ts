@@ -58,8 +58,8 @@ export function rowLayout(
   yes: string
 ): RowLayout {
   let height = short
-  const lines = columns.map(({ field, id }, at) => {
-    const value = plain(shownValue(field.kind, view.values.get(field.name) ?? '', yes))
+  const lines = columns.map(({ field, id, files }, at) => {
+    const value = plain(shownValue(field.kind, view.values.get(field.name) ?? '', yes), files)
     const size = narrow && id ? smallSize : valueSize
     const bold = view.changed.has(field.name) ? 1.08 : 1
     const note = narrow ? undefined : notes?.cells[field.name]

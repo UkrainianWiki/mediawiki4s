@@ -46,6 +46,15 @@ const another = 'more'
 const cursor = shallowRef(props.initial.length)
 const typed = shallowRef(false)
 
+// The menu keeps its highlight through typing, and Enter would take that entry over what is typed.
+const combobox = useTemplateRef('combobox')
+function unhighlight(): void {
+  const { menu } = combobox.value as unknown as {
+    menu?: { handleMenuItemChange(change: 'highlighted', item: null): void }
+  }
+  menu?.handleMenuItemChange('highlighted', null)
+}
+
 const inputOf = () => root.value?.querySelector<HTMLInputElement>('input')
 
 function several(joined: string): Several {
@@ -94,10 +103,12 @@ const items = computed(() => {
   const field = several(joined)
   const held = new Set(heldIn(field))
   const sought = soughtIn(field)
+  // Those whose value begins as typed before those that have such a word in their label.
+  const found = described.filter(({ value, description }) => matches(sought, value, description))
+  const begins = ({ value }: { value: string }): boolean =>
+    value.toLocaleLowerCase().startsWith(sought.toLocaleLowerCase())
   return [
-    ...described
-      .filter(({ value, description }) => matches(sought, value, description))
-      .map(({ value, description }) => ({
+    ...[...found.filter(begins), ...found.filter(choice => !begins(choice))].map(({ value, description }) => ({
         value: `${pick}${value}`,
         label: held.has(value) ? `✓ ${value}` : value,
         description
@@ -128,11 +139,13 @@ onMounted(() => {
     </CdxCheckbox>
     <CdxCombobox
       v-else-if="field.kind === 'choice'"
+      ref="combobox"
       :selected="modelValue"
       :menu-items="items"
       :aria-label="label"
       :lang="lang"
       @update:selected="chose"
+      @input="unhighlight"
     />
     <CdxTextArea
       v-else-if="multiline"

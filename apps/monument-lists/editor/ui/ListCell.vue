@@ -75,7 +75,7 @@ const stops = computed(() => props.notes?.some(note => note.stops) === true)
 const told = computed(() => props.notes?.map(note => note.text).join(' '))
 const flag = computed(() => props.column.field.kind === 'flag')
 const written = computed(() =>
-  flag.value && props.value !== '' ? [{ text: msg('yes') }] : linked(props.value)
+  flag.value && props.value !== '' ? [{ text: msg('yes') }] : linked(props.value, props.column.files)
 )
 
 /** Set by an entry of the menu that goes on with the editing. */
@@ -105,10 +105,13 @@ function keydown(event: KeyboardEvent): void {
   const how: Ending =
     key === 'Escape' ? 'escape' : key === 'Enter' ? 'enter' : shiftKey ? 'previous' : 'next'
   event.preventDefault()
+  // An entry counts as chosen only while the menu shows it.
+  const highlighted = input.getAttribute('aria-activedescendant')
   const choosing =
     how !== 'escape' &&
     input.getAttribute('aria-expanded') === 'true' &&
-    !!input.getAttribute('aria-activedescendant')
+    !!highlighted &&
+    !!(event.currentTarget as HTMLElement).querySelector(`[id="${highlighted}"]`)
   // The menu takes the choice first, and then the cell is done with. A task, since a browser runs
   // microtasks between one listener of a key and the next.
   if (choosing) {

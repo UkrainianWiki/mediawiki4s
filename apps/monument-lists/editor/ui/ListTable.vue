@@ -383,6 +383,10 @@ function keydown(event: KeyboardEvent): void {
 // second scroll bar beside the page's: room is made under them instead.
 const under = shallowRef(0)
 
+// A text area grows after it is opened, and as it is typed in: the room follows what is grown.
+let watched: ResizeObserver | undefined
+onBeforeUnmount(() => watched?.disconnect())
+
 async function makeRoom(): Promise<void> {
   await nextTick()
   const table = body.value
@@ -390,16 +394,31 @@ async function makeRoom(): Promise<void> {
     ? document.activeElement!.closest('.ml-cell')
     : null
   const grown = cell?.querySelectorAll<HTMLElement>(
-    ':scope > .ml-cell__content, :scope > .ml-cell__input, .cdx-menu'
+    // Not the menus: the library places them and sets their height, within the room there is.
+    ':scope > .ml-cell__content, :scope > .ml-cell__input'
   )
+  watched?.disconnect()
   if (!table || !grown?.length) {
     under.value = 0
     return
   }
-  // The bottom of the rows without the room already made.
-  const bottom = table.getBoundingClientRect().bottom - under.value
-  const lowest = Math.max(...[...grown].map(one => one.getBoundingClientRect().bottom))
+  if (typeof ResizeObserver !== 'undefined') {
+    watched = new ResizeObserver(() => measureRoom(table, grown))
+    grown.forEach(one => watched!.observe(one))
+  }
+  measureRoom(table, grown)
+}
+
+function measureRoom(table: HTMLElement, grown: NodeListOf<HTMLElement>): void {
+  // The bottom of the rows without the room already made: that which stands in the page, since the
+  // observer may tell again before a new one is put there.
+  const bottom = table.getBoundingClientRect().bottom - (parseFloat(table.style.paddingBottom) || 0)
+  // Where the lowest of them stands, however far the box has scrolled itself to the caret.
+  const lowest =
+    table.scrollTop + Math.max(...[...grown].map(one => one.getBoundingClientRect().bottom))
   under.value = Math.max(0, Math.ceil(lowest - bottom))
+  // With the room made there is nothing to scroll to: the rows go back to their place.
+  if (table.scrollTop && under.value) void nextTick(() => (table.scrollTop = 0))
 }
 
 /** The focus goes to the cell it was last in, as after what took it away. */

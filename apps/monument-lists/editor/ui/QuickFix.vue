@@ -5,10 +5,9 @@
  * was chosen, and which is looked at, for the text to show what would come of it.
  */
 import { CdxButton, CdxMenuButton, type MenuButtonItemData } from '@wikimedia/codex'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useSlots, useTemplateRef } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
-import { menuTop } from './place.ts'
 import type { Fix } from './standin.ts'
 
 const props = withDefaults(defineProps<{ fixes: Fix[]; tabbable?: boolean }>(), {
@@ -21,6 +20,10 @@ const emit = defineEmits<{
 }>()
 
 const msg = useMessages()
+
+// The menu may lie over the text that it shows the fix in: the line is repeated at its top.
+const slots = useSlots()
+const line = 'line'
 
 function label({ kind, values }: Fix): string {
   const value = values?.[0] ?? ''
@@ -38,6 +41,7 @@ const alone = computed(() =>
 )
 
 const items = computed((): MenuButtonItemData[] => [
+  ...(slots.line ? [{ value: line, label: '', disabled: true }] : []),
   ...props.fixes.map((fix, at) => ({
     value: at,
     label: label(fix),
@@ -49,7 +53,7 @@ const items = computed((): MenuButtonItemData[] => [
 const selected = ref<string | number | null>(null)
 function choose(value: unknown): void {
   selected.value = null
-  if (value === null) return
+  if (value === null || value === line) return
   emit('preview')
   emit('fix', typeof value === 'number' ? props.fixes[value] : undefined)
 }
@@ -65,47 +69,15 @@ function look(fix: Fix | undefined): void {
 function read(): void {
   const entries = [...(root.value?.querySelectorAll('.cdx-menu-item') ?? [])]
   const at = entries.findIndex(one => one.classList.contains('cdx-menu-item--highlighted'))
-  look(props.fixes[at])
-}
-
-// The menu is kept clear of the marked text, which shows what an entry would make of it. The library
-// places it below the button, which would cover the text, so its top is set over that.
-const open = ref(false)
-function place(): void {
-  const button = root.value?.querySelector('button')
-  const menu = root.value?.querySelector<HTMLElement>('.cdx-menu')
-  const text = root.value?.closest('.ml-broken__inner')?.querySelector('pre')
-  if (!open.value || !button || !menu || !text || !menu.offsetParent) return
-  const header = root.value!.closest('.ml-grid')?.querySelector('.ml-head')
-  const top = menuTop({
-    above: button.getBoundingClientRect().top,
-    below: text.getBoundingClientRect().bottom,
-    height: menu.offsetHeight,
-    ceiling: Math.max(0, header?.getBoundingClientRect().bottom ?? 0)
-  })
-  root.value!.style.setProperty(
-    '--ml-menu-top',
-    `${top - menu.offsetParent.getBoundingClientRect().top}px`
-  )
-}
-
-async function expanded(now: boolean): Promise<void> {
-  open.value = now
-  if (!now) return look(undefined)
-  await nextTick()
-  place()
+  look(props.fixes[at - (slots.line ? 1 : 0)])
 }
 
 let observer: MutationObserver | undefined
 onMounted(() => {
   observer = new MutationObserver(read)
   observer.observe(root.value!, { subtree: true, attributeFilter: ['class'] })
-  document.addEventListener('scroll', place, { capture: true, passive: true })
 })
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  document.removeEventListener('scroll', place, { capture: true })
-})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
@@ -130,9 +102,13 @@ onBeforeUnmount(() => {
       :aria-label="msg('fix')"
       :tabindex="tabbable ? 0 : -1"
       @update:selected="choose"
-      @update:expanded="expanded"
+      @update:expanded="(open: boolean) => open || look(undefined)"
     >
       {{ msg('fix') }}
+      <template #menu-item="{ menuItem }">
+        <!-- Empty for the other entries, which the library then writes as it does. -->
+        <slot v-if="menuItem.value === line" name="line" />
+      </template>
     </CdxMenuButton>
   </span>
 </template>
@@ -154,8 +130,17 @@ onBeforeUnmount(() => {
 }
 
 /* Wide enough for a value and what is lost, and no wider than a narrow screen. */
+/* The marked line at the top of the menu, which stays there as the entries are scrolled. */
+.ml-quickfix .cdx-menu-item[aria-disabled='true'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--color-base, #202122);
+  background-color: var(--background-color-neutral-subtle, #f8f9fa);
+  cursor: auto;
+}
+
 .ml-quickfix .cdx-menu {
-  top: var(--ml-menu-top, auto) !important;
   min-width: min(18rem, calc(100vw - 6rem));
   max-width: calc(100vw - 6rem);
   text-align: start;

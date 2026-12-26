@@ -278,6 +278,11 @@ test('the rules that reapply tells rows by', () => {
   })
 })
 
+test('what a wiki calls its files is told by its own file', () => {
+  expect(configFor('uk.wikipedia.org', ['ВЛП-рядок'])!.filePrefixes).toContain('Файл')
+  expect(listConfig(nl).filePrefixes).toBeUndefined()
+})
+
 test('the language of a wiki’s own text is the source’s', () => {
   expect(listConfig(nl).lang).toBe('nl')
 })

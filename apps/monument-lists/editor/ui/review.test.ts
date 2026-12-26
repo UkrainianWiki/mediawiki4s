@@ -109,3 +109,92 @@ test('room is made for a value that grows past the last row', async () => {
   await flushPromises()
   expect(body.style.paddingBottom).toBe('')
 })
+
+test('a file put into a value shows as written, with a bar or without', async () => {
+  const settings = { ...config, filePrefixes: ['Файл'] }
+  const files = ['[[Файл:x.jpg|thumb]]', '[[File:x.jpg|left]]', '[[image: x.jpg]]']
+  const page = listOf(...files.map((file, i) => row(`01-00${i + 1}`, file)))
+  const { editor } = await openEditor(page, { settings })
+  for (const [at, file] of files.entries()) {
+    expect(cell(editor, at, 'Name').find('.ml-cell__value').text()).toBe(file)
+  }
+})
+
+test('a link to a file’s page is a link', async () => {
+  const { editor } = await openEditor(listOf(row('01-001', '[[:File:x.jpg|the plan]]')))
+  expect(cell(editor, 0, 'Name').find('.ml-cell__value').text()).toBe('the plan')
+})
+
+test('no room is made for a menu, which the library places by itself', async () => {
+  const { editor } = await openEditor(two)
+  const body = editor.find('[data-body]').element as HTMLElement
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const bottom = this === body ? 100 : this.classList.contains('cdx-menu') ? 3000 : 0
+    return { bottom, top: 0 } as DOMRect
+  })
+  await cell(editor, 1, 'Type').trigger('click')
+  await press(editor, 'ArrowDown')
+  await type('A')
+  await flushPromises()
+  expect(editor.find('.cdx-menu').exists()).toBe(true)
+  expect(body.style.paddingBottom).toBe('')
+})
+
+test('the room follows a value that grows after it is opened, as a text area does', async () => {
+  const resized: (() => void)[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resized.push(callback)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+  const { editor } = await openEditor(two)
+  const body = editor.find('[data-body]').element as HTMLElement
+  let grown = 160
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const bottom = this === body ? 100 : this.classList.contains('ml-cell__input') ? grown : 0
+    return { bottom, top: 0 } as DOMRect
+  })
+  await cell(editor, 1, 'Name').trigger('click')
+  await flushPromises()
+  // What stands under the rows is of their height, as a browser would measure it.
+  const room = () => body.style.paddingBottom
+  expect(room()).toBe('60px')
+  grown = 166
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const bottom = this === body ? 160 : this.classList.contains('ml-cell__input') ? grown : 0
+    return { bottom, top: 0 } as DOMRect
+  })
+  resized.forEach(callback => callback())
+  await flushPromises()
+  expect(room()).toBe('66px')
+  vi.unstubAllGlobals()
+})
+
+test('a box that scrolled itself to the caret before the room was made is scrolled back', async () => {
+  const { editor } = await openEditor(two)
+  const body = editor.find('[data-body]').element as HTMLElement
+  Object.defineProperty(body, 'scrollTop', { value: 30, writable: true })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    // Scrolled by 30, the value is seen that much higher than it stands.
+    const bottom = this === body ? 100 : this.classList.contains('ml-cell__input') ? 130 : 0
+    return { bottom, top: 0 } as DOMRect
+  })
+  await cell(editor, 1, 'Name').trigger('click')
+  await flushPromises()
+  expect(body.style.paddingBottom).toBe('60px')
+  expect(body.scrollTop).toBe(0)
+})

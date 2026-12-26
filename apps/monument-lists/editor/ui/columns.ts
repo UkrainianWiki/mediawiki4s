@@ -8,6 +8,8 @@ export interface Column {
   label: string
   /** Whether it stays in sight when the table is scrolled sideways. */
   id: boolean
+  /** What the wiki calls its files. */
+  files?: readonly string[]
 }
 
 /** A column is no wider than what it holds needs, and no wider than this, in rem. */
@@ -68,7 +70,8 @@ export function columnsOf(config: ListConfig, language: string, all: boolean): C
   return [...shown.filter(isId), ...shown.filter(field => !isId(field))].map(field => ({
     field,
     label: labelIn(field.label, language, field.name),
-    id: isId(field)
+    id: isId(field),
+    files: config.filePrefixes
   }))
 }
 
@@ -86,7 +89,7 @@ export function sizeColumns(
   room: number,
   narrow = false
 ): number[] {
-  const wants = columns.map(({ field, label, id }) => {
+  const wants = columns.map(({ field, label, id, files }) => {
     const size = narrow && id ? smallSize : valueSize
     let longest = Math.max(
       ...label.split(/\s+/).map(word => textWidth(word, valueSize) * 1.08)
@@ -94,7 +97,7 @@ export function sizeColumns(
     // A flag holds a word of the screen's own, far shorter than any heading.
     if (field.kind !== 'flag') {
       for (const row of rows) {
-        longest = Math.max(longest, textWidth(plain(row.values.get(field.name) ?? ''), size))
+        longest = Math.max(longest, textWidth(plain(row.values.get(field.name) ?? '', files), size))
         if (longest >= most[field.kind]) break
       }
     }
