@@ -1,0 +1,307 @@
+{
+  "year": 2025,
+  "address": "https://meta.wikimedia.org/wiki/Example_affiliate/Report_2025",
+  "cannotRead": null,
+  "workbook": null,
+  "workbooks": [],
+  "reading": {
+    "readAt": "2026-02-03T04:05:06Z",
+    "workbook": null,
+    "sources": [
+      {
+        "kind": "page",
+        "name": "Example affiliate/Report 2025",
+        "address": "https://meta.wikimedia.org/wiki/Example_affiliate/Report_2025",
+        "form": "Fund report",
+        "revision": 7001,
+        "savedAt": "2026-01-02T03:04:05Z"
+      },
+      {
+        "kind": "tab",
+        "name": "2025 Results",
+        "address": "https://docs.google.com/spreadsheets/d/Example_Sheet-1/edit?gid=11#gid=11",
+        "form": "Sheet of programmes",
+        "revision": null,
+        "savedAt": null
+      }
+    ]
+  },
+  "edited": false,
+  "notRead": [
+    {
+      "place": "Spreadsheet",
+      "reason": "no-targets",
+      "values": [],
+      "text": "the year's targets by programme are missing"
+    },
+    {
+      "place": "2025 Results",
+      "reason": "by-order",
+      "values": [
+        "direction 1"
+      ],
+      "text": "directions without a heading of their own are called by their order: direction 1"
+    }
+  ],
+  "figures": [
+    {
+      "id": "result|year|||files|",
+      "part": "result",
+      "level": "year",
+      "name": "",
+      "direction": null,
+      "metric": "files",
+      "figure": 100,
+      "place": "Content: files",
+      "comment": null,
+      "sum": null,
+      "ours": null
+    },
+    {
+      "id": "result|programme|example photos|direction 1|files|2025 Results",
+      "part": "result",
+      "level": "programme",
+      "name": "Example photos",
+      "direction": "direction 1",
+      "metric": "files",
+      "figure": 100,
+      "place": "2025 Results!B2",
+      "comment": null,
+      "sum": null,
+      "ours": [
+        "photos"
+      ]
+    },
+    {
+      "id": "result|programme|example walks|direction 1|files|2025 Results",
+      "part": "result",
+      "level": "programme",
+      "name": "Example walks",
+      "direction": "direction 1",
+      "metric": "files",
+      "figure": 200,
+      "place": "2025 Results!B3",
+      "comment": "two walks",
+      "sum": null,
+      "ours": []
+    },
+    {
+      "id": "result|rows|direction 1|direction 1|files|2025 Results",
+      "part": "result",
+      "level": "rows",
+      "name": "direction 1",
+      "direction": "direction 1",
+      "metric": "files",
+      "figure": 100,
+      "place": "2025 Results!B4",
+      "comment": null,
+      "sum": {
+        "rows": [
+          "Example photos"
+        ],
+        "without": [],
+        "times": null,
+        "roundedTo": null
+      },
+      "ours": null
+    }
+  ],
+  "compared": true,
+  "findings": [
+    {
+      "key": "counted|result|programme|example photos|direction 1|files|2025 Results",
+      "kind": "counted",
+      "part": "result",
+      "level": "programme",
+      "name": "Example photos",
+      "direction": "direction 1",
+      "metric": "files",
+      "published": 100,
+      "counted": 140,
+      "namesAre": "ours",
+      "names": [
+        {
+          "name": "Example talks",
+          "figure": 40
+        }
+      ],
+      "place": "2025 Results!B2",
+      "comments": [],
+      "small": false,
+      "remarks": [
+        {
+          "kind": "under-others",
+          "names": [
+            "Example talks"
+          ],
+          "n": 40,
+          "published": null,
+          "ours": null,
+          "metric": null,
+          "mark": null
+        },
+        {
+          "kind": "bounded",
+          "names": [],
+          "n": null,
+          "published": null,
+          "ours": null,
+          "metric": null,
+          "mark": "at-least"
+        },
+        {
+          "kind": "see-notes",
+          "names": [],
+          "n": null,
+          "published": null,
+          "ours": null,
+          "metric": null,
+          "mark": null
+        }
+      ],
+      "figures": [
+        "result|programme|example photos|direction 1|files|2025 Results"
+      ]
+    },
+    {
+      "key": "only-counted|result|programme|example photos|direction 1|files|2025 Results",
+      "kind": "only-counted",
+      "part": "result",
+      "level": "programme",
+      "name": "Example photos",
+      "direction": "direction 1",
+      "metric": "files",
+      "published": null,
+      "counted": 12,
+      "namesAre": "metrics",
+      "names": [
+        {
+          "name": "files",
+          "figure": 12
+        }
+      ],
+      "place": "2025 Results!B2",
+      "comments": [],
+      "small": false,
+      "remarks": [],
+      "figures": []
+    },
+    {
+      "key": "coefficient|result|programme|example photos|direction 1|files|2025 Results",
+      "kind": "coefficient",
+      "part": "result",
+      "level": "programme",
+      "name": "Example photos",
+      "direction": "direction 1",
+      "metric": "files",
+      "published": 100,
+      "counted": 90,
+      "namesAre": "published",
+      "names": [],
+      "place": "2025 Results!B2",
+      "comments": [],
+      "small": false,
+      "remarks": [
+        {
+          "kind": "coefficients",
+          "names": [],
+          "n": null,
+          "published": 1,
+          "ours": 0.9,
+          "metric": null,
+          "mark": null
+        },
+        {
+          "kind": "rounding",
+          "names": [],
+          "n": null,
+          "published": 1,
+          "ours": 10,
+          "metric": null,
+          "mark": null
+        }
+      ],
+      "figures": [
+        "result|programme|example photos|direction 1|files|2025 Results"
+      ]
+    }
+  ],
+  "explained": [
+    {
+      "finding": {
+        "key": "rows-left-out|result|rows|direction 1||files|2025 Results",
+        "kind": "rows-left-out",
+        "part": "result",
+        "level": "rows",
+        "name": "direction 1",
+        "direction": "direction 1",
+        "metric": "files",
+        "published": 100,
+        "counted": 300,
+        "namesAre": "published",
+        "names": [
+          {
+            "name": "Example walks",
+            "figure": 200
+          }
+        ],
+        "place": "2025 Results!B4",
+        "comments": [
+          "two walks"
+        ],
+        "small": false,
+        "remarks": [],
+        "figures": [
+          "result|rows|direction 1|direction 1|files|2025 Results"
+        ]
+      },
+      "reason": "the walks are told apart"
+    }
+  ],
+  "explainedVersion": "f94e68c74e3bdad4d03cd8b9683d34ed0e0f0798fbf78f98f2d1a85706893e11",
+  "names": {
+    "version": "e96303839af45dea21358f8c1962762b2c0617141a4bd2fefb064762675576ef",
+    "canSave": true,
+    "unpaired": {
+      "programmes": [],
+      "directions": [
+        "direction 1"
+      ]
+    },
+    "paired": {
+      "programmes": [
+        {
+          "name": "Example walks",
+          "direction": null,
+          "programmes": []
+        }
+      ],
+      "directions": []
+    },
+    "gone": {
+      "programmes": [],
+      "directions": []
+    },
+    "ours": {
+      "programmes": [
+        {
+          "id": "photos",
+          "name": "Example photos",
+          "direction": "contests"
+        },
+        {
+          "id": "talks",
+          "name": "Example talks",
+          "direction": "contests"
+        }
+      ],
+      "directions": [
+        {
+          "id": "contests",
+          "name": "Example contests"
+        }
+      ]
+    }
+  },
+  "problems": []
+}

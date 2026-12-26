@@ -92,6 +92,7 @@ object Main:
           count,
           Counting.cannotCount(env),
           Counting.readsFolder(env, source),
+          Counting.readPublished(env, backend),
           say,
           open
         )

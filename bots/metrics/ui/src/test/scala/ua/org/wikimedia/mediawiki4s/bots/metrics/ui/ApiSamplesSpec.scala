@@ -7,6 +7,19 @@ import java.time.{Instant, LocalDate}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
+  FetchProblem,
+  FindingKind,
+  Level,
+  NamesAre,
+  Part,
+  ProgrammeName,
+  PublishedTable,
+  ReadProblem,
+  Reason,
+  Remark,
+  Finding as PublishedFinding
+}
 import upickle.default.Writer
 
 /** The words that stand for something in the answers, by the names of the web project's lists. */
@@ -31,7 +44,19 @@ private final case class Words(
     decisionRules: Vector[String],
     verdicts: Vector[String],
     foundKinds: Vector[String],
-    listSources: Vector[String]
+    listSources: Vector[String],
+    publishedParts: Vector[String],
+    publishedLevels: Vector[String],
+    publishedSourceKinds: Vector[String],
+    cannotReadPublished: Vector[String],
+    findingKinds: Vector[String],
+    findingNames: Vector[String],
+    remarkKinds: Vector[String],
+    notReadReasons: Vector[String],
+    readStates: Vector[String],
+    readAsks: Vector[String],
+    readDocuments: Vector[String],
+    readReasons: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -935,6 +960,122 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   private val RoleIds = Role.values.toVector.map(_.id)
 
+  /** The published report of a project of its own, as `act` leaves it. */
+  private def ofPublished[A](act: PublishedFixture => A): A =
+    val dir = Files.createTempDirectory("metrics").resolve("example-project")
+    Files.createDirectory(dir)
+    act(PublishedFixture(dir, None, () => Outcome.Done))
+
+  private def done[A](answer: Either[PublishedRefusal, A]): A = answer.fold(
+    why => throw IllegalStateException(why.toString),
+    identity
+  )
+
+  private def viewOf(of: PublishedFixture): PublishedView =
+    of.published.view(2025, of.handlers.problem(_, of.project.out(2025)))
+
+  /** A finding on the figure of a programme, as the count gives them. */
+  private def counted(
+      kind: FindingKind,
+      published: Option[Long],
+      other: Option[Long],
+      names: Vector[(String, Long)],
+      remarks: Remark*
+  ): PublishedFindingView = PublishedFindingView.of(
+    new PublishedFinding(
+      kind,
+      Part.Result,
+      Level.Programme,
+      Some("Example photos"),
+      Some(PublishedFixture.Fairs),
+      Some("files"),
+      published,
+      other,
+      names,
+      Some(s"${PublishedFixture.Tab}!B2"),
+      Vector.empty,
+      isSmall = false,
+      remarks.toVector
+    ),
+    PublishedFixture.Published
+  )
+
+  sample(
+    "published",
+    ofPublished { of =>
+      done(of.published.read(2025)): Unit
+      val names = viewOf(of).names
+      val walks = PairRequest(names.version, ProgrammeName("Example walks", None), Some(Vector()))
+      done(of.published.pair(2025, walks))
+      val left = viewOf(of).findings.head
+      val said =
+        ExplainRequest("", left.key, left.published, left.counted, "the walks are told apart")
+      done(of.published.explain(2025, said))
+      val view = viewOf(of)
+      view.copy(
+        compared = true,
+        findings = view.findings ++ Vector(
+          counted(
+            FindingKind.Counted,
+            Some(100),
+            Some(140),
+            Vector("Example talks" -> 40),
+            Remark.UnderOthers(40, Vector("Example talks")),
+            Remark.Bounded(Mark.AtLeast),
+            Remark.SeeNotes
+          ),
+          counted(FindingKind.OnlyCounted, None, Some(12), Vector("files" -> 12)),
+          counted(
+            FindingKind.Coefficient,
+            Some(100),
+            Some(90),
+            Vector.empty,
+            Remark.Coefficients(BigDecimal("1"), BigDecimal("0.9")),
+            Remark.Rounding(1, 10)
+          )
+        )
+      )
+    }
+  )
+
+  sample(
+    "published-none",
+    ofPublished { of =>
+      of.write("project.json", """{"zone": "UTC", "language": "en"}""")
+      of.write("published-2025.tsv", PublishedTable.write(Vector.empty) + "result\tyear\n")
+      viewOf(of)
+    }
+  )
+
+  private def readAnswers(of: PublishedFixture): ReadAnswer =
+    done(of.published.read(2025)).copy(read = Some("00000000-0000-0000-0000-000000000001"))
+
+  sample(
+    "published-read",
+    ofPublished { of =>
+      import PublishedFixture.{Fairs, OfYear, Rows, Walks, row}
+      done(of.published.read(2025)): Unit
+      val names = viewOf(of).names
+      done(
+        of.published.pairDirection(
+          2025,
+          DirectionPairRequest(names.version, Fairs, Some(Some("contests")))
+        )
+      )
+      of.write("published-2025.tsv", of.text("published-2025.tsv").replace("\t200\t", "\t222\t"))
+      of.gives(OfYear, PublishedFixture.Photos, Walks, Rows, row("Example fair", 5, "B5"))
+      readAnswers(of)
+    }
+  )
+
+  sample(
+    "published-read-failed",
+    ofPublished { of =>
+      of.report.set((_, _, _) => Left(ReadProblem.Fetch(FetchProblem.NotNow)))
+      done(of.published.read(2025))
+    }
+  )
+
   // Both sides take the same addresses.
   sample("addresses", Map("taken" -> LinksSpec.Taken, "refused" -> LinksSpec.Refused))
 
@@ -945,6 +1086,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       problemRoles = (RoleIds ++ Vector(
         ProblemView.Report,
         ProblemView.Names,
+        ProblemView.Published,
         ProblemView.Other
       )),
       runStates = Vector(
@@ -998,6 +1140,18 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       verdicts = Verdict.values.toVector.map(_.word),
       foundKinds = FoundView.Kinds,
       listSources =
-        Vector(Register.PeopleCategorySource, Register.PeoplePageSource, Register.AccountsSource)
+        Vector(Register.PeopleCategorySource, Register.PeoplePageSource, Register.AccountsSource),
+      publishedParts = Part.values.toVector.map(PublishedTable.word),
+      publishedLevels = Level.values.toVector.map(PublishedTable.word),
+      publishedSourceKinds = PublishedSourceView.Kinds,
+      cannotReadPublished = PublishedView.CannotRead,
+      findingKinds = FindingKind.values.toVector.map(_.id),
+      findingNames = NamesAre.values.toVector.map(_.id),
+      remarkKinds = RemarkView.Kinds,
+      notReadReasons = Reason.values.toVector.map(_.id),
+      readStates = ReadAnswer.States,
+      readAsks = ReadAnswer.AsksFor,
+      readDocuments = ReadProblemView.Documents,
+      readReasons = ReadProblemView.Reasons
     )
   )

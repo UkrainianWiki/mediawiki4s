@@ -49,7 +49,20 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     val dir: Path = Files.createDirectory(folder().resolve("example-project"))
     val project: ProjectFolder = ProjectFolder(dir, dir.resolveSibling("cache"))
     val workspace: Workspace = Workspace(body, () => Now)
-    val handlers: Handlers = Handlers(project, workspace, cannotCount, false, () => Now, Page)
+    val handlers: Handlers = Handlers(
+      project,
+      workspace,
+      cannotCount,
+      false,
+      () => Now,
+      Page,
+      PublishedFiles(
+        project,
+        (_, _, _) => fail("no published report is read"),
+        cannotCount,
+        () => Now
+      )
+    )
 
     def this() = this(None, (_, _, _) => Outcome.Done)
 

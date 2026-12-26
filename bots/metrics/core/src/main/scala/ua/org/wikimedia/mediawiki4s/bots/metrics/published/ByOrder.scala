@@ -1,0 +1,67 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.published
+
+/** The names that the bot gives to directions of a sheet without a heading of their own, by their
+  * order: `direction 1`. Such a name says nothing by itself, so a pair of it holds for one year,
+  * which its name in the file of pairs has (`direction 1 (2025)`), and as long as the same rows
+  * stand under it.
+  */
+private[published] object ByOrder:
+
+  private val Word = "direction"
+  private val Named = s"$Word [0-9]+".r
+  private val InYear = s"($Word [0-9]+) \\((20[0-9]{2})\\)".r
+
+  /** The name of a direction with `before` others above it. */
+  def name(before: Int): String = s"$Word ${(before + 1).toString}"
+
+  /** Whether a heading, as compared, would be taken for a name that the bot gives. */
+  def isLike(key: String): Boolean = Named.matches(key) || InYear.matches(key)
+
+  /** `name` as it stands in the file of pairs when it is paired for `year`. */
+  def written(name: String, year: Int): String =
+    val key = KeptCell.key(name)
+    if Named.matches(key) then s"$key (${year.toString})" else name
+
+  /** The name of a direction in the file of pairs, as it holds in a year: `isOwn` for one that is
+    * of that year alone.
+    */
+  final case class Held(name: String, isOwn: Boolean)
+
+  /** `None` for a name of another year. */
+  def held(written: String, year: Int): Option[Held] = KeptCell.key(written) match
+    case InYear(name, of) => Option.when(of == year.toString)(Held(name, isOwn = true))
+    case _                => Some(Held(written, isOwn = false))
+
+  /** The names by order in `now`, as compared, under which other rows stand than `before`, or of
+    * which that is not known.
+    */
+  def moved(before: Vector[PublishedFigure], now: Vector[PublishedFigure]): Set[String] =
+    val (old, own) = (rows(before), rows(now))
+    now
+      .flatMap(_.direction)
+      .map(KeptCell.key)
+      .filter(Named.matches)
+      .toSet
+      .filterNot(name =>
+        val parts = own.getOrElse(name, Map.empty)
+        val earlier = old.getOrElse(name, Map.empty)
+        // A part that was not there before is held against what was.
+        parts.nonEmpty && earlier.nonEmpty && parts.forall((part, names) =>
+          earlier.get(part).fold(earlier.values.exists(_ == names))(_ == names)
+        )
+      )
+
+  /** The names of the programmes of each direction, in the results and in the targets. */
+  private def rows(of: Vector[PublishedFigure]): Map[String, Map[Part, Set[String]]] =
+    val named = for
+      figure <- of
+      if figure.level == Level.Programme
+      direction <- figure.direction
+    yield KeptCell.key(direction) -> figure
+    named
+      .groupMap((direction, _) => direction)((_, figure) => figure)
+      .view
+      .mapValues { figures =>
+        figures.groupMap(_.part)(figure => KeptCell.key(figure.name)).view.mapValues(_.toSet).toMap
+      }
+      .toMap

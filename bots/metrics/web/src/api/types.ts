@@ -18,8 +18,8 @@ export const roles = [
 export type Role = (typeof roles)[number]
 
 /** What a problem may be about: a file of the project, one of the report's folder, a list of
- * accounts that the register names, or another file. */
-export const problemRoles = [...roles, 'report', 'names', 'other'] as const
+ * accounts that the register names, a table of the published reports, or another file. */
+export const problemRoles = [...roles, 'report', 'names', 'published', 'other'] as const
 export type ProblemRole = (typeof problemRoles)[number]
 
 export const runStates = ['idle', 'counting', 'stopping', 'writing', 'ended'] as const
@@ -718,5 +718,410 @@ export interface DecisionRequest {
   rule: DecisionRule
   account: string
   verdict: Verdict | null
+  reason: string
+}
+
+/** What was reached, or what was meant to be. */
+export const publishedParts = [
+  'result',
+  'target'
+] as const
+export type PublishedPart = (typeof publishedParts)[number]
+
+/** What a published figure is of; `rows` is the sum of a direction's rows before its coefficient. */
+export const publishedLevels = [
+  'year',
+  'direction',
+  'programme',
+  'rows'
+] as const
+export type PublishedLevel = (typeof publishedLevels)[number]
+
+/** A page of a wiki, or a tab of a spreadsheet. */
+export const publishedSourceKinds = [
+  'page',
+  'tab'
+] as const
+export type PublishedSourceKind = (typeof publishedSourceKinds)[number]
+
+/** Why a published report cannot be read: the project's links have no address of it, or one that is
+ * no page of a Wikimedia wiki, or no operator contact is set. */
+export const cannotReadPublished = [
+  'no-address',
+  'not-wikimedia',
+  'no-contact'
+] as const
+export type CannotReadPublished = (typeof cannotReadPublished)[number]
+
+/** What was found; `FindingKind` of `Finding.scala` tells of each. */
+export const findingKinds = [
+  'rows-left-out',
+  'rows-taken-away',
+  'sum-differs',
+  'coefficient',
+  'page-and-sheet',
+  'people-parts',
+  'counted',
+  'only-published',
+  'only-counted',
+  'target-differs',
+  'target-sum'
+] as const
+export type FindingKind = (typeof findingKinds)[number]
+
+/** What the names of a finding are: rows or directions as published, ids of metrics, or names of the
+ * project's programmes. */
+export const findingNames = [
+  'published',
+  'metrics',
+  'ours'
+] as const
+export type FindingNames = (typeof findingNames)[number]
+
+/** What is said of a finding; `Remark` of `Finding.scala` tells of each. */
+export const remarkKinds = [
+  'several',
+  'takes-away',
+  'taken-for',
+  'nowhere-else',
+  'coefficients',
+  'rounding',
+  'under-others',
+  'once-in-year',
+  'bounded',
+  'see-notes',
+  'in-other-years',
+  'target-alone',
+  'not-compared'
+] as const
+export type RemarkKind = (typeof remarkKinds)[number]
+
+/** Why something was not read; `Reason` of `NotRead.scala` has the English texts. */
+export const notReadReasons = [
+  'no-answer',
+  'not-now',
+  'gone',
+  'not-public',
+  'too-big',
+  'not-workbook',
+  'other-host',
+  'too-late',
+  'too-many-tabs',
+  'no-tab',
+  'no-year-in-name',
+  'several-results',
+  'several-targets',
+  'other-results',
+  'other-targets',
+  'empty-results',
+  'empty-targets',
+  'no-programmes',
+  'no-results',
+  'no-targets',
+  'other-years',
+  'no-table',
+  'several-tables',
+  'wide-table',
+  'loose-text',
+  'no-column',
+  'large-sheet',
+  'like-results',
+  'like-plan',
+  'many-formulas',
+  'many-comments',
+  'several-names',
+  'second-table',
+  'same-meaning',
+  'wide-heading',
+  'column-not-counted',
+  'column-unknown',
+  'short-row',
+  'nameless',
+  'several-rows',
+  'row-not-counted',
+  'row-unknown',
+  'merged',
+  'not-whole',
+  'no-value',
+  'own-formula',
+  'by-order',
+  'several-in-direction',
+  'like-total',
+  'total-of-other-year',
+  'no-grand-total',
+  'several-grand-totals',
+  'no-total',
+  'which-direction',
+  'no-rows',
+  'no-beginning',
+  'other-totals',
+  'formulas-unread',
+  'others-rows'
+] as const
+export type NotReadReason = (typeof notReadReasons)[number]
+
+/** What a reading came to. */
+export const readStates = [
+  'saved',
+  'asks',
+  'failed'
+] as const
+export type ReadState = (typeof readStates)[number]
+
+/** Why a person is asked before a reading is kept: the table that is there was edited, or the results
+ * or the targets by programme would be gone, or the file of the names is to be corrected first. */
+export const readAsks = [
+  'edited',
+  'fewer',
+  'names'
+] as const
+export type ReadAsk = (typeof readAsks)[number]
+
+/** The document that a reading failed with. */
+export const readDocuments = [
+  'page',
+  'workbook'
+] as const
+export type ReadDocument = (typeof readDocuments)[number]
+
+/** Why a reading failed, beside `notReadReasons`; the values are the title of the page, or the forms. */
+export const readReasons = [
+  'other-year',
+  'unknown-form',
+  'several-forms'
+] as const
+export type ReadReason = (typeof readReasons)[number]
+
+export interface PublishedSourceView {
+  kind: PublishedSourceKind
+  /** The title of the page, or the name of the tab. */
+  name: string
+  /** Where a browser shows it; `null` for a tab of a workbook of the project's folder. */
+  address: string | null
+  /** The name of the form that read it. */
+  form: string
+  /** Of a page alone, as is `savedAt`, an instant. */
+  revision: Long | null
+  savedAt: string | null
+}
+
+export interface PublishedReadingView {
+  /** An instant. */
+  readAt: string
+  /** The file that was read in place of the sheets. */
+  workbook: string | null
+  sources: PublishedSourceView[]
+}
+
+/** Something that was not read, or is to be known of what was. */
+export interface NotReadView {
+  place: string
+  reason: NotReadReason
+  /** Those of the reason's text, `$1` the first. */
+  values: string[]
+  /** The same in English. */
+  text: string
+}
+
+/** What a published total is made of: the rows that it adds and those that it takes away. */
+export interface PublishedSumView {
+  rows: string[]
+  without: string[]
+  /** Its coefficient. */
+  times: number | null
+  roundedTo: number | null
+}
+
+export interface PublishedFigureView {
+  /** The same in each reading of the report. */
+  id: string
+  part: PublishedPart
+  level: PublishedLevel
+  /** As published; empty for the year. */
+  name: string
+  direction: string | null
+  metric: string
+  figure: Long
+  /** The table and the row, or a cell as `2025 Results!B2`. */
+  place: string
+  comment: string | null
+  sum: PublishedSumView | null
+  /** The ids of the project's programmes that it is of, or that of the direction; empty for none of
+   * the project's, and `null` for a name that is not paired and for the year. */
+  ours: string[] | null
+}
+
+export interface NamedFigure {
+  name: string
+  figure: Long
+}
+
+/** What is to be said of a finding; a field that its kind has not is `null`, or empty. */
+export interface RemarkView {
+  kind: RemarkKind
+  /** Rows of the report for `takes-away`, metrics for `taken-for`, the project's programmes for
+   * `under-others` and activities for `in-other-years`. */
+  names: string[]
+  n: Long | null
+  /** With `ours` the coefficients, or what is rounded to. */
+  published: number | null
+  ours: number | null
+  metric: string | null
+  mark: Mark | null
+}
+
+export interface PublishedFindingView {
+  /** With both figures it is what an explanation gives back; two findings may have one key. */
+  key: string
+  kind: FindingKind
+  part: PublishedPart
+  level: PublishedLevel
+  name: string | null
+  direction: string | null
+  metric: string | null
+  published: Long | null
+  /** What `published` is compared with, whatever that is for the kind. */
+  counted: Long | null
+  namesAre: FindingNames
+  names: NamedFigure[]
+  place: string | null
+  comments: string[]
+  small: boolean
+  remarks: RemarkView[]
+  /** The ids of the published figures that it is of; none for what only the count has. */
+  figures: string[]
+}
+
+/** A finding that a person explained. */
+export interface ExplainedView {
+  finding: PublishedFindingView
+  reason: string
+}
+
+/** The published name of a programme, in a published direction or, for `null`, in any. */
+export interface PublishedNameView {
+  name: string
+  direction: string | null
+}
+
+export interface PublishedNameLists {
+  programmes: PublishedNameView[]
+  directions: string[]
+}
+
+/** A name that a person paired, with none of the project's when there is no id. */
+export interface PairView extends PublishedNameView {
+  programmes: string[]
+}
+
+/** The same for the name of a direction, which has one id at most. */
+export interface DirectionPairView {
+  name: string
+  directions: string[]
+}
+
+/** The project's own programmes and directions. */
+export interface OursView {
+  programmes: { id: string; name: string; direction: string }[]
+  directions: { id: string; name: string }[]
+}
+
+export interface PublishedNamesView {
+  /** That of the file, which `putPair` gives back. */
+  version: string
+  /** Whether a pair can be saved: not in a file that does not read or has columns of its own. */
+  canSave: boolean
+  unpaired: PublishedNameLists
+  /** What a person said, of any name that holds for the year. */
+  paired: { programmes: PairView[]; directions: DirectionPairView[] }
+  /** The names paired with what the project has no more. */
+  gone: PublishedNameLists
+  ours: OursView
+}
+
+/** What the project has of a year's published report. It names no account. */
+export interface PublishedView {
+  year: number
+  /** As the project's links have it. */
+  address: string | null
+  cannotRead: CannotReadPublished | null
+  /** The file that is read in place of the sheets; it may be gone, and is then not in `workbooks`. */
+  workbook: string | null
+  workbooks: string[]
+  /** `null` when nothing was read, or when that cannot be told. */
+  reading: PublishedReadingView | null
+  /** Whether the table of the figures is not as the bot wrote it. */
+  edited: boolean
+  /** `null` when it is not known; then nothing is found of what a sheet has. */
+  notRead: NotReadView[] | null
+  figures: PublishedFigureView[]
+  /** Whether the year's report has figures with which these are compared. */
+  compared: boolean
+  findings: PublishedFindingView[]
+  /** Those that `findings` lacks since a person explained them. */
+  explained: ExplainedView[]
+  /** That of the file, which `putExplained` gives back. */
+  explainedVersion: string
+  names: PublishedNamesView
+  problems: ProblemView[]
+}
+
+/** A figure that a reading changed: `before` is `null` for a new one, `now` for one that is gone. */
+export interface FigureChangeView {
+  id: string
+  part: PublishedPart
+  level: PublishedLevel
+  name: string
+  direction: string | null
+  metric: string
+  before: Long | null
+  now: Long | null
+}
+
+export interface ReadProblemView {
+  of: ReadDocument
+  reason: NotReadReason | ReadReason
+  values: string[]
+  /** The same in English. */
+  text: string
+}
+
+export interface ReadAnswer {
+  state: ReadState
+  /** What `keepPublished` gives back; `null` unless it `asks`. */
+  read: string | null
+  asks: ReadAsk[]
+  /** `null` without a table that reads to compare with. */
+  changes: FigureChangeView[] | null
+  /** How many other figures stand elsewhere, or have another comment or formula. */
+  others: number
+  /** The names whose pair does not hold for the new figures. */
+  dropped: PublishedNameLists
+  /** There when it `failed`. */
+  problem: ReadProblemView | null
+}
+
+/** Pairs a name with programmes: with none of the project's for an empty list; `null` takes the pair
+ * back, by the `direction` that `paired` has. */
+export interface PairRequest {
+  version: string
+  name: string
+  direction: string | null
+  programmes: string[] | null
+}
+
+/** The same of a direction, with one id at most. */
+export interface DirectionPairRequest {
+  version: string
+  name: string
+  directions: string[] | null
+}
+
+/** Explains a finding by its key and both figures; an empty reason takes that back. */
+export interface ExplainRequest {
+  version: string
+  key: string
+  published: Long | null
+  counted: Long | null
   reason: string
 }

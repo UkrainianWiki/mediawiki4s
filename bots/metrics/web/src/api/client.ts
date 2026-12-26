@@ -2,12 +2,17 @@ import type {
   CheckView,
   DecisionRequest,
   DecisionsView,
+  DirectionPairRequest,
   DocumentView,
+  ExplainRequest,
   HeldReportView,
   LiveReportView,
   NamesView,
+  PairRequest,
   PeopleView,
   ProjectView,
+  PublishedView,
+  ReadAnswer,
   ReportFile,
   ReportView,
   Role,
@@ -157,6 +162,48 @@ export function putDecision(year: number, decision: DecisionRequest): Promise<De
 /** Puts back the last table that a count kept aside, when there is none in its place. */
 export function restoreDecisions(year: number): Promise<DecisionsView> {
   return ask('POST', ['reports', `${year}`, 'decisions', 'restore'], {})
+}
+
+/** What the project has of the published report of `year`. */
+export function getPublished(year: number): Promise<PublishedView> {
+  return ask('GET', published(year))
+}
+
+/**
+ * Reads the published report again, which may take minutes. It is saved, unless the answer asks a
+ * person first. Refused with 409 while it is being read already.
+ */
+export function readPublished(year: number): Promise<ReadAnswer> {
+  return ask('POST', published(year, 'read'), {})
+}
+
+/** Keeps the reading that asked. Refused with 412 when the table was changed meanwhile. */
+export function keepPublished(year: number, read: string): Promise<PublishedView> {
+  return ask('POST', published(year, 'keep'), { read })
+}
+
+/** Pairs the published name of a programme. Refused with 412 when the file was changed. */
+export function putPair(year: number, pair: PairRequest): Promise<PublishedView> {
+  return ask('PUT', published(year, 'names'), pair)
+}
+
+/** Pairs the published name of a direction. Refused with 412 when the file was changed. */
+export function putDirectionPair(year: number, pair: DirectionPairRequest): Promise<PublishedView> {
+  return ask('PUT', published(year, 'directions'), pair)
+}
+
+/** Explains a finding. Refused with 412 when the file was changed. */
+export function putExplained(year: number, explained: ExplainRequest): Promise<PublishedView> {
+  return ask('PUT', published(year, 'explained'), explained)
+}
+
+/** Has the sheets read from a workbook of the project's folder, or for `null` from the network. */
+export function putWorkbook(year: number, file: string | null): Promise<PublishedView> {
+  return ask('PUT', published(year, 'workbook'), { file })
+}
+
+function published(year: number, ...path: string[]): string[] {
+  return ['reports', `${year}`, 'published', ...path]
 }
 
 type Method = 'GET' | 'POST' | 'PUT'

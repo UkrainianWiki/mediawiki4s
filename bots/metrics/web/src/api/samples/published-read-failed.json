@@ -1,0 +1,17 @@
+{
+  "state": "failed",
+  "read": null,
+  "asks": [],
+  "changes": null,
+  "others": 0,
+  "dropped": {
+    "programmes": [],
+    "directions": []
+  },
+  "problem": {
+    "of": "page",
+    "reason": "not-now",
+    "values": [],
+    "text": "the site did not answer now: try later"
+  }
+}

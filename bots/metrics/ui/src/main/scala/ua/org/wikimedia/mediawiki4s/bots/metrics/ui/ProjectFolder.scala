@@ -7,7 +7,8 @@ import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.attribute.FileTime
 import java.nio.file.{CopyOption, FileAlreadyExistsException, Files, InvalidPathException, Path}
 import java.time.{Instant, LocalDate, ZoneId, ZoneOffset}
-import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import java.util.{Locale, UUID}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
@@ -64,6 +65,26 @@ final case class YearReport(
     newer: Vector[String]
 )
 
+/** A file of the project's folder as it was read once. */
+private[ui] enum HeldFile:
+  case Missing
+
+  /** It is a link or no file, or cannot be read. */
+  case NotOpened
+  case Read(bytes: Array[Byte])
+
+  /** What [[ProjectFolder.replaceHeld]] is given: a SHA-256, or empty without a file; `None` for
+    * one that is not opened.
+    */
+  def version: Option[String] = this match
+    case Missing     => Some("")
+    case NotOpened   => None
+    case Read(bytes) => Some(KeptFile.digest(bytes))
+
+  def text: Option[String] = this match
+    case Read(bytes) => Some(String(bytes, UTF_8))
+    case _           => None
+
 /** The folder of a project: the one place that knows where its files are. A count keeps the wikis'
   * answers in `cache`.
   */
@@ -73,6 +94,9 @@ final class ProjectFolder(folder: Path, cache: Path):
   /** Every path given out is of this form, so that those of the engine's problems compare. */
   private val root = folder.toAbsolutePath
   private val settingsFile = root.resolve(SettingsFile)
+
+  /** Held while `project.json` is read to be written again, which may be beside a count. */
+  private val settingsLock = ReentrantLock()
 
   /** The folder's name; empty for the root of the file system. */
   def name: String = Option(root.normalize.getFileName).fold("")(_.toString)
@@ -94,13 +118,93 @@ final class ProjectFolder(folder: Path, cache: Path):
   /** Keeps `settings`, beside what else the file holds, or says why not. A file that is there and
     * holds no settings stays as it is.
     */
-  def save(settings: Settings): Either[String, Unit] =
+  def save(settings: Settings): Either[String, Unit] = changingSettings {
     for
       _ <- usable(settings)
       _ <- settings.links.problem.toLeft(())
       earlier <- kept
       _ <- written(settings, earlier.json)
     yield ()
+  }
+
+  private def changingSettings[A](change: => A): A =
+    settingsLock.lock()
+    try change
+    finally settingsLock.unlock()
+
+  /** The workbook that a person chose for the published report of `year`, also when it is gone. */
+  private[ui] def workbook(year: Int): Option[String] =
+    for
+      held <- kept.toOption
+      files <- held.json.objOpt.flatMap(_.get(WorkbooksKey))
+      file <- files.objOpt.flatMap(_.get(year.toString))
+      name <- file.strOpt
+    yield name
+
+  /** Keeps the choice of a workbook, or takes it back, beside what else the file of settings holds;
+    * or says why not.
+    */
+  private[ui] def chooseWorkbook(year: Int, file: Option[String]): Either[String, Unit] =
+    changingSettings {
+      kept.flatMap { held =>
+        val files = held.json.objOpt.flatMap(_.get(WorkbooksKey)).flatMap(_.objOpt)
+        val others = files.fold(Vector.empty)(_.toVector).filter((of, _) => of != year.toString)
+        val chosen = others ++ file.map(name => year.toString -> ujson.Str(name))
+        if chosen.isEmpty then held.json.obj.remove(WorkbooksKey): Unit
+        else held.json(WorkbooksKey) = ujson.Obj.from(chosen)
+        written(held.settings, held.json)
+      }
+    }
+
+  /** The names of the workbooks of the folder, in their order: files that lie in it, links
+    * followed, but not those that a program keeps beside an open one.
+    */
+  private[ui] def workbooks: Vector[String] =
+    entries
+      .filter(name => name.toLowerCase(Locale.ROOT).endsWith(Xlsx) && !name.startsWith(OpenMark))
+      .filter(name => Files.isRegularFile(root.resolve(name)) && isInside(root.resolve(name)))
+      .sorted
+
+  /** The first `most` bytes of one of the [[workbooks]]. */
+  private[ui] def workbookBytes(name: String, most: Int): Option[Array[Byte]] =
+    try
+      Option.when(workbooks.contains(name))(
+        Using.resource(Files.newInputStream(root.resolve(name)))(_.readNBytes(most))
+      )
+    catch case _: IOException => None
+
+  /** The place of a file that lies in the folder itself. */
+  private[ui] def inRoot(name: String): Path = root.resolve(name)
+
+  /** A file that lies in the folder itself, by its name. A link is not opened. */
+  private[ui] def held(name: String): HeldFile =
+    if !isThere(inRoot(name)) then HeldFile.Missing
+    else
+      Some(inRoot(name))
+        .filterNot(Files.isSymbolicLink(_))
+        .flatMap(bytes)
+        .fold(HeldFile.NotOpened)(HeldFile.Read(_))
+
+  /** Gives such a file the content `text` when it is still of the `version`, empty for none, which
+    * is looked at last of all.
+    */
+  private[ui] def replaceHeld(name: String, version: String, text: String): Either[NotSaved, Unit] =
+    saved(replaceIf(inRoot(name), text)(held(name).version.contains(version)))
+      .flatMap(Either.cond(_, (), NotSaved.OtherVersion))
+
+  /** Takes such a file away, when it is there; or says why not. */
+  private[ui] def remove(name: String): Either[String, Unit] =
+    try Right(Files.deleteIfExists(inRoot(name)): Unit)
+    catch case e: IOException => Left(s"$name cannot be replaced: ${SafeError.describe(e)}")
+
+  /** The programmes and the directions, which must both be there, without the targets. */
+  private[ui] def affiliate: Checked[Affiliate] =
+    Affiliate.read(pathOf(Role.Programmes), pathOf(Role.Directions), None)
+
+  /** The targets of a year, none without their file. */
+  private[ui] def targets(year: Int): Checked[Vector[Target]] =
+    if has(Role.Targets) then Affiliate.targetsFor(pathOf(Role.Targets), year)
+    else Right(Vector.empty)
 
   /** Whether the file is there, also one that cannot be read, which a check then tells. */
   def has(role: Role): Boolean = isThere(pathOf(role))
@@ -187,14 +291,16 @@ final class ProjectFolder(folder: Path, cache: Path):
   /** The years that have a folder for their report, whatever is in it, ascending; a link is none.
     */
   def reportFolders: Vector[Int] =
-    val names =
-      try Using.resource(Files.list(root))(_.iterator.asScala.map(_.getFileName.toString).toVector)
-      // The second is what a list of a folder that fails in its middle throws.
-      catch case _: (IOException | UncheckedIOException) => Vector.empty
-    names
+    entries
       .collect { case ReportName(year) => year.toInt }
       .filter(year => Files.isDirectory(out(year), NOFOLLOW_LINKS))
       .sorted
+
+  /** The names of what lies in the folder itself. */
+  private def entries: Vector[String] =
+    try Using.resource(Files.list(root))(_.iterator.asScala.map(_.getFileName.toString).toVector)
+    // The second is what a list of a folder that fails in its middle throws.
+    catch case _: (IOException | UncheckedIOException) => Vector.empty
 
   /** A file of the year's report, by its name; `None` for one that is not there or is a link, and
     * for any other file, such as those that name accounts.
@@ -397,6 +503,9 @@ final class ProjectFolder(folder: Path, cache: Path):
       .find(!Path.of(_).isAbsolute)
       .orElse(cells.headOption.map(_ => Option(path.getFileName).fold("")(_.toString)))
 
+  /** What the year's report has; `None` when its `report.json` is not there or cannot be read. */
+  private[ui] def reportData(year: Int): Option[ReportData] = dataOf(year)
+
   /** The data of the year's report; `None` also for one of another year, as in a folder that was
     * copied or renamed.
     */
@@ -516,6 +625,12 @@ object ProjectFolder:
   private val SettingsFile = "project.json"
   private val ZoneKey = "zone"
   private val LanguageKey = "language"
+  private val WorkbooksKey = "workbooks"
+
+  private val Xlsx = ".xlsx"
+
+  /** With what the name of a file begins that a program keeps while a workbook is open. */
+  private val OpenMark = "~$"
   private val Indent = 2
 
   private val ReportPrefix = "report-"

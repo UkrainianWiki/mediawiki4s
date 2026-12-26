@@ -1258,3 +1258,41 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       ofYear("organisers", 1000)
     ).map(_.metric) shouldBe Vector(Some(Wikipedia), Some("files"), Some("organisers"))
   }
+
+  "A finding" should "tell what its names are, and the figures that it is of" in {
+    val total = rowsTotal(Wikipedia, 300, "G7", sum(Photos, Articles))
+    val rows = Three :+ total
+    val left = found(rows*).filter(_.kind == FindingKind.RowsLeftOut)
+    left.map(_.kind.namesAre) shouldBe Vector(NamesAre.Published)
+    left.flatMap(Findings.figuresOf(_, rows)) shouldBe Vector(total)
+    // The page's and the sheet's figure of a year.
+    val both = Vector(
+      ofYear(Wikipedia, 500),
+      cell(Level.Year, "", Wikipedia, 600, "G9", None),
+      cell(Level.Year, "", "files", 600, "H9", None)
+    )
+    val differs = found(both*).filter(_.kind == FindingKind.PageAndSheet)
+    differs.flatMap(Findings.figuresOf(_, both)) shouldBe both.take(2)
+    FindingKind.PeopleParts.namesAre shouldBe NamesAre.Metrics
+    FindingKind.Counted.namesAre shouldBe NamesAre.Ours
+  }
+
+  it should "be of the figures of every name that was added up" in {
+    val rows = Vector(row(Photos, "files", 10, "F4"), row("Photo walks", "files", 20, "F5"))
+    val one = Finding.of(
+      FindingKind.Counted,
+      rows.head.copy(name = s"$Photos; Photo walks", figure = 30),
+      Some(5),
+      Vector.empty,
+      Vector.empty
+    )
+    Findings.figuresOf(one, rows :+ row(Articles, "files", 1, "F6")) shouldBe rows
+  }
+
+  "People on a page" should "not be held against each other when the directions are not known" in {
+    val figures = Vector(ofYear("editors", 100), ofYear("new_editors", 900))
+    def told(of: Affiliate) =
+      Findings.of(2025, figures, Some(Vector.empty), NoPairs, of, None, Vector.empty).map(_.kind)
+    told(Ours) shouldBe Vector(FindingKind.PeopleParts)
+    told(Affiliate(Vector.empty, Vector.empty, Vector.empty)) shouldBe empty
+  }

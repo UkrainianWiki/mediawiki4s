@@ -6,6 +6,7 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.ReportCodecs.given
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.ProgrammeName
 import upickle.default.{ReadWriter, Writer, macroRW, readwriter}
 
 /** Why a request was not done. It never holds a path. */
@@ -63,6 +64,9 @@ object ProblemView:
 
   /** A list of accounts that the register names. */
   val Names: String = "names"
+
+  /** A table of the published reports. */
+  val Published: String = "published"
 
   val Other: String = "other"
 
@@ -434,6 +438,53 @@ object Api:
         json("reason").str
       )
     )
+
+  /** The id of a reading that waits. */
+  def readAsked(body: Vector[Byte]): Option[String] = parsed(body)(_("read").str)
+
+  def pairRequest(body: Vector[Byte]): Option[PairRequest] =
+    parsed(body)(json =>
+      PairRequest(
+        json("version").str,
+        ProgrammeName(json("name").str, unlessNull(json("direction"))(_.str)),
+        unlessNull(json("programmes"))(_.arr.map(_.str).toVector)
+      )
+    )
+
+  def directionPairRequest(body: Vector[Byte]): Option[DirectionPairRequest] =
+    parsed(body)(json =>
+      DirectionPairRequest(
+        json("version").str,
+        json("name").str,
+        unlessNull(json("directions")) { ids =>
+          if ids.arr.sizeIs > 1 then
+            throw IllegalArgumentException("a direction is one of the project's")
+          ids.arr.headOption.map(_.str)
+        }
+      )
+    )
+
+  def explainRequest(body: Vector[Byte]): Option[ExplainRequest] =
+    parsed(body)(json =>
+      ExplainRequest(
+        json("version").str,
+        json("key").str,
+        unlessNull(json("published"))(long),
+        unlessNull(json("counted"))(long),
+        json("reason").str
+      )
+    )
+
+  /** The name of a workbook, `None` within for none. */
+  def workbookAsked(body: Vector[Byte]): Option[Option[String]] =
+    parsed(body)(json => unlessNull(json("file"))(_.str))
+
+  private def unlessNull[A](json: ujson.Value)(read: ujson.Value => A): Option[A] =
+    Option.unless(json.isNull)(read(json))
+
+  /** A number as the API gives it: one too large for JavaScript is a text. */
+  private def long(json: ujson.Value): Long =
+    json.strOpt.fold(BigDecimal(json.num).toLongExact)(_.toLong)
 
   /** The id of the activity that something is said of. */
   def activityAsked(body: Vector[Byte]): Option[String] = parsed(body)(_("activity").str)

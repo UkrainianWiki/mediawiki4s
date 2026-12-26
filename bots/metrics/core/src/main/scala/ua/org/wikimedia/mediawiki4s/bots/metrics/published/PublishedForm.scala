@@ -45,7 +45,12 @@ final case class PublishedFigure(
 )
 
 /** A tab of a spreadsheet, by the ids of its address; without a `tab` all of its tabs. */
-final case class SheetAddress(document: String, tab: Option[Long])
+final case class SheetAddress(document: String, tab: Option[Long]):
+
+  /** The address that a browser shows the tab at. */
+  def url: String =
+    val at = tab.fold("")(id => s"?gid=${id.toString}#gid=${id.toString}")
+    s"https://docs.google.com/spreadsheets/d/$document/edit$at"
 
 /** What a form reads in a document: the figures, the sheets that it links to, each once, and what
   * was not read. `part` is that of a document which has one alone, known also where it gives no

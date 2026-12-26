@@ -42,6 +42,24 @@ enum FindingKind(val id: String):
   /** A total of targets that is not what its rows make. */
   case TargetSum extends FindingKind("target-sum")
 
+  /** What the names of such a finding are. */
+  def namesAre: NamesAre = this match
+    case PeopleParts | OnlyPublished | OnlyCounted => NamesAre.Metrics
+    case Counted                                   => NamesAre.Ours
+    case _                                         => NamesAre.Published
+
+/** What the names that explain a finding are; `id` is its name in the data. */
+enum NamesAre(val id: String):
+
+  /** Those of rows or directions, as published. */
+  case Published extends NamesAre("published")
+
+  /** The ids of metrics. */
+  case Metrics extends NamesAre("metrics")
+
+  /** Those of the project's programmes. */
+  case Ours extends NamesAre("ours")
+
 /** What findings are about, in the order in which they are told: the report itself, the count, the
   * targets of the project's file, and those that the file lacks.
   */

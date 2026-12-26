@@ -1,6 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, ReportData, Target, YearData}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  Affiliate,
+  ReportData,
+  Target,
+  TargetMetric,
+  YearData
+}
 
 /** What does not add up in a published report, what differs from the count, and what only one of
   * the two has. A finding accuses somebody's report, so whatever is not certain gives none.
@@ -51,6 +57,45 @@ object Findings:
     all
       .distinctBy(same)
       .sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
+
+  /** The published figures that `finding` is of: where several were added up all of them, and of a
+    * figure that the page and a sheet both have the one that the finding's place tells. None for
+    * one of what only the count has.
+    */
+  def figuresOf(finding: Finding, figures: Vector[PublishedFigure]): Vector[PublishedFigure] =
+    val same = figures.filter(of => of.part == finding.part && of.level == finding.level)
+    val named = ofMetric(finding, same).filter(isWithin(finding, _))
+    val placed = named.filter(of => finding.place.contains(of.place))
+    finding.kind match
+      case FindingKind.OnlyCounted                            => Vector.empty
+      case FindingKind.PageAndSheet                           => named
+      case _ if finding.published.contains(sumOf(placed))     => placed
+      case _ if finding.level == Level.Year && placed.isEmpty => Vector.empty
+      case _                                                  => named
+
+  private def sumOf(figures: Vector[PublishedFigure]): Long = figures.map(_.figure).sum
+
+  /** Whether a figure is of the year, the direction or one of the programmes of `finding`. */
+  private def isWithin(finding: Finding, figure: PublishedFigure): Boolean =
+    val name = KeptCell.key(figure.name)
+    def isIn(names: Vector[String]) = names.exists(KeptCell.key(_) == name)
+    val isNamed = finding.name.map(KeptCell.key) match
+      // Without a name of its own the finding is of several, which it names.
+      case None         => isIn(finding.names.map((of, _) => of))
+      case Some(`name`) =>
+        figure.direction.map(KeptCell.key) == finding.direction.map(KeptCell.key)
+      case _ => finding.name.map(PairedRows.namesIn).exists(isIn)
+    finding.level == Level.Year || isNamed
+
+  /** The figures of the finding's metric; for a target of pages created and improved together those
+    * of each too.
+    */
+  private def ofMetric(finding: Finding, of: Vector[PublishedFigure]): Vector[PublishedFigure] =
+    finding.metric.fold(of) { metric =>
+      val parts =
+        TargetMetric.of(metric).fold(_ => Vector.empty, _.metrics.toVector.map(_.id))
+      of.filter(figure => figure.metric == metric || parts.contains(figure.metric))
+    }
 
   /** Those that lean on nothing that may not have been read: none in a cell, nor what a person
     * added to a sheet that has such.
