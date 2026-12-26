@@ -327,7 +327,7 @@ class EngineGroupsSpec extends AnyFlatSpec with Matchers with Eventually with Se
   /** `under`, whose question about accounts of `wiki` waits at `gate`. */
   private def heldAccounts(under: Wikis, wiki: String, gate: Gate): Wikis =
     new Wikis:
-      export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+      export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
       def apply(of: String): WikiReads =
         val inner = under(of)
         new WikiReads:

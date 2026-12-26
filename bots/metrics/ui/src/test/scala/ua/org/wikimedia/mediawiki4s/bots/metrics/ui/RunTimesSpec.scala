@@ -31,11 +31,11 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
   "The times" should "be read back for the same project and year alone" in {
     val (project, cache) = (folder(), folder().resolve("cache"))
     val of = options(project, cache, 2025)
-    RunTimes.read(of) shouldBe None
-    RunTimes.keep(of, Times)
-    RunTimes.read(of) shouldBe Some(Times)
-    RunTimes.read(options(project, cache, 2024)) shouldBe None
-    RunTimes.read(options(folder(), cache, 2025)) shouldBe None
+    RunTimes.read(of, ReadSource.Api) shouldBe None
+    RunTimes.keep(of, ReadSource.Api, Times)
+    RunTimes.read(of, ReadSource.Api) shouldBe Some(Times)
+    RunTimes.read(options(project, cache, 2024), ReadSource.Api) shouldBe None
+    RunTimes.read(options(folder(), cache, 2025), ReadSource.Api) shouldBe None
     files(cache)
       .map(_.getFileName.toString)
       .filter(_.contains(project.getFileName.toString)) shouldBe
@@ -45,10 +45,10 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "be none for a file that is broken or holds something else" in {
     val cache = folder().resolve("cache")
     val of = options(folder(), cache, 2025)
-    RunTimes.keep(of, Times)
+    RunTimes.keep(of, ReadSource.Api, Times)
     val file = files(cache).head
     Files.writeString(file, "no gzip"): Unit
-    RunTimes.read(of) shouldBe None
+    RunTimes.read(of, ReadSource.Api) shouldBe None
     val others = Vector("[]", """{"stages":{"lists":"x"},"activities":{}}""", """{"stages":{}}""")
     for other <- others :+
         """{"stages":{"counting":-1},"activities":{},"passes":{},"sizes":{}}""" :+
@@ -56,7 +56,7 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
         """{"stages":{},"activities":{},"passes":{},"sizes":{"a":-1}}"""
     do
       KeptFile.write(file)(_.write(other.getBytes(UTF_8)))
-      withClue(s"$other: ")(RunTimes.read(of) shouldBe None)
+      withClue(s"$other: ")(RunTimes.read(of, ReadSource.Api) shouldBe None)
   }
 
   it should "not be read from a file of an earlier form: short recounts, no sizes, stages in turn, or whole files" in {
@@ -65,12 +65,12 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
       val key = json((form, of.register.toAbsolutePath.toString, of.year))
       val file = of.cache.resolve(s"run-times-${KeptFile.digest(key)}.json.gz")
       KeptFile.write(file)(_.write(json(Times).getBytes(UTF_8)))
-      withClue(s"${form.toString}: ")(RunTimes.read(of) shouldBe None)
+      withClue(s"${form.toString}: ")(RunTimes.read(of, ReadSource.Api) shouldBe None)
   }
 
   it should "fail nothing when they cannot be kept" in {
     val cache = Files.writeString(folder().resolve("cache"), "no folder")
     val of = options(folder(), cache, 2025)
-    RunTimes.keep(of, Times)
-    RunTimes.read(of) shouldBe None
+    RunTimes.keep(of, ReadSource.Api, Times)
+    RunTimes.read(of, ReadSource.Api) shouldBe None
   }

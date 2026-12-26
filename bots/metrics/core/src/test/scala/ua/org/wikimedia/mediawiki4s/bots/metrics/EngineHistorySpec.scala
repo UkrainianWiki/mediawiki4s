@@ -143,7 +143,8 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       keep = false,
       Some(AffiliateFiles(programmes, directions, None)),
       Labels.English,
-      HistoryChoice.Newest
+      HistoryChoice.Newest,
+      replicas = true
     )
 
     private val heard = ConcurrentLinkedQueue[RunEvent]()

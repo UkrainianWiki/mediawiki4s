@@ -111,5 +111,5 @@ object Main:
   private def status(outcome: Outcome): ExitStatus = outcome match
     case Outcome.Done => ExitStatus.Ok
     // The last two are of a control, which the command line does not give.
-    case Outcome.Incomplete | Outcome.Held(_) | Outcome.NothingCounted => ExitStatus.Failed
-    case Outcome.Refused(_) | Outcome.NoHistory(_)                     => ExitStatus.Usage
+    case Outcome.Incomplete | Outcome.Held(_) | Outcome.NothingCounted     => ExitStatus.Failed
+    case Outcome.Refused(_) | Outcome.NoHistory(_) | Outcome.NoReplicas(_) => ExitStatus.Usage

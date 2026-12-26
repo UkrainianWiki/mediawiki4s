@@ -228,7 +228,8 @@ trait SeveralWikis extends InputFiles:
         )
       ),
       Labels.English,
-      HistoryChoice.Newest
+      HistoryChoice.Newest,
+      replicas = true
     )
 
     /** With the days of an activity in each year that has them. */

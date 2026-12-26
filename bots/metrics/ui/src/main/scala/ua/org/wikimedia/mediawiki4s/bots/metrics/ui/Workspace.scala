@@ -157,6 +157,7 @@ object RunView:
   /** Decisions contradict one another, which only the wikis' answers showed, not the check. */
   val DecisionsDiffer: String = "decisions-differ"
   val NoHistory: String = "no-history"
+  val NoReplicas: String = "no-replicas"
   val Stopped: String = "stopped"
   val Failed: String = "failed"
 
@@ -322,19 +323,26 @@ final class Workspace(
   /** The body of the count's thread. */
   private def count(options: Options, control: RunControl): Unit =
     val differ = AtomicBoolean(false)
+    val source = AtomicReference(ReadSource.Api)
     val take = told(options, Thread.currentThread)
+    // How long the parts will take is told by the last count that read the same source.
+    def begun(from: ReadSource): Unit =
+      source.set(from)
+      val last = RunTimes.read(options, from)
+      locked(state.set(state.get.copy(progress = RunProgress.of(last))))
     def heard(event: RunEvent): Unit =
       event match
         case RunEvent.DecisionsDiffer(_) => differ.set(true)
-        case _                           => ()
+        // Told before anything of the count is.
+        case RunEvent.ReplicasUsed(_) => begun(ReadSource.Replicas)
+        case _                        => ()
       take(event)
     val (how, why, held) =
       try
-        val last = RunTimes.read(options)
-        locked(state.set(state.get.copy(progress = RunProgress.of(last))))
+        begun(ReadSource.Api)
         val outcome = run(options, control, heard)
         if outcome == Outcome.Done then
-          state.get.progress.timesToKeep.foreach(RunTimes.keep(options, _))
+          state.get.progress.timesToKeep.foreach(RunTimes.keep(options, source.get, _))
         val held = outcome match
           case Outcome.Held(report) => Some(report)
           case _                    => None
@@ -493,6 +501,7 @@ object Workspace:
     case Outcome.Incomplete     => RunView.Incomplete
     case Outcome.Refused(_)     => RunView.Refused
     case Outcome.NoHistory(_)   => RunView.NoHistory
+    case Outcome.NoReplicas(_)  => RunView.NoReplicas
     case Outcome.Held(_)        => RunView.Held
     case Outcome.NothingCounted => RunView.NothingCounted
 
@@ -583,6 +592,8 @@ object Workspace:
       case RunEvent.NotWritten(_)             => said
       case RunEvent.NotPutBack(_)             => said
       case RunEvent.NoHistory(_)              => said
+      case RunEvent.ReplicasUsed(_)           => said
+      case RunEvent.NoReplicas(_)             => said
       // The check shows the problems beside their rows.
       case RunEvent.Problem(_)    => view
       case RunEvent.PickedUsed(_) => view

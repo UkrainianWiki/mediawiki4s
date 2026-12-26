@@ -184,7 +184,8 @@ trait MadeUpYear extends InputFiles with EitherValues:
     Set.empty,
     Map.empty,
     Cohorts.Nobody,
-    PrefixesLeft.Nothing
+    PrefixesLeft.Nothing,
+    ReadSource.Api
   )
 
   /** Why an activity was not counted, by no wiki's fault. */

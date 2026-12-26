@@ -62,7 +62,18 @@ final class LiveReads(
 
   override def tellingTo(progress: ReadProgress): Wikis = Heard(this, progress)
 
-  def timed[A](read: => A): (A, Option[Instant]) = ageOf(answers)(read)
+  def timed[A](read: => A): (A, Option[AnswerAge]) =
+    val (answer, oldest) = ageOf(answers)(read)
+    (answer, oldest.map(AnswerAge(_, wasSaved = true)))
+
+  def source: ReadSource = ReadSource.Api
+
+  /** A wiki that does not answer keeps no other from being counted, so nothing is asked here. */
+  def ready(wikis: Vector[String]): Unit = ()
+
+  /** How a wiki, by its id, writes its titles. */
+  def titles(wiki: String): TitleCodec =
+    ofSite(answers)(wikiOf(Site.wikimediaWiki(wiki)).site.titleCodec)
 
   /** The account whose user page, or a subpage of it, the link `target` written on `wiki` leads to,
     * there or on another Wikimedia wiki, by what the wiki it ends at calls its user pages. Each
@@ -84,7 +95,7 @@ final class LiveReads(
   def registeredGlobally(name: String): Option[Instant] =
     val started = Instant.now()
     val (unified, kept) =
-      timed(wikiOf(Central).call(GlobalUserInfo.byName(UserName(name))))
+      ageOf(answers)(wikiOf(Central).call(GlobalUserInfo.byName(UserName(name))))
     val asked = kept.getOrElse(started)
     unified.map(_.registration).filter(_.isBefore(asked.minus(StandInMargin)))
 
@@ -111,7 +122,7 @@ private object LiveReads:
 
   /** The wikis of `under`, telling `progress` how far their long reads are. */
   private final class Heard(under: LiveReads, progress: ReadProgress) extends Wikis:
-    export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+    export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
     def apply(wiki: String): WikiReads = under.reads(wiki, Some(progress))
 
   /** The address of an interwiki link to a wiki's page. Others lead to tools, such as Phabricator.

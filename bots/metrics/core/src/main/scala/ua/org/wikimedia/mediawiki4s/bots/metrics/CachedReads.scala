@@ -145,10 +145,10 @@ final class CachedReads(
       val groups = if lacking.isEmpty then Iterator.empty else lacking.grouped(atOnce)
       val fresh = groups.flatMap { group =>
         val at = now()
-        val (answers, oldest) = under.timed(ask(under(wiki), group))
+        val (answers, age) = under.timed(ask(under(wiki), group))
         group.map { one =>
-          val answer = Kept(earliest(at, oldest), answers.get(one))
-          keepAt(path(one), answer, oldest.nonEmpty)
+          val answer = Kept(earliest(at, age), answers.get(one))
+          keepAt(path(one), answer, age.exists(_.wasSaved))
           one -> answer
         }
       }
@@ -201,7 +201,7 @@ final class CachedReads(
         period: Period
     ): Option[WorksEditors] = None
 
-  def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+  export under.{ready, source, timed}
 
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
@@ -216,8 +216,8 @@ final class CachedReads(
       under.hashtagTool(wiki, tag, period)
     )
 
-  private def earliest(started: Instant, oldest: Option[Instant]): Instant =
-    oldest.filter(_.isBefore(started)).getOrElse(started)
+  private def earliest(started: Instant, age: Option[AnswerAge]): Instant =
+    age.map(_.at).filter(_.isBefore(started)).getOrElse(started)
 
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
@@ -231,9 +231,9 @@ final class CachedReads(
     val path = pathOf(wiki, method, args)
     val time = now()
     usable[A](path, time).getOrElse {
-      val (value, oldest) = under.timed(ask)
-      val fresh = Kept(earliest(time, oldest), value)
-      keepAt(path, fresh, oldest.nonEmpty)
+      val (value, age) = under.timed(ask)
+      val fresh = Kept(earliest(time, age), value)
+      keepAt(path, fresh, age.exists(_.wasSaved))
       fresh
     }
 
@@ -243,7 +243,7 @@ final class CachedReads(
     answer.value
 
   private def pathOf(wiki: Option[String], method: String, args: Seq[String]): Path =
-    folder.resolve(fileName(wiki, method, args))
+    folder.resolve(fileName(source, wiki, method, args))
 
   /** The answer in `path` when it may be used at `time`. */
   private def usable[A: ReadWriter](path: Path, time: Instant): Option[Kept[A]] =
@@ -278,7 +278,9 @@ object CachedReads:
     * so that no file of its earlier form is read and the answers of the others are still used. A
     * stored type that several kinds share, such as [[PageFacts]], gives each of them a new one. A
     * new field with a default needs none, when an earlier answer without it is right as it reads
-    * then. CachedReadsSpec shows each form beside its number, and fails for a kind that has none.
+    * then. A kind has one number for the wikis' API and their replicas, whose answers are kept
+    * apart: a change of what either gives raises it. CachedReadsSpec shows each form beside its
+    * number, and fails for a kind that has none.
     *
     * The first kinds begin at 8, which was the one number of them all, so the files kept until then
     * are found; a later one begins at 1. A file's author is told since 9 by what the wiki that the
@@ -329,7 +331,18 @@ object CachedReads:
     Seq(period.from.toString, period.until.toString)
 
   /** The read written as JSON, so that no two reads give one text, then hashed. A read of no one
-    * wiki has a null for it.
+    * wiki has a null for it, and one of the replicas their name, so that a run never uses answers
+    * of both sources.
     */
-  private def fileName(wiki: Option[String], method: String, args: Seq[String]): String =
-    s"${KeptFile.digest(write((Versions(method), wiki, method, args)))}$Extension"
+  private def fileName(
+      source: ReadSource,
+      wiki: Option[String],
+      method: String,
+      args: Seq[String]
+  ): String =
+    val read = source match
+      case ReadSource.Api      => write((Versions(method), wiki, method, args))
+      case ReadSource.Replicas => write((Versions(method), OfReplicas, wiki, method, args))
+    s"${KeptFile.digest(read)}$Extension"
+
+  private val OfReplicas = "replicas"

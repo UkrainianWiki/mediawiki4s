@@ -307,8 +307,30 @@ trait WikiReads:
   */
 abstract class WikiRefused extends IllegalArgumentException
 
+/** Where the bot reads the wikis. */
+enum ReadSource:
+
+  /** From their API alone. */
+  case Api
+
+  /** Partly from their replicas, as [[ReplicaReads]] says. */
+  case Replicas
+
+/** How old an answer is: it tells the wikis as they were `at` that time. One that `wasSaved` was
+  * kept from before, at least in part, so it took hardly any time; else it was asked for now.
+  */
+final case class AnswerAge(at: Instant, wasSaved: Boolean)
+
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
+
+  /** Where from. Kept answers of the two are not mixed. */
+  def source: ReadSource
+
+  /** Whether `wikis` can be read, as far as that is known before something is asked of them; when
+    * not, it throws what stops the run.
+    */
+  def ready(wikis: Vector[String]): Unit
 
   /** The same wikis, telling `progress` how far their long reads are; by default they tell nothing.
     */
@@ -329,10 +351,11 @@ trait Wikis:
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
 
-  /** What `read` gives of these wikis, and when the oldest of the wikis' own answers that it was
-    * given from an `AnswerCache` was asked for; `None` when it was given none.
+  /** What `read` gives of these wikis, and the age of the oldest answer that it was given and that
+    * may be older than the read: a wiki's own from an `AnswerCache`, or one of a replica that is
+    * behind its wiki. `None` when it was given none.
     */
-  def timed[A](read: => A): (A, Option[Instant])
+  def timed[A](read: => A): (A, Option[AnswerAge])
 
   /** What the hashtag tool has for `tag` on `wiki` in `period`, the day before and the day after,
     * since it goes by days of UTC. It misses edits, whole days of them too, so it tells only whose

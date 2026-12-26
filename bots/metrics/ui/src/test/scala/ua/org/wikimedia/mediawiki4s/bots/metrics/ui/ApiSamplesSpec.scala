@@ -905,6 +905,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunView.Refused,
         RunView.DecisionsDiffer,
         RunView.NoHistory,
+        RunView.NoReplicas,
         RunView.Stopped,
         RunView.Failed,
         RunView.Held,

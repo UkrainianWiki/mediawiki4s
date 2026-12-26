@@ -32,6 +32,7 @@ export const runEnds = [
   'refused',
   'decisions-differ',
   'no-history',
+  'no-replicas',
   'stopped',
   'failed',
   'held',

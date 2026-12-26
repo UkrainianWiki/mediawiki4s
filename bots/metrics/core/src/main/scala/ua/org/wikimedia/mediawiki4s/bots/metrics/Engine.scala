@@ -31,6 +31,11 @@ enum Outcome:
     */
   case NoHistory(why: String)
 
+  /** A wiki's replica cannot be read, or is too far behind, so nothing was written: `why`, and what
+    * to do.
+    */
+  case NoReplicas(why: String)
+
   /** A person skipped activities, and the year has a report already, so nothing was written: the
     * `report` can still be.
     */
@@ -167,6 +172,9 @@ final class Engine(
     try
       // They ask no wiki and no file, so nothing is waited for.
       val typed = counting.typed(all.filter(isTyped))
+      // Before the files are downloaded: a closed tunnel is told at once. A repeated count may have
+      // all its answers and need none.
+      if !options.keep then wikis.ready(all.flatMap(_.workWikis).distinct)
       val needed = needs(all, options, started)(_.historyWikis)
       // Before anything is read, so that a run that cannot have its files stops early.
       val plan = history.plan(
@@ -196,6 +204,9 @@ final class Engine(
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
         Outcome.NoHistory(refused.line)
+      case refused: ReplicaRefused =>
+        tell(RunEvent.NoReplicas(refused.line))
+        Outcome.NoReplicas(refused.line)
 
   /** Why the activity is not counted while the run goes on. */
   private def notYet(activity: Activity, skipped: Set[String]): Failure =
@@ -534,6 +545,7 @@ final class Engine(
   private def attempted[A](activity: Activity, unit: RunUnit)(act: => A): Either[Uncounted, A] =
     try Right(act)
     catch
+      case refused: ReplicaRefused            => throw refused
       case NonFatal(e) if Http.interrupted(e) => throw InterruptedException()
       case NonFatal(e)                        =>
         val failure = Failure.of(e)
@@ -634,7 +646,8 @@ final class Engine(
       byFiles.toSet,
       ofWikis.toMap,
       retention.cohorts,
-      inputs.prefixesLeft
+      inputs.prefixesLeft,
+      wikis.source
     )
 
   /** The report as data, and the files of the year as a whole; none of these when the run was given

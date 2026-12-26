@@ -63,7 +63,8 @@ class FingerprintSpec
         )
       ),
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
   private def beside(options: Options, name: String): Path =

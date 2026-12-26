@@ -483,7 +483,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   it should "keep how long a whole count took for the next one, and only a whole one" in {
     val counted = CountedProject()
-    def times = RunTimes.read(counted.options)
+    def times = RunTimes.read(counted.options, ReadSource.Api)
     def count(outcome: Outcome => Outcome, as: String): Unit =
       val workspace = Workspace(
         (of, _, tell) => outcome(counted.engine(tell).run(of)),
@@ -517,10 +517,39 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       )
       workspace.start(of) shouldBe true
       ended(workspace, "done")
-      RunTimes.read(of).flatMap(_.stages.get("counting"))
+      RunTimes.read(of, ReadSource.Api).flatMap(_.stages.get("counting"))
     count(RunEvent.AnswersUsed(0, 9000), 2400) shouldBe Some(2400)
     count(RunEvent.AnswersUsed(9000, 10), 3) shouldBe Some(2400)
     count(RunEvent.AnswersUsed(10, 9000), 1200) shouldBe Some(1200)
+  }
+
+  it should "go by the times of the counts that read the replicas only when it reads them too" in {
+    val stages = RunEvent.Stages(Vector(RunStage.Later, RunStage.Writing))
+    val begun = YearEvents.StageBegun(RunStage.Later, Vector.empty)
+    val of = CountedProject().options
+    def count(used: Option[RunEvent], took: Long): Option[Int] =
+      val time = AtomicReference(Began)
+      val left = AtomicReference(Option.empty[Int])
+      lazy val workspace: Workspace = Workspace(
+        (_, _, tell) =>
+          (used.toVector ++ Vector(Begun, stages, begun)).foreach(tell)
+          left.set(workspace.view.progress.flatMap(_.secondsLeft))
+          time.set(Began.plusSeconds(took))
+          Vector(RunEvent.AnswersUsed(0, 9000), RunEvent.Writing, RunEvent.Written).foreach(tell)
+          Outcome.Done
+        ,
+        () => time.get
+      )
+      workspace.start(of) shouldBe true
+      ended(workspace, "done")
+      left.get
+    val replicas = Some(RunEvent.ReplicasUsed("example"))
+    count(None, 2400) shouldBe None
+    withClue("the wikis' times tell nothing of the replicas: ")(count(replicas, 60) shouldBe None)
+    def kept(source: ReadSource) = RunTimes.read(of, source).flatMap(_.stages.get("later"))
+    (kept(ReadSource.Api), kept(ReadSource.Replicas)) shouldBe (Some(2400), Some(60))
+    count(replicas, 60).exists(_ < 120) shouldBe true
+    count(None, 2400).exists(_ > 1200) shouldBe true
   }
 
   it should "tell how long a long list has left, and that the whole takes as long at least" in {
@@ -567,7 +596,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Files.readString(counted.options.out.resolve("activity-figures.tsv"))
     def broken(of: Options): Unit =
       Files.createDirectories(of.cache)
-      Files.writeString(RunTimes.fileOf(of), "no gzip"): Unit
+      Files.writeString(RunTimes.fileOf(of, ReadSource.Api), "no gzip"): Unit
     reportOf(broken) shouldBe reportOf(_ => ())
   }
 
@@ -690,7 +719,9 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       RunEvent.OfEarlierRun(Vector("totals.tsv")),
       RunEvent.NotWritten("IOException"),
       RunEvent.NotPutBack("d.tsv"),
-      RunEvent.NoHistory("example")
+      RunEvent.NoHistory("example"),
+      RunEvent.ReplicasUsed("example"),
+      RunEvent.NoReplicas("example")
     )
     val others = Vector(
       RunEvent.AskingUserPages,
@@ -770,6 +801,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Outcome.Incomplete -> "incomplete",
       Outcome.Refused(Vector.empty) -> "refused",
       Outcome.NoHistory("example") -> "no-history",
+      Outcome.NoReplicas("example") -> "no-replicas",
       Outcome.NothingCounted -> "nothing-counted"
     )
     for (outcome, as) <- outcomes do

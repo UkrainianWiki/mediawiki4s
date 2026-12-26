@@ -234,7 +234,7 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     ended("incomplete")
     (workspace.view.written, workspace.view.held) shouldBe (true, None)
     Files.exists(report) shouldBe true
-    RunTimes.read(options) shouldBe None
+    RunTimes.read(options, ReadSource.Api) shouldBe None
   }
 
   "An activity put off" should "keep the count waiting for a person, who is told so" in {
@@ -256,7 +256,9 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     states shouldBe Vector("counting", "counted")
     reads.open("one")
     ended("done")
-    withClue("the time it waited is not that of the work: ")(RunTimes.read(options) shouldBe None)
+    withClue("the time it waited is not that of the work: ")(
+      RunTimes.read(options, ReadSource.Api) shouldBe None
+    )
   }
 
   "A stop" should "end a count that waits, after which nothing is skipped or put off" in {

@@ -194,6 +194,7 @@
 	"run-refused": "How a count ended, shown in both tabs. $1 is the year. The words in quotation marks are the tab {{msg-mw|tab-check}}.",
 	"run-decisions-differ": "How a count ended, shown in both tabs. $1 is the year. {{msg-mw|bot-messages}} follows, with the file, the activity and the rule of each. The two rows are on one account, whose name is written in two ways. A decision is what a person wrote on one account for one rule.",
 	"run-no-history": "How a count ended, shown in both tabs. $1 is the year. The words in quotation marks are the tab {{msg-mw|tab-check}} and {{msg-mw|use-history}}.",
+	"run-no-replicas": "How a count ended, shown in both tabs. $1 is the year. A replica is a copy of a wiki's database on Toolforge, which the bot reads in place of the wiki.",
 	"run-stopped": "How a count ended, after a person pressed {{msg-mw|stop}}. $1 is the year.",
 	"run-failed": "How a count ended. $1 is the year. {{msg-mw|bot-messages}} follows.",
 	"run-held": "How a count ended, after a person pressed {{msg-mw|skip}} or {{msg-mw|finish}}. $1 is the year.",

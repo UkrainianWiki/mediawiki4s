@@ -39,6 +39,14 @@ enum RunEvent:
     */
   case Begun(activities: Vector[BegunActivity], programmes: Vector[ProgrammePlace])
 
+  /** What is read from the wikis' replicas, as `line` says. */
+  case ReplicasUsed(how: String)
+
+  /** A replica cannot be read, or none can be reached as the environment says; `why` ends with what
+    * to do.
+    */
+  case NoReplicas(why: String)
+
   /** How large, in bytes, the answers are that the run used: those `saved` from an earlier one, and
     * those `asked` of the wikis now. Told once nothing more is asked.
     */
@@ -275,6 +283,8 @@ enum RunEvent:
     case Reading(file) =>
       Some(s"reading $file: a year of a large wiki takes a minute or more")
     case NoHistory(why)            => Some(why)
+    case ReplicasUsed(how)         => Some(how)
+    case NoReplicas(why)           => Some(why)
     case ListsRead(activity, _)    => Some(s"$activity: its lists are read")
     case Counted(activity, _, _)   => Some(s"$activity: counted")
     case NotCounted(activity, of)  => Some(s"$activity: not counted: ${of.why}")

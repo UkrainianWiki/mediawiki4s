@@ -13,8 +13,9 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
+import ua.org.wikimedia.mediawiki4s.replicas.ReplicaError
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleCodec}
 
 class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPipes:
 
@@ -95,7 +96,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       keep = false,
       None,
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
     /** The options with the affiliate's files, whose one programme is that of the activities. */
@@ -118,14 +120,10 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         onTell(out, line)
       }
 
-    def run(of: Options = options, at: Instant = Now): Outcome = runOf(reads, of, at)
-
-    def runOver(wikis: Wikis): Outcome = runOf(wikis, options, Now)
-
-    private def runOf(wikis: Wikis, of: Options, at: Instant): Outcome =
+    def run(of: Options = options, at: Instant = Now, over: Wikis = reads): Outcome =
       val files = HistorySite(Map.empty).files(dir.resolve("history"))
       val history = HistorySource(files, told)
-      Engine(wikis, history, told, () => at).run(of)
+      Engine(over, history, told, () => at).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
 
@@ -151,6 +149,50 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
 
   private val NamesOfWikis = "Names in the input files that begin with a word and a colon"
   private val Listed = row("photos", "", "accounts", "guests.txt")
+
+  /** The wikis of `fixture`, whose replicas are `tables`. */
+  private def overReplicas(fixture: Fixture, tables: FakeTables): Wikis =
+    val codec = TitleCodec(Vector.empty)
+    new ReplicaReads(fixture.reads, _ => tables, _ => codec, () => Now)
+
+  "A replica" should "stop the run before anything is asked when it cannot be read" in {
+    val fixture = Fixture(Vector(Photos, SignUp))
+    val down = FakeTables(broken = Some(ReplicaError.NoPort("ukwiki", "-L 3307:example:3306")))
+    val why = fixture.run(over = overReplicas(fixture, down)) match
+      case Outcome.NoReplicas(why) => why
+      case other                   => fail(s"not stopped: $other")
+    why should include("no port for ukwiki in the tunnel")
+    fixture.told shouldBe Vector(why)
+    fixture.reads.calls shouldBe empty
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  it should "stop the run, with nothing written, when it fails in the middle" in {
+    val fixture = Fixture(Vector(Photos, SignUp))
+    val tables = FakeTables(failing = Some(ReplicaError.Lost("the accounts")))
+    fixture.run(over = overReplicas(fixture, tables)) should matchPattern {
+      case Outcome.NoReplicas(_) =>
+    }
+    fixture.told.count(_.contains("not counted")) shouldBe 0
+    Files.exists(fixture.out) shouldBe false
+  }
+
+  it should "not be needed to repeat a count whose answers are kept" in {
+    val fixture = Fixture(Vector(Photos, SignUp))
+    val kept = fixture.options.copy(keep = true)
+    fixture.run(kept, over = overReplicas(fixture, FakeTables())) shouldBe Outcome.Done
+    val down = FakeTables(broken = Some(ReplicaError.Unreachable("ukwiki")))
+    fixture.run(kept, over = overReplicas(fixture, down)) shouldBe Outcome.Done
+  }
+
+  it should "be told in the notes when it was read" in {
+    val fixture = Fixture(Vector(Photos, SignUp))
+    fixture.run(over = overReplicas(fixture, FakeTables())) shouldBe Outcome.Done
+    fixture.text("notes.txt") should include("are read from the wikis' replicas")
+    val without = Fixture(Vector(Photos, SignUp))
+    without.run() shouldBe Outcome.Done
+    without.text("notes.txt") should not include "replicas"
+  }
 
   "A name typed with a prefix" should "be read by what the register's wikis call user pages" in {
     val fixture = Fixture(Vector(Photos, SignUp, Listed))
@@ -560,7 +602,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       broken = Some(Broken),
       failure = _ => IOException(InterruptedException())
     )
-    an[IOException] should be thrownBy fixture.runOver(stopped)
+    an[IOException] should be thrownBy fixture.run(over = stopped)
     stopped.calls shouldBe Vector(Call.CategorySizes(Broken, Vector("Example articles")))
   }
 
@@ -609,7 +651,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
                 throw stopped
             inner.categorySizes(titles)
 
-    export reads.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+    export reads.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
 
   private val LimitSeconds = 20L
 

@@ -78,7 +78,8 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       keep = false,
       None,
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
   private val Dumps = "MEDIAWIKI4S_DUMPS"
@@ -172,6 +173,18 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     )
     Files.exists(asked.out) shouldBe false
     val (_, without) = run(asked.copy(history = HistoryChoice.Off), wrong)
+    without should contain("a: not counted: NotAWikimediaWiki")
+  }
+
+  it should "be refused when the tunnel to the replicas does not read, unless they are off" in {
+    val wrong = Contact + ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "ukwiki")
+    val asked = options()
+    val (status, told) = run(asked, wrong)
+    status shouldBe ExitStatus.Usage
+    told should have size 1
+    told.head should startWith("MEDIAWIKI4S_REPLICA_TUNNEL does not read")
+    Files.exists(asked.out) shouldBe false
+    val (_, without) = run(asked.copy(replicas = false), wrong)
     without should contain("a: not counted: NotAWikimediaWiki")
   }
 

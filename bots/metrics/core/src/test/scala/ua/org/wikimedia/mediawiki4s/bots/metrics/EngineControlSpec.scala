@@ -28,7 +28,7 @@ import ua.org.wikimedia.mediawiki4s.cache.{AnswerCache, JsonAnswers}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
 import ua.org.wikimedia.mediawiki4s.testkit.{Fixtures, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.*
 
 /** Runs in which a person skips activities, puts them off or finishes early. */
 class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
@@ -153,7 +153,8 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
         )
       ),
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
     /** With the days of an activity in each year that has them, and small groups shown. */
@@ -319,7 +320,60 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     run.notCounted shouldBe Vector("one" -> Failure.Skipped)
   }
 
-  it should "leave the parts of a whole as they count when the whole fails" in {
+  /** The wikis with their replicas, all of which are `tables`. */
+  private def overReplicas(tables: WikiTables): ReplicaReads =
+    val codec = TitleCodec(
+      Vector(
+        NamespaceInfo(Namespace.Main, "", None, NamespaceInfo.Case.FirstLetter),
+        NamespaceInfo(
+          Namespace.Category,
+          "Category",
+          Some("Category"),
+          NamespaceInfo.Case.FirstLetter
+        )
+      )
+    )
+    new ReplicaReads(wikis, _ => tables, _ => codec, () => Now)
+
+  /** Replicas with the category of each activity, all of the one article. */
+  private def replicated: FakeTables =
+    val listed = Vector(FakeTables.page(1, Namespace.Main, "Old"))
+    FakeTables(categories = Ids.map(id => CategoryName(id.capitalize) -> listed).toMap)
+
+  it should "end a question to a replica, and leave the replicas to the others" in {
+    val project = Project(One, Two)
+    val tables = HeldTables(replicated, held = "One")
+    val run = Running(project, overReplicas(tables))
+    tables.isAsked shouldBe true
+    run.control.skip("one") shouldBe true
+    tables.isCut shouldBe true
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.counted shouldBe Vector("two")
+    run.notCounted shouldBe Vector("one" -> Failure.Skipped)
+  }
+
+  "A replica that fails" should "end the run, also while another group is being read" in {
+    val project = Project(One, Quoted)
+    val tables = HeldTables(replicated, held = "Quoted", failing = Some("One"))
+    val run = Running(project, overReplicas(tables))
+    run.ended should matchPattern { case Right(Outcome.NoReplicas(_)) => }
+    run.notCounted shouldBe empty
+    Files.exists(project.out) shouldBe false
+  }
+
+  "A count over the replicas" should "tell the lists as read, and none of them as kept from before" in {
+    val run = Running(Project(One, Two), overReplicas(replicated))
+    run.ended shouldBe Right(Outcome.Done)
+    val last = run.events.collect { case RunEvent.ActivitySteps(unit, steps) =>
+      unit.activity -> steps
+    }.toMap
+    last.keySet shouldBe Set("one", "two")
+    val lists = last.values.flatten.filter(_.step == ActivityStep.Lists)
+    lists.map(of => (of.done, of.of, of.kept, of.state)).toSet shouldBe
+      Set((1, Some(1), 0, StepState.Done))
+  }
+
+  "A skip" should "leave the parts of a whole as they count when the whole fails" in {
     val whole = lists("one", Quotes)
     val part = lists("two", Wikipedia, within = "one")
     def of(data: ReportData) =
@@ -327,7 +381,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val (failing, skipping) = (Project(whole, part), Project(whole, part))
     val inner = wikis
     val broken = new Wikis:
-      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+      export inner.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
       def apply(wiki: String): WikiReads =
         if wiki == Quotes then throw IllegalStateException("example") else inner(wiki)
     Running(failing, broken).ended shouldBe Right(Outcome.Incomplete)
@@ -619,7 +673,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val (asked, open) = (CountDownLatch(1), CountDownLatch(1))
     val inner = wikis
     val reads = new Wikis:
-      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+      export inner.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
       def apply(wiki: String): WikiReads =
         val under = inner(wiki)
         new WikiReads:
@@ -702,7 +756,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val project = Project(One, old)
     val under = wikis
     val broken = new Wikis:
-      export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+      export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
       def apply(wiki: String): WikiReads =
         if wiki == Wikipedia then throw IOException("no wiki") else under(wiki)
     val reads = HeldReads(broken, "old")
@@ -1040,7 +1094,7 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     val lost = lists("lost", Quotes)
     val inner = wikis
     val reads = new Wikis:
-      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+      export inner.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
       def apply(wiki: String): WikiReads =
         if wiki == Quotes then throw IllegalStateException("example") else inner(wiki)
     val run = Running(Project(One, lost), reads)

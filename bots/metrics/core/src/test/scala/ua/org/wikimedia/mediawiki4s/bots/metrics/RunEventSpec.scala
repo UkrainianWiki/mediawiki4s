@@ -44,6 +44,11 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
     Vector(InTurn(Vector(Vector("a", "b"))), SizesInPart(Set("a"))).flatMap(_.line) shouldBe empty
   }
 
+  it should "be what is said of the replicas" in {
+    ReplicasUsed("read from the replicas").line shouldBe Some("read from the replicas")
+    NoReplicas("cannot reach ukwiki").line shouldBe Some("cannot reach ukwiki")
+  }
+
   "The line of an event of the history files" should "name the version read" in {
     HistoryFrom("the dumps in /example", isFolder = true).line shouldBe
       Some("the history files are those of the dumps in /example")

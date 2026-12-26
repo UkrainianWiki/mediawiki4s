@@ -481,6 +481,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val both = CyclicBarrier(2)
     val under = fake()
     val gated = new Wikis:
+      export under.{ready, source}
       def apply(wiki: String): WikiReads = under(wiki)
       def registeredGlobally(name: String): Option[Instant] =
         both.await(10, TimeUnit.SECONDS)
@@ -489,7 +490,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         under.editedAnywhereBefore(name, at)
       def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
         under.hashtagTool(wiki, tag, period)
-      def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+      def timed[A](read: => A): (A, Option[AnswerAge]) = under.timed(read)
     val ticks = AtomicReference(Start)
     val reads = CachedReads(gated, in, () => ticks.getAndUpdate(_.plusSeconds(1)), false)
     val answers = AtomicReference(Vector.empty[Option[Instant]])
@@ -563,12 +564,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val before = Start.minus(Duration.ofHours(3))
     // The wikis' own answers were kept for the category alone.
     val saved = new Wikis:
-      export under.{apply, editedAnywhereBefore, hashtagTool, registeredGlobally}
-      def timed[A](read: => A): (A, Option[Instant]) =
+      export under.{apply, editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source}
+      def timed[A](read: => A): (A, Option[AnswerAge]) =
         val calls = under.calls.size
         val answer = read
         val asked = under.calls.drop(calls)
-        answer -> Option.when(asked.exists(_.isInstanceOf[Call.Category]))(before)
+        answer ->
+          Option.when(asked.exists(_.isInstanceOf[Call.Category]))(AnswerAge(before, true))
     val in = folder()
     val sizes = AnswerSizes()
     val reads = CachedReads(saved, in, () => Start, false, (_, _) => (), sizes)
@@ -874,6 +876,8 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       "apply",
       "timed",
       "tellingTo",
+      "source",
+      "ready",
       "namesAtOnce",
       "allTagged",
       "editedPages",
