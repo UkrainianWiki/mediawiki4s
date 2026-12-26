@@ -298,7 +298,12 @@ with a design of its own, written from a trial on real orders, and this document
   in the old codes, KOATUU), `KatotthResolver` (the list's title and the old code to today's district and community,
   KATOTTH, with renamed settlements and same-named communities told apart) and both codifiers as files. On
   115,683 monuments it leaves none with a valid id prefix without at least a district. What is missing is a
-  place from the free text of an order, without an id, and the old names of streets.
+  place from the free text of an order, without an id.
+- **Renamed streets** come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL): asked on 2026-12-26, it
+  had 84,601 road segments in Ukraine with a former name, 35,960 different pairs of an old and a new one. They are
+  used to compare addresses, not copied into the lists. [data.gov.ua](https://data.gov.ua/) has no national list that
+  was found: of 57 street and address tables of single communities that could be read, 3 had a column of former
+  names or addresses. The lists' own history may add pairs.
 - **The test set is the editors' own work:** about 33,000 references to ministry orders in the lists. An order is matched
   against the rows as they were before the edit that cited it, and compared with what the editor chose. A wrong
   match counts as much worse than a missed one.
