@@ -360,6 +360,7 @@ lazy val examples = project
     wikitextSweble,
     dumpsCategories,
     dumpsHistory,
+    dumpsPages,
     replicas,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
