@@ -13,12 +13,14 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
   * absent.
   *
   * A download goes to a temporary file of its own beside its place (`.mediawiki4s-*.part`), is
-  * checked by its length and only then renamed, so a file under its name is whole, also when two
-  * programs use one folder. One that fails is removed and starts over the next time.
-  * [[HistoryFiles.file]] downloads a kept file again, and replaces it, when its size is not the one
-  * the site lists. Opened from the folder alone, by [[file]], a file is not checked: a damaged one
-  * fails when it is read, each time, until somebody deletes it, and one put here by hand that was
-  * cut exactly between two of its bzip2 streams reads as if it were whole.
+  * checked by its length and only then renamed, so a downloaded file under its name is whole, also
+  * when two programs use one folder. One that fails is removed and starts over the next time. This
+  * is true of downloads only: in a mounted folder or one filled by hand, a version that is still
+  * being copied cannot be told from a whole one. [[HistoryFiles.file]] downloads a kept file again,
+  * and replaces it, when its size is not the one the site lists. Opened from the folder alone, by
+  * [[file]], a file is not checked: a damaged one fails when it is read, each time, until somebody
+  * deletes it, and one put here by hand that was cut exactly between two of its bzip2 streams reads
+  * as if it were whole.
   *
   * Nothing else is ever removed, so the folder grows with every file until its owner clears it: the
   * site keeps only the newest versions, and an older one cannot be downloaded again. A downloaded
@@ -41,7 +43,8 @@ final class HistoryStore(root: Path):
     HistoryVersion.newestFirst(found)
 
   /** The files of `wiki` (`{language}.{project}`) under the root, in the order of time, each with
-    * its size as it is now: maybe not all that the version has at the site.
+    * the size that its file has here now, which need not be the site's: maybe not all that the
+    * version has at the site.
     */
   def parts(version: HistoryVersion, wiki: String): Vector[PartFile] =
     filesOf(version, DatabaseDumps.database(wiki))

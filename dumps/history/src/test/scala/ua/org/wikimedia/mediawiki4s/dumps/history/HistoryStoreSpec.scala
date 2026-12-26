@@ -79,10 +79,14 @@ class HistoryStoreSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not open a file outside its root" in temporary { root =>
-    val inside = root.resolve("inside")
+    val inside = root.resolve("deep").resolve("inside")
     val store = filled(inside)
+    // A file that this name would lead to, were it only joined to the folder's path.
+    val leading = "../../../../xxwiki"
+    Files.createDirectories(root.resolve("deep/xxwiki/2026-11..."))
     Files.write(root.resolve("xxwiki.2025.tsv.bz2"), bytes(1))
-    for database <- Vector("/../../xxwiki", "../xxwiki", "..", "") do
+    Files.isRegularFile(place(inside, Name.copy(database = leading))) shouldBe true
+    for database <- Vector(leading, "/../../xxwiki", "../xxwiki", "..", "") do
       val outside = Name.copy(database = database)
       withClue(s"[$database] ") {
         store.has(outside) shouldBe false

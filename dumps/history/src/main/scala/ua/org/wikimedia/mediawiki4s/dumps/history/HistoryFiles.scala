@@ -26,7 +26,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
 final class HistoryFiles(http: Http, source: DumpSource):
 
   /** The folder of the files, read without the site: the one that the site's files are downloaded
-    * into, or the source's own.
+    * into, or the source's own. Asked directly, a folder that is not there is simply empty, while
+    * [[versions]], [[parts]] and [[file]] here tell it as [[DumpError.NoFile]] for a
+    * [[DumpSource.Folder]].
     */
   val kept: HistoryStore = source match
     case DumpSource.Site(_, Some(folder)) => HistoryStore(folder)
