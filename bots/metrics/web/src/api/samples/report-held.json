@@ -80,7 +80,8 @@
     },
     "changed": [],
     "files": [],
-    "newer": []
+    "newer": [],
+    "certain": []
   },
   "existing": {
     "counted": 3,

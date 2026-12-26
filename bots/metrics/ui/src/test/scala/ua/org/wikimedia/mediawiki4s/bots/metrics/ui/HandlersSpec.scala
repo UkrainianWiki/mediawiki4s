@@ -834,7 +834,8 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       "report" -> ujson.Null,
       "changed" -> ujson.Arr(),
       "files" -> ujson.Arr("totals.tsv", "notes.txt"),
-      "newer" -> ujson.Arr()
+      "newer" -> ujson.Arr(),
+      "certain" -> ujson.Arr()
     )
     status(get("api/reports/2025"), 200) shouldBe old
     file("report-2025/report.json", """{"format": 0}""")
@@ -1469,6 +1470,81 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     post("", "{}").status shouldBe 405
     status(get("api/nothing"), 404)
     status(get("nothing"), 404)
+  }
+
+  private val Live = s"$Current/live"
+
+  "GET api/runs/current/live" should "give the report of what is counted so far" in {
+    val (fixture, reads) = controlled("one", "two")
+    import fixture.*
+    affiliate()
+    targets(2025 -> 0)
+    status(get(Live), 404)("why").str shouldBe "there is no report of a count that runs"
+    status(post("api/runs", """{"year": 2025, "keep": false, "history": false}"""), 202)
+    eventually(status(get(Live), 200))
+    reads.isAsked("one") shouldBe true
+    val first = status(get(Live), 200)
+    first("number") shouldBe status(get(Current), 200)("live")
+    val none = first("report")("report")
+    none("activities").arr shouldBe empty
+    none("notCounted").arr.map(_("failure").str).toSet shouldBe Set("waiting")
+    none("whole")("targets")(0)("target").num shouldBe 0
+    none("whole")("targets")(0)("reached")("value").isNull shouldBe true
+    first("report")("certain").arr shouldBe empty
+    reads.open("one")
+    reads.isAsked("two") shouldBe true
+    eventually(status(get(Live), 200)("number").num should be > first("number").num)
+    val next = status(get(Live), 200)("report")
+    next("report")("activities").arr.map(_("id").str) shouldBe Seq("one")
+    for of <- Vector("changed", "files", "newer") do next(of).arr shouldBe empty
+    // Nothing is written of it.
+    status(get("api/reports/2025"), 404)
+    reads.open("two")
+    eventually(status(get(Current), 200)("ended").str shouldBe "done")
+    status(get(Live), 404)
+    status(get(Current), 200)("live").isNull shouldBe true
+    status(get("api/reports/2025"), 200)("certain").arr shouldBe empty
+  }
+
+  it should "tell which targets are reached for certain, as of a finished report" in {
+    val (fixture, reads) = controlled("held")
+    import fixture.*
+    affiliate()
+    targets(2025 -> 3)
+    val held = "held\theld\tcontests\t2025-03-10\t2025-03-20\tuk.wikipedia\tcategory\theld\t\t\t"
+    register(typed("photos", "2025-03-10", "2025-03-20"), held)
+    status(post("api/runs", """{"year": 2025, "keep": false, "history": false}"""), 202)
+    reads.isAsked("held") shouldBe true
+    val files = ujson.Arr(ujson.Obj("metric" -> "files", "programme" -> ujson.Null))
+    eventually(status(get(Live), 200)("report")("certain") shouldBe files)
+    reads.open("held")
+    eventually(status(get(Current), 200)("ended").str shouldBe "done")
+    status(get("api/reports/2025"), 200)("certain") shouldBe files
+  }
+
+  "The people of an activity" should "be those of the count while it runs, from memory" in {
+    val (fixture, reads) = controlled("held")
+    import fixture.*
+    val signUp = accounts("contest", "signed-up.txt")
+    val held = "held\theld\tcontests\t2025-03-10\t2025-03-20\tuk.wikipedia\tcategory\theld\t\t\t"
+    register(signUp)
+    file("signed-up.txt", "ExampleEarlier")
+    count(keep = false, history = false)
+    text(get("api/reports/2025/people/contest")) should include("ExampleEarlier")
+    register(signUp, held)
+    file("signed-up.txt", "ExampleUser")
+    status(post("api/runs", """{"year": 2025, "keep": false, "history": false}"""), 202)
+    reads.isAsked("held") shouldBe true
+    eventually(status(get(Live), 200)("report")("report")("activities").arr should have size 1)
+    val people = status(get("api/reports/2025/people/contest"), 200)
+    people("people").arr.map(_("account").str) shouldBe Seq("ExampleUser")
+    status(get("api/reports/2025/people/held"), 404)
+    status(get("api/reports/2024/people/contest"), 404)
+    for answer <- Vector(get(Live), get(Current), get("api/reports/2025")) do
+      text(answer) should not include "ExampleUser"
+    status(post(s"$Current/stop", "{}"), 200)
+    eventually(status(get(Current), 200)("ended").str shouldBe "stopped")
+    text(get("api/reports/2025/people/contest")) should include("ExampleEarlier")
   }
 
   "No answer" should "hold an account but those of names, people and decisions, nor the folder's path" in {

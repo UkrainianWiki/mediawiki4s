@@ -38,6 +38,8 @@ beforeEach(() => {
   setLanguage('en')
   setTheme('system')
   bot = new FakeBot()
+  // So that the results open on 2025 too.
+  bot.replies['GET api/project'] = () => [200, { ...project, reports: [] }]
   // Codex scrolls to the chosen tab, which jsdom cannot.
   Element.prototype.scrollBy = () => undefined
 })

@@ -2,6 +2,7 @@ import type {
   FigureData,
   Long,
   Mark,
+  ReachedTarget,
   ReportData,
   TargetData,
   UnderOthersData,
@@ -22,6 +23,10 @@ export interface TargetCell {
   /** The exact count, for a measure of people. */
   exact: FigureData | null
   underOthers: UnderOthers | null
+  /** Whether the target is reached whatever is still counted; told of a report that lacks some. */
+  isReached?: boolean
+  /** Whether it is only what is counted so far, in such a report. */
+  isSoFar?: boolean
 }
 
 /** How many count under other programmes. */
@@ -38,12 +43,22 @@ export interface TargetActivity {
   figures: FigureData[]
 }
 
+/** An activity that is still to be counted, and in words how far it is. */
+export interface PendingActivity {
+  id: string
+  name: string
+  programme: string
+  far: string
+}
+
 export interface TargetRow {
   /** The programme's id; empty for the whole year. */
   programme: string
   name: string
   cells: TargetCell[]
   activities: TargetActivity[]
+  /** Those still to be counted, in a report of a count that runs. */
+  pending?: PendingActivity[]
 }
 
 export interface TargetRows {
@@ -53,8 +68,18 @@ export interface TargetRows {
   programmes: TargetRow[]
 }
 
-/** The rows of a report, each with a cell for every measure that some target is of. */
-export function targetRowsOf({ whole, activities }: ReportData): TargetRows {
+/** What a report that lacks activities has beside its figures. */
+export interface SoFar {
+  /** The targets that are reached for certain. */
+  certain: ReachedTarget[]
+  pending: PendingActivity[]
+}
+
+/**
+ * The rows of a report, each with a cell for every measure that some target is of. Of one that lacks
+ * activities `soFar` tells what is certain and what is to come.
+ */
+export function targetRowsOf({ whole, activities }: ReportData, soFar?: SoFar): TargetRows {
   if (whole === null) return { programmes: [] }
   const metrics = metricsOf([whole.targets.map(({ reached }) => reached)])
   const cellsOf = (programme: string | null, other: (metric: string) => TargetCell | undefined) =>
@@ -62,7 +87,17 @@ export function targetRowsOf({ whole, activities }: ReportData): TargetRows {
       const of = whole.targets.find((one) => one.programme === programme && one.metric === metric)
       if (!of) return other(metric) ?? []
       const overlap = whole.programmes.find(({ id }) => id === programme)?.overlap
-      return { ...of, figure: of.reached, underOthers: underOthersOf(of, metric, overlap) }
+      return {
+        ...of,
+        figure: of.reached,
+        underOthers: underOthersOf(of, metric, overlap),
+        ...(soFar && {
+          isReached: soFar.certain.some(
+            (one) => one.programme === programme && one.metric === metric
+          ),
+          isSoFar: of.reached.marks.some((mark) => mark === 'incomplete' || mark === 'so-far')
+        })
+      }
     })
   const has = (programme: string | null) =>
     whole.targets.some((target) => target.programme === programme)
@@ -72,7 +107,8 @@ export function targetRowsOf({ whole, activities }: ReportData): TargetRows {
           programme: '',
           name: msg('whole-year'),
           cells: cellsOf(null, (metric) => figureOfYear(whole, metric)),
-          activities: []
+          activities: [],
+          pending: soFar?.pending
         }
       : undefined,
     programmes: whole.programmes
@@ -88,7 +124,8 @@ export function targetRowsOf({ whole, activities }: ReportData): TargetRows {
           const under = { basis: cell.basis, underOthers: all?.underOthers ?? null }
           return { ...cell, underOthers: underOthersOf(under, metric, programme.overlap) }
         }),
-        activities: activities.filter((activity) => activity.programme === programme.id)
+        activities: activities.filter((activity) => activity.programme === programme.id),
+        pending: soFar?.pending.filter((activity) => activity.programme === programme.id)
       }))
   }
 }

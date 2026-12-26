@@ -3,6 +3,7 @@ import type {
   FigureData,
   Input,
   Mark,
+  PartView,
   PeopleCountAs,
   ReportData,
   ReportFile
@@ -134,14 +135,21 @@ export const fileTexts: Record<ReportFile, MessageKey> = {
 export const failureTexts: Record<Failure, MessageKey> = {
   wiki: 'failed-on-wiki',
   other: 'failed-otherwise',
-  skipped: 'reason-skipped'
+  skipped: 'reason-skipped',
+  waiting: 'activity-waiting'
+}
+
+/** How many of the activities a report has, and of how many: one that had not begun is not among
+ * them, and has no reason. */
+export function sizesOf({ activities, notCounted }: ReportData): PartView {
+  const missing = notCounted.filter(({ why }) => why !== null).length
+  return { counted: activities.length, of: activities.length + missing }
 }
 
 /** How many of its activities a report has, when a person skipped the others. */
-export function partialText({ activities, notCounted }: ReportData): string {
-  // One that had not begun has no reason.
-  const missing = notCounted.filter(({ why }) => why !== null).length
-  return msg('partial', activities.length, activities.length + missing)
+export function partialText(report: ReportData): string {
+  const { counted, of } = sizesOf(report)
+  return msg('partial', counted, of)
 }
 
 /**

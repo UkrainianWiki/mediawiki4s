@@ -26,7 +26,8 @@ const bound = computed(() => props.cell.figure.marks.find(isBound))
 const share = computed(() => {
   if (props.cell.percent === null) return undefined
   const percent = percentText(props.cell.percent)
-  return bound.value ? `${msg(markTexts[bound.value].word)} ${percent}` : percent
+  const share = bound.value ? `${msg(markTexts[bound.value].word)} ${percent}` : percent
+  return props.cell.isSoFar ? msg('share-so-far', share) : share
 })
 </script>
 
@@ -60,6 +61,8 @@ const share = computed(() => {
   <template v-else>
     <span v-if="share !== undefined" class="target__more">{{ share }}</span>
     {{ ' ' }}
+    <span v-if="cell.isReached" class="target__more target__done">{{ msg('target-reached') }}</span>
+    {{ ' ' }}
     <span v-if="isUnsure(cell)" class="target__more">{{ msg('target-unsure') }}</span>
     {{ ' ' }}
     <span v-if="marks.length" class="target__more"><mark-words :marks="marks" /></span>
@@ -77,5 +80,9 @@ const share = computed(() => {
 
 .target__more {
   display: block;
+}
+
+.target__done {
+  color: var(--color-success);
 }
 </style>

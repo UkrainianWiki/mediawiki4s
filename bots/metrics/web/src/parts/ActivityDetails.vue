@@ -5,7 +5,7 @@ import { computed, nextTick, ref, shallowRef, useId, useTemplateRef } from 'vue'
 import { getPeople } from '../api/client'
 import type { ActivityData, PeopleView, ReportData } from '../api/types'
 import { numberText } from '../i18n/formats'
-import { msg } from '../i18n/messages'
+import { msg, type MessageKey } from '../i18n/messages'
 import { botKey, provided } from '../state/bot'
 import { useProject } from '../state/useProject'
 import NoteText from './NoteText.vue'
@@ -17,8 +17,8 @@ import WithReason from './WithReason.vue'
 const props = defineProps<{
   activity: ActivityData
   report: ReportData
-  /** Whether the report is not saved, so that its people are nowhere to be read. */
-  held?: boolean
+  /** Why its people are nowhere to be read now, when they are not. */
+  noPeople?: MessageKey
 }>()
 
 const notFound = 404
@@ -86,7 +86,7 @@ async function showPeople(): Promise<void> {
         <li v-for="(note, index) in activity.notes" :key="index"><note-text :note="note" /></li>
       </ul>
     </template>
-    <p v-if="held">{{ msg('people-once-saved') }}</p>
+    <p v-if="noPeople">{{ msg(noPeople) }}</p>
     <div v-else-if="people" ref="peopleBox" class="details__people" tabindex="-1">
       <template v-if="people.length">
         <p>{{ msg('people-about') }}</p>

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.locks.ReentrantLock
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
@@ -101,8 +101,9 @@ object PartView:
   * affiliate's report, and is empty for a count without the affiliate's files. `waits` tells that a
   * count goes on only once a person continues or skips the activities that were put off, though
   * others may wait behind them. `held` is there while the report of the count is kept in memory,
-  * since activities were skipped and the year has a report already: how much it has. It names no
-  * account.
+  * since activities were skipped and the year has a report already: how much it has. `live` is
+  * there while a count runs that has a report of what is counted so far: the number of that report,
+  * another one each time it is made again. It names no account.
   */
 final case class RunView(
     state: String,
@@ -116,7 +117,8 @@ final case class RunView(
     written: Boolean,
     messages: Vector[String],
     waits: Boolean,
-    held: Option[PartView]
+    held: Option[PartView],
+    live: Option[Int]
 )
 
 object RunView:
@@ -153,6 +155,7 @@ object RunView:
       false,
       Vector.empty,
       false,
+      None,
       None
     )
 
@@ -178,8 +181,11 @@ final class Workspace(
   // Every change of the state is made under it: the events come from several threads at once.
   private val lock = ReentrantLock()
   private val state = AtomicReference(
-    State(RunView.NoCount, RunProgress.of(None), None, None, false, None)
+    State(RunView.NoCount, RunProgress.of(None), None, None, None, false, None)
   )
+
+  // Never the same twice, so that a report of one count is not taken for one of the next.
+  private val liveReports = AtomicInteger()
 
   // Saves go one after another, each held for as long as it takes, while the view can be read.
   private val saves = ReentrantLock()
@@ -192,8 +198,18 @@ final class Workspace(
       as.view.copy(
         progress = as.progress.view(now()),
         activities = waiting(as, now()),
-        waits = as.view.state == RunView.Counting && as.progress.waits
+        waits = as.view.state == RunView.Counting && as.progress.waits,
+        messages = as.view.messages ++ as.live.flatMap(_.problem).map(notMade),
+        live = as.live.flatMap(_.report).map(_.number)
       )
+
+  /** The report of what the count that runs has so far; `None` when none runs. */
+  private[ui] def live: Option[LiveReport] = state.get.live.flatMap(_.report)
+
+  /** What the count that runs has so far, when it is one of `year`. */
+  private[ui] def counting(year: Int): Option[LiveCount] =
+    val as = state.get
+    as.live.filter(_ => as.view.year.contains(year))
 
   /** Starts a count; `false` when one runs or something is being saved. A report that was held is
     * dropped.
@@ -206,10 +222,13 @@ final class Workspace(
         year = Some(options.year),
         startedAt = Some(now())
       )
-      val control = RunControl()
+      val live = LiveCount(() => liveReports.incrementAndGet())
+      val control = RunControl(live.add(_))
       // What it tells waits for the lock, so it finds the state that is set here.
       val thread = Thread.ofVirtual.name(CountThread).start(() => count(options, control))
-      state.set(State(view, RunProgress.of(None), Some(thread), Some(control), false, None))
+      state.set(
+        State(view, RunProgress.of(None), Some(thread), Some(control), Some(live), false, None)
+      )
     free
   }
 
@@ -220,6 +239,7 @@ final class Workspace(
     state.get.view.state match
       case RunView.Counting =>
         change(_.copy(state = RunView.Stopping))
+        endLive()
         state.get.running.foreach(_.interrupt())
         true
       case other => other == RunView.Stopping
@@ -299,12 +319,18 @@ final class Workspace(
         step = None,
         activities = state.get.view.activities.map(notCounting),
         ended = Some(if stopped then RunView.Stopped else how),
-        messages = view.messages ++ why.filterNot(_ => stopped),
+        messages = state.get.view.messages ++ why.filterNot(_ => stopped),
         held = report.map(of => PartView.of(of.data))
       )
       val kept = report.map(Kept(_, ended.messages))
-      state.set(State(ended, RunProgress.of(None), None, None, false, kept))
+      endLive()
+      state.set(State(ended, RunProgress.of(None), None, None, None, false, kept))
     }
+
+  /** Leaves nothing of the report of what was counted so far. */
+  private def endLive(): Unit =
+    state.get.live.foreach(_.end())
+    state.set(state.get.copy(live = None))
 
   /** Takes an event of the count. Once it was asked to stop, any event ends it, so that it neither
     * writes nor goes on when something swallowed the interrupt. So does one of a count that is not
@@ -317,6 +343,9 @@ final class Workspace(
     state.set(
       as.copy(view = after(as.view, event, options), progress = as.progress.after(event, now()))
     )
+    event match
+      case RunEvent.NotCounted(id, Failure.Skipped) => as.live.foreach(_.skipped(id))
+      case _                                        => ()
   }
 
   /** Takes an event of the saving of a held report, which is over once it is written. */
@@ -351,14 +380,21 @@ object Workspace:
   /** The name of the virtual thread a count runs on. */
   val CountThread: String = "metrics-count"
 
-  /** The view, how far the count is, the thread and the control of the count that runs, whether
-    * something is being saved, and the report that waits to be.
+  /** The name of the thread that makes the report of what is counted so far. */
+  val LiveThread: String = "metrics-live-report"
+
+  private def notMade(why: String): String =
+    s"the report of what is counted so far cannot be made: $why"
+
+  /** The view, how far the count is, the thread and the control of the count that runs, what it has
+    * so far, whether something is being saved, and the report that waits to be.
     */
   private final case class State(
       view: RunView,
       progress: RunProgress,
       running: Option[Thread],
       control: Option[RunControl],
+      live: Option[LiveCount],
       saving: Boolean,
       held: Option[Kept]
   )

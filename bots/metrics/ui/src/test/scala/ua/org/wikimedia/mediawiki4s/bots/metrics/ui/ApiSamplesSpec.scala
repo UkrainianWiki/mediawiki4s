@@ -277,7 +277,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       false,
       Vector.empty,
       false,
-      None
+      None,
+      Some(3)
     )
   )
 
@@ -314,6 +315,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       false,
       Vector.empty,
       true,
+      None,
       None
     )
   )
@@ -336,7 +338,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       false,
       Vector.empty,
       false,
-      Some(PartView(1, 3))
+      Some(PartView(1, 3)),
+      None
     )
   )
 
@@ -369,6 +372,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       false,
       Vector("the report cannot be written: AccessDeniedException"),
       false,
+      None,
       None
     )
   )
@@ -630,7 +634,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Some(Ready),
       Vector("accounts", "register"),
       Vector("report.wiki", "totals.tsv") ++ OfActivities,
-      Vector("notes.txt", "people.tsv")
+      Vector("notes.txt", "people.tsv"),
+      Vector.empty
     )
   )
 
@@ -661,6 +666,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Some(WithGaps),
       Vector.empty,
       Vector("report.wiki", "totals.tsv") ++ OfActivities,
+      Vector.empty,
       Vector.empty
     )
   )
@@ -672,7 +678,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample(
     "report-activities-only",
-    ReportView(ReportView.Ready, Some(ActivitiesOnly), Vector.empty, OfActivities, Vector.empty)
+    ReportView(
+      ReportView.Ready,
+      Some(ActivitiesOnly),
+      Vector.empty,
+      OfActivities,
+      Vector.empty,
+      Vector.empty
+    )
   )
 
   sample(
@@ -682,6 +695,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       None,
       Vector.empty,
       Vector("activity-figures.tsv", "notes.txt"),
+      Vector.empty,
       Vector.empty
     )
   )
@@ -782,11 +796,69 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ),
         Vector.empty,
         Vector.empty,
+        Vector.empty,
         Vector.empty
       ),
       Some(PartView(3, 3))
     )
   )
+
+  /** The activities of `run-counting`, of which the photos alone are counted. */
+  private val SoFar = Ready.copy(
+    activities = Vector(Photos),
+    notCounted = Vector("contest", "monuments", "training").map(id =>
+      NotCountedData(
+        id,
+        s"Example $id",
+        Some(Failure.Waiting.why),
+        Some(FailureKind.Waiting)
+      )
+    ),
+    elsewhere = Vector.empty,
+    notFollowed = Vector.empty,
+    whole = Some(
+      WholeYear.copy(
+        targets = Vector(
+          TargetData(
+            Some(2025),
+            "participants",
+            None,
+            200,
+            "method",
+            figure("participants", 100, Mark.Incomplete),
+            Some(figure("participants", 100, Mark.Incomplete)),
+            Some(50),
+            None
+          ),
+          TargetData(
+            Some(2025),
+            "files",
+            None,
+            300,
+            "count",
+            figure("files", 400, Mark.Incomplete),
+            None,
+            Some(133),
+            None
+          ),
+          TargetData(
+            Some(2025),
+            "new_editors",
+            Some("training"),
+            20,
+            "exact",
+            notKnown("new_editors", Mark.Incomplete),
+            Some(notKnown("new_editors", Mark.Incomplete)),
+            None,
+            None
+          )
+        ),
+        notes = Vector.empty
+      )
+    )
+  )
+
+  sample("report-live", LiveReportView(3, ReportView.inMemory(SoFar, Vector.empty)))
 
   sample(
     "decisions-none",

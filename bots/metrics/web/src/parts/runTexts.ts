@@ -109,6 +109,19 @@ const rowNames: Record<ActivityStep, MessageKey> = {
   accounts: 'row-wiki'
 }
 
+/**
+ * How far an activity is that a report of what is counted so far does not have yet, with what was
+ * found of it.
+ */
+export function pendingText({ state, steps, listed }: RunActivity): string {
+  const doing = state === 'counting' ? steps.find((step) => step.state === 'doing') : undefined
+  if (doing) return msg('activity-reading', doingText(doing))
+  if (state === 'listed' && listed && !listed.nothing) {
+    return msg('activity-found', msg('activity-listed'), listedLine(listed))
+  }
+  return msg(activityTexts[state])
+}
+
 /** What is done for an activity, how far it is and, for a long list, how long it has left. */
 export function doingText(at: ActivityStepView): string {
   const { secondsLeft } = at

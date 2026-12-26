@@ -14,10 +14,12 @@ import WithReason from './WithReason.vue'
 const props = defineProps<{ why: string; failure: Failure | null }>()
 
 const message = computed(() => props.failure && failureTexts[props.failure])
+/** Whether the words are the whole reason, as nothing went wrong. */
+const isPlain = computed(() => props.failure === 'skipped' || props.failure === 'waiting')
 </script>
 
 <template>
-  <template v-if="failure === 'skipped'">{{ msg('reason-skipped') }}</template>
+  <template v-if="message && isPlain">{{ msg(message) }}</template>
   <with-reason v-else-if="message" :message="message" :why="why" />
   <span v-else lang="en"><note-text :note="why" /></span>
 </template>

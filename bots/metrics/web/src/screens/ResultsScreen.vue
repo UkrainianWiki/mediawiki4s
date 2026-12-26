@@ -5,6 +5,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   shallowRef,
   useId,
@@ -24,6 +25,7 @@ import DropHeldDialog from '../parts/DropHeldDialog.vue'
 import FailureReason from '../parts/FailureReason.vue'
 import { placesOf } from '../parts/groups'
 import HeldReport from '../parts/HeldReport.vue'
+import LiveReport from '../parts/LiveReport.vue'
 import NoteText from '../parts/NoteText.vue'
 import PeopleTable from '../parts/PeopleTable.vue'
 import ProgrammeTable from '../parts/ProgrammeTable.vue'
@@ -31,19 +33,23 @@ import ProjectLinks from '../parts/ProjectLinks.vue'
 import { fileTexts, inputTexts, partialMeans, partialText } from '../parts/reportTexts'
 import RulesTable from '../parts/RulesTable.vue'
 import RunProgress from '../parts/RunProgress.vue'
-import { endOf, runText } from '../parts/runTexts'
-import { targetRowsOf } from '../parts/targetRows'
+import { endOf, pendingText, runText } from '../parts/runTexts'
+import { targetRowsOf, type PendingActivity } from '../parts/targetRows'
 import TargetTree from '../parts/TargetTree.vue'
 import TotalsTable from '../parts/TotalsTable.vue'
+import { waitsKey } from '../parts/waitsKey'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
 import { useHeld } from '../state/useHeld'
+import { useLive } from '../state/useLive'
 import { useProject } from '../state/useProject'
 import { useReport } from '../state/useReport'
 import { isGoing, useRun } from '../state/useRun'
 
-/** The report of the year. It is there only while its tab is open. */
+/**
+ * The report of the year, and that of a count that runs. It is there only while its tab is open.
+ */
 const props = defineProps<{ project: ProjectView }>()
 
 /** Something to say above the figures. */
@@ -81,6 +87,7 @@ const { run, start, stop, saveHeld, gone } = useRun()
 const { checked, refused: checkRefused, again: checkFiles } = useCheck()
 const { view: saved, missing, refused, again } = useReport(year)
 const heldNow = useHeld(year)
+const live = useLive(year)
 /** The held report once it is saved, until the year's report is read again. */
 const justSaved = shallowRef<HeldReportView>()
 const held = computed(() => heldNow.value ?? justSaved.value)
@@ -96,15 +103,23 @@ let starting = false
 /** What a screen reader is told of a change; nothing of what was so when the tab was opened. */
 const told = ref('')
 
-/** Whether a person looks at the saved report beside the one that is held. */
+/** Whether a person looks at the saved report beside the one that is held, or the live one. */
 const showsSaved = ref(false)
-const showsHeld = computed(() => held.value !== undefined && !showsSaved.value)
-const view = computed(() => (showsHeld.value ? held.value?.report : saved.value))
+const showsLive = computed(() => live.value !== undefined && !showsSaved.value)
+const showsHeld = computed(() => held.value !== undefined && !showsSaved.value && !showsLive.value)
+const view = computed(() => {
+  if (showsLive.value) return live.value?.report
+  return showsHeld.value ? held.value?.report : saved.value
+})
 
 const report = computed(() => view.value?.report ?? undefined)
 const whole = computed(() => report.value?.whole ?? undefined)
 const zone = computed(() => knownZone(props.project.settings.zone))
 const going = computed(() => isGoing(run.value))
+/** Whether the count that runs is of the year shown, so that the bot has its people and no others. */
+const isCounted = computed(() => going.value && run.value?.year === year.value)
+/** Whether the first report of that count is still to come. */
+const comesSoon = computed(() => isCounted.value && run.value?.state === 'counting' && !live.value)
 
 /** The count that goes on, or that ended without a report, as it is not seen here otherwise. */
 const shownRun = computed(() => {
@@ -131,7 +146,34 @@ const targetsOf = computed(() => {
   return of === report.value?.year ? undefined : of
 })
 
-const targetRows = computed(() => (report.value ? targetRowsOf(report.value) : undefined))
+/** What the live report does not have yet, each with how far it is now. */
+const pending = computed<PendingActivity[]>(() => {
+  if (!showsLive.value) return []
+  const known = new Map(run.value?.activities.map((activity) => [activity.id, activity]))
+  return (report.value?.notCounted ?? []).flatMap(({ id, name, failure }) => {
+    const activity = known.get(id)
+    if (failure !== 'waiting') return []
+    const far = activity ? pendingText(activity) : msg('activity-waiting')
+    return { id, name, programme: activity?.programme ?? '', far }
+  })
+})
+const waits = computed(() => pending.value.length > 0)
+provide(waitsKey, waits)
+
+/** What was not counted and is no more to come. */
+const notCounted = computed(() =>
+  (report.value?.notCounted ?? []).filter(({ failure }) => failure !== 'waiting')
+)
+
+const targetRows = computed(() => {
+  if (!report.value) return undefined
+  const lacksSome = showsLive.value || isPartial.value
+  const certain = view.value?.certain ?? []
+  return targetRowsOf(report.value, lacksSome ? { certain, pending: pending.value } : undefined)
+})
+
+/** Whether there is anything but targets to show of the whole year. */
+const hasTotals = computed(() => !showsLive.value || report.value?.activities.length !== 0)
 
 /** Whether the report is of the time when a programme's target was compared with less. */
 const hasOldTargets = computed(() => {
@@ -140,7 +182,18 @@ const hasOldTargets = computed(() => {
 })
 
 /** Tells one report from another, for the parts that keep something of the one they show. */
-const reportKey = computed(() => `${year.value} ${report.value?.countedOn}`)
+const reportKey = computed(() =>
+  // One and the same however often it is made again, so that what a person opened stays.
+  showsLive.value
+    ? `${year.value} live ${run.value?.startedAt}`
+    : `${year.value} ${report.value?.countedOn}`
+)
+
+/** Why the people of the report shown are nowhere to be read. */
+const noPeople = computed(() => {
+  if (showsHeld.value) return 'people-once-saved'
+  return isCounted.value && !showsLive.value ? 'people-after-count' : undefined
+})
 
 /** What of the report was not counted or followed though it had begun. */
 const lacking = computed(() =>
@@ -161,6 +214,17 @@ const notices = computed<Notice[]>(() => {
   const add = (name: Notice['name'], type: Notice['type'], text: string): void => {
     found.push({ name, type, text })
   }
+  const lacksFiles = (): void => {
+    const files = props.project.files.filter(({ role }) => ofAYear.includes(role))
+    const lacking = files.filter(({ there }) => !there)
+    if (lacking.length) add('lacks', 'notice', msg('activities-only-lacks', filesText(lacking)))
+    else if (!showsLive.value) add('activities-only', 'notice', msg('activities-only', filesText(files)))
+  }
+  // What a running count lacks it may still get, and its files are those of now.
+  if (showsLive.value) {
+    if (!whole.value) lacksFiles()
+    return found
+  }
   const completeness = report.value?.completeness
   if (isPartial.value && report.value && !showsHeld.value) {
     add('partial', 'warning', `${partialText(report.value)}. ${partialMeans(report.value)}`)
@@ -179,12 +243,7 @@ const notices = computed<Notice[]>(() => {
     const names = newer.map((file) => (file === 'people.tsv' ? msg('people-file') : file))
     add('newer', 'notice', msg('report-newer', listText(names)))
   }
-  if (report.value && !whole.value) {
-    const files = props.project.files.filter(({ role }) => ofAYear.includes(role))
-    const lacking = files.filter(({ there }) => !there)
-    if (lacking.length) add('lacks', 'notice', msg('activities-only-lacks', filesText(lacking)))
-    else add('activities-only', 'notice', msg('activities-only', filesText(files)))
-  }
+  if (report.value && !whole.value) lacksFiles()
   if (hasOldTargets.value) add('old-targets', 'notice', msg('report-old-targets'))
   if (report.value?.oldAnswers) add('kept', 'notice', msg('kept-old'))
   return found
@@ -210,8 +269,14 @@ function filesText(found: ProjectView['files']): string {
   return other === undefined ? (one ?? '') : msg('two-files', one ?? '', other)
 }
 
+/** The first screen is to be of this year too when a link here leads there. */
+function keepYear(): void {
+  year.value = year.value
+}
+
 /** Leads to the first screen, which shows why nothing can be counted. */
 function leadToCheck(): void {
+  keepYear()
   location.hash = '#check'
 }
 
@@ -321,7 +386,7 @@ watch(
 watch(gone, (isGone) => {
   if (!isGone && justSaved.value) void again()
 })
-watch([year, held], () => {
+watch([year, held, () => live.value === undefined], () => {
   showsSaved.value = false
   notSaved.value = undefined
 })
@@ -381,11 +446,25 @@ function notBegun({ why }: NotCountedData): string | undefined {
         @save="save"
       />
 
-      <template v-if="missing && !showsHeld">
+      <live-report
+        v-if="live && !gone"
+        :report="live.report.report!"
+        :has-saved="saved !== undefined"
+        :shows-saved="showsSaved"
+        @toggle="showsSaved = !showsSaved"
+      />
+
+      <p v-if="missing && comesSoon">{{ msg('report-loading') }}</p>
+      <template v-else-if="missing && !showsHeld && !showsLive">
         <p>{{ msg('no-report', year) }}</p>
-        <p><a class="page__link" href="#check">{{ msg('to-check') }}</a></p>
+        <p>
+          <a class="page__link" href="#check" @click="keepYear">{{ msg('to-check') }}</a>
+        </p>
       </template>
-      <cdx-message v-else-if="refused !== undefined && !showsHeld" type="error">
+      <cdx-message
+        v-else-if="refused !== undefined && !showsHeld && !showsLive"
+        type="error"
+      >
         <with-reason message="report-not-read" :why="refused" />
       </cdx-message>
       <p v-else-if="!view && !gone">{{ msg('report-loading') }}</p>
@@ -414,8 +493,8 @@ function notBegun({ why }: NotCountedData): string | undefined {
 
       <template v-if="report">
         <ul class="results__about">
-          <li>{{ msg('counted-on', instantText(report.countedOn, zone), zone) }}</li>
-          <li v-if="report.oldestAnswer !== null">
+          <li v-if="!showsLive">{{ msg('counted-on', instantText(report.countedOn, zone), zone) }}</li>
+          <li v-if="report.oldestAnswer !== null && !showsLive">
             {{ msg('oldest-answer', instantText(report.oldestAnswer, zone)) }}
           </li>
           <li v-if="report.historyVersion !== null">
@@ -443,19 +522,20 @@ function notBegun({ why }: NotCountedData): string | undefined {
               :year="report.year"
               :of="targetsOf"
               :labelledby="`${id}-targets`"
+              :live="showsLive"
             />
           </section>
           <p v-else>{{ msg('no-targets', report.year) }}</p>
-          <section v-if="whole.people.length">
+          <section v-if="hasTotals && whole.people.length">
             <h3 :id="`${id}-people`">{{ msg('heading-people') }}</h3>
             <people-table :people="whole.people" :labelledby="`${id}-people`" />
             <p>{{ msg('people-means') }}</p>
           </section>
-          <section v-if="whole.content.length">
+          <section v-if="hasTotals && whole.content.length">
             <h3 :id="`${id}-totals`">{{ msg('heading-totals') }}</h3>
             <totals-table :figures="whole.content" :labelledby="`${id}-totals`" />
           </section>
-          <section v-if="whole.programmes.length">
+          <section v-if="hasTotals && whole.programmes.length">
             <h3 :id="`${id}-programmes`">{{ msg('role-programmes') }}</h3>
             <programme-table
               :programmes="whole.programmes"
@@ -463,7 +543,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
             />
             <p>{{ msg('programmes-mean') }}</p>
           </section>
-          <section v-if="whole.directions.length">
+          <section v-if="hasTotals && whole.directions.length">
             <h3 :id="`${id}-directions`">{{ msg('role-directions') }}</h3>
             <direction-table
               :directions="whole.directions"
@@ -489,15 +569,21 @@ function notBegun({ why }: NotCountedData): string | undefined {
           <activity-table
             :key="reportKey"
             :report="report"
-            :held="showsHeld"
+            :no-people="noPeople"
             :labelledby="`${id}-activities`"
           />
           <p>{{ msg('empty-cell') }}</p>
         </section>
-        <section v-if="report.notCounted.length">
+        <section v-if="pending.length">
+          <h3 :id="`${id}-pending`">{{ msg('live-to-count') }}</h3>
+          <ul class="results__list" :aria-labelledby="`${id}-pending`">
+            <li v-for="one in pending" :key="one.id">{{ one.name }}: {{ one.far }}</li>
+          </ul>
+        </section>
+        <section v-if="notCounted.length">
           <h3 :id="`${id}-not-counted`">{{ msg('activities-failed') }}</h3>
           <ul class="results__list" :aria-labelledby="`${id}-not-counted`">
-            <li v-for="one in report.notCounted" :key="one.id">
+            <li v-for="one in notCounted" :key="one.id">
               {{ one.name }}:{{ ' ' }}
               <template v-if="notBegun(one)">{{ notBegun(one) }}</template>
               <failure-reason v-else :why="one.why ?? ''" :failure="one.failure" />
@@ -525,6 +611,7 @@ function notBegun({ why }: NotCountedData): string | undefined {
             </li>
           </ul>
         </section>
+        <p v-if="showsLive">{{ msg('live-later') }}</p>
         <cdx-accordion v-if="report.rules.length" class="results__rules" heading-level="h3">
           <template #title>{{ msg('heading-rules') }}</template>
           <rules-table :report="report" />

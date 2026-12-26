@@ -92,17 +92,24 @@ final case class CheckView(
   * has the keys of the inputs and settings that are not as they were counted
   * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Fingerprint Fingerprint]]). `files` are the names
   * that `files/{name}` gives now, and `newer` those of the report's files, `people.tsv` too, that
-  * were changed after `report.json`, so that they may say something else.
+  * were changed after `report.json`, so that they may say something else. `certain` has the targets
+  * that are reached whatever is counted beside what the report has
+  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Reached Reached]]).
   */
 final case class ReportView(
     state: String,
     report: Option[ReportData],
     changed: Vector[String],
     files: Vector[String],
-    newer: Vector[String]
+    newer: Vector[String],
+    certain: Vector[ReachedTarget]
 )
 
 object ReportView:
+
+  /** That of a report which is in memory alone, so without files. */
+  private[ui] def inMemory(data: ReportData, changed: Vector[String]): ReportView =
+    ReportView(Ready, Some(data), changed, Vector.empty, Vector.empty, Reached.certain(data))
 
   val Ready: String = "ready"
 
@@ -115,6 +122,11 @@ object ReportView:
   * tells how much that has, `None` when it cannot be read. The `report` has no files.
   */
 final case class HeldReportView(report: ReportView, existing: Option[PartView])
+
+/** The report of what a count that runs has so far, which is in no file: it says `waiting` of what
+  * is not counted yet. `number` is the one that [[RunView.live]] tells.
+  */
+final case class LiveReportView(number: Int, report: ReportView)
 
 /** An account of an activity; `countsAs` is the id of a metric, as `new_editors`. */
 final case class PersonView(account: String, countsAs: String) derives ReadWriter
@@ -244,7 +256,9 @@ object Api:
   given ReadWriter[RunActivity] = macroRW
   given ReadWriter[PartView] = macroRW
   given ReadWriter[RunView] = macroRW
+  given ReadWriter[ReachedTarget] = macroRW
   given ReadWriter[ReportView] = macroRW
+  given ReadWriter[LiveReportView] = macroRW
   given ReadWriter[HeldReportView] = macroRW
 
   def text[A: Writer](view: A): String = upickle.default.write(view)

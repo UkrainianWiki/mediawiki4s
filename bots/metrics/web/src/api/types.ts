@@ -124,8 +124,8 @@ export const completeness = ['complete', 'gaps', 'count-again'] as const
 export type Completeness = (typeof completeness)[number]
 
 /** What was at fault when something was not counted: a wiki, or something else; or that a person
- * skipped it, which is no fault. */
-export const failures = ['wiki', 'other', 'skipped'] as const
+ * skipped it or that it is still to be counted, which is no fault. */
+export const failures = ['wiki', 'other', 'skipped', 'waiting'] as const
 export type Failure = (typeof failures)[number]
 
 /** The metrics that an account of an activity may count as. */
@@ -336,6 +336,9 @@ export interface RunView {
   waits: boolean
   /** How much the report has that the bot holds in memory, not saved; `null` without one. */
   held: PartView | null
+  /** The number of the report of what is counted so far, another each time it is made; `null` while
+   * there is none. */
+  live: number | null
 }
 
 /** How many of the year's activities a report has. */
@@ -526,6 +529,22 @@ export interface ReportView {
   files: ReportFile[]
   /** The files changed after the report was counted, which may say something else. */
   newer: (ReportFile | 'people.tsv')[]
+  /** The targets that are reached whatever is still counted. */
+  certain: ReachedTarget[]
+}
+
+/** A target that is reached, by its metric and, unless it is of the whole year, its programme. */
+export interface ReachedTarget {
+  metric: string
+  programme: string | null
+}
+
+/** The report of what a count that runs has counted so far. */
+export interface LiveReportView {
+  /** That of `RunView.live`, or a later one. */
+  number: number
+  /** It has no files. */
+  report: ReportView
 }
 
 /** The partial report of the last count, which the bot holds in memory. */

@@ -114,7 +114,8 @@
   "failures": [
     "wiki",
     "other",
-    "skipped"
+    "skipped",
+    "waiting"
   ],
   "peopleCountAs": [
     "new_editors",

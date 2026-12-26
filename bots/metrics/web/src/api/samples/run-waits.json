@@ -110,5 +110,6 @@
   "written": false,
   "messages": [],
   "waits": true,
-  "held": null
+  "held": null,
+  "live": null
 }

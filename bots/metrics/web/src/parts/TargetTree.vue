@@ -31,6 +31,8 @@ const props = defineProps<{
   /** The id of the element that names it. */
   labelledby?: string
   label?: string
+  /** Whether a count still adds to it: what is behind its target is then not known yet. */
+  live?: boolean
 }>()
 
 const id = useId()
@@ -83,15 +85,26 @@ function cellOf(row: TargetRow, metric: string): TargetCell | undefined {
 }
 
 /** An activity that failed or had not begun leaves a mark. */
-function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell): boolean {
+function hasNothing(row: TargetRow, { figure }: TargetCell): boolean {
   return (
-    programme !== '' && !activities.length && figure.value === null && !figure.marks.length
+    row.programme !== '' && !hasActivities(row) && figure.value === null && !figure.marks.length
   )
+}
+
+function hasActivities({ activities, pending }: TargetRow): boolean {
+  return activities.length > 0 || Boolean(pending?.length)
+}
+
+/** What to say in place of a figure that there is not. */
+function insteadOf(row: TargetRow, cell: TargetCell): string | undefined {
+  if (cell.figure.value !== null) return undefined
+  if (row.pending?.length) return msg('activity-waiting')
+  return hasNothing(row, cell) ? msg('nothing-counted', props.year) : undefined
 }
 </script>
 
 <template>
-  <cdx-checkbox v-model="onlyBehind">{{ msg('targets-behind') }}</cdx-checkbox>
+  <cdx-checkbox v-if="!live" v-model="onlyBehind">{{ msg('targets-behind') }}</cdx-checkbox>
   <p v-if="!shownWhole && !groups.length">{{ msg('targets-none-behind') }}</p>
   <table-box v-else class="targets" :labelledby="labelledby" :label="label">
     <thead role="rowgroup">
@@ -122,6 +135,7 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
             :cell="cellOf(shownWhole, metric)!"
             :whose="shownWhole.name"
             :of="of"
+            :nothing="insteadOf(shownWhole, cellOf(shownWhole, metric)!)"
           />
         </td>
       </tr>
@@ -162,7 +176,7 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
               <tr role="row">
                 <th role="rowheader" scope="row" class="targets__programme">
                   <group-toggle
-                    v-if="row.activities.length"
+                    v-if="hasActivities(row)"
                     :name="row.name"
                     :open="opened.has(row.programme)"
                     :controls="`${id}-${at}-${nthPart}-${index}-0`"
@@ -181,9 +195,7 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
                     :cell="cellOf(row, metric)!"
                     :whose="row.name"
                     :of="of"
-                    :nothing="
-                      hasNothing(row, cellOf(row, metric)!) ? msg('nothing-counted', year) : undefined
-                    "
+                    :nothing="insteadOf(row, cellOf(row, metric)!)"
                   />
                 </td>
               </tr>
@@ -206,6 +218,17 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
                     <template v-for="figure in activity.figures" :key="figure.metric">
                       <figure-text v-if="figure.metric === metric" :figure="figure" />
                     </template>
+                  </td>
+                </tr>
+                <tr
+                  v-for="(activity, nth) in row.pending"
+                  :id="`${id}-${at}-${nthPart}-${index}-${row.activities.length + nth}`"
+                  :key="activity.id"
+                  role="row"
+                >
+                  <th role="rowheader" scope="row" class="targets__activity">{{ activity.name }}</th>
+                  <td role="cell" :colspan="metrics.length" class="targets__far">
+                    {{ activity.far }}
                   </td>
                 </tr>
               </template>
@@ -249,6 +272,11 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
 
 .table-box .targets__activity {
   padding-inline-start: 3.75rem;
+  color: var(--color-subtle);
+}
+
+.table-box .targets__far {
+  max-width: none;
   color: var(--color-subtle);
 }
 

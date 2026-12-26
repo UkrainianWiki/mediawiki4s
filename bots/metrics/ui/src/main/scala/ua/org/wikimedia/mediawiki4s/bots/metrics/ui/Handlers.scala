@@ -6,7 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options, Reached}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import upickle.default.Writer
@@ -95,6 +95,7 @@ final class Handlers(
         Some(Route(Method.Post, ofActivity(workspace.resume)))
       case Vector("api", "runs", "current", "finish")         => Some(Route(Method.Post, finish))
       case Vector("api", "runs", "current", "report")         => Some(Route(Method.Get, _ => held))
+      case Vector("api", "runs", "current", "live")           => Some(Route(Method.Get, _ => live))
       case Vector("api", "runs", "current", "report", "save") =>
         Some(Route(Method.Post, saveHeld))
       case Vector("api", "reports", year) => Some(Route(Method.Get, _ => report(year)))
@@ -157,7 +158,8 @@ final class Handlers(
   private def report(year: String): Response =
     yearOf(year).flatMap(project.yearReport).fold(refused(NotFound, NoReport)) { of =>
       val state = if of.data.isEmpty then ReportView.Old else ReportView.Ready
-      answered(Ok, ReportView(state, of.data, of.changed, of.files, of.newer))
+      val certain = of.data.fold(Vector.empty)(Reached.certain)
+      answered(Ok, ReportView(state, of.data, of.changed, of.files, of.newer, certain))
     }
 
   private def reportFile(year: String, name: String): Response =
@@ -167,9 +169,12 @@ final class Handlers(
         Response.asset(TextType, bytes.toArray)
       )
 
+  /** While a count of the year runs, whom it has counted so far, never the saved report's. */
   private def people(year: String, activity: String): Response =
-    yearOf(year)
-      .flatMap(project.people(_, activity))
+    val found = year.toIntOption.flatMap(workspace.counting) match
+      case Some(count) => count.people(activity)
+      case None        => yearOf(year).flatMap(project.people(_, activity))
+    found
       .fold(refused(NotFound, "there is no table of the report's people, or it cannot be read"))(
         people =>
           val views = people.map(person => PersonView(person.account, person.as.id))
@@ -283,9 +288,15 @@ final class Handlers(
     workspace.held.fold(refused(NotFound, NoneHeld)) { data =>
       val existing = yearOf(data.year.toString).flatMap(project.yearReport).flatMap(_.data)
       val changed = project.changedSince(data.year, data)
-      val report = ReportView(ReportView.Ready, Some(data), changed, Vector.empty, Vector.empty)
+      val report = ReportView.inMemory(data, changed)
       answered(Ok, HeldReportView(report, existing.map(PartView.of)))
     }
+
+  /** The report of what the count that runs has so far. */
+  private def live: Response =
+    workspace.live.fold(refused(NotFound, "there is no report of a count that runs"))(of =>
+      answered(Ok, LiveReportView(of.number, ReportView.inMemory(of.data, Vector.empty)))
+    )
 
   private def saveHeld(request: Request): Response =
     changing(request)(Api.nothingAsked) { _ =>

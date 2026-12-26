@@ -3,7 +3,7 @@ import { computed, ref, useId } from 'vue'
 
 import type { ReportData } from '../api/types'
 import { daysText } from '../i18n/formats'
-import { msg } from '../i18n/messages'
+import { msg, type MessageKey } from '../i18n/messages'
 import { useClosed } from '../state/useClosed'
 import ActivityDetails from './ActivityDetails.vue'
 import FigureCells from './FigureCells.vue'
@@ -21,8 +21,8 @@ import TableBox from './TableBox.vue'
 const props = defineProps<{
   report: ReportData
   labelledby: string
-  /** Whether the report is not saved, so that its people are nowhere to be read. */
-  held?: boolean
+  /** Why its people are nowhere to be read now, when they are not. */
+  noPeople?: MessageKey
 }>()
 
 const id = useId()
@@ -115,7 +115,7 @@ function shownIf(open: boolean): { visibility?: 'collapse' } {
                 class="activities__details"
                 :activity="activity"
                 :report="report"
-                :held="held"
+                :no-people="noPeople"
               />
             </td>
           </tr>

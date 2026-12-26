@@ -15,6 +15,7 @@ import refusal from './samples/refusal.json'
 import reportActivitiesOnly from './samples/report-activities-only.json'
 import reportGaps from './samples/report-gaps.json'
 import reportHeld from './samples/report-held.json'
+import reportLive from './samples/report-live.json'
 import reportOld from './samples/report-old.json'
 import reportReady from './samples/report-ready.json'
 import runCounting from './samples/run-counting.json'
@@ -47,6 +48,7 @@ import {
   type DecisionsView,
   type DocumentView,
   type HeldReportView,
+  type LiveReportView,
   type NamesView,
   type PeopleView,
   type ProjectView,
@@ -91,6 +93,7 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof runWaits, RunView>>,
   true satisfies NoneOf<Unknown<typeof runHeld, RunView>>,
   true satisfies NoneOf<Unknown<typeof reportHeld, HeldReportView>>,
+  true satisfies NoneOf<Unknown<typeof reportLive, LiveReportView>>,
   true satisfies NoneOf<Unknown<typeof reportReady, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportActivitiesOnly, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportGaps, ReportView>>,
@@ -173,7 +176,8 @@ describe('The samples of the API', () => {
       reportActivitiesOnly satisfies Json<ReportView>,
       reportGaps satisfies Json<ReportView>,
       reportOld satisfies Json<ReportView>,
-      (reportHeld satisfies Json<HeldReportView>).report
+      (reportHeld satisfies Json<HeldReportView>).report,
+      (reportLive satisfies Json<LiveReportView>).report
     ]) {
       expect(reportStates).toContain(sample.state)
       for (const name of sample.files) expect(reportFiles).toContain(name)
@@ -194,6 +198,13 @@ describe('The samples of the API', () => {
       'skipped'
     ])
     expect(reportHeld.existing).toEqual({ counted: 3, of: 3 })
+  })
+
+  it('of a report of a count that runs have what waits, and the targets that are reached', () => {
+    const { number, report } = reportLive
+    expect(number).toBe(runCounting.live)
+    expect(report.report.notCounted.map(({ failure }) => failure)).toContain('waiting')
+    expect(report.certain).toEqual([{ metric: 'files', programme: null }])
   })
 
   it('of people say what each counts as', () => {

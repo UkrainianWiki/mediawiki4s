@@ -27,8 +27,12 @@ const tabs = ['check', 'results'] as const
 type Tab = (typeof tabs)[number]
 
 const bot = newBot()
-const projectState = newProject(bot)
+const tab = ref(tabOfAddress())
 const runState = newRun(bot)
+const projectState = newProject(bot, {
+  isResults: computed(() => tab.value === 'results'),
+  run: runState.run
+})
 provide(botKey, bot)
 provide(projectKey, projectState)
 provide(runKey, runState)
@@ -36,7 +40,6 @@ provide(checkKey, newCheck(bot, projectState.year))
 
 const { gone } = bot
 const { project, problem } = projectState
-const tab = ref(tabOfAddress())
 const tabList = useTemplateRef('tabList')
 
 // Each name is marked as in its own language, for a screen reader to read it so.

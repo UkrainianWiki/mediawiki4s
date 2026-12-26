@@ -122,7 +122,7 @@ function calmReport(change: (view: typeof ready) => void): void {
 
 describe('The report', () => {
   it('is that of the year of the page, which can be chosen here too', async () => {
-    bot.replies['GET api/project'] = () => [200, project]
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [2024, 2025] }]
     bot.replies['GET api/reports/2024'] = () => [200, old]
     await opened()
     expect(headings()).toContain('Results of 2025')
@@ -137,6 +137,7 @@ describe('The report', () => {
 
   it('that is not there says so and leads to the count', async () => {
     bot = new FakeBot()
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [] }]
     await opened()
     expect(shown()).toContain('There is no report of 2025 yet.')
     expect(byRole('link', 'Open “Check and count”').getAttribute('href')).toBe('#check')
@@ -160,7 +161,7 @@ describe('The report', () => {
 
   it('of the year chosen last is shown, whichever answer comes last', async () => {
     let answer: (reply: [number, object]) => void = () => undefined
-    bot.replies['GET api/project'] = () => [200, project]
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [2024, 2025] }]
     bot.replies[report] = () => new Promise((resolve) => (answer = resolve))
     bot.replies['GET api/reports/2024'] = () => [200, old]
     await opened()
@@ -1155,7 +1156,7 @@ describe('Recount', () => {
 
   it('that did not start is told of its own year alone', async () => {
     let answer: (reply: [number, object]) => void = () => undefined
-    bot.replies['GET api/project'] = () => [200, project]
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [2024, 2025] }]
     bot.replies['GET api/reports/2024'] = () => [200, old]
     bot.replies[start] = () => new Promise((resolve) => (answer = resolve))
     await opened()
@@ -1300,6 +1301,7 @@ describe('What a measure means', () => {
 
   it('has the links where there is no report of the bot’s yet', async () => {
     bot = new FakeBot()
+    bot.replies['GET api/project'] = () => [200, { ...project, reports: [] }]
     await opened()
     expect(shown()).toContain('There is no report of 2025 yet.')
     byRole('link', 'Grant request')

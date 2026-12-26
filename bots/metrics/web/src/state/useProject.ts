@@ -1,12 +1,24 @@
-import { computed, readonly, ref, type InjectionKey, type Ref, type WritableComputedRef } from 'vue'
+import {
+  computed,
+  readonly,
+  ref,
+  watch,
+  type InjectionKey,
+  type Ref,
+  type WritableComputedRef
+} from 'vue'
 
 import { getProject, putSettings } from '../api/client'
-import type { ProjectView, Settings } from '../api/types'
+import type { ProjectView, RunView, Settings } from '../api/types'
 import { inTurn, provided, type Asked, type Bot } from './bot'
+import { isGoing } from './useRun'
 
 export interface Project {
   project: Readonly<Ref<ProjectView | undefined>>
-  /** The year that the screens are about; none when the project has none. */
+  /**
+   * The year that the screen is about; none when the project has none. One that a person picks is
+   * that of both screens, and each opens on its own before.
+   */
   year: WritableComputedRef<number | undefined>
   /** Why the project could not be read the last time, when the bot said so. */
   problem: Readonly<Ref<string | undefined>>
@@ -22,38 +34,62 @@ export function useProject(): Project {
   return provided(projectKey)
 }
 
-export function newProject(bot: Bot): Project {
+/** What the year of a screen depends on beside the project. */
+export interface Seen {
+  /** Whether the results are open, and not the first screen. */
+  isResults: Readonly<Ref<boolean>>
+  /** The last count. */
+  run: Readonly<Ref<RunView | undefined>>
+}
+
+export function newProject(bot: Bot, { isResults, run }: Seen): Project {
   const project = ref<ProjectView>()
   const problem = ref<string>()
   const picked = ref<number>()
-  const current = ref<number>()
+  /** The year that each screen shows, so that it does not change when its own report is made. */
+  const ofCheck = ref<number>()
+  const ofResults = ref<number>()
   const next = inTurn()
 
   const year = computed({
-    get: () => current.value,
+    get: () => {
+      if (!project.value) return undefined
+      const { years } = project.value
+      const shown = isResults.value ? ofResults.value : ofCheck.value
+      return (
+        [picked.value, shown].find((one) => one !== undefined && years.includes(one)) ??
+        (isResults.value ? yearOfResults(project.value, run.value) : yearToCount(project.value))
+      )
+    },
     set: (chosen) => {
       picked.value = chosen
-      current.value = chosen
     }
   })
 
-  function show(view: ProjectView): void {
-    project.value = view
-    current.value = yearOf(view, picked.value, current.value)
-  }
+  // The results look anew each time they are opened.
+  watch(isResults, () => (ofResults.value = undefined), { flush: 'sync' })
+  watch(
+    [project, isResults, run],
+    () => {
+      if (!isResults.value) ofCheck.value = year.value
+      // Before the count is known its year is not.
+      else if (run.value) ofResults.value = year.value
+    },
+    { flush: 'sync' }
+  )
 
   function reload(): Promise<void> {
     return next(async () => {
       const { answer, why } = await bot.ask(getProject)
       problem.value = why
-      if (answer) show(answer)
+      if (answer) project.value = answer
     })
   }
 
   function save(settings: Settings): Promise<Asked<ProjectView>> {
     return next(async () => {
       const asked = await bot.ask(() => putSettings(settings))
-      if (asked.answer) show(asked.answer)
+      if (asked.answer) project.value = asked.answer
       return asked
     })
   }
@@ -61,16 +97,14 @@ export function newProject(bot: Bot): Project {
   return { project: readonly(project) as Project['project'], year, problem, reload, save }
 }
 
-/**
- * The year to show: the one that a person picked, also after it was not offered for a while; else
- * the one shown, so that it does not change when its own report is made; else the newest without a
- * report, or the newest.
- */
-function yearOf(view: ProjectView, picked?: number, current?: number): number | undefined {
-  const { years, reports } = view
-  return (
-    [picked, current].find((one) => one !== undefined && years.includes(one)) ??
-    years.findLast((one) => !reports.includes(one)) ??
-    years.at(-1)
-  )
+/** The year on which the first screen opens: the newest without a report, or the newest. */
+function yearToCount({ years, reports }: ProjectView): number | undefined {
+  return years.findLast((one) => !reports.includes(one)) ?? years.at(-1)
+}
+
+/** That on which the results open: the newest that has something to show, or the newest. */
+function yearOfResults({ years, reports }: ProjectView, run?: RunView): number | undefined {
+  // Its report may be there before the project tells of it.
+  const counted = run && (isGoing(run) || run.held !== null || run.written) ? run.year : null
+  return years.findLast((one) => reports.includes(one) || one === counted) ?? years.at(-1)
 }

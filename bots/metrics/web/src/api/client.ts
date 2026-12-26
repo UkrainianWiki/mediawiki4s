@@ -4,6 +4,7 @@ import type {
   DecisionsView,
   DocumentView,
   HeldReportView,
+  LiveReportView,
   NamesView,
   PeopleView,
   ProjectView,
@@ -102,7 +103,12 @@ export function getHeldReport(): Promise<HeldReportView> {
   return ask('GET', ['runs', 'current', 'report'])
 }
 
-/** Writes that report over the year's. */
+/** The report of what the count that runs has counted so far. */
+export function getLiveReport(): Promise<LiveReportView> {
+  return ask('GET', ['runs', 'current', 'live'])
+}
+
+/** Writes the partial report over the year's. */
 export function saveHeldReport(): Promise<RunView> {
   return ask('POST', ['runs', 'current', 'report', 'save'], {})
 }
