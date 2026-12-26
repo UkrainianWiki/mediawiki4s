@@ -33,13 +33,15 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
 
 - `Wikitext.parse` gives a `Document`: the source and its nodes. It takes a `WikiSyntax`.
 - `WikiSyntax` is what a wiki decides: extension tags, the words of its parser functions and variables, URL protocols, and names through
-  `TitleCodec`. Which tags hold wikitext (`<ref>`, `<references>`, `<poem>`, `<indicator>`, `<section>`) no wiki tells, so that is a list
+  `TitleCodec`. Which tags hold wikitext (`<ref>`, `<references>`, `<poem>`, `<indicator>`, `<section>` and its German name `<abschnitt>`) no wiki tells, so that is a list
   kept by hand; the content of any other tag, `<gallery>` included, is given as text.
   `WikiSyntax.of(…)` builds it from the wiki's site info; `WikiSyntax.wikimedia(codec)` has the tags of Wikimedia's wikis for use offline.
 - `Node` is a sealed type with a case for each kind. `Document.all` walks every node at any depth, in the order of the text.
 - A page is read as it is viewed: what is in `<noinclude>` is read, an `<includeonly>` is one node with its text, and the marks of
   `<onlyinclude>` hide nothing. So a call inside `<includeonly>` is not found. Reading a template's page as it is transcluded can come later.
 - Nothing inside a comment, `<nowiki>` or `<pre>` is a node of the page.
+- `Document.categories` gives the categories that the page's own text puts it in, each with its sort key. Those that a template adds are
+  not in the text and not here. `[[Category:A|]]` is no link for MediaWiki, so it is not here either.
 
 **Templates**
 
@@ -57,10 +59,21 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
 **Changing a page**
 
 - `set(name, value)` gives an `Edit`: one or more spans with their new texts. It changes the last parameter of that name and keeps the blanks around the
-  value. A missing parameter is added at the end, laid out as the last one is.
+  value; those of a value without a name are part of it. A missing parameter is added at the end, laid out as the last one is.
+- An `Edit` is for the document whose call made it. `edited` of any other refuses it with an `IllegalArgumentException`, of one parsed from the same text
+  too, since the spans of one text mean nothing in another. Only `set` and `remove` make an `Edit`. It knows its document by a mark and does not
+  keep it.
 - A value that would break the call (a `|` or `}}` outside links and templates) is refused with an `IllegalArgumentException`; so are two
   edits that overlap. A value with `=` for a parameter without a name is written with its number, and the ones without a name after it get
   theirs too, or they would count from 1 again.
+- `remove(name)` takes away every argument of that name, since an earlier one would count again, each from its `|` to the next one, with
+  the comments in it. Those without a name after it are written with their numbers. It is refused where `set` would be.
+- A page may be broken before it is changed. In `{{Row|a=<ref name="x">|b=1}}⏎{{Row|a=2}}…</ref>|c=3}}` the reference lacks its slash, so for MediaWiki
+  and for us the next rows are part of the value of `a`, and a new value would take them away without a word. So `set` and `remove` are refused when
+  what they take away holds another call of the same template: in the value at any depth, in the content of any tag in it, or among the attributes of an
+  opening tag that lacks its `>`. One that only begins in the tag counts too, as the very next row does when it has the `</ref>`: its `{{` and name are
+  text there; and so does one in an opening tag whose closing one is missing, which is text itself. One in a comment does not count, nor a parameter, `{{{Row|x}}}`. `set(name, value, Swallowed.Drop)` and `remove(name, Swallowed.Drop)` take them away all the
+  same, which a template that rightly stands in itself needs; every other refusal holds then too. The value that is there may be set again.
 - Rows that are commented out are not found, so they are not changed. scalawiki's `ListUpdater` changes them today (56 rows on 53 pages in
   one of the checks); the tool that takes its place will not.
 
@@ -78,6 +91,12 @@ What never closes becomes text and gives its content to what surrounds it, so no
 remembered, so many open `<ref>` cost no more than one.
 
 The content of `<ref>`, `<poem>` and the other tags that hold wikitext is parsed as a text of its own, with spans in the page.
+
+**Only what is asked for.** Links are read when somebody asks for a node or a link, a template's name is resolved once for each way it is
+written, and `value` makes one value. On 1,650 monument lists one value of each row took 7.2 s of CPU time and 19.4 GB of allocation without
+this and takes 1.9 s and 3.8 GB with it; on 45,679 Commons pages 3.8 s and 8.2 GB, and now 2.0 s and 3.4 GB. What is left is the tree. It is not worth a second way of reading without one: a tree lives as
+long as its page is read, and collecting the garbage took 2 to 7 ms of 270 to 280 for 43 MB of text. Trees that are kept take about five times the
+memory of their text, so a tool that reads many pages keeps the values.
 
 **The module** is `wikitext/`, artifact `mediawiki4s-wikitext`, package `wikitext`. It depends on `model` only.
 
@@ -165,6 +184,7 @@ more than Sweble's full parse. 100,000 openings of each kind that never close ar
 
 - Published, so under the compatibility policy after the first release. Stages 2 and 3 add cases to `Node`; its scaladoc and
   `docs/compatibility.md` say that it may grow and that a `match` needs a last `case _`, so the first release does not wait for stage 3.
+  They also say that until the release with both stages a case may get new fields, such as a tag's attributes, so its fields are read by name.
 - No account names in fixtures, tables of exceptions or messages.
 - The code style rules, `compatCheck`, the smoke test, README and `docs/compatibility.md` as for any published module.
 

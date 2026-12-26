@@ -27,7 +27,7 @@ Twenty-three artifacts, all under the organization `ua.org.wikimedia` and all at
 | `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
-| `mediawiki4s-wikitext-sweble` | the templates, links and other parts of a wikitext, read with the Sweble parser |
+| `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -219,23 +219,43 @@ Only answers to reads are kept: no error, no write, no login, and nothing sent w
 
 ## Reading wikitext
 
-`mediawiki4s-wikitext-sweble` reads wikitext with the [Sweble parser](https://github.com/sweble/sweble-wikitext), without asking a wiki. `TemplateParser` finds the calls of a template, by any way to write its name and inside other templates too, and gives their parameters as text; everything else is Sweble's own nodes:
+`mediawiki4s-wikitext` finds the template calls, the links and the categories of a wikitext as MediaWiki reads them, inside other templates too. The text is read as its own page shows it, so a call inside `<includeonly>` is not found. Nor are calls through a redirect to a template: ask for each redirect's name too. A wiki is asked only for the names of its namespaces, once. `value` gives a parameter of a call as the template gets it, its text not expanded, and `values` gives all of them:
 
 ```scala
-import org.sweble.wikitext.parser.nodes.WtInternalLink
-import ua.org.wikimedia.mediawiki4s.wikitext.TemplateParser
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
+val syntax = WikiSyntax.wikimedia(Wiki("commons.wikimedia.org").site.titleCodec)
 val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
-val author = TemplateParser.parseOne(text, "information").flatMap(_.getParamOpt("author"))
-val links = author.toVector.flatMap { value =>
-  TemplateParser.collectNodes(TemplateParser.parsePage(value)) { case link: WtInternalLink =>
-    TemplateParser.getText(link.getTarget)
-  }
-}
-println(links) // Vector(User:ExampleUser)
+val page = Wikitext.parse(text, syntax)
+val authors = page.templates("information").flatMap(_.value("author"))
+println(authors) // Vector([[User:ExampleUser|Example]])
 ```
 
-Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Sweble leaves the markup in a parameter's value as plain text, so parse the value, as here, or read a page with `nodesWithValues`. A `<nowiki>`, `<pre>` or `<ref>` that is never closed takes the rest of the page with it, where a wiki shows the tag as text. It knows the namespaces of the English Wikipedia; another wiki's word for `Template:` is not dropped from a name. The module brings Sweble 3.1.9 and its Java libraries, which log through `slf4j`.
+`set` and `remove` change a parameter of a call, and `edited` gives the text with the changes. Each part of a text is known by its place in the source, so the rest stays as it was, blanks and comments too; only parameters without a name may get their numbers written out. A change after which the text would read otherwise than asked, such as a value with a `|` outside links and calls, is refused with an `IllegalArgumentException`. So is a change made for another `Document`: for a page that is read again, find the calls and make the changes anew. In a page that was broken before, a parameter may have swallowed other rows, as after a `<ref name="x">` that lacks its slash. A change that would take away other calls of the same template is refused too, unless you ask for it with `Swallowed.Drop` as the last argument.
+
+```scala
+val list = Wikitext.parse("{{Row|name=A|photo=|note=none}} {{Row|photo=B.jpg}}", syntax)
+val edits = list.templates("Row").filter(_.value("photo").contains("")).flatMap { row =>
+  Vector(row.set("photo", "Example.jpg"), row.remove("note"))
+}
+println(list.edited(edits)) // {{Row|name=A|photo=Example.jpg}} {{Row|photo=B.jpg}}
+```
+
+`links` gives the links, also those in a file's caption, and `categories` the categories that the text itself puts the page in, with their sort keys:
+
+```scala
+val article = Wikitext.parse(
+  "[[Example|An example]] [[File:Example.jpg|thumb|From [[A]]]] [[Category:Example files|key]]",
+  syntax
+)
+println(article.links.map(link => article.text(link.target.span)))
+// Vector(Example, File:Example.jpg, A, Category:Example files)
+println(article.categories.map(category => category.name -> category.sortKey))
+// Vector((Example files,Some(key)))
+```
+
+Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Tables, lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](wikitext/DECISIONS.md).
 
 ## Page views
 
@@ -641,7 +661,6 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 - The REST API.
 - OAuth 1.0a, and OAuth 2 for a client that holds a secret.
 - A Wikibase datamodel and typed Wikibase edits.
-- A wikitext parser of our own, and changing a page's markup through one: `mediawiki4s-wikitext-sweble` reads with Sweble's.
 - A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.

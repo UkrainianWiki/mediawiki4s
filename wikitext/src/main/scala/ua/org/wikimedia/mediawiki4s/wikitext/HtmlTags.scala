@@ -1,0 +1,28 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+/** The tags of HTML that a page may have. MediaWiki 1.47 makes a plain `<` of any other
+  * (`Sanitizer::internalRemoveHtmlTags`).
+  */
+private[wikitext] object HtmlTags:
+
+  /** Whether the `<` of `text` at `at` begins one: a known name follows it, or a `/` and the name,
+    * and a `>` closes the tag before the next `<`.
+    */
+  def beginsAt(text: String, at: Int): Boolean =
+    val afterOpening = at + 1
+    val name = if text.startsWith("/", afterOpening) then afterOpening + 1 else afterOpening
+    val end = text.indexWhere(endsTag, name)
+    end >= 0 && text.charAt(end) == '>' &&
+    Names(Stretch.lowerCase(text.substring(name, end).takeWhile(!endsName(_))))
+
+  private def endsTag(char: Char): Boolean = char == '<' || char == '>'
+
+  private def endsName(char: Char): Boolean = "\t\n\u000b /\u0000".indexOf(char) >= 0
+
+  /** Those of `Sanitizer::getRecognizedTagData` but for `meta` and `link`, which count only with
+    * the attributes of microdata.
+    */
+  private val Names: Set[String] =
+    """abbr b bdi bdo big blockquote br caption center cite code data dd del dfn div dl dt em font
+      |h1 h2 h3 h4 h5 h6 hr i ins kbd li mark ol p pre q rb rp rt rtc ruby s samp small span strike
+      |strong sub sup table td th time tr tt u ul var wbr""".stripMargin.split("\\s+").toSet
