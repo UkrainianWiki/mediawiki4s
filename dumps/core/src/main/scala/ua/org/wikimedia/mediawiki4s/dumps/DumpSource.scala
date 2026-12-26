@@ -51,8 +51,11 @@ object DumpSource:
   /** Where Toolforge has the dumps (https://wikitech.wikimedia.org/wiki/Help:Shared_storage). */
   val Mounted: Path = Path.of("/public/dumps/public")
 
-  /** The variable that names a folder of dumps. */
+  /** The variable that names a folder of dumps, or is [[TheSite]]. */
   private val Variable = "MEDIAWIKI4S_DUMPS"
+
+  /** The value of [[Variable]] that means the site and no folder. */
+  private val TheSite = "site"
 
   /** Wikimedia's site, its files kept in the [[defaultFolder]] of `env`. They stay there until they
     * are removed by hand, or the site has made them again.
@@ -65,8 +68,9 @@ object DumpSource:
   /** The source by the environment of the process, `sys.env`. */
   def fromEnv(): DumpSource = fromEnv(sys.env)
 
-  /** The folder that `MEDIAWIKI4S_DUMPS` of `env` names, else [[Mounted]] when that is a folder,
-    * else the [[site]]. A variable that is set, and not empty, but names no folder is an
+  /** The folder that `MEDIAWIKI4S_DUMPS` of `env` names, or the [[site]] when it is the word `site`
+    * (a folder of that name is `./site`); without it [[Mounted]] when that is a folder, else the
+    * [[site]]. A variable that is set, and not empty, but names no folder is an
     * `IllegalArgumentException`. Nothing is downloaded here, and what a folder holds is not looked
     * at. A mounted folder that cannot be reached at that moment reads as not there, so the site is
     * taken; with the variable set to it, that fails instead.
@@ -75,12 +79,15 @@ object DumpSource:
 
   /** The same with the mounted folder looked for at `mounted`. */
   private[mediawiki4s] def fromEnv(env: Map[String, String], mounted: Path): DumpSource =
-    env.get(Variable).filter(_.nonEmpty).map(Path.of(_)) match
-      case Some(named) if Files.isDirectory(named) => folder(named)
-      case Some(named)                             =>
-        throw IllegalArgumentException(s"$Variable names no folder: $named")
+    env.get(Variable).filter(_.nonEmpty) match
+      case Some(TheSite)                      => site(env)
+      case Some(named)                        => namedFolder(Path.of(named))
       case None if Files.isDirectory(mounted) => folder(mounted)
       case None                               => site(env)
+
+  private def namedFolder(named: Path): Folder =
+    if Files.isDirectory(named) then folder(named)
+    else throw IllegalArgumentException(s"$Variable names no folder: $named")
 
   /** `$XDG_CACHE_HOME/mediawiki4s/dumps` of `env`, or `~/.cache/mediawiki4s/dumps` without it. */
   def defaultFolder(env: Map[String, String]): Path = CacheFolder.of("dumps", env)
