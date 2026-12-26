@@ -36,7 +36,7 @@ object SumFormula:
 
   private val Sum = "(?i)SUM".r
   private val Round = "(?i)ROUND".r
-  private val Decimal = """[0-9]{1,20}(?:\.[0-9]{1,20})?|\.[0-9]{1,20}""".r
+  private val Decimal = s"${PublishedText.Decimal}|\\.[0-9]{1,20}".r
 
   /** As many zeros as an `Int` can have. Spreadsheets drop a fraction here: `-0.5` is units. */
   private val Zeros = """([0-9])(?:\.[0-9]+)?""".r

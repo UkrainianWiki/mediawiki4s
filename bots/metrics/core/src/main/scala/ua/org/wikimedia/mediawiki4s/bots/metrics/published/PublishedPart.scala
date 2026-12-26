@@ -13,7 +13,7 @@ private[published] final case class PublishedPart(
     told: Vector[CellRef],
     hasUnknownColumn: Boolean
 ):
-  import PublishedPart.key
+  import KeptCell.key
 
   private val byLine: Map[PublishedLine, Vector[PublishedFigure]] =
     figures.groupBy(PublishedLine.of)
@@ -88,8 +88,7 @@ private[published] final case class PublishedPart(
 
 private[published] object PublishedPart:
 
-  /** A name as it is compared. */
-  def key(name: String): String = KeptCell.key(name)
+  import KeptCell.key
 
   /** The parts of each document, the page first: it is the report itself. A figure of a programme
     * or direction that stands in no cell, since a person added it, goes with those of the sheet. A
@@ -97,8 +96,8 @@ private[published] object PublishedPart:
     */
   def all(figures: Vector[PublishedFigure], notRead: Vector[NotRead]): Vector[PublishedPart] =
     def cells(of: Vector[NotRead]) = of.flatMap(one => PublishedTable.cellAt(one.place))
-    val told = cells(notRead.filterNot(_.why == SheetHead.NotCounted))
-    val unknown = cells(notRead.filter(_.why == SheetHead.Unknown)).map(_.tab).toSet
+    val told = cells(notRead.filterNot(_.reason == Reason.ColumnNotCounted))
+    val unknown = cells(notRead.filter(_.reason == Reason.ColumnUnknown)).map(_.tab).toSet
     val documents = for
       part <- Part.values.toVector
       (tab, own) <- byDocument(figures.filter(_.part == part))

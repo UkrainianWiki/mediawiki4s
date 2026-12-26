@@ -28,7 +28,7 @@ private[published] final case class PairedRows(ids: Set[String], figures: Vector
   def name: String = names(figures)
 
   private def names(of: Vector[PublishedFigure]): String =
-    of.map(_.name).distinctBy(PublishedPart.key).mkString("; ")
+    of.map(_.name).distinctBy(KeptCell.key).mkString("; ")
 
 private[published] object PairedRows:
 

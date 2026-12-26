@@ -20,7 +20,6 @@ import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.modules.Revisions
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.{ApiError, HttpError, RetriesExhausted, UserAgent, Wiki}
 
 /** A published report over the network: its page from a Wikimedia wiki, and the tabs that it links
@@ -56,14 +55,14 @@ private[cli] final class PublishedFetch(
     val read = for
       case PageResult.Found(id, _, title, props, _) <-
         wiki(address.wiki).query
-          .titles(Vector(PageTitle(address.title)))
+          .titles(Vector(address.title))
           .redirects()
           .prop(Revisions(TextFields))
           .pages
           .all
       latest <- props.revisions
       text <- latest.content
-    yield PublishedPage(title.value, PageText(id, latest.revid, latest.timestamp, text))
+    yield PublishedPage(title, PageText(id, latest.revid, latest.timestamp, text))
     read.headOption
 
   private def wiki(id: String): Wiki[Identity] =

@@ -1,12 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  FigureData,
-  Metric,
-  ProgrammeData,
-  ReportData,
-  YearData
-}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Finding as _, *}
 
 /** What only the published results have, or only the count. What may stand on the other side after
   * all is not told: something not read or not paired, or an activity that is still to be counted.
@@ -31,7 +25,7 @@ private[published] final class OneSideFindings(
   /** The documents with a row for each programme. */
   private val sheets = parts.filter(_.programmes.nonEmpty)
 
-  private val isWholeOpen = whole.marks.exists(mark => isOpen(FigureData("", None, Vector(mark))))
+  private val isWholeOpen = isOpen(whole.marks)
 
   private val onlyPublishedOfYear: Vector[Finding] =
     if isWholeOpen then Vector.empty
@@ -45,7 +39,7 @@ private[published] final class OneSideFindings(
     */
   private def isNowhere(metric: String, figure: String => Option[FigureData]): Boolean =
     val isNotTold = metric == Metric.NewEditors.id &&
-      figure(Metric.ReturningEditors.id).exists(_.marks.exists(CountFindings.IsAtMost))
+      figure(Metric.ReturningEditors.id).exists(_.marks.contains(Mark.AtMost))
     !isNotTold && figure(metric).forall(of => of.value.isEmpty && !isOpen(of))
 
   private def onlyPublished(figure: PublishedFigure): Finding =
@@ -186,7 +180,7 @@ private[published] final class OneSideFindings(
     def isRead(metric: String) =
       val having = own.filter(_.figures.exists(_.metric == metric))
       having.nonEmpty && !own.exists(_.hasUnknownColumn) && !having.exists(of =>
-        direction.fold(of.isTold(metric))(in => of.isTold(PublishedPart.key(in), metric))
+        direction.fold(of.isTold(metric))(in => of.isTold(KeptCell.key(in), metric))
       )
     for
       programme <- row.only.toVector.flatMap(id => whole.programmes.filter(_.id == id))
@@ -194,5 +188,5 @@ private[published] final class OneSideFindings(
       value <- counted.value.filter(_ > 0)
       metric = counted.metric
       if isCompared(metric) && row.of(metric).isEmpty && isRead(metric)
-      if !isOpen(counted) && !counted.marks.exists(CountFindings.IsAtMost)
+      if !isOpen(counted) && !counted.marks.contains(Mark.AtMost)
     yield counts(Level.Programme, Some(row.name), direction, metric, value)

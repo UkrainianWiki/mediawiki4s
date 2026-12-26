@@ -32,6 +32,9 @@ private[published] object PublishedText:
   private val YearPart =
     """(?i)[\s,(\[–-]{0,9}(?<![\w])(?:year\s*[0-9]{1,2}|20[0-9]{2})(?!\w)[)\]]*""".r
 
+  /** A number without a sign, as it stands in a regular expression. */
+  val Decimal: String = """[0-9]{1,20}(?:\.[0-9]{1,20})?"""
+
   /** The longest text that is looked at as a name, or as one that says that there is no figure. */
   private val MostName = 200
 

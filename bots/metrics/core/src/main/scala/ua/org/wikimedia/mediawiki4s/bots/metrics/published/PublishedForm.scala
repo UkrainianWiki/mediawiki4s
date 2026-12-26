@@ -1,10 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+
 /** What an affiliate published its figures in: a wiki's page by its wikitext, or a tab of a
   * spreadsheet.
   */
 enum Document:
-  case Page(title: String, text: String)
+  case Page(title: PageTitle, text: String)
   case Grid(sheet: Sheet)
 
 /** What was reached, or what was meant to be. */
@@ -40,9 +42,6 @@ final case class PublishedFigure(
     comment: Option[String],
     sum: Option[PublishedSum]
 )
-
-/** Something at a `place` that gave no figure, or that is to be known about those read, and why. */
-final case class NotRead(place: String, why: String)
 
 /** A tab of a spreadsheet, by the ids of its address; without a `tab` all of its tabs. */
 final case class SheetAddress(document: String, tab: Option[Long])

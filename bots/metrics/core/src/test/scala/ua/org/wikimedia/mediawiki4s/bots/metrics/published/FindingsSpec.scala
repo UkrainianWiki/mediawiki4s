@@ -84,7 +84,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     Findings.of(2025, figures.toVector, Vector.empty, NoPairs, Ours, None, Vector.empty)
 
   private def foundBut(told: String*)(figures: PublishedFigure*): Vector[Finding] =
-    val notRead = told.map(NotRead(_, "not a whole number")).toVector
+    val notRead = told.map(NotRead(_, Reason.NotWhole)).toVector
     Findings.of(2025, figures.toVector, notRead, NoPairs, Ours, None, Vector.empty)
 
   private def ofKind(all: Vector[Finding], kind: FindingKind): Vector[Finding] =
@@ -820,14 +820,14 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     Findings.of(
       2025,
       figures :+ rowsTotal("files", 5, "K7", None),
-      Vector(NotRead(s"$Tab!A5", "a row without a name")),
+      Vector(NotRead(s"$Tab!A5", Reason.Nameless)),
       NoPairs,
       Ours,
       Some(report(year)),
       Vector.empty
     ) shouldBe empty
     // So may a row of which no cell could be read, but not a column that the bot does not count.
-    def told(at: String, why: String) = Findings.of(
+    def told(at: String, why: Reason) = Findings.of(
       2025,
       figures,
       Vector(NotRead(s"$Tab!$at", why)),
@@ -836,10 +836,10 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       Some(report(year)),
       Vector.empty
     )
-    told("K5", "not a whole number") shouldBe empty
-    told("T4", "not a whole number") should have size 1
-    told("Z1", SheetHead.NotCounted) should have size 1
-    told("Z1", SheetHead.Unknown) shouldBe empty
+    told("K5", Reason.NotWhole) shouldBe empty
+    told("T4", Reason.NotWhole) should have size 1
+    told("Z1", Reason.ColumnNotCounted) should have size 1
+    told("Z1", Reason.ColumnUnknown) shouldBe empty
     // An activity that counts in another year may be its own.
     val published = Vector(row(Libraries, "files", 9, "K6"))
     def of2025(elsewhere: ElsewhereData*) = Findings.of(
@@ -900,7 +900,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
 
   it should "be told of the year though a column is not one that the bot counts" in {
     val year = NoYear.copy(content = Vector(known("files", 5), known("organisers", 20)))
-    def told(why: String) = Findings
+    def told(why: Reason) = Findings
       .of(
         2025,
         Vector(cell(Level.Year, "", "files", 5, "K2", None)),
@@ -911,17 +911,17 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
         Vector.empty
       )
       .flatMap(_.metric)
-    told(SheetHead.NotCounted) shouldBe Vector("organisers")
+    told(Reason.ColumnNotCounted) shouldBe Vector("organisers")
     // Its heading may be another wording of the metric's.
-    told(SheetHead.Unknown) shouldBe empty
-    told("several columns have this meaning") shouldBe empty
+    told(Reason.ColumnUnknown) shouldBe empty
+    told(Reason.SameMeaning) shouldBe empty
   }
 
   it should "not be told of a row whose sheet has a column that is not known" in {
     val year = NoYear.copy(programmes =
       Vector(ofProgramme("photos", known("files", 5), known("organisers", 20)))
     )
-    def told(why: String) = Findings
+    def told(why: Reason) = Findings
       .of(
         2025,
         Vector(row(Photos, "files", 5, "K4"), row(Articles, "organisers", 0, "T5")),
@@ -932,9 +932,9 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
         Vector.empty
       )
       .map(of => (of.kind, of.name, of.metric))
-    told(SheetHead.NotCounted) shouldBe
+    told(Reason.ColumnNotCounted) shouldBe
       Vector((FindingKind.OnlyCounted, Some(Photos), Some("organisers")))
-    told(SheetHead.Unknown) shouldBe empty
+    told(Reason.ColumnUnknown) shouldBe empty
   }
 
   it should "not be told of new editors where the count could not tell who was new" in {
@@ -978,7 +978,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
         (FindingKind.OnlyCounted, Level.Programme, Some(Photos), Some("organisers"))
       )
     // The page's table of projects was not read whole.
-    val told = NotRead("Contributions to Wikimedia Projects: Example", "a row")
+    val told = NotRead("Contributions to Wikimedia Projects: Example", Reason.RowUnknown)
     Findings
       .of(
         2025,

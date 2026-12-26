@@ -34,15 +34,6 @@ private[published] final case class SheetHead(
 
 private[published] object SheetHead:
 
-  /** What is told of a column that the form has and the bot does not count: no metric of the bot's
-    * can stand in it.
-    */
-  val NotCounted: String = "the bot does not count this column"
-
-  /** What is told of figures under any other heading, which may be another wording of a metric's.
-    */
-  val Unknown: String = "the bot does not know what this column has"
-
   /** `None` for a sheet without such a row or without a column that names totals; why nothing of it
     * is read where it cannot be told which column that is.
     */
@@ -60,7 +51,7 @@ private[published] object SheetHead:
       end = second.fold(Int.MaxValue)(_.row)
       names <- namesColumn(headings.filter(of => of.row > own.row && of.row < end), first)
     yield names match
-      case None     => Left(NotRead(sheet.name, "several columns name totals"))
+      case None     => Left(NotRead(sheet.name, Reason.SeveralNames))
       case Some(at) =>
         val below = sheet.rows.filter((row, _) => row > own.row && row < end)
         val unknown = unknownHeadings(sheet, below, own.metrics.map(_.at), at)
@@ -140,7 +131,8 @@ private[published] object SheetHead:
       .filterNot(at =>
         at <= below.names || metrics.exists(_.at == at) || isCalled(at, Comments.matches)
       )
-    def told(at: Int, why: String): NotRead = NotRead(sheet.place(CellRef(at, own.row)), why)
+    def told(at: Int, reason: Reason): NotRead =
+      NotRead(sheet.place(CellRef(at, own.row)), reason)
     SheetHead(
       own.row,
       below.end,
@@ -148,15 +140,20 @@ private[published] object SheetHead:
       read,
       (metrics.map(_.at) ++ others).sorted,
       own.cells.filter(of => of.at > below.names && Comments.matches(of.text)).map(_.at),
-      several.map(of => told(of.at, "several columns have this meaning")) ++
-        wide.map(of => told(of.at, "the heading is merged over several columns")) ++
+      several.map(of => told(of.at, Reason.SameMeaning)) ++
+        wide.map(of => told(of.at, Reason.WideHeading)) ++
         others
           .filterNot(isCalled(_, _.startsWith("content pages (total")))
-          .map(at => told(at, if isCalled(at, Uncounted) then NotCounted else Unknown)) ++
+          .map(at =>
+            told(
+              at,
+              if isCalled(at, Uncounted) then Reason.ColumnNotCounted else Reason.ColumnUnknown
+            )
+          ) ++
         Option.when(below.end < Int.MaxValue)(
           NotRead(
             sheet.place(CellRef(below.names, below.end)),
-            "a second table, of which nothing is read"
+            Reason.SecondTable
           )
         )
     )

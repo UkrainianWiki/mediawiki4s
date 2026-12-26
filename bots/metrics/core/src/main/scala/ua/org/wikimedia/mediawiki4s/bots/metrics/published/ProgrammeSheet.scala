@@ -43,9 +43,7 @@ object ProgrammeSheet extends PublishedForm:
     val tab = PublishedText.short(sheet.name)
     partOf(tab, Vector.empty)
       .filter(_ => PublishedText.years(tab).contains(year))
-      .map(part =>
-        notRead(NotRead(tab, "the sheet is too large, so nothing of it is read"), Some(part))
-      )
+      .map(part => notRead(NotRead(tab, Reason.LargeSheet), Some(part)))
 
   private val Plan = """\b(?:plans?|planned|targets?)\b""".r
   private val Results = """\bresults?\b""".r
@@ -60,17 +58,12 @@ object ProgrammeSheet extends PublishedForm:
 
   /** The note that the columns of pages are those of the other part than the tab's name says. */
   private def otherPart(sheet: SheetView, head: SheetHead, part: Part): Option[NotRead] =
-    def called(of: Part): String = of match
-      case Part.Result => "results"
-      case Part.Target => "a plan"
     head.metrics.flatMap(_.part).distinct match
       case Vector(other) if other != part =>
-        Some(
-          NotRead(
-            s"${sheet.name}: headings",
-            s"its columns are those of ${called(other)}; read as ${called(part)}"
-          )
-        )
+        val like = other match
+          case Part.Result => Reason.LikeResults
+          case Part.Target => Reason.LikePlan
+        Some(NotRead(s"${sheet.name}: headings", like))
       case _ => None
 
   /** The note that the title or a column's heading names another year. */
@@ -87,7 +80,8 @@ object ProgrammeSheet extends PublishedForm:
     Option.when(others.nonEmpty)(
       NotRead(
         s"${sheet.name}: headings",
-        s"they name ${others.distinct.sorted.mkString(", ")}; read as ${year.toString}"
+        Reason.OtherYears,
+        Vector(others.distinct.sorted.mkString(", "), year.toString)
       )
     )
 
@@ -134,7 +128,7 @@ object ProgrammeSheet extends PublishedForm:
       )
       Reading(
         name,
-        read.figures,
+        read.found,
         Vector.empty,
         notes ++ head.notRead ++ unheaded(directions) ++ spent ++ read.notRead,
         Some(part)
@@ -143,15 +137,15 @@ object ProgrammeSheet extends PublishedForm:
     private def spent: Vector[NotRead] =
       Option
         .when(formulas.isSpent)(
-          NotRead(sheet.name, "the formulas of its totals take too many cells, not all are read")
+          NotRead(sheet.name, Reason.ManyFormulas)
         )
         .toVector ++
         Option.when(letters < 0)(
-          NotRead(sheet.name, "it has more comments than the bot keeps, the last are left out")
+          NotRead(sheet.name, Reason.ManyComments)
         )
 
-    private def told(line: SheetLine, why: String): Partly =
-      Partly.told(sheet.place(CellRef(head.names, line.row)), why)
+    private def told(line: SheetLine, reason: Reason): Partly[Nothing] =
+      Partly.told(sheet.place(CellRef(head.names, line.row)), reason)
 
     private def taken(total: SheetLine): Option[Vector[Set[Int]]] =
       val rows = head.metrics.flatMap(column =>
@@ -183,13 +177,16 @@ object ProgrammeSheet extends PublishedForm:
       Option.when(byOrder.nonEmpty)(
         NotRead(
           sheet.name,
-          "directions without a heading of their own are called by their order: " +
-            byOrder.mkString(", ")
+          Reason.ByOrder,
+          Vector(byOrder.mkString(", "))
         )
       )
 
-    private def grand(lines: Vector[SheetLine], directions: Vector[Called]): Partly = lines match
-      case Vector(one) if one.isOtherYear => told(one, "a total of another year")
+    private def grand(
+        lines: Vector[SheetLine],
+        directions: Vector[Called]
+    ): Partly[PublishedFigure] = lines match
+      case Vector(one) if one.isOtherYear => told(one, Reason.TotalOfOtherYear)
       case Vector(one)                    =>
         val totals = for
           of <- directions
@@ -197,45 +194,45 @@ object ProgrammeSheet extends PublishedForm:
           name <- of.name
         yield total.row -> name
         figures(one, Owner(Level.Year, "", None, totals.toMap))
-      case Vector() => Partly.told(sheet.name, """the sheet has no row "Grand total"""")
-      case several  => Partly.all(several.map(told(_, """several rows are called "Grand total"""")))
+      case Vector() => Partly.told(sheet.name, Reason.NoGrandTotal)
+      case several  => Partly.all(several.map(told(_, Reason.SeveralGrandTotals)))
 
-    private def direction(of: Called): Partly =
+    private def direction(of: Called): Partly[PublishedFigure] =
       val rows = of.direction.rows
       val times = rows.groupMapReduce(_.key)(_ => 1)(_ + _)
       val read = rows.map(line =>
         line.kind match
-          case LineKind.Unnamed    => told(line, "a row without a name")
+          case LineKind.Unnamed    => told(line, Reason.Nameless)
           case LineKind.OtherTotal =>
-            told(line, "it may be a total, and is not one that the bot knows")
+            told(line, Reason.LikeTotal)
           case _ if times(line.key) > 1 =>
-            told(line, "several rows of the direction have this name")
+            told(line, Reason.SeveralInDirection)
           case _ => figures(line, Owner(Level.Programme, line.name, of.name, Map.empty))
       )
       val named = rows.filter(line => line.kind == LineKind.Named && times(line.key) == 1)
       Partly.all(read :+ of.name.fold(untotalled(of.direction))(totals(of.direction, named, _)))
 
-    private def untotalled(direction: SheetDirection): Partly =
+    private def untotalled(direction: SheetDirection): Partly[PublishedFigure] =
       direction.unsure
         .orElse(
           direction.first.map(
-            Told(_, "it cannot be told which direction this is, so its totals are not read")
+            Told(_, Reason.WhichDirection)
           )
         )
-        .fold(Partly.Nothing)(of => told(of.line, of.why))
+        .fold(Partly.Nothing)(of => told(of.line, of.reason))
 
     private def totals(
         direction: SheetDirection,
         named: Vector[SheetLine],
         name: String
-    ): Partly =
+    ): Partly[PublishedFigure] =
       val rows = named.map(line => line.row -> line.name).toMap
       val withPreliminary = rows ++ direction.preliminary.map(line => line.row -> line.name)
-      def read(line: Option[SheetLine], level: Level, known: Known): Partly =
+      def read(line: Option[SheetLine], level: Level, known: Known): Partly[PublishedFigure] =
         line.fold(Partly.Nothing)(figures(_, Owner(level, name, Some(name), known)))
       val lacking = direction.first
         .filter(_ => direction.total.isEmpty)
-        .fold(Partly.Nothing)(told(_, """the direction has no row "Total""""))
+        .fold(Partly.Nothing)(told(_, Reason.NoTotal))
       Partly.all(
         Vector(
           read(direction.preliminary, Level.Rows, rows),
@@ -244,19 +241,23 @@ object ProgrammeSheet extends PublishedForm:
         )
       )
 
-    private def figures(line: SheetLine, owner: Owner): Partly =
+    private def figures(line: SheetLine, owner: Owner): Partly[PublishedFigure] =
       Partly.all(head.metrics.map(figure(line, owner, _)))
 
-    private def figure(line: SheetLine, owner: Owner, column: MetricColumn): Partly =
+    private def figure(
+        line: SheetLine,
+        owner: Owner,
+        column: MetricColumn
+    ): Partly[PublishedFigure] =
       val at = CellRef(column.at, line.row)
-      def unread(why: String): Partly = Partly.told(sheet.place(at), why)
+      def unread(reason: Reason) = Partly.told(sheet.place(at), reason)
       if sheet.isBlank(at) then Partly.Nothing
-      else if sheet.merge(at).isDefined then unread("the cell is merged with others")
-      else if sheet.lacksValue(at) then unread("a formula without its value")
+      else if sheet.merge(at).isDefined then unread(Reason.Merged)
+      else if sheet.lacksValue(at) then unread(Reason.NoValue)
       else
         PublishedText.figure(sheet.text(at)) match
           case CellFigure.Nothing       => Partly.Nothing
-          case CellFigure.Unclear       => unread("not a whole number")
+          case CellFigure.Unclear       => unread(Reason.NotWhole)
           case CellFigure.Whole(number) =>
             val read = PublishedFigure(
               part,

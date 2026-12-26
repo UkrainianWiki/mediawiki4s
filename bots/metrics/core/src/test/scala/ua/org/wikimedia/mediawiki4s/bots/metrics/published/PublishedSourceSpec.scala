@@ -10,6 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The addresses that are read, and a year put together of a made-up page and its sheets. */
 class PublishedSourceSpec extends AnyFlatSpec with Matchers:
@@ -19,7 +20,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
   private val ResultsTab = SheetAddress(Document1, Some(11))
   private val PlanTab = SheetAddress(Document1, Some(12))
   private val Address =
-    PageAddress("meta.wikimedia", "Grants:Example fund/Yearly Report (2025)")
+    PageAddress("meta.wikimedia", PageTitle("Grants:Example fund/Yearly Report (2025)"))
   private val Saved = Instant.parse("2026-02-03T04:05:06Z")
 
   /** The report's page, its comments linking to these tabs. */
@@ -99,9 +100,9 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
   private def ofTab(part: Part, figure: Long): Vector[(Part, Level, Long)] =
     Vector(Level.Year, Level.Direction, Level.Programme).map((part, _, figure))
 
-  private val NoProgrammes = NotRead("Spreadsheet", "figures by programme are missing")
-  private val NoResults = NotRead("Spreadsheet", "the year's results by programme are missing")
-  private val NoTargets = NotRead("Spreadsheet", "the year's targets by programme are missing")
+  private val NoProgrammes = NotRead("Spreadsheet", Reason.NoProgrammes)
+  private val NoResults = NotRead("Spreadsheet", Reason.NoResults)
+  private val NoTargets = NotRead("Spreadsheet", Reason.NoTargets)
 
   "PageAddress.of" should "read the title of an address, its escapes and without its fragment" in {
     PageAddress.of(
@@ -113,9 +114,9 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
         "Yearly_Report_(2025)#Part"
     ) shouldBe Some(Address)
     PageAddress.of("https://XX.wikipedia.org/wiki/C%2B%2B_%D0%B0+b?action=raw") shouldBe
-      Some(PageAddress("xx.wikipedia", "C++ а+b"))
+      Some(PageAddress("xx.wikipedia", PageTitle("C++ а+b")))
     PageAddress.of("  https://meta.wikimedia.org/wiki/Example \n") shouldBe
-      Some(PageAddress("meta.wikimedia", "Example"))
+      Some(PageAddress("meta.wikimedia", PageTitle("Example")))
   }
 
   it should "refuse what is no page of a Wikimedia wiki" in {
@@ -172,7 +173,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     )
     participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Result, 1300)
     report.notRead should contain(
-      NotRead("Spreadsheet, tab 12", FetchProblem.NotPublic.text)
+      NotRead("Spreadsheet, tab 12", Reason.NotPublic)
     )
     report.notRead should not contain NoProgrammes
     report.notRead should contain(NoTargets)
@@ -204,7 +205,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     )
     participants(refused) should contain theSameElementsAs OfPage
     refused.notRead should contain allOf (
-      NotRead("Spreadsheet", FetchProblem.NoAnswer.text),
+      NotRead("Spreadsheet", Reason.NoAnswer),
       NoProgrammes
     )
     read(Script(Right(pageOf()), Map.empty)).notRead should contain(NoProgrammes)
@@ -220,10 +221,9 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     )
     val report = read(source)
     participants(report) should contain theSameElementsAs OfPage
-    val why = "it has no tab of 2025 in a form that the bot knows"
     report.notRead should contain allOf (
-      NotRead("Spreadsheet, tab 11", why),
-      NotRead("Spreadsheet, tab 12", why),
+      NotRead("Spreadsheet, tab 11", Reason.NoTab, Vector("2025")),
+      NotRead("Spreadsheet, tab 12", Reason.NoTab, Vector("2025")),
       NoProgrammes
     )
   }
@@ -240,7 +240,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
       SourceRead.Tab("2025 Results", None, ProgrammeSheet.name)
     )
     read(source, Some(Vector(old))).notRead should contain allOf (
-      NotRead("The workbook", "it has no tab of 2025 in a form that the bot knows"),
+      NotRead("The workbook", Reason.NoTab, Vector("2025")),
       NoProgrammes
     )
   }
@@ -250,7 +250,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     val report = read(Script(Right(Page), Map.empty), Some(Vector(Results, Plan, copy)))
     participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Target, 900)
     report.notRead should contain(
-      NotRead("2025 Results, Copy of 2025 Results", "several tabs have the year's results")
+      NotRead("2025 Results, Copy of 2025 Results", Reason.SeveralResults)
     )
   }
 
@@ -268,14 +268,14 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "take the year and the title from the page that the address leads to" in {
-    def moved(title: String): Either[ReadProblem, ReadReport] = from(Address.title, title)
+    def moved(title: String): Either[ReadProblem, ReadReport] = from(Address.title.value, title)
     def from(asked: String, title: String): Either[ReadProblem, ReadReport] =
       val source = new PublishedSource:
         def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
-          Right(PublishedPage(title, pageOf()))
+          Right(PublishedPage(PageTitle(title), pageOf()))
         def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
           Left(FetchProblem.Gone)
-      ReadReport.of(source, Address.copy(title = asked), Year, None)
+      ReadReport.of(source, Address.copy(title = PageTitle(asked)), Year, None)
     // The address named another year, and the page that came names none.
     from("Example/Yearly Report (2024)", "Example/Yearly Report") shouldBe Left(
       ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
@@ -288,12 +288,15 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     moved(title).map(_.sources) shouldBe Right(
       Vector(
         SourceRead
-          .Page(PageAddress("meta.wikimedia", title), RevisionId(7001), Saved, FundReport.name)
+          .Page(
+            PageAddress("meta.wikimedia", PageTitle(title)),
+            RevisionId(7001),
+            Saved,
+            FundReport.name
+          )
       )
     )
   }
-
-  private val Nameless = "its name has no year, so it is not read as that of 2025"
 
   it should "read a tab without a year in its name only when the page links to it" in {
     val results = tab("Results", 1300, "SUM(C6)")
@@ -320,11 +323,13 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     )
     participants(both) should contain theSameElementsAs
       OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
-    both.notRead should contain(NotRead("Old plan", Nameless))
+    both.notRead should contain(NotRead("Old plan", Reason.NoYearInName, Vector("2025")))
 
     Vector(read(whole), read(many), read(whole, Some(tabs))).foreach { report =>
       participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Target, 900)
-      report.notRead should contain(NotRead("Results, Old plan", Nameless))
+      report.notRead should contain(
+        NotRead("Results, Old plan", Reason.NoYearInName, Vector("2025"))
+      )
       report.notRead.map(_.place).mkString should not include "Notes"
     }
   }
@@ -338,7 +343,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     participants(report) should contain theSameElementsAs
       OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
     report.notRead should contain(
-      NotRead("2025 Results (old)", "the page links to another tab with the year's results")
+      NotRead("2025 Results (old)", Reason.OtherResults)
     )
   }
 
@@ -349,8 +354,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     val links = Right(pageOf("", "#gid=11"))
     val report = read(Script(links, Map(whole, ResultsTab -> Right(Vector(blank)))))
     participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Target, 900)
-    val why = "the page links to another tab with the year's results, which gave no figure"
-    report.notRead should contain(NotRead("2025 Results (old)", why))
+    report.notRead should contain(NotRead("2025 Results (old)", Reason.EmptyResults))
     // A linked tab that has figures is read beside one that gave none.
     val both = Script(
       Right(pageOf("#gid=11", "#gid=12")),
@@ -391,10 +395,10 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     // 25 s and six times 30 s are more than three minutes.
     asked.flatMap(_.tab) shouldBe (1L to 6L)
     participants(report) should contain theSameElementsAs OfPage
-    report.notRead.filter(_.why.contains("too long")) shouldBe (7 to 9).map(id =>
+    report.notRead.filter(_.reason == Reason.TooLate) shouldBe (7 to 9).map(id =>
       NotRead(
         s"Spreadsheet, tab ${id.toString}",
-        "the reading had taken too long, so it was not asked for"
+        Reason.TooLate
       )
     )
   }
@@ -407,7 +411,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     val report = read(source)
     source.asked should have size 20
     report.notRead should contain(
-      NotRead("Spreadsheet", "the page links to 25 tabs; only the first 20 were asked for")
+      NotRead("Spreadsheet", Reason.TooManyTabs, Vector("25", "20"))
     )
   }
 

@@ -16,8 +16,8 @@ private[published] object PublishedLine:
     val isProgramme = figure.level == Level.Programme
     PublishedLine(
       figure.level,
-      PublishedPart.key(figure.name),
-      figure.direction.map(PublishedPart.key).filter(_ => isProgramme),
+      KeptCell.key(figure.name),
+      figure.direction.map(KeptCell.key).filter(_ => isProgramme),
       PublishedTable
         .cellOf(figure)
         .map(_.at.row)

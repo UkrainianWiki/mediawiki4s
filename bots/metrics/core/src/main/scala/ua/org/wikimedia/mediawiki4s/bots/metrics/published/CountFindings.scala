@@ -65,7 +65,7 @@ private[published] final class CountFindings(
     yield id -> figure
     each
       .groupMap((id, _) => id)((_, figure) => figure)
-      .filter((_, own) => own.map(of => PublishedPart.key(of.name)).distinct.size == 1)
+      .filter((_, own) => own.map(of => KeptCell.key(of.name)).distinct.size == 1)
 
   private def ofDirections: Vector[Compared] = for
     direction <- whole.directions
@@ -176,9 +176,6 @@ private[published] object CountFindings:
 
   private val Open = Set(Mark.Incomplete, Mark.Waiting, Mark.SoFar)
 
-  /** A figure that may be 0. */
-  val IsAtMost: Set[Mark] = Set(Mark.AtMost)
-
   private val Halves = 2
 
   /** All that a programme has of a metric, also what counts under others. */
@@ -186,7 +183,9 @@ private[published] object CountFindings:
     programme.inAll.getOrElse(Vector.empty).find(_.figure.metric == metric)
 
   /** Whether the figure may still become another. */
-  def isOpen(figure: FigureData): Boolean = figure.marks.exists(Open)
+  def isOpen(figure: FigureData): Boolean = isOpen(figure.marks)
+
+  def isOpen(marks: Vector[Mark]): Boolean = marks.exists(Open)
 
   private def added(of: Vector[(String, Long)]): Long = of.map((_, figure) => figure).sum
 

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Metric
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The page of a yearly report of a Community Fund grant on Meta: a table of people, one of the
   * projects' pages and one of metrics that the affiliate named. It has the year's totals alone.
@@ -22,7 +23,7 @@ object FundReport extends PublishedForm:
         val parts = found.map(readKind)
         Reading(
           name,
-          parts.flatMap(_.figures),
+          parts.flatMap(_.found),
           headed.flatMap(sheets).distinct,
           yearsNamed(text, headed, year).toVector ++ parts.flatMap(_.notRead),
           None
@@ -34,8 +35,8 @@ object FundReport extends PublishedForm:
     * own, and one before it tells the report's year only when it is nothing but years: the grant's
     * name may say when it began. Of several years none is chosen.
     */
-  private def isOf(title: String, year: Int): Boolean =
-    val parts = CutYears.replaceAllIn(title, "$1-$2").split('/').toVector.reverse
+  private def isOf(title: PageTitle, year: Int): Boolean =
+    val parts = CutYears.replaceAllIn(title.value, "$1-$2").split('/').toVector.reverse
     val own = parts.take(1).flatMap(years)
     val before = parts.drop(1).filter(OnlyYears.matches).map(years).find(_.nonEmpty)
     val named = if own.nonEmpty then own else before.getOrElse(Vector.empty)
@@ -79,17 +80,18 @@ object FundReport extends PublishedForm:
     /** Where the row of the columns' names is, and in it the column of the rows' names. */
     private final case class Head(row: Int, names: Int)
 
-  private def readKind(kind: FundTable, tables: Vector[Headed]): Partly = tables match
-    case Vector(one) if !one.table.isLaidOut =>
-      Partly.told(kind.place, "the table's merged cells make it too big")
-    case Vector(one) => readTable(one)
-    case Vector()    => Partly.told(kind.place, "the page has no such table")
-    case _           => Partly.told(kind.place, "the page has several such tables")
+  private def readKind(kind: FundTable, tables: Vector[Headed]): Partly[PublishedFigure] =
+    tables match
+      case Vector(one) if !one.table.isLaidOut =>
+        Partly.told(kind.place, Reason.WideTable)
+      case Vector(one) => readTable(one)
+      case Vector()    => Partly.told(kind.place, Reason.NoTable)
+      case _           => Partly.told(kind.place, Reason.SeveralTables)
 
   /** A column of figures, and where it stands. */
   private final case class Placed(column: FundColumn, at: Int)
 
-  private def readTable(table: Headed): Partly =
+  private def readTable(table: Headed): Partly[PublishedFigure] =
     val (lacking, columns) = table.kind.columns.partitionMap(placed(table, _))
     val rowsOf = table.rows.flatMap(rowName(table, _)).groupBy(identity)
     val rows = table.rows.map { row =>
@@ -97,7 +99,7 @@ object FundReport extends PublishedForm:
       readRow(table, columns, row, isOnly)
     }
     val loose = Option.when(table.table.hasLooseText)(
-      NotRead(table.kind.place, "it has text in no cell, which is not read")
+      NotRead(table.kind.place, Reason.LooseText)
     )
     Partly.all(Partly(Vector.empty, lacking ++ loose) +: rows)
 
@@ -110,7 +112,7 @@ object FundReport extends PublishedForm:
         Left(
           NotRead(
             s"${table.kind.place}, ${column.title}",
-            "the table has no column of this name alone"
+            Reason.NoColumn
           )
         )
 
@@ -129,7 +131,7 @@ object FundReport extends PublishedForm:
       columns: Vector[Placed],
       row: PageTableRow,
       isOnly: Boolean
-  ): Partly =
+  ): Partly[PublishedFigure] =
     val name = row.cells.lift(table.names)
     val title = name.filterNot(isBlank).map(named)
     val place = title.fold(table.kind.place)(of => s"${table.kind.place}: $of")
@@ -139,17 +141,17 @@ object FundReport extends PublishedForm:
     val isWhole = row.cells.size == table.header.size
     val figures = columns.flatMap(of => row.cells.lift(of.at).filter(saysMore).map(of -> _))
     if !isWhole && !row.cells.filterNot(_.isRepeated).forall(isBlank) then
-      Partly.told(place, "the row has not as many cells as the table has columns")
+      Partly.told(place, Reason.ShortRow)
     else if figures.isEmpty then Partly.Nothing
-    else if title.isEmpty then Partly.told(place, "a row without a name")
-    else if !isOnly then Partly.told(place, "several rows have this name")
+    else if title.isEmpty then Partly.told(place, Reason.Nameless)
+    else if !isOnly then Partly.told(place, Reason.SeveralRows)
     else
       val counted = figures.flatMap((of, cell) =>
         rowName(table, row).flatMap(table.kind.metric(_, of.column)).map(Counted(of, cell, _))
       )
       if rowName(table, row).exists(table.kind.isNotCounted) then
-        Partly.told(place, "the bot does not count this")
-      else if counted.isEmpty then Partly.told(place, "a row that the bot does not know")
+        Partly.told(place, Reason.RowNotCounted)
+      else if counted.isEmpty then Partly.told(place, Reason.RowUnknown)
       else Partly.all(counted.map(figure(table, place, comment(table, row), _)))
 
   /** A cell under one of the columns, with the metric that it is of. */
@@ -160,12 +162,12 @@ object FundReport extends PublishedForm:
       place: String,
       comment: Option[String],
       of: Counted
-  ): Partly =
+  ): Partly[PublishedFigure] =
     val cellPlace = s"$place, ${named(table.header(of.under.at))}"
     PublishedText.figure(of.cell.text) match
-      case _ if of.cell.isMerged    => Partly.told(cellPlace, "the cell is merged with another")
+      case _ if of.cell.isMerged    => Partly.told(cellPlace, Reason.Merged)
       case CellFigure.Nothing       => Partly.Nothing
-      case CellFigure.Unclear       => Partly.told(cellPlace, "not a whole number")
+      case CellFigure.Unclear       => Partly.told(cellPlace, Reason.NotWhole)
       case CellFigure.Whole(number) =>
         val read = PublishedFigure(
           of.under.column.part,
@@ -216,7 +218,7 @@ object FundReport extends PublishedForm:
     val named = others.distinct.sorted.map(_.toString) ++
       (if ofGrant.size > 1 then ofGrant.map(of => s"Year ${of.toString}") else Vector.empty)
     Option.when(named.nonEmpty)(
-      NotRead("Headings", s"they name ${named.mkString(", ")}; read as ${year.toString}")
+      NotRead("Headings", Reason.OtherYears, Vector(named.mkString(", "), year.toString))
     )
 
   /** An id is longer than the `e` of a sheet that is published in another way. */

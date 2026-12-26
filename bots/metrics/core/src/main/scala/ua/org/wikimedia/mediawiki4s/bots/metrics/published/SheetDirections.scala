@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 import scala.annotation.tailrec
 
 /** Something that is told of a row. */
-private[published] final case class Told(line: SheetLine, why: String)
+private[published] final case class Told(line: SheetLine, reason: Reason)
 
 /** The rows of a direction with its totals. Where `unsure` tells why they may not be of one
   * direction, they have no heading and no totals.
@@ -78,22 +78,18 @@ private[published] object SheetDirections:
       .orElse(piece.rows.drop(1).find(line => line.isApart || !line.hasFigures))
     val isShaped = Shapes(totals.map(_.kind)) && !totals.exists(_.isApart)
     bare
-      .map(Told(_, "a total without rows of its own"))
+      .map(Told(_, Reason.NoRows))
       .orElse(
         first
           .orElse(other)
-          .map(Told(_, "it cannot be told where a direction begins, so its totals are not read"))
+          .map(Told(_, Reason.NoBeginning))
       )
-      .orElse(totals.find(_.isOtherYear).map(Told(_, "a total of another year")))
+      .orElse(totals.find(_.isOtherYear).map(Told(_, Reason.TotalOfOtherYear)))
       .orElse(
         (totals ++ piece.rows).headOption
           .filterNot(_ => isShaped)
           .map(
-            Told(
-              _,
-              "its totals are not one preliminary total and one total below it, " +
-                "so they are not read"
-            )
+            Told(_, Reason.OtherTotals)
           )
       )
       .orElse(ofOthers(piece, taken))
@@ -108,17 +104,11 @@ private[published] object SheetDirections:
         taken(total) match
           case None =>
             Some(
-              Told(
-                total,
-                "the direction's totals are not read, since not all of their formulas are"
-              )
+              Told(total, Reason.FormulasUnread)
             )
           case Some(takes) =>
             Option.when(takes.exists(of => of.nonEmpty && of.intersect(own).isEmpty))(
-              Told(
-                total,
-                "the direction's totals are not read, since a formula takes none of its rows"
-              )
+              Told(total, Reason.OthersRows)
             )
       }
       .headOption

@@ -39,9 +39,9 @@ private[published] object SumText:
       if piece == Separator then parts :+ "" else parts.init :+ (parts.last + piece)
     }
 
-  private val Decimal = """([0-9]{1,20}(?:\.[0-9]{1,20})?)""".r
+  private val Decimal = s"(${PublishedText.Decimal})".r
   private val To = """to\s+([1-9][0-9]{0,8})""".r
-  private val DecimalTo = """([0-9]{1,20}(?:\.[0-9]{1,20})?)\s+to\s+([1-9][0-9]{0,8})""".r
+  private val DecimalTo = s"${Decimal.regex}\\s+${To.regex}".r
 
   def scale(sum: PublishedSum): String =
     (sum.times.map(_.bigDecimal.toPlainString) ++ sum.roundedTo.map(to => s"to ${to.toString}"))

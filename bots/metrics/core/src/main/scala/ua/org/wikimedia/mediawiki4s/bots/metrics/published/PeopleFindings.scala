@@ -79,8 +79,8 @@ private[published] final class PeopleFindings(
     def below(level: Level) = all.filter(other =>
       other.whole.level == level && other.whole.metric == one.whole.metric &&
         (one.whole.level == Level.Year ||
-          other.whole.direction.map(PublishedPart.key) ==
-          one.whole.direction.map(PublishedPart.key))
+          other.whole.direction.map(KeptCell.key) ==
+          one.whole.direction.map(KeptCell.key))
     )
     one.whole.level match
       case Level.Programme => false

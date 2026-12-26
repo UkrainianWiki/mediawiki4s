@@ -39,7 +39,7 @@ private[published] final class CoefficientFindings(
       of.ofDirection(Level.Rows, direction).find(_.metric == total.metric).map(_.figure)
     else
       val rows = of.rowsOf(direction)
-      val names = rows.map(row => PublishedPart.key(row.name)).toSet
+      val names = rows.map(row => KeptCell.key(row.name)).toSet
       Option.when(
         SumFindings.takesOnly(sum, names) && !of.isUnsure(direction, total.metric)
       )(SumFindings.taken(sum, rows.filter(_.metric == total.metric)))

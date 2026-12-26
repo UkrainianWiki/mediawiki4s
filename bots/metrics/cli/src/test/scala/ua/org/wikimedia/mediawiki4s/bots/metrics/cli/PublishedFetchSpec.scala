@@ -27,6 +27,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The page and the sheets over a scripted network, and the bounds over a server of its own. */
 class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
@@ -268,7 +269,7 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
     }
   }
 
-  private val Address = PageAddress("meta.wikimedia", "Project:Example")
+  private val Address = PageAddress("meta.wikimedia", PageTitle("Project:Example"))
 
   private def text(answer: Reply): Step = Step.api(
     "action" -> "query",
@@ -304,7 +305,7 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
       )
     ) shouldBe Right(
       PublishedPage(
-        "Project:Moved",
+        PageTitle("Project:Moved"),
         PageText(PageId(2), RevisionId(7001), Instant.parse("2025-03-05T10:00:00Z"), "Some text")
       )
     )
@@ -344,7 +345,7 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
 
   it should "not be asked for at a host that is not Wikimedia's" in {
     val backend = ScriptedBackend.sync()
-    PublishedFetch(backend, Agent).page(PageAddress("www.example", "Example")) shouldBe
+    PublishedFetch(backend, Agent).page(PageAddress("www.example", PageTitle("Example"))) shouldBe
       Left(FetchProblem.OtherHost)
     backend.sent shouldBe empty
   }

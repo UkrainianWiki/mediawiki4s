@@ -4,6 +4,7 @@ import org.scalatest.concurrent.TimeLimits
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The page of a fund's report in its real form, with made-up figures. */
 class FundReportSpec extends AnyFlatSpec with Matchers with TimeLimits:
@@ -122,7 +123,7 @@ class FundReportSpec extends AnyFlatSpec with Matchers with TimeLimits:
   private val InOthers = "Other Metrics: "
 
   private def read(text: String): Option[Reading] =
-    FundReport.read(Document.Page(Title, text), 2025)
+    FundReport.read(Document.Page(PageTitle(Title), text), 2025)
 
   private def reading(text: String): Reading = read(text).getOrElse(fail("not of this form"))
 
@@ -373,12 +374,12 @@ class FundReportSpec extends AnyFlatSpec with Matchers with TimeLimits:
       .replace("|220\n", "")
     results(shared) shouldBe AllResults - "new_editors" - "returning_editors"
     told(shared) shouldBe Vector("new", "retained").map(which =>
-      s"${InPeople}Number of $which editors, Results (Year 2)" -> "the cell is merged with another"
+      s"${InPeople}Number of $which editors, Results (Year 2)" -> "the cell is merged with others"
     )
   }
 
   private def isRead(title: String, year: Int): Boolean =
-    FundReport.read(Document.Page(title, Text), year).isDefined
+    FundReport.read(Document.Page(PageTitle(title), Text), year).isDefined
 
   "The year" should "be that of the page's title" in {
     isRead(Title, 2025) shouldBe true
@@ -445,7 +446,7 @@ class FundReportSpec extends AnyFlatSpec with Matchers with TimeLimits:
   }
 
   "A document" should "be read by the only form that knows it" in {
-    val page = Document.Page(Title, Text)
+    val page = Document.Page(PageTitle(Title), Text)
     PublishedForm.read(page, 2025).map(_.form) shouldBe Right(FundReport.name)
     PublishedForm.read(page, 2024) shouldBe
       Left(FormProblem.Unknown(PublishedForm.All.map(_.name)))

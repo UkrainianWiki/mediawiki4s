@@ -5,6 +5,7 @@ import java.time.Instant
 import scala.concurrent.duration.*
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A document that figures were read from, and the name of its form. */
 enum SourceRead:
@@ -73,11 +74,12 @@ object ReadReport:
       val had = workbook.fold(
         fetched(source, reading.sheets, year, () => clock() - began > Patience)
       )(tabs => ofYear("The workbook", None, tabs, year, isLinked = false))
-      val (sure, nameless) = once(had.tabs).partition(tab => tab.isLinked || tab.isNamed(year))
+      val (sure, nameless) = once(had.found).partition(tab => tab.isLinked || tab.isNamed(year))
       val unsure = Option.when(nameless.nonEmpty)(
         NotRead(
           names(nameless),
-          s"its name has no year, so it is not read as that of ${year.toString}"
+          Reason.NoYearInName,
+          Vector(year.toString)
         )
       )
       val (tabs, unclear) = onePerPart(sure)
@@ -96,12 +98,12 @@ object ReadReport:
     val had = figures.filter(_.level == Level.Programme).map(_.part).toSet
     val what = (had(Part.Result), had(Part.Target)) match
       case (true, true)   => None
-      case (true, false)  => Some("the year's targets")
-      case (false, true)  => Some("the year's results")
-      case (false, false) => Some("figures")
-    what.map(of => NotRead(Spreadsheet, s"$of by programme are missing"))
+      case (true, false)  => Some(Reason.NoTargets)
+      case (false, true)  => Some(Reason.NoResults)
+      case (false, false) => Some(Reason.NoProgrammes)
+    what.map(NotRead(Spreadsheet, _))
 
-  private def read(title: String, text: String, year: Int): Either[ReadProblem, Reading] =
+  private def read(title: PageTitle, text: String, year: Int): Either[ReadProblem, Reading] =
     PublishedForm.read(Document.Page(title, text), year).left.map(ReadProblem.Form(_))
 
   /** A tab that a form reads. `isLinked` when the page links to this very tab, and not to the
@@ -123,35 +125,31 @@ object ReadReport:
     /** One tab may come by several addresses, its formulas written in another way. */
     def tab: (Option[String], String) = (address.map(_.document), sheet.name)
 
-  private final case class Had(tabs: Vector[TabRead], notRead: Vector[NotRead])
-
   private def fetched(
       source: PublishedSource,
       links: Vector[SheetAddress],
       year: Int,
       isLate: () => Boolean
-  ): Had =
+  ): Partly[TabRead] =
     val all = links.take(MostTabs).map { address =>
       val place = Spreadsheet + address.tab.fold("")(id => s", tab ${id.toString}")
-      if isLate() then told(place, "the reading had taken too long, so it was not asked for")
+      if isLate() then Partly.told(place, Reason.TooLate)
       else
         source.sheet(address) match
           case Right(sheets) =>
             // More than the tab asked for does not tell which of them it is.
             val isLinked = address.tab.isDefined && sheets.size == 1
             ofYear(place, Some(address), sheets, year, isLinked)
-          case Left(problem) => told(place, problem.text)
+          case Left(problem) => Partly.told(place, problem.reason)
     }
     val more = Option.when(links.size > MostTabs)(
       NotRead(
         Spreadsheet,
-        s"the page links to ${links.size.toString} tabs; " +
-          s"only the first ${MostTabs.toString} were asked for"
+        Reason.TooManyTabs,
+        Vector(links.size.toString, MostTabs.toString)
       )
     )
-    Had(all.flatMap(_.tabs), all.flatMap(_.notRead) ++ more)
-
-  private def told(place: String, why: String): Had = Had(Vector.empty, Vector(NotRead(place, why)))
+    Partly.all(all :+ Partly(Vector.empty, more.toVector))
 
   /** The tabs that a form reads as of `year`. The others are told only when there is none, since a
     * workbook has those of other years too.
@@ -162,15 +160,15 @@ object ReadReport:
       sheets: Vector[Sheet],
       year: Int,
       isLinked: Boolean
-  ): Had =
+  ): Partly[TabRead] =
     val fitting = for
       sheet <- sheets
       reading <- PublishedForm.read(Document.Grid(sheet), year).toOption
     yield TabRead(sheet, address, reading, isLinked)
     val none = Option.when(fitting.isEmpty)(
-      NotRead(place, s"it has no tab of ${year.toString} in a form that the bot knows")
+      NotRead(place, Reason.NoTab, Vector(year.toString))
     )
-    Had(fitting, none.toVector)
+    Partly(fitting, none.toVector)
 
   private def names(tabs: Vector[TabRead]): String = tabs.map(_.sheet.name).mkString(", ")
 
@@ -185,24 +183,37 @@ object ReadReport:
   private def onePerPart(tabs: Vector[TabRead]): (Vector[TabRead], Vector[NotRead]) =
     val (linked, found) = tabs.partition(_.isLinked)
     val left = for
-      (part, what) <- Vector(Part.Result -> "results", Part.Target -> "targets")
+      Lacking(part, several, other, empty) <- Lacking.All
       others = found.filter(_.has(part))
       out <- linked.filter(_.has(part)) match
         case Vector() if linked.exists(_.isSilent(part)) =>
-          leftOut(
-            others,
-            s"the page links to another tab with the year's $what, which gave no figure"
-          )
+          leftOut(others, empty)
         case Vector() if others.sizeIs > 1 =>
-          leftOut(others, s"several tabs have the year's $what")
+          leftOut(others, several)
         case Vector()  => None
-        case Vector(_) => leftOut(others, s"the page links to another tab with the year's $what")
-        case several   => leftOut(several ++ others, s"several tabs have the year's $what")
+        case Vector(_) => leftOut(others, other)
+        case all       => leftOut(all ++ others, several)
     yield out
     val out = left.flatMap(_.tabs)
     (tabs.filterNot(out.contains), left.map(_.told))
 
+  /** Why tabs of a `part` are left out: `several` have it, the page links to an `other` one, or to
+    * one that is `empty`.
+    */
+  private final case class Lacking(part: Part, several: Reason, other: Reason, empty: Reason)
+
+  private object Lacking:
+    val All: Vector[Lacking] = Vector(
+      Lacking(
+        Part.Result,
+        Reason.SeveralResults,
+        Reason.OtherResults,
+        Reason.EmptyResults
+      ),
+      Lacking(Part.Target, Reason.SeveralTargets, Reason.OtherTargets, Reason.EmptyTargets)
+    )
+
   private final case class LeftOut(tabs: Vector[TabRead], told: NotRead)
 
-  private def leftOut(tabs: Vector[TabRead], why: String): Option[LeftOut] =
-    Option.when(tabs.nonEmpty)(LeftOut(tabs, NotRead(names(tabs), why)))
+  private def leftOut(tabs: Vector[TabRead], reason: Reason): Option[LeftOut] =
+    Option.when(tabs.nonEmpty)(LeftOut(tabs, NotRead(names(tabs), reason)))

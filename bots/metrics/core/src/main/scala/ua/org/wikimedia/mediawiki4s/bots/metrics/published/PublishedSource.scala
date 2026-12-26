@@ -8,6 +8,7 @@ import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Where a published report is had from: each document is asked for once, one after another. */
 trait PublishedSource:
@@ -21,23 +22,25 @@ trait PublishedSource:
   def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]]
 
 /** A page as it was read, by the `title` that the wiki gives it. */
-final case class PublishedPage(title: String, text: PageText)
+final case class PublishedPage(title: PageTitle, text: PageText)
 
 /** Why a document was not had: `NotNow` when the site says that it is busy or failing, `NoAnswer`
   * when nothing came or what came tells no other reason. `text` names no address and quotes nothing
   * that was answered.
   */
-enum FetchProblem(val text: String):
-  case NoAnswer extends FetchProblem("it could not be had")
-  case NotNow extends FetchProblem("the site did not answer now: try later")
-  case Gone extends FetchProblem("it is not there")
-  case NotPublic extends FetchProblem("it is not public")
-  case TooBig extends FetchProblem("it is too big to be read")
-  case NotWorkbook extends FetchProblem("what came is no workbook that can be read")
-  case OtherHost extends FetchProblem("its address leads to a site that the bot does not ask")
+enum FetchProblem(val reason: Reason):
+  case NoAnswer extends FetchProblem(Reason.NoAnswer)
+  case NotNow extends FetchProblem(Reason.NotNow)
+  case Gone extends FetchProblem(Reason.Gone)
+  case NotPublic extends FetchProblem(Reason.NotPublic)
+  case TooBig extends FetchProblem(Reason.TooBig)
+  case NotWorkbook extends FetchProblem(Reason.NotWorkbook)
+  case OtherHost extends FetchProblem(Reason.OtherHost)
+
+  def text: String = reason.text
 
 /** A page of a Wikimedia wiki: the wiki's id, as `Site.wikimediaWiki` takes it, and the title. */
-final case class PageAddress(wiki: String, title: String)
+final case class PageAddress(wiki: String, title: PageTitle)
 
 object PageAddress:
 
@@ -69,7 +72,8 @@ object PageAddress:
   private def titlesIn(query: String): Vector[String] =
     query.split('&').toVector.filter(_.startsWith(TitleKey)).map(_.drop(TitleKey.length))
 
-  private def decoded(text: String): Option[String] =
+  private def decoded(text: String): Option[PageTitle] =
     Try(URLDecoder.decode(text, UTF_8)).toOption
       .map(_.replace('_', ' ').trim)
       .filterNot(title => title.isEmpty || NoTitle.matches(title))
+      .map(PageTitle(_))

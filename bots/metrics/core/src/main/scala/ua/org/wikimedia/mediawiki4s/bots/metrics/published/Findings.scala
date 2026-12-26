@@ -74,9 +74,9 @@ object Findings:
     /** The figures of a level, of a document those that none before it has. */
     private def once(parts: Vector[PublishedPart], level: Level): Vector[PublishedFigure] =
       parts.foldLeft(Vector.empty[PublishedFigure]) { (before, part) =>
-        val known = before.map(of => (PublishedPart.key(of.name), of.metric)).toSet
+        val known = before.map(of => (KeptCell.key(of.name), of.metric)).toSet
         before ++ part.figures.filter(of =>
-          of.level == level && !known((PublishedPart.key(of.name), of.metric))
+          of.level == level && !known((KeptCell.key(of.name), of.metric))
         )
       }
 

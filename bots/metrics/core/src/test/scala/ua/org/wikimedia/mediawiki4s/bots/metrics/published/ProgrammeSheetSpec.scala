@@ -5,6 +5,7 @@ import scala.concurrent.duration.*
 import org.scalatest.concurrent.TimeLimits.failAfter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A tab with a row for each programme in its real form, with made-up names and figures. */
 class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
@@ -266,7 +267,7 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
   }
 
   "Another document" should "not be of this form" in {
-    ProgrammeSheet.read(Document.Page("Example", "text"), 2025) shouldBe None
+    ProgrammeSheet.read(Document.Page(PageTitle("Example"), "text"), 2025) shouldBe None
     read(Results.having("C1", "Editors")) shouldBe None
     read(Results.having("D1", "Participants")) shouldBe None
     read(Results.having("A2", "All").having("A9", "All").having("A14", "All")) shouldBe None
@@ -282,13 +283,13 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
 
   it should "be told when the bot does not count its figures, or does not know them" in {
     val hours = Results.having("J1", "Example hours").having("J4", "11").having("K1", "Links")
-    told(hours) shouldBe Vector("2025 Results!J1" -> SheetHead.Unknown)
+    told(hours) shouldBe Vector("2025 Results!J1" -> Reason.ColumnUnknown.text)
     // The metric may stand under another wording, or without any.
     for heading <- Vector("Organisers (all)", "Content pages (Example)", "") do
       told(Results.having("J1", heading).having("J4", "11")) shouldBe
-        Vector("2025 Results!J1" -> SheetHead.Unknown)
+        Vector("2025 Results!J1" -> Reason.ColumnUnknown.text)
     told(Results.having("J1", "Organizers (new)").having("J4", "11")) shouldBe
-      Vector("2025 Results!J1" -> SheetHead.NotCounted)
+      Vector("2025 Results!J1" -> Reason.ColumnNotCounted.text)
   }
 
   "A cell" should "be told when it holds no whole number, and give nothing when it is empty" in {
@@ -614,8 +615,8 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
   "A column that is not known" should "be told for figures that are no whole numbers too" in {
     told(Results.having("J1", "Example hours").having("J4", "~100").having("K4", "1.5")) shouldBe
       Vector(
-        "2025 Results!J1" -> SheetHead.Unknown,
-        "2025 Results!K1" -> SheetHead.Unknown
+        "2025 Results!J1" -> Reason.ColumnUnknown.text,
+        "2025 Results!K1" -> Reason.ColumnUnknown.text
       )
   }
 
