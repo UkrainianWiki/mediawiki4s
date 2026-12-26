@@ -87,23 +87,29 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   /** An article begun before, in and after the period. */
-  private val Three = FakeReads(
-    categories = category(Articles, article("Old"), article("New"), article("Late")),
-    pages = existing(
-      facts(1, "Old", "Founder", First.minusSeconds(1)),
-      facts(2, "New", "ExampleUser", First),
-      facts(3, "Late", "ThirdUser", After)
-    ),
-    history = Map(
-      (Wikipedia, PageTitle("Old")) -> Vector(
-        edit("OtherUser", 5000),
-        edit("OtherUser", 9000, After)
-      ),
-      (Wikipedia, PageTitle("Late")) -> Vector(edit("ThirdUser", 5000, After))
-    ),
-    users =
-      Vector("Founder", "ExampleUser", "OtherUser", "ThirdUser").map(account(Wikipedia, _)).toMap
-  )
+  private val Three = threeOn(Wikipedia)
+
+  /** The same three on each of `wikis`. */
+  private def threeOn(wikis: String*): FakeReads =
+    def each[A](of: (String, A)*): Seq[((String, String), A)] =
+      wikis.flatMap(wiki => of.map((name, one) => (wiki, name) -> one))
+    val listed = CategoryRead(Vector(article("Old"), article("New"), article("Late")), 0)
+    FakeReads(
+      categories = each(Articles -> listed).toMap,
+      pages = each(
+        "Old" -> facts(1, "Old", "Founder", First.minusSeconds(1)),
+        "New" -> facts(2, "New", "ExampleUser", First),
+        "Late" -> facts(3, "Late", "ThirdUser", After)
+      ).map { case ((wiki, title), of) => (wiki, PageTitle(title)) -> of }.toMap,
+      history = each(
+        "Old" -> Vector(edit("OtherUser", 5000), edit("OtherUser", 9000, After)),
+        "Late" -> Vector(edit("ThirdUser", 5000, After))
+      ).map { case ((wiki, title), of) => (wiki, PageTitle(title)) -> of }.toMap,
+      users = (for
+        wiki <- wikis
+        name <- Vector("Founder", "ExampleUser", "OtherUser", "ThirdUser")
+      yield account(wiki, name)).toMap
+    )
 
   it should "tell a created article from an improved one by its beginning" in {
     val found = collect(Three, Seq(pages(Listed.Auto)))
@@ -137,6 +143,61 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       ActivityStep.Files -> Some(4),
       ActivityStep.Accounts -> Some(1)
     )
+  }
+
+  /** What `steps` tell of the first of several rows of photos, then of all of them. */
+  private def toldOf(wikis: Wikis, readings: (String, Reading)*): Vector[Vector[StepAt]] =
+    val told = AtomicReference(Vector.empty[Vector[StepAt]])
+    val of = activity(readings*)
+    val steps = StepCounter(of, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
+    Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, None, Zone, steps)
+      .collect(of): Unit
+    told.get
+
+  private def of(step: ActivityStep, told: Vector[Vector[StepAt]]) =
+    told.flatMap(_.find(_.step == step)).map(at => (at.done, at.of, at.state)).distinct
+
+  it should "have found the photos only after the last of its categories" in {
+    val files = Vector.tabulate(4)(n => file(n.toString, "ExampleUser"))
+    val (one, more) = files.splitAt(1)
+    def listed(name: String, all: Vector[FileFacts]) =
+      (Commons, name) -> CategoryRead(all.map(file => PageRef(Namespace.File, file.title)), 0)
+    val wikis = FakeReads(
+      categories = Map(listed("One", one), listed("More", more), listed("None", Vector.empty)),
+      uploads = Map((Commons, "One") -> one, (Commons, "More") -> more),
+      users = Map(account(Commons, "ExampleUser"))
+    )
+    def row(name: String) = Commons -> Reading.Category(name, Listed.Auto)
+    val told = toldOf(wikis, row("One"), row("More"))
+    of(ActivityStep.Files, told) shouldBe Vector(
+      (0, None, StepState.Waiting),
+      (0, None, StepState.Doing),
+      (1, None, StepState.Waiting),
+      (1, Some(4), StepState.Doing),
+      (4, Some(4), StepState.Done)
+    )
+    withClue("a category without files is a row too: ")(
+      of(ActivityStep.Files, toldOf(wikis, row("One"), row("None"))).last shouldBe
+        (1, Some(1), StepState.Done)
+    )
+  }
+
+  it should "have read the articles only after those of its last wiki" in {
+    val other = "en.wikipedia"
+    val told = toldOf(
+      threeOn(Wikipedia, other),
+      pages(Listed.Auto),
+      other -> Reading.Category(Articles, Listed.Auto)
+    )
+    of(ActivityStep.Beginnings, told) shouldBe Vector(
+      (0, None, StepState.Waiting),
+      (0, Some(6), StepState.Doing),
+      (3, Some(6), StepState.Waiting),
+      (3, Some(6), StepState.Doing),
+      (6, Some(6), StepState.Done)
+    )
+    of(ActivityStep.Edits, told).map((_, _, state) => state).distinct shouldBe
+      Vector(StepState.Waiting, StepState.Doing, StepState.Done)
   }
 
   it should "take the organisers' word where they give it" in {

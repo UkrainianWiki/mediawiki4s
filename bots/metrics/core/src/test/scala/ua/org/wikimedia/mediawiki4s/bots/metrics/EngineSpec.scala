@@ -444,6 +444,23 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     )
   }
 
+  it should "tell, before it writes, how much was saved before and how much it asked" in {
+    val fixture = Fixture(Seq(Photos, SignUp))
+    def used(run: => Outcome): (Long, Long) =
+      val before = fixture.events.size
+      run shouldBe Outcome.Done
+      val events = fixture.events.drop(before)
+      events.indexWhere(_.isInstanceOf[RunEvent.AnswersUsed]) should be <
+        events.indexOf(RunEvent.Writing)
+      events.collect { case RunEvent.AnswersUsed(saved, asked) => (saved, asked) } match
+        case Vector(one) => one
+        case other       => fail(other.toString)
+    val (saved, asked) = used(fixture.run())
+    saved shouldBe 0
+    asked should be > 0L
+    used(fixture.run()) shouldBe (asked, 0L)
+  }
+
   it should "tell of a counted activity the figures that the report has" in {
     val open = "open\tOpen\tcontests\t2025-05-20\t2025-06-10\t\ttyped\t5\torganisers\t\t"
     val contests = Map(Monuments -> page((2025, 61, 11)))

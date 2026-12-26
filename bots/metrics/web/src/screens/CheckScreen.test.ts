@@ -824,9 +824,9 @@ describe('A count', () => {
       'Example photos counted so far Editors: 100 · New editors: not known · Files: 400',
       'Example contest to be counted Found: 1,240 articles, 35 people signed up. ' +
         'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource',
-      'Example monuments counting Photos and their authors: 31,500 of about 82,000 ' +
+      'Example monuments counting Photos and their authors: 31,500 of about 82,000, about 40 minutes left ' +
         'Finding its articles, photos and people: 82,000 done ' +
-        'Photos and their authors: 31,500 of about 82,000 Checking the participants'
+        'Photos and their authors: 31,500 of about 82,000, about 40 minutes left Checking the participants'
     ])
     expect(items('Training 0 of 1 counted')).toEqual([
       'Example training waiting Waiting for Example monuments (the same wiki)'
@@ -867,8 +867,15 @@ describe('A count', () => {
     expect(shown()).toContain(`3 minutes so far, ${words}`)
   })
 
+  it('says at least how long is left while only a long list tells it', async () => {
+    runs({ ...runCounting, progress: { ...runCounting.progress, secondsLeft: 2400, atLeast: true } })
+    await openedAt()
+    expect(shown()).toContain('3 minutes so far, at least about 40 minutes left')
+  })
+
   it('says nothing of the time left while it is not known, nor of steps before there are any', async () => {
-    runs({ ...runCounting, progress: { ...runCounting.progress, secondsLeft: null } })
+    const progress = { ...runCounting.progress, secondsLeft: null }
+    runs({ ...runCounting, activities: [], progress })
     await openedAt()
     expect(shown()).toContain('3 minutes so far')
     expect(shown()).not.toContain('left')
@@ -902,7 +909,9 @@ describe('A count', () => {
 
   it('opens an activity of many pages by itself, unless a person closed it', async () => {
     const [monuments] = runCounting.activities.filter((one) => one.id === 'monuments')
-    const files = (of: number) => [{ step: 'files', done: 10, of, state: 'doing' }]
+    const files = (of: number) => [
+      { step: 'files', done: 10, of, state: 'doing', rows: null, secondsLeft: null }
+    ]
     const view = (of: number) => ({
       ...runCounting,
       activities: [{ ...monuments!, steps: files(of) }]
@@ -922,7 +931,9 @@ describe('A count', () => {
 
   it('tells what an activity does whose number of things is not known, without a bar', async () => {
     const [monuments] = runCounting.activities.filter((one) => one.id === 'monuments')
-    const steps = (done: number) => [{ step: 'lists', done, of: null, state: 'doing' }]
+    const steps = (done: number) => [
+      { step: 'lists', done, of: null, state: 'doing', rows: null, secondsLeft: null }
+    ]
     const row = () => byRole('list', 'Activities').children[0]!
     runs({ ...runCounting, programmes: [], activities: [{ ...monuments!, steps: steps(0) }] })
     await openedAt()
@@ -1176,7 +1187,7 @@ describe('A count', () => {
     runs(runCounting)
     setLanguage('uk')
     await openedAt('2025-06-01T12:05:00Z')
-    expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?5 хвилин/)
+    expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?минуло 5 хвилин/)
     expect(shown()).toContain('залишилося близько 15 хвилин')
     expect(shown()).toContain('Крок 2 з 6: пошук статей, фотографій і людей, 2 з 4')
     expect(shown()).toContain('Фотографії та їхні автори: 31 500 з приблизно 82 000')

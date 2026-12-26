@@ -22,6 +22,7 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   it should "be none for what only a page shows" in {
     val step = StepAt(ActivityStep.Files, 1, Some(2), StepState.Doing)
     val events = Vector(
+      AnswersUsed(1, 2),
       Stages(Vector(RunStage.Counting, RunStage.Writing)),
       StageBegun(RunStage.Counting, Vector(Vector("a"))),
       Measured(RunStage.History, 1, 2),

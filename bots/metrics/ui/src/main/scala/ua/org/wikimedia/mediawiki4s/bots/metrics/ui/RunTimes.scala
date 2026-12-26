@@ -15,9 +15,10 @@ final case class RunTimes(stages: Map[String, Double], activities: Map[String, M
 
   private def all: Iterable[Double] = stages.values ++ activities.values.flatMap(_.values)
 
-/** The times of the last whole count of a project's year, kept in the cache folder under a name
-  * that shows nothing of the project. They only help to tell how long a count will take: none of a
-  * report comes from them, and nothing fails without them.
+/** The times of the last whole count of a project's year ([[RunProgress.timesToKeep]] has the rule:
+  * nothing failed, and at least half of it was asked of the wikis), kept in the cache folder under
+  * a name that shows nothing of the project. They only help to tell how long a count will take:
+  * none of a report comes from them, and nothing fails without them.
   */
 object RunTimes:
 

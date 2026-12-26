@@ -404,10 +404,19 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Vector(("photos", "counting", None), ("contest", "waiting", None))
     val view = viewAfter(options, Begun, lists, photos, RunEvent.ActivitySteps("photos", steps))
     view.activities.head.steps shouldBe Vector(
-      ActivityStepView("lists", 9, Some(9), "done"),
-      ActivityStepView("files", 5, Some(10), "doing"),
-      ActivityStepView("accounts", 0, None, "waiting")
+      ActivityStepView("lists", 9, Some(9), "done", None, None),
+      ActivityStepView("files", 5, Some(10), "doing", None, None),
+      ActivityStepView("accounts", 0, None, "waiting", None, None)
     )
+    val row = StepAt(ActivityStep.Files, 5, None, StepState.Doing, Some(RowsAt(3, 30, 0.07)), 0)
+    viewAfter(
+      options,
+      Begun,
+      lists,
+      photos,
+      RunEvent.ActivitySteps("photos", Vector(row))
+    ).activities.head.steps shouldBe
+      Vector(ActivityStepView("files", 5, None, "doing", Some(RowsView(3, 30)), None))
     withClue("the next one's turn, then its counting: ") {
       val listed = Vector(lists, photos, RunEvent.ListsRead("photos", Lists))
       states(listed*) shouldBe Vector(("photos", "listed", None), ("contest", "waiting", None))
@@ -476,6 +485,63 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     count(identity, "done")
     times.map(_.stages.keySet) shouldBe Some(Set("counting", "writing"))
     times.map(_.activities.keySet) shouldBe Some(Set("counting"))
+  }
+
+  it should "keep the earlier times after a count from saved answers" in {
+    val stages = RunEvent.Stages(Vector(RunStage.Counting, RunStage.Writing))
+    val begun = RunEvent.StageBegun(RunStage.Counting, Vector(Vector("photos")))
+    val of = CountedProject().options
+    def count(used: RunEvent, took: Long): Option[Double] =
+      val time = AtomicReference(Began)
+      val workspace = Workspace(
+        (_, tell) =>
+          Vector(Begun, stages, begun).foreach(tell)
+          time.set(Began.plusSeconds(took))
+          Vector(used, RunEvent.Writing, RunEvent.Written).foreach(tell)
+          Outcome.Done
+        ,
+        () => time.get
+      )
+      workspace.start(of) shouldBe true
+      ended(workspace, "done")
+      RunTimes.read(of).flatMap(_.stages.get("counting"))
+    count(RunEvent.AnswersUsed(0, 9000), 2400) shouldBe Some(2400)
+    count(RunEvent.AnswersUsed(9000, 10), 3) shouldBe Some(2400)
+    count(RunEvent.AnswersUsed(10, 9000), 1200) shouldBe Some(1200)
+  }
+
+  it should "tell how long a long list has left, and that the whole takes as long at least" in {
+    val time = AtomicReference(Began)
+    val done = CountDownLatch(1)
+    val workspace = Workspace(
+      (_, tell) =>
+        def files(done: Int) = RunEvent.ActivitySteps(
+          "photos",
+          Vector(StepAt(ActivityStep.Files, done, Some(82000), StepState.Doing))
+        )
+        val turns = Vector(Vector("photos", "contest"))
+        Vector(
+          Begun,
+          RunEvent.Stages(Vector(RunStage.Counting, RunStage.Writing)),
+          RunEvent.StageBegun(RunStage.Counting, turns),
+          RunEvent.ActivityBegun("photos"),
+          files(0)
+        ).foreach(tell)
+        time.set(Began.plusSeconds(600))
+        tell(files(20500))
+        done.countDown()
+        CountDownLatch(1).await()
+        Outcome.Done
+      ,
+      () => time.get
+    )
+    workspace.start(CountedProject().options) shouldBe true
+    reached(done)
+    val view = workspace.view
+    view.activities.map(_.steps.flatMap(_.secondsLeft)) shouldBe Vector(Vector(1800), Vector.empty)
+    view.progress.map(of => (of.secondsLeft, of.atLeast)) shouldBe Some((Some(1800), true))
+    workspace.stop() shouldBe true
+    ended(workspace, "stopped"): Unit
   }
 
   it should "count the same with times that cannot be read" in {

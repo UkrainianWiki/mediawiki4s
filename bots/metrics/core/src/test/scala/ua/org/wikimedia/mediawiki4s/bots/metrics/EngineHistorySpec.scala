@@ -283,6 +283,30 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     late.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
   }
 
+  it should "find the photos of a contest on Commons alone in the counting" in {
+    val photos = march("photos")("commons.wikimedia", "category", "Example photos")
+    val fixture = Fixture(both(), Seq(Contest, photos))
+    fixture.run() shouldBe Outcome.Done
+    val begun = fixture.events.collect { case RunEvent.StageBegun(stage, inTurn) =>
+      stage -> inTurn.flatten.toSet
+    }.toMap
+    begun(RunStage.Lists) shouldBe Set("contest")
+    begun(RunStage.Counting) shouldBe Set("contest", "photos")
+    val (before, counting) =
+      fixture.events.span(event =>
+        event match
+          case RunEvent.StageBegun(RunStage.Counting, _) => false
+          case _                                         => true
+      )
+    def lists(events: Vector[RunEvent]) = events.collect {
+      case RunEvent.ActivitySteps("photos", steps)
+          if steps.exists(at => at.step == ActivityStep.Lists && at.state == StepState.Doing) =>
+        steps
+    }
+    lists(before) shouldBe empty
+    lists(counting) should not be empty
+  }
+
   it should "have a stage for who kept editing, with a cohort" in {
     val spring =
       dated("spring", "2026-03-10", "2026-03-20")(Wikipedia, "category", "Example articles")

@@ -496,12 +496,33 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       in,
       () => Start,
       false,
-      (method, answers) => told.updateAndGet(_ :+ (method -> answers)): Unit
+      (method, answers) => told.updateAndGet(_ :+ (method -> answers)): Unit,
+      AnswerSizes()
     )
     reads()(Wiki).creators(Sixty.take(10)): Unit
     told.get shouldBe empty
     reads()(Wiki).creators(Sixty): Unit
     told.get shouldBe Vector("creators" -> 10)
+  }
+
+  "The sizes of the answers" should "tell those saved before from those asked now" in {
+    val in = folder()
+    val under = fake()
+    def sizesOf(use: Wikis => Any): (Long, Long) =
+      val sizes = AnswerSizes()
+      use(CachedReads(under, in, () => Start, false, (_, _) => (), sizes)): Unit
+      (sizes.saved, sizes.asked)
+    def onDisk = in.toFile.listFiles.map(_.length).sum
+    sizesOf(_(Wiki).creators(Sixty.take(10))) shouldBe (0L, onDisk)
+    val before = onDisk
+    before should be > 0L
+    val (saved, asked) = sizesOf { reads =>
+      reads(Wiki).creators(Sixty): Unit
+      reads(Wiki).category("Example category")
+    }
+    withClue("ten of the pages were saved: ")((saved, asked) shouldBe (before, onDisk - before))
+    sizesOf(_(Wiki).category("Example category")) match
+      case (again, none) => (again > 0, none) shouldBe (true, 0L)
   }
 
   /** A failure over these means that the name or the form of what is kept changed. For another form

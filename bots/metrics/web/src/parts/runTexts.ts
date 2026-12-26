@@ -61,25 +61,48 @@ export function stageText(
 const aMinute = 60
 const fiveMinutes = 5
 
-/** About how long is left: to the minute at first, then in steps of five minutes. */
-export function leftText(seconds: number): string {
+/**
+ * About how long is left, or with `atLeast` how long at least: to the minute at first, then in steps
+ * of five minutes.
+ */
+export function leftText(seconds: number, atLeast = false): string {
   if (seconds < aMinute) return msg('run-left-moments')
   const minutes = seconds / aMinute
   const rounded =
     minutes < 2 * fiveMinutes ? Math.round(minutes) : fiveMinutes * Math.round(minutes / fiveMinutes)
-  return msg('run-left', rounded)
+  return msg(atLeast ? 'run-left-at-least' : 'run-left', rounded)
 }
 
 /** The steps whose total is only roughly known: what a category has, redirects among it. */
 const roughly: ReadonlySet<ActivityStep> = new Set(['lists', 'files'])
 
-/** What is done for an activity, and how far it is. */
-export function doingText({ step, done, of, state }: ActivityStepView): string {
+/** What a step is done for, one after another. */
+const rowNames: Record<ActivityStep, MessageKey> = {
+  lists: 'row-list',
+  files: 'row-category',
+  beginnings: 'row-wiki',
+  edits: 'row-wiki',
+  tagged: 'row-hashtag',
+  accounts: 'row-wiki'
+}
+
+/** What is done for an activity, how far it is and, for a long list, how long it has left. */
+export function doingText(at: ActivityStepView): string {
+  const { secondsLeft } = at
+  return secondsLeft === null ? farText(at) : [farText(at), leftText(secondsLeft)].join(', ')
+}
+
+function farText({ step, done, of, state, rows }: ActivityStepView): string {
   const name = msg(`doing-${step}`)
   if (state === 'done') return done > 0 ? msg('doing-done', name, numberText(done)) : name
-  if (state === 'waiting') return name
-  if (of !== null) {
+  if (of !== null && (state === 'doing' || (done > 0 && done < of))) {
     return msg(roughly.has(step) ? 'doing-of-about' : 'doing-of', name, numberText(done), numberText(of))
+  }
+  if (rows !== null) {
+    const row = msg(rowNames[step], rows.at, rows.of)
+    return done > 0
+      ? msg('doing-row-so-far', name, row, numberText(done))
+      : msg('doing-row', name, row)
   }
   return done > 0 ? msg('doing-so-far', name, numberText(done)) : name
 }

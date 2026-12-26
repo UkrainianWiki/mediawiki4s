@@ -112,11 +112,80 @@ class StepCounterSpec extends AnyFlatSpec with Matchers:
     fixture.steps.doing(Edits, Some(100)) {
       fixture.after(1)
       fixture.steps.kept("edits", 60)
-      fixture.last(2) shouldBe StepAt(Edits, 60, Some(100), Doing)
+      fixture.last(2) shouldBe StepAt(Edits, 60, Some(100), Doing, None, 60)
       fixture.after(1)
       fixture.steps.kept("editedIn", 5)
       fixture.last(2).done shouldBe 60
     }
+  }
+
+  /** Two categories of photos, one after the other. */
+  private val Countries = Example.activity(
+    Commons -> Reading.Category("Example one", Listed.Auto),
+    Commons -> Reading.Category("Example two", Listed.Auto)
+  )
+
+  "A step of several rows" should "be done after the last of them, and tell the row until then" in {
+    val fixture = Fixture(Countries)
+    import fixture.steps
+    def files = fixture.last(1)
+    steps.doing(Lists, None) {
+      fixture.last.head shouldBe StepAt(Lists, 0, None, Doing, Some(RowsAt(1, 2, 0)), 0)
+      fixture.after(1)
+      steps.about(Lists, 10)
+      steps.more(Lists, 5)
+      fixture.after(1)
+      steps.more(Lists, 0)
+      fixture.last.head shouldBe StepAt(Lists, 5, None, Doing, Some(RowsAt(1, 2, 0.25)), 0)
+    }
+    steps.doing(Files, Some(100)) {
+      fixture.last.head shouldBe StepAt(Lists, 10, None, Waiting, Some(RowsAt(1, 2, 0.5)), 0)
+      files shouldBe StepAt(Files, 0, None, Doing, Some(RowsAt(1, 2, 0)), 0)
+    }
+    steps.doing(Lists, None) {
+      files shouldBe StepAt(Files, 100, None, Waiting, Some(RowsAt(1, 2, 0.5)), 0)
+      fixture.after(1)
+      steps.about(Lists, 30)
+      withClue("the size of the last row is known: ")(
+        fixture.last.head shouldBe StepAt(Lists, 10, Some(40), Doing)
+      )
+    }
+    steps.doing(Files, Some(300))(files shouldBe StepAt(Files, 100, Some(400), Doing))
+    steps.doing(Accounts, None)(files shouldBe StepAt(Files, 400, Some(400), Done))
+  }
+
+  it should "count a row without anything to do" in {
+    val fixture = Fixture(Countries)
+    fixture.steps.doing(Files, Some(100))(())
+    fixture.steps.skipped(Files)
+    fixture.steps.doing(Accounts, None)(())
+    fixture.last(1) shouldBe StepAt(Files, 100, Some(100), Done)
+  }
+
+  it should "tell the whole from the first when the size of each is known before" in {
+    val fixture = Fixture(Articles)
+    fixture.steps.expecting(Beginnings, Vector(Some(3), Some(5)))
+    fixture.steps.expecting(Edits, Vector(None, None))
+    fixture.steps.doing(Beginnings, Some(3))(
+      fixture.last(1) shouldBe StepAt(Beginnings, 0, Some(8), Doing)
+    )
+    fixture.steps.doing(Edits, Some(2)) {
+      fixture.last(1) shouldBe StepAt(Beginnings, 3, Some(8), Waiting)
+      fixture.last(2) shouldBe StepAt(Edits, 0, None, Doing, Some(RowsAt(1, 2, 0)), 0)
+    }
+    fixture.steps.doing(Beginnings, Some(5))(())
+    fixture.steps.skipped(Edits)
+    fixture.steps.doing(Accounts, None)(())
+    fixture.last.slice(1, 3).map(_.state) shouldBe Vector(Done, Done)
+  }
+
+  it should "not be done while more of it may come" in {
+    val fixture = Fixture(Articles)
+    fixture.steps.leaveOpen(Beginnings)
+    fixture.steps.doing(Beginnings, Some(3))(())
+    fixture.steps.doing(Accounts, None)(
+      fixture.last(1) shouldBe StepAt(Beginnings, 3, Some(3), Waiting)
+    )
   }
 
   it should "stay unfinished when its read fails" in {

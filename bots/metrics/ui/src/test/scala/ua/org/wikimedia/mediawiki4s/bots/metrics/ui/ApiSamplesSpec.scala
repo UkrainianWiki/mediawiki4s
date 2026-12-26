@@ -201,6 +201,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           ProgressView.Activities,
           45,
           Some(900),
+          false,
           RunStage.values.toVector.map(_.id)
         )
       ),
@@ -243,7 +244,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           false,
           Vector(
             ActivityStepView.of(StepAt(ActivityStep.Lists, 82000, Some(82000), StepState.Done)),
-            ActivityStepView.of(StepAt(ActivityStep.Files, 31500, Some(82000), StepState.Doing)),
+            ActivityStepView
+              .of(StepAt(ActivityStep.Files, 31500, Some(82000), StepState.Doing))
+              .copy(secondsLeft = Some(2400)),
             ActivityStepView.of(StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting))
           ),
           None

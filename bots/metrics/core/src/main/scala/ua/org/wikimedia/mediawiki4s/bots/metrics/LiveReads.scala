@@ -10,6 +10,7 @@ import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site}
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
@@ -18,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
-import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
+import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
 /** The Wikimedia wikis, read through the library's bindings, and the hashtag tool. A wiki's id is
   * `{language}.{project}` or a project's own (`Site.wikimediaWiki`).
@@ -235,7 +236,7 @@ private object LiveReads:
           .collectFirst { case PageResult.Found(_, _, _, props, _) => props.categoryinfo }
           .flatten
           .map(_.size)
-      catch case _: WikiError => None
+      catch case e if Failure.isOfWiki(e) && !Http.interrupted(e) => None
 
     def template(title: String): Vector[PageRef] =
       val params = EmbeddedInParams()

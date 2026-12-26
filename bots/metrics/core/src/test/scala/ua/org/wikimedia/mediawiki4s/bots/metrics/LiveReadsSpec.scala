@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.io.IOException
+import java.net.MalformedURLException
 import java.time.Instant
 import java.time.temporal.ChronoUnit.{DAYS, HOURS, SECONDS}
 import java.util.concurrent.atomic.AtomicReference
@@ -7,6 +9,7 @@ import java.util.concurrent.{CyclicBarrier, TimeUnit}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import sttp.client4.SttpClientException
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
@@ -612,8 +615,15 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     val refused = query("prop" -> "categoryinfo", "titles" -> "Category:Example")(
       """{"errors":[{"code":"example-error","text":"x","module":"query"}]}"""
     )
-    for size <- Vector(missing, refused) do
+    // Of the failures of a connection this one is not tried again.
+    val lost = missing.copy(reply = Reply.fail(MalformedURLException("made up")))
+    for size <- Vector(missing, refused, lost) do
       heard(siteinfo, size, listed)(_.category("Example")) shouldBe empty
+    val stopped = missing.copy(reply = Reply.fail(IOException(InterruptedException())))
+    withClue("a stop is no such failure: ")(
+      a[SttpClientException] should be thrownBy
+        heard(siteinfo, stopped)(_.category("Example"))
+    )
   }
 
   it should "be told of a file once all that is asked of it has come" in {

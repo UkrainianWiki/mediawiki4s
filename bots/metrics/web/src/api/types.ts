@@ -225,6 +225,8 @@ export interface ProgressView {
   percent: number
   /** An estimate; `null` while nothing supports one. */
   secondsLeft: number | null
+  /** Whether that is only the least that it can be. */
+  atLeast: boolean
   stages: RunStage[]
 }
 
@@ -234,6 +236,10 @@ export interface ActivityStepView {
   /** `null` while it is not known how many there are. */
   of: number | null
   state: ActivityStepState
+  /** At which of its rows, or wikis, it is; `null` for one alone, and once `of` is known. */
+  rows: { at: number; of: number } | null
+  /** An estimate for one that takes long; `null` while nothing supports one. */
+  secondsLeft: number | null
 }
 
 export interface StepView {

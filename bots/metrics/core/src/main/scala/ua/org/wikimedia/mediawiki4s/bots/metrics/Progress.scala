@@ -47,11 +47,31 @@ enum ActivityStep(val id: String):
 enum StepState:
   case Waiting, Doing, Done
 
+/** Where a step is that is done for several rows of the register, or several wikis, one after
+  * another: at the row `at` of `of`. `part` of them all is done, a row taken to be as long as
+  * another.
+  */
+final case class RowsAt(at: Int, of: Int, part: Double)
+
 /** How far a step of an activity is: `done` of the `of` things there are, `None` while nobody knows
   * how many. The things are pages, files or articles; for the accounts they are the questions about
-  * them.
+  * them. Of a step with several rows the things are known once those of every row are, and `rows`
+  * tells where it is until then. So many of those done were `kept` from before, and took no time.
   */
-final case class StepAt(step: ActivityStep, done: Int, of: Option[Int], state: StepState)
+final case class StepAt(
+    step: ActivityStep,
+    done: Int,
+    of: Option[Int],
+    state: StepState,
+    rows: Option[RowsAt],
+    kept: Int
+)
+
+object StepAt:
+
+  /** That of a step whose things are all of one row, none of them kept from before. */
+  def apply(step: ActivityStep, done: Int, of: Option[Int], state: StepState): StepAt =
+    StepAt(step, done, of, state, None, 0)
 
 /** Is told how far the long reads of a wiki are, on the thread that reads. */
 trait ReadProgress:
@@ -83,53 +103,65 @@ private[metrics] final class OnceASecond(now: () => Instant):
 private object OnceASecond:
   private val Pause = Duration.ofSeconds(1)
 
-/** Counts how far each step of an activity is, those `needed` and any other that is done, and gives
-  * them all to `tell`: when a step begins, and within one at most once a second. A step may be done
-  * several times, for one row after another: what it has to do then adds up.
+/** Counts how far each step of an activity is, those of `initial` and any other that is done, and
+  * gives them all to `tell`: when a step begins, and within one at most once a second.
+  *
+  * A step may be done several times, for one row of the register after another or for one wiki
+  * after another; here each such time is a row. What the rows have to do adds up, and the step is
+  * done after the last of them.
   */
 private[metrics] final class StepCounter private (
-    needed: Set[ActivityStep],
+    initial: Map[ActivityStep, StepCounter.Count],
     now: () => Instant,
     tell: Vector[StepAt] => Unit
 ) extends ReadProgress:
   import StepCounter.*
 
   private val pace = OnceASecond(now)
-  private val steps = AtomicReference(needed.map(_ -> Count.None).toMap)
+  private val steps = AtomicReference(initial)
 
-  /** What `act` gives, done as `step`, for which there are `of` things to do. */
+  /** What `act` gives, done as the next row of `step`, for which there are `of` things to do. */
   def doing[A](step: ActivityStep, of: Option[Int])(act: => A): A =
-    steps.updateAndGet { all =>
-      val base = all.getOrElse(step, Count.None).done
-      all.updated(step, Count(base, base, of.map(base + _), StepState.Doing))
-    }: Unit
+    change(step)(_.next(of))
     pace.always(told())
     val result = act
-    steps.updateAndGet(
-      _.updatedWith(step)(
-        _.map(count => count.copy(done = count.total.getOrElse(count.done), state = StepState.Done))
-      )
-    ): Unit
+    change(step)(_.finished)
     result
 
-  def about(step: ActivityStep, total: Int): Unit =
-    during(step)(count => count.copy(of = Some(count.base + total)))
+  /** The next row of `step` has nothing to do. */
+  def skipped(step: ActivityStep): Unit = change(step)(_.skipped)
+
+  /** `step` will have a row for each of `sizes`, so many things where that is known. */
+  def expecting(step: ActivityStep, sizes: Vector[Option[Int]]): Unit =
+    change(step)(count => count.copy(rows = count.rows ++ sizes.map(Row(0, _, 0, isDone = false))))
+
+  /** More rows of `step` may come that nobody knows of yet, so it is not told as done. */
+  def leaveOpen(step: ActivityStep): Unit = change(step)(_.copy(isOpen = true))
+
+  def about(step: ActivityStep, total: Int): Unit = during(step)(_.copy(of = Some(total)))
 
   def more(step: ActivityStep, things: Int): Unit =
-    during(step)(count => count.copy(done = count.done + things))
+    during(step)(row => row.copy(done = row.done + things))
 
-  /** So many `things` of the step that is being done are done by now. */
+  /** So many `things` of the row that is being done are done by now. */
   def reached(step: ActivityStep, things: Int): Unit =
-    during(step)(count => count.copy(done = math.max(count.done, count.base + things)))
+    during(step)(row => row.copy(done = math.max(row.done, things)))
 
   /** So many `answers` of a read, by its `method`, were kept from before. */
   def kept(method: String, answers: Int): Unit =
-    ByMethod.get(method).foreach(more(_, answers))
+    ByMethod
+      .get(method)
+      .foreach(
+        during(_)(row => row.copy(done = row.done + answers, kept = row.kept + answers))
+      )
 
-  /** Changes `step`, when it is the one being done. */
-  private def during(step: ActivityStep)(to: Count => Count): Unit =
-    if steps.get.get(step).exists(_.state == StepState.Doing) then
-      steps.updateAndGet(_.updatedWith(step)(_.map(to))): Unit
+  private def change(step: ActivityStep)(to: Count => Count): Unit =
+    steps.updateAndGet(all => all.updated(step, to(all.getOrElse(step, Count.Unasked)))): Unit
+
+  /** Changes the row of `step` that is being done, if one is. */
+  private def during(step: ActivityStep)(to: Row => Row): Unit =
+    if steps.get.get(step).exists(_.isDoing) then
+      change(step)(_.current(to))
       pace.maybe(told())
 
   private def told(): Unit =
@@ -138,7 +170,8 @@ private[metrics] final class StepCounter private (
       for
         step <- ActivityStep.values.toVector
         count <- all.get(step)
-      yield StepAt(step, count.done, count.total, count.state)
+        if count.isShown
+      yield count.at(step)
     )
 
 private[metrics] object StepCounter:
@@ -151,38 +184,97 @@ private[metrics] object StepCounter:
   ): StepCounter = new StepCounter(neededBy(activity), now, tell)
 
   /** One that nobody listens to. */
-  def silent: StepCounter = new StepCounter(Set.empty, () => Instant.EPOCH, _ => ())
+  def silent: StepCounter = new StepCounter(Map.empty, () => Instant.EPOCH, _ => ())
 
-  /** `base` is what earlier times of the step had done. */
-  private final case class Count(base: Int, done: Int, of: Option[Int], state: StepState):
+  /** One time that a step is done: so many things of it, of those there are, and how many of them
+    * were kept from before.
+    */
+  private final case class Row(done: Int, of: Option[Int], kept: Int, isDone: Boolean):
+
     /** Never less than is done: a total told before may be out of date. */
     def total: Option[Int] = of.map(math.max(_, done))
 
+    def part: Double =
+      if isDone then 1 else total.filter(_ > 0).fold(0.0)(of => done.toDouble / of)
+
+    /** Its size is known now, whatever was told of it. */
+    def finished: Row =
+      val all = total.getOrElse(done)
+      copy(done = all, of = Some(all), isDone = true)
+
+  /** The rows of a step that are known of, `begun` of which are done or being done. One that is not
+    * `isShown` is told only once it is done.
+    */
+  private[StepCounter] final case class Count(
+      rows: Vector[Row],
+      begun: Int,
+      isDoing: Boolean,
+      isShown: Boolean,
+      isOpen: Boolean
+  ):
+    def next(of: Option[Int]): Count =
+      val all = if begun < rows.size then rows else rows :+ Row(0, None, 0, isDone = false)
+      copy(rows = all, begun = begun + 1, isDoing = true, isShown = true)
+        .current(row => row.copy(of = of.orElse(row.of)))
+
+    def current(to: Row => Row): Count = copy(rows = rows.updated(begun - 1, to(rows(begun - 1))))
+
+    def finished: Count = current(_.finished).copy(isDoing = false)
+
+    def skipped: Count = next(Some(0)).finished.copy(isShown = isShown)
+
+    def at(step: ActivityStep): StepAt =
+      val all = Option.when(rows.nonEmpty && rows.forall(_.of.nonEmpty))(rows.flatMap(_.total).sum)
+      val state =
+        if isDoing then StepState.Doing
+        else if begun > 0 && begun >= rows.size && !isOpen then StepState.Done
+        else StepState.Waiting
+      val on = Option.when(all.isEmpty && begun > 0 && rows.size > 1)(
+        RowsAt(begun, rows.size, rows.map(_.part).sum / rows.size)
+      )
+      StepAt(step, rows.map(_.done).sum, all, state, on, rows.map(_.kept).sum)
+
   private object Count:
-    val None: Count = Count(0, 0, Option.empty, StepState.Waiting)
+
+    /** That of a step that no row is known to need. */
+    val Unasked: Count = Count(Vector.empty, 0, isDoing = false, isShown = false, isOpen = false)
+
+    /** That of a step with so many `rows`, of sizes that nobody knows yet. */
+    def of(rows: Int, isShown: Boolean): Count =
+      Unasked.copy(
+        rows = Vector.fill(rows)(Row(0, None, 0, isDone = false)),
+        isShown = isShown
+      )
 
   /** The reads of [[CachedReads]] that are kept one by one, as steps. */
   private val ByMethod =
     Map("begun" -> ActivityStep.Beginnings, "edits" -> ActivityStep.Edits)
 
-  /** The steps that the rows of `activity` need. */
-  private def neededBy(activity: Activity): Set[ActivityStep] =
-    val of = activity.sources.flatMap { source =>
-      val articles =
-        if PageKey.isCommons(source.wiki) then Vector.empty
-        else Vector(ActivityStep.Beginnings, ActivityStep.Edits)
-      val files =
-        Option.when(PageKey.isCommons(source.wiki))(ActivityStep.Files)
-      source.reading match
-        case Reading.Category(_, _) =>
-          Vector(ActivityStep.Lists, ActivityStep.Accounts) ++ files ++ articles
-        case Reading.Template(_, _) => Vector(ActivityStep.Lists, ActivityStep.Accounts) ++ articles
-        case Reading.PeopleCategory(_, _) => Vector(ActivityStep.Lists, ActivityStep.Accounts)
-        case Reading.PeoplePage(_, _)     => Vector(ActivityStep.Lists, ActivityStep.Accounts)
-        case Reading.Hashtag(_) => Vector(ActivityStep.Tagged, ActivityStep.Accounts) ++ articles
-        case Reading.Accounts(_, _, _) => Vector(ActivityStep.Accounts)
-        case Reading.Proofread(_)      => Vector(ActivityStep.Accounts)
-        case Reading.Typed(_, _)       => Vector.empty
-        case Reading.Wlx(_)            => Vector.empty
+  /** The steps that the rows of `activity` need, with their rows where these are the register's. */
+  private def neededBy(activity: Activity): Map[ActivityStep, Count] =
+    val readings = activity.sources.map(source => source.wiki -> source.reading)
+    val lists = readings.collect {
+      case (_, _: (Reading.Category | Reading.Template))         => ActivityStep.Lists
+      case (_, _: (Reading.PeopleCategory | Reading.PeoplePage)) => ActivityStep.Lists
+    }.size
+    val tagged = readings.collect { case (_, _: Reading.Hashtag) => ActivityStep.Tagged }.size
+    // Those of another wiki than Commons may have files too, and are then told of.
+    val categories = readings.collect { case (wiki, _: Reading.Category) => wiki }
+    val byArticles = readings.exists {
+      case (wiki, _: (Reading.Category | Reading.Template | Reading.Hashtag)) =>
+        !PageKey.isCommons(wiki)
+      case _ => false
     }
-    of.toSet
+    val byAccounts = readings.exists {
+      case (_, _: (Reading.Typed | Reading.Wlx)) => false
+      case _                                     => true
+    }
+    Map(
+      ActivityStep.Lists -> Count.of(lists, isShown = lists > 0),
+      ActivityStep.Files ->
+        Count.of(categories.size, isShown = categories.exists(PageKey.isCommons)),
+      ActivityStep.Beginnings -> Count.of(0, isShown = byArticles),
+      ActivityStep.Edits -> Count.of(0, isShown = byArticles),
+      ActivityStep.Tagged -> Count.of(tagged, isShown = tagged > 0),
+      ActivityStep.Accounts -> Count.of(0, isShown = byAccounts)
+    )

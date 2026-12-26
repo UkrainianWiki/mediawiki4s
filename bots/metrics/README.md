@@ -60,12 +60,14 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes, and a contest
    with tens of thousands of photos longer still. The page shows the step, how much is done, the time so far
-   and, once it can tell, about how long is left; from the second count of a year on it goes by the times of the
-   last one. An activity that is being counted shows its own steps. Below each activity it shows how much its lists have and, once the activity is counted,
-   its figures; *Nothing listed* may mean a wrong category or template in the register. *Stop* ends the count,
-   and the last report stays as it was: the figures shown until then are not saved. Above *Count* the page says
-   of which year the targets are. When only other years have targets, nothing is compared unless you choose
-   one of them there.
+   and, once it can tell, about how long is left. It goes by the times of the last count of the year that had
+   all the work to do: one that failed in part, or took most answers from those saved before, is not used. While
+   only a long list tells how long the count takes, the page says *at least*.
+   An activity that is being counted shows its own steps, and a long list how long it has left. Below each
+   activity the page shows how much its lists have and, once the activity is counted, its figures; *Nothing
+   found* may mean a wrong category or template in the register. *Stop* ends the count, and the last report
+   stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
+   targets are. When only other years have targets, nothing is compared unless you choose one of them there.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
    people. A dotted word beside a number, such as *incomplete*, opens what it means. When the targets are of
    another year, the heading and each target say so. *Copy the wikitext* gives you the report for a wiki

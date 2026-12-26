@@ -9,6 +9,7 @@
     "unit": "activities",
     "percent": 45,
     "secondsLeft": 900,
+    "atLeast": false,
     "stages": [
       "download",
       "lists",
@@ -103,19 +104,25 @@
           "step": "lists",
           "done": 82000,
           "of": 82000,
-          "state": "done"
+          "state": "done",
+          "rows": null,
+          "secondsLeft": null
         },
         {
           "step": "files",
           "done": 31500,
           "of": 82000,
-          "state": "doing"
+          "state": "doing",
+          "rows": null,
+          "secondsLeft": 2400
         },
         {
           "step": "accounts",
           "done": 0,
           "of": null,
-          "state": "waiting"
+          "state": "waiting",
+          "rows": null,
+          "secondsLeft": null
         }
       ],
       "waitsFor": null

@@ -274,7 +274,14 @@ the stage with what is done of it, `percent`, and `secondsLeft`, `null` while no
 share a wiki are counted in turn and the groups at once, so a stage is as far as its longest group. The stages weigh
 what they took in the last whole count of the project and year (`RunTimes`, seconds by the ids of stages and
 activities, in the cache folder; never an input of the report), else fixed parts; the time left is then from this
-run's own pace, once a tenth of the activities, three at least, are counted. The files of edit history are downloaded
+run's own pace, once a tenth of the activities, three at least, are counted. Until then the longest list that is being
+read gives the least that it can be (`atLeast`), told as "at least about 40 minutes left"; a list tells its own time once
+a twentieth and a minute of it are done. The times of a run are kept only when nothing failed, no edits picked by an
+earlier run were used and at least half of the answers, by their size, were asked anew (`AnswersUsed`); a stage that
+takes longer than in the last run, without a pace of its own, tells no time left. What failed is neither work done nor
+work to do. An activity that the stage of the lists leaves out, such as a contest on Commons alone, has its lists as a
+part of its counting. A step of several rows, or wikis, is done after the last; while the size of some row is not known
+it tells the row ("category 3 of 30"). The files of edit history are downloaded
 before the lists are read, so that a run that cannot have them ends at once, and read after them: two steps, not one.
 Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another build
 beside them): a file of 240 MB took 153 and 155 s before and 152 and 132 s after, one of 13 MB 7.9 and 8.6 s before

@@ -16,6 +16,11 @@ enum RunEvent:
     */
   case Begun(activities: Vector[BegunActivity], programmes: Vector[ProgrammePlace])
 
+  /** How large, in bytes, the answers are that the run used: those `saved` from an earlier one, and
+    * those `asked` of the wikis now. Told once nothing more is asked.
+    */
+  case AnswersUsed(saved: Long, asked: Long)
+
   /** The stages that the run has, before the first of them begins. */
   case Stages(all: Vector[RunStage])
 
@@ -130,6 +135,7 @@ enum RunEvent:
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
     case Begun(_, _)          => None
+    case AnswersUsed(_, _)    => None
     case Stages(_)            => None
     case StageBegun(_, _)     => None
     case Measured(_, _, _)    => None

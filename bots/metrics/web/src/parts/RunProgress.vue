@@ -34,10 +34,10 @@ const minutes = computed(() => {
 
 /** How long it has been running, and about how long is left. */
 const times = computed(() => {
-  const left = props.run.progress?.secondsLeft ?? null
+  const { secondsLeft: left = null, atLeast } = props.run.progress ?? {}
   return [
     ...(minutes.value > 0 ? [msg('run-minutes', minutes.value)] : []),
-    ...(left === null ? [] : [leftText(left)])
+    ...(left === null ? [] : [leftText(left, atLeast)])
   ].join(', ')
 })
 

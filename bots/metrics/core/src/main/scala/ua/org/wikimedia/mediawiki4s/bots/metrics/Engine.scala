@@ -93,12 +93,16 @@ final class Engine(
           download.foreach(begin)
       )
       if plan.isEmpty then stages(None, withFiles = false)
-      val (each, indexes) = countedOnes(all, apart.toSet, plan, options, inputs, started)
+      val sizes = AnswerSizes()
+      val (each, indexes) =
+        countedOnes(all, apart.toSet, plan, options, inputs, started, sizes)
       val (results, ofCohorts) = each.splitAt(begun.size)
       val counts = all.zip(results ++ ofCohorts).toMap
       val files = plan.map(_.version -> indexes)
       if cohorts.nonEmpty then begin(RunStage.Later)
-      val retention = followed(cohorts.map(counts), apart, files, options, inputs, started)
+      val retention =
+        followed(cohorts.map(counts), apart, files, options, inputs, started, sizes)
+      tell(RunEvent.AnswersUsed(sizes.saved, sizes.asked))
       val report = reported(options, inputs, plan, started, results, later, retention)
       written(options, report, inputs, fingerprint)
     catch
@@ -137,7 +141,8 @@ final class Engine(
       plan: Option[HistoryPlan],
       options: Options,
       inputs: Inputs,
-      started: Instant
+      started: Instant,
+      sizes: AnswerSizes
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     def attempt[A](activity: Activity)(act: => A) = attempted(activity, apart(activity)) {
       tell(RunEvent.ActivityBegun(activity.id))
@@ -146,7 +151,7 @@ final class Engine(
     def stepsOf(activity: Activity) =
       StepCounter(activity, now, steps => tell(RunEvent.ActivitySteps(activity.id, steps)))
     def answers(steps: StepCounter) =
-      CachedReads(wikis.tellingTo(steps), options.cache, now, options.keep, steps.kept)
+      CachedReads(wikis.tellingTo(steps), options.cache, now, options.keep, steps.kept, sizes)
     // Who is followed for a cohort alone needs no contest's page.
     def collector(of: Wikis, activity: Activity, steps: StepCounter) =
       val contestsAt = Option.when(!apart(activity))(started)
@@ -234,8 +239,8 @@ final class Engine(
   /** The kept answers, one for each activity, so that it knows the oldest used for that activity
     * alone.
     */
-  private def answersFor(options: Options): CachedReads =
-    CachedReads(wikis, options.cache, now, options.keep)
+  private def answersFor(options: Options, sizes: AnswerSizes): CachedReads =
+    CachedReads(wikis, options.cache, now, options.keep, (_, _) => (), sizes)
 
   /** The cohorts of the activities in `counts`: who edited later is told by what was picked of the
     * edit history `files`, and by the wikis for the rest.
@@ -246,13 +251,14 @@ final class Engine(
       files: Option[(HistoryVersion, Map[String, EditIndex])],
       options: Options,
       inputs: Inputs,
-      started: Instant
+      started: Instant,
+      sizes: AnswerSizes
   ): Followed =
     val (uncounted, answered) = counts.partitionMap(identity)
     val following = Following(
       inputs.register,
       inputs.rules,
-      () => answersFor(options),
+      () => answersFor(options, sizes),
       files,
       options.days,
       started,

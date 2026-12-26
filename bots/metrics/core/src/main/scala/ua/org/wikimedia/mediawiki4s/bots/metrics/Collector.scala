@@ -484,12 +484,15 @@ final class Collector private[metrics] (
     import gathered.{activity, period, rows}
     val ruleSet = rules.of(activity)
     val days = CountedDays.of(activity, zone)
+    val byHand = countedByHand(activity)
+    // The articles of a hashtag are found after the others, and who worked is asked at the end.
+    if gathered.tags.nonEmpty then steps.leaveOpen(ActivityStep.Beginnings)
+    if days.isDivided && byHand.nonEmpty then steps.leaveOpen(ActivityStep.Edits)
     val found = articles(gathered.pages, days)
     val (elsewhere, photos) = rows
       .flatMap(_.photos)
       .distinctBy(photo => (photo.wiki, photo.facts.title))
       .partition(_.facts.uploaded.exists(days.isOfOtherYear))
-    val byHand = countedByHand(activity)
     def people(as: PeopleAs) = rows.filter(_.as == as).flatMap(_.people).toSet
     val signedUp = people(PeopleAs.SignedUp)
     val namedEditors = people(PeopleAs.Editors)
@@ -598,7 +601,9 @@ final class Collector private[metrics] (
         val category = listing(wiki.category(title))
         val filePages = category.pages.filter(_.ns == Namespace.File)
         val files =
-          if filePages.isEmpty then Vector.empty
+          if filePages.isEmpty then
+            steps.skipped(ActivityStep.Files)
+            Vector.empty
           else steps.doing(ActivityStep.Files, Some(filePages.size))(wiki.files(title, withAuthors))
         Row(
           listings = listings(category.pages, listed),
@@ -759,6 +764,10 @@ final class Collector private[metrics] (
     * counted.
     */
   private def articles(listed: Vector[ListedPages], days: CountedDays): ArticlesFound =
+    val sizes = listed.map(of => askedAbout(of.reads.map((_, read) => read)).size)
+    steps.expecting(ActivityStep.Beginnings, sizes.map(Some(_)))
+    // Not those created in the period, which are known only then.
+    steps.expecting(ActivityStep.Edits, sizes.map(_ => None))
     val found =
       for ListedPages(wiki, _, reads) <- listed
       yield
@@ -809,7 +818,9 @@ final class Collector private[metrics] (
     val (redirects, pages) = found.partition((_, page) => page.redirect)
     val asked = askedAbout(reads.map((_, read) => read))
     val begun =
-      if asked.isEmpty then Map.empty
+      if asked.isEmpty then
+        steps.skipped(ActivityStep.Beginnings)
+        Map.empty
       else
         steps.doing(ActivityStep.Beginnings, Some(asked.size))(
           wikis(wiki).begun(asked, days.period)
@@ -867,7 +878,9 @@ final class Collector private[metrics] (
   ): Vector[Article] =
     val asked =
       articles.filter(article => !article.created || !period.contains(article.facts.created))
-    if asked.isEmpty then articles
+    if asked.isEmpty then
+      steps.skipped(ActivityStep.Edits)
+      articles
     else
       val edits = editsOf(wiki, asked.map(_.facts.page), period)
       articles.map(article =>

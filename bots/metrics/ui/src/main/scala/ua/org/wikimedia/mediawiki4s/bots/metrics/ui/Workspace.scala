@@ -21,14 +21,27 @@ object StepView:
 
   private[ui] def of(kind: String): StepView = StepView(kind, None, None)
 
+/** At which of the `of` rows of an activity, or of its wikis, a step is. */
+final case class RowsView(at: Int, of: Int)
+
 /** How far a step of an activity is, `step` and `state` as the engine's [[ActivityStep]] and
   * [[StepState]] have them: `done` of the `of` things there are, `None` while that is not known.
+  * `rows` is there for a step of several rows until then, and `secondsLeft`, an estimate, for one
+  * that takes long, once its pace is known.
   */
-final case class ActivityStepView(step: String, done: Int, of: Option[Int], state: String)
+final case class ActivityStepView(
+    step: String,
+    done: Int,
+    of: Option[Int],
+    state: String,
+    rows: Option[RowsView],
+    secondsLeft: Option[Int]
+)
 
 object ActivityStepView:
   private[ui] def of(at: StepAt): ActivityStepView =
-    ActivityStepView(at.step.id, at.done, at.of, stateOf(at.state))
+    val rows = at.rows.map(rows => RowsView(rows.at, rows.of))
+    ActivityStepView(at.step.id, at.done, at.of, stateOf(at.state), rows, None)
 
   private[ui] def stateOf(state: StepState): String = state match
     case StepState.Waiting => "waiting"
@@ -125,7 +138,7 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
   def view: RunView =
     val as = state.get
     if as.running.isEmpty then as.view
-    else as.view.copy(progress = as.progress.view(now()), activities = waiting(as))
+    else as.view.copy(progress = as.progress.view(now()), activities = waiting(as, now()))
 
   /** Starts a count; `false` when one runs or something is being saved. */
   def start(options: Options): Boolean = locked {
@@ -180,7 +193,8 @@ final class Workspace(run: (Options, RunEvent => Unit) => Outcome, now: () => In
         val last = RunTimes.read(options)
         locked(state.set(state.get.copy(progress = RunProgress.of(last))))
         val outcome = run(options, told(options))
-        if outcome == Outcome.Done then RunTimes.keep(options, state.get.progress.times)
+        if outcome == Outcome.Done then
+          state.get.progress.timesToKeep.foreach(RunTimes.keep(options, _))
         (endOf(outcome), None)
       catch
         case _: InterruptedException => (RunView.Stopped, None)
@@ -234,15 +248,24 @@ object Workspace:
       saving: Boolean
   )
 
-  /** The activities, each that waits with the one of its group that is being counted. */
-  private def waiting(as: State): Vector[RunActivity] =
+  /** The activities, each that waits with the one of its group that is being counted, and the steps
+    * being done with how long they have left at the time `at`.
+    */
+  private def waiting(as: State, at: Instant): Vector[RunActivity] =
     val counting = as.view.activities.filter(_.state == RunActivity.Counting).map(_.id)
     as.view.activities.map { one =>
-      if one.state != RunActivity.Waiting then one
+      if one.state == RunActivity.Counting then timed(one, as.progress.leftOf(one.id, at))
+      else if one.state != RunActivity.Waiting then one
       else
         val inTurn = as.progress.inTurnWith(one.id)
         one.copy(waitsFor = counting.find(inTurn.contains))
     }
+
+  private def timed(one: RunActivity, left: Option[Int]): RunActivity =
+    val doing = ActivityStepView.stateOf(StepState.Doing)
+    one.copy(steps =
+      one.steps.map(step => if step.state == doing then step.copy(secondsLeft = left) else step)
+    )
 
   /** An activity after the count: one that was being counted is as it was before. */
   private def notCounting(one: RunActivity): RunActivity =
@@ -337,6 +360,7 @@ object Workspace:
       case RunEvent.Problem(_)    => view
       case RunEvent.PickedUsed(_) => view
       // The progress follows them.
+      case RunEvent.AnswersUsed(_, _) => view
       case RunEvent.Stages(_)         => view
       case RunEvent.StageBegun(_, _)  => view
       case RunEvent.Measured(_, _, _) => view

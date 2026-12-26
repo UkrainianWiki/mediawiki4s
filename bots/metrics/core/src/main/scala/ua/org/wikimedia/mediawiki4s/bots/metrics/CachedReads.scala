@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.{Duration, Instant}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicReference, LongAdder}
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
@@ -11,6 +12,19 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import upickle.default.{ReadWriter, read, write}
 
 import InstantCodec.given
+
+/** How large the answers are that a run used, in bytes as they are kept: a measure of the work that
+  * they were, whether `saved` before the run or `asked` in it.
+  */
+final class AnswerSizes:
+  private val ofSaved = LongAdder()
+  private val ofAsked = LongAdder()
+
+  def saved: Long = ofSaved.sum
+  def asked: Long = ofAsked.sum
+
+  private[metrics] def addSaved(bytes: Long): Unit = ofSaved.add(bytes)
+  private[metrics] def addAsked(bytes: Long): Unit = ofAsked.add(bytes)
 
 /** The wikis of `under`, with each answer kept in `folder` for [[CachedReads.MaxAge]], or for good
   * with `keep`. An answer read after `now` is used only with `keep`.
@@ -28,18 +42,21 @@ import InstantCodec.given
   * @param told
   *   is given, before the rest is asked, the method of a list of which some answers were kept one
   *   by one, and how many
+  * @param sizes
+  *   is added the size of each answer that is given
   */
 final class CachedReads(
     under: Wikis,
     folder: Path,
     now: () => Instant,
     keep: Boolean,
-    told: (String, Int) => Unit
+    told: (String, Int) => Unit,
+    sizes: AnswerSizes
 ) extends Wikis:
   import CachedReads.*
 
   def this(under: Wikis, folder: Path, now: () => Instant, keep: Boolean) =
-    this(under, folder, now, keep, (_, _) => ())
+    this(under, folder, now, keep, (_, _) => (), AnswerSizes())
 
   private val oldest = AtomicReference(Option.empty[Instant])
 
@@ -201,9 +218,11 @@ final class CachedReads(
 
   /** The answer in `path` when it may be used at `time`. */
   private def usable[A: ReadWriter](path: Path, time: Instant): Option[Kept[A]] =
-    kept[A](path).filter(answer =>
+    val answer = kept[A](path).filter(answer =>
       keep || (!answer.at.isAfter(time) && time.isBefore(answer.at.plus(MaxAge)))
     )
+    if answer.nonEmpty then sizes.addSaved(sizeOf(path))
+    answer
 
   /** The answer in `path`; `None` when there is none or the file does not read whole. A read that
     * an interrupt cancelled says nothing about the file, so it fails.
@@ -213,6 +232,7 @@ final class CachedReads(
 
   private def keepAt[A: ReadWriter](path: Path, answer: Kept[A]): Unit =
     KeptFile.write(path)(_.write(write(answer).getBytes(UTF_8)))
+    sizes.addAsked(sizeOf(path))
 
 object CachedReads:
 
@@ -257,6 +277,11 @@ object CachedReads:
   private val Extension = ".json.gz"
 
   private final case class Kept[A](at: Instant, value: A) derives ReadWriter
+
+  /** The length of the file, 0 when it cannot be looked at: nothing goes by it but a guess. */
+  private def sizeOf(path: Path): Long =
+    try Files.size(path)
+    catch case _: IOException => 0
 
   private def between(period: Period): Seq[String] =
     Seq(period.from.toString, period.until.toString)
