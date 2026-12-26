@@ -27,8 +27,8 @@ export interface Conflict {
    * there.
    *
    * Of the place of an add or of a move whose row is found: 'which-section', a table must be chosen,
-   * as when the row to go after is gone, cannot be changed or is in doubt; 'row-gone', no table of
-   * the page takes a row.
+   * as when the row to go after is gone or cannot be changed, or a table or a row to go after, as
+   * when that row is in doubt; 'row-gone', no table of the page takes a row.
    */
   reason: 'value' | 'id-taken' | 'row-gone' | 'row-broken' | 'which-row' | 'which-section'
   /** The value that the field has on the new page, or the id that is taken. */
@@ -39,6 +39,11 @@ export interface Conflict {
    * For 'which-row', the rows of the new page that the changed row may be, the likeliest first. The
    * field of a set may hold another value there than the person saw, so the set made on the chosen
    * row takes `from` from that row.
+   *
+   * Beside `tables`, for an add or a move after a row that is in doubt: the rows that the one to go
+   * after may be, the likeliest first, only those that a row can be put after; absent when there are
+   * none. The person answers with one of these or with a table. The change made on one takes it as
+   * `after`, and its table as `table`.
    */
   candidates?: number[]
   /**
@@ -188,7 +193,8 @@ export function reapply(
     change: C,
     places: ('start' | null)[],
     { section, stood }: { section?: number; stood?: number },
-    row?: number
+    row?: number,
+    candidates?: number[]
   ): Conflict => {
     const takes = (table: number): boolean => places.some(after => takesAt(fresh, table, after))
     const all = fresh.tables.map((_, i) => i).filter(takes)
@@ -198,9 +204,9 @@ export function reapply(
     if (stood !== undefined && takes(stood)) tables = [stood, ...tables.filter(i => i !== stood)]
     // The one that is the section takes no row, so no other of its heading is likelier.
     else if (section !== undefined && !takes(section)) tables = all
-    return tables.length > 0
-      ? { change, reason: 'which-section', tables, row }
-      : { change, reason: 'row-gone', row }
+    if (tables.length === 0) return { change, reason: 'row-gone', row }
+    const offered = candidates?.length ? { candidates } : {}
+    return { change, reason: 'which-section', tables, ...offered, row }
   }
 
   /** The place of an added or moved row in the new page; `row` is that of the moved one. */
@@ -217,7 +223,14 @@ export function reapply(
     // A row that stands in another is in no table.
     const own = there === undefined ? -1 : tableOf(fresh, there)
     const stood = own < 0 ? section : own
-    return choose(change, ['start', null], { section: stood, stood }, row)
+    const after = change.after
+    const candidates =
+      at === 'unsure'
+        ? likely(after).filter(
+            other => other !== row && takesAt(fresh, tableOf(fresh, other), other)
+          )
+        : []
+    return choose(change, ['start', null], { section: stood, stood }, row, candidates)
   }
 
   /** The place at the start or the end of a section, asked for when its table is not sure. */
@@ -247,7 +260,9 @@ export function reapply(
     const placed = place(change)
     if (!('reason' in placed)) return idTaken(change, placed) ?? placed
     const taken = idTaken(change)
-    return taken === undefined ? placed : { ...taken, tables: placed.tables }
+    if (taken === undefined) return placed
+    const { tables, candidates } = placed
+    return { ...taken, tables, ...(candidates && { candidates }) }
   }
 
   const outcomes = changes.map(change => {

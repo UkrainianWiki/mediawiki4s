@@ -567,12 +567,12 @@ describe('what a conflict tells the screen', () => {
     }
   })
 
-  test('when the row to go after is in doubt, a table is asked for', () => {
+  test('when the row to go after is in doubt, a row or a table is asked for', () => {
     const after = monument('1', 'c', 'X') + monument('1', 'd', 'Y') + mill
     const r = over(church + mill, after, () => [move(1, 0), add(0, '9')])
-    expect(r.conflicts.map(c => [c.reason, c.tables, c.row])).toEqual([
-      ['which-section', [0], 2],
-      ['which-section', [0], undefined]
+    expect(r.conflicts.map(c => [c.reason, c.candidates, c.tables, c.row])).toEqual([
+      ['which-section', [0, 1], [0], 2],
+      ['which-section', [0, 1], [0], undefined]
     ])
   })
 
@@ -609,11 +609,13 @@ describe('what a conflict tells the screen', () => {
   })
 
   test.each([
-    ['the place is gone', two, row('1', 'a') + row('3', 'c'), 1],
-    ['the place is in doubt', row('1', 'a'), row('1', 'c') + row('1', 'd') + row('3'), 0]
-  ])('a taken id has nothing to apply when %s', (_, before, after, at) => {
+    ['the place is gone', two, row('1', 'a') + row('3', 'c'), 1, {}],
+    ['the place is in doubt', row('1', 'a'), row('1', 'c') + row('1', 'd') + row('3'), 0,
+      { candidates: [0, 1] }]
+  ])('a taken id has nothing to apply when %s', (_, before, after, at, offered) => {
     const r = over(before, after, () => [add(at, '3')])
-    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'id-taken', now: '3', tables: [0] }])
+    const conflict = { change: r.made[0], reason: 'id-taken', now: '3', tables: [0], ...offered }
+    expect(r.conflicts).toEqual([conflict])
   })
 
   test('what waits for another is as it would have been made', () => {
@@ -1281,11 +1283,22 @@ describe('a row to put after one that is not there to go after', () => {
     ])
   })
 
-  test('is offered tables when it is in doubt', () => {
+  test('is offered the rows it may go after, and tables, when that row is in doubt', () => {
     const [one, other] = [row('99-999-0005', 'n3'), row('99-999-0006', 'n3')]
     const old = section(a!) + section(row('99-999-0003', 'n3'))
-    const r = over(old, section(a!) + section(one, other), () => [add(1, '9', 1)])
-    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'which-section', tables: [1, 0] }])
+    const after = section(a!) + section(one, other)
+    const r = over(old, after, () => [add(1, '9', 1), move(0, 1, 1), add(1, '99-999-0005', 1)])
+    const offered = { reason: 'which-section', tables: [1, 0], candidates: [1, 2] }
+    expect(r.conflicts).toEqual([
+      { change: r.made[0], ...offered },
+      { change: r.made[1], ...offered, row: 0 },
+      { change: r.made[2], ...offered, reason: 'id-taken', now: '99-999-0005' }
+    ])
+  })
+
+  test('is offered no rows when the row it went after is gone', () => {
+    const r = over(before, section(a!) + section(b!), () => [add(2, '9', 1)])
+    expect(r.conflicts[0]).not.toHaveProperty('candidates')
   })
 
   test('is row-gone where no table takes a row', () => {
@@ -1468,8 +1481,11 @@ function takes(fresh: Page, conflict: Conflict): void {
     applyChanges(fresh, [put], { rowTemplate: 'Row', order: [] })
   }
   if (mine !== undefined) apply(mine)
+  const placing = change.kind === 'add' || change.kind === 'move'
   if (reason === 'which-row' && because === undefined) expect(candidates!.length).toBeGreaterThan(0)
-  else expect(candidates).toBeUndefined()
+  else if (!placing || !['which-section', 'id-taken'].includes(reason)) {
+    expect(candidates).toBeUndefined()
+  } else if (candidates !== undefined) expect(candidates.length).toBeGreaterThan(0)
   if (reason === 'which-section') expect(tables!.length).toBeGreaterThan(0)
   else if (reason !== 'id-taken') expect(tables).toBeUndefined()
   for (const table of tables ?? []) {
