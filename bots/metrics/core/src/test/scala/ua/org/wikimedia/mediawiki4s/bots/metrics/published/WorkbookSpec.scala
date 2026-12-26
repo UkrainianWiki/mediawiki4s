@@ -354,7 +354,7 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
           Vector(""),
           note(
             "B1",
-            "First\n\t-Example User\nSecond, not third\n\t-Other Example\n- photos\n-files"
+            "First\n\t-Example User\nSecond, not third\n- photos\n-files\n\t-Other Example\n"
           ) +
             note("B2", "\t-Example User") +
             note("B3", "\t-Example User\n----\nAsk Other Example\n\t-Example User") +
@@ -366,6 +366,32 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
       "B3" -> "Ask …",
       "B4" -> "Plan\n----\n-one\n- two words"
     )
+  }
+
+  it should "keep a line with a tab and a dash in a note that nobody signed" in {
+    val long = "x " * 600
+    val list = s"Left out:\n\t-no data\n\t-$long\nand the rest"
+    commentsOf(
+      noted(comments(Vector(""), note("B1", list) + note("B2", "There is no data yet")))
+    ) shouldBe Map("B1" -> list, "B2" -> "There is no data yet")
+    withClue("nor is a last line too long to be a name a signature:") {
+      commentsOf(noted(comments(Vector(""), note("B1", s"One\n\t-${long.trim}")))) shouldBe
+        Map("B1" -> s"One\n\t-${long.trim}")
+    }
+  }
+
+  it should "keep a word that has a short name of two words inside" in {
+    commentsOf(
+      threaded(persons("Ol K"), thread("B1", "The control key of Ol K, and Ol K's"))
+    ) shouldBe Map("B1" -> "The control key of …, and …'s")
+  }
+
+  it should "be read with a hundred persons and many short comments" in {
+    val names = Vector.tabulate(100)(n => s"Example User ${n.toString}")
+    val list = (1 to 600).map(row => thread(s"B${row.toString}", "Asked Example User 7")).mkString
+    val read = commentsOf(threaded(persons(names*), list))
+    read.size shouldBe 600
+    read.values.toSet shouldBe Set("Asked …")
   }
 
   it should "have no name of an author of another sheet's comments" in {

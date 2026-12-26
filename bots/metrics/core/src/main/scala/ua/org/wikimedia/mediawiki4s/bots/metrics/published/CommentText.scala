@@ -35,12 +35,14 @@ private[published] final class ListedPeople(names: Vector[String]):
   private val letters = listed.map(_.length.toLong).sum
   private val searches = Allowance(MostSearches)
 
-  /** Each name in any case, the longest first. A name of one word is not looked for inside of
-    * another word, unless it stands after an `@`.
+  /** Each name in any case, the longest first. A name begins where a word does, unless it stands
+    * after an `@`; one of several words may have an ending of its case after it.
     */
   private lazy val anyName: Regex =
+    if listed.exists(_.length > LongestName) then throw Refusal(WorkbookError.TooBig)
+    searches.take(Preparing * letters)
     val (single, several) = listed.sortBy(-_.length).partition(_.split(Blank).length == 1)
-    val inWords = Option.when(several.nonEmpty)(oneOf(several))
+    val inWords = Option.when(several.nonEmpty)(s"(?<!$Letter)${oneOf(several)}")
     val alone = Option.when(single.nonEmpty)(s"(?<!$Letter)${oneOf(single)}(?!$Letter)")
     (Vector(s"@${oneOf(several ++ single)}") ++ inWords ++ alone).mkString("(?iu)", "|", "").r
 
@@ -48,8 +50,7 @@ private[published] final class ListedPeople(names: Vector[String]):
   def hidden(text: String): String =
     if listed.isEmpty || text.isEmpty then text
     else
-      if listed.exists(_.length > LongestName) then throw Refusal(WorkbookError.TooBig)
-      searches.take((text.length + Preparing) * letters)
+      searches.take(text.length * letters)
       anyName.replaceAllIn(text, Hidden)
 
 private[published] object ListedPeople:
@@ -63,7 +64,7 @@ private[published] object ListedPeople:
   /** The letters of texts times those of names, so that no file can make the search endless. */
   private val MostSearches = 500_000_000L
 
-  /** What making the pattern costs, in letters of a text. */
+  /** What making the pattern costs, which is done once, in letters of a text. */
   private val Preparing = 1000L
 
   private val Letter = """[\p{L}\p{M}\p{N}_]"""
@@ -80,9 +81,9 @@ private[published] object CommentText:
   private val Reply = "Reply:"
 
   /** Google Sheets ends each comment of a thread that it saves as a note with a tab, a dash and the
-    * author's name; a line of a list has a blank after the dash, or no tab.
+    * author's name, no longer than programs let it be.
     */
-  private val Signature = """(?:\A|\n)\t-(\S[^\n]*)""".r
+  private val Signature = """(?:\A|\n)\t-(\S[^\n]{0,254})(?=\n|\z)""".r
 
   /** The line between a note and a thread on one cell. */
   private val Between = """(?:\A|\n)----(?=\n|\z)""".r
@@ -96,11 +97,21 @@ private[published] object CommentText:
 
   /** Who signed the comments of a thread in this note; one word could also be an honest line. */
   def signers(text: String): Vector[String] =
-    Signature
-      .findAllMatchIn(unified(text))
-      .map(_.group(1).trim)
-      .filter(name => name.contains(' ') || name.contains('@'))
-      .toVector
+    val typed = unified(text)
+    if isSigned(typed) then
+      Signature
+        .findAllMatchIn(typed)
+        .map(_.group(1).trim)
+        .filter(name => name.contains(' ') || name.contains('@'))
+        .toVector
+    else Vector.empty
+
+  /** Whether the note is such a thread, whose last line is a signature; in any other note a line
+    * like one is somebody's list.
+    */
+  private def isSigned(text: String): Boolean =
+    val typed = text.stripTrailing
+    Signature.matches(typed.substring(typed.lastIndexOf('\n').max(0)))
 
   def shown(text: String, people: ListedPeople): String =
     val named = people.hidden(withoutProgram(unified(text)))
@@ -121,6 +132,5 @@ private[published] object CommentText:
         .map(_.trim)
         .filter(line => line.nonEmpty && line != Reply)
         .mkString("\n")
-    else if Signature.findFirstIn(text).isDefined then
-      Between.replaceAllIn(Signature.replaceAllIn(text, ""), "")
+    else if isSigned(text) then Between.replaceAllIn(Signature.replaceAllIn(text, ""), "")
     else text
