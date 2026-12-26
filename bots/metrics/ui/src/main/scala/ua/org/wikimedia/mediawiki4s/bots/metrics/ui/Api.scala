@@ -198,23 +198,29 @@ object ComparedView:
 /** An account on which a person decides for one rule of one activity, with every value compared,
   * none for a decision that meets no difference now. `wikis` are those to look at its edits on,
   * `rule` is the id of a rule and `verdict` the word of one. `canDecide` is false for a named
-  * editor, on whom there can be a reason and no verdict. It holds an account.
+  * editor, on whom there can be a reason and no verdict: `lists` are those that may name that
+  * account, empty for any other rule. `programme` is an id, empty when nothing tells it. It holds
+  * an account.
   */
 final case class CardView(
     activity: String,
     activityName: String,
+    programme: String,
     wikis: Vector[String],
     rule: String,
     account: String,
     compared: Vector[ComparedView],
     verdict: Option[String],
     reason: String,
-    canDecide: Boolean
+    canDecide: Boolean,
+    lists: Vector[EditorList]
 ) derives ReadWriter:
 
   private[ui] def isUndecided: Boolean = compared.nonEmpty && canDecide && verdict.isEmpty
 
 object CardView:
+
+  given ReadWriter[EditorList] = macroRW
 
   /** The cards of `file`: those with a difference in the file's order, then the others. `about`
     * tells of an activity for a rule.
@@ -232,13 +238,15 @@ object CardView:
       CardView(
         activity,
         of.name,
+        of.programme,
         of.wikis,
         rule.id,
         account,
         differences.getOrElse(key, Vector.empty).map(ComparedView.of),
         decision.flatMap(_.verdict).map(_.word),
         decision.fold("")(_.reason),
-        rule != RuleName.Named
+        rule != RuleName.Named,
+        of.lists
       )
     }
 

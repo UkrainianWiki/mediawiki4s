@@ -29,7 +29,8 @@ private final case class Words(
     failures: Vector[String],
     peopleCountAs: Vector[String],
     decisionRules: Vector[String],
-    verdicts: Vector[String]
+    verdicts: Vector[String],
+    listSources: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -746,6 +747,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         CardView(
           "марафон",
           "Example marathon",
+          "training",
           Vector("uk.wikipedia"),
           RuleName.New.id,
           "ExampleUser",
@@ -755,42 +757,52 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           ),
           None,
           "",
-          true
+          true,
+          Vector.empty
         ),
         CardView(
           "photos",
           "Example photos",
+          "contests",
           Vector("commons.wikimedia"),
           RuleName.PhotoPerson.id,
           "ExampleEditor",
           Vector(ComparedView("uploader", "author", true, false, "Example.jpg")),
           Some(Verdict.Count.word),
           "took the photos",
-          true
+          true,
+          Vector.empty
         ),
         CardView(
           "марафон",
           "Example marathon",
+          "training",
           Vector("uk.wikipedia"),
           RuleName.Named.id,
           "ExampleSigner",
           Vector(
-            ComparedView("editors", "any edit", true, false, "no edit on uk.wikipedia")
+            ComparedView("editors", "any-edit", true, false, "no edit on uk.wikipedia")
           ),
           None,
           "ask the organiser",
-          false
+          false,
+          Vector(
+            EditorList("accounts", "people.txt", ""),
+            EditorList("people-page", "Project:Example", "uk.wikipedia")
+          )
         ),
         CardView(
           "gone",
           "gone",
+          "",
           Vector.empty,
           RuleName.Improved.id,
           "ExampleGone",
           Vector.empty,
           Some(Verdict.LeaveOut.word),
           "a bot",
-          true
+          true,
+          Vector.empty
         )
       ),
       undecided = 1,
@@ -919,6 +931,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       failures = FailureKind.values.toVector.map(_.id),
       peopleCountAs = Report.PeopleCountAs.map(_.id),
       decisionRules = Decisions.Rules.map(_.id),
-      verdicts = Verdict.values.toVector.map(_.word)
+      verdicts = Verdict.values.toVector.map(_.word),
+      listSources =
+        Vector(Register.PeopleCategorySource, Register.PeoplePageSource, Register.AccountsSource)
     )
   )

@@ -298,9 +298,10 @@ final class ProjectFolder(folder: Path, cache: Path):
   def decidedSince(year: Int): Boolean =
     dataOf(year).exists(inputsSince(year, _).contains(Fingerprint.DecisionsKey))
 
-  /** What the activity of an id is called and on which wikis a person who decides by a rule looks
-    * at an account: by the register, else by the year's report, which has the wikis of its accounts
-    * for every rule, else the id alone.
+  /** What the activity of an id is called, its programme and on which wikis a person who decides by
+    * a rule looks at an account: by the register, else by the year's report, which has the wikis of
+    * its accounts for every rule, else the id alone. Only the register has the lists of its
+    * editors.
     */
   def about(year: Int): (String, RuleName) => AboutActivity =
     val registered = ofRegister(Register.read(_).toOption)
@@ -311,9 +312,16 @@ final class ProjectFolder(folder: Path, cache: Path):
     (id, rule) =>
       registered
         .get(id)
-        .map(activity => AboutActivity(activity.name, activity.wikisOn(rule)))
+        .map(activity =>
+          AboutActivity(
+            activity.name,
+            activity.programme,
+            activity.wikisOn(rule),
+            if rule == RuleName.Named then activity.editorLists else Vector.empty
+          )
+        )
         .orElse(reported.get(id))
-        .getOrElse(AboutActivity(id, Vector.empty))
+        .getOrElse(AboutActivity(id, "", Vector.empty, Vector.empty))
 
   /** What a count of `year` is given: every file that is there, the year's own decisions among
     * them. With `targetsOf` it is compared with the targets of that year, not with its own. Or why
@@ -555,8 +563,10 @@ object ProjectFolder:
   private def namesIn(data: ReportData): Map[String, AboutActivity] =
     val others = (data.notCounted ++ data.notFollowed).map(of => of.id -> of.name) ++
       data.elsewhere.map(of => of.id -> of.name)
-    others.map((id, name) => id -> AboutActivity(name, Vector.empty)).toMap ++
-      data.activities.map(of => of.id -> AboutActivity(of.name, of.wikis))
+    others.map((id, name) => id -> AboutActivity(name, "", Vector.empty, Vector.empty)).toMap ++
+      data.activities.map(of =>
+        of.id -> AboutActivity(of.name, of.programme, of.wikis, Vector.empty)
+      )
 
   /** What `write` failed with, by the name of the error alone. */
   private def saved[A](write: => A): Either[NotSaved, A] =

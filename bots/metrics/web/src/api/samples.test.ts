@@ -32,6 +32,7 @@ import {
   decisionRules,
   failures,
   inputs,
+  listSources,
   marks,
   peopleCountAs,
   problemRoles,
@@ -220,6 +221,7 @@ describe('The samples of the API', () => {
       expect(decisionRules).toContain(card.rule)
       if (card.verdict !== null) expect(verdicts).toContain(card.verdict)
       expect(card.canDecide).toBe(card.rule !== 'named')
+      for (const { source } of card.lists) expect(listSources).toContain(source)
     }
     const waiting = sample.cards.filter(
       (card) => card.compared.length > 0 && card.canDecide && card.verdict === null
@@ -249,7 +251,8 @@ describe('The samples of the API', () => {
       failures,
       peopleCountAs,
       decisionRules,
-      verdicts
+      verdicts,
+      listSources
     })
   })
 

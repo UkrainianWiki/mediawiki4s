@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.{Instant, LocalDate, ZoneId}
 
 import org.scalatest.EitherValues
@@ -548,6 +548,24 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     withClue("a category of files on another wiki than Commons: ") {
       activities(row("files", wiki = Wiki)).head.wikisOn(RuleName.PhotoPerson) shouldBe Vector(Wiki)
     }
+  }
+
+  it should "tell which lists name its editors, a file by its bare name" in {
+    val in = folder()
+    Files.createDirectories(in.resolve("lists")): Unit
+    write(in.resolve("lists/people.txt"), Vector("ExampleUser")): Unit
+    val rows = Vector(
+      row("contest", wiki = Wiki),
+      later("contest", "people-page", "Project:Example", "editors").updated(5, Wiki),
+      later("contest", "people-category", "Example people", "editors").updated(5, Wiki),
+      later("contest", "accounts", "lists/people.txt", "editors").updated(5, ""),
+      later("contest", "people-page", "Project:Signed up", "").updated(5, Wiki)
+    )
+    Register.read(register(in, rows*)).value.activities.head.editorLists shouldBe Vector(
+      EditorList("people-page", "Project:Example", Wiki),
+      EditorList("people-category", "Example people", Wiki),
+      EditorList("accounts", "people.txt", "")
+    )
   }
 
   it should "refuse pages proofread anywhere but on a Wikisource, or counted as something" in {

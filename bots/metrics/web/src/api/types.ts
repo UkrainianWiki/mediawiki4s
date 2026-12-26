@@ -621,11 +621,24 @@ export interface ComparedView {
   detail: string
 }
 
+/** The kinds of the lists that name editors, in the register's words. */
+export const listSources = ['people-category', 'people-page', 'accounts'] as const
+export type ListSource = (typeof listSources)[number]
+
+/** A list that names editors: a category or a page of `wiki`, or a file, which has none. */
+export interface EditorList {
+  source: ListSource
+  name: string
+  wiki: string
+}
+
 /** An account on which a person decides, for one rule of one activity. It holds an account. */
 export interface CardView {
   activity: string
   /** The activity's id when nothing tells its name. */
   activityName: string
+  /** Its id; empty when nothing tells it. */
+  programme: string
   /** The wikis to look at the account's edits on, as `uk.wikipedia`; maybe none. */
   wikis: string[]
   rule: DecisionRule
@@ -637,6 +650,8 @@ export interface CardView {
   reason: string
   /** Whether there can be a verdict; there can always be a reason. */
   canDecide: boolean
+  /** Those that may name the account as an editor, for the rule `named` alone. */
+  lists: EditorList[]
 }
 
 /** The differences and decisions of a year's report. It holds accounts. */

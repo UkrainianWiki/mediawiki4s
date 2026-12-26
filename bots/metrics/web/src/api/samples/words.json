@@ -133,5 +133,10 @@
   "verdicts": [
     "count",
     "leave-out"
+  ],
+  "listSources": [
+    "people-category",
+    "people-page",
+    "accounts"
   ]
 }

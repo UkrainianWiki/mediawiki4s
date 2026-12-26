@@ -1079,6 +1079,37 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       Vector("contest" -> Vector.empty, "contest" -> Vector.empty, "gone" -> Vector.empty)
   }
 
+  it should "tell the programme of an activity as it tells its name" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    def programmes = cards(status(get(Decisions), 200)).map(_("programme").str).distinct
+    programmes shouldBe Vector("")
+    register(accounts("contest", "people.txt"))
+    file("people.txt", "ExampleUser")
+    programmes shouldBe Vector("contests", "")
+    count(keep = false, history = false)
+    file("activities.tsv", "nothing")
+    file(Differences, Table*)
+    withClue("by the report: ")(programmes shouldBe Vector("contests", ""))
+  }
+
+  it should "tell the lists that name an editor on a card of that rule alone" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    file("lists/people.txt", "ExampleSigner")
+    register(
+      "contest\tcontest\tcontests\t2025-03-10\t2025-03-20\txx.wikipedia\tpeople-page\t" +
+        "Project:Example\teditors\t\t",
+      "contest\t\t\t\t\t\taccounts\tlists/people.txt\teditors\t\t"
+    )
+    val view = status(get(Decisions), 200)
+    card(view, "ExampleSigner")("lists") shouldBe ujson.Arr(
+      ujson.Obj("source" -> "people-page", "name" -> "Project:Example", "wiki" -> "xx.wikipedia"),
+      ujson.Obj("source" -> "accounts", "name" -> "people.txt", "wiki" -> "")
+    )
+    card(view, "ExampleUser")("lists") shouldBe ujson.Arr()
+  }
+
   it should "tell whether rules.tsv compares a value, and yes when it cannot be read" in {
     val fixture = withTable(Table*)
     import fixture.*

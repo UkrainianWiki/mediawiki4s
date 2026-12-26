@@ -4,6 +4,7 @@
     {
       "activity": "марафон",
       "activityName": "Example marathon",
+      "programme": "training",
       "wikis": [
         "uk.wikipedia"
       ],
@@ -27,11 +28,13 @@
       ],
       "verdict": null,
       "reason": "",
-      "canDecide": true
+      "canDecide": true,
+      "lists": []
     },
     {
       "activity": "photos",
       "activityName": "Example photos",
+      "programme": "contests",
       "wikis": [
         "commons.wikimedia"
       ],
@@ -48,11 +51,13 @@
       ],
       "verdict": "count",
       "reason": "took the photos",
-      "canDecide": true
+      "canDecide": true,
+      "lists": []
     },
     {
       "activity": "марафон",
       "activityName": "Example marathon",
+      "programme": "training",
       "wikis": [
         "uk.wikipedia"
       ],
@@ -61,7 +66,7 @@
       "compared": [
         {
           "value": "editors",
-          "compare": "any edit",
+          "compare": "any-edit",
           "byValue": true,
           "byCompare": false,
           "detail": "no edit on uk.wikipedia"
@@ -69,18 +74,32 @@
       ],
       "verdict": null,
       "reason": "ask the organiser",
-      "canDecide": false
+      "canDecide": false,
+      "lists": [
+        {
+          "source": "accounts",
+          "name": "people.txt",
+          "wiki": ""
+        },
+        {
+          "source": "people-page",
+          "name": "Project:Example",
+          "wiki": "uk.wikipedia"
+        }
+      ]
     },
     {
       "activity": "gone",
       "activityName": "gone",
+      "programme": "",
       "wikis": [],
       "rule": "improved",
       "account": "ExampleGone",
       "compared": [],
       "verdict": "leave-out",
       "reason": "a bot",
-      "canDecide": true
+      "canDecide": true,
+      "lists": []
     }
   ],
   "undecided": 1,
