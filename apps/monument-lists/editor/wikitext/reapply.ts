@@ -93,14 +93,17 @@ export function reapply(
   /** The rows of the new page that the row of a change may be and that can be changed. */
   const rowsFor = (row: number): number[] => likely(row).filter(at => !unusable.has(at))
 
-  /** The ids that an add or a set of an id field gives a row, when it gives any. */
-  const broughtIds = (change: Change): string[] | undefined => {
+  /**
+   * The ids that an add or a set of an id field gives a row, when it gives any. The parts that a set
+   * leaves as they are come from `from`, or else from the row as the person saw it.
+   */
+  const broughtIds = (change: Change, from?: Row): string[] | undefined => {
     let ids: string[]
     if (change.kind === 'add') {
       const values = new Map(change.values)
       ids = idFields.map(field => trimmed(values.get(field) ?? ''))
     } else if (change.kind === 'set' && idFields.includes(change.field)) {
-      const row = old.rows[change.row]
+      const row = from ?? old.rows[change.row]
       if (row === undefined) return undefined
       ids = idFields.map(field => {
         const to = lastSets.get(setKey(change.row, field))?.to
@@ -112,7 +115,8 @@ export function reapply(
 
   /** The conflict of a change that gives an id which rows have now that did not have it. */
   const idTaken = (change: Change, mine?: Change, row?: number): Conflict | undefined => {
-    const ids = broughtIds(change)
+    // What is written is on the row as it is now, whose other ids may not be those the person saw.
+    const ids = broughtIds(change, row === undefined ? undefined : fresh.rows[row])
     if (ids === undefined) return undefined
     if (holders(fresh, ids, idFields) <= holders(old, ids, idFields)) return undefined
     return { change, reason: 'id-taken', now: ids.filter(id => id !== '').join(' '), row, mine }

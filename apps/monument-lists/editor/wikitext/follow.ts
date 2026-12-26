@@ -101,39 +101,46 @@ export function followThrough(
     return { ...following, tableThrough, placeholder }
   }
   if (pages.length <= 2) return ends()
-  const start = compared
   const persons = old.rows.map(seen)
-  const steps: { before: Page; after: Page; found: Found[] }[] = []
-
-  let states: State[] = old.rows.map(row => ({ at: row.index }))
-  for (const [i, page] of pages.slice(1).entries()) {
-    const before = pages[i]!
-    const held = claimedBy(states)
-    const { found, likely } = step(before, page, seen)
-    steps.push({ before, after: page, found })
-    const onward = (row: number): number[] => {
-      const at = found[row]
-      if (typeof at === 'number') return [at]
-      return at === 'unsure' ? likely(row) : []
-    }
-    const stays = spoiltOn(page, seen)
-    const last = page === fresh
-    states = states.map((state, row): State => {
-      if ('lost' in state) {
-        // On the last page it is for the comparison of the two ends to say.
-        if (!state.spoilt || last || stays(persons[row]!)) return state
-        return { lost: state.lost, spoilt: false }
+  const followed = within(WORK_LIMIT, () => {
+    const steps: { before: Page; after: Page; found: Found[] }[] = []
+    let states: State[] = old.rows.map(row => ({ at: row.index }))
+    for (const [i, page] of pages.slice(1).entries()) {
+      const before = pages[i]!
+      const held = claimedBy(states)
+      const { found, likely } = step(before, page, seen)
+      steps.push({ before, after: page, found })
+      const onward = (row: number): number[] => {
+        const at = found[row]
+        if (typeof at === 'number') return [at]
+        return at === 'unsure' ? likely(row) : []
       }
-      if ('may' in state) return { may: [...new Set(state.may.flatMap(onward))] }
-      const at = found[state.at]
-      if (typeof at === 'number') return { at }
-      if (at === 'unsure') return { may: likely(state.at) }
-      return { lost: seen(before.rows[state.at]!), spoilt: stays(persons[row]!) }
-    })
-    if (!last) mend(states, page, persons, seen)
-    bringBack(states, { old: persons, before, held, page, found, seen })
-    if (compared - start > WORK_LIMIT) return { ...ends(), versionsIgnored: true }
-  }
+      const stays = spoiltOn(page, seen)
+      const last = page === fresh
+      states = states.map((state, row): State => {
+        if ('lost' in state) return state
+        if ('may' in state) return { may: [...new Set(state.may.flatMap(onward))] }
+        const at = found[state.at]
+        if (typeof at === 'number') return { at }
+        if (at === 'unsure') return { may: likely(state.at) }
+        return { lost: seen(before.rows[state.at]!), spoilt: stays(persons[row]!) }
+      })
+      // On the last page it is for the comparison of the two ends to say.
+      if (!last) {
+        mend(states, page, persons, seen)
+        // Only now: what is mended is looked for by the flag that it was spoilt.
+        states = states.map((state, row): State =>
+          'lost' in state && state.spoilt && !stays(persons[row]!)
+            ? { lost: state.lost, spoilt: false }
+            : state
+        )
+      }
+      bringBack(states, { old: persons, before, held, page, found, seen })
+    }
+    return { states, steps }
+  })
+  if (followed === undefined) return { ...ends(), versionsIgnored: true }
+  const { states, steps } = followed
 
   const direct = step(old, fresh, seen)
   merge(states, direct, persons, fresh.rows.map(seen))
@@ -481,6 +488,33 @@ function see(
 /** The pairs of rows ever compared, the measure of the work done: the same on every machine. */
 let compared = 0
 
+/** The count at which the work that is under way stops: see within. */
+let ceiling = Infinity
+
+class OutOfWork extends Error {}
+
+/** Counts a pair of rows, before it is compared. */
+function count(): void {
+  compared += 1
+  if (compared > ceiling) throw new OutOfWork()
+}
+
+/** What `work` gives, or nothing where it would compare more than `limit` pairs of rows. */
+function within<T>(limit: number, work: () => T): T | undefined {
+  ceiling = compared + limit
+  try {
+    return work()
+  } catch (error) {
+    if (error instanceof OutOfWork) return undefined
+    throw error
+  } finally {
+    ceiling = Infinity
+  }
+}
+
+/** How many pairs of rows have been compared so far. */
+export const workDone = (): number => compared
+
 /**
  * The most pairs of rows that are compared to follow them through the versions in between, a few
  * seconds' work; beyond it the versions are ignored.
@@ -489,7 +523,7 @@ const WORK_LIMIT = 2_000_000
 
 /** How many of the filled values of a row, beside the ids, another has too. */
 function agreement(row: Seen, other: Seen): number {
-  compared += 1
+  count()
   let agreed = 0
   for (const [name, value] of row.filled) if (other.filled.get(name) === value) agreed += 1
   return agreed
@@ -539,7 +573,10 @@ function follow(
       (byKey.get(row.key) ?? [])
         .filter(other => !taken.has(other.index))
         .map(other => {
-          const score = row.values === other.values ? Infinity : agreement(row, other)
+          // A pair of rows equal in every value is one to count, though nothing is compared.
+          const same = row.values === other.values
+          if (same) count()
+          const score = same ? Infinity : agreement(row, other)
           return { from: row.index, to: other.index, score }
         })
     )

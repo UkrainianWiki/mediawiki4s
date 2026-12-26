@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { applyChanges, type Change, type Source } from './change.ts'
 import { readPage, valueOf, type Page } from './page.ts'
+import { workDone } from './follow.ts'
 import { reapply, type Conflict, type RowRules } from './reapply.ts'
 
 const T = { row: ['Row'], header: ['Head'] }
@@ -368,6 +369,31 @@ describe('an add or a move to the end of a table, when the headings changed', ()
 })
 
 describe('an id that now exists', () => {
+  const part = (id: string, k: string, name: string, address: string, more = 'city=P|type=T') =>
+    `{{Row|ID=${id}|k=${k}|name=${name}|address=${address}|${more}}}\n`
+  const pair = ['ID', 'k']
+
+  test('is seen with the other parts of the id as the row has them now', () => {
+    const before = part('1', 'x', 'A', 'a')
+    const corrected = part('9', 'x', 'A', 'a')
+    const other = part('9', 'y', 'B', 'b', 'city=Q|type=U')
+    const after = part('9', 'x', 'A2', 'a2') + other
+    const r = over(before, after, p => [set(p, 0, 'k', 'y')], pair, [corrected])
+    expect(r.changes).toEqual([])
+    expect(r.conflicts).toMatchObject([{ reason: 'id-taken', now: '9 y', row: 0 }])
+  })
+
+  test('held by a row that stays is not given, by the parts as the person saw them', () => {
+    const before = part('1', 'x', 'A', 'a') + part('2', 'x', 'B', 'b')
+    const after = part('1', 'x', 'A', 'a theirs') + part('2', 'z', 'B', 'b')
+    const r = over(before, after, p => [del(0), set(p, 1, 'ID', '1')], pair)
+    expect(r.changes).toEqual([])
+    expect(r.conflicts.map(c => [c.reason, c.because])).toEqual([
+      ['value', undefined],
+      ['value', r.made[0]]
+    ])
+  })
+
   test('is not set on another row', () => {
     const r = over(two, two + row('3', 'c'), p => [set(p, 0, 'ID', '3')])
     expect(r.changes).toEqual([])
@@ -984,6 +1010,17 @@ describe('through the versions saved in between', () => {
     asked([[n2, n3], [n3], ...later].map(rows => lines(...rows)), [0])
   })
 
+  test('follows a spoilt row that is mended, and whose id is corrected afterwards', () => {
+    // A pipe typed into the address: what stands after it is a positional parameter.
+    const versions = [
+      lines(n2, n3),
+      lines('2,n2,a,Q,U,1,x', n3),
+      lines(n2, n3),
+      lines('7,n2,a2,Q,U,1', n3)
+    ]
+    followed(both(versions).steps, 0)
+  })
+
   test('follows a spoilt row that comes back as it was', () => {
     const spoilt = `${n2},x`
     const versions = [lines(n3, spoilt), head, lines('9,n9,a9,Q,T,1', n3, spoilt)]
@@ -1015,6 +1052,22 @@ describe('through the versions saved in between', () => {
     expect(steps.versionsIgnored).toBe(true)
     expect(direct.versionsIgnored).toBeUndefined()
   }, 30_000)
+
+  test('stops within a step that has too many pairs of rows to compare', () => {
+    // Every row under one id and every row edited, so each may be any.
+    const version = (date: string): Page =>
+      page(lines(...Array.from({ length: 1600 }, (_, i) => `S/N,n${i},a,c,t,${date}`)))
+    const [before, between, after] = [version('1'), version('2'), version('3')]
+    const run = (versions: Page[]) => {
+      const start = workDone()
+      const result = reapply(before, after, [set(before, 0, 'name', 'z')], plain, versions)
+      return { result, work: workDone() - start }
+    }
+    const [direct, steps] = [run([]), run([between])]
+    expect(steps.result).toEqual({ ...direct.result, versionsIgnored: true })
+    // The limit, and the pair that passed it.
+    expect(steps.work - direct.work).toBeLessThanOrEqual(2_000_001)
+  }, 60_000)
 
   test('follows the versions when one of them alone renumbers a long page', () => {
     // And a row edited in each, so that no two versions are the same.
