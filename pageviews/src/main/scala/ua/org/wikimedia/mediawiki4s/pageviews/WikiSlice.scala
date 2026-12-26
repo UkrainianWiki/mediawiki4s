@@ -37,7 +37,7 @@ private[pageviews] final class WikiSlice(source: RangeSource, wiki: String, read
         cutter =>
           if cutter.insideBlock then
             throw PageviewsError.Damaged(s"${source.path} ends inside a block")
-          else None
+          else cutter.end
       )
       .mapPar(Decoders)(block => piece(unpacked(block), work))
       // The bytes before the first line break belong to a block that was not read, except at the
@@ -110,8 +110,9 @@ private[pageviews] final class WikiSlice(source: RangeSource, wiki: String, read
   @tailrec
   private def wikiAt(at: Long, length: Int): Option[String] =
     val bytes = source.read(at, length)
-    val (_, blocks) = Bzip2.Cutter.start.next(bytes)
-    blocks.headOption match
+    val (cutter, blocks) = Bzip2.Cutter.start.next(bytes)
+    // The file's last block is given only once the file is known to end there.
+    blocks.headOption.orElse(cutter.end.filter(_ => at + length >= source.size)) match
       case Some(block) =>
         val data = unpacked(block)
         val first = data.indexOf(LineBreak)

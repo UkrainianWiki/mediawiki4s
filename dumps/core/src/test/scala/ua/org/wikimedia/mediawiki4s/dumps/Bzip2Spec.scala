@@ -29,12 +29,27 @@ class Bzip2Spec extends AnyFlatSpec with Matchers:
     out.close()
     bytes.toByteArray
 
+  /** The cutter after the chunks of a whole file, and every block, the one that the file's end
+    * closes too.
+    */
+  private def feed(chunks: Seq[Array[Byte]]): (Bzip2.Cutter, Vector[Bzip2.Block]) =
+    val (cutter, blocks) =
+      chunks.foldLeft((Bzip2.Cutter.start, Vector.empty[Bzip2.Block])) {
+        case ((before, found), next) =>
+          val (after, more) = before.next(next)
+          (after, found ++ more)
+      }
+    (cutter, blocks ++ cutter.end)
+
   private def cut(bytes: Array[Byte], chunk: Int): (Bzip2.Cutter, Vector[Bzip2.Block]) =
-    bytes.grouped(chunk).foldLeft((Bzip2.Cutter.start, Vector.empty[Bzip2.Block])) {
-      case ((cutter, blocks), next) =>
-        val (after, found) = cutter.next(next)
-        (after, blocks ++ found)
-    }
+    feed(bytes.grouped(chunk).toVector)
+
+  private def places(blocks: Vector[Bzip2.Block]): Vector[(Long, Long)] =
+    blocks.map(block => (block.from, block.until))
+
+  /** Where the file's trailer starts. */
+  private def trailerOf(bytes: Array[Byte]): Long =
+    Bzip2.marks(bytes).filterNot(_.isBlock).map(_.at).last
 
   private def blocksOf(bytes: Array[Byte]): Vector[Bzip2.Block] =
     val (_, blocks) = cut(bytes, 100000)
@@ -131,6 +146,78 @@ class Bzip2Spec extends AnyFlatSpec with Matchers:
     for dropped <- Vector(11, 1000) do
       val (cutter, _) = cut(file.dropRight(dropped), 100000)
       cutter.finished shouldBe false
+  }
+
+  it should "leave an end mark that is none inside its block" in {
+    val whole = places(blocksOf(file))
+    val (from, _) = whole(1)
+
+    for offset <- 0 until 8 do
+      val at = (from / 8 + 1000) * 8 + offset
+      val planted = file.clone()
+      plant(planted, Bzip2.Mark(at, isBlock = false))
+      val split = (at / 8).toInt
+      // In one chunk, and with the mark and what follows it cut across two.
+      val chunkings = Vector(planted.length) ++ (6 to 24).map(split + _)
+      for first <- chunkings do
+        val (cutter, blocks) = feed(Vector(planted.take(first), planted.drop(first)))
+        places(blocks) shouldBe whole
+        cutter.finished shouldBe true
+  }
+
+  it should "not take for an end a mark with a header after it but no stream" in {
+    val whole = places(blocksOf(file))
+    val (from, _) = whole(1)
+    val byte = (from / 8 + 1000).toInt
+    val planted = file.clone()
+    plant(planted, Bzip2.Mark(byte * 8L, isBlock = false))
+    // The mark, a checksum of 4 bytes, a stream's header, and then no mark.
+    "BZh9".getBytes(UTF_8).copyToArray(planted, byte + 10): Unit
+
+    places(blocksOf(planted)) shouldBe whole
+  }
+
+  it should "know a real end wherever two chunks part it from what follows" in {
+    val two = file ++ file
+    val trailer = (trailerOf(file) / 8).toInt
+    // From the mark through the checksum, the padding, the next header and its first mark.
+    for first <- trailer to file.length + 10 do
+      val (cutter, blocks) = feed(Vector(two.take(first), two.drop(first)))
+      decoded(blocks) shouldBe text + text
+      cutter.finished shouldBe true
+    for first <- trailer to file.length do
+      val (cutter, blocks) = feed(Vector(file.take(first), file.drop(first)))
+      decoded(blocks) shouldBe text
+      cutter.finished shouldBe true
+    val (byByte, blocks) = feed(
+      two.take(trailer) +: two.slice(trailer, file.length + 10).grouped(1).toVector :+
+        two.drop(file.length + 10)
+    )
+    decoded(blocks) shouldBe text + text
+    byByte.finished shouldBe true
+  }
+
+  it should "give the last block of a file cut inside its trailer, but not be finished" in {
+    // The trailer is the mark's 6 bytes, the checksum's 4 and at most one of padding.
+    for dropped <- 2 to 4 do
+      val (cutter, blocks) = cut(file.dropRight(dropped), 100000)
+      decoded(blocks) shouldBe text
+      cutter.insideBlock shouldBe false
+      cutter.finished shouldBe false
+  }
+
+  it should "not be finished when a second stream is cut in its header" in {
+    val (cutter, blocks) = cut(file ++ file.take(3), 100000)
+
+    decoded(blocks) shouldBe text
+    cutter.finished shouldBe false
+  }
+
+  it should "be finished after a stream of no blocks" in {
+    val (cutter, blocks) = cut(bzip2(""), 100000)
+
+    blocks shouldBe empty
+    cutter.finished shouldBe true
   }
 
   "A block" should "not unpack when it is damaged" in {

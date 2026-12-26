@@ -12,7 +12,8 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
   *
   * Compressed data may hold the bits of a block's mark at a place that is none: about once in 30
   * TB. The block is then cut in two, neither half passes the checksum, and `Block.joined` puts them
-  * together again; no other text is ever read from them.
+  * together again; no other text is ever read from them. A trailer's mark by accident would leave
+  * nothing to join, so `Cutter` takes one for an end only where a stream can end.
   */
 private[mediawiki4s] object Bzip2:
 
@@ -24,8 +25,26 @@ private[mediawiki4s] object Bzip2:
   private val BlockMark = 0x314159265359L
   private val EndMark = 0x177245385090L
 
+  /** The largest size of a block, in units of 100 kB, the last character of a stream's header. */
+  private val LargestBlocks = 9
+
   /** The header of a stream with the largest blocks, which decodes blocks of every size. */
-  private val Header = "BZh9".getBytes("US-ASCII")
+  private val Header = header(LargestBlocks)
+
+  /** What a stream starts with: its header and the mark of its first block, or of its trailer when
+    * it has none.
+    */
+  private val StreamStarts: Vector[Array[Byte]] =
+    for
+      size <- Vector.range(1, LargestBlocks + 1)
+      mark <- Vector(BlockMark, EndMark)
+    yield header(size) ++ Array.tabulate(MarkBits / ByteBits) { i =>
+      (mark >>> (MarkBits - ByteBits * (i + 1))).toByte
+    }
+
+  private val StreamStartBytes = Header.length + MarkBits / ByteBits
+
+  private def header(size: Int): Array[Byte] = s"BZh$size".getBytes("US-ASCII")
 
   /** The whole bytes of a mark; one that starts inside a byte spans one more. */
   private val MarkBytes = MarkBits / ByteBits
@@ -163,29 +182,78 @@ private[mediawiki4s] object Bzip2:
         Block(own ++ next.bytes, from, next.until)
       }
 
-  /** Cuts consecutive chunks of a file into its blocks. `pending` is what no block has used yet,
-    * `passed` the number of the file's bytes before it, and `lastIsBlock` tells which kind the last
-    * mark seen was.
+  /** What the bytes after an end mark's bits say of it. */
+  private enum Trailer:
+    case Real, NoEnd, NotYetKnown
+
+  /** The byte that follows the trailer whose mark is at the bit `at`: after the mark, the stream's
+    * checksum and the padding up to a whole byte.
     */
-  final case class Cutter(pending: Array[Byte], passed: Long, lastIsBlock: Option[Boolean]):
+  private def byteAfterTrailer(at: Long): Int =
+    ((at + MarkBits + ChecksumBits + ByteBits - 1) / ByteBits).toInt
 
-    def insideBlock: Boolean = lastIsBlock.contains(true)
+  /** Whether the end mark at the bit `at` ends a stream. Compressed data may hold its bits by
+    * accident, as it may a block's, and no checksum would repair a cut made there, so it is taken
+    * for an end only when a stream's trailer can stand there: zero bits up to a whole byte, and
+    * then the end of the file or another stream. The end of the file is not known here: a mark with
+    * too little after it is `NotYetKnown`.
+    */
+  private def trailer(bytes: Array[Byte], at: Long): Trailer =
+    val next = byteAfterTrailer(at)
+    def padded =
+      (at + MarkBits + ChecksumBits until next.toLong * ByteBits).forall(bit(bytes, _) == 0)
+    if next > bytes.length then Trailer.NotYetKnown
+    else if !padded then Trailer.NoEnd
+    else
+      val follows = bytes.slice(next, next + StreamStartBytes)
+      if !StreamStarts.exists(_.startsWith(follows)) then Trailer.NoEnd
+      else if follows.length < StreamStartBytes then Trailer.NotYetKnown
+      else Trailer.Real
 
-    /** Whether the last mark seen was a stream's end: a file that was read to its end is whole. */
-    def finished: Boolean = lastIsBlock.contains(false)
+  /** Cuts consecutive chunks of a file into its blocks. `pending` is what no block has used yet and
+    * `passed` the number of the file's bytes before it; `insideBlock` tells that a block has
+    * started and no end of it has been seen.
+    *
+    * An end mark at the end of what has been read cannot be told from one inside a block until more
+    * is read. Until then the block before it is held as `end`, which the caller takes when the file
+    * is over: `finished` then tells that the file ended with a whole trailer.
+    */
+  final case class Cutter(
+      pending: Array[Byte],
+      passed: Long,
+      insideBlock: Boolean,
+      end: Option[Block],
+      finished: Boolean
+  ):
 
     def next(chunk: Array[Byte]): (Cutter, Vector[Block]) =
       val bytes = pending ++ chunk
-      val found = marks(bytes)
+      val judged = marks(bytes).map { mark =>
+        (mark, if mark.isBlock then Trailer.Real else trailer(bytes, mark.at))
+      }
+      val open = judged.collectFirst { case (mark, Trailer.NotYetKnown) => mark }
+      // The marks that are ones for sure, up to the first that is not known yet.
+      val found = judged
+        .takeWhile { case (_, verdict) => verdict != Trailer.NotYetKnown }
+        .collect { case (mark, Trailer.Real) => mark }
       val blocks = found.zip(found.drop(1)).collect {
         case (mark, after) if mark.isBlock => cut(bytes, mark.at, after.at)
       }
-      val keepFrom = found.lastOption match
-        case Some(Mark(at, true))  => (at / ByteBits).toInt
-        case Some(Mark(at, false)) => ((at + MarkBits) / ByteBits).toInt
-        case None                  => math.max(0, bytes.length - MarkBytes)
-      val last = found.lastOption.map(_.isBlock).orElse(lastIsBlock)
-      (Cutter(bytes.drop(keepFrom), passed + keepFrom, last), blocks)
+      val started = found.lastOption.filter(_.isBlock)
+      val keepFrom = started.orElse(open) match
+        case Some(mark) => (mark.at / ByteBits).toInt
+        case None       => math.max(0, bytes.length - MarkBytes)
+      val after = Cutter(
+        bytes.drop(keepFrom),
+        passed + keepFrom,
+        insideBlock = open.isEmpty && started.isDefined,
+        end = for
+          mark <- started
+          closing <- open
+        yield cut(bytes, mark.at, closing.at),
+        finished = open.exists(mark => byteAfterTrailer(mark.at) == bytes.length)
+      )
+      (after, blocks)
 
     /** The block between the bits `from` and `until` of `bytes`, which start with `pending`. */
     private def cut(bytes: Array[Byte], from: Long, until: Long): Block =
@@ -194,4 +262,5 @@ private[mediawiki4s] object Bzip2:
       Block(own, before + from, before + until)
 
   object Cutter:
-    val start: Cutter = Cutter(Array.emptyByteArray, passed = 0, lastIsBlock = None)
+    val start: Cutter =
+      Cutter(Array.emptyByteArray, passed = 0, insideBlock = false, end = None, finished = false)
