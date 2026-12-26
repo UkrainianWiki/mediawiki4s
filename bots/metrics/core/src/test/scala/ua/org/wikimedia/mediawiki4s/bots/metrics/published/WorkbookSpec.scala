@@ -3,6 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 
+import scala.concurrent.duration.*
+
+import org.scalatest.concurrent.TimeLimits.failAfter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -163,6 +166,7 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
       "\"open",
       "SUM(4 : 17)",
       "XFD4",
+      "LOG10 (A1)",
       "8" * 9000
     )
     unknown.foreach { formula =>
@@ -274,6 +278,122 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     commentsOf(workbook) shouldBe Map("B19" -> "First\nSecond", "C1" -> "A note")
   }
 
+  /** With a note, threads and the persons who wrote them, as Google Sheets exports them. */
+  private def threaded(persons: String, list: String, notes: String = ""): TestWorkbook =
+    noted(comments(Vector(""), notes))
+      .having(
+        SheetLinks,
+        links(
+          link("x", "comments", "../notes/example.xml"),
+          link("y", "threadedComment", "../threads/example.xml")
+        )
+      )
+      .having("xl/threads/example.xml", threads(list))
+      .having(
+        WorkbookLinks,
+        links(
+          link("rId3", "worksheet", "worksheets/sheet1.xml"),
+          link("rId5", "person", "persons/person.xml")
+        )
+      )
+      .having("xl/persons/person.xml", persons)
+
+  private def note(at: String, text: String): String =
+    s"""<comment ref="$at" authorId="0"><text><t xml:space="preserve">$text</t></text></comment>"""
+
+  it should "have \"…\" for the persons whom the file lists, in any case" in {
+    val workbook = threaded(
+      persons("Example User", "ExampleBot", "someone@example.org"),
+      thread("B1", "@Example User, see the row of ExampleBot") +
+        thread("B2", "@someone@example.org thanks, EXAMPLE USER") +
+        thread("B3", "Of Example\u00a0User's list; ExampleBots and anotherexamplebot stay") +
+        thread("B4", "@ExampleBotthanks"),
+      note("B5", "Asked Example User\n- photos\n-files")
+    )
+    commentsOf(workbook) shouldBe Map(
+      "B1" -> "…, see the row of …",
+      "B2" -> "… thanks, …",
+      "B3" -> "Of …'s list; ExampleBots and anotherexamplebot stay",
+      "B4" -> "…thanks",
+      "B5" -> "Asked …\n- photos\n-files"
+    )
+  }
+
+  it should "have \"…\" where the file says that a person is mentioned, by a part of the name too" in {
+    val mention = """<x:mention mentionpersonId="{1}" mentionId="{8}" startIndex="6" length="8"/>"""
+    val astray = """<x:mention mentionpersonId="{1}" startIndex="0" length="3"/>
+        |<x:mention mentionpersonId="{1}" startIndex="6" length="900"/>
+        |<x:mention mentionpersonId="{1}" startIndex="-1" length="x"/>""".stripMargin
+    commentsOf(
+      threaded(
+        persons("Example User"),
+        thread("B1", "Hello @Example, look", mention * 2) + thread("B2", "Hello @you", astray)
+      )
+    ) shouldBe Map("B1" -> "Hello …, look", "B2" -> "Hello @you")
+  }
+
+  it should "lack the line that tells whom it is assigned to" in {
+    commentsOf(
+      threaded(
+        persons("Example User", "someone@example.org"),
+        thread("B1", "@Example User please check\nAssigned to Example User") +
+          thread("B2", "Перевірте\nПризначено користувачу someone@example.org") +
+          thread("B3", "Assigned to the second row\nand to Example User")
+      )
+    ) shouldBe Map(
+      "B1" -> "… please check",
+      "B2" -> "Перевірте",
+      "B3" -> "Assigned to the second row\nand to …"
+    )
+  }
+
+  it should "lack the author's line after each reply of a thread kept as a note" in {
+    commentsOf(
+      noted(
+        comments(
+          Vector(""),
+          note(
+            "B1",
+            "First\n\t-Example User\nSecond, not third\n\t-Other Example\n- photos\n-files"
+          ) +
+            note("B2", "\t-Example User") +
+            note("B3", "\t-Example User\n----\nAsk Other Example\n\t-Example User") +
+            note("B4", "Plan\n----\n-one\n- two words")
+        )
+      )
+    ) shouldBe Map(
+      "B1" -> "First\nSecond, not third\n- photos\n-files",
+      "B3" -> "Ask …",
+      "B4" -> "Plan\n----\n-one\n- two words"
+    )
+  }
+
+  it should "have no name of an author of another sheet's comments" in {
+    val row = """<row r="1"><c r="A1"><v>1</v></c></row>"""
+    val two = noted(comments(Vector("ExampleUser"), note("A1", "ExampleUser:\nmine")))
+      .having(
+        WorkbookPart,
+        workbook(
+          """<sheet name="a" sheetId="1" r:id="b"/><sheet name="b" sheetId="2" r:id="rId3"/>"""
+        )
+      )
+      .having(
+        WorkbookLinks,
+        links(
+          link("rId3", "worksheet", "worksheets/sheet1.xml"),
+          link("b", "worksheet", "worksheets/sheet2.xml")
+        )
+      )
+      .having("xl/worksheets/sheet2.xml", sheet(row))
+      .having(
+        "xl/worksheets/_rels/sheet2.xml.rels",
+        links(link("x", "comments", "../notes/two.xml"))
+      )
+      .having("xl/notes/two.xml", comments(Vector(""), note("A1", "As ExampleUser said")))
+    Workbook.read(two.bytes).map(_.map(_.cells(CellRef(0, 0)).comment)) shouldBe
+      Right(Vector(Some("As … said"), Some("mine")))
+  }
+
   "What is no workbook" should "be told so" in {
     def read(text: String) = Workbook.read(text.getBytes(UTF_8))
     read("<!DOCTYPE html><html><body>Sign in</body></html>") shouldBe Left(NotWorkbook)
@@ -295,6 +415,36 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
   "Too many cells" should "be refused" in {
     val row = s"<row>${"<c><v>1</v></c>" * 10000}</row>"
     refused(TestWorkbook(row * 51)) shouldBe Some(TooBig)
+  }
+
+  "Too many sheets" should "be refused, of charts too" in {
+    val charts = TestWorkbook("")
+      .having(WorkbookPart, workbook("""<sheet name="" r:id="c"/>""" * 600000))
+      .having(WorkbookLinks, links(link("c", "chartsheet", "chartsheets/sheet1.xml")))
+    refused(charts) shouldBe Some(TooBig)
+  }
+
+  "Many sheets and many links" should "be read without looking through all links for each" in {
+    val many = TestWorkbook("")
+      .having(WorkbookPart, workbook("""<sheet name="" r:id="c"/>""" * 50000))
+      .having(
+        WorkbookLinks,
+        links(link("a", "image", "x") * 50000, link("c", "chartsheet", "chartsheets/sheet1.xml"))
+      )
+    failAfter(5.seconds) { Workbook.read(many.bytes) shouldBe Right(Vector.empty) }
+  }
+
+  "Many names in long comments" should "be refused before they are looked for" in {
+    val names = Vector.tabulate(50000)(n => s"Example User ${n.toString}")
+    failAfter(20.seconds) {
+      refused(threaded(persons(names*), thread("B1", "Example User x " * 50000))) shouldBe
+        Some(TooBig)
+    }
+  }
+
+  "A name of thousands of words" should "be refused, not looked for" in {
+    val name = "a " * 10000 + "a"
+    refused(threaded(persons(name), thread("B1", name))) shouldBe Some(TooBig)
   }
 
   "Long formulas shared by many cells" should "be refused before their texts fill the memory" in {
@@ -364,6 +514,12 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
         SheetLinks,
         links(
           """<Relationship Id="x" Type="a/comments" TargetMode="External" Target="https://example.org/"/>"""
+        )
+      ),
+      "two texts of one comment" -> noted(
+        comments(
+          Vector(""),
+          """<comment ref="A1" authorId="0"><text><t>a</t></text><text><t>b</t></text></comment>"""
         )
       ),
       "a comment's place" -> noted(

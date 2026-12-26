@@ -27,7 +27,8 @@ object CellRef:
       ref.column >= 0 && ref.column < Columns && ref.row >= 0 && ref.row < Rows
 
   private def columnOf(letters: String): Int =
-    letters.toUpperCase.foldLeft(0)((before, letter) => before * Letters + (letter - 'A') + 1) - 1
+    // A letter alone is the same in every locale, unlike a text.
+    letters.foldLeft(0)((before, letter) => before * Letters + (letter.toUpper - 'A') + 1) - 1
 
   private def letters(column: Int, after: String): String =
     val all = ('A' + column % Letters).toChar.toString + after

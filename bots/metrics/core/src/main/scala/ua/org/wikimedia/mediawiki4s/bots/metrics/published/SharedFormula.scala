@@ -26,8 +26,11 @@ private[published] final case class SharedFormula(from: CellRef, text: String, w
     val isInRange = before == RangeMark || after == RangeMark
     token match
       case Signs() | Text() | ErrorValue() => Some(token)
-      // Blanks beside these could hide what the neighbour is.
-      case Blanks() => Option.when(!isInRange && before != SheetMark && after != SheetMark)(token)
+      // Blanks beside these could hide what the neighbour is, `LOG10 (B4)` a function.
+      case Blanks() =>
+        val isHiding = isInRange || before == SheetMark || after == SheetMark ||
+          (after == "(" && Reference.matches(before))
+        Option.when(!isHiding)(token)
       case QuotedName() =>
         Option.when(before != RangeMark && (after == SheetMark || after.startsWith("'")))(token)
       // `First:Last!B4` reads several sheets, and `First` could be taken for a cell.

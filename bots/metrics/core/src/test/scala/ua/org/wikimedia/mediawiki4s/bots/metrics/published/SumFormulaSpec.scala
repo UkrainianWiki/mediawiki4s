@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import java.util.Locale
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -40,6 +42,13 @@ class SumFormulaSpec extends AnyFlatSpec with Matchers:
 
   it should "be read in any case, with either separator and with spaces" in {
     read(" sum( b4:b5 ; C4, d4 ) ") shouldBe sum("B4 B5 C4 D4")
+  }
+
+  it should "be of the same cells whatever the computer's language" in {
+    val saved = Locale.getDefault
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+    try read("i4+ai5") shouldBe sum("I4 AI5")
+    finally Locale.setDefault(saved)
   }
 
   "A rounded sum" should "have its coefficient and the unit it is rounded to" in {

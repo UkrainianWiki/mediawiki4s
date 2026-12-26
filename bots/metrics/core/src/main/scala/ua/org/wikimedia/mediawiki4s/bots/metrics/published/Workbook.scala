@@ -1,8 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 /** A cell: its value as text, a number without the zeros that say nothing (`16`, not `16.0`), an
-  * error as it is shown (`#REF!`); its formula without the `=`, `None` too where the file shares a
-  * formula in a way that cannot be told for certain; and its comments, without who wrote them.
+  * error as it is shown (`#REF!`); its formula without the `=`; and its comments, without the names
+  * of the persons whom the file lists.
+  *
+  * No formula does not mean that somebody typed the value: it is `None` too for a formula that the
+  * file shares in a way that cannot be told for certain, for a data table's, and for the other
+  * cells of an array's.
   */
 final case class SheetCell(value: String, formula: Option[String], comment: Option[String])
 
@@ -31,25 +35,48 @@ object Workbook:
       .find(_.kind == "officeDocument")
       .getOrElse(throw Refusal(WorkbookError.NotWorkbook))
       .part
-    val named = PartXml.read(parts.take(workbook), "workbook", WorkbookError.NotWorkbook)(names)
-    val links = parts.links(workbook)
-    val strings = links
+    val named = PartXml.read(parts.take(workbook), "workbook", WorkbookError.NotWorkbook)(
+      names(_, parts.things)
+    )
+    val all = parts.links(workbook)
+    val links = all.map(link => link.id -> link).toMap
+    val strings = all
       .filter(_.kind == "sharedStrings")
       .flatMap(link => PartXml.read(parts.take(link.part), "sst")(texts(_, parts.things)))
-    named.flatMap { sheet =>
-      val link = links.find(_.id == sheet.link).getOrElse(throw Refusal(WorkbookError.Damaged))
-      Option.when(link.kind == "worksheet")(
-        Sheet(sheet.name, cells(link.part, parts, strings))
-      )
+    val read = named.flatMap { sheet =>
+      val link = links.getOrElse(sheet.link, throw Refusal(WorkbookError.Damaged))
+      Option.when(link.kind == "worksheet") {
+        val values = SheetCells.read(parts, link.part, strings)
+        Commented(Sheet(sheet.name, values), SheetComments.read(parts, link.part))
+      }
     }
+    val persons = all
+      .filter(_.kind == "person")
+      .flatMap(link =>
+        PartXml.read(parts.take(link.part), "personList")(personsOf(_, parts.things))
+      )
+    // An author of one sheet's comments may be named in those of another.
+    val people = ListedPeople(persons ++ read.flatMap(_.comments.names))
+    read.map(_.told(people))
+
+  /** A sheet without its comments yet, and these as the file has them. */
+  private final case class Commented(sheet: Sheet, comments: SheetComments):
+
+    def told(people: ListedPeople): Sheet =
+      sheet.copy(cells = comments.texts(people).foldLeft(sheet.cells) { case (cells, (at, text)) =>
+        cells.updatedWith(at)(cell =>
+          Some(cell.getOrElse(SheetCell("", None, None)).copy(comment = Some(text)))
+        )
+      })
 
   /** A sheet's name and the id of its link among the workbook's. */
   private final case class SheetName(name: String, link: String)
 
-  private def names(xml: PartXml): Vector[SheetName] =
+  private def names(xml: PartXml, things: Allowance): Vector[SheetName] =
     xml.children(Vector.empty[SheetName]) {
       case (before, "sheets") =>
         xml.children(before) { (sheets, _) =>
+          things.take(1)
           val sheet = SheetName(xml.required("name"), xml.required("id"))
           xml.skip()
           sheets :+ sheet
@@ -65,14 +92,10 @@ object Workbook:
       before :+ xml.richText()
     }
 
-  private def cells(
-      part: String,
-      parts: WorkbookParts,
-      strings: Vector[String]
-  ): Map[CellRef, SheetCell] =
-    val values = SheetCells.read(parts, part, strings)
-    SheetComments.read(parts, part).foldLeft(values) { case (cells, (at, comment)) =>
-      cells.updatedWith(at)(cell =>
-        Some(cell.getOrElse(SheetCell("", None, None)).copy(comment = Some(comment)))
-      )
+  private def personsOf(xml: PartXml, things: Allowance): Vector[String] =
+    xml.children(Vector.empty[String]) { (before, _) =>
+      things.take(1)
+      val name = xml.attribute("displayName")
+      xml.skip()
+      before ++ name
     }

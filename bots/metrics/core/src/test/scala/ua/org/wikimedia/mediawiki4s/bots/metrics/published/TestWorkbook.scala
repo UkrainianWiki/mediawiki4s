@@ -27,6 +27,8 @@ object TestWorkbook:
   private val Office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
   private val Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
+  private val Threads = "http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"
+
   /** One sheet "Example results" with these rows and shared strings. */
   def apply(rows: String, strings: String*): TestWorkbook =
     TestWorkbook(
@@ -65,6 +67,22 @@ object TestWorkbook:
     s"""<comments xmlns="$Main"><authors>${authors
         .map(name => s"<author>$name</author>")
         .mkString}</authors><commentList>$list</commentList></comments>"""
+
+  /** A part of the persons who wrote threads, `{1}` the id of the first. */
+  def persons(names: String*): String =
+    names.zipWithIndex
+      .map((name, before) =>
+        s"""<person displayName="$name" id="{${(before + 1).toString}}" userId="x" providerId="None"/>"""
+      )
+      .mkString(s"""<personList xmlns="$Threads">""", "", "</personList>")
+
+  /** A part of threads, `list` its `threadedComment` elements. */
+  def threads(list: String): String =
+    s"""<x:ThreadedComments xmlns:x="$Threads">$list</x:ThreadedComments>"""
+
+  def thread(at: String, text: String, mentions: String = ""): String =
+    s"""<x:threadedComment ref="$at" personId="{1}" id="{9}"><x:text>$text</x:text>
+       |<x:mentions>$mentions</x:mentions></x:threadedComment>""".stripMargin
 
   def zip(parts: Vector[(String, Array[Byte])]): Array[Byte] =
     val out = ByteArrayOutputStream()
