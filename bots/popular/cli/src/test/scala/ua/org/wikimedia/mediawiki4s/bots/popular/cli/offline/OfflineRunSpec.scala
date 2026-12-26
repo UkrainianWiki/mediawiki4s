@@ -13,15 +13,17 @@ class OfflineRunSpec extends AnyFlatSpec with Matchers:
     val classes = Program.classes(System.getProperty("java.class.path"))
     val outputs = NativeCheck.outputs(classes, TestFonts.require())
     outputs.problems shouldBe empty
+    val day = s"${OfflineSites.WikiName}-${OfflineSites.Day}-to-${OfflineSites.Day}"
     outputs.files.keySet should contain allOf (
       "help/help.txt",
       "count/list.txt",
       "count/review.tsv",
       "reviewed/out.txt",
       "ui/review.tsv",
-      "ui/list.txt"
+      s"ui/list-$day.txt",
+      s"ui/review-$day.tsv"
     )
-    for folder <- Vector("count/cards", "folder/cards", "ui/cards") do
+    for folder <- Vector("count/cards", "folder/cards", s"ui/cards-$day") do
       outputs.files.keySet.count(name =>
         name.startsWith(folder) && name.endsWith(".svg")
       ) shouldBe 4

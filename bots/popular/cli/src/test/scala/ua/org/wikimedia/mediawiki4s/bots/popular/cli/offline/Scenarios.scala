@@ -281,9 +281,8 @@ object Scenarios:
         "write",
         Vector(
           "format" -> "text",
-          "list" -> at("ui", "list.txt"),
-          "cards" -> at("ui", "cards"),
-          "table" -> review
+          "folder" -> base.resolve("ui").toString,
+          "copy" -> "on"
         )
       )
       val table = lacks("the table", text("ui", "review.tsv"), "Зразок & <Ко>")
