@@ -111,6 +111,16 @@ class LinkReaderSpec extends AnyFlatSpec with Matchers:
         Vector(link("File:a.jpg", "b [[c|[d]]"), link("c", "[d")),
       "[[:File:a.jpg|b [[c]] d]]" -> Vector(link("c"))
     ),
+    // By then a caption's marks of italic and bold are tags, those of other texts are not.
+    "a link to a name with the marks of italic, but for one in a caption" -> Vector(
+      "[[''a'']]" -> Vector(link("''a''")),
+      "[[File:a.jpg|b [[''c'']]]]" -> Vector(link("File:a.jpg", "b [[''c'']]")),
+      "[[File:a.jpg|[[b'<!--x-->'c]]]]" -> Vector(link("File:a.jpg", "[[b'<!--x-->'c]]")),
+      "[[File:a.jpg|[[''b''|c]]]]" -> Vector(link("File:a.jpg", "[[''b''", "c]]")),
+      "[[File:a.jpg|''[[b]]'' [[c|''d'']]]]" ->
+        Vector(link("File:a.jpg", "''[[b]]'' [[c|''d'']]"), link("b"), link("c", "''d''")),
+      "[[File:a.jpg|[[b'c]]]]" -> Vector(link("File:a.jpg", "[[b'c]]"), link("b'c"))
+    ),
     "a file whose caption does not end as text" -> Vector(
       "[[File:a.jpg|b [[c]] d" -> Vector(link("c")),
       "[[File:a.jpg|b [[c d" -> Vector.empty,

@@ -104,8 +104,15 @@ private final class LinkReader(source: String, siblings: Siblings, syntax: WikiS
       piece.start,
       endOfTarget(piece.start, piece),
       end,
-      inside.flatMap(linkIn)
+      inside.filterNot(hasStyleInTarget).flatMap(linkIn)
     )
+
+  /** Whether the target of a piece in a caption holds a mark of italic or bold. MediaWiki makes
+    * tags of a caption's marks before it looks for the links there, and no page's name can hold a
+    * tag.
+    */
+  private def hasStyleInTarget(piece: Piece): Boolean =
+    text.indexOf(StyleMark, piece.start, endOfTarget(piece.start, piece)) >= 0
 
   // The parts of a piece
 
@@ -208,6 +215,9 @@ private[wikitext] object LinkReader:
 
   private val Opening = "[["
   private val Closing = "]]"
+
+  /** Two make a text italic, three make it bold. */
+  private val StyleMark = "''"
 
   /** What stands between a `[[` and the next one. */
   private final case class Piece(start: Int, end: Int)
