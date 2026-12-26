@@ -357,7 +357,10 @@ function activate(key: number, col: number): void {
 
 async function edit(key: number, col: number): Promise<void> {
   if (props.readonly) return
-  const locked = rowsShown.value.find(one => one.key === key)?.locked
+  const row = rowsShown.value.find(one => one.key === key)
+  // A row shown as text has no cell to type in, and nothing would end the editing begun.
+  if (row && asText(row)) return
+  const locked = row?.locked
   const field = columns.value[col - 1]?.field.name
   if (locked && field !== undefined && (locked.fields === undefined || locked.fields.has(field))) {
     await focusOn({ key, col })
@@ -422,7 +425,7 @@ function keydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') cell.focus()
     return
   }
-  const last = row.problem ? 1 : columns.value.length
+  const last = asText(row) ? 1 : columns.value.length
   const far = event.ctrlKey
 
   const to = (index: number, column: number): void => {
@@ -445,7 +448,7 @@ function keydown(event: KeyboardEvent): void {
   }
   function begin(): void {
     if (col === 0) emit('open', row!.key)
-    else if (row!.problem) cell!.querySelector('pre')?.focus()
+    else if (asText(row!)) cell!.querySelector<HTMLElement>('pre, textarea')?.focus()
     else void edit(row!.key, col)
   }
   const move = moves[event.key]

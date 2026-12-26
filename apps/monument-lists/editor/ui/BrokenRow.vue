@@ -90,9 +90,12 @@ async function byHand(sign: Sign): Promise<void> {
 const root = useTemplateRef<HTMLElement>('root')
 
 /** Closes the text area, and gives the focus it had to the row's cell. */
-function leave(): void {
+async function leave(): Promise<void> {
+  const line = root.value?.closest('[data-key]')
   draft.value = undefined
-  root.value?.closest<HTMLElement>('[data-col]')?.focus()
+  // A row mended meanwhile has its cells back once the text is closed, and this one goes with it.
+  await nextTick()
+  line?.querySelector<HTMLElement>('[data-col="1"]')?.focus()
 }
 
 // The draft stays until the text is taken: a refused one is not to be written again.

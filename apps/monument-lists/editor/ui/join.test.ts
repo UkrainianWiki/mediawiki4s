@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { closeEditors, listOf, openEditor, title } from './testing.ts'
+import { closeEditors, listOf, openEditor, press, title } from './testing.ts'
 import { button, fieldOf, form, inputOf, openForm } from './inputs/testing.ts'
 
 import { listConfig } from '../../config/lists.ts'
@@ -230,6 +230,115 @@ describe('one editor of a row at a time', () => {
     await openForm(editor)
     expect(box(editor, '.ml-form').element.value).toBe(mine)
     expect(form(editor).text()).toContain('has changed since')
+  })
+
+  describe('where no row has the text any more', () => {
+    const id = '99-999-001'
+    const whole = row(id, 'Whole')
+    const spoilt = row(id, 'Spoilt', '| stray\n')
+    const other = row('99-999-002', 'Barn')
+    const reload = async (editor: Awaited<ReturnType<typeof open>>['editor']) => {
+      await (editor.vm as unknown as { list: { reload(): Promise<void> } }).list.reload()
+      await idle()
+    }
+    const lost = (editor: Awaited<ReturnType<typeof open>>['editor']) =>
+      editor.findAll<HTMLTextAreaElement>('.ml-lost textarea').map(one => one.element.value)
+    async function written(page: string, at: number, change: (text: string) => string) {
+      const { editor, wiki } = await open(page)
+      await openForm(editor, at)
+      await box(editor, '.ml-form').setValue(mine)
+      wiki.change(title, change)
+      await reload(editor)
+      return editor
+    }
+
+    test('gives the text to no row of an id that stands twice', async () => {
+      const editor = await written(listOf(whole, spoilt, other), 1, text =>
+        text.replace('Spoilt', 'Changed')
+      )
+      expect(lost(editor)).toEqual([mine])
+      expect(box(editor, '.ml-grid').exists()).toBe(false)
+    })
+
+    test('nor to the one row left of an id that stood twice', async () => {
+      const editor = await written(listOf(whole, spoilt, other), 1, () => listOf(whole, other))
+      expect(lost(editor)).toEqual([mine])
+      expect(box(editor, '.ml-grid').exists()).toBe(false)
+    })
+
+    test('nor where the id came to stand twice before the row changed', async () => {
+      const { editor, wiki } = await open(listOf(spoilt, other))
+      await openForm(editor)
+      await box(editor, '.ml-form').setValue(mine)
+      wiki.change(title, () => listOf(spoilt, other, whole))
+      await reload(editor)
+      wiki.change(title, () => listOf(other, whole))
+      await reload(editor)
+      expect(lost(editor)).toEqual([mine])
+      expect(box(editor, '.ml-grid').exists()).toBe(false)
+    })
+
+    test('finds the changed row by an id that stands once', async () => {
+      const editor = await written(listOf(spoilt, other), 0, text =>
+        text.replace('Spoilt', 'Changed')
+      )
+      expect(lost(editor)).toEqual([])
+      expect(box(editor, '.ml-grid').element.value).toBe(mine)
+    })
+  })
+
+  describe('on a mended row whose text is still open', () => {
+    async function mended() {
+      const { editor } = await open(listOf(doubled('99-999-001'), row('99-999-002', 'Barn')))
+      await openForm(editor)
+      await box(editor, '.ml-form').setValue(mine)
+      await button(editor, 'Close the row').trigger('click')
+      await idle()
+      await editor.find('.ml-safe').trigger('click')
+      await flushPromises()
+      const fix = [...document.querySelectorAll<HTMLButtonElement>('.cdx-dialog button')].find(
+        one => one.textContent!.trim() === 'Fix'
+      )!
+      fix.click()
+      await flushPromises()
+      await idle()
+      const at = (key: number, col: number) =>
+        editor.find(`.ml-grid [data-key="${key}"] [data-col="${col}"]`).element as HTMLElement
+      // Read from the page: a mended row has a new key.
+      const keys = editor
+        .findAll('.ml-grid [data-key]')
+        .map(one => Number(one.attributes('data-key')))
+      at(keys[1]!, 1).focus()
+      await press(editor, 'ArrowUp')
+      expect(document.activeElement).toBe(at(keys[0]!, 1))
+      await press(editor, 'Enter')
+      expect(document.activeElement).toBe(box(editor, '.ml-grid').element)
+      return { editor, at, keys }
+    }
+
+    test('Escape in the text and the arrows after it still work', async () => {
+      const { editor, at, keys } = await mended()
+      await press(editor, 'Escape')
+      expect(document.activeElement).toBe(at(keys[0]!, 1))
+      await press(editor, 'ArrowDown')
+      expect(document.activeElement).toBe(at(keys[1]!, 1))
+      await press(editor, 'ArrowUp')
+      await press(editor, 'Enter')
+      expect(document.activeElement).toBe(editor.find('.ml-grid input').element)
+      await press(editor, 'Escape')
+      expect(document.activeElement).toBe(at(keys[0]!, 1))
+    })
+
+    test('giving the text up opens no cell by itself', async () => {
+      const { editor, at, keys } = await mended()
+      const [, giveUp] = editor.find('.ml-grid .ml-mend__buttons').findAll('button')
+      await giveUp!.trigger('click')
+      await flushPromises()
+      expect(editor.find('.ml-grid input').exists()).toBe(false)
+      expect(document.activeElement).toBe(at(keys[0]!, 1))
+      await press(editor, 'ArrowDown')
+      expect(document.activeElement).toBe(at(keys[1]!, 1))
+    })
   })
 
   test('keeps the text to be copied where its row is gone', async () => {

@@ -28,7 +28,22 @@ export function useDrafts(
   /** Those whose row is no more on the page, to be copied. */
   const orphans = shallowRef<readonly Draft[]>([])
 
+  /**
+   * How many rows of the page have each id, as long as a text is open: by the time a row has
+   * changed, the page it stood on can be read no more.
+   */
+  let counts = new Map<string, number>()
+  function countIds(): Map<string, number> {
+    const found = new Map<string, number>()
+    for (const { row } of rows()) {
+      const id = row === undefined ? undefined : idIn(wikitext(row), config)
+      if (id !== undefined) found.set(id, (found.get(id) ?? 0) + 1)
+    }
+    return found
+  }
+
   function setDraft(key: number, draft?: Draft): void {
+    if (draft && drafts.value.size === 0) counts = countIds()
     const next = new Map(drafts.value)
     if (draft) next.set(key, draft)
     else next.delete(key)
@@ -41,6 +56,9 @@ export function useDrafts(
   // A newer reading of the page makes its rows anew: each text goes to the row it was written for,
   // found by its wikitext and then by its id.
   watch(rows, now => {
+    if (drafts.value.size === 0) return
+    const before = counts
+    counts = countIds()
     const keys = new Set(now.map(row => row.key))
     const left = [...drafts.value].filter(([key]) => !keys.has(key))
     if (left.length === 0) return
@@ -52,9 +70,12 @@ export function useDrafts(
     for (const [, draft] of left) {
       const free = texts.filter(one => !next.has(one.key))
       const id = idIn(draft.from, config)
+      // By the id alone only where it named one row then and names one now: a text given to
+      // another row of the id would be written over it.
+      const alone = id !== undefined && before.get(id) === 1 && counts.get(id) === 1
       const found =
         free.find(one => !outdated(draft, one.text)) ??
-        (id === undefined ? undefined : free.find(one => idIn(one.text, config) === id))
+        (alone ? free.find(one => idIn(one.text, config) === id) : undefined)
       if (found) next.set(found.key, draft)
       else lost.push(draft)
     }
