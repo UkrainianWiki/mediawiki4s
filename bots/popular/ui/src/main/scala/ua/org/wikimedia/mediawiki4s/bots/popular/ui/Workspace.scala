@@ -57,6 +57,9 @@ final class Workspace(
   // What was changed on an ended count, for the next one.
   private val chosen = AtomicReference(Chosen.Nothing)
 
+  // The folder the files were last written to or that was chosen for them.
+  private val place = AtomicReference(Folders.started)
+
   // The cards' fonts and logos, kept after the first load that succeeds.
   private val assets = AtomicReference(Option.empty[CardAssets])
   private val loading = ReentrantLock()
@@ -68,6 +71,14 @@ final class Workspace(
     * shows more than one of them reads them here, so they agree.
     */
   def snapshot: Snapshot = state.get
+
+  /** The folder the files go to: the one last chosen or written to, else the one the bot was
+    * started in.
+    */
+  def folder: Path = place.get
+
+  /** Remembers `folder` as the one the files go to. */
+  def choose(folder: Path): Unit = place.set(folder)
 
   /** Where the run is. */
   def stage: Stage = state.get.stage
@@ -153,41 +164,48 @@ final class Workspace(
         catch case NonFatal(e) => Left(Workspace.notDrawn(e))
     yield rendered
 
-  /** Writes the ended count's list in `format` to `list`, a copy of its review table to `table`,
-    * when there is one, and its cards to the folder `cards`, through the engine as the command line
-    * writes them, and gives what each wrote, every file named by its absolute path (a relative path
-    * is taken from the working directory; a list or table path that is a folder gets the file
-    * inside it, under its usual name). Refused, with nothing written, while a count runs or before
-    * one has ended ([[WriteRefusal.NoRun]]), when the paths break the rule that the files are
-    * apart, or the list file or the table is the cards' folder ([[WriteRefusal.Fields]]), and when
-    * the review has two rows for one article or leaves the list short ([[WriteRefusal.Held]]). The
-    * run is taken as it stands, no decision landing halfway, and its cards are drawn afresh. A file
-    * that cannot be written, and cards that cannot be drawn, are a line saying why, and the others
-    * are written. Decisions that could not be saved when they were made are saved first, as far as
-    * they can be now, which a line tells.
+  /** Writes the ended count's list in `format`, its cards and, with `copy`, a copy of its review
+    * table into `folder`, by the names of [[WriteFiles]], through the engine as the command line
+    * writes them, and gives what each wrote, every file named by its absolute path (a relative
+    * folder is taken from the working directory). Refused, with nothing written, while a count runs
+    * or before one has ended ([[WriteRefusal.NoRun]]), when the folder is not there or a file would
+    * be written over the review table that was read ([[WriteRefusal.Fields]]), and when the review
+    * has two rows for one article or leaves the list short ([[WriteRefusal.Held]]). The run is
+    * taken as it stands, no decision landing halfway, and its cards are drawn afresh. A file that
+    * cannot be written, and cards that cannot be drawn, are a line saying why, and the others are
+    * written. Decisions that could not be saved when they were made are saved first, as far as they
+    * can be now, which a line tells. The folder is remembered ([[Workspace.folder]]).
     */
   def write(
       format: Format,
-      list: Path,
-      cards: Path,
-      table: Option[Path]
+      folder: Path,
+      copy: Boolean
   ): Either[WriteRefusal, Vector[String]] =
     deciding.lock()
     try
+      val at = folder.toAbsolutePath
       for
         run <- counted.left.map(why =>
           WriteRefusal.NoRun(if why == Workspace.NoCount then Workspace.CountFirst else why)
         )
+        _ <- Either.cond(
+          Files.isDirectory(at),
+          (),
+          WriteRefusal.Fields(Vector(Field.Out -> s"there is no folder ${at.toString}"))
+        )
+        places = WriteFiles.of(run.options, format).in(at)
         options = run.options.copy(
           format = format,
-          out = Some(Workspace.inFolder(list, WritePage.listName(run))),
-          reviewOut = table.map(Workspace.inFolder(_, run.reviewPath.getFileName.toString)),
-          cards = run.options.cards.map(_.copy(folder = cards.toAbsolutePath))
+          out = Some(places.list),
+          reviewOut = Option.when(copy)(places.table),
+          cards = run.options.cards.map(_.copy(folder = places.cards))
         )
         _ <- Workspace.filesApart(options).toLeft(()).left.map(WriteRefusal.Fields(_))
         reviewed = run.reviewed
         _ <- Workspace.held(run, reviewed).toLeft(()).left.map(WriteRefusal.Held(_))
-      yield written(run, options, reviewed)
+      yield
+        choose(at)
+        written(run, options, reviewed)
     finally deciding.unlock()
 
   /** Writes the list, the table and the cards, each whether or not another fails. */
@@ -488,37 +506,23 @@ object Workspace:
   private[ui] def unclaimed(before: Snapshot, now: Snapshot): Snapshot =
     before.copy(lines = (before.lines ++ now.lines).takeRight(LineLimit))
 
-  /** `path` from the working directory, or the file `name` in it when it is a folder. */
-  private def inFolder(path: Path, name: String): Path =
-    val absolute = path.toAbsolutePath
-    if Files.isDirectory(absolute) then absolute.resolve(name) else absolute
-
   /** Why `what` was not written to `path`: the path and the kind of failure, no stack trace. */
   private def notWritten(what: String, path: Path, error: IOException): String =
     s"$what could not be written: ${path.toString} (${error.getClass.getSimpleName})"
 
-  /** The refusals of the rule that the files are apart, at each setting it is about, and of a list
-    * file or a review table that is the cards' folder itself, at both. Only the files' rules are
-    * read: the rest were checked when the count started.
+  /** The refusals of the rule that the files are apart, at each setting it is about. Only the
+    * files' rules are read: the rest were checked when the count started.
     */
   private def filesApart(options: Options): Option[Vector[(Field, String)]] =
     val apart = Options
       .problems(options, LocalDate.MAX)
-      .filter(_.fields.exists(FileFields.contains))
       .flatMap(problem =>
         problem.fields.filter(FileFields.contains).map(_ -> problem.text(RunForm.label))
       )
-    val folder = options.cards.map(_.folder.normalize)
-    val atFolder = Vector(Field.Out -> options.out, Field.ReviewOut -> options.reviewOut).collect {
-      case (field, Some(path)) if folder.contains(path.normalize) =>
-        val text = s"${RunForm.label(field)} and ${RunForm.label(Field.Cards)} are one path: " +
-          "give each its place"
-        Vector(field -> text, Field.Cards -> text)
-    }.flatten
-    Option.when(apart.nonEmpty || atFolder.nonEmpty)((apart ++ atFolder).distinct)
+    Option.when(apart.nonEmpty)(apart.distinct)
 
   /** Why the review leaves `run`'s list unfit to write, as the summary tells it. */
-  private def held(run: CountedRun, reviewed: Reviewed): Option[Vector[String]] =
+  private[ui] def held(run: CountedRun, reviewed: Reviewed): Option[Vector[String]] =
     val short =
       Option.when(reviewed.shortBy > 0)(
         s"list short by ${reviewed.shortBy.toString}: raise Extra articles and count again"
