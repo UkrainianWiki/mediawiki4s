@@ -46,12 +46,13 @@ program on this computer: stop it when you are done.
   (`Links.scala`), and the sample `addresses.json` holds both to it.
 - The chosen language is kept in the cookie `metrics-language`, not in the browser's storage: storage is kept for each
   port, and the bot takes another port at each start.
-- The theme is chosen beside the language: as the system is, light or dark. The choice is kept in the cookie
-  `metrics-theme` and stands at the root as `data-theme`, which is not there for the system's (`src/theme.ts`). The
-  colours of both are Codex's own, from `@wikimedia/codex-design-tokens`. Its sheet of the dark mode is for `:root`
-  wherever it is loaded, so the build (`bundle/darkMode.ts`) makes it hold for the choice or, without one, for a dark
-  system, and on the screen alone: what is printed is light. `public/assets/theme.js` puts a kept choice at the root
-  before the page is painted first. It is a file that the build only copies, since a module would run too late.
+- The theme is chosen beside the language (`src/parts/PageChoices.vue`): light, dark or as the system is. The choice
+  is kept in the cookie `metrics-theme` and stands at the root as `data-theme`, which is not there for the system's
+  (`src/theme.ts`). The colours of both are Codex's own, from `@wikimedia/codex-design-tokens`. Its sheet of the dark
+  mode is for `:root` wherever it is loaded, so the build (`bundle/darkMode.ts`) makes it hold for the choice or,
+  without one, for a dark system, and on the screen alone: what is printed is light. `public/assets/theme.js` puts a
+  kept choice at the root before the page is painted first. It is a file that the build only copies, since a module
+  would run too late.
 - The bot sends the page with a policy (`Assets.scala`) that allows no request to another host, no script or style
   written in `index.html` and no `eval`. So templates are compiled by the build, and a style goes in a component's
   `<style>` or through a binding (`:style`).

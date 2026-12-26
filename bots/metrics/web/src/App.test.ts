@@ -1,4 +1,4 @@
-import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App.vue'
@@ -6,6 +6,7 @@ import project from './api/samples/project.json'
 import { setLanguage } from './i18n/messages'
 import { setTheme } from './theme'
 import { FakeBot } from './testing/bot'
+import { byRole } from './testing/find'
 
 let bot: FakeBot
 let page: VueWrapper
@@ -18,19 +19,6 @@ async function opened(): Promise<void> {
 /** The name of the tab that is chosen. */
 function chosen(): string {
   return page.get('[role=tab][aria-selected=true]').text()
-}
-
-/** The list of choices that has the name `name`. */
-function list(name: string): Omit<DOMWrapper<Element>, 'exists'> {
-  return page.get(`[role=combobox][aria-label="${name}"]`)
-}
-
-/** Chooses `item` in the list `name`. */
-async function choose(name: string, item: string): Promise<void> {
-  await list(name).trigger('click')
-  const found = page.findAll('[role=option]').find((one) => one.text() === item)
-  await found!.trigger('mousedown')
-  await found!.trigger('click')
 }
 
 beforeEach(() => {
@@ -107,21 +95,17 @@ describe('The page', () => {
     expect(link.attributes('href')).toBe('licences.txt')
   })
 
-  it('changes its language by a list with a name', async () => {
+  it('changes its language and its theme beside its name', async () => {
     await opened()
-    await choose('Language of the page', 'Українська')
-    expect(chosen()).toBe('Перевірка й підрахунок')
-  })
-
-  it('changes its theme by a list with a name, whose words follow the language', async () => {
-    await opened()
-    expect(list('Theme of the page').text()).toBe('System')
-    await choose('Theme of the page', 'Dark')
+    expect(byRole('group', 'Theme').closest('header')).toBe(page.get('h1').element.parentElement)
+    byRole('button', 'Dark').click()
     expect(document.documentElement.dataset['theme']).toBe('dark')
-    expect(list('Theme of the page').text()).toBe('Dark')
-    await choose('Language of the page', 'Українська')
-    expect(list('Тема сторінки').text()).toBe('Темна')
-    await choose('Тема сторінки', 'Як у системі')
-    expect(document.documentElement.dataset['theme']).toBeUndefined()
+    byRole('button', 'Language: English').click()
+    await flushPromises()
+    byRole('menuitemradio', 'Українська').click()
+    await flushPromises()
+    expect(chosen()).toBe('Перевірка й підрахунок')
+    expect(document.documentElement.lang).toBe('uk')
+    expect(byRole('button', 'Темна').getAttribute('aria-pressed')).toBe('true')
   })
 })

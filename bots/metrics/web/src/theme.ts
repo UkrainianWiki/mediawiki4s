@@ -3,7 +3,7 @@ import { readonly, ref } from 'vue'
 import { keepInCookie } from './state/cookies'
 
 /** What the page can look like; `system` is as the browser or the system is, also when that changes. */
-export const themes = ['system', 'light', 'dark'] as const
+export const themes = ['light', 'dark', 'system'] as const
 export type Theme = (typeof themes)[number]
 
 /** The cookie that keeps the choice; `public/assets/theme.js` reads it. */

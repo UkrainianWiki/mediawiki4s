@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CdxMessage, CdxSelect, CdxTab, CdxTabs } from '@wikimedia/codex'
+import { CdxMessage, CdxTab, CdxTabs } from '@wikimedia/codex'
 import {
   computed,
   nextTick,
@@ -13,7 +13,8 @@ import {
 } from 'vue'
 
 import { percentText } from './i18n/formats'
-import { language, languages, msg, setLanguage } from './i18n/messages'
+import { msg } from './i18n/messages'
+import PageChoices from './parts/PageChoices.vue'
 import WithReason from './parts/WithReason.vue'
 import CheckScreen from './screens/CheckScreen.vue'
 import ResultsScreen from './screens/ResultsScreen.vue'
@@ -21,7 +22,6 @@ import { botKey, newBot } from './state/bot'
 import { checkKey, newCheck } from './state/useCheck'
 import { newProject, projectKey } from './state/useProject'
 import { isGoing, newRun, runKey } from './state/useRun'
-import { setTheme, theme, themes } from './theme'
 
 const tabs = ['check', 'results'] as const
 type Tab = (typeof tabs)[number]
@@ -41,13 +41,6 @@ provide(checkKey, newCheck(bot, projectState.year))
 const { gone } = bot
 const { project, problem } = projectState
 const tabList = useTemplateRef('tabList')
-
-// Each name is marked as in its own language, for a screen reader to read it so.
-const languageItems = languages.map((item) => ({ ...item, language: { label: item.value } }))
-
-const themeItems = computed(() =>
-  themes.map((value) => ({ value, label: msg(`theme-${value}`) }))
-)
 
 /** The tab that the address's hash names, else the first. */
 function tabOfAddress(): Tab {
@@ -97,20 +90,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
   <div class="page">
     <header class="page__header">
       <h1 class="page__name">{{ project?.name ?? msg('page-title') }}</h1>
-      <div class="page__choices">
-        <cdx-select
-          :selected="language"
-          :menu-items="languageItems"
-          :aria-label="msg('page-language')"
-          @update:selected="setLanguage"
-        />
-        <cdx-select
-          :selected="theme"
-          :menu-items="themeItems"
-          :aria-label="msg('page-theme')"
-          @update:selected="setTheme"
-        />
-      </div>
+      <page-choices />
     </header>
     <cdx-message v-if="gone" type="error" class="page__failure">{{ msg('bot-gone') }}</cdx-message>
     <cdx-message v-else-if="problem !== undefined" type="error" class="page__failure">
@@ -157,23 +137,17 @@ body {
 
 .page__header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: 1rem;
   margin-bottom: 1rem;
-}
-
-.page__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .page__name {
   margin: 0;
   font-size: var(--font-size-x-large);
   line-height: var(--line-height-x-large);
+  /* A long name wraps in what the icons beside it leave. */
   overflow-wrap: anywhere;
 }
 
