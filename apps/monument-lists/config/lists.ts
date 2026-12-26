@@ -68,6 +68,8 @@ export interface ListConfig {
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
   summaryLink?: string
+  /** The wiki's own names of the file namespace, beside `File` and `Image`. */
+  filePrefixes?: string[]
   /** The country's box: south, west, north, east. */
   bounds?: [number, number, number, number]
   references?: { template: string; titlesFrom: string }[]
@@ -101,6 +103,7 @@ export interface MoreConfig
     | 'idSeries'
     | 'wikidataPrefix'
     | 'summaryLink'
+    | 'filePrefixes'
     | 'bounds'
     | 'references'
     | 'complexField'

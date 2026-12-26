@@ -1,9 +1,10 @@
 // The warnings shown beside the cells of a page's rows. Run at each keystroke, so one pass over the
-// rows. Which fields, templates and forms are checked is the configuration's.
+// rows; what is told of the page as read is told once for it. Which fields, templates and forms are checked is the configuration's.
 import type { Kind, ListConfig } from '../config/lists.ts'
 import { partsFrom, type Part } from './parts.ts'
+import { pageSigns, valueSigns, type Sign } from './signs.ts'
 import { valueProblem, type ValueProblem } from './wikitext/change.ts'
-import { templateNames } from './wikitext/page.ts'
+import { templateNames, type Page } from './wikitext/page.ts'
 
 export interface RowValues {
   row: number
@@ -26,6 +27,12 @@ export interface Finding {
     | 'file-missing'
     | 'reference-unknown'
     | 'value-unsafe'
+    /** Signs of broken markup; rows in a comment are often there on purpose. */
+    | Exclude<Sign['kind'], 'commented-out'>
+  /** For a lost bar, the field whose line stands in the value. */
+  name?: string
+  /** For an unknown field, the known one that it is likely a misspelling of. */
+  near?: string
   problem?: ValueProblem
   /** Whether the page cannot be saved with it. */
   stops: boolean
@@ -50,9 +57,22 @@ const call = /\{\{([^|{}]*)(?=\||\}\}|$)/g
 const decimal = /^-?\d+(?:\.\d+)?$/
 const filePrefix = /^file ?: ?/i
 
-export function check(rows: RowValues[], config: ListConfig, known: Known): Finding[] {
+/**
+ * With the page, whose rows the given ones are by their numbers, also what only it tells of broken
+ * markup.
+ */
+export function check(
+  rows: RowValues[],
+  config: ListConfig,
+  known: Known,
+  page?: Page
+): Finding[] {
+  const unsafe = unsafeValues(rows, config)
+  const signs = valueFindings(rows, config, unsafe)
   const found: Finding[] = [
-    ...unsafeValues(rows, config),
+    ...unsafe,
+    ...signs,
+    ...(page === undefined ? [] : pageFindings(rows, page)),
     ...ids(rows, config),
     ...numbers(rows, config),
     ...coordinates(rows, config),
@@ -64,6 +84,36 @@ export function check(rows: RowValues[], config: ListConfig, known: Known): Find
   const ranks = new Map(names.map((name, rank) => [name, rank]))
   const rank = ({ field }: Finding): number => ranks.get(field ?? '') ?? names.length
   return found.sort((a, b) => a.row - b.row || rank(a) - rank(b))
+}
+
+const cell = ({ row, field }: Finding): string => `${row}\n${field}`
+
+function valueFindings(rows: RowValues[], config: ListConfig, unsafe: Finding[]): Finding[] {
+  // Why a value cannot be saved says more than how it reads.
+  const refused = new Set(unsafe.map(cell))
+  const found: Finding[] = []
+  for (const { row, values } of rows) {
+    for (const [name, value] of values) {
+      for (const sign of valueSigns(name, value, config)) {
+        if (sign.kind === 'commented-out') continue
+        // An unknown field like no known one is most often meant.
+        if (sign.kind === 'unknown-field' && sign.near === undefined) continue
+        const finding: Finding = { ...sign, kind: sign.kind, row, stops: false }
+        const said = sign.kind === 'photo-form' || sign.kind === 'unbalanced'
+        if (!said || !refused.has(cell(finding))) found.push(finding)
+      }
+    }
+  }
+  return found
+}
+
+function pageFindings(rows: RowValues[], page: Page): Finding[] {
+  const checked = new Set(rows.map(({ row }) => row))
+  return pageSigns(page).flatMap(({ kind, row, ...rest }): Finding[] =>
+    kind === 'commented-out' || row === undefined || !checked.has(row)
+      ? []
+      : [{ ...rest, kind, row, stops: false }]
+  )
 }
 
 /** A value as the wiki shows it, without its comments. */
