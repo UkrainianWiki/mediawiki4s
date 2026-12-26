@@ -454,12 +454,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     workspace.count(options, review) shouldBe Right(())
     val place = Files.createTempDirectory(folder, "write")
     val writing = Thread.ofPlatform().start { () =>
-      workspace.write(
-        Format.Text,
-        place.resolve("list.txt"),
-        place.resolve("cards"),
-        Some(place.resolve("review.tsv"))
-      ): Unit
+      workspace.write(Format.Text, place, true): Unit
     }
     entered.await()
     workspace.count(options, review) shouldBe Left("a decision or write is being saved")

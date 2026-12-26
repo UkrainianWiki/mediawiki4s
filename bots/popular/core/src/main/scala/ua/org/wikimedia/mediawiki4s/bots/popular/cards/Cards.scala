@@ -40,14 +40,18 @@ object Cards:
   /** The logos' thumbnails are asked this wide: twice the widest slot. */
   val LogoWidth: Int = 440
 
-  private val Sheet = "cards.csv"
+  /** The name of the sheet's file. */
+  val Sheet: String = "cards.csv"
 
-  /** The files the cards are written to in `folder`: the four SVGs and the sheet. */
-  def files(folder: Path): Vector[Path] =
+  /** The names of the files the cards are written to: the four SVGs and the sheet. */
+  val fileNames: Vector[String] =
     (for
       look <- Look.All
       shape <- Shape.values.toVector
-    yield svgFile(folder, look, shape)) :+ folder.resolve(Sheet)
+    yield fileName(look, shape)) :+ Sheet
+
+  /** The files the cards are written to in `folder`: the four SVGs and the sheet. */
+  def files(folder: Path): Vector[Path] = fileNames.map(folder.resolve(_))
 
   private def svgFile(folder: Path, look: Look, shape: Shape): Path =
     folder.resolve(fileName(look, shape))
