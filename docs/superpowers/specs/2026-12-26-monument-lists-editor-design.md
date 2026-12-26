@@ -234,6 +234,11 @@ banana-i18n, with the interface in English and Ukrainian first.
   drawn exactly as received, every point of it at every zoom, since places are told by it: speed is the map component's work, and the
   component's own simplifying of lines, which some have on by default, is turned off. A row's point outside its
   own border is a warning, and the matching of stage 3 uses borders for places without an address.
+- **The exact border is OpenStreetMap's own.** The map server's is not quite it: of seven protected areas compared on 2026-12-26, each came with
+  fewer points (177 of 234, 355 of 555), mostly within 0.3 m of the original but up to 14.7 m off at single points. So the site
+  (stage 2) keeps the borders of the sights from OpenStreetMap whole and shows those. The script on the wiki may not send its reader's
+  address to an outside service without asking, so it shows the map server's, says that it is slightly simplified, and links to the original;
+  whether the server can be asked for the whole one is tried when this is built.
 - **A move to another page** is two edits, so it comes with the site, which first adds the row, then removes it, and
   says so when the second did not succeed.
 - **Checks:** an id missing, of the wrong form or used twice, a number used twice (in stage 1 on the page, from
