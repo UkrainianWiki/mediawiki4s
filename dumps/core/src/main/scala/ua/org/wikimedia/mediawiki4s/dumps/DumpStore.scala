@@ -32,10 +32,10 @@ import java.util.HexFormat
   * Two programs may use one folder without a lock. Each looks again after its own renaming: the one
   * that keeps a status at the files, the one that downloads a file at the status. So whichever
   * comes second sees the other, and a file of an older status is removed. The other's new file may
-  * be removed too, which costs a download or a [[DumpError.NoFile]], never wrong rows. Only a
-  * process killed between its renaming and that look can leave an older file of the same size under
-  * a newer status (or one stopped just before its renaming while another keeps an older status and
-  * downloads a whole file).
+  * be removed too, which costs a download or a [[DumpError.NoFile]], never wrong rows. What stays
+  * open is a process killed, or failing to read, between its renaming and that look, and an older
+  * status and its file placed in the moment before another program's renaming: an older file of the
+  * same size can then stay under a newer status.
   *
   * A table made again at the site is so closed to [[DumpFolder]] until it is read online once. A
   * status that cannot be written is left out, without a failure; a table's file that cannot be
