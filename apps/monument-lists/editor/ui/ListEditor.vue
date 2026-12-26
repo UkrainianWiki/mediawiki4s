@@ -52,6 +52,7 @@ import { fileLookups, lookUpOrders } from './known.ts'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
 import PasteDialog, { type Pasted } from './PasteDialog.vue'
+import ReviewDialog from './ReviewDialog.vue'
 import RowForm from './RowForm.vue'
 import { blockedText, menuItems, rowsKey, type RowAction } from './rowMenu.ts'
 import SafeFixes from './SafeFixes.vue'
@@ -66,15 +67,11 @@ const props = defineProps<{
   language: string
 }>()
 const emit = defineEmits<{
-  close: []
+  /** The editor is to be closed; with what the person should be told where it was. */
+  close: [told?: string]
   /** The person turns to a row's wikitext, at a piece of the page where one is known. */
   mend: [key: number, span?: Span]
 }>()
-defineSlots<{
-  /** The way to the review of the changes, in the place of the button that does nothing yet. */
-  review?(props: { list: ReturnType<typeof useList> }): unknown
-}>()
-
 const msg = messagesIn(() => props.language)
 provide(messagesKey, msg)
 
@@ -530,6 +527,55 @@ provide(rowsKey, {
   }
 })
 
+const reviewing = ref(false)
+const reviewButton = useTemplateRef<InstanceType<typeof CdxButton>>('reviewButton')
+/** There is something to look at: changes, conflicts, or a text that is not applied. */
+const reviewable = computed(
+  () =>
+    count.value > 0 ||
+    conflicts.value.length > 0 ||
+    orphans.value.length > 0 ||
+    [...drafts.value.values()].some(draft => draft.text !== draft.from)
+)
+
+/** The window of the changes is closed: the focus goes back to its button. */
+async function closeReview(): Promise<void> {
+  reviewing.value = false
+  await nextTick()
+  // The dialog gives the focus back in its own time.
+  setTimeout(() => {
+    const opener = reviewButton.value?.$el as HTMLButtonElement | undefined
+    if (opener && !opener.disabled) opener.focus()
+    else keepFocus()
+  })
+}
+
+/** From the window to a row, which is shown whatever the search asks for. */
+async function goTo(key: number): Promise<void> {
+  reviewing.value = false
+  reveal()
+  await nextTick()
+  await goOn(key, 'row')
+}
+
+// Closing loses nothing where the browser keeps the changes: it is told, not asked. Where it
+// cannot, the person is asked first, also as the page is left.
+const losing = computed(() => storageFailed.value && reviewable.value)
+const askingClose = ref(false)
+function askClose(): void {
+  if (losing.value) askingClose.value = true
+  else emit('close', reviewable.value ? msg('close-kept') : undefined)
+}
+function lose(): void {
+  askingClose.value = false
+  emit('close')
+}
+const leaving = (event: BeforeUnloadEvent): void => {
+  if (losing.value) event.preventDefault()
+}
+onMounted(() => window.addEventListener('beforeunload', leaving))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', leaving))
+
 /** Why the last fix, or the person's wikitext, was not made, or what of many was left. */
 const refused = shallowRef<Exclude<Rewritten | Partly, 'done'>>()
 
@@ -702,10 +748,16 @@ async function dropStored(): Promise<void> {
       </CdxButton>
       <span class="ml-hidden" role="status">{{ count ? '' : undone }}</span>
       <span class="ml-hidden" role="status">{{ found }}</span>
-      <slot name="review" :list="list">
-        <CdxButton action="progressive" weight="primary" disabled>{{ msg('review') }}</CdxButton>
-      </slot>
-      <CdxButton weight="quiet" :aria-label="msg('close')" @click="emit('close')">
+      <CdxButton
+        ref="reviewButton"
+        action="progressive"
+        weight="primary"
+        :disabled="readonly || !reviewable"
+        @click="reviewing = true"
+      >
+        {{ msg('review') }}
+      </CdxButton>
+      <CdxButton weight="quiet" :aria-label="msg('close')" @click="askClose">
         <CdxIcon :icon="cdxIconClose" />
       </CdxButton>
     </header>
@@ -909,6 +961,31 @@ async function dropStored(): Promise<void> {
       </CdxButton>
       <CdxButton weight="quiet" @click="untick">{{ msg('untick-all') }}</CdxButton>
     </div>
+    <ReviewDialog
+      :open="reviewing"
+      :list="list"
+      :apis="apis"
+      :config="config"
+      :title="title"
+      :language="language"
+      :findings="findings"
+      :drafts="drafts"
+      :orphans="orphans"
+      :number-of="numberOf"
+      @close="closeReview"
+      @go="goTo"
+    />
+    <CdxDialog
+      :open="askingClose"
+      :title="msg('close')"
+      :primary-action="{ label: msg('close-lose'), actionType: 'destructive' }"
+      :default-action="{ label: msg('close-stay') }"
+      @primary="lose"
+      @default="askingClose = false"
+      @update:open="askingClose = false"
+    >
+      <p>{{ msg('close-ask') }}</p>
+    </CdxDialog>
     <SetFieldDialog
       :open="setting"
       :given="given"

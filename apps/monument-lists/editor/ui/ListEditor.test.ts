@@ -352,17 +352,18 @@ describe('the toolbar', () => {
     expect(names(editor)).toEqual([])
   })
 
-  test('undoes, and has no review yet', async () => {
+  test('undoes, and the review is offered while there is a change', async () => {
     const { editor } = await openEditor(text)
     expect(editor.find('button[aria-label="Undo"]').attributes('disabled')).toBeDefined()
     await cell(editor, 0, 'Name').trigger('click')
     await type('x')
     await press(editor, 'Enter')
     const button = (label: string) => editor.findAll('button').find(b => b.text() === label)!
-    expect(button('Review').attributes('disabled')).toBeDefined()
+    expect(button('Review').attributes('disabled')).toBeUndefined()
     expect(changes(editor)).toBe('1 change')
     await button('Undo').trigger('click')
     expect(changes(editor)).toBe('')
+    expect(button('Review').attributes('disabled')).toBeDefined()
     expect(button('Undo').attributes('disabled')).toBeDefined()
     expect(cell(editor, 0, 'Name').text()).toBe('Mill')
   })
