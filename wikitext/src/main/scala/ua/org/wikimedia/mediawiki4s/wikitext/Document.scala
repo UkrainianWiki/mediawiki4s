@@ -19,6 +19,9 @@ final class Document private[wikitext] (
     */
   def all: Iterator[Node] = Iterator.unfold(List(nodes.iterator))(nextNode)
 
+  /** Every link at any depth, in the order of the text, a file before the links in its caption. */
+  def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
+
   /** The source that `span` covers. */
   def text(span: Span): String = span.in(source)
 

@@ -42,7 +42,10 @@ enum Node:
   /** `== … ==`, its `level` from 1 to 6, with the nodes of its line. */
   case Heading(span: Span, level: Int, children: Vector[Node])
 
-  /** `[[target|part|…]]`. */
+  /** `[[target|part|…]]`. A file that is shown has a part for each `|`, and its caption may hold
+    * links; any other link has one part at most, its label, in which a `|` is text. A comment
+    * between two brackets that belong together (`[<!-- … -->[`) is in the span only.
+    */
   case Link(span: Span, target: Part, parts: Vector[Part])
 
   def span: Span

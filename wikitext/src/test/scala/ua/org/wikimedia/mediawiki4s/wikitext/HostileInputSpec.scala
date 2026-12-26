@@ -5,7 +5,7 @@ import java.lang.management.ManagementFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
 
 /** Texts made to be slow or to overflow the stack: each is read in time that grows with its length,
   * and nesting takes no stack.
@@ -15,7 +15,16 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
   private val Times = 100_000
   private val MostNanos = 1_000_000_000L
 
-  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+  private val files = NamespaceInfo(
+    Namespace.File,
+    "Файл",
+    Some("File"),
+    NamespaceInfo.Case.FirstLetter,
+    content = false,
+    subpages = false
+  )
+
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector(files)))
 
   private def times(text: String): String = text * Times
 
@@ -68,7 +77,28 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "tags that hold wikitext" -> times("<ref>{{a}}</ref>"),
     "open brackets in a tag" -> ("<ref>" + times("{{a|") + "</ref>"),
     "deep braces in a tag" -> ("<ref>" + times("{") + times("}") + "</ref>"),
-    "open tags in a tag" -> ("<poem>" + times("<ref>") + "</poem>")
+    "open tags in a tag" -> ("<poem>" + times("<ref>") + "</poem>"),
+    "[[File:a|" -> times("[[File:a|"),
+    "[[File:a|]]" -> times("[[File:a|]]"),
+    "[[File:a| before links" -> (times("[[File:a|") + times("[[b]]")),
+    "[[File:a| closed" -> (times("[[File:a|") + times("]]")),
+    "files with a link each" -> times("[[File:a|[[b]]]]"),
+    "links in one caption" -> ("[[File:a" + times("|[[b|c]]") + "]]"),
+    "links in a caption without end" -> ("[[File:a" + times("|[[b|c]]")),
+    "[[a|b before one end" -> (times("[[a|b") + "]]"),
+    "links" -> times("[[a|b]]"),
+    "links around calls" -> times("[[{{a}}|{{b}}]]"),
+    "one target" -> ("[[" + times("a") + "]]"),
+    "one target of codes" -> ("[[" + times("%41") + times("&amp;") + "&#" + times("9") + ";]]"),
+    "one target of &" -> ("[[" + times("&a") + "]]"),
+    "one target of ../" -> ("[[" + times("../") + "]]"),
+    "one label" -> ("[[a|" + times("[") + "]]]"),
+    "comments in brackets" -> times("[<!--b-->[a]<!--c-->]"),
+    "headings with links" -> times("\n== [[a]] =="),
+    "headings around headings" -> times("== [[a|\n"),
+    "headings in headings" -> (times("== -{b\n") + times("\n}- ==")),
+    "single [" -> times("[ "),
+    "open links in tags" -> times("<ref>[[File:a|</ref>")
   )
 
   private final case class Reading(nodes: Vector[Node], nanos: Long)
@@ -77,10 +107,10 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
   private def read(text: String): Reading = SmallStack:
     val threads = ManagementFactory.getThreadMXBean
     val before = threads.getCurrentThreadCpuTime
-    val nodes = TreeReader.read(text, Span(0, text.length), syntax)
+    val nodes = Wikitext.parse(text, syntax).nodes
     Reading(nodes, threads.getCurrentThreadCpuTime - before)
 
-  behavior of "TreeReader"
+  behavior of "Wikitext.parse"
 
   inputs.foreach: (what, text) =>
     it should s"read $what, $Times times, in under a second" in {

@@ -38,10 +38,13 @@ object Spans:
     case Template(_, name, arguments) => parts(name, arguments)
     case Parameter(_, name, defaults) => parts(name, defaults)
     case Heading(span, _, children)   => Vector(Run(span, children))
+    case Link(_, target, linked)      => ofParts(target +: linked)
     case Extension(_, tag, Some(content), children) if WikiSyntax.WikitextTags(tag) =>
       Vector(Run(content, children))
     case _ => Vector.empty
 
   private def parts(name: Part, arguments: Vector[Argument]): Vector[Run] =
-    (name +: arguments.flatMap(argument => argument.name.toVector :+ argument.value))
-      .map(part => Run(part.span, part.nodes))
+    ofParts(name +: arguments.flatMap(argument => argument.name.toVector :+ argument.value))
+
+  private def ofParts(parts: Vector[Part]): Vector[Run] =
+    parts.map(part => Run(part.span, part.nodes))

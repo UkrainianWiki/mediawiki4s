@@ -18,7 +18,12 @@ import TreeReader.*
   * The content of a tag that holds wikitext is read by a reader of its own; a tag cannot hold
   * itself, so such readers are never more deeply nested than there are such tags.
   */
-private final class TreeReader(source: String, within: Span, syntax: WikiSyntax):
+private final class TreeReader(
+    source: String,
+    within: Span,
+    syntax: WikiSyntax,
+    finish: Vector[Node] => Vector[Node]
+):
 
   private val text = Stretch(source, within)
 
@@ -50,7 +55,7 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
     while at < text.end do step()
     open.headOption.filter(_.kind == Kind.Line).foreach(endHeading)
     addTextUntil(text.end)
-    joined(0, nodes.size)
+    siblings(0, nodes.size)
 
   private def step(): Unit = text(at) match
     case '\n'                         => endLine()
@@ -84,6 +89,11 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
     nodes += node
     at = node.span.end
     textFrom = at
+
+  /** The nodes from the index `from` until `until`, a whole list of siblings, as [[finish]] leaves
+    * them.
+    */
+  private def siblings(from: Int, until: Int): Vector[Node] = finish(joined(from, until))
 
   /** The nodes from the index `from` until `until`, with neighbouring texts as one. */
   private def joined(from: Int, until: Int): Vector[Node] =
@@ -123,7 +133,7 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
     val level = levelOf(line)
     if level > 0 then
       addTextUntil(at)
-      val children = joined(line.mark, nodes.size)
+      val children = siblings(line.mark, nodes.size)
       nodes.takeInPlace(line.mark)
       nodes += Node.Heading(Span(line.from, at), level, children)
 
@@ -221,7 +231,7 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
   private def here: Place = Place(at, nodes.size)
 
   private def part(from: Place, until: Place): Part =
-    Part(Span(from.at, until.at), joined(from.node, until.node))
+    Part(Span(from.at, until.at), siblings(from.node, until.node))
 
   // Arguments
 
@@ -334,7 +344,7 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
   private def childrenOf(tag: String, content: Option[Span]): Vector[Node] =
     content
       .filter(_ => WikiSyntax.WikitextTags(tag))
-      .fold(Vector.empty[Node])(TreeReader.read(source, _, syntax))
+      .fold(Vector.empty[Node])(TreeReader.read(source, _, syntax, finish))
 
   private def closingTag(tag: String, from: Int): Option[Span] =
     val found = if unclosed(tag) then None else text.closingTag(tag, from)
@@ -344,10 +354,22 @@ private final class TreeReader(source: String, within: Span, syntax: WikiSyntax)
 private[wikitext] object TreeReader:
 
   /** The nodes of the part `within` of `source`, read as if it stood alone; the spans are those of
-    * `source`. Links are still text.
+    * `source`. Links are still text, as in the tree of MediaWiki's preprocessor.
     */
   def read(source: String, within: Span, syntax: WikiSyntax): Vector[Node] =
-    TreeReader(source, within, syntax).read()
+    read(source, within, syntax, identity)
+
+  /** The same, with each list of siblings (the page, a part of a call, a heading's line, a tag's
+    * content) as `finish` leaves it. It gets every list once, when that is whole, those inside a
+    * node before the one the node is in. So what is found in the texts needs no walk of the tree.
+    */
+  def read(
+      source: String,
+      within: Span,
+      syntax: WikiSyntax,
+      finish: Vector[Node] => Vector[Node]
+  ): Vector[Node] =
+    TreeReader(source, within, syntax, finish).read()
 
   /** A tag's `name` as written, and the `end` of the tag that opens. */
   private final case class OpeningTag(name: String, end: Int)

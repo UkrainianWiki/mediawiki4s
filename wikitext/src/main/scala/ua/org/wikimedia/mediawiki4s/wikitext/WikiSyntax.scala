@@ -5,7 +5,10 @@ import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, TitleCodec}
 /** What a wiki decides about how its wikitext reads: the names of its pages and namespaces
   * (`titles`) and the words of its markup (`words`).
   */
-final class WikiSyntax private (val titles: TitleCodec, val words: MarkupWords)
+final class WikiSyntax private (val titles: TitleCodec, val words: MarkupWords):
+
+  /** What begins an address and no page's name, in lower case. */
+  private[wikitext] val protocols: Vector[String] = words.protocols.map(Stretch.lowerCase)
 
 object WikiSyntax:
 
