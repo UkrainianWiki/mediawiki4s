@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
 
-import { configFor, layoutOf, listConfig, type ListConfig } from './lists.ts'
+import { commonFields, configFor, layoutOf, listConfig, type ListConfig } from './lists.ts'
 import nl from './sources/nl_nl.json' with { type: 'json' }
 
 const fieldOf = (config: ListConfig, name: string) => config.fields.find(f => f.name === name)
@@ -265,4 +265,13 @@ describe('the configuration of a page', () => {
       }
     }
   })
+})
+
+test('the fields whose values are common by nature', () => {
+  const fields = (['text', 'place', 'choice', 'flag', 'reference', 'hidden', 'photo'] as const).map(
+    kind => ({ name: `${kind} field`, label: {}, kind })
+  )
+  expect(commonFields({ fields })).toEqual(
+    ['place', 'choice', 'flag', 'reference', 'hidden'].map(kind => `${kind} field`)
+  )
 })

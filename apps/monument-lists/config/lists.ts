@@ -200,6 +200,14 @@ export function configFor(wiki: string, templatesOnPage: string[]): ListConfig |
   })
 }
 
+/** The kinds of the fields whose values many monuments of a list share. */
+const commonKinds: Kind[] = ['place', 'choice', 'flag', 'reference', 'hidden']
+
+/** The fields that reapply does not tell a row by. */
+export function commonFields({ fields }: Pick<ListConfig, 'fields'>): string[] {
+  return fields.filter(field => commonKinds.includes(field.kind)).map(field => field.name)
+}
+
 /** How applyChanges writes the rows of a list. */
 export function layoutOf({ templates, order }: ListConfig): Layout {
   return { rowTemplate: templates.row[0]!, order }

@@ -976,24 +976,46 @@ describe('through the versions saved in between', () => {
     asked(versions, [0])
   })
 
+  test.each([
+    ['spoilt while the row was away', [[other, n3], [`${nameless},x`, n3], [nameless, n3]]],
+    ['in doubt', [['2,other,b,R,V,9', n3], [nameless, n3]]]
+  ])('F, the other monument %s: is asked, not taken', (_, later) => {
+    asked([[n2, n3], [n3], ...later].map(rows => lines(...rows)), [0])
+  })
+
   test('takes no row for a nameless one that went, where nothing tells', () => {
     const versions = [lines('2,,,P,T,2', n3), lines(n3), lines('2,other,a9,P,T,2', n3)]
     const { steps } = both(versions)
     expect(steps.changes).toEqual([])
   })
 
-  test('leaves out the versions in between where they would take too long to follow', () => {
-    // Every id new in every version of a long page: each step would compare every row with many.
-    // The first row is deleted and another monument gets its id, which the versions would tell.
-    const renumbered = (v: number): string =>
-      lines(
-        ...(v === 1 ? [] : [`x,${v ? 'other' : 'nx'},ax,c,t,d`]),
-        ...Array.from({ length: 700 }, (_, i) => `${v}-${i},n${i},a${i},c${i % 3},t${i % 2},d`)
-      )
-    const versions = Array.from({ length: 30 }, (_, v) => renumbered(v))
+  // A long page whose rows are all renumbered between the versions `renumber` says.
+  const long = (count: number, mark: (v: number) => number, edited: string[]): string =>
+    lines(
+      ...edited,
+      ...Array.from({ length: count }, (_, i) => `${mark(0)}-${i},n${i},a${i},c${i % 3},t${i % 2},d`)
+    )
+  /** The first row is deleted and another monument gets its id, which the versions tell. */
+  const reused = (v: number): string[] => (v === 1 ? [] : [`x,${v ? 'other' : 'nx'},ax,c,t,d`])
+
+  test('leaves out the versions in between where they would take too long, and says so', () => {
+    const versions = Array.from({ length: 30 }, (_, v) => long(700, () => v, reused(v)))
     const { steps, direct } = both(versions)
     expect(direct.changes).toHaveLength(1)
     expect(steps.changes).toEqual(direct.changes)
+    expect(steps.versionsIgnored).toBe(true)
+    expect(direct.versionsIgnored).toBeUndefined()
+  }, 30_000)
+
+  test('follows the versions when one of them alone renumbers a long page', () => {
+    // And a row edited in each, so that no two versions are the same.
+    const versions = Array.from({ length: 30 }, (_, v) =>
+      long(1500, () => Math.min(v, 1), [...reused(v), `e,e${v},ae,c,t,d`])
+    )
+    const { steps } = both(versions)
+    expect(steps.versionsIgnored).toBeUndefined()
+    expect(steps.changes).toEqual([])
+    expect(steps.conflicts).toMatchObject([{ reason: 'which-row' }])
   }, 30_000)
 
   test.each(['', 'the same page twice'])('no versions in between change nothing %s', () => {
@@ -1005,6 +1027,55 @@ describe('through the versions saved in between', () => {
     expect(over(before, after, photo(0), ids, [before, before, after]).changes).toEqual(
       over(before, after, photo(0)).changes
     )
+  })
+})
+
+describe('a long page', () => {
+  const rows = (make: (i: number) => string, ...more: string[]): string =>
+    `{{Head}}\n${[...Array.from({ length: 80 }, (_, i) => make(i)), ...more].join('')}`
+  const line = (id: string, name: string, date = '1'): string =>
+    `{{Row|ID=${id}|name=${name}|city=P|type=T|date=${date}}}\n`
+
+  test('asks about a corrected id where a new row has much of the old one', () => {
+    const before = rows(i => line(`${i}`, `n${i}`))
+    const after = rows(
+      i => line(`z${i}`, i === 0 ? 'n0 corrected' : `n${i}`),
+      line('z99', 'n0', '2')
+    )
+    const result = over(before, after, p => [set(p, 0, 'photo', 'x.jpg')])
+    expect(result.changes).toEqual([])
+    expect(result.conflicts).toMatchObject([{ reason: 'which-row', candidates: [80, 0] }])
+  })
+})
+
+describe('values that are common by nature', () => {
+  const monument = (id: string, name: string, more = ''): string =>
+    `{{Row|ID=${id}|name=${name}|city=Q|type=T|date=2${more}}}\n`
+  const [before, after] = [page(monument('3', 'n3')), page(monument('5', 'n5', '|address=a'))]
+  const changes = [set(before, 0, 'photo', 'x.jpg')]
+
+  test('tell no row by themselves', () => {
+    expect(reapply(before, after, changes, ids).changes).toHaveLength(1)
+    const result = reapply(before, after, changes, ids, [], ['city', 'type', 'date'])
+    expect(result.changes).toEqual([])
+    expect(result.conflicts).toMatchObject([{ reason: 'which-row', candidates: [0] }])
+  })
+
+  test('leave a corrected id followed where another value tells', () => {
+    const corrected = page(monument('5', 'n3'))
+    const result = reapply(before, corrected, changes, ids, [], ['city', 'type', 'date'])
+    expect(result.changes).toMatchObject([{ row: 0 }])
+  })
+
+  test('tell no row that comes back', () => {
+    const nameless = page(monument('3', ''))
+    const back = page(monument('3', 'other'))
+    const gone = page('{{Head}}\n')
+    const make = [set(nameless, 0, 'photo', 'x.jpg')]
+    const taken = reapply(nameless, back, make, ids, [gone])
+    expect(taken.changes).toHaveLength(1)
+    const result = reapply(nameless, back, make, ids, [gone], ['city', 'type', 'date'])
+    expect(result.changes).toEqual([])
   })
 })
 

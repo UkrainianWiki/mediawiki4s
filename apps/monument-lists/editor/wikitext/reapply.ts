@@ -46,18 +46,23 @@ type Outcome = Change | Conflict | undefined
  * A doubt is a conflict: a needless question costs a click, a wrong row somebody's work.
  *
  * `between` are the versions saved after `old` and before `fresh`, the oldest first. They serve to
- * follow the rows (see followThrough); values are compared between `old` and `fresh` alone.
+ * follow the rows (see followThrough); values are compared between `old` and `fresh` alone. Where
+ * they were too much to follow, they are left out and `versionsIgnored` is set.
+ *
+ * `commonFields` are the fields whose values many monuments share, which tell no row by itself.
  */
 export function reapply(
   old: Page,
   fresh: Page,
   changes: Change[],
   idFields: string[],
-  between: Page[] = []
-): { changes: Change[]; conflicts: Conflict[] } {
+  between: Page[] = [],
+  commonFields: string[] = []
+): { changes: Change[]; conflicts: Conflict[]; versionsIgnored?: true } {
   if (old.text === fresh.text) return { changes: [...changes], conflicts: [] }
   const unusable = unchangeable(fresh)
-  const { found, likely, tableThrough } = followThrough(old, between, fresh, idFields)
+  const followed = followThrough(old, between, fresh, idFields, commonFields)
+  const { found, likely, tableThrough, versionsIgnored } = followed
   const rowAt = (index: number): Found => found[index] ?? 'gone'
   /** Where the row of a change stands, if it can be changed there. */
   const ownRow = (index: number): Found => {
@@ -181,7 +186,8 @@ export function reapply(
   const held = holdBack(old, changes, outcomes, broughtIds, idFields)
   return {
     changes: held.filter(o => o !== undefined && 'kind' in o),
-    conflicts: held.filter(o => o !== undefined && 'reason' in o)
+    conflicts: held.filter(o => o !== undefined && 'reason' in o),
+    ...(versionsIgnored && { versionsIgnored })
   }
 }
 

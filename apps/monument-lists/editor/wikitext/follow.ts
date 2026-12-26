@@ -17,6 +17,8 @@ interface Following {
 /** The same, with the table of the new page that one of the old is, when that can be told. */
 interface Followed extends Following {
   tableThrough: (table: number) => number | undefined
+  /** Set when the versions in between were left out, since following them would take too long. */
+  versionsIgnored?: true
 }
 
 function step(old: Page, fresh: Page, seen: (row: Row) => Seen): Following {
@@ -44,11 +46,13 @@ type State = { at: number } | { may: number[] } | { lost: Seen; spoilt: boolean 
  *
  * Rows are followed from each version to the next, and the steps composed: a row in doubt at one
  * step stays in doubt, a row gone at one stays gone, but in two cases.
- * - A row that went comes back in a row that no row of the version before was followed to, with no
- *   value of the row as the person saw it replaced by another: every value as it was last seen or
+ * - A row that went comes back in a row that can be changed, that no row of the version before was
+ *   followed to and under whose ids no other row stood there, with no value of the row as the
+ *   person saw it replaced by another: every value as it was last seen or
  *   as the person saw it, or as it was last seen but for values left out or added, one of them
- *   telling: a value no other row of either page has. That is a known limit: on a short page a town
- *   may be such a value, so a row without a name can be taken for another written under its id.
+ *   telling: a value no other row of either page has, of a field whose values are not common by
+ *   nature (`commonFields`: towns, choices and the like, which on a short page one row may hold
+ *   alone). A corrected id is followed by such a value too.
  * - A row spoilt (not changeable, as with a stray parameter) is followed again once it is mended.
  *
  * Where the steps and the comparison of `old` with `fresh` alone disagree, the person is asked, with
@@ -60,18 +64,20 @@ type State = { at: number } | { may: number[] } | { lost: Seen; spoilt: boolean 
  * A table is known where the comparison of `old` with `fresh` and the steps name the same one.
  *
  * Where following through the versions would take too long (see WORK_LIMIT), as on a long page
- * renumbered in every version, they are ignored.
+ * renumbered in every version, they are ignored, and `versionsIgnored` says so.
  */
 export function followThrough(
   old: Page,
   between: Page[],
   fresh: Page,
-  idFields: string[]
+  idFields: string[],
+  commonFields: string[]
 ): Followed {
+  const common = new Set(commonFields)
   const cache = new Map<Row, Seen>()
   const seen = (row: Row): Seen => {
     let known = cache.get(row)
-    if (!known) cache.set(row, (known = see(row, idFields)))
+    if (!known) cache.set(row, (known = see(row, idFields, common)))
     return known
   }
   const pages = [old, ...between, fresh].filter((page, i, all) => page.text !== all[i - 1]?.text)
@@ -88,6 +94,7 @@ export function followThrough(
   let states: State[] = old.rows.map(row => ({ at: row.index }))
   for (const [i, page] of pages.slice(1).entries()) {
     const before = pages[i]!
+    const held = claimedBy(states)
     const { found, likely } = step(before, page, seen)
     steps.push({ before, after: page, found })
     const onward = (row: number): number[] => {
@@ -110,10 +117,8 @@ export function followThrough(
       return { lost: seen(before.rows[state.at]!), spoilt: stays(persons[row]!) }
     })
     if (!last) mend(states, page, persons, seen)
-    bringBack(states, { old: persons, page, found, seen })
-    // Every step is about the same work, so the first tells whether all of them are worth it.
-    const done = compared - start
-    if (done > WORK_LIMIT || (i === 0 && done * (pages.length - 1) > WORK_LIMIT)) return ends()
+    bringBack(states, { old: persons, before, held, page, found, seen })
+    if (compared - start > WORK_LIMIT) return { ...ends(), versionsIgnored: true }
   }
 
   const direct = step(old, fresh, seen)
@@ -180,7 +185,7 @@ function asItWas(was: Seen, now: Seen): boolean {
  * there that only one row of either page has.
  */
 function cameBack(person: Seen, now: Seen, olds: Index, news: Index): boolean {
-  return [...person.filled].some(
+  return person.own.some(
     ([name, value]) =>
       now.filled.get(name) === value &&
       olds.having(name, value).length === 1 &&
@@ -212,13 +217,23 @@ function mend(states: State[], page: Page, persons: Seen[], seen: (row: Row) => 
 
 /**
  * The rows that went are found again among those of a page that no row of the version before was
- * followed to, and that replace no value of the row as the person saw it: those with every value as
+ * followed to, that can be changed, whose ids no row of that version had but those the old rows
+ * were in (another monument may stand under an id before it is like the one that went), and that
+ * replace no value of the row as the person saw it: those with every value as
  * last seen, when as many are so as went, in their order, and then those that are as they were, or
  * as the person saw them, and can be no other, either way.
  */
 function bringBack(
   states: State[],
-  at: { old: Seen[]; page: Page; found: Found[]; seen: (row: Row) => Seen }
+  at: {
+    old: Seen[]
+    before: Page
+    /** The rows of the version before that old rows were in. */
+    held: Set<number>
+    page: Page
+    found: Found[]
+    seen: (row: Row) => Seen
+  }
 ): void {
   const lost = states.flatMap((state, row) =>
     'lost' in state ? [{ row, was: state.lost, person: at.old[row]! }] : []
@@ -227,7 +242,17 @@ function bringBack(
   const claimed = claimedBy(states)
   const followed = new Set(at.found)
   const news = at.page.rows.map(at.seen)
-  const free = news.filter(row => !claimed.has(row.index) && !followed.has(row.index))
+  const others = new Set(
+    at.before.rows.filter(row => !at.held.has(row.index)).map(row => at.seen(row).key)
+  )
+  const unusable = unchangeable(at.page)
+  const free = news.filter(
+    row =>
+      !claimed.has(row.index) &&
+      !followed.has(row.index) &&
+      !unusable.has(row.index) &&
+      !others.has(row.key)
+  )
   const there = groupBy(free, row => row.values)
   const returned = new Set<number>()
   const take = (row: number, to: number): void => {
@@ -344,10 +369,9 @@ interface Seen {
   values: string
   /** The values that are filled, but the ids. */
   filled: Map<string, string>
+  /** Those of them that may tell the row from others: not of a field whose values are common. */
+  own: [string, string][]
 }
-
-/** A value that fewer rows than this have is asked for whatever part of the page they are. */
-const COMMON_AT_LEAST = 64
 
 /**
  * The rows that have each value of each field, so that a row is compared only with those that may
@@ -355,11 +379,8 @@ const COMMON_AT_LEAST = 64
  */
 class Index {
   private readonly rows = new Map<string, Seen[]>()
-  /** How many rows a value may have and still be asked for the rows that may be a given one. */
-  private readonly common: number
 
   constructor(rows: Seen[]) {
-    this.common = Math.max(COMMON_AT_LEAST, rows.length / 2)
     for (const row of rows) {
       for (const [name, value] of row.filled) {
         const key = `${name}=${value}`
@@ -377,19 +398,17 @@ class Index {
   /**
    * The rows that may agree with a row in `least` values or more, one at least, and maybe some that
    * do not. A row that does lacks fewer than are asked, so it has one of them; the rarest are asked.
-   * With `telling`, for the rows to offer, a value that most rows of a long page share is not asked:
-   * a row that has nothing else of a row's is no likelier to be it than most others.
    */
-  atLeast(row: Seen, least: number, telling = false): Set<Seen> {
+  atLeast(row: Seen, least: number): Set<Seen> {
     const ask = row.filled.size - least + 1
     if (ask <= 0) return new Set()
     const lists = [...row.filled].map(([name, value]) => this.having(name, value))
     const asked = lists.sort((a, b) => a.length - b.length).slice(0, ask)
-    return new Set((telling ? asked.filter(list => list.length <= this.common) : asked).flat())
+    return new Set(asked.flat())
   }
 }
 
-function see(row: Row, idFields: string[]): Seen {
+function see(row: Row, idFields: string[], common: Set<string>): Seen {
   const all = [...new Set(row.params.map(p => p.name))]
     .sort()
     .flatMap((name): [string, string][] => {
@@ -401,7 +420,8 @@ function see(row: Row, idFields: string[]): Seen {
   const hasId = ids.some(id => id !== '')
   const key = hasId ? JSON.stringify(ids) : values
   const filled = new Map(all.filter(([name]) => !idFields.includes(name)))
-  return { index: row.index, key, hasId, values, filled }
+  const own = [...filled].filter(([name]) => !common.has(name))
+  return { index: row.index, key, hasId, values, filled, own }
 }
 
 /** The pairs of rows ever compared, the measure of the work done: the same on every machine. */
@@ -539,8 +559,8 @@ function follow(
     inOld.having(name, value).length === 1 && inNew.having(name, value).length === 1
   /** The rows with new ids that may have half of a row's values, or one that tells. */
   const mayBe = (row: Seen): Set<Seen> => {
-    const rows = amongRenamed.atLeast(row, Math.max(1, Math.ceil(row.filled.size / 2)), true)
-    for (const [name, value] of row.filled) {
+    const rows = amongRenamed.atLeast(row, Math.max(1, Math.ceil(row.filled.size / 2)))
+    for (const [name, value] of row.own) {
       if (alone(name, value)) for (const other of amongRenamed.having(name, value)) rows.add(other)
     }
     return rows
@@ -548,7 +568,7 @@ function follow(
 
   /** The rows with new ids that a row may be, the likeliest first. */
   const alike = (row: Seen): { at: number; agreed: number; telling: boolean }[] => {
-    const own = [...row.filled].filter(([name, value]) => alone(name, value))
+    const own = row.own.filter(([name, value]) => alone(name, value))
     return [...mayBe(row)]
       .map(other => ({
         at: other.index,
@@ -602,7 +622,7 @@ function follow(
     const withKey = byKeyAll.get(row.key) ?? []
     const best = Math.max(0, ...withKey.map(other => agreement(row, other)))
     // Beside those with its key and those given, only rows liker than these, in half at least.
-    const liker = inNew.atLeast(row, Math.max(best + 1, Math.ceil(row.filled.size / 2)), true)
+    const liker = inNew.atLeast(row, Math.max(best + 1, Math.ceil(row.filled.size / 2)))
     const scored = [...new Set([...withKey, ...liker, ...[...given].map(at => news[at]!)])].map(
       other => ({
         at: other.index,
