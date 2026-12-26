@@ -232,9 +232,22 @@ describe('tables', () => {
     expect(r.changes).toMatchObject([{ table: 3 }, { table: 1, row: 0 }])
   })
 
-  test('missing is row-gone', () => {
-    const r = over(tables, '== A ==\n{{Head}}\n== B ==\n{{Head}}\n' + row('1'), () => [add(null, '2', 2)])
-    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone'])
+  test('missing: every table of the page is offered', () => {
+    const after = '== C ==\n{{Head}}\n== D ==\n{{Head}}\n' + row('1')
+    const r = over(tables, after, () => [add(null, '2', 2)])
+    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'which-section', tables: [0, 1] }])
+  })
+
+  test('that may be one of several: those with its heading are offered', () => {
+    const before = '== A ==\n{{Head}}\n== B ==\n{{Head}}\n'
+    const after = '== B ==\n{{Head}}\n== A ==\n{{Head}}\n== B ==\n{{Head}}\n'
+    const r = over(before, after, () => [add('start', '2', 1)])
+    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'which-section', tables: [0, 2] }])
+  })
+
+  test('is row-gone where the page has no table left', () => {
+    const r = over(tables, 'no list here\n', () => [add(null, '2', 2)])
+    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'row-gone' }])
   })
 
   test('is that of the row followed', () => {
@@ -362,9 +375,9 @@ describe('an add or a move to the end of a table, when the headings changed', ()
       0
     ],
     ['they went to another table of the same number', table('1') + table('2'), table('3') + table('1'), 0]
-  ])('is row-gone when %s', (_, before, after, at) => {
+  ])('is which-section when %s', (_, before, after, at) => {
     const r = over(before, after, () => [add(null, '9', at)])
-    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone'])
+    expect(r.conflicts.map(c => c.reason)).toEqual(['which-section'])
   })
 })
 
@@ -381,6 +394,29 @@ describe('an id that now exists', () => {
     const r = over(before, after, p => [set(p, 0, 'k', 'y')], pair, [corrected])
     expect(r.changes).toEqual([])
     expect(r.conflicts).toMatchObject([{ reason: 'id-taken', now: '9 y', row: 0 }])
+  })
+
+  const taken = part('7', 'x', 'B', 'b') + part('7', 'x', 'C', 'c')
+  const mine = part('1', 'x', 'A', 'a')
+
+  test('is taken though two rows were just added with it, where there is no pattern', () => {
+    const r = over(mine, mine + taken, p => [set(p, 0, 'ID', '7')], pair)
+    expect(r.changes).toEqual([])
+    expect(r.conflicts).toMatchObject([{ reason: 'id-taken', now: '7 x' }])
+  })
+
+  test('is taken though it stood twice in between, where there is no pattern', () => {
+    const after = mine + part('7', 'x', 'B', 'b')
+    const r = over(mine, after, p => [set(p, 0, 'ID', '7')], pair, [mine + taken])
+    expect(r.changes).toEqual([])
+    expect(r.conflicts).toMatchObject([{ reason: 'id-taken', now: '7 x' }])
+  })
+
+  test('is nobody’s where two rows of the old page had it and there is no pattern', () => {
+    const before = mine + taken
+    const make: Change = { kind: 'add', after: 0, table: 0, values: [['ID', '7'], ['k', 'x']], source }
+    const r = over(before, before + part('7', 'x', 'D', 'd'), () => [make], pair)
+    expect(r.conflicts).toEqual([])
   })
 
   test('held by a row that stays is not given, by the parts as the person saw them', () => {
@@ -613,9 +649,11 @@ describe('what a conflict tells the screen', () => {
     const before = '== A ==\n{{Head}}\n' + kept + '== D ==\n{{Head}}\n'
     const after = '== A ==\n{{Head}}\n' + keep('1', 'a')
     const r = over(before, after, p => [set(p, 1, 'name', 'z'), add(null, '9', 1), move(0, null, 1)])
-    expect(r.conflicts).toEqual(
-      [undefined, undefined, 0].map((row, i) => ({ change: r.made[i], reason: 'row-gone', row }))
-    )
+    expect(r.conflicts).toEqual([
+      { change: r.made[0], reason: 'row-gone' },
+      { change: r.made[1], reason: 'which-section', tables: [0] },
+      { change: r.made[2], reason: 'which-section', tables: [0], row: 0 }
+    ])
     expect(r.conflicts.map(c => 'mine' in c && c.mine !== undefined)).toEqual([false, false, false])
   })
 
@@ -645,7 +683,7 @@ describe('an anchor that is taken though it cannot be changed', () => {
     ['its text is there twice', row('1') + odd[0]! + odd[0]!]
   ])('but not when %s', (_, after) => {
     const r = over(row('1') + odd[0]!, after, () => [add(1, '5'), add(null, '6')])
-    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone', 'row-gone'])
+    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone', 'which-section'])
   })
 })
 
@@ -659,9 +697,9 @@ describe('a row put first in its table', () => {
     expect(r.changes).toMatchObject([{ after: 'start', table: 1 }, { after: 'start', table: 1, row: 1 }])
   })
 
-  test('is row-gone when the table cannot be told', () => {
+  test('is which-section when the table cannot be told', () => {
     const r = over(list('1'), list('5') + list('6'), () => [add('start', '3')])
-    expect(r.conflicts.map(c => c.reason)).toEqual(['row-gone'])
+    expect(r.conflicts).toEqual([{ change: r.made[0], reason: 'which-section', tables: [0, 1] }])
   })
 })
 
@@ -916,7 +954,7 @@ describe('through the versions saved in between', () => {
     ]
     const { steps } = both(versions, make)
     expect(steps.changes).toEqual([])
-    expect(steps.conflicts).toMatchObject([{ reason: 'row-gone' }, { reason: 'row-gone' }])
+    expect(steps.conflicts).toMatchObject([{ reason: 'which-section' }, { reason: 'which-section' }])
   })
 
   /** A page of one table, a row written as `id,name,address,city,type,date`; a seventh spoils it. */
@@ -989,7 +1027,7 @@ describe('through the versions saved in between', () => {
   ])('%s: asks where the steps and the two ends name other tables', (_, table, versions) => {
     const { steps } = both(versions, () => [add('start', '9', table)])
     expect(steps.changes).toEqual([])
-    expect(steps.conflicts).toEqual([{ change: steps.made[0], reason: 'row-gone' }])
+    expect(steps.conflicts).toMatchObject([{ change: steps.made[0], reason: 'which-section' }])
   })
 
   const other = '2,other,a2,Q,U,1'
@@ -1343,14 +1381,23 @@ function scene(pick: (below: number) => number, operations: string[], stepped = 
 }
 
 /** Throws unless what a conflict tells the screen can be done on the new page. */
-function takes(fresh: Page, { change, reason, candidates, because, row, mine }: Conflict): void {
+function takes(fresh: Page, conflict: Conflict): void {
+  const { change, reason, candidates, tables, because, row, mine } = conflict
   const apply = (put: Change): void => {
     applyChanges(fresh, [put], { rowTemplate: 'Row', order: [] })
   }
   if (mine !== undefined) apply(mine)
   if (reason === 'which-row' && because === undefined) expect(candidates!.length).toBeGreaterThan(0)
   else expect(candidates).toBeUndefined()
-  if (because === undefined && (reason === 'which-row' || reason === 'row-gone')) {
+  if (reason === 'which-section') expect(tables!.length).toBeGreaterThan(0)
+  else expect(tables).toBeUndefined()
+  for (const table of tables ?? []) {
+    if (change.kind === 'add') apply({ ...change, table })
+    else if (change.kind === 'move') apply({ ...change, row: row!, table })
+    else throw new Error(`No section to choose for a ${change.kind}`)
+  }
+  const chosen = ['which-row', 'which-section', 'row-gone'].includes(reason)
+  if (because === undefined && chosen) {
     expect(mine).toBeUndefined()
   }
   if (reason === 'value') expect(mine).toBeDefined()
