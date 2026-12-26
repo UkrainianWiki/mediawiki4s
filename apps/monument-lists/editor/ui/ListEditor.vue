@@ -690,14 +690,21 @@ async function dropStored(): Promise<void> {
   display: none;
 }
 
-/* The icon alone on a narrow screen; the button keeps its name. */
-@media (max-width: 40rem) {
-  .ml-editor .ml-bar__word {
+/* The safe fixes' words are long: beside them the bar of a narrower window takes two lines. */
+@media (max-width: 88rem) {
+  .ml-editor .ml-safe .ml-bar__word {
     display: none;
   }
 
   .ml-editor .ml-safe__count {
     display: inline;
+  }
+}
+
+/* The icon alone on a narrow screen; the button keeps its name. */
+@media (max-width: 40rem) {
+  .ml-editor .ml-bar__word {
+    display: none;
   }
 }
 

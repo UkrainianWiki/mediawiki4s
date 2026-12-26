@@ -74,6 +74,51 @@ describe('a photo cell being edited', () => {
     expect(changes(editor)).toBe('')
   })
 
+  // A browser draws the closed cell between the listeners of one click, which would then take it
+  // for a click on the cell and open it anew.
+  test('lets no click within its input reach the cell', async () => {
+    const { editor } = await openList([mill()])
+    await editPhoto(editor)
+    await searchButton(editor).trigger('click')
+    await flushPromises()
+    const heard = vi.fn()
+    cell(editor, 0, 'Photo').element.addEventListener('click', heard)
+    await found(editor)[0]!.trigger('click')
+    expect(heard).not.toHaveBeenCalled()
+  })
+
+  test('brings the found photos of a low row into the window', async () => {
+    const tells: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(tell: () => void) {
+          tells.push(tell)
+        }
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      }
+    )
+    const scrolled: [string, unknown][] = []
+    Element.prototype.scrollIntoView = function (how) {
+      scrolled.push([this.className, how])
+    }
+    try {
+      const { editor } = await openList([mill()])
+      await editPhoto(editor)
+      await searchButton(editor).trigger('click')
+      await flushPromises()
+      scrolled.length = 0
+      tells.at(-1)!()
+      await flushPromises()
+      expect(scrolled).toEqual([['ml-cell__input', { block: 'nearest', inline: 'nearest' }]])
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('takes the chosen file over what was typed', async () => {
     const { editor } = await openList([mill({ photo: 'Old.jpg' })])
     await editPhoto(editor)

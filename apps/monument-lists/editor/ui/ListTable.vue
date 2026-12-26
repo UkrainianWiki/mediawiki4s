@@ -496,6 +496,10 @@ function measureRoom(table: HTMLElement, grown: NodeListOf<HTMLElement>): void {
   const lowest =
     table.scrollTop + Math.max(...[...grown].map(one => one.getBoundingClientRect().bottom))
   under.value = Math.max(0, Math.ceil(lowest - bottom))
+  // What a search told of hangs under its cell, on a low row out of the window: the person asked
+  // for it, so it is brought there, once the room for it is made.
+  const told = [...grown].find(one => one.querySelector('.ml-found, .ml-photo__said:not(:empty)'))
+  if (told) void nextTick(() => told.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))
   // With the room made there is nothing to scroll to: the rows go back to their place.
   if (table.scrollTop && under.value) void nextTick(() => (table.scrollTop = 0))
 }

@@ -213,6 +213,7 @@ function focusout(event: FocusEvent): void {
       :finds="finds"
       :seek="seek"
       :id="id"
+      @click.stop
       @more="more = true"
       @chosen="end('enter')"
       @told="tellOf"
