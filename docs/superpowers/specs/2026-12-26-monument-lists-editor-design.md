@@ -217,11 +217,20 @@ banana-i18n, with the interface in English and Ukrainian first.
   either: some have the new id already, some have both, and some have the old one by mistake. So they are shown as thumbnails with
   their title, categories and distance from the row's point, in groups: **likely this monument** (the row's own photo, or in the row's
   Commons category), ticked, unless another row still has the old id; **not known** and **speaks against it** (in another row's category, or
-  over 1 km from the row's point), not ticked; and those that have the new id already or both, shown apart, where the old one
+  too far from it), not ticked; and those that have the new id already or both, shown apart, where the old one
   can be taken out. A group can be ticked at once, and a photo of another monument given that one's id **(my call)**. Each page is
   an edit of the person's own account, at a gentle pace, only the id in the template changed; it can be stopped, says
   what was not done, and goes on from there later. Photos beyond 200 are given as a list for a bot instead **(my call)**.
   The Wikidata item is shown with the value to change, by hand until stage 4.
+- **How far is too far** depends on the size of the sight. Where [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) has its
+  border, a photo is measured from the border: over 200 m outside speaks against, inside speaks for a sight whose border holds no
+  other row's point. Else from the row's point: 1 km, plus the radius of a circle of the row's area where the row gives one
+  **(my call, to be tried on real photos)**. Asked on 2026-12-26, 1,197 of the 9,206 WLE rows and 494 WLM rows have an item with a border there,
+  and 174 more WLE names are equal to a name on the map; 8,975 WLE rows give an area, whose circle has a radius of 198 m at the
+  median and over 1 km for 12%. The borders come by Wikidata item from Wikimedia's own
+  [map server](https://www.mediawiki.org/wiki/Help:Extension:Kartographer), which answers a wiki's page, so the script asks no
+  outside service; it limits requests, so a border is asked for the row at hand only. The row's map shows it, a row's point outside its
+  own border is a warning, and the matching of stage 3 uses borders for places without an address.
 - **A move to another page** is two edits, so it comes with the site, which first adds the row, then removes it, and
   says so when the second did not succeed.
 - **Checks:** an id missing, of the wrong form or used twice, a number used twice (in stage 1 on the page, from
