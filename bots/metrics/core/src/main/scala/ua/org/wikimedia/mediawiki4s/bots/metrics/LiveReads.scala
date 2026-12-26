@@ -546,7 +546,7 @@ private object LiveReads:
 
     def works(page: Option[String]): Option[WorksRead] =
       proofreading.map { of =>
-        WorksRead(of.pages, page.fold(Set.empty)(worksOf(_, of.works)))
+        WorksRead(of.pageNamespace, page.fold(Set.empty)(worksOf(_, of.workNamespace)))
       }
 
     /** The namespaces of the wiki's scanned pages and works; `None` without ProofreadPage. */

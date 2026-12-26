@@ -31,6 +31,7 @@ object PageLevels:
     *   the level that the page's edits taken so far told; `None` when none told one, which is so
     *   for a page's first edit and for a page whose earlier edits were not given or had no tag
     * @param after
-    *   the level that the edit gave, which may be the same as before
+    *   the level that the edit gave, which may be the same as before (the tag also marks a change
+    *   of who set it)
     */
   final case class Change(before: Option[PageLevel], after: PageLevel)

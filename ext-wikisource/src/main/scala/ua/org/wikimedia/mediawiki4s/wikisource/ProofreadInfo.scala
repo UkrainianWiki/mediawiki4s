@@ -21,7 +21,7 @@ export generated.ProofreadInfoParams
   * for both parts whatever the wiki's default is, so it has no form that takes params. On a wiki
   * without ProofreadPage the call fails with `ModuleUnavailable("query+proofreadinfo")`.
   * {{{
-  * wiki.call(ProofreadInfo()).pages
+  * wiki.call(ProofreadInfo()).pageNamespace
   * }}}
   */
 object ProofreadInfo:
@@ -46,8 +46,8 @@ object ProofreadInfo:
       case ujson.Arr(items) => items.toVector.map(objectOf(_, Levels))
       case _                => throw IllegalArgumentException(s"$Levels is not an array")
     ProofreadSetup(
-      pages = namespace("page"),
-      works = namespace("index"),
+      pageNamespace = namespace("page"),
+      workNamespace = namespace("index"),
       categories = levels.map { row =>
         requiredKey[PageLevel](row, Levels, "id") ->
           requiredKey[CategoryName](row, Levels, "category")

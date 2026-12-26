@@ -22,9 +22,10 @@ export generated.ProofreadPagesInIndexParams
   *
   * The scanned pages of one work, in the work's order, those not begun included, one row per page
   * with the selected fields. The work is its page in the namespace of works, by its title or
-  * `ProofreadPagesInIndexParams.pageid`; a page of another namespace is refused by the wiki. On a
-  * wiki without ProofreadPage the list fails with
-  * `ModuleUnavailable("query+proofreadpagesinindex")`.
+  * `ProofreadPagesInIndexParams.pageid`; a page of another namespace is refused by the wiki, but a
+  * missing one gives no pages (`DatabaseIndexContentLookup`), and so, by the source, does a
+  * redirect: an empty list may be a mistyped or moved work. On a wiki without ProofreadPage the
+  * list fails with `ModuleUnavailable("query+proofreadpagesinindex")`.
   *
   * The module takes no limit and gives the whole work in one answer. By its source
   * (`ApiQueryPagesInIndex::run`, master) a work too long for one answer is cut, and the wiki names
@@ -32,8 +33,9 @@ export generated.ProofreadPagesInIndexParams
   * pages. The pager refuses that second answer (`DecodeError`), so a read to the end never takes a
   * cut list for a whole one.
   *
-  * One value is a list call for `wiki.pager` and the page set of `wiki.query.generator`; as a
-  * generator the selection is not sent, and a page not begun is a missing page.
+  * One value is a list call for `wiki.pager` and the page set of `wiki.query.generator`. As a
+  * generator the selection is not sent, a page not begun is a missing page, and the pages come in
+  * the server's order, which is not the work's: read the list too for that, and join by title.
   * {{{
   * wiki.pager(ProofreadPagesInIndex(PageTitle("Index:Example.djvu"))).all
   * }}}
@@ -54,8 +56,9 @@ object ProofreadPagesInIndex:
   val title: Fields["title" *: EmptyTuple, PageTitle *: EmptyTuple] =
     required[PageTitle]("title", Gate.anyOf("title"))
 
-  /** `prppiiprop=formattedpagenumber`: the page's number as the work's list of pages shows it,
-    * which may be a roman number or a word (`Cover`).
+  /** `prppiiprop=formattedpagenumber`: the page's number as the work's list of pages shows it, a
+    * piece of HTML in the language of the request: a number in that language's digits, a roman
+    * number, a word (`Cover`) or a folio (`12<sup>r</sup>`, `PageNumber::getFormattedPageNumber`).
     */
   val pageNumber: Fields["formattedPageNumber" *: EmptyTuple, String *: EmptyTuple] =
     required[String]("formattedPageNumber", Gate.anyOf("formattedpagenumber"))

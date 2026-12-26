@@ -66,6 +66,18 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "give the status in the fragments of the answers too" in {
+    on(
+      status(
+        """{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":104,
+          |"title":"Page:Example.djvu/1","proofread":{"quality":0,"quality_text":"Without text"}},
+          |{"pageid":102,"ns":0,"title":"Example"}]}}"""
+      )
+    )(_.query.titles(titles).prop(Proofread(ProofreadParams())).fragments.all).map(_.page).collect {
+      case PageResult.Found(_, _, _, props, _) => props.proofread.map(_.level)
+    } shouldBe Vector(Some(PageLevel.WithoutText), None)
+  }
+
   it should "fail for a level it does not know, naming the number" in {
     val e = the[DecodeError] thrownBy on(
       status(
@@ -107,13 +119,44 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
     val rows = on(
       pagesOf("prppiiprop" -> "formattedpagenumber")(
         """{"batchcomplete":true,"query":{"proofreadpagesinindex":[
-          |{"pageoffset":1,"formattedPageNumber":"Cover"},{"pageoffset":2,"formattedPageNumber":"ii"}]}}"""
+          |{"pageoffset":1,"formattedPageNumber":"Cover"},{"pageoffset":2,"formattedPageNumber":"12<sup>r</sup>"}]}}"""
       )
     )(_.pager(ProofreadPagesInIndex(work, ProofreadPagesInIndex.pageNumber)).all)
-    rows.map(_.formattedPageNumber) shouldBe Vector("Cover", "ii")
+    rows.map(_.formattedPageNumber) shouldBe Vector("Cover", "12<sup>r</sup>")
+    typeCheckErrors(
+      """ProofreadPagesInIndex(work, ProofreadPagesInIndex.pageNumber).decodeBatch(???).map(_.formattedPageNumber)"""
+    ) shouldBe empty
     typeCheckErrors(
       """ProofreadPagesInIndex(work, ProofreadPagesInIndex.pageNumber).decodeBatch(???).map(_.pageid)"""
     ) should not be empty
+  }
+
+  it should "take the work by its page id" in {
+    val rows = on(
+      query(
+        "list" -> "proofreadpagesinindex",
+        "prppiipageid" -> "100",
+        "prppiiprop" -> "ids"
+      )(
+        """{"batchcomplete":true,"query":{"proofreadpagesinindex":[{"pageoffset":1,"pageid":101}]}}"""
+      )
+    )(
+      _.pager(
+        ProofreadPagesInIndex(
+          ProofreadPagesInIndex.ids,
+          ProofreadPagesInIndexParams().pageid(PageId(100))
+        )
+      ).all
+    )
+    rows.map(_.pageid) shouldBe Vector(Some(PageId(101)))
+  }
+
+  it should "give no pages of a work that is not there, as the wiki does" in {
+    on(
+      pagesOf("prppiiprop" -> "ids|title")(
+        """{"batchcomplete":true,"query":{"proofreadpagesinindex":[]}}"""
+      )
+    )(_.pager(ProofreadPagesInIndex(work)).all) shouldBe empty
   }
 
   it should "fail for a list that the wiki cuts, since it would give the same pages again" in {
@@ -183,8 +226,8 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
           |{"id":4,"category":"Validated"}]}}"""
       )
     )(_.call(ProofreadInfo())) shouldBe ProofreadSetup(
-      pages = Namespace(250),
-      works = Namespace(252),
+      pageNamespace = Namespace(250),
+      workNamespace = Namespace(252),
       categories = Map(
         PageLevel.WithoutText -> CategoryName("Without text"),
         PageLevel.Validated -> CategoryName("Validated")

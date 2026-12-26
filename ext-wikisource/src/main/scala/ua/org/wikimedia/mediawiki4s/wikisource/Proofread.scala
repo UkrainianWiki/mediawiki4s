@@ -22,7 +22,9 @@ export generated.ProofreadParams
   *
   * `None` (`ApiQueryProofread::execute`, master) for a page of another namespace than the scanned
   * pages' ([[ProofreadInfo]] tells it) and for one whose level the wiki does not know; a page not
-  * begun is a missing page.
+  * begun is a missing page. By the same source the wiki also leaves out, and does not tell, a
+  * status that no longer fits in a nearly full answer: ask for the pages' texts in a query of their
+  * own.
   * {{{
   * wiki.query
   *   .generator(ProofreadPagesInIndex(PageTitle("Index:Example.djvu")))

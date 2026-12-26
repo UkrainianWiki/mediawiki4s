@@ -112,6 +112,7 @@ private[metrics] object Wanted:
   def editorsIn(period: Period): Wanted =
     Wanted(period, Set.empty, Set.empty, Set.empty, editors = true)
 
+/** Which change of a scanned page's level counts in a proofreading contest. */
 private[metrics] object ContestRule:
 
   /** Whether an edit that finds a page at `from` and leaves it at `to` raised it to proofread, or
@@ -119,7 +120,7 @@ private[metrics] object ContestRule:
     * tags by [[PageLevel.ofTags]].
     */
   def isRaise(from: Option[PageLevel], to: PageLevel): Boolean = to match
-    case PageLevel.Proofread => from.forall(_.ordinal < to.ordinal)
+    case PageLevel.Proofread => from.forall(_.number < to.number)
     case PageLevel.Validated => !from.contains(PageLevel.Validated)
     case _                   => false
 
@@ -567,8 +568,7 @@ private[metrics] object EditIndex:
     private def addLevel(row: RevisionRow, asking: Vector[Wanted]): Unit =
       for (work, on) <- workOf(row.namespace, row.title, asking) do
         worksBy.add(row.userId, on)(work)
-        levels.add(row.page, row.tags).foreach { change =>
-          val PageLevels.Change(from, to) = change
+        levels.add(row.page, row.tags).foreach { case PageLevels.Change(from, to) =>
           for
             account <- row.userId
             if on.nonEmpty && ContestRule.isRaise(from, to)

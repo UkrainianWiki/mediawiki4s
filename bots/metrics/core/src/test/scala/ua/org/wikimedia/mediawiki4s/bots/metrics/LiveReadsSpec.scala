@@ -326,6 +326,11 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     wiki(setup)(_.works(None)) shouldBe Some(WorksRead(Namespace(250), Set.empty))
   }
 
+  it should "fail, not read as a wiki without them, when the wiki refuses the question" in {
+    val refused = proofreadInfo("""{"errors":[{"code":"readapidenied","text":"x"}]}""")
+    an[ApiError] should be thrownBy wiki(refused)(_.works(Some("Project:Example")))
+  }
+
   it should "not be known on a wiki without ProofreadPage, nor the levels from any wiki" in {
     val lacking = proofreadInfo(
       """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x",

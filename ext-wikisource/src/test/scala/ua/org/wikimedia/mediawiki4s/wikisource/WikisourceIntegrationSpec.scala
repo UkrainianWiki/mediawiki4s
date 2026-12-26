@@ -21,7 +21,7 @@ class WikisourceIntegrationSpec extends AnyFlatSpec with Matchers:
   "English Wikisource" should "have a category for every level" taggedAs Integration in {
     val setup = wikisource.call(ProofreadInfo())
     setup.categories.keySet shouldBe PageLevel.values.toSet
-    setup.pages should not be setup.works
+    setup.pageNamespace should not be setup.workNamespace
   }
 
   "A work's pages" should "have levels, those begun" taggedAs Integration in {

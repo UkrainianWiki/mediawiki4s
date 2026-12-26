@@ -13,6 +13,7 @@ class PageLevelsSpec extends AnyFlatSpec with Matchers:
   "A level" should "have ProofreadPage's number" in {
     (0 to 4).flatMap(PageLevel.ofNumber) shouldBe
       Vector(WithoutText, NotProofread, Problematic, Proofread, Validated)
+    PageLevel.values.map(_.number).toVector shouldBe (0 to 4)
     PageLevel.ofNumber(5) shouldBe None
     PageLevel.ofNumber(-1) shouldBe None
   }
