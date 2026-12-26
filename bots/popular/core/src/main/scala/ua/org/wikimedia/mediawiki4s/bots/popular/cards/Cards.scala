@@ -14,11 +14,20 @@ final class CardsFailure(message: String, cause: Option[Throwable])
     extends IOException(message, cause.orNull):
   def this(message: String) = this(message, None)
 
-/** The files written, and the names some card had to cut. */
-final case class Written(files: Vector[Path], cut: Vector[String])
+/** The files written, those that could not be, each with its failure, and the names some card had
+  * to cut.
+  */
+final case class Written(
+    files: Vector[Path],
+    failed: Vector[(Path, IOException)],
+    cut: Vector[String]
+)
 
 /** One card drawn: its look, its shape and its SVG. */
-final case class RenderedSvg(look: Look, shape: Shape, svg: String)
+final case class RenderedSvg(look: Look, shape: Shape, svg: String):
+
+  /** The name of the file the card is written to. */
+  def fileName: String = Cards.fileName(look, shape)
 
 /** The cards drawn and not yet written: the four SVGs, the sheet (empty with no SVGs) and the names
   * some card had to cut.
@@ -41,7 +50,11 @@ object Cards:
     yield svgFile(folder, look, shape)) :+ folder.resolve(Sheet)
 
   private def svgFile(folder: Path, look: Look, shape: Shape): Path =
-    folder.resolve(s"${look.name}-${shape.fileName}.svg")
+    folder.resolve(fileName(look, shape))
+
+  /** `blue-square.svg`. */
+  private[cards] def fileName(look: Look, shape: Shape): String =
+    s"${look.name}-${shape.fileName}.svg"
 
   /** Why no cards are made for this list: an empty one (a narrow `--min-views`). */
   def skipped(rows: Vector[Ranked]): Option[String] =
@@ -106,17 +119,24 @@ object Cards:
       yield name).distinct
       Rendered(svgs, SheetsCsv.render(rows, text, longest, minimums), cut)
 
-  /** Writes the rendered cards and the sheet to `folder` ([[files]]); nothing, and no folder, for
-    * cards of an empty list.
+  /** Writes the rendered cards and the sheet to `folder` ([[files]]), each whether or not another
+    * can be written; nothing, and no folder, for cards of an empty list.
     */
   def write(folder: Path, rendered: Rendered): Written =
-    if rendered.svgs.isEmpty then Written(Vector.empty, rendered.cut)
+    if rendered.svgs.isEmpty then Written(Vector.empty, Vector.empty, rendered.cut)
     else
       Files.createDirectories(folder)
-      val svgs = rendered.svgs.map(svg => written(svgFile(folder, svg.look, svg.shape), svg.svg))
-      Written(svgs :+ written(folder.resolve(Sheet), rendered.sheet), rendered.cut)
+      val svgs = rendered.svgs.map(svg => svgFile(folder, svg.look, svg.shape) -> svg.svg)
+      val (failed, files) =
+        (svgs :+ (folder.resolve(Sheet) -> rendered.sheet)).partitionMap((file, content) =>
+          try Right(written(file, content))
+          catch case e: IOException => Left(file -> e)
+        )
+      Written(files, failed, rendered.cut)
 
   private def written(file: Path, content: String): Path =
     val part = Files.createTempFile(file.getParent, file.getFileName.toString, ".part")
-    Files.writeString(part, content, UTF_8)
-    Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    try
+      Files.writeString(part, content, UTF_8)
+      Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    finally Files.deleteIfExists(part): Unit

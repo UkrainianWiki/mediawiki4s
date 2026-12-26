@@ -6,7 +6,7 @@ import java.time.LocalDate
 import ua.org.wikimedia.mediawiki4s.bots.popular.{Field, Format}
 
 /** What the Write step asks for: the list's format and the three paths. */
-final case class WriteAsked(format: Format, list: Path, cards: Path, table: Path)
+final case class WriteAsked(format: Format, list: Path, cards: Path, table: Option[Path])
 
 /** The Write step: where the list, the cards and the review table go, in Codex's classes, and what
   * a write wrote.
@@ -28,16 +28,20 @@ object WritePage:
   )
 
   /** The form's values for `run`: its format, the list's and the cards' paths named by its period,
-    * and its review table's path.
+    * and no copy of its review table, which is kept as the decisions are made.
     */
   def defaults(run: CountedRun): Vector[(String, String)] =
     val named = period(run.options.from, run.options.to)
     Vector(
       "format" -> valueOf(run.options.format),
-      "list" -> s"list-$named.txt",
+      "list" -> listName(run),
       "cards" -> s"cards-$named",
-      "table" -> run.reviewPath.toString
+      "table" -> ""
     )
+
+  /** The usual name of the list's file. */
+  private[ui] def listName(run: CountedRun): String =
+    s"list-${period(run.options.from, run.options.to)}.txt"
 
   /** How a file names the period: its year when it is a whole year, else `{from}-to-{to}`. */
   def period(from: LocalDate, to: LocalDate): String =
@@ -67,7 +71,9 @@ object WritePage:
         catch case _: InvalidPathException => Left(Vector(name -> s"$typed is not a path"))
     val list = path("list", "list file")
     val cards = path("cards", "cards folder")
-    val table = path("table", "review table")
+    val table =
+      if RunForm.value(fields, "table").isBlank then Right(None)
+      else path("table", "review table").map(Some(_))
     val refusals = Vector(format, list, cards, table).flatMap(_.left.toSeq.flatten)
     val asked =
       for

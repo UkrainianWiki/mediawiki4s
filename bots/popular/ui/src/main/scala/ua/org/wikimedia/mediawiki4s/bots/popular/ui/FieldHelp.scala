@@ -14,7 +14,8 @@ private[ui] object FieldHelp:
 
   private val Lines = Map(
     "year" -> "The current year is counted up to yesterday.",
-    "review" -> "Leave it empty: your decisions are kept for each wiki."
+    "review" -> "Leave it empty: your decisions are kept for each wiki.",
+    "table" -> "The decisions have a file of their own. Leave it empty unless you want a copy elsewhere."
   )
 
   private val Explained = Map(
