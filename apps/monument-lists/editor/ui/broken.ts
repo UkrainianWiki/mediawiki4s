@@ -202,9 +202,12 @@ const tallest = 12
 export const boxHeight = (shown: Shown): number =>
   Math.min(tallest, brokenLines(shown).length + (shown.whole ? 2 : 0)) + 0.625
 
-/** The text area for mending by hand in rem: as high as the row's wikitext. */
+/**
+ * The text area for mending by hand in rem: as high as the row's wikitext, and room for the scroll
+ * bar that its long lines bring.
+ */
 export const areaHeight = (wikitext: string): number =>
-  Math.min(tallest, wikitext.replace(/\n+$/, '').split('\n').length) + 0.625
+  Math.min(tallest, wikitext.replace(/\n+$/, '').split('\n').length) + 1.625
 
 /** The lines a sign's message is given, in a room of that many rem. */
 export function signLines(msg: Msg, sign: Sign, room: number, narrow: boolean): number {

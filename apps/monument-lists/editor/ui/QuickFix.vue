@@ -183,8 +183,10 @@ onBeforeUnmount(() => observer?.disconnect())
 
 /* Wide enough for a value and what is lost, and no wider than a narrow screen. */
 .ml-quickfix .cdx-menu {
+  /* As wide as its text: the library writes a width of its own on the element. */
+  width: max-content !important;
   min-width: min(18rem, calc(100vw - 6rem));
-  max-width: calc(100vw - 6rem);
+  max-width: min(32rem, calc(100vw - 6rem));
   text-align: start;
   white-space: normal;
 }
