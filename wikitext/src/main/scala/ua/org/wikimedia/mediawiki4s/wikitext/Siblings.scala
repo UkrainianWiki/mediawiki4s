@@ -8,7 +8,7 @@ import Siblings.*
   * looks for links. By then comments and ignored marks are gone, a call has become the text it
   * gives, and an extension's tag a mark that no page's name can hold.
   */
-private[wikitext] final class Siblings(source: String, nodes: Vector[Node]):
+private[wikitext] final class Siblings(source: String, val nodes: Vector[Node]):
 
   private val visible = nodes.filterNot(isGone)
   private val visibleTexts = visible.map(textOf(source, _))
@@ -19,6 +19,9 @@ private[wikitext] final class Siblings(source: String, nodes: Vector[Node]):
   /** Where each node begins in the source, and where each visible one begins in [[text]]. */
   private val starts = nodes.map(_.span.start).toArray
   private val visibleStarts = visibleTexts.scanLeft(0)(_ + _.length).toArray
+
+  /** The node that the character of [[text]] at `at` stands for or belongs to. */
+  def nodeAt(at: Int): Node = visible(lastUpTo(visibleStarts, at))
 
   /** Where in the source the character of [[text]] at `at` stands. */
   def place(at: Int): Int =

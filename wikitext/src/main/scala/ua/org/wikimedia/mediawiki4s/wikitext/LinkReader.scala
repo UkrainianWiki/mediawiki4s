@@ -112,7 +112,9 @@ private final class LinkReader(source: String, siblings: Siblings, syntax: WikiS
   /** The first character that no target can have. */
   @tailrec
   private def endOfTarget(from: Int, piece: Piece): Int =
-    if from >= piece.end || isNeverInTarget(text.charAt(from)) || beginsTag(from) then from
+    if from >= piece.end || isNeverInTarget(text.charAt(from)) || beginsTag(from) ||
+      isCallAsText(from)
+    then from
     else endOfTarget(from + 1, piece)
 
   /** Whether an HTML tag may begin at `at`. MediaWiki has any other `<`, and every `>`, as `&lt;`
@@ -120,6 +122,16 @@ private final class LinkReader(source: String, siblings: Siblings, syntax: WikiS
     */
   private def beginsTag(at: Int): Boolean =
     text.charAt(at) == '<' && at + 1 < text.length && beginsTagName(text.charAt(at + 1))
+
+  /** Whether a call stands at `at` whose name no page can have. The wiki shows it as it is written,
+    * and no target can have its braces.
+    */
+  private def isCallAsText(at: Int): Boolean =
+    text.charAt(at) == Siblings.Unknown && (siblings.nodeAt(at) match
+      case call: Node.Template =>
+        val page = new Document(source, siblings.nodes, syntax)
+        !TemplateCall(page, call).isCallable
+      case _ => false)
 
   private def kindOf(piece: Piece, targetEnd: Int): Option[LinkTarget] =
     Option

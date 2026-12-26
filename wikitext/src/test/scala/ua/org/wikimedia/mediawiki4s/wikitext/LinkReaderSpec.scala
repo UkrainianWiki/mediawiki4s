@@ -185,6 +185,15 @@ class LinkReaderSpec extends AnyFlatSpec with Matchers:
       "[[a<nowiki/>|b]]" -> Vector.empty,
       "[[a|b\n== c ==\nd]]" -> Vector(link("a", "b\n== c ==\nd"))
     ),
+    // The wiki shows such a call as text, with its braces.
+    "no target with a call whose name no page can have" -> Vector(
+      "[[a{{[b}}]]" -> Vector.empty,
+      "[[a{{[b}}|c]]" -> Vector.empty,
+      "[[File:a{{[b}}|c [[d]]]]" -> Vector(link("d")),
+      "[[a{{[[b]]}}c]]" -> Vector(link("b")),
+      "[[a|{{[b}}]]" -> Vector(link("a", "{{[b}}")),
+      "[[a{{#if:b}}{{PAGENAME}}{{c{{d}}}}]]" -> Vector(link("a{{#if:b}}{{PAGENAME}}{{c{{d}}}}"))
+    ),
     "a link as if it had no comments and no ignored marks" -> Vector(
       "[[a<!--x-->b]]" -> Vector(link("a<!--x-->b")),
       "[<!--x-->[a]<!--y-->]" -> Vector(link("a")),
