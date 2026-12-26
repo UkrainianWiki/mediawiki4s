@@ -4,6 +4,7 @@
 // without an id has its number. MODE is
 //   trees    {"id","text","tree"}: the preprocessor's tree of the text, in the form of the tests'
 //            TreeJson (neighbouring texts joined). Links are still text.
+//   transcluded  the same with "transcluded":true, of the text as other pages get it that call it
 //   links    {"id","text","links","sortKeys"}: the text with each call as `x`, the links, files and
 //            categories that the parser records for it, each [namespace, title, interwiki], and the
 //            sort key of each category, "" for one without its own, the last one of a name
@@ -14,6 +15,7 @@
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutputLinkTypes;
+use MediaWiki\Parser\Preprocessor;
 use MediaWiki\Title\Title;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
@@ -45,7 +47,7 @@ class Truth extends Maintenance {
             $this->write(MW_VERSION);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
-        } elseif ($mode === 'trees' || $mode === 'links') {
+        } elseif (in_array($mode, ['trees', 'transcluded', 'links'])) {
             $this->prepare();
             $this->read($mode);
         } else {
@@ -96,10 +98,13 @@ class Truth extends Maintenance {
             }
             $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
             $id = $case['id'] ?? (string)$n;
-            if ($mode === 'trees') {
+            if ($mode !== 'links') {
                 $text = $case['text'];
-                $tree = $this->nodes($this->tree($text)[1]);
-                $this->write($this->json(['id' => $id, 'text' => $text, 'tree' => $tree]));
+                $isTranscluded = $mode === 'transcluded';
+                $flag = $isTranscluded ? Preprocessor::DOM_FOR_INCLUSION : 0;
+                $tree = $this->nodes($this->tree($text, $flag)[1]);
+                $this->write($this->json(['id' => $id, 'text' => $text, 'tree' => $tree]
+                    + ($isTranscluded ? ['transcluded' => true] : [])));
             } else {
                 $text = $this->withoutCalls($this->tree($case['text']));
                 $this->write($this->json(['id' => $id, 'text' => $text]
@@ -108,8 +113,8 @@ class Truth extends Maintenance {
         }
     }
 
-    private function tree($text) {
-        return $this->build->invoke($this->preprocessor, $text, 0)[0];
+    private function tree($text, $flag = 0) {
+        return $this->build->invoke($this->preprocessor, $text, $flag)[0];
     }
 
     // The nodes in TreeJson's form.

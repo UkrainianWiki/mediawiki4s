@@ -7,12 +7,12 @@ import ua.org.wikimedia.mediawiki4s.title.TitleCodec
   */
 object MediaWikiTrees:
 
-  /** A text and MediaWiki's tree of it, in the form of [[TreeJson]]. */
-  final case class Case(id: String, text: String, tree: ujson.Value):
+  /** A text and MediaWiki's tree of it, read for `reading`, in the form of [[TreeJson]]. */
+  final case class Case(id: String, text: String, tree: ujson.Value, reading: Reading):
 
     /** The parser's tree of the text. Links are still text, as in MediaWiki's tree. */
     def ours: ujson.Value =
-      TreeJson.of(text, TreeReader.read(text, Span(0, text.length), syntax))
+      TreeJson.of(text, TreeReader.read(text, Span(0, text.length), syntax, reading))
 
     def differs: Boolean = ours != tree
 
@@ -25,7 +25,9 @@ object MediaWikiTrees:
 
   def read(line: String): Case =
     val json = ujson.read(line)
-    Case(json("id").str, json("text").str, json("tree"))
+    val reading =
+      if json.obj.contains("transcluded") then Reading.Transcluded else Reading.Viewed
+    Case(json("id").str, json("text").str, json("tree"), reading)
 
   /** Runs `work` on a stack that takes the trees of any page. */
   def onBigStack[A](work: => A): A = SmallStack.sized(BigStack)(work)

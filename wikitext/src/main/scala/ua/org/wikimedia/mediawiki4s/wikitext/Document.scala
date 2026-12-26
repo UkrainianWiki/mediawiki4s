@@ -23,7 +23,7 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
 
   /** What the page is made of, one after another. */
   lazy val nodes: Vector[Node] =
-    TreeReader.read(source, whole, syntax, LinkReader.read(source, _, syntax))
+    TreeReader.read(source, whole, syntax, Reading.Viewed, LinkReader.read(source, _, syntax))
 
   /** The same with the links still text. */
   private[wikitext] lazy val nodesWithoutLinks: Vector[Node] =

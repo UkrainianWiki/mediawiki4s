@@ -7,8 +7,8 @@ import OpenBracket.{Kind, Place}
 import TreeReader.*
 
 /** Reads the templates, parameters, extension tags, comments, ignored marks and headings of a
-  * wikitext as MediaWiki's preprocessor does (`Preprocessor_Hash` of 1.47) for a page that is
-  * viewed.
+  * wikitext as MediaWiki's preprocessor does (`Preprocessor_Hash` of 1.47), for a page that is
+  * viewed or for one that is transcluded.
   *
   * It goes over the text once. Every bracket that opens is put on a stack and its characters are
   * kept as text; the nodes that follow it are added to the one list of [[nodes]]. When it closes,
@@ -22,6 +22,7 @@ private final class TreeReader(
     source: String,
     within: Span,
     syntax: WikiSyntax,
+    reading: Reading,
     finish: Vector[Node] => Vector[Node]
 ):
 
@@ -50,7 +51,14 @@ private final class TreeReader(
   /** The tags of which no closing one follows, so that it is not looked for again. */
   private val unclosed = mutable.Set.empty[String]
 
+  /** Whether only what stands between `<onlyinclude>` and `</onlyinclude>` counts. MediaWiki looks
+    * for just these two texts, so with a blank or a capital in it a tag is none.
+    */
+  private val hasPieces = reading == Reading.Transcluded &&
+    text.find(PieceStart, text.start).nonEmpty && text.find(PieceEnd, text.start).nonEmpty
+
   private def read(): Vector[Node] =
+    if hasPieces then leaveOutToPiece()
     beginLine()
     while at < text.end do step()
     open.headOption.filter(_.kind == Kind.Line).foreach(endHeading)
@@ -67,6 +75,14 @@ private final class TreeReader(
     case '|'                          => readPipe()
     case '='                          => readEquals()
     case _                            => at += 1
+
+  /** Leaves out all up to the next piece. Without one the reading ends here, and what is open stays
+    * text, a heading's line too.
+    */
+  private def leaveOutToPiece(): Unit =
+    val piece = text.find(PieceStart, at).map(_ + PieceStart.length)
+    add(Node.Ignored(Span(at, piece.getOrElse(text.end))))
+    if piece.isEmpty then open = Nil
 
   // Nodes
 
@@ -256,7 +272,8 @@ private final class TreeReader(
   // Comments
 
   private def readAngle(): Unit =
-    if text.has(CommentStart, at) then readComment()
+    if hasPieces && text.has(PieceEnd, at) then leaveOutToPiece()
+    else if text.has(CommentStart, at) then readComment()
     else
       openingTag() match
         case Some(tag) => readTag(tag)
@@ -307,7 +324,7 @@ private final class TreeReader(
     for
       nameEnd <- text.tagNameEnd(at + 1)
       name = source.substring(at + 1, nameEnd)
-      if isTag(Stretch.lowerCase(name), syntax)
+      if isTag(Stretch.lowerCase(name), syntax, reading)
       end <- tagEnd(nameEnd)
     yield OpeningTag(name, end)
 
@@ -317,23 +334,23 @@ private final class TreeReader(
     found.map(_ + 1)
 
   /** A tag that closes itself (`/>`) has no content. One whose closing tag is missing is text, but
-    * an `<includeonly>`, when written in lower case, then runs to the end of the text.
+    * the element that is left out, when written in lower case, then runs to the end of the text.
     */
   private def readTag(opening: OpeningTag): Unit =
     val tag = Stretch.lowerCase(opening.name)
-    if IgnoredMarks(tag) then add(Node.Ignored(Span(at, opening.end)))
+    if reading.marks(tag) then add(Node.Ignored(Span(at, opening.end)))
     else if text.has("/>", opening.end - "/>".length) then addElement(tag, opening.end, None)
     else
       closingTag(tag, opening.end) match
         case Some(closing) =>
           addElement(tag, closing.end, Some(Span(opening.end, closing.start)))
-        case None if opening.name == IncludeOnly => add(Node.Ignored(Span(at, text.end)))
-        case None                                => at = opening.end
+        case None if opening.name == reading.leftOut => add(Node.Ignored(Span(at, text.end)))
+        case None                                    => at = opening.end
 
   private def addElement(tag: String, end: Int, content: Option[Span]): Unit =
     val span = Span(at, end)
     add(
-      if tag == IncludeOnly then Node.Ignored(span)
+      if tag == reading.leftOut then Node.Ignored(span)
       else Node.Extension(span, tag, content, childrenOf(tag, content))
     )
 
@@ -341,7 +358,7 @@ private final class TreeReader(
   private def childrenOf(tag: String, content: Option[Span]): Vector[Node] =
     content
       .filter(_ => WikiSyntax.WikitextTags(tag))
-      .fold(Vector.empty[Node])(TreeReader.read(source, _, syntax, finish))
+      .fold(Vector.empty[Node])(TreeReader.read(source, _, syntax, reading, finish))
 
   private def closingTag(tag: String, from: Int): Option[Span] =
     val found = if unclosed(tag) then None else text.closingTag(tag, from)
@@ -350,11 +367,16 @@ private final class TreeReader(
 
 private[wikitext] object TreeReader:
 
-  /** The nodes of the part `within` of `source`, read as if it stood alone; the spans are those of
-    * `source`. Links are still text, as in the tree of MediaWiki's preprocessor.
+  /** The nodes of the part `within` of `source`, a page that is viewed, read as if it stood alone;
+    * the spans are those of `source`. Links are still text, as in the tree of MediaWiki's
+    * preprocessor.
     */
   def read(source: String, within: Span, syntax: WikiSyntax): Vector[Node] =
-    read(source, within, syntax, identity)
+    read(source, within, syntax, Reading.Viewed)
+
+  /** The same, read for `reading`. */
+  def read(source: String, within: Span, syntax: WikiSyntax, reading: Reading): Vector[Node] =
+    read(source, within, syntax, reading, identity)
 
   /** The same, with each list of siblings (the page, a part of a call, a heading's line, a tag's
     * content) as `finish` leaves it. It gets every list once, when that is whole, those inside a
@@ -364,15 +386,18 @@ private[wikitext] object TreeReader:
       source: String,
       within: Span,
       syntax: WikiSyntax,
+      reading: Reading,
       finish: Vector[Node] => Vector[Node]
   ): Vector[Node] =
-    TreeReader(source, within, syntax, finish).read()
+    TreeReader(source, within, syntax, reading, finish).read()
 
   /** Whether `name`, in lower case and with its `/` when it closes, is that of a tag that means
-    * something here.
+    * something in a page that is viewed.
     */
-  def isTag(name: String, syntax: WikiSyntax): Boolean =
-    syntax.words.extensionTags(name) || IgnoredMarks(name) || name == IncludeOnly
+  def isTag(name: String, syntax: WikiSyntax): Boolean = isTag(name, syntax, Reading.Viewed)
+
+  private def isTag(name: String, syntax: WikiSyntax, reading: Reading): Boolean =
+    syntax.words.extensionTags(name) || reading.marks(name) || name == reading.leftOut
 
   /** A tag's `name` as written, and the `end` of the tag that opens. */
   private final case class OpeningTag(name: String, end: Int)
@@ -391,7 +416,5 @@ private[wikitext] object TreeReader:
   private val CommentStart = "<!--"
   private val CommentEnd = "-->"
 
-  private val IncludeOnly = "includeonly"
-
-  /** The tags that a page that is viewed leaves out, while it keeps what stands between them. */
-  private val IgnoredMarks = Set("noinclude", "/noinclude", "onlyinclude", "/onlyinclude")
+  private val PieceStart = "<onlyinclude>"
+  private val PieceEnd = "</onlyinclude>"
