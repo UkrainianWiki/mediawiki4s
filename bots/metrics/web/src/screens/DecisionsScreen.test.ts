@@ -167,6 +167,12 @@ function accounts(): string[] {
   return [...document.querySelectorAll('.decision__account')].map(text)
 }
 
+/** The accounts of the message above the filters. */
+function above(): string[] {
+  const message = document.querySelector('.decisions__refused')
+  return message ? [...message.querySelectorAll('.decision__account')].map(text) : []
+}
+
 function chosenTab(): string {
   return text(document.querySelector('[role=tab][aria-selected=true]')!)
 }
@@ -689,12 +695,6 @@ describe('A save that is refused', () => {
 describe('What was refused', () => {
   const full: Reply = [422, { why: 'full' }]
 
-  /** The accounts of the message above the filters. */
-  function above(): string[] {
-    const message = document.querySelector('.decisions__refused')
-    return message ? [...message.querySelectorAll('.decision__account')].map(text) : []
-  }
-
   /** Lets every save wait for the function that is given back, which refuses it. */
   function refusing(): () => Promise<void> {
     let refuse = (): void => undefined
@@ -952,6 +952,20 @@ describe('What was refused', () => {
     expect(document.activeElement).toBe(field('ExampleUser1'))
   })
 
+  it('leaves an activity closed that a person closes without its button getting the focus', async () => {
+    await opened()
+    const answer = held()
+    const typed = await types('ExampleUser', 'met')
+    const activity = byRole('button', /^Example marathon/)
+    // As Safari does: the press takes the focus from the field and gives it to nothing.
+    await new DOMWrapper(activity).trigger('pointerdown')
+    typed.blur()
+    await new DOMWrapper(activity).trigger('click')
+    await answer()
+    expect(activity.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('leads who types to the heading when a filter hides the card', async () => {
     table.cards = many(4)
     await opened()
@@ -1032,12 +1046,50 @@ describe('A second window', () => {
     expect(button('ExampleUser', 'Count as new').disabled).toBe(true)
   })
 
+  it.each([
+    ['ExampleEditor', 'Your decision: Count'],
+    ['ExampleUser', undefined]
+  ])('tells in words what was decided while a count runs: %s', async (account, words) => {
+    await opened()
+    await choose('Show', 'Everything')
+    expect(text(card(account))).not.toContain('Your decision:')
+    bot.replies[current] = () => [200, runCounting]
+    await seen()
+    if (words) expect(text(card(account))).toContain(words)
+    else expect(text(card(account))).not.toContain('Your decision:')
+  })
+
+  it('tells a screen reader too that a reason was refused as a count runs', async () => {
+    await opened()
+    const field = await types('ExampleUser', 'met')
+    bot.replies[current] = () => [200, runCounting]
+    await seen()
+    await leaves(field)
+    expect(bot.count(save)).toBe(0)
+    expect(above()).toEqual(['ExampleUser'])
+    expect(text(byRole('status'))).toBe('ExampleUser: not saved')
+  })
+
+  it('does not make a screen that is not shown read the report', async () => {
+    const report = 'GET api/reports/2025'
+    bot.replies['POST api/check'] = () => [200, checkNone]
+    await opened()
+    await goTo('Check and count')
+    const before = bot.count(report)
+    await seen()
+    expect(bot.count(report)).toBe(before)
+    await goTo('Decisions')
+    expect(bot.count(report)).toBe(before + 1)
+    await seen()
+    expect(bot.count(report)).toBe(before + 2)
+  })
+
   it('learns it from a save that is refused, which waits for its end', async () => {
     await opened()
     bot.replies[save] = () => [409, { why: busy }]
     bot.replies[current] = () => [200, runCounting]
     await click(button('ExampleUser', 'Count as new'))
-    expect(text(card('ExampleUser'))).toContain('Not saved yet.')
+    expect(text(card('ExampleUser'))).toContain('Not saved: a count was running. Save it again once the count has ended.')
     expect(shown()).not.toContain(busy)
     expect(button('ExampleUser', 'Count as new').disabled).toBe(true)
   })
@@ -1166,7 +1218,7 @@ describe('Counting again', () => {
     await seen()
     await leaves(field)
     expect(bot.count(save)).toBe(0)
-    expect(text(card('ExampleUser'))).toContain('Not saved yet.')
+    expect(text(card('ExampleUser'))).toContain('Not saved: a count was running. Save it again once the count has ended.')
     bot.replies[current] = () => [200, { ...runIdle, state: 'ended', written: true, year: 2025 }]
     await vi.advanceTimersByTimeAsync(5000)
     await flushPromises()

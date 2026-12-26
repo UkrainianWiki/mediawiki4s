@@ -618,7 +618,7 @@ describe('The figures', () => {
       'Example photos',
       'Whose a photo is',
       'Editors',
-      '101: the account that uploaded it first',
+      '101: the account that uploaded the file first',
       '99: the account named as the author on the file’s page, or else the one that uploaded it'
     ])
   })
@@ -1090,7 +1090,7 @@ describe('Beside the figures', () => {
       [
         'all activities',
         'Whose a photo is',
-        'the account that uploaded it first',
+        'the account that uploaded the file first',
         'your rules file'
       ],
       [

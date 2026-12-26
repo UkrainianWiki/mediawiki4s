@@ -17,6 +17,7 @@ const found: Record<Exclude<FoundKind, 'works'>, MessageKey> = {
   registered: 'found-registered',
   'registered-unknown': 'found-registered-unknown',
   'registered-long-ago': 'found-registered-long-ago',
+  'registered-elsewhere': 'found-registered-elsewhere',
   unified: 'found-unified',
   'unified-unknown': 'found-unified-unknown',
   edited: 'found-edited',
@@ -88,6 +89,17 @@ export function ownWords({ compared }: CardView): string[] {
     .filter((one) => !one.found.length && one.detail !== '')
     .map(({ detail }) => detail)
     .filter(isFirst)
+}
+
+/** The rule by which an account counts now, and each compared with it. */
+export function rulesTexts({ rule, compared }: CardView): string[] {
+  const isNew = rule === 'new'
+  return [
+    msg(isNew ? 'details-rule-new' : 'details-rule', valueText(rule, compared[0]?.value ?? '')),
+    ...compared.map(({ compare }) =>
+      msg(isNew ? 'details-compared-new' : 'details-compared', valueText(rule, compare))
+    )
+  ]
 }
 
 /** The name of an activity, or that nothing tells it. */

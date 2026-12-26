@@ -11,6 +11,7 @@ import {
   countsNow,
   foundTexts,
   ownWords,
+  rulesTexts,
   saidText,
   takeOffText,
   verdictText,
@@ -19,7 +20,7 @@ import {
 import { focusSay } from './focusSay'
 import GroupToggle from './GroupToggle.vue'
 import { contributionsOf } from './links'
-import { ruleText, valueText } from './reportTexts'
+import { ruleText } from './reportTexts'
 import WithReason from './WithReason.vue'
 
 const notSaved: Record<'changed' | 'locked' | 'no-answer', MessageKey> = {
@@ -123,6 +124,10 @@ onDeactivated(gone)
       <p v-else>{{ takeOffText(card.lists) }}</p>
     </template>
 
+    <!-- Codex shows a button that is off the same whether it is chosen or not. -->
+    <p v-if="locked && said.verdict !== null">
+      {{ msg('your-decision', verdictText(card.rule, said.verdict)) }}
+    </p>
     <div class="decision__say">
       <cdx-toggle-button-group
         v-if="card.canDecide"
@@ -185,10 +190,7 @@ onDeactivated(gone)
     />
     <div v-if="showsMore" :id="`${id}-more`" class="decision__details">
       <template v-if="card.canDecide">
-        <p>{{ msg('details-rule', valueText(card.rule, card.compared[0]?.value ?? '')) }}</p>
-        <p v-for="one in card.compared" :key="one.compare">
-          {{ msg('details-compared', valueText(card.rule, one.compare)) }}
-        </p>
+        <p v-for="(words, at) in rulesTexts(card)" :key="at">{{ words }}</p>
         <p>{{ msg('details-in-rules', inRules) }}</p>
         <p v-if="card.rule !== 'new'">{{ msg('details-still-editor') }}</p>
       </template>

@@ -1071,7 +1071,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     found("new", "global:0", "registered on an unknown date") shouldBe
       Vector(dated("registered-unknown", ""))
     found("new", "global:0", s"registered $day, on an unknown date, so long ago") shouldBe
-      Vector(dated("registered", day), dated("registered-long-ago", ""))
+      Vector(dated("registered-long-ago", ""), dated("registered-elsewhere", day))
+    found("new", "global:0", "registered on an unknown date, so long ago") shouldBe
+      Vector(dated("registered-long-ago", ""))
     found("new", "global:0", "unified account registered on an unknown date") shouldBe
       Vector(dated("unified-unknown", ""))
     found("new", "no-edits-before:0", s"edited before $day; no edit before $day") shouldBe

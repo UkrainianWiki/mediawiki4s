@@ -167,7 +167,7 @@ it does not open it. The engine and the command line do not change.
 | `GET api/reports/{year}/people/{activity}` | who an activity counted, and as what, from the saved report's `local/people.tsv`; **names accounts** |
 | `GET api/reports/{year}/decisions` | the differences and decisions, a card for each activity, rule and account, with the activity's programme and, for `named`, the lists of the register that name its editors; `version`, the SHA-256 of the file read; `problems` and no cards when the file cannot be read or is a link; 404 without the report's folder; **names accounts** |
 | `GET api/reports/{year}/undecided` | how many decisions wait, as the answer above tells it, and nothing else; `null` without a report or a table that can be read |
-| `PUT api/reports/{year}/decisions` | saves one card's decision on the `version` read and gives them all; 409 while a count runs, 412 for another version, 404 for no report, table or card, 422 for a verdict on `named`, a file that cannot be read and one that cannot be written; **names accounts** |
+| `PUT api/reports/{year}/decisions` | saves one card's decision on the `version` read and gives them all; 409 while a count runs, 412 for another version, 404 for no report, table or card, 422 for a verdict on `named`, a file that cannot be read, one that cannot be written and one that would not read back as the same; **names accounts** |
 | `POST api/reports/{year}/decisions/restore` | puts back a copy of the last `differences-before-…` and gives the decisions; 409 while a count runs or when there is a `differences.tsv`, 404 when none was kept aside, 422 when it cannot be written; **names accounts** |
 
 Every changing request needs `Content-Type: application/json`, so that no form of another site can send
@@ -475,7 +475,7 @@ Added by the owner on 26 December 2026:
 ### 3. Decisions
 
 ```
-│ 9 accounts wait for your decision.                                                │
+│ 9 questions wait for your decision.                                               │
 │ The figures were counted with other decisions than these.            [Recount]    │
 │ Activity [All ▾]   Question [All ▾]   Show [What waits for you ▾]                 │
 │ ⌃ Training                                              to decide: 1 of 2         │

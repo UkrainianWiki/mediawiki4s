@@ -617,6 +617,7 @@ export const foundKinds = [
   'registered',
   'registered-unknown',
   'registered-long-ago',
+  'registered-elsewhere',
   'unified',
   'unified-unknown',
   'edited',

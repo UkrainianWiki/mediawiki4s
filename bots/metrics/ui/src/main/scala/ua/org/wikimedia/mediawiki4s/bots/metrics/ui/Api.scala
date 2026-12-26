@@ -194,6 +194,9 @@ object FoundView:
 
   /** A wiki of the activity has the account without a day, as one of long ago. */
   private val RegisteredLongAgo = "registered-long-ago"
+
+  /** The day that another wiki tells of an account that one has as of long ago. */
+  private val RegisteredElsewhere = "registered-elsewhere"
   private val Unified = "unified"
   private val UnifiedUnknown = "unified-unknown"
 
@@ -207,6 +210,7 @@ object FoundView:
     Registered,
     RegisteredUnknown,
     RegisteredLongAgo,
+    RegisteredElsewhere,
     Unified,
     UnifiedUnknown,
     Edited,
@@ -219,10 +223,10 @@ object FoundView:
     def on(kind: String, day: LocalDate) = FoundView(kind, Some(day.toString), "", 0)
     def undated(kind: String) = FoundView(kind, None, "", 0)
     finding match
-      case Finding.Registered(day, isLongAgo) =>
-        val found = day.map(on(Registered, _)).toVector ++
-          Option.when(isLongAgo)(undated(RegisteredLongAgo))
-        if found.isEmpty then Vector(undated(RegisteredUnknown)) else found
+      case Finding.Registered(day, true) =>
+        undated(RegisteredLongAgo) +: day.map(on(RegisteredElsewhere, _)).toVector
+      case Finding.Registered(day, false) =>
+        Vector(day.fold(undated(RegisteredUnknown))(on(Registered, _)))
       case Finding.Unified(day) =>
         Vector(day.fold(undated(UnifiedUnknown))(on(Unified, _)))
       case Finding.Edited(before, known) =>

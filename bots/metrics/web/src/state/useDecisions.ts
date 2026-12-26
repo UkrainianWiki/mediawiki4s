@@ -226,7 +226,7 @@ export function newDecisions(
     const draft = drafts.get(key)
     // What was refused is sent again only when a person says so.
     if (!draft || draft.problem || isSaid(sent.get(key) ?? card, draft)) return
-    if (locked.value) draft.problem = 'locked'
+    if (locked.value) fail(draft.year, key, 'locked', draft)
     else void save(draft.year, card, draft)
   }
 

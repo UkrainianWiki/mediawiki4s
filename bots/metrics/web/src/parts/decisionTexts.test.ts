@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import decisions from '../api/samples/decisions.json'
 import type { CardView, ComparedView, DecisionRule, FoundKind, FoundView } from '../api/types'
 import { setLanguage } from '../i18n/messages'
-import { countsNow, foundTexts, takeOffText, whyAsked } from './decisionTexts'
+import { countsNow, foundTexts, rulesTexts, takeOffText, whyAsked } from './decisionTexts'
 import { valueText } from './reportTexts'
 
 const sample = decisions.cards[0] as CardView
@@ -82,7 +82,11 @@ describe('What the bot found', () => {
   it.each([
     ['registered', 'First registered on a wiki of the activity: January 26, 2025.'],
     ['registered-unknown', 'When it was registered on a wiki of the activity is not known.'],
-    ['registered-long-ago', 'A wiki of the activity does not have the day of its registration, as of accounts of long ago.'],
+    [
+      'registered-long-ago',
+      'A wiki of the activity has no day of its registration, as of accounts of long ago, so by that wiki it is not new.'
+    ],
+    ['registered-elsewhere', 'Another wiki of the activity registered it: January 26, 2025.'],
     ['unified', 'Its account for all wikis was registered: January 26, 2025.'],
     ['unified-unknown', 'When its account for all wikis was registered is not known.'],
     ['edited', 'It edited a wiki before this day: January 26, 2025.'],
@@ -90,6 +94,13 @@ describe('What the bot found', () => {
     ['edited-unknown', 'Whether it edited a wiki before this day is not known: January 26, 2025.']
   ] as const)('is told of a new editor: %s', (kind, words) => {
     expect(of('new', found(kind, '2025-01-26'))).toEqual([words])
+  })
+
+  it('does not call the day of another wiki the first one', () => {
+    const both = [found('registered-long-ago', null), found('registered-elsewhere', '2025-01-26')]
+    expect(of('new', ...both).join(' ')).not.toContain('First')
+    setLanguage('uk')
+    expect(of('new', ...both).join(' ')).not.toContain('Уперше')
   })
 
   it('is told once when two values found the same', () => {
@@ -104,6 +115,25 @@ describe('What the bot found', () => {
     ])
     setLanguage('uk')
     expect(of('improved', found('works', null, 'Example', 3))).toEqual(['Статті: Example та ще 3'])
+  })
+})
+
+describe('The rules in the details', () => {
+  it('are said of new editors as ways to tell who is new', () => {
+    const one = card('new', ['wiki:0', 'global:0', true])
+    expect(rulesTexts(one)).toEqual([
+      `By your rule, new editors are those who ${valueText('new', 'wiki:0')}.`,
+      `By the rule compared with it, new editors are those who ${valueText('new', 'global:0')}.`
+    ])
+    setLanguage('uk')
+    expect(rulesTexts(one).join(' ')).not.toContain('зараховує')
+  })
+
+  it('are said of the others as what they count', () => {
+    expect(rulesTexts(card('photo-person', ['uploader', 'author', true]))).toEqual([
+      'Your rule counts the account that uploaded the file first.',
+      `The rule compared with it counts ${valueText('photo-person', 'author')}.`
+    ])
   })
 })
 

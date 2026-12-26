@@ -113,7 +113,7 @@ runs: whoever uses your computer with it can open your files' tables and lists o
 5. *Decisions* asks you about the accounts that one value of a rule counts and another does not, and the number
    in its name is how many wait for you. Each says why you are asked and links to what the account did. Press
    *Count* or *Do not count* (for a new editor *Count as new* or *Do not count as new*), and write a reason if you
-   like. Both are saved at once, in the file [`local/differences.tsv`](#working-with-differencestsv) of the report.
+   like. A choice is saved at once, a reason when you leave its field or press Enter, both in the file [`local/differences.tsv`](#working-with-differencestsv) of the report.
    The figures change with the next count: *Recount* above the accounts counts the year again with the saved answers.
    While a count runs nothing can be decided. *Names on your lists to look at* are editors you named of whom the bot
    found no edit, or only edits deleted since; they count until you take them off the list that is told there.

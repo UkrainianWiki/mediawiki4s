@@ -3,8 +3,8 @@ import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import {
   computed,
   nextTick,
-  onBeforeUnmount,
-  onMounted,
+  onActivated,
+  onDeactivated,
   ref,
   useId,
   useTemplateRef,
@@ -207,6 +207,12 @@ function noteFocus({ target }: FocusEvent): void {
   focusedCard = focused.closest<HTMLElement>('[data-card]')?.dataset.card
 }
 
+/** A press elsewhere leaves the field, though the button that is pressed may not get the focus. */
+function notePress({ target }: Event): void {
+  const card = (target as Element).closest<HTMLElement>('[data-card]')
+  if (!card || !isOwn(card)) focused = undefined
+}
+
 function focusYear(): void {
   heading.value?.focus()
 }
@@ -281,12 +287,20 @@ watch(
   }
 )
 
-onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
+let wasLeft = false
+onActivated(() => {
+  document.addEventListener('visibilitychange', lookWhenSeen)
+  // It did not hear what was changed while another tab was open.
+  if (wasLeft) lookWhenSeen()
+})
+onDeactivated(() => {
+  wasLeft = true
+  document.removeEventListener('visibilitychange', lookWhenSeen)
+})
 </script>
 
 <template>
-  <div ref="root" class="decisions" @focusin="noteFocus">
+  <div ref="root" class="decisions" @focusin="noteFocus" @pointerdown="notePress">
     <p class="page__unseen" role="status">{{ told }}</p>
 
     <template v-if="year === undefined">

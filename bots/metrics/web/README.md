@@ -51,7 +51,7 @@ program on this computer: stop it when you are done.
 - The decisions are one state for all screens, `src/state/useDecisions.ts`, since the tab's name has their number. That
   number is a request of its own that names nobody (`getUndecided`); the names are asked for only while the tab is open. What a
   person typed or chose stands in `unsaved` until the bot has saved it, by the year and the card, so it outlives a
-  reload, a refusal and another tab. Reads and saves go one after another, each save with the version of the last answer.
+  new read of the cards, a refusal and another tab; the browser asks before a reload of the page, which would lose it. Reads and saves go one after another, each save with the version of the last answer.
   After 412 the cards are read anew, and what was refused waits for *Save again*: its card
   stands in one message above the filters, whatever they, the groups and the pages of 50 hide, and not below as well. As a card moves, who types goes on in its
   field and never on another card. Every count waits for the saves
