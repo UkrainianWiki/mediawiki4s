@@ -8,7 +8,7 @@ import scala.util.Using
 
 /** `CompareTrees {truth.jsonl}`: compares the parser's trees with those that
   * `scripts/wikitext-truth.sh trees` wrote, prints how many differ and the first ten, and exits 1
-  * when any does.
+  * when any does, or when the file holds no text.
   */
 object CompareTrees:
 
@@ -27,10 +27,11 @@ object CompareTrees:
     case Vector(file) =>
       val count = MediaWikiTrees.onBigStack(compare(Path.of(file)))
       count.first.foreach(println)
-      println(
-        s"$file: ${count.texts} texts, ${count.differing} differ"
-      ) // scalafix:ok DisableSyntax.println
-      if count.differing > 0 then sys.exit(1)
+      val nothing = if count.texts == 0 then ", so nothing was compared" else ""
+      println( // scalafix:ok DisableSyntax.println
+        s"$file: ${count.texts} texts, ${count.differing} differ$nothing"
+      )
+      if count.texts == 0 || count.differing > 0 then sys.exit(1)
     case _ => sys.error("usage: CompareTrees {truth.jsonl}")
 
   private def compare(file: Path): Count =

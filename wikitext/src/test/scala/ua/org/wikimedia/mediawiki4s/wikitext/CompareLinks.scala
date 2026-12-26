@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, SiteInfo, T
 
 /** `CompareLinks {truth.jsonl}`: compares the pages that the parser's links name with those that
   * `scripts/wikitext-truth.sh links` recorded, as sets: prints each text that differs, then how
-  * many do, and exits 1 when any does.
+  * many do, and exits 1 when any does, or when the file holds no text.
   */
 object CompareLinks:
 
@@ -29,25 +29,37 @@ object CompareLinks:
     case Vector(file) =>
       val (texts, differing) = MediaWikiTrees.onBigStack(compare(Path.of(file)))
       differing.foreach(println)
-      println(s"$file: $texts texts, ${differing.size} differ") // scalafix:ok DisableSyntax.println
-      if differing.nonEmpty then sys.exit(1)
+      val nothing = if texts == 0 then ", so nothing was compared" else ""
+      println( // scalafix:ok DisableSyntax.println
+        s"$file: $texts texts, ${differing.size} differ$nothing"
+      )
+      if texts == 0 || differing.nonEmpty then sys.exit(1)
     case _ => sys.error("usage: CompareLinks {truth.jsonl}")
 
   private def compare(file: Path): (Int, Vector[Difference]) =
     Using.resource(Files.lines(file, UTF_8)): stream =>
       val lines = stream.iterator().asScala
-      val syntax = site(ujson.read(lines.next())("site"))
-      lines.foldLeft((0, Vector.empty[Difference])):
-        case ((texts, differing), line) =>
-          val json = ujson.read(line)
-          val theirs = json("links").arr.iterator
-            .map(link => Linked(link(0).num.toInt, link(1).str, link(2).str))
-            .toSet
-          val ours = linked(json("text").str, syntax)
-          val difference = Option.when(ours != theirs)(
-            Difference(json("id").str, theirs.diff(ours), ours.diff(theirs))
-          )
-          (texts + 1, differing ++ difference)
+      // The first line tells the site; a file without it holds no text either.
+      lines
+        .nextOption()
+        .fold((0, Vector.empty[Difference])): first =>
+          compareTexts(lines, site(ujson.read(first)("site")))
+
+  private def compareTexts(
+      lines: Iterator[String],
+      syntax: WikiSyntax
+  ): (Int, Vector[Difference]) =
+    lines.foldLeft((0, Vector.empty[Difference])):
+      case ((texts, differing), line) =>
+        val json = ujson.read(line)
+        val theirs = json("links").arr.iterator
+          .map(link => Linked(link(0).num.toInt, link(1).str, link(2).str))
+          .toSet
+        val ours = linked(json("text").str, syntax)
+        val difference = Option.when(ours != theirs)(
+          Difference(json("id").str, theirs.diff(ours), ours.diff(theirs))
+        )
+        (texts + 1, differing ++ difference)
 
   private def linked(text: String, syntax: WikiSyntax): Set[Linked] =
     val page = Wikitext.parse(text, syntax)

@@ -73,7 +73,7 @@ esac
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
 
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d)" || fail "no temporary folder could be made"
 STARTED=""
 cleanup() {
   if [ -n "$STARTED" ]; then docker rm -f "$NAME" > /dev/null 2>&1 || true; fi
@@ -86,13 +86,15 @@ trap 'exit 1' INT TERM HUP
 # and is never printed or kept.
 start() {
   STARTED=1
-  docker run -d --rm --name "$NAME" --network none "$IMAGE" sleep infinity > /dev/null
+  docker run -d --rm --name "$NAME" --network none "$IMAGE" sleep infinity > /dev/null ||
+    fail "the container could not be started"
   docker exec "$NAME" bash -c 'mkdir -p /tmp/db && cd /var/www/html &&
     php maintenance/run.php install --dbtype sqlite --dbpath /tmp/db --lang uk \
       --pass "$(head -c 18 /dev/urandom | base64)" --server http://localhost Zz Admin > /dev/null &&
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
-  docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php"
+  docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php" ||
+    fail "Truth.php could not be copied into the container"
 }
 
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
@@ -113,7 +115,7 @@ in_parts() {
     wait "$pid" || fail "MediaWiki could not read every text"
   done
   # The parts take the texts in turn, so their lines are put back in turn.
-  paste -d '\n' "${parts[@]}" | sed '/^$/d' >> "$out"
+  paste -d '\n' "${parts[@]}" | sed '/^$/d' >> "$out" || fail "the parts could not be joined"
 }
 
 texts() { grep -c '[^[:space:]]' "$1" || true; }
@@ -128,12 +130,12 @@ trees_or_links() {
   start
   : > "$WORK/out"
   if [ "$COMMAND" = links ]; then
-    truth site 0 1 < /dev/null > "$WORK/out"
+    truth site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
   fi
   in_parts "$COMMAND" "$IN" "$WORK/out"
   check_count "$WORK/out" "$expected"
-  cp "$WORK/out" "$OUT"
+  cp "$WORK/out" "$OUT" || fail "cannot write $OUT"
 }
 
 save() {
@@ -142,16 +144,18 @@ save() {
     cat "$WORK/sbt.log" >&2
     fail "the texts could not be made"
   }
-  if [ -n "$MORE" ]; then cat "$MORE" >> "$WORK/in"; fi
+  if [ -n "$MORE" ]; then cat "$MORE" >> "$WORK/in" || fail "cannot add $MORE"; fi
   start
-  version="$(truth version 0 1 < /dev/null)"
+  version="$(truth version 0 1 < /dev/null)" || fail "MediaWiki did not tell its version"
   : > "$WORK/trees"
   in_parts trees "$WORK/in" "$WORK/trees"
   check_count "$WORK/trees" "$(texts "$WORK/in")"
-  printf '{"mediawiki":"%s","seed":%s}\n' "$version" "$SEED" > "$WORK/out"
+  printf '{"mediawiki":"%s","seed":%s}\n' "$version" "$SEED" > "$WORK/out" ||
+    fail "the saved trees could not be put together"
   LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most="$MOST_BYTES" \
-    '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/trees" >> "$WORK/out"
-  cp "$WORK/out" "$OUT"
+    '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/trees" >> "$WORK/out" ||
+    fail "the saved trees could not be put together"
+  cp "$WORK/out" "$OUT" || fail "cannot write $OUT"
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/trees") trees to $OUT" >&2
 }
 
