@@ -3,7 +3,7 @@
 // are reapplied from it each time the page moves on.
 import type { ListConfig } from '../../config/lists.ts'
 import { rowRules } from '../../config/lists.ts'
-import type { WikiApi } from '../wiki/api.ts'
+import { WikiError, type WikiApi } from '../wiki/api.ts'
 import { readRevision, revisionsBetween, type Revision } from '../wiki/pages.ts'
 import type { Change, Layout } from '../wikitext/change.ts'
 import { readPage, type Page } from '../wikitext/page.ts'
@@ -24,13 +24,32 @@ export interface Carried {
   between: Page[] | null
 }
 
-/** The wiki trims the end of a page that it saves. */
-export const sameText = (a: string, b: string): boolean => a.trimEnd() === b.trimEnd()
+/**
+ * Whether the wiki may have stored `b` for `a`: it composes a text (NFC) and trims its end. It
+ * also writes out signatures and `subst:`, which is not covered: such a save is not recognised.
+ */
+export const sameText = (a: string, b: string): boolean =>
+  a.normalize('NFC').trimEnd() === b.normalize('NFC').trimEnd()
+
+const unreadable = ['texthidden', 'nosuchrevid']
+
+/** The revision that stored changes were made on cannot be read, so they cannot be carried. */
+export class StoredUnreadable extends WikiError {
+  readonly stored: Group
+
+  constructor(code: string, stored: Group) {
+    super(code, `the revision ${stored.revision} of the stored changes cannot be read`)
+    this.name = 'StoredUnreadable'
+    this.stored = stored
+  }
+}
 
 /**
  * Reads what carrying these changes to `fresh` takes. `arrived` says that the text of an unanswered
- * save is that of `fresh` or of a version before it; `dropped`, that a group named rows that its
- * revision does not have.
+ * save is that of `fresh` or of a version before it; `unchecked`, that it may have been that of a
+ * version that could not be had; `dropped`, that a group named rows that its revision does not have.
+ *
+ * Throws StoredUnreadable with every change of the groups, since dropping them drops all.
  */
 export async function readGroups(
   api: WikiApi,
@@ -40,16 +59,24 @@ export async function readGroups(
   page: Page,
   groups: Held[],
   sent?: string
-): Promise<{ read: Carried[]; arrived: boolean; dropped: boolean }> {
+): Promise<{ read: Carried[]; arrived: boolean; unchecked: boolean; dropped: boolean }> {
   const pageOf = (text: string): Page => readPage(text, config.templates)
   const read: Carried[] = []
   let arrived = sent !== undefined && sameText(fresh.text, sent)
   let dropped = false
+  const textOf = async (revision: number): Promise<string> => {
+    try {
+      return (await readRevision(api, title, revision)).text
+    } catch (error) {
+      if (!(error instanceof WikiError) || !unreadable.includes(error.code)) throw error
+      const changes = groups.flatMap(group => group.changes)
+      throw new StoredUnreadable(error.code, { revision, changes })
+    }
+  }
   for (const { revision, changes, page: known } of groups) {
     if (changes.length === 0) continue
     const same = revision === fresh.id
-    const old =
-      known ?? (same ? page : pageOf((await readRevision(api, title, revision)).text))
+    const old = known ?? (same ? page : pageOf(await textOf(revision)))
     if (!changes.every(change => fits(change, old))) {
       dropped = true
       continue
@@ -61,7 +88,8 @@ export async function readGroups(
     const between = versions?.map(version => pageOf(version.text)) ?? null
     read.push({ revision, old, changes, between })
   }
-  return { read, arrived, dropped }
+  const unchecked = sent !== undefined && !arrived && read.some(group => group.between === null)
+  return { read, arrived, unchecked, dropped }
 }
 
 /** A conflict with the values that its change was made over. */

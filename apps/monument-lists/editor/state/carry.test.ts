@@ -25,6 +25,11 @@ test('the text of a saved page may have lost its end', () => {
   expect(sameText('a', 'b')).toBe(false)
 })
 
+test('the wiki stores a text composed, however it was typed', () => {
+  // A letter with its accent as one code point, and as two.
+  expect(sameText('caf\u00e9', 'cafe\u0301\n')).toBe(true)
+})
+
 test('changes of the newest revision are read without a request, others that do not fit dropped', async () => {
   const wiki = scripted()
   const groups = [

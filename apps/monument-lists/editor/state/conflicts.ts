@@ -9,7 +9,7 @@ import {
 } from '../wikitext/change.ts'
 import { valueOf } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
-import { setValue, type Entry, type Sheet } from './rows.ts'
+import { isDeleted, setValue, type Entry, type Sheet } from './rows.ts'
 
 export interface ListConflict extends Conflict {
   /**
@@ -31,8 +31,13 @@ export type Resolution =
   | { kind: 'done' }
   /** 'mine' needs the row first, one of these rows of the page as it is now. */
   | { kind: 'needs-row'; candidates: number[] }
-  /** 'mine' needs a place first, in one of these tables. */
-  | { kind: 'needs-place'; tables: number[] }
+  /**
+   * 'mine' needs a place first: in one of these tables, or, where `candidates` are given, after one
+   * of those rows. Either choice will do.
+   */
+  | { kind: 'needs-place'; tables: number[]; candidates?: number[] }
+  /** The person has removed the row meanwhile: nothing was made, and the conflict is dropped. */
+  | { kind: 'removed' }
   /** The change it waits for is to be settled first. */
   | { kind: 'waits'; for: Change }
   /** The page does not take the change; the conflict stays. */
@@ -88,34 +93,36 @@ function chosen(sheet: Sheet, pending: Pending, choice?: Choice): Change | Resol
   const { conflict } = pending
   const { change, candidates, tables, row } = conflict
   const { page } = sheet
-  // A moved row that is not known yet is chosen before its place.
-  const unknownRow =
+  const picked =
+    choice && 'row' in choice && candidates?.includes(choice.row) ? choice.row : undefined
+  // Here the candidates are what the changed row itself may be.
+  if (
     change.kind === 'set' ||
     change.kind === 'delete' ||
     (change.kind === 'move' && row === undefined)
-  if (candidates && choice && 'row' in choice && candidates.includes(choice.row)) {
-    const at = choice.row
+  ) {
+    if (!candidates) return { kind: 'impossible' }
+    if (picked === undefined) return { kind: 'needs-row', candidates }
     if (change.kind === 'set') {
-      return { ...change, row: at, from: valueOf(page.rows[at]!, change.field) }
+      return { ...change, row: picked, from: valueOf(page.rows[picked]!, change.field) }
     }
-    if (change.kind === 'delete') return { ...change, row: at }
-    if (unknownRow) {
-      const places = page.tables
-        .map((_, i) => i)
-        .filter(i => takesAt(page, i, 'start') || takesAt(page, i, null))
-      const next = { change, reason: 'which-section' as const, tables: places, row: at }
-      return { ...pending, conflict: { ...next, was: conflict.was } }
-    }
-    const table = page.tables.findIndex(t => t.rows.includes(at))
-    const placed = { ...change, after: at, table }
-    return placed.kind === 'move' ? { ...placed, row: row! } : placed
+    if (change.kind === 'delete') return { ...change, row: picked }
+    // A moved row that was not known is chosen before its place.
+    const places = page.tables
+      .map((_, i) => i)
+      .filter(i => takesAt(page, i, 'start') || takesAt(page, i, null))
+    if (places.length === 0) return { kind: 'impossible' }
+    const next = { change, reason: 'which-section' as const, tables: places, row: picked }
+    return { ...pending, conflict: { ...next, was: conflict.was } }
   }
-  if (candidates) return { kind: 'needs-row', candidates }
-  if (!tables || change.kind === 'set' || change.kind === 'delete') return { kind: 'impossible' }
-  if (!choice || !('table' in choice) || !tables.includes(choice.table)) {
-    return { kind: 'needs-place', tables }
-  }
-  const placed = { ...change, after: choice.after, table: choice.table }
+  // Else the place of an add or a move is chosen: a row to go after, or a table.
+  if (!tables) return { kind: 'impossible' }
+  let place: { after: Place; table: number }
+  if (picked !== undefined) {
+    place = { after: picked, table: page.tables.findIndex(t => t.rows.includes(picked)) }
+  } else if (choice && 'table' in choice && tables.includes(choice.table)) place = choice
+  else return { kind: 'needs-place', tables, ...(candidates && { candidates }) }
+  const placed = { ...change, after: place.after, table: place.table }
   return placed.kind === 'move' ? { ...placed, row: row! } : placed
 }
 
@@ -163,6 +170,16 @@ export function settle(
     return { resolution: { kind: 'needs-place', tables: made.conflict.tables! }, next }
   }
   if (!isChange(made)) return { resolution: made }
+  /** Those left, of which what waited for this one waits no more and is asked for by itself. */
+  const release = (settled: Pending[]): Pending[] =>
+    without(settled).map(p => {
+      if (!dependents.includes(p)) return p
+      const { because: _, ...free } = p.conflict
+      return { ...p, conflict: free }
+    })
+  if ((made.kind === 'set' || made.kind === 'move') && isDeleted(entries, made.row)) {
+    return { resolution: { kind: 'removed' }, next: { entries, pending: release([own]) } }
+  }
   const settled = [own, ...dependents.filter(p => p.conflict.mine)]
   // The one they waited for comes last, since a delete takes the other changes of its row along.
   const changes = [...settled.slice(1).map(p => p.conflict.mine!), made]
@@ -176,11 +193,6 @@ export function settle(
     refusalOf(sheet, changes, layout) ??
     (refusalOf(sheet, all(entries), layout) ? undefined : refusalOf(sheet, all(after), layout))
   if (refused) return { resolution: { kind: 'refused', reason: refused.reason } }
-  // What has nothing to insist on yet waits no more and is asked for by itself.
-  const rest = without(settled).map(p => {
-    if (!dependents.includes(p)) return p
-    const { because: _, ...free } = p.conflict
-    return { ...p, conflict: free }
-  })
-  return { resolution: done, next: { entries: after, pending: rest } }
+  // What has nothing to insist on yet stays, by itself.
+  return { resolution: done, next: { entries: after, pending: release(settled) } }
 }

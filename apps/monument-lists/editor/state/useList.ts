@@ -16,7 +16,14 @@ import {
 import { applyChanges, type Change } from '../wikitext/change.ts'
 import { readPage, type Page } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
-import { readGroups, reapplyGroups, sameText, type Carried, type Held } from './carry.ts'
+import {
+  readGroups,
+  reapplyGroups,
+  sameText,
+  StoredUnreadable,
+  type Carried,
+  type Held
+} from './carry.ts'
 import {
   refusalOf,
   settle,
@@ -27,7 +34,7 @@ import {
   type State
 } from './conflicts.ts'
 import { findingsOf, type ListFinding } from './findings.ts'
-import { readRecord, writeRecord } from './record.ts'
+import { readRecord, writeRecord, type Group } from './record.ts'
 import {
   addRow,
   moveRow,
@@ -76,6 +83,9 @@ const ownKinds = new Set(['id', 'wikidata', 'photo', 'commonscat'])
  * (`uncertain`). Each action is one step of `undo`, a settled conflict too. The history is emptied
  * whenever another reading of the page is taken (a reload that finds a newer revision, a save),
  * since its changes would speak of rows by the old page's numbers.
+ *
+ * The storage is written by what the person does, and by a reading only when it settles a save
+ * whose answer was lost: a tab that changed nothing leaves what another has kept there.
  */
 export function useList(apis: Apis, config: ListConfig, title: string, storage: Storage) {
   const storageKey = `monument-lists:${config.wiki}:${title}`
@@ -88,7 +98,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   /** The text of a save that may or may not have arrived. */
   const sent = shallowRef<string>()
   const outcome = shallowRef<SaveOutcome>()
-  const failure = shallowRef<{ code?: string } | null>(null)
+  const failure = shallowRef<{ code?: string; stored?: Group } | null>(null)
+  const arrivalUnknown = shallowRef(false)
   const storageFailed = shallowRef(false)
   const versionsUnused = shallowRef(false)
   /** What has been looked up for the checks. */
@@ -142,6 +153,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     return stored ? { groups: [...stored.held, stored], sent: stored.sent } : { groups: [] }
   }
 
+  /** A reading has found that the save with no answer is not there, or that it cannot tell. */
+  function unsettle(): void {
+    if (outcome.value?.kind === 'unknown') outcome.value = undefined
+  }
+
   /** Reads the newest revision and carries the changes to it. `anew` takes it in any case. */
   async function load(anew = false): Promise<Read | undefined> {
     const run = ++reads
@@ -151,6 +167,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       if (run !== reads) return undefined
       const current = base.value
       if (!anew && current && current.revision.id === fresh.id) {
+        const unanswered = sent.value !== undefined
         const arrived = sent.value !== undefined && sameText(fresh.text, sent.value)
         if (arrived) {
           entries.value = []
@@ -160,12 +177,15 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
         sent.value = undefined
         failure.value = null
         status.value = 'ready'
-        persist()
+        if (unanswered) {
+          unsettle()
+          persist()
+        }
         return arrived ? 'arrived' : 'same'
       }
       const page = readPage(fresh.text, config.templates)
       const { groups, sent: unanswered } = held()
-      const { read, arrived, dropped } = await readGroups(
+      const { read, arrived, unchecked, dropped } = await readGroups(
         apis.list,
         title,
         config,
@@ -177,11 +197,19 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       if (run !== reads) return undefined
       if (dropped) storageFailed.value = true
       take(fresh, page, arrived ? [] : read)
+      if (unchecked) arrivalUnknown.value = true
       if (arrived) outcome.value = { kind: 'saved', revision: fresh.id }
+      if (unanswered !== undefined) {
+        unsettle()
+        persist()
+      }
       return arrived ? 'arrived' : 'moved'
     } catch (error) {
       if (run !== reads) return undefined
-      failure.value = { code: codeOf(error) }
+      failure.value = {
+        code: codeOf(error),
+        ...(error instanceof StoredUnreadable && { stored: error.stored })
+      }
       // What was read before is still good to work on, unless it was to be replaced.
       if (anew) base.value = undefined
       status.value = base.value ? 'ready' : 'failed'
@@ -203,7 +231,6 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     sent.value = undefined
     failure.value = null
     status.value = 'ready'
-    persist()
   }
 
   const views = rowViews()
@@ -321,6 +348,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     pending.value = []
     history = []
     sent.value = undefined
+    arrivalUnknown.value = false
     restored = true
     persist()
   }
@@ -372,6 +400,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       return unanswered ? { kind: 'unknown' } : { kind: 'failed', code: codeOf(error) }
     }
     if (result.kind === 'saved' || result.kind === 'unchanged') {
+      arrivalUnknown.value = false
       entries.value = []
       history = []
       persist()
@@ -413,10 +442,18 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     revision,
     /** How the last save ended, or one that a later reading found to have arrived. */
     outcome,
-    /** Why the last reading of the page failed. */
+    /**
+     * Why the last reading of the page failed; `stored` when it is the revision of the stored
+     * changes that cannot be read, with all of them, to be shown before `drop`.
+     */
     failure,
     /** True from a save whose answer was lost until the page has been read again. */
     uncertain: computed(() => sent.value !== undefined),
+    /**
+     * A save with no answer may have arrived, and the versions that would tell could not be had:
+     * the person is to check the rows they added. Until the next save that ends well, or `drop`.
+     */
+    arrivalUnknown,
     /** The storage threw or held what cannot be read; the editor goes on without it. */
     storageFailed,
     /** The versions saved in between were not used to follow the rows. */

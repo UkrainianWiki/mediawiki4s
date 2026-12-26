@@ -359,7 +359,58 @@ describe('the stored changes', () => {
     wiki.done()
     expect(again.changes.value).toMatchObject([{ kind: 'set', row: 2, to: 'Chapel' }])
     expect(again.versionsUnused.value).toBe(false)
+    // Reading writes nothing: the record stays as it was until the person does something.
+    expect(JSON.parse(storage.getItem(key)!)).toMatchObject({ revision: 1 })
+    again.set(again.rows.value[0]!.key, 'name', 'Old well')
     expect(JSON.parse(storage.getItem(key)!)).toMatchObject({ revision: 3 })
+  })
+
+  test('of an old revision that cannot be read are given with the failure', async () => {
+    const { list, keys, storage } = await opened()
+    list.set(keys[1]!, 'name', 'Chapel')
+    const hidden = get({ ...content, revids: 1 }, answered([{ revid: 1, slots: { main: {} } }]))
+    const wiki = scripted(newest(3, `${text}x`), hidden)
+    const again = start(wiki, storage)
+    await again.ready
+    wiki.done()
+    expect(again.status.value).toBe('failed')
+    expect(again.failure.value).toEqual({
+      code: 'texthidden',
+      stored: { revision: 1, changes: list.changes.value }
+    })
+    // A newest text that is hidden fails with the same code, and says nothing of stored changes.
+    const newestHidden = start(
+      scripted(get({ ...content, titles: title }, answered([{ revid: 3, slots: { main: {} } }]))),
+      storage
+    )
+    await newestHidden.ready
+    expect(newestHidden.failure.value).toEqual({ code: 'texthidden' })
+    again.drop()
+    expect(storage.getItem(key)).toBeNull()
+  })
+
+  test('of one tab are not removed by another that changed nothing', async () => {
+    const newer = `${text}x`
+    const a = await opened()
+    const b = start(scripted(newest(1, text), newest(2, newer)), a.storage)
+    await b.ready
+    a.list.set(a.keys[0]!, 'name', 'x')
+    const kept = a.storage.getItem(key)
+    await b.reload()
+    expect(a.storage.getItem(key)).toBe(kept)
+  })
+
+  test('taken by a second tab are not written back over what the first did since', async () => {
+    const a = await opened()
+    a.list.set(a.keys[0]!, 'name', 'x')
+    const second = scripted(newest(1, text), newest(2, `${text}x`), listing(1, 2, [1, 2]))
+    const b = start(second, a.storage)
+    await b.ready
+    a.list.set(a.keys[1]!, 'name', 'y')
+    const kept = a.storage.getItem(key)
+    await b.reload()
+    second.done()
+    expect(a.storage.getItem(key)).toBe(kept)
   })
 
   test('that could not use the versions between tell it', async () => {
@@ -516,6 +567,40 @@ describe('saving', () => {
     expect(again.changes.value).toEqual([])
   })
 
+  test.each([
+    ['the same revision', [newest(1, text)]],
+    ['a newer one', [newest(2, `${text}x`), listing(1, 2, [1, 2])]]
+  ])('and settled by a reload is no longer the outcome: %s', async (_, reading) => {
+    const { list, storage, wiki } = await changed(latest(1), lost, ...reading)
+    await list.save('s')
+    await list.reload()
+    wiki.done()
+    expect(list.outcome.value).toBeUndefined()
+    expect(list.uncertain.value).toBe(false)
+    expect(list.arrivalUnknown.value).toBe(false)
+    expect(JSON.parse(storage.getItem(key)!)).not.toHaveProperty('sent')
+  })
+
+  test('and the versions since cannot be had: that it may have arrived is told', async () => {
+    const newer = text.replace('School', 'Lyceum')
+    const { list, wiki } = await changed(
+      latest(1),
+      lost,
+      newest(2, newer),
+      listing(1, 2, [1, 2], true),
+      latest(2),
+      saved(2, newer.replace('Mill', 'x')),
+      newest(12, newer.replace('Mill', 'x'))
+    )
+    await list.save('s')
+    expect(await list.save('s')).toEqual({ kind: 'stale' })
+    expect(list.uncertain.value).toBe(false)
+    expect(list.arrivalUnknown.value).toBe(true)
+    await list.save('s')
+    expect(list.arrivalUnknown.value).toBe(false)
+    wiki.done()
+  })
+
   test('and had not arrived is sent when the person saves again', async () => {
     const { list, wiki } = await changed(
       latest(1),
@@ -654,6 +739,51 @@ describe('conflicts', () => {
       reason: 'wikitext',
       stops: true
     })
+  })
+
+  test('a row added after one that went is given a place', async () => {
+    const list = await conflicting(listOf(row('1', 'Mill'), school), ({ list, keys }) =>
+      list.set(list.add(keys[1]!, 0)!, 'name', 'Bridge')
+    )
+    const [conflict] = list.conflicts.value
+    expect(list.resolve(conflict!, 'mine')).toEqual({ kind: 'needs-place', tables: [0] })
+    expect(list.resolve(conflict!, 'mine', { after: null, table: 0 })).toEqual({ kind: 'done' })
+    expect(names(list.rows.value)).toEqual(['Mill', 'School', 'Bridge'])
+  })
+
+  test('an added row whose id is taken and whose section is not sure keeps its id', async () => {
+    const taken = `== B ==\n{{Head}}\n${row('1', 'Mill')}== C ==\n{{Head}}\n${church}${school}${row('4', 'Sign')}`
+    const list = await conflicting(taken, ({ list }) => list.set(list.add(null, 0)!, 'ID', '4'))
+    const [conflict] = list.conflicts.value
+    expect(conflict).toMatchObject({ reason: 'id-taken', tables: [0, 1] })
+    expect(list.resolve(conflict!, 'mine', { after: null, table: 0 })).toEqual({ kind: 'done' })
+    expect(list.findings.value.map(f => f.kind)).toEqual(['id-twice', 'id-twice'])
+  })
+
+  test('a row added after one in doubt may be given a table instead of a row', async () => {
+    const list = await conflicting(twins, ({ list, keys }) => list.add(keys[0]!, 0))
+    const [conflict] = list.conflicts.value
+    const { candidates, tables } = conflict!
+    expect(list.resolve(conflict!, 'mine')).toEqual({ kind: 'needs-place', tables, candidates })
+    expect(list.resolve(conflict!, 'mine', { after: null, table: 0 })).toEqual({ kind: 'done' })
+    expect(list.changes.value).toMatchObject([{ kind: 'add', after: null, table: 0 }])
+  })
+
+  test('a value for a row removed meanwhile is not made, and the removal stands', async () => {
+    const list = await conflicting(theirs, ({ list, keys }) => list.set(keys[0]!, 'name', 'x'))
+    const [conflict] = list.conflicts.value
+    list.remove(list.rows.value[0]!.key)
+    expect(list.resolve(conflict!, 'mine')).toEqual({ kind: 'removed' })
+    expect(list.conflicts.value).toEqual([])
+    expect(list.changes.value).toMatchObject([{ kind: 'delete', row: 0 }])
+  })
+
+  test('a move of a row removed meanwhile is not made either', async () => {
+    const list = await conflicting(split, ({ list, keys }) => list.move(keys[0]!, null, 0))
+    const [conflict] = list.conflicts.value
+    list.remove(list.rows.value[0]!.key)
+    expect(list.resolve(conflict!, 'mine', { after: null, table: 1 })).toEqual({ kind: 'removed' })
+    expect(list.changes.value).toMatchObject([{ kind: 'delete', row: 0 }])
   })
 
   test('a row that is gone cannot be insisted on', async () => {
