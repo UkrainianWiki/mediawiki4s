@@ -29,7 +29,8 @@ the national team of any country whose lists have the same shape.
 2. An order, or another document with many monuments, is worked through as one task over all lists.
 3. A row, its Wikidata item, its record in the state register and the documents behind it are seen side by
    side, and a value is taken from one to another with one click.
-4. A country is added by configuration, without code.
+4. A country's lists are added by configuration, without code. A state register is an adapter in code, and
+   optional.
 
 ## Non-goals
 
@@ -53,7 +54,8 @@ the national team of any country whose lists have the same shape.
 
 Measured on 2026-12-26 over all current Ukrainian lists, unless said otherwise.
 
-**The lists.** WLM: 1,560 pages with 116,249 rows, the median page 33 rows and the largest 592; 65 pages are
+**The lists.** WLM: 1,560 pages with 116,189 rows (as MediaWiki's own preprocessor reads them, so without the
+commented-out ones), the median page 33 rows and the largest 592; 65 pages are
 over 200 KB. WLE: 90 pages with 9,206 rows. 344 ids stand in two or more rows, some on purpose.
 
 **Who edits, and what.** From the full history of 2,605 of the 4,362 pages (picked at random, and with
@@ -174,13 +176,22 @@ banana-i18n, with the interface in English and Ukrainian first.
 - **Fields know their kind:** a photo is picked from the Commons files that carry the id; coordinates are typed,
   pasted in the usual forms or set on a small map; a type is chosen from a list; a settlement suggests
   articles; a reference is picked by the document's number and becomes the template the lists use
-  (`{{нмку2|630-2020}}`). A field of unknown kind is a plain text field and shows its wikitext.
+  (`{{нмку2|630-2020}}`). In stage 1 the documents to pick from are read live from the pages the country's file
+  names, for Ukraine the lists in Wikisource, and a number that is not there can still be typed. A field of unknown kind is a plain text field and shows its wikitext.
 - **Many rows at once:** rows are ticked and one field set in all of them; a column can be pasted from a
   spreadsheet, and the pairs of row and value are shown before they are taken.
-- **Rows:** add (with the next free id proposed), duplicate, move within a page and delete. A move to another
-  page is two edits, so it comes with the site, which first adds the row, then removes it, and says so when the
+- **Rows:** add, duplicate, move within a page and delete. A new row goes after the selected one, or at the end
+  of the table in view when none is selected **(my call)**; a page's tables and headings are shown, so that it is
+  clear where that is.
+- **A new id** is one above the highest used with its prefix; gaps are left alone **(my call, open question 1)**.
+  Used means on any list, looked up by the wiki's own search in stage 1 and in the site's copy from stage 2, and
+  on Commons, where photos may carry the id of a row since removed. The search lags behind the newest edits, so
+  the number is a proposal and is checked again just before the save.
+- **A move to another
+  page** is two edits, so it comes with the site, which first adds the row, then removes it, and says so when the
   second did not succeed.
-- **Checks:** an id missing, of the wrong form or used twice, a number used twice, coordinates outside the
+- **Checks:** an id missing, of the wrong form or used twice, a number used twice (in stage 1 on the page, from
+  stage 2 over all lists), coordinates outside the
   country, a file that does not exist, unbalanced brackets in a value. All are warnings, since legitimate
   duplicates exist, but for unbalanced brackets, which would break the page and stop the save **(my call)**.
 - **Before saving** the changes are listed by row and field, old and new, with the wikitext difference behind a
@@ -198,17 +209,24 @@ Tested so that this can be trusted:
 
 - reading and writing back any page without a change gives the same bytes, over all 1,650 Ukrainian lists and
   the sampled pages of the 104 other sources;
-- the rows and values equal those of `mediawiki4s-wikitext` on the same pages;
-- for random changes, everything outside the changed values is byte for byte the same.
+- the rows and values equal those of `mediawiki4s-wikitext` on the same pages, or, until that module has landed,
+  those of MediaWiki's own preprocessor, which the parser's work has already used on these lists. Only reading is
+  compared: the parser adds a new parameter at the end, and this editor at its place;
+- for random changes, everything outside the changed values is byte for byte the same in the text sent.
+  (The wiki itself trims the end of a page and expands signatures when it saves.)
 
 The first two run on demand over pages in a cache folder, and a small made-up set runs in CI.
 
 ### Edit conflicts
 
-The save names the revision the page was read at. If somebody saved since, the page is read again and each
-change applied to the row with the same id, when the old value is still what the person saw. What cannot be
+Just before a save the editor asks for the page's newest revision. If it is not the one that was read, even
+when the later edit is the person's own from another tab, the page is read again and each change applied to the row with the same id, when the old value is still what the person saw. What cannot be
 applied so is shown with both values, to choose from. Rows that share an id are told apart by their other
-values, and when that fails, the person is asked.
+values, and when that fails, the person is asked. The changes are then shown for review once more.
+
+The save itself names its base revision. MediaWiki merges edits to different parts silently, so an edit made in
+the second between the question and the save may be merged unseen; that is accepted **(my call)**, and the page
+is read again after the save, with its checks.
 
 ## The countries' files
 
@@ -273,7 +291,8 @@ own and a button to take it.
 - **Documents:** the lists in Wikisource are the source, since they can be read through the API. The decisions a
   register record names are matched with them by number, year and issuer, and proposed as the row's reference.
 - **Nothing is copied from the register in bulk** until the ministry has said on what terms. Until then the panel
-  links to the record and reads only the one that is open. An existing export made by a member of the Ukrainian
+  only opens the register's own search for the row and shows a record whose address the person pastes. Finding
+  records for rows needs an index of the register, so the matching waits for the terms. An existing export made by a member of the Ukrainian
   team may save the reading, on the same terms.
 - **Each country's register** is a small adapter on the server that gives records in one common form. Only
   Ukraine's is written.
@@ -296,7 +315,8 @@ Each stage has a plan and pull requests of its own, and is useful without the ne
 
 1. **The editor as a user script, then a gadget,** with the Ukrainian files and one other country's for proof.
    No server and no consumer needed.
-2. **The site:** the same editor, search over all lists, free ids and duplicates, moves between pages.
+2. **The site:** the same editor, search over all lists, ids and duplicates checked against all of them at once,
+   moves between pages.
 3. **Documents and the register:** working through an order, the panel, the matching.
 4. **Saving to Wikidata,** in both. Showing the differences comes with stage 1, since it only reads.
 
@@ -305,17 +325,23 @@ The first plan is for stage 1 only.
 ## Success
 
 - An editor who has never seen the row template corrects a number, adds a photo and adds a row unaided.
-- Over the lists used for testing, no save changes a byte outside the values changed.
+- Over the lists used for testing, no text sent differs outside the values changed.
 - An order of 50 monuments that already have rows is worked through in one sitting, without opening a page's
   wikitext. The regular editors are asked for the time it takes today, for comparison.
 - Another country's team gets a working table from its existing configuration.
+
+## Open questions for the owner
+
+1. May a new row take the id of a removed one, or fill a gap?
+2. Who shows the first version to the regular editors, and who puts the user script on the wiki?
 
 ## Risks and open points
 
 - **Terms of the register's data:** to be asked of the ministry by the owner. Stage 3's panel depends on it.
 - **The consumer on Meta** is the owner's to register before stage 2. The popular bot waits for one too; they are
   separate, since the addresses differ.
-- **One person makes most edits.** Their way of working should be watched before stage 1's screens settle.
+- **One person makes most edits.** A clickable first version is shown to the regular editors before stage 1's
+  screens settle; who arranges that is open question 2.
 - **Coordinates in wartime.** The editors have discussed this and add them, with care near the front. The editor
   proposes no coordinates by itself; whether some regions need more is theirs to say.
 - **Large pages** are slow to save, and some come near the wiki's limit for expanded templates. The editor warns
