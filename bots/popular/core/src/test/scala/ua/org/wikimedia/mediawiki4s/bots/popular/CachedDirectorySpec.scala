@@ -23,6 +23,9 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     val idsAsked = AtomicReference(Vector.empty[PageId])
     val changesAsked = AtomicReference(Vector.empty[Instant])
     val changes = AtomicReference(RedirectChanges.None)
+    val knows = AtomicReference(Set.empty[PageTitle])
+    override def known(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
+      titles.filter(knows.get.contains).map(title => title -> resolution(title.value)).toMap
     def redirectTargets(): RedirectTargets =
       lists.updateAndGet(_ + 1)
       val builder = RedirectTargets.builder(clock.get, RedirectSource.Api)
@@ -56,6 +59,8 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     val rows = Vector.newBuilder[(PageId, String)]
     redirects.foreach((id, target) => rows += (id -> target.value))
     rows.result()
+
+  private val Many = 20000
 
   "redirectTargets" should "read the wiki once, then the store with the changes since, within a day" in {
     val setup = Setup()
@@ -145,6 +150,30 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     )
     setup.cached().resolve(Vector(PageTitle("A"), PageTitle("B"), PageTitle("C"), PageTitle("D")))
     setup.wiki.titlesAsked.get shouldBe Vector("A", "B", "C", "D", "A", "B", "C")
+  }
+
+  it should "never ask for a target the list came with, in this count or a later one" in {
+    val setup = Setup()
+    setup.wiki.knows.set(Set(PageTitle("A")))
+    setup.cached().redirectTargets().size shouldBe 1
+    // A later count, whose directory no longer has the dump the list came from.
+    setup.wiki.knows.set(Set.empty)
+    setup.clock.set(At.plus(Duration.ofHours(1)))
+    setup.cached().resolve(Vector(PageTitle("A"), PageTitle("B"))) shouldBe Map(
+      "A" -> resolution("A"),
+      "B" -> resolution("B")
+    )
+    setup.wiki.titlesAsked.get shouldBe Vector("B")
+  }
+
+  it should "take no longer a title when there are many, kept and asked" in {
+    val setup = Setup()
+    val titles = Vector.tabulate(Many * 2)(n => PageTitle(s"T${n.toString}"))
+    setup.cached().resolve(titles.take(Many))
+    val began = System.nanoTime
+    setup.cached().resolve(titles).size shouldBe titles.size
+    // Well under a second; it took minutes while each title joined the two maps again.
+    Duration.ofNanos(System.nanoTime - began) should be < Duration.ofSeconds(15)
   }
 
   it should "not reuse titles resolved for an older redirect list" in {

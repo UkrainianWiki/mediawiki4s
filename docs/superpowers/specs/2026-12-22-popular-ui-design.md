@@ -137,8 +137,11 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    take are shown, those seldom changed are under "More settings", and a help button explains a
    field; an empty review path is `review-{wiki}.tsv` in the folder the bot was started in, and the
    field is under "More settings", since the Review step is where decisions are made. The steps are
-   tabs (radio buttons and CSS, no script). The cards' rows and bar width are set in the Cards step
-   (`POST cards`) and the mobile limits in the Review step (`POST flags`), both on an ended count.
+   tabs (radio buttons and CSS, no script). The cards' rows and, for `cards.csv`
+   alone, the bar width are set in the Cards step (`POST cards`) and the mobile limits in the Review
+   step (`POST flags`), both on an ended count and applied shortly after the typing stops.
+   The answer replaces the cards or the table, never the form, so that nothing typed meanwhile is
+   lost.
 2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
    notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
    not stop it, and the page shows where it is when opened again. One count at a time: a second
@@ -150,8 +153,9 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    previews; nothing is swapped into the row, where the person may be typing in its other field.
 4. **Cards:** the four SVGs inline, as `CardSvg.render` draws them for the list's first card rows,
    the fonts and logos loaded once per server.
-5. **Write:** the list, the cards and the sheet, and the table, each to a path the person gives,
-   with what each wrote and any refusal (`--out` among the cards' files) shown in place.
+5. **Write:** the list, the cards and the sheet, and, when a path is given, a copy of the table, each
+   to a path the person gives (a folder gets the file inside it), with what each wrote and any
+   refusal (`--out` among the cards' files) shown in place. One that fails does not stop the others.
 
 ## Safety
 

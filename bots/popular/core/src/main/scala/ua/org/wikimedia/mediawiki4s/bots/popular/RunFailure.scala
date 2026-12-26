@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.io.IOException
+import java.io.{IOException, UncheckedIOException}
+import java.nio.file.FileSystemException
 
 import ua.org.wikimedia.mediawiki4s.bots.{MessagesNotRead, SafeError}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
@@ -27,11 +28,15 @@ object RunFailure:
 
   /** The failure `error` stands for: a usage error with its suggestions, the dumps' and the page
     * views' errors by their own message (a status and an address), as the bot's texts', a file's by
-    * its class.
+    * its class and, where the system names it, the file.
     */
   def of(error: Throwable): RunFailure = error match
-    case usage: UsageError                      => Usage(usage.render)
-    case e @ (_: PageviewsError | _: DumpError) => Failed(e.getMessage)
-    case e: MessagesNotRead                     => Failed(e.getMessage)
+    case usage: UsageError                                     => Usage(usage.render)
+    case e @ (_: PageviewsError | _: DumpError)                => Failed(e.getMessage)
+    case e: MessagesNotRead                                    => Failed(e.getMessage)
+    case e: FileSystemException if Option(e.getFile).isDefined =>
+      Failed(s"a file could not be read or written: ${e.getFile} (${SafeError.describe(e)})")
+    // What a stream of a folder's files wraps.
+    case e: UncheckedIOException => of(e.getCause)
     case e: IOException => Failed(s"a file could not be read or written: ${SafeError.describe(e)}")
     case other          => Stopped(s"stopped: ${SafeError.describe(other)}")

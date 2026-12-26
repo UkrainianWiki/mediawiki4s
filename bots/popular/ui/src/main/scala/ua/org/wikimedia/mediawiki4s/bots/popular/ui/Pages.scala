@@ -5,7 +5,7 @@ import java.nio.file.Path
 import java.util.Base64
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
-import ua.org.wikimedia.mediawiki4s.bots.popular.cards.Rendered
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Rendered, RenderedSvg}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
 
 /** The page and its fragments, in Codex's classes. Every address is relative: the page is served at
@@ -249,20 +249,25 @@ $note
       limits: Html,
       oob: Boolean
   ): Html =
-    val rows = table.filter(_.place.isDefined).map(row)
     html"""<section id="review"${outOfBand(oob)}><h2>3 Review</h2>
 <p id="review-kept">Your decisions are saved as you make them, in ${file.toAbsolutePath.toString}, and used again when you count this wiki the next time.</p>
 $summary
 $limits
+<p>To leave an article out, give any reason; the next article takes its place. An empty field keeps it.</p>
 ${reviewMessage(false)}
-<div class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
-<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Leave out</th><th scope="col">Card name</th></tr></thead>
+${reviewTable(table)}
+</section>
+"""
+
+  /** The rows of `table` that have a place, which a change of the mobile limits replaces. */
+  def reviewTable(table: Vector[TableRow]): Html =
+    val rows = table.filter(_.place.isDefined).map(row)
+    html"""<div id="review-table" class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
+<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Reason to leave out</th><th scope="col">Card name</th></tr></thead>
 <tbody>
 $rows
 </tbody>
-</table></div></div>
-</section>
-"""
+</table></div></div>"""
 
   /** One counted article's row: its place, title, readers, mobile share and flag, and its two
     * decisions as inputs that post both on a change. The answer swaps nothing into the row, where
@@ -284,9 +289,9 @@ $rows
     val mobile = row.mobile.fold("")(share => s"${share.toString}%")
     html"""<tr id="row-$id"><td>$place</td><td>${row.title.value}</td><td>$readers</td><td>$mobile</td><td>$flag</td>${cell(
         "leave_out",
-        "Leave out, why",
+        "Reason to leave out",
         row.leaveOut,
-        None
+        Some("e.g. main page")
       )}${cell("card_name", "Card name", row.cardName, row.suggestedName)}</tr>"""
 
   /** What the review makes of the list: the lines of `Review.notes`, how short the list is,
@@ -321,46 +326,71 @@ $rows
     * section out of band.
     */
   def cards(previews: Either[String, Rendered], settings: Html, oob: Boolean): Html =
+    html"""<section id="cards"${outOfBand(
+        oob
+      )}><h2>4 Cards</h2>$settings${drawings(previews)}</section>"""
+
+  /** The cards below their settings, which a change of these replaces. */
+  def drawings(previews: Either[String, Rendered]): Html =
     val shown = previews match
       case Left(why)       => message("notice", "status", why)
       case Right(rendered) =>
-        val images = rendered.svgs.map { svg =>
-          val data = Base64.getEncoder.encodeToString(svg.svg.getBytes(UTF_8))
-          val alt = s"${svg.look.name.capitalize} ${svg.shape.fileName} card"
-          html"""<img src="data:image/svg+xml;base64,$data" alt="$alt" />"""
-        }
+        val images = rendered.svgs.map(preview)
         val cut = rendered.cut.map(name =>
           html"<p>name cut on a card: $name; give a shorter one in card_name</p>"
         )
         html"""<div class="card-previews">$images</div>$cut"""
-    html"""<section id="cards"${outOfBand(oob)}><h2>4 Cards</h2>$settings$shown</section>"""
+    html"""<div id="card-drawings">$shown</div>"""
 
-  /** The cards' settings, posted at each change: the answer is the Cards step drawn with them, or
-    * with why they were refused.
+  /** A card's image, which a click opens in full over the page, and a link that saves its file. */
+  private def preview(svg: RenderedSvg): Html =
+    val data = Base64.getEncoder.encodeToString(svg.svg.getBytes(UTF_8))
+    val source = s"data:image/svg+xml;base64,$data"
+    val name = s"${svg.look.name.capitalize} ${svg.shape.fileName}"
+    val full = s"full-${svg.look.name}-${svg.shape.fileName}"
+    html"""<figure><button type="button" class="card-preview" popovertarget="$full" aria-label="$name card in full"><img src="$source" alt="$name card" /></button><figcaption>$name <a class="cdx-button cdx-button--fake-button cdx-button--fake-button--enabled" href="$source" download="${svg.fileName}">Download SVG</a></figcaption><div id="$full" class="card-full" popover="auto"><button type="button" class="cdx-button" popovertarget="$full" popovertargetaction="hide">Close</button><img src="$source" alt="$name card" /></div></figure>"""
+
+  /** The cards' settings, posted at each change: the answer is the cards drawn with them, or why
+    * they were refused.
     */
-  def cardForm(fields: Vector[(String, String)], refusals: Vector[(Field, String)]): Html =
-    settings(Step.Cards, "cards", Vector(Field.CardRows, Field.BarWidth), fields, refusals)
+  def cardForm(fields: Vector[(String, String)]): Html =
+    val figma = settingFields(Vector(Field.BarWidth), fields)
+    val asked = RunForm.value(fields, RunForm.fieldName(Field.BarWidth, fields)).nonEmpty
+    val open = if asked then html""" open="open"""" else html""
+    val inputs = settingFields(Vector(Field.CardRows), fields)
+    val folded =
+      html"""<details id="figma-settings" class="cdx-accordion"$open><summary><h3 class="cdx-accordion__header"><span class="cdx-accordion__header__title">For Figma</span></h3></summary><div class="cdx-accordion__content"><p>Changes only the file cards.csv, not the cards below.</p>$figma</div></details>"""
+    settings("card-drawings", "cards", html"$inputs$folded")
 
   /** The limits of the mobile share that flag an article, posted at each change: the answer is the
-    * Review step with the flags they give, or with why they were refused.
+    * review's table with the flags they give, or why they were refused.
     */
-  def flagForm(fields: Vector[(String, String)], refusals: Vector[(Field, String)]): Html =
-    settings(Step.Review, "flags", Vector(Field.FlagBelow, Field.FlagAbove), fields, refusals)
+  def flagForm(fields: Vector[(String, String)]): Html =
+    val inputs = settingFields(Vector(Field.FlagBelow, Field.FlagAbove), fields)
+    settings("review-table", "flags", html"$inputs")
 
-  private def settings(
-      step: Step,
-      action: String,
-      about: Vector[Field],
-      fields: Vector[(String, String)],
-      refusals: Vector[(Field, String)]
-  ): Html =
-    val inputs = about.map { field =>
+  private def settingFields(about: Vector[Field], fields: Vector[(String, String)]): Vector[Html] =
+    about.map { field =>
       val name = RunForm.fieldName(field, fields)
-      val why = refusals.collect { case (`field`, text) => text }
-      textField(name, RunForm.label(field), "number", RunForm.value(fields, name), why)
+      textField(name, RunForm.label(field), "number", RunForm.value(fields, name), Vector.empty)
     }
+
+  /** The place below the settings posted to `action` for why they were refused, empty. With `oob`
+    * it replaces the page's out of band.
+    */
+  def settingsMessage(action: String, oob: Boolean): Html =
+    html"""<div id="$action-message"${outOfBand(oob)}></div>"""
+
+  /** A form of `inputs` that posts them to `action` as they are typed. The answer replaces the
+    * element `target`, never the form, so that nothing typed meanwhile is lost; a later change ends
+    * the request of an earlier one.
+    */
+  private def settings(target: String, action: String, inputs: Html): Html =
     val message = s"$action-message"
-    html"""<form class="settings" method="post" action="$action" hx-post="$action" hx-trigger="change" hx-target="#${step.id}" hx-swap="outerHTML" hx-status:422="target:#${step.id} swap:outerHTML" hx-status:4xx="target:#$message swap:innerHTML" hx-status:5xx="target:#$message swap:innerHTML">$inputs<div id="$message"></div></form>"""
+    html"""<form class="settings" method="post" action="$action" hx-post="$action" hx-trigger="input delay:700ms, change" hx-sync="this:replace" hx-target="#$target" hx-swap="outerHTML" hx-status:4xx="target:#$message swap:innerHTML" hx-status:5xx="target:#$message swap:innerHTML">$inputs${settingsMessage(
+        action,
+        false
+      )}</form>"""
 
   /** A refused decision's message, for the Review step's message place. */
   def refusal(text: String): Html = alert(text)

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -43,3 +45,21 @@ class WikiSliceSpec extends AnyFlatSpec with Matchers:
     val cut = DumpBytes.InMemory(file.dropRight(5000))
     a[PageviewsError.Damaged] should be thrownBy read(cut, "zz.example")
   }
+
+  it should "read a file in a folder, and stop when another is put in its place" in
+    DumpBytes.temporary { root =>
+      val path = "monthly/2026/2026-01/pageviews-202601-user.bz2"
+      val place = DumpBytes.put(root, path, file)
+      read(LocalFile(root, path), "xx.wiki") shouldBe wanted
+      val local = LocalFile(root, path)
+      val reads = AtomicInteger(0)
+      // As a source does whose file is replaced after its second read.
+      val replaced = new RangeSource:
+        export local.{path, size, version}
+        def read(from: Long, length: Int): Array[Byte] =
+          if reads.incrementAndGet() == 3 then DumpBytes.replace(place, file)
+          local.read(from, length)
+      the[PageviewsError.Replaced] thrownBy read(replaced, "xx.wiki") shouldBe
+        PageviewsError.Replaced(path)
+      reads.get should be >= 3
+    }

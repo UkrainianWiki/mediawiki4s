@@ -244,7 +244,7 @@ final class Handlers(
       case _                  => Pages.noCards
 
   private def review(run: CountedRun, unsaved: Option[String], oob: Boolean): Html =
-    val limits = Pages.flagForm(RunForm.flagFields(run.options), Vector.empty)
+    val limits = Pages.flagForm(RunForm.flagFields(run.options))
     Pages.review(run.table, run.reviewPath, summary(run, unsaved, false), limits, oob)
 
   private def summary(run: CountedRun, unsaved: Option[String], oob: Boolean): Html =
@@ -258,45 +258,39 @@ final class Handlers(
     )
 
   private def cards(run: CountedRun, oob: Boolean): Html =
-    val settings = Pages.cardForm(RunForm.cardFields(run.options), Vector.empty)
+    val settings = Pages.cardForm(RunForm.cardFields(run.options))
     Pages.cards(workspace.previews, settings, oob)
 
-  /** The Cards step drawn with the settings of the form, or as it was with why they were refused
+  /** The cards drawn with the settings of the form, which stays as it is, or why they were refused
     * (422); 409 while a count runs or before one has ended.
     */
   private def redraw(fields: Vector[(String, String)]): Response =
     workspace.adjust(RunForm.withCards(fields)) match
-      case Right(run) => answered(Ok, cards(run, false))
-      case Left(why)  =>
-        notAdjusted(
-          why,
-          (refusals, _) => Pages.cards(workspace.previews, Pages.cardForm(fields, refusals), false)
+      case Right(_) =>
+        answered(
+          Ok,
+          html"${Pages.drawings(workspace.previews)}${Pages.settingsMessage("cards", true)}"
         )
+      case Left(why) => notAdjusted(why)
 
-  /** The Review step with the flags the limits of the form give, or as it was with why they were
-    * refused (422); 409 while a count runs or before one has ended.
+  /** The review's table with the flags the limits of the form give, which stays as it is, or why
+    * they were refused (422); 409 while a count runs or before one has ended.
     */
   private def flag(fields: Vector[(String, String)]): Response =
     workspace.adjust(RunForm.withFlags(fields)) match
-      case Right(run) => answered(Ok, review(run, workspace.unsaved, false))
-      case Left(why)  =>
-        notAdjusted(
-          why,
-          (refusals, run) =>
-            val told = summary(run, workspace.unsaved, false)
-            Pages.review(run.table, run.reviewPath, told, Pages.flagForm(fields, refusals), false)
-        )
+      case Right(run) =>
+        val told = summary(run, workspace.unsaved, true)
+        val cleared = Pages.settingsMessage("flags", true)
+        answered(Ok, html"${Pages.reviewTable(run.table)}$told$cleared")
+      case Left(why) => notAdjusted(why)
 
-  /** The answer to refused settings: the step with the refusals, while the count is still there. */
-  private def notAdjusted(
-      why: WriteRefusal,
-      step: (Vector[(Field, String)], CountedRun) => Html
-  ): Response =
-    (why, workspace.stage) match
-      case (WriteRefusal.Fields(refusals), Stage.Counted(run)) =>
-        answered(Unprocessable, step(refusals, run))
-      case (WriteRefusal.NoRun(text), _) => answered(Conflict, Pages.refusal(text))
-      case _                             => answered(Conflict, Pages.refusal(Workspace.NoCount))
+  /** The answer to refused settings, for the message below them. */
+  private def notAdjusted(why: WriteRefusal): Response = why match
+    case WriteRefusal.Fields(refusals) =>
+      val texts = refusals.map((_, text) => Pages.refusal(text))
+      answered(Unprocessable, Html.join(texts.distinctBy(_.text)))
+    case WriteRefusal.NoRun(text) => answered(Conflict, Pages.refusal(text))
+    case WriteRefusal.Held(_)     => answered(Conflict, Pages.refusal(Workspace.NoCount))
 
   private def page: Response =
     val form = Pages.form(RunForm.defaults(today()), Vector.empty, None)
@@ -367,7 +361,11 @@ final class Handlers(
         answered(Unprocessable, step(refusals, Vector.empty, Vector.empty))
       case Right(asked) =>
         workspace.write(asked.format, asked.list, asked.cards, asked.table) match
-          case Right(lines) => answered(Ok, step(Vector.empty, Vector.empty, lines))
+          case Right(lines) =>
+            val told = workspace.stage match
+              case Stage.Counted(run) => summary(run, workspace.unsaved, true)
+              case _                  => html""
+            answered(Ok, html"${step(Vector.empty, Vector.empty, lines)}$told")
           case Left(WriteRefusal.NoRun(why)) =>
             answered(Conflict, step(Vector.empty, Vector(why), Vector.empty))
           case Left(WriteRefusal.Fields(refusals)) =>

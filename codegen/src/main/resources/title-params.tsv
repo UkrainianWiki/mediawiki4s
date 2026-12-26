@@ -54,6 +54,7 @@ query+langbacklinks	title	page
 query+langlinks	title	page
 query+links	titles	page
 query+logevents	title	page
+query+proofreadpagesinindex	title	page
 query+recentchanges	title	page
 query+templates	templates	page
 query+watchlistraw	fromtitle	page

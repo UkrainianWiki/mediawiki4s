@@ -59,7 +59,7 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    in the file `project.json` in your folder.
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes; the page says
-   what it is doing. *Stop* ends it, and the last report stays as it was.
+   what it is doing. Where the dumps are [in a folder](#on-toolforge) it downloads nothing. *Stop* ends it, and the last report stays as it was.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
    people. A dotted word beside a number, such as *incomplete*, opens what it means. *Copy the wikitext* gives
    you the report for a wiki page. When you change your files afterwards, the page says so and offers
@@ -187,13 +187,40 @@ your wikis, one for the whole run, and says which as it runs. `notes.txt` and `r
 when edits or pages proofread were counted from its files. When the files served only to check whether the
 people you name edited, neither names it, so note it down from what the run says.
 
-**The folder.** The files are kept in `$XDG_CACHE_HOME/mediawiki4s/history`, or in
-`~/.cache/mediawiki4s/history` when `XDG_CACHE_HOME` is not set. A year of a large Wikipedia is some
+**The folder.** The files are kept in `$XDG_CACHE_HOME/mediawiki4s/dumps`, or in
+`~/.cache/mediawiki4s/dumps` when `XDG_CACHE_HOME` is not set, each where the dumps' site has it:
+`other/mediawiki_history/2026-11/ukwiki/2026-11.ukwiki.2025.tsv.bz2`. An older version of the bot kept them in
+`mediawiki4s/history`, all side by side. Those are not read any more and never deleted: move each into its
+place in the new folder, or delete it. A year of a large Wikipedia is some
 hundreds of megabytes; a small wiki has one file for all years, of some ten megabytes. The bot says what it
 downloads and how large it is, and downloads a file once. A new version is downloaded beside the old one, and
 the bot deletes nothing. You can delete any file there: the bot downloads it again at the next run, **while
 the site has it**. The site keeps only the newest two versions, so keep the files of a published report
 ([below](#the-final-count-and-the-same-figures-again)).
+
+<a id="on-toolforge"></a>**On Toolforge.** [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage)
+has the dumps in a folder, `/public/dumps/public`. When that is there, the bot reads the files from it,
+downloads none and says so:
+
+```text
+the history files are those of the dumps in /public/dumps/public
+edits are read from the history files of version 2026-11
+```
+
+Elsewhere the first line is `the history files are those of the dumps' site`. The page shows the first line
+too, among what the bot said.
+
+`MEDIAWIKI4S_DUMPS` names another folder laid out as the dumps' site is, on any computer, for the command line
+and the page alike, and `MEDIAWIKI4S_DUMPS=site` takes the site although `/public/dumps/public` is there. A
+folder is only read, and what it lacks is told and never downloaded instead. All else
+still comes from the wikis.
+
+A new version is copied into such a folder file by file. The bot passes over a version in which a year of a wiki
+is seen to be missing, up to the version's own year, when an older version is whole, and says so.
+**It cannot see** that a file is not all there yet, unless it is cut in the middle of the packed data, which
+stops the run, or that a wiki split by month lacks a month. In the first days of a month compare the file's
+size with the one at the [dumps' site](https://dumps.wikimedia.org/other/mediawiki_history/), or name the
+version before with `--history-version`. A version that you name is taken as it is.
 
 **How long it takes.** On 25 December 2026 a whole year of one large and one small wiki was counted
 with nothing kept from before:
@@ -212,7 +239,7 @@ downloaded and the wikis' answers kept, a run took 127 s, and 7 s when repeated.
 the register's days, the lists (articles, accounts, works), the tags and the version of the files are. When one
 of them changes, the files of that wiki are read again, which takes a minute or so for a large one: so does the
 first run after a new version came out. The files of edit history have to stay in their folder: one that is
-gone is downloaded again.
+gone is downloaded again. It is the same question also when the same files are in another folder.
 
 **What you may be told.** Each of these stops the run before anything is written, with exit status 2.
 `run with --no-history to ask the wikis instead` ends each of them: that always works, but a campaign with a
@@ -227,6 +254,17 @@ hashtag may then have [fewer edits](#a-campaign-with-a-hashtag).
 | `damaged dump: {file}: …: delete the file …` | delete this file from the folder and run again; if the message comes back after the new download, use `--no-history` and tell the maintainers: the layout of the files may have changed |
 | `the folder of the history files cannot be read` | make it readable |
 | `the site lists no history files` | run again later |
+| `MEDIAWIKI4S_DUMPS names no folder: {folder}` | correct the variable (a folder, or `site`), or unset it |
+
+When the files are in a [folder of dumps](#on-toolforge), which the bot only reads, it says instead:
+
+| message | what to do |
+|---|---|
+| `no history files of {wiki} at version {v} in the dumps in {folder}` | look first whether the wiki's name in the register is right, then whether the folder has the version |
+| `{folder or file} is not there` | the folder is not one of dumps, is not mounted now, or a file was removed during the run |
+| `the dumps in {folder} have no history files` | look whether it is the right folder |
+| `{folder or file} cannot be read: …` | you may not read it, or the disk or the network behind it failed |
+| `damaged dump: {file}: …: it may still be being copied: …` | run again later; if the message comes back the next day, use `--no-history` |
 
 These only tell you something, and the count goes on:
 
@@ -234,6 +272,8 @@ These only tell you something, and the count goes on:
 - `no activity was over by the end of the history files of version {v}: the edits are asked of the wikis`.
   Both may end with `pages proofread are not counted`, or, when the files were needed for the names alone,
   with `whether those named as editors edited is not checked`;
+- `version {v} of the history files is passed over: the folder lacks files of {wiki} in it, and may still be
+  being filled`: an older version is read ([above](#on-toolforge));
 - `{wiki}: the edits that an earlier run picked from the history files are used`;
 - `{wiki}: the edits picked from the history files cannot be kept: …` (the cache folder is full or cannot be
   written), and the same with `a history file changed while the files were read` or `a history file is gone or
@@ -767,7 +807,7 @@ whatever the rule `year` says.
 Who edited later comes from the files of edit history where they can tell it, in the same reading of them:
 on every wiki of the register whose edits this run reads from the files, for the windows that were over
 when the files were made. A window that reaches into the next year needs that year's file too, and the bot
-downloads it, for each of these wikis. `notes.txt` says which windows came from the files, and of which
+downloads it when it has to, for each of these wikis. `notes.txt` says which windows came from the files, and of which
 version.
 
 The rest is asked of the wikis: a later window, a wiki whose edits this run does not read from the files, a
@@ -914,7 +954,11 @@ are not the last ones.
    `not yet` over then has a number once it is over, and the bot asks the wikis for it.
 3. **Keep the files of edit history of that version with your register and the other files of the report.**
    Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about
-   two months. To use them again put them back into the [folder](#where-the-edits-come-from).
+   two months. To use them again put them back into their places in the
+   [folder](#where-the-edits-come-from). On Toolforge copy them from the mounted folder, which loses them too.
+   There the bot reads only the mounted folder, so to use them again put them into a folder of your own, laid
+   out as the dumps' site is (`{folder}/other/mediawiki_history/2026-11/ukwiki/`), and set
+   `MEDIAWIKI4S_DUMPS` to `{folder}` for that run.
 
 Do not make the final count with `--keep`: it would use answers of earlier runs during the year too.
 A later run without `--keep` on the same cache replaces old answers with new ones; to keep those of

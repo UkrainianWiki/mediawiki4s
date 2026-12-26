@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
 class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
 
@@ -29,8 +29,8 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
 
   /** The engine over wikis that have nothing. */
   private def engine(store: Path)(options: Options, tell: RunEvent => Unit): Outcome =
-    val kept = HistoryStore(store)
-    val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, kept), kept, tell)
+    val files = HistorySite(Map.empty).files(store)
+    val history = HistorySource(files, tell)
     Engine(FakeReads(), history, tell, () => Later).run(options)
 
   private final class Fixture:

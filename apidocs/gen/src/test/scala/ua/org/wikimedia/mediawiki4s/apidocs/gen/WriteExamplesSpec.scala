@@ -54,6 +54,13 @@ class WriteExamplesSpec extends AnyFlatSpec with Matchers:
       text should not include "@nowarn"
   }
 
+  it should "silence deprecations only for a set with an example that uses something deprecated" in {
+    WriteExamples.source("core", docs) should include("@nowarn(\"cat=deprecation\")\nobject")
+    val wikisource = WriteExamples.source("wikisource", docs)
+    wikisource should include("ProofreadPagesInIndexParams()")
+    wikisource should not include "nowarn"
+  }
+
   "typedSource" should "hold the core set's examples with a typed form, each as a function" in {
     val text = WriteExamples.typedSource(docs)
     text should startWith(

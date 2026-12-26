@@ -20,7 +20,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{
   RunEvent
 }
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Method, Request, Response}
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
@@ -88,10 +88,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
 
     /** Counts 2025 with the real engine, on wikis that have nothing. */
     def count(keep: Boolean, history: Boolean): Unit =
-      val store = HistoryStore(folder())
-      val site = HistoryFiles(HistorySite(Map.empty).http, store)
+      val files = HistorySite(Map.empty).files(folder())
       val options = project.options(2025, keep, history).fold(fail(_), identity)
-      Engine(FakeReads(), HistorySource(site, store, _ => ()), _ => (), () => Now)
+      Engine(FakeReads(), HistorySource(files, _ => ()), _ => (), () => Now)
         .run(options) shouldBe Outcome.Done: Unit
 
     /** What the report of 2025 is told to differ in from the files of now. */

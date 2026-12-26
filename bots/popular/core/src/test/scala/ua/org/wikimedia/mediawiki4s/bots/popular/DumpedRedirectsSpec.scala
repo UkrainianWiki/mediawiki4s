@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.io.{IOException, InputStream}
+import java.nio.channels.ClosedByInterruptException
+import java.nio.file.{AccessDeniedException, FileSystemException}
 import java.time.{Duration, Instant, LocalDate, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -28,7 +30,7 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
   /** A run's two tables, or a failure to give the run or to read a table. */
   private final class Tables(
       run: () => Option[LocalDate],
-      redirectRows: Either[RuntimeException, Vector[RedirectRow]],
+      redirectRows: Either[Exception, Vector[RedirectRow]],
       pageRows: Vector[PageRow]
   ) extends DumpTables:
     def latestRun(): Option[LocalDate] = run()
@@ -189,6 +191,36 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "read the wiki's list when a folder's table or listing may not be read" in {
+    val table = "/dumps/xxwiki/20261201/xxwiki-20261201-redirect.sql.gz"
+    val stale = FileSystemException(table, None.orNull, "Stale file handle")
+    stale.initCause(IOException("Stale file handle")): Unit
+    val nameless = IOException("Input/output error")
+    val denied =
+      Tables(() => throw AccessDeniedException("/dumps/xxwiki"), Right(Vector.empty), Vector.empty)
+    Vector(
+      denied -> "/dumps/xxwiki cannot be read (AccessDeniedException)",
+      Tables(() => Some(Run), Left(stale), pageRows) -> s"$table cannot be read (IOException)",
+      Tables(() => Some(Run), Left(nameless), pageRows) -> "a file cannot be read (IOException)"
+    ).foreach { (tables, why) =>
+      val read = Read(tables, Site(RedirectChanges.None))
+      listed(read.redirects) shouldBe Vector(PageId(1) -> "From the API")
+      read.steps.get.head shouldBe RedirectStep.DumpUnreadable(why)
+    }
+  }
+
+  it should "not take an interrupt of a folder's read for a table that cannot be read" in {
+    val site = Site(RedirectChanges.None)
+    def closed(): Nothing =
+      Thread.currentThread.interrupt()
+      throw ClosedByInterruptException()
+    val read = Read(Tables(() => closed(), Right(Vector.empty), Vector.empty), site)
+    try a[ClosedByInterruptException] should be thrownBy read.redirects
+    finally Thread.interrupted(): Unit
+    read.steps.get shouldBe empty
+    site.asked.get shouldBe empty
+  }
+
   it should "not take an interrupt for a dump that cannot be read" in {
     val interrupted = Tables(
       () =>
@@ -274,6 +306,18 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     read.directory.redirectChangesSince(Now).hidden shouldBe 3
     read.steps.get shouldBe
       Vector(RedirectStep.HiddenChanges(Now, 3), RedirectStep.ChangedSince(Now, 0, 0))
+  }
+
+  "known" should "give what the run's tables settle, asking the wiki nothing" in {
+    val site = Site(changes(Set.empty, Vector(RedirectPage(PageId(8), PageTitle("Retargeted"))), 0))
+    val read = Read(dumped, site)
+    read.directory.known(Vector(PageTitle("A b"))) shouldBe empty
+    read.redirects
+    val asked = site.asked.get
+    read.directory.known(Vector(PageTitle("A b"), PageTitle("Rules"))) shouldBe Map(
+      "A b" -> Resolution(Some(Article(PageId(11), PageTitle("A b"))), Vector.empty)
+    )
+    site.asked.get shouldBe asked
   }
 
   "resolve" should "resolve offline what the run's tables settle, and ask the wiki for the rest" in {
