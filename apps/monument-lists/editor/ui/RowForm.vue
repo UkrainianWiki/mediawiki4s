@@ -18,7 +18,7 @@ import type { Span } from '../wikitext/page.ts'
 import { asking } from './asking.ts'
 import type { brokenRow } from './broken.ts'
 import BrokenRow from './BrokenRow.vue'
-import { labelIn } from './columns.ts'
+import { labelIn, monumentOf } from './columns.ts'
 import { useEditor } from './context.ts'
 import { outdated, type Draft } from './drafts.ts'
 import FieldNotes from './FieldNotes.vue'
@@ -106,7 +106,7 @@ function notesOf(name: string): Note[] | undefined {
 const value = (name: string): string => props.view.values.get(name) ?? ''
 const changed = (name: string): boolean => !props.view.added && props.view.changed.has(name)
 
-const monument = computed(() => config.idFields.map(value).filter(part => part !== '').join('-'))
+const monument = computed(() => monumentOf(props.view.values, config))
 
 const axis = ({ field, label }: { field: Field; label: string }): Axis => ({
   name: field.name,

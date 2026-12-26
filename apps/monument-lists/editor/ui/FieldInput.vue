@@ -27,6 +27,9 @@ const props = defineProps<{
   label: string
   /** As the form has it: with what a cell has no room for. */
   full?: boolean
+  /** Whether a photo is searched for in a cell, and at once. */
+  finds?: boolean
+  seek?: boolean
   /** The id of the monument of the row. */
   id?: string
   disabled?: boolean
@@ -165,6 +168,8 @@ onMounted(() => {
       :lang="lang"
       :multiline="multiline"
       :full="full"
+      :finds="finds"
+      :seek="seek"
       :committed="committed ?? initial"
       :id="id"
       :disabled="disabled"

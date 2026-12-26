@@ -9,8 +9,8 @@ export type Ending = 'enter' | 'escape' | 'next' | 'previous' | 'leave'
  * here until the person is done with the cell, since taking it into the page costs much more than
  * a keystroke should.
  */
-import { CdxIcon } from '@wikimedia/codex'
-import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
+import { CdxButton, CdxIcon } from '@wikimedia/codex'
+import { cdxIconAlert, cdxIconError, cdxIconImageAdd } from '@wikimedia/codex-icons'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
@@ -40,6 +40,10 @@ const props = defineProps<{
   editing: boolean
   /** Whether the row holds other rows where this field is, so that it may not be set. */
   locked?: boolean
+  /** Whether its photo can be searched for. */
+  finds?: boolean
+  /** The id of the row's monument, by which photos are found. */
+  id?: string
   language: string
   /** The language of the wiki's text. */
   lang: string
@@ -59,6 +63,12 @@ const msg = useMessages()
 
 const draft = ref('')
 const initial = ref('')
+/** Whether the cell is opened for its search, which is then made at once. */
+const seek = ref(false)
+function find(): void {
+  seek.value = true
+  emit('edit', props.index)
+}
 let ended = true
 /** Whether something was told of a value typed in the cell since it was opened. */
 let toldOf = false
@@ -74,7 +84,10 @@ onBeforeUnmount(unheard)
 watch(
   () => props.editing,
   editing => {
-    if (!editing) return unheard()
+    if (!editing) {
+      seek.value = false
+      return unheard()
+    }
     draft.value = initial.value = props.value
     ended = toldOf = false
     window.addEventListener('pagehide', leaving)
@@ -117,6 +130,17 @@ function end(how: Ending): void {
   emit('done', props.index, how)
 }
 
+/** What of an input the keys go through before they leave the cell. */
+const stopsOfInput =
+  '.ml-cell__input :is(input, textarea, .ml-photo__search, .ml-found button):not(:disabled)'
+
+/** Whether Tab leads to another of them, which the browser does. */
+function staysIn(cell: HTMLElement, from: HTMLElement, back: boolean): boolean {
+  const all = [...cell.querySelectorAll<HTMLElement>(stopsOfInput)]
+  const at = all.indexOf(from)
+  return at >= 0 && all[at + (back ? -1 : 1)] !== undefined
+}
+
 // Heard before the input hears it: a menu of the input would otherwise take Enter for itself.
 function keydown(event: KeyboardEvent): void {
   if (!props.editing || event.isComposing) return
@@ -124,6 +148,9 @@ function keydown(event: KeyboardEvent): void {
   const input = event.target as HTMLElement
   if (key !== 'Enter' && key !== 'Tab' && key !== 'Escape') return
   if (key === 'Enter' && shiftKey && input.tagName === 'TEXTAREA') return
+  // The search and its results are pressed by Enter, and gone through by Tab.
+  if (key === 'Enter' && input.tagName === 'BUTTON') return
+  if (key === 'Tab' && staysIn(event.currentTarget as HTMLElement, input, shiftKey)) return
   const how: Ending =
     key === 'Escape' ? 'escape' : key === 'Enter' ? 'enter' : shiftKey ? 'previous' : 'next'
   event.preventDefault()
@@ -183,11 +210,27 @@ function focusout(event: FocusEvent): void {
       :language="language"
       :label="column.label"
       :lang="lang"
+      :finds="finds"
+      :seek="seek"
+      :id="id"
       @more="more = true"
+      @chosen="end('enter')"
       @told="tellOf"
     />
     <div v-else class="ml-cell__content">
       <Thumb v-if="column.field.kind === 'photo' && value" :name="value" />
+      <!-- A Tab stop with its cell alone, as the sign of a warning is. -->
+      <CdxButton
+        v-if="finds && !value"
+        class="ml-cell__find"
+        weight="quiet"
+        :tabindex="active ? 0 : -1"
+        :aria-label="msg(id ? 'photo-search' : 'photo-no-id')"
+        :title="msg(id ? 'photo-search' : 'photo-no-id')"
+        @click.stop="find"
+      >
+        <CdxIcon :icon="cdxIconImageAdd" size="small" />
+      </CdxButton>
       <span
         class="ml-cell__value"
         :class="{ 'ml-cell__value--two': lines > 1 }"

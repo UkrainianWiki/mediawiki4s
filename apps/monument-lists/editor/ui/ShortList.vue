@@ -22,7 +22,7 @@ import { useMessages } from '../i18n/messages.ts'
 import { unlinked } from '../parts.ts'
 import type { RowView } from '../state/useList.ts'
 import type { Action } from './actions.ts'
-import { columnsOf } from './columns.ts'
+import { columnsOf, monumentOf } from './columns.ts'
 import { useEditor } from './context.ts'
 import { belowOf } from './layout.ts'
 import { plain } from './links.ts'
@@ -100,7 +100,7 @@ const shortOf = (row: RowView) => {
       )
   const name = plain(value(nameField.value), props.config.filePrefixes).split('\n')[0]!
   return {
-    id: props.config.idFields.map(value).filter(part => part !== '').join('-'),
+    id: monumentOf(row.values, props.config),
     name,
     place: plain(value(placeField.value)),
     photo: value(photoField.value),

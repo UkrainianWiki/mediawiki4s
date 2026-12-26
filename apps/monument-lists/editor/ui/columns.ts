@@ -77,6 +77,16 @@ export function columnsOf(config: ListConfig, language: string, all: boolean): C
   }))
 }
 
+/** The id of a row's monument, its parts joined; '' where it has none. */
+export const monumentOf = (
+  values: ReadonlyMap<string, string>,
+  { idFields }: Pick<ListConfig, 'idFields'>
+): string =>
+  idFields
+    .map(name => values.get(name) ?? '')
+    .filter(part => part !== '')
+    .join('-')
+
 const quarter = (width: number): number => Math.ceil(width * 4) / 4
 
 /**

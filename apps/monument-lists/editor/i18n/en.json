@@ -91,6 +91,7 @@
 	"open-row": "Open row $1",
 	"mend-apply": "Apply",
 	"photo-search": "Find photos with this id",
+	"photo-no-id": "No id in this row to find photos by",
 	"photo-searching": "Searching…",
 	"photo-none": "No file on Commons has the id $1.",
 	"photo-search-failed": "The search on Commons failed.",

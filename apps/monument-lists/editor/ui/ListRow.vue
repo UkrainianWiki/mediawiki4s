@@ -49,6 +49,10 @@ const props = defineProps<{
     draft?: Draft
   }
   narrow: boolean
+  /** Whether the page takes no change now. */
+  readonly: boolean
+  /** The id of the row's monument. */
+  monument: string
   /** Whether its form is open. */
   current?: boolean
   /** The ways to mend what a cell's warnings, or without a field the row's, tell of. */
@@ -175,6 +179,8 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :active="active === at + 1"
         :editing="editing === at + 1"
         :locked="isLocked(column.field.name)"
+        :finds="column.field.kind === 'photo' && !readonly && !isLocked(column.field.name)"
+        :id="column.field.kind === 'photo' ? monument : undefined"
         :language="language"
         :lang="lang"
         :ask="() => ask(view.key, column.field.name)"

@@ -16,7 +16,7 @@ import type { Action } from './actions.ts'
 import { asking } from './asking.ts'
 import { brokenHeight, brokenRow, signLines, signsByRow } from './broken.ts'
 import { outdated, type Draft } from './drafts.ts'
-import { columnsOf, sizeColumns } from './columns.ts'
+import { columnsOf, monumentOf, sizeColumns } from './columns.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
@@ -599,6 +599,8 @@ function follow(event: Event): void {
             :layout="lines.get(item.row.key)!.line.layout"
             :broken="lines.get(item.row.key)!.line.broken"
             :narrow="narrow"
+            :readonly="readonly"
+            :monument="monumentOf(item.row.values, config)"
             :current="current === item.row.key"
             @told="emit('told', $event)"
             :ask="ask"
@@ -949,6 +951,45 @@ function follow(event: Event): void {
 
 .ml-grid--narrow .ml-cell__input {
   max-width: calc(100cqw - var(--ml-ids) - 0.5rem);
+}
+
+/* A photo's input with its search lies over the rows below, as a menu does. */
+.ml-grid .ml-cell__input:has(.ml-photo__search) {
+  top: 0;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: max(100%, 15rem);
+  max-width: calc(100cqw - var(--ml-number) - var(--ml-ids));
+  padding: 0.25rem;
+  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.2));
+}
+
+.ml-grid .ml-cell__input:has(.ml-found) {
+  width: max(100%, 24rem);
+}
+
+.ml-grid--narrow .ml-cell__input:has(.ml-photo__search) {
+  max-width: calc(100cqw - var(--ml-ids));
+}
+
+/* In a corner of the empty cell, out of the flow, so that the row is no higher for it. */
+.ml-grid .ml-cell__find {
+  position: absolute;
+  top: 0.125rem;
+  inset-inline-end: 0.125rem;
+  opacity: 0;
+}
+
+.ml-grid .ml-row:hover .ml-cell__find,
+.ml-grid .ml-row:focus-within .ml-cell__find {
+  opacity: 1;
+}
+
+/* A screen that is touched has nothing to hover with. */
+@media (hover: none) {
+  .ml-grid .ml-cell__find {
+    opacity: 1;
+  }
 }
 
 .ml-grid .ml-cell__content .ml-thumb {

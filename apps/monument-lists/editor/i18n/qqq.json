@@ -91,6 +91,7 @@
 	"open-row": "Spoken name of that button. $1 is the number of the row.",
 	"mend-apply": "Takes the wikitext the person has written.",
 	"photo-search": "Button that searches Commons for files whose page has the id of the monument.",
+	"photo-no-id": "Shown on the button of the search, and as its name, where the row has no id of a monument.",
 	"photo-searching": "Shown while Commons is searched.",
 	"photo-none": "$1 is the id of the monument.",
 	"photo-search-failed": "Shown in place of the files found.",

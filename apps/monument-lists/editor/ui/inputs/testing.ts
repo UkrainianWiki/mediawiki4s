@@ -113,10 +113,12 @@ export async function paste(input: HTMLInputElement, text: string): Promise<void
   await nextTick()
 }
 
+/** The button of this text, else of this name: an icon alone may be named as a button with words. */
 export function button(editor: VueWrapper, label: string) {
-  const found = editor
-    .findAll('button')
-    .find(one => one.text() === label || one.attributes('aria-label') === label)
+  const all = editor.findAll('button')
+  const found =
+    all.find(one => one.text() === label) ??
+    all.find(one => one.attributes('aria-label') === label)
   if (!found) throw new Error(`no button ${label}`)
   return found
 }

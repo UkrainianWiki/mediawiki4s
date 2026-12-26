@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * The name of a photo. A pasted link or address is taken as the name in it, and what was taken off
- * is told. In the form it also shows the picture and finds the files that have the monument's id.
+ * is told. In the form it also shows the picture. There and in a cell it finds the files that have
+ * the monument's id.
  */
 import { CdxButton, CdxTextArea, CdxTextInput } from '@wikimedia/codex'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { useMessages } from '../../i18n/messages.ts'
 import { cleanPhoto } from '../../photo.ts'
@@ -20,6 +21,10 @@ const props = defineProps<{
   multiline?: boolean
   /** With the picture and the search, as the form has it. */
   full?: boolean
+  /** With the search alone, as a cell of the table has it. */
+  finds?: boolean
+  /** Whether it searches at once, the person having asked for that to come here. */
+  seek?: boolean
   /** The name as last taken: what the picture is of, and what the wiki is asked about. */
   committed?: string
   /** The id of the monument of the row, for the search. */
@@ -64,21 +69,43 @@ function paste(event: ClipboardEvent): void {
 
 type Found = Awaited<ReturnType<typeof photosFor>>
 const found = ref<Found | 'searching' | 'failed'>()
-const listed = computed(() => (Array.isArray(found.value) ? found.value : []))
+const listed = computed(() =>
+  Array.isArray(found.value) && !props.disabled ? found.value : []
+)
 const said = computed(() => {
   if (found.value === 'searching') return msg('photo-searching')
   if (found.value === 'failed') return msg('photo-search-failed')
   return found.value?.length === 0 ? msg('photo-none', props.id!) : ''
 })
 
-async function search(): Promise<void> {
-  found.value = 'searching'
-  try {
-    found.value = await photosFor(apis, props.id!)
-  } catch {
-    found.value = 'failed'
+// Which search is awaited: the files of an id the row had before are no photos of its monument.
+let asked = 0
+watch(
+  () => props.id,
+  () => {
+    asked += 1
+    found.value = undefined
   }
+)
+
+async function search(): Promise<void> {
+  const turn = ++asked
+  found.value = 'searching'
+  let answer: Found | 'failed'
+  try {
+    answer = await photosFor(apis, props.id!)
+  } catch {
+    answer = 'failed'
+  }
+  if (turn === asked) found.value = answer
 }
+onMounted(() => {
+  if (props.seek && props.id) void search()
+})
+
+// In a cell the focus stays in the input: a browser that gives a clicked button none would end the
+// editing before the click came.
+const keepFocus = (event: Event): void => void (props.finds && event.preventDefault())
 
 function pick(file: string): void {
   set(file)
@@ -106,14 +133,19 @@ function pick(file: string): void {
       v-bind="multiline ? { autosize: true } : {}"
       @update:model-value="set"
     />
-    <template v-if="full">
-      <CdxButton class="ml-photo__search" :disabled="!id || disabled" @click="search">
-        {{ msg('photo-search') }}
+    <template v-if="full || finds">
+      <CdxButton
+        class="ml-photo__search"
+        :disabled="!id || disabled"
+        @mousedown="keepFocus"
+        @click="search"
+      >
+        {{ msg(id ? 'photo-search' : 'photo-no-id') }}
       </CdxButton>
       <p class="ml-photo__said" role="status">{{ said }}</p>
       <ul v-if="listed.length" class="ml-found">
         <li v-for="one in listed" :key="one.file">
-          <button type="button" @click="pick(one.file)">
+          <button type="button" @mousedown="keepFocus" @click="pick(one.file)">
             <span class="ml-found__picture">
               <img v-if="one.thumb" :src="one.thumb" alt="" loading="lazy" />
             </span>
