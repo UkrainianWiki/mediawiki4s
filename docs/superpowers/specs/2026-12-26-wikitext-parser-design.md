@@ -38,7 +38,7 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
   `WikiSyntax.of(…)` builds it from the wiki's site info; `WikiSyntax.wikimedia(codec)` has the tags of Wikimedia's wikis for use offline.
 - `Node` is a sealed type with a case for each kind. `Document.all` walks every node at any depth, in the order of the text.
 - A page is read as it is viewed: what is in `<noinclude>` is read, an `<includeonly>` is one node with its text, and the marks of
-  `<onlyinclude>` hide nothing. So a call inside `<includeonly>` is not found. Reading a template's page as it is transcluded can come later.
+  `<onlyinclude>` hide nothing. So a call inside `<includeonly>` is not found. A template's page as it is transcluded is read by `Wikitext.parseTranscluded` ([its plan](../plans/2026-12-26-wikitext-transclusion.md)).
 - Nothing inside a comment, `<nowiki>` or `<pre>` is a node of the page.
 - `Document.categories` gives the categories that the page's own text puts it in, each with its sort key. Those that a template adds are
   not in the text and not here. `[[Category:A|]]` is no link for MediaWiki, so it is not here either.

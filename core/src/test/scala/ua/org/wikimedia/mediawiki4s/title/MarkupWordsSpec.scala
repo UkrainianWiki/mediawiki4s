@@ -24,34 +24,50 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
   private val answer =
     """{"batchcomplete":true,"query":{
       |"extensiontags":["<pre>","<Ref>"],
-      |"functionhooks":["if","ns","example"],
+      |"functionhooks":["if","ns","example","bcp47","lc"],
       |"variables":["pagename"],
       |"protocols":["ftp://","https://"],
       |"magicwords":[
       |{"name":"if","aliases":["якщо","if"],"case-sensitive":false},
       |{"name":"ns","aliases":["ПН:","NS:"],"case-sensitive":false},
+      |{"name":"bcp47","aliases":["#bcp47"],"case-sensitive":true},
+      |{"name":"lc","aliases":["LC："],"case-sensitive":false},
       |{"name":"pagename","aliases":["НАЗВА_СТОРІНКИ","PAGENAME"],"case-sensitive":true}
       |]}}""".stripMargin
 
-  "SiteInfo.markupWords" should "read the wiki's extension tags, functions and variables" in {
+  "SiteInfo.markupWords" should "read the wiki's extension tags, variables and protocols" in {
     val words = read(answer)
     words.extensionTags shouldBe Set("pre", "ref")
-    words.functions shouldBe Set(
-      Word("якщо", false),
-      Word("if", false),
-      Word("ПН", false),
-      Word("NS", false),
-      Word("example", false)
-    )
     words.variables shouldBe Set(Word("НАЗВА_СТОРІНКИ", true), Word("PAGENAME", true))
     words.protocols shouldBe Vector("ftp://", "https://")
+  }
+
+  it should "write a function's word with the # that a call of it needs, and without a colon" in {
+    read(answer).functions shouldBe Set(
+      Word("#якщо", false),
+      Word("#if", false),
+      Word("ПН", false),
+      Word("NS", false),
+      Word("#example", false),
+      Word("#bcp47", true),
+      Word("LC", false)
+    )
+  }
+
+  it should "know the function without # that Wikimedia's wikis have switched off" in {
+    val words = read(
+      """{"batchcomplete":true,"query":{"functionhooks":["pagesinnamespace"],"magicwords":[
+        |{"name":"pagesinnamespace","aliases":["PAGESINNAMESPACE:","PAGESINNS:"],
+        |"case-sensitive":true}]}}""".stripMargin
+    )
+    words.functions shouldBe Set(Word("PAGESINNAMESPACE", true), Word("PAGESINNS", true))
   }
 
   it should "give nothing for a section the answer lacks" in {
     read("""{"batchcomplete":true,"query":{}}""") shouldBe
       MarkupWords(Set.empty, Set.empty, Set.empty, Vector.empty)
     read("""{"batchcomplete":true,"query":{"functionhooks":["if"]}}""") shouldBe
-      MarkupWords(Set.empty, Set(Word("if", false)), Set.empty, Vector.empty)
+      MarkupWords(Set.empty, Set(Word("#if", false)), Set.empty, Vector.empty)
   }
 
   it should "fail on a malformed magic word, naming it" in {

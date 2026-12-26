@@ -35,9 +35,8 @@ object WikiSyntax:
     * Wikipedia, Commons, the Ukrainian Wikisource, the English Wiktionary and Wikinews, Wikidata,
     * the German Wikivoyage, Wikimedia Ukraine's wiki and mediawiki.org), and the functions,
     * variables and protocols that `en.wikipedia.org` listed that day (`siprop=functionhooks`,
-    * `variables`, `protocols` and `magicwords`), the functions without a closing colon. As the wiki
-    * gives them, a function's word has its `#` only where the wiki's own word does (`#FORMAL`, but
-    * `if`). A wiki's words of its own language are not among them: ask the wiki and use [[of]].
+    * `variables`, `protocols` and `magicwords`), the functions as a call has them (`#if`, `lc`). A
+    * wiki's words of its own language are not among them: ask the wiki and use [[of]].
     */
   def wikimedia(titles: TitleCodec): WikiSyntax = of(titles, WikimediaWords)
 
@@ -61,24 +60,25 @@ object WikiSyntax:
       |rss"""
 
   private val CaseSensitiveFunctions =
-    """#bcp47 #contentmodel #dir #FORMAL #interlanguagelink #interwikilink #isbn ARTICLEPAGENAME
-      |ARTICLEPAGENAMEE ARTICLESPACE ARTICLESPACEE BASEPAGENAME BASEPAGENAMEE CASCADINGSOURCES
-      |CATEGORYSORT DEFAULTCATEGORYSORT DEFAULTSORT DEFAULTSORTKEY DISPLAYTITLE FULLPAGENAME
-      |FULLPAGENAMEE NAMESPACE NAMESPACEE NAMESPACENUMBER NUMBERINGROUP NUMBEROFACTIVEUSERS
-      |NUMBEROFADMINS NUMBEROFARTICLES NUMBEROFEDITS NUMBEROFFILES NUMBEROFPAGES NUMBEROFUSERS
-      |NUMINGROUP PAGENAME PAGENAMEE PAGESINCAT PAGESINCATEGORY PAGESIZE PROTECTIONEXPIRY
-      |PROTECTIONLEVEL REVISIONDAY REVISIONDAY2 REVISIONID REVISIONMONTH REVISIONMONTH1
-      |REVISIONTIMESTAMP REVISIONUSER REVISIONYEAR ROOTPAGENAME ROOTPAGENAMEE SHORTDESC
-      |SUBJECTPAGENAME SUBJECTPAGENAMEE SUBJECTSPACE SUBJECTSPACEE SUBPAGENAME SUBPAGENAMEE
-      |TALKPAGENAME TALKPAGENAMEE TALKSPACE TALKSPACEE timef timefl"""
+    """#bcp47 #contentmodel #dir #FORMAL #interlanguagelink #interwikilink #isbn #timef #timefl
+      |ARTICLEPAGENAME ARTICLEPAGENAMEE ARTICLESPACE ARTICLESPACEE BASEPAGENAME BASEPAGENAMEE
+      |CASCADINGSOURCES CATEGORYSORT DEFAULTCATEGORYSORT DEFAULTSORT DEFAULTSORTKEY DISPLAYTITLE
+      |FULLPAGENAME FULLPAGENAMEE NAMESPACE NAMESPACEE NAMESPACENUMBER NUMBERINGROUP
+      |NUMBEROFACTIVEUSERS NUMBEROFADMINS NUMBEROFARTICLES NUMBEROFEDITS NUMBEROFFILES
+      |NUMBEROFPAGES NUMBEROFUSERS NUMINGROUP PAGENAME PAGENAMEE PAGESINCAT PAGESINCATEGORY
+      |PAGESIZE PROTECTIONEXPIRY PROTECTIONLEVEL REVISIONDAY REVISIONDAY2 REVISIONID REVISIONMONTH
+      |REVISIONMONTH1 REVISIONTIMESTAMP REVISIONUSER REVISIONYEAR ROOTPAGENAME ROOTPAGENAMEE
+      |SHORTDESC SUBJECTPAGENAME SUBJECTPAGENAMEE SUBJECTSPACE SUBJECTSPACEE SUBPAGENAME
+      |SUBPAGENAMEE TALKPAGENAME TALKPAGENAMEE TALKSPACE TALKSPACEE"""
 
   private val AnyCaseFunctions =
-    """#LANGUAGE ANCHORENCODE assessment babel BIDI CANONICALURL CANONICALURLE categorytree chart
-      |commaseparatedlist coordinates dateformat expr FILEPATH formatdate FORMATNUM FULLURL FULLURLE
-      |GENDER GRAMMAR if ifeq iferror ifexist ifexpr INT invoke LC LCFIRST LOCALURL LOCALURLE lst
-      |lsth lstx mentor noexternallanglinks NS NSE PADLEFT PADRIGHT PAGEID pendingchangelevel PLURAL
-      |property rel2abs related section section-h section-x special speciale statements switch tag
-      |target time timel titleparts UC UCFIRST uic URLENCODE userinfocard"""
+    """#assessment #babel #categorytree #chart #commaseparatedlist #coordinates #dateformat #expr
+      |#formatdate #if #ifeq #iferror #ifexist #ifexpr #invoke #LANGUAGE #lst #lsth #lstx #mentor
+      |#property #rel2abs #related #section #section-h #section-x #special #speciale #statements
+      |#switch #tag #target #time #timel #titleparts #uic #userinfocard ANCHORENCODE BIDI
+      |CANONICALURL CANONICALURLE FILEPATH FORMATNUM FULLURL FULLURLE GENDER GRAMMAR INT LC
+      |LCFIRST LOCALURL LOCALURLE noexternallanglinks NS NSE PADLEFT PADRIGHT PAGEID
+      |pendingchangelevel PLURAL UC UCFIRST URLENCODE"""
 
   private val CaseSensitiveVariables =
     """! #bcp47 #contentmodel #dir = ARTICLEPAGENAME ARTICLEPAGENAMEE ARTICLESPACE ARTICLESPACEE

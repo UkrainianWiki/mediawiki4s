@@ -669,8 +669,8 @@ scripts/version-scan.sh all [{version}…]         # request, response, report a
 
 `mediawiki4s-wikitext` reads wikitext as MediaWiki does, so MediaWiki judges it. Its decisions and known gaps are listed in
 [wikitext/DECISIONS.md](wikitext/DECISIONS.md). `sbt "wikitext/test"` needs no
-Docker, but the network once, for the suites below. `SavedTreesSpec` compares the parser with about 3,900 of MediaWiki 1.47's own trees, kept in
-`wikitext/src/test/resources/trees/mediawiki-1.47.jsonl`, and needs no network. **Only the script writes that file.** A text that finds a
+Docker, but the network once, for the suites below. `SavedTreesSpec` compares the parser with MediaWiki 1.47's own trees, about 3,900 of pages as they are viewed and
+1,000 of pages as they are transcluded, kept in `wikitext/src/test/resources/trees/`, and needs no network. **Only the script writes those files.** A text that finds a
 bug goes into the table of `TreeReaderSpec` with the tree MediaWiki gives for it.
 
 A change to how the parser reads is compared again, by hand, with `scripts/wikitext-truth.sh`. It asks a throw-away
@@ -682,6 +682,8 @@ M=ua.org.wikimedia.mediawiki4s.wikitext
 sbt "wikitext/Test/runMain $M.WriteGenerated {seed} 30000 $PWD/target/generated.jsonl"   # made-up texts; take a new seed
 scripts/wikitext-truth.sh trees target/generated.jsonl target/trees.jsonl                # MediaWiki's preprocessor
 sbt "wikitext/Test/runMain $M.CompareTrees $PWD/target/trees.jsonl"                      # exits 1 when a tree differs
+sbt "wikitext/Test/runMain $M.WriteGenerated {seed} 30000 $PWD/target/marked.jsonl marked"  # texts full of <noinclude> and its kin
+scripts/wikitext-truth.sh transcluded target/marked.jsonl target/marked-trees.jsonl      # as pages that call them get them; then CompareTrees
 scripts/wikitext-truth.sh links {pages}.jsonl target/links.jsonl                         # MediaWiki's recorded links
 sbt "wikitext/Test/runMain $M.CompareLinks $PWD/target/links.jsonl"                      # exits 1 when a text differs
 ```
@@ -696,10 +698,11 @@ The saved trees are written again, after a change to `Generated` or for a new Me
 
 ```bash
 scripts/wikitext-truth.sh save {seed} wikitext/src/test/resources/trees/mediawiki-1.47.jsonl [{more}.jsonl]
+scripts/wikitext-truth.sh save-transcluded {seed} wikitext/src/test/resources/trees/mediawiki-1.47-transcluded.jsonl
 ```
 
 which makes 3,000 texts of `Generated` from the seed, adds the texts of `{more}.jsonl` (made-up texts only: they are
-committed) and keeps as many as fit in 2 MB. The file now in the repository has the seed 20261228 and, as `{more}`,
+committed) and keeps as many as fit in 2 MB; the second makes 1,000 and keeps 1 MB (the file has the seed 20261231). The first file has the seed 20261228 and, as `{more}`,
 the random texts on which a parser of the research note differed from MediaWiki. The extension tags that the
 throw-away wiki knows are listed in `docker/wikitext/Truth.php`; they are those of `WikiSyntax.wikimedia`, which
 `SavedTreesSpec` checks.

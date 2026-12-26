@@ -243,13 +243,12 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
   it should "be true for a function or a variable of the wiki" in
     Vector(
       "{{#if:a|b}}",
-      "{{#anything:a}}",
+      "{{#nosuch:x}}",
       "{{lc:A}}",
       "{{LC：A}}",
       "{{PAGENAME}}",
       "{{PAGENAME:a}}",
       "{{!}}",
-      "{{if:x}}",
       "{{subst:PAGENAME}}",
       "{{safesubst:#if:a}}",
       "{{msg:lc:A}}",
@@ -268,26 +267,32 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
         call(source).isFunction shouldBe false
         call(source).title should not be None
 
-  it should "be false for a word without # that names a namespace" in {
+  it should "be false for the word of a function that needs its #, without it" in {
+    call("{{if:x}}").isFunction shouldBe false
+    call("{{if:x}}").title shouldBe Some(PageTitle("Шаблон:If:x"))
     call("{{Special:A}}").isFunction shouldBe false
     call("{{Special:A}}").title shouldBe Some(PageTitle("Спеціальна:A"))
     names("{{special:a/b}}", "Special:A/b") shouldBe Vector("special:a/b")
     call("{{#special:A}}").isFunction shouldBe true
-    call("{{lc:A}}").isFunction shouldBe true
   }
 
-  it should "be false for the wiki's own name of a namespace and for its alias" in {
+  private def ofWords(source: String, functions: String*): Vector[TemplateCall] =
     val words = MarkupWords(
       Set.empty,
-      Set("Спеціальна", "Псевдонім").map(MarkupWords.Word(_, caseSensitive = false)),
+      functions.map(MarkupWords.Word(_, caseSensitive = false)).toSet,
       Set.empty,
       Vector.empty
     )
-    val titles =
-      TitleCodec(namespaces, Vector(SiteInfo.NamespaceAlias(Namespace.Special, "Псевдонім")))
-    val page = Wikitext.parse("{{спеціальна:A}}{{Псевдонім:A}}", WikiSyntax.of(titles, words))
-    page.templates.map(_.isFunction) shouldBe Vector(false, false)
-    page.templates.flatMap(_.title) shouldBe Vector.fill(2)(PageTitle("Спеціальна:A"))
+    Wikitext.parse(source, WikiSyntax.of(TitleCodec(namespaces), words)).templates
+
+  it should "go by the wiki's own words" in {
+    val calls = ofWords("{{#якщо:a|b}}{{#ЯКЩО:a|b}}{{якщо:a|b}}", "#якщо")
+    calls.map(_.isFunction) shouldBe Vector(true, true, false)
+    calls.flatMap(_.title) shouldBe Vector(PageTitle("Шаблон:Якщо:a"))
+  }
+
+  it should "be true for a function's word that is a namespace's name too" in {
+    ofWords("{{спеціальна:A}}", "Спеціальна").map(_.isFunction) shouldBe Vector(true)
   }
 
   behavior of "TemplateCall.isCallable"

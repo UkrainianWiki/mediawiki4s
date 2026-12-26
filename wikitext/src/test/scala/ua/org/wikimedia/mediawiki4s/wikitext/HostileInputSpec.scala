@@ -126,14 +126,14 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "open links in tags" -> times("<ref>[[File:a|</ref>")
   )
 
-  private final case class Reading(nodes: Vector[Node], nanos: Long)
+  private final case class Timed(nodes: Vector[Node], nanos: Long)
 
   /** Reads `text` on a thread with a small stack, and tells the CPU time of that thread. */
-  private def read(text: String): Reading = SmallStack:
+  private def read(text: String): Timed = SmallStack:
     val threads = ManagementFactory.getThreadMXBean
     val before = threads.getCurrentThreadCpuTime
     val nodes = Wikitext.parse(text, syntax).nodes
-    Reading(nodes, threads.getCurrentThreadCpuTime - before)
+    Timed(nodes, threads.getCurrentThreadCpuTime - before)
 
   behavior of "Wikitext.parse"
 
@@ -334,3 +334,21 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       (0 until Times).map(n => TreeReader.read(source, Span(n * 6, n * 6 + 6), syntax))
     nodes.count(_.size == 1) shouldBe Times
   }
+
+  Vector(
+    "<onlyinclude>" -> (times("<onlyinclude>") + "</onlyinclude>"),
+    "<onlyinclude></onlyinclude>" -> times("<onlyinclude></onlyinclude>"),
+    "</onlyinclude>" -> ("<onlyinclude>" + times("</onlyinclude>")),
+    "<noinclude>" -> times("<noinclude>"),
+    "<NOINCLUDE>" -> times("<NOINCLUDE>")
+  ).foreach: (what, source) =>
+    it should s"read $Times times $what in a page that is transcluded" in {
+      val threads = ManagementFactory.getThreadMXBean
+      val before = threads.getCurrentThreadCpuTime
+      val nodes =
+        TreeReader.read(source, Span(0, source.length), syntax, Reading.Transcluded)
+      val nanos = threads.getCurrentThreadCpuTime - before
+      Spans.areWhole(Span(0, source.length), nodes) shouldBe true
+      withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }

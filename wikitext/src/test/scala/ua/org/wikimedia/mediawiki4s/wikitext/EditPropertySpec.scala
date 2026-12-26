@@ -193,11 +193,7 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
     * parameters that hold one of them in the name or are set.
     */
   private def included(page: Document, spans: Vector[Span]): Vector[Mark] =
-    val inclusion = Inclusion(page.source, syntax)
-    def inSource(span: Span) =
-      if span.start == span.end then Span(inclusion.place(span.start), inclusion.place(span.start))
-      else Span(inclusion.place(span.start), inclusion.place(span.end - 1) + 1)
-    val read = parse(inclusion.text)
+    val read = Wikitext.parseTranscluded(page.source, syntax)
     val nodes = read.all
       .collect:
         case node: Node.Template  => Mark("call", node.span)
@@ -206,9 +202,9 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
         case node: Node.Heading   => Mark("heading", node.span)
         case node: Node.Link      => Mark("link", node.span)
         case node: Node.Comment   => Mark("comment", withoutBlanks(read, node.span))
+        case node: Node.Ignored   => Mark("left out", node.span)
       .toVector
-    def isChanged(span: Span) =
-      val written = inSource(span)
+    def isChanged(written: Span) =
       spans.exists(changed => changed.start < written.end && written.start < changed.end)
     val arguments =
       for
@@ -223,11 +219,7 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
         // The end of what holds a change depends on the blanks of the new value.
         val kept = if isChanged(value) then filled.copy(end = filled.start) else filled
         Mark(s"= ${parameter.name}", kept)
-    (nodes ++ arguments ++ inclusion.leftOut.map(Mark(LeftOut, _)))
-      .map(mark => if mark.what == LeftOut then mark else mark.copy(span = inSource(mark.span)))
-      .filterNot(mark => spans.exists(span => begins(mark.span, span)))
-
-  private val LeftOut = "left out"
+    (nodes ++ arguments).filterNot(mark => spans.exists(span => begins(mark.span, span)))
 
   /** Whether `inner` begins in `span`; an empty one at its end counts, since the value before the
     * `}}` of a call may be empty.

@@ -12,7 +12,7 @@ dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables/** linguist-
 apidocs/src/main/resources/**/docs.json linguist-generated
 apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguist-generated
 
-# Written by `scripts/wikitext-truth.sh save` alone: the trees that MediaWiki gives.
+# Written by `scripts/wikitext-truth.sh` alone: the trees that MediaWiki gives.
 wikitext/src/test/resources/trees/** linguist-generated
 
 # Golden files compared byte for byte: the same line ends on every checkout.
