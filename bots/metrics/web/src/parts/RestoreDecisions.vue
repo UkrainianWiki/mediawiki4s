@@ -9,8 +9,11 @@ import WithReason from './WithReason.vue'
 /** The offer to put back the table of `year` that a count kept aside. */
 const props = defineProps<{
   year: number
-  /** Called once it is back. No event, as this offer may have gone by then. */
-  restored: () => void
+  /**
+   * Called with its year once it is back. No event, as this offer may have gone by then, and another
+   * year may be shown.
+   */
+  restored: (year: number) => void
 }>()
 
 const { restore, locked } = useDecisions()
@@ -21,10 +24,11 @@ let restoring = false
 async function putBack(): Promise<void> {
   if (restoring) return
   restoring = true
-  const { done, why } = await restore(props.year)
+  const { year } = props
+  const { done, why } = await restore(year)
   restoring = false
-  problem.value = why
-  if (done) props.restored()
+  if (year === props.year) problem.value = why
+  if (done) props.restored(year)
 }
 
 watch(

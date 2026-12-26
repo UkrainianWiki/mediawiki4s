@@ -6,6 +6,7 @@ import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, useId, useTemp
 import { verdicts, type CardView, type Verdict } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
 import { isUndecided, keyOfCard, useDecisions } from '../state/useDecisions'
+import { useProject } from '../state/useProject'
 import {
   activityText,
   countsNow,
@@ -39,6 +40,9 @@ const props = defineProps<{
 
 const { unsaved, outcome, saidOn, type, leave, decide, drop, locked } = useDecisions()
 
+/** The year of this card, which goes when another is chosen; its field is left only then. */
+const ofYear = useProject().reportYear.value
+
 const id = useId()
 const root = useTemplateRef('root')
 const isTyping = ref(false)
@@ -70,7 +74,7 @@ function choose(verdict: string | number | (string | number)[] | null): void {
 
 function left(): void {
   isTyping.value = false
-  leave(props.card)
+  leave(props.card, ofYear)
 }
 
 async function clear(): Promise<void> {
@@ -151,7 +155,7 @@ onDeactivated(gone)
           @update:model-value="type(card, String($event))"
           @focus="isTyping = true"
           @blur="left"
-          @keydown.enter="leave(card)"
+          @keydown.enter="leave(card, ofYear)"
         />
       </div>
       <cdx-button

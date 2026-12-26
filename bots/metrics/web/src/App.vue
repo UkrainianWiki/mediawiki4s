@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CdxMessage, CdxTab, CdxTabs } from '@wikimedia/codex'
+import { CdxButton, CdxMessage, CdxTab, CdxTabs } from '@wikimedia/codex'
 import { computed, nextTick, onMounted, provide, useTemplateRef, watchEffect } from 'vue'
 
 import { numberText, percentText } from './i18n/formats'
@@ -15,7 +15,7 @@ import { checkKey, newCheck } from './state/useCheck'
 import { decisionsKey, newDecisions } from './state/useDecisions'
 import { newProject, projectKey } from './state/useProject'
 import { isGoing, newRun, runKey } from './state/useRun'
-import { useTabFocus } from './state/useTabFocus'
+import { focusTab, useTabFocus } from './state/useTabFocus'
 import { useShownTab, useTabPanels } from './state/useTabPanels'
 
 const tabs = ['check', 'results', 'decisions'] as const
@@ -44,7 +44,7 @@ provide(decisionsKey, decisions)
 
 const { gone } = bot
 const { project, problem, pick } = projectState
-const { unsavedYears } = decisions
+const { unsavedYears, dropYear } = decisions
 const tabList = useTemplateRef('tabList')
 const decisionsScreen = useTemplateRef('decisionsScreen')
 /** With how many accounts wait for a decision, once that is known. */
@@ -63,6 +63,18 @@ async function toDecisions(year: number): Promise<void> {
   pick(year)
   await nextTick()
   if (tab.value === 'decisions') decisionsScreen.value?.focusYear()
+}
+
+/** Whether the register still has `year`, so that its decisions can be opened. */
+function hasYear(year: number): boolean {
+  return project.value?.years.includes(year) ?? false
+}
+
+/** Gives up what was said for a year that can be opened no more. The button goes with it. */
+async function drop(year: number): Promise<void> {
+  dropYear(year)
+  await nextTick()
+  focusTab(tabList)
 }
 
 // A link in one tab may lead to the other, and goes with its own.
@@ -100,8 +112,14 @@ onMounted(() => {
       type="error"
       class="page__failure page__unsaved"
     >
-      {{ msg('unsaved-year', year) }}{{ ' ' }}
-      <a class="page__link" href="#decisions" @click="toDecisions(year)">{{ msg('to-decisions') }}</a>
+      <template v-if="hasYear(year)">
+        {{ msg('unsaved-year', year) }}{{ ' ' }}
+        <a class="page__link" href="#decisions" @click="toDecisions(year)">{{ msg('to-decisions') }}</a>
+      </template>
+      <template v-else>
+        <p>{{ msg('unsaved-year-gone', year) }}</p>
+        <p><cdx-button @click="drop(year)">{{ msg('drop-mine') }}</cdx-button></p>
+      </template>
     </cdx-message>
     <main>
       <cdx-tabs

@@ -127,7 +127,7 @@ describe('The rules in the details', () => {
   it('are said of new editors as ways to tell who is new', () => {
     const one = card('new', ['wiki:0', 'global:0', true])
     expect(rulesTexts(one)).toEqual([
-      `By your rule, new editors are those who ${valueText('new', 'wiki:0')}.`,
+      `By the rule in use, new editors are those who ${valueText('new', 'wiki:0')}.`,
       `By the rule compared with it, new editors are those who ${valueText('new', 'global:0')}.`
     ])
     setLanguage('uk')
@@ -136,7 +136,7 @@ describe('The rules in the details', () => {
 
   it('are said of the others as what they count', () => {
     expect(rulesTexts(card('photo-person', ['uploader', 'author', true]))).toEqual([
-      'Your rule counts the account that uploaded the file first.',
+      'The rule in use counts the account that uploaded the file first.',
       `The rule compared with it counts ${valueText('photo-person', 'author')}.`
     ])
   })

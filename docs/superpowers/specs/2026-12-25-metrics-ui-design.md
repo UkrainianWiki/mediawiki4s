@@ -520,6 +520,8 @@ Added by the owner on 26 December 2026:
 - A save that was refused is told on every tab, with its year, and no count starts before a person has seen it.
   On the screen the refused cards stand in one message above the filters, whatever is chosen, until each is saved or dropped.
 - *Recount* uses the saved answers, waits for a save that is under way, and is off while something was refused.
+- Every start of a count, on each screen, saves what was said, checks the files, saves what was said meanwhile and locks
+  the cards until the start is answered. When another year is chosen before that, nothing is started.
 
 ### 4. Editing the register
 

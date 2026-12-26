@@ -412,6 +412,19 @@ describe('A check', () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 
+  it('says nothing of a table that is back once another year is chosen', async () => {
+    bot.replies['POST api/check'] = () => [200, { ...checkNone, keptAside: true }]
+    let end = (): void => undefined
+    bot.replies['POST api/reports/2025/decisions/restore'] = () =>
+      new Promise((resolve) => (end = () => resolve([200, decisions])))
+    await opened()
+    await click(byRole('button', 'Take the decisions back'))
+    await choose('Year', '2024')
+    end()
+    await flushPromises()
+    expect(told()).not.toContain('The decisions are back')
+  })
+
   it('says why a table that was kept aside could not be taken back', async () => {
     bot.replies['POST api/check'] = () => [200, { ...checkNone, keptAside: true }]
     bot.replies['POST api/reports/2025/decisions/restore'] = () => [409, { why: 'a count runs' }]
@@ -1263,7 +1276,8 @@ describe('A count', () => {
     bot.replies['POST api/runs'] = () => [202, next]
     await click(byRole('button', 'Count 2025'))
     expect(told()).toBe('The count of 2025 is done.')
-    expect(bot.count('POST api/check')).toBe(checks + 1)
+    // Before the count and after it.
+    expect(bot.count('POST api/check')).toBe(checks + 2)
   })
 
   it('is stopped by the button, until its report is written', async () => {

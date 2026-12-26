@@ -9,7 +9,7 @@ import {
   watch
 } from 'vue'
 
-import type { CardView, ProjectView } from '../api/types'
+import type { CardView, ProjectView, ReportView } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import ComparedValues from '../parts/ComparedValues.vue'
@@ -42,7 +42,7 @@ const props = defineProps<{ project: ProjectView }>()
 
 const { reportYear: year, pick } = useProject()
 const { run, stop, gone } = useRun()
-const { view, missing, refused, undecided, unsaved, saving, outcome, locked, drop } =
+const { view, missing, refused, undecided, unsaved, saving, outcome, drop } =
   useDecisions()
 const { view: report, missing: noReport, again: readReport } = useReport(year)
 
@@ -131,11 +131,17 @@ const hasRefused = computed(() =>
 )
 const problems = computed(() => view.value?.problems ?? [])
 const isUnread = computed(() => problems.value.length > 0 || refused.value !== undefined)
+
+/** Whether what is compared may be other than when the report was counted. */
+function isChanged({ changed }: ReportView): boolean {
+  return changed.includes('rules') || changed.includes('register')
+}
+
 /** What is said when there is no question, once the report tells whether it was looked for any. */
 const nothing = computed(() => {
   const { value } = report
   if (!view.value?.compares || questions.value.length || view.value.keptAside || !value) return
-  if (view.value.version === '' || !value.report || value.changed.includes('rules')) return 'count'
+  if (view.value.version === '' || !value.report || isChanged(value)) return 'count'
   return value.report.comparisons.length ? 'agree' : 'nothing-compared'
 })
 const going = computed(() => isGoing(run.value))
@@ -233,7 +239,8 @@ async function dropLost(key: string): Promise<void> {
   await keepFocus()
 }
 
-function restored(): void {
+function restored(of: number): void {
+  if (of !== year.value) return
   told.value = msg('decisions-restored')
   void keepFocus()
 }
@@ -242,6 +249,8 @@ watch(year, () => {
   activity.value = null
   rule.value = null
   onlyUndecided.value = true
+  told.value = ''
+  copied.value = ''
 })
 watch(chosenKey, () => justDecided.value.clear())
 watch(
@@ -301,7 +310,7 @@ watch(
       />
       <h2 ref="heading" class="decisions__year" tabindex="-1">{{ msg('decisions-of', year) }}</h2>
 
-      <cdx-message v-if="locked" class="decisions__notice">{{ msg('decisions-locked') }}</cdx-message>
+      <cdx-message v-if="going" class="decisions__notice">{{ msg('decisions-locked') }}</cdx-message>
       <cdx-message v-else-if="run?.held && run.year === year" type="warning" class="decisions__notice">
         <p>{{ msg('decisions-held') }}</p>
         <p><a class="page__link" href="#results">{{ msg('to-results') }}</a></p>
@@ -359,7 +368,7 @@ watch(
           <span class="cdx-message__icon" />
           <div class="cdx-message__content">
             <p :id="`${id}-refused`"><strong>{{ msg('unsaved-here') }}</strong></p>
-            <decision-list :cards="kept" named :labelledby="`${id}-refused`" />
+            <decision-list :cards="kept" named :wanted="wanted" :labelledby="`${id}-refused`" />
           </div>
         </div>
         <template v-if="questions.length">
@@ -372,7 +381,7 @@ watch(
             }}</strong>
           </p>
         </template>
-        <cdx-message v-if="view.notInFigures && !locked" type="warning" class="decisions__notice">
+        <cdx-message v-if="view.notInFigures && !going" type="warning" class="decisions__notice">
           <p>{{ msg('decisions-not-in-figures', year) }}</p>
           <p>
             <cdx-button :disabled="saving || hasRefused" @click="recountAsked(true)">{{ msg('recount') }}</cdx-button>
@@ -385,7 +394,7 @@ watch(
 
         <p v-if="nothing === 'agree'">{{ msg('decisions-none') }}</p>
         <p v-else-if="nothing === 'nothing-compared'">{{ msg('decisions-nothing-compared') }}</p>
-        <template v-else-if="nothing === 'count' && !locked">
+        <template v-else-if="nothing === 'count' && !going">
           <p>{{ msg('decisions-count-first', year) }}</p>
           <p v-if="!view.notInFigures">
             <cdx-button :disabled="saving || hasRefused" @click="recountAsked(true)">{{

@@ -54,8 +54,9 @@ program on this computer: stop it when you are done.
   new read of the cards, a refusal and another tab; the browser asks before a reload of the page, which would lose it. Reads and saves go one after another, each save with the version of the last answer.
   After 412 the cards are read anew, and what was refused waits for *Save again*: its card
   stands in one message above the filters, whatever they, the groups and the pages of 50 hide, and not below as well. As a card moves, who types goes on in its
-  field and never on another card. Every count waits for the saves
-  (`settled`) and does not start when one was refused; *Recount* goes off only when one takes longer than a moment: a button that went off as a field is left would
+  field and never on another card. Every count starts through
+  `src/state/useStart.ts`: it waits for the saves (`settled`), checks the files, saves what was said meanwhile and lets nothing
+  more be said until the start is answered (`whileHeld`), and does not start when a save was refused or another year was chosen; *Recount* goes off only when one takes longer than a moment: a button that went off as a field is left would
   miss the click that left it. The screen is kept alive while another tab is open. Why somebody is asked is
   told in `src/parts/decisionTexts.ts`: a sentence for each rule, and for a new editor what each of the values says. What
   the bot found comes as data (`found`), so a new rule, value or kind of finding needs its text there.

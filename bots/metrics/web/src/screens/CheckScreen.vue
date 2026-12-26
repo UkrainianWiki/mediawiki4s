@@ -25,10 +25,10 @@ import TargetsChoice from '../parts/TargetsChoice.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
-import { useDecisions } from '../state/useDecisions'
 import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
 import { isGoing, useRun } from '../state/useRun'
+import { useStart } from '../state/useStart'
 
 const props = defineProps<{ project: ProjectView }>()
 
@@ -44,10 +44,10 @@ const roleTexts: Record<Role, MessageKey> = {
   'not-people': 'role-not-people'
 }
 
-const { year, reload, pick } = useProject()
-const { run, start, stop, refresh, gone } = useRun()
+const { year, reload } = useProject()
+const { run, stop, refresh, gone } = useRun()
 const { checked, refused, again } = useCheck()
-const { settled } = useDecisions()
+const { startCount, notStarted } = useStart(year)
 
 const id = useId()
 const problemsHeading = useTemplateRef('problemsHeading')
@@ -68,8 +68,6 @@ const targetsOf = computed({
     else chosenTargets.value.set(year.value, of)
   }
 })
-const notStarted = ref<string>()
-let starting = false
 const names = ref<string>()
 const settingsOpen = ref(false)
 /** What a screen reader is told of a change; nothing of what was so when the page was opened. */
@@ -170,22 +168,11 @@ async function dropAndCount(): Promise<void> {
 }
 
 async function count(): Promise<void> {
-  const of = year.value
-  if (of === undefined || starting) return
-  starting = true
-  notStarted.value = undefined
-  const targets = targetsOf.value ?? undefined
-  // What was said on the third screen belongs to the count, or a person sees first why not.
-  const isSettled = await settled(of)
-  const why = isSettled ? await start(of, keep.value, history.value, targets) : undefined
-  starting = false
-  if (!isSettled) {
-    pick(of)
-    location.hash = '#decisions'
-    return
-  }
-  // When one runs already, it is shown instead.
-  if (!going.value) notStarted.value = why
+  await startCount({
+    keep: keep.value,
+    history: history.value,
+    targetsOf: targetsOf.value ?? undefined
+  })
   if (gone.value) await keepFocus()
 }
 
@@ -201,8 +188,8 @@ async function closeNames(): Promise<void> {
 }
 
 /** The table that was kept aside is in its place, and may have problems of its own. */
-async function restored(): Promise<void> {
-  if (!(await checkFiles())) return
+async function restored(of: number): Promise<void> {
+  if (of !== year.value || !(await checkFiles())) return
   await keepFocus()
   told.value = [msg('decisions-restored'), checkText.value].join(' ')
 }
