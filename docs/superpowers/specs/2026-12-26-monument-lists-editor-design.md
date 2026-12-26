@@ -298,13 +298,18 @@ the old row under a new id: it was taken for the old one in 2.7% at three quarte
 
 **The versions in between are used too.** When several were saved since the page was read, rows are followed from each to the next,
 where the steps are smaller than from the first to the last, and an id that left the page and came back later on
-another monument is seen as such. When only one version was saved since the page was read, there is none in between and this adds nothing; over 50 are not fetched, and the first is compared with the last.
+another monument is seen as such. When only one version was saved since the page was read, there is none in between and this adds nothing; over 50 are not fetched, and the first is compared with the last. Where the
+steps and the two ends disagree, the person is asked, with the rows that either gives. In a test full of ids used again and pages emptied and restored
+a change reached a wrong row in about a sixth of the cases in which it did without the versions. When the pages differ so much that the comparison would take too long, the versions are left out, and the
+screen says so.
 
 **A known limit:** when somebody deletes a monument and gives its id to another one that resembles it, such as one in
 the same settlement with the same kind and dates, a change to the first may reach the second. In a test on real pages where the id was
 reused on purpose for a copy of a neighbouring row, this happened in 13 of 565 WLM, 3 of 252 WLE and 167 of 2,182 other rows. The review before the
-save shows the row's name, so it can be seen. With ordinary edits by the other person no change went wrong in over
-200,000 random ones, and about 2% became a question.
+save shows the row's name, so it can be seen. With ordinary edits by the other person (values
+changed, rows added and removed) on made-up short pages, some 284,000 changes: 2 reached a wrong row when the versions in between were
+known and 22 when they were not, and at most about 1% were asked about without need. Both numbers were 30 and 112 as long as a town on one row
+alone counted as that row's own value; fields whose values are common by nature (a place, a kind) never do now.
 
 The save itself names its base revision. MediaWiki merges edits to different parts silently, so an edit made in
 the second between the question and the save may be merged unseen; that is accepted **(my call)**, and the page
