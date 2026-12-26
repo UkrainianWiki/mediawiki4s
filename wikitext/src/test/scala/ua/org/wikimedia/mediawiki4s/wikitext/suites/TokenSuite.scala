@@ -71,7 +71,9 @@ object TokenSuite:
         val (target, label) = twoParts(text, it, "[[")
         Link(target, label)
       ,
-      tags = expected.elements.filter(isExtension(text, _, syntax)).map(tagName(text, _))
+      tags = expected.elements
+        .filter(isExtension(text, _, syntax))
+        .map(it => Tag(tagName(text, it), content(text, it)))
     )
 
   /** What stands before the first mark of an element and what after it. */
@@ -104,6 +106,13 @@ object TokenSuite:
   private def tagName(text: String, it: Element): String =
     val end = it.marks.headOption.fold(it.contentEnd)(_.start)
     text.substring(it.start + "<".length, end).trim.toLowerCase
+
+  /** What stands between the opening and the closing tag. */
+  private def content(text: String, it: Element): Option[String] =
+    for
+      opened <- it.marks.find(_.token.name == "TagCloseOpen")
+      closing <- it.marks.find(_.token.name == "TagOpenClose")
+    yield text.substring(opened.end, closing.start)
 
   private def isExtension(text: String, it: Element, syntax: WikiSyntax): Boolean =
     isTag(it) && markup(it).isEmpty && syntax.words.extensionTags(tagName(text, it))

@@ -60,8 +60,11 @@ class SwebleSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
       |  )
       |)""".stripMargin
 
-  private def differences(text: String): Vector[String] =
-    SwebleSuite.differences(SwebleTree.read(printed), Wikitext.parse(text, syntax))
+  private def differences(text: String): Map[String, Int] =
+    differences(SwebleTree.read(printed), text)
+
+  private def differences(tree: SwebleTree.Tree, text: String): Map[String, Int] =
+    Differences.of(SwebleSuite.pieces(tree), SwebleSuite.pieces(Wikitext.parse(text, syntax)))
 
   behavior of "SwebleSuite"
 
@@ -71,9 +74,18 @@ class SwebleSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
 
   it should "tell each kind in which they differ" in {
     differences("===a===\n{{b|c=d|[[k]]}}{{{l}}}<pre>[[h]]</pre>[[m]]") shouldBe
-      Vector("templates", "parameters", "headings", "links", "tags")
+      Map("templates" -> 2, "parameters" -> 2, "headings" -> 2, "links" -> 2, "tags" -> 2)
     differences("==a==\n{{b|n=d|[[f]]}}{{{g}}}<ref>[[h]]</ref>") shouldBe
-      Vector("templates", "links")
+      Map("templates" -> 2, "links" -> 1)
+  }
+
+  it should "read a text with \\r\\n as with \\n" in {
+    val files = Map(
+      "x/after-postprocessing.ast/a.ast" -> "WtX[]",
+      "x/input.wikitext/a.wikitext" -> "b\r\nc"
+    ).view.mapValues(_.getBytes(UTF_8)).toMap
+    val (cases, _) = SwebleSuite.cases(files)
+    cases.map(_.input) shouldBe Vector("b\nc")
   }
 
   it should "name a real page's case by a number, and tell the cases that are switched off" in {
@@ -92,7 +104,11 @@ class SwebleSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
       "nopkg-complex/page-2" -> "nopkg-complex/input.wikitext/B.wikitext"
     )
     switchedOff shouldBe Vector("nopkg-tree/c")
-    SwebleSuite.inputs(files).size shouldBe 3
+    SwebleSuite.inputs(files) shouldBe Map(
+      "nopkg-complex/input.wikitext/page-1" -> "nopkg-complex/input.wikitext/A.wikitext",
+      "nopkg-complex/input.wikitext/page-2" -> "nopkg-complex/input.wikitext/B.wikitext",
+      "nopkg-tree/input.wikitext/c.disabled" -> "nopkg-tree/input.wikitext/c.wikitext.disabled"
+    )
   }
 
   behavior of "the tests of Sweble"
@@ -105,8 +121,11 @@ class SwebleSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
 
   it should "pass, but for the lines of the table" in {
     val results = cases.map: test =>
-      val differences = SwebleSuite.differences(test.tree, Wikitext.parse(test.input, syntax))
-      Verdicts.Result(test.name, differences.nonEmpty, SwebleSuite.stage(test.tree))
+      Verdicts.Result(
+        test.name,
+        differences(test.tree, test.input),
+        SwebleSuite.stage(test.tree)
+      )
     Verdicts.check(Verdicts.load("sweble.tsv"), results) shouldBe empty
   }
 

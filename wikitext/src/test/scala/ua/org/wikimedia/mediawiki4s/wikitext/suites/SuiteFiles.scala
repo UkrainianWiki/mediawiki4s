@@ -131,7 +131,7 @@ object SuiteFiles:
   private def pathIn(suite: Suite, entry: TarArchiveEntry): String =
     val path = entry.getName.stripPrefix(suite.root)
     if path.split('/').contains("..") || Path.of(path).isAbsolute then
-      throw IllegalStateException(s"${suite.archive}: the path $path leaves its folder")
+      throw IllegalStateException(s"${suite.archive}: the path of a file leaves its folder")
     path
 
   // The cache

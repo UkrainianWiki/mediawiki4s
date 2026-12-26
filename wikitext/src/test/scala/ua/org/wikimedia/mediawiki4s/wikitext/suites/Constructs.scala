@@ -3,10 +3,10 @@ package ua.org.wikimedia.mediawiki4s.wikitext.suites
 import ua.org.wikimedia.mediawiki4s.wikitext.*
 
 import Constructs.*
+import Differences.Piece
 
 /** What the parser reads of a text from its first stage on, as pieces of the wikitext, each kind in
-  * the order of the text; of an extension's tag its name. The tokens of a suite are told in the
-  * same form, so that the two compare.
+  * the order of the text. The tokens of a suite are told in the same form, so that the two compare.
   */
 final case class Constructs(
     templates: Vector[Call],
@@ -14,15 +14,30 @@ final case class Constructs(
     comments: Vector[String],
     headings: Vector[Heading],
     links: Vector[Link],
-    tags: Vector[String]
+    tags: Vector[Tag]
 ):
 
-  /** The kinds in which `other` differs, each with what the two have. */
-  def differences(other: Constructs): Vector[String] =
-    productElementNames
-      .zip(productIterator.zip(other.productIterator))
-      .collect { case (kind, (mine, theirs)) if mine != theirs => s"$kind: $mine, but $theirs" }
-      .toVector
+  /** The same as pieces, to be compared one by one. */
+  def pieces: Pieces = Map(
+    "templates" -> templates.flatMap(call =>
+      Piece("name", call.name) +: call.values.flatMap(value =>
+        value.name.map(Piece("argument", _)).toVector :+ Piece("value", value.text)
+      )
+    ),
+    "parameters" -> parameters.flatMap(it =>
+      Piece("name", it.name) +: it.default.map(Piece("default", _)).toVector
+    ),
+    "comments" -> comments.map(Piece("comment", _)),
+    "headings" -> headings.flatMap(it =>
+      Vector(Piece("level", it.level.toString), Piece("heading", it.text))
+    ),
+    "links" -> links.flatMap(it =>
+      Piece("target", it.target) +: it.text.map(Piece("label", _)).toVector
+    ),
+    "tags" -> tags.flatMap(it =>
+      Piece("tag", it.name) +: it.content.map(Piece("content", _)).toVector
+    )
+  )
 
 object Constructs:
 
@@ -37,6 +52,9 @@ object Constructs:
 
   final case class Link(target: String, text: Option[String])
 
+  /** An extension's tag; `content` is `None` for `<ref />`. */
+  final case class Tag(name: String, content: Option[String])
+
   /** What the parser reads. A call that no page can be the target of is left out, since the wiki
     * shows it as text: [[TemplateCall.isCallable]] tells which.
     */
@@ -50,7 +68,8 @@ object Constructs:
       links = page.links.map(link =>
         Link(page.text(link.target.span), over(page, link.parts.map(_.span)))
       ),
-      tags = nodes.collect { case Node.Extension(_, tag, _, _) => tag }
+      tags = nodes.collect:
+        case Node.Extension(_, tag, content, _) => Tag(tag, content.map(page.text))
     )
 
   private def callIn(page: Document, node: Node.Template): Call =

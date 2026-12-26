@@ -6,10 +6,17 @@ import scala.util.Using
 
 import Verdict.Kind
 
-/** A line of a suite's table: why the case `name` is not passed whole, and what `mediaWiki` does
-  * where the parser and the suite differ.
+/** A line of a suite's table: why the case `name` is not passed whole. Where the parser and the
+  * suite differ, `differs` tells in how many pieces of each kind, and `mediaWiki` what MediaWiki
+  * does.
   */
-final case class Verdict(name: String, kind: Kind, reason: String, mediaWiki: String)
+final case class Verdict(
+    name: String,
+    kind: Kind,
+    differs: Map[String, Int],
+    reason: String,
+    mediaWiki: String
+)
 
 object Verdict:
 
@@ -18,18 +25,19 @@ object Verdict:
     /** The suite expects what MediaWiki does not do. */
     case Exception
 
-    /** The case has something that the parser reads from this stage on. All else in it passes, but
-      * where the line tells what MediaWiki does: there the parser is wrong until that stage.
+    /** The case has something that the parser reads from this stage on. Where such a line tells a
+      * difference, the parser is wrong until that stage.
       */
     case Stage(number: Int)
 
 /** The table of a suite, held against what its cases gave. */
 object Verdicts:
 
-  /** What a case gave: whether anything `differs` that the parser reads already, and the last
-    * `stage` whose constructs the case has, `None` when it has nothing left to read.
+  /** What a case gave: in how many pieces of each kind it `differs`, of what the parser reads
+    * already ([[Differences.of]]), and the last `stage` whose constructs the case has, `None` when
+    * it has nothing left to read.
     */
-  final case class Result(name: String, differs: Boolean, stage: Option[Int])
+  final case class Result(name: String, differs: Map[String, Int], stage: Option[Int])
 
   /** The lines of `suites/{file}` among the tests' resources. */
   def load(file: String): Vector[Verdict] =
@@ -43,14 +51,27 @@ object Verdicts:
     lines.drop(1).map(line)
 
   private def line(text: String): Verdict = text.split("\t", -1) match
-    case Array(name, "exception", reason, mediaWiki) =>
-      Verdict(name, Kind.Exception, reason, mediaWiki)
-    case Array(name, Stage(number), reason, mediaWiki) =>
-      Verdict(name, Kind.Stage(number.toInt), reason, mediaWiki)
+    case Array(name, Written(kind), differs, reason, mediaWiki) =>
+      Verdict(name, kind, differences(differs), reason, mediaWiki)
     case _ => throw IllegalArgumentException(s"not a line of the table: $text")
 
-  /** What is wrong with `table`, each problem with the name of its case. A stage's line alone does
-    * not excuse a case that differs in what is read already.
+  private object Written:
+    def unapply(kind: String): Option[Kind] = kind match
+      case "exception"   => Some(Kind.Exception)
+      case Stage(number) => Some(Kind.Stage(number.toInt))
+      case _             => None
+
+  private def differences(written: String): Map[String, Int] =
+    written
+      .split(' ')
+      .filter(_.nonEmpty)
+      .map:
+        case Number(kind, number) => kind -> number.toInt
+        case other => throw IllegalArgumentException(s"not a number of differences: $other")
+      .toMap
+
+  /** What is wrong with `table`, each problem with the name of its case. A case has to differ in as
+    * many pieces of each kind as its line tells, so that no line hides another difference.
     */
   def check(table: Vector[Verdict], results: Vector[Result]): Vector[String] =
     val lines = table.groupBy(_.name)
@@ -68,16 +89,18 @@ object Verdicts:
 
   private def incomplete(line: Verdict): Option[String] =
     if line.reason.isEmpty then Some(s"${line.name}: a line without a reason")
-    else if line.kind == Kind.Exception && line.mediaWiki.isEmpty then
-      Some(s"${line.name}: an exception without MediaWiki's answer")
+    else if line.kind == Kind.Exception && line.differs.isEmpty then
+      Some(s"${line.name}: an exception that tells no difference")
+    else if line.differs.nonEmpty != line.mediaWiki.nonEmpty then
+      Some(s"${line.name}: a difference and MediaWiki's answer go together")
     else None
 
   private def problem(result: Result, line: Option[Verdict]): Option[String] =
-    val isExcused = line.exists(_.mediaWiki.nonEmpty)
+    val expected = line.fold(Map.empty[String, Int])(_.differs)
     val told = line.map(_.kind).collect { case Kind.Stage(number) => number }
     val said =
-      if result.differs && !isExcused then Some("differs from the suite and is no exception")
-      else if !result.differs && isExcused then Some("passes, but its line says that it differs")
+      if result.differs != expected then
+        Some(s"differs in ${shown(result.differs)}, and its line tells ${shown(expected)}")
       else if line.exists(_.kind == Kind.Exception) || told == result.stage then None
       else
         result.stage match
@@ -85,7 +108,11 @@ object Verdicts:
           case None         => told.map(stage => s"a line for stage $stage, which it does not need")
     said.map(text => s"${result.name}: $text")
 
+  private def shown(differences: Map[String, Int]): String =
+    if differences.isEmpty then "nothing" else Differences.written(differences)
+
   private def repeated(names: Vector[String]): Vector[String] = names.diff(names.distinct).distinct
 
-  private val Header = "case\tkind\treason\tmediawiki"
+  private val Header = "case\tkind\tdiffers\treason\tmediawiki"
   private val Stage = "stage ([23])".r
+  private val Number = """([a-z]+):([1-9]\d*)""".r

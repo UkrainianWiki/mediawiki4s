@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 
 import ua.org.wikimedia.mediawiki4s.wikitext.*
 
+import Differences.Piece
 import SwebleTree.{Text, Tree, all, child, listed}
 
 /** The tests of Sweble's parser that print the tree of a text after its last step. */
@@ -11,77 +12,124 @@ object SwebleSuite:
 
   /** A case is named by the path of its tree, `nopkg-basic/pp-template`, without the folder that
     * all have in common. The whole pages of [[RealPages]], whose files are called after pages and
-    * people, have a number instead, `nopkg-complex/page-1` the first by its path.
+    * people, have a number instead, `nopkg-complex/page-1` the first by its name.
     */
   final case class Case(name: String, input: String, printed: String):
     lazy val tree: Tree = SwebleTree.read(printed)
 
   private val RealPages = "nopkg-complex"
   private val TreePath = """(.+)/after-postprocessing\.ast/(.+)\.ast""".r
+  private val InputPath = """(.+/(?:input\.)?wikitext)/(.+)\.wikitext(\.disabled)?""".r
 
   /** The cases, and the names of those that the suite itself has switched off, by the name of their
-    * input.
+    * input. Sweble's tests read a text with `\r\n` as with `\n`, as MediaWiki does when it is
+    * saved.
     */
   def cases(files: Map[String, Array[Byte]]): (Vector[Case], Vector[String]) =
-    val trees = files.keys.toVector.sorted.collect { case path @ TreePath(set, _) => set -> path }
-    val pages = trees.collect { case (RealPages, path) => path }
-    trees.partitionMap: (set, path) =>
-      val file = path.split('/').last.stripSuffix(".ast")
-      val name =
-        if set == RealPages then s"$set/page-${pages.indexOf(path) + 1}" else s"$set/$file"
-      val input = s"$set/input.wikitext/$file.wikitext"
-      files.get(input) match
-        case Some(bytes) => Left(Case(name, textOf(bytes), textOf(files(path))))
-        case None        =>
-          require(files.contains(s"$input.disabled"), s"$name has no input")
-          Right(name)
+    val names = Names(files.keySet)
+    files.keys.toVector.sorted
+      .collect { case path @ TreePath(set, file) => (path, set, file) }
+      .partitionMap: (path, set, file) =>
+        val name = s"$set/${names.of(set, file)}"
+        val input = s"$set/input.wikitext/$file.wikitext"
+        files.get(input) match
+          case Some(bytes) =>
+            Left(Case(name, textOf(bytes).replace("\r\n", "\n"), textOf(files(path))))
+          case None =>
+            require(files.contains(s"$input.disabled"), s"$name has no input")
+            Right(name)
 
-  /** Every wikitext that the suite reads, by its path, those of its other tests too. */
+  /** Every wikitext that the suite reads, those of its other tests too, by its path, in which a
+    * real page has the name of its case.
+    */
   def inputs(files: Map[String, Array[Byte]]): Map[String, String] =
+    val names = Names(files.keySet)
     files.collect:
-      case (path, bytes) if InputPath.matches(path) => path -> textOf(bytes)
+      case (InputPath(folder, file, disabled), bytes) =>
+        s"$folder/${names.of(folder.takeWhile(_ != '/'), file)}${Option(disabled).mkString}" ->
+          textOf(bytes)
 
-  private val InputPath = """.+/(?:input\.)?wikitext/.+\.wikitext(?:\.disabled)?""".r
+  /** Names for the files at `paths` that name nobody. */
+  private final class Names(paths: Set[String]):
+
+    private val pages = paths.toVector
+      .collect:
+        case TreePath(RealPages, file)                                       => file
+        case InputPath(folder, file, _) if folder.startsWith(s"$RealPages/") => file
+      .distinct
+      .sorted
+
+    def of(set: String, file: String): String =
+      if set == RealPages then s"page-${pages.indexOf(file) + 1}" else file
 
   private def textOf(bytes: Array[Byte]): String = String(bytes, UTF_8)
 
   // The comparison
 
-  /** The kinds in which the two differ, each kind compared in the order of the text. Of Sweble's
-    * trees these are not compared:
-    *   - a name, a target or a value that is not plain text;
-    *   - what stands in an extension's tag, and links and headings in a call, since Sweble leaves
-    *     them as text;
-    *   - the second half of a link that Sweble cut in two to close a tag before it.
+  /** What a tree has. The text of a name, a target or a value that is not plain is not told, and of
+    * a link that Sweble cut in two to close a tag before it the second half is left out.
     */
-  def differences(tree: Tree, page: Document): Vector[String] =
+  def pieces(tree: Tree): Pieces =
     val nodes = tree.all.filterNot(isSecondHalf)
-    val ours = outside(page.all.toVector) { case Node.Extension(_, _, Some(content), _) => content }
-    val oursOutsideCalls = outside(ours):
+    def all(kinds: String*): Vector[Tree] = nodes.filter(it => kinds.contains(it.kind))
+    Map(
+      "templates" -> all("WtTemplate").flatMap(call =>
+        Piece("name", plainText(call.child("name"))) +: call.child("args").toVector.flatMap(values)
+      ),
+      "parameters" -> all("WtTemplateParameter").map(it =>
+        Piece("name", plainText(it.child("name")))
+      ),
+      "headings" -> all("WtSection").map(it =>
+        Piece("level", it.child("level").collect { case SwebleTree.Word(level) => level })
+      ),
+      "links" -> all("WtInternalLink", "WtImageLink", "WtRedirect").map(it =>
+        Piece("target", plainText(it.child("target")))
+      ),
+      "tags" -> all("WtTagExtension").map(it =>
+        Piece("tag", it.child("name").collect { case Text(name) => name })
+      )
+    )
+
+  private def values(arguments: SwebleTree): Vector[Piece] = arguments match
+    case list: Tree =>
+      list.listed
+        .collect { case it: Tree => it }
+        .flatMap: argument =>
+          val name = argument.child("name").collect { case it: Tree => it }
+          name.map(it => Piece("argument", plainText(Some(it)))).toVector :+
+            Piece("value", plainText(argument.child("value")))
+    case _ => Vector.empty
+
+  /** What the parser reads, but for what Sweble leaves as text: what stands in an extension's tag,
+    * and links and headings in a call.
+    */
+  def pieces(page: Document): Pieces =
+    val nodes = outside(page.all.toVector) { case Node.Extension(_, _, Some(content), _) =>
+      content
+    }
+    val outsideCalls = outside(nodes):
       case Node.Template(span, _, _)  => Span(span.start + 1, span.end)
       case Node.Parameter(span, _, _) => Span(span.start + 1, span.end)
-    def theirs(kinds: String*): Vector[Tree] = nodes.filter(it => kinds.contains(it.kind))
-    Vector(
-      "templates" -> agree(theirs("WtTemplate"), ours.collect { case it: Node.Template => it })(
-        isSameCall(page)
-      ),
-      "parameters" -> agree(
-        theirs("WtTemplateParameter"),
-        ours.collect { case it: Node.Parameter => it.name }
-      )((their, our) => isSameText(their.child("name"), our, page)),
-      "headings" -> agree(
-        theirs("WtSection"),
-        oursOutsideCalls.collect { case it: Node.Heading => it.level }
-      )((their, level) => their.child("level").contains(SwebleTree.Word(level.toString))),
-      "links" -> agree(
-        theirs("WtInternalLink", "WtImageLink", "WtRedirect"),
-        oursOutsideCalls.collect { case it: Node.Link => it.target }
-      )((their, our) => isSameText(their.child("target"), our, page)),
-      "tags" -> agree(
-        theirs("WtTagExtension"),
-        ours.collect { case Node.Extension(_, tag, _, _) => tag }
-      )((their, tag) => their.child("name").contains(Text(tag)))
-    ).collect { case (kind, false) => kind }
+    Map(
+      "templates" -> nodes
+        .collect { case it: Node.Template => it }
+        .flatMap(call =>
+          Piece("name", page.kept(call.name)) +: call.arguments.flatMap(argument =>
+            argument.name.map(name => Piece("argument", page.kept(name))).toVector :+
+              Piece("value", page.kept(argument.value))
+          )
+        ),
+      "parameters" -> nodes.collect { case it: Node.Parameter =>
+        Piece("name", page.kept(it.name))
+      },
+      "headings" -> outsideCalls.collect { case it: Node.Heading =>
+        Piece("level", it.level.toString)
+      },
+      "links" -> outsideCalls.collect { case it: Node.Link =>
+        Piece("target", page.kept(it.target))
+      },
+      "tags" -> nodes.collect { case Node.Extension(_, tag, _, _) => Piece("tag", tag) }
+    )
 
   /** The nodes that are in none of the spans that `left` tells. */
   private def outside(nodes: Vector[Node])(left: PartialFunction[Node, Span]): Vector[Node] =
@@ -98,33 +146,18 @@ object SwebleSuite:
         case target: Tree => target.child("rtd").contains(Tree("RTD", Vector.empty))
         case _            => false
 
-  private def agree[A, B](theirs: Vector[A], ours: Vector[B])(same: (A, B) => Boolean): Boolean =
-    theirs.size == ours.size && theirs.zip(ours).forall(same(_, _))
-
-  private def isSameCall(page: Document)(theirs: Tree, ours: Node.Template): Boolean =
-    val arguments = theirs.child("args").collect { case it: Tree => it.listed }
-    isSameText(theirs.child("name"), ours.name, page) &&
-    agree(arguments.toVector.flatten.collect { case it: Tree => it }, ours.arguments):
-      (their, our) =>
-        (their.child("name"), our.name) match
-          case (Some(name: Tree), Some(part)) =>
-            isSameText(Some(name), part, page) && isSameText(their.child("value"), our.value, page)
-          case (Some(_: Tree), None) | (_, Some(_)) => false
-          case (_, None) => isSameText(their.child("value"), our.value, page)
-
-  private def isSameText(theirs: Option[SwebleTree], ours: Part, page: Document): Boolean =
-    theirs.exists:
-      case it: Tree => plainText(it).forall(_ == page.kept(ours))
-      case _        => false
-
   /** The text of a list of nothing but texts and comments, `None` for any other. */
-  private def plainText(tree: Tree): Option[String] =
-    val texts = tree.listed.map:
-      case Text(text)              => Some(text)
-      case Tree("WtXmlComment", _) => Some("")
-      case it @ Tree("WtText", _)  => it.child("content").collect { case Text(text) => text }
-      case _                       => None
-    Option.when(texts.forall(_.isDefined))(texts.flatten.mkString)
+  private def plainText(list: Option[SwebleTree]): Option[String] =
+    list
+      .collect { case it: Tree => it.listed.map(plainTextOf) }
+      .filter(_.forall(_.isDefined))
+      .map(_.flatten.mkString)
+
+  private def plainTextOf(node: SwebleTree): Option[String] = node match
+    case Text(text)              => Some(text)
+    case Tree("WtXmlComment", _) => Some("")
+    case it @ Tree("WtText", _)  => it.child("content").collect { case Text(text) => text }
+    case _                       => None
 
   // The stages
 

@@ -35,7 +35,8 @@ object SwebleTree:
   def read(printed: String): Tree =
     val lines = withoutLists(printed.linesIterator.toList, Vector.empty).mkString("\n")
     val between = Piece.replaceAllIn(lines, "")
-    require(between.isBlank, s"not only a tree: ${between.strip}")
+    // The message does not quote the text, which may be that of a real page.
+    require(between.isBlank, s"${between.strip.length} characters that are no part of a tree")
     val top = Piece
       .findAllMatchIn(lines)
       .foldLeft(List(Open("", None, Vector.empty, None)))((open, piece) =>

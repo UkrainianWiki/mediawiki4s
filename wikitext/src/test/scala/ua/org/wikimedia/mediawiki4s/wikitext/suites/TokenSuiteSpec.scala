@@ -47,7 +47,7 @@ class TokenSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
       comments = Vector(" j "),
       headings = Vector(Heading(2, " a ")),
       links = Vector(Link("h", Some("i"))),
-      tags = Vector("ref")
+      tags = Vector(Tag("ref", Some("k")))
     )
     Constructs.of(Wikitext.parse(one.input, syntax)) shouldBe one.constructs(syntax)
     both.last.input shouldBe "[[a]]"
@@ -63,8 +63,8 @@ class TokenSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
   it should "pass, but for the lines of the table" in {
     val results = cases.map: test =>
       val ours = Constructs.of(Wikitext.parse(test.input, syntax))
-      val differences = test.constructs(syntax).differences(ours)
-      Verdicts.Result(test.name, differences.nonEmpty, test.stage(syntax))
+      val differences = Differences.of(test.constructs(syntax).pieces, ours.pieces)
+      Verdicts.Result(test.name, differences, test.stage(syntax))
     Verdicts.check(Verdicts.load("mwparserfromhell.tsv"), results) shouldBe empty
   }
 
