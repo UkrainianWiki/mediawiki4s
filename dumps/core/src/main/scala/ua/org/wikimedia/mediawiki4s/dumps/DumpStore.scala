@@ -43,7 +43,7 @@ import java.util.HexFormat
   * `Files.createTempFile`), so a folder is not shared between accounts. Two mirrors with different
   * files do not share a folder either: each would remove the other's.
   */
-final class DumpStore private[dumps] (root: Path, at: DumpStore.Step => Unit):
+private[dumps] final class DumpStore(root: Path, at: DumpStore.Step => Unit):
   import DumpStore.*
 
   /** The store of the files under `root`. */
@@ -59,7 +59,7 @@ final class DumpStore private[dumps] (root: Path, at: DumpStore.Step => Unit):
     * written is still read. A failure to write to the folder stays the `IOException` it is, and a
     * connection that never opens stays sttp's `SttpClientException`.
     */
-  private[dumps] def file(http: Http, dump: TableDump, run: Vector[String]): Path =
+  def file(http: Http, dump: TableDump, run: Vector[String]): Path =
     val name = fileName(dump)
     val file = SiteLayout.in(root, run :+ name)
     val described = keptEntry(run, dump)
@@ -90,7 +90,7 @@ final class DumpStore private[dumps] (root: Path, at: DumpStore.Step => Unit):
     * that it describes otherwise are removed just before, all hashing done, and looked for once
     * more after, since another program may have placed one meanwhile.
     */
-  private[dumps] def keepStatus(run: Vector[String], bytes: Array[Byte], status: RunStatus): Unit =
+  def keepStatus(run: Vector[String], bytes: Array[Byte], status: RunStatus): Unit =
     def place(dump: TableDump): Path = SiteLayout.in(root, run :+ fileName(dump))
     val changed = changedSince(keptStatus(run), status)
     val stale = changed.map(dump => place(dump) -> dump).filterNot(isAnnounced(_, _, None))
@@ -116,7 +116,7 @@ final class DumpStore private[dumps] (root: Path, at: DumpStore.Step => Unit):
   private def keptEntry(run: Vector[String], dump: TableDump): Option[TableDump] =
     entry(keptStatus(run), dump)
 
-object DumpStore:
+private[dumps] object DumpStore:
 
   /** Where the writing of the file `name` is, told so that a spec can hold it there. */
   private[dumps] enum Step:

@@ -83,6 +83,8 @@ class DumpSourceSpec extends AnyFlatSpec with Matchers:
 
   "A source" should "tell in a line what it is" in {
     DumpSource.site(Map.empty).line shouldBe "the dumps' site"
+    DumpSource.Site(uri"https://example.org/mirror", None).line shouldBe
+      "the dumps' site at https://example.org/mirror"
     DumpSource.folder(DumpSource.Mounted).line shouldBe "the dumps in /public/dumps/public"
   }
 

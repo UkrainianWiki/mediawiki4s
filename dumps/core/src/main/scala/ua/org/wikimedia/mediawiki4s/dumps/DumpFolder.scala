@@ -11,12 +11,12 @@ import java.util.stream.Stream
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-/** The runs whose files are under the folder `root`, that of a [[DumpStore]], a copy of the dumps'
-  * site or one filled by hand, opened without the site: nothing is asked of the network and nothing
-  * is written. The files lie as at the site: a run of a wiki is the folder `{db}/{yyyyMMdd}`, a
-  * table in it `{db}-{yyyyMMdd}-{table}.sql.gz`, the site info ([[DumpRun.titleCodec]])
-  * `{db}-{yyyyMMdd}-siteinfo-namespaces.json.gz` and the run's status, when it is there,
-  * `dumpstatus.json`.
+/** The runs whose files are under `root`, the folder that a [[DumpSource.Site]] keeps files in, a
+  * copy of the dumps' site or one filled by hand, opened without the site: nothing is asked of the
+  * network and nothing is written. The files lie as at the site: a run of a wiki is the folder
+  * `{db}/{yyyyMMdd}`, a table in it `{db}-{yyyyMMdd}-{table}.sql.gz`, the site info
+  * ([[DumpRun.titleCodec]]) `{db}-{yyyyMMdd}-siteinfo-namespaces.json.gz` and the run's status,
+  * when it is there, `dumpstatus.json`.
   *
   * With the status, a run has only the tables it lists as finished, and each file is checked
   * against it before its first row ([[DumpError.Mismatch]]): the size at every read and, only with
@@ -26,10 +26,10 @@ import scala.util.Using
   * goes by the same rules. Which tables a run has is settled when it is opened; one removed after
   * that is [[DumpError.NoFile]] when it is read.
   *
-  * A [[DumpStore]] replaces the status it keeps by the site's newer one as soon as it has read it,
-  * before any new file is downloaded, and removes the files that the site has made again. Such a
-  * table is [[DumpError.NoFile]] here, or [[DumpError.NoTable]] while its job is running again,
-  * until it is read online once.
+  * A [[DumpSource.Site]] replaces the status it keeps by the site's newer one as soon as it has
+  * read it, before any new file is downloaded, and removes the files that the site has made again.
+  * Such a table is [[DumpError.NoFile]] here, or [[DumpError.NoTable]] while its job is running
+  * again, until it is read online once.
   */
 final class DumpFolder(root: Path, verify: Boolean):
 
@@ -140,7 +140,7 @@ private[dumps] final class FolderFiles(
 
   def store: Option[DumpStore] = None
 
-  def place(table: String): String = fileOf(table).getFileName.toString
+  def place(table: String): String = fileOf(table).toString
 
   def open[A](table: String, source: String)(use: InputStream => A): A =
     val file = fileOf(table)
@@ -154,7 +154,7 @@ private[dumps] final class FolderFiles(
   private def hasSiteInfo: Boolean =
     status.forall(_.siteInfo.isDefined) && FolderFiles.isFile(siteInfoFile)
 
-  def siteInfoPlace: String = siteInfoFile.getFileName.toString
+  def siteInfoPlace: String = siteInfoFile.toString
 
   def siteInfo[A](source: String)(use: InputStream => A): A =
     if !hasSiteInfo then throw DumpError.NoFile(siteInfoFile.toString)
@@ -184,7 +184,7 @@ private[dumps] final class FolderFiles(
     else run
 
   private def check(file: Path, dump: TableDump): Unit =
-    def mismatch: DumpError = DumpError.Mismatch(file.getFileName.toString)
+    def mismatch: DumpError = DumpError.Mismatch(file.toString)
     if Files.size(file) != dump.size then throw mismatch
     if verify && !verified.contains(dump.name) then
       if !dump.hasSha1(TableDump.sha1(file)) then throw mismatch

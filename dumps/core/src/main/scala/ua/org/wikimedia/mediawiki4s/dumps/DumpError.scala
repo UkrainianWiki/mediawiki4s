@@ -33,7 +33,8 @@ object DumpError:
 
   /** A file, downloaded or found in a folder, is not the one the site describes: it has another
     * size than the site gives for it (in a run's status, a listing or the answer itself), or
-    * another checksum where the site gives one.
+    * another checksum where the site gives one. `file` is the name of a downloaded one and the
+    * whole path of one in a folder.
     */
   final case class Mismatch(file: String)
       extends DumpError(s"$file is not the file the site describes: another size or checksum")

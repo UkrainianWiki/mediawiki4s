@@ -423,8 +423,8 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Seq(Contest, Late))
     refusedWith(
       fixture,
-      "damaged dump: 2026-11.ukwiki.2026.tsv.bz2: cut short or corrupt: delete the file from the " +
-        s"folder of the history files and run again, or $Instead"
+      s"damaged dump: ${HistorySite.place(fixture.kept, Year)}: cut short or corrupt: delete " +
+        s"the file from the folder of the history files and run again, or $Instead"
     )
     fixture.askedForEdits shouldBe empty
   }

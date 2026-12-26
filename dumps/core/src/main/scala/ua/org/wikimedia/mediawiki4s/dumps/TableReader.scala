@@ -13,7 +13,7 @@ import scala.util.Using
   * A dump that is cut short or does not read fails with [[DumpError.Damaged]] after the rows before
   * the damage were given. Two cuts leave no trace in the bytes and read as the end of the dump: one
   * exactly between two members of a gzip file, and one between two statements of a text that is not
-  * packed. The files of a run that a [[DumpStore]] keeps were checked against the run's size and
+  * packed. The files that a [[DumpSource.Site]] keeps were checked against the run's size and
   * SHA-1, and those of a run of a [[DumpFolder]] with its status are checked by their size, which
   * shows such a cut, and by their SHA-1 when it verifies. What the caller's own function throws
   * reaches the caller as it is, and ends the reading. A run's file whose connection never opens

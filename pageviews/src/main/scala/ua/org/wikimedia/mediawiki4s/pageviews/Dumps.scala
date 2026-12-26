@@ -40,10 +40,6 @@ final class Dumps(http: Http, store: SliceStore, source: DumpSource, connections
   def this(http: Http, store: SliceStore, source: DumpSource) =
     this(http, store, source, Dumps.SiteConnections)
 
-  /** The dumps at Wikimedia's site, through as many connections as it allows. */
-  def this(http: Http, store: SliceStore) =
-    this(http, store, DumpSource.Site(DatabaseDumps.Root, None))
-
   private val free = Semaphore(connections)
 
   /** The counts of `wiki` (as the dumps name it: a language code and a project) in `file`, from the

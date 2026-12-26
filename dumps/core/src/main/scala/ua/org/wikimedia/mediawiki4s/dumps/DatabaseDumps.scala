@@ -15,13 +15,13 @@ import sttp.model.{StatusCode, Uri}
   * [[DumpRun]].
   *
   * Of a [[DumpSource.Site]] a file is one request, through `http`. When the source keeps files, the
-  * status of each run read is kept with them ([[DumpStore]]), so that the run can be opened from
-  * that folder without the site. A status that cannot be written there is not kept, and [[run]] and
-  * [[latest]] give the run all the same. A connection that never opens is not a [[DumpError]]:
-  * after its attempts `http` throws sttp's `SttpClientException`. Each streamed read or download is
-  * one connection, and nothing here caps them: dumps.wikimedia.org allows three per address at
-  * once, which it may enforce by blocking (https://dumps.wikimedia.org/), so a caller who reads
-  * several tables at once keeps to that.
+  * status of each run read is kept with them, so that the run can be opened from that folder
+  * without the site. A status that cannot be written there is not kept, and [[run]] and [[latest]]
+  * give the run all the same. A connection that never opens is not a [[DumpError]]: after its
+  * attempts `http` throws sttp's `SttpClientException`. Each streamed read or download is one
+  * connection, and nothing here caps them: dumps.wikimedia.org allows three per address at once,
+  * which it may enforce by blocking (https://dumps.wikimedia.org/), so a caller who reads several
+  * tables at once keeps to that.
   *
   * Of a [[DumpSource.Folder]] nothing is asked of the network (`http` is not used) and nothing is
   * written. What is not there is told by a [[DumpError]] that names the folder, and what may not be

@@ -93,7 +93,7 @@ private[dumps] trait RunFiles:
   /** Where downloaded files are kept, when they are. */
   def store: Option[DumpStore]
 
-  /** The address or name of the file of `table`, for a failure to name; a table that cannot be
+  /** The address or path of the file of `table`, for a failure to name; a table that cannot be
     * opened fails as [[DumpError.NoTable]] or [[DumpError.NoFile]].
     */
   def place(table: String): String
@@ -101,7 +101,7 @@ private[dumps] trait RunFiles:
   /** Gives `use` the unpacked SQL of `table`, whose breaking off is told of `source`. */
   def open[A](table: String, source: String)(use: InputStream => A): A
 
-  /** The address or name of the site info's file, for a failure to name. */
+  /** The address or path of the site info's file, for a failure to name. */
   def siteInfoPlace: String
 
   /** Gives `use` the unpacked site info ([[SiteInfoFile]]), whose breaking off is told of `source`;

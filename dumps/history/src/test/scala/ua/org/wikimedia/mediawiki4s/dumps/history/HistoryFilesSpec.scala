@@ -383,7 +383,8 @@ class HistoryFilesSpec extends AnyFlatSpec with Matchers:
   it should "refuse a file that is no longer of the size it was listed with" in temporary { root =>
     put(root, Name, Content.take(10))
     reading(root) { files =>
-      (the[DumpError.Mismatch] thrownBy files.file(Part)) shouldBe DumpError.Mismatch(Name.fileName)
+      (the[DumpError.Mismatch] thrownBy files.file(Part)) shouldBe
+        DumpError.Mismatch(place(root, Name).toString)
     }
   }
 

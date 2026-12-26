@@ -198,8 +198,8 @@ class HistoryFolderSpec extends AnyFlatSpec with Matchers:
 
   "A damaged file" should "not be told to be deleted" in
     readRefused(Files.writeString(_, "no bzip2"))(file =>
-      "damaged dump: 2026-11.ukwiki.2025.tsv.bz2: cut short or corrupt: it is " +
-        s"$file, which may still be being copied: run again later, or $Instead"
+      s"damaged dump: $file: cut short or corrupt: it may still be being copied: run again " +
+        s"later, or $Instead"
     )
 
   "A file that is gone or cannot be read" should "be told by its place" in {

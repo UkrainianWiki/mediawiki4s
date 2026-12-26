@@ -94,7 +94,7 @@ private[history] final class FolderParts(root: Path, store: HistoryStore) extend
   def file(part: PartFile): HistoryPart =
     if !store.has(part.name) then requireHistory()
     val found = store.file(part.name)
-    if part.size.exists(_ != found.size) then throw DumpError.Mismatch(part.name.fileName)
+    if part.size.exists(_ != found.size) then throw DumpError.Mismatch(found.path.toString)
     found
 
   private def orMissing[A](found: Vector[A]): Vector[A] =

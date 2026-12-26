@@ -9,7 +9,7 @@ import scala.util.control.NonFatal
 import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource, Http, SiteLayout}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource, Http}
 
 /** Which edit history files a run reads. */
 enum HistoryChoice:
@@ -146,7 +146,7 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
             s"${e.getMessage}: delete the file from the folder of the history files and run " +
               s"again, or $Instead"
           )
-        )(_.damaged(e, name))
+        )(_.damaged(e))
 
   /** The newest version that has the files for all it covers of `needs`. An older one that covers
     * nothing of them is no choice. In a folder a version that is seen to lack files gives way to an
@@ -324,11 +324,9 @@ private[metrics] object HistorySource:
     def noFiles: HistoryRefused =
       HistoryRefused(s"the dumps in ${root.toString} have no history files: $Instead")
 
-    def damaged(error: DumpError.Damaged, name: PartName): HistoryRefused =
-      val place = name.place.fold(root)(SiteLayout.in(root, _))
+    def damaged(error: DumpError.Damaged): HistoryRefused =
       HistoryRefused(
-        s"${error.getMessage}: it is ${place.toString}, which may still be being copied: run " +
-          s"again later, or $Instead"
+        s"${error.getMessage}: it may still be being copied: run again later, or $Instead"
       )
 
     /** `ask`, its failure told by the place it names, else as one of `what`; a damaged file is left

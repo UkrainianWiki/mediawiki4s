@@ -128,7 +128,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     describe(folder, entry("page", PageFile), siteInfoEntry(other))
     (the[DumpError.Mismatch] thrownBy
       DumpFolder(folder, true).run(Wiki, December).titleCodec) shouldBe
-      DumpError.Mismatch(SiteInfoName)
+      DumpError.Mismatch(place(folder, SiteInfoName).toString)
 
     describe(folder, entry("page", PageFile))
     (the[DumpError.NoFile] thrownBy DumpFolder(folder).run(Wiki, December).titleCodec) shouldBe
@@ -148,7 +148,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     Vector(DumpFolder(folder), DumpFolder(folder, true)).foreach { opened =>
       the[DumpError.Mismatch] thrownBy
         opened.run(Wiki, December).raw("page")(_ => fail("a row was given")) shouldBe
-        DumpError.Mismatch(PageName)
+        DumpError.Mismatch(place(folder, PageName).toString)
     }
   }
 
@@ -161,7 +161,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
       DumpFolder(folder, true)
         .run(Wiki, December)
         .raw("page")(_ => fail("a row was given")) shouldBe
-      DumpError.Mismatch(PageName)
+      DumpError.Mismatch(place(folder, PageName).toString)
   }
 
   it should "check the size at every read and the SHA-1 at the first of a run" in temporary {
@@ -174,6 +174,17 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
       run.raw("page")(_ => ()) shouldBe 2L
       put(folder, PageName, PageFile :+ 0.toByte)
       a[DumpError.Mismatch] should be thrownBy run.raw("page")(_ => ())
+  }
+
+  it should "name the place of a damaged file" in temporary { folder =>
+    put(folder, PageName, "no gzip".getBytes)
+    put(folder, SiteInfoName, "no gzip".getBytes)
+    val run = DumpFolder(folder).run(Wiki, December)
+    Vector(PageName -> (() => ids(run)), SiteInfoName -> (() => run.titleCodec)).foreach {
+      (name, read) =>
+        (the[DumpError.Damaged] thrownBy read()).getMessage should
+          startWith(s"damaged dump: ${place(folder, name)}: ")
+    }
   }
 
   it should "not see files of the older flat names" in temporary { folder =>

@@ -237,18 +237,18 @@ Templates are found, not expanded: what a template shows, only the wiki knows (`
 
 ## Page views
 
-`mediawiki4s-pageviews` reads how often the pages of a Wikimedia wiki were viewed, from both of Wikimedia's sources. `PageviewsApi` asks the [analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for a page's or a wiki's views over some days, or a month's or a day's 1,000 most viewed pages. `Dumps` reads the [`pageview_complete` dumps](https://dumps.wikimedia.org/other/pageview_complete/readme.html), which count every page, not only the first 1,000: a file holds every wiki (4 to 5 GB for a month), so `Dumps` downloads only the wiki's part of it, by byte ranges, and keeps those lines and their counts in a folder (`SliceStore`), reading the network again only when Wikimedia publishes the file anew. It can also read the files of [a folder](#the-site-or-a-folder), such as Toolforge's, where they lie. It is blocking code, on a synchronous sttp backend.
+`mediawiki4s-pageviews` reads how often the pages of a Wikimedia wiki were viewed, from both of Wikimedia's sources. `PageviewsApi` asks the [analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for a page's or a wiki's views over some days, or a month's or a day's 1,000 most viewed pages. `Dumps` reads the [`pageview_complete` dumps](https://dumps.wikimedia.org/other/pageview_complete/readme.html), which count every page, not only the first 1,000: a file holds every wiki (4 to 5 GB for a month), so `Dumps` downloads only the wiki's part of it, by byte ranges, and keeps those lines and their counts in a folder (`SliceStore`), reading the network again only when Wikimedia publishes the file anew. With `DumpSource.fromEnv()`, as here, the same program reads the mounted files on Toolforge where they lie; `DumpSource.site(sys.env)` always takes the site ([more](#the-site-or-a-folder)). It is blocking code, on a synchronous sttp backend.
 
 ```scala
 import java.time.{LocalDate, YearMonth}
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 
 val http = Http(DefaultSyncBackend())
 val (from, to) = (LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))
 println(PageviewsApi(http).total("uk.wikipedia", Agent.User, from, to))
-val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)))
+val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)), DumpSource.fromEnv())
 val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
 dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))
 ```
@@ -325,7 +325,7 @@ println(views.counts("uk.wikipedia", day).pages.top(3))
 
 - **A folder** is only read, and nothing is asked of the network. What it lacks is an error that names the missing file or folder (`NoFile`); it is never downloaded instead. The size of a table's file is compared with the run's `dumpstatus.json`. `DumpSource.Folder(path, verify = true)` compares its SHA-1 too, which reads the whole file once more. The site gives no checksums of the history and the page view files, so there `verify` changes nothing.
 - **By hand.** Copy `dumpstatus.json` along with the tables: without it nothing of them is checked, and a program that reads the same run from the site first hashes them all.
-- **Downloads.** Tables and history files stay in the folder until you delete them. When the site has made a table again, the old file is removed as soon as the run is read from the site, and the new one is downloaded when you read the table. Two programs of one account may use the folder at once. `Dumps` keeps its parts of the page view files in its `SliceStore`, not there.
+- **Downloads.** Tables and history files stay in the folder until you delete them. When the site has made a table again, the old file is removed as soon as the run is read from the site, and the new one is downloaded when you read the table. Two programs of one account may use the folder at once; another account, or a mirror of the site, needs a folder of its own. `Dumps` keeps its parts of the page view files in its `SliceStore`, not there.
 - **Files of earlier builds**, with a SHA-1 in their names or in `mediawiki4s/history`, are not read any more and never deleted. Move a history file `{version}.{db}.{…}.tsv.bz2` to `other/mediawiki_history/{version}/{db}/` in the folder of downloads. Tables are downloaded again; delete the old ones.
 
 ### Edit history files

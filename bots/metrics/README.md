@@ -263,7 +263,7 @@ When the files are in a [folder of dumps](#on-toolforge), which the bot only rea
 | `{folder or file} is not there` | the folder is not one of dumps, is not mounted now, or a file was removed during the run |
 | `the dumps in {folder} have no history files` | look whether it is the right folder |
 | `{folder or file} cannot be read: …` | you may not read it, or the disk or the network behind it failed |
-| `damaged dump: {file}: …: it is {place}, which may still be being copied: …` | run again later; if the message comes back the next day, use `--no-history` |
+| `damaged dump: {file}: …: it may still be being copied: …` | run again later; if the message comes back the next day, use `--no-history` |
 
 These only tell you something, and the count goes on:
 

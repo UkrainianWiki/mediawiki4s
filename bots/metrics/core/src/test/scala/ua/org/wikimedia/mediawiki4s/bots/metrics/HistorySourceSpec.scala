@@ -401,19 +401,22 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     finally Thread.interrupted(): Unit
   }
 
-  /** The refusal of a read of the file after `spoil` was done to it. */
+  /** The refusal of a read of the file after `spoil` was done to it, the file's place as `{file}`.
+    */
   private def readRefused(spoil: Path => Any): String =
     temporary { folder =>
       HistoryLines.part(folder, year(2025))(): Unit
       val of = Fixture(folder, HistoryLines.site(Map.empty))
       val plan = of.plan(Given, Wikipedia -> March).get
-      spoil(HistorySite.place(folder, year(2025))): Unit
+      val file = HistorySite.place(folder, year(2025))
+      spoil(file): Unit
       intercept[HistoryRefused](of.read(plan, wants(Wikipedia))).line
+        .replace(file.toString, "{file}")
     }
 
   it should "say of a damaged file to delete it" in {
     readRefused(Files.writeString(_, "no bzip2")) shouldBe
-      "damaged dump: 2026-11.ukwiki.2025.tsv.bz2: cut short or corrupt: delete the file from the " +
+      "damaged dump: {file}: cut short or corrupt: delete the file from the " +
       "folder of the history files and run again, or run with --no-history to ask the wikis instead"
   }
 

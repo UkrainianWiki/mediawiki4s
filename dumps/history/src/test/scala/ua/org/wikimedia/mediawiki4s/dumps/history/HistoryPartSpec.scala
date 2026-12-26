@@ -20,6 +20,7 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
 
   private val Name =
     PartName(HistoryVersion(YearMonth.of(2026, 11)), Rows.Wiki, PartSpan.OfYear(2025))
+  private val Part = HistoryPart(Name, Path.of("history", Name.fileName))
 
   private val From = Instant.parse("2025-03-01T00:00:00Z")
   private val Until = Instant.parse("2025-04-01T00:00:00Z")
@@ -56,7 +57,7 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     Got(ids.result(), counts)
 
   private def readPacked(packed: Array[Byte], from: Instant = From, until: Instant = Until): Got =
-    got(HistoryPart.read(Name, ByteArrayInputStream(packed), from, until))
+    got(HistoryPart.read(Part, ByteArrayInputStream(packed), from, until))
 
   private def readLines(lines: Array[Byte]*): Got = readPacked(bzip2(text(lines*)))
 
@@ -89,6 +90,12 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     the[DumpError.NoFile] thrownBy part.revisions(From, Until)(_ => ()) shouldBe
       DumpError.NoFile(path.toString)
     the[DumpError.NoFile] thrownBy part.size shouldBe DumpError.NoFile(path.toString)
+  }
+
+  it should "name the place of its file when that is damaged" in withPart("no bzip2".getBytes) {
+    (path, part) =>
+      (the[DumpError.Damaged] thrownBy part.revisions(From, Until)(_ => ())) shouldBe
+        DumpError.Damaged(s"$path: cut short or corrupt")
   }
 
   it should "tell the length of its file as it is now" in withPart("seven b".getBytes) {
@@ -186,7 +193,7 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     val long = "x" * 300000
     val summaries = Vector.newBuilder[Option[String]]
     val packed = bzip2(text(inside(1, 0), inside(2, 1, "summary" -> long), inside(3, 2)))
-    HistoryPart.read(Name, ByteArrayInputStream(packed), From, Until)(row =>
+    HistoryPart.read(Part, ByteArrayInputStream(packed), From, Until)(row =>
       summaries += row.summary
     ) shouldBe HistoryRead(3, 0)
     summaries.result()(1) shouldBe Some(long)
@@ -249,7 +256,7 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     val ids = Vector.newBuilder[Long]
     val packed = bzip2(text(inside(1, 0), inside(2, 1), short, inside(3, 2)))
     val error = intercept[DumpError.Damaged](
-      HistoryPart.read(Name, ByteArrayInputStream(packed), From, Until)(row =>
+      HistoryPart.read(Part, ByteArrayInputStream(packed), From, Until)(row =>
         ids += row.revision.value
       )
     )
@@ -276,13 +283,13 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
 
   "The file" should "be closed after a read, one that stops early and one that fails" in {
     val whole = Closing(bzip2(text(inside(1, 0))))
-    HistoryPart.read(Name, whole, From, Until)(_ => ())
+    HistoryPart.read(Part, whole, From, Until)(_ => ())
     whole.closed.get should be > 0
     val stopped = Closing(bzip2(text(edit(1, Until), edit(2, Until))))
-    HistoryPart.read(Name, stopped, From, Until)(_ => ())
+    HistoryPart.read(Part, stopped, From, Until)(_ => ())
     stopped.closed.get should be > 0
     val damaged = Closing(Array[Byte](1, 2, 3))
-    a[DumpError.Damaged] should be thrownBy HistoryPart.read(Name, damaged, From, Until)(_ => ())
+    a[DumpError.Damaged] should be thrownBy HistoryPart.read(Part, damaged, From, Until)(_ => ())
     damaged.closed.get should be > 0
   }
 
@@ -290,7 +297,7 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     val file = Closing(bzip2(text(inside(1, 0), inside(2, 1))))
     val failure = IOException("the caller's own")
     val seen = Vector.newBuilder[RevisionId]
-    val thrown = intercept[IOException](HistoryPart.read(Name, file, From, Until) { row =>
+    val thrown = intercept[IOException](HistoryPart.read(Part, file, From, Until) { row =>
       seen += row.revision
       throw failure
     })
@@ -304,7 +311,7 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
     val file = Closing(bzip2(text(rows*)))
     val seen = AtomicInteger()
     try
-      an[InterruptedException] should be thrownBy HistoryPart.read(Name, file, From, Until) { _ =>
+      an[InterruptedException] should be thrownBy HistoryPart.read(Part, file, From, Until) { _ =>
         seen.incrementAndGet(): Unit
         Thread.currentThread.interrupt()
       }
@@ -324,6 +331,6 @@ class HistoryPartSpec extends AnyFlatSpec with Matchers:
           val byte = start.read()
           if byte < 0 then throw failure else byte
       intercept[IOException](
-        HistoryPart.read(Name, broken, From, Until)(_ => ())
+        HistoryPart.read(Part, broken, From, Until)(_ => ())
       ) should be theSameInstanceAs failure
   }

@@ -308,8 +308,8 @@ versions.
 
 - `DumpSource.Site(root, keptIn)` has the folder of downloads with it, or none, and then a table is read
   as it streams; `DumpSource.Folder(root, verify)` has `verify`. `DumpSource.site(env)` and
-  `DumpSource.folder(root)` are the usual ones. `DumpStore`, `DumpFolder` and `HistoryStore` stay as
-  classes, over the one layout.
+  `DumpSource.folder(root)` are the usual ones. `DumpFolder` and `HistoryStore` stay as classes
+  over the one layout; `DumpStore` is the library's own.
 - A chosen folder that is not there any more is a `NoFile` that names it. `MEDIAWIKI4S_DUMPS` naming no folder
   is an error at once, and the site is not taken instead.
 - A page view file in a folder has no ETag, so its size, time of change and inode number tell whether what
