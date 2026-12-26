@@ -103,7 +103,7 @@ The prototype and the preprocessor of MediaWiki 1.47 read every page whose conte
 | Ukrainian Wikiquote, Wikivoyage, Wiktionary, Wikinews, Wikibooks, the Crimean Tatar Wikipedia, Wikimedia Ukraine's wiki | 205,772 | 1,513,688 | 0 |
 | File pages of Commons in the metrics bot's kept answers | 45,679 | 429,300 | 0 |
 
-Links, headings and comments were not compared in this run.
+Links, headings and comments were not compared in this run; "Whole wikis" below has the same wikis with all of it, read by the parser of stage 1.
 
 ## 8. What was not tested
 
@@ -132,9 +132,9 @@ below.
 | a name the codec writes otherwise | `[[ა]]`, `[[User:2001:db8::a]]`, `[[meatball::a]]`, `[[&#xFB2E;]]` | `TitleCodec`: Java capitalizes a Georgian letter that MediaWiki leaves; an IPv6 address of a user page, the Unicode normal form and a second `:` after an interwiki prefix are left to the server | stays in the parser; the codec's | 2 / 2 / 0 |
 | a made-up entity name | `[[a&b;c]]` | MediaWiki knows the names of HTML and refuses any other; the parser has those that decide something and takes any other for a character it does not know | 2 | 0 / 2 / 410 |
 | a heading's line | `[[a\|\n== h]] ==` | a link neither into nor out of a heading's line, as decided for this parser; MediaWiki reads headings after the preprocessor and links through them | stays | 0 / 0 / 81 |
-| a tag in a section's name | `[[a#<bar>]]` | `<` before a letter ends the target, as a tag would; MediaWiki keeps as text what is no tag of HTML | 2 | 0 / 2 / 1 |
+| a tag in a section's name | `[[a#<bar>]]` | `<` before a letter ended the target, as a tag would; MediaWiki keeps as text what is no tag of HTML | none: mended since ("Whole wikis" below) | 0 / 2 / 1 |
 | markup in an HTML attribute | `<span title="[[a]]">b</span>` | MediaWiki takes the attribute before it looks for links | 2 | 0 / 3 / 0 |
-| a link on a table's own line | `{\|\n\|- [[a]]\n\|}` | what follows `\|-` is the row's attributes | 3 | 0 / 1 / 0 |
+| a link on a table's own line, or over two cells | `{\|\n\|- [[a]]\n\|}`, `\| [[a\|\|b]]` | what follows `\|-` is the row's attributes, and `\|\|` begins a cell | 3 | 0 / 1 / 0 |
 | a web link in a caption | `[[File:a.jpg\|[//example.org b]] ]]` | MediaWiki reads it before the links, so its `]` is not the caption's | 2 | 0 / 0 / 2 |
 | a comment that a mark splits | `[[File:a\|<!<noinclude>--c-->]]` | MediaWiki takes the mark out first, and what is left is a comment | stays | 0 / 0 / 2 |
 | a relative link | `[[/&#58;//]]` | what it names depends on the page it stands on, which the parser does not know; the comparison names it as MediaWiki would, but for such odd ones | stays | 0 / 0 / 1 |
@@ -207,6 +207,87 @@ Intel Core i7-8700K (12 threads), load average 3 to 8 from other programs. The s
 | --- | ---: | ---: |
 | every parameter of every row | 1.9 to 2.8 s, 4.4 GB allocated | 9.0 to 12.2 s, 20.7 GB |
 | the update | 2.4 to 3.4 s, 5.3 GB | 9.8 to 13.1 s, 19.4 GB |
+
+### Whole wikis, with links
+
+On 2026-12-26 every page of the wikis below was read by the parser and by MediaWiki 1.47, none left out but what is no wikitext or empty. Compared
+were the whole trees (calls, parameters, arguments, headings, comments, tags with the trees of what is in `<ref>` and its like, ignored marks); the
+links, files and categories with their sort keys, as sets, on the text with its calls cut out; and that the nodes give the source back whole. The
+dumps were read with `mediawiki4s-dumps-pages`.
+
+| | Pages | Calls | Links | Files | Categories | Headings | Comments | Tags | Pages whose links differ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ukrainian Wikibooks | 3,563 | 13,525 | 17,138 | 1,831 | 2,049 | 7,893 | 1,432 | 20,657 | 4 |
+| Ukrainian Wikinews | 6,596 | 32,503 | 50,871 | 1,834 | 9,308 | 3,600 | 808 | 1,651 | 4 |
+| Ukrainian Wikivoyage | 3,399 | 24,648 | 30,882 | 2,740 | 918 | 29,965 | 1,306 | 968 | 5 |
+| Ukrainian Wikiquote | 42,456 | 185,172 | 163,535 | 2,991 | 64,597 | 44,732 | 2,329 | 62,938 | 5 |
+| Wikimedia Ukraine's wiki | 9,818 | 32,871 | 380,380 | 4,843 | 4,103 | 30,638 | 7,509 | 3,407 | 15 |
+| Crimean Tatar Wikipedia | 58,903 | 119,495 | 252,350 | 1,221 | 139 | 32,426 | 2,770 | 14,855 | 13 |
+| Ukrainian Wiktionary | 81,037 | 1,090,508 | 719,482 | 767 | 39,492 | 859,798 | 21,286 | 2,467 | 12 |
+| Ukrainian Wikisource | 568,862 | 1,210,434 | 1,203,229 | 105,993 | 197,268 | 70,917 | 39,496 | 635,812 | 103 |
+| Ukrainian Wikipedia | 5,404,910 | 39,674,821 | 49,135,230 | 1,431,876 | 5,852,418 | 7,876,086 | 1,515,451 | 8,181,665 | 3,878 |
+| File pages of Commons at hand | 45,679 | 429,300 | 98,918 | 0 | 98,917 | 91,371 | 6 | 0 | 0 |
+| English Wikipedia, chosen pages | 1,854 | 530,433 | 357,049 | 13,927 | 5,316 | 35,867 | 13,948 | 236,440 | 40 |
+| German Wikipedia, chosen pages | 1,343 | 322,210 | 430,390 | 175 | 0 | 18,190 | 57,582 | 144,638 | 5 |
+| French Wikipedia, chosen pages | 2,880 | 686,435 | 490,352 | 5,925 | 0 | 89,187 | 30,800 | 164,057 | 137 |
+| Polish Wikipedia, chosen pages | 1,949 | 304,988 | 319,515 | 426 | 4 | 48,370 | 5,740 | 176,622 | 5 |
+| Russian Wikipedia, chosen pages | 3,718 | 381,108 | 418,244 | 27,659 | 8,358 | 62,280 | 11,702 | 155,519 | 58 |
+| Chinese Wikipedia, chosen pages | 3,931 | 417,644 | 538,001 | 15,725 | 6,356 | 59,598 | 16,258 | 146,197 | 63 |
+| Arabic Wikipedia, chosen pages | 3,947 | 471,903 | 317,249 | 824 | 0 | 41,691 | 16,659 | 213,934 | 5 |
+| English Wiktionary, chosen pages | 2,646 | 337,679 | 220,053 | 1,062 | 178 | 82,288 | 2,673 | 14,309 | 50 |
+| **All** | 6,247,491 | 46,265,677 | 55,142,868 | 1,619,819 | 6,289,421 | 9,484,897 | 1,747,755 | 10,176,136 | **4,402** |
+
+**Trees and sources: no difference on any page**, with 139,259,065 arguments, 544,600 parameters and 1,013,032 ignored marks in 13.4 thousand million
+characters. The longest page has 2,089,318 characters, the most calls on one are 22,162, the deepest nesting is 53; 1,607 pages have a `{{` that does not
+close, 9,399 a `[[` and 140 a comment. Links count files and categories in.
+
+Three faults of the parser showed in the links and were mended, each with a test that failed first:
+
+| Fault | A made-up example | Pages |
+| --- | --- | ---: |
+| MediaWiki begins its own marks with U+007F and so reads one of the page as `?`; the parser took the name for impossible | `[[a` U+007F `]]` is a link to `A?` | 1 |
+| MediaWiki makes tags of the marks of italic and bold in a file's caption before it looks for links there | `[[File:a.jpg\|[[''b'']]]]` has no link to `''b''` | 2 |
+| only the tags of HTML that MediaWiki knows end a target | `[[a#<maplink>]]` is a link | 9 |
+
+The mended parser was not run over all pages against MediaWiki again. Instead the parser before and after the last two was run over all 6,247,491 pages: it gives
+other links, parts, categories or called pages on 24, and nothing of a tree is touched. 24 pages hold U+007F, for the first. All these, and 829 pages with a link to a name
+in italic, were compared with MediaWiki again, the first two groups also line by line: every change is towards its answer, and none is worse.
+
+What still differs, all of it in links, files, categories or sort keys (a page may be in more than one row):
+
+| Kind | Whose | Pages |
+| --- | --- | ---: |
+| the page of `link=` of a file, `[[File:a.jpg\|link=b]]` | the parser's, by decision: it is a parameter of the file | 3,678 |
+| the first letter: `[[ა]]`, `[[ﬁ]]`, `[[ß]]` | `TitleCodec`'s: MediaWiki writes a title's first letter in title case, or leaves it; Java's upper case is another | 174 |
+| an IPv6 address of a user page, `[[User:2001:db8::a]]` | `TitleCodec`'s: MediaWiki writes it out in capitals | 22 |
+| a second `:` after an interwiki prefix, `[[meatball::a]]` | `TitleCodec`'s: MediaWiki drops it | 7 |
+| a link on a table's own line, or over two cells, `\| [[a\|\|b]]` | the parser's, until stage 3 | 74 |
+| a character by its name, `[[a&quot;b]]` | the parser's, until stage 2: it finds the link, but not what the name means | 59 |
+| a link in an HTML tag, `<span title="[[a]]">` | the parser's, until stage 2 | 8 |
+| made by cutting out calls and tags: a `<ref>` in a `<ref>`, a `{{` that finds its end | the comparison's | at most 360 |
+| a category that MediaWiki gives pages by itself and that the page names too: `Truth.php` leaves it out | the comparison's: MediaWiki's saved answer is at fault | 27 |
+| a link of the cut text that the page as it is does not have | the comparison's, looked at one by one | 15 |
+| a sort key with `<`, `>`, or `''`, which MediaWiki records as `&lt;`, `&gt;` and `<i>` | the parser's, by decision: a key is given as it is written | 14 |
+| a comment that the preprocessor leaves as text, since a tag before it does not close: `<ref ⏎<!--[[a]]-->` | the parser's, until stage 2: MediaWiki takes it out later | 1 |
+| a relative link that ends in a blank, `[[/a/ ]]` | the comparison's | 1 |
+
+How the kinds are known. In each of the 4,388 pages with other links the cause alone was taken out (the `link=`, the letter, the table's line), and MediaWiki and the
+parser read them again: none differs (6 needed a second look, since the script had missed five ligatures and digraphs and a tag over several lines). Where cutting out calls and tags may have
+made the difference, MediaWiki was asked about the page as it is, for all 729 pages whose links differ by more than `link=`: 72,139 links that only the parser found in the
+cut text are links of the page for MediaWiki too, 7,851 stand in a tag such as `<ref>`, whose content the test wiki does not show, 6 have a call beside or in them whose
+template that wiki lacks, one stands in a comment of the page, and two showed the comment after a tag that does not close; the other 726 are of the other rows of the table.
+
+**Conditions.** MediaWiki 1.47 in a container without network, three processes at once; parser and reader on OpenJDK 21. Dumps of 2026-12-01: the content exports, for Wikinews `pages-articles`. Commons: the 45,679 file pages of the metrics bot's kept answers, not a whole wiki. Other languages, asked on
+2026-12-26: 1,000 pages at random, the 250 longest, and up to 200 of each of the lists of Special:LintErrors that the wiki fills. Pages with the most calls,
+the deepest nesting or brackets that do not close cannot be asked for, so they are what these pages hold (the figures above); the German Wikipedia gives only 1,343 since its lists are nearly empty.
+The wiki of the test speaks Ukrainian: names of namespaces in English and Ukrainian are known to it, those of the other languages are not, to MediaWiki as to the parser. So for the
+other languages `Datei:` or `Catégorie:` was read as a page of the main namespace, and files with links in their captions, categories and sort keys are checked there only where
+they are written in English. HTML was not tidied, which comes after links are recorded; on the Ukrainian Wikivoyage the results with it are the same. In a page with more than one link to a name, a difference in only one of them does not show.
+Before the run, answers of MediaWiki spoiled in ten ways (a changed tree, text, `<ref>`, link, sort key or source, a page or line missing, an empty and a too long answer) were each told.
+
+The time against Sweble's preprocessor was not measured again: the load average of the computer was 14 to 50.
+
+Scripts, results and the differing pages are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-whole-wikis-stage-1/` (else `~/.cache/…`); the pages name accounts, so they stay there.
 
 ### Speed
 
