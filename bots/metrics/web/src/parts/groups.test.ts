@@ -131,6 +131,7 @@ describe('The places of the programmes of a report', () => {
       }
     ])
   })
+
   it('are not told in an older one where a name is in two directions', () => {
     const [one, two] = whole.programmes
     const programmes = [one!, { ...two!, name: one!.name }].map((of) => ({
