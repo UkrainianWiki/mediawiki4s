@@ -163,7 +163,8 @@ final class Workspace(
     * the review has two rows for one article or leaves the list short ([[WriteRefusal.Held]]). The
     * run is taken as it stands, no decision landing halfway, and its cards are drawn afresh. A file
     * that cannot be written, and cards that cannot be drawn, are a line saying why, and the others
-    * are written.
+    * are written. Decisions that could not be saved when they were made are saved first, as far as
+    * they can be now, which a line tells.
     */
   def write(
       format: Format,
@@ -195,7 +196,12 @@ final class Workspace(
     val engine = engineFor(event => lines ++= event.line)
     def step(what: String, path: Path, body: () => Unit): Unit =
       try body()
-      catch case e: IOException => lines += Workspace.notWritten(what, path, e)
+      catch
+        case e: IOException => lines += Workspace.notWritten(what, path, e)
+    // Decisions that could not be saved when they were made: the list and the cards have them.
+    if unsaved.nonEmpty then
+      save(run)
+      lines += unsaved.getOrElse(s"decisions saved: ${run.reviewPath.toString}")
     val names = run.names.getOrElse(Map.empty)
     options.out.foreach(path =>
       step(

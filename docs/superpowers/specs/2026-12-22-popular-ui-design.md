@@ -140,6 +140,8 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    tabs (radio buttons and CSS, no script). The cards' rows and, for `cards.csv`
    alone, the bar width are set in the Cards step (`POST cards`) and the mobile limits in the Review
    step (`POST flags`), both on an ended count and applied shortly after the typing stops.
+   The answer replaces the cards or the table, never the form, so that nothing typed meanwhile is
+   lost.
 2. **Progress:** the step the count is at (`Phase`, five in all), a bar with its percent (a moving
    bar where nobody knows how much there is), the time so far and about how long the step still
    takes, by its own pace (`Ongoing`; a month kept from an earlier count says nothing of the pace),

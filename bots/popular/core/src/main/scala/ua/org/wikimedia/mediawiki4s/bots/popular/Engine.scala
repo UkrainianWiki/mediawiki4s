@@ -179,10 +179,14 @@ final class Engine(
           val rendered = drawn(options, cards, reviewed, named, loaded, TextForm.Text)
           val written = Cards.write(cards.folder, rendered)
           written.files.foreach(file => line(s"card: ${file.toString}"))
+          written.failed.foreach((file, error) =>
+            line(s"card not written: ${file.toString} (${error.getClass.getSimpleName})")
+          )
           written.cut.foreach(name =>
             line(s"name cut on a card: $name; give a shorter one in card_name")
           )
-          Drawing.Written(cards, named, loaded)
+          if written.failed.isEmpty then Drawing.Written(cards, named, loaded)
+          else Drawing.Failed
         catch
           case NonFatal(e) =>
             line(s"cards not written: ${Cards.describe(e)}")

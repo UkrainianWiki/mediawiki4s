@@ -14,8 +14,14 @@ final class CardsFailure(message: String, cause: Option[Throwable])
     extends IOException(message, cause.orNull):
   def this(message: String) = this(message, None)
 
-/** The files written, and the names some card had to cut. */
-final case class Written(files: Vector[Path], cut: Vector[String])
+/** The files written, those that could not be, each with its failure, and the names some card had
+  * to cut.
+  */
+final case class Written(
+    files: Vector[Path],
+    failed: Vector[(Path, IOException)],
+    cut: Vector[String]
+)
 
 /** One card drawn: its look, its shape and its SVG. */
 final case class RenderedSvg(look: Look, shape: Shape, svg: String):
@@ -113,17 +119,24 @@ object Cards:
       yield name).distinct
       Rendered(svgs, SheetsCsv.render(rows, text, longest, minimums), cut)
 
-  /** Writes the rendered cards and the sheet to `folder` ([[files]]); nothing, and no folder, for
-    * cards of an empty list.
+  /** Writes the rendered cards and the sheet to `folder` ([[files]]), each whether or not another
+    * can be written; nothing, and no folder, for cards of an empty list.
     */
   def write(folder: Path, rendered: Rendered): Written =
-    if rendered.svgs.isEmpty then Written(Vector.empty, rendered.cut)
+    if rendered.svgs.isEmpty then Written(Vector.empty, Vector.empty, rendered.cut)
     else
       Files.createDirectories(folder)
-      val svgs = rendered.svgs.map(svg => written(svgFile(folder, svg.look, svg.shape), svg.svg))
-      Written(svgs :+ written(folder.resolve(Sheet), rendered.sheet), rendered.cut)
+      val svgs = rendered.svgs.map(svg => svgFile(folder, svg.look, svg.shape) -> svg.svg)
+      val (failed, files) =
+        (svgs :+ (folder.resolve(Sheet) -> rendered.sheet)).partitionMap((file, content) =>
+          try Right(written(file, content))
+          catch case e: IOException => Left(file -> e)
+        )
+      Written(files, failed, rendered.cut)
 
   private def written(file: Path, content: String): Path =
     val part = Files.createTempFile(file.getParent, file.getFileName.toString, ".part")
-    Files.writeString(part, content, UTF_8)
-    Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    try
+      Files.writeString(part, content, UTF_8)
+      Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    finally Files.deleteIfExists(part): Unit

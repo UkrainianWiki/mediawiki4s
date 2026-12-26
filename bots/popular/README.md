@@ -114,7 +114,8 @@ kept as it is. The title and the footer come from the wiki's language file
 their SHA-256 and kept under `{cache}/fonts` (both are under the SIL Open Font Licence). The logos
 are fetched from Commons as PNG at each run; a logo that cannot be fetched leaves its place empty
 and is named on the standard error. When the cards fail, the list is already written: the bot
-prints `cards not written: …`, naming the font or address that failed, and ends with status 1; so
+prints `cards not written: …`, naming the font or address that failed, and ends with status 1 (a
+file that cannot be written is named, `card not written: …`, and the others are written); so
 does a failed Wikidata lookup (`suggested names not looked up: …`), which leaves the review table
 without suggestions, also when no cards were asked for. An
 empty list (a `--min-views` that nothing reaches) writes no cards and says so.
@@ -495,7 +496,8 @@ Progress opens when a count starts:
    in the Review step is used by the next count too, until the bot stops.
 5. **Write:** the list, the cards and, when a path is given, a copy of the review table, each where
    the page says: a path that is a folder gets the file inside it, and one that cannot be written
-   does not hold up the others. Nothing is written before this step but the review table.
+   does not hold up the others. Decisions that could not be saved before are saved now, if they
+   can be. Nothing is written before this step but the review table.
 6. **Publish:** the list on a page of the wiki, the cards on Wikimedia Commons, for an account that is
    signed in or whose credentials the bot was started with.
 
