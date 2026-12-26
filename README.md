@@ -294,7 +294,7 @@ The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,2
 
 ### The site or a folder
 
-The tables, the [edit history files](#edit-history-files) and the [page views](#page-views) are read from a `DumpSource`: the dumps' site or a folder with its files. Choose it once for a run, and say which it is:
+The tables, the [edit history files](#edit-history-files), the [page texts](#page-texts) and the [page views](#page-views) are read from a `DumpSource`: the dumps' site or a folder with its files. Choose it once for a run, and say which it is:
 
 ```scala
 import java.time.LocalDate
@@ -322,12 +322,13 @@ println(views.counts("uk.wikipedia", day).pages.top(3))
   ukwiki/20261201/dumpstatus.json
   ukwiki/20261201/ukwiki-20261201-page.sql.gz
   other/mediawiki_history/2026-11/ukwiki/2026-11.ukwiki.2025.tsv.bz2
+  other/mediawiki_content_current/ukwiki/2026-12-01/xml/bzip2/SHA256SUMS
   other/pageview_complete/…
   ```
 
-- **A folder** is only read, and nothing is asked of the network. A folder that is not there, or a file that it is asked for and lacks, is an error that names it (`NoFile`). A wiki or a version of which it has nothing is an empty list, or no run, as at the site. Nothing is ever downloaded instead. The size of a table's file is compared with the run's `dumpstatus.json`. `DumpSource.Folder(path, verify = true)` compares its SHA-1 too, which reads the whole file once more. The site gives no checksums of the history and the page view files, so there `verify` changes nothing.
+- **A folder** is only read, and nothing is asked of the network. A folder that is not there, or a file that it is asked for and lacks, is an error that names it (`NoFile`). A wiki or a version of which it has nothing is an empty list, or no run, as at the site (for the page texts a `NoFile` that names the wiki). Nothing is ever downloaded instead. The size of a table's file is compared with the run's `dumpstatus.json`. `DumpSource.Folder(path, verify = true)` compares its SHA-1 too, and the SHA-256 of a file of page texts, which reads the whole file once more. The site gives no checksums of the history and the page view files, so there `verify` changes nothing.
 - **By hand.** Copy `dumpstatus.json` along with the tables: without it nothing of them is checked, and a program that reads the same run from the site first hashes them all.
-- **Downloads.** Tables and history files stay in the folder until you delete them. When the site has made a table again, the old file is removed as soon as the run is read from the site, and the new one is downloaded when you read the table. Two programs of one account may use the folder at once; another account, or a mirror of the site, needs a folder of its own. `Dumps` keeps its parts of the page view files in its `SliceStore`, not there.
+- **Downloads.** Tables, history files and page texts stay in the folder until you delete them. When the site has made a table or a file of page texts again, the old file is removed as soon as the run is read from the site, and the new one is downloaded when you read it. Two programs of one account may use the folder at once; another account, or a mirror of the site, needs a folder of its own. `Dumps` keeps its parts of the page view files in its `SliceStore`, not there.
 - **Files of earlier builds**, with a SHA-1 in their names or in `mediawiki4s/history`, are not read any more and never deleted. Move a history file `{version}.{db}.{…}.tsv.bz2` to `other/mediawiki_history/{version}/{db}/` in the folder of downloads. Tables are downloaded again; delete the old ones.
 
 ### Edit history files
@@ -370,24 +371,26 @@ files.versions.headOption.foreach { version =>
 
 ### Page texts
 
-`mediawiki4s-dumps-pages` (package `dumps.pages`) reads the text of every page of a wiki, talk and user pages too, from Wikimedia's monthly [content file exports](https://wikitech.wikimedia.org/wiki/MediaWiki_Content_File_Exports). `PageFile` reads a file that you have [downloaded](https://dumps.wikimedia.org/other/mediawiki_content_current/):
+`mediawiki4s-dumps-pages` (package `dumps.pages`) reads the text of every page of a wiki, talk and user pages too, from Wikimedia's monthly [content file exports](https://wikitech.wikimedia.org/wiki/MediaWiki_Content_File_Exports). `PageDumps` finds a wiki's runs in the [site or a folder](#the-site-or-a-folder), and a `PageRun` reads all files of one:
 
 ```scala
-import java.nio.file.Path
-import ua.org.wikimedia.mediawiki4s.dumps.pages.PageFile
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.pages.PageDumps
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-val file = PageFile(Path.of("ukwikivoyage-2026-12-01-p1p4482.xml.bz2"))
-println(s"${file.head.siteName}, written by ${file.head.generator}")
+val dumps = PageDumps(Http(DefaultSyncBackend()), DumpSource.fromEnv())
+val run = dumps.latest("uk.wikivoyage")
+println(s"${run.date}: ${run.files.size} file(s), ${run.files.map(_.bytes).sum} bytes")
 
-// every page in the file's order, on this thread
-val pages = file.foreach { page =>
+// every page in the files' order, on this thread
+val pages = run.foreach { page =>
   if page.text.length > 100_000 then println(s"${page.title}: ${page.text.length}")
 }
 println(s"$pages pages")
 
 // a sum over the articles, on eight threads; no text is made of the other pages
-val articles = file.pages(page => page.namespace == Namespace.Main && page.redirect.isEmpty)
+val articles = run.pages(page => page.namespace == Namespace.Main && page.redirect.isEmpty)
 val withTables = articles.fold(8)(0)(
   (count, page) => if page.text.contains("{|") then count + 1 else count,
   _ + _
@@ -395,10 +398,23 @@ val withTables = articles.fold(8)(0)(
 println(s"$withTables articles with a table")
 ```
 
+`PageFile` reads one file that you have:
+
+```scala
+import java.nio.file.Path
+import ua.org.wikimedia.mediawiki4s.dumps.pages.PageFile
+
+val file = PageFile(Path.of("ukwikinews-20261201-pages-articles.xml.bz2"))
+println(s"${file.head.siteName}, written by ${file.head.generator}")
+println(s"${file.foreach(page => println(page.title))} pages")
+```
+
 - **A page** is a `PageText`: its id, namespace, title and redirect, and its newest revision with the time, the author, the summary, the content model and the text. On Wikimedia Commons `slots` has the file's structured data as JSON.
-- **Which files.** XML with one revision for each page, packed with bzip2 or not: the exports of `mediawiki_content_current`, and the older `pages-articles` dumps. A file with older revisions too, or one of stubs, is refused with `DumpError.Damaged`, which says what it seems to be.
+- **Which files.** XML with one revision for each page, packed with bzip2 or not: the exports of `mediawiki_content_current`, and the older `pages-articles` dumps. Not every wiki has the exports: `latest` then fails with `DumpError.NoFile`, which names the wiki, and nothing else is read in their place. Such a wiki still has its `pages-articles` dump in its folder at [dumps.wikimedia.org](https://dumps.wikimedia.org/backup-index.html), without talk and user pages, which `PageFile` reads. A file with older revisions too, or one of stubs, is refused with `DumpError.Damaged`, which says what it seems to be.
+- **Downloads and checks.** From the site with `DumpSource.site(sys.env)`, a file is downloaded once, when it is first read, to its place in the folder of downloads, checked against the run's `SHA256SUMS`, and stays there until you delete it; `run.files` tells the sizes before that. With `.streaming` nothing is kept: a file is read as it arrives, its checksum is compared at its end, so a `DumpError.Mismatch` comes after its pages, and each read asks the site again. In a folder that is only read the checksums are compared with `verify = true`, else nothing is.
+- **One question at a time.** While a run streams, the functions you give to `foreach`, `fold` and `pages` must not ask the run or its `PageDumps` for anything: that is an `IllegalStateException`. Take what they need, such as `run.head.titleCodec`, before the read.
 - **Threads.** `foreach` gives the pages in the file's order on your thread. `fold` reads them on as many threads as you say and joins the results in the file's order, so the function that adds a page must not touch shared state. Memory is a few MB for each thread and the longest page ([measured on whole wikis](docs/research/2026-12-26-dumps-page-text.md)).
-- **Damage.** A file cut short, or one that does not read, fails with `DumpError.Damaged`, which names the file and the last whole page; the count that `foreach` gives is always of the whole file. No checksum is compared: check a download against the `SHA256SUMS` beside it.
+- **Damage.** A file cut short, or one that does not read, fails with `DumpError.Damaged`, which names the file and the last whole page; the count that `foreach` gives is always of the whole file. `PageFile` compares no checksum: check a download against the list beside it.
 - **Texts that are not there.** A hidden text is `""` and `visibility.contentHidden` tells it. In rare cases the wiki could not give a text when the file was written: that is `""` too, and `textMissing` tells it from an empty page. A temporary account cannot be told from a named one in these files.
 
 ## The wiki replicas
