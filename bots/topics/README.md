@@ -338,8 +338,8 @@ statements left as they are, since --folder asks nothing of the network: none ar
 
 With the run's `dumpstatus.json` beside them the files are checked by their size and
 SHA-1. Without it every command that uses the kept graph says that they are not known to have been, and
-so does the file beside a list, until a `prepare` over the network makes that graph again from checked
-files. The newest run of a folder is the newest with all four tables; an older run, whose
+so does the file beside a list, until a `prepare` without `--folder` makes that graph again from the
+dumps' site, or from a [mounted](#on-toolforge) copy of it. The newest run of a folder is the newest with all four tables; an older run, whose
 `categorylinks` names a category by its title and needs no `linktarget`, is taken with `--run`. The other commands take `--folder` too, but then read the run's tables each time; after a
 `prepare` with it they need it no more.
 
@@ -359,7 +359,8 @@ Wikidata's service.
 
 Nobody checks these files by their SHA-1, only by their size, so `prepare` and `status` say that they are
 not known to have been checked. `list` and `explain` do not, since nothing can be done about it there. The
-graph of a run is made once and kept, as anywhere. When a `prepare` with the same kept files later reads
+graph of a run is made once and kept, as anywhere, but one that `--folder` made of files without a
+`dumpstatus.json` is made again. When a `prepare` with the same kept files later reads
 the dumps' site instead, it makes that graph again from checked files.
 
 ## What is not there yet

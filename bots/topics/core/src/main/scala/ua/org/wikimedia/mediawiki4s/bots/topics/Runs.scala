@@ -39,10 +39,17 @@ trait Runs:
     */
   def remade: Boolean
 
-  /** Whether the files are those of a mounted copy of the site. A graph that is kept of such a run
-    * is good enough, whether its files were checked or not: read again it would be the same.
-    */
+  /** Whether the files are those of a mounted copy of the site. */
   def mounted: Boolean
+
+  /** Whether a kept graph whose files are as `checking` says is as good as one made of these runs:
+    * one of a mounted copy only where the runs are such a copy, one of which nothing is known
+    * never.
+    */
+  final def matches(checking: Checking): Boolean = checking match
+    case Checking.Checked   => true
+    case Checking.Mounted   => mounted
+    case Checking.Unchecked => false
 
   /** What a graph of `run`, one of these, is remembered as. */
   final def checking(run: DumpRun): Checking =

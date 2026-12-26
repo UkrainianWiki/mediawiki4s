@@ -282,15 +282,30 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     fx.told.last shouldBe Preparing.GraphKept(Day, file, Checked)
   }
 
-  it should "stay on a mounted run also when it was made of a folder's files" in temporary {
-    folder =>
-      val fx = Fixture(folder)
-      MadeRun.write(folder, "20261201", MadeRun.whole)
-      fx.preparation.graph(Wiki, None, Runs.in(folder))
-      MadeRun.describe(folder, "20261201")
-      fx.preparation.graph(Wiki, None, mountedIn(folder))
-      val file = fx.kept.graphFile(Wiki, Day)
-      fx.told.last shouldBe Preparing.GraphKept(Day, file, Unchecked)
+  it should "be made again of a mounted run when it was made of files without a status" in temporary {
+    root =>
+      val fx = Fixture(root)
+      val (own, copy) = (root.resolve("own"), root.resolve("mounted"))
+      Vector(own, copy).foreach(MadeRun.write(_, "20261201", MadeRun.whole))
+      MadeRun.describe(copy, "20261201")
+      Vector(None, Some(Day)).foreach { asked =>
+        fx.preparation.graph(Wiki, None, Runs.in(own))
+        fx.kept.checking(Wiki, Day) shouldBe Unchecked
+        fx.told.clear()
+        fx.preparation.graph(Wiki, asked, mountedIn(copy)) shouldBe Day
+        fx.told.head shouldBe Preparing.Reading(Day, Mounted)
+        fx.kept.checking(Wiki, Day) shouldBe Mounted
+      }
+  }
+
+  it should "stay as it is when the mounted folder has its run no more" in temporary { root =>
+    val fx = Fixture(root)
+    val own = root.resolve("own")
+    MadeRun.write(own, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(own))
+    val mounted = Files.createDirectory(root.resolve("mounted"))
+    fx.preparation.graph(Wiki, Some(Day), mountedIn(mounted)) shouldBe Day
+    fx.told.last shouldBe Preparing.GraphKept(Day, fx.kept.graphFile(Wiki, Day), Unchecked)
   }
 
   it should "tell a mounted folder that has gone by its name" in temporary { root =>

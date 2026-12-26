@@ -90,22 +90,23 @@ enum Preparing:
 final class Preparation(kept: Kept, tell: Preparing => Unit):
 
   /** Makes the graph of the run `asked` for, or of the newest one that has the tables it takes, and
-    * gives the run's day. The graph of a run of the site is not made again when it is kept whole
-    * and was made of files that were checked, that of a mounted run when it is kept whole
-    * ([[Runs.mounted]]); that of a folder always is ([[Runs.remade]]).
+    * gives the run's day. The graph of a run is not made again when it is kept whole and was made
+    * of files that were checked or, where the runs are a mounted copy, of such a copy's
+    * ([[Runs.matches]]); that of a folder always is ([[Runs.remade]]).
     *
-    * The site removes its runs after some months: a run asked for that it has no more keeps the
+    * The site removes its runs after some months: a run asked for that is there no more keeps the
     * graph that was made of it, checked or not. A run asked for that is missing otherwise, not
     * finished or broken is [[PrepareError.NoRun]]: another one is never taken in its place.
     */
   def graph(wiki: String, asked: Option[LocalDate], runs: Runs): LocalDate =
     def enough(day: LocalDate): Boolean =
-      isKept(wiki, day, !runs.mounted) || (runs.open(wiki, day).isEmpty && isKept(wiki, day, false))
+      def gone = runs.open(wiki, day).isEmpty
+      isKept(wiki, day, runs.matches) || (gone && isKept(wiki, day, _ => true))
     asked.filter(day => !runs.remade && enough(day)).getOrElse {
       val run = asked match
         case None      => runs.newest(wiki).getOrElse(throw PrepareError.NoRuns(wiki))
         case Some(day) => Prepared.finished(runs, wiki, day)
-      if runs.remade || !isKept(wiki, run.date, !runs.mounted) then
+      if runs.remade || !isKept(wiki, run.date, runs.matches) then
         val checking = runs.checking(run)
         tell(Preparing.Reading(run.date, checking))
         val graph = Prepared.read(runs, run)
@@ -114,13 +115,12 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
       run.date
     }
 
-  /** Whether the graph of the run of `day` is kept whole, and tells so; with `needsChecked` only
-    * when its run's files were checked.
+  /** Whether the graph of the run of `day` is kept whole, of files that are `enough`, and tells so.
     */
-  private def isKept(wiki: String, day: LocalDate, needsChecked: Boolean): Boolean =
+  private def isKept(wiki: String, day: LocalDate, enough: Checking => Boolean): Boolean =
     val file = kept.graphFile(wiki, day)
     val checking = kept.checking(wiki, day)
-    val whole = Files.isRegularFile(file) && (checking == Checking.Checked || !needsChecked) &&
+    val whole = Files.isRegularFile(file) && enough(checking) &&
       CategoryGraph.load(file).isDefined
     if whole then tell(Preparing.GraphKept(day, file, checking))
     whole
