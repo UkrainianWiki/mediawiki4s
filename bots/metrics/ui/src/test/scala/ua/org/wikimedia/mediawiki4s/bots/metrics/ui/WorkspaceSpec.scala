@@ -342,8 +342,10 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Some(StepView("count", None, None))
   }
 
-  it should "keep the lines of what went otherwise than asked, and of nothing else" in {
+  it should "keep where the files are from and what went otherwise than asked, no other line" in {
     val kept = Vector(
+      RunEvent.HistoryFrom("the dumps in /example"),
+      RunEvent.HistoryPassedOver("2025-06", "en.wikipedia"),
       RunEvent.HistoryNotCovering("2025-05", "example"),
       RunEvent.HistoryByMonth("en.wikipedia", "example"),
       RunEvent.HistoryLacksWindows("en.wikipedia", "2025-05"),
@@ -363,7 +365,6 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     )
     val others = Vector(
       Begun,
-      RunEvent.HistoryFolder("/example"),
       RunEvent.HistoryUsed("2025-05"),
       RunEvent.PickedUsed("en.wikipedia"),
       RunEvent.Downloading("example.tsv.bz2", None),

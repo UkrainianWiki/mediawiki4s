@@ -200,7 +200,10 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
       names(of.plan(Given, Wikipedia -> March, Quotes -> March)) shouldBe
         Map(Wikipedia -> Vector(year(2025)), Quotes -> Vector(quotes()))
       of.requests shouldBe empty
-      of.told shouldBe Vector("edits are read from the history files of version 2026-11")
+      of.told shouldBe Vector(
+        "the history files are those of the dumps' site",
+        "edits are read from the history files of version 2026-11"
+      )
     }
 
   it should "be asked of the site only for what the folder lacks" in
@@ -453,7 +456,10 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
     )
     val read = of.read(plan, asked.map(one => Map(Wikipedia -> one))*)
     read(Wikipedia).ofPages(Set(Article), March)(Article).size ->
-      of.told.drop(before).filterNot(_.startsWith("edits are read"))
+      of.told.drop(before).filterNot(line => Planned.exists(line.startsWith))
+
+  /** How the lines that a plan tells begin. */
+  private val Planned = Vector("the history files are", "edits are read")
 
   private val Pass =
     "reading 2026-11.ukwiki.2025.tsv.bz2: a year of a large wiki takes a minute or more"

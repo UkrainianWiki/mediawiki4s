@@ -64,16 +64,14 @@ object Main:
 
   private def agent(env: Map[String, String]): UserAgent = BotConfig.userAgent("popular", env)
 
-  /** The system property with which the bot does not look for Toolforge's mounted dumps, so that
-    * its offline check reads the same made-up site on every machine. A folder that the environment
-    * names is read all the same.
+  /** The system property that names where the mounted dumps are looked for in place of Toolforge's
+    * folder, so that the bot's offline check reads the same made-up site on every machine.
     */
-  private[popular] val NoMount = "mediawiki4s.popular.noMount"
+  private[popular] val MountedAt = "mediawiki4s.popular.mountedAt"
 
   /** Where the dumps are read from by `env`. */
   private def dumps(env: Map[String, String]): DumpSource =
-    if sys.props.contains(NoMount) && !env.contains(DumpSource.Variable) then DumpSource.site(env)
-    else DumpSource.fromEnv(env)
+    DumpSource.fromEnv(env, sys.props.get(MountedAt).fold(DumpSource.Mounted)(Path.of(_)))
 
   /** Serves the UI until the JVM stops, then gives `None`, the server being stopped and the backend
     * closed. A server that cannot start gives its status, and one without a `browser`, whose
@@ -140,8 +138,9 @@ object Main:
         val wiring = Wiring(
           sys.env,
           backend,
-          (userAgent, credentials) =>
-            LiveSources(backend, userAgent, () => credentials, () => dumps(sys.env)),
+          dumps,
+          (userAgent, credentials, source) =>
+            LiveSources(backend, userAgent, () => credentials, () => source),
           stop => CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code)),
           write(System.out, _),
           tell
@@ -151,14 +150,15 @@ object Main:
     catch case NonFatal(e) => failed(e, tell)
 
   /** What a count runs on, so that a spec can run one without the network or the process: the
-    * environment the User-Agent and the credentials are read from, the backend, the sources made
-    * with those two, what installs the Ctrl-C handler on the run's stop signal, and where the list
-    * and the lines go.
+    * environment the User-Agent and the credentials are read from, the backend, what chooses the
+    * dumps by that environment, the sources made with those three, what installs the Ctrl-C handler
+    * on the run's stop signal, and where the list and the lines go.
     */
   private[popular] final case class Wiring(
       env: Map[String, String],
       backend: Backend[Identity],
-      sources: (UserAgent, Option[Credentials]) => Sources,
+      dumps: Map[String, String] => DumpSource,
+      sources: (UserAgent, Option[Credentials], DumpSource) => Sources,
       installCtrlC: StopSignal => Unit,
       stdout: String => Unit,
       tell: String => Unit
@@ -180,6 +180,8 @@ object Main:
     val userAgent = agent(wiring.env)
     val credentials = Credentials.from(wiring.env)
     val stop = StopSignal()
+    // Before any login, so a wrong setting is told first.
+    val source = LiveSources.chosen(wiring.dumps(wiring.env))
     // Logged in and the rights checked before anything is counted, so a missing right costs no
     // download.
     val publishing = options.publish
@@ -200,7 +202,7 @@ object Main:
     try
       // Ctrl-C inside a write lets it finish and starts no other; elsewhere it quits at once.
       if options.publish.exists(_.confirm) then wiring.installCtrlC(stop)
-      val sources = wiring.sources(userAgent, credentials)
+      val sources = wiring.sources(userAgent, credentials, source)
       val engine = Engine(sources, event => wiring.tell(event.text), publishing)
       // A failure is told here, so a stop asked for during the write that failed keeps its status.
       val outcome =

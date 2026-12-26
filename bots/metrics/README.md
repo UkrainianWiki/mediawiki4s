@@ -207,16 +207,19 @@ the history files are those of the dumps in /public/dumps/public
 edits are read from the history files of version 2026-11
 ```
 
+Elsewhere the first line is `the history files are those of the dumps' site`. The page shows the first line
+too, among what the bot said.
+
 `MEDIAWIKI4S_DUMPS` names another folder laid out as the dumps' site is, on any computer, for the command line
 and the page alike. The folder is only read, and what it lacks is told and never downloaded instead. All else
 still comes from the wikis.
 
 A new version is copied into such a folder file by file. The bot passes over a version in which a year of a wiki
-is seen to be missing, up to the version's own year, when an older version is whole. **It cannot see** that a file
-is not all there yet, unless it is cut in the middle of the packed data, which stops the run, or that a wiki
-split by month lacks a month. In the first days of a month compare the file's size with the one at the
-[dumps' site](https://dumps.wikimedia.org/other/mediawiki_history/), or name the version before with
-`--history-version`. A version that you name is taken as it is.
+is seen to be missing, up to the version's own year, when an older version is whole, and says so.
+**It cannot see** that a file is not all there yet, unless it is cut in the middle of the packed data, which
+stops the run, or that a wiki split by month lacks a month. In the first days of a month compare the file's
+size with the one at the [dumps' site](https://dumps.wikimedia.org/other/mediawiki_history/), or name the
+version before with `--history-version`. A version that you name is taken as it is.
 
 **How long it takes.** On 25 December 2026 a whole year of one large and one small wiki was counted
 with nothing kept from before:
@@ -268,6 +271,8 @@ These only tell you something, and the count goes on:
 - `no activity was over by the end of the history files of version {v}: the edits are asked of the wikis`.
   Both may end with `pages proofread are not counted`, or, when the files were needed for the names alone,
   with `whether those named as editors edited is not checked`;
+- `version {v} of the history files is passed over: the folder lacks files of {wiki} in it, and may still be
+  being filled`: an older version is read ([above](#on-toolforge));
 - `{wiki}: the edits that an earlier run picked from the history files are used`;
 - `{wiki}: the edits picked from the history files cannot be kept: …` (the cache folder is full or cannot be
   written), and the same with `a history file changed while the files were read` or `a history file is gone or

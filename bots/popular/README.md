@@ -389,7 +389,8 @@ The folder is only read, and what it lacks is never downloaded instead:
   (`no such dump file or folder: …`), as it does for one it may not read (`a file could not be read or
   written: …`);
 - without the tables, or with an old or a damaged run of them, the redirects are read from the wiki's API, as
-  [above](#how-the-views-are-counted), and the bot says why.
+  [above](#how-the-views-are-counted), and the bot says why. A table that is there and may not be read ends the
+  count with status 1 instead, and names the file.
 
 The wiki's parts of the page views and their counts are kept under `--cache` from either source. A file of the
 folder and the same file of the site count as two versions, so a count that goes over from one to the other

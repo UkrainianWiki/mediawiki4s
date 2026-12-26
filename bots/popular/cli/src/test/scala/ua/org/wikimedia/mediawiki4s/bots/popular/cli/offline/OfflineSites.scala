@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cli.offline
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
@@ -8,6 +9,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Face, Fonts}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, SiteLayout}
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpBytes, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.testkit.{Fixtures, TestSession}
@@ -305,6 +307,7 @@ object OfflineSites:
   val Unanswered: Int = 410
 
   val WikiName: String = "uk.wikipedia"
+  private val Database = "ukwiki"
 
   /** The day with views. */
   val Day: LocalDate = LocalDate.of(2026, 1, 15)
@@ -359,6 +362,31 @@ object OfflineSites:
     DumpBytes.bzip2(
       DumpBytes.rows("aa.example", filler) ++ rows ++ DumpBytes.rows("zz.example", filler)
     )
+
+  /** Writes the run of `date` of the wiki's `page` and `redirect` tables into the folder of dumps
+    * `root`, laid out as the dumps' site is.
+    */
+  def writeTables(root: Path, date: LocalDate): Unit =
+    def title(text: String) = text.replace(' ', '_')
+    def flag(page: Page) = if page.target.isEmpty then 0 else 1
+    val pages = Known.map(page =>
+      s"(${page.id},0,'${title(page.title)}',${flag(page)},0,0.5,'20260102000000',NULL," +
+        s"${7000 + page.id},1000,'wikitext',NULL)"
+    )
+    val redirects = Redirects.map(page => s"(${page.id},0,'${title(page.leadsTo)}','','')")
+    val folder = Files.createDirectories(SiteLayout.in(root, SiteLayout.run(Database, date)))
+    val jobs = Vector("page" -> pages, "redirect" -> redirects).map { (table, rows) =>
+      val bytes = DumpSite.done(table, rows.mkString(",")).body.get().readAllBytes()
+      val file = Files.write(SiteLayout.in(root, SiteLayout.table(Database, date, table)), bytes)
+      // A folder's SHA-1 is not compared, so it is any.
+      val described = ujson.Obj("size" -> bytes.length, "sha1" -> "ab01" * 10)
+      s"${table}table" -> ujson.Obj(
+        "status" -> "done",
+        "files" -> ujson.Obj(file.getFileName.toString -> described)
+      )
+    }
+    val status = ujson.Obj("version" -> "0.8", "jobs" -> ujson.Obj.from(jobs))
+    Files.writeString(folder.resolve(SiteLayout.StatusName), status.render()): Unit
 
   /** Where the dumps have a day's file, under their root. */
   def place(day: LocalDate): String =

@@ -20,10 +20,17 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   "The line of an event of the history files" should "name the version read" in {
-    HistoryFolder("/example").line shouldBe
+    HistoryFrom("the dumps in /example").line shouldBe
       Some("the history files are those of the dumps in /example")
     HistoryUsed("2026-11").line shouldBe
       Some("edits are read from the history files of version 2026-11")
+  }
+
+  it should "name the version passed over, and why" in {
+    HistoryPassedOver("2026-11", "xx.wikipedia").line shouldBe Some(
+      "version 2026-11 of the history files is passed over: the folder lacks files of " +
+        "xx.wikipedia in it, and may still be being filled"
+    )
   }
 
   it should "tell what a version that covers nothing leaves" in {

@@ -40,10 +40,10 @@ final case class HistoryPlan(
   */
 private[metrics] final class HistoryRefused(val line: String) extends RuntimeException(line)
 
-/** Chooses, downloads and reads the edit history files of a run. `tell` is told of each download
-  * and each read before it begins, and of the folder when the `files` are not the site's: then none
-  * is downloaded. A file or a listing that cannot be had or read is a [[HistoryRefused]], which
-  * names the folder where there is one; an interrupt stays what it is.
+/** Chooses, downloads and reads the edit history files of a run. `tell` is told where the `files`
+  * are from, and of each download and each read before it begins; of a folder none is downloaded. A
+  * file or a listing that cannot be had or read is a [[HistoryRefused]], which names the folder
+  * where there is one; an interrupt stays what it is.
   */
 final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
   import HistorySource.*
@@ -150,7 +150,7 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
 
   /** The newest version that has the files for all it covers of `needs`. An older one that covers
     * nothing of them is no choice. In a folder a version that is seen to lack files gives way to an
-    * older one that is not, since it may still be being copied.
+    * older one that is not, since it may still be being copied; that is told.
     */
   private def newest(
       needs: Map[String, Vector[Period]],
@@ -172,11 +172,17 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
         .map((version, wanted) =>
           Chosen(version, wanted.map((wiki, of) => wiki -> listed(version, wiki, of, windows)))
         )
-      tried
-        .find(one => one.lacking.isEmpty && (folder.isEmpty || one.isComplete))
+      val chosen = tried
+        .find(one => if folder.isEmpty then one.lacking.isEmpty else one.missing.isEmpty)
         .orElse(tried.find(_.lacking.isEmpty))
         .orElse(tried.headOption)
-        .map(whole)
+      if folder.isDefined then
+        for
+          one <- chosen
+          newer <- tried.takeWhile(_.version != one.version)
+          wiki <- newer.missing
+        do tell(RunEvent.HistoryPassedOver(newer.version.text, wiki))
+      chosen.map(whole)
 
   /** `version`, each wiki's files as the source lists them; of the site's those that were
     * downloaded are taken first, and the site is asked only about a wiki that lacks some.
@@ -252,7 +258,7 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit):
     }
     val wanted = found.collect { case (wiki, Found(Split.Files(parts), _, _, _)) => wiki -> parts }
     Option.when(wanted.nonEmpty) {
-      folder.foreach(of => tell(RunEvent.HistoryFolder(of.root.toString)))
+      tell(RunEvent.HistoryFrom(files.source.line))
       tell(RunEvent.HistoryUsed(chosen.version.text))
       HistoryPlan(
         chosen.version,
@@ -374,8 +380,11 @@ private[metrics] object HistorySource:
     def lacking: Option[String] =
       found.collect { case (wiki, Found(Split.Lacking, _, _, _)) => wiki }.minOption
 
-    /** Whether no wiki's files are seen to lack one. */
-    def isComplete: Boolean = found.values.forall(_.complete)
+    /** The first wiki, by its id, that is seen to lack a file, needed or not. */
+    def missing: Option[String] =
+      found.collect {
+        case (wiki, of) if of.split == Split.Lacking || !of.complete => wiki
+      }.minOption
 
   /** What a list of a wiki's files has: those for the periods needed and for `windows`, and the
     * windows `unlisted`, for which it lacks a file. `complete` says that no other year is seen to

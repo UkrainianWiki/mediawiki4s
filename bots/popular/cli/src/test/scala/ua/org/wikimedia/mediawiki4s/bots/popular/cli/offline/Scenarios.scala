@@ -6,7 +6,7 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.net.{URI, URLDecoder, URLEncoder}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.Duration
+import java.time.{Duration, LocalDate, ZoneOffset}
 import java.util.concurrent.{CompletableFuture, TimeUnit}
 
 import scala.annotation.tailrec
@@ -33,6 +33,9 @@ object Scenarios:
   private val IdleMillis = 1000L
   private val Ok = 200
   private val CardFiles = 4
+
+  /** How many days ago the run of the dumps' tables began. */
+  private val RunAge = 3L
   private val AddressLine = "popular ui: "
 
   /** What `java` and a native executable print when a library uses what Java is to remove. */
@@ -73,13 +76,13 @@ object Scenarios:
   private final class Runs(program: Program, proxy: OfflineProxy, base: Path):
     private val cache = base.resolve("cache")
 
-    /** A folder of dumps with the day's page views and no table. */
+    /** A folder of dumps with the day's page views and a run of the tables. */
     private val dumps = cache.resolve("folder")
 
     private def start(scenario: String, stdout: Option[String], words: Seq[String]): Process =
       val folder = base.resolve(scenario)
       // Without this a machine that has the dumps mounted would read those.
-      val settings = proxy.settings :+ s"-D${Main.NoMount}=true"
+      val settings = proxy.settings :+ s"-D${Main.MountedAt}=${base.resolve("not-mounted")}"
       val builder = ProcessBuilder((program.command(settings) ++ words)*)
       val environment = builder.environment
       environment.keySet.removeIf(_.startsWith("MEDIAWIKI4S_"))
@@ -169,15 +172,26 @@ object Scenarios:
           }.flatten
       }
 
-    /** The count from a folder of dumps gives the list that the site's dumps give. */
+    /** The count from a folder of dumps, its redirects read from the tables there and not from the
+      * wiki, gives the list that the site's dumps give.
+      */
     def folder(): Vector[String] =
       val file = dumps.resolve(OfflineSites.place(OfflineSites.Day))
       Files.createDirectories(file.getParent)
       Files.write(file, OfflineSites.Dump)
+      // By this day's date, since the bot passes over an old run.
+      val run = LocalDate.now(ZoneOffset.UTC).minusDays(RunAge)
+      OfflineSites.writeTables(dumps, run)
       val words = dayIn("folder-counts") ++ Vector("--cards", at("folder", "cards"))
       whole("folder", "list.txt", words*) { said =>
         val same = text("folder", "list.txt") == text("count", "list.txt")
-        lacks("the folder's count", said, s"page views and redirect tables: the dumps in $dumps") ++
+        lacks(
+          "the folder's count",
+          said,
+          s"page views and redirect tables: the dumps in $dumps",
+          s"the dump of $run: 1 rows of its redirect table, 7 of its page table",
+          "1 redirect targets resolved from the dump, 0 to ask"
+        ) ++
           Option.when(!same)("the list differs from that of the site's dumps")
       }
 

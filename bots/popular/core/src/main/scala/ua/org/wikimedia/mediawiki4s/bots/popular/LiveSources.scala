@@ -31,9 +31,7 @@ final class LiveSources(
 
   def count(options: Options, tell: Event => Unit): Report =
     val line = (text: String) => tell(Event.Line(text))
-    val dumps =
-      try source()
-      catch case e: IllegalArgumentException => throw UsageError(e.getMessage)
+    val dumps = chosen(source())
     line(s"page views and redirect tables: ${dumps.line}")
     val config = BotConfig.forSite(Site.wikimediaWiki(options.wiki), userAgent, line)
     // Logged in before anything is counted, so a wrong password costs no download.
@@ -96,6 +94,12 @@ final class LiveSources(
 object LiveSources:
   private val Commons = "commons.wikimedia"
   private val Wikidata = "www.wikidata"
+
+  /** `source`; an `IllegalArgumentException` of it, which is a wrong setting, as a [[UsageError]].
+    */
+  private[popular] def chosen(source: => DumpSource): DumpSource =
+    try source
+    catch case e: IllegalArgumentException => throw UsageError(e.getMessage)
 
   /** Where the redirect tables are read: from `source`, those of the site as they stream, since
     * they are read once and a month's are large.

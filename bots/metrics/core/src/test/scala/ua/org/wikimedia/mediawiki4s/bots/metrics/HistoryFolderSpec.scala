@@ -124,9 +124,26 @@ class HistoryFolderSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  they should "tell each newer version that was passed over, and nothing of one asked for" in {
+    val older = years(October, 2024, 2025, 2026)
+    val passed = RunEvent.HistoryPassedOver(November.text, Wikipedia)
+    def told(files: Seq[PartName], choice: HistoryChoice) =
+      var events = Vector.empty[RunEvent] // scalafix:ok DisableSyntax.var
+      over(files) { of =>
+        of.plan(choice, Wikipedia -> March)
+        events = of.told
+      }
+      events.collect { case event: RunEvent.HistoryPassedOver => event }
+    told(older ++ years(November, 2024, 2025), Newest) shouldBe Vector(passed)
+    told(older ++ years(November, 2024, 2026), Newest) shouldBe Vector(passed)
+    told(older ++ years(November, 2025, 2026), Newest) shouldBe empty
+    told(older ++ years(November, 2024, 2025), Given) shouldBe empty
+  }
+
   they should "be of a version that lacks other years when no version is whole" in
     over(years(November, 2023, 2025) ++ years(October, 2025)) { of =>
       of.plan(Newest, Wikipedia -> March).map(_.version) shouldBe Some(November)
+      of.lines.mkString should not include "passed over"
     }
 
   "A folder that lacks a wiki or a version" should "refuse the run, naming itself" in

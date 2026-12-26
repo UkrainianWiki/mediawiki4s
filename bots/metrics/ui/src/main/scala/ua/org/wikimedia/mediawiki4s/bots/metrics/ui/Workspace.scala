@@ -45,8 +45,8 @@ object RunActivity:
   val Failed: String = "failed"
 
 /** The last count, at one moment. `state` and `ended`, which says how it ended, are constants of
-  * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` what
-  * went otherwise than asked. It names no account.
+  * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` where
+  * its history files are from and what went otherwise than asked. It names no account.
   */
 final case class RunView(
     state: String,
@@ -217,7 +217,8 @@ object Workspace:
         at(StepView.of(first)).copy(activities =
           activities.map((id, name) => RunActivity(id, name, RunActivity.Waiting, None, None))
         )
-      case RunEvent.HistoryFolder(_)         => view
+      case RunEvent.HistoryFrom(_)           => said
+      case RunEvent.HistoryPassedOver(_, _)  => said
       case RunEvent.HistoryUsed(_)           => at(StepView.of(StepView.Lists))
       case RunEvent.HistoryNotCovering(_, _) => said.copy(step = Some(StepView.of(StepView.Count)))
       case RunEvent.Downloading(file, size)  => at(StepView(StepView.Download, Some(file), size))
