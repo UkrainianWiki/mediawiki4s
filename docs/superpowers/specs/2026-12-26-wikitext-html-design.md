@@ -32,7 +32,7 @@ over 1 % of the lists use, so a few are in branches that no list takes.
 | --- | --- |
 | Templates | 111 in all, 48 on over 1 % of the pages |
 | Lua modules, with their data and styles | 54 in all, 24 on over 1 %. `UkWikiLink` on every page, `String` on all but three, so **not even one row can do without Lua** |
-| Wikidata | `#property` stands in one of these templates, `Commonscat-inline`, on 1,291 pages; whether they come to it, step 1 shows |
+| Wikidata | `#property` stands in one of these templates, `Commonscat-inline`, on 1,291 pages; whether they come to it, the trial shows |
 | `Cite web` | on 83 pages; with it come the modules of `Citation/CS1` |
 | Functions | `#invoke`, `#tag`, `#switch`, `#if`, `#ifeq`, `#ifexpr`, `#iferror`, `#expr`, `#property`, `ns`, `lc`, `urlencode`, `padleft` |
 | Variables | `PAGENAME`, `NAMESPACE`, `FULLPAGENAME`, `FULLPAGENAMEE` |
@@ -60,24 +60,26 @@ both; the reading and the building of HTML would be written a second time.
 
 ## How it works
 
+A page goes through three phases:
+
 1. **Expand.** The nodes of the page are walked and each call is replaced by its template's text, by the rules of MediaWiki's preprocessor: the page of a template read as
    it is transcluded, parameters with defaults, functions, variables, `#invoke`. Arguments are expanded only when they are used.
 2. **Read** the expanded text as the classic parser does, in its order: tags of HTML, tables, rules, switches, headings, links, bold and italic, links to
    the web, then lists and paragraphs.
 3. **Finish:** the texts that were set aside come back, badly nested tags are repaired, styles that come twice are dropped.
 
-**Expansion gives more than a text.** MediaWiki runs a tag such as `<ref>` during step 1 and leaves a mark in the text for what it gives. A reference is numbered
-at that moment, even if its mark never reaches the page, and once if its mark comes twice. So the result of step 1 is:
+**Expansion gives more than a text.** MediaWiki runs a tag such as `<ref>` during phase 1 and leaves a mark in the text for what it gives. A reference is numbered
+at that moment, even if its mark never reaches the page, and once if its mark comes twice. So the result of phase 1 is:
 
 - the text, with marks;
 - the tags that were run, in their order, with what each needs;
 - what the page as a whole gets: categories, sort key, title to show, warnings;
 - the place in the source from which each piece came, so that a problem has a place and the editor finds its row in the HTML.
 
-There are two forms of it, as in MediaWiki: `expandtemplates` writes tags back as they were, and rendering runs them. Both are there from step 1.
+There are two forms of it, as in MediaWiki: `expandtemplates` writes tags back as they were, and rendering runs them. Both are there from the start.
 
 **A reader of its own.** Expanded text is not a page to parse again: braces that came together by chance are no call any more, and one template opens a table that others fill and a
-third closes. The parser's stages 2 and 3 are for reading and changing the source of a page, and keep each element inside its node. So step 2 is written
+third closes. The parser's stages 2 and 3 are for reading and changing the source of a page, and keep each element inside its node. So phase 2 is written
 here, as MediaWiki's passes, and shares only small parts with them (attributes, addresses, titles). The parser's stages are then not needed for HTML, nor the other way round.
 
 **A change of one row.** The result of each outermost call is kept, whole as listed above. It is used again when all is the same that it depended on:
@@ -87,7 +89,7 @@ here, as MediaWiki's passes, and shares only small parts with them (attributes, 
 - the facts of files and other pages that it asked for.
 
 A result that read the time is not kept. The tags of all calls are then run again in the page's order, which numbers the references anew, and the shares of the page's limits are added up again; a page that
-gets over a limit is expanded anew without anything kept. Steps 2 and 3 are done for the whole page. MediaWiki keeps no expansion that holds a reference; we can, because the
+gets over a limit is expanded anew without anything kept. Phases 2 and 3 are done for the whole page. MediaWiki keeps no expansion that holds a reference; we can, because the
 tags are kept as a list and not as finished text.
 
 **What the caller gives.** One port, `PageSource`, with four kinds of questions, each for one or for many at once, since Lua asks one at a time:
