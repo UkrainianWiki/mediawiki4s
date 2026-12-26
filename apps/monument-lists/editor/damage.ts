@@ -4,7 +4,8 @@
 // mistakes they are there to find.
 import type { ListConfig } from '../config/lists.ts'
 import { filePrefix, isPhoto } from './detect.ts'
-import type { Page, Row, Span } from './wikitext/page.ts'
+import type { Mend } from './wikitext/mend.ts'
+import { readPage, type Page, type Row, type Span } from './wikitext/page.ts'
 
 export interface Damage {
   /** Rows of `before`, not among those meant to change, that are not there byte for byte. */
@@ -238,8 +239,12 @@ export function damage(
   return { changed, fewer: after.rows.length < before.rows.length, outside, lost }
 }
 
-/** What a save means to do; rows and tables are told as in the page before it. */
+/**
+ * What a save means to do. The mends come first, each in the text that those before it leave; the
+ * rows and tables of the others are told as in the page that all of them leave.
+ */
 export type Meant =
+  | ({ kind: 'mend' } & Mend)
   | { kind: 'set'; row: number; field: string; to: string }
   | { kind: 'add'; table: number; after: number | 'start' | null; values: [string, string][] }
   | { kind: 'delete'; row: number }
@@ -496,15 +501,27 @@ function newRowHolds(page: Page, row: Row, values: [string, string][]): boolean 
  * (or at the end of its line, where only blanks and comments follow), before the first row of a
  * table for 'start', and behind the header of a table without rows. Rows put at one place stand in
  * the order they are meant in. A row moved to the place it already has among the rows may stay.
+ * A mend is its `from` written as its `to`.
  */
 export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
+  const mends = meant.filter(change => change.kind === 'mend')
+  if (mends.length > 0) {
+    // Made here anew, so that a mistake of the one who makes the mends shows.
+    let { text } = before
+    for (const { at, from, to } of mends) {
+      if (text.slice(at, at + from.length) !== from) return [{ what: 'place' }]
+      text = text.slice(0, at) + to + text.slice(at + from.length)
+    }
+    const rest = meant.filter(change => change.kind !== 'mend')
+    return unmeant(readPage(text, before.templates), after, rest)
+  }
   const rows = wholeRows(before)
   const whole = new Set(rows.map(row => row.index))
   const sets = new Map<number, Map<string, string>>()
   const deleted = new Set<number>()
   const moved = new Map<number, Extract<Meant, { kind: 'move' }>>()
   for (const change of meant) {
-    if (change.kind === 'add') continue
+    if (change.kind === 'add' || change.kind === 'mend') continue
     if (!whole.has(change.row)) return [{ what: 'place', row: change.row }]
     if (change.kind === 'delete') deleted.add(change.row)
     else if (change.kind === 'move') moved.set(change.row, change)

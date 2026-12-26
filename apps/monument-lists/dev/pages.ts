@@ -1,6 +1,3 @@
-import type { Fix, Sign } from '../editor/ui/standin.ts'
-import type { Span } from '../editor/wikitext/page.ts'
-
 // Made-up lists in the shape of the Ukrainian ones: ids of the prefix 99-999, which no region has.
 type Values = Record<string, string>
 
@@ -66,7 +63,10 @@ const broken = table('Зламана розмітка', [
   row(5),
   `{{ВЛП-рядок|ID = ${id(6)}|назва = Двічі|назва = записано}}\n`,
   row(7),
-  row(8, { назва: 'Садиба\n|назва-уточн Залишки садиби' })
+  row(8, { назва: 'Садиба\n|назва-уточн Залишки садиби' }),
+  row(9, { назва: 'Млин\n адреса = вул. Нова, 1' }),
+  `${row(10).trimEnd()}}}\n`,
+  row(11, { ID: id(1) })
 ])
 
 export const pages: Record<string, { title: string; text: string }> = {
@@ -76,74 +76,3 @@ export const pages: Record<string, { title: string; text: string }> = {
   changed: { title: 'Вікіпедія:Пам\u2019ятки/Приклад, який редагують', text: small }
 }
 
-/**
- * Signs for the broken page, with their exact places, standing in for what editor/signs.ts will
- * tell. Offsets are those of the page's text.
- */
-export function brokenSigns(row: number): Sign[] | undefined {
-  const text = pages.broken!.text
-  const at = (piece: string): Span => {
-    const start = text.indexOf(piece)
-    return { start, end: start + piece.length }
-  }
-  const remove = (piece: string): Fix => ({
-    kind: 'remove',
-    edits: [{ at: at(piece), to: '' }],
-    safe: true,
-    values: [piece]
-  })
-  if (row === 1) {
-    const fixes = [remove('|thumb')]
-    return [{ kind: 'photo-form', row, field: 'фото', text: '|thumb', at: [at('|thumb')], fixes }]
-  }
-  if (row === 3) {
-    const place = at('{{lang')
-    const open = { start: place.start, end: place.start + 2 }
-    const end = at('Mill').end
-    const fixes: Fix[] = [
-      { kind: 'close', edits: [{ at: { start: end, end }, to: '}}' }], safe: true, values: ['}}'] }
-    ]
-    return [{ kind: 'unclosed', row, field: 'назва', text: '{{', at: [open], fixes }]
-  }
-  if (row === 5) {
-    const [first, second] = [at('|назва = Двічі'), at('|назва = записано')]
-    const keep = (value: string, loses: string, gone: Span): Fix => ({
-      kind: 'keep',
-      edits: [{ at: gone, to: '' }],
-      safe: false,
-      loses,
-      values: [value]
-    })
-    const fixes = [keep('Двічі', 'записано', second), keep('записано', 'Двічі', first)]
-    const values = ['Двічі', 'записано']
-    const sign = { kind: 'duplicate-param', row, field: 'назва', text: '' }
-    return [{ ...sign, values, at: [first, second], fixes }]
-  }
-  if (row === 7) {
-    const piece = '|назва-уточн Залишки садиби'
-    const place = at(piece)
-    const after = place.start + '|назва-уточн'.length
-    const fixes: Fix[] = [
-      {
-        kind: 'add-equals',
-        edits: [{ at: { start: after, end: after }, to: ' =' }],
-        safe: false,
-        values: ['назва-уточн']
-      },
-      {
-        kind: 'remove-text',
-        edits: [{ at: place, to: '' }],
-        safe: false,
-        loses: 'назва-уточн Залишки садиби'
-      },
-      {
-        kind: 'close',
-        edits: [{ at: { start: place.start, end: place.start + 1 }, to: '{{!}}' }],
-        safe: false,
-        values: ['{{!}}']
-      }
-    ]
-    return [{ kind: 'positional', row, field: 'назва', text: piece, at: [place], fixes }]
-  }
-  return undefined
-}

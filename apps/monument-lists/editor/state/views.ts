@@ -2,7 +2,7 @@
 // that a screen of many hundred rows draws again only those that did.
 import type { Change } from '../wikitext/change.ts'
 import type { Row } from '../wikitext/page.ts'
-import { layout, type Entry, type Sheet } from './rows.ts'
+import { keyOf, layout, type Entry, type Sheet } from './rows.ts'
 
 export interface RowView {
   /** Tells the row until the page is read again; the actions take it. */
@@ -14,8 +14,10 @@ export interface RowView {
   row?: number
   added: boolean
   moved: boolean
-  /** The fields the person changed; of a new row, those filled. */
+  /** The fields the person changed, by hand or by a fix; of a new row, those filled. */
   changed: ReadonlySet<string>
+  /** Whether a fix, or the person's own wikitext, has written the row. */
+  mended?: boolean
   problem?: Row['problem']
 }
 
@@ -42,7 +44,8 @@ function viewOf(
   const read = sheet.page.rows[row]!
   const values = valuesOf(read)
   for (const { field, to } of sets) values.set(field, to)
-  const changed = new Set(sets.map(set => set.field))
+  const mended = sheet.mended?.get(key)
+  const changed = new Set([...(mended ?? []), ...sets.map(set => set.field)])
   const { problem } = read
   return {
     key,
@@ -52,6 +55,7 @@ function viewOf(
     added: false,
     moved: entry !== undefined,
     changed,
+    ...(mended && { mended: true }),
     ...(problem && { problem })
   }
 }
@@ -71,7 +75,7 @@ export function rowViews(): (sheet: Sheet, entries: Entry[]) => RowView[] {
     const next: typeof cache = new Map()
     const views = layout(sheet, entries).flatMap((slots, table) =>
       slots.map(({ row, entry }) => {
-        const key = row === undefined ? entry!.key! : sheet.first + row
+        const key = row === undefined ? entry!.key! : keyOf(sheet, row)
         const own = row === undefined ? [] : (sets.get(row) ?? [])
         // The values of a new row stay the same list when it is only moved.
         const source = row === undefined ? (entry!.change as Add).values : sheet.page

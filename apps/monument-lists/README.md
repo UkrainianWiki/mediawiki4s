@@ -34,8 +34,16 @@ the changes. `meant` has the shape of the changes (`applyChanges`' list may be g
   A new or a moved row brings the blanks before it on its line and one line end, after it or before
   it; these are the editor's own.
 
+- `mend {at, from, to}`: the text `from` at `at` written as `to`, as a fix of broken markup or the
+  person's own wikitext does; the mends come first, and the other changes speak of the rows they
+  leave.
+
 Everything else is the same text, and there are as many rows as before, less those deleted, plus
-those added.
+those added. The guard does not compare the place of a new field among a row's fields, the name of
+the template of a new row, nor the line ends within a new row.
+
+The editor's text to save comes from one function (`textToSave`, `editor/state/text.ts`), which
+refuses it, naming the places, when `unmeant` finds anything.
 
 A config is a file of `config/sources/` and, after it, the file of `config/more/` of the same name.
 Its `rows` name further row templates in use; its `aliases` the names that are gone, which old

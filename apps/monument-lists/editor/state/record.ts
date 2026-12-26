@@ -1,12 +1,15 @@
 // What is kept in the browser of the unsaved changes of a page. The storage may refuse, and what
 // it holds may be damaged or written by another version, so nothing is taken from it unchecked.
 import type { Change } from '../wikitext/change.ts'
+import type { Mend } from '../wikitext/mend.ts'
 import type { Page } from '../wikitext/page.ts'
 
 /** Changes with the revision whose rows and tables they speak of. */
 export interface Group {
   revision: number
   changes: Change[]
+  /** Made before the changes, which speak of the rows they leave. */
+  mends?: Mend[]
 }
 
 export interface Stored extends Group {
@@ -53,8 +56,9 @@ export function removeRecord(storage: Storage, key: string, text: string): boole
 /** Removes the record when there is nothing to keep. False when the storage threw. */
 export function writeRecord(storage: Storage, key: string, stored: Stored): boolean {
   try {
-    const { changes, held, sent } = stored
-    if (changes.length === 0 && held.length === 0 && sent === undefined) storage.removeItem(key)
+    const { changes, mends = [], held, sent } = stored
+    const empty = changes.length === 0 && mends.length === 0 && held.length === 0
+    if (empty && sent === undefined) storage.removeItem(key)
     else storage.setItem(key, JSON.stringify({ version, ...stored }))
     return true
   } catch {
@@ -101,8 +105,16 @@ function isChange(value: unknown): boolean {
   }
 }
 
+const isMend = (value: unknown): boolean =>
+  isObject(value) && isIndex(value.at) && isText(value.from) && isText(value.to)
+
 function isGroup(value: unknown): boolean {
-  return isObject(value) && isIndex(value.revision) && isList(value.changes, isChange)
+  return (
+    isObject(value) &&
+    isIndex(value.revision) &&
+    isList(value.changes, isChange) &&
+    (value.mends === undefined || isList(value.mends, isMend))
+  )
 }
 
 function isStored(value: Fields): value is Fields & Stored {

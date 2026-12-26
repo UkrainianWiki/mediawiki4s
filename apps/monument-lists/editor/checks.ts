@@ -44,6 +44,8 @@ export interface Finding {
   problem?: ValueProblem
   /** Whether the page cannot be saved with it. */
   stops: boolean
+  /** Of a sign of broken markup, the sign itself, whose fixes can be asked. */
+  sign?: Sign
   /** The row it points at: for the `-twice` kinds the first other one of the same. */
   other?: number
 }
@@ -97,11 +99,12 @@ export function check(
 const cell = ({ row, field }: Finding): string => `${row}\n${field}`
 
 /** The sign as a finding of the row. */
-function told({ kind, row: _, count, ...sign }: Sign, row: number): Finding[] {
+function told(whole: Sign, row: number): Finding[] {
+  const { kind, row: _, count, ...sign } = whole
   if (kind === 'commented-out') return []
   // An unknown field like no known one is most often meant.
   if (kind === 'unknown-field' && sign.near === undefined) return []
-  return [{ ...sign, kind, row, ...(count !== undefined && { count }), stops: false }]
+  return [{ ...sign, kind, row, sign: whole, ...(count !== undefined && { count }), stops: false }]
 }
 
 // The kinds that the value of a cell tells.
@@ -153,7 +156,7 @@ function valueFindings(
   page: Page | undefined
 ): Finding[] {
   // Why a value cannot be saved says more than how it reads.
-  const refused = new Set(unsafe.map(cell))
+  const refused = new Map(unsafe.map(finding => [cell(finding), finding]))
   const found: Finding[] = []
   for (const { row, values } of rows) {
     for (const [name, value] of values) {
@@ -162,7 +165,10 @@ function valueFindings(
       for (const sign of signs) {
         for (const finding of told(sign, row)) {
           const said = finding.kind === 'photo-form' || finding.kind === 'unbalanced'
-          if (!said || !refused.has(cell(finding))) found.push(finding)
+          const why = said ? refused.get(cell(finding)) : undefined
+          // Not told twice, but its fixes are still offered.
+          if (why) why.sign = sign
+          else found.push(finding)
         }
       }
     }

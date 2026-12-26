@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { configFor } from '../config/lists.ts'
 import { memoryWiki } from '../editor/testing/memory.ts'
 import ListEditor from '../editor/ui/ListEditor.vue'
-import { brokenSigns, pages } from './pages.ts'
+import { pages } from './pages.ts'
 
 const props = defineProps<{ page: string; language: string; theme: string }>()
 
@@ -58,7 +58,6 @@ function choose(name: string, event: Event): void {
       :config="config"
       :title="shown.title"
       :language="language"
-      :signs-of="page === 'broken' ? brokenSigns : undefined"
       @close="closed = true"
     />
   </main>

@@ -16,26 +16,25 @@ import { computed, nextTick, provide, ref, shallowRef, useTemplateRef } from 'vu
 
 import type { ListConfig } from '../../config/lists.ts'
 import { messagesIn, messagesKey } from '../i18n/messages.ts'
-import { useList, type RowView } from '../state/useList.ts'
+import { useList, type Applied, type Offer, type RowView } from '../state/useList.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { Change } from '../wikitext/change.ts'
+import type { Span } from '../wikitext/page.ts'
 import { labelIn } from './columns.ts'
 import ListTable from './ListTable.vue'
 import { findingText } from './notes.ts'
-import type { Fix, Sign } from './standin.ts'
+import SafeFixes from './SafeFixes.vue'
 
 const props = defineProps<{
   apis: Apis
   config: ListConfig
   title: string
   language: string
-  /** The signs of a broken row, by its place on the page, where the caller knows them. */
-  signsOf?: (row: number) => Sign[] | undefined
 }>()
 const emit = defineEmits<{
   close: []
-  /** A fix of a broken row is chosen; none to fix it by hand. Nothing does them yet. */
-  fix: [key: number, sign: Sign, fix?: Fix]
+  /** The person turns to a row's wikitext, at a piece of the page where one is known. */
+  mend: [key: number, span?: Span]
 }>()
 defineSlots<{
   /** The way to the review of the changes, in the place of the button that does nothing yet. */
@@ -67,9 +66,10 @@ const list = useList(props.apis, props.config, props.title, browserStorage())
 const {
   rows,
   tables,
-  changes,
   findings,
   conflicts,
+  count,
+  lost,
   status,
   revision,
   failure,
@@ -132,11 +132,37 @@ const undone = ref('')
 
 async function undo(): Promise<void> {
   list.undo()
-  undone.value = changes.value.length ? '' : msg('changes', 0)
+  undone.value = count.value ? '' : msg('changes', 0)
   await nextTick()
   // With nothing left to undo the button takes no focus, and the focus would be nowhere.
   if (!canUndo.value) table.value?.refocus()
 }
+
+/** Why the last fix was not made. */
+const refused = shallowRef<Exclude<Applied, 'done'>>()
+
+async function made(applied: Applied): Promise<void> {
+  refused.value = applied === 'done' ? undefined : applied
+  await nextTick()
+  keepFocus()
+}
+
+// The button that was pressed goes with its fault, and a dialog gives the focus back to what is
+// gone: asked again once those have had their turn.
+function keepFocus(): void {
+  setTimeout(() => {
+    const held = document.activeElement
+    if (held === null || held === document.body || !held.isConnected) table.value?.refocus()
+  }, 300)
+}
+
+function commit(key: number, field: string, value: string): void {
+  list.set(key, field, value)
+  keepFocus()
+}
+
+const apply = (offers: Offer[]) => made(list.apply(offers))
+const rewrite = (key: number, text: string) => made(list.rewrite(key, text))
 
 /** What the search and the filter leave, told as it changes. */
 const found = computed(() => {
@@ -179,11 +205,20 @@ async function dropStored(): Promise<void> {
         clearable
       />
       <CdxToggleButton v-model="onlyProblems">{{ msg('only-problems') }}</CdxToggleButton>
+      <SafeFixes
+        :findings="findings"
+        :rows="rows"
+        :offers="list.offers"
+        :config="config"
+        :language="language"
+        :disabled="readonly"
+        @apply="apply"
+      />
       <CdxToggleButton v-if="config.columns" v-model="allFields">
         {{ msg('all-fields') }}
       </CdxToggleButton>
       <span class="ml-bar__changes" role="status">{{
-        changes.length ? msg('changes', changes.length) : ''
+        count ? msg('changes', count) : ''
       }}</span>
       <CdxButton
         class="ml-bar__undo"
@@ -195,7 +230,7 @@ async function dropStored(): Promise<void> {
         <CdxIcon :icon="cdxIconUndo" />
         <span class="ml-bar__word">{{ msg('undo') }}</span>
       </CdxButton>
-      <span class="ml-hidden" role="status">{{ changes.length ? '' : undone }}</span>
+      <span class="ml-hidden" role="status">{{ count ? '' : undone }}</span>
       <span class="ml-hidden" role="status">{{ found }}</span>
       <slot name="review" :list="list">
         <CdxButton action="progressive" weight="primary" disabled>{{ msg('review') }}</CdxButton>
@@ -209,6 +244,9 @@ async function dropStored(): Promise<void> {
       <p>{{ msg('stored-unreadable') }}</p>
       <ul>
         <li v-for="(change, at) in failure.stored.changes" :key="at">{{ told(change) }}</li>
+        <li v-for="(mend, at) in failure.stored.mends" :key="`mend ${at}`">
+          {{ msg('stored-mend', mend.from, mend.to) }}
+        </li>
       </ul>
       <CdxButton action="destructive" @click="dropStored">{{ msg('stored-drop') }}</CdxButton>
     </CdxMessage>
@@ -223,6 +261,10 @@ async function dropStored(): Promise<void> {
     <CdxMessage v-if="conflicts.length" type="warning">
       {{ msg('conflicts', conflicts.length) }}
     </CdxMessage>
+    <CdxMessage v-if="refused" type="warning">
+      {{ msg(refused === 'conflicts' ? 'fix-wait' : 'fix-gone') }}
+    </CdxMessage>
+    <CdxMessage v-if="lost.length" type="warning">{{ msg('fixes-lost', lost.length) }}</CdxMessage>
     <CdxMessage v-if="arrivalUnknown" type="warning">{{ msg('arrival-unknown') }}</CdxMessage>
     <CdxMessage v-if="versionsUnused" type="warning">{{ msg('versions-unused') }}</CdxMessage>
     <CdxMessage v-if="storageFailed" type="warning">{{ msg('storage-failed') }}</CdxMessage>
@@ -252,10 +294,12 @@ async function dropStored(): Promise<void> {
         :all="allFields"
         :wikitext="list.wikitext"
         :offset="list.offset"
-        :signs-of="signsOf"
-        @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+        :offers="list.offers"
+        @apply="apply"
+        @mend="(key: number, span?: Span) => emit('mend', key, span)"
+        @rewrite="rewrite"
         @reveal="reveal"
-        @commit="list.set"
+        @commit="commit"
         @open="opened = $event"
       />
       <slot

@@ -8,15 +8,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, shallowRef, 
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import type { ListFinding, RowView } from '../state/useList.ts'
+import { nextId } from '../ids.ts'
+import type { Sign } from '../signs.ts'
+import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { unlinked } from '../parts.ts'
-import { brokenHeight } from './broken.ts'
+import type { Span } from '../wikitext/page.ts'
+import type { Action } from './actions.ts'
+import { brokenHeight, fixLabel } from './broken.ts'
 import { columnsOf, labelIn, sizeColumns } from './columns.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
 import { rowNotes } from './notes.ts'
-import { readerSigns, type Fix, type Sign } from './standin.ts'
 import { useInView } from './virtual.ts'
 
 const props = defineProps<{
@@ -37,14 +40,16 @@ const props = defineProps<{
   wikitext: (row: number) => string
   /** Where a row of the page as read begins in its text. */
   offset: (row: number) => number
-  /** The signs of a broken row, where they are known better than the reader tells them. */
-  signsOf?: (row: number) => Sign[] | undefined
+  /** The fixes of a finding that is a sign. */
+  offers: (finding: ListFinding) => Offer[]
 }>()
 const emit = defineEmits<{
   commit: [key: number, field: string, value: string]
   /** The person asks for the whole of a row, by its number. */
   open: [key: number]
-  fix: [key: number, sign: Sign, fix?: Fix]
+  apply: [offers: Offer[]]
+  mend: [key: number, span?: Span]
+  rewrite: [key: number, text: string]
   /** A row is gone to that the search has left out. */
   reveal: []
 }>()
@@ -117,13 +122,70 @@ const nameColumn = computed(() =>
   columns.value.find(column => !column.id && column.field.kind === 'text')
 )
 
+const signsOfRows = computed(() => {
+  const made = new Map<number, Sign[]>()
+  for (const { row, sign } of props.findings) {
+    if (row === undefined || !sign) continue
+    const of = made.get(row)
+    if (of) of.push(sign)
+    else made.set(row, [sign])
+  }
+  return made
+})
+
+/** The fixes of one finding, each found again as it is taken, the page being another by then. */
+function fixesFor(finding: ListFinding): Action[] {
+  const same = ({ fix }: Offer) => JSON.stringify([fix.kind, fix.values])
+  return props.offers(finding).map(offer => ({
+    label: fixLabel(msg, offer.sign, offer.fix),
+    description: offer.fix.loses === undefined ? undefined : msg('fix-loses', offer.fix.loses),
+    safe: offer.fix.safe,
+    preview: offer.fix,
+    run: () => {
+      const now = props.offers(finding).find(one => same(one) === same(offer))
+      emit('apply', [now ?? offer])
+    }
+  }))
+}
+
+function twiceActions({ row, field, other }: ListFinding): Action[] {
+  const goes = { label: msg('fix-go', msg('row-ref', numberOf(other!))), safe: false, run: () => void go(other!) }
+  const idOf = (view: RowView): string => view.values.get(field!) ?? ''
+  const view = props.rows.find(one => one.key === row)
+  const free = view && nextId(idOf(view), props.rows.map(idOf), props.config)
+  if (free === undefined) return [goes]
+  const takes = { label: msg('fix-next-id', free), safe: false, run: () => commit(row!, field!, free) }
+  return [goes, takes]
+}
+
+/** The ways to mend what is told at a cell, or without a field at the row's number. */
+function ask(key: number, field?: string): Action[] {
+  const shown = new Set(columns.value.map(column => column.field.name))
+  const here = (finding: ListFinding): boolean =>
+    field === undefined
+      ? finding.field === undefined || !shown.has(finding.field)
+      : finding.field === field
+  return props.findings
+    .filter(finding => finding.row === key && here(finding))
+    .flatMap(finding =>
+      finding.sign ? fixesFor(finding) : finding.kind === 'id-twice' ? twiceActions(finding) : []
+    )
+}
+
+const askSign = (key: number, sign: Sign): Action[] => {
+  const finding = props.findings.find(one => one.row === key && one.sign === sign)
+  return finding ? fixesFor(finding) : []
+}
+
 /** What a broken row shows. */
 function brokenOf(row: RowView) {
   const at = row.row!
   const wikitext = props.wikitext(at)
   const offset = props.offset(at)
-  const signs =
-    props.signsOf?.(at) ?? readerSigns(wikitext, at, offset, row.problem!, props.config)
+  // A row that the reader refuses for what the signs do not name says why in general.
+  const signs = signsOfRows.value.get(row.key) ?? [
+    { kind: row.problem!, row: at, text: '', at: [] }
+  ]
   const known = [...columns.value.filter(column => column.id), nameColumn.value]
     .flatMap(column => {
       const value = column && row.values.get(column.field.name)
@@ -343,7 +405,7 @@ function keydown(event: KeyboardEvent): void {
   const col = Number(cell.dataset.col)
   // In the wikitext of a broken row, on a button and in a menu the keys are their own.
   const target = event.target as HTMLElement
-  if (['PRE', 'BUTTON'].includes(target.tagName) || target.closest('.ml-quickfix')) {
+  if (['PRE', 'BUTTON', 'TEXTAREA'].includes(target.tagName) || target.closest('.ml-quickfix')) {
     if (event.key === 'Escape') cell.focus()
     return
   }
@@ -514,13 +576,16 @@ function follow(event: Event): void {
             :layout="lines.get(item.row.key)!.line.layout"
             :broken="lines.get(item.row.key)!.line.broken"
             :narrow="narrow"
+            :ask="ask"
+            :ask-sign="askSign"
             @activate="activate"
             @edit="edit"
             @commit="commit"
             @done="done"
             @open="emit('open', $event)"
             @show-all="showAll"
-            @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+            @mend="(key: number, span?: Span) => emit('mend', key, span)"
+            @rewrite="(key: number, text: string) => emit('rewrite', key, text)"
             @go="go"
           />
         </template>
@@ -737,6 +802,20 @@ function follow(event: Event): void {
   -webkit-line-clamp: var(--ml-lines, 2);
 }
 
+/* A menu of fixes is not cut by its cell, and lies over the cells around it. */
+.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) {
+  z-index: 4;
+}
+
+.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) > .ml-cell__content {
+  overflow: visible;
+}
+
+.ml-grid .ml-below:has(.ml-quickfix [aria-expanded='true']) {
+  z-index: 4;
+  overflow: visible;
+}
+
 .ml-grid .ml-note .cdx-icon {
   color: var(--color-warning, #886425);
 }
@@ -876,7 +955,7 @@ function follow(event: Event): void {
 }
 
 /* The menu of fixes lies over the rows around. */
-.ml-grid .ml-broken:has([aria-expanded='true']) {
+.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) {
   z-index: 5;
 }
 

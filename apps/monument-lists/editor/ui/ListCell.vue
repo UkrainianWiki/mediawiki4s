@@ -14,11 +14,13 @@ import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
 import { computed, ref, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
+import type { Action } from './actions.ts'
 import { labelIn, type Column } from './columns.ts'
 import FieldInput from './FieldInput.vue'
 import { linked } from './links.ts'
 import type { Note } from './notes.ts'
 import NoteText from './NoteText.vue'
+import QuickFix from './QuickFix.vue'
 import { closed } from './several.ts'
 
 const props = defineProps<{
@@ -38,6 +40,8 @@ const props = defineProps<{
   language: string
   /** The language of the wiki's text. */
   lang: string
+  /** The ways to mend what the warnings tell of. */
+  ask: () => Action[]
 }>()
 const emit = defineEmits<{
   activate: [index: number]
@@ -72,6 +76,7 @@ const choiceLabels = computed(() => {
     .join('; ')
 })
 const stops = computed(() => props.notes?.some(note => note.stops) === true)
+const fixes = computed(() => props.notes?.some(note => note.fix) === true)
 const told = computed(() => props.notes?.map(note => note.text).join(' '))
 const flag = computed(() => props.column.field.kind === 'flag')
 const written = computed(() =>
@@ -183,7 +188,15 @@ function focusout(event: FocusEvent): void {
       <span v-if="changed" class="ml-hidden">, {{ msg('changed') }}</span>
       <span v-if="told && narrow" class="ml-hidden">{{ told }}</span>
       <span v-else-if="told" class="ml-note" :style="{ '--ml-lines': noteLines }">
-        <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <QuickFix
+          v-if="fixes"
+          :ask="ask"
+          :of="notes"
+          :icon="stops ? cdxIconError : cdxIconAlert"
+          :manual="() => emit('edit', index)"
+          :tabbable="active"
+        />
+        <CdxIcon v-else :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
         <span>
           <NoteText
             v-for="(note, at) in notes"

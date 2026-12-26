@@ -1,9 +1,9 @@
 // The proposed summary of a save. It has no words of any language: rows by their ids, the names of
 // the fields as the wikitext has them, and signs for the rest.
-import type { Entry, Sheet } from './rows.ts'
+import { keyOf, type Entry, type Sheet } from './rows.ts'
 import { valuesOf, type RowView } from './views.ts'
 
-export type Mark = 'add' | 'delete' | 'move'
+export type Mark = 'add' | 'delete' | 'move' | 'mend'
 
 export interface Edited {
   /** '' for a row without one. */
@@ -12,7 +12,7 @@ export interface Edited {
   marks: Mark[]
 }
 
-const signs: Record<Mark, string> = { add: '+', delete: '−', move: '↕' }
+const signs: Record<Mark, string> = { add: '+', delete: '−', move: '↕', mend: '✓' }
 const rowsNamed = 3
 /** MediaWiki counts a summary by code points. */
 const longest = 500
@@ -33,7 +33,7 @@ export function editedRows(
   const views = new Map(rows.map(view => [view.key, view]))
   const edited = new Map<number, Edited>()
   for (const { change, key: added } of entries) {
-    const key = change.kind === 'add' ? added! : sheet.first + change.row
+    const key = change.kind === 'add' ? added! : keyOf(sheet, change.row)
     let row = edited.get(key)
     if (!row) {
       const now = views.get(key)
@@ -44,6 +44,12 @@ export function editedRows(
     }
     if (change.kind === 'set') row.fields.push(change.field)
     else row.marks.push(change.kind)
+  }
+  for (const key of sheet.mended?.keys() ?? []) {
+    const now = views.get(key)
+    let row = edited.get(key)
+    if (!row) edited.set(key, (row = { id: now ? idOf(now.values) : '', fields: [], marks: [] }))
+    if (!row.marks.includes('mend')) row.marks.push('mend')
   }
   return [...edited.values()]
 }

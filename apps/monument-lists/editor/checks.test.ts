@@ -26,7 +26,7 @@ const found = (values: Values[], known: { missing?: string[]; orders?: string[] 
 
 /** Findings without what a sign tells of its place. */
 const bare = (findings: Finding[]) =>
-  findings.map(({ at: _a, inValue: _i, text: _t, values: _v, ...finding }) => finding)
+  findings.map(({ at: _a, inValue: _i, text: _t, values: _v, sign: _s, ...finding }) => finding)
 
 const kinds = (...values: Values[]) => found(values).map(f => [f.row, f.kind, f.field])
 
@@ -292,7 +292,7 @@ describe('values that cannot be written', () => {
     const problems = unsafe.map(value => valueProblem(value, wlm.templates))
     expect(new Set(problems)).toEqual(new Set(['brackets', 'pipe', 'heading', 'template']))
     unsafe.forEach((value, i) => {
-      expect(changed(value)).toEqual([
+      expect(bare(changed(value))).toEqual([
         { row: 0, field: 'назва', kind: 'value-unsafe', problem: problems[i], stops: true }
       ])
     })

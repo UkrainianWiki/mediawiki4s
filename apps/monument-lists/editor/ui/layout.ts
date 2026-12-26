@@ -41,7 +41,7 @@ export function belowOf(
 ): Note[] {
   if (!notes) return []
   const ofCells = columns.flatMap(({ field, label }) =>
-    (notes.cells[field.name] ?? []).map(note => ({ ...note, text: word(label, note.text) }))
+    (notes.cells[field.name] ?? []).map(note => ({ ...note, field: field.name, text: word(label, note.text) }))
   )
   return [...ofCells, ...notes.row]
 }

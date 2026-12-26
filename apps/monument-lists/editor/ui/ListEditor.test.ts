@@ -313,7 +313,7 @@ describe('a warning', () => {
     const { editor } = await openEditor(page)
     await editor.find('input[type="search"]').setValue('Mill')
     expect(rows(editor)).toHaveLength(1)
-    await cell(editor, 0, 'ID').findAll('button')[0]!.trigger('click')
+    await cell(editor, 0, 'ID').find('.ml-goto').trigger('click')
     await flushPromises()
     expect(rows(editor)).toHaveLength(2)
     expect(document.activeElement).toBe(cell(editor, 1, 'ID').element)

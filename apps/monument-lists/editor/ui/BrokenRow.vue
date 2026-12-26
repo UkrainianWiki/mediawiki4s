@@ -1,22 +1,27 @@
 <script setup lang="ts">
 /**
  * A row whose markup is broken: what is wrong, the lines around each wrong piece with the piece
- * marked, and the rest behind a button. It takes no input; a fix is only told.
+ * marked, and the rest behind a button. It takes no input but a fix, or the person's own wikitext
+ * of the row.
  */
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
 import { cdxIconAlert } from '@wikimedia/codex-icons'
-import { computed, shallowRef } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
+import type { Fix, Sign } from '../signs.ts'
+import type { Span } from '../wikitext/page.ts'
+import type { Action } from './actions.ts'
 import { boxHeight, brokenLines, signText } from './broken.ts'
 import BrokenLines from './BrokenLines.vue'
 import QuickFix from './QuickFix.vue'
-import type { Fix, Sign } from './standin.ts'
 
 const props = defineProps<{
   wikitext: string
   offset: number
   signs: Sign[]
+  /** The ways to mend a sign. */
+  ask: (sign: Sign) => Action[]
   /** The name of the box of wikitext. */
   label?: string
   /** What tells the row from others: its id and name. */
@@ -31,7 +36,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   showAll: []
-  fix: [sign: Sign, fix?: Fix]
+  /** The person turns to the wikitext, at a piece of the page where one is known. */
+  mend: [span?: Span]
+  rewrite: [text: string]
 }>()
 
 const msg = useMessages()
@@ -49,6 +56,44 @@ const lines = computed(() => brokenLines(shown.value))
 // The height is that of the text as it is, so that looking at a fix moves nothing.
 const height = computed(() => boxHeight({ ...shown.value, preview: undefined }))
 
+/** The wikitext as the person is writing it; none while they are not. */
+const draft = shallowRef<string>()
+/** The sign it was opened at, where its buttons then stand. */
+const mending = shallowRef<Sign>()
+const area = useTemplateRef<HTMLTextAreaElement>('area')
+
+async function byHand(sign: Sign): Promise<void> {
+  const span = sign.at[0]
+  emit('mend', span)
+  draft.value = props.wikitext
+  mending.value = sign
+  await nextTick()
+  const box = area.value
+  if (!box) return
+  box.focus({ preventScroll: true })
+  const at = span && { start: span.start - props.offset, end: span.end - props.offset }
+  const known = at && at.start >= 0 && at.end <= props.wikitext.length
+  const start = known ? at.start : 0
+  box.setSelectionRange(start, known ? at.end : 0)
+  // A browser does not scroll to a selection that is set; the line before it is shown too.
+  const above = props.wikitext.slice(0, start).split('\n').length - 2
+  box.scrollTop = Math.max(0, above * (parseFloat(getComputedStyle(box).lineHeight) || 16))
+}
+
+const root = useTemplateRef<HTMLElement>('root')
+
+/** Closes the text area, and gives the focus it had to the row's cell. */
+function leave(): void {
+  draft.value = undefined
+  root.value?.closest<HTMLElement>('[data-col]')?.focus()
+}
+
+function take(): void {
+  const text = draft.value!
+  leave()
+  emit('rewrite', text)
+}
+
 /** A sign's marked lines, short enough for its menu. */
 const marked = (sign: Sign) =>
   brokenLines({ ...shown.value, signs: [sign], whole: false, most: 32 })
@@ -57,7 +102,7 @@ const marked = (sign: Sign) =>
 </script>
 
 <template>
-  <div class="ml-broken__inner">
+  <div ref="root" class="ml-broken__inner">
     <div class="ml-broken__head">
       <span :lang="lang">{{ known }}</span>
       <CdxButton
@@ -76,10 +121,12 @@ const marked = (sign: Sign) =>
         <span>{{ signText(msg, sign) }}</span>
       </p>
       <QuickFix
-        v-if="sign.fixes?.length"
-        :fixes="sign.fixes"
+        v-if="draft === undefined"
+        :ask="() => ask(sign)"
+        :of="sign"
+        eager
+        :manual="() => byHand(sign)"
         :tabbable="tabbable !== false"
-        @fix="emit('fix', sign, $event)"
         @preview="preview = $event"
       >
         <template v-if="sign.at.length" #line>
@@ -88,8 +135,27 @@ const marked = (sign: Sign) =>
           /></span>
         </template>
       </QuickFix>
+      <span v-else-if="mending === sign" class="ml-mend__buttons">
+        <CdxButton action="progressive" weight="primary" @click="take">
+          {{ msg('mend-apply') }}
+        </CdxButton>
+        <CdxButton @click="leave">{{ msg('cancel') }}</CdxButton>
+      </span>
     </div>
+    <textarea
+      v-if="draft !== undefined"
+      ref="area"
+      v-model="draft"
+      class="ml-mend__text"
+      :style="{ height: `${height}rem` }"
+      :aria-label="label"
+      :lang="lang"
+      wrap="off"
+      spellcheck="false"
+      @keydown.escape.stop.prevent="leave"
+    />
     <pre
+      v-else
       :class="{ 'ml-broken__all': whole }"
       :style="{ height: `${height}rem` }"
       :aria-label="label"
@@ -196,5 +262,25 @@ const marked = (sign: Sign) =>
 .ml-broken__inner ins {
   background-color: var(--background-color-success-subtle, #dff2eb);
   text-decoration: underline;
+}
+.ml-mend__text {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  resize: none;
+  border: 1px solid var(--border-color-interactive, #72777d);
+  color: var(--color-base, #202122);
+  background-color: var(--background-color-base, #fff);
+  font-family: monospace;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.ml-mend__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 0.25rem;
 }
 </style>

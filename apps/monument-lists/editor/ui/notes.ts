@@ -2,8 +2,9 @@
 // number those that have no cell. A row's notes stay the same object while they say the same, so
 // that the other rows are not drawn again.
 import type { ListConfig } from '../../config/lists.ts'
-import type { Msg } from '../i18n/messages.ts'
+import type { MessageKey, Msg } from '../i18n/messages.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
+import { signText } from './broken.ts'
 import { labelIn, type Column } from './columns.ts'
 
 export interface Note {
@@ -12,6 +13,10 @@ export interface Note {
   stops: boolean
   /** The words of the text that name another row, and that row. */
   link?: { label: string; key: number }
+  /** Whether there may be a way to mend it from the table. */
+  fix?: true
+  /** The field, of a warning told in the row's words. */
+  field?: string
 }
 
 export interface RowNotes {
@@ -31,7 +36,9 @@ export function findingText(
   numberOf: (key: number) => number,
   value = ''
 ): string {
-  const { kind, problem, reason, other } = finding
+  const { kind, problem, reason, other, sign } = finding
+  // A refused value may carry the sign of it, for its fixes; the reason is what is told.
+  if (sign && kind !== 'value-unsafe') return signText(msg, sign)
   if (kind === 'value-unsafe') {
     return problem === 'pipe'
       ? msg('finding-value-pipe', '{{!}}', named(value))
@@ -41,7 +48,8 @@ export function findingText(
   if (kind === 'id-twice' || kind === 'number-twice') {
     return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))
   }
-  return msg(`finding-${kind}`, named(value))
+  // Every other kind is a sign, and was told as one.
+  return msg(`finding-${kind}` as MessageKey, named(value))
 }
 
 export function rowNotes(): (
@@ -65,6 +73,7 @@ export function rowNotes(): (
       return notes
     }
     const values = new Map(rows.map(row => [row.key, row.values]))
+    const broken = new Set(rows.flatMap(row => (row.problem ? [row.key] : [])))
     for (const { key, changed, added, problem } of rows) {
       // The fields of a new row are all the person's: the row is marked, not they.
       if (added || problem) continue
@@ -77,16 +86,19 @@ export function rowNotes(): (
     for (const finding of findings) {
       const { row, field, stops, other } = finding
       if (row === undefined) continue
+      // A broken row tells its own signs, over its wikitext.
+      if (finding.sign && finding.kind !== 'value-unsafe' && broken.has(row)) continue
       const value = field === undefined ? '' : values.get(row)?.get(field)
       const text = findingText(msg, finding, numberOf, value)
       const link =
         other === undefined ? undefined : { label: msg('row-ref', numberOf(other)), key: other }
       const notes = notesOf(row)
+      const fix = finding.sign || finding.kind === 'id-twice' ? ({ fix: true } as const) : undefined
       if (field !== undefined && shown.has(field)) {
-        ;(notes.cells[field] ??= []).push({ text, stops, link })
+        ;(notes.cells[field] ??= []).push({ text, stops, link, ...fix })
       } else {
         const worded = field === undefined ? text : msg('row-word', label(field), text)
-        notes.row.push({ text: worded, stops, link })
+        notes.row.push({ text: worded, stops, link, ...fix, ...(field !== undefined && { field }) })
       }
     }
     const next: typeof cache = new Map()

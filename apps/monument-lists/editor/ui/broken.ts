@@ -2,7 +2,7 @@
 // marked pieces told apart, and what a fix would make of them.
 import type { Msg } from '../i18n/messages.ts'
 import { linesIn } from './text.ts'
-import type { Fix, Sign } from './standin.ts'
+import type { Fix, Sign } from '../signs.ts'
 
 export interface Piece {
   text: string
@@ -28,39 +28,78 @@ export interface Shown {
 
 const closers: Record<string, string> = { '[[': ']]', '{{': '}}', '<!--': '-->' }
 
+/** What closes a piece that opens something; none for a piece that closes. */
+function closerOf(piece: string): string | undefined {
+  const tag = /^<([a-z]+)/i.exec(piece)?.[1]
+  return tag === undefined ? closers[piece] : `</${tag}>`
+}
+
+const address = /^\[?https?:/i
+
 /** What is wrong, naming the piece; a general sentence where the piece is not known. */
 export function signText(msg: Msg, sign: Sign): string {
-  const { kind, field, near, text, values } = sign
+  const { kind, field, near, name, count, text, values } = sign
   if (kind === 'duplicate-param' && field !== undefined && values) {
-    const [first = '', second = ''] = values
-    return first === second
-      ? msg('sign-twice-same', field)
-      : msg('sign-twice', field, first, second)
+    const { first, second, same } = values
+    return same ? msg('sign-twice-same', field) : msg('sign-twice', field, first, second)
   }
   if (kind === 'unknown-field' && field !== undefined && near !== undefined) {
     return msg('sign-unknown-field', field, near)
   }
-  if (text !== '') {
-    if (kind === 'photo-form') return msg('sign-after-photo', text)
-    if (kind === 'stray-close') return msg('sign-stray-close', text)
-    if (kind === 'unclosed') {
-      const closer = closers[text] ?? ''
-      return field === undefined
-        ? msg('sign-unclosed-row', text, closer)
-        : msg('sign-unclosed', text, field, closer)
+  if (kind === 'lost-bar') return msg('sign-lost-bar', name!, field!)
+  if (kind === 'row-name') return msg('sign-row-name', name!)
+  if (kind === 'no-header') return msg('sign-no-header')
+  if (kind === 'swallowed') return msg('sign-swallowed', count!, text)
+  if (text === '') {
+    if (kind === 'unclosed' || kind === 'positional' || kind === 'duplicate-param') {
+      return msg(`broken-${kind}`)
     }
-    if (kind === 'positional') {
-      const words = text.replace(/^\|\s*/, '')
-      return field === undefined
-        ? msg('sign-positional-first', words)
-        : msg('sign-positional', field, words)
+    return msg('broken-other')
+  }
+  if (kind === 'photo-form') {
+    if (address.test(text)) return msg('sign-photo-address', text)
+    return /^(?:\||\{\{!\}\})/.test(text)
+      ? msg('sign-after-photo', text)
+      : msg('sign-photo-name', text)
+  }
+  if (kind === 'stray-close') return msg('sign-stray-close', text)
+  if (kind === 'text-after') return msg('sign-text-after', text)
+  if (kind === 'unclosed' || kind === 'unbalanced') {
+    const closer = closerOf(text)
+    if (closer === undefined) {
+      return field === undefined ? msg('sign-other', text) : msg('sign-unbalanced', text, field)
     }
-    return msg('sign-other', text)
+    return field === undefined
+      ? msg('sign-unclosed-row', text, closer)
+      : msg('sign-unclosed', text, field, closer)
   }
-  if (kind === 'unclosed' || kind === 'positional' || kind === 'duplicate-param') {
-    return msg(`broken-${kind}`)
+  if (kind === 'positional') {
+    const words = text.replace(/^\|\s*/, '')
+    return field === undefined
+      ? msg('sign-positional-first', words)
+      : msg('sign-positional', field, words)
   }
-  return msg('broken-other')
+  return msg('sign-other', text)
+}
+
+/** A piece short enough for a button. */
+const short = (piece: string): string => (piece.length > 30 ? `${piece.slice(0, 29)}…` : piece)
+
+/** What a fix does, naming the piece. */
+export function fixLabel(msg: Msg, sign: Sign, { kind, values = {}, loses }: Fix): string {
+  if (kind === 'remove') {
+    if (sign.kind === 'duplicate-param') return msg('fix-remove-copy', sign.field!)
+    if (sign.kind === 'photo-form' && address.test(sign.text)) return msg('fix-file-name')
+    return msg('fix-remove', short(loses ?? sign.text))
+  }
+  if (kind === 'keep-first' || kind === 'keep-second') return msg('fix-keep', short(values.value!))
+  if (kind === 'join') return msg('fix-join', values.field!)
+  if (kind === 'add-equals') return msg('fix-add-equals', values.field!)
+  if (kind === 'add-bar') return msg('fix-add-bar', values.field!)
+  if (kind === 'close') return msg('fix-close', values.text!)
+  if (kind === 'unopen') return msg('fix-remove', short(values.text!))
+  if (kind === 'comment') return msg('fix-comment')
+  return msg('fix-rename', values.to!)
 }
 
 const overlaps = (a: Range, b: Range): boolean => a.start < b.end && b.start < a.end
@@ -165,9 +204,10 @@ export const boxHeight = (shown: Shown): number =>
 /** How high the whole of a broken row's content is in rem, in a room of that many rem. */
 export function brokenHeight(msg: Msg, shown: Shown, room: number, narrow: boolean): number {
   const signs = shown.signs.reduce((sum, sign) => {
-    const fix = sign.fixes?.length ? 2 : 0
+    // Each has its button, if only for the fix by hand.
+    const fix = 2
     // Beside the message the button takes its room, under it its own line.
-    const width = room - 2.5 - (fix && !narrow ? 15 : 0)
+    const width = room - 2.5 - (narrow ? 0 : 15)
     const words = linesIn(signText(msg, sign), width, 6)
     return sum + (narrow ? words + fix : Math.max(words, fix))
   }, 0)
