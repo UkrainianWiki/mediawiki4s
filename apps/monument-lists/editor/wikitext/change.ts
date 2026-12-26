@@ -149,7 +149,7 @@ export function valueProblem(value: string, templates?: Templates): ValueProblem
 }
 
 /** Without the blanks and line ends that MediaWiki trims from the edges of a value. */
-function trimmed(value: string): string {
+export function trimmed(value: string): string {
   let start = 0
   let end = value.length
   while (start < end && blanks.includes(value[start]!)) start += 1

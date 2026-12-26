@@ -10,6 +10,7 @@
   },
   "scripts": {
     "check": "vue-tsc --noEmit",
+    "corpus": "node tools/corpus.ts",
     "test": "vitest run"
   },
   "dependencies": {
