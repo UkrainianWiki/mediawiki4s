@@ -1,6 +1,6 @@
 # Page text from the dumps: `mediawiki4s-dumps-pages`
 
-Status: draft, awaits the owner's approval.
+Status: approved by the owner on 2026-12-26.
 
 ## What and why
 
@@ -123,7 +123,7 @@ module brings no library. Both have the same interface, so scalawiki's code is p
 2. `PageDumps`: runs, downloads, checksums. It is written on `DumpSource`, which is on the branch `dump-sources` and has not landed; this part
    waits for it.
 
-## Decided here, for the owner to check
+## Decided here, approved with the design
 
 - Only the newest revision for now.
 - The JDK's XML parser, not Aalto.
