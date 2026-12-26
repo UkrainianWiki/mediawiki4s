@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.{Files, Path}
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 import java.util.concurrent.CountDownLatch
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -138,7 +138,7 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
   it should "be closed while they have nothing to show" in {
     val routes = handlers(FakeSources(suggested))
     closed(text(get(routes))) shouldBe Vector("progress", "review", "cards", "write")
-    closed(Pages.steps(Stage.Counting(0, 0), Step.Progress, true, true).text) shouldBe
+    closed(Pages.steps(counting(), Step.Progress, true, true).text) shouldBe
       Vector("review", "cards", "write", "publish")
     closed(Pages.steps(Stage.Failed("stopped"), Step.Progress, false, true).text) shouldBe
       Vector("review", "cards", "write")
@@ -149,7 +149,7 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
   it should "be opened by the progress of an ended count, the chosen one left as it is" in {
     val routes = handlers(FakeSources(suggested))
     post(routes, form(), "count").status shouldBe 200
-    val polled = text(get(routes, "progress", "0-1-0-0"))
+    val polled = text(get(routes, "progress", "0-1"))
     for step <- Vector("review", "cards", "write") do
       element(polled, s"tab-$step").getAttribute("hx-swap-oob") shouldBe "true"
     closed(polled) shouldBe Vector.empty[String]
@@ -163,25 +163,77 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     Markup.parse(refused).byId("steps") shouldBe None
   }
 
+  private val start = Instant.parse("2026-12-21T10:00:00Z")
+
+  /** A count begun at [[start]] that was told `steps`, a minute apart. */
+  private def counting(steps: Progress*): Stage.Counting =
+    Stage.Counting(steps.zipWithIndex.foldLeft(Ongoing(start)) { case (count, (step, minute)) =>
+      count.advanced(step, start.plusSeconds(60L * minute))
+    })
+
+  private def status(stage: Stage, minutes: Long): Element =
+    val now = start.plusSeconds(60 * minutes)
+    element(Pages.progress(stage, Vector.empty, now).text, "progress-status")
+
+  /** The progress bar of `status`, which is there. */
+  private def bar(status: Element): Element =
+    val found = status.getElementsByTagName("div")
+    Vector
+      .tabulate(found.getLength)(found.item)
+      .collectFirst { case e: Element if e.getAttribute("role") == "progressbar" => e }
+      .getOrElse(fail("no progress bar"))
+
   "the progress fragment" should "poll only while a count runs" in {
-    val counting =
-      element(Pages.progress(Stage.Counting(1, 2), Vector.empty).text, "progress-status")
-    counting.getAttribute("hx-get") shouldBe
-      s"progress/${ProgressMark.of(Stage.Counting(1, 2), Vector.empty)}"
-    counting.getAttribute("hx-trigger") shouldBe "every 1s"
+    val polling = status(counting(), 0)
+    polling.getAttribute("hx-get") shouldBe s"progress/${ProgressMark.of(Vector.empty)}"
+    polling.getAttribute("hx-trigger") shouldBe "every 1s"
     // A poll the bot fails to answer leaves the fragment, which polls on.
-    counting.getAttribute("hx-status:5xx") shouldBe "swap:none"
-    counting.getTextContent should include("1 of 2 files")
-    Vector(Stage.Idle, Stage.Failed("stopped: DecodeError")).foreach { stage =>
-      val still = element(Pages.progress(stage, Vector.empty).text, "progress-status")
+    polling.getAttribute("hx-status:5xx") shouldBe "swap:none"
+    polling.getTextContent should include("Starting")
+    Vector(Stage.Idle, Stage.Stopped, Stage.Failed("stopped: DecodeError")).foreach { stage =>
+      val still = status(stage, 0)
       still.hasAttribute("hx-get") shouldBe false
       still.hasAttribute("hx-trigger") shouldBe false
     }
   }
 
+  it should "show the step, how much of it is done, the time so far and about how much is left" in {
+    val step = status(
+      counting(Progress(Phase.Targets, 0, Some(100)), Progress(Phase.Targets, 25, Some(100))),
+      1
+    )
+    step.getTextContent should include("Step 4 of 5: following redirects")
+    step.getTextContent should include("25%")
+    step.getTextContent should include("1 min 0 s so far, about 3 min left in this step")
+    bar(step).getAttribute("aria-valuenow") shouldBe "25"
+    bar(step).getAttribute("style") shouldBe "--cdx-progress-value: 25"
+  }
+
+  it should "show a moving bar and the pages looked up when nobody knows how many there are" in {
+    val step = status(counting(Progress(Phase.Articles, 1500, None)), 2)
+    step.getTextContent should include("Step 5 of 5: looking up the most read articles")
+    step.getTextContent should include("1,500 pages")
+    step.getTextContent should include("2 min 0 s so far")
+    step.getTextContent should not include "left"
+    bar(step).hasAttribute("aria-valuenow") shouldBe false
+  }
+
+  it should "show a moving bar until the first of a step is done, never an empty one" in {
+    val step = status(counting(Progress(Phase.Views, 0, Some(4))), 0)
+    step.getTextContent should not include "0%"
+    bar(step).hasAttribute("aria-valuenow") shouldBe false
+  }
+
+  it should "say that a count is stopping, and that it was stopped" in {
+    val stopping = Stage.Counting(Ongoing(start).copy(stopping = true))
+    status(stopping, 0).getTextContent should include("Stopping")
+    status(Stage.Stopped, 0).getTextContent should include("Stopped")
+    status(Stage.Stopped, 0).getTextContent should include("are kept")
+  }
+
   it should "show the run's lines escaped" in {
     val line = """a <b> & "c" 'd'"""
-    val fragment = Pages.progress(Stage.Failed("stopped: <x>"), Vector(line)).text
+    val fragment = Pages.progress(Stage.Failed("stopped: <x>"), Vector(line), start).text
     fragment should not include "<b>"
     element(fragment, "progress-lines").getTextContent shouldBe s"$line\n"
     element(fragment, "progress-fragment").getTextContent should include("stopped: <x>")
@@ -189,13 +241,12 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
 
   it should "be sent only the lines it lacks, after those it shows" in {
     val shown = Vector("one", "two")
-    val stage = Stage.Counting(1, 2)
-    ProgressMark.added(ProgressMark.of(stage, shown), shown :+ "three") shouldBe
+    ProgressMark.added(ProgressMark.of(shown), shown :+ "three") shouldBe
       Some(Vector("three"))
-    ProgressMark.added(ProgressMark.of(stage, shown), shown) shouldBe Some(Vector.empty)
+    ProgressMark.added(ProgressMark.of(shown), shown) shouldBe Some(Vector.empty)
     // Another count's lines, those of a page left open, or a mark nobody gave: all of them anew.
-    ProgressMark.added(ProgressMark.of(stage, shown), Vector("one", "2", "three")) shouldBe None
-    ProgressMark.added(ProgressMark.of(stage, shown), Vector("one")) shouldBe None
+    ProgressMark.added(ProgressMark.of(shown), Vector("one", "2", "three")) shouldBe None
+    ProgressMark.added(ProgressMark.of(shown), Vector("one")) shouldBe None
     ProgressMark.added("x", shown) shouldBe None
     val sent = Pages.newLines(Vector("three")).text
     sent should include("""hx-swap-oob="beforeend:#progress-lines"""")
@@ -215,7 +266,7 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     element(text(response), "progress-fragment")
     element(text(response), "progress-status").hasAttribute("hx-trigger") shouldBe false
     element(text(response), "progress-lines").getTextContent should include(
-      "counted pageviews-202601-user.bz2"
+      "page views of January 2026 (1 of 2)"
     )
   }
 
@@ -314,16 +365,50 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     entered.await()
     val polled = element(text(get(routes, "progress")), "progress-status")
     polled.getAttribute("hx-trigger") shouldBe "every 1s"
-    // Nothing new: nothing is swapped, so a text selected in the lines stays selected.
+    // Nothing new: the lines are not sent, so a text selected in them stays selected.
     val shown = polled.getAttribute("hx-get").split('/').toVector
-    val again = get(routes, shown*)
-    again.status shouldBe 204
-    again.body.length shouldBe 0
+    val again = text(get(routes, shown*))
+    element(again, "progress-status")
+    again should not include "progress-lines"
     val refused = post(routes, form(), "count")
     refused.status shouldBe 409
     element(text(refused), "run-message").getTextContent should include("a count is running")
+    // No page offers another count meanwhile, but each a way to stop this one.
+    val started = text(get(routes))
+    element(started, "count-button").hasAttribute("disabled") shouldBe true
+    element(started, "stop-count").getAttribute("hx-post") shouldBe "count/stop"
     open.countDown()
     threads.result().foreach(_.join())
+  }
+
+  "POST count/stop" should "stop the count, after which the page offers another" in {
+    val entered = CountDownLatch(1)
+    val never = CountDownLatch(1)
+    val sources = new Sources:
+      def count(options: Options, tell: Event => Unit): Report =
+        entered.countDown()
+        never.await()
+        fail("not stopped")
+      def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
+        Map.empty
+      def cardAssets(cache: Path, tell: Event => Unit): CardAssets =
+        CardAssets(Map.empty, Map.empty)
+    val threads = Vector.newBuilder[Thread]
+    val workspace = Workspace(
+      tell => Engine(sources, tell),
+      body => (threads += Thread.ofPlatform().start(() => body())): Unit
+    )
+    val routes = Handlers(workspace, () => today, folder)
+    val started = text(post(routes, form(), "count"))
+    element(started, "count-button").hasAttribute("disabled") shouldBe true
+    entered.await()
+    post(routes, Vector.empty, "count", "stop").status shouldBe 204
+    threads.result().foreach(_.join())
+    val polled = text(get(routes, "progress", "0-1"))
+    element(polled, "progress-status").getTextContent should include("Stopped")
+    element(polled, "count-button").hasAttribute("disabled") shouldBe false
+    element(polled, "count-place").getAttribute("hx-swap-oob") shouldBe "true"
+    element(text(get(routes)), "count-button").hasAttribute("disabled") shouldBe false
   }
 
   "the routes" should "serve the pinned files and the page's CSS" in {

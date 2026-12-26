@@ -142,11 +142,15 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    step (`POST flags`), both on an ended count and applied shortly after the typing stops.
    The answer replaces the cards or the table, never the form, so that nothing typed meanwhile is
    lost.
-2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
-   notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
-   not stop it, and the page shows where it is when opened again. One count at a time: a second
-   `Count` while one runs is refused with a message, and so is a `Count` while a decision or a write
-   is being saved, so a count never reads the table without a decision made.
+2. **Progress:** the step the count is at (`Phase`, five in all), a bar with its percent (a moving
+   bar where nobody knows how much there is), the time so far and about how long the step still
+   takes, by its own pace (`Ongoing`; a month kept from an earlier count says nothing of the pace),
+   and the run's lines as the command line prints them. `Stop` (`POST count/stop`) interrupts the
+   count, which then ends as stopped, not as failed. A count runs on a thread of its own; closing the
+   tab does not stop it, and the page shows where it is when opened again. One count at a time: the
+   button `Count` is off while one runs, and a second count from another tab is refused with a
+   message, and so is a `Count` while a decision or a write is being saved, so a count never reads
+   the table without a decision made.
 3. **Review:** one row per article of the table. A change of `leave_out` or `card_name` is sent at
    once (`hx-post`, on `change`), applied to the run's table, saved to the table's file and answered
    with the list's summary (`list: 48 of 50 …`, or `list short by 3: raise Extra articles and count again`) and the card
