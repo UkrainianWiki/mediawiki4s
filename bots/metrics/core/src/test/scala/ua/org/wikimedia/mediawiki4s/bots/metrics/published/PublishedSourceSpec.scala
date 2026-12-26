@@ -100,6 +100,8 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     Vector(Level.Year, Level.Direction, Level.Programme).map((part, _, figure))
 
   private val NoProgrammes = NotRead("Spreadsheet", "figures by programme are missing")
+  private val NoResults = NotRead("Spreadsheet", "the year's results by programme are missing")
+  private val NoTargets = NotRead("Spreadsheet", "the year's targets by programme are missing")
 
   "PageAddress.of" should "read the title of an address, its escapes and without its fragment" in {
     PageAddress.of(
@@ -173,6 +175,24 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
       NotRead("Spreadsheet, tab 12", FetchProblem.NotPublic.text)
     )
     report.notRead should not contain NoProgrammes
+    report.notRead should contain(NoTargets)
+  }
+
+  it should "say which of the year's two tabs is missing when only one was had" in {
+    def lacking(links: String*)(tabs: Sheet*) =
+      val whole = SheetAddress(Document1, None) -> Right(tabs.toVector)
+      val source = Script(
+        Right(pageOf(links*)),
+        Map(whole, ResultsTab -> Right(Vector(Results)), PlanTab -> Right(Vector(Plan)))
+      )
+      read(source).notRead.filter(of => Set(NoProgrammes, NoResults, NoTargets)(of))
+    lacking("#gid=11", "#gid=12")() shouldBe empty
+    lacking("#gid=11")() shouldBe Vector(NoTargets)
+    lacking("#gid=12")() shouldBe Vector(NoResults)
+    lacking("")(Results, Plan) shouldBe empty
+    lacking("")(Plan) shouldBe Vector(NoResults)
+    lacking()() shouldBe Vector(NoProgrammes)
+    read(Script(Right(Page), Map.empty), Some(Vector(Results))).notRead should contain(NoTargets)
   }
 
   it should "say that figures by programme are missing when no sheet gave any" in {

@@ -11,7 +11,7 @@ private[published] final class PeopleFindings(
     beside: Vector[PublishedPart],
     directions: Int
 ):
-  import PeopleFindings.{Mismatch, PartsOf}
+  import PeopleFindings.{isInTens, Allowed, HalfOfTen, Mismatch, PartsOf}
 
   def all: Vector[Finding] =
     val each = for
@@ -28,33 +28,51 @@ private[published] final class PeopleFindings(
   ): Option[Mismatch] =
     val found = parts.flatMap(part => line.find(_.metric == part))
     line.find(_.metric == metric).flatMap { whole =>
-      val tolerance = rounding(whole +: found)
       if found.size == parts.size then
         val sum = found.map(_.figure).sum
+        val tolerance = rounding(whole +: found, Allowed.ForSum)
         Option.when((whole.figure - sum).abs > tolerance)(Mismatch(whole, found, sum))
       else
         found
-          .find(_.figure > whole.figure + tolerance)
+          .find(part =>
+            part.figure > whole.figure + rounding(Vector(whole, part), Allowed.ForOrder)
+          )
           .map(part => Mismatch(whole, Vector(part), part.figure))
     }
 
   /** By how much a whole may differ from its parts, when each was rounded by itself: a year by what
-    * all of its directions make.
+    * all of its directions make, and by what its own figures do where they were rounded once more.
     */
-  private def rounding(figures: Vector[PublishedFigure]): Long =
-    val metrics = figures.map(_.metric)
+  private def rounding(figures: Vector[PublishedFigure], allowed: Allowed): Long =
     figures.headOption.map(_.level) match
-      case Some(Level.Direction) => PeopleFindings.rounding(figures)
+      case Some(Level.Direction) => allowed.of(figures)
       case Some(Level.Year)      =>
         (of +: beside).find(_.directions.nonEmpty) match
-          case Some(sheet) => sheet.directions.map(ofDirection(sheet, _, metrics)).sum
-          case None        => Year.RoundedTo.toLong * directions.max(1)
+          case Some(sheet) =>
+            val made = sheet.directions.map(ofDirection(sheet, _, figures.map(_.metric), allowed))
+            val again = if isRoundedAgain(figures, sheet) then HalfOfTen * figures.size else 0L
+            // What rounding left in its order stays so when it is rounded again.
+            if made.sum == 0 then 0 else made.sum + again
+          case None =>
+            if allowed == Allowed.ForOrder && figures.forall(isInTens) then 0
+            else allowed.most * directions.max(1)
       case _ => 0
 
-  private def ofDirection(sheet: PublishedPart, name: String, metrics: Vector[String]): Long =
+  private def ofDirection(
+      sheet: PublishedPart,
+      name: String,
+      metrics: Vector[String],
+      allowed: Allowed
+  ): Long =
     val totals = sheet.ofDirection(Level.Direction, name).filter(of => metrics.contains(of.metric))
-    if totals.size == metrics.size then PeopleFindings.rounding(totals)
-    else Year.RoundedTo.toLong
+    if totals.size == metrics.size then allowed.of(totals) else allowed.most
+
+  /** Whether the figures may be those of the `sheet` rounded to tens: all are, and not the same. */
+  private def isRoundedAgain(figures: Vector[PublishedFigure], sheet: PublishedPart): Boolean =
+    figures.forall(of => of.sum.isEmpty && isInTens(of)) &&
+      !figures.forall(of =>
+        sheet.ofYear.exists(own => own.metric == of.metric && own.figure == of.figure)
+      )
 
   /** Whether a total only adds up what is found on the lines that it is made of. */
   private def isInherited(one: Mismatch, all: Vector[Mismatch]): Boolean =
@@ -83,18 +101,35 @@ private[published] object PeopleFindings:
 
   private val Halves = 2
 
-  /** By how much a total of a direction may differ from its parts, by what each is rounded to.
-    * Where all are rounded alike, that is once.
+  /** What rounding turns a figure into another by, at most. */
+  private val HalfOfTen: Long = Year.RoundedTo.toLong / Halves
+
+  /** By how much a total of a direction may differ from what it is held against, `most` where it is
+    * not known what each is rounded to.
     */
-  private def rounding(totals: Vector[PublishedFigure]): Long =
-    val units = totals.map(unit(_).toLong)
-    if units.distinct.size == 1 then units.head else units.sum / Halves
+  private enum Allowed(val most: Long):
+
+    /** From the sum of its parts. Where all are rounded alike, that is once. */
+    case ForSum extends Allowed(Year.RoundedTo.toLong)
+
+    /** From one part that is larger. Rounding keeps the order of two that are rounded alike. */
+    case ForOrder extends Allowed(HalfOfTen)
+
+    def of(totals: Vector[PublishedFigure]): Long =
+      val units = totals.map(unit(_).toLong)
+      val isAlike = units.distinct.size == 1
+      this match
+        case ForSum if isAlike   => units.head
+        case ForOrder if isAlike => 0
+        case _                   => units.sum / Halves
+
+  private def isInTens(figure: PublishedFigure): Boolean = figure.figure % Year.RoundedTo == 0
 
   /** What a total is rounded to; without its formula tens where it may be. */
   private def unit(total: PublishedFigure): Int = total.sum match
-    case Some(sum)                                  => sum.roundedTo.getOrElse(1)
-    case None if total.figure % Year.RoundedTo == 0 => Year.RoundedTo
-    case None                                       => 1
+    case Some(sum)               => sum.roundedTo.getOrElse(1)
+    case None if isInTens(total) => Year.RoundedTo
+    case None                    => 1
 
   /** A whole that is not the `sum` of its `parts`, or is less than the one there is. */
   private final case class Mismatch(

@@ -34,6 +34,15 @@ private[published] final case class SheetHead(
 
 private[published] object SheetHead:
 
+  /** What is told of a column that the form has and the bot does not count: no metric of the bot's
+    * can stand in it.
+    */
+  val NotCounted: String = "the bot does not count this column"
+
+  /** What is told of figures under any other heading, which may be another wording of a metric's.
+    */
+  val Unknown: String = "the bot does not know what this column has"
+
   /** `None` for a sheet without such a row or without a column that names totals; why nothing of it
     * is read where it cannot be told which column that is.
     */
@@ -143,7 +152,7 @@ private[published] object SheetHead:
         wide.map(of => told(of.at, "the heading is merged over several columns")) ++
         others
           .filterNot(isCalled(_, _.startsWith("content pages (total")))
-          .map(told(_, "the bot does not count this column")) ++
+          .map(at => told(at, if isCalled(at, Uncounted) then NotCounted else Unknown)) ++
         Option.when(below.end < Int.MaxValue)(
           NotRead(
             sheet.place(CellRef(below.names, below.end)),
@@ -168,6 +177,10 @@ private[published] object SheetHead:
     "organizers (volunteers + staff)" -> Metric.Organisers,
     "partnerships" -> Metric.Partnerships
   )
+
+  /** Headings of the form whose figures the bot does not count. */
+  private val Uncounted =
+    Set("organizers (new)", "new organizers", "number of new organizers")
 
   private val Created = "([^:]+): ?created".r
   private val Improved = "([^:]+): ?improved".r

@@ -403,6 +403,54 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe empty
   }
 
+  /** The people of one direction in the sheet, and of its year, in units. */
+  private def inUnits(figures: (String, Long)*): Vector[PublishedFigure] =
+    figures.toVector.zipWithIndex.flatMap { case ((metric, n), at) =>
+      val column = ('B' + at).toChar.toString
+      Vector(
+        total(metric, n, s"${column}8", scaled("0.9", 1)),
+        cell(Level.Year, "", metric, n, s"${column}2", sum("Total"))
+      )
+    }
+
+  they should "be allowed that a page rounds the figures of its sheet once more" in {
+    def page(all: Long) =
+      Vector(ofYear("new_editors", 60), ofYear("returning_editors", 60), ofYear("editors", all))
+    val sheet =
+      inUnits("new_editors" -> 57, "returning_editors" -> 57, "editors" -> 114)
+    ofKind(found(sheet ++ page(110)*), FindingKind.PeopleParts) shouldBe empty
+    ofKind(found(sheet ++ page(90)*), FindingKind.PeopleParts) should have size 1
+    // One that has a figure in units was not rounded.
+    val units =
+      Vector(ofYear("new_editors", 57), ofYear("returning_editors", 60), ofYear("editors", 110))
+    ofKind(found(sheet ++ units*), FindingKind.PeopleParts) should have size 1
+    // Nor was one that has the very figures of its sheet, which is told of both as one.
+    val same = Vector("new_editors" -> 60L, "returning_editors" -> 60L, "editors" -> 110L)
+    ofKind(found(inUnits(same*) ++ page(110)*), FindingKind.PeopleParts)
+      .filter(_.level == Level.Year) should have size 1
+  }
+
+  they should "have no larger part where rounding keeps the order" in {
+    def onPage(participants: Long, editors: Long) =
+      kinds(found(ofYear("participants", participants), ofYear("editors", editors)))
+    onPage(50, 70) shouldBe Vector(FindingKind.PeopleParts)
+    onPage(50, 60) shouldBe Vector(FindingKind.PeopleParts)
+    onPage(60, 60) shouldBe empty
+    // One may be in tens and the other not: five for each of the two directions.
+    onPage(50, 59) shouldBe empty
+    onPage(50, 61) shouldBe Vector(FindingKind.PeopleParts)
+    // The sheet tells how its direction was rounded, and a page may round that again.
+    def ofSheet(to: Int, participants: Long, editors: Long) = kinds(
+      found(
+        total("participants", participants, "F8", scaled("0.9", to)),
+        total("editors", editors, "D8", scaled("0.9", 1))
+      )
+    )
+    ofSheet(1, 50, 51) shouldBe Vector(FindingKind.PeopleParts)
+    ofSheet(10, 50, 54) shouldBe empty
+    ofSheet(10, 50, 56) shouldBe Vector(FindingKind.PeopleParts)
+  }
+
   they should "not be added from two rows of one name whose directions are not known" in {
     val rows = Vector(
       row(Photos, "participants", 10, "F4"),
@@ -790,7 +838,8 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     )
     told("K5", "not a whole number") shouldBe empty
     told("T4", "not a whole number") should have size 1
-    told("Z1", "the bot does not count this column") should have size 1
+    told("Z1", SheetHead.NotCounted) should have size 1
+    told("Z1", SheetHead.Unknown) shouldBe empty
     // An activity that counts in another year may be its own.
     val published = Vector(row(Libraries, "files", 9, "K6"))
     def of2025(elsewhere: ElsewhereData*) = Findings.of(
@@ -862,8 +911,30 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
         Vector.empty
       )
       .flatMap(_.metric)
-    told(PublishedPart.NotCounted) shouldBe Vector("organisers")
+    told(SheetHead.NotCounted) shouldBe Vector("organisers")
+    // Its heading may be another wording of the metric's.
+    told(SheetHead.Unknown) shouldBe empty
     told("several columns have this meaning") shouldBe empty
+  }
+
+  it should "not be told of a row whose sheet has a column that is not known" in {
+    val year = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("files", 5), known("organisers", 20)))
+    )
+    def told(why: String) = Findings
+      .of(
+        2025,
+        Vector(row(Photos, "files", 5, "K4"), row(Articles, "organisers", 0, "T5")),
+        Vector(NotRead(s"$Tab!Z1", why)),
+        NoPairs,
+        Ours,
+        Some(report(year)),
+        Vector.empty
+      )
+      .map(of => (of.kind, of.name, of.metric))
+    told(SheetHead.NotCounted) shouldBe
+      Vector((FindingKind.OnlyCounted, Some(Photos), Some("organisers")))
+    told(SheetHead.Unknown) shouldBe empty
   }
 
   it should "not be told of new editors where the count could not tell who was new" in {

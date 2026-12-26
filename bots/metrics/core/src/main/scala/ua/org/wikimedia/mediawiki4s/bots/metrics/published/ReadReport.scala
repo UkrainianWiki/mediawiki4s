@@ -82,17 +82,24 @@ object ReadReport:
       )
       val (tabs, unclear) = onePerPart(sure)
       val figures = reading.figures ++ tabs.flatMap(_.reading.figures)
-      val missing = Option.unless(figures.exists(_.level == Level.Programme))(
-        NotRead(Spreadsheet, "figures by programme are missing")
-      )
       ReadReport(
         figures,
         SourceRead.Page(PageAddress(page.wiki, title), text.revision, text.at, reading.form) +:
           tabs.map(tab => SourceRead.Tab(tab.sheet.name, tab.address, tab.reading.form)),
         reading.notRead ++ had.notRead ++ unsure ++ unclear ++ tabs.flatMap(
           _.reading.notRead
-        ) ++ missing
+        ) ++ missing(figures)
       )
+
+  /** Tells it when no tab gave figures by programme, or only that of the results or the targets. */
+  private def missing(figures: Vector[PublishedFigure]): Option[NotRead] =
+    val had = figures.filter(_.level == Level.Programme).map(_.part).toSet
+    val what = (had(Part.Result), had(Part.Target)) match
+      case (true, true)   => None
+      case (true, false)  => Some("the year's targets")
+      case (false, true)  => Some("the year's results")
+      case (false, false) => Some("figures")
+    what.map(of => NotRead(Spreadsheet, s"$of by programme are missing"))
 
   private def read(title: String, text: String, year: Int): Either[ReadProblem, Reading] =
     PublishedForm.read(Document.Page(title, text), year).left.map(ReadProblem.Form(_))

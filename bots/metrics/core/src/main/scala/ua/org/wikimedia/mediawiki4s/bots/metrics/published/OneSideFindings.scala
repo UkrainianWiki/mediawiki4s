@@ -176,14 +176,16 @@ private[published] final class OneSideFindings(
       Vector.empty
     )
 
-  /** What a row has no figure of, though its sheet has a column of it. */
+  /** What a row has no figure of, though its sheet has a column of it and none that may be another
+    * of it.
+    */
   private def onlyCountedOf(row: PairedRows): Vector[Finding] =
     val direction = row.figures.headOption.flatMap(_.direction)
     val tabs = row.figures.flatMap(PublishedTable.cellOf).map(_.tab).toSet
     val own = sheets.filter(_.tab.exists(tabs))
     def isRead(metric: String) =
       val having = own.filter(_.figures.exists(_.metric == metric))
-      having.nonEmpty && !having.exists(of =>
+      having.nonEmpty && !own.exists(_.hasUnknownColumn) && !having.exists(of =>
         direction.fold(of.isTold(metric))(in => of.isTold(PublishedPart.key(in), metric))
       )
     for

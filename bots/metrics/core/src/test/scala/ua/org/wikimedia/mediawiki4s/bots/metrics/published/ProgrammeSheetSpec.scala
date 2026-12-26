@@ -280,9 +280,15 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     reading(twice).figures.map(_.metric) should not contain "new_editors"
   }
 
-  it should "be told when the bot does not count its figures" in {
-    told(Results.having("J1", "Example hours").having("J4", "11").having("K1", "Links")) shouldBe
-      Vector("2025 Results!J1" -> "the bot does not count this column")
+  it should "be told when the bot does not count its figures, or does not know them" in {
+    val hours = Results.having("J1", "Example hours").having("J4", "11").having("K1", "Links")
+    told(hours) shouldBe Vector("2025 Results!J1" -> SheetHead.Unknown)
+    // The metric may stand under another wording, or without any.
+    for heading <- Vector("Organisers (all)", "Content pages (Example)", "") do
+      told(Results.having("J1", heading).having("J4", "11")) shouldBe
+        Vector("2025 Results!J1" -> SheetHead.Unknown)
+    told(Results.having("J1", "Organizers (new)").having("J4", "11")) shouldBe
+      Vector("2025 Results!J1" -> SheetHead.NotCounted)
   }
 
   "A cell" should "be told when it holds no whole number, and give nothing when it is empty" in {
@@ -605,11 +611,11 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
     told(unclear) shouldBe Vector("2025 Plan" -> "several columns name totals")
   }
 
-  "A column that is not counted" should "be told for figures that are no whole numbers too" in {
+  "A column that is not known" should "be told for figures that are no whole numbers too" in {
     told(Results.having("J1", "Example hours").having("J4", "~100").having("K4", "1.5")) shouldBe
       Vector(
-        "2025 Results!J1" -> "the bot does not count this column",
-        "2025 Results!K1" -> "the bot does not count this column"
+        "2025 Results!J1" -> SheetHead.Unknown,
+        "2025 Results!K1" -> SheetHead.Unknown
       )
   }
 

@@ -3,13 +3,15 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, People}
 
 /** The figures of one part, results or targets, in one document: a tab, or without one the page.
-  * `told` are the cells of the tab of which something was told and not read.
+  * `told` are the cells of the tab of which something was told and not read, and `hasUnknownColumn`
+  * whether it has figures under a heading that the bot does not know, which may be of any metric.
   */
 private[published] final case class PublishedPart(
     part: Part,
     tab: Option[String],
     figures: Vector[PublishedFigure],
-    told: Vector[CellRef]
+    told: Vector[CellRef],
+    hasUnknownColumn: Boolean
 ):
   import PublishedPart.key
 
@@ -86,23 +88,27 @@ private[published] final case class PublishedPart(
 
 private[published] object PublishedPart:
 
-  /** What [[SheetHead]] tells of a column that has no metric of the bot's, so that nothing that the
-    * bot looks for is missing.
-    */
-  val NotCounted: String = "the bot does not count this column"
-
   /** A name as it is compared. */
   def key(name: String): String = KeptCell.key(name)
 
   /** The parts of each document, the page first: it is the report itself. A figure of a programme
-    * or direction that stands in no cell, since a person added it, goes with those of the sheet.
+    * or direction that stands in no cell, since a person added it, goes with those of the sheet. A
+    * column that the bot does not count leaves nothing open.
     */
   def all(figures: Vector[PublishedFigure], notRead: Vector[NotRead]): Vector[PublishedPart] =
-    val told = notRead.filterNot(_.why == NotCounted).flatMap(of => PublishedTable.cellAt(of.place))
+    def cells(of: Vector[NotRead]) = of.flatMap(one => PublishedTable.cellAt(one.place))
+    val told = cells(notRead.filterNot(_.why == SheetHead.NotCounted))
+    val unknown = cells(notRead.filter(_.why == SheetHead.Unknown)).map(_.tab).toSet
     val documents = for
       part <- Part.values.toVector
       (tab, own) <- byDocument(figures.filter(_.part == part))
-    yield PublishedPart(part, tab, own, told.filter(of => tab.contains(of.tab)).map(_.at))
+    yield PublishedPart(
+      part,
+      tab,
+      own,
+      told.filter(of => tab.contains(of.tab)).map(_.at),
+      tab.exists(unknown)
+    )
     documents.sortBy(_.tab.isDefined)
 
   private type Document = (Option[String], Vector[PublishedFigure])
