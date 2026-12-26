@@ -22,6 +22,8 @@ the national team of any country whose lists have the same shape.
 - The app is a site on Toolforge, not a program that people install.
 - The tool should be useful for any national team, with the monuments database (ErfgoedBot) looked at for how.
 - The state register (e-Pamiatka) and the primary documents should be mapped to the lists.
+- Showing the first version to the regular editors and putting the script on the wiki is arranged by the owner and
+  the team, not by this project.
 
 ## Goals, in this order
 
@@ -188,7 +190,8 @@ banana-i18n, with the interface in English and Ukrainian first.
 - **Rows:** add, duplicate, move within a page and delete. A new row goes after the selected one, or at the end
   of the table in view when none is selected **(my call)**; a page's tables and headings are shown, so that it is
   clear where that is.
-- **A new id** is one above the highest used with its prefix; gaps are left alone **(my call, open question 1)**.
+- **A new id** is one above the highest used with its prefix; gaps are left alone and the
+  id of a removed row is never given again **(my call)**.
   Used means on any list, looked up by the wiki's own search in stage 1 and in the site's copy from stage 2, and
   on Commons, where photos may carry the id of a row since removed. The search lags behind the newest edits, so
   the number is a proposal and is checked again just before the save.
@@ -336,11 +339,6 @@ The first plan is for stage 1 only.
   wikitext. The regular editors are asked for the time it takes today, for comparison.
 - Another country's team gets a working table from its existing configuration.
 
-## Open questions for the owner
-
-1. May a new row take the id of a removed one, or fill a gap?
-2. Who shows the first version to the regular editors, and who puts the user script on the wiki?
-
 ## Risks and open points
 
 - **The register's licence** is read from the footer of its main site. A short question to the ministry, whether it
@@ -349,7 +347,7 @@ The first plan is for stage 1 only.
 - **The consumer on Meta** is the owner's to register before stage 2. The popular bot waits for one too; they are
   separate, since the addresses differ.
 - **One person makes most edits.** A clickable first version is shown to the regular editors before stage 1's
-  screens settle; who arranges that is open question 2.
+  screens settle. The owner and the team arrange that, and who puts the script on the wiki.
 - **Coordinates in wartime.** The editors have discussed this and add them, with care near the front. The editor
   proposes no coordinates by itself; whether some regions need more is theirs to say.
 - **Large pages** are slow to save, and some come near the wiki's limit for expanded templates. The editor warns
