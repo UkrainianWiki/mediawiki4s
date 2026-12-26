@@ -53,6 +53,9 @@ enum ActivityStep(val id: String):
   /** The accounts: whether they are new, and whether they are bots. */
   case Accounts extends ActivityStep("accounts")
 
+  /** What the edits with a hashtag did to the sources of the articles. */
+  case Sources extends ActivityStep("sources")
+
 enum StepState:
   case Waiting, Doing, Done
 
@@ -136,7 +139,8 @@ private[metrics] final case class CategorySizes(known: Map[(String, String), Cat
         case Reading.Accounts(_, names, _)                               => Some(names.size)
         case Reading.Typed(_, _) | Reading.Wlx(_) | Reading.Proofread(_) => Some(0)
         case Reading.Category(_, _) | Reading.PeopleCategory(_, _) => of(source).map(_.members)
-        case Reading.Template(_, _) | Reading.PeoplePage(_, _) | Reading.Hashtag(_) => None
+        case Reading.Template(_, _) | Reading.PeoplePage(_, _) | Reading.Hashtag(_, _) =>
+          None
     }
 
   /** How large the category of the row `source` is, when it has one that is known. */
@@ -383,7 +387,11 @@ private[metrics] object StepCounter:
 
   /** The reads of [[CachedReads]] that are kept one by one, as steps. */
   private val ByMethod =
-    Map("begun" -> ActivityStep.Beginnings, "edits" -> ActivityStep.Edits)
+    Map(
+      "begun" -> ActivityStep.Beginnings,
+      "edits" -> ActivityStep.Edits,
+      "sourceChanges" -> ActivityStep.Sources
+    )
 
   /** The steps that the rows of `activity` need, with their rows where these are the register's. */
   private def neededBy(
@@ -420,5 +428,7 @@ private[metrics] object StepCounter:
       ActivityStep.Beginnings -> Count.of(Vector.empty, isShown = byArticles),
       ActivityStep.Edits -> Count.of(Vector.empty, isShown = byArticles),
       ActivityStep.Tagged -> Count.of(Vector.fill(tagged)(None), isShown = tagged > 0),
-      ActivityStep.Accounts -> Count.of(Vector.empty, isShown = byAccounts)
+      ActivityStep.Accounts -> Count.of(Vector.empty, isShown = byAccounts),
+      ActivityStep.Sources ->
+        Count.of(activity.sourcesWikis.map(_ => None), isShown = activity.asksForSources)
     )

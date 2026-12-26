@@ -51,7 +51,8 @@
     "beginnings",
     "edits",
     "tagged",
-    "accounts"
+    "accounts",
+    "sources"
   ],
   "activityStepStates": [
     "waiting",
@@ -128,6 +129,7 @@
     "photo-person",
     "new",
     "improved",
+    "tagged",
     "named"
   ],
   "verdicts": [

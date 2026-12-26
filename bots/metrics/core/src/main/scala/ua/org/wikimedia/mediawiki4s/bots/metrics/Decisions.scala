@@ -111,7 +111,13 @@ object Decisions:
 
   /** The rules that a row may be on. */
   private[metrics] val Rules: Vector[RuleName] =
-    Vector(RuleName.PhotoPerson, RuleName.New, RuleName.Improved, RuleName.Named)
+    Vector(
+      RuleName.PhotoPerson,
+      RuleName.New,
+      RuleName.Improved,
+      RuleName.Tagged,
+      RuleName.Named
+    )
 
   /** A line of the file: a difference with its decision, or a decision with no difference now. */
   private final case class Line(
@@ -289,7 +295,7 @@ object Decisions:
       .filter(_.nonEmpty)
       .toRight(problem(record, ActivityColumn, "a decision without an activity"))
     val rule = ruleOf(record).toRight(
-      problem(record, RuleColumn, "a decision is on photo-person, new or improved")
+      problem(record, RuleColumn, "a decision is on photo-person, new, improved or tagged")
     )
     val account =
       accountOf(record).toRight(problem(record, AccountColumn, "a decision without an account"))

@@ -1052,8 +1052,10 @@ object Year:
 
   /** Whether a year adds the metric up. */
   private def isAdded(metric: Metric): Boolean = metric match
-    case Metric.Other(_) | Metric.Edits | Metric.PagesValidated(_) => false
-    case _                                                         => true
+    case Metric.Other(_) | Metric.Edits | Metric.EditsWithSources | Metric.SourcesAdded |
+        Metric.PagesValidated(_) =>
+      false
+    case _ => true
 
   private def isContent(metric: Metric): Boolean = metric match
     case Metric.PagesCreated(_) | Metric.PagesImproved(_) | Metric.Files | Metric.Objects |

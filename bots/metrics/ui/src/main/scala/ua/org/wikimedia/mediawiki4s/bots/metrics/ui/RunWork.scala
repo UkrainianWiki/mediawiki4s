@@ -111,7 +111,8 @@ private[ui] object Work:
     ActivityStep.Beginnings -> 1,
     ActivityStep.Edits -> 2,
     ActivityStep.Tagged -> 10,
-    ActivityStep.Accounts -> 1
+    ActivityStep.Accounts -> 1,
+    ActivityStep.Sources -> 2
   )
 
   def secondsBetween(from: Instant, until: Instant): Double =

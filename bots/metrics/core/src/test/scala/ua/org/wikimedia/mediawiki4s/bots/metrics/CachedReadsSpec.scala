@@ -59,7 +59,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val account = AccountFacts(UserId(1001), User, Some(Start), false)
   private val Tag = Hashtag.of("#ExampleWeek").get
   private val tagged =
-    TaggedEdit(Some(page.id), PageRef(Namespace.Main, Title), Start, false, true)
+    TaggedEdit(Some(page.id), PageRef(Namespace.Main, Title), RevisionId(7001), Start, false, true)
   private val undated = AccountFacts(UserId(1002), "ExampleBot", None, true)
 
   private val text = PageText(page.id, RevisionId(7001), Start, "{|\n| Total || 5\n|}")
@@ -68,6 +68,10 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     (Wiki, page.title) -> ArticleFacts(page, Start.plusSeconds(9), by)
 
   private def fake(broken: Option[String] = None): FakeReads = FakeReads(
+    changes = Map(
+      (Wiki, RevisionId(7001)) ->
+        SourceChange(begins = false, added = 2, cites = true, links = false)
+    ),
     categories = Map((Wiki, "Example category") -> category),
     templates = Map((Wiki, "Example template") -> category.pages),
     links = Map((Wiki, "Project:Example") -> Vector(User)),
@@ -449,6 +453,23 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     again.calls shouldBe Vector(Call.EditedIn(Wiki, Vector("ExampleUser5"), March))
   }
 
+  it should "keep what an edit did to the sources, or that nobody can tell, for each edit" in {
+    val in = folder()
+    val (known, unread, later) = (RevisionId(7001), RevisionId(7002), RevisionId(7003))
+    val change = SourceChange(begins = false, added = 2, cites = true, links = false)
+    val under = FakeReads(changes = Map((Wiki, known) -> change))
+    val clock = Clock()
+    cached(under, in, clock)(Wiki).sourceChanges(Vector(unread, known)) shouldBe
+      Map(known -> change)
+    names(in) should have size 2
+    cached(under, in, clock)(Wiki).sourceChanges(Vector(later, known, unread)) shouldBe
+      Map(known -> change)
+    under.calls shouldBe Vector(
+      Call.SourceChanges(Wiki, Vector(known, unread)),
+      Call.SourceChanges(Wiki, Vector(later))
+    )
+  }
+
   it should "keep nothing of a read that failed" in {
     val in = folder()
     val broken = cached(fake(broken = Some(Wiki)), in, Clock())
@@ -816,19 +837,19 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "tagged",
-      8,
+      9,
       _(Wiki).tagged(User, Tag, March),
-      "46786c213dc46b1ddb69cd1f8d3a9b9d0d2b71f4d70700105be058fa3d3b53ce",
+      "b33e0c8ee6d3df5e7801c750957bea599ffa93212f6bd934eb5552dbc06cec6a",
       """[{"pageId":101,"page":{"ns":0,"title":"Example article"},
-        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
+        |"revision":7001,"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
     ),
     Form(
       "tagged",
-      8,
+      9,
       _(Wiki).tagged("ExampleBot", Tag, March),
-      "835d850a8e6ff5b347540a02a13778c241c6b72aeecad8b167d2123476316de7",
+      "2cb3437ced8e49000ec418e05bf88c2e98b6b030915133bebdf8b0f0833b45e0",
       """[{"pageId":null,"page":{"ns":0,"title":"Example article"},
-        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
+        |"revision":7001,"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]"""
     ),
     Form(
       "works",
@@ -846,18 +867,25 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "allTagged",
-      1,
+      2,
       _(Wiki).allTagged(Tag, March),
-      "4310e5782386488378f914decbf0f2d397c4bed216c6b5e953c179fa2a6d9c46",
+      "01e63669279c4e203200f14c15b40d977fcf1944d0187b503a4fa013356c2835",
       """{"edits":[[{"$type":"Account","name":"ExampleUser"},{"pageId":101,"page":{"ns":0,"title":"Example article"},
-        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |"revision":7001,"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
         |["Ip",{"pageId":null,"page":{"ns":0,"title":"Example article"},
-        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |"revision":7001,"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
         |["Temporary",{"pageId":101,"page":{"ns":0,"title":"Example article"},
-        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
+        |"revision":7001,"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}],
         |["Hidden",{"pageId":101,"page":{"ns":0,"title":"Example article"},
-        |"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]],
+        |"revision":7001,"at":"2025-03-01T10:00:00Z","reverted":false,"restores":true}]],
         |"gone":[[109,[1,"Gone"]],[110,null]]}"""
+    ),
+    Form(
+      "sourceChanges",
+      1,
+      _(Wiki).sourceChanges(Vector(RevisionId(7001))),
+      "1419b996330546aa6bd6d57b510e0a108c39b030e0becdbe93b99a559a31ebd2",
+      """{"begins":false,"added":2,"cites":true,"links":false}"""
     ),
     Form(
       "hashtagTool",

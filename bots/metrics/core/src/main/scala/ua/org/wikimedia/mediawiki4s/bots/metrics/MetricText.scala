@@ -23,6 +23,8 @@ private[metrics] object MetricText:
       case Metric.Organisers              => labels(Label.Organisers)
       case Metric.Partnerships            => labels(Label.Partnerships)
       case Metric.Edits                   => labels(Label.HashtagEdits)
+      case Metric.EditsWithSources        => labels(Label.EditsWithSources)
+      case Metric.SourcesAdded            => labels(Label.SourcesAdded)
       case Metric.PagesCreated(project)   => labels(Label.PagesCreated, named(project))
       case Metric.PagesImproved(project)  => labels(Label.PagesImproved, named(project))
       case Metric.PagesValidated(project) => labels(Label.PagesValidated, named(project))

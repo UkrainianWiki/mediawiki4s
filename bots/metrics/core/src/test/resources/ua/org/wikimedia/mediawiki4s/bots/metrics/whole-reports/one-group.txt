@@ -1,5 +1,5 @@
-2026-11-86978ff90d31e202e5cbba334c55d5d28adacb726f81d30e70a7ef7415b7fcb7.jsonl.gz
-2026-11-d2a6e46071b57fb8757c56d873e89b40a8cf903d2fe31609e8e5efed7ec0a99a.jsonl.gz
+2026-11-1796bc5880fc28b64d8c8a040db4330a1a38d136c7ed5b9d82d7773bf99c8594.jsonl.gz
+2026-11-768d9a6d6a7b6ac48162107162878bb5e66d7da062f1c805b34875939ce1bed6.jsonl.gz
 ==== activity-figures.tsv
 activity	name	programme	start	end	within	final	participants	editors	new_editors	returning_editors	non_editors	organisers	partnerships	pages_created:wikipedia	pages_created:wikiquote	pages_improved:wikipedia	pages_improved:wikiquote	files	typed
 one	one name	contests	2026-03-10	2026-03-20		yes	2	2	0	2				1		1			

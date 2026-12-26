@@ -270,13 +270,29 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       row("one", "hashtag", "ExampleUser"),
       row("two", "hashtag", "#2026"),
       row("three", "hashtag", "#ExampleWeek", wiki = ""),
-      row("four", "hashtag", "#ExampleWeek", counts = "created")
+      row("four", "hashtag", "#ExampleWeek", counts = "created"),
+      row("five", "hashtag", "#ExampleWeek", wiki = "commons.wikimedia", counts = "sources")
     )
-    problems.map(_.column) shouldBe Vector("value", "value", "wiki", "counts").map(Some(_))
+    problems.map(_.column) shouldBe
+      Vector("value", "value", "wiki", "counts", "counts").map(Some(_))
     problems.map(_.message).mkString should not include "ExampleUser"
   }
 
+  it should "read a hashtag whose sources are asked for" in {
+    val read = activities(
+      row("week", "hashtag", "#ExampleWeek", counts = "sources"),
+      row("other", "hashtag", "#ExampleWeek")
+    )
+    read.flatMap(_.sources).map(_.reading) shouldBe
+      Vector(true, false).map(Reading.Hashtag(Hashtag.of("#ExampleWeek").get, _))
+    read.map(_.asksForSources) shouldBe Vector(true, false)
+  }
+
   it should "refuse a typed number of edits, saying why" in {
+    for id <- Vector("edits_with_sources", "sources_added") do
+      val refused = errors(row("one", "typed", "3", counts = id))
+      refused.map(_.column) shouldBe Vector(Some("counts"))
+      refused.head.message should include("only counted, for a hashtag with counts sources")
     val problems = errors(row("one", "typed", "3", counts = "edits"))
     problems.map(_.column) shouldBe Vector(Some("counts"))
     problems.head.message should include("only counted, for a hashtag")
@@ -544,6 +560,7 @@ class RegisterSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     all.wikisOn(RuleName.PhotoPerson) shouldBe Vector(Commons)
     all.wikisOn(RuleName.New) shouldBe all.wikis
     all.wikisOn(RuleName.Improved) shouldBe Vector(Wiki)
+    all.wikisOn(RuleName.Tagged) shouldBe all.hashtagWikis
     all.wikisOn(RuleName.Named) shouldBe Vector("fr.wikipedia", Scans)
     withClue("a category of files on another wiki than Commons: ") {
       activities(row("files", wiki = Wiki)).head.wikisOn(RuleName.PhotoPerson) shouldBe Vector(Wiki)

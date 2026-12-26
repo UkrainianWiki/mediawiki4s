@@ -1140,6 +1140,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
       TaggedEdit(
         Some(PageId(500)),
         PageRef(Namespace.Main, PageTitle("One")),
+        RevisionId(7),
         Created,
         false,
         false
@@ -1147,6 +1148,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
       TaggedEdit(
         Some(PageId(501)),
         PageRef(Namespace.Talk, PageTitle("Talk:Two")),
+        RevisionId(7),
         Created,
         true,
         false
@@ -1154,6 +1156,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
       TaggedEdit(
         Some(PageId(500)),
         PageRef(Namespace.Main, PageTitle("Three")),
+        RevisionId(7),
         Created,
         false,
         true
@@ -1496,4 +1499,74 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
     def read(reads: CachedReads) = reads.registeredGlobally("ExampleUser")
     runAt(raw, DayStart)(registered(DayStart.plusSeconds(1)))(read)
     runAt(raw, DayStart.plus(5, HOURS))()(read) shouldBe None
+  }
+
+  // sourceChanges
+
+  private def texts(ids: String)(pages: String*): Step =
+    query(
+      "prop" -> "revisions",
+      "revids" -> ids,
+      "rvprop" -> "content|ids|timestamp",
+      "rvslots" -> "main"
+    )(s"""{"batchcomplete":true,"query":{"pages":[${pages.mkString(",")}]}}""")
+
+  private def withTexts(id: Int)(revisions: String*): String =
+    s"""{"pageid":$id,"ns":0,"title":"Page $id","revisions":[${revisions.mkString(",")}]}"""
+
+  private def text(id: Int, parent: Int, slot: String): String =
+    s"""{"revid":$id,"parentid":$parent,"timestamp":"2025-03-05T10:00:00Z",
+       |"slots":{"main":{$slot}}}""".stripMargin
+
+  private def content(of: String): String =
+    s""""contentmodel":"wikitext","contentformat":"text/x-wiki","content":"$of""""
+
+  "sourceChanges" should "compare the text of each edit with that before it" in {
+    val book = "Text.<ref>Example, A. A book. 2020.</ref>"
+    wiki(
+      texts("11|21|31|41")(
+        withTexts(1)(text(11, 10, content(book))),
+        withTexts(2)(text(21, 0, content(book))),
+        withTexts(3)(text(31, 30, content(book))),
+        withTexts(4)(text(41, 40, """"texthidden":true"""))
+      ),
+      texts("10|30|40")(
+        withTexts(1)(text(10, 9, content("Text."))),
+        withTexts(3)(text(30, 29, """"texthidden":true""")),
+        withTexts(4)(text(40, 39, content("Text.")))
+      )
+    )(_.sourceChanges(Vector(11, 21, 31, 41).map(RevisionId(_)))) shouldBe Map(
+      RevisionId(11) -> SourceChange(begins = false, added = 1, cites = true, links = false),
+      RevisionId(21) -> SourceChange(begins = true, added = 1, cites = true, links = false)
+    )
+  }
+
+  it should "compare several edits of one page, over two answers, and leave out a deleted one" in {
+    val first = "Text.<ref>Example, A. A book. 2020.</ref>"
+    val second = s"$first<ref>Example, B. Another. 2021.</ref>"
+    val asked = Vector(
+      "prop" -> "revisions",
+      "revids" -> "11|12|99",
+      "rvprop" -> "content|ids|timestamp",
+      "rvslots" -> "main"
+    )
+    wiki(
+      query(asked*)(s"""{"continue":{"rvcontinue":"12","continue":"||"},
+        |"query":{"badrevids":{"99":{"revid":99,"missing":true}},
+        |"pages":[${withTexts(1)(text(11, 10, content(first)))}]}}"""),
+      query((asked ++ Vector("rvcontinue" -> "12", "continue" -> "||"))*)(
+        s"""{"batchcomplete":true,"query":{"badrevids":{"99":{"revid":99,"missing":true}},
+        |"pages":[${withTexts(1)(text(12, 11, content(second)))}]}}"""
+      ),
+      texts("10|11")(
+        withTexts(1)(text(10, 9, content("Text.")), text(11, 10, content(first)))
+      )
+    )(_.sourceChanges(Vector(11, 12, 99).map(RevisionId(_)))) shouldBe Map(
+      RevisionId(11) -> SourceChange(begins = false, added = 1, cites = true, links = false),
+      RevisionId(12) -> SourceChange(begins = false, added = 1, cites = true, links = false)
+    )
+  }
+
+  it should "ask nothing for no edit" in {
+    wiki()(_.sourceChanges(Vector.empty)) shouldBe empty
   }

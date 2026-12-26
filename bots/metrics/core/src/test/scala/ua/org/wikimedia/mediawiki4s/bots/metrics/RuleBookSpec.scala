@@ -34,6 +34,7 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       Setting(PhotoPerson.Uploader, Vector.empty, builtIn = true),
       Setting(NewRule.Wiki(0), Vector.empty, builtIn = true),
       Setting(ImprovedRule.Added(RuleSet.CalibratedBytes), Vector.empty, builtIn = true),
+      Setting(TaggedRule.Tag, Vector(TaggedRule.Source), builtIn = true),
       10,
       YearRule.End
     )
@@ -41,6 +42,7 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       ("", "photo-person", "uploader", true),
       ("", "new", "wiki:0", true),
       ("", "improved", "added:1000", true),
+      ("", "tagged", "tag", true),
       ("", "small-group", "10", true),
       ("", "year", "end", true)
     )
@@ -100,6 +102,7 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
       ("", "photo-person", "author", false),
       ("", "new", "wiki:0", true),
       ("", "improved", "added:1000", true),
+      ("", "tagged", "tag", true),
       ("", "small-group", "10", true),
       ("", "year", "end", true),
       ("content", "small-group", "10", true),
