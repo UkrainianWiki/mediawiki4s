@@ -1,17 +1,22 @@
 // Checking the reader and the writer against real list pages:
-//   npm run corpus -- {folder} {config} [--compare {file}]
-// Every *.jsonl of the folder holds pages as lines of {title, text}; the config is JSON with the
-// templates of the lists and their id fields; the file to compare with holds another reading of the
-// pages as lines of {title, rows: [[name, value], ...][]}. The rows of the two readings are matched
-// by what they hold: their order is not compared.
+//   npm run corpus -- {folder} {config} [{more}] [--compare {file} | --fields]
+// Every *.jsonl of the folder holds pages as lines of {title, text}. The config is JSON with the
+// templates of the lists and their id fields, or a source of the monuments database with, or
+// without, the file beside it: then the fields that neither names are counted, and --fields does
+// only that. The file to compare with holds another reading of the pages as lines of
+// {title, rows: [[name, value], ...][]}. The rows of the two readings are matched by what they
+// hold: their order is not compared.
 import { createReadStream, readdirSync, readFileSync } from 'node:fs'
 
+import { listConfig, type ErfgoedSource, type MoreConfig } from '../config/lists.ts'
 import { applyChanges, ChangeError, type Change } from '../editor/wikitext/change.ts'
 import { readPage, type Page, type Row, type Templates } from '../editor/wikitext/page.ts'
 
 export interface Config {
   templates: Templates
   idFields: string[]
+  /** The fields a country's files know. */
+  named?: string[]
 }
 
 export interface Checked {
@@ -29,9 +34,34 @@ export interface Checked {
 type Params = [string, string][]
 type SetChange = Extract<Change, { kind: 'set' }>
 
-const usage = 'Usage: npm run corpus -- {folder} {config} [--compare {file}]'
+const usage = 'Usage: npm run corpus -- {folder} {config} [{more}] [--compare {file} | --fields]'
 const probe = 'ZZ'
 const shown = 100
+
+/** What the checks take, of a config file as read: itself, or made of a source. */
+export function configFrom(json: Config | ErfgoedSource, more?: MoreConfig): Config {
+  if (!('rowTemplate' in json)) return json as Config
+  const { templates, idFields, fields } = listConfig(json, more)
+  return { templates, idFields, named: fields.map(field => field.name) }
+}
+
+/** Counts, for every field that is not named, the rows that hold it. */
+export function tallyUnnamed(
+  text: string,
+  { templates }: Config,
+  named: Set<string>,
+  counts: Map<string, number>
+): void {
+  for (const row of readPage(text, templates).rows) {
+    for (const name of new Set(row.params.map(param => param.name))) {
+      if (!named.has(name)) counts.set(name, (counts.get(name) ?? 0) + 1)
+    }
+  }
+}
+
+export function mostFrequent(counts: Map<string, number>): [string, number][] {
+  return [...counts].sort(([, a], [, b]) => b - a)
+}
 
 /** Writes nothing back, then changes a value of every sound row and puts it back again. */
 export function checkPage(text: string, { templates, idFields }: Config): Checked {
@@ -156,14 +186,27 @@ async function* records<T>(path: string): AsyncIterable<T> {
 }
 
 async function main(args: string[]): Promise<void> {
-  const [folder, configFile, option, compareFile] = args
+  const [folder, configFile, ...rest] = args
+  const moreFile = rest[0]?.startsWith('--') === false ? rest.shift() : undefined
+  const [option, compareFile] = rest
   const compares = option === '--compare' && compareFile !== undefined
-  if (folder === undefined || configFile === undefined || args.length !== (compares ? 4 : 2)) {
+  const fieldsOnly = option === '--fields'
+  const known = compares ? 2 : fieldsOnly ? 1 : 0
+  if (folder === undefined || configFile === undefined || rest.length !== known) {
     console.error(usage)
     process.exitCode = 2
     return
   }
-  const config = JSON.parse(readFileSync(configFile, 'utf8')) as Config
+  const json = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))
+  const more = moreFile === undefined ? undefined : (json(moreFile) as MoreConfig)
+  const config = configFrom(json(configFile) as Config | ErfgoedSource, more)
+  const named = config.named && new Set(config.named)
+  const unnamed = new Map<string, number>()
+  if (fieldsOnly && !named) {
+    console.error('--fields needs a source, which names the fields')
+    process.exitCode = 2
+    return
+  }
   const theirs = new Map<string, Params[]>()
   if (compares) {
     for await (const { title, rows } of records<{ title: string; rows: Params[] }>(compareFile)) {
@@ -188,6 +231,8 @@ async function main(args: string[]): Promise<void> {
     let alone = 0
     const problems: Record<string, number> = {}
     for await (const { title, text } of records<{ title: string; text: string }>(`${folder}/${file}`)) {
+      if (named) tallyUnnamed(text, config, named, unnamed)
+      if (fieldsOnly) continue
       const checked = checkPage(text, config)
       pages += 1
       read.add(title)
@@ -209,6 +254,7 @@ async function main(args: string[]): Promise<void> {
       if (found.length) differing += 1
       for (const difference of found) console.log(`${title}: ${difference}`)
     }
+    if (fieldsOnly) continue
     const counted = Object.entries(problems).map(([kind, count]) => `${kind} ${count}`)
     console.log(
       `${file}: ${pages} pages, ${rows} rows, ${changed} changed, ` +
@@ -217,6 +263,10 @@ async function main(args: string[]): Promise<void> {
         (compares ? `; pages that differ: ${differing}, not in the comparison: ${alone}` : '')
     )
     if (failed > 0) process.exitCode = 1
+  }
+  if (named) {
+    console.log(`fields that no file names: ${unnamed.size}`)
+    for (const [name, rows] of mostFrequent(unnamed)) console.log(`  ${clipped(name)}: ${rows} rows`)
   }
   const missing = lacking(theirs.keys(), read)
   for (const title of missing) console.log(`${title}: in the comparison, not in the folder`)

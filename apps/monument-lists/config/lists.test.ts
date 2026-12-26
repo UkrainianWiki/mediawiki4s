@@ -1,0 +1,225 @@
+// @vitest-environment node
+import { describe, expect, test } from 'vitest'
+
+import { configFor, layoutOf, listConfig, type ListConfig } from './lists.ts'
+import nl from './sources/nl_nl.json' with { type: 'json' }
+
+const fieldOf = (config: ListConfig, name: string) => config.fields.find(f => f.name === name)
+
+const source = {
+  country: 'xx',
+  lang: 'en',
+  project: 'wikipedia',
+  rowTemplate: 'Row',
+  primkey: 'id',
+  fields: [
+    { source: 'No', dest: 'id' },
+    { source: 'title', dest: 'name' },
+    { source: 'folder', dest: 'commonscat' },
+    { source: 'folder', dest: 'gallery' },
+    { source: 'title', dest: 'article' },
+    { source: '', dest: '' },
+    { source: 'note' }
+  ]
+}
+
+describe('a source alone', () => {
+  const config = listConfig(nl)
+
+  test('gives the wiki, the templates and the id', () => {
+    expect(config).toMatchObject({
+      id: 'nl_nl',
+      wiki: 'nl.wikipedia.org',
+      namespaces: [0],
+      templates: {
+        row: ['Tabelrij rijksmonument'],
+        header: ['Tabelkop rijksmonumenten'],
+        prefixes: ['Template']
+      },
+      idFields: ['objrijksnr']
+    })
+  })
+
+  test('gives each field a kind by where it goes, and its name as label', () => {
+    const other = config.fields.filter(f => f.kind !== 'text')
+    const kinds = Object.fromEntries(other.map(f => [f.name, f.kind]))
+    expect(kinds).toEqual({
+      objrijksnr: 'id',
+      lat: 'lat',
+      lon: 'lon',
+      image: 'photo',
+      commonscat: 'commonscat',
+      wd_item: 'wikidata'
+    })
+    for (const { name, label } of config.fields) expect(label).toEqual({ nl: name })
+  })
+
+  test('keeps the order of the source, each field once', () => {
+    expect(listConfig(source).fields.map(f => [f.name, f.kind])).toEqual([
+      ['No', 'id'],
+      ['title', 'text'],
+      ['folder', 'commonscat'],
+      ['note', 'text']
+    ])
+    expect(listConfig(source).order).toEqual(['No', 'title', 'folder', 'note'])
+    expect(config.order).toEqual(config.fields.map(f => f.name))
+  })
+
+  test('takes an id of several fields, told by where they go', () => {
+    const several = {
+      ...source,
+      primkey: ['region', 'id'],
+      fields: [
+        { source: 'area', dest: 'region' },
+        { source: 'No', dest: 'id' }
+      ]
+    }
+    expect(listConfig(several).idFields).toEqual(['area', 'No'])
+    expect(listConfig(several).fields.map(f => f.kind)).toEqual(['text', 'id'])
+  })
+
+  test('takes a source without a header, fields or namespaces', () => {
+    const bare = { country: 'xx', lang: 'commons', project: 'commons', rowTemplate: 'Row' }
+    expect(listConfig(bare)).toMatchObject({
+      wiki: 'commons.wikimedia.org',
+      namespaces: [0],
+      templates: { header: [] },
+      idFields: [],
+      fields: []
+    })
+  })
+
+  test('is refused without a row template', () => {
+    expect(() => listConfig({ ...source, rowTemplate: undefined })).toThrow('xx_en has no rowTemplate')
+  })
+
+  test('is refused when a part of its id goes nowhere', () => {
+    expect(() => listConfig({ ...source, primkey: 'number' })).toThrow('number')
+  })
+})
+
+describe('a source with more', () => {
+  test('changes its fields, adds others and orders them', () => {
+    const config = listConfig(source, {
+      prefixes: ['Vorlage'],
+      fields: { title: { label: { en: 'Title' }, kind: 'place' } },
+      added: { extra: { kind: 'flag' } },
+      order: ['extra', 'title'],
+      idPrefixLength: 3
+    })
+    expect(fieldOf(config, 'title')).toEqual({ name: 'title', label: { en: 'Title' }, kind: 'place' })
+    expect(fieldOf(config, 'extra')).toEqual({ name: 'extra', label: { en: 'extra' }, kind: 'flag' })
+    expect(config.order).toEqual(['extra', 'title'])
+    expect(config.templates.prefixes).toEqual(['Vorlage'])
+    expect(config.idPrefixLength).toBe(3)
+  })
+
+  test('names the fields it does not know', () => {
+    expect(() => listConfig(source, { fields: { ttle: {}, nte: {} } })).toThrow('ttle, nte')
+    expect(() => listConfig(source, { order: ['title', 'plce'] })).toThrow('plce')
+    expect(() => listConfig(source, { added: { title: {} } })).toThrow('title')
+  })
+
+  test('names a choice given twice', () => {
+    const choice = (value: string) => ({ value, label: { en: value } })
+    const more = { fields: { note: { choices: [choice('a'), choice('b'), choice('a')] } } }
+    expect(() => listConfig(source, more)).toThrow('note: a')
+  })
+
+  test('names a kind it does not know', () => {
+    const more = { fields: { note: { kind: 'date' as never } } }
+    expect(() => listConfig(source, more)).toThrow('note is of an unknown kind, date')
+  })
+})
+
+describe('the configuration of a page', () => {
+  const wlm = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
+  const wle = configFor('uk.wikipedia.org', ['ВЛЗ-рядок'])!
+
+  test('is found by its row template, as MediaWiki reads a name', () => {
+    expect(wlm.id).toBe('ua_uk')
+    expect(wle.id).toBe('ua-wle_uk')
+    expect(configFor('uk.wikipedia.org', ['reflist', 'Шаблон:вЛП-рядок'])).toBe(wlm)
+    expect(configFor('nl.wikipedia.org', ['tabelrij_rijksmonument'])?.id).toBe('nl_nl')
+  })
+
+  test('is none for another template or another wiki', () => {
+    expect(configFor('uk.wikipedia.org', ['reflist'])).toBeUndefined()
+    expect(configFor('nl.wikipedia.org', ['ВЛП-рядок'])).toBeUndefined()
+  })
+
+  test('tells how rows are written', () => {
+    expect(layoutOf(wlm)).toEqual({ rowTemplate: 'ВЛП-рядок', order: wlm.order })
+  })
+
+  const kindsOf = (config: ListConfig, names: string[]) => names.map(name => fieldOf(config, name)?.kind)
+  const valuesOf = (config: ListConfig, name: string) =>
+    fieldOf(config, name)?.choices?.map(c => c.value)
+
+  test('of the monuments of Ukraine', () => {
+    expect(wlm).toMatchObject({
+      namespaces: [4],
+      templates: { row: ['ВЛП-рядок'], header: ['WLM-шапка'], prefixes: ['Шаблон', 'Template'] },
+      idFields: ['ID'],
+      idPattern: '^\\d\\d-\\d{3}-\\d{4}$',
+      idPrefixLength: 6,
+      wikidataPrefix: 'UA-',
+      bounds: [44.0, 22.0, 52.5, 40.3],
+      references: [{ template: 'нмку2', titlesFrom: 'Шаблон:Нмку' }]
+    })
+    expect(wlm.order.join(', ')).toBe(
+      'ID, wikidata, назва, назва-уточн, рік, комплекс, нас_пункт, тип-нп, адреса, сорт-адреса, ' +
+        'широта, довгота, охоронний номер, тип, ref-type, галерея, фото, бали'
+    )
+    expect(kindsOf(wlm, ['виключений', 'бали', 'нас_пункт', 'wikidata'])).toEqual([
+      'flag',
+      'hidden',
+      'place',
+      'wikidata'
+    ])
+    const references = ['ref-type', 'ref-name', 'ref-number', 'ref-address', 'ref-place', 'ref-year']
+    expect(kindsOf(wlm, references)).toEqual(references.map(() => 'reference'))
+    expect(valuesOf(wlm, 'тип-нп')).toEqual(['С', 'М', 'Т', 'Щ'])
+    expect(valuesOf(wlm, 'комплекс')).toEqual(['1', 'begin', '2', 'end', 'begin3', '3', 'begin4', '4'])
+    const types = 'А І М Х НТ СП Л МБ'
+      .split(' ')
+      .flatMap(kind => ['нац', 'місц', 'щв'].map(degree => `${kind}-${degree}`))
+    expect(valuesOf(wlm, 'тип')).toEqual(types)
+    expect(fieldOf(wlm, 'тип')?.several).toBe(', ')
+  })
+
+  test('of the nature sites of Ukraine', () => {
+    expect(wle).toMatchObject({
+      wiki: 'uk.wikipedia.org',
+      namespaces: [4],
+      templates: { row: ['ВЛЗ-рядок'], header: ['ВЛЗ-шапка'], prefixes: ['Шаблон', 'Template'] },
+      idFields: ['ID'],
+      idPattern: wlm.idPattern,
+      idPrefixLength: 6,
+      bounds: wlm.bounds
+    })
+    expect(wle.wikidataPrefix).toBeUndefined()
+    expect(wle.order.join(', ')).toBe(
+      'ID, wikidata, назва, постанова, розташування, користувач, площа, широта, довгота, тип, ' +
+        'підтип, фото, галерея'
+    )
+    const names = ['ID', 'широта', 'довгота', 'фото', 'галерея', 'wikidata', 'скасовано']
+    const kinds = ['id', 'lat', 'lon', 'photo', 'commonscat', 'wikidata', 'flag']
+    expect(kindsOf(wle, names)).toEqual(kinds)
+  })
+
+  test('has labels in its languages for every field and choice', () => {
+    const shipped: [ListConfig, string[]][] = [
+      [wlm, ['uk', 'en']],
+      [wle, ['uk', 'en']],
+      [configFor('nl.wikipedia.org', ['Tabelrij rijksmonument'])!, ['nl', 'en']]
+    ]
+    for (const [config, languages] of shipped) {
+      const labelled = config.fields.flatMap(f => [f, ...(f.choices ?? [])])
+      for (const { label } of labelled) {
+        expect(Object.keys(label).sort(), JSON.stringify(label)).toEqual([...languages].sort())
+        for (const text of Object.values(label)) expect(text).not.toBe('')
+      }
+    }
+  })
+})

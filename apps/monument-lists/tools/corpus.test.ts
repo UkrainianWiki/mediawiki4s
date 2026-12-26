@@ -1,7 +1,15 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
 
-import { checkPage, differences, lacking, lines } from './corpus.ts'
+import {
+  checkPage,
+  configFrom,
+  differences,
+  lacking,
+  lines,
+  mostFrequent,
+  tallyUnnamed
+} from './corpus.ts'
 
 const config = { templates: { row: ['Row'], header: ['Head'] }, idFields: ['ID'] }
 
@@ -26,6 +34,39 @@ describe('the round trip', () => {
       expect.stringMatching(/^Row 1 stands in a row or holds one/)
     ])
   })
+})
+
+describe('the configuration', () => {
+  const source = {
+    country: 'xx',
+    lang: 'en',
+    project: 'wikipedia',
+    rowTemplate: 'Row',
+    primkey: 'id',
+    fields: [{ source: 'No', dest: 'id' }]
+  }
+
+  test('is taken as it stands, naming no fields', () => expect(configFrom(config)).toBe(config))
+
+  test('is made of a source and what is beside it, naming their fields', () => {
+    expect(configFrom(source, { added: { extra: {} } })).toEqual({
+      templates: { row: ['Row'], header: [], prefixes: ['Template'] },
+      idFields: ['No'],
+      named: ['No', 'extra']
+    })
+  })
+})
+
+test('the fields that are not named are counted by rows, the most frequent first', () => {
+  const counts = new Map<string, number>()
+  const named = new Set(['ID'])
+  tallyUnnamed('{{Row|ID=1|b=|a=1|a=2}}\n{{Row|ID=2|b=x}}', config, named, counts)
+  tallyUnnamed('{{Row|c=1}}{{Row|c=1}}{{Row|c=1}}', config, named, counts)
+  expect(mostFrequent(counts)).toEqual([
+    ['c', 3],
+    ['b', 2],
+    ['a', 1]
+  ])
 })
 
 describe('the comparison with another reading', () => {

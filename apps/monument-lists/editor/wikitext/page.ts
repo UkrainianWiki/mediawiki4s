@@ -301,7 +301,7 @@ function nameAt(text: string, at: number): string {
 }
 
 /** Tells the row and header templates by a name as it stands in the text. */
-function templateNames(templates: Templates): (name: string) => 'row' | 'header' | undefined {
+export function templateNames(templates: Templates): (name: string) => 'row' | 'header' | undefined {
   const prefixes = new Set(
     ['Template', ...(templates.prefixes ?? [])].map(prefix => spaced(prefix.replace(/:$/, '')).toLowerCase())
   )

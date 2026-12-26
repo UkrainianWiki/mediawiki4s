@@ -1,0 +1,501 @@
+{
+  "prefixes": [
+    "Шаблон",
+    "Template"
+  ],
+  "idPattern": "^\\d\\d-\\d{3}-\\d{4}$",
+  "idPrefixLength": 6,
+  "wikidataPrefix": "UA-",
+  "bounds": [
+    44.0,
+    22.0,
+    52.5,
+    40.3
+  ],
+  "references": [
+    {
+      "template": "нмку2",
+      "titlesFrom": "Шаблон:Нмку"
+    }
+  ],
+  "order": [
+    "ID",
+    "wikidata",
+    "назва",
+    "назва-уточн",
+    "рік",
+    "комплекс",
+    "нас_пункт",
+    "тип-нп",
+    "адреса",
+    "сорт-адреса",
+    "широта",
+    "довгота",
+    "охоронний номер",
+    "тип",
+    "ref-type",
+    "галерея",
+    "фото",
+    "бали"
+  ],
+  "fields": {
+    "ID": {
+      "label": {
+        "uk": "ID",
+        "en": "ID"
+      }
+    },
+    "назва": {
+      "label": {
+        "uk": "Назва",
+        "en": "Name"
+      }
+    },
+    "адреса": {
+      "label": {
+        "uk": "Адреса",
+        "en": "Address"
+      }
+    },
+    "нас_пункт": {
+      "label": {
+        "uk": "Населений пункт",
+        "en": "Settlement"
+      },
+      "kind": "place"
+    },
+    "широта": {
+      "label": {
+        "uk": "Широта",
+        "en": "Latitude"
+      }
+    },
+    "довгота": {
+      "label": {
+        "uk": "Довгота",
+        "en": "Longitude"
+      }
+    },
+    "фото": {
+      "label": {
+        "uk": "Фото",
+        "en": "Photo"
+      }
+    },
+    "галерея": {
+      "label": {
+        "uk": "Галерея",
+        "en": "Gallery"
+      }
+    },
+    "рік": {
+      "label": {
+        "uk": "Рік",
+        "en": "Year"
+      }
+    },
+    "охоронний номер": {
+      "label": {
+        "uk": "Охор. номер",
+        "en": "Protection no."
+      }
+    },
+    "тип": {
+      "label": {
+        "uk": "Тип",
+        "en": "Type"
+      },
+      "kind": "choice",
+      "choices": [
+        {
+          "value": "А-нац",
+          "label": {
+            "uk": "А-нац",
+            "en": "А-нац"
+          }
+        },
+        {
+          "value": "А-місц",
+          "label": {
+            "uk": "А-місц",
+            "en": "А-місц"
+          }
+        },
+        {
+          "value": "А-щв",
+          "label": {
+            "uk": "А-щв",
+            "en": "А-щв"
+          }
+        },
+        {
+          "value": "І-нац",
+          "label": {
+            "uk": "І-нац",
+            "en": "І-нац"
+          }
+        },
+        {
+          "value": "І-місц",
+          "label": {
+            "uk": "І-місц",
+            "en": "І-місц"
+          }
+        },
+        {
+          "value": "І-щв",
+          "label": {
+            "uk": "І-щв",
+            "en": "І-щв"
+          }
+        },
+        {
+          "value": "М-нац",
+          "label": {
+            "uk": "М-нац",
+            "en": "М-нац"
+          }
+        },
+        {
+          "value": "М-місц",
+          "label": {
+            "uk": "М-місц",
+            "en": "М-місц"
+          }
+        },
+        {
+          "value": "М-щв",
+          "label": {
+            "uk": "М-щв",
+            "en": "М-щв"
+          }
+        },
+        {
+          "value": "Х-нац",
+          "label": {
+            "uk": "Х-нац",
+            "en": "Х-нац"
+          }
+        },
+        {
+          "value": "Х-місц",
+          "label": {
+            "uk": "Х-місц",
+            "en": "Х-місц"
+          }
+        },
+        {
+          "value": "Х-щв",
+          "label": {
+            "uk": "Х-щв",
+            "en": "Х-щв"
+          }
+        },
+        {
+          "value": "НТ-нац",
+          "label": {
+            "uk": "НТ-нац",
+            "en": "НТ-нац"
+          }
+        },
+        {
+          "value": "НТ-місц",
+          "label": {
+            "uk": "НТ-місц",
+            "en": "НТ-місц"
+          }
+        },
+        {
+          "value": "НТ-щв",
+          "label": {
+            "uk": "НТ-щв",
+            "en": "НТ-щв"
+          }
+        },
+        {
+          "value": "СП-нац",
+          "label": {
+            "uk": "СП-нац",
+            "en": "СП-нац"
+          }
+        },
+        {
+          "value": "СП-місц",
+          "label": {
+            "uk": "СП-місц",
+            "en": "СП-місц"
+          }
+        },
+        {
+          "value": "СП-щв",
+          "label": {
+            "uk": "СП-щв",
+            "en": "СП-щв"
+          }
+        },
+        {
+          "value": "Л-нац",
+          "label": {
+            "uk": "Л-нац",
+            "en": "Л-нац"
+          }
+        },
+        {
+          "value": "Л-місц",
+          "label": {
+            "uk": "Л-місц",
+            "en": "Л-місц"
+          }
+        },
+        {
+          "value": "Л-щв",
+          "label": {
+            "uk": "Л-щв",
+            "en": "Л-щв"
+          }
+        },
+        {
+          "value": "МБ-нац",
+          "label": {
+            "uk": "МБ-нац",
+            "en": "МБ-нац"
+          }
+        },
+        {
+          "value": "МБ-місц",
+          "label": {
+            "uk": "МБ-місц",
+            "en": "МБ-місц"
+          }
+        },
+        {
+          "value": "МБ-щв",
+          "label": {
+            "uk": "МБ-щв",
+            "en": "МБ-щв"
+          }
+        }
+      ],
+      "several": ", "
+    },
+    "iso": {
+      "label": {
+        "uk": "Код ISO",
+        "en": "ISO code"
+      }
+    },
+    "район": {
+      "label": {
+        "uk": "Район",
+        "en": "District"
+      }
+    },
+    "ref-address": {
+      "label": {
+        "uk": "Джерело адреси",
+        "en": "Address source"
+      },
+      "kind": "reference"
+    },
+    "ref-name": {
+      "label": {
+        "uk": "Джерело назви",
+        "en": "Name source"
+      },
+      "kind": "reference"
+    },
+    "ref-number": {
+      "label": {
+        "uk": "Джерело номера",
+        "en": "Number source"
+      },
+      "kind": "reference"
+    },
+    "ref-place": {
+      "label": {
+        "uk": "Джерело пункту",
+        "en": "Settlement source"
+      },
+      "kind": "reference"
+    },
+    "ref-type": {
+      "label": {
+        "uk": "Джерело типу",
+        "en": "Type source"
+      },
+      "kind": "reference"
+    },
+    "ref-year": {
+      "label": {
+        "uk": "Джерело року",
+        "en": "Year source"
+      },
+      "kind": "reference"
+    },
+    "wikidata": {
+      "label": {
+        "uk": "Вікідані",
+        "en": "Wikidata"
+      }
+    },
+    "виключена": {
+      "label": {
+        "uk": "Виключена",
+        "en": "Delisted (fem.)"
+      },
+      "kind": "flag"
+    },
+    "виключений": {
+      "label": {
+        "uk": "Виключений",
+        "en": "Delisted"
+      },
+      "kind": "flag"
+    },
+    "документ": {
+      "label": {
+        "uk": "Документ виключення",
+        "en": "Delisting document"
+      }
+    },
+    "комплекс": {
+      "label": {
+        "uk": "Комплекс",
+        "en": "Complex"
+      },
+      "kind": "choice",
+      "choices": [
+        {
+          "value": "1",
+          "label": {
+            "uk": "1",
+            "en": "1"
+          }
+        },
+        {
+          "value": "begin",
+          "label": {
+            "uk": "begin",
+            "en": "begin"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "uk": "2",
+            "en": "2"
+          }
+        },
+        {
+          "value": "end",
+          "label": {
+            "uk": "end",
+            "en": "end"
+          }
+        },
+        {
+          "value": "begin3",
+          "label": {
+            "uk": "begin3",
+            "en": "begin3"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "uk": "3",
+            "en": "3"
+          }
+        },
+        {
+          "value": "begin4",
+          "label": {
+            "uk": "begin4",
+            "en": "begin4"
+          }
+        },
+        {
+          "value": "4",
+          "label": {
+            "uk": "4",
+            "en": "4"
+          }
+        }
+      ]
+    },
+    "координати": {
+      "label": {
+        "uk": "Координати",
+        "en": "Coordinates"
+      }
+    },
+    "назва-уточн": {
+      "label": {
+        "uk": "Уточнення назви",
+        "en": "Name note"
+      }
+    },
+    "наказ": {
+      "label": {
+        "uk": "Наказ",
+        "en": "Order"
+      }
+    },
+    "паспорт": {
+      "label": {
+        "uk": "Паспорт",
+        "en": "Passport"
+      }
+    },
+    "сорт-адреса": {
+      "label": {
+        "uk": "Сортування адреси",
+        "en": "Address sort key"
+      }
+    },
+    "тип-нп": {
+      "label": {
+        "uk": "Тип нас. пункту",
+        "en": "Settlement type"
+      },
+      "kind": "choice",
+      "choices": [
+        {
+          "value": "С",
+          "label": {
+            "uk": "село",
+            "en": "village"
+          }
+        },
+        {
+          "value": "М",
+          "label": {
+            "uk": "місто",
+            "en": "city"
+          }
+        },
+        {
+          "value": "Т",
+          "label": {
+            "uk": "смт",
+            "en": "urban-type settlement"
+          }
+        },
+        {
+          "value": "Щ",
+          "label": {
+            "uk": "селище",
+            "en": "rural settlement"
+          }
+        }
+      ]
+    },
+    "бали": {
+      "label": {
+        "uk": "Бали",
+        "en": "Points"
+      },
+      "kind": "hidden"
+    }
+  }
+}
