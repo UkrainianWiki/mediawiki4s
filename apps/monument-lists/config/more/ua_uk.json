@@ -18,6 +18,7 @@
       "titlesFrom": "Шаблон:Нмку"
     }
   ],
+  "complexField": "комплекс",
   "order": [
     "ID",
     "wikidata",

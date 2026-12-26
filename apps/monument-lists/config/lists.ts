@@ -26,8 +26,8 @@ const kinds = [
 ] as const
 
 /**
- * What a field holds. A `number` is the register's number of a monument, which no two rows share,
- * not any figure. A `flag` is set by writing `1`.
+ * What a field holds. A `number` is the register's number of a monument, whose repetition is worth
+ * a warning, not any figure. A `flag` is set by writing `1`.
  */
 export type Kind = (typeof kinds)[number]
 
@@ -57,6 +57,8 @@ export interface ListConfig {
   /** The country's box: south, west, north, east. */
   bounds?: [number, number, number, number]
   references?: { template: string; titlesFrom: string }[]
+  /** The field filled for the parts of a complex, which may share a register number. */
+  complexField?: string
 }
 
 /** What is read of a configuration of the monuments database. */
@@ -78,7 +80,13 @@ type FieldMore = Partial<Omit<Field, 'name'>>
 export interface MoreConfig
   extends Pick<
     ListConfig,
-    'idPattern' | 'idPrefixLength' | 'wikidataPrefix' | 'summaryLink' | 'bounds' | 'references'
+    | 'idPattern'
+    | 'idPrefixLength'
+    | 'wikidataPrefix'
+    | 'summaryLink'
+    | 'bounds'
+    | 'references'
+    | 'complexField'
   > {
   /** The local names of the template namespace. */
   prefixes?: string[]
@@ -127,6 +135,8 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   })
   const names = fields.map(field => field.name)
   refuse(id, 'unknown fields in the order', (order ?? []).filter(name => !names.includes(name)))
+  const unknownComplex = [more.complexField ?? []].flat().filter(name => !names.includes(name))
+  refuse(id, 'unknown complex field', unknownComplex)
   for (const { name, kind, choices = [] } of fields) {
     if (!kinds.includes(kind)) throw new Error(`${id}: ${name} is of an unknown kind, ${kind}`)
     const values = choices.map(choice => choice.value)

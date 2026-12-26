@@ -1,0 +1,209 @@
+// The warnings shown beside the cells of a page's rows. Run at each keystroke, so one pass over the
+// rows. Which fields, templates and forms are checked is the configuration's.
+import type { Kind, ListConfig } from '../config/lists.ts'
+import { valueProblem, type ValueProblem } from './wikitext/change.ts'
+import { templateNames } from './wikitext/page.ts'
+
+export interface RowValues {
+  row: number
+  values: Map<string, string>
+  /** The fields the person changed. */
+  changed?: Set<string>
+}
+
+export interface Finding {
+  row: number
+  field?: string
+  kind:
+    | 'id-missing'
+    | 'id-form'
+    | 'id-twice'
+    | 'number-twice'
+    | 'coord-form'
+    | 'coord-outside'
+    | 'coord-half'
+    | 'file-missing'
+    | 'reference-unknown'
+    | 'value-unsafe'
+  problem?: ValueProblem
+  /** Whether the page cannot be saved with it. */
+  stops: boolean
+  /** The row it points at: for the `-twice` kinds the first other one of the same. */
+  other?: number
+}
+
+export interface Known {
+  /** The names of files that are not there. */
+  missingFiles: Set<string>
+  /** The orders that references may name; absent while they are not loaded. */
+  orders?: Set<string>
+}
+
+const comment = /<!--[\s\S]*?(?:-->|$)/g
+const reference = /<ref(?=[\s/>])[^>]*?\/>|<ref(?=[\s/>])[^>]*>[\s\S]*?<\/ref\s*>/gi
+const innerTemplate = /\{\{[^{}]*\}\}/g
+// A call of a template and its first parameter, when that holds no other call.
+const call = /\{\{([^|{}]*)(?:\|([^|{}]*)(?=\||\}\}))?/g
+const decimal = /^-?\d+(?:\.\d+)?$/
+const filePrefix = /^file ?: ?/i
+
+export function check(rows: RowValues[], config: ListConfig, known: Known): Finding[] {
+  const found: Finding[] = [
+    ...unsafeValues(rows, config),
+    ...ids(rows, config),
+    ...numbers(rows, config),
+    ...coordinates(rows, config),
+    ...missingFiles(rows, config, known.missingFiles),
+    ...unknownReferences(rows, config, known.orders)
+  ]
+  // By row, then by the order of fields, those outside it after those of it.
+  const names = [...new Set([...config.order, ...config.fields.map(field => field.name)])]
+  const ranks = new Map(names.map((name, rank) => [name, rank]))
+  const rank = ({ field }: Finding): number => ranks.get(field ?? '') ?? names.length
+  return found.sort((a, b) => a.row - b.row || rank(a) - rank(b))
+}
+
+/** A value as the wiki shows it, without its comments. */
+function shown(values: Map<string, string>, field: string): string {
+  return (values.get(field) ?? '').replace(comment, '').trim()
+}
+
+function fieldsOfKind(config: ListConfig, kind: Kind): string[] {
+  return config.fields.filter(field => field.kind === kind).map(field => field.name)
+}
+
+function warning(row: number, field: string, kind: Finding['kind']): Finding {
+  return { row, field, kind, stops: false }
+}
+
+function unsafeValues(rows: RowValues[], { templates }: ListConfig): Finding[] {
+  return rows.flatMap(({ row, values, changed = [] }) =>
+    [...changed].flatMap((field): Finding[] => {
+      const problem = valueProblem(values.get(field) ?? '', templates)
+      return problem === null ? [] : [{ row, field, kind: 'value-unsafe', problem, stops: true }]
+    })
+  )
+}
+
+/** The findings of rows that share a key, each pointing at another of them. */
+function twice(groups: Iterable<number[]>, field: string, kind: Finding['kind']): Finding[] {
+  return [...groups].flatMap(group =>
+    group.length < 2
+      ? []
+      : group.map((row, i) => ({ ...warning(row, field, kind), other: group[i === 0 ? 1 : 0]! }))
+  )
+}
+
+function addTo(groups: Map<string, number[]>, key: string, row: number): void {
+  const group = groups.get(key)
+  if (group) group.push(row)
+  else groups.set(key, [row])
+}
+
+function ids(rows: RowValues[], { idFields, idPattern }: ListConfig): Finding[] {
+  const [first] = idFields
+  if (first === undefined) return []
+  const pattern = idPattern === undefined ? undefined : new RegExp(idPattern)
+  const found: Finding[] = []
+  const groups = new Map<string, number[]>()
+  for (const { row, values } of rows) {
+    const parts = idFields.map(field => shown(values, field))
+    if (parts.every(part => part === '')) {
+      found.push(warning(row, first, 'id-missing'))
+      continue
+    }
+    // The pattern is of an id of one field; several are joined for it as Wikidata writes ids.
+    if (pattern && !pattern.test(parts.join('-'))) found.push(warning(row, first, 'id-form'))
+    addTo(groups, JSON.stringify(parts), row)
+  }
+  return found.concat(twice(groups.values(), first, 'id-twice'))
+}
+
+/** A register number to compare; nothing where the value says there is none. */
+function registerNumber(value: string): string | undefined {
+  let rest = value.replace(comment, '').replace(reference, '')
+  // From the innermost, so that templates in templates go too.
+  for (let before = ''; before !== rest; ) {
+    before = rest
+    rest = rest.replace(innerTemplate, '')
+  }
+  return /\d/.test(rest) ? rest.trim() : undefined
+}
+
+function numbers(rows: RowValues[], config: ListConfig): Finding[] {
+  const { complexField } = config
+  return fieldsOfKind(config, 'number').flatMap(field => {
+    const groups = new Map<string, number[]>()
+    // The numbers that the parts of a complex share.
+    const ofComplex = new Set<string>()
+    for (const { row, values } of rows) {
+      const number = registerNumber(values.get(field) ?? '')
+      if (number === undefined) continue
+      addTo(groups, number, row)
+      if (complexField !== undefined && shown(values, complexField) !== '') ofComplex.add(number)
+    }
+    for (const number of ofComplex) groups.delete(number)
+    return twice(groups.values(), field, 'number-twice')
+  })
+}
+
+function coordinates(rows: RowValues[], config: ListConfig): Finding[] {
+  const [lat] = fieldsOfKind(config, 'lat')
+  const [lon] = fieldsOfKind(config, 'lon')
+  const [south, west, north, east] = config.bounds ?? [-Infinity, -Infinity, Infinity, Infinity]
+  const axes = [
+    { field: lat, other: lon, least: south, most: north },
+    { field: lon, other: lat, least: west, most: east }
+  ]
+  return rows.flatMap(({ row, values }) =>
+    axes.flatMap(({ field, other, least, most }): Finding[] => {
+      if (field === undefined) return []
+      const value = shown(values, field)
+      if (value === '') {
+        const half = other !== undefined && shown(values, other) !== ''
+        return half ? [warning(row, field, 'coord-half')] : []
+      }
+      if (!decimal.test(value)) return [warning(row, field, 'coord-form')]
+      const degrees = Number(value)
+      return degrees < least || degrees > most ? [warning(row, field, 'coord-outside')] : []
+    })
+  )
+}
+
+/** The name of a file as MediaWiki reads it. */
+function fileName(written: string): string {
+  const spaced = written.replace(comment, '').replace(/[_ ]+/g, ' ').trim()
+  const name = spaced.replace(filePrefix, '')
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+function missingFiles(rows: RowValues[], config: ListConfig, missing: Set<string>): Finding[] {
+  const names = new Set([...missing].map(fileName))
+  return fieldsOfKind(config, 'photo').flatMap(field =>
+    rows.flatMap(({ row, values }) =>
+      names.has(fileName(values.get(field) ?? '')) ? [warning(row, field, 'file-missing')] : []
+    )
+  )
+}
+
+function unknownReferences(
+  rows: RowValues[],
+  config: ListConfig,
+  orders: Set<string> | undefined
+): Finding[] {
+  const { references = [], templates } = config
+  if (orders === undefined || references.length === 0) return []
+  // The templates of the references are told by name as the list's own templates are.
+  const names = references.map(({ template }) => template)
+  const templateOf = templateNames({ row: names, header: [], prefixes: templates.prefixes })
+  const unknown = (value: string): boolean =>
+    [...value.replace(comment, '').matchAll(call)].some(
+      ([, name, first = '']) =>
+        templateOf(name!) !== undefined && !orders.has(first.replace(/^\s*1\s*=/, '').trim())
+    )
+  return fieldsOfKind(config, 'reference').flatMap(field =>
+    rows.flatMap(({ row, values }) =>
+      unknown(values.get(field) ?? '') ? [warning(row, field, 'reference-unknown')] : []
+    )
+  )
+}
