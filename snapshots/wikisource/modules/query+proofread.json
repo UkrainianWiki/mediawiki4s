@@ -1,0 +1,11 @@
+{
+  "classname": "ProofreadPage\\Api\\ApiQueryProofread",
+  "group": "prop",
+  "name": "proofread",
+  "parameters": [],
+  "path": "query+proofread",
+  "prefix": "",
+  "readrights": true,
+  "source": "ProofreadPage",
+  "templatedparameters": []
+}

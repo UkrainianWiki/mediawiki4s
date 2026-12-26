@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-26",
+  "droppedExamples": [],
+  "droppedKeys": [],
+  "help": true,
+  "mediawiki": "1.48.0-wmf.9",
+  "modules": [
+    "query+defaultcontentforpage",
+    "query+imageforpage",
+    "query+proofread",
+    "query+proofreadinfo",
+    "query+proofreadpagesinindex"
+  ],
+  "set": "wikisource",
+  "source": "en.wikisource.org",
+  "unpairedHelp": [
+    "query+defaultcontentforpage"
+  ]
+}

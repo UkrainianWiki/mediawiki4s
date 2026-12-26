@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
 import ua.org.wikimedia.mediawiki4s.wikibase.generated.WikibaseRegistry
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
+import ua.org.wikimedia.mediawiki4s.wikisource.generated.WikisourceRegistry
 
 /** What the tool knows of the API before it asks a wiki: the recorded docs (parameters, help) and
   * the generated modules' metadata (whether a request is posted or a write, its token type), the
@@ -31,12 +32,13 @@ private[mediawiki4s] object Facts:
 
   private val ActionGroup = "action"
 
-  /** The docs of every set and the registries of core, Wikibase and Wikimedia, in that order; the
-    * registries are read on the first use of `modules`.
+  /** The docs of every set and the registries of core and the packs, in that order; the registries
+    * are read on the first use of `modules`.
     */
   val default: Facts = Facts(
     ApiDocs(),
     new ModuleSet:
       val modules: Vector[ModuleMeta] =
-        ModuleRegistry.modules ++ WikibaseRegistry.modules ++ WikimediaRegistry.modules
+        ModuleRegistry.modules ++ WikibaseRegistry.modules ++ WikimediaRegistry.modules ++
+          WikisourceRegistry.modules
   )

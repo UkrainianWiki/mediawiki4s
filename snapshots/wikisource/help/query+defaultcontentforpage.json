@@ -1,0 +1,29 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+defaultcontentforpage-summary",
+        "params": [
+          "prppdefaultcontent",
+          "defaultcontentforpage",
+          "query+defaultcontentforpage"
+        ]
+      },
+      {
+        "key": "apihelp-query+defaultcontentforpage-extended-description",
+        "params": [
+          "prppdefaultcontent",
+          "defaultcontentforpage",
+          "query+defaultcontentforpage"
+        ]
+      }
+    ],
+    "text": "Provides the default content for a given page in the \"Page:\" namespace.\n\nThe default content is raw wikitext (potentially including raw HTML tags from untrusted book text layers). It must not be used in HTML unescaped/unparsed!\n\n"
+  },
+  "examples": [],
+  "helpurls": [],
+  "licenselink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [],
+  "path": "query+defaultcontentforpage"
+}
