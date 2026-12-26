@@ -287,6 +287,17 @@ class EditSpec extends AnyFlatSpec with Matchers:
     checkRemoved(("<noinclude>c</noinclude>{{t|a=1}}", "a", "<noinclude>c</noinclude>{{t}}"))
   }
 
+  it should "refuse, as set does, to take away the --> of a <!--> that ends a hidden comment" in
+    Vector("<!-->", "<!--->").foreach: comment =>
+      val page = parse(
+        s"<includeonly><!--</includeonly>{{a|b=<nowiki>$comment</nowiki>|c=1}} {{d|e=2}}"
+      )
+      val call = page.templates.head
+      withClue(s"$comment: "):
+        an[IllegalArgumentException] should be thrownBy call.remove("b")
+        an[IllegalArgumentException] should be thrownBy call.set("b", "v")
+        an[IllegalArgumentException] should be thrownBy call.set("b", "[[x]]")
+
   it should "refuse where the end of the call would be read into what stands before it" in {
     notRemoved("{{t|a=1}|b=2}}", "b")
     notRemoved("{{t|a=1}|b=2|c=3}}", "b")

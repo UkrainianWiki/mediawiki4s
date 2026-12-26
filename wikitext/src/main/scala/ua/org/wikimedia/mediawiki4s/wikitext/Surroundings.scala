@@ -17,14 +17,12 @@ private[wikitext] final class Surroundings(page: Document):
 
   private lazy val openings: Vector[Tag] = openingsIn(page.source, page.syntax)
 
-  private lazy val comments: Vector[Tag] = commentMarksIn(page.source)
-
   /** The opening tags that do not close themselves, and the closing ones, each up to its `>`. */
   private lazy val begins: Map[String, Places] =
-    placesByName(openings.filterNot(_.closesItself) ++ comments.filter(_.name == CommentStart))
+    placesByName(openings.filterNot(_.closesItself) ++ marksIn(page.source, CommentStart))
 
   private lazy val ends: Map[String, Places] =
-    placesByName(closingsIn(page.source) ++ comments.filter(_.name == CommentEnd))
+    placesByName(closingsIn(page.source) ++ marksIn(page.source, CommentEnd))
 
   /** From each opening tag to the next `>`, which ends it. */
   private lazy val unfinished: Places = Places:
@@ -173,8 +171,9 @@ private[wikitext] object Surroundings:
       .map(found => tagOf(Stretch.lowerCase(found.group(1)), found))
       .toVector
 
-  private def commentMarksIn(text: String): Vector[Tag] =
-    CommentMark.findAllMatchIn(text).map(found => tagOf(found.matched, found)).toVector
+  /** The places of one `mark` of a comment. Each is looked for alone: `<!-->` has both. */
+  private def marksIn(text: String, mark: String): Vector[Tag] =
+    Regex.quote(mark).r.findAllMatchIn(text).map(tagOf(mark, _)).toVector
 
   private def tagOf(name: String, found: Regex.Match): Tag =
     Tag(name, spanOf(found), closesItself = false)
@@ -185,7 +184,6 @@ private[wikitext] object Surroundings:
 
   private val CommentStart = "<!--"
   private val CommentEnd = "-->"
-  private val CommentMark = s"$CommentStart|$CommentEnd".r
 
   /** How many brackets may open in `text`. */
   private def openBrackets(text: String): Int = Bracket.findAllMatchIn(text).size
