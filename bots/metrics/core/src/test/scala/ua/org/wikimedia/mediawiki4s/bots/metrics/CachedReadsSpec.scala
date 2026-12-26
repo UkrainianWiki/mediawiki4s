@@ -112,6 +112,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     val wiki = reads(Wiki)
     Vector(
       wiki.category("Example category"),
+      wiki.categorySizes(Vector("Example category")),
       wiki.template("Example template"),
       wiki.linkedUsers("Project:Example"),
       wiki.pageText("Project:Example"),
@@ -387,6 +388,20 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
+  it should "keep the size of each category, and ask only about the others" in {
+    val in = folder()
+    val under = fake()
+    val clock = Clock()
+    def sizes(titles: String*) = cached(under, in, clock)(Wiki).categorySizes(titles.toVector)
+    val known = Map("Example category" -> CategorySize(3, 0))
+    sizes("Example category", "Gone") shouldBe known
+    sizes("Example category", "Gone", "Another") shouldBe known
+    under.calls shouldBe Vector(
+      Call.CategorySizes(Wiki, Vector("Example category", "Gone")),
+      Call.CategorySizes(Wiki, Vector("Another"))
+    )
+  }
+
   it should "keep who edited a group at a time, so that a run that stops loses one at most" in {
     val in = folder()
     val people = (1 to 5).map(n => s"ExampleUser$n").toSet
@@ -538,6 +553,13 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       _(Wiki).category("Example category"),
       "5d1ef80ebb6c701d5303c182c62353a966aae0cd0a2262e715b79a9c2afc1e44",
       """{"pages":[{"ns":1,"title":"Talk:Example article"}],"subcategories":2}"""
+    ),
+    Form(
+      "categorySizes",
+      1,
+      _(Wiki).categorySizes(Vector("Example category")),
+      "5df8f5d6d6715d2851588e19192a73d5f5aa8f60d10354ad9a9608823439638e",
+      """{"members":3,"files":0}"""
     ),
     Form(
       "template",

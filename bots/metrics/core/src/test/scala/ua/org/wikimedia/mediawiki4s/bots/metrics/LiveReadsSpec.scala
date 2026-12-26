@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.io.IOException
-import java.net.MalformedURLException
 import java.time.Instant
 import java.time.temporal.ChronoUnit.{DAYS, HOURS, SECONDS}
 import java.util.concurrent.atomic.AtomicReference
@@ -9,7 +7,6 @@ import java.util.concurrent.{CyclicBarrier, TimeUnit}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import sttp.client4.SttpClientException
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
@@ -577,53 +574,53 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     )(editsOf(_)).map(_.actor) shouldBe Vector(Actor.Hidden)
   }
 
+  // the sizes of categories
+
+  "The sizes of categories" should "be asked in one question, each under the title asked" in {
+    val answer = query(
+      "prop" -> "categoryinfo",
+      "titles" -> "Category:Example|Category:example two|Category:Gone"
+    )(
+      """{"batchcomplete":true,"query":{
+        |"normalized":[{"fromencoded":false,"from":"Category:Example","to":"Категорія:Example"},
+        |{"fromencoded":false,"from":"Category:example two","to":"Категорія:Example two"},
+        |{"fromencoded":false,"from":"Category:Gone","to":"Категорія:Gone"}],
+        |"pages":[{"pageid":9,"ns":14,"title":"Категорія:Example two",
+        |"categoryinfo":{"size":7,"pages":0,"files":7,"subcats":0,"hidden":false}},
+        |{"pageid":8,"ns":14,"title":"Категорія:Example",
+        |"categoryinfo":{"size":3,"pages":1,"files":1,"subcats":1,"hidden":false}},
+        |{"ns":14,"title":"Категорія:Gone","missing":true}]}}"""
+    )
+    wiki(siteinfo, answer)(
+      _.categorySizes(Vector("Example", "Категорія:example two", "Category:Example", "Gone"))
+    ) shouldBe Map(
+      "Example" -> CategorySize(3, 1),
+      "Category:Example" -> CategorySize(3, 1),
+      "Категорія:example two" -> CategorySize(7, 7)
+    )
+    withClue("nothing is asked for none: ")(wiki()(_.categorySizes(Vector.empty)) shouldBe empty)
+  }
+
   // progress
 
   /** What a reader that `use` calls told of how far it is, in order. */
   private def heard(steps: Step*)(use: WikiReads => Any): Vector[String] =
     val told = AtomicReference(Vector.empty[String])
     val listener = new ReadProgress:
-      def about(step: ActivityStep, total: Int): Unit =
-        told.updateAndGet(_ :+ s"${step.id} about ${total.toString}"): Unit
       def more(step: ActivityStep, things: Int): Unit =
         told.updateAndGet(_ :+ s"${step.id} ${things.toString}"): Unit
     wikis(steps*)(reads => use(reads.tellingTo(listener)(Wiki))): Unit
     told.get
 
-  private def sizeOfCategory(row: String): Step =
-    pages("prop" -> "categoryinfo", "titles" -> "Category:Example")(row)
-
-  "A listener" should "be told how much a category has, then each member as it comes" in {
+  "A listener" should "be told each member of a category as it comes" in {
     heard(
       siteinfo,
-      sizeOfCategory(
-        """{"pageid":9,"ns":14,"title":"Category:Example",
-          |"categoryinfo":{"size":3,"pages":1,"files":1,"subcats":1,"hidden":false}}"""
-      ),
       query(categoryRequest*)(
         """{"batchcomplete":true,"query":{"categorymembers":[
           |{"pageid":1,"ns":0,"title":"One"},{"pageid":2,"ns":14,"title":"Category:Two"},
           |{"pageid":3,"ns":6,"title":"File:Three.jpg"}]}}"""
       )
-    )(_.category("Example")) shouldBe Vector("lists about 3", "lists 1", "lists 1", "lists 1")
-  }
-
-  it should "still have a category whose size the wiki does not tell" in {
-    val listed =
-      query(categoryRequest*)("""{"batchcomplete":true,"query":{"categorymembers":[]}}""")
-    val missing = sizeOfCategory("""{"ns":14,"title":"Category:Example","missing":true}""")
-    val refused = query("prop" -> "categoryinfo", "titles" -> "Category:Example")(
-      """{"errors":[{"code":"example-error","text":"x","module":"query"}]}"""
-    )
-    // Of the failures of a connection this one is not tried again.
-    val lost = missing.copy(reply = Reply.fail(MalformedURLException("made up")))
-    for size <- Vector(missing, refused, lost) do
-      heard(siteinfo, size, listed)(_.category("Example")) shouldBe empty
-    val stopped = missing.copy(reply = Reply.fail(IOException(InterruptedException())))
-    withClue("a stop is no such failure: ")(
-      a[SttpClientException] should be thrownBy
-        heard(siteinfo, stopped)(_.category("Example"))
-    )
+    )(_.category("Example")) shouldBe Vector("lists 1", "lists 1", "lists 1")
   }
 
   it should "be told of a file once all that is asked of it has come" in {

@@ -30,6 +30,11 @@ final case class PageRef(ns: Namespace, title: PageTitle) derives ReadWriter
   */
 final case class CategoryRead(pages: Vector[PageRef], subcategories: Int) derives ReadWriter
 
+/** How many members a category has now, by the wiki's own count: all of them, its subcategories
+  * among them, and those that are files. The count may be a little off.
+  */
+final case class CategorySize(members: Int, files: Int) derives ReadWriter
+
 /** An existing page, its namespace and title as the wiki has them now, the title with the
   * namespace's prefix, and whether it is a redirect.
   */
@@ -169,6 +174,11 @@ trait WikiReads:
 
   /** The members of the category `title` now; none for a category the wiki does not have. */
   def category(title: String): CategoryRead
+
+  /** How large the categories `titles` are, each under the title it was asked by, many in one
+    * question; one of which the wiki does not tell it is left out.
+    */
+  def categorySizes(titles: Vector[String]): Map[String, CategorySize]
 
   /** The pages that transclude the template `title` now: those of the main namespace and of its
     * talk pages, redirects among them, and of no other namespace.

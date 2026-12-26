@@ -70,6 +70,11 @@ final class CachedReads(
 
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
 
+    def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+      keptEach("categorySizes", titles, Seq.empty, titles.size.max(1))(title => title)(
+        _.categorySizes(_)
+      )
+
     def template(title: String): Vector[PageRef] = of("template", title)(_.template(title))
 
     def linkedUsers(page: String): Vector[String] = of("linkedUsers", page)(_.linkedUsers(page))
@@ -246,10 +251,12 @@ object CachedReads:
     * new field with a default needs none, when an earlier answer without it is right as it reads
     * then. CachedReadsSpec shows each form beside its number, and fails for a kind that has none.
     *
-    * All begin at 8, which was the one number of them all, so the files kept until then are found.
+    * The first kinds begin at 8, which was the one number of them all, so the files kept until then
+    * are found; a later one begins at 1.
     */
   private[metrics] val Versions: Map[String, Int] = Map(
     "category" -> 8,
+    "categorySizes" -> 1,
     "template" -> 8,
     "linkedUsers" -> 8,
     "pageText" -> 8,

@@ -14,7 +14,11 @@ import upickle.default.write as json
 class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private val Times =
-    RunTimes(Map("lists" -> 12.5), Map("lists" -> Map("photos" -> 11.0, "contest" -> 1.5)))
+    RunTimes(
+      Map("lists" -> 12.5),
+      Map("lists" -> Map("photos" -> 11.0, "contest" -> 1.5)),
+      Map("photos" -> 900)
+    )
 
   private def options(project: Path, cache: Path, year: Int): Options =
     ProjectFolder(project, cache).options(year, keep = false, history = true, None).toOption.get
@@ -44,17 +48,20 @@ class RunTimesSpec extends AnyFlatSpec with Matchers with InputFiles:
     Files.writeString(file, "no gzip"): Unit
     RunTimes.read(of) shouldBe None
     val others = Vector("[]", """{"stages":{"lists":"x"},"activities":{}}""", """{"stages":{}}""")
-    for other <- others :+ """{"stages":{"lists":-1},"activities":{}}""" do
+    for other <- others :+ """{"stages":{"lists":-1},"activities":{},"sizes":{}}""" :+
+        """{"stages":{},"activities":{},"sizes":{"a":-1}}"""
+    do
       KeptFile.write(file)(_.write(other.getBytes(UTF_8)))
       withClue(s"$other: ")(RunTimes.read(of) shouldBe None)
   }
 
-  it should "not be read from a file of the first form, which short recounts wrote too" in {
+  it should "not be read from a file of an earlier form: of short recounts, or without sizes" in {
     val of = options(folder(), folder().resolve("cache"), 2025)
-    val key = json((1, of.register.toAbsolutePath.toString, of.year))
-    val file = of.cache.resolve(s"run-times-${KeptFile.digest(key)}.json.gz")
-    KeptFile.write(file)(_.write(json(Times).getBytes(UTF_8)))
-    RunTimes.read(of) shouldBe None
+    for form <- 1 to 2 do
+      val key = json((form, of.register.toAbsolutePath.toString, of.year))
+      val file = of.cache.resolve(s"run-times-${KeptFile.digest(key)}.json.gz")
+      KeptFile.write(file)(_.write(json(Times).getBytes(UTF_8)))
+      withClue(s"${form.toString}: ")(RunTimes.read(of) shouldBe None)
   }
 
   it should "fail nothing when they cannot be kept" in {

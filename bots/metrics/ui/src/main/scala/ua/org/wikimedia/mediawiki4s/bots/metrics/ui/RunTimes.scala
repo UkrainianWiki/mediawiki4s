@@ -9,11 +9,18 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{KeptFile, Options}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import upickle.default.{ReadWriter, read as parse, write}
 
-/** How many seconds each stage of a count took, by its id, and in it each activity, by its own. */
-final case class RunTimes(stages: Map[String, Double], activities: Map[String, Map[String, Double]])
-    derives ReadWriter:
+/** How many seconds each stage of a count took, by its id, and in it each activity, by its own; and
+  * how much the lists of each activity had, where that was known.
+  */
+final case class RunTimes(
+    stages: Map[String, Double],
+    activities: Map[String, Map[String, Double]],
+    sizes: Map[String, Int]
+) derives ReadWriter:
 
-  private def all: Iterable[Double] = stages.values ++ activities.values.flatMap(_.values)
+  private def areWhole: Boolean =
+    (stages.values ++ activities.values.flatMap(_.values)).forall(_ >= 0) &&
+      sizes.values.forall(_ >= 0)
 
 /** The times of the last whole count of a project's year ([[RunProgress.timesToKeep]] has the rule:
   * nothing failed, and at least half of it was asked of the wikis), kept in the cache folder under
@@ -23,7 +30,7 @@ final case class RunTimes(stages: Map[String, Double], activities: Map[String, M
 object RunTimes:
 
   /** Changes with the form of the file, and with the rule for which times are kept. */
-  private val Format = 2
+  private val Format = 3
 
   /** The times for the project and the year of `options`; `None` when there are none, or the file
     * does not read.
@@ -31,7 +38,7 @@ object RunTimes:
   def read(options: Options): Option[RunTimes] =
     KeptFile
       .read(fileOf(options))(file => parse[RunTimes](file.readAllBytes()))
-      .filter(_.all.forall(_ >= 0))
+      .filter(_.areWhole)
 
   /** Keeps `times` for the next count, where the folder lets it. */
   def keep(options: Options, times: RunTimes): Unit =

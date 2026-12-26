@@ -27,9 +27,10 @@ object ProgressView:
 
 /** Follows a count by its events, each with the time it came, and estimates how long is left: by
   * `last`, the times of the last whole count, until the pace of this one is known. An activity that
-  * failed is neither work done nor work to do, so it tells nothing of the pace. `sizes` has how
-  * much the lists of each activity have, once that is known: people, articles and files together.
-  * `isWhole` tells whether the times of this count are those of the whole work.
+  * failed is neither work done nor work to do, and its time is nobody's, so it tells nothing of the
+  * pace. `sizes` has how much there is to do for each activity, once that is known: the people,
+  * articles and files of its lists together. `isWhole` tells whether the times of this count are
+  * those of the whole work.
   */
 private[ui] final case class RunProgress private (
     last: Option[RunTimes],
@@ -45,13 +46,15 @@ private[ui] final case class RunProgress private (
 
   def after(event: RunEvent, at: Instant): RunProgress =
     val next = event match
-      case RunEvent.Stages(all)               => copy(stages = all)
+      case RunEvent.Stages(all)        => copy(stages = all)
+      case RunEvent.SizesKnown(things) =>
+        things.foldLeft(this) { case (run, (id, size)) => run.sized(id, Some(size)) }
       case RunEvent.StageBegun(stage, inTurn) => begun(stage, inTurn, at)
       case RunEvent.Writing                   => begun(RunStage.Writing, Vector.empty, at)
       case RunEvent.Measured(stage, done, of) => in(stage)(_.copy(done = done, of = of))
       case RunEvent.ActivityBegun(id)         => working(id)(_.copy(begunAt = Some(at)))
       case RunEvent.ActivitySteps(id, steps)  =>
-        working(id)(_.stepped(steps, at)).sized(id, listedBy(steps))
+        working(id)(_.stepped(steps, at)).sized(id, sizeBy(steps))
       case RunEvent.ListsRead(id, listed)     => finished(id, at).sized(id, Some(sizeOf(listed)))
       case RunEvent.CohortListsRead(id)       => finished(id, at)
       case RunEvent.Counted(id, _, _)         => finished(id, at)
@@ -102,7 +105,9 @@ private[ui] final case class RunProgress private (
     */
   def timesToKeep: Option[RunTimes] = Option.when(isWhole && failed.isEmpty)(times)
 
-  /** How long each stage took that ended, and in it each activity that was not a failure. */
+  /** How long each stage took that ended, and in it each activity that was not a failure, with how
+    * much the lists of each had.
+    */
   def times: RunTimes =
     val ofStages = for
       run <- past
@@ -110,10 +115,10 @@ private[ui] final case class RunProgress private (
     yield run.stage.id -> seconds(run.begunAt, ended)
     val ofActivities = for
       run <- past
-      took = run.works.flatMap((id, work) => work.took.map(id -> _))
+      took = run.works.removedAll(failed).flatMap((id, work) => work.took.map(id -> _))
       if took.nonEmpty
     yield run.stage.id -> took
-    RunTimes(ofStages.toMap, ofActivities.toMap)
+    RunTimes(ofStages.toMap, ofActivities.toMap, sizes)
 
   private def begun(stage: RunStage, inTurn: Vector[Vector[String]], at: Instant): RunProgress =
     val works = inTurn.flatten.map(id => id -> Work.waiting.copy(isDone = failed(id))).toMap
@@ -144,24 +149,58 @@ private[ui] final case class RunProgress private (
 
   /** One that failed is done with, in this stage and those after it. */
   private def ofFailed(id: String, at: Instant): RunProgress =
-    working(id)(_.copy(isDone = true, begunAt = None, endedAt = Some(at)))
-      .copy(failed = failed + id)
+    finished(id, at).copy(failed = failed + id)
 
   /** How long `stage` took in the last count; `None` when that did not have it. */
   private def lastTime(stage: RunStage): Option[Double] =
     last.flatMap(_.stages.get(stage.id)).map(math.max(_, LeastSeconds))
 
-  /** What `stage` weighs among those of the count: how long it took in the last one, or else what
-    * it usually takes, on the scale of those that are known.
+  /** What `stage` weighs among those of the count: how long it took in the last one, or its longest
+    * group now when that takes longer; or else what it usually takes, on the scale of those that
+    * are known.
     */
   private def weight(stage: RunStage): Double =
-    lastTime(stage).getOrElse {
+    lastTime(stage).map(math.max(_, longest(stage))).getOrElse {
       val known = stages.flatMap(one => lastTime(one).map(one -> _))
       val scale =
         if known.isEmpty then 1
         else known.map((_, took) => took).sum / known.map((one, _) => Usual(one)).sum
       Usual(stage) * scale
     }
+
+  /** How long the longest group of `stage` takes in the seconds of the last count, or the longest
+    * activity while the groups are not told; 0 when that count had no activities in it.
+    */
+  private def longest(stage: RunStage): Double =
+    if last.flatMap(_.activities.get(stage.id)).forall(_.isEmpty) then 0
+    else
+      val weigh = weights(stage)
+      val groups = (past ++ current)
+        .find(_.stage == stage)
+        .fold(sizes.keys.toVector.map(Vector(_)))(_.inTurn)
+      groups.map(_.filterNot(failed).flatMap(weigh(_)).sum).maxOption.getOrElse(0)
+
+  /** How many seconds the work of an activity in `stage` is, by the last count: as long as it took
+    * there, and for what its lists have more by now, or for all of one that is new, as long as so
+    * many things took there on average; for lists that have less, so much less of its own time.
+    * Without such times every thing takes as long as any other. `None` while neither its time nor
+    * its things are known.
+    */
+  private def weights(stage: RunStage): String => Option[Double] =
+    val took = last.flatMap(_.activities.get(stage.id)).getOrElse(Map.empty)
+    val had = last.fold(Map.empty[String, Int])(_.sizes).view.mapValues(math.max(_, 1)).toMap
+    val both = took.keySet.intersect(had.keySet).toVector
+    val perThing =
+      if both.isEmpty then SecondsPerThing else both.map(took).sum / both.map(had).sum
+    def changed(seconds: Double, before: Int, now: Int) =
+      if now > before then seconds + (now - before) * perThing else seconds * now / before
+    id =>
+      val now = sizes.get(id).map(math.max(_, 1))
+      val work = (took.get(id), had.get(id), now) match
+        case (Some(seconds), Some(before), Some(things)) => Some(changed(seconds, before, things))
+        case (Some(seconds), _, _)                       => Some(seconds)
+        case _                                           => now.map(_ * perThing)
+      work.map(math.max(_, LeastSeconds))
 
   /** The percentage of the count that its stages so far weigh. */
   private def byWeights: Int =
@@ -171,29 +210,45 @@ private[ui] final case class RunProgress private (
     val all = stages.map(weight).sum
     if all > 0 then math.floor(Whole * (done + now) / all).toInt else 0
 
-  /** The part of `run` that is done. That of one that goes by activities is that of its longest
-    * group, since the groups go on at once; those that failed are left out.
-    *
-    * An activity weighs as long as it took in the last count, or else as much as its lists have. As
-    * long as that is not known of each that is still to be done, all weigh the same and the stage
-    * is as far as the group that has done the smallest part of its own.
+  private def part(run: StageRun): Double = reached(run).part
+
+  /** How far `run` is. One that goes by activities is as far as the group that has the most work
+    * left, since the groups go on at once; an activity's work is that of [[weights]], and those
+    * that failed are left out. While the work of one that is still to be done is not known, all
+    * weigh the same and the stage is as far as the group that has done the smallest part of its
+    * own.
     */
-  private def part(run: StageRun): Double =
+  private def reached(run: StageRun): Reached =
     val inTurn = run.inTurn.map(_.filterNot(failed)).filter(_.nonEmpty)
-    if run.works.isEmpty then if run.of > 0 then math.min(1, run.done.toDouble / run.of) else 0
-    else if inTurn.isEmpty then 1
+    if run.works.isEmpty then
+      Reached(if run.of > 0 then math.min(1, run.done.toDouble / run.of) else 0, Vector.empty)
+    else if inTurn.isEmpty then Reached(1, Vector.empty)
     else
-      val known = last.flatMap(_.activities.get(run.stage.id)).getOrElse(Map.empty)
+      val weigh = weights(run.stage)
       def left(id: String) = run.works.get(id).fold(0.0)(work => 1 - partOf(id, work, run.stage))
-      def byLongest(weighs: String => Double) =
-        val whole = inTurn.map(_.map(weighs).sum).max
-        1 - inTurn.map(_.map(id => weighs(id) * left(id)).sum).max / whole
-      if known.nonEmpty then
-        val usual = known.values.sum / known.size
-        byLongest(id => math.max(known.getOrElse(id, usual), LeastSeconds))
-      else if inTurn.flatten.forall(id => sizes.contains(id) || run.works.get(id).exists(_.isDone))
-      then byLongest(id => math.max(sizes.getOrElse(id, 0), 1))
-      else inTurn.map(ids => 1 - ids.map(left).sum / ids.size).min
+      def isKnown(id: String) = weigh(id).nonEmpty || run.works.get(id).exists(_.isDone)
+      if inTurn.flatten.forall(isKnown) then
+        def whole(ids: Vector[String]) = ids.map(weigh(_).getOrElse(LeastSeconds)).sum
+        def ofWhole(ids: Vector[String]) =
+          ids.map(id => weigh(id).getOrElse(LeastSeconds) * left(id)).sum
+        val by = inTurn.maxBy(ofWhole)
+        Reached(1 - ofWhole(by) / inTurn.map(whole).max, by)
+      else
+        def done(ids: Vector[String]) = 1 - ids.map(left).sum / ids.size
+        val by = inTurn.minBy(done)
+        Reached(done(by), by)
+
+  /** How long `run` has worked at what it is to be judged by, the group of [[reached]]: without the
+    * time of those of it that failed.
+    */
+  private def spent(run: StageRun, at: Instant): Double =
+    val by = reached(run).by
+    val lost = for
+      id <- run.inTurn.find(ids => by.exists(ids.contains)).getOrElse(Vector.empty)
+      if failed(id)
+      took <- run.works.get(id).flatMap(_.took)
+    yield took
+    math.max(0, seconds(run.begunAt, run.endedAt.getOrElse(at)) - lost.sum)
 
   /** The part of an activity's work in `stage` that is done, by its steps. Its lists are a part of
     * the counting only when the stage before did not have them: that lists only the activities
@@ -230,14 +285,15 @@ private[ui] final case class RunProgress private (
     def expected(stage: RunStage) = weight(stage) * (if Asking(stage) then pace else 1)
     def byExpected =
       val whole = expected(run.stage)
-      val isLonger = seconds(run.begunAt, at) > math.min(whole, weight(run.stage))
+      val isLonger = spent(run, at) > math.min(whole, weight(run.stage))
       Option.unless(isLonger)(whole * (1 - part(run)))
     ownLeft(run, at)
       .orElse(byExpected)
       .map(here => orLongest(here, run, at).and(stagesAfter(run).map(expected).sum))
 
   /** Without them only by the pace of the activities counted, once there are enough of them, and
-    * while each that is being counted has a pace of its own: a large one may take much longer.
+    * while each that is being counted has a pace of its own, or is not too large for that of the
+    * others: a large one may take much longer.
     */
   private def byPace(run: StageRun, at: Instant): Option[Left] =
     for
@@ -245,12 +301,12 @@ private[ui] final case class RunProgress private (
       works = counting.works.removedAll(failed).values
       if works.count(_.isDone) >=
         math.max(FewestCounted, math.ceil(works.size * PartCounted))
-      if run.works.values.filter(_.isBeingDone).forall(_.hasPace(at))
+      if run.works.forall((id, work) => !work.isBeingDone || work.hasPace(at) || isSmall(id, run))
       here <-
         if run.stage == RunStage.Counting then ownLeft(run, at).map(orLongest(_, run, at))
         else Some(Left(0, isLeast = false))
     yield
-      val whole = seconds(counting.begunAt, counting.endedAt.getOrElse(at)) + here.seconds
+      val whole = spent(counting, at) + here.seconds
       def expected(stage: RunStage) = whole * Usual(stage) / Usual(RunStage.Counting)
       val ofLater =
         if run.stage == RunStage.Counting || run.stage == RunStage.Writing then 0.0
@@ -259,13 +315,18 @@ private[ui] final case class RunProgress private (
       val after = stagesAfter(run).filterNot(_ == RunStage.Writing)
       here.and(ofLater + after.map(expected).sum)
 
+  /** Whether what `run` has counted by now is at least [[PartWithPace]] of the activity `id`. */
+  private def isSmall(id: String, run: StageRun): Boolean =
+    val counted = run.works.removedAll(failed).filter((_, work) => work.isDone).keys.toVector
+    sizes.get(id).exists(_ * PartWithPace <= counted.flatMap(sizes.get).sum)
+
   private def stagesAfter(run: StageRun): Vector[RunStage] =
     stages.dropWhile(_ != run.stage).drop(1)
 
   /** What is left of `run` by its own pace; `None` while too little of it is done to have one. */
   private def ownLeft(run: StageRun, at: Instant): Option[Double] =
     val done = part(run)
-    Option.when(done >= PartWithPace)(seconds(run.begunAt, at) * (1 - done) / done)
+    Option.when(done >= PartWithPace)(spent(run, at) * (1 - done) / done)
 
   /** `here`, or what the longest list has left when that is more: then the least that it can be. */
   private def orLongest(here: Double, run: StageRun, at: Instant): Left =
@@ -285,6 +346,11 @@ private[ui] object RunProgress:
 
   /** So little a stage or an activity takes at least, as a share of nothing tells nothing. */
   private val LeastSeconds = 0.05
+
+  /** What a page, a file or a person of the lists takes, as long as no last count tells it: the
+    * photos of a contest come about 34 a second.
+    */
+  private val SecondsPerThing = 0.03
 
   /** From this part on the pace of what is done tells how long the rest takes. */
   private val PartWithPace = 0.05
@@ -315,15 +381,15 @@ private[ui] object RunProgress:
   /** The steps that belong to the lists, where a count reads those first. */
   private val OfLists = Set(ActivityStep.Lists, ActivityStep.Files)
 
-  /** What the steps weigh in an activity: a wiki lists hundreds of pages in one answer, and gives
-    * the files by the fifty.
+  /** What the steps weigh in an activity: a wiki lists hundreds of pages in one answer, gives the
+    * files by the fifty, and is asked for the edits with a hashtag account by account.
     */
   private val StepWeight: Map[ActivityStep, Double] = Map(
     ActivityStep.Lists -> 1,
     ActivityStep.Files -> 10,
     ActivityStep.Beginnings -> 1,
     ActivityStep.Edits -> 2,
-    ActivityStep.Tagged -> 1,
+    ActivityStep.Tagged -> 10,
     ActivityStep.Accounts -> 1
   )
 
@@ -334,9 +400,21 @@ private[ui] object RunProgress:
   private def sizeOf(listed: ListedSizes): Int =
     listed.articles + listed.files + listed.signedUp + listed.named
 
-  /** How much the lists of an activity with these `steps` have; `None` while that is not known. */
-  private def listedBy(steps: Vector[StepAt]): Option[Int] =
-    steps.find(of => OfLists(of.step)).fold(Option.when(steps.nonEmpty)(0))(_.of)
+  /** An account that is asked for its edits is as much work as so many files, which come by the
+    * fifty.
+    */
+  private val ThingsOfAccount = 10
+
+  /** How much an activity with these `steps` has to do: what its lists have, and the accounts that
+    * are asked for their edits with a hashtag; without either the questions about its accounts.
+    * `None` while that is not known.
+    */
+  private def sizeBy(steps: Vector[StepAt]): Option[Int] =
+    val listed = steps.find(of => OfLists(of.step)).map(_.of)
+    val tagged = steps.find(_.step == ActivityStep.Tagged).map(_.of.map(_ * ThingsOfAccount))
+    val parts = (listed ++ tagged).toVector
+    if parts.isEmpty then steps.find(_.step == ActivityStep.Accounts).flatMap(_.of)
+    else Option.when(parts.forall(_.nonEmpty))(parts.flatten.sum)
 
   private def seconds(from: Instant, until: Instant): Double =
     math.max(0, Duration.between(from, until).toMillis / MillisInSecond)
@@ -353,6 +431,11 @@ private[ui] object RunProgress:
         .map(of => if of > 0 then math.min(1, step.done.toDouble / of) else 1)
         .orElse(step.rows.map(_.part))
         .getOrElse(0)
+
+  /** The `part` of a stage that is done, told `by` the activities of one of its groups; by none for
+    * a stage without any.
+    */
+  private final case class Reached(part: Double, by: Vector[String])
 
   /** A stage that was begun: `inTurn` and `works` have its activities, by their ids, and `done` of
     * `of` is the measure of one without any. `hasFailed` tells, once it ended, whether an activity

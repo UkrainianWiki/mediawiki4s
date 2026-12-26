@@ -10,6 +10,7 @@ import scala.util.Using
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.{FanOut, SafeError}
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
@@ -148,8 +149,16 @@ final class Engine(
       tell(RunEvent.ActivityBegun(activity.id))
       act
     }
+    val categories = categorySizes(activities, options)
+    val things = activities.flatMap(of => categories.of(of).map(of.id -> _))
+    tell(RunEvent.SizesKnown(things.toMap))
     def stepsOf(activity: Activity) =
-      StepCounter(activity, now, steps => tell(RunEvent.ActivitySteps(activity.id, steps)))
+      StepCounter(
+        activity,
+        categories,
+        now,
+        steps => tell(RunEvent.ActivitySteps(activity.id, steps))
+      )
     def answers(steps: StepCounter) =
       CachedReads(wikis.tellingTo(steps), options.cache, now, options.keep, steps.kept, sizes)
     // Who is followed for a cohort alone needs no contest's page.
@@ -221,6 +230,26 @@ final class Engine(
           }
     val results = byActivity(RunStage.Counting, activities)(one)
     (activities.map(results), indexes)
+
+  /** How large the categories of `activities` are, one question for each wiki. They only show how
+    * far the run is, so nothing fails without them: a wiki that does not answer tells none.
+    */
+  private def categorySizes(activities: Vector[Activity], options: Options): CategorySizes =
+    val byWiki = activities
+      .flatMap(_.sources)
+      .flatMap(CategorySizes.categoryOf)
+      .distinct
+      .groupMap((wiki, _) => wiki)((_, title) => title)
+    // Its own, so that no activity seems older by them.
+    val cached = CachedReads(wikis, options.cache, now, options.keep)
+    val known = FanOut
+      .each(byWiki.toVector, None) { (wiki, titles) =>
+        cached(wiki).categorySizes(titles).map((title, size) => (wiki, title) -> size)
+      }
+      .flatMap(
+        _.fold(error => if Http.interrupted(error) then throw error else Map.empty, identity)
+      )
+    CategorySizes(known.toMap)
 
   /** What `act` gives, or why it fails, which is told of the activity or, when `apart`, of its
     * cohort alone.

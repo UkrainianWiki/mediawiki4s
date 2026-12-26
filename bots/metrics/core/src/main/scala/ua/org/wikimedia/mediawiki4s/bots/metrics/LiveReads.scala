@@ -10,11 +10,10 @@ import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site}
-import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
-import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult}
+import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult, TitleMap}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
@@ -210,13 +209,8 @@ private object LiveReads:
       wiki.site.titleCodec.parse(title).toOption.filter(_.ns == ns).fold(title)(_.text.value)
 
     def category(title: String): CategoryRead =
-      val category = Category(nameIn(Namespace.Category, title))
-      for
-        listener <- progress
-        size <- sizeOf(category)
-      do listener.about(ActivityStep.Lists, size)
       wiki
-        .pager(CategoryMembers(category))
+        .pager(CategoryMembers(categoryNamed(title)))
         .foldLeft(CategoryRead(Vector.empty, 0)) { (read, member) =>
           done(ActivityStep.Lists, 1)(
             if member.ns == Namespace.Category then
@@ -225,18 +219,30 @@ private object LiveReads:
           )
         }
 
-    /** How many members the wiki says `category` has: only told, so nothing fails without it. */
-    private def sizeOf(category: CategoryTitle): Option[Int] =
-      try
-        wiki.query
-          .titles(Vector(category))
-          .prop(CategoryInfo())
-          .pages
-          .all
-          .collectFirst { case PageResult.Found(_, _, _, props, _) => props.categoryinfo }
-          .flatten
-          .map(_.size)
-      catch case e if Failure.isOfWiki(e) && !Http.interrupted(e) => None
+    private def categoryNamed(title: String): CategoryTitle =
+      Category(nameIn(Namespace.Category, title))
+
+    def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+      if titles.isEmpty then Map.empty
+      else
+        val named = titles.distinct.map(title => title -> categoryNamed(title))
+        val batches =
+          wiki.query
+            .titles(named.map((_, category) => category).distinct)
+            .prop(CategoryInfo())
+            .batches
+            .all
+        val sizes = for
+          case PageResult.Found(_, _, title, props, _) <- batches.flatMap(_.pages)
+          info <- props.categoryinfo
+        yield title -> CategorySize(info.size, info.files)
+        val byTitle = sizes.toMap[PageTitle, CategorySize]
+        val asked = batches.map(_.titles).foldLeft(TitleMap.empty)(_ ++ _)
+        val found = for
+          (title, category) <- named
+          size <- byTitle.get(asked.resolve(category))
+        yield title -> size
+        found.toMap
 
     def template(title: String): Vector[PageRef] =
       val params = EmbeddedInParams()
@@ -376,7 +382,7 @@ private object LiveReads:
 
     def files(category: String, withAuthor: Boolean): Vector[FileFacts] =
       for
-        file <- listed(Category(nameIn(Namespace.Category, category)), withAuthor)
+        file <- listed(categoryNamed(category), withAuthor)
         first <- firstVersion(file)
       yield FileFacts(
         file.title,

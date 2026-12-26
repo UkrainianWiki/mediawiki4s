@@ -273,15 +273,23 @@ without a line, so the command line prints what it did. `RunProgress` of the ser
 the stage with what is done of it, `percent`, and `secondsLeft`, `null` while nothing supports it. The activities that
 share a wiki are counted in turn and the groups at once, so a stage is as far as its longest group. The stages weigh
 what they took in the last whole count of the project and year (`RunTimes`, seconds by the ids of stages and
-activities, in the cache folder; never an input of the report), else fixed parts, and an activity then
-weighs in its stage as much as its lists have, people, articles and files together; until that is known of each one
-still to be done, the stage is as far as its least advanced group. The time left is then from this run's own pace, once a
-tenth of the activities, three at least, are counted and each being counted has a pace of its own. Otherwise, and
+activities, and the sizes of the activities, in the cache folder; never an input of the report), else fixed parts.
+
+The work of an activity is its size: the people, articles and files of its lists together, and ten for each account that
+is asked for its edits with a hashtag. The sizes of all categories are asked before the first stage that goes by
+activities (`SizesKnown`; `categoryinfo`, one question for each wiki and 50 categories, in place of the one for each
+category that was asked before), so a large contest that comes last in its group is known from the start. A failure of
+that question changes nothing but what is shown. The last count only gives the scale: an activity takes as long as it
+did, and what it has more, or all of a new one, as long as so many things took on average; a stage is as long as its
+longest group when that is more than it took. Until the size of each activity still to be done is known, the stage is as
+far as its least advanced group. The time left is then from this run's own pace; in a first count once a tenth of the
+activities, three at least, are counted, and each being counted has a pace of its own or is at most twenty times what
+is counted by then. Otherwise, and
 whenever it takes longer than all the rest, the longest list that is being read gives the least that it can be (`atLeast`), told as "at least about 40 minutes left"; a list tells its own time once
 a twentieth and a minute of it are done. The times of a run are kept only when nothing failed, no edits picked by an
 earlier run were used and at least half of the answers, by their size, were asked anew (`AnswersUsed`); a stage that
 takes longer than in the last run, without a pace of its own, tells no time left. What failed is neither work done nor
-work to do, and a stage with a failure gives no pace to later ones. An activity that the stage of the lists leaves out, such as a contest on Commons alone, has its lists as a
+work to do, the time it took is left out of its group's, and a stage with a failure gives no pace to later ones. An activity that the stage of the lists leaves out, such as a contest on Commons alone, has its lists as a
 part of its counting. A step of several rows, or wikis, is done after the last; while the size of some row is not known
 it tells the row ("category 3 of 30"). The files of edit history are downloaded
 before the lists are read, so that a run that cannot have them ends at once, and read after them: two steps, not one.

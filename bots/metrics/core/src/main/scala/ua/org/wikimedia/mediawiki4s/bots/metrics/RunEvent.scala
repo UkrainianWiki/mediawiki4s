@@ -24,6 +24,12 @@ enum RunEvent:
   /** The stages that the run has, before the first of them begins. */
   case Stages(all: Vector[RunStage])
 
+  /** How much the lists of the activities have, by their ids, as far as that is known before any of
+    * them is read: people, articles and files together. Told before the first stage that works
+    * through the activities, whose lists may turn out to have more or less.
+    */
+  case SizesKnown(things: Map[String, Int])
+
   /** A stage begins; of the writing [[Writing]] tells. For one that works through the activities
     * `inTurn` has their ids: those of one group are done one after another, as they share wikis,
     * and the groups at once.
@@ -137,6 +143,7 @@ enum RunEvent:
     case Begun(_, _)          => None
     case AnswersUsed(_, _)    => None
     case Stages(_)            => None
+    case SizesKnown(_)        => None
     case StageBegun(_, _)     => None
     case Measured(_, _, _)    => None
     case ActivityBegun(_)     => None

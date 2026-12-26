@@ -117,10 +117,14 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
         onTell(out, line)
       }
 
-    def run(of: Options = options, at: Instant = Now): Outcome =
+    def run(of: Options = options, at: Instant = Now): Outcome = runOf(reads, of, at)
+
+    def runOver(wikis: Wikis): Outcome = runOf(wikis, options, Now)
+
+    private def runOf(wikis: Wikis, of: Options, at: Instant): Outcome =
       val store = HistoryStore(dir.resolve("history"))
       val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
-      Engine(reads, history, told, () => at).run(of)
+      Engine(wikis, history, told, () => at).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)
 
@@ -442,6 +446,47 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       "more steps",
       "more counted"
     )
+  }
+
+  /** What `fixture` told of the sizes, with the stages begun before that. */
+  private def sizesTold(fixture: Fixture): Vector[(Map[String, Int], Int)] =
+    val events = fixture.events
+    events.zipWithIndex.collect { case (RunEvent.SizesKnown(things), at) =>
+      things -> events.take(at).count(_.isInstanceOf[RunEvent.StageBegun])
+    }
+
+  private def sizesAsked(fixture: Fixture): Set[Call] =
+    fixture.reads.calls.collect { case call: Call.CategorySizes => call }.toSet
+
+  it should "ask for the sizes of all categories before any activity is read" in {
+    val more = row("more", Commons, "category", "Example photos")
+    val rows = Seq(Photos, SignUp, more, row("gone", Commons, "category", "Gone"))
+    val fixture = Fixture(rows)
+    fixture.run() shouldBe Outcome.Done
+    sizesTold(fixture) shouldBe Vector(Map("photos" -> 1, "more" -> 1) -> 0)
+    val asked = Call.CategorySizes(Commons, Vector("Example photos", "Gone"))
+    withClue("one question for each wiki: ")(sizesAsked(fixture) shouldBe Set(asked))
+    fixture.reads.calls.head shouldBe asked
+    fixture.run() shouldBe Outcome.Done
+    withClue("the answers are kept: ")(fixture.reads.calls.count(_ == asked) shouldBe 1)
+  }
+
+  it should "count the same without the sizes of a wiki that does not answer" in {
+    val fixture = Fixture(Seq(Photos, Lost))
+    fixture.run() shouldBe Outcome.Incomplete
+    sizesTold(fixture) shouldBe Vector(Map("photos" -> 1) -> 0)
+    fixture.told.filter(_.startsWith("lost")) should have size 1
+    fixture.text(Figures) should include("\nphotos\t")
+  }
+
+  it should "end at a stop while it asks for the sizes" in {
+    val fixture = Fixture(Seq(Lost))
+    val stopped = FakeReads(
+      broken = Some(Broken),
+      failure = _ => IOException(InterruptedException())
+    )
+    an[IOException] should be thrownBy fixture.runOver(stopped)
+    stopped.calls shouldBe Vector(Call.CategorySizes(Broken, Vector("Example articles")))
   }
 
   it should "tell, before it writes, how much was saved before and how much it asked" in {

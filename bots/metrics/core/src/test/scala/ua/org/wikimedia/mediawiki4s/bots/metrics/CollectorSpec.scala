@@ -123,7 +123,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "tell the steps of its work, each with how much it has to do" in {
     val told = AtomicReference(Vector.empty[Vector[StepAt]])
     def steps(of: Activity) =
-      StepCounter(of, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
+      StepCounter(of, CategorySizes.Unknown, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
     def begun(wikis: Wikis, readings: (String, Reading)*): Vector[(ActivityStep, Option[Int])] =
       told.set(Vector.empty)
       val of = activity(readings*)
@@ -149,7 +149,8 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   private def toldOf(wikis: Wikis, readings: (String, Reading)*): Vector[Vector[StepAt]] =
     val told = AtomicReference(Vector.empty[Vector[StepAt]])
     val of = activity(readings*)
-    val steps = StepCounter(of, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
+    val steps =
+      StepCounter(of, CategorySizes.Unknown, () => Inside, all => told.updateAndGet(_ :+ all): Unit)
     Collector(wikis, RuleBook.BuiltIn, Vector.empty, Set.empty, None, Zone, steps)
       .collect(of): Unit
     told.get

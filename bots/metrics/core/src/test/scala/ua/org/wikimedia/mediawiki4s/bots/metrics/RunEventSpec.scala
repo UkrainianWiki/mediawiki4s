@@ -24,6 +24,7 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
     val events = Vector(
       AnswersUsed(1, 2),
       Stages(Vector(RunStage.Counting, RunStage.Writing)),
+      SizesKnown(Map("a" -> 1)),
       StageBegun(RunStage.Counting, Vector(Vector("a"))),
       Measured(RunStage.History, 1, 2),
       ActivityBegun("a"),

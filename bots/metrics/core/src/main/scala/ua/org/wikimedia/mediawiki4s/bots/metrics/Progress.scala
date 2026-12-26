@@ -76,9 +76,6 @@ object StepAt:
 /** Is told how far the long reads of a wiki are, on the thread that reads. */
 trait ReadProgress:
 
-  /** There are about `total` things to read for `step`. */
-  def about(step: ActivityStep, total: Int): Unit
-
   /** So many more `things` of `step` are read. */
   def more(step: ActivityStep, things: Int): Unit
 
@@ -102,6 +99,38 @@ private[metrics] final class OnceASecond(now: () => Instant):
 
 private object OnceASecond:
   private val Pause = Duration.ofSeconds(1)
+
+/** How large the categories of a register are, by their wiki and title; one that is not here is not
+  * known.
+  */
+private[metrics] final case class CategorySizes(known: Map[(String, String), CategorySize]):
+
+  /** How much the lists of `activity` have, by the rows of which that is known; `None` when it is
+    * of none.
+    */
+  def of(activity: Activity): Option[Int] =
+    val rows = activity.sources.map { source =>
+      source.reading match
+        case Reading.Accounts(_, names, _)                               => Some(names.size)
+        case Reading.Typed(_, _) | Reading.Wlx(_) | Reading.Proofread(_) => Some(0)
+        case Reading.Category(_, _) | Reading.PeopleCategory(_, _) => of(source).map(_.members)
+        case Reading.Template(_, _) | Reading.PeoplePage(_, _) | Reading.Hashtag(_) => None
+    }
+    val all = rows.flatten.sum
+    Option.when(all > 0 || rows.forall(_.nonEmpty))(all)
+
+  /** How large the category of the row `source` is, when it has one that is known. */
+  def of(source: Source): Option[CategorySize] =
+    CategorySizes.categoryOf(source).flatMap(known.get)
+
+private[metrics] object CategorySizes:
+  val Unknown: CategorySizes = CategorySizes(Map.empty)
+
+  /** The wiki and the title of the category that the row `source` lists. */
+  def categoryOf(source: Source): Option[(String, String)] = source.reading match
+    case Reading.Category(title, _)       => Some(source.wiki -> title)
+    case Reading.PeopleCategory(title, _) => Some(source.wiki -> title)
+    case _                                => None
 
 /** Counts how far each step of an activity is, those of `initial` and any other that is done, and
   * gives them all to `tell`: when a step begins, and within one at most once a second.
@@ -138,6 +167,7 @@ private[metrics] final class StepCounter private (
   /** More rows of `step` may come that nobody knows of yet, so it is not told as done. */
   def leaveOpen(step: ActivityStep): Unit = change(step)(_.copy(isOpen = true))
 
+  /** The row of `step` that is being done has about `total` things to do. */
   def about(step: ActivityStep, total: Int): Unit = during(step)(_.copy(of = Some(total)))
 
   def more(step: ActivityStep, things: Int): Unit =
@@ -176,12 +206,13 @@ private[metrics] final class StepCounter private (
 
 private[metrics] object StepCounter:
 
-  /** One for `activity`, by the steps that its rows need. */
+  /** One for `activity`, by the steps that its rows need, with as much to do as `sizes` tells. */
   def apply(
       activity: Activity,
+      sizes: CategorySizes,
       now: () => Instant,
       tell: Vector[StepAt] => Unit
-  ): StepCounter = new StepCounter(neededBy(activity), now, tell)
+  ): StepCounter = new StepCounter(neededBy(activity, sizes), now, tell)
 
   /** One that nobody listens to. */
   def silent: StepCounter = new StepCounter(Map.empty, () => Instant.EPOCH, _ => ())
@@ -239,27 +270,29 @@ private[metrics] object StepCounter:
     /** That of a step that no row is known to need. */
     val Unasked: Count = Count(Vector.empty, 0, isDoing = false, isShown = false, isOpen = false)
 
-    /** That of a step with so many `rows`, of sizes that nobody knows yet. */
-    def of(rows: Int, isShown: Boolean): Count =
-      Unasked.copy(
-        rows = Vector.fill(rows)(Row(0, None, 0, isDone = false)),
-        isShown = isShown
-      )
+    /** That of a step with a row for each of `sizes`, so many things where that is known. */
+    def of(sizes: Vector[Option[Int]], isShown: Boolean): Count =
+      Unasked.copy(rows = sizes.map(Row(0, _, 0, isDone = false)), isShown = isShown)
 
   /** The reads of [[CachedReads]] that are kept one by one, as steps. */
   private val ByMethod =
     Map("begun" -> ActivityStep.Beginnings, "edits" -> ActivityStep.Edits)
 
   /** The steps that the rows of `activity` need, with their rows where these are the register's. */
-  private def neededBy(activity: Activity): Map[ActivityStep, Count] =
+  private def neededBy(
+      activity: Activity,
+      sizes: CategorySizes
+  ): Map[ActivityStep, Count] =
     val readings = activity.sources.map(source => source.wiki -> source.reading)
-    val lists = readings.collect {
-      case (_, _: (Reading.Category | Reading.Template))         => ActivityStep.Lists
-      case (_, _: (Reading.PeopleCategory | Reading.PeoplePage)) => ActivityStep.Lists
-    }.size
+    val listed = activity.sources.filter(_.reading match
+      case _: (Reading.Category | Reading.Template)         => true
+      case _: (Reading.PeopleCategory | Reading.PeoplePage) => true
+      case _                                                => false)
     val tagged = readings.collect { case (_, _: Reading.Hashtag) => ActivityStep.Tagged }.size
     // Those of another wiki than Commons may have files too, and are then told of.
-    val categories = readings.collect { case (wiki, _: Reading.Category) => wiki }
+    val categories = activity.sources.filter(_.reading match
+      case _: Reading.Category => true
+      case _                   => false)
     val byArticles = readings.exists {
       case (wiki, _: (Reading.Category | Reading.Template | Reading.Hashtag)) =>
         !PageKey.isCommons(wiki)
@@ -270,11 +303,15 @@ private[metrics] object StepCounter:
       case _                                     => true
     }
     Map(
-      ActivityStep.Lists -> Count.of(lists, isShown = lists > 0),
+      ActivityStep.Lists -> Count
+        .of(listed.map(sizes.of(_).map(_.members)), isShown = listed.nonEmpty),
       ActivityStep.Files ->
-        Count.of(categories.size, isShown = categories.exists(PageKey.isCommons)),
-      ActivityStep.Beginnings -> Count.of(0, isShown = byArticles),
-      ActivityStep.Edits -> Count.of(0, isShown = byArticles),
-      ActivityStep.Tagged -> Count.of(tagged, isShown = tagged > 0),
-      ActivityStep.Accounts -> Count.of(0, isShown = byAccounts)
+        Count.of(
+          categories.map(sizes.of(_).map(_.files)),
+          isShown = categories.exists(of => PageKey.isCommons(of.wiki))
+        ),
+      ActivityStep.Beginnings -> Count.of(Vector.empty, isShown = byArticles),
+      ActivityStep.Edits -> Count.of(Vector.empty, isShown = byArticles),
+      ActivityStep.Tagged -> Count.of(Vector.fill(tagged)(None), isShown = tagged > 0),
+      ActivityStep.Accounts -> Count.of(Vector.empty, isShown = byAccounts)
     )

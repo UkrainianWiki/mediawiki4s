@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.nio.file.Path
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
@@ -19,7 +20,12 @@ class StepCounterSpec extends AnyFlatSpec with Matchers:
     private val time = AtomicReference(Start)
     private val heard = AtomicReference(Vector.empty[Vector[StepAt]])
     val steps: StepCounter =
-      StepCounter(activity, () => time.get, all => heard.updateAndGet(_ :+ all): Unit)
+      StepCounter(
+        activity,
+        CategorySizes.Unknown,
+        () => time.get,
+        all => heard.updateAndGet(_ :+ all): Unit
+      )
 
     def told: Vector[Vector[StepAt]] = heard.get
     def last: Vector[StepAt] = told.last
@@ -193,4 +199,46 @@ class StepCounterSpec extends AnyFlatSpec with Matchers:
     a[RuntimeException] should be thrownBy
       fixture.steps.doing(Lists, None)(throw RuntimeException("made up"))
     fixture.last.head.state shouldBe Doing
+  }
+
+  it should "tell from the first what the categories are known to have" in {
+    val sizes = CategorySizes(
+      Map(
+        (Commons, "Example one") -> CategorySize(12, 10),
+        (Commons, "Example two") -> CategorySize(30, 30)
+      )
+    )
+    def files(of: CategorySizes) =
+      val told = AtomicReference(Vector.empty[StepAt])
+      val steps = StepCounter(Countries, of, () => Start, told.set(_))
+      steps.doing(Lists, None)(told.get.take(2))
+    files(sizes) shouldBe Vector(
+      StepAt(Lists, 0, Some(42), Doing),
+      StepAt(Files, 0, Some(40), Waiting)
+    )
+    withClue("not while one of them is not known: ")(
+      files(CategorySizes(sizes.known.take(1))).map(_.of) shouldBe Vector(None, None)
+    )
+  }
+
+  "What the lists of an activity have" should "be told by its categories and the names typed" in {
+    val sizes = CategorySizes(
+      Map(
+        (Commons, "Photos") -> CategorySize(82000, 82000),
+        (Wikipedia, "People") -> CategorySize(40, 0)
+      )
+    )
+    def of(rows: (String, Reading)*) = sizes.of(Example.activity(rows*))
+    val photos = Commons -> Reading.Category("Photos", Listed.Auto)
+    val gone = Commons -> Reading.Category("Gone", Listed.Auto)
+    val names = Reading.Accounts(Path.of("names.txt"), Vector("ExampleUser", "OtherUser"))
+    val tag = Wikipedia -> Reading.Hashtag(Hashtag.of("#ExampleWeek").get)
+    of(photos) shouldBe Some(82000)
+    of(photos, Wikipedia -> Reading.PeopleCategory("People"), Wikipedia -> names) shouldBe
+      Some(82042)
+    of(Commons -> Reading.Typed(Metric.Organisers, 5)) shouldBe Some(0)
+    withClue("a part is better than nothing: ")(of(photos, gone, tag) shouldBe Some(82000))
+    of(gone) shouldBe None
+    of(tag) shouldBe None
+    of(Wikipedia -> Reading.Template("Example", Listed.Auto)) shouldBe None
   }
