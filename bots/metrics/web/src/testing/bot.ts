@@ -2,6 +2,7 @@ import { afterEach, vi } from 'vitest'
 
 import checkNone from '../api/samples/check-none.json'
 import project from '../api/samples/project.json'
+import publishedNone from '../api/samples/published-none.json'
 import runIdle from '../api/samples/run-idle.json'
 
 /** An answer of the API: its status and what it holds, a file of a report being its text. */
@@ -43,6 +44,12 @@ export class FakeBot {
       years.map((year): [string, () => Reply] => [
         `GET api/reports/${year}/undecided`,
         () => [200, { undecided: null }]
+      ])
+    ),
+    ...Object.fromEntries(
+      years.map((year): [string, () => Reply] => [
+        `GET api/reports/${year}/published`,
+        () => [200, { ...publishedNone, year }]
       ])
     )
   }

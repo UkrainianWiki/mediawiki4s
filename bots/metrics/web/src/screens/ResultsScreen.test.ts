@@ -254,6 +254,7 @@ describe('The tabs of the results', () => {
       'Everything',
       'People',
       'Pages and files',
+      'Compared with the report',
       'Other rules (1)',
       'How it is counted',
       'Files'
@@ -390,7 +391,12 @@ describe('The tabs of the results', () => {
       view.report.whole = null as never
     })
     await opened()
-    expect(tabs()).toEqual(['Everything', 'People', 'How it is counted'])
+    expect(tabs()).toEqual([
+      'Everything',
+      'People',
+      'Compared with the report',
+      'How it is counted'
+    ])
   })
 
   it('have names that lead to what they show also when their number changes', async () => {

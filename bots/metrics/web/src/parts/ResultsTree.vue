@@ -38,7 +38,8 @@ const props = defineProps<{
   places: ProgrammePlace[]
   columns: ColumnGroup[]
   tree: Tree
-  report: ReportData
+  /** Not there for a year that was not counted, of which only what is published is shown. */
+  report?: ReportData
   /** Tells one report from another: the people of an activity are only of the report they are in. */
   reportKey: string
   /** The year of the targets, when it is another. */
@@ -217,7 +218,7 @@ function programmesLines(rows: TargetRow[], depth: number): Line[] {
     const key = programmeKey(programme)
     const line: Line = { key, kind: 'programme', name, depth, programme, cells }
     if (!activities.length) {
-      return [{ ...line, nothing: msg('nothing-counted', props.report.year) }]
+      return [{ ...line, nothing: msg('nothing-counted', props.report?.year ?? '') }]
     }
     const isOpen = props.tree.isOpen(key)
     const toggle = { isOpen, level: msg('column-programme'), act: () => props.tree.toggle(key) }
@@ -280,8 +281,10 @@ function figureOf({ figures }: ActivityData, metric: string): FigureData | undef
 }
 
 /** What to say in place of a figure that there is not. */
-function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | undefined {
+function insteadOf({ nothing }: Line, cell: TargetCell): string | undefined {
+  const { figure, target, published } = cell
   if (figure.value !== null) return undefined
+  if (published && !figure.marks.length) return msg('cell-not-counted')
   if (isToCome(figure)) return msg('activity-waiting')
   // An activity that failed or had not begun leaves a mark.
   return target !== null && !figure.marks.length ? nothing : undefined
@@ -362,6 +365,7 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
           :id="`${id}-${block}-${at}`"
           :key="line.key"
           role="row"
+          :data-row="line.key"
           :class="`tree__row--${line.kind}`"
         >
           <td
@@ -374,7 +378,7 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
               class="tree__details"
               :live="live"
               :activity="line.activity!.data!"
-              :report="report"
+              :report="report!"
               :no-people="noPeople"
             />
           </td>
@@ -402,7 +406,7 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
                   v-else
                   class="tree__alone"
                   :data-lost="line.activity?.lost && ''"
-                  :tabindex="line.activity?.lost && -1"
+                  :tabindex="line.cells || line.activity?.lost ? -1 : undefined"
                   >{{ line.name }}</span
                 >
                 <span v-if="line.activity?.data" class="tree__days">
