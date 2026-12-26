@@ -24,7 +24,8 @@ Five jobs run on every pull request and on every push to `main`:
 - `build` runs the commands a contributor runs locally, one step each, so the failing stage is
   visible: `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build files), `sbt Test/compile`,
   `sbt test`; also the checks, tests and build of [the metrics bot's page](bots/metrics/web/README.md)
-  (`npm ci --ignore-scripts`, `npm run check`, `npm test`), and the bots' jars, which it starts. It
+  (`npm ci --ignore-scripts`, `npm run check`, `npm test`), the checks and tests of the monument
+  lists editor (`apps/monument-lists`, the same commands), and the bots' jars, which it starts. It
   uses no secrets, so it also runs for a pull request from a fork. A newer push to a pull request
   replaces its run; every push to `main` is verified.
 - `generated` regenerates the request classes with `sbt generateModules` and fails on any modified,
