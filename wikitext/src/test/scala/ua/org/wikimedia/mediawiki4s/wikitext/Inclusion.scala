@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import java.util.Locale
+
 import scala.annotation.tailrec
 import scala.util.matching.Regex
 
@@ -54,7 +56,7 @@ final class Inclusion(source: String, syntax: WikiSyntax):
       TagName
         .findPrefixMatchOf(source.substring(start))
         .map(_.group(1))
-        .filter(name => isRead(name.toLowerCase))
+        .filter(name => isRead(name.toLowerCase(Locale.ROOT)))
         .flatMap: name =>
           Option(source.indexOf('>', start + 1 + name.length))
             .filter(_ >= 0)
@@ -65,7 +67,7 @@ final class Inclusion(source: String, syntax: WikiSyntax):
     syntax.words.extensionTags(name) || IncludeOnly(name) || name == NoInclude
 
   private def tag(start: Int, name: String, tagEnd: Int): Element =
-    val lower = name.toLowerCase
+    val lower = name.toLowerCase(Locale.ROOT)
     val leftOut = lower == NoInclude
     val closing = s"(?i)</${Regex.quote(name)}\\s*>".r
     if IncludeOnly(lower) then Element(start, tagEnd + 1, isLeftOut = true)

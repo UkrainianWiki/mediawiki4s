@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.suites
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
@@ -105,7 +106,7 @@ object TokenSuite:
 
   private def tagName(text: String, it: Element): String =
     val end = it.marks.headOption.fold(it.contentEnd)(_.start)
-    text.substring(it.start + "<".length, end).trim.toLowerCase
+    text.substring(it.start + "<".length, end).trim.toLowerCase(Locale.ROOT)
 
   /** What stands between the opening and the closing tag. */
   private def content(text: String, it: Element): Option[String] =
