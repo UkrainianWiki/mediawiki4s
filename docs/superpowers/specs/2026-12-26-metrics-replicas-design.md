@@ -132,6 +132,28 @@ refusal and that it reaches the others. `Container` specs run `LiveTables` on th
 owner opens. Every difference in `activity-figures.tsv` and `local/people.tsv` is explained, and what
 was found goes here, in counts only.
 
+### What the comparison found
+
+On 26 December 2026 (main at 44427454), seven past activities of 2025 on a Wikipedia, a Wikiquote and
+Commons were counted in four ways, each with a cache of its own, the replicas through a tunnel. They
+have categories, templates, a hashtag, files without a photo's author, and one group followed 1, 3, 6
+and 12 months later.
+
+| edits from | rest from | against the history files with the API | time |
+|---|---|---|---|
+| history files | API | | 205 s |
+| API (`--no-history`) | API | the hashtag campaign: 1 editor and 11 edits fewer | 497 s |
+| replicas (`--no-history`) | replicas | no difference | 128 s |
+| history files | replicas | no difference | 346 s |
+
+- "No difference" is every figure of `activity-figures.tsv` and `retention.tsv` and all 179 lines of
+  `local/people.tsv`.
+- The API's difference is the hashtag tool's: it did not have all the edits, as `notes.txt` said.
+- Each way was timed once, so the times are only a rough guide. In the last run, reading the history
+  files took over four of the nearly six minutes.
+- Not compared: a run on Toolforge itself, a Wikisource, a large wiki, a campaign with edits on pages
+  deleted since, and a whole year.
+
 ## Order of work
 
 1. The choice, the layer, accounts, categories, templates and files.
