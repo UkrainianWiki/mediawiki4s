@@ -347,6 +347,32 @@ with a design of its own, written from a trial on real orders, and this document
 - **To be settled there:** reading Word, Excel and PDF files, scans, a page for a place that has none, complexes
   and their parts, and orders that remove or change monuments.
 
+**What a trial found (26 December 2026).** 29 ministry orders of 2012 to 2026, their lines matched against the lists as they
+stood before each order's date. On 7 orders fetched after the matcher was fixed, the 966 lines whose row
+already existed:
+
+| Evidence, each added to those above | right row first | among the first five | taken as likely and right | wrong among the likely |
+|---|---|---|---|---|
+| place, name and how rare its words are | 65.6% | 87.5% | 0% | – |
+| street and house | 72.0% | 91.9% | 12.2% | 0 of 118 |
+| date and kind | 75.7% | 93.9% | 11.7% | 0 of 113 |
+| the old number, without its suffix | 74.7% | 93.8% | 39.5% | 13 of 395 |
+| line and row are each other's best | 74.7% | 93.8% | 59.4% | 16 of 591 (2.7%) |
+
+- On 9 other orders 62 of 654 likely matches were wrong (9.5%), 56 of them lines whose monument had no row yet. At
+  least 5 of 9 of the wrong ones read by hand were right after all, an id having been used again.
+- Of 24 misses read, 15 were look-alikes in one village (two rows both called "Курган"), 3 an ensemble and its part.
+- The register adds little as a further vote: 813 instead of 783 likely matches on 1,055 lines, 11 instead of 7 of them wrong.
+  Many of its records repeat the orders. As a witness it serves: where its point lay within 100 m of the row found, 450 of
+  462 matches were right. Former street names gave no gain here; there were too few buildings to judge.
+- 19 of 65 PDFs had little or no text layer. A number was read from 10,928 of the 11,121 lines, by a reader
+  adjusted to the first 22 orders.
+
+So its design begins with these: likely matches are preselected and never applied unseen; the others show five
+candidates; "no row yet" and "split this group" are answers like any other; look-alikes are shown as a set and
+assigned together; line and row must be each other's best; a differing count, part number or old number warns;
+the register's point warns and does not vote; the table read from a document is checked before it is matched.
+
 ### Addresses on renamed streets
 
 The site lists the rows whose street has only a former name in OpenStreetMap, within the row's settlement, and
