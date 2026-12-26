@@ -1,5 +1,6 @@
 // The columns of the table: which fields have one, in what order and how wide.
 import type { Field, Kind, ListConfig } from '../../config/lists.ts'
+import { plain } from './links.ts'
 import { smallSize, textWidth, valueSize } from './text.ts'
 
 export interface Column {
@@ -93,7 +94,7 @@ export function sizeColumns(
     // A flag holds a word of the screen's own, far shorter than any heading.
     if (field.kind !== 'flag') {
       for (const row of rows) {
-        longest = Math.max(longest, textWidth(row.values.get(field.name) ?? '', size))
+        longest = Math.max(longest, textWidth(plain(row.values.get(field.name) ?? ''), size))
         if (longest >= most[field.kind]) break
       }
     }

@@ -51,6 +51,8 @@ export interface IdSeries {
 export interface ListConfig {
   id: string
   wiki: string
+  /** The language of the wiki's own text. */
+  lang: string
   namespaces: number[]
   templates: Templates
   fields: Field[]
@@ -173,6 +175,7 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   return {
     id,
     wiki: `${host}.org`,
+    lang: source.lang,
     namespaces: source.namespaces ?? [0],
     templates: {
       row: [source.rowTemplate],

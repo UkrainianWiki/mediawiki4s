@@ -31,6 +31,8 @@ const props = defineProps<{
   active: number | null
   editing: number | null
   language: string
+  /** The language of the wiki's text. */
+  lang: string
   layout: RowLayout
   broken?: {
     wikitext: string
@@ -134,6 +136,8 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     >
       <BrokenRow
         v-bind="broken"
+        :lang="lang"
+        :ui-lang="language"
         :label="msg('broken-wikitext', number)"
         :tabbable="active !== null && active > 0"
         @show-all="emit('showAll', view.key)"
@@ -155,6 +159,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :active="active === at + 1"
         :editing="editing === at + 1"
         :language="language"
+        :lang="lang"
         @activate="activate"
         @edit="edit"
         @commit="commit"
@@ -170,7 +175,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :class="{ 'ml-note--stops': note.stops }"
       >
         <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
-        <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
+        <span><NoteText :note="note" :tabbable="active !== null" @go="emit('go', $event)" /></span>
       </p>
     </div>
   </div>

@@ -24,6 +24,9 @@ const props = defineProps<{
   most?: number
   /** Whether its button and its fixes are reached by Tab. */
   tabbable?: boolean
+  /** The language of the wiki's text, and that of the interface's words within it. */
+  lang?: string
+  uiLang?: string
 }>()
 const emit = defineEmits<{
   showAll: []
@@ -52,7 +55,7 @@ const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
 <template>
   <div class="ml-broken__inner">
     <div class="ml-broken__head">
-      <span>{{ known }}</span>
+      <span :lang="lang">{{ known }}</span>
       <CdxButton
         class="ml-broken__all-button"
         weight="quiet"
@@ -71,6 +74,7 @@ const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
       <QuickFix
         v-if="sign.fixes?.length"
         :fixes="sign.fixes"
+        :tabbable="tabbable !== false"
         @fix="emit('fix', sign, $event)"
         @preview="preview = $event"
       />
@@ -79,8 +83,10 @@ const told = { mark: 'mark-start', del: 'mark-was', ins: 'mark-new' } as const
       :class="{ 'ml-broken__all': whole }"
       :style="{ height: `${height}rem` }"
       :aria-label="label"
+      role="group"
+      :lang="lang"
       tabindex="-1"
-    ><template v-for="(line, at) in lines" :key="at">{{ at ? '\n' : '' }}<template v-for="(piece, i) in line" :key="i"><component :is="tags[piece.as]" v-if="piece.as"><span class="ml-hidden">{{ msg(told[piece.as]) }}</span>{{ piece.text }}</component><template v-else>{{ piece.text }}</template></template></template></pre>
+    ><template v-for="(line, at) in lines" :key="at">{{ at ? '\n' : '' }}<template v-for="(piece, i) in line" :key="i"><component :is="tags[piece.as]" v-if="piece.as"><span class="ml-hidden" :lang="uiLang">{{ msg(told[piece.as]) }}</span>{{ piece.text }}</component><template v-else>{{ piece.text }}</template></template></template></pre>
   </div>
 </template>
 

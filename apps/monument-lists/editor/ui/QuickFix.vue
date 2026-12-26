@@ -5,12 +5,15 @@
  * was chosen, and which is looked at, for the text to show what would come of it.
  */
 import { CdxButton, CdxMenuButton, type MenuButtonItemData } from '@wikimedia/codex'
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
+import { menuTop } from './place.ts'
 import type { Fix } from './standin.ts'
 
-const props = defineProps<{ fixes: Fix[] }>()
+const props = withDefaults(defineProps<{ fixes: Fix[]; tabbable?: boolean }>(), {
+  tabbable: true
+})
 const emit = defineEmits<{
   /** The chosen fix; undefined to fix by hand. */
   fix: [fix?: Fix]
@@ -64,12 +67,45 @@ function read(): void {
   const at = entries.findIndex(one => one.classList.contains('cdx-menu-item--highlighted'))
   look(props.fixes[at])
 }
+
+// The menu is kept clear of the marked text, which shows what an entry would make of it. The library
+// places it below the button, which would cover the text, so its top is set over that.
+const open = ref(false)
+function place(): void {
+  const button = root.value?.querySelector('button')
+  const menu = root.value?.querySelector<HTMLElement>('.cdx-menu')
+  const text = root.value?.closest('.ml-broken__inner')?.querySelector('pre')
+  if (!open.value || !button || !menu || !text || !menu.offsetParent) return
+  const header = root.value!.closest('.ml-grid')?.querySelector('.ml-head')
+  const top = menuTop({
+    above: button.getBoundingClientRect().top,
+    below: text.getBoundingClientRect().bottom,
+    height: menu.offsetHeight,
+    ceiling: Math.max(0, header?.getBoundingClientRect().bottom ?? 0)
+  })
+  root.value!.style.setProperty(
+    '--ml-menu-top',
+    `${top - menu.offsetParent.getBoundingClientRect().top}px`
+  )
+}
+
+async function expanded(now: boolean): Promise<void> {
+  open.value = now
+  if (!now) return look(undefined)
+  await nextTick()
+  place()
+}
+
 let observer: MutationObserver | undefined
 onMounted(() => {
   observer = new MutationObserver(read)
   observer.observe(root.value!, { subtree: true, attributeFilter: ['class'] })
+  document.addEventListener('scroll', place, { capture: true, passive: true })
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  document.removeEventListener('scroll', place, { capture: true })
+})
 </script>
 
 <template>
@@ -77,6 +113,7 @@ onBeforeUnmount(() => observer?.disconnect())
     <CdxButton
       v-if="alone"
       :title="label(alone)"
+      :tabindex="tabbable ? 0 : -1"
       @click="emit('fix', alone)"
       @mouseenter="look(alone)"
       @mouseleave="look(undefined)"
@@ -91,8 +128,9 @@ onBeforeUnmount(() => observer?.disconnect())
       :menu-items="items"
       weight="normal"
       :aria-label="msg('fix')"
+      :tabindex="tabbable ? 0 : -1"
       @update:selected="choose"
-      @update:expanded="(open: boolean) => open || look(undefined)"
+      @update:expanded="expanded"
     >
       {{ msg('fix') }}
     </CdxMenuButton>
@@ -117,6 +155,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 /* Wide enough for a value and what is lost, and no wider than a narrow screen. */
 .ml-quickfix .cdx-menu {
+  top: var(--ml-menu-top, auto) !important;
   min-width: min(18rem, calc(100vw - 6rem));
   max-width: calc(100vw - 6rem);
   text-align: start;

@@ -4,11 +4,12 @@
  * of choices lacks, and a flag written otherwise than with 1, stay unless the person changes them.
  */
 import { CdxCheckbox, CdxCombobox, CdxTextArea, CdxTextInput } from '@wikimedia/codex'
-import { computed, onMounted, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import { labelIn } from './columns.ts'
+import { heldIn, matches, picked, soughtIn, type Several } from './several.ts'
 
 const props = defineProps<{
   field: Field
@@ -16,9 +17,15 @@ const props = defineProps<{
   /** The value when the editing began. */
   initial: string
   language: string
+  /** The language of the wiki's text. */
+  lang: string
   label: string
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  /** Another value of several is begun: the input goes on. */
+  more: []
+}>()
 
 const msg = useMessages()
 const root = useTemplateRef<HTMLElement>('root')
@@ -32,27 +39,71 @@ const multiline = props.initial.includes('\n') || props.initial.length > longest
 const set = (value: string | number): void => emit('update:modelValue', String(value))
 const check = (on: unknown): void => set(on ? props.initial || '1' : '')
 
-/** The value with a choice added, or taken out; whatever else it holds is left as written. */
-function toggled(value: string, choice: string, joined: string): string {
-  const separator = joined.trim() || joined
-  const parts = value.split(separator)
-  const others = parts.filter(part => part.trim() !== choice)
-  if (others.length < parts.length) return others.join(separator).trim()
-  return value.trim() === '' ? choice : `${value}${joined}${choice}`
+// A field of several: the part being typed narrows the menu, and a pick replaces it. An entry of
+// the menu is told from what is typed by how it begins.
+const pick = 'pick:'
+const another = 'more'
+const cursor = shallowRef(props.initial.length)
+const typed = shallowRef(false)
+
+const inputOf = () => root.value?.querySelector<HTMLInputElement>('input')
+
+function several(joined: string): Several {
+  return { value: props.modelValue, cursor: cursor.value, typed: typed.value, joined }
+}
+
+function follow(): void {
+  cursor.value = inputOf()?.selectionStart ?? props.modelValue.length
+}
+
+async function chose(chosen: string | number): Promise<void> {
+  const joined = props.field.several
+  const text = String(chosen)
+  if (joined === undefined) return set(text)
+  if (text !== another && !text.startsWith(pick)) {
+    typed.value = true
+    cursor.value = inputOf()?.selectionStart ?? text.length
+    return set(text)
+  }
+  const made =
+    text === another
+      ? `${props.modelValue.trimEnd()}${joined}`
+      : picked(several(joined), text.slice(pick.length))
+  typed.value = text === another
+  if (text === another) emit('more')
+  set(made)
+  cursor.value = made.length
+  await nextTick()
+  const input = inputOf()
+  input?.setSelectionRange(made.length, made.length)
+  // The menu closes with every pick: opened again, for the value that is begun.
+  if (text === another) {
+    input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))
+  }
 }
 
 const items = computed(() => {
-  const { choices = [], several } = props.field
-  const held = new Set(
-    several === undefined
-      ? []
-      : props.modelValue.split(several.trim() || several).map(part => part.trim())
-  )
-  return choices.map(({ value, label }) => ({
-    value: several === undefined ? value : toggled(props.modelValue, value, several),
-    label: held.has(value) ? `✓ ${value}` : value,
+  const { choices = [], several: joined } = props.field
+  const described = choices.map(({ value, label }) => ({
+    value,
     description: labelIn(label, props.language)
   }))
+  if (joined === undefined) {
+    return described.map(choice => ({ ...choice, label: choice.value }))
+  }
+  const field = several(joined)
+  const held = new Set(heldIn(field))
+  const sought = soughtIn(field)
+  return [
+    ...described
+      .filter(({ value, description }) => matches(sought, value, description))
+      .map(({ value, description }) => ({
+        value: `${pick}${value}`,
+        label: held.has(value) ? `✓ ${value}` : value,
+        description
+      })),
+    { value: another, label: msg('add-another') }
+  ]
 })
 
 onMounted(() => {
@@ -66,7 +117,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="root">
+  <div ref="root" @keyup="follow" @click="follow">
     <CdxCheckbox
       v-if="field.kind === 'flag'"
       :model-value="modelValue !== ''"
@@ -80,15 +131,23 @@ onMounted(() => {
       :selected="modelValue"
       :menu-items="items"
       :aria-label="label"
-      @update:selected="set"
+      :lang="lang"
+      @update:selected="chose"
     />
     <CdxTextArea
       v-else-if="multiline"
       :model-value="modelValue"
       :aria-label="label"
+      :lang="lang"
       autosize
       @update:model-value="set"
     />
-    <CdxTextInput v-else :model-value="modelValue" :aria-label="label" @update:model-value="set" />
+    <CdxTextInput
+      v-else
+      :model-value="modelValue"
+      :aria-label="label"
+      :lang="lang"
+      @update:model-value="set"
+    />
   </div>
 </template>

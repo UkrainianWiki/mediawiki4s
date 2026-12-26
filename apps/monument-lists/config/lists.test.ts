@@ -278,6 +278,10 @@ test('the rules that reapply tells rows by', () => {
   })
 })
 
+test('the language of a wiki’s own text is the source’s', () => {
+  expect(listConfig(nl).lang).toBe('nl')
+})
+
 describe('the columns shown first', () => {
   test('are those the country names, in its order', () => {
     expect(listConfig(source, { columns: ['note', 'No'] }).columns).toEqual(['note', 'No'])
@@ -293,8 +297,8 @@ describe('the columns shown first', () => {
 
   test('of the Ukrainian lists begin with the id and end with the Wikidata item', () => {
     for (const template of ['ВЛП-рядок', 'ВЛЗ-рядок']) {
-      const found = configFor('uk.wikipedia.org', [template])
-      if (!found) continue
+      const found = configFor('uk.wikipedia.org', [template])!
+      expect(found, template).toBeDefined()
       expect(found.columns?.[0]).toBe(found.idFields[0])
       expect(fieldOf(found, found.columns!.at(-1)!)?.kind).toBe('wikidata')
     }

@@ -4,6 +4,7 @@
 import type { RowView } from '../state/useList.ts'
 import type { Column } from './columns.ts'
 import type { Note, RowNotes } from './notes.ts'
+import { plain } from './links.ts'
 import { linesIn, shownValue, smallSize, textWidth, valueSize } from './text.ts'
 
 export interface RowLayout {
@@ -58,7 +59,7 @@ export function rowLayout(
 ): RowLayout {
   let height = short
   const lines = columns.map(({ field, id }, at) => {
-    const value = shownValue(field.kind, view.values.get(field.name) ?? '', yes)
+    const value = plain(shownValue(field.kind, view.values.get(field.name) ?? '', yes))
     const size = narrow && id ? smallSize : valueSize
     const bold = view.changed.has(field.name) ? 1.08 : 1
     const note = narrow ? undefined : notes?.cells[field.name]

@@ -82,5 +82,7 @@
 	"fix-loses": "Under a fix. $1 is the text that the fix removes.",
 	"mark-start": "Read by a screen reader before a marked piece of wikitext.",
 	"mark-was": "Read by a screen reader before text that a fix would remove.",
-	"mark-new": "Read by a screen reader before text that a fix would add."
+	"mark-new": "Read by a screen reader before text that a fix would add.",
+	"add-another": "The last entry of the menu of a field that takes several values: it begins another one.",
+	"found": "Read by a screen reader as a search narrows the table. $1 is the number of rows found."
 }

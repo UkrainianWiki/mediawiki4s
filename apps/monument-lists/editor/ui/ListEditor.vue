@@ -12,7 +12,7 @@ import {
   CdxToggleButton
 } from '@wikimedia/codex'
 import { cdxIconClose, cdxIconUndo } from '@wikimedia/codex-icons'
-import { computed, provide, ref, shallowRef } from 'vue'
+import { computed, nextTick, provide, ref, shallowRef, useTemplateRef } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { messagesIn, messagesKey } from '../i18n/messages.ts'
@@ -125,6 +125,25 @@ const readonly = computed(() => status.value !== 'ready' || uncertain.value)
 const failed = computed(() => failure.value?.code ?? msg('no-answer'))
 const pageFindings = computed(() => findings.value.filter(finding => finding.row === undefined))
 
+const table = useTemplateRef<InstanceType<typeof ListTable>>('table')
+
+/** Said aloud only, where the toolbar shows nothing: that no change is left. */
+const undone = ref('')
+
+async function undo(): Promise<void> {
+  list.undo()
+  undone.value = changes.value.length ? '' : msg('changes', 0)
+  await nextTick()
+  // With nothing left to undo the button takes no focus, and the focus would be nowhere.
+  if (!canUndo.value) table.value?.refocus()
+}
+
+/** What the search and the filter leave, told as it changes. */
+const found = computed(() => {
+  if (!filtering.value) return ''
+  return shown.value.length ? msg('found', shown.value.length) : msg('no-rows-match')
+})
+
 /** A change kept in the browser that cannot be put on the page, in words. */
 function told(change: Change): string {
   const label = (name: string): string => {
@@ -151,7 +170,7 @@ async function dropStored(): Promise<void> {
 <template>
   <div class="ml-editor" :lang="language">
     <header class="ml-bar">
-      <h2 class="ml-bar__title">{{ title }}</h2>
+      <h2 class="ml-bar__title" :lang="config.lang">{{ title }}</h2>
       <CdxSearchInput
         v-model="query"
         class="ml-bar__search"
@@ -171,11 +190,13 @@ async function dropStored(): Promise<void> {
         :disabled="!canUndo"
         :aria-label="msg('undo')"
         :title="msg('undo')"
-        @click="list.undo"
+        @click="undo"
       >
         <CdxIcon :icon="cdxIconUndo" />
         <span class="ml-bar__word">{{ msg('undo') }}</span>
       </CdxButton>
+      <span class="ml-hidden" role="status">{{ changes.length ? '' : undone }}</span>
+      <span class="ml-hidden" role="status">{{ found }}</span>
       <slot name="review" :list="list">
         <CdxButton action="progressive" weight="primary" disabled>{{ msg('review') }}</CdxButton>
       </slot>
@@ -217,6 +238,7 @@ async function dropStored(): Promise<void> {
       <p v-if="rows.length === 0" class="ml-empty">{{ msg('no-rows') }}</p>
       <p v-else-if="shown.length === 0" class="ml-empty">{{ msg('no-rows-match') }}</p>
       <ListTable
+        ref="table"
         v-show="shown.length"
         :rows="rows"
         :shown="shown"
@@ -276,6 +298,11 @@ async function dropStored(): Promise<void> {
 .ml-editor .ml-bar__search {
   flex: 1 1 12rem;
   max-width: 24rem;
+  min-width: 0;
+}
+
+/* The library gives the input a width of its own, which would lay it under the next button. */
+.ml-editor .ml-bar__search .cdx-text-input {
   min-width: 0;
 }
 

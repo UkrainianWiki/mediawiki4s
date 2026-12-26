@@ -379,6 +379,36 @@ function keydown(event: KeyboardEvent): void {
   move()
 }
 
+// A value that grows past the last row would give the rows a scrolling box of their own, with a
+// second scroll bar beside the page's: room is made under them instead.
+const under = shallowRef(0)
+
+async function makeRoom(): Promise<void> {
+  await nextTick()
+  const table = body.value
+  const cell = table?.contains(document.activeElement)
+    ? document.activeElement!.closest('.ml-cell')
+    : null
+  const grown = cell?.querySelectorAll<HTMLElement>(
+    ':scope > .ml-cell__content, :scope > .ml-cell__input, .cdx-menu'
+  )
+  if (!table || !grown?.length) {
+    under.value = 0
+    return
+  }
+  // The bottom of the rows without the room already made.
+  const bottom = table.getBoundingClientRect().bottom - under.value
+  const lowest = Math.max(...[...grown].map(one => one.getBoundingClientRect().bottom))
+  under.value = Math.max(0, Math.ceil(lowest - bottom))
+}
+
+/** The focus goes to the cell it was last in, as after what took it away. */
+function refocus(): void {
+  const held = tabbable.value
+  if (held) void focusOn(held)
+}
+defineExpose({ refocus })
+
 /** The header and the rows are scrolled sideways together. */
 function follow(event: Event): void {
   const from = event.target as HTMLElement
@@ -399,7 +429,7 @@ function follow(event: Event): void {
     :style="{ '--ml-number': `${numberWidth}rem`, '--ml-ids': `${idsWidth}rem` }"
     @keydown="keydown"
   >
-    <div ref="head" class="ml-head" role="rowgroup" @scroll="follow">
+    <div ref="head" class="ml-head" role="rowgroup" tabindex="-1" @scroll="follow">
       <div
         class="ml-row"
         role="row"
@@ -426,8 +456,12 @@ function follow(event: Event): void {
       data-body
       class="ml-body"
       :class="{ 'ml-body--editing': editing }"
+      :style="{ paddingBottom: under ? `${under}px` : undefined }"
       role="rowgroup"
       @scroll="follow"
+      @focusin="makeRoom"
+      @focusout="makeRoom"
+      @input="makeRoom"
     >
       <div :style="{ width: total }" role="presentation">
         <template v-for="{ item, line, above } in mounted" :key="item.id">
@@ -440,7 +474,7 @@ function follow(event: Event): void {
             :style="{ height: `${item.height}px` }"
           >
             <div role="gridcell" :aria-colspan="columns.length + 1">
-              <span>{{ item.heading }}</span>
+              <span :lang="config.lang">{{ item.heading }}</span>
             </div>
           </div>
           <ListRow
@@ -457,6 +491,7 @@ function follow(event: Event): void {
             "
             :editing="editing?.key === item.row.key ? editing.col : null"
             :language="language"
+            :lang="config.lang"
             :layout="lines.get(item.row.key)!.line.layout"
             :broken="lines.get(item.row.key)!.line.broken"
             :narrow="narrow"
@@ -616,6 +651,11 @@ function follow(event: Event): void {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: pre-line;
+}
+
+/* In the colour of a link, and no link: a click edits the cell. */
+.ml-grid .ml-link {
+  color: var(--color-progressive, #36c);
 }
 
 .ml-grid .ml-cell__value .cdx-icon {
@@ -816,13 +856,9 @@ function follow(event: Event): void {
   gap: 0;
 }
 
-/* The menu of fixes lies over the rows below, and past the last of them there is room made. */
+/* The menu of fixes lies over the rows around. */
 .ml-grid .ml-broken:has([aria-expanded='true']) {
   z-index: 5;
-}
-
-.ml-body:has(.ml-quickfix [aria-expanded='true']) {
-  padding-bottom: 14rem;
 }
 
 .ml-grid .ml-goto {

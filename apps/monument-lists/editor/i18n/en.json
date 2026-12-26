@@ -82,5 +82,7 @@
 	"fix-loses": "Will be lost: $1",
 	"mark-start": "marked:",
 	"mark-was": "taken out:",
-	"mark-new": "put in:"
+	"mark-new": "put in:",
+	"add-another": "Add another",
+	"found": "$1 {{PLURAL:$1|row|rows}} found"
 }

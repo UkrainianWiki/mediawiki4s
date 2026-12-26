@@ -68,7 +68,7 @@ describe('a broken row', () => {
 
   test('says it in Ukrainian', () => {
     expect(show([sign], {}, 'uk').text()).toContain(
-      'Зайве «|thumb» після назви фото. Приберіть його.'
+      'Зайве «|thumb» після назви фото. Вилучіть його.'
     )
   })
 
@@ -104,6 +104,11 @@ describe('a broken row', () => {
   ])('tells a field written twice with %s', (values, text) => {
     const twice: Sign = { kind: 'duplicate-param', row: 0, field: 'name', text: '', values, at: [] }
     expect(show([twice]).text()).toContain(text)
+  })
+
+  test('keeps its buttons from Tab when its row is not the one Tab reaches', () => {
+    const row = show([sign], { tabbable: false })
+    expect(row.findAll('button').map(button => button.attributes('tabindex'))).toEqual(['-1', '-1'])
   })
 
   test('has no fix to offer without one, and does the one safe fix at once', async () => {

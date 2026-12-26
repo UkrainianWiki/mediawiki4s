@@ -16,8 +16,10 @@ import { computed, ref, watch } from 'vue'
 import { useMessages } from '../i18n/messages.ts'
 import { labelIn, type Column } from './columns.ts'
 import FieldInput from './FieldInput.vue'
+import { linked } from './links.ts'
 import type { Note } from './notes.ts'
 import NoteText from './NoteText.vue'
+import { closed } from './several.ts'
 
 const props = defineProps<{
   column: Column
@@ -34,6 +36,8 @@ const props = defineProps<{
   active: boolean
   editing: boolean
   language: string
+  /** The language of the wiki's text. */
+  lang: string
 }>()
 const emit = defineEmits<{
   activate: [index: number]
@@ -69,13 +73,22 @@ const choiceLabels = computed(() => {
 })
 const stops = computed(() => props.notes?.some(note => note.stops) === true)
 const told = computed(() => props.notes?.map(note => note.text).join(' '))
+const flag = computed(() => props.column.field.kind === 'flag')
 const written = computed(() =>
-  props.column.field.kind === 'flag' && props.value !== '' ? msg('yes') : props.value
+  flag.value && props.value !== '' ? [{ text: msg('yes') }] : linked(props.value)
 )
+
+/** Set by an entry of the menu that goes on with the editing. */
+let more = false
 
 function end(how: Ending): void {
   if (ended) return
   ended = true
+  const { several } = props.column.field
+  // A separator that nothing was added after is no part of the value.
+  if (several !== undefined && draft.value !== initial.value) {
+    draft.value = closed(draft.value, several)
+  }
   if (how !== 'escape' && draft.value !== initial.value) {
     emit('commit', props.column.field.name, draft.value)
   }
@@ -98,7 +111,10 @@ function keydown(event: KeyboardEvent): void {
     !!input.getAttribute('aria-activedescendant')
   // The menu takes the choice first, and then the cell is done with. A task, since a browser runs
   // microtasks between one listener of a key and the next.
-  if (choosing) setTimeout(() => end(how))
+  if (choosing) {
+    more = false
+    setTimeout(() => more || end(how))
+  }
   else {
     event.stopPropagation()
     end(how)
@@ -144,14 +160,22 @@ function focusout(event: FocusEvent): void {
       :initial="initial"
       :language="language"
       :label="column.label"
+      :lang="lang"
+      @more="more = true"
     />
     <div v-else class="ml-cell__content">
-      <span class="ml-cell__value" :class="{ 'ml-cell__value--two': lines > 1 }">
-        <CdxIcon
+      <span
+        class="ml-cell__value"
+        :class="{ 'ml-cell__value--two': lines > 1 }"
+        :lang="flag ? undefined : lang"
+        ><CdxIcon
           v-if="told && narrow"
           :icon="stops ? cdxIconError : cdxIconAlert"
           size="x-small"
-        />{{ written }}</span
+        /><template v-for="(piece, at) in written" :key="at"
+          ><span v-if="piece.target" class="ml-link" :title="piece.target">{{ piece.text }}</span
+          ><template v-else>{{ piece.text }}</template></template
+        ></span
       >
       <span v-if="changed" class="ml-hidden">, {{ msg('changed') }}</span>
       <span v-if="told && narrow" class="ml-hidden">{{ told }}</span>
