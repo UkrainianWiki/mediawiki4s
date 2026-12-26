@@ -29,7 +29,7 @@ class RulesSpec extends AnyFlatSpec with Matchers:
   private def registered(wiki: String, name: String, at: Option[Instant]) =
     (wiki, name) -> Example.account(name, at)
 
-  private val Known = Evidence(Registered, Map.empty, Map.empty, Set.empty)
+  private val Known = Evidence(Registered, Map.empty, Map.empty, Set.empty, Set.empty)
 
   private def known(accounts: ((String, String), AccountFacts)*): Evidence =
     Known.copy(accounts = Registered ++ accounts)
@@ -641,7 +641,8 @@ class RulesSpec extends AnyFlatSpec with Matchers:
 
   it should "not be known as new or not where no wiki was asked, which is told" in {
     val nowhere = Example.activity("" -> NamedReading)
-    val evidence = Evidence(Map.empty, Map("ExampleUser" -> Some(Inside)), Map.empty, Set.empty)
+    val evidence =
+      Evidence(Map.empty, Map("ExampleUser" -> Some(Inside)), Map.empty, Set.empty, Set.empty)
     for rule <- Vector(NewRule.Wiki(0), NewRule.Global(0)) do
       val counted =
         count(collected(named = Named, evidence = evidence, activity = nowhere), newBy(rule))

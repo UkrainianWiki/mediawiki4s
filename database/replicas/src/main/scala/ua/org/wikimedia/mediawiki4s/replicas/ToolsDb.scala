@@ -32,7 +32,8 @@ final class ToolsDb private (
     * with `-Dmariadb.logging.disable=true`.
     *
     * @throws IllegalArgumentException
-    *   for a name with anything but Latin letters, digits and `_`
+    *   for a name with anything but Latin letters, digits and `_`, and for an account whose name
+    *   cannot start a database's
     * @throws ReplicaError.NoPort
     *   when the tunnel has no port `toolsdb`
     */

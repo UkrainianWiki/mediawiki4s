@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.title
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.user.UserName
+
 /** Parses and formats titles for one wiki. A pure value built from [[SiteInfo]] or from its
   * namespaces, aliases and interwiki prefixes. The server stays the authority on normalisation:
   * relative paths, percent sequences and tilde runs are left to it. The length limit is applied
@@ -90,6 +92,13 @@ final class TitleCodec private (
 
   /** A local, canonical or alias name; case and `_` are ignored. */
   def namespaceId(name: String): Option[Namespace] = byName.get(key(name))
+
+  /** The account's name that a person typed as `text`, as `UserName.typed` writes it, without this
+    * wiki's own name of the user namespace too (`Benutzer:`, `Користувачка:`): local, canonical or
+    * an alias, which the forms for a user's gender are. `None` when nothing is left.
+    */
+  def userName(text: String): Option[UserName] =
+    UserName.typed(text, namespaceId(_).contains(Namespace.User))
 
   private def splitPrefix(text: String): (Namespace, Option[String], String) =
     text.indexOf(':') match

@@ -5,15 +5,20 @@ import java.nio.file.Path
 import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
 
+import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, read, write}
 
 import InstantCodec.given
 
 /** The wikis of `under`, with each answer kept in `folder` for [[CachedReads.MaxAge]], or for good
   * with `keep`. An answer read after `now` is used only with `keep`.
+  *
+  * `under` may itself have kept the wikis' answers: an answer here is as old as the oldest of them
+  * that it was read from, so none is used for longer than [[CachedReads.MaxAge]].
   *
   * An answer is one gzip file of JSON: when it was read, and what. Its name is the SHA-256 of the
   * stored form's number, the wiki, the method and the arguments, so no title or account is in a
@@ -38,6 +43,14 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
 
     private def of[A: ReadWriter](method: String, args: String*)(ask: WikiReads => A): A =
       cached(Some(wiki), method, args)(ask(under(wiki)))
+
+    def userPages: Vector[String] = of("userPages")(_.userPages)
+
+    /** Of the wiki itself, so what is read with it is no older for its age, which is not noted. */
+    def temporaryNames: TemporaryNames =
+      TemporaryNames(
+        answerOf(Some(wiki), "temporaryNames", Seq.empty)(under(wiki).temporaryNames.patterns).value
+      )
 
     def category(title: String): CategoryRead = of("category", title)(_.category(title))
 
@@ -97,9 +110,9 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       val groups = if lacking.isEmpty then Iterator.empty else lacking.grouped(atOnce)
       val fresh = groups.flatMap { group =>
         val at = now()
-        val answers = ask(under(wiki), group)
+        val (answers, oldest) = under.timed(ask(under(wiki), group))
         group.map { one =>
-          val answer = Kept(at, answers.get(one))
+          val answer = Kept(earliest(at, oldest), answers.get(one))
           keepAt(path(one), answer)
           one -> answer
         }
@@ -153,6 +166,8 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
         period: Period
     ): Option[WorksEditors] = None
 
+  def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
 
@@ -166,17 +181,26 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       under.hashtagTool(wiki, tag, period)
     )
 
+  private def earliest(started: Instant, oldest: Option[Instant]): Instant =
+    oldest.filter(_.isBefore(started)).getOrElse(started)
+
   /** The kept answer of this read while it may be used, else the answer of `ask`, then kept. */
   private def cached[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
       ask: => A
-  ): A =
+  ): A = give(answerOf(wiki, method, args)(ask))
+
+  /** As [[cached]], with the answer's age, which is not noted. */
+  private def answerOf[A: ReadWriter](wiki: Option[String], method: String, args: Seq[String])(
+      ask: => A
+  ): Kept[A] =
     val path = pathOf(wiki, method, args)
     val time = now()
-    give(usable[A](path, time).getOrElse {
-      val fresh = Kept(time, ask)
+    usable[A](path, time).getOrElse {
+      val (value, oldest) = under.timed(ask)
+      val fresh = Kept(earliest(time, oldest), value)
       keepAt(path, fresh)
       fresh
-    })
+    }
 
   /** The value of an answer that is given, its age noted. */
   private def give[A](answer: Kept[A]): A =
@@ -209,9 +233,10 @@ object CachedReads:
   /** The number of the stored form. A change of the form, or of what an answer means, takes a new
     * one, so that no file of an earlier form is read. Since 8 pages are asked for by themselves,
     * what is asked of a page is kept by its id, one file a page, accounts and tagged edits have
-    * ids, and a file's title has the canonical prefix.
+    * ids, and a file's title has the canonical prefix. Since 9 a file's author is told by what the
+    * wiki that the link leads to calls its user pages.
     */
-  private val Format = 8
+  private val Format = 9
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
     * loses no more. The wiki is asked about each page by itself, so it costs no request.

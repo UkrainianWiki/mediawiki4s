@@ -39,6 +39,9 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[Str
 
   val fetchSizes: mutable.ArrayBuffer[Int] = mutable.ArrayBuffer.empty
 
+  /** The network timeouts set, in milliseconds. */
+  val networkTimeouts: mutable.ArrayBuffer[Int] = mutable.ArrayBuffer.empty
+
   /** The names of the methods that read a value, in the order of the calls. */
   val reads: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
 
@@ -46,10 +49,13 @@ final class FakeJdbc(answers: String => Vector[Vector[AnyRef]], failing: Set[Str
   val ended: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
 
   val connection: Connection = proxy[Connection]:
-    case ("prepareStatement", args) => statement(args.head.toString)
-    case ("abort", _)               => noted("abort")
-    case ("close", _)               => noted("close")
-    case ("isClosed", _)            => Boolean.box(ended.nonEmpty)
+    case ("prepareStatement", args)  => statement(args.head.toString)
+    case ("abort", _)                => noted("abort")
+    case ("close", _)                => noted("close")
+    case ("setNetworkTimeout", args) =>
+      networkTimeouts += number(args(1))
+      FakeJdbc.nothing
+    case ("isClosed", _) => Boolean.box(ended.nonEmpty)
 
   /** A result on its own, before its first row. */
   def result(rows: Vector[Vector[AnyRef]]): ResultSet =

@@ -1,7 +1,6 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics
+package ua.org.wikimedia.mediawiki4s.cache
 
 import java.io.{InputStream, OutputStream}
-import java.nio.channels.ClosedByInterruptException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.{Files, NoSuchFileException, Path}
@@ -12,12 +11,13 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.util.Using
 import scala.util.control.NonFatal
 
-import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.identityRuntime
+import ua.org.wikimedia.mediawiki4s.api.Pipeline
 
-/** The files of the cache folder, each packed with gzip and there whole or not at all, also with
+/** The files of a cache folder, each packed with gzip and there whole or not at all, also with
   * several runs at once.
   */
-private[metrics] object KeptFile:
+private[mediawiki4s] object KeptFile:
 
   private val Digest = "SHA-256"
   private val PartSuffix = ".part"
@@ -41,10 +41,9 @@ private[metrics] object KeptFile:
         )
       )
     catch
-      case _: NoSuchFileException                     => None
-      case cancelled: ClosedByInterruptException      => throw cancelled
-      case NonFatal(error) if Http.interrupted(error) => throw error
-      case NonFatal(_)                                => None
+      case _: NoSuchFileException                                        => None
+      case NonFatal(error) if Pipeline.cancelled(identityRuntime, error) => throw error
+      case NonFatal(_)                                                   => None
 
   /** Makes `path` of what `use` writes, beside it first and then moved into place. When that fails
     * nothing is left of it, and a file that was there stays.
