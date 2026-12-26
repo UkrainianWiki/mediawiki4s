@@ -1,5 +1,6 @@
 import {
   computed,
+  markRaw,
   onScopeDispose,
   reactive,
   readonly,
@@ -14,7 +15,8 @@ import { getDecisions, getUndecided, putDecision, restoreDecisions } from '../ap
 import type { CardView, DecisionsView, RunView, Verdict } from '../api/types'
 import { inTurn, provided, type Bot } from './bot'
 import { shared } from './shared'
-import { isGoing } from './useRun'
+import { usePageSeen } from './usePageSeen'
+import { isGoing, markOf } from './useRun'
 
 const notFound = 404
 const busy = 409
@@ -38,12 +40,15 @@ export interface Unsaved extends Said {
    * answer came, or what the bot said; nothing while it is being typed or saved.
    */
   problem?: 'changed' | 'locked' | 'no-answer' | { why: string }
+  /** What was sent last, or waits for its turn, until its answer is there. */
+  sent?: Said
   /** Whether it was refused before what is being saved now. */
   wasRefused?: boolean
 }
 
 /** What came of a save: the key of its card, its account, and a number of its own. */
 export interface Outcome {
+  kind: 'saved' | 'refused'
   key: string
   account: string
   number: number
@@ -76,10 +81,8 @@ export interface Decisions {
   saving: Readonly<Ref<boolean>>
   /** Saves all that was said for `year`, and tells whether the file has it then. */
   settled(year: number): Promise<boolean>
-  /** The last save of the year shown that was done. */
-  saved: Readonly<Ref<Outcome | undefined>>
-  /** The last one that was refused. */
-  refusal: Readonly<Ref<Outcome | undefined>>
+  /** What came of the last save of the year shown. */
+  outcome: Readonly<Ref<Outcome | undefined>>
   /** Whether nothing can be changed, as a count runs. */
   locked: Readonly<Ref<boolean>>
   /** What a card says now: what a person said on it, or what the file has. */
@@ -132,16 +135,13 @@ export function newDecisions(
   const versions = new Map<number, string>()
   /** By the year and the card, so that what was typed outlives a look at another year. */
   const drafts = reactive(new Map<string, Unsaved>())
-  /** What was sent last for a card, or waits for its turn, until its answer is there. */
-  const sent = new Map<string, Said>()
   const waiting = ref(0)
   /**
    * Only after a moment. Leaving a field saves its reason, and a button that went off at once would
    * miss the very click that left the field.
    */
   const saving = ref(false)
-  const saved = shallowRef<Outcome>()
-  const refusal = shallowRef<Outcome>()
+  const outcome = shallowRef<Outcome>()
   let outcomes = 0
   const next = inTurn()
 
@@ -177,7 +177,7 @@ export function newDecisions(
       if (draft.year !== of) continue
       const card = now.get(key)
       // Somebody may have written the same.
-      if (card && !sent.has(key) && isSaid(card, draft)) drafts.delete(key)
+      if (card && !draft.sent && isSaid(card, draft)) drafts.delete(key)
       else if (isOther && !(card && isSaid(card, draft.card))) draft.problem = 'changed'
       if (card) draft.card = card
     }
@@ -218,14 +218,14 @@ export function newDecisions(
     if (draft) draft.reason = reason
     else drafts.set(key, { card, year: of, verdict: card.verdict, reason })
     // Typed back to what the file has, and will have.
-    if (draft && !draft.problem && !sent.has(key) && isSaid(card, draft)) drafts.delete(key)
+    if (draft && !draft.problem && !draft.sent && isSaid(card, draft)) drafts.delete(key)
   }
 
   function leave(card: CardView): void {
     const key = ofYear(year.value, keyOfCard(card))
     const draft = drafts.get(key)
     // What was refused is sent again only when a person says so.
-    if (!draft || draft.problem || isSaid(sent.get(key) ?? card, draft)) return
+    if (!draft || draft.problem || isSaid(draft.sent ?? card, draft)) return
     if (locked.value) fail(draft.year, key, 'locked', draft)
     else void save(draft.year, card, draft)
   }
@@ -237,9 +237,10 @@ export function newDecisions(
 
   async function save(of: number, card: CardView, { verdict, reason }: Said): Promise<void> {
     const key = ofYear(of, keyOfCard(card))
-    const said = { verdict, reason }
-    drafts.set(key, { card, year: of, ...said, wasRefused: isRefused(drafts.get(key)) })
-    sent.set(key, said)
+    // Raw, so that the answer finds the very one that it is about.
+    const said = markRaw({ verdict, reason })
+    const wasRefused = isRefused(drafts.get(key))
+    drafts.set(key, { card, year: of, verdict, reason, sent: said, wasRefused })
     waiting.value += 1
     try {
       await next(() => send(of, key, card, said))
@@ -265,7 +266,7 @@ export function newDecisions(
       // A person may have typed on, or chosen again, meanwhile.
       if (draft && isSaid(said, draft)) drafts.delete(key)
       take(of, answer, true)
-      if (of === year.value) saved.value = outcomeOf(card)
+      if (of === year.value) tell('saved', card)
       return
     }
     // A count that another window started.
@@ -278,7 +279,8 @@ export function newDecisions(
 
   /** Forgets what was sent, unless something else was sent since. */
   function answered(key: string, said: Said): void {
-    if (sent.get(key) === said) sent.delete(key)
+    const draft = drafts.get(key)
+    if (draft?.sent === said) draft.sent = undefined
   }
 
   function fail(of: number, key: string, problem: Unsaved['problem'], said: Said): void {
@@ -286,21 +288,21 @@ export function newDecisions(
     const draft = drafts.get(key)
     if (!draft) return
     draft.problem = problem
-    if (of === year.value) refusal.value = outcomeOf(draft.card)
+    if (of === year.value) tell('refused', draft.card)
   }
 
-  function outcomeOf(card: CardView): Outcome {
+  function tell(kind: Outcome['kind'], card: CardView): void {
     outcomes += 1
-    return { key: keyOfCard(card), account: card.account, number: outcomes }
+    outcome.value = { kind, key: keyOfCard(card), account: card.account, number: outcomes }
   }
 
   async function settled(of: number): Promise<boolean> {
     const left = (): [string, Unsaved][] => [...drafts].filter(([, draft]) => draft.year === of)
     // More may be typed while one is being saved.
     for (;;) {
-      for (const [key, draft] of left()) {
+      for (const [, draft] of left()) {
         // A field that was not left yet.
-        if (draft.problem || (sent.has(key) && isSaid(sent.get(key)!, draft))) continue
+        if (draft.problem || (draft.sent && isSaid(draft.sent, draft))) continue
         void save(of, draft.card, draft)
       }
       await next(async () => undefined)
@@ -329,8 +331,7 @@ export function newDecisions(
         undecided.value = undefined
         missing.value = false
         refused.value = undefined
-        saved.value = undefined
-        refusal.value = undefined
+        outcome.value = undefined
       }
       if (of !== before || opened) void again()
     },
@@ -341,15 +342,15 @@ export function newDecisions(
   })
   // A count writes them anew, and so does saving a report that was held.
   watch(
-    () => run.value && `${locked.value} ${run.value.startedAt} ${run.value.held === null}`,
+    () => markOf(run.value),
     (_, before) => {
       if (before !== undefined && !locked.value) void again()
     }
   )
 
-  function lookWhenSeen(): void {
-    if (document.visibilityState === 'visible' && !locked.value) void again()
-  }
+  usePageSeen(() => {
+    if (!locked.value) void again()
+  })
 
   /** Lets the browser ask before what is not saved is lost. */
   function askFirst(event: BeforeUnloadEvent): void {
@@ -383,10 +384,8 @@ export function newDecisions(
     },
     { flush: 'sync' }
   )
-  document.addEventListener('visibilitychange', lookWhenSeen)
   onScopeDispose(() => {
     clearTimeout(moment)
-    document.removeEventListener('visibilitychange', lookWhenSeen)
     window.removeEventListener('beforeunload', askFirst)
   })
 
@@ -399,8 +398,7 @@ export function newDecisions(
     unsavedYears,
     saving: readonly(saving),
     settled,
-    saved,
-    refusal,
+    outcome,
     locked,
     saidOn,
     type,

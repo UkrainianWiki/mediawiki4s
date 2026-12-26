@@ -3,8 +3,6 @@ import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import {
   computed,
   nextTick,
-  onBeforeUnmount,
-  onMounted,
   ref,
   shallowRef,
   useTemplateRef,
@@ -28,6 +26,7 @@ import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useHeld } from '../state/useHeld'
 import { useLive } from '../state/useLive'
+import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
 import { useRecount } from '../state/useRecount'
 import { useReport } from '../state/useReport'
@@ -263,10 +262,8 @@ async function stopCount(): Promise<void> {
   if (document.activeElement === document.body) heading.value?.focus()
 }
 
-function lookWhenSeen(): void {
-  // The first screen, which is always there, reads the project and the count again.
-  if (document.visibilityState === 'visible') void again()
-}
+// The first screen, which is always there, reads the project and the count again.
+usePageSeen(() => void again())
 
 watch(year, () => (justSaved.value = undefined))
 watch(
@@ -311,8 +308,6 @@ watch(
   }
 )
 
-onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
 </script>
 
 <template>

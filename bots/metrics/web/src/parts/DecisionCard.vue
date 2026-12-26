@@ -36,7 +36,7 @@ const props = defineProps<{
   named?: boolean
 }>()
 
-const { unsaved, saved, saidOn, type, leave, decide, drop, locked } = useDecisions()
+const { unsaved, outcome, saidOn, type, leave, decide, drop, locked } = useDecisions()
 
 const id = useId()
 const root = useTemplateRef('root')
@@ -46,7 +46,9 @@ const showsMore = ref(false)
 const key = computed(() => keyOfCard(props.card))
 const said = computed(() => saidOn(props.card))
 const draft = computed(() => unsaved.value.get(key.value))
-const isSaved = computed(() => saved.value?.key === key.value && !draft.value)
+const isSaved = computed(
+  () => outcome.value?.kind === 'saved' && outcome.value.key === key.value && !draft.value
+)
 const says = computed(() => said.value.verdict !== null || said.value.reason !== '')
 const links = computed(() => contributionsOf(props.card.account, props.card.wikis))
 const choices = computed(() =>

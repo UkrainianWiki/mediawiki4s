@@ -4,9 +4,7 @@ import { cdxIconCheck, cdxIconSubtract } from '@wikimedia/codex-icons'
 import {
   computed,
   nextTick,
-  onBeforeUnmount,
   onBeforeUpdate,
-  onMounted,
   onUpdated,
   ref,
   useId,
@@ -28,6 +26,7 @@ import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
 import { useDecisions } from '../state/useDecisions'
+import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
 import { isGoing, useRun } from '../state/useRun'
 
@@ -219,11 +218,10 @@ async function settingsSaved(): Promise<void> {
   await checkFiles()
 }
 
-function lookWhenSeen(): void {
-  if (document.visibilityState !== 'visible') return
+usePageSeen(() => {
   void look()
   void refresh()
-}
+})
 
 watch(year, () => void checkFiles(), { immediate: true })
 watch(checked, (found) => {
@@ -273,8 +271,6 @@ onUpdated(() => {
   if (countHadFocus && going.value) progress.value?.focus()
 })
 
-onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
 </script>
 
 <template>

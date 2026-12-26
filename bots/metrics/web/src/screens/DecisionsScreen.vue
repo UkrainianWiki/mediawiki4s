@@ -3,8 +3,6 @@ import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import {
   computed,
   nextTick,
-  onActivated,
-  onDeactivated,
   ref,
   useId,
   useTemplateRef,
@@ -30,10 +28,11 @@ import { endOf, runText } from '../parts/runTexts'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { isRefused, isUndecided, keyOfCard, useDecisions, type Outcome } from '../state/useDecisions'
+import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
 import { useRecount } from '../state/useRecount'
 import { useReport } from '../state/useReport'
-import { isGoing, isUnseen, useRun } from '../state/useRun'
+import { isGoing, isUnseen, markOf, useRun } from '../state/useRun'
 
 /**
  * The accounts of a year's saved report on which a person decides. It is kept while another tab is
@@ -43,7 +42,7 @@ const props = defineProps<{ project: ProjectView }>()
 
 const { reportYear: year, pick } = useProject()
 const { run, stop, gone } = useRun()
-const { view, missing, refused, undecided, unsaved, saving, saved, refusal, locked, drop } =
+const { view, missing, refused, undecided, unsaved, saving, outcome, locked, drop } =
   useDecisions()
 const { view: report, missing: noReport, again: readReport } = useReport(year)
 
@@ -224,10 +223,10 @@ function tell(text: string, { number }: Outcome): void {
   told.value = text + (number % 2 ? '' : '\u00A0')
 }
 
-/** A person may come back from changing the rules. */
-function lookWhenSeen(): void {
-  if (document.visibilityState === 'visible' && !going.value) void readReport()
-}
+// A person may come back from changing the rules.
+usePageSeen(() => {
+  if (!going.value) void readReport()
+})
 
 async function dropLost(key: string): Promise<void> {
   drop(key)
@@ -254,9 +253,10 @@ watch(
   }
 )
 watch(
-  saved,
+  outcome,
   (now) => {
     if (!now) return
+    if (now.kind === 'refused') return tell(msg('not-saved-of', now.account), now)
     justDecided.value.add(now.key)
     tell(msg('said-saved-of', now.account), now)
     void keepFocus()
@@ -269,14 +269,7 @@ watch(
   { flush: 'post' }
 )
 watch(
-  refusal,
-  (now) => {
-    if (now) tell(msg('not-saved-of', now.account), now)
-  },
-  { flush: 'sync' }
-)
-watch(
-  () => run.value && `${run.value.state} ${run.value.startedAt} ${run.value.held === null}`,
+  () => markOf(run.value),
   (_, before) => {
     if (before === undefined || !run.value) return
     // An end that is an error is told by its own message.
@@ -286,17 +279,6 @@ watch(
     void keepFocus()
   }
 )
-
-let wasLeft = false
-onActivated(() => {
-  document.addEventListener('visibilitychange', lookWhenSeen)
-  // It did not hear what was changed while another tab was open.
-  if (wasLeft) lookWhenSeen()
-})
-onDeactivated(() => {
-  wasLeft = true
-  document.removeEventListener('visibilitychange', lookWhenSeen)
-})
 </script>
 
 <template>
