@@ -261,6 +261,8 @@ final class CachedReads(
 
   /** Keeps the answer. One that was read from an answer of the wiki `wasSaved` before took hardly
     * any time, so it counts as saved and not as asked, also when other answers for it were asked.
+    * What a wiki calls its user pages and its temporary accounts counts as asked all the same: it
+    * is read from the wiki's site info, whose age is not told; it is small.
     */
   private def keepAt[A: ReadWriter](path: Path, answer: Kept[A], wasSaved: Boolean): Unit =
     KeptFile.write(path)(_.write(write(answer).getBytes(UTF_8)))

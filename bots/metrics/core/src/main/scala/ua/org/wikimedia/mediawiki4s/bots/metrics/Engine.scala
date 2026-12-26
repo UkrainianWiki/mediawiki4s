@@ -82,7 +82,7 @@ final class Engine(
               if options.decisions.exists(_.toAbsolutePath.normalize == own) then
                 Fingerprint.rewritten(fingerprint, typed.decisions, read.decisions)
               else fingerprint
-            counted(options, read, started, asWritten)
+            counted(options, read, started, From(fingerprint, asWritten))
 
   private def refused(errors: Vector[ReadError])(event: ReadError => RunEvent): Outcome =
     val byName = errors.map(error => error.copy(file = nameOf(Path.of(error.file))))
@@ -122,7 +122,7 @@ final class Engine(
       options: Options,
       inputs: Inputs,
       started: Instant,
-      fingerprint: Map[String, String]
+      from: From
   ): Outcome =
     val (begun, later) = inputs.activities.partition(hasBegun(_, options, started))
     val cohorts = Retention
@@ -145,7 +145,7 @@ final class Engine(
           found.getOrElse(activity, Left(Uncounted(activity, notYet(activity, skipped))))
         )
         val report = reported(options, inputs, plan, started, results, later, Followed.Nobody)
-        val (data, _) = dataOf(options, report, inputs, fingerprint)
+        val (data, _) = dataOf(options, report, inputs, from.asRead)
         data
       val counts = found.values.flatMap(_.toOption).map(_.count).toVector
       control.foreach(_.tellSoFar(CountSoFar(found.size, data, counts)))
@@ -185,7 +185,7 @@ final class Engine(
         followed(cohorts.map(counts), apart, files, options, inputs, started, sizes)
       tell(RunEvent.AnswersUsed(sizes.saved, sizes.asked))
       val report = reported(options, inputs, plan, started, results, later, retention)
-      ended(options, report, inputs, fingerprint)
+      ended(options, report, inputs, from)
     catch
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
@@ -202,13 +202,13 @@ final class Engine(
       options: Options,
       report: Counted,
       inputs: Inputs,
-      fingerprint: Map[String, String]
+      from: From
   ): Outcome =
     if report.isPartial && report.counts.isEmpty then Outcome.NothingCounted
     else if report.isPartial && hasReport(options.out) then
-      val (data, _) = dataAndYear(options, report, inputs, fingerprint)
-      Outcome.Held(HeldReport(data, written(options, report, inputs, fingerprint, _)))
-    else written(options, report, inputs, fingerprint, tell)
+      val (data, _) = dataAndYear(options, report, inputs, from.asRead)
+      Outcome.Held(HeldReport(data, written(options, report, inputs, from.asWritten, _)))
+    else written(options, report, inputs, from.asWritten, tell)
 
   /** What `activity` is in the run, where those `apart` are counted for their cohort alone. */
   private def unitOf(activity: Activity, apart: Set[Activity]): RunUnit =
@@ -696,6 +696,12 @@ object Engine:
       .when(written.name != DifferencesFile)(RunEvent.DifferencesChanged(written.name))
       .toVector ++
       written.kept.map(RunEvent.SavedMeanwhile(_))
+
+  /** What a run counts from, as [[Fingerprint]] has it: `asRead` as the files were when it began,
+    * and `asWritten` as they are once it has written its report, whose differences may be the file
+    * of its decisions. A report that is not written goes by the first.
+    */
+  private final case class From(asRead: Map[String, String], asWritten: Map[String, String])
 
   /** What the files of a run hold: the activities are the year's, `leftOut` are those with days in
     * it that count in another, and `register` has all. `earlier` is the report folder's differences

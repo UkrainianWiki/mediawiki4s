@@ -120,7 +120,8 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
       users = (for
         wiki <- both
         (name, _) <- edits
-      yield (wiki, name) -> Example.account(name, Some(Example.Before))).toMap
+      yield (wiki, name) -> Example.account(name, Some(Example.Before))).toMap,
+      userPrefixes = Map(Wikipedia -> Vector("Benutzer"))
     )
 
   /** The folder of a register. */
@@ -521,22 +522,21 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
 
   // The wikis' own answers, kept under those of the reads
 
-  /** Runs over the real reads of a wiki that has nothing, whose listing of category "one" waits to
-    * be let go. The wikis' answers are kept in the project's folder.
+  /** Runs over the real reads of wikis that have nothing, whose listings of the categories `ids`
+    * wait to be let go. The wikis' answers are kept in the project's folder.
     */
-  private final class Asked(project: Project, swallows: Boolean):
-    private val asked = Semaphore(0)
-    private val open = Semaphore(0)
+  private final class Asked(project: Project, swallows: Boolean, ids: String*):
+    private val asked = ids.map(id => titleOf(id) -> Semaphore(0)).toMap
+    private val open = ids.map(id => titleOf(id) -> Semaphore(0)).toMap
     private val requests = ConcurrentLinkedQueue[String]()
     private val answers = AnswerCache(project.options.cache, None, () => Now)
 
     private val wiki = BackendStub.synchronous.whenAnyRequest.thenRespondF { request =>
       val params = request.uri.params.toMap
-      val isListing = params.get("cmtitle").contains("Category:one")
       requests.add(params.getOrElse("cmtitle", params.getOrElse("meta", "other"))): Unit
-      if isListing then
-        asked.release()
-        try open.acquire()
+      for title <- params.get("cmtitle").filter(asked.contains) do
+        asked(title).release()
+        try open(title).acquire()
         // The answer comes all the same, just as the reader is told to end.
         catch case _: InterruptedException if swallows => Thread.currentThread.interrupt()
       val body =
@@ -562,9 +562,11 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
       )
     )
 
-    def isAsked: Boolean = asked.tryAcquire(LimitSeconds, TimeUnit.SECONDS)
-    def letGo(): Unit = open.release()
-    def listings: Int = requests.asScala.count(_ == "Category:one")
+    private def titleOf(id: String): String = s"Category:$id"
+    def isAsked(id: String): Boolean =
+      asked(titleOf(id)).tryAcquire(LimitSeconds, TimeUnit.SECONDS)
+    def letGo(id: String): Unit = open(titleOf(id)).release()
+    def listings(id: String): Int = requests.asScala.count(_ == titleOf(id))
 
   /** The kept files, each read to its end, so that half a one fails. */
   private def keptIn(project: Project): Vector[String] =
@@ -580,15 +582,15 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     for swallows <- Vector(false, true) do
       withClue(s"swallows: ${swallows.toString}: ") {
         val project = Project(One)
-        val first = Asked(project, swallows)
-        first.isAsked shouldBe true
+        val first = Asked(project, swallows, "one")
+        first.isAsked("one") shouldBe true
         act(first.run)
         ended(project, first.run)
         every(keptIn(project)) should not endWith ".part"
-        val again = Asked(project, swallows = false)
+        val again = Asked(project, swallows = false, "one")
         // An answer that came whole before the end is kept, and is not asked for again.
-        if !swallows then again.isAsked shouldBe true
-        again.letGo()
+        if !swallows then again.isAsked("one") shouldBe true
+        again.letGo("one")
         again.run.ended shouldBe Right(Outcome.Done)
         again.run.counted shouldBe Vector("one")
       }
@@ -607,16 +609,39 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
 
   it should "be asked again when its activity was put off" in {
     val project = Project(One)
-    val asked = Asked(project, swallows = false)
-    asked.isAsked shouldBe true
+    val asked = Asked(project, swallows = false, "one")
+    asked.isAsked("one") shouldBe true
     asked.run.control.later("one") shouldBe true
     asked.run.waits(1)
     every(keptIn(project)) should not endWith ".part"
     asked.run.control.resume("one") shouldBe true
-    asked.isAsked shouldBe true
-    asked.letGo()
+    asked.isAsked("one") shouldBe true
+    asked.letGo("one")
     asked.run.ended shouldBe Right(Outcome.Done)
-    asked.listings shouldBe 2
+    asked.listings("one") shouldBe 2
+  }
+
+  it should "leave the question of another activity as it is when its own is cut" in {
+    for swallows <- Vector(false, true) do
+      withClue(s"swallows: ${swallows.toString}: ") {
+        val project = Project(One, Quoted)
+        val asked = Asked(project, swallows, "one", "quoted")
+        asked.isAsked("one") shouldBe true
+        asked.isAsked("quoted") shouldBe true
+        // Both are inside a question; only that of "one" ends.
+        asked.run.control.skip("one") shouldBe true
+        asked.letGo("quoted")
+        asked.run.ended shouldBe Right(Outcome.Incomplete)
+        asked.run.counted shouldBe Vector("quoted")
+        asked.run.notCounted shouldBe Vector("one" -> Failure.Skipped)
+        asked.listings("quoted") shouldBe 1
+        every(keptIn(project)) should not endWith ".part"
+        // What the other was answered is kept whole.
+        val again = Asked(project, swallows = false)
+        again.run.ended shouldBe Right(Outcome.Done)
+        again.listings("quoted") shouldBe 0
+        if !swallows then again.listings("one") shouldBe 1
+      }
   }
 
   "What the wikis are asked before the activities are known" should "end when the count is stopped" in {
@@ -780,6 +805,33 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     report.save(_ => ()) shouldBe Outcome.Incomplete
     Files.readString(differences) shouldBe changed
     project.files.keySet should contain("local/differences-new.tsv")
+  }
+
+  it should "be held as counted from the decisions as they are on disk" in {
+    val project = Project(One, Two)
+    Running(project, wikis).ended shouldBe Right(Outcome.Done)
+    val differences = project.out.resolve("local/differences.tsv")
+    write(
+      differences,
+      Vector(
+        "activity\trule\taccount\tdecision\treason",
+        "two\tnew\tBenutzer:ExampleLive\tleave-out\t"
+      )
+    ): Unit
+    def withDecisions(options: Options) = options.copy(decisions = Some(differences))
+    def changed(data: ReportData) = Fingerprint.changedSince(data, withDecisions(project.options))
+    val reads = HeldReads(wikis, "one")
+    val run =
+      Running(project, reads, options = withDecisions(_).copy(cache = folder()))
+    reads.isAsked("one") shouldBe true
+    run.control.skip("one") shouldBe true
+    val report = held(run.ended)
+    changed(report.data) shouldBe empty
+    every(run.soFar.map(of => changed(of.data(Set.empty)))) shouldBe empty
+    // The file is then written with the names as they were read.
+    report.save(_ => ()) shouldBe Outcome.Incomplete
+    Files.readString(differences) should include("two\tnew\tExampleLive\t")
+    changed(project.data) shouldBe empty
   }
 
   /** One across the new year whose editors are followed: its days of a year are counted for that,
