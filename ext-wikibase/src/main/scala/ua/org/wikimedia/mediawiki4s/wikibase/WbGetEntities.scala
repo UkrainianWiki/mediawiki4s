@@ -150,8 +150,8 @@ object WbGetEntities:
         throw IllegalArgumentException(s"$name is empty: give WbGetEntities.byIds at least one id")
       if ids.size > HighMultiValueLimit then
         throw IllegalArgumentException(
-          s"$name has ${ids.size} ids, at most $HighMultiValueLimit in one request: split them over several " +
-            "requests"
+          s"$name has ${ids.size} ids, at most $HighMultiValueLimit in one request: " +
+            "split them over several requests"
         )
       WbGetEntitiesParams().ids(ids*)
     }

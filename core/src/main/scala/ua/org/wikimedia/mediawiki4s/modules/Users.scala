@@ -32,7 +32,7 @@ export generated.UsersParams
   *
   * The fields are shared with [[AllUsers]], which sends the same property values as `auprop`.
   * {{{
-  * wiki.pager(Users.byNames(Seq("ExampleUser"), Users.identity ++ Users.editcount)).all
+  * wiki.pager(Users.byNames(Seq(UserName("ExampleUser")), Users.identity ++ Users.editcount)).all
   * }}}
   */
 object Users:
@@ -140,8 +140,8 @@ object Users:
       throw IllegalArgumentException(s"$users is empty: give Users.byNames at least one name")
     if names.size > HighMultiValueLimit then
       throw IllegalArgumentException(
-        s"$users has ${names.size} names, at most $HighMultiValueLimit in one request: split them over " +
-          "several requests"
+        s"$users has ${names.size} names, at most $HighMultiValueLimit in one request: " +
+          "split them over several requests"
       )
     UsersParams().users(names.map(_.value)*)
 

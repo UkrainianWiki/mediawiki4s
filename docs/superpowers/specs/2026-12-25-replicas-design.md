@@ -450,8 +450,9 @@ run agreed.
 ## The bots' lookups by a list, on the replicas
 
 Looked at on 26 December 2026, when `Users.byNames` and `WbGetEntities.byIds` began to take 500 values
-from an account with `apihighlimits`. No bot reads the replicas for these: they work without a Toolforge
-account.
+from an account with `apihighlimits`. No bot reads the replicas for these yet. The bots are to run on
+Toolforge too, where the metrics bot is the first to follow, by a design of its own (see "Order of work"); without
+a Toolforge account they go on asking the API.
 
 **Accounts by name** are `WikiReplica.accounts`, 500 names a query for everybody. Its `Account` has all
 that the metrics bot asks of `list=users` (the id, the name, the registration and whether `bot` is among
