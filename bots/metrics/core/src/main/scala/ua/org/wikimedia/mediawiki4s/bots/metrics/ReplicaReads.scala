@@ -7,9 +7,9 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.jdk.DurationConverters.*
 
-import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, FileSummary}
-import ua.org.wikimedia.mediawiki4s.replicas.{Account, Page, ReplicaError, Replicas}
+import ua.org.wikimedia.mediawiki4s.replicas.{Account, Page, ReplicaError, Replicas, Revision}
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.UserName
@@ -19,9 +19,10 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
   */
 private[metrics] final class ReplicaRefused(val line: String) extends RuntimeException(line)
 
-/** The wikis of `under`, with accounts, the pages of a category or with a template, and the first
-  * versions of files answered by the wikis' replicas; `tables` gives that of a wiki by its id, and
-  * `titles` how a wiki writes its titles.
+/** The wikis of `under`, with accounts, the pages of a category or with a template, the first
+  * versions of files, who began a page, and edits answered by the wikis' replicas; `tables` gives
+  * that of a wiki by its id, `titles` how a wiki writes its titles, and `creations` what its log
+  * has of the pages created in a period, as [[LiveReads.creations]].
   *
   * Nothing is asked of `under` in place of a replica. When one cannot be read, or is more than
   * [[CachedReads.MaxAge]] behind, the read fails with a [[ReplicaRefused]], and so does every read
@@ -33,6 +34,7 @@ final class ReplicaReads private[metrics] (
     under: Wikis,
     tables: String => WikiTables,
     titles: String => TitleCodec,
+    creations: (String, Set[PageId], Period) => Map[PageId, Begun],
     now: () => Instant
 ) extends Wikis:
   import ReplicaReads.*
@@ -105,7 +107,23 @@ final class ReplicaReads private[metrics] (
   /** One wiki: what its replica tells, and all else from `live`. */
   private final class ReplicaWiki(wiki: String, live: WikiReads) extends WikiReads:
 
-    export live.{accounts as _, accountsById as _, category as _, files as _, template as _, *}
+    // An account's own edits with a hashtag (`tagged`) are never asked: `allTagged` has everybody's.
+    export live.{
+      accounts as _,
+      accountsById as _,
+      allTagged as _,
+      begun as _,
+      category as _,
+      creators as _,
+      editedIn as _,
+      edits as _,
+      files as _,
+      namesAtOnce as _,
+      template as _,
+      *
+    }
+
+    def namesAtOnce: Int = AtOnce
 
     def accounts(names: Vector[String]): Map[String, AccountFacts] =
       val written = for
@@ -164,6 +182,90 @@ final class ReplicaReads private[metrics] (
           )
         }
 
+    /** What the wiki logged comes first, as from the wiki itself: a page may have been given older
+      * revisions since.
+      */
+    def begun(pages: Vector[PageFacts], period: Period): Map[PageId, Begun] =
+      val ids = pages.map(_.id).distinct
+      if ids.isEmpty then Map.empty
+      else
+        goOn()
+        val logged = creations(wiki, ids.toSet, period)
+        val first = firstOf(ids.filterNot(logged.contains))
+        logged ++ first.map((id, one) => id -> Begun(one.record.timestamp, Some(madeBy(one))))
+
+    def creators(pages: Vector[PageFacts]): Map[PageId, Actor] =
+      firstOf(pages.map(_.id).distinct).map((id, one) => id -> madeBy(one))
+
+    private def firstOf(pages: Vector[PageId]): Map[PageId, Revision] =
+      if pages.isEmpty then Map.empty else ask(wiki, _.lag)(_.firstRevisions(pages))
+
+    def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
+      val ids = pages.map(_.id).distinct
+      if ids.isEmpty then Map.empty
+      else
+        ask(wiki, _.lag) { of =>
+          val made = of.revisionsOf(ids, period).sortBy(inTime)
+          val tags = of.tagsOf(made.map(_.record.revId))
+          val byPage = made.groupBy(_.record.pageId)
+          ids
+            .map(id =>
+              id -> byPage.getOrElse(Some(id), Vector.empty).map { one =>
+                val marks = tags.getOrElse(one.record.revId, Set.empty)
+                Edit(
+                  madeBy(one),
+                  one.record.timestamp,
+                  one.delta.getOrElse(0L),
+                  marks.contains(LiveReads.RevertedTag),
+                  marks.exists(LiveReads.RestoringTags)
+                )
+              }
+            )
+            .toMap
+        }
+
+    /** The edits on a page deleted since are not in the replica, and nothing tells of them. The
+      * replica is asked for every summary with a `#`, since it does not take the same letters for
+      * one as [[Hashtag.isIn]] does; it reads all summaries of the period in either case.
+      */
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] =
+      val (made, tags, found) = ask(wiki, _.lag) { of =>
+        val made = of
+          .mentioning(Hashtag.Sign, period)(one =>
+            !isImported(one) && one.record.comment.exists(tag.isIn)
+          )
+          .sortBy(inTime)
+        val pages = made.flatMap(_.record.pageId).distinct
+        (made, of.tagsOf(made.map(_.record.revId)), of.pages(pages))
+      }
+      val edits = for
+        one <- made
+        id <- one.record.pageId
+        page <- found.get(id)
+      yield
+        val marks = tags.getOrElse(one.record.revId, Set.empty)
+        madeBy(one) -> TaggedEdit(
+          Some(id),
+          refOf(page.title),
+          one.record.timestamp,
+          marks.contains(LiveReads.RevertedTag),
+          marks.exists(LiveReads.RestoringTags)
+        )
+      // Deleted between the two questions.
+      val gone = made.flatMap(_.record.pageId).distinct.filterNot(found.contains)
+      Some(AllTagged(edits, gone.map(GonePage(_, None))))
+
+    def editedIn(names: Set[String], period: Period): Set[String] =
+      val written = for
+        name <- names.toVector
+        normal <- AccountName.normal(name)
+      yield name -> normal
+      if written.isEmpty then Set.empty
+      else
+        val asked = written.map((_, normal) => UserName(normal)).distinct
+        val found = ask(wiki, _.lag)(_.editorsAmong(asked, period)).flatMap(nameOf)
+        written.collect { case (name, normal) if found(normal) => name }.toSet
+
     /** The versions of `files`: those that the wiki only shows are Commons'. */
     private def uploadsOf(files: Vector[FileName]): Map[FileName, FileSummary] =
       if files.isEmpty then Map.empty
@@ -186,31 +288,32 @@ final class ReplicaReads private[metrics] (
 
     /** Sorted, since a replica promises no order. */
     private def refsOf(pages: Vector[Page]): Vector[PageRef] =
-      val codec = titles(wiki)
-      pages
-        .map(page =>
-          val text = page.title.text
-          PageRef(page.title.ns, codec.title(page.title.ns, text).getOrElse(text.inMain))
-        )
-        .sortBy(page => (page.ns.value, page.title.value))
+      pages.map(page => refOf(page.title)).sortBy(page => (page.ns.value, page.title.value))
+
+    private def refOf(title: Title): PageRef =
+      PageRef(title.ns, titles(wiki).title(title.ns, title.text).getOrElse(title.text.inMain))
 
 object ReplicaReads:
 
   /** The wikis of `under`, with those reads by `replicas`; `titles` tells how a wiki writes its
-    * titles.
+    * titles, and `creations` what its log of created pages has.
     */
   def apply(
       under: Wikis,
       replicas: Replicas,
       titles: String => TitleCodec,
+      creations: (String, Set[PageId], Period) => Map[PageId, Begun],
       now: () => Instant
   ): ReplicaReads =
     val limited = replicas.within(QueryLimit)
-    new ReplicaReads(under, wiki => LiveTables(limited.wiki(wiki)), titles, now)
+    new ReplicaReads(under, wiki => LiveTables(limited.wiki(wiki)), titles, creations, now)
 
   /** What a line about replicas that cannot be read ends with. */
   private[metrics] val InsteadOfReplicas =
     "run again later, or with --no-replicas to ask the wikis' API instead"
+
+  /** How many names or pages one question to a replica takes. */
+  private[metrics] val AtOnce = 500
 
   /** How long one query may take. Those of the bot take seconds, a very large category a minute or
     * two. Without a limit a connection that broke without a word would hold the run for hours.
@@ -228,6 +331,26 @@ object ReplicaReads:
       """|(?:^|[:/])[\s_]*\.{1,2}(?:/|[\s_]*(?:#|$))""").r
 
   private val Commons = "commons.wikimedia"
+
+  /** In what order the edits of a page are given: a second may have several. */
+  private def inTime(one: Revision): (Instant, Long) =
+    (one.record.timestamp, one.record.revId.value)
+
+  private def madeBy(one: Revision): Actor = one.record.contributor.fold(Actor.Hidden)(actor)
+
+  /** Whether the revision was made on another wiki, as [[HistoryReads]] tells it. */
+  private def isImported(one: Revision): Boolean = one.record.contributor.exists {
+    case Contributor.Unregistered(_) => true
+    case _                           => false
+  }
+
+  /** The name by which a wiki's revisions show `contributor`. */
+  private def nameOf(contributor: Contributor): Option[String] = contributor match
+    case Contributor.Named(_, name)     => Some(name.value)
+    case Contributor.Temporary(_, name) => Some(name.value)
+    case Contributor.Ip(address)        => Some(address)
+    case Contributor.Unregistered(name) => Some(name)
+    case Contributor.Hidden             => None
 
   private def isHere(title: Title): Boolean = title.interwiki.isEmpty
 

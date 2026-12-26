@@ -153,7 +153,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   /** The wikis of `fixture`, whose replicas are `tables`. */
   private def overReplicas(fixture: Fixture, tables: FakeTables): Wikis =
     val codec = TitleCodec(Vector.empty)
-    new ReplicaReads(fixture.reads, _ => tables, _ => codec, () => Now)
+    new ReplicaReads(fixture.reads, _ => tables, _ => codec, (_, _, _) => Map.empty, () => Now)
 
   "A replica" should "stop the run before anything is asked when it cannot be read" in {
     val fixture = Fixture(Vector(Photos, SignUp))

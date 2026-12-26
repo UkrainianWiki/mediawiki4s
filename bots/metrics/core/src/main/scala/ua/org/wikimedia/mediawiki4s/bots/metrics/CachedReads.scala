@@ -73,10 +73,10 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
       ofEach("begun", pages, between(period), pages.size.max(1))(_.begun(_, period))
 
     def creators(pages: Vector[PageFacts]): Map[PageId, Actor] =
-      ofEach("creators", pages, Seq.empty, PagesAtOnce)(_.creators(_))
+      ofEach("creators", pages, Seq.empty, pagesAtOnce)(_.creators(_))
 
     def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
-      ofEach("edits", pages, between(period), PagesAtOnce)(_.edits(_, period))
+      ofEach("edits", pages, between(period), pagesAtOnce)(_.edits(_, period))
 
     /** The answers about `pages`, kept one for each page. */
     private def ofEach[A: ReadWriter](
@@ -146,7 +146,11 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
       of("tagged", between(period) ++ Seq(tag.text, account)*)(_.tagged(account, tag, period))
 
-    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+    /** The wikis' API never tells them. */
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = source match
+      case ReadSource.Api      => None
+      case ReadSource.Replicas =>
+        of("allTagged", between(period) :+ tag.text*)(_.allTagged(tag, period))
 
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 
@@ -180,6 +184,10 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     cached(Some(wiki), "hashtagTool", between(period) :+ tag.text)(
       under.hashtagTool(wiki, tag, period)
     )
+
+  private def pagesAtOnce: Int = source match
+    case ReadSource.Api      => PagesAtOnce
+    case ReadSource.Replicas => ReplicaReads.AtOnce
 
   private def earliest(started: Instant, oldest: Option[Instant]): Instant =
     oldest.filter(_.isBefore(started)).getOrElse(started)
@@ -240,7 +248,8 @@ object CachedReads:
   private val Format = 10
 
   /** How many pages' edits or creators are read before they are kept, so that a run that is stopped
-    * loses no more. The wiki is asked about each page by itself, so it costs no request.
+    * loses no more. The wiki is asked about each page by itself, so it costs no request; a replica
+    * is asked about [[ReplicaReads.AtOnce]].
     */
   private val PagesAtOnce = 50
 

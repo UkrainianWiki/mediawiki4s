@@ -69,6 +69,11 @@ and asks this layer for what the files do not have.
   for the others by the first revision: the two differ for a page that was given older revisions
   later.
 
+- **Hashtags.** The replica is asked for every summary of the period with a `#`, and the bot's own rule
+  (`Hashtag.isIn`) decides, as for the history files: the database does not take the same letters for one.
+  It reads all summaries of the period in either case. Edits brought in from another wiki are left out, as
+  from the files.
+
 Known differences, to be told and not hidden: an account that a block hides is not in a replica; a
 page deleted since, with its tagged edits, is not there either, and nothing tells that there was one;
 a version or a revision whose text is hidden has no size; and a file of Commons renamed there since is not

@@ -135,6 +135,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case NotPeople extends Label("metrics-rules-not-people")
   case ByHashtag extends Label("metrics-rules-hashtag", Text)
   case ByHashtagInFiles extends Label("metrics-rules-hashtag-files", Text)
+  case ByHashtagInReplicas extends Label("metrics-rules-hashtag-replicas", Text)
   case ByName extends Label("metrics-rules-named", Text)
   case ByProofreading extends Label("metrics-rules-proofread", Text)
   case OnlyTheirDays extends Label("metrics-rules-days", Text)
