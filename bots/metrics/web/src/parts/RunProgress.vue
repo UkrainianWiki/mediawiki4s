@@ -16,6 +16,7 @@ import type { ActivityWord } from '../api/client'
 import type { ProgressView, RunActivity, RunView, StepView } from '../api/types'
 import { percentText } from '../i18n/formats'
 import { language, msg } from '../i18n/messages'
+import { useProject } from '../state/useProject'
 import { isGoing, useRun } from '../state/useRun'
 import BotMessages from './BotMessages.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
@@ -23,7 +24,7 @@ import GroupToggle from './GroupToggle.vue'
 import RunActivities from './RunActivities.vue'
 import RunGroups from './RunGroups.vue'
 import { controlKey } from './runControl'
-import { activityTexts, endOf, isBeingDone, isOpen, leftText, runText, stageText } from './runTexts'
+import { activityTexts, endOf, isOpen, leftText, runText, stageText } from './runTexts'
 
 /** A count that goes on or has ended. */
 const props = defineProps<{
@@ -76,6 +77,15 @@ const details = computed(() => {
   }
   return step ? stepText(step) : undefined
 })
+/** With where the edit history is from, unless the messages below tell it. */
+const allDetails = computed(() => {
+  const { historyFrom, messages } = props.run
+  const isTold = historyFrom === null || messages.includes(historyFrom)
+  return [
+    ...(details.value ? [{ text: details.value }] : []),
+    ...(isTold ? [] : [{ text: historyFrom, lang: 'en' }])
+  ]
+})
 const detailsOpen = ref(false)
 
 /** The names of the activities by their ids, for those that wait for one. */
@@ -95,34 +105,49 @@ const notSaved = computed(() =>
 )
 
 const { run: latest, tell: tellOf, finish } = useRun()
+const { pick } = useProject()
 
-/** What a person is asked about before it is done: to skip an activity, or to finish the count. */
-const asked = ref<RunActivity | 'finish'>()
+/** What a person is asked about before it is done: to skip an activity, or to end the count. */
+const asked = ref<RunActivity | 'finish' | 'stop'>()
 
 provide(controlKey, {
   isOn: computed(() => props.run.state === 'counting'),
   tell(word, activity) {
-    // One put off is taken up again; one that only waits has taken no time yet.
-    if (word === 'skip' && isBeingDone(activity)) asked.value = activity
+    // One put off can be taken up again, and one that is skipped cannot.
+    if (word === 'skip') asked.value = activity
     else void say(word, activity)
   }
 })
 
-/** Those that finishing now leaves out; none when nothing would be left to report. */
-const leftOut = computed(() => {
-  const { state, activities } = props.run
-  const hasSome = activities.some((one) => one.state === 'counted' || one.listed !== null)
-  return state === 'counting' && hasSome ? activities.filter(isOpen) : []
-})
+/** Whether finishing now would leave something to report. */
+const hasSome = computed(
+  () =>
+    props.run.state === 'counting' &&
+    props.run.activities.some((one) => one.state === 'counted' || one.listed !== null)
+)
+/** Those that finishing now leaves out. */
+const leftOut = computed(() => (hasSome.value ? props.run.activities.filter(isOpen) : []))
+/** Whether it leaves out who edited later, of some activities. */
+const leavesLater = computed(() => hasSome.value && (props.run.progress?.cohorts ?? 0) > 0)
+const canFinish = computed(() => leftOut.value.length > 0 || leavesLater.value)
 
 /** None any more once the count has gone past what was asked. */
 const question = computed(() => {
   if (asked.value === undefined || props.run.state !== 'counting') return undefined
+  if (asked.value === 'stop') {
+    const instead = canFinish.value && !props.short ? [msg('stop-or-finish')] : []
+    return {
+      title: msg('stop-title', year.value),
+      means: [msg('stop-means'), ...instead].join(' '),
+      action: msg('stop')
+    }
+  }
   if (asked.value === 'finish') {
-    if (!leftOut.value.length) return undefined
+    if (!canFinish.value) return undefined
+    const { length } = leftOut.value
     return {
       title: msg('finish-title', year.value),
-      means: msg('finish-means', leftOut.value.length),
+      means: length ? msg('finish-means', length) : msg('finish-means-later'),
       action: msg('finish')
     }
   }
@@ -153,8 +178,20 @@ async function confirmed(): Promise<void> {
   // The dialog gives the focus back to the button first.
   await nextTick()
   if (what === 'finish') await finish()
+  else if (what === 'stop') emit('stop')
   else if (what) await say('skip', what)
   await keepFocus()
+}
+
+/** Stops at once while nothing is counted that would be lost. */
+function stopAsked(): void {
+  if (props.run.activities.some(({ state }) => state === 'counted')) asked.value = 'stop'
+  else emit('stop')
+}
+
+/** The screen that a link leads to is to be of the year of this count. */
+function keepYear(): void {
+  pick(props.run.year ?? undefined)
 }
 
 async function say(word: ActivityWord, { id: of }: RunActivity): Promise<void> {
@@ -167,13 +204,14 @@ const end = computed(() => endOf(props.run))
 
 /** The step with how much of it is done; none of the last one, which takes moments. */
 function stageLine(progress: ProgressView): string {
-  const { stage, done, of, unit } = progress
-  if (stage === 'writing') return stageText(progress)
-  return stageText(progress, (name) =>
-    unit === 'activities'
-      ? msg('run-step-activities', name, done, of)
-      : msg('run-step-percent', name, percentText(done))
-  )
+  const { stage, done, of, skipped, unit } = progress
+  // Those counted only for who edited later are none of the year's.
+  if (stage === 'writing' || of === 0) return stageText(progress)
+  return stageText(progress, (name) => {
+    if (unit !== 'activities') return msg('run-step-percent', name, percentText(done))
+    const told = msg('run-step-activities', name, done, of)
+    return skipped > 0 ? msg('group-and-skipped', told, skipped) : told
+  })
 }
 
 function stepText({ kind, file, size }: StepView): string {
@@ -220,20 +258,21 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ going ? runText(run) : msg('run-ended', year) }}
       </h2>
       <span v-if="going && times">{{ times }}</span>
-      <cdx-button v-if="leftOut.length && !short" class="run__finish" @click="asked = 'finish'">
-        {{ msg('finish') }}
-      </cdx-button>
-      <cdx-button
-        v-if="going"
-        ref="stopButton"
-        class="run__stop"
-        action="destructive"
-        :disabled="run.state !== 'counting'"
-        :aria-describedby="run.state === 'writing' ? `${id}-writing` : undefined"
-        @click="emit('stop')"
-      >
-        {{ msg('stop') }}
-      </cdx-button>
+      <div v-if="going" class="run__buttons">
+        <cdx-button v-if="canFinish && !short" @click="asked = 'finish'">
+          {{ msg('finish') }}
+        </cdx-button>
+        <cdx-button
+          v-if="going"
+          ref="stopButton"
+          action="destructive"
+          :disabled="run.state !== 'counting'"
+          :aria-describedby="run.state === 'writing' ? `${id}-writing` : undefined"
+          @click="stopAsked"
+        >
+          {{ msg('stop') }}
+        </cdx-button>
+      </div>
     </div>
     <template v-if="going">
       <cdx-progress-bar
@@ -252,17 +291,19 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ msg('run-waits') }}
       </cdx-message>
       <p v-if="run.state === 'writing'" :id="`${id}-writing`">{{ msg('stop-off-writing') }}</p>
-      <div v-else-if="details && run.progress && !short">
+      <div v-else-if="allDetails.length && run.progress && !short">
         <group-toggle
           :name="msg('details')"
           :open="detailsOpen"
           :controls="`${id}-details`"
           @toggle="detailsOpen = !detailsOpen"
         />
-        <p v-if="detailsOpen" :id="`${id}-details`" class="run__details">{{ details }}</p>
+        <div v-if="detailsOpen" :id="`${id}-details`" class="run__details">
+          <p v-for="one in allDetails" :key="one.text" :lang="one.lang">{{ one.text }}</p>
+        </div>
       </div>
       <p v-if="short" class="run__more">
-        <a class="page__link" href="#check">{{ msg('run-more') }}</a>
+        <a class="page__link" href="#check" @click="keepYear">{{ msg('run-more') }}</a>
       </p>
     </template>
     <!-- The screen tells an end that is no error in a live region of its own. -->
@@ -272,7 +313,9 @@ defineExpose({ focus: () => heading.value?.focus() })
       :aria-live="end.type === 'error' ? undefined : 'off'"
     >
       <p>{{ msg(end.key, year) }}</p>
-      <p v-if="run.written || run.held"><a class="page__link" href="#results">{{ msg('see-results') }}</a></p>
+      <p v-if="run.written || run.held">
+        <a class="page__link" href="#results" @click="keepYear">{{ msg('see-results') }}</a>
+      </p>
     </cdx-message>
     <template v-if="going && !short && run.activities.length">
       <h3 :id="`${id}-activities`">{{ msg('activities') }}</h3>
@@ -332,8 +375,12 @@ defineExpose({ focus: () => heading.value?.focus() })
   font-size: var(--font-size-large);
 }
 
-.run__finish,
-.run__stop:not(.run__finish + *) {
+/* Together, so that neither stands on a line without the other while there is room for both. */
+.run__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem 1rem;
   margin-inline-start: auto;
 }
 
@@ -363,6 +410,10 @@ defineExpose({ focus: () => heading.value?.focus() })
   padding-inline-start: 1.125rem;
   color: var(--color-subtle);
   overflow-wrap: anywhere;
+}
+
+.run__details p {
+  margin: 0;
 }
 
 .run :deep(h3) {

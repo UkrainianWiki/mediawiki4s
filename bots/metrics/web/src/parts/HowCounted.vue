@@ -50,7 +50,6 @@ const isMadeOf = computed(
       <li v-for="(note, index) in whole.notes" :key="index"><note-text :note="note" /></li>
     </ul>
   </section>
-  <p v-if="live">{{ msg('live-later') }}</p>
   <section v-if="isMadeOf">
     <h3 :id="`${id}-made-of`">{{ msg('heading-made-of') }}</h3>
     <ul class="counted__list" :aria-labelledby="`${id}-made-of`">

@@ -5,8 +5,7 @@ import { computed, ref } from 'vue'
 import type { HeldReportView } from '../api/types'
 import { msg } from '../i18n/messages'
 import ConfirmDialog from './ConfirmDialog.vue'
-import { lacksLaterEdits, partialText } from './reportTexts'
-import WithReason from './WithReason.vue'
+import { partialText } from './reportTexts'
 
 /** What to do with a partial report that the bot holds in memory. */
 const props = defineProps<{
@@ -17,35 +16,34 @@ const props = defineProps<{
   showsSaved: boolean
   /** Whether it is saved already, and shown only until the saved one is read. */
   isSaved: boolean
-  /** Why it could not be saved, when a person tried to. */
-  problem?: string
 }>()
 const emit = defineEmits<{ toggle: []; missing: []; save: [] }>()
 
 const asks = ref(false)
 
-const report = computed(() => props.held.report.report!)
-const year = computed(() => report.value.year)
-const lacksLater = computed(() => lacksLaterEdits(report.value))
+const year = computed(() => props.held.report.report!.year)
+const lacks = computed(() => props.held.report.lacks!)
 
 /** What a person should know before the one takes the place of the other. */
 const compared = computed(() =>
-  [howMany(), ...(lacksLater.value ? [msg('save-lacks-later')] : []), msg('save-means')].join(' ')
+  [howMany(), ...(lacks.value.laterEdits ? [msg('save-lacks-later')] : []), msg('save-means')].join(' ')
 )
 
 /** Which of the two has more activities. */
 function howMany(): string {
   const { existing } = props.held
   if (!existing) return msg('save-unknown')
-  const here = report.value.activities.length
+  const { counted, of } = lacks.value.part
   const key =
-    existing.counted > here ? 'save-more' : existing.counted < here ? 'save-fewer' : 'save-as-many'
-  const all = here + report.value.notCounted.filter(({ why }) => why !== null).length
-  return msg(key, existing.counted, existing.of, here, all)
+    existing.counted > counted
+      ? 'save-more'
+      : existing.counted < counted
+        ? 'save-fewer'
+        : 'save-as-many'
+  return msg(key, existing.counted, existing.of, counted, of)
 }
 
 function ask(): void {
-  if (props.isSaved) return
   if (props.hasSaved) asks.value = true
   else emit('save')
 }
@@ -59,20 +57,21 @@ function replace(): void {
 <template>
   <cdx-message type="warning" class="held">
     <p>
-      <strong>{{ partialText(report) }}</strong>
+      <strong>{{ partialText(lacks) }}</strong>
     </p>
-    <p v-if="lacksLater">{{ msg('partial-later') }}</p>
+    <p v-if="lacks.laterEdits">{{ msg('partial-later') }}</p>
     <p>{{ msg('partial-held', year) }}</p>
     <p class="held__actions">
-      <cdx-button action="progressive" @click="ask">{{ msg('save-report') }}</cdx-button>
-      <cdx-button @click="emit('missing')">{{ msg('count-missing') }}</cdx-button>
-      <cdx-button v-if="hasSaved" @click="emit('toggle')">
+      <cdx-button action="progressive" :disabled="isSaved" @click="ask">
+        {{ msg('save-report') }}
+      </cdx-button>
+      <cdx-button :disabled="isSaved" @click="emit('missing')">
+        {{ msg('count-missing') }}
+      </cdx-button>
+      <cdx-button v-if="hasSaved" :disabled="isSaved" @click="emit('toggle')">
         {{ msg(showsSaved ? 'show-partial' : 'show-saved') }}
       </cdx-button>
     </p>
-  </cdx-message>
-  <cdx-message v-if="problem !== undefined" type="error" class="held">
-    <with-reason message="held-not-saved" :why="problem" />
   </cdx-message>
   <confirm-dialog
     v-if="asks"

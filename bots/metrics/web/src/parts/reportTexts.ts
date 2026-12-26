@@ -3,10 +3,9 @@ import type {
   Failure,
   FigureData,
   Input,
+  LacksView,
   Mark,
-  PartView,
   PeopleCountAs,
-  ReportData,
   ReportFile
 } from '../api/types'
 import { numberText } from '../i18n/formats'
@@ -140,35 +139,23 @@ export const failureTexts: Record<Failure, MessageKey> = {
   waiting: 'activity-waiting'
 }
 
-/** How many of the activities a report has, and of how many: one that had not begun is not among
- * them, and has no reason. */
-export function sizesOf({ activities, notCounted }: ReportData): PartView {
-  const missing = notCounted.filter(({ why }) => why !== null).length
-  return { counted: activities.length, of: activities.length + missing }
-}
-
-/** How many of its activities a report has, when a person skipped the others. */
-export function partialText(report: ReportData): string {
-  const { counted, of } = sizesOf(report)
-  return msg('partial', counted, of)
-}
-
-/**
- * Whether a person skipped only the later edits of some activities: the report has their figures, or
- * they are of the year before.
- */
-export function lacksLaterEdits({ notCounted, notFollowed }: ReportData): boolean {
-  const missing = new Set(notCounted.map(({ id }) => id))
-  return notFollowed.some(({ id, failure }) => failure === 'skipped' && !missing.has(id))
+/** How many of its activities a report has, when a person left out something. */
+export function partialText({ part: { counted, of } }: LacksView): string {
+  return counted === of ? msg('partial-later-only') : msg('partial', counted, of)
 }
 
 /** What a partial report lacks, beside how many of its activities it has. */
-export function partialMeans(report: ReportData): string {
-  const lacks = report.notCounted.some(({ why }) => why !== null)
+export function partialMeans({ part: { counted, of }, laterEdits }: LacksView): string {
   return [
-    ...(lacks ? [msg('partial-means')] : []),
-    ...(lacksLaterEdits(report) ? [msg('partial-later')] : [])
+    ...(counted < of ? [msg('partial-means')] : []),
+    ...(laterEdits ? [msg('partial-later')] : [])
   ].join(' ')
+}
+
+/** What a group of columns is called; partnerships are with organisations, not people. */
+export function groupText({ kind, metrics }: { kind: MeasureKind; metrics: string[] }): string {
+  if (kind === 'people' && metrics.includes('partnerships')) return msg('tab-people-partnerships')
+  return msg(kind === 'other' ? 'other-measures' : `tab-${kind}`)
 }
 
 /** A mark that is shown as a word, or a word in the place of a number. */

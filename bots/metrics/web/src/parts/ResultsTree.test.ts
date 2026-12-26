@@ -43,6 +43,7 @@ function cell(value: number | string | null, target: number | string, percent?: 
     target,
     percent: percent ?? null,
     basis: 'count',
+    isEstimate: false,
     exact: null,
     underOthers: null
   }
@@ -70,7 +71,12 @@ function place(id: string, direction: string, section: string | null = null): Pr
   return { id, name: `${id} name`, direction, directionName: `${direction} name`, section }
 }
 
-function shown(programmes: TargetRow[], places: ProgrammePlace[], more: Partial<TreeRows> = {}) {
+function shown(
+  programmes: TargetRow[],
+  places: ProgrammePlace[],
+  more: Partial<TreeRows> = {},
+  behindIn?: { name: string; label: string }
+) {
   const ids = new Map(places.map((one) => [one.direction, one.directionName]))
   const directions = [...ids].map(([id, name]) => ({ id, name, cells: [] }))
   const rows: TreeRows = { directions, programmes, loose: [], ...more }
@@ -82,7 +88,8 @@ function shown(programmes: TargetRow[], places: ProgrammePlace[], more: Partial<
       tree: useTree(),
       report,
       reportKey: 'one',
-      label: 'Everything'
+      label: 'Everything',
+      behindIn
     },
     global: { provide: { [botKey as symbol]: newBot(), [projectKey as symbol]: { project: ref(), year: ref(2025) } } },
     attachTo: document.body
@@ -207,7 +214,29 @@ describe('The tree', () => {
     shown([row('d', cell(20, 10, 200))], places)
     await onlyBehind(true)
     expect(allByRole('table')).toEqual([])
-    expect(text(document.body)).toContain('Every target is reached.')
+    expect(text(document.body)).toContain('Every target that this tab shows is reached.')
+    expect(allByRole('link')).toEqual([])
+  })
+
+  it('names another tab that has a target behind', async () => {
+    const behindIn = { name: 'pages', label: 'Pages and files' }
+    const tree = shown([row('d', cell(20, 10, 200))], places, {}, behindIn)
+    await onlyBehind(true)
+    expect(byRole('link', 'Pages and files').getAttribute('href')).toBe('#results/pages')
+    await new DOMWrapper(byRole('link', 'Pages and files')).trigger('click')
+    expect(tree.emitted('open')).toEqual([['pages']])
+  })
+
+  it('shows as behind a target too that is met only so far', async () => {
+    shown(
+      [
+        row('a', { ...cell(12, 10, 120), isSoFar: true, isReached: false }),
+        row('b', { ...cell(12, 10, 120), isSoFar: true, isReached: true })
+      ],
+      []
+    )
+    await onlyBehind(true)
+    expect(names()).toEqual(['a name 1 activity'])
   })
 
   it('has no such choice without a target', () => {
@@ -276,7 +305,8 @@ describe('The tree', () => {
       ...cell(value, 0),
       figure: figure(metric, value),
       target: basis === 'exact' ? 5 : null,
-      basis
+      basis,
+      isEstimate: basis === 'method'
     })
     const contests = {
       ...row('a'),
@@ -294,12 +324,46 @@ describe('The tree', () => {
     await press('One name 2 programmes')
     const exact = 'People by the exact count: Participants (a name and c name).'
     const others =
-      'Other people by the affiliate’s method, an estimate: the whole year, the directions, and the programmes.'
+      'The others by the affiliate’s method, an estimate: the whole year, the directions, and the programmes.'
     expect(below()).toBe(`${exact} ${others}`)
     await press('a name 1 activity')
     expect(below()).toBe(
-      `${exact} ${others} People of the activities: as counted or typed for each, without coefficients.`
+      `${exact} ${others} In the activities: as counted or entered for each, without coefficients.`
     )
+  })
+
+  it('calls a plain sum of a programme no estimate, and partnerships no people', () => {
+    const of = (metric: string, isEstimate: boolean) => ({
+      ...cell(4, 0),
+      figure: figure(metric, 4),
+      target: null,
+      basis: 'method',
+      isEstimate
+    })
+    const contests = { ...row('a'), cells: [of('editors', true), of('organisers', false)] }
+    const training = { ...row('b'), cells: [of('editors', false), of('organisers', false)] }
+    const whole = { ...row('', undefined, 0), name: 'Whole year', cells: [of('partnerships', true)] }
+    const sums =
+      'In the programmes, added up from the activities without coefficients: Organisers and Editors (b name).'
+    const below = () => [...document.querySelectorAll('.tree__room ~ p')].map(text)[0]
+    const first = shown([contests, training], [])
+    expect(below()).toBe(
+      `${sums} The others by the affiliate’s method, an estimate: the programmes.`
+    )
+    first.unmount()
+    shown([], [], { whole })
+    expect(below()).toBe(
+      'People and partnerships by the affiliate’s method, an estimate: the whole year.'
+    )
+  })
+
+  it('tells two programmes with one name apart by their directions', async () => {
+    const exact = { ...cell(4, 5), figure: figure('editors', 4), basis: 'exact' }
+    const one = { ...row('a', exact), name: 'Contests' }
+    const other = { ...row('d', exact), name: 'Contests' }
+    shown([one, other], places)
+    await press('Open all')
+    expect(text(document.body)).toContain('Editors (One name: Contests and Two name: Contests)')
   })
 
   it('has no such line where no people are shown', () => {
@@ -572,22 +636,20 @@ describe('The rows of a report', () => {
     expect(of(false).exact).toBeNull()
   })
 
-  it('take what counts under others as an estimate only by a coefficient', () => {
+  it('take what counts under others as an estimate only where the bot calls the figure one', () => {
     const people = report.whole!.targets[0]!
     const under = { n: 99, programmes: ['Contests'] }
-    const roughOf = (metric: string, basis: string, overlap: string) => {
+    const roughOf = (metric: string, basis: string, ...estimated: string[]) => {
       const reached = { ...people.reached, metric }
       const of = { metric, programme: 'contests', basis, underOthers: under }
       const target = { ...people, ...of, reached }
-      const programmes = report.whole!.programmes.map((one) => ({ ...one, overlap }))
-      const whole = { ...report.whole!, targets: [target], programmes }
-      return cellOf(treeRowsOf({ ...report, whole }).programmes[0]!, metric).underOthers?.isRough
+      const whole = { ...report.whole!, targets: [target] }
+      const [contests] = treeRowsOf({ ...report, whole }, undefined, { contests: estimated }).programmes
+      return cellOf(contests!, metric).underOthers?.isRough
     }
-    expect(roughOf('editors', 'method', '0.8')).toBe(true)
-    expect(roughOf('participants', 'method', '0.8')).toBe(true)
-    expect(roughOf('editors', 'method', '1.00')).toBe(false)
-    expect(roughOf('editors', 'exact', '0.8')).toBe(false)
-    expect(roughOf('new_editors', 'method', '0.8')).toBe(false)
-    expect(roughOf('files', 'count', '0.8')).toBe(false)
+    expect(roughOf('editors', 'method', 'editors')).toBe(true)
+    expect(roughOf('editors', 'method')).toBe(false)
+    expect(roughOf('new_editors', 'method', 'editors')).toBe(false)
+    expect(roughOf('editors', 'exact', 'editors')).toBe(false)
   })
 })

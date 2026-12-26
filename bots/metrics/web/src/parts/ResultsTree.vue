@@ -14,13 +14,13 @@ import { groupsOf, keyOf, type Part } from './groups'
 import GroupToggle from './GroupToggle.vue'
 import MarkWords from './MarkWords.vue'
 import MeasureName from './MeasureName.vue'
-import { isToCome, kindOf, type MeasureKind, metricText } from './reportTexts'
+import { groupText, isToCome, kindOf, metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 import TargetFigure from './TargetFigure.vue'
 import {
   type ColumnGroup,
   hasNothing,
-  isBehind,
+  mayBeBehind,
   programmeKey,
   type TargetCell,
   type TargetRow,
@@ -50,7 +50,10 @@ const props = defineProps<{
   live?: boolean
   /** Whether it has more columns than a window has room for, and scrolls by itself. */
   wide?: boolean
+  /** Another tab that has a target behind, where this one has none. */
+  behindIn?: { name: string; label: string }
 }>()
+const emit = defineEmits<{ open: [tab: string] }>()
 
 /** A row of the table; the kind says what stands in it. */
 interface Line {
@@ -63,6 +66,8 @@ interface Line {
   count?: string
   /** There when it opens and closes. */
   toggle?: { isOpen: boolean; level?: string; act(): void }
+  /** The id of the programme that it is the row of. */
+  programme?: string
   /** The figures; a row without them has its name over all columns. */
   cells?: TargetCell[]
   /** What to say of a target when nothing was there to count. */
@@ -74,12 +79,6 @@ interface Line {
 interface Block {
   key: string
   lines: Line[]
-}
-
-const kinds: Record<MeasureKind, MessageKey> = {
-  people: 'tab-people',
-  pages: 'tab-pages',
-  other: 'other-measures'
 }
 
 const id = useId()
@@ -117,7 +116,7 @@ const blocks = computed<Block[]>(() => {
 const people = computed<CountedFigure[]>(() => {
   const isShownHere = (metric: string) => kindOf(metric) === 'people' && metrics.value.includes(metric)
   return blocks.value.flatMap(({ lines }) =>
-    lines.flatMap<CountedFigure>(({ kind, name, cells = [], activity }) => {
+    lines.flatMap<CountedFigure>(({ kind, name, programme, cells = [], activity }) => {
       if (kind === 'activity') {
         return (activity?.data?.figures ?? [])
           .filter(({ metric, value }) => value !== null && isShownHere(metric))
@@ -127,10 +126,23 @@ const people = computed<CountedFigure[]>(() => {
       return cells
         .filter(({ figure, target }) => (figure.value ?? target) !== null)
         .filter(({ figure }) => isShownHere(figure.metric))
-        .map(({ figure, basis }) => ({ metric: figure.metric, row: name, level: kind, basis }))
+        .map(({ figure, basis, isEstimate }) => ({
+          metric: figure.metric,
+          row: programme === undefined ? name : fullName(programme, name),
+          level: kind,
+          basis,
+          isEstimate
+        }))
     })
   )
 })
+
+/** The name of a programme, after that of its direction where another has the same name. */
+function fullName(programme: string, name: string): string {
+  const isAlone = props.rows.programmes.filter((one) => one.name === name).length === 1
+  const place = props.places.find(({ id }) => id === programme)
+  return isAlone || !place ? name : `${place.directionName}: ${name}`
+}
 
 /** Whether a direction has no figure in some columns only since such are not counted for it. */
 const lacksPages = computed(
@@ -147,7 +159,7 @@ const lacksPages = computed(
 
 function isShown({ cells }: TargetRow): boolean {
   if (!behind.value) return true
-  return cells.some((cell) => metrics.value.includes(cell.figure.metric) && isBehind(cell))
+  return cells.some((cell) => metrics.value.includes(cell.figure.metric) && mayBeBehind(cell))
 }
 
 function heading(name: MessageKey): Line {
@@ -203,7 +215,7 @@ function programmesLines(rows: TargetRow[], depth: number): Line[] {
   return rows.flatMap((row) => {
     const { programme, name, cells, activities } = row
     const key = programmeKey(programme)
-    const line: Line = { key, kind: 'programme', name, depth, cells }
+    const line: Line = { key, kind: 'programme', name, depth, programme, cells }
     if (!activities.length) {
       return [{ ...line, nothing: msg('nothing-counted', props.report.year) }]
     }
@@ -284,7 +296,18 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
       {{ msg('targets-behind') }}
     </cdx-checkbox>
   </div>
-  <p v-if="!blocks.length">{{ msg('targets-none-behind') }}</p>
+  <p v-if="!blocks.length">
+    {{ msg('targets-none-behind') }}
+    <template v-if="behindIn">
+      {{ msg('targets-behind-elsewhere') }}
+      <a
+        class="page__link"
+        :href="`#results/${behindIn.name}`"
+        @click.prevent="emit('open', behindIn.name)"
+        >{{ behindIn.label }}</a
+      >
+    </template>
+  </p>
   <div v-else class="tree__room">
     <table-box class="tree" :class="wide ? 'tree--wide' : 'tree--fitted'" :label="label">
       <thead role="rowgroup">
@@ -306,7 +329,7 @@ function insteadOf({ nothing }: Line, { figure, target }: TargetCell): string | 
               class="tree__kind"
               :colspan="group.metrics.length"
             >
-              <span class="tree__sticky">{{ msg(kinds[group.kind]) }}</span>
+              <span class="tree__sticky">{{ groupText(group) }}</span>
             </th>
           </template>
           <template v-else>

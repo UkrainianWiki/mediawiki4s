@@ -61,7 +61,9 @@ export function isBeingDone({ state }: RunActivity): boolean {
 }
 
 /** How the count ended; none while it has not. */
-export function endOf({ ended, written }: RunView): EndText | undefined {
+export function endOf({ ended, written, held }: RunView): EndText | undefined {
+  // Every activity is counted, and only who edited later was left out.
+  if (ended === 'held' && held?.counted === held?.of) return { ...ends.held, key: 'run-held-later' }
   if (ended === 'incomplete' && !written) return { key: 'run-not-written', type: 'error' }
   return ended === null ? undefined : ends[ended]
 }

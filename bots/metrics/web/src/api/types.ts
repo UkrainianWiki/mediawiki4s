@@ -190,6 +190,8 @@ export interface ProjectView {
   cannotCount: string | null
   /** Why the project's file of settings holds none, when it does not. */
   settingsProblem: string | null
+  /** Whether the counts read the edit history files from a folder, and so download none. */
+  fromFolder: boolean
 }
 
 export interface TableRow {
@@ -244,9 +246,13 @@ export interface CheckView {
 export interface ProgressView {
   /** One of `stages`, those that this count has. */
   stage: RunStage
-  /** So much `of` the stage is done, in its `unit`. */
+  /** So much `of` the stage is done, in its `unit`; the activities are those of the year. */
   done: number
   of: number
+  /** How many of the activities a person skipped; they are not among those done. */
+  skipped: number
+  /** How many activities still have lists to read for who edited later, which can be left out. */
+  cohorts: number
   unit: ProgressUnit
   /** Of the whole count; 100 only once the report is written. */
   percent: number
@@ -318,8 +324,8 @@ export interface RunActivity {
   listed: ListedSizes | null
   /** Those of the report, once the activity is counted. */
   figures: FigureData[] | null
-  /** Whether the figures may still change. */
-  notFinal: boolean
+  /** Of its figures, as in the report. */
+  marks: Mark[]
   /** There while its lists are read or it is counted. */
   steps: ActivityStepView[]
   /** The id of the activity that has to be done before this one, which waits; `null` when unknown. */
@@ -343,10 +349,12 @@ export interface RunView {
   /** In the order of the report; empty for a count without the affiliate's files. */
   programmes: ProgrammePlace[]
   ended: RunEnd | null
-  /** Whether it wrote the whole report. */
+  /** Whether its report is in the year's folder; it may lack what failed or was skipped. */
   written: boolean
-  /** Where the history files are from, and what went otherwise than asked. */
+  /** What went otherwise than asked, and the folder that the history files are from, if one. */
   messages: string[]
+  /** Where the history files are from, in English; `null` while none is read. */
+  historyFrom: string | null
   /** Whether it goes on only once a person continues or skips the activities that were put off. */
   waits: boolean
   /** How much the report has that the bot holds in memory, not saved; `null` without one. */
@@ -551,6 +559,23 @@ export interface ReportView {
   newer: (ReportFile | 'people.tsv')[]
   /** The targets that are reached whatever is still counted. */
   certain: ReachedTarget[]
+  /** `null` without `report`. */
+  lacks: LacksView | null
+  /** By the ids of the programmes the metrics whose figure by the affiliate's method is an estimate;
+   * the others are plain sums. */
+  estimated: { [programme: string]: string[] | undefined }
+}
+
+/** What a report lacks. */
+export interface LacksView {
+  /** Of the activities that had begun. */
+  part: PartView
+  /** Whether a person left something out. */
+  partial: boolean
+  /** Whether something failed. */
+  failed: boolean
+  /** Whether a person left out who edited later, for an activity that is counted all the same. */
+  laterEdits: boolean
 }
 
 /** A target that is reached, by its metric and, unless it is of the whole year, its programme. */

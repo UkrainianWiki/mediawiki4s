@@ -58,8 +58,8 @@ export function groupsOf<T extends { programme: string }>(
 }
 
 /**
- * Where the programmes of a report stand. Those of an older one are found by their names, and none
- * is told when a name is in two directions, as nothing says which of them a programme is of.
+ * Where the programmes of a report stand. Those of an older one are found by their names, and one
+ * whose name is in two directions has no place, as nothing says which of them it is of.
  */
 export function placesOf(whole: YearData | null): ProgrammePlace[] {
   if (whole === null) return []
@@ -78,7 +78,7 @@ export function placesOf(whole: YearData | null): ProgrammePlace[] {
         section
       }))
   )
-  return new Set(places.map(({ id }) => id)).size === places.length ? places : []
+  return places.filter(({ id }) => places.filter((one) => one.id === id).length === 1)
 }
 
 function group<T>(

@@ -7,6 +7,7 @@ import type {
   ProgrammePlace,
   ReachedTarget,
   ReportData,
+  ReportView,
   TargetData,
   UnderOthersData,
   YearData
@@ -24,6 +25,8 @@ export interface TargetCell {
   percent: Long | null
   /** The id of the way in which the figure was counted. */
   basis: string
+  /** Whether that is an estimate, and not the exact count or a plain sum. */
+  isEstimate: boolean
   /** The exact count, for a measure of people. */
   exact: FigureData | null
   underOthers: UnderOthers | null
@@ -115,9 +118,13 @@ export interface SoFar {
 
 /**
  * The rows of a report. Of one that lacks activities `soFar` tells what is certain and what is to
- * come.
+ * come, and `estimated` which figures of the programmes are estimates.
  */
-export function treeRowsOf(report: ReportData, soFar?: SoFar): TreeRows {
+export function treeRowsOf(
+  report: ReportData,
+  soFar?: SoFar,
+  estimated: ReportView['estimated'] = {}
+): TreeRows {
   const { whole } = report
   const all = activitiesOf(report, soFar)
   if (whole === null) {
@@ -144,7 +151,7 @@ export function treeRowsOf(report: ReportData, soFar?: SoFar): TreeRows {
     programmes: whole.programmes.map((programme) => ({
       programme: programme.id,
       name: programme.name,
-      cells: programmeCells(report, whole, programme, soFar),
+      cells: programmeCells(report, whole, programme, estimated[programme.id] ?? [], soFar),
       activities: under(programme.id)
     })),
     loose: looseOf([
@@ -253,7 +260,8 @@ function yearCells(report: ReportData, whole: YearData, soFar?: SoFar): TargetCe
 function programmeCells(
   report: ReportData,
   whole: YearData,
-  { id, figures, inAll, overlap }: ProgrammeData,
+  { id, figures, inAll }: ProgrammeData,
+  estimated: string[],
   soFar?: SoFar
 ): TargetCell[] {
   const targets = whole.targets.filter(({ programme }) => programme === id)
@@ -273,14 +281,12 @@ function programmeCells(
     const cell = target
       ? targeted(target, soFar)
       : untargeted(figure, takesAll || isSame(figure, all?.figure) ? all?.exact : null)
-    const { basis } = cell
+    const isEstimate = cell.isEstimate && estimated.includes(metric)
+    const underOthers = target ? target.underOthers : (all?.underOthers ?? null)
     return {
       ...cell,
-      underOthers: underOthersOf(
-        { basis, underOthers: target ? target.underOthers : (all?.underOthers ?? null) },
-        metric,
-        overlap
-      ),
+      isEstimate,
+      underOthers: underOthers && { ...underOthers, isRough: isEstimate },
       ...(other &&
         !isSame(figure, other) &&
         (other.value !== null || other.marks.length > 0) && {
@@ -297,6 +303,7 @@ function targeted(of: TargetData, soFar?: SoFar): TargetCell {
     target,
     percent,
     basis,
+    isEstimate: basis === 'method',
     exact,
     underOthers: null,
     ...(soFar && {
@@ -349,19 +356,13 @@ export function mayStillFall({ figure, target, isSoFar, isReached }: TargetCell)
   return BigInt(figure.value) >= BigInt(target)
 }
 
-/** The measures of people that a programme's coefficient changes. */
-const overlapped = ['participants', 'editors', 'returning_editors']
-
-function underOthersOf(
-  { basis, underOthers }: Pick<TargetData, 'basis' | 'underOthers'>,
-  metric: string,
-  overlap: string | undefined
-): UnderOthers | null {
-  const isRough = basis === 'method' && overlapped.includes(metric) && Number(overlap) !== 1
-  return underOthers && { ...underOthers, isRough }
+/** Whether it may be that the target is not reached: that is so, or not known. */
+export function mayBeBehind(cell: TargetCell): boolean {
+  return isBehind(cell) || mayStillFall(cell)
 }
 
 function untargeted(figure: FigureData, exact: FigureData | null = null): TargetCell {
-  const basis = kindOf(figure.metric) === 'people' ? 'method' : 'count'
-  return { figure, target: null, percent: null, basis, exact, underOthers: null }
+  const isEstimate = kindOf(figure.metric) === 'people'
+  const basis = isEstimate ? 'method' : 'count'
+  return { figure, target: null, percent: null, basis, isEstimate, exact, underOthers: null }
 }

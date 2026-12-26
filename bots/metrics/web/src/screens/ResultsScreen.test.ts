@@ -364,6 +364,21 @@ describe('The tabs of the results', () => {
     expect(allByRole('button', 'Contests 2 activities')).toEqual([])
   })
 
+  it('say where a target is behind when they have none of these', async () => {
+    calmReport((view) => {
+      const { targets } = view.report.whole
+      // The participants reach theirs, and the files of the whole year do not.
+      view.report.whole.targets = targets.filter((one) => one.programme === null)
+      view.report.whole.targets[0]!.reached.value = 250
+    })
+    await opened('people')
+    await new DOMWrapper(byRole('checkbox', 'Only what is behind its target')).setValue(true)
+    expect(shown()).toContain('Every target that this tab shows is reached.')
+    await click(byRole('link', 'Pages and files'))
+    expect(chosen()).toBe('Pages and files')
+    expect(text(byRole('region', 'Pages and files'))).toContain('400 / 500')
+  })
+
   it('are only those with something to show', async () => {
     calmReport((view) => {
       view.files = []
@@ -475,8 +490,7 @@ describe('The figures', () => {
 
   it('tell how many count under another programme as an estimate, by a coefficient', async () => {
     changedReport((view) => {
-      const { whole } = view.report as { whole: { programmes: { overlap: string }[] } }
-      for (const programme of whole.programmes) programme.overlap = '0.8'
+      view.estimated.training = ['participants'] as never
     })
     await opened()
     await openAll()
@@ -711,13 +725,13 @@ describe('An activity', () => {
     await openAll()
     const button = byRole('button', 'Example marathon')
     expect(button.getAttribute('aria-expanded')).toBe('false')
-    expect(shown()).not.toContain('Of these, typed in by hand')
+    expect(shown()).not.toContain('Of these, entered by hand')
     await click(button)
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(shown()).toContain('Part of: Example photos')
     // The tree says it already.
     expect(shown()).not.toContain('Programme: Training')
-    const typed = byRole('list', 'Of these, typed in by hand:')
+    const typed = byRole('list', 'Of these, entered by hand:')
     expect([...typed.children].map(text)).toEqual([
       'Editors: 15',
       'Organisers: 3',
@@ -739,7 +753,7 @@ describe('An activity', () => {
     await opened()
     await openAll()
     await click(byRole('button', 'Example marathon'))
-    const typed = byRole('list', 'Of these, typed in by hand:')
+    const typed = byRole('list', 'Of these, entered by hand:')
     expect([...typed.children].map(text)).toEqual(['Editors: 15', 'Organisers: 3'])
   })
 

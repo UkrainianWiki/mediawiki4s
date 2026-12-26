@@ -73,7 +73,7 @@ const { year, pick } = useProject()
 const { run, start, stop, saveHeld, gone } = useRun()
 const { checked, refused: checkRefused, again: checkFiles } = useCheck()
 const { view: saved, missing, refused, again } = useReport(year)
-const heldNow = useHeld(year)
+const { view: heldNow, refused: heldRefused } = useHeld(year)
 const live = useLive(year)
 /** The held report once it is saved, until the year's report is read again. */
 const justSaved = shallowRef<HeldReportView>()
@@ -176,17 +176,11 @@ const reportKey = computed(() =>
 /** Why the people of the report shown are nowhere to be read. */
 const noPeople = computed(() => (showsHeld.value ? 'people-once-saved' : undefined))
 
-/** What of the report was not counted or followed though it had begun. */
-const lacking = computed(() =>
-  [...(report.value?.notCounted ?? []), ...(report.value?.notFollowed ?? [])].filter(
-    ({ why }) => why !== null
-  )
-)
-const isPartial = computed(() => lacking.value.some(({ failure }) => failure === 'skipped'))
+/** What the report lacks since a person left it out. */
+const lacks = computed(() => view.value?.lacks ?? undefined)
+const isPartial = computed(() => lacks.value?.partial === true)
 /** Whether something failed, so that the report may lack more than what a person skipped. */
-const hasFailed = computed(
-  () => !isPartial.value || lacking.value.some(({ failure }) => failure !== 'skipped')
-)
+const hasFailed = computed(() => !isPartial.value || lacks.value?.failed === true)
 
 const notices = computed<Notice[]>(() => {
   if (!view.value) return []
@@ -207,8 +201,8 @@ const notices = computed<Notice[]>(() => {
     return found
   }
   const completeness = report.value?.completeness
-  if (isPartial.value && report.value && !showsHeld.value) {
-    add('partial', 'warning', `${partialText(report.value)}. ${partialMeans(report.value)}`)
+  if (isPartial.value && lacks.value && !showsHeld.value) {
+    add('partial', 'warning', `${partialText(lacks.value)}. ${partialMeans(lacks.value)}`)
   }
   if (completeness === 'count-again' && hasFailed.value) add('incomplete', 'warning', msg('report-incomplete'))
   if (completeness === 'gaps') {
@@ -283,10 +277,13 @@ async function save(): Promise<void> {
   saving = true
   justSaved.value = heldNow.value
   const { done, why } = await saveHeld()
-  notSaved.value = why
   saving = false
   if (!done) {
     justSaved.value = undefined
+    // Another window may have saved it, or the bot holds it no more.
+    if (!run.value?.held) await again()
+    await nextTick()
+    notSaved.value = why
     return
   }
   await again()
@@ -358,6 +355,14 @@ watch(
 watch(gone, (isGone) => {
   if (!isGone && justSaved.value) void again()
 })
+watch(
+  () => run.value?.held == null,
+  (isNone) => {
+    // It may have been saved in another window, or by a request whose answer was lost.
+    if (isNone && !saving && !going.value) void again()
+  },
+  { flush: 'sync' }
+)
 watch([year, held, () => live.value === undefined], () => {
   showsSaved.value = false
   notSaved.value = undefined
@@ -407,15 +412,21 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         :has-saved="!missing"
         :shows-saved="showsSaved"
         :is-saved="heldNow === undefined"
-        :problem="notSaved"
         @toggle="showsSaved = !showsSaved"
         @missing="recountAsked(true)"
         @save="save"
       />
+      <cdx-message v-if="heldRefused !== undefined && !gone" type="error" class="results__notice">
+        <with-reason message="held-not-read" :why="heldRefused" />
+      </cdx-message>
+      <cdx-message v-if="notSaved !== undefined" type="error" class="results__notice">
+        <with-reason message="held-not-saved" :why="notSaved" />
+      </cdx-message>
 
       <live-report
         v-if="live && !gone"
-        :report="live.report.report!"
+        :part="live.report.lacks!.part"
+        :failed="run?.liveFailed === true"
         :has-saved="saved !== undefined"
         :shows-saved="showsSaved"
         @toggle="showsSaved = !showsSaved"
@@ -474,6 +485,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         :year="year!"
         :report="report"
         :report-key="reportKey"
+        :estimated="view.estimated"
         :files="view.files"
         :tree="tree"
         :so-far="soFar"

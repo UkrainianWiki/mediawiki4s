@@ -132,19 +132,18 @@ describe('The places of the programmes of a report', () => {
     ])
   })
 
-  it('are not told in an older one where a name is in two directions', () => {
-    const [one, two] = whole.programmes
-    const programmes = [one!, { ...two!, name: one!.name }].map((of) => ({
+  it('are not told of the programmes of an older one whose name is in two directions', () => {
+    const [contests, training] = whole.programmes
+    const programmes = [contests!, { ...contests!, id: 'other' }, training!].map((of) => ({
       ...of,
       direction: null,
       section: null
     }))
     const [content] = whole.directions
-    const directions = ['content', 'other'].map((id) => ({
-      ...content!,
-      id,
-      programmes: [one!.name]
-    }))
-    expect(placesOf({ ...whole, programmes, directions })).toEqual([])
+    const directions = [
+      { ...content!, programmes: [contests!.name, training!.name] },
+      { ...content!, id: 'other', programmes: [contests!.name] }
+    ]
+    expect(placesOf({ ...whole, programmes, directions }).map(({ id }) => id)).toEqual(['training'])
   })
 })

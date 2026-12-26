@@ -102,12 +102,12 @@ describe('The language', () => {
 })
 
 describe('The theme', () => {
-  it('is a named group of three buttons, light, dark and as the system, one of them pressed', () => {
+  it('is a named group of three buttons, light, dark and the same as the system, one of them pressed', () => {
     expect(byRole('group').getAttribute('aria-label')).toBe('Theme')
     expect(pressed()).toEqual([
       ['Light', 'false'],
       ['Dark', 'false'],
-      ['As the system', 'true']
+      ['Same as the system', 'true']
     ])
   })
 
@@ -116,12 +116,25 @@ describe('The theme', () => {
       [...byRole('group').querySelectorAll('button')].map(
         (button) => button.querySelector<HTMLElement>('[title]')?.title
       )
-    expect(tooltips()).toEqual(['Light', 'Dark', 'As the system'])
+    expect(tooltips()).toEqual(['Light', 'Dark', 'Same as the system'])
     setLanguage('uk')
     await flushPromises()
     expect(byRole('group').getAttribute('aria-label')).toBe('Тема')
     expect(tooltips()).toEqual(['Світла', 'Темна', 'Як у системі'])
     expect(pressed().map(([name]) => name)).toEqual(tooltips())
+  })
+
+  it('shows the name of the button that the keyboard is at', async () => {
+    const named = () => document.querySelector('.page-choices__name')?.textContent
+    expect(named()).toBeUndefined()
+    byRole('button', 'Light').focus()
+    await flushPromises()
+    expect(named()).toBe('Light')
+    byRole('button', 'Language: English').focus()
+    await flushPromises()
+    expect(named()).toBe('Language: English')
+    await press('Escape')
+    expect(named()).toBeUndefined()
   })
 
   it('is chosen by the pointer', async () => {
@@ -131,7 +144,7 @@ describe('The theme', () => {
     await click(byRole('button', 'Light'))
     expect(root.dataset['theme']).toBe('light')
     expect(pressed().map(([, isPressed]) => isPressed)).toEqual(['true', 'false', 'false'])
-    await click(byRole('button', 'As the system'))
+    await click(byRole('button', 'Same as the system'))
     expect(root.dataset['theme']).toBeUndefined()
     expect(pressed().map(([, isPressed]) => isPressed)).toEqual(['false', 'false', 'true'])
   })

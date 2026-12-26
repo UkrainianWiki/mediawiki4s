@@ -55,8 +55,17 @@ const countButton = useTemplateRef('countButton')
 
 const keep = ref(false)
 const history = ref(true)
-/** The other year whose targets a person chose, while the file has them. */
-const targetsOf = ref<number | null>(null)
+/** The other years whose targets a person chose, by the year to be counted. */
+const chosenTargets = ref(new Map<number, number>())
+/** That of the year shown, while the file has it. */
+const targetsOf = computed({
+  get: () => (year.value === undefined ? undefined : chosenTargets.value.get(year.value)) ?? null,
+  set: (of) => {
+    if (year.value === undefined) return
+    if (of === null) chosenTargets.value.delete(year.value)
+    else chosenTargets.value.set(year.value, of)
+  }
+})
 const notStarted = ref<string>()
 let starting = false
 const names = ref<string>()
@@ -199,7 +208,6 @@ function lookWhenSeen(): void {
 }
 
 watch(year, () => void checkFiles(), { immediate: true })
-watch(year, () => (targetsOf.value = null))
 watch(checked, (found) => {
   const chosen = targetsOf.value
   if (found && chosen !== null && !found.targetYears.includes(chosen)) targetsOf.value = null
@@ -356,7 +364,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         </cdx-checkbox>
         <cdx-checkbox v-model="history">
           {{ msg('use-history') }}
-          <template #description>{{ msg('use-history-help') }}</template>
+          <template #description>{{
+            msg(project.fromFolder ? 'use-history-help-folder' : 'use-history-help')
+          }}</template>
         </cdx-checkbox>
         <targets-choice
           v-if="year !== undefined && checked?.targetYears.length"

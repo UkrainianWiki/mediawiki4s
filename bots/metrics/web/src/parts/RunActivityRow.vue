@@ -138,7 +138,7 @@ const line = computed(() => {
         <cdx-info-chip :status="chips[activity.state]">{{
           msg(activityTexts[activity.state])
         }}</cdx-info-chip>
-        {{ ' ' }}<mark-words v-if="activity.notFinal" :marks="['so-far']" />
+        {{ ' ' }}<mark-words :marks="activity.marks" />
       </span>
       {{ ' ' }}
       <!-- One button in one place, so that the focus stays on it. -->
@@ -329,7 +329,17 @@ const line = computed(() => {
   }
 
   .activity__state {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 1lh;
     padding-inline-start: 1.125rem;
+  }
+
+  /* A line is too short here for what is to be told. */
+  .activity__line {
+    height: auto;
+    min-height: 1lh;
+    white-space: normal;
   }
 
   /* The text needs the room. */

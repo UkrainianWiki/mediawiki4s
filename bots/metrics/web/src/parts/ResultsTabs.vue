@@ -2,7 +2,7 @@
 import { CdxTab, CdxTabs } from '@wikimedia/codex'
 import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue'
 
-import type { ReportData, ReportFile } from '../api/types'
+import type { ReportData, ReportFile, ReportView } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
 import { useAddress } from '../state/address'
 import { shared } from '../state/shared'
@@ -12,12 +12,13 @@ import { placesOf } from './groups'
 import HowCounted from './HowCounted.vue'
 import OtherRules from './OtherRules.vue'
 import ReportFiles from './ReportFiles.vue'
-import { isDifferent } from './reportTexts'
+import { groupText, isDifferent } from './reportTexts'
 import ResultsTree from './ResultsTree.vue'
 import {
   type ColumnGroup,
   columnsOf,
   keysOfLost,
+  mayBeBehind,
   type SoFar,
   type TreeRows,
   treeRowsOf
@@ -35,6 +36,8 @@ const props = defineProps<{
   /** Tells one report from another. */
   reportKey: string
   files: ReportFile[]
+  /** Which figures of the programmes are estimates. */
+  estimated: ReportView['estimated']
   tree: Tree
   /** Beside a report that lacks activities. */
   soFar?: SoFar
@@ -60,7 +63,7 @@ const id = useId()
 
 /** While a count runs they are made each time the page asks for it, and little of them changes. */
 const rows = computed<TreeRows | undefined>(
-  (before) => props.report && shared(before, treeRowsOf(props.report, props.soFar))
+  (before) => props.report && shared(before, treeRowsOf(props.report, props.soFar, props.estimated))
 )
 const places = computed(() => placesOf(props.report?.whole ?? null))
 const columns = computed(() => (rows.value ? columnsOf(rows.value) : []))
@@ -68,6 +71,7 @@ const columns = computed(() => (rows.value ? columnsOf(rows.value) : []))
 const tabs = computed<ResultsTab[]>(() => {
   const { report, files } = props
   const only = (kind: ColumnGroup['kind']) => columns.value.filter((group) => group.kind === kind)
+  const labelOf = (groups: ColumnGroup[]) => groups.map(groupText).join('')
   const people = only('people')
   const pages = only('pages')
   const isTree = rows.value && (rows.value.whole || rows.value.loose.length)
@@ -76,9 +80,9 @@ const tabs = computed<ResultsTab[]>(() => {
       ? [{ name: 'everything' as const, label: msg('tab-everything'), columns: columns.value }]
       : []),
     ...(people.length
-      ? [{ name: 'people' as const, label: msg('tab-people'), columns: people }]
+      ? [{ name: 'people' as const, label: labelOf(people), columns: people }]
       : []),
-    ...(pages.length ? [{ name: 'pages' as const, label: msg('tab-pages'), columns: pages }] : []),
+    ...(pages.length ? [{ name: 'pages' as const, label: labelOf(pages), columns: pages }] : []),
     ...(report?.comparisons.length
       ? [
           {
@@ -96,6 +100,22 @@ const tabs = computed<ResultsTab[]>(() => {
 
 /** The tab that the address names, else the first. */
 const tab = computed(() => tabs.value.find(({ name }) => name === parts.value[1]) ?? tabs.value[0])
+
+/** The first other tab that shows a target which may be behind, one with fewer columns before all. */
+const behindIn = computed(() => {
+  const { whole, programmes = [] } = rows.value ?? {}
+  const behind = new Set(
+    [...(whole ? [whole] : []), ...programmes]
+      .flatMap(({ cells }) => cells.filter(mayBeBehind))
+      .map(({ figure }) => figure.metric)
+  )
+  const [all, ...others] = tabs.value.filter((one) => one.columns)
+  return [...others, ...(all ? [all] : [])].find(
+    ({ name, columns }) =>
+      name !== tab.value?.name &&
+      columns?.some(({ metrics }) => metrics.some((metric) => behind.has(metric)))
+  )
+})
 
 const lost = computed(
   () => props.report?.notCounted.filter(({ failure }) => failure !== 'waiting').length ?? 0
@@ -220,6 +240,8 @@ watch(
           :no-people="noPeople"
           :live="live"
           :wide="one.name === 'everything'"
+          :behind-in="behindIn"
+          @open="open"
         />
         <other-rules v-else-if="one.name === 'rules' && report" :report="report" />
         <how-counted

@@ -64,7 +64,7 @@ describe('How long a count takes', () => {
     expect(leftText(60, true)).toBe('at least about 1 minute left')
     setLanguage('uk')
     expect(leftText(2400, true)).toBe('залишилося щонайменше приблизно 40 хвилин')
-    expect(leftText(60, true)).toBe('залишилося щонайменше приблизно 1 хвилина')
+    expect(leftText(60, true)).toBe('залишилася щонайменше приблизно 1 хвилина')
   })
 
   it('says in Ukrainian too that the time gone by is that', () => {

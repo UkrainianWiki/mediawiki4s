@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import people from '../api/samples/people.json'
 import project from '../api/samples/project.json'
+import held from '../api/samples/report-held.json'
 import live from '../api/samples/report-live.json'
 import ready from '../api/samples/report-ready.json'
 import runCounting from '../api/samples/run-counting.json'
+import runHeld from '../api/samples/run-held.json'
 import runIdle from '../api/samples/run-idle.json'
 import { setLanguage } from '../i18n/messages'
 import ResultsTree from '../parts/ResultsTree.vue'
@@ -94,6 +96,7 @@ function nothingCounted(view: Live): void {
   const { report, certain } = view.report
   const { activities, notCounted, whole } = report
   view.number = 1
+  view.report.lacks.part.counted = 0
   notCounted.unshift({ id: 'photos', name: 'Example photos', why: 'not counted yet', failure: 'waiting', programme: 'contests' })
   activities.length = 0
   certain.length = 0
@@ -151,8 +154,15 @@ describe('The report of a count that runs', () => {
     expect(shown()).not.toContain('not counted yet')
     expect(shown()).not.toContain('not counted.')
     expect(shown()).not.toContain('The report is incomplete')
-    await click(byRole('tab', 'How it is counted'))
     expect(shown()).toContain('are known only when the count ends')
+    expect(shown()).not.toContain('could not be brought up to date')
+  })
+
+  it('says when it could not be made again', async () => {
+    runWith({ live: 3, liveFailed: true, messages: ['the report cannot be made: OutOfMemoryError'] })
+    await opened()
+    expect(shown()).toContain('The figures could not be brought up to date the last time')
+    expect(shown()).toContain('Counting: 1 of 4 activities so far')
   })
 
   it('has the targets and waits before anything is counted, never 0', async () => {
@@ -426,7 +436,7 @@ describe('The live report is asked for', () => {
     await aSecondLater()
     const newer = structuredClone(live)
     newer.number = 4
-    newer.report.report.notCounted.pop()
+    newer.report.lacks.part.of = 3
     answers.at(-1)!([200, newer])
     await flushPromises()
     if (answers.length > 1) answers[0]!([200, live])
@@ -526,6 +536,12 @@ describe('Beside the live report', () => {
 })
 
 describe('The year on which the results open', () => {
+  async function pickYear(year: string): Promise<void> {
+    await click(byRole('combobox', 'Year'))
+    await new DOMWrapper(byRole('option', year)).trigger('mousedown')
+    await click(byRole('option', year))
+  }
+
   async function yearOf(reports: number[], run: object): Promise<string> {
     bot.replies['GET api/project'] = () => [200, { ...project, years: [2023, 2024, 2025, 2026], reports }]
     for (const year of [2023, 2024, 2026]) {
@@ -542,6 +558,35 @@ describe('The year on which the results open', () => {
 
   it('is that of the count that runs when it is newer', async () => {
     expect(await yearOf([2023, 2024], runCounting)).toBe('2025')
+  })
+
+  it('is that of the count that runs also when a newer one has a report', async () => {
+    expect(await yearOf([2024, 2026], runCounting)).toBe('2025')
+  })
+
+  it('is that of a report which is not saved, too', async () => {
+    bot.replies['GET api/runs/current/report'] = () => [200, held]
+    expect(await yearOf([2024, 2026], runHeld)).toBe('2025')
+  })
+
+  it('is the one that a person picked, whatever is counted', async () => {
+    await yearOf([2024, 2026], runCounting)
+    await pickYear('2024')
+    await openTab('check')
+    await openTab('results')
+    expect(text(byRole('combobox', 'Year'))).toBe('2024')
+  })
+
+  it('is that of the count with its link to the results', async () => {
+    bot.replies['GET api/project'] = () => [200, { ...project, years: [2025, 2026], reports: [2025, 2026] }]
+    bot.replies['GET api/reports/2025'] = () => [200, ready]
+    bot.replies['GET api/reports/2026'] = () => [200, ready]
+    bot.replies[current] = () => [200, { ...runIdle, state: 'ended', ended: 'done', written: true, year: 2025, startedAt: runCounting.startedAt }]
+    await opened('check')
+    await pickYear('2026')
+    await click(byRole('link', 'See the results'))
+    await openTab('results')
+    expect(text(byRole('combobox', 'Year'))).toBe('2025')
   })
 
   it('is the newest of all without any', async () => {
@@ -587,6 +632,7 @@ describe('A partial report', () => {
     )
     for (const one of partial.report.notCounted) Object.assign(one, { why: 'skipped', failure: 'skipped' })
     Object.assign(partial, { files: ['notes.txt'] })
+    partial.lacks.partial = true
     bot.replies[current] = () => [200, runIdle]
     bot.replies[report] = () => [200, partial]
     await opened()

@@ -721,7 +721,7 @@ describe('The targets of a count', () => {
     expect(shown()).not.toContain('has no targets')
   })
 
-  it('are chosen anew for another year, and when the chosen ones are gone', async () => {
+  it('are chosen for each year by itself, and anew when the chosen ones are gone', async () => {
     withTargets(2023, 2026)
     await opened()
     const chosen = 'Compare with those of 2026'
@@ -729,6 +729,10 @@ describe('The targets of a count', () => {
     await choose('Year', '2024')
     expect(text(byRole('combobox', '2024 has no targets'))).toBe('Do not compare')
     await choose('2024 has no targets', chosen)
+    await choose('Year', '2025')
+    expect(text(byRole('combobox', '2025 has no targets'))).toBe(chosen)
+    await choose('Year', '2024')
+    expect(text(byRole('combobox', '2024 has no targets'))).toBe(chosen)
     withTargets(2023)
     await click(byRole('button', 'Check again'))
     expect(text(byRole('combobox', '2024 has no targets'))).toBe('Do not compare')
@@ -761,6 +765,24 @@ describe('A count', () => {
   function runs(view: object): void {
     bot.replies['GET api/runs/current'] = () => [200, view]
   }
+
+  /** Stops a count that has something counted, of which a person is asked. */
+  async function stopAnyway(): Promise<void> {
+    await click(byRole('button', 'Stop'))
+    const buttons = [...byRole('dialog').querySelectorAll<HTMLElement>('button')]
+    await click(buttons.find((one) => text(one) === 'Stop')!)
+  }
+
+  it.each([
+    [false, 'hundreds of megabytes', 'MEDIAWIKI4S_DUMPS'],
+    [true, 'MEDIAWIKI4S_DUMPS', 'hundreds of megabytes']
+  ])('tells of its history files what is true with a folder: %s', async (fromFolder, told, not) => {
+    bot.replies['GET api/project'] = () => [200, { ...project, fromFolder }]
+    await openedAt()
+    const help = describedBy(byRole('checkbox', 'Use the edit history files'))
+    expect(help).toContain(told)
+    expect(help).not.toContain(not)
+  })
 
   it('is started with the choices, each explained', async () => {
     bot.replies['POST api/runs'] = () => [202, runCounting]
@@ -842,7 +864,7 @@ describe('A count', () => {
     runs(runCounting)
     await openedAt()
     bot.running = false
-    await click(byRole('button', 'Stop'))
+    await stopAnyway()
     expect(allByRole('button', 'Stop')).toEqual([])
     expect(document.activeElement).toBe(byRole('button', 'Check again'))
   })
@@ -875,7 +897,7 @@ describe('A count', () => {
     await openedAt()
     bot.replies['POST api/runs/current/stop'] = () => [409, { why: 'no count is running' }]
     runs({ ...runEnded, ended: 'done', written: true })
-    await click(byRole('button', 'Stop'))
+    await stopAnyway()
     expect(document.activeElement).toBe(byRole('heading', 'Count of 2025'))
   })
 
@@ -910,7 +932,7 @@ describe('A count', () => {
       'Training 0 of 1 counted'
     ])
     expect(items('Contests and campaigns 1 of 3 counted')).toEqual([
-      'Example photos counted so far Editors: 100 · New editors: not known · Files: 400',
+      'Example photos counted incomplete, so far Editors: 100 · New editors: not known · Files: 400',
       'Example contest to be counted Waiting for the edit history of uk.wikipedia, 60% read. ' +
         'Found: 1,240 articles, 35 people signed up. ' +
         'Still to be looked for: edits with #ExampleWeek, proofread pages of uk.wikisource',
@@ -933,7 +955,7 @@ describe('A count', () => {
     ])
     expect(shown()).toContain('3 minutes so far, about 15 minutes left')
     expect(shown()).toContain('about 45%')
-    expect(shown()).toContain('Step 2 of 4: reading and counting the activities, 2 of 4 done')
+    expect(shown()).toContain('Step 2 of 4: reading and counting the activities, 1 of 4 done')
     expect(document.title).toBe('45% · example-project')
     const progress = { ...runCounting.progress, stage: 'later', unit: 'percent', done: 60, of: 100 }
     runs({ ...runCounting, progress })
@@ -1231,7 +1253,7 @@ describe('A count', () => {
     const stopping = { ...runCounting, state: 'stopping' }
     bot.replies['POST api/runs/current/stop'] = () => [200, stopping]
     await openedAt()
-    await click(byRole('button', 'Stop'))
+    await stopAnyway()
     expect(bot.count('POST api/runs/current/stop')).toBe(1)
     expect(isDisabled(byRole('button', 'Stop'))).toBe(true)
     expect(document.activeElement).toBe(byRole('heading', 'Stopping the count of 2025'))
@@ -1352,7 +1374,7 @@ describe('A count', () => {
     await openedAt('2025-06-01T12:05:00Z')
     expect(text(byRole('main'))).toMatch(/Триває підрахунок за 2025 рік ?минуло 5 хвилин/)
     expect(shown()).toContain('залишилося близько 15 хвилин')
-    expect(shown()).toContain('Крок 2 з 4: читання й підрахунок заходів, опрацьовано 2 з 4')
+    expect(shown()).toContain('Крок 2 з 4: читання й підрахунок заходів, опрацьовано 1 з 4')
     expect(shown()).toContain('Фотографії та їхні автори: 31 500 з приблизно 82 000')
   })
 })

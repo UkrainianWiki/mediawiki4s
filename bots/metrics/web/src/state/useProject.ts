@@ -106,9 +106,14 @@ function yearToCount({ years, reports }: ProjectView): number | undefined {
   return years.findLast((one) => !reports.includes(one)) ?? years.at(-1)
 }
 
-/** That on which the results open: the newest that has something to show, or the newest. */
+/**
+ * That on which the results open: the year of a count that runs or whose report is not saved, else
+ * the newest that has something to show, or the newest.
+ */
 function yearOfResults({ years, reports }: ProjectView, run?: RunView): number | undefined {
+  const ofRun = run && years.find((one) => one === run.year)
+  if (ofRun !== undefined && run && (isGoing(run) || run.held !== null)) return ofRun
   // Its report may be there before the project tells of it.
-  const counted = run && (isGoing(run) || run.held !== null || run.written) ? run.year : null
+  const counted = run?.written ? run.year : null
   return years.findLast((one) => reports.includes(one) || one === counted) ?? years.at(-1)
 }
