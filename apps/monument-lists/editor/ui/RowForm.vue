@@ -9,7 +9,7 @@ import {
   cdxIconNext,
   cdxIconPrevious
 } from '@wikimedia/codex-icons'
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
@@ -132,11 +132,6 @@ const drawn = computed((): Drawn[] => {
   })
 })
 
-const whole = ref(false)
-watch(
-  () => props.view.key,
-  () => (whole.value = false)
-)
 const bare = (text: string): string => text.replace(/\n+$/, '')
 const written = computed(() => props.draft?.text ?? bare(props.broken?.wikitext ?? ''))
 const unmended = computed(
@@ -181,6 +176,15 @@ const manualOf = (field?: string): (() => void) | undefined =>
     : () => inputFor(field)?.focus()
 const inputFor = (field: string): HTMLElement | null | undefined =>
   root.value?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, textarea)`)
+
+/** The button goes with what was written: the focus goes to the text, or where the text was. */
+async function giveUp(): Promise<void> {
+  emit('draft')
+  await nextTick()
+  const box = area()
+  if (box) box.focus()
+  else focusHeading()
+}
 
 /** «By hand» leads to where it is done. */
 function byHand(span?: Span): void {
@@ -278,7 +282,6 @@ function keydown(event: KeyboardEvent): void {
       <template v-if="broken">
         <BrokenRow
           v-bind="broken"
-          :whole="whole"
           :most="48"
           :lang="config.lang"
           :ui-lang="language"
@@ -287,7 +290,6 @@ function keydown(event: KeyboardEvent): void {
           :ask="sign => askSign(view.key, sign)"
           :draft="draft"
           outside
-          @show-all="whole = !whole"
           @mend="byHand"
         />
         <div class="ml-form__mend">
@@ -307,7 +309,7 @@ function keydown(event: KeyboardEvent): void {
           >
             {{ msg('mend-apply') }}
           </CdxButton>
-          <CdxButton v-if="draft" @click="emit('draft')">{{ msg('cancel') }}</CdxButton>
+          <CdxButton v-if="draft" @click="giveUp">{{ msg('cancel') }}</CdxButton>
         </div>
       </template>
       <template v-else>

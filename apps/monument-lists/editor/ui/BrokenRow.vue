@@ -89,13 +89,25 @@ async function byHand(sign: Sign): Promise<void> {
 
 const root = useTemplateRef<HTMLElement>('root')
 
+/**
+ * Escape goes back to the grid. What was written stays, to be given up by «Cancel» alone; a text in
+ * which nothing was written is closed.
+ */
+function back(): void {
+  const { text, from } = draft.value!
+  if (text === from) void leave()
+  else cellOf(root.value?.closest('[data-key]'))?.focus()
+}
+const cellOf = (line?: Element | null): HTMLElement | null | undefined =>
+  line?.querySelector<HTMLElement>('[data-col="1"]')
+
 /** Closes the text area, and gives the focus it had to the row's cell. */
 async function leave(): Promise<void> {
   const line = root.value?.closest('[data-key]')
   draft.value = undefined
   // A row mended meanwhile has its cells back once the text is closed, and this one goes with it.
   await nextTick()
-  line?.querySelector<HTMLElement>('[data-col="1"]')?.focus()
+  cellOf(line)?.focus()
 }
 
 // The draft stays until the text is taken: a refused one is not to be written again.
@@ -118,7 +130,9 @@ const marked = (sign: Sign) =>
   <div ref="root" class="ml-broken__inner">
     <div class="ml-broken__head">
       <span :lang="lang">{{ known }}</span>
+      <!-- Written elsewhere, the whole text stands there already. -->
       <CdxButton
+        v-if="!outside"
         class="ml-broken__all-button"
         weight="quiet"
         :tabindex="tabbable === false ? -1 : 0"
@@ -175,7 +189,7 @@ const marked = (sign: Sign) =>
       wrap="off"
       spellcheck="false"
       @input="draft = { ...draft, text: ($event.target as HTMLTextAreaElement).value }"
-      @keydown.escape.stop.prevent="leave"
+      @keydown.escape.stop.prevent="back"
     />
     <pre
       v-else-if="outside || draft === undefined"

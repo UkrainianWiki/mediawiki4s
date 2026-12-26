@@ -91,7 +91,9 @@ function take(): void {
     @click="chosen = safe"
   >
     <CdxIcon :icon="cdxIconCheck" />
-    {{ safe.length }}
+    <!-- In words where the bar has room; the number alone on a narrow screen. -->
+    <span class="ml-bar__word">{{ msg('fix-safe', safe.length) }}</span>
+    <span class="ml-safe__count">{{ safe.length }}</span>
   </CdxButton>
   <CdxDialog
     :open="chosen !== undefined"

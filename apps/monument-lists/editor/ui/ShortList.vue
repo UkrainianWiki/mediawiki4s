@@ -24,6 +24,7 @@ import type { RowView } from '../state/useList.ts'
 import type { Action } from './actions.ts'
 import { columnsOf, monumentOf } from './columns.ts'
 import { useEditor } from './context.ts'
+import type { Draft } from './drafts.ts'
 import { belowOf } from './layout.ts'
 import { plain } from './links.ts'
 import type { Note, RowNotes } from './notes.ts'
@@ -46,6 +47,8 @@ const props = defineProps<{
   label: string
   /** The ways to mend what is told of a row, at a field or of the row as a whole. */
   ask: (key: number, field?: string) => Action[]
+  /** The wikitext being written, by the key of its row. */
+  drafts: ReadonlyMap<number, Draft>
 }>()
 const emit = defineEmits<{ open: [key: number] }>()
 
@@ -104,14 +107,16 @@ const shortOf = (row: RowView) => {
     name,
     place: plain(value(placeField.value)),
     photo: value(photoField.value),
+    unfinished: props.drafts.has(row.key),
     wrong
   }
 }
 
 /** The height of an entry in rem, with every line that its texts wrap into at this width. */
 function heightOf(entry: ReturnType<typeof shortOf>, number: number): number {
-  // The number, the id and the tag, with the gaps between them.
-  const head = wrappedLines(`${number} ${entry.id} ${msg('changed')}`, room.value - 1, valueSize)
+  // The number, the id and the tags, with the gaps between them.
+  const tags = [msg('changed'), ...(entry.unfinished ? [msg('row-unfinished')] : [])].join(' ')
+  const head = wrappedLines(`${number} ${entry.id} ${tags}`, room.value - 1, valueSize)
   const picture = entry.photo ? 2 : 0
   const beside = Math.max(1, room.value - picture) / bold
   const name = Math.min(2, wrappedLines(entry.name, beside, valueSize))
@@ -226,6 +231,7 @@ defineExpose({ focusRow, refocus })
           <span class="ml-short__id" :lang="config.lang">{{ item.entry.id }}</span>
           <span v-if="item.row.added" class="ml-short__tag">{{ msg('row-new') }}</span>
           <span v-else-if="item.row.changed.size" class="ml-short__tag">{{ msg('changed') }}</span>
+          <span v-if="item.entry.unfinished" class="ml-short__tag">{{ msg('row-unfinished') }}</span>
         </div>
         <div :id="`${uid}-${item.row.key}`" class="ml-short__main">
           <Thumb v-if="item.entry.photo" :name="item.entry.photo" />

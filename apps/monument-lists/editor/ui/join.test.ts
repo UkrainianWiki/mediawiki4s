@@ -322,11 +322,11 @@ describe('one editor of a row at a time', () => {
       expect(document.activeElement).toBe(at(keys[0]!, 1))
       await press(editor, 'ArrowDown')
       expect(document.activeElement).toBe(at(keys[1]!, 1))
+      // What was written is still there, and Enter goes back to it.
       await press(editor, 'ArrowUp')
       await press(editor, 'Enter')
-      expect(document.activeElement).toBe(editor.find('.ml-grid input').element)
-      await press(editor, 'Escape')
-      expect(document.activeElement).toBe(at(keys[0]!, 1))
+      expect(document.activeElement).toBe(box(editor, '.ml-grid').element)
+      expect(box(editor, '.ml-grid').element.value).toBe(mine)
     })
 
     test('giving the text up opens no cell by itself', async () => {

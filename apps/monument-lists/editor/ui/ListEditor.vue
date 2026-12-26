@@ -199,6 +199,21 @@ onBeforeUnmount(() => {
 })
 const form = useTemplateRef<InstanceType<typeof RowForm>>('form')
 
+// The table goes, and with it what had the focus: what a cell holds is taken while it still
+// stands, and the row's entry gets the focus.
+watch(phone, async narrow => {
+  const held = document.activeElement
+  if (!narrow || !(held instanceof HTMLElement) || !editor.value?.contains(held)) return
+  const line = held.closest<HTMLElement>('.ml-main__table [data-key]')
+  if (!line) return
+  const key = Number(line.dataset.key)
+  held.blur()
+  await nextTick()
+  // With a form open the list is not drawn: the form has the focus.
+  if (openRow.value) form.value?.focusHeading()
+  else await short.value?.focusRow(key)
+})
+
 const numbers = computed(() => new Map(rows.value.map((row, at) => [row.key, at + 1])))
 const numberOf = (key: number): number => numbers.value.get(key) ?? 0
 
@@ -523,6 +538,7 @@ async function dropStored(): Promise<void> {
             :language="language"
             :label="title"
             :ask="askShort"
+            :drafts="drafts"
             @open="opened = $event"
           />
         </template>
@@ -670,10 +686,18 @@ async function dropStored(): Promise<void> {
   display: none;
 }
 
+.ml-editor .ml-safe__count {
+  display: none;
+}
+
 /* The icon alone on a narrow screen; the button keeps its name. */
 @media (max-width: 40rem) {
   .ml-editor .ml-bar__word {
     display: none;
+  }
+
+  .ml-editor .ml-safe__count {
+    display: inline;
   }
 }
 

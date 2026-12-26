@@ -174,13 +174,15 @@ describe('a broken row', () => {
     expect(row.find('.ml-sign__words').attributes('style')).toContain('--ml-lines: 3')
   })
 
-  test('leaves the wikitext as it was when the person gives it up', async () => {
+  test('keeps what was written at Escape, and gives it up by Cancel alone', async () => {
     const row = show([sign], { ask: () => [] })
     await idle()
     await row.find('.ml-quickfix button').trigger('click')
     await flushPromises()
     await row.find('textarea').setValue('other')
     await row.find('textarea').trigger('keydown', { key: 'Escape' })
+    expect(row.find('textarea').element.value).toBe('other')
+    await row.findAll('.ml-mend__buttons button')[1]!.trigger('click')
     expect(row.find('textarea').exists()).toBe(false)
     expect(row.emitted('rewrite')).toBeUndefined()
   })

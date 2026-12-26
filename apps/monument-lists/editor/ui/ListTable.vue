@@ -8,7 +8,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, shallowRef, 
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import type { Sign } from '../signs.ts'
 import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { unlinked } from '../parts.ts'
 import type { Span } from '../wikitext/page.ts'
@@ -43,8 +42,6 @@ const props = defineProps<{
   wikitext: (row: number) => string
   /** Where a row of the page as read begins in its text. */
   offset: (row: number) => number
-  /** The signs of a broken row, where they are known better than the reader tells them. */
-  signsOf?: (row: number) => Sign[] | undefined
   /** The row whose form is open beside the table. */
   current?: number
   /** The wikitext being written, by the key of its row. */

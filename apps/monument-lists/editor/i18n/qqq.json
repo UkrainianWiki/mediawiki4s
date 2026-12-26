@@ -18,6 +18,7 @@
 	"table": "Heading of a table of a page that stands under no heading. $1 is its number.",
 	"row-number": "Heading of the column that numbers the rows.",
 	"row-new": "Under the number of a row that the person added.",
+	"row-unfinished": "A short tag of a row on a phone, whose wikitext was written but not applied.",
 	"row-moved": "Under the number of a row that the person moved.",
 	"changed": "Said by a screen reader after a value that the person changed.",
 	"yes": "A yes-or-no field that is set.",

@@ -69,6 +69,16 @@ describe('fix the safe ones', () => {
     expect(component.find('button').attributes('disabled')).toBeDefined()
     await idle()
     expect(component.find('button').attributes('disabled')).toBeUndefined()
-    expect(component.find('button').text()).toBe('2')
+    expect(component.find('.ml-safe__count').text()).toBe('2')
   })
+})
+
+test('the button says in words what it does, and how many', async () => {
+  const component = show()
+  await idle()
+  const button = component.find('.ml-safe')
+  expect(button.find('.ml-bar__word').text()).toBe('Fix safe ones (1)')
+  expect(button.find('.ml-safe__count').text()).toBe('1')
+  expect(button.attributes('aria-label')).toBe('Fix safe ones (1)')
+  expect(button.attributes('title')).toBe('Fix safe ones (1)')
 })

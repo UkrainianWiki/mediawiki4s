@@ -89,10 +89,11 @@ const isLocked = (field: string): boolean => {
   return locked !== undefined && (locked.fields === undefined || locked.fields.has(field))
 }
 
-/** By hand is in the cell of the field, where it has one. */
+/** By hand is in the cell of the field, where it has one, which a row shown as text has not. */
 function manualOf(field?: string): (() => void) | undefined {
   const at = props.columns.findIndex(column => column.field.name === field)
-  return at < 0 || isLocked(field!) ? undefined : () => emit('edit', props.view.key, at + 1)
+  if (at < 0 || isLocked(field!) || props.broken) return undefined
+  return () => emit('edit', props.view.key, at + 1)
 }
 
 const activate = (col: number): void => emit('activate', props.view.key, col)
