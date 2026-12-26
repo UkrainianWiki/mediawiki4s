@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.ZoneId
+import java.time.{Instant, ZoneId}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -12,10 +12,15 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{
   AffiliateFiles,
   Engine,
+  FakeReads,
   HistoryChoice,
+  HistorySource,
   InputFiles,
-  Options
+  Options,
+  Outcome,
+  TargetsFile
 }
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
 class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -47,13 +52,32 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
       Using.resource(Files.list(dir))(_.iterator.asScala.map(_.getFileName.toString).toVector)
 
     def options: Options =
-      project.options(2025, keep = false, history = true).fold(fail(_), identity)
+      project.options(2025, keep = false, history = true, None).fold(fail(_), identity)
+
+  "A table of decisions" should "not be replaced when it changed after it was read" in {
+    val fixture = Fixture()
+    import fixture.*
+    val path = text("report-2025/local/differences.tsv", "read\n")
+    val version = project.decisions(2025).fold("")(_.version)
+    text("report-2025/local/differences.tsv", "saved meanwhile\n")
+    project.replaceDecisions(2025, version, "mine\n") shouldBe Left(NotSaved.OtherVersion)
+    Files.readString(path, UTF_8) shouldBe "saved meanwhile\n"
+    withClue("no part file is left: ") {
+      Using.resource(Files.list(path.getParent))(_.count) shouldBe 1L
+    }
+    val now = project.decisions(2025).fold("")(_.version)
+    project.replaceDecisions(2025, now, "mine\n") shouldBe Right(())
+    Files.readString(path, UTF_8) shouldBe "mine\n"
+    Files.delete(path)
+    project.replaceDecisions(2025, now, "mine\n") shouldBe Left(NotSaved.OtherVersion)
+    Files.exists(path) shouldBe false
+  }
 
   "ProjectFolder" should "open an empty folder in UTC and English, and make no file" in {
     val fixture = Fixture()
     import fixture.*
     project.name shouldBe "example-project"
-    project.settings shouldBe Settings("UTC", "en")
+    project.settings shouldBe Settings("UTC", "en", Links.Empty)
     project.years shouldBe empty
     project.reports shouldBe empty
     Role.values.filter(project.has) shouldBe empty
@@ -104,7 +128,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     made.file("rules.tsv", "nothing")
     made.file("programmes.tsv", "nothing")
     made.file("directions.tsv", "nothing")
-    val options = project.options(2025, keep = false, history = true).fold(fail(_), identity)
+    val options = project.options(2025, keep = false, history = true, None).fold(fail(_), identity)
 
     val roles = Engine.check(options).map(error => project.roleOf(Path.of(error.file)))
 
@@ -289,16 +313,63 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     val targets = file("targets.tsv")
     options.affiliate shouldBe None
     val directions = file("directions.tsv")
-    options.affiliate shouldBe Some(AffiliateFiles(programmes, directions, Some(targets)))
+    options.affiliate shouldBe Some(
+      AffiliateFiles(programmes, directions, Some(TargetsFile(targets, None)))
+    )
     Files.delete(targets)
     options.affiliate shouldBe Some(AffiliateFiles(programmes, directions, None))
+  }
+
+  it should "choose the targets of another year only when there are some that a count uses" in {
+    val fixture = Fixture()
+    import fixture.*
+    def of(year: Int) = project
+      .options(2025, keep = false, history = true, Some(year))
+      .map(_.affiliate.flatMap(_.targets).flatMap(_.of))
+    val none = Left("targets.tsv has no targets for 2026 that a count can use")
+    withClue("without the file: ")(of(2026) shouldBe none)
+    text("targets.tsv", "year\tmetric\tprogramme\ttarget\tbasis\n2026\tfiles\t\t5\t\n")
+    withClue("without the programmes: ")((project.targetYears, of(2026)) shouldBe (Vector(), none))
+    file("programmes.tsv")
+    file("directions.tsv")
+    project.targetYears shouldBe Vector(2026)
+    of(2026) shouldBe Right(Some(2026))
+    of(2024).isLeft shouldBe true
+  }
+
+  "A file taken away after a count with another year's targets" should "be told as itself" in {
+    for (name, told) <- Vector(
+        "targets.tsv" -> Vector("targets"),
+        "programmes.tsv" -> Vector("directions", "programmes", "targets")
+      )
+    do
+      val fixture = Fixture()
+      import fixture.*
+      register(typed("photos", "2025-03-10", "2025-03-20"))
+      file("programmes.tsv", "programme\tname\tdirection\toverlap", "contests\tContests\td\t")
+      file(
+        "directions.tsv",
+        "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+        "d\tDirection\t\t\t\t"
+      )
+      file("targets.tsv", "year\tmetric\tprogramme\ttarget\tbasis", "2024\tfiles\t\t5\t")
+      val files = HistorySite(Map.empty).files(folder())
+      val history = HistorySource(files, _ => ())
+      val now = Instant.parse("2026-01-10T12:00:00Z")
+      project
+        .options(2025, keep = false, history = true, Some(2024))
+        .map(Engine(FakeReads(), history, _ => (), () => now).run(_)) shouldBe Right(Outcome.Done)
+      def changed = project.yearReport(2025).map(_.changed)
+      changed shouldBe Some(Vector.empty)
+      Files.delete(dir.resolve(name))
+      withClue(name)(changed shouldBe Some(told))
   }
 
   it should "say how the answers and the history files are used" in {
     val fixture = Fixture()
     import fixture.*
     def of(keep: Boolean, history: Boolean) =
-      project.options(2025, keep, history).map(made => (made.keep, made.history))
+      project.options(2025, keep, history, None).map(made => (made.keep, made.history))
     of(keep = true, history = false) shouldBe Right((true, HistoryChoice.Off))
     of(keep = false, history = true) shouldBe Right((false, HistoryChoice.Newest))
   }
@@ -313,8 +384,8 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
   "The settings" should "be saved, and used by the options" in {
     val fixture = Fixture()
     import fixture.*
-    project.save(Settings("Europe/Paris", "uk")) shouldBe Right(())
-    project.settings shouldBe Settings("Europe/Paris", "uk")
+    project.save(Settings("Europe/Paris", "uk", Links.Empty)) shouldBe Right(())
+    project.settings shouldBe Settings("Europe/Paris", "uk", Links.Empty)
     listed shouldBe Vector("project.json")
     options.zone shouldBe Some(ZoneId.of("Europe/Paris"))
     options.labels.language shouldBe "uk"
@@ -324,7 +395,7 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture()
     import fixture.*
     text("project.json", """{"title": "Example", "zone": "UTC", "language": "en", "more": [1]}""")
-    project.save(Settings("Europe/Paris", "uk")) shouldBe Right(())
+    project.save(Settings("Europe/Paris", "uk", Links.Empty)) shouldBe Right(())
     ujson.read(Files.readString(dir.resolve("project.json"))) shouldBe ujson.Obj(
       "title" -> "Example",
       "zone" -> "Europe/Paris",
@@ -336,20 +407,60 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "not be saved with an unknown zone or a language without texts" in {
     val fixture = Fixture()
     import fixture.*
-    for wrong <- Vector(Settings("Nowhere", "en"), Settings("", "en"), Settings("UTC", "xx")) do
-      project.save(wrong).isLeft shouldBe true
+    for wrong <- Vector(
+        Settings("Nowhere", "en", Links.Empty),
+        Settings("", "en", Links.Empty),
+        Settings("UTC", "xx", Links.Empty)
+      )
+    do project.save(wrong).isLeft shouldBe true
     listed shouldBe empty
+  }
+
+  it should "keep the addresses, beside what else their file holds" in {
+    val fixture = Fixture()
+    import fixture.*
+    text("project.json", """{"zone": "UTC", "language": "en", "links": {"more": 1}}""")
+    val links =
+      Links(Some("https://example.org/grant"), Map(2025 -> "https://example.org/report-2025"))
+    project.save(Settings("UTC", "en", links)) shouldBe Right(())
+    project.settings.links shouldBe links
+    ujson.read(Files.readString(dir.resolve("project.json")))("links") shouldBe ujson.Obj(
+      "more" -> 1,
+      "grant" -> "https://example.org/grant",
+      "reports" -> ujson.Obj("2025" -> "https://example.org/report-2025")
+    )
+  }
+
+  it should "not be saved with an address that is not one" in {
+    val fixture = Fixture()
+    import fixture.*
+    val wrong = Links(Some("http://example.org/grant"), Map.empty)
+    project.save(Settings("UTC", "en", wrong)).left.toOption.get should
+      startWith("the address of the grant request")
+    listed shouldBe empty
+  }
+
+  it should "let a year be counted whatever address their file holds" in {
+    val fixture = Fixture()
+    import fixture.*
+    text(
+      "project.json",
+      """{"zone": "UTC", "language": "en", "links": {"grant": "http://example.org"}}"""
+    )
+    project.settings.links.grant shouldBe Some("http://example.org")
+    options.labels.language shouldBe "en"
   }
 
   it should "stop a count when their file has an unknown zone or language, until they are saved" in {
     val fixture = Fixture()
     import fixture.*
-    for wrong <- Vector(Settings("Nowhere", "en"), Settings("UTC", "xx")) do
+    for wrong <- Vector(Settings("Nowhere", "en", Links.Empty), Settings("UTC", "xx", Links.Empty))
+    do
       text("project.json", s"""{"zone": "${wrong.zone}", "language": "${wrong.language}"}""")
       project.settings shouldBe wrong
-      project.options(2025, keep = false, history = true).isLeft shouldBe true
-      project.save(Settings("UTC", "en")) shouldBe Right(())
-      project.options(2025, keep = false, history = true).isRight shouldBe true
+      project.options(2025, keep = false, history = true, None).isLeft shouldBe true
+      project.save(Settings("UTC", "en", Links.Empty)) shouldBe Right(())
+      project.options(2025, keep = false, history = true, None).isRight shouldBe true
   }
 
   it should "stop a count and stay as it is when their file is not one of settings" in {
@@ -366,8 +477,8 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
       withClue(content) {
         text("project.json", content)
         val refusals = Vector(
-          project.options(2025, keep = false, history = true),
-          project.save(Settings("UTC", "en"))
+          project.options(2025, keep = false, history = true, None),
+          project.save(Settings("UTC", "en", Links.Empty))
         ).map(_.left.toOption)
         refusals.distinct shouldBe
           Vector(Some("project.json does not hold the page's settings: correct it or delete it"))
@@ -379,6 +490,6 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture()
     import fixture.*
     Files.delete(dir)
-    project.save(Settings("UTC", "en")) shouldBe
+    project.save(Settings("UTC", "en", Links.Empty)) shouldBe
       Left("project.json cannot be written: NoSuchFileException")
   }

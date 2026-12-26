@@ -147,9 +147,32 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       replicas = true
     )
 
+    private val heard = ConcurrentLinkedQueue[RunEvent]()
+
+    def events: Vector[RunEvent] = heard.asScala.toVector
+
+    /** The stages told first. */
+    def stages: Vector[RunStage] = events.collectFirst { case RunEvent.Stages(all) => all }.get
+
+    /** The stages that began, the writing left out. */
+    def begun: Vector[RunStage] = events.collect { case RunEvent.StageBegun(one, _) => one }
+
+    /** How much was done at last of `stage`, which has to be all of it. */
+    def measured(stage: RunStage): Long =
+      val all = events.collect { case RunEvent.Measured(`stage`, done, of) => done -> of }
+      all.last should matchPattern { case (done, of) if done == of => }
+      all.last match
+        case (done, _) => done
+
+    /** What was told of the lists of each activity. */
+    def listed: Map[String, ListedSizes] =
+      heard.asScala.collect { case RunEvent.ListsRead(id, sizes) => id -> sizes }.toMap
+
     def run(of: Options = options, at: Instant = Now): Outcome =
       val files = site.files(kept)
-      val told: RunEvent => Unit = _.line.foreach(lines.add(_): Unit)
+      val told: RunEvent => Unit = event =>
+        event.line.foreach(lines.add(_): Unit)
+        heard.add(event): Unit
       val source = HistorySource(files, told)
       Engine(reads, source, told, () => at).run(of)
 
@@ -231,6 +254,67 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.text("report.wiki") should include(
       "* Редагування взято зі щомісячних файлів історії редагувань Вікімедіа, версія 2026-11. "
     )
+  }
+
+  it should "tell its stages before anything is downloaded, and leave out those it lacks" in {
+    val fixture = Fixture(both(), Seq(Contest, Tagged))
+    fixture.run() shouldBe Outcome.Done
+    val whole = Vector(
+      RunStage.Download,
+      RunStage.Counting,
+      RunStage.Writing
+    )
+    fixture.stages shouldBe whole
+    fixture.begun shouldBe whole.init
+    fixture.measured(RunStage.Download) shouldBe WikipediasFile.length
+    // The files are read up to March 20, the 79th of the 334 days that the version has of 2026.
+    val ofMarch = math.round(WikipediasFile.length * 79 / 334.0)
+    fixture.events.collect { case RunEvent.PassMeasured(Vector(Wikipedia), done, of) =>
+      done -> of
+    }.last shouldBe (ofMarch, ofMarch)
+
+    val before = fixture.events.size
+    fixture.run() shouldBe Outcome.Done
+    fixture.events.drop(before).collect { case RunEvent.Stages(all) => all } shouldBe
+      Vector(whole.tail)
+
+    val off = Fixture(both(), Seq(Contest))
+    off.run(off.options.copy(history = HistoryChoice.Off)) shouldBe Outcome.Done
+    off.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
+    val late = Fixture(both(), Seq(Late))
+    late.run() shouldBe Outcome.Done
+    late.stages shouldBe Vector(RunStage.Counting, RunStage.Writing)
+  }
+
+  it should "read the list of a contest on Commons alone as it is counted" in {
+    val photos = march("photos")("commons.wikimedia", "category", "Example photos")
+    val fixture = Fixture(both(), Seq(Contest, photos))
+    fixture.run() shouldBe Outcome.Done
+    val ids = fixture.events.collect { case RunEvent.StageBegun(RunStage.Counting, inTurn) =>
+      inTurn.map(_.map(_.activity))
+    }
+    ids shouldBe Vector(Vector(Vector("contest"), Vector("photos")))
+    val passes = fixture.events.collect { case RunEvent.Passes(all) => all.flatMap(_.units) }
+    passes shouldBe Vector(Vector(RunUnit.ofYear("contest")))
+    // One whose edits come from the files has two turns, and tells of its lists after the first.
+    def turns(of: String) = fixture.events.count(_ == YearEvents.ActivityBegun(of))
+    Vector("contest", "photos").map(turns) shouldBe Vector(2, 1)
+    fixture.listed.keySet shouldBe Set("contest")
+    fixture.events.collect {
+      case RunEvent.ActivitySteps(RunUnit("photos", _), steps)
+          if steps.exists(at => at.step == ActivityStep.Lists && at.state == StepState.Doing) =>
+        steps
+    } should not be empty
+  }
+
+  it should "have a stage for who kept editing, with a cohort" in {
+    val spring =
+      dated("spring", "2026-03-10", "2026-03-20")(Wikipedia, "category", "Example articles")
+        .stripSuffix("\t\t\t") + "\t\tyes\t"
+    val fixture = Fixture(both(), Seq(spring))
+    fixture.run(fixture.showing) shouldBe Outcome.Done
+    fixture.stages.takeRight(2) shouldBe Vector(RunStage.Later, RunStage.Writing)
+    fixture.begun.last shouldBe RunStage.Later
   }
 
   it should "ask only the wikis with --no-history, and say nothing of files" in {
@@ -325,6 +409,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     val fixture = Fixture(both(), Seq(Tagged))
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe Set("week" -> InFiles)
+    fixture.listed.view.mapValues(_.hashtags).toMap shouldBe Map("week" -> Vector("#ExampleWeek"))
     fixture.reads.calls.collect { case call: Call.HashtagTool => call } shouldBe empty
     val report = fixture.text("report.wiki")
     report should include("so people who did not sign up are found too")
@@ -355,7 +440,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     fixture.run() shouldBe Outcome.Done
     fixture.editors shouldBe
       Set("contest", "other", "week", "quoting").map(activity => activity -> InFiles)
-    fixture.told.filter(_.startsWith("reading ")).map(_.takeWhile(_ != ':')) shouldBe
+    fixture.told.filter(_.startsWith("reading ")).map(_.takeWhile(_ != ':')).sorted shouldBe
       Vector(s"reading ${Year.fileName}", s"reading ${Quoted.fileName}")
   }
 
@@ -421,13 +506,15 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "be refused, writing nothing, when a file is damaged" in {
     val cut = WikipediasFile.dropRight(8)
-    val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Seq(Contest, Late))
-    refusedWith(
-      fixture,
-      s"damaged dump: ${HistorySite.place(fixture.kept, Year)}: cut short or corrupt: delete " +
-        s"the file from the folder of the history files and run again, or $Instead"
-    )
-    fixture.askedForEdits shouldBe empty
+    // "late" is read from the wiki alone, which may have begun meanwhile.
+    for others <- Vector(Seq.empty, Seq(Late)) do
+      val fixture = Fixture(HistoryLines.site(Map(Year -> cut)), Contest +: others)
+      refusedWith(
+        fixture,
+        s"damaged dump: ${HistorySite.place(fixture.kept, Year)}: cut short or corrupt: delete " +
+          s"the file from the folder of the history files and run again, or $Instead"
+      )
+      if others.isEmpty then fixture.askedForEdits shouldBe empty
   }
 
   it should "take a given version from the folder without a request" in {
@@ -448,7 +535,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     names.map(fixture.text) shouldBe first
     val again = fixture.told.drop(told)
     again.filter(_.startsWith("reading ")) shouldBe empty
-    again.filter(_.contains("an earlier run picked")) shouldBe Vector(Wikipedia, Quotes)
+    // Two groups, whose passes come in the order in which their lists are read.
+    again.filter(_.contains("an earlier run picked")) should contain theSameElementsAs Vector(
+      Wikipedia,
+      Quotes
+    )
       .map(wiki => s"$wiki: the edits that an earlier run picked from the history files are used")
   }
 

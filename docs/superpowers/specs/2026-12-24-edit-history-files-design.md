@@ -172,7 +172,8 @@ when it is there: that is how a report is counted again as it was.
   activity's days counted to their last second, else the wiki for all of it. An activity of December is therefore
   read from the wiki until the first days of January.
 - **Gather what is wanted, then read once** (the owner's change, 24 December 2026; before, every edit in
-  the activities' days was to be kept). The bot first reads the lists of all activities, which tell
+  the activities' days was to be kept). The bot first reads the lists of all activities that share a
+  wiki (since 26 December 2026; before, of all activities of the run), which tell
   what each wants of a wiki's edits: its days, the ids of its pages and its hashtags. Then it reads
   the wiki's files once and keeps only the edits that somebody wants. So the memory grows with the
   campaigns and not with the wiki. Keeping all of Ukrainian Wikipedia's 2025 would have been

@@ -21,7 +21,8 @@ defineProps<{
     :aria-labelledby="labelledby"
     :aria-label="label"
   >
-    <table class="cdx-table__table"><slot /></table>
+    <!-- The roles are written out for rows that a narrow window shows as blocks, see ResultsTree. -->
+    <table class="cdx-table__table" role="table"><slot /></table>
   </div>
 </template>
 
@@ -49,6 +50,6 @@ defineProps<{
 /* Not those of a table in a table. */
 .table-box > table :deep(> tbody > tr > th) {
   min-width: 10rem;
-  font-weight: var(--font-weight-normal, 400);
+  font-weight: var(--font-weight-normal);
 }
 </style>

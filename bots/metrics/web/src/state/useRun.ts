@@ -1,6 +1,14 @@
 import { onScopeDispose, readonly, ref, watch, type InjectionKey, type Ref } from 'vue'
 
-import { getRun, startRun, stopRun } from '../api/client'
+import {
+  finishRun,
+  getRun,
+  saveHeldReport,
+  startRun,
+  stopRun,
+  tellOfActivity,
+  type ActivityWord
+} from '../api/client'
 import type { RunState, RunView } from '../api/types'
 import { inTurn, provided, type Bot } from './bot'
 
@@ -16,9 +24,26 @@ export function isGoing(run: RunView | undefined): boolean {
 export interface Run {
   /** The last count of the bot, asked for each second while it goes on. */
   run: Readonly<Ref<RunView | undefined>>
-  /** Starts a count; gives why it did not start, when the bot said so. */
-  start(year: number, keep: boolean, history: boolean): Promise<string | undefined>
+  /**
+   * Starts a count, compared with the targets of the year `targetsOf` or, without one, with its
+   * own; gives why it did not start, when the bot said so.
+   */
+  start(
+    year: number,
+    keep: boolean,
+    history: boolean,
+    targetsOf?: number
+  ): Promise<string | undefined>
   stop(): Promise<void>
+  /** Says something of an activity, by its id. When that came too late, `run` then shows it. */
+  tell(word: ActivityWord, activity: string): Promise<void>
+  /**
+   * Leaves out what is not listed or counted yet, so that the count comes to its end; `false` when
+   * the bot had nothing to leave out, and `run` then shows how it is.
+   */
+  finish(): Promise<boolean>
+  /** Saves the report that is held; `why` it was not, when the bot said so. */
+  saveHeld(): Promise<{ done: boolean; why?: string }>
   /** Asks for the count now, and each second from then on when one goes on. */
   refresh(): Promise<void>
   /** Whether no bot answered the last request. */
@@ -55,8 +80,13 @@ export function newRun(bot: Bot): Run {
     await take(getRun)
   }
 
-  async function start(year: number, keep: boolean, history: boolean): Promise<string | undefined> {
-    const why = await take(() => startRun(year, keep, history))
+  async function start(
+    year: number,
+    keep: boolean,
+    history: boolean,
+    targetsOf?: number
+  ): Promise<string | undefined> {
+    const why = await take(() => startRun(year, keep, history, targetsOf))
     // Another tab of the browser may have started one.
     if (why !== undefined) await refresh()
     return why
@@ -66,6 +96,23 @@ export function newRun(bot: Bot): Run {
     // It is refused only when the count has ended or is being written, which its state then says.
     const why = await take(stopRun)
     if (why !== undefined) await refresh()
+  }
+
+  async function tell(word: ActivityWord, activity: string): Promise<void> {
+    const why = await take(() => tellOfActivity(word, activity))
+    if (why !== undefined) await refresh()
+  }
+
+  async function finish(): Promise<boolean> {
+    const why = await take(finishRun)
+    if (why !== undefined) await refresh()
+    return why === undefined
+  }
+
+  async function saveHeld(): Promise<{ done: boolean; why?: string }> {
+    const why = await take(saveHeldReport)
+    if (why !== undefined) await refresh()
+    return { done: why === undefined && !bot.gone.value, why }
   }
 
   // Any request may be the one that finds the bot again, and the count was asked about no more. At
@@ -83,5 +130,14 @@ export function newRun(bot: Bot): Run {
     clearTimeout(timer)
   })
 
-  return { run: readonly(run) as Run['run'], start, stop, refresh, gone: bot.gone }
+  return {
+    run: readonly(run) as Run['run'],
+    start,
+    stop,
+    tell,
+    finish,
+    saveHeld,
+    refresh,
+    gone: bot.gone
+  }
 }

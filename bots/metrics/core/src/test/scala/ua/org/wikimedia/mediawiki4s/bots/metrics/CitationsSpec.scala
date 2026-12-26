@@ -1,14 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import org.scalatest.concurrent.TimeLimits.failAfter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.{Seconds, Span}
 
 class CitationsSpec extends AnyFlatSpec with Matchers:
 
-  private def works(text: String): Int = Citations.of(text).works
+  private val Wiki = "uk.wikipedia"
+  private def of(text: String): Citations = Citations.of(Wiki, text)
+  private def works(text: String): Int = of(text).works
 
   "Citations" should "count each footnote with a text of its own once" in {
-    Citations.of(
+    of(
       """A.<ref>First source</ref> B.<ref name="two/x">Second
         |source</ref> C.<ref name="two/x" /> D.<REF>First  source</REF> E.<ref name=x></ref>""".stripMargin
     ) shouldBe Citations(works = 2, uses = 5, links = 0)
@@ -24,8 +28,8 @@ class CitationsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "count a short citation as a use of a source" in {
-    Citations.of("A.{{sfn|Example|2001|p=5}} B.<ref>{{harvnb|Example|2001}}.</ref>") shouldBe
-      Citations(works = 0, uses = 3, links = 0)
+    of("A.{{sfn|Example|2001|p=5}} B.<ref>{{harvnb|Example|2001}}.</ref>") shouldBe
+      Citations(works = 0, uses = 2, links = 0)
   }
 
   it should "count the entries of literature and sources, and links apart" in {
@@ -46,25 +50,28 @@ class CitationsSpec extends AnyFlatSpec with Matchers:
         |== Літературна діяльність ==
         |* A poem of the person, printed in 1980
         |""".stripMargin
-    Citations.of(text) shouldBe Citations(works = 3, uses = 0, links = 1)
+    of(text) shouldBe Citations(works = 3, uses = 0, links = 1)
   }
 
   it should "know a section by all the words of its heading, and a line shown as a heading" in {
-    def under(heading: String) = Citations.of(s"$heading\n* Example book, Example City")
+    def under(heading: String) = of(s"$heading\n* Example book, Example City")
     for heading <- Vector(
         "== Джерела та література ==",
         "==Примітки==",
         "== Further reading ==",
         "'''Джерела:'''",
-        "; Література"
+        "; Література",
+        "== Works cited ==",
+        "== Список використаної літератури =="
       )
     do withClue(heading)(under(heading) shouldBe Citations(1, 0, 0))
     under("== Зовнішні посилання ==") shouldBe Citations(0, 0, 1)
     under("== Література про місто ==") shouldBe Citations.Nothing
+    under("== Works ==") shouldBe Citations.Nothing
   }
 
   it should "count a printed work among the links, and no page of a site" in {
-    Citations.of(
+    of(
       """== Посилання ==
         |* {{Книга|назва = Example book|рік = 2022}}
         |* Example A. Second book. – Київ : Example, 2023. – 280 с.
@@ -72,6 +79,27 @@ class CitationsSpec extends AnyFlatSpec with Matchers:
         |* [https://example.org/2023 Example page] // Example site, 2023
         |* {{cite web|url=https://example.org/b|title=Other page}}""".stripMargin
     ) shouldBe Citations(works = 3, uses = 0, links = 2)
+  }
+
+  it should "take no year for the pages of a printed work" in {
+    Citations.of(
+      Wiki,
+      """== Посилання ==
+        |* [https://example.org/a Example page] Приклад С. 2023
+        |* [https://example.org/b Example page 2014 с. Приклад]""".stripMargin
+    ) shouldBe Citations(works = 0, uses = 0, links = 2)
+  }
+
+  it should "read a section on after a part of it that has a heading of its own" in {
+    works(
+      """== Джерела ==
+        |=== Література ===
+        |* First example book, Example City
+        |=== Архіви міста ===
+        |* Second example book, Example City
+        |== Галерея ==
+        |* Third example, no source at all""".stripMargin
+    ) shouldBe 2
   }
 
   it should "take nothing below the last section for an entry" in {
@@ -94,14 +122,35 @@ class CitationsSpec extends AnyFlatSpec with Matchers:
     works("== Джерела ==\n" + "* {{a|b}} Example book\n" * many) shouldBe 1
   }
 
+  it should "read lines and tags made to be slow" in {
+    val many = 10000
+    val spaces = " " * many
+    for (what, text) <- Vector(
+        "a title" -> s";a${spaces}b;",
+        "a bold title" -> s"'''a${spaces}b",
+        "a heading" -> s"= a${spaces}b",
+        "categories" -> ("== Джерела ==\n" + "[[Категорія:A]] " * many),
+        "gaps" -> ("== Посилання ==\n* 1" + "&nbsp;" * many),
+        "footnotes" -> ("<ref>" + "a" * 50) * many * 2,
+        "nowiki" -> ("<nowiki>" + "a" * 50) * many * 2,
+        "footnotes within footnotes" -> ("<ref>" * many + "</ref>" * many),
+        "comments" -> "<!--" * many,
+        "short citations" -> ("<ref>" + "{{sfn|A|2001}} " * many + "</ref>")
+      )
+    do withClue(what)(failAfter(Span(10, Seconds))(works(text) should be <= 1))
+  }
+
   it should "know the wikis whose headings it knows" in {
-    Vector("uk.wikipedia", "en.wikipedia", "de.wikipedia", "commons.wikimedia")
-      .map(Citations.knows) shouldBe Vector(true, true, false, false)
+    Vector("uk.wikipedia", "en.wikipedia", "simple.wikipedia", "de.wikipedia", "commons.wikimedia")
+      .map(Citations.knows) shouldBe Vector(true, true, true, false, false)
+    val text = "A.<ref>First source</ref>\n== Sources ==\n* Example book, Example City"
+    Citations.of("en.wikipedia", text).works shouldBe 2
+    Citations.of("fr.wikipedia", text).works shouldBe 1
   }
 
   "A SourceChange" should "tell a new source from one cited again, a link and nothing" in {
     val before = "A.<ref name=a>First source</ref>\n== Посилання ==\n"
-    def after(text: String) = SourceChange.between(Some(before), text)
+    def after(text: String) = SourceChange.between(Wiki, Some(before), text)
     after(before + "* [https://example.org Example]") shouldBe
       SourceChange(begins = false, added = 0, cites = false, links = true)
     after("B.<ref name=a />" + before) shouldBe
@@ -112,8 +161,24 @@ class CitationsSpec extends AnyFlatSpec with Matchers:
     after("A.") shouldBe SourceChange.Nothing
   }
 
+  it should "take no comment, empty footnote or footnote moved for a source cited" in {
+    def change(before: String, after: String) = SourceChange.between(Wiki, Some(before), after)
+    for added <- Vector(
+        """<ref group="note">An explanation</ref>""",
+        """<ref name="b" group=note />""",
+        "<ref></ref>"
+      )
+    do withClue(added)(change("A.", s"A.$added") shouldBe SourceChange.Nothing)
+    change(
+      "A.<ref name=a>First source</ref>",
+      "A.<ref name=a /><references><ref name=a>First source</ref></references>"
+    ) shouldBe SourceChange.Nothing
+    change("A.{{sfn|A|2001}}", "A.<ref>{{harvnb|A|2001}}</ref>") shouldBe SourceChange.Nothing
+    works("A.<ref>{{harvnb|A|2001}}; {{harvnb|B|2002}}</ref>") shouldBe 0
+  }
+
   it should "tell the sources of an article that it begins apart" in {
-    val begun = SourceChange.between(None, "A.<ref>First source</ref>")
+    val begun = SourceChange.between(Wiki, None, "A.<ref>First source</ref>")
     begun shouldBe SourceChange(begins = true, added = 1, cites = true, links = false)
     begun.hasSource shouldBe false
   }

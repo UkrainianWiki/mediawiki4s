@@ -415,13 +415,14 @@ object SourcesSpec:
         made => Edit(actor(made.by), made.at, made.delta, made.reverted, made.restores)
       }
       // The wiki has no contributions of somebody imported.
-      val byTag = edits.filter(made => made.tag && made.page.today && !made.by.imported)
-      val tagged = byTag.groupMap(_.by.name) { made =>
+      val byTag =
+        edits.zipWithIndex.filter((made, _) => made.tag && made.page.today && !made.by.imported)
+      val tagged = byTag.groupMap((made, _) => made.by.name) { (made, index) =>
         val on = PageRef(Namespace.Main, PageTitle(made.page.title))
         TaggedEdit(
           Some(PageId(made.page.id)),
           on,
-          RevisionId(1),
+          RevisionId(index + 1),
           made.at,
           made.reverted,
           made.restores
@@ -450,15 +451,15 @@ object SourcesSpec:
 
     /** The files of 2024 and 2025 as they were at their version. */
     def parts(folder: Path) =
-      val (before, after) = edits
-        .filter(_.page.inFiles)
-        .sortBy(_.at)
-        .partition(_.at.isBefore(Instant.parse("2025-01-01T00:00:00Z")))
+      val (before, after) = edits.zipWithIndex
+        .filter((made, _) => made.page.inFiles)
+        .sortBy((made, _) => made.at)
+        .partition((made, _) => made.at.isBefore(Instant.parse("2025-01-01T00:00:00Z")))
       Vector(2024 -> before, 2025 -> after).map((year, made) =>
         HistoryLines.part(folder, year)(made.map(line)*)
       )
 
-    private def line(made: Made): Array[Byte] =
+    private def line(made: Made, index: Int): Array[Byte] =
       val by = made.by match
         case Hidden  => Seq("hidden" -> "user")
         case Address => Seq("user" -> Address.name, "userId" -> "", "anonymous" -> "true")
@@ -467,6 +468,7 @@ object SourcesSpec:
           Seq("user" -> known.before.getOrElse(known.name), "userId" -> known.id.toString)
       val page = made.page
       val changes = by ++ Seq(
+        "revision" -> (index + 1).toString,
         "title" -> page.before.getOrElse(page.title).replace(' ', '_'),
         "namespace" -> page.nsBefore.toString,
         "pageBegun" -> (if begunInFiles then HistoryLines.time(page.begun) else ""),

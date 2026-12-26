@@ -15,6 +15,10 @@ private final case class Words(
     problemRoles: Vector[String],
     runStates: Vector[String],
     activityStates: Vector[String],
+    runStages: Vector[String],
+    progressUnits: Vector[String],
+    activitySteps: Vector[String],
+    activityStepStates: Vector[String],
     stepKinds: Vector[String],
     runEnds: Vector[String],
     reportStates: Vector[String],
@@ -23,7 +27,9 @@ private final case class Words(
     marks: Vector[String],
     completeness: Vector[String],
     failures: Vector[String],
-    peopleCountAs: Vector[String]
+    peopleCountAs: Vector[String],
+    decisionRules: Vector[String],
+    verdicts: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -58,13 +64,21 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     "project",
     ProjectView(
       "example-project",
-      Settings("Europe/Paris", "uk"),
+      Settings(
+        "Europe/Paris",
+        "uk",
+        Links(
+          Some("https://example.org/grant"),
+          Map(2025 -> "https://example.org/report-2025")
+        )
+      ),
       Languages,
       files(Set(Role.Register, Role.Programmes, Role.Directions, Role.NotPeople)),
       Vector(2024, 2025),
       Vector(2024),
       None,
-      None
+      None,
+      false
     )
   )
 
@@ -78,7 +92,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector.empty,
       Vector.empty,
       Some("set MEDIAWIKI4S_USER_AGENT to a contact, then start the page again"),
-      Some("project.json does not hold the page's settings: correct it or delete it")
+      Some("project.json does not hold the page's settings: correct it or delete it"),
+      true
     )
   )
 
@@ -135,24 +150,52 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         )
       ),
       true,
-      None
+      None,
+      Vector(2025, 2026)
     )
   )
 
-  sample("check-none", CheckView(Vector.empty, false, None))
+  sample("check-none", CheckView(Vector.empty, false, None, Vector.empty))
 
   sample(
     "check-not-used",
     CheckView(
       Vector.empty,
       false,
-      Some(NotUsedView(Vector("programmes.tsv", "targets.tsv"), Vector("directions.tsv")))
+      Some(NotUsedView(Vector("programmes.tsv", "targets.tsv"), Vector("directions.tsv"))),
+      Vector.empty
     )
   )
 
   sample("run-idle", RunView.NoCount)
 
+  private val Places = Vector(
+    ProgrammePlace("contests", "Contests", "content", "Content", Some("Contests and campaigns")),
+    ProgrammePlace("training", "Training", "content", "Content", None)
+  )
+
   private val Started = Some(Instant.parse("2025-06-01T12:00:00Z"))
+
+  private def figure(metric: String, value: Long, marks: Mark*): FigureData =
+    FigureData(metric, Some(value), marks.toVector)
+
+  private def notKnown(metric: String, marks: Mark*): FigureData =
+    FigureData(metric, None, marks.toVector)
+
+  private val CountedPhotos = RunActivity(
+    "photos",
+    "Example photos",
+    "contests",
+    RunActivity.Counted,
+    None,
+    None,
+    Some(ListedSizes(0, 400, 0, 0, Some(61), Vector.empty, Vector.empty, nothing = false)),
+    Some(Vector(figure("editors", 100), notKnown("new_editors"), figure("files", 400))),
+    Vector(Mark.Incomplete, Mark.SoFar),
+    Vector.empty,
+    None,
+    None
+  )
 
   sample(
     "run-counting",
@@ -160,15 +203,174 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       RunView.Counting,
       Some(2025),
       Started,
-      Some(StepView(StepView.Download, Some("example.tsv.bz2"), Some(240000000L))),
-      Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
-        RunActivity("contest", "Example contest", RunActivity.Listed, None, None),
-        RunActivity("training", "Example training", RunActivity.Waiting, None, None)
+      Some(
+        ProgressView(
+          RunStage.Counting.id,
+          1,
+          4,
+          0,
+          0,
+          ProgressView.Activities,
+          45,
+          Some(900),
+          false,
+          RunStage.values.toVector.map(_.id),
+          Some(PassView(Vector("uk.wikipedia"), 60))
+        )
       ),
+      Some(StepView(StepView.Count, None, None)),
+      Vector(
+        CountedPhotos,
+        RunActivity(
+          "contest",
+          "Example contest",
+          "contests",
+          RunActivity.Listed,
+          None,
+          None,
+          Some(
+            ListedSizes(
+              1240,
+              0,
+              35,
+              0,
+              None,
+              Vector("#ExampleWeek"),
+              Vector("uk.wikisource"),
+              nothing = false
+            )
+          ),
+          None,
+          Vector.empty,
+          Vector.empty,
+          None,
+          Some(HistoryView(Vector("uk.wikipedia"), Some(60)))
+        ),
+        RunActivity(
+          "monuments",
+          "Example monuments",
+          "contests",
+          RunActivity.Counting,
+          None,
+          None,
+          None,
+          None,
+          Vector.empty,
+          Vector(
+            ActivityStepView.of(StepAt(ActivityStep.Lists, 82000, Some(82000), StepState.Done)),
+            ActivityStepView
+              .of(StepAt(ActivityStep.Files, 31500, Some(82000), StepState.Doing))
+              .copy(secondsLeft = Some(2400)),
+            ActivityStepView.of(StepAt(ActivityStep.Accounts, 0, None, StepState.Waiting))
+          ),
+          None,
+          None
+        ),
+        RunActivity(
+          "training",
+          "Example training",
+          "training",
+          RunActivity.Waiting,
+          None,
+          None,
+          None,
+          None,
+          Vector.empty,
+          Vector.empty,
+          Some("monuments"),
+          None
+        )
+      ),
+      Places,
       None,
       false,
-      Vector.empty
+      Vector.empty,
+      false,
+      None,
+      Some(3),
+      false,
+      Some("the history files are those of the dumps' site")
+    )
+  )
+
+  /** An activity without anything to tell but its `state`. */
+  private def bare(id: String, name: String, programme: String, state: String): RunActivity =
+    RunActivity(
+      id,
+      name,
+      programme,
+      state,
+      None,
+      None,
+      None,
+      None,
+      Vector.empty,
+      Vector.empty,
+      None,
+      None
+    )
+
+  sample(
+    "run-waits",
+    RunView(
+      RunView.Counting,
+      Some(2025),
+      Started,
+      Some(
+        ProgressView(
+          RunStage.Counting.id,
+          1,
+          3,
+          1,
+          0,
+          ProgressView.Activities,
+          45,
+          None,
+          false,
+          RunStage.values.toVector.map(_.id),
+          None
+        )
+      ),
+      Some(StepView(StepView.Count, None, None)),
+      Vector(
+        CountedPhotos,
+        bare("contest", "Example contest", "contests", RunActivity.Skipped),
+        bare("training", "Example training", "training", RunActivity.PutOff)
+      ),
+      Places,
+      None,
+      false,
+      Vector.empty,
+      true,
+      None,
+      None,
+      false,
+      None
+    )
+  )
+
+  sample(
+    "run-held",
+    RunView(
+      RunView.Ended,
+      Some(2025),
+      Started,
+      None,
+      None,
+      Vector(
+        CountedPhotos,
+        bare("contest", "Example contest", "contests", RunActivity.Skipped),
+        bare("training", "Example training", "training", RunActivity.Skipped)
+      ),
+      Places,
+      Some(RunView.Held),
+      false,
+      Vector.empty,
+      false,
+      Some(PartView(1, 3)),
+      None,
+      false,
+      None
     )
   )
 
@@ -179,29 +381,37 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Some(2025),
       Started,
       None,
+      None,
       Vector(
-        RunActivity("photos", "Example photos", RunActivity.Counted, None, None),
+        CountedPhotos,
         RunActivity(
           "contest",
           "Example contest",
+          "contests",
           RunActivity.Failed,
           Some("HttpError(503)"),
-          Some(FailureKind.Wiki.id)
+          Some(FailureKind.Wiki.id),
+          None,
+          None,
+          Vector.empty,
+          Vector.empty,
+          None,
+          None
         )
       ),
+      Places,
       Some(RunView.Incomplete),
       false,
-      Vector("the report cannot be written: AccessDeniedException")
+      Vector("the report cannot be written: AccessDeniedException"),
+      false,
+      None,
+      None,
+      false,
+      None
     )
   )
 
   sample("refusal", Refusal("a count is running, or something is being saved"))
-
-  private def figure(metric: String, value: Long, marks: Mark*): FigureData =
-    FigureData(metric, Some(value), marks.toVector)
-
-  private def notKnown(metric: String, marks: Mark*): FigureData =
-    FigureData(metric, None, marks.toVector)
 
   private val Photos = ActivityData(
     "photos",
@@ -281,30 +491,58 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     None
   )
 
+  /** The people of the marathon, which is a part of the photos. */
+  private val UnderContests = Some(UnderOthersData(15, Vector("Contests")))
+
   /** With every mark, a figure that is not known and an activity that failed. */
   private val WholeYear = YearData(
     Some(152),
     365,
     Vector(
       TargetData(
+        Some(2025),
         "participants",
         None,
         200,
         "method",
         figure("participants", 104, Mark.Incomplete, Mark.SoFar),
         Some(figure("participants", 110, Mark.Incomplete, Mark.SoFar)),
-        Some(52)
+        Some(52),
+        None
       ),
       TargetData(
+        Some(2025),
         "new_editors",
         Some("training"),
         20,
         "exact",
         notKnown("new_editors", Mark.SoFar),
         Some(notKnown("new_editors", Mark.SoFar)),
+        None,
         None
       ),
-      TargetData("files", None, 500, "count", figure("files", 400), None, Some(80))
+      TargetData(
+        Some(2025),
+        "files",
+        None,
+        500,
+        "count",
+        figure("files", 400),
+        None,
+        Some(80),
+        None
+      ),
+      TargetData(
+        Some(2025),
+        "participants",
+        Some("training"),
+        40,
+        "method",
+        figure("participants", 30, Mark.SoFar),
+        Some(figure("participants", 28, Mark.SoFar)),
+        Some(75),
+        UnderContests
+      )
     ),
     Vector(
       PeopleData(
@@ -330,14 +568,38 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       ProgrammeData(
         "contests",
         "Contests",
+        Some("content"),
+        Some("Contests and campaigns"),
         "0.8",
-        Vector(figure("participants", 80, Mark.Incomplete), figure("files", 400))
+        Vector(figure("participants", 80, Mark.Incomplete), figure("files", 400)),
+        Some(
+          Vector(
+            InAllData(
+              figure("participants", 80, Mark.Incomplete),
+              Some(figure("participants", 100, Mark.Incomplete)),
+              None
+            ),
+            InAllData(figure("files", 400), None, None)
+          )
+        )
       ),
       ProgrammeData(
         "training",
         "Training",
+        Some("content"),
+        None,
         "1",
-        Vector(figure("participants", 15, Mark.SoFar), notKnown("files"))
+        Vector(figure("participants", 15, Mark.SoFar), notKnown("files")),
+        Some(
+          Vector(
+            InAllData(
+              figure("participants", 30, Mark.SoFar),
+              Some(figure("participants", 28, Mark.SoFar)),
+              UnderContests
+            ),
+            InAllData(notKnown("files"), None, None)
+          )
+        )
       )
     ),
     Vector(
@@ -401,8 +663,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample(
     "report-ready",
-    ReportView(
-      ReportView.Ready,
+    ReportView.of(
       Some(Ready),
       Vector("accounts", "register"),
       Vector("report.wiki", "totals.tsv") ++ OfActivities,
@@ -432,8 +693,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample(
     "report-gaps",
-    ReportView(
-      ReportView.Ready,
+    ReportView.of(
       Some(WithGaps),
       Vector.empty,
       Vector("report.wiki", "totals.tsv") ++ OfActivities,
@@ -442,19 +702,23 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   it should "have every mark in the sample of a report" in {
-    val text = upickle.default.write(WholeYear)
+    val text = upickle.default.write((WholeYear, LiveSample.Report))
     for mark <- Mark.values do text should include(s"\"${mark.id}\"")
   }
 
   sample(
     "report-activities-only",
-    ReportView(ReportView.Ready, Some(ActivitiesOnly), Vector.empty, OfActivities, Vector.empty)
+    ReportView.of(
+      Some(ActivitiesOnly),
+      Vector.empty,
+      OfActivities,
+      Vector.empty
+    )
   )
 
   sample(
     "report-old",
-    ReportView(
-      ReportView.Old,
+    ReportView.of(
       None,
       Vector.empty,
       Vector("activity-figures.tsv", "notes.txt"),
@@ -474,7 +738,129 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     )
   )
 
+  sample(
+    "decisions",
+    DecisionsView(
+      version = "ab12",
+      cards = Vector(
+        CardView(
+          "марафон",
+          "Example marathon",
+          Vector("uk.wikipedia"),
+          RuleName.New.id,
+          "ExampleUser",
+          Vector(
+            ComparedView("wiki:0", "global:0", true, false, "registered 2025-01-26"),
+            ComparedView("wiki:0", "no-edits-before:0", true, false, "edited before 2025-01-25")
+          ),
+          None,
+          "",
+          true
+        ),
+        CardView(
+          "photos",
+          "Example photos",
+          Vector("commons.wikimedia"),
+          RuleName.PhotoPerson.id,
+          "ExampleEditor",
+          Vector(ComparedView("uploader", "author", true, false, "Example.jpg")),
+          Some(Verdict.Count.word),
+          "took the photos",
+          true
+        ),
+        CardView(
+          "марафон",
+          "Example marathon",
+          Vector("uk.wikipedia"),
+          RuleName.Named.id,
+          "ExampleSigner",
+          Vector(
+            ComparedView("editors", "any edit", true, false, "no edit on uk.wikipedia")
+          ),
+          None,
+          "ask the organiser",
+          false
+        ),
+        CardView(
+          "gone",
+          "gone",
+          Vector.empty,
+          RuleName.Improved.id,
+          "ExampleGone",
+          Vector.empty,
+          Some(Verdict.LeaveOut.word),
+          "a bot",
+          true
+        )
+      ),
+      undecided = 1,
+      notInFigures = true,
+      hasMore = true,
+      compares = true,
+      keptAside = false,
+      problems = Vector.empty
+    )
+  )
+
+  sample(
+    "report-held",
+    HeldReportView(
+      ReportView.of(
+        Some(
+          ActivitiesOnly.copy(
+            completeness = Completeness.CountAgain,
+            notCounted = Vector("contest", "training").map(id =>
+              NotCountedData(
+                id,
+                s"Example $id",
+                Some(Failure.Skipped.why),
+                Some(FailureKind.Skipped)
+              )
+            )
+          )
+        ),
+        Vector.empty,
+        Vector.empty,
+        Vector.empty
+      ),
+      Some(PartView(3, 3))
+    )
+  )
+
+  sample("report-live", LiveReportView(3, ReportView.inMemory(LiveSample.Report, Vector.empty)))
+
+  sample(
+    "decisions-none",
+    DecisionsView("", Vector.empty, 0, false, false, false, true, Vector.empty)
+  )
+
+  sample(
+    "decisions-problems",
+    DecisionsView(
+      "cd34",
+      Vector.empty,
+      0,
+      true,
+      false,
+      true,
+      false,
+      Vector(
+        ProblemView(
+          "report",
+          "differences.tsv",
+          Some("report-2025/local"),
+          Some(5L),
+          Some("decision"),
+          "line 4 decides otherwise for this account, activity and rule"
+        )
+      )
+    )
+  )
+
   private val RoleIds = Role.values.toVector.map(_.id)
+
+  // Both sides take the same addresses.
+  sample("addresses", Map("taken" -> LinksSpec.Taken, "refused" -> LinksSpec.Refused))
 
   sample(
     "words",
@@ -494,14 +880,22 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       ),
       activityStates = Vector(
         RunActivity.Waiting,
+        RunActivity.Reading,
+        RunActivity.Counting,
         RunActivity.Listed,
         RunActivity.Counted,
-        RunActivity.Failed
+        RunActivity.Failed,
+        RunActivity.PutOff,
+        RunActivity.Skipped
       ),
+      runStages = RunStage.values.toVector.map(_.id),
+      progressUnits = Vector(ProgressView.Activities, ProgressView.Percent),
+      activitySteps = ActivityStep.values.toVector.map(_.id),
+      activityStepStates = StepState.values.toVector.map(ActivityStepView.stateOf),
       stepKinds = Vector(
-        StepView.Lists,
+        StepView.UserPages,
+        StepView.Files,
         StepView.Download,
-        StepView.Read,
         StepView.Count,
         StepView.LaterEdits
       ),
@@ -509,10 +903,13 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         RunView.Done,
         RunView.Incomplete,
         RunView.Refused,
+        RunView.DecisionsDiffer,
         RunView.NoHistory,
         RunView.NoReplicas,
         RunView.Stopped,
-        RunView.Failed
+        RunView.Failed,
+        RunView.Held,
+        RunView.NothingCounted
       ),
       reportStates = Vector(ReportView.Ready, ReportView.Old),
       reportFiles = Engine.OpenFiles.filterNot(_ == ReportData.FileName),
@@ -520,6 +917,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       marks = Mark.values.toVector.map(_.id),
       completeness = Completeness.values.toVector.map(_.id),
       failures = FailureKind.values.toVector.map(_.id),
-      peopleCountAs = Report.PeopleCountAs.map(_.id)
+      peopleCountAs = Report.PeopleCountAs.map(_.id),
+      decisionRules = Decisions.Rules.map(_.id),
+      verdicts = Verdict.values.toVector.map(_.word)
     )
   )

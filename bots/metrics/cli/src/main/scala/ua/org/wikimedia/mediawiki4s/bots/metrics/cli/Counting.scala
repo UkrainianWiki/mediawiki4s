@@ -60,6 +60,8 @@ private[cli] object Counting:
     *   what the count is doing; it is called from several threads at once
     * @param warn
     *   what the wikis warn of
+    * @param control
+    *   by which a person skips activities or puts them off, for the page
     */
   def run(
       options: Options,
@@ -67,7 +69,8 @@ private[cli] object Counting:
       source: Map[String, String] => DumpSource,
       backend: () => Backend[Identity],
       tell: RunEvent => Unit,
-      warn: String => Unit
+      warn: String => Unit,
+      control: Option[RunControl]
   ): Outcome =
     // Said once, before anything is written.
     cannotCount(env).foreach(why => throw UsageError(why))
@@ -80,7 +83,8 @@ private[cli] object Counting:
           case Left(why) =>
             tell(RunEvent.NoReplicas(why))
             Outcome.NoReplicas(why)
-          case Right(replicas) => counted(options, env, dumps, replicas, backend, tell, warn)
+          case Right(replicas) =>
+            counted(options, env, dumps, replicas, backend, tell, warn, control)
 
   private def access(options: Options, env: Map[String, String]): Either[String, Option[Access]] =
     if options.replicas then ReplicaChoice.of(env, Path.of(sys.props("user.home")))
@@ -97,6 +101,16 @@ private[cli] object Counting:
       try Right(source(env))
       catch case e: IllegalArgumentException => Left(HistorySource.misplaced(e.getMessage))
 
+  /** Whether the history files are to come from a folder, as `source` finds it in `env`: also from
+    * one that cannot be used, for which a count refuses.
+    */
+  def readsFolder(env: Map[String, String], source: Map[String, String] => DumpSource): Boolean =
+    try
+      source(env) match
+        case _: DumpSource.Site   => false
+        case _: DumpSource.Folder => true
+    catch case _: IllegalArgumentException => true
+
   private def counted(
       options: Options,
       env: Map[String, String],
@@ -104,7 +118,8 @@ private[cli] object Counting:
       replicas: Option[Access],
       backend: () => Backend[Identity],
       tell: RunEvent => Unit,
-      warn: String => Unit
+      warn: String => Unit,
+      control: Option[RunControl]
   ): Outcome =
     val userAgent = agent(env)
     val credentials = Credentials.from(env)
@@ -130,7 +145,11 @@ private[cli] object Counting:
         tell(RunEvent.ReplicasUsed(ReplicaChoice.line(access)))
         ReplicaReads(live, Replicas(access), live.titles, live.creations, () => Instant.now())
       }
-      try Engine(reads, history, tell, () => Instant.now()).run(options)
+      try
+        val now = () => Instant.now()
+        // They tell only the page how far a count is, which alone gives a control.
+        val patience = control.map(_ => Engine.SizesPatience)
+        Engine(reads, history, tell, now, patience, control).run(options)
       finally live.close()
     finally connected.close()
 

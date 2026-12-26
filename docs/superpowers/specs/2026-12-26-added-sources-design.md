@@ -28,9 +28,11 @@ the sentence before it.
 Read from the wikitext by `Citations`:
 
 - a footnote with a text of its own, each text once. One of a group (`group=`) is a comment. One that holds only
-  a short citation (`{{sfn}}`, `{{harvnb}}`) cites what is described elsewhere;
+  a short citation (`{{sfn}}`, `{{harvnb}}`) cites what is described elsewhere. An empty one, one in a
+  comment and one moved into `<references>` are nothing new;
 - an entry of a section of literature or sources, by the headings that the wiki's language uses for
-  them (English and Ukrainian);
+  them (those of the English, Simple English and Ukrainian Wikipedias; on any other wiki only footnotes
+  are read, and the notes name it);
 - an entry of a section of external links that describes a printed work: a template for a book or an
   article, an ISBN, or pages. People often list a book there. Any other entry is a link.
 
@@ -38,6 +40,7 @@ An edit **added a source** when the article has more sources after it than befor
 short citations: citing once more what the article had is what such a campaign asks for too. **Sources
 added** counts only the first. The sources are compared by their number and not by their text, so a source
 that was completed or corrected is not a new one, and one that took another's place adds nothing.
+For the same reason an entry that was marked up anew or moved between sections may be told as added.
 
 ## What is counted
 
@@ -62,9 +65,12 @@ The rule is told in the reports only where a row asks for sources. Which article
 ## Reading the texts
 
 Each tagged edit now has its revision's id, from the history files, the replicas and the API alike.
-`WikiReads.sourceChanges` asks the wiki for 50 revisions at a time, then for those before them, compares
-each pair and drops the texts. Neither the history files nor the replicas have texts, so this read
-is always the API's. What is kept in the cache is the change alone, one file for each edit. Two tagged edits of one
+`WikiReads.sourceChanges` asks the wiki for 50 revisions at a time, then for those before them, and
+compares each pair. Neither the history files nor the replicas have texts, so this read is always the
+API's. The cache keeps two things: the change, one file for each edit, and the wiki's own answers with
+the texts, about 1 MB for a hundred edits. A change in what `Citations` takes for a source gets a new
+number in `CachedReads.Versions`, and is then read from those answers without asking the wiki anew,
+within the day or with `--keep`. Two tagged edits of one
 page by one account in the same second, which used to count as one, are now two.
 
 ## Measured
@@ -77,6 +83,8 @@ that stood, the history files of 2026-11, texts read on 26 December 2026):
 - **taken for none:** all 99 were read, and 3 had added a source: one under a heading that is not a
   list of sources, one under a heading of publications, one after markup that is never closed. In 3
   more one source took another's place, which is no addition by the definition above.
+  A review then made the reader stricter on comments and empty footnotes; read again, one verdict of
+  982 changed, that of an edit which had put in an empty `<ref />`, and no source was added or lost;
 - The finished bot gave the same figures as the measurement, but for the days, which it takes in the
   affiliate's time zone, and a temporary account, which it leaves out. Its first run took 3 minutes 18 seconds
   for both rounds, the files of a year among them.

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.*
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryVersion, PartName}
@@ -77,6 +77,9 @@ private[metrics] final class KeptEdits(folder: Path):
   /** The index of the very same question, when there is one. */
   def find(question: PickedFrom): Option[EditIndex] =
     KeptFile.read(pathOf(question))(indexIn(_, question)).flatten
+
+  /** Whether there is a file for the very same question, which may still not read whole. */
+  def seemsToHave(question: PickedFrom): Boolean = Files.isRegularFile(pathOf(question))
 
   /** Keeps `index` as the answer to `question`. A failure to write it leaves what there was. */
   def keep(question: PickedFrom, index: EditIndex): Unit =
