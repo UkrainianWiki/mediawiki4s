@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
 
-import { configFor } from '../config/lists.ts'
+import { configFor, layoutOf } from '../config/lists.ts'
 import { nearField, signsOf, valueSigns, type Sign } from './signs.ts'
+import { applyChanges } from './wikitext/change.ts'
 import { readPage } from './wikitext/page.ts'
 
 const wlm = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
@@ -80,6 +81,7 @@ describe('a lost bar', () => {
 
   test('not a line of another word, nor one in a comment or a template', () => {
     const body = '|назва = a\n x = b\n<!--\nадреса = c\n-->\n{{t\n|адреса = d}}'
+    expect(valueSigns('назва', '{{t|{{u}}\n адреса = d}}', wlm)).toEqual([])
     expect(inRow(body)).toEqual([])
   })
 })
@@ -161,9 +163,76 @@ describe('around the rows', () => {
     expect(signs(`== One ==\n${rows}`)).toEqual([{ kind: 'no-header', row: 0 }])
   })
 
+  test('headings in a cell of one table need no header each', () => {
+    const cell = '|-\n|colspan="9"|\n=== Two ===\n|-\n'
+    const page = `{|\n${header}${row('|назва = a')}\n${cell}${row('|назва = b', '0002')}\n|}`
+    expect(signs(page)).toEqual([])
+  })
+
+  test('a table after one that ended needs its own header', () => {
+    const second = `${row('|назва = b', '0002')}\n${row('|назва = c', '0003')}\n|}`
+    expect(signs(`${header}${row('|назва = a')}\n |}\n== Two ==\n${second}`)).toEqual([
+      { kind: 'no-header', row: 1 }
+    ])
+    // Neither the end of a template nor a commented one ends a table.
+    const kept = `${header}${row('|назва = a')}\n{{t\n|}}\n<!--\n|}\n-->\n== Two ==\n`
+    expect(signs(kept + row('|назва = b', '0002'))).toEqual([])
+  })
+
+  test('a name of a row with something after it, which the wiki does not show', () => {
+    const lost = '{{ВЛП-рядок   дублікат ID 99-999-0002\n|назва = b\n}}'
+    expect(signs(`${header}${row('|назва = a')}\n${lost}`)).toContainEqual({
+      kind: 'row-name',
+      row: 0,
+      name: 'дублікат ID 99-999-0002'
+    })
+    expect(signs(`${header}${row('|назва = a')}\n<!--${lost}--> {{ВЛП-рядок-x}}`)).toEqual([])
+  })
+
+  test('rows that an unclosed reference swallows, at the row that holds them', () => {
+    const page = [
+      header + row('|назва = a'),
+      row('|назва = b<ref>c', '0002'),
+      row('|назва = d', '0003'),
+      row('|назва = e<ref>f</ref>', '0004')
+    ].join('\n')
+    expect(signs(page).filter(sign => sign.kind === 'swallowed')).toEqual([
+      { kind: 'swallowed', row: 1, count: 2 }
+    ])
+  })
+
+  test('a comment on the last line of a row does not hide the text after it', () => {
+    expect(signs(`${header}${row('|назва = a')} <!-- x --> left`)).toEqual([
+      { kind: 'text-after', row: 0 }
+    ])
+    expect(signs(`${header}${row('|назва = a')}<!-- x -->\n}}`)).toEqual([
+      { kind: 'stray-close', row: 0 }
+    ])
+    expect(signs(`${header}${row('|назва = a')} <!-- x -->\n|}`)).toEqual([])
+  })
+
   test('a start of a row that the page does not have', () => {
     const inner = '{{ВЛП-рядок|назва = a {{ВЛП-рядок|назва = [[b}}'
-    expect(signs(header + inner)).toContainEqual({ kind: 'swallowed', row: 0 })
+    expect(signs(header + inner)).toContainEqual({ kind: 'swallowed', row: 0, count: 1 })
     expect(signs(`${header}${row('|назва = a')}\n{{{ВЛП-рядок}}}`)).toEqual([])
   })
+})
+
+test('a row of the other template keeps its name when changed or moved', () => {
+  const old = (id: string, name: string): string =>
+    `{{WLM-рядок\n|ID = 99-999-${id}\n|назва = ${name}\n}}`
+  const page = readPage(`${header}${old('0001', 'a')}\n${old('0002', 'b')}\n`, wlm.templates)
+  expect(page.rows).toHaveLength(2)
+  const source = { kind: 'person' } as const
+  const changed = applyChanges(
+    page,
+    [
+      { kind: 'set', row: 0, field: 'назва', from: 'a', to: 'z', source },
+      { kind: 'move', row: 0, table: 0, after: 1, source },
+      { kind: 'add', table: 0, after: null, values: [['назва', 'n']], source }
+    ],
+    layoutOf(wlm)
+  )
+  expect(changed.match(/\{\{[^\n|]*-рядок/g)).toEqual(['{{WLM-рядок', '{{WLM-рядок', '{{ВЛП-рядок'])
+  expect(changed.indexOf('0002')).toBeLessThan(changed.indexOf('= z'))
 })

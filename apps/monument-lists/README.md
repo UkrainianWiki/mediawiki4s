@@ -8,10 +8,12 @@ An editor of the monument lists as tables. Run everything from this folder, with
 `editor/signs.ts` tells the signs that a list's markup is broken: a row that does not end, text
 with no field, a field given twice, a photo written as a link or with a prefix, a lost `|`, a
 misspelt field, brackets or references that do not pair, leftovers after a row, rows in a comment,
-a table without its header, a start of a row that is no row. `npm run broken` looks for them.
+a table without its header, a start of a row that is no row, a row template's name with something
+after it. `npm run broken` looks for them.
 
 A config is a file of `config/sources/` and, after it, the file of `config/more/` of the same name.
-Its `aliases` name the older names of the list's templates, so that old versions are read too.
+Its `rows` name further row templates in use; its `aliases` the names that are gone, which old
+versions use and the finder alone reads.
 The lists of one config are read at a time.
 
 ```bash

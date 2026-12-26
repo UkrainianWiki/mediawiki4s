@@ -1,5 +1,6 @@
 // The warnings shown beside the cells of a page's rows. Run at each keystroke, so one pass over the
-// rows; what is told of the page as read is told once for it. Which fields, templates and forms are checked is the configuration's.
+// rows; what is told of the page as read is told once for it. Which fields, templates and forms are
+// checked is the configuration's.
 import type { Kind, ListConfig } from '../config/lists.ts'
 import { partsFrom, type Part } from './parts.ts'
 import { pageSigns, valueSigns, type Sign } from './signs.ts'
@@ -29,8 +30,10 @@ export interface Finding {
     | 'value-unsafe'
     /** Signs of broken markup; rows in a comment are often there on purpose. */
     | Exclude<Sign['kind'], 'commented-out'>
-  /** For a lost bar, the field whose line stands in the value. */
+  /** For a lost bar, the field whose line stands in the value; for a row name, what follows it. */
   name?: string
+  /** For swallowed rows, how many the row holds. */
+  count?: number
   /** For an unknown field, the known one that it is likely a misspelling of. */
   near?: string
   problem?: ValueProblem

@@ -165,7 +165,11 @@ describe('the configuration of a page', () => {
   test('of the monuments of Ukraine', () => {
     expect(wlm).toMatchObject({
       namespaces: [4],
-      templates: { row: ['ВЛП-рядок'], header: ['WLM-шапка'], prefixes: ['Шаблон', 'Template'] },
+      templates: {
+        row: ['ВЛП-рядок', 'WLM-рядок'],
+        header: ['WLM-шапка'],
+        prefixes: ['Шаблон', 'Template']
+      },
       idFields: ['ID'],
       idPattern: '^\\d\\d-\\d{3}-\\d{4}$',
       idPrefixLength: 6,

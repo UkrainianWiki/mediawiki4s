@@ -5,11 +5,24 @@
 // The config and the pages of a folder are as corpus.ts takes them. The history file holds page ids
 // or titles, a line each. No account name is asked for or written.
 import { createHash } from 'node:crypto'
-import { appendFileSync, createReadStream, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  createReadStream,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync
+} from 'node:fs'
 
-import { listConfig, type ErfgoedSource, type ListConfig, type MoreConfig } from '../config/lists.ts'
+import {
+  listConfig,
+  type ErfgoedSource,
+  type ListConfig,
+  type MoreConfig
+} from '../config/lists.ts'
 import { signsOf, type Sign } from '../editor/signs.ts'
-import { readPage, valueOf } from '../editor/wikitext/page.ts'
+import { readPage, valueOf, type Page } from '../editor/wikitext/page.ts'
 import { lines } from './corpus.ts'
 
 export interface Deps {
@@ -18,6 +31,7 @@ export interface Deps {
   /** A file's text, nothing when there is none. */
   read: (path: string) => string | undefined
   write: (path: string, text: string) => void
+  rename: (from: string, to: string) => void
   append: (path: string, text: string) => void
   /** The pages of a folder's *.jsonl. */
   pages: (folder: string) => AsyncIterable<{ title: string; text: string }>
@@ -33,6 +47,7 @@ export interface Broken {
   field?: string
   name?: string
   near?: string
+  count?: number
 }
 
 interface Version {
@@ -60,7 +75,9 @@ const project = 'mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)'
 const columns = 'revision\ttime\tkind\trows\trow_ids\tmended_by\tmended_at\tpage_id'
 const summaryColumns = 'kind\tedits\tpages\tmended\tmedian_days\tover_a_year\tnot_mended'
 // The signs of what is no row: told apart by their number, not by the row they stand by.
-const counted = new Set(['stray-close', 'text-after', 'commented-out', 'swallowed', 'no-header'])
+const counted = new Set([
+  ...['stray-close', 'text-after', 'commented-out', 'swallowed', 'no-header', 'row-name']
+])
 const refusals = new Set(['maxlag', 'ratelimited', 'readonly'])
 const tries = 10
 const pause = 5000
@@ -74,13 +91,16 @@ export function userAgent(env: Deps['env']): string {
 
 const clean = (text: string): string => text.replace(/[\t\r\n]+/g, ' ')
 
-export function brokenNow(text: string, config: ListConfig): Broken[] {
-  const { templates, aliases } = config
-  const page = readPage(text, {
+/** The page as the finder reads it, the old names of the templates included. */
+function readList(text: string, { templates, aliases }: ListConfig): Page {
+  return readPage(text, {
     ...templates,
     row: [...templates.row, ...(aliases?.row ?? [])],
     header: [...templates.header, ...(aliases?.header ?? [])]
   })
+}
+
+function brokenOf(page: Page, config: ListConfig): Broken[] {
   const ids = page.rows.map(row => {
     const parts = config.idFields.map(field => valueOf(row, field).replace(/<!--[\s\S]*?-->/g, ''))
     return parts.every(part => part.trim() === '') ? '' : clean(parts.map(p => p.trim()).join('-'))
@@ -92,15 +112,22 @@ export function brokenNow(text: string, config: ListConfig): Broken[] {
   }))
 }
 
+export function brokenNow(text: string, config: ListConfig): Broken[] {
+  return brokenOf(readList(text, config), config)
+}
+
 /** The signs of a version by what tells each from the others, with the ids of their rows. */
 function keyed(broken: Broken[]): Map<string, { kind: string; id: string }> {
   const seen = new Map<string, number>()
   const found = new Map<string, { kind: string; id: string }>()
-  for (const { kind, id, field = '' } of broken) {
+  for (const { kind, id, field = '', count = 1 } of broken) {
     const what = counted.has(kind) ? kind : `${kind}|${id}|${field}`
-    const number = seen.get(what) ?? 0
-    seen.set(what, number + 1)
-    found.set(`${what}|${number}`, { kind, id })
+    // Swallowed rows are told one by one.
+    for (let i = 0; i < count; i += 1) {
+      const number = seen.get(what) ?? 0
+      seen.set(what, number + 1)
+      found.set(`${what}|${number}`, { kind, id })
+    }
   }
   return found
 }
@@ -124,10 +151,16 @@ function tracker(config: ListConfig): { add: (version: Version) => void; breaks:
     breaks,
     add(version) {
       if (version.content === text) return
+      const page = readList(version.content, config)
+      // A page blanked, or all in a comment, tells nothing of its rows: they may come back.
+      if (page.rows.length === 0) return
       text = version.content
-      const now = keyed(brokenNow(text, config))
+      const now = keyed(brokenOf(page, config))
       for (const open of breaks) {
-        if (!open.mended && !open.keys.some(key => now.has(key))) open.mended = version
+        if (open.mended) continue
+        // What is mended once is not this break again when it breaks anew.
+        open.keys = open.keys.filter(key => now.has(key))
+        if (open.keys.length === 0) open.mended = version
       }
       const fresh = new Map<string, string[]>()
       for (const [key, { kind }] of now) {
@@ -197,12 +230,13 @@ async function ask(api: string, params: Record<string, string>, deps: Deps): Pro
 /** An answer that asking again would not change. */
 class Refusal extends Error {}
 
-/** The page's id and its breaks, nothing when there is no such page. */
+/** The page's id and its breaks, none for a page already told; nothing when there is none. */
 async function breaksOf(
   api: string,
   wanted: string,
   config: ListConfig,
-  deps: Deps
+  deps: Deps,
+  told: Set<string>
 ): Promise<{ pageId: number; breaks: Break[] } | undefined> {
   const { add, breaks } = tracker(config)
   const params = {
@@ -224,6 +258,7 @@ async function breaksOf(
     const page = answer.query?.pages[0]
     if (!page || page.missing || page.invalid || page.pageid === undefined) return undefined
     pageId = page.pageid
+    if (told.has(`${pageId}`)) return { pageId, breaks: [] }
     for (const { revid, timestamp, slots } of page.revisions ?? []) {
       const content = slots?.main?.content
       // A hidden text is not a change of the page.
@@ -243,6 +278,24 @@ function breakLine({ revid, at, kind, ids, mended }: Break, pageId: number): str
 const written = (text: string | undefined): string[] => (text ?? '').split('\n').filter(Boolean)
 
 /**
+ * The whole lines of a file that are wanted, after its header. Where one is not, or was cut, the
+ * file is replaced by one written beside it, so that a run that is killed loses nothing.
+ */
+function keep(path: string, header: string[], wanted: (line: string) => boolean, deps: Deps): void {
+  const text = deps.read(path)
+  if (text === undefined) {
+    if (header.length > 0) deps.write(path, `${header.join('\n')}\n`)
+    return
+  }
+  const whole = text.split('\n').slice(0, -1)
+  const lines = [...header, ...whole.slice(header.length).filter(wanted)]
+  const next = lines.map(line => `${line}\n`).join('')
+  if (next === text) return
+  deps.write(`${path}.tmp`, next)
+  deps.rename(`${path}.tmp`, path)
+}
+
+/**
  * The breaks of the listed pages, added to `out` page by page. Beside it, `{out}.done` tells the
  * pages done, by a digest of their line, which may be a title of a person's page.
  */
@@ -256,18 +309,16 @@ export async function history(
   const file = deps.read(list)
   if (file === undefined) throw new Error('No file of pages')
   const doneFile = `${out}.done`
+  keep(doneFile, [], () => true, deps)
   const done = new Map(written(deps.read(doneFile)).map(l => l.split('\t') as [string, string]))
   // A page cut off while it was written is written anew.
   const pages = new Set(done.values())
-  const kept = written(deps.read(out))
-    .slice(1)
-    .filter(line => pages.has(line.slice(line.lastIndexOf('\t') + 1)))
-  deps.write(out, [columns, ...kept].join('\n') + '\n')
+  keep(out, [columns], line => pages.has(line.slice(line.lastIndexOf('\t') + 1)), deps)
   for (const [at, line] of file.split('\n').entries()) {
     const wanted = line.trim()
     const digest = createHash('sha256').update(wanted).digest('hex')
     if (wanted === '' || done.has(digest)) continue
-    const found = await breaksOf(api, wanted, config, deps)
+    const found = await breaksOf(api, wanted, config, deps, pages)
     if (!found) {
       deps.tell(`line ${at + 1}: no such page`)
       continue
@@ -275,6 +326,8 @@ export async function history(
     const added = found.breaks.map(b => breakLine(b, found.pageId) + '\n').join('')
     if (added) deps.append(out, added)
     deps.append(doneFile, `${digest}\t${found.pageId}\n`)
+    done.set(digest, `${found.pageId}`)
+    pages.add(`${found.pageId}`)
   }
 }
 
@@ -294,7 +347,10 @@ export function summaryOf(text: string): string[] {
     summaryColumns,
     ...rows.map(([kind, { edits, pages, days }]) => {
       const sorted = days.sort((a, b) => a - b)
-      const median = sorted[Math.floor(sorted.length / 2)]?.toFixed(1) ?? ''
+      // The one in the middle, or between the two there.
+      const lower = sorted[Math.floor((sorted.length - 1) / 2)]
+      const upper = sorted[Math.floor(sorted.length / 2)]
+      const median = lower === undefined ? '' : ((lower + upper!) / 2).toFixed(1)
       const long = days.filter(d => d > year).length
       return [kind, edits, pages.size, days.length, median, long, edits - days.length].join('\t')
     })
@@ -309,7 +365,8 @@ async function now(folder: string, config: ListConfig, deps: Deps): Promise<void
     pages += 1
     for (const { kind, row, id, field, near } of brokenNow(text, config)) {
       counts.set(kind, (counts.get(kind) ?? 0) + 1)
-      deps.print([title, kind, row ?? '', id, field ?? '', near ?? ''].map(v => clean(`${v}`)).join('\t'))
+      const told = [title, kind, row ?? '', id, field ?? '', near ?? '']
+      deps.print(told.map(v => clean(`${v}`)).join('\t'))
     }
   }
   deps.tell(`pages ${pages}`)
@@ -367,6 +424,7 @@ if (import.meta.main) {
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     read: path => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
     write: writeFileSync,
+    rename: renameSync,
     append: appendFileSync,
     pages: folderPages,
     print: line => console.log(line),

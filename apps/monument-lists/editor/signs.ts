@@ -18,11 +18,14 @@ export interface Sign {
     | 'commented-out'
     | 'no-header'
     | 'swallowed'
+    | 'row-name'
   /** The index of the row on the page: the row itself, or the one the sign stands by. */
   row?: number
   field?: string
-  /** For a lost bar, the field whose line stands in the value. */
+  /** For a lost bar, the field whose line stands in the value; for a row name, what follows it. */
   name?: string
+  /** For swallowed rows, how many the row holds. */
+  count?: number
   /** For an unknown field, the known one that it is likely a misspelling of. */
   near?: string
 }
@@ -32,10 +35,12 @@ interface Piece {
   start: number
   end: number
   comment: boolean
+  reference: boolean
   /** A comment or a reference that is not closed. */
   open: boolean
 }
 
+const refTag = /^<ref(?=[\s/>])/i
 const openRef = /^<ref(?=[\s>])/i
 const closedRef = /(?:\/>|<\/ref\s*>)$/i
 const strayRef = /<\/ref\s*>/i
@@ -45,7 +50,14 @@ const link = /\[\[|\]\]|^\[?https?:\/\//i
 const bar = /\||\{\{!\}\}/
 // What a value must hold for any sign but those of a photo.
 const marks = /[[\]<\n]/
-const rowStart = /\{\{([^{}|<>[\]]*)(?=[|}<]|$)/g
+// A `{{` with what the reader takes for the name of a template.
+const templateStart = /\{\{((?:<!--[\s\S]*?-->|[^|{}[\]<>])*)/g
+// No row template's name is longer.
+const longestName = 100
+const innerTemplate = /\{\{[^{}]*\}\}/g
+// A `|}` that ends a table, not the `|}}` that ends a template.
+const tableEnd = /^[ \t]*\|\}(?!\})/gm
+const sameLineComments = /(?:[ \t]*<!--[\s\S]*?-->)*/y
 const afterRow = 200
 
 function pieces(text: string): Piece[] {
@@ -56,6 +68,7 @@ function pieces(text: string): Piece[] {
     const comment = text.startsWith('<!--', at)
     let end: number
     let open = false
+    let reference = false
     if (comment) {
       const closed = text.indexOf('-->', at + 4)
       open = closed < 0
@@ -63,9 +76,10 @@ function pieces(text: string): Piece[] {
     } else {
       end = afterTag(text, at, tags)
       const tag = text.slice(at, end)
+      reference = refTag.test(tag)
       open = openRef.test(tag) && !closedRef.test(tag)
     }
-    if (end > at + 1) found.push({ start: at, end, comment, open })
+    if (end > at + 1) found.push({ start: at, end, comment, reference, open })
     at = text.indexOf('<', end)
   }
   return found
@@ -81,6 +95,16 @@ function paired(plain: string): boolean {
 }
 
 const normal = (name: string): string => name.replace(/[\s_]+/g, ' ').trim().toLowerCase()
+
+/** A text without its templates, from the innermost. */
+function untemplated(text: string): string {
+  let rest = text
+  for (let before = ''; before !== rest; ) {
+    before = rest
+    rest = rest.replace(innerTemplate, '')
+  }
+  return rest
+}
 
 /** The edits between two names, a swap of neighbours being one. */
 function distance(a: string, b: string): number {
@@ -197,7 +221,7 @@ function readValue(field: string, value: string, config: ListConfig, names: Name
   if (photo && (link.test(written) || prefix.test(written) || bar.test(written))) {
     found.push({ kind: 'photo-form', field })
   }
-  for (const [, name] of plain.matchAll(ownLine)) {
+  for (const [, name] of untemplated(plain).matchAll(ownLine)) {
     if (!known.has(name!)) continue
     found.push({ kind: 'lost-bar', field, name: name! })
     break
@@ -241,14 +265,31 @@ function leftovers(page: Page): Sign[] {
     if (span.start < reached) return []
     reached = span.end
     if (problem === 'unclosed') return []
-    const after = page.text.slice(span.end, span.end + afterRow)
+    sameLineComments.lastIndex = span.end
+    const from = span.end + sameLineComments.exec(page.text)![0].length
+    const after = page.text.slice(from, from + afterRow)
     if (/^\s*\}/.test(after)) return [{ kind: 'stray-close', row: index }]
     return /^[ \t]*[^\s<{|=]/.test(after) ? [{ kind: 'text-after', row: index }] : []
   })
 }
 
-/** The starts of rows that are no rows of the page, and a comment left open outside them. */
-function lost(page: Page): Sign[] {
+type TemplateOf = ReturnType<typeof templateNames>
+
+/** What follows the name of a row template in a name that is not one. */
+function afterRowName(name: string, templateOf: TemplateOf): string | undefined {
+  for (const { index } of name.slice(0, longestName).matchAll(/\s/g)) {
+    if (templateOf(name.slice(0, index)) !== 'row') continue
+    const rest = name.slice(index).trim()
+    return rest === '' ? undefined : rest.split('\n')[0]!.trim()
+  }
+  return undefined
+}
+
+/**
+ * The starts of rows that are no rows of the page: rows in a comment, rows swallowed, names with
+ * something after them; and a comment left open outside the rows.
+ */
+function lost(page: Page, skipped: Piece[]): Sign[] {
   const { rows, text, templates } = page
   const templateOf = templateNames(templates)
   const read = new Set(rows.map(row => row.span.start))
@@ -263,30 +304,73 @@ function lost(page: Page): Sign[] {
     }
     return rows.length === 0 ? {} : { row: Math.max(low - 1, 0) }
   }
-  const skipped = pieces(text)
   const found: Sign[] = []
   for (const { start, comment, open } of skipped) {
     const inRow = rows.some(row => row.span.start <= start && start < row.span.end)
     if (comment && open && !inRow) found.push({ kind: 'unbalanced', ...by(start) })
   }
+  const swallowed = new Map<number | undefined, number>()
   let next = 0
-  for (const match of text.matchAll(rowStart)) {
+  for (const match of text.matchAll(templateStart)) {
     const at = match.index
     // Three braces open an argument.
-    if (read.has(at) || text[at - 1] === '{' || templateOf(match[1]!) !== 'row') continue
+    if (read.has(at) || text[at - 1] === '{') continue
+    const name = match[1]!.replace(/<!--[\s\S]*?-->/g, '')
+    let tail: string | undefined
+    const starts = templateOf(name) === 'row'
+    const closing = text[at + match[0].length]
+    const whole = starts && (closing === undefined || closing === '|' || closing === '}')
+    if (starts && !whole) {
+      const from = at + match[0].length
+      tail = text.slice(from, from + longestName).split('\n')[0]!.trim()
+    } else if (!starts) tail = afterRowName(name, templateOf)
+    if (!whole && !tail) continue
     while (next < skipped.length && skipped[next]!.end <= at) next += 1
     const piece = skipped[next]
-    if (piece === undefined || piece.start > at) found.push({ kind: 'swallowed', ...by(at) })
-    else if (piece.comment) found.push({ kind: 'commented-out', ...by(at) })
+    const hidden = piece !== undefined && piece.start <= at ? piece : undefined
+    // What a reference holds is shown nowhere as rows; other tags show it as text.
+    const holder = hidden === undefined ? at : hidden.reference ? hidden.start : undefined
+    if (whole && holder !== undefined) {
+      const { row } = by(holder)
+      swallowed.set(row, (swallowed.get(row) ?? 0) + 1)
+    } else if (whole && hidden!.comment) found.push({ kind: 'commented-out', ...by(at) })
+    else if (!whole && hidden === undefined) {
+      found.push({ kind: 'row-name', ...by(at), name: tail! })
+    }
+  }
+  for (const [row, count] of swallowed) {
+    found.push({ kind: 'swallowed', ...(row !== undefined && { row }), count })
   }
   return found
 }
 
-function unheaded({ tables, templates }: Page): Sign[] {
+/** The first row of each table that has no header, a table ending only where `|}` ends it. */
+function unheaded({ text, tables, rows, templates }: Page, skipped: Piece[]): Sign[] {
   if (templates.header.length === 0) return []
-  return tables.flatMap(({ header, rows }): Sign[] =>
-    header === undefined && rows.length > 0 ? [{ kind: 'no-header', row: rows[0]! }] : []
-  )
+  let next = 0
+  const ends = [...text.matchAll(tableEnd)].flatMap(({ index }) => {
+    while (next < skipped.length && skipped[next]!.end <= index) next += 1
+    return skipped[next] !== undefined && skipped[next]!.start <= index ? [] : [{ at: index }]
+  })
+  const marks: { at: number; header?: true; row?: number }[] = [
+    ...ends,
+    ...tables.flatMap(({ header }) =>
+      header ? [{ at: header.start, header: true as const }] : []
+    ),
+    ...rows.map(({ index, span }) => ({ at: span.start, row: index }))
+  ]
+  const found: Sign[] = []
+  let headed = false
+  for (const { header, row } of marks.sort((a, b) => a.at - b.at)) {
+    if (header) headed = true
+    else if (row === undefined) headed = false
+    else if (!headed) {
+      found.push({ kind: 'no-header', row })
+      // Told once for the table.
+      headed = true
+    }
+  }
+  return found
 }
 
 // A page is not changed once read, so what is told of it is told once.
@@ -296,11 +380,12 @@ const byPage = new WeakMap<Page, Sign[]>()
 export function pageSigns(page: Page): Sign[] {
   let found = byPage.get(page)
   if (found === undefined) {
+    const skipped = pieces(page.text)
     found = [
       ...page.rows.flatMap(row => readerSign(page, row)),
       ...leftovers(page),
-      ...lost(page),
-      ...unheaded(page)
+      ...lost(page, skipped),
+      ...unheaded(page, skipped)
     ]
     byPage.set(page, found)
   }

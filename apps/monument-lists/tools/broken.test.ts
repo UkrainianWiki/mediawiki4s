@@ -35,6 +35,7 @@ function deps(answers: (Response | Error)[], files: Record<string, string> = {})
   const waits: number[] = []
   const told: string[] = []
   const printed: string[] = []
+  const written: string[] = []
   const all: Deps = {
     fetch: async (url, init) => {
       sent.push({
@@ -49,7 +50,15 @@ function deps(answers: (Response | Error)[], files: Record<string, string> = {})
     },
     sleep: async ms => void waits.push(ms),
     read: path => files[path],
-    write: (path, text) => void (files[path] = text),
+    write: (path, text) => {
+      written.push(path)
+      files[path] = text
+    },
+    rename: (from, to) => {
+      written.push(`${from} -> ${to}`)
+      files[to] = files[from]!
+      delete files[from]
+    },
     append: (path, text) => void (files[path] = (files[path] ?? '') + text),
     tell: line => void told.push(line),
     print: line => void printed.push(line),
@@ -58,7 +67,7 @@ function deps(answers: (Response | Error)[], files: Record<string, string> = {})
     },
     env: {}
   }
-  return { all, sent, waits, told, printed, files }
+  return { all, sent, waits, told, printed, written, files }
 }
 
 const lines = (text: string | undefined): string[] => (text ?? '').split('\n').filter(Boolean)
@@ -138,9 +147,65 @@ describe('the history', () => {
     expect(JSON.stringify(d.files)).not.toContain('userids')
   })
 
+  test('mends each break when the last of its own rows is mended', async () => {
+    const rows = (first: boolean, second: boolean): string => {
+      const name = (bad: boolean) => (bad ? 'a\n|назва = c' : 'a')
+      return `${header}${row('0001', name(first))}\n${row('0002', name(second))}`
+    }
+    const states = [
+      [false, false],
+      [true, true],
+      [false, true],
+      [true, true],
+      [true, false],
+      [false, false]
+    ] as const
+    const versions = states.map(([a, b], i) => version(i + 1, i + 1, rows(a, b)))
+    const d = deps([page(7, versions)], { ids: '7' })
+    await history('ids', api, 'out', config, d.all)
+    const told = lines(d.files.out).slice(1).map(line => line.split('\t'))
+    expect(told.map(c => [c[0], c[4], c[5]])).toEqual([
+      ['2', '99-999-0001 99-999-0002', '5'],
+      ['4', '99-999-0001', '6']
+    ])
+  })
+
+  test('takes a version without rows for no change', async () => {
+    const versions = [version(1, 1, twice), version(2, 2, ''), version(3, 3, twice)]
+    const d = deps([page(7, [...versions, version(4, 4, sound)])], { ids: '7' })
+    await history('ids', api, 'out', config, d.all)
+    expect(lines(d.files.out).slice(1)).toEqual([
+      '1\t2020-01-01T00:00:00Z\tduplicate-param\t1\t99-999-0001\t4\t2020-01-04T00:00:00Z\t7'
+    ])
+  })
+
+  test('writes a page once, however often it is listed', async () => {
+    const d = deps([page(7, [version(1, 1, twice)]), page(7, [version(1, 1, twice)], 'x')], {
+      ids: '7\nProject:Example/list\n7'
+    })
+    await history('ids', api, 'out', config, d.all)
+    expect(d.sent).toHaveLength(2)
+    expect(lines(d.files.out)).toHaveLength(2)
+  })
+
+  test('rewrites what it wrote only to drop a line, through a file beside it', async () => {
+    const line = '1\t2020-01-01T00:00:00Z\tunclosed\t1\t\t\t\t7'
+    const done = { 'out.done': 'digest\t7\n' }
+    const whole = deps([], { ids: '', out: `${columns}\n${line}\n`, ...done })
+    await history('ids', api, 'out', config, whole.all)
+    expect(whole.written).toEqual([])
+
+    // The last line was cut, so that its page seems to be one of those done.
+    const cut = deps([], { ids: '', out: `${columns}\n${line}\n${line}`, ...done })
+    await history('ids', api, 'out', config, cut.all)
+    expect(cut.written).toEqual(['out.tmp', 'out.tmp -> out'])
+    expect(cut.files.out).toBe(`${columns}\n${line}\n`)
+    expect(cut.files['out.tmp']).toBeUndefined()
+  })
+
   test('counts what has no row to be told by', async () => {
     const bare = `== One ==\n${row('0001', 'a')}`
-    const more = `${bare}\n== Two ==\n${row('0002', 'b')}`
+    const more = `${bare}\n|}\n== Two ==\n${row('0002', 'b')}`
     const d = deps([page(7, [version(1, 1, bare), version(2, 2, more)])], { ids: '7' })
     await history('ids', api, 'out', config, d.all)
     expect(lines(d.files.out).slice(1)).toEqual([
@@ -203,6 +268,13 @@ test('the summary tells by kind how long the breaks stood', () => {
     'unclosed\t4\t3\t3\t3.0\t1\t1',
     'swallowed\t1\t1\t0\t\t0\t1'
   ])
+})
+
+test('the median of an even number of breaks is between the two in the middle', () => {
+  const event = (mended: string) =>
+    [1, '2020-01-01T00:00:00Z', 'unclosed', 1, '', 2, mended, 1].join('\t')
+  const text = [columns, event('2020-01-02T00:00:00Z'), event('2020-01-05T00:00:00Z')].join('\n')
+  expect(summaryOf(text)[1]).toBe('unclosed\t2\t1\t2\t2.5\t0\t0')
 })
 
 test('a wrong command line is told how to call', async () => {

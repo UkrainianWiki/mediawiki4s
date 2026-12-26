@@ -6,6 +6,7 @@ declare module 'node:fs' {
   export function existsSync(path: string): boolean
   export function writeFileSync(path: string, text: string): void
   export function appendFileSync(path: string, text: string): void
+  export function renameSync(from: string, to: string): void
 }
 
 declare module 'node:crypto' {
