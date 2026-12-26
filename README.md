@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty-two artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-three artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -23,6 +23,7 @@ Twenty-two artifacts, all under the organization `ua.org.wikimedia` and all at o
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
+| `mediawiki4s-dumps-pages` | the text of every page of a wiki with its newest revision, read from Wikimedia's content file exports |
 | `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
@@ -179,7 +180,7 @@ The raw tier takes any module, even one the library has never seen, and gives it
 
 ## Extension packs
 
-`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). `mediawiki4s-ext-wikisource` has the generated parameters of the proofreading modules, none typed yet. The other modules of a pack have generated parameters, and their answers are raw.
+`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). `mediawiki4s-ext-wikisource` types `proofread`, `proofreadpagesinindex` and `proofreadinfo` of ProofreadPage: how far a scanned page is (`PageLevel`), the pages of a work, and the wiki's namespaces of both; `PageLevels` reads from the tags of edits what each did to its page's level. The other modules of a pack have generated parameters, and their answers are raw.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -366,6 +367,39 @@ files.versions.headOption.foreach { version =>
 - **Files.** The site splits the largest wikis by month, others by year, and gives the rest [one file for all years](https://dumps.wikimedia.org/other/mediawiki_history/readme.html); `parts` reads the split from the site's listing, and `PartSpan.overlaps` tells which of them may hold the edits of a time. A file can be large: in the version 2026-11 the year 2025 of Ukrainian Wikipedia had 240 MB, and the one month 2026-11 of Wikimedia Commons 1.3 GB. `PartFile.size` tells it before the download.
 - **The folder.** A file is downloaded once into the folder of downloads (`$XDG_CACHE_HOME/mediawiki4s/dumps`, else `~/.cache/mediawiki4s/dumps`), to its place in [the site's layout](#the-site-or-a-folder), and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryFiles.kept`, a `HistoryStore`, lists and opens the files of the folder without the site, also ones you put there by hand. A download is checked by its length, and `HistoryFiles.file` downloads a kept file again when its size is not the one the site lists. From a `DumpSource.folder` the files are read where they lie; nothing there tells that a new version is still being copied. Opened from the folder alone, a file is not checked for its size, one put there by hand included: a damaged one fails each time it is read until somebody deletes it, and one cut exactly between two of its bzip2 streams is not noticed. The files hold account names.
 - **Rows.** `namespace` and `title` are `None` together for a few edits whose page the files give by its id only. `hidden` names the hidden parts of an edit (text, summary, user), so a hidden `user` or `summary`, which is `None`, is told from one the files do not give. `revisions` counts the deleted edits (`HistoryRead.deleted`) and does not give them; `HistoryPart.edits` gives them too, as `DeletedRow`s in the same order of time, which have no summary and, for many edits of 2004 to 2007, no page id; `titleIsOfEditTime` tells when a title and its namespace are not the version's. A file cut short, or a row of another layout, stops the read with `DumpError.Damaged`.
+
+### Page texts
+
+`mediawiki4s-dumps-pages` (package `dumps.pages`) reads the text of every page of a wiki, talk and user pages too, from Wikimedia's monthly [content file exports](https://wikitech.wikimedia.org/wiki/MediaWiki_Content_File_Exports). `PageFile` reads a file that you have [downloaded](https://dumps.wikimedia.org/other/mediawiki_content_current/):
+
+```scala
+import java.nio.file.Path
+import ua.org.wikimedia.mediawiki4s.dumps.pages.PageFile
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+val file = PageFile(Path.of("ukwikivoyage-2026-12-01-p1p4482.xml.bz2"))
+println(s"${file.head.siteName}, written by ${file.head.generator}")
+
+// every page in the file's order, on this thread
+val pages = file.foreach { page =>
+  if page.text.length > 100_000 then println(s"${page.title}: ${page.text.length}")
+}
+println(s"$pages pages")
+
+// a sum over the articles, on eight threads; no text is made of the other pages
+val articles = file.pages(page => page.namespace == Namespace.Main && page.redirect.isEmpty)
+val withTables = articles.fold(8)(0)(
+  (count, page) => if page.text.contains("{|") then count + 1 else count,
+  _ + _
+)
+println(s"$withTables articles with a table")
+```
+
+- **A page** is a `PageText`: its id, namespace, title and redirect, and its newest revision with the time, the author, the summary, the content model and the text. On Wikimedia Commons `slots` has the file's structured data as JSON.
+- **Which files.** XML with one revision for each page, packed with bzip2 or not: the exports of `mediawiki_content_current`, and the older `pages-articles` dumps. A file with older revisions too, or one of stubs, is refused with `DumpError.Damaged`, which says what it seems to be.
+- **Threads.** `foreach` gives the pages in the file's order on your thread. `fold` reads them on as many threads as you say and joins the results in the file's order, so the function that adds a page must not touch shared state. Memory is a few MB for each thread and the longest page ([measured on whole wikis](docs/research/2026-12-26-dumps-page-text.md)).
+- **Damage.** A file cut short, or one that does not read, fails with `DumpError.Damaged`, which names the file and the last whole page; the count that `foreach` gives is always of the whole file. No checksum is compared: check a download against the `SHA256SUMS` beside it.
+- **Texts that are not there.** A hidden text is `""` and `visibility.contentHidden` tells it. In rare cases the wiki could not give a text when the file was written: that is `""` too, and `textMissing` tells it from an empty page. A temporary account cannot be told from a named one in these files.
 
 ## The wiki replicas
 

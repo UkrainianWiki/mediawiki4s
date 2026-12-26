@@ -1,10 +1,10 @@
 # Compatibility
 
-This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-ext-wikisource`, `-apidocs`, `-cli`, `-dumps`, `-dumps-categories`, `-dumps-history`, `-replicas`, `-pageviews`, `-cache`, `-wikitext-sweble`, `-tables`, `-tables-csv` and `-tables-json`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
+This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-ext-wikisource`, `-apidocs`, `-cli`, `-dumps`, `-dumps-categories`, `-dumps-history`, `-dumps-pages`, `-replicas`, `-pageviews`, `-cache`, `-wikitext-sweble`, `-tables`, `-tables-csv` and `-tables-json`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
 
 ## Versions
 
-Every artifact of a release has the same version, and a classpath holds them at one version. `private[mediawiki4s]` members are the interface between the artifacts, and the `private[dumps]` members the one between the three `dumps` artifacts (`mediawiki4s-dumps`, `mediawiki4s-dumps-categories` and `mediawiki4s-dumps-history`); neither is covered by anything below.
+Every artifact of a release has the same version, and a classpath holds them at one version. `private[mediawiki4s]` members are the interface between the artifacts, and the `private[dumps]` members the one between the four `dumps` artifacts (`mediawiki4s-dumps`, `mediawiki4s-dumps-categories`, `mediawiki4s-dumps-history` and `mediawiki4s-dumps-pages`); neither is covered by anything below.
 
 ## Scheme
 
@@ -41,6 +41,7 @@ The dump tables of `mediawiki4s-dumps` (`dumps.tables`) are generated from a sna
 - What a wiki answers.
 - In `mediawiki4s-dumps-categories`, the layout of the file `CategoryGraph.save` writes: it may change in any release, and a file of another version loads as `None`, to be read from the run again.
 - In `mediawiki4s-dumps-history`, how the [site of the edit history files](https://dumps.wikimedia.org/other/mediawiki_history/readme.html) names and splits its files, which versions it keeps and which columns a row has. A file under a name of another form is not listed, and one whose rows no longer fit the known columns fails as `DumpError.Damaged`, until a release reads it.
+- In `mediawiki4s-dumps-pages`, what the [content file exports](https://wikitech.wikimedia.org/wiki/MediaWiki_Content_File_Exports) hold. An element that the library does not know is passed over, and a file without one that it needs fails as `DumpError.Damaged`, until a release reads it.
 - In `mediawiki4s-replicas`, how Wikimedia names the hosts of the [wiki replicas](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas), which tables and columns they show and which tables of Commons are on a host of their own. A table or a column that a replica lacks fails as `ReplicaError.NoTable` or `NoColumn`.
 - `codegen`, `apidocsGen`, `smoke`, `examples`, the bots under `bots/` and the layout of `snapshots/`.
 - In `mediawiki4s-apidocs`: the layout of the docs resource (`docs.json`), the exact text a snippet is written in (a snippet, with `Snippet.Prelude` and the imports its header names, compiles against the generated classes of the same version and builds the same request, with these exceptions: by default (`SnippetOptions.Default`, or any options with `redactSecrets`) the value of a secret or sensitive parameter, one `ApiRequest.isSecret` names or the docs mark `sensitive`, is written as `"<redacted>"`, so the snippet no longer sends it; the request's file parts are left out; a name given more than once keeps its last value; and an action the docs do not know is written as a plain `ApiRequest`, without `toRequest`'s post, write and token type. Its layout and comments may change), the text of the help (it follows the wiki's messages and changes with a snapshot refresh) and the order of the findings.

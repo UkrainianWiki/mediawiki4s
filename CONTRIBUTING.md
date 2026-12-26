@@ -329,7 +329,7 @@ described under [The dump tables](#the-dump-tables); the other three are:
   object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
   holds. The generator does not read it; codegen's `IdKeys` refuses a malformed line, an unknown
   kind, a module pattern and two lines that would give one key path its kind by their order, and
-  core's test `IdKeyCheck` (run by core and both packs on their own bindings) fails for a selection
+  core's test `IdKeyCheck` (run by core and the packs on their own bindings) fails for a selection
   field whose kind (`Fields.Spec.kind`, recorded from `query.ValueKind` where the field is built) is
   not its key's, for an id-like key (`id`, or a name ending in `id` or `ids`) read as a plain value
   that is neither in the file nor in its `LeftOut` table, and for a line no field reads. A nested

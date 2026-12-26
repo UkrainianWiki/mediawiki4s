@@ -449,7 +449,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       createdPages,
       improved.map(key).toSet -- createdPages,
       validated,
-      collected.proofreading.unread,
+      collected.proofreading.isUnknown,
       collected.photos.map(photo => FileKey.of(photo.wiki, photo.facts.title)).toSet,
       collected.pictured,
       collected.byHashtag.edits.count(of => !evidence.notPeople(of.account)),

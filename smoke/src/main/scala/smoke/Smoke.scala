@@ -16,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, TableFile}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
+import ua.org.wikimedia.mediawiki4s.dumps.pages.PageFile
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
@@ -119,6 +120,30 @@ import ua.org.wikimedia.mediawiki4s.wikitext.TemplateParser
   val version = HistoryVersion.parse("2026-11")
   val end = Instant.parse("2026-12-01T00:00:00Z")
   require(version.map(_.until) == Some(end), s"dumps-history: $version")
+
+  // mediawiki4s-dumps-pages: a page of a file that is not packed
+  val exported = Files.writeString(
+    Files.createTempFile("smoke", ".xml"),
+    """<mediawiki>
+      |  <siteinfo>
+      |    <sitename>Example</sitename><dbname>examplewiki</dbname><generator>Example</generator>
+      |    <case>first-letter</case><namespaces><namespace key="0" /></namespaces>
+      |  </siteinfo>
+      |  <page>
+      |    <title>Example page</title><ns>0</ns><id>101</id>
+      |    <revision>
+      |      <id>5001</id><timestamp>2026-01-01T00:00:00Z</timestamp>
+      |      <contributor><username>ExampleUser</username><id>1001</id></contributor>
+      |      <model>wikitext</model><text>an example</text>
+      |    </revision>
+      |  </page>
+      |</mediawiki>
+      |""".stripMargin
+  )
+  val pageFile = PageFile(exported)
+  val texts = pageFile.fold(2)(Vector.empty[String])((found, page) => found :+ page.text, _ ++ _)
+  Files.delete(exported)
+  require(texts == Vector("an example"), s"dumps-pages: $texts")
 
   // mediawiki4s-replicas: a tool's own database by its name, with nothing opened
   val toolEnv = Map("TOOL_TOOLSDB_USER" -> "s1", "TOOL_TOOLSDB_PASSWORD" -> "p1")

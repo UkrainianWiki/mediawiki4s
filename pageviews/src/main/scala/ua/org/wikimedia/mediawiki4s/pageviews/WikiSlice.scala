@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import scala.annotation.tailrec
 
 import ox.flow.Flow
+import ua.org.wikimedia.mediawiki4s.dumps.Bzip2
 
 /** The rows of one wiki in a dump file, reading only the part of the file that holds them.
   *
@@ -36,9 +37,9 @@ private[pageviews] final class WikiSlice(source: RangeSource, wiki: String, read
         cutter =>
           if cutter.insideBlock then
             throw PageviewsError.Damaged(s"${source.path} ends inside a block")
-          else None
+          else cutter.end
       )
-      .mapPar(Decoders)(block => piece(block.data, work))
+      .mapPar(Decoders)(block => piece(unpacked(block), work))
       // The bytes before the first line break belong to a block that was not read, except at the
       // start of the file.
       .mapStatefulConcat(Stitch(Array.emptyByteArray, whole = start == 0))(
@@ -50,6 +51,9 @@ private[pageviews] final class WikiSlice(source: RangeSource, wiki: String, read
         case Out.Item(result) => use(result)
         case Out.End          => ()
       }
+
+  private def unpacked(block: Bzip2.Block): Array[Byte] =
+    block.data.getOrElse(throw PageviewsError.Damaged(s"a block of ${source.path} does not decode"))
 
   /** A decoded block cut at its first and last line breaks; the lines between are its own. */
   private def piece[A](data: Array[Byte], work: Vector[String] => A): Piece[A] =
@@ -106,10 +110,11 @@ private[pageviews] final class WikiSlice(source: RangeSource, wiki: String, read
   @tailrec
   private def wikiAt(at: Long, length: Int): Option[String] =
     val bytes = source.read(at, length)
-    val (_, blocks) = Bzip2.Cutter.start.next(bytes)
-    blocks.headOption match
+    val (cutter, blocks) = Bzip2.Cutter.start.next(bytes)
+    // The file's last block is given only once the file is known to end there.
+    blocks.headOption.orElse(cutter.end.filter(_ => at + length >= source.size)) match
       case Some(block) =>
-        val data = block.data
+        val data = unpacked(block)
         val first = data.indexOf(LineBreak)
         val second = if first < 0 then first else data.indexOf(LineBreak, first + 1)
         Option.when(second > first)(wikiOf(String(data, first + 1, second - first - 1, UTF_8)))

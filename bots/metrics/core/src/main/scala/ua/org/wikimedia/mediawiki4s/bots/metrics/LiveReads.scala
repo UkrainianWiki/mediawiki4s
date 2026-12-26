@@ -19,6 +19,8 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{TemporaryNames, UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
+import ua.org.wikimedia.mediawiki4s.wikisource.ProofreadInfo
+import ua.org.wikimedia.mediawiki4s.wikisource.model.ProofreadSetup
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
 /** The Wikimedia wikis, read through the library's bindings, and the hashtag tool. A wiki's id is
@@ -154,12 +156,6 @@ private object LiveReads:
 
   /** Into how many parts a refused group of names is cut. */
   private val Halves = 2
-
-  /** The canonical names of the namespaces of ProofreadPage: a work's scanned pages, and the page
-    * that lists them.
-    */
-  private val ScannedPages = "Page"
-  private val IndexPages = "Index"
 
   /** Enough versions to tell that the latest is not the first. */
   private val TwoVersions = 2
@@ -549,12 +545,14 @@ private object LiveReads:
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 
     def works(page: Option[String]): Option[WorksRead] =
-      def namespace(canonical: String): Option[Namespace] =
-        ofSite(answers)(wiki.site.info).namespaces.find(_.canonical.contains(canonical)).map(_.id)
-      for
-        scanned <- namespace(ScannedPages)
-        index <- namespace(IndexPages)
-      yield WorksRead(scanned, page.fold(Set.empty)(worksOf(_, index)))
+      proofreading.map { of =>
+        WorksRead(of.pageNamespace, page.fold(Set.empty)(worksOf(_, of.workNamespace)))
+      }
+
+    /** The namespaces of the wiki's scanned pages and works; `None` without ProofreadPage. */
+    private lazy val proofreading: Option[ProofreadSetup] =
+      try Some(ofSite(answers)(wiki.call(ProofreadInfo())))
+      catch case _: ModuleUnavailable => None
 
     /** The works whose pages of the namespace `index` `page` links to. */
     private def worksOf(page: String, index: Namespace): Set[String] =
