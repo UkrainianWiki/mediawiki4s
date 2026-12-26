@@ -19,7 +19,8 @@ browser, `metrics ui`, in English and Ukrainian, which checks a project's files 
 the one [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has mounted at
 `/public/dumps/public`, else the dumps' site. A folder is only read, and what it lacks is not downloaded
 instead. In a scheduled job on Toolforge set `MEDIAWIKI4S_DUMPS=/public/dumps/public`: a mount that is not
-there then stops the job, where otherwise the site would be read instead, with gigabytes of downloads. What the topics tool and the metrics bot download from the site lies in
+there then stops the job, where otherwise the site would be read instead, with gigabytes of downloads.
+`MEDIAWIKI4S_DUMPS=site` reads the site although the folder is there, when the folder is behind it. What the topics tool and the metrics bot download from the site lies in
 `$XDG_CACHE_HOME/mediawiki4s/dumps`, or in `~/.cache/mediawiki4s/dumps` when `XDG_CACHE_HOME` is not set, in
 the site's own layout; the popular bot keeps only [its wiki's parts](popular/README.md#on-toolforge) of the
 page views. Files that older versions kept side by side in that folder, or in `mediawiki4s/history`, are not
