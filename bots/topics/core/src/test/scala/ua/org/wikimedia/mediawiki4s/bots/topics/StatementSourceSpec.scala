@@ -22,7 +22,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
-import sttp.model.{Method, StatusCode, Uri}
+import sttp.model.{HeaderNames, Method, StatusCode, Uri}
 import sttp.shared.Identity
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
@@ -94,6 +94,18 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     error.property shouldBe Property.InstanceOf
     error.getMessage shouldBe s"P31: ${error.reason}"
     error.reason
+
+  "StatementSource.wikidata" should "name the User-Agent it is given" in {
+    val named = ConcurrentLinkedQueue[String]()
+    val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest.thenRespondF {
+      (request: GenericRequest[?, ?]) =>
+        named.addAll(request.headers(HeaderNames.UserAgent).asJava)
+        ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
+    }
+    a[StatementsError] should be thrownBy
+      StatementSource.wikidata(Agent, () => backend).fetch(Wiki, One, Date)
+    named.asScala.toSet shouldBe Set(Agent.value)
+  }
 
   "StatementSource.forRules" should "ask for the six properties, P31 of the topics too" in {
     val pages = Scope.PagesOf(Wiki)

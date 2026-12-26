@@ -484,6 +484,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val siteInfoRequests = Seq(
       SiteInfo().request,
+      SiteInfo.temporaryNames().request,
       SiteInfo(
         SiteInfoParams().prop(SiteInfoParams.Prop.General, SiteInfoParams.Prop.Statistics)
       ).request

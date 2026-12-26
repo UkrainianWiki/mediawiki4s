@@ -25,7 +25,7 @@ class BotConfigSpec extends AnyFlatSpec with Matchers:
     BotConfig.userAgent("example", Map.empty) shouldBe project
     BotConfig.userAgent("example", Map("MEDIAWIKI4S_USER_AGENT" -> " ")) shouldBe project
     project.hasContact shouldBe true
-    for own <- Vector(contact.value, "ExampleBot/1.0") do
+    for own <- Vector(contact.value, "ExampleBot/1.0", UserAgent.Default.value) do
       BotConfig.userAgent("example", Map("MEDIAWIKI4S_USER_AGENT" -> own)) shouldBe UserAgent(own)
   }
 

@@ -36,9 +36,10 @@ Five jobs run on every pull request and on every push to `main`:
 
 The workflow `Native` builds the popular bot's native executable for five targets and checks each
 against the bot's jar, on a pull request that touches the bot, what it is built of or the build, and on
-every push to `main` (macOS on Apple silicon only when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). Its
-`app` jobs then make the installers of [the desktop app](apps/popular-desktop/README.md) with those
-executables, install one on each system and check that it runs. It uses no secret and asks no wiki.
+every push to `main` (macOS on Apple silicon only for a release's tag and when a maintainer starts it); see [the bot's README](bots/popular/README.md#the-native-executable). Its
+`app` jobs, which run only for a release's tag and when a maintainer starts the workflow, then make the
+installers of [the desktop app](apps/popular-desktop/README.md) with those executables, install one on
+each system and check that it runs; start it on the branch of a pull request that changes the app. It uses no secret and asks no wiki.
 
 The workflow `Snapshot refresh` runs only when a maintainer starts it; see
 [Generated code](#generated-code). The workflow `Release` runs from a `v{version}` tag; see
@@ -637,7 +638,7 @@ The output of this `env` contains a generated password too: do not print or save
 
 When `env` fails, because a server is not running or its set-up did not finish, `eval` sets nothing and `sbt` passes with these specs silently excluded: check that they ran.
 
-No test asks Wikimedia's replicas.
+None of these asks Wikimedia's replicas: only the specs tagged `Replica` do, by hand with `MEDIAWIKI4S_REPLICA=1`, a tunnel and one's own account ([README](README.md#the-wiki-replicas)).
 
 A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/mediawiki/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.
 

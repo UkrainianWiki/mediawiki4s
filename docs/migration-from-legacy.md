@@ -166,7 +166,7 @@ println(response.body)
 
 ## A response cache around the bot
 
-The library has none. Cache in your code, keyed by what `wiki.pages.revisionIds` gives: a page is unchanged while its revision id is.
+`mediawiki4s-cache` keeps a wiki's answers in a folder for a time you choose, for the blocking backend ([README](../README.md#keeping-answers)). To keep a page for as long as it is unchanged, cache in your code, keyed by what `wiki.pages.revisionIds` gives: a page is unchanged while its revision id is.
 
 ## Process-wide switches for dry run and write limits
 

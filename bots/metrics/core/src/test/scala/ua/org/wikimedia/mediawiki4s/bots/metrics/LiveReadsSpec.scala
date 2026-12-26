@@ -1,20 +1,26 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.nio.file.Path
 import java.time.Instant
 import java.time.temporal.ChronoUnit.{DAYS, HOURS, SECONDS}
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.{CyclicBarrier, TimeUnit}
+
+import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.{ReadingSite, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.cache.{AnswerCache, JsonAnswers}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary as temporaryFolder
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent}
 
 /** The port over the library, scripted with the exact parameters it sends. */
@@ -62,6 +68,39 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     "meta" -> "siteinfo",
     "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
   )(Reply.fixture("/siteinfo", "site"))
+
+  /** A wiki that calls its user pages `user`, and `{user}in` too, with these interwiki prefixes. */
+  private def siteOf(user: String, interwiki: (String, String)*): Step =
+    val site = ujson.read(Fixtures.load("/siteinfo", "site"))
+    val query = site("query")
+    query("namespaces")("2") = ujson.Obj(
+      "id" -> 2,
+      "case" -> "first-letter",
+      "name" -> user,
+      "canonical" -> "User",
+      "subpages" -> true,
+      "content" -> false
+    )
+    query("namespacealiases") = ujson.Arr(ujson.Obj("id" -> 2, "alias" -> s"${user}in"))
+    query("interwikimap") =
+      interwiki.map((prefix, url) => ujson.Obj("prefix" -> prefix, "url" -> url))
+    Step.api(
+      "action" -> "query",
+      "meta" -> "siteinfo",
+      "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+    )(Reply.json(ujson.write(site)))
+
+  "userPages" should "give every name of the namespace, those for a gender too" in {
+    wiki(siteOf("Benutzer"))(_.userPages) shouldBe Vector("Benutzer", "User", "Benutzerin")
+  }
+
+  "temporaryNames" should "be the wiki's own patterns" in {
+    wiki(
+      query("meta" -> "siteinfo", "siprop" -> "autocreatetempuser")(
+        """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1"]}}}"""
+      )
+    )(_.temporaryNames) shouldBe TemporaryNames(Vector("~2$1"))
+  }
 
   // category
 
@@ -660,6 +699,62 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     )(_.files("Example", false)).map(_.title) shouldBe Vector(PageTitle("File:Example 1.jpg"))
   }
 
+  it should "tell an author on another wiki by what that wiki calls its user pages" in {
+    def content(link: String) =
+      s""","revisions":[{"slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",
+         |"content":"{{Information|author=$link}}"}}}]""".stripMargin
+    val toGerman = Seq("de" -> "https://de.wikipedia.org/wiki/$1")
+    val others = Seq(
+      "w" -> "https://en.wikipedia.org/wiki/$1",
+      "phab" -> "https://phabricator.wikimedia.org/$1",
+      "other" -> "https://example.org/wiki/$1"
+    )
+    val (files, hosts) = over(
+      siteOf("User", others*),
+      pages(
+        (("prop" -> "info|imageinfo|revisions") +: filesRequest) ++
+          Seq("rvprop" -> "content", "rvslots" -> "main")*
+      )(
+        file(1, First, content("[[:w:de:Benutzerin:exampleUser/Photos|Example]]")),
+        file(2, First, content("[[W:User:Author]]")),
+        file(3, First, content("[[Benutzer:Author]]")),
+        file(4, First, content("[[w:Example Author]] [[phab:User:Author]] [[other:User:Author]]"))
+      ),
+      siteOf("User", toGerman*),
+      siteOf("Benutzer")
+    )(_("commons.wikimedia").files("Example", true))
+    files.map(_.author) shouldBe Vector(Some("ExampleUser"), Some("Author"), None, None)
+    hosts shouldBe Vector(
+      "commons.wikimedia.org",
+      "commons.wikimedia.org",
+      "en.wikipedia.org",
+      "de.wikipedia.org"
+    )
+  }
+
+  it should "give no author for a link to a wiki that only its members read" in {
+    val text = """{{Information|author=[[closed:User:Author]] [[User:ExampleUser]]}}"""
+    wiki(
+      siteOf("User", "closed" -> "https://closed.wikimedia.org/wiki/$1"),
+      pages(
+        (("prop" -> "info|imageinfo|revisions") +: filesRequest) ++
+          Seq("rvprop" -> "content", "rvslots" -> "main")*
+      )(
+        file(
+          1,
+          First,
+          s""","revisions":[{"slots":{"main":{"contentmodel":"wikitext",
+             |"contentformat":"text/x-wiki","content":"$text"}}}]""".stripMargin
+        )
+      ),
+      Step.api(
+        "action" -> "query",
+        "meta" -> "siteinfo",
+        "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+      )(Reply.json("""{"errors":[{"code":"readapidenied","text":"No"}]}"""))
+    )(_.files("Example", true)).map(_.author) shouldBe Vector(Some("ExampleUser"))
+  }
+
   it should "read the authors only when asked" in {
     def content(text: String) =
       s""","revisions":[{"slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",
@@ -1107,4 +1202,73 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
     backend.sent.takeRight(4).map(_.uri.drop("https://".length).take(2)) shouldBe
       Vector("en", "en", "de", "de")
+  }
+
+  // The wikis' answers kept by AnswerCache
+
+  private val DayStart = Instant.parse("2025-04-02T00:00:00Z")
+
+  /** What a run at `now` reads, which sends exactly `steps`; the run keeps the wikis' answers in
+    * `raw` and what it read from them in a folder of its own, as one of another
+    * [[CachedReads.Format]] does.
+    */
+  private def runAt[A](raw: Path, now: Instant)(steps: Step*)(use: CachedReads => A): A =
+    val backend = ScriptedBackend.sync(steps*)
+    val answers = AnswerCache(raw, Some(1.day), () => now)
+    val json = JsonAnswers(backend)
+    def open(site: Site) =
+      Sites.reader(
+        None,
+        TestWiki.config.copy(endpoint = site.endpoint),
+        answers.over(json)
+      )
+    val result = temporaryFolder { own =>
+      use(CachedReads(LiveReads(open, tool(backend), Some(answers)), own, () => now, false))
+    }
+    backend.assertExhausted()
+    result
+
+  private val emptyCategory =
+    query(categoryRequest*)("""{"batchcomplete":true,"query":{"categorymembers":[]}}""")
+
+  "A kept answer of a wiki" should "be read anew into another form without a request, at its age" in
+    temporaryFolder { raw =>
+      def read(reads: CachedReads) = (reads(Wiki).category("Example"), reads.oldestRead)
+      val first = runAt(raw, DayStart)(siteinfo, emptyCategory)(read)
+      first shouldBe (CategoryRead(Vector.empty, 0), Some(DayStart))
+      runAt(raw, DayStart.plus(23, HOURS))()(read) shouldBe first
+      val later = DayStart.plus(24, HOURS)
+      runAt(raw, later)(siteinfo, emptyCategory)(read) shouldBe (first(0), Some(later))
+    }
+
+  it should "not make what is read with it older when it tells only of the site" in temporaryFolder {
+    raw =>
+      runAt(raw, DayStart)(siteinfo, emptyCategory)(_(Wiki).category("Example"))
+      val later = DayStart.plus(1, HOURS)
+      val other =
+        Seq("list" -> "categorymembers", "cmtitle" -> "Category:Other", "cmlimit" -> "max")
+      runAt(raw, later)(
+        query(other*)("""{"batchcomplete":true,"query":{"categorymembers":[]}}""")
+      ) { reads =>
+        reads(Wiki).category("Other")
+        reads.oldestRead
+      } shouldBe Some(later)
+  }
+
+  it should "not make an answer older when it tells how the wiki names its accounts" in
+    temporaryFolder { raw =>
+      val asked = query("meta" -> "siteinfo", "siprop" -> "autocreatetempuser")(
+        """{"query":{"autocreatetempuser":{"enabled":true,"matchPatterns":["~2$1"]}}}"""
+      )
+      runAt(raw, DayStart)(asked)(_(Wiki).temporaryNames)
+      runAt(raw, DayStart.plus(1, HOURS))() { reads =>
+        reads(Wiki).temporaryNames
+        reads.oldestRead
+      } shouldBe None
+    }
+
+  it should "not give the time of its request in place of a date" in temporaryFolder { raw =>
+    def read(reads: CachedReads) = reads.registeredGlobally("ExampleUser")
+    runAt(raw, DayStart)(registered(DayStart.plusSeconds(1)))(read)
+    runAt(raw, DayStart.plus(5, HOURS))()(read) shouldBe None
   }

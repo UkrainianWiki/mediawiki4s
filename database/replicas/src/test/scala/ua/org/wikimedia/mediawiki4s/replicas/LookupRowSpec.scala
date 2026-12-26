@@ -28,13 +28,20 @@ class LookupRowSpec extends AnyFlatSpec with Matchers:
     reading(Long.box(0))(_.flag(1)) shouldBe false
     reading(Long.box(1))(_.flag(1)) shouldBe true
     reading(text("ab"))(_.size) shouldBe 2
+    reading(Long.box(7))(_.parsed(1)(_.toIntOption)) shouldBe 7
 
   it should "read a NULL as none only where it is asked to" in:
     reading(FakeJdbc.Null)(_.optional(1)(_.long(_))) shouldBe None
     reading(Long.box(7))(_.optional(1)(_.long(_))) shouldBe Some(7L)
 
   it should "name the column of a value that does not read, and not the value" in:
-    val unread = Vector[LookupRow => Any](_.long(1), _.time(1), _.flag(1), _.optional(1)(_.time(_)))
+    val unread = Vector[LookupRow => Any](
+      _.long(1),
+      _.time(1),
+      _.flag(1),
+      _.optional(1)(_.time(_)),
+      _.parsed(1)(_.toIntOption)
+    )
     val none = Vector[LookupRow => Any](_.text(1), _.bytes(1), _.holds(1, Array.emptyByteArray))
     val failures = unread.map(read => the[ReplicaError] thrownBy reading(text("secret"))(read)) ++
       none.map(read => the[ReplicaError] thrownBy reading(FakeJdbc.Null)(read))

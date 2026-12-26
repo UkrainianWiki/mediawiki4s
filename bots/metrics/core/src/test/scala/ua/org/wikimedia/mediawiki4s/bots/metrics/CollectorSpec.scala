@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Collected as Facts
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -677,7 +678,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       Seq(
         Wikipedia -> Reading.PeopleCategory("People"),
         Wikipedia -> Reading.PeoplePage(SignUp),
-        "" -> Reading.Accounts(Guests, Vector("Користувач:third_User", "ThirdUser"))
+        "" -> Reading.Accounts(Guests, Vector("user:third_User", "ThirdUser"))
       )
     )
     found.signedUp shouldBe Set("ExampleUser", "Other User", "ThirdUser", "Third User")
@@ -787,6 +788,8 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     wikis.calls shouldBe empty
     val gathered = on.gather(activity(rows*), _ => true)
     wikis.calls shouldBe Vector(
+      Call.TemporaryNames(Wikipedia),
+      Call.TemporaryNames(Quotes),
       Call.Accounts(Wikipedia, Vector("ExampleBot", "ExampleUser", "OtherUser", "Unknown")),
       Call.Accounts(Quotes, Vector("ExampleUser"))
     )
@@ -820,6 +823,28 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     val found = collect(wikis, Seq(named("ExampleUser")), byUnified)
     Rules.count(found, byUnified.of(found.activity), Vector.empty).newEditors shouldBe
       Set("ExampleUser")
+  }
+
+  it should "tell a temporary account by the wiki's own pattern" in {
+    val names = Vector("ExampleUser", "*Unregistered 5", "~2025-1")
+    val wikis = FakeReads(
+      users = Map(account(Wikipedia, "ExampleUser"), account(Wikipedia, "~2025-1")),
+      temporary = Map(Wikipedia -> TemporaryNames(Vector("*Unregistered $1")))
+    )
+    val found = collect(wikis, Seq(named(names*)))
+    counted(found).editors shouldBe Set("ExampleUser", "~2025-1")
+    found.notes should contain(Note.Unregistered(1))
+    wikis.calls.collect { case Call.Accounts(_, asked) => asked }.flatten should
+      not contain "*Unregistered 5"
+  }
+
+  it should "tell one among names of no wiki by the wiki of another row" in {
+    val names = "" -> Reading.Accounts(Guests, Vector("ExampleUser", "~2025-1"), PeopleAs.Editors)
+    val decided = Decision("contest", RuleName.PhotoPerson, "~2025-2", Some(Verdict.Count), "")
+    for row <- Vector(Quotes -> Reading.Proofread(None), Commons -> Reading.Wlx("Example")) do
+      val found = collect(FakeReads(), Seq(row, names), decisions = Vector(decided))
+      counted(found).editors shouldBe Set("ExampleUser")
+      found.notes should contain(Note.Unregistered(2))
   }
 
   it should "leave out bots, addresses and temporary accounts, each told once" in {
@@ -958,6 +983,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     wikis.calls shouldBe Vector(
       Call.Category(Commons, Photos),
       Call.Files(Commons, Photos, withAuthor = false),
+      Call.TemporaryNames(Commons),
       Call.Accounts(Commons, Vector("ExampleUser"))
     )
   }
@@ -979,7 +1005,7 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     found.evidence.global shouldBe Map("ExampleUser" -> Some(Before))
     found.evidence.editedBefore shouldBe
       Map(("ExampleUser", 0) -> Some(true), ("ExampleUser", 1) -> Some(false))
-    wikis.calls.drop(3) shouldBe Vector(
+    wikis.calls.drop(4) shouldBe Vector(
       Call.RegisteredGlobally("ExampleUser"),
       Call.EditedAnywhereBefore("ExampleUser", First),
       Call.EditedAnywhereBefore("ExampleUser", Instant.parse("2025-03-08T22:00:00Z"))

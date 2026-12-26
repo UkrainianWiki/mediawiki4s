@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.replicas
 
-import java.io.{ByteArrayOutputStream, DataInputStream, OutputStream}
+import java.io.DataInputStream
 import java.lang.ProcessBuilder.Redirect
 import java.net.{InetAddress, ServerSocket, Socket}
 import java.nio.charset.StandardCharsets.UTF_8
@@ -34,7 +34,7 @@ private[replicas] final class FakeTlsServer(keys: Path) extends AutoCloseable:
   private def serve(): String =
     Using.resource(listener.accept()): client =>
       client.setSoTimeout(TimeUnit.SECONDS.toMillis(WaitSeconds).toInt)
-      client.getOutputStream.write(greeting)
+      client.getOutputStream.write(FakeProtocol.greeting(ssl = true, "mysql_clear_password"))
       val request = DataInputStream(client.getInputStream).readNBytes(SslRequestLength)
       require(request.length == SslRequestLength, "the client left before TLS")
       afterHandshake(client)
@@ -89,34 +89,3 @@ private[replicas] object FakeTlsServer:
     val context = SSLContext.getInstance("TLS")
     context.init(managers.getKeyManagers, Array.empty[TrustManager], SecureRandom())
     context
-
-  /** The server's first packet
-    * (https://mariadb.com/docs/server/reference/clientserver-protocol/1-connecting/connection).
-    */
-  private def greeting: Array[Byte] =
-    // CLIENT_MYSQL, CONNECT_WITH_DB, PROTOCOL_41, SSL, TRANSACTIONS, SECURE_CONNECTION, PLUGIN_AUTH
-    val capabilities = 1 | 8 | 512 | 2048 | 8192 | 32768 | (1 << 19)
-    val body = ByteArrayOutputStream()
-    body.write(10)
-    text(body, "8.0.36")
-    body.write(Array[Byte](1, 0, 0, 0))
-    body.write(Array.fill[Byte](8)('a'))
-    body.write(0)
-    short(body, capabilities)
-    body.write(45)
-    short(body, 2)
-    short(body, capabilities >> 16)
-    body.write(21)
-    body.write(Array.ofDim[Byte](10))
-    body.write(Array.fill[Byte](12)('b'))
-    body.write(0)
-    text(body, "mysql_clear_password")
-    Array[Byte](body.size.toByte, 0, 0, 0) ++ body.toByteArray
-
-  private def text(to: OutputStream, value: String): Unit =
-    to.write(value.getBytes(UTF_8))
-    to.write(0)
-
-  private def short(to: OutputStream, value: Int): Unit =
-    to.write(value & 0xff)
-    to.write((value >> 8) & 0xff)

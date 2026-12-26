@@ -8,6 +8,14 @@ enum RunEvent:
   /** A problem of an input file, named by its name. */
   case Problem(error: ReadError)
 
+  /** Decisions that contradict one another, which shows only once the wikis have told what they
+    * call their user pages: so the run stops for it, and [[Engine.check]] does not find it.
+    */
+  case DecisionsDiffer(error: ReadError)
+
+  /** Names in the input files are taken as written, since no wiki knows their prefix. */
+  case NamesAsWritten(left: PrefixesLeft)
+
   /** The activities that are to be counted, each by its id and name. */
   case Begun(activities: Vector[(String, String)])
 
@@ -102,9 +110,11 @@ enum RunEvent:
 
   /** What the command line prints of the event; `None` when it prints nothing. */
   def line: Option[String] = this match
-    case Begun(_)             => None
-    case Problem(error)       => Some(error.text)
-    case HistoryUsed(version) =>
+    case Begun(_)               => None
+    case Problem(error)         => Some(error.text)
+    case DecisionsDiffer(error) => Some(error.text)
+    case NamesAsWritten(left)   => Some(left.lines.mkString(" "))
+    case HistoryUsed(version)   =>
       Some(s"edits are read from the history files of version $version")
     case HistoryNotCovering(version, instead) =>
       Some(s"no activity was over by the end of the history files of version $version: $instead")
