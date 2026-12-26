@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.nio.file.{Files, Path}
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
 import org.scalatest.Assertion
 import org.scalatest.concurrent.Eventually
@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
-import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistorySite, PartSpan}
 
 /** Counts of the real engine in which a person skips activities or puts them off. */
 class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
@@ -160,6 +160,51 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     }
     val skipped = seen.find((event, _, _) => event == RunEvent.CohortNotCounted("old", "skipped"))
     skipped.map(_.last) shouldBe Some(Some((1, 1)))
+  }
+
+  /** A run with the history files, whose lists are read before these. When only what is counted for
+    * who stayed can be left out, by the progress, the control is asked to finish: not the first
+    * `earlier` times that this is so. `None` when it never is after them.
+    */
+  private def finishedAfter(earlier: Int): Option[Boolean] =
+    val dir = folder()
+    val header = "activity\tname\tprogramme\tstart\tend\twiki\tsource\tvalue\tcohort"
+    val old = row("old", "2024-03-10", "2024-03-20")
+    write(dir.resolve("activities.tsv"), Seq(header, Turn, old))
+    write(dir.resolve("rules.tsv"), Seq("rule\tvalue", "year\tdays"))
+    val options = ProjectFolder(dir, dir.resolve("cache"))
+      .options(2025, keep = false, history = true, None)
+      .fold(fail(_), identity)
+    val files = Vector(2024, 2025).map { year =>
+      val line = HistoryLines.edit(1, Instant.parse(s"$year-01-05T12:00:00Z"))
+      HistoryLines.name(PartSpan.OfYear(year)).copy(database = "ukwiki") -> HistoryLines.packed(
+        line
+      )
+    }
+    val progress = AtomicReference(RunProgress.of(None))
+    val isListed = AtomicBoolean(false)
+    val times = AtomicInteger(0)
+    val answer = AtomicReference(Option.empty[Boolean])
+    val run = ControlledRun(
+      dir,
+      options,
+      FakeReads(),
+      HistoryLines.site(files.toMap),
+      () => Now
+    ) { (control, event) =>
+      val now = progress.updateAndGet(_.after(event, Now))
+      if event.isInstanceOf[RunEvent.ListsRead] then isListed.set(true)
+      val isOffered = isListed.get && now.view(Now).exists(_.cohorts > 0)
+      if isOffered && times.getAndIncrement() == earlier then answer.set(Some(control.finish()))
+    }
+    run.ended.isRight shouldBe true
+    run.events.exists(_.isInstanceOf[RunEvent.PassEnded]) shouldBe true
+    answer.get
+
+  "What the progress has left to finish without" should "be what the control can leave out" in {
+    val answers = Iterator.from(0).map(finishedAfter).takeWhile(_.nonEmpty).flatten.toVector
+    answers should not be empty
+    answers.distinct shouldBe Vector(true)
   }
 
   "A skipped activity" should "be shown as such, and be one of the year that is not done" in {

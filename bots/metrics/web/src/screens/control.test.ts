@@ -232,12 +232,67 @@ describe('A count', () => {
     const route = takes('finish', { ...runHeld, held: { counted: 3, of: 3 } })
     await opened('check', { ...runCounting, activities: [counted, listed], progress })
     await click(byRole('button', 'Finish with what is counted'))
-    expect(dialog()).toContain('will not tell for all of them who edited again later')
+    expect(dialog()).toContain(
+      'No activity of the year will be left out, but the report will not tell for all of them who edited again later'
+    )
     expect(dialog()).not.toContain('0 activities')
     await click(inDialog('Finish with what is counted'))
     expect(bot.count(route)).toBe(1)
     expect(shown()).toContain('for some activities who edited later was not looked at')
     expect(shown()).not.toContain('without the activities that were skipped')
+  })
+
+  it('says so when nothing was left to finish without after all', async () => {
+    await opened('check', runCounting)
+    const [counted, listed] = runCounting.activities
+    bot.replies['POST api/runs/current/finish'] = (): Reply => {
+      bot.replies[current] = () => [200, { ...runCounting, activities: [counted, listed] }]
+      return [409, { why: 'no count runs, or it has nothing left to skip' }]
+    }
+    await click(byRole('button', 'Finish with what is counted'))
+    await click(inDialog('Finish with what is counted'))
+    expect(text(byRole('status'))).toBe(
+      'Nothing was left to leave out any more, so the count goes on to its end.'
+    )
+    expect(allByRole('button', 'Finish with what is counted')).toEqual([])
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('tells how it is when it could not be finished as it had come to its end', async () => {
+    await opened('check', runCounting)
+    bot.replies['POST api/runs/current/finish'] = (): Reply => {
+      bot.replies[current] = () => [200, { ...runCounting, state: 'writing', step: null }]
+      return [409, { why: 'no count runs, or it has nothing left to skip' }]
+    }
+    await click(byRole('button', 'Finish with what is counted'))
+    await click(inDialog('Finish with what is counted'))
+    expect(text(byRole('status'))).not.toContain('Nothing was left')
+    expect(text(byRole('status'))).not.toBe('')
+  })
+
+  it('asks no more whether to stop once the report is being written', async () => {
+    await opened('check', runCounting)
+    await click(byRole('button', 'Stop'))
+    bot.replies[current] = () => [200, { ...runCounting, state: 'writing', step: null }]
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(allByRole('dialog', /./)).toEqual([])
+    expect(shown()).toContain('The report is being written, so the count can no longer be stopped.')
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('that can no longer be stopped is shown as it is when a stop comes too late', async () => {
+    await opened('check', runCounting)
+    bot.replies['POST api/runs/current/stop'] = (): Reply => {
+      bot.replies[current] = () => [200, { ...runCounting, state: 'writing', step: null }]
+      return [409, { why: 'no count runs, or its report is being written' }]
+    }
+    await click(byRole('button', 'Stop'))
+    await click(inDialog('Stop'))
+    expect(allByRole('dialog', /./)).toEqual([])
+    expect(shown()).toContain('The report is being written, so the count can no longer be stopped.')
+    expect(byRole('button', 'Stop')).toHaveProperty('disabled', true)
+    expect(document.activeElement).not.toBe(document.body)
   })
 
   it.each(['check', 'results'] as const)('is stopped in "%s" once a person knows what is lost', async (tab) => {

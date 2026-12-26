@@ -728,6 +728,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         tell(Begun)
         isBroken.set(true)
         tell(RunEvent.Counted("photos", Figures, Vector.empty))
+        tell(RunEvent.ActivityBegun(RunUnit.ofYear("contest")))
         isBroken.set(false)
         Outcome.Done
       ,
@@ -736,6 +737,9 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     workspace.start(options) shouldBe true
     ended(workspace, "done")
     workspace.view.activities.map(_.state) shouldBe Vector("counted", "waiting")
+    workspace.view.messages shouldBe Vector(
+      "how far the count is could not be worked out: ArithmeticException"
+    )
   }
 
   it should "lose nothing told by several threads at once" in {

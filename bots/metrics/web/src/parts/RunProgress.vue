@@ -177,10 +177,16 @@ async function confirmed(): Promise<void> {
   asked.value = undefined
   // The dialog gives the focus back to the button first.
   await nextTick()
-  if (what === 'finish') await finish()
+  if (what === 'finish') await finishCount()
   else if (what === 'stop') emit('stop')
   else if (what) await say('skip', what)
   await keepFocus()
+}
+
+async function finishCount(): Promise<void> {
+  const isTaken = await finish()
+  // A count that is past that tells its new state itself.
+  if (!isTaken && latest.value?.state === 'counting') emit('told', msg('finish-too-late'))
 }
 
 /** Stops at once while nothing is counted that would be lost. */

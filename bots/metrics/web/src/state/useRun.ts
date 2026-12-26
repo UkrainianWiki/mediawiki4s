@@ -37,8 +37,11 @@ export interface Run {
   stop(): Promise<void>
   /** Says something of an activity, by its id. When that came too late, `run` then shows it. */
   tell(word: ActivityWord, activity: string): Promise<void>
-  /** Leaves out what is not listed or counted yet, so that the count comes to its end. */
-  finish(): Promise<void>
+  /**
+   * Leaves out what is not listed or counted yet, so that the count comes to its end; `false` when
+   * the bot had nothing to leave out, and `run` then shows how it is.
+   */
+  finish(): Promise<boolean>
   /** Saves the report that is held; `why` it was not, when the bot said so. */
   saveHeld(): Promise<{ done: boolean; why?: string }>
   /** Asks for the count now, and each second from then on when one goes on. */
@@ -100,9 +103,10 @@ export function newRun(bot: Bot): Run {
     if (why !== undefined) await refresh()
   }
 
-  async function finish(): Promise<void> {
+  async function finish(): Promise<boolean> {
     const why = await take(finishRun)
     if (why !== undefined) await refresh()
+    return why === undefined
   }
 
   async function saveHeld(): Promise<{ done: boolean; why?: string }> {

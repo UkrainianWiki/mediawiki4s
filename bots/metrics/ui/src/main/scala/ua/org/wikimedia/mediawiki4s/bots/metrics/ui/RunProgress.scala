@@ -8,11 +8,12 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.*
   * order; of it `done` of `of` are done, in `unit`: activities, or a percentage (the constants of
   * [[ProgressView$ ProgressView]]). The activities are those of the year, each once, and `skipped`
   * of them a person left out, which are not among the done; one that failed is. `cohorts` are the
-  * activities whose lists are still to be read for who stayed, besides the count of the year.
-  * `percent` is that of the whole count, the time gone of all that it takes: it never falls, and is
-  * 100 only once the report is written. `secondsLeft` is an estimate, `None` while nothing supports
-  * one; with `atLeast` it is only the least that it can be, what one long list still takes. `pass`
-  * is there while the edit history files of some wikis are read.
+  * activities whose lists are still to be read for who stayed, besides the count of the year: those
+  * that a person can still leave out. `percent` is that of the whole count, the time gone of all
+  * that it takes: it never falls, and is 100 only once the report is written. `secondsLeft` is an
+  * estimate, `None` while nothing supports one; with `atLeast` it is only the least that it can be,
+  * what one long list still takes. `pass` is there while the edit history files of some wikis are
+  * read.
   */
 final case class ProgressView(
     stage: String,
@@ -148,7 +149,7 @@ private[ui] final case class RunProgress private (
         done,
         of,
         leftOut,
-        ofCohorts.count((_, work) => !work.isDone),
+        ofCohorts.count((_, work) => work.canBeLeftOut),
         unit,
         percent,
         left.map(of => rounded(of.seconds)),

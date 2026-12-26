@@ -377,19 +377,24 @@ final class Workspace(
     val as = state.get
     val isOver = !as.running.contains(by)
     if isOver || as.view.state == RunView.Stopping then throw InterruptedException()
-    state.set(followed(as, event).copy(view = after(as.view, event, options)))
+    val next = after(as.view, event, options)
+    followed(as.progress, event) match
+      case Right(progress) => state.set(as.copy(view = next, progress = progress))
+      case Left(why)       =>
+        val told = next.messages.filterNot(_ == why) :+ why
+        state.set(as.copy(view = next.copy(messages = told)))
     event match
       case RunEvent.NotCounted(id, Failure.Skipped) => as.live.foreach(_.skipped(id))
       case _                                        => ()
   }
 
-  /** `as` with how far the count is after `event`. That is shown and nothing else, so when it
-    * cannot be worked out it stays as it was: thrown here, it would be the failure of the activity
-    * that the event is about.
+  /** How far the count is after `event`, or why that cannot be worked out. It is shown and nothing
+    * else, so it then stays as it was and a message tells it, once: thrown here, it would be the
+    * failure of the activity that the event is about.
     */
-  private def followed(as: State, event: RunEvent): State =
-    try as.copy(progress = as.progress.after(event, now()))
-    catch case NonFatal(_) => as
+  private def followed(progress: RunProgress, event: RunEvent): Either[String, RunProgress] =
+    try Right(progress.after(event, now()))
+    catch case NonFatal(error) => Left(notFollowed(SafeError.describe(error)))
 
   /** Takes an event of the saving of a held report, which is over once it is written. */
   private def toldOfSave(event: RunEvent): Unit = locked {
@@ -428,6 +433,9 @@ object Workspace:
 
   private def notMade(why: String): String =
     s"the report of what is counted so far cannot be made: $why"
+
+  private def notFollowed(why: String): String =
+    s"how far the count is could not be worked out: $why"
 
   /** The view, how far the count is, the thread and the control of the count that runs, what it has
     * so far, whether something is being saved, and the report that waits to be.

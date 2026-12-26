@@ -220,14 +220,16 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       0L -> Stages(All.tail),
       0L -> Passes(Vector(HistoryPass(Wiki, inTurn.head, 10))),
       0L -> RunEvent.StageBegun(Counting, inTurn),
-      1L -> CohortListsRead("old"),
-      2L -> CohortNotCounted("lost", "IOException")
+      1L -> CohortNotCounted("lost", "IOException")
     )
     def told(events: Vector[(Long, RunEvent)]) =
       val view = after(None, events*).view(at(4)).get
       (view.done, view.of, view.cohorts)
     told(events) shouldBe (0, 1, 1)
-    told(events :+ (4L -> CohortCounted("old"))) shouldBe (0, 1, 0)
+    // Once its lists are read nobody can leave it out any more.
+    val listed = events :+ (2L -> CohortListsRead("old"))
+    told(listed) shouldBe (0, 1, 0)
+    told(listed :+ (4L -> CohortCounted("old"))) shouldBe (0, 1, 0)
   }
 
   it should "count an activity once, and tell its cohort by itself" in {

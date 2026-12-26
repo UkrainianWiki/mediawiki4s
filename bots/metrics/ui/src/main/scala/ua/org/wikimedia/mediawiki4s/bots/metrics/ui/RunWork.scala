@@ -139,6 +139,11 @@ private[ui] final case class UnitWork(lists: Option[Work], counting: Work):
 
   def areListsDone: Boolean = lists.forall(_.isDone)
 
+  /** Whether a person can still leave it out: until its lists are read or, when these are not read
+    * by themselves, until it is over.
+    */
+  def canBeLeftOut: Boolean = !lists.getOrElse(counting).isDone
+
   /** What is done now, or next. */
   def now: Work = lists.filterNot(_.isDone).getOrElse(counting)
 
