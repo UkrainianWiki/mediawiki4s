@@ -154,7 +154,17 @@ final class Handlers(
             changing(_)(Api.nothingAsked)(_ => published.read(year).fold(notDone, answered(Ok, _)))
           )
         )
-      case Vector("keep")       => saving(Method.Post, Api.readAsked)(published.keep(year, _))
+      case Vector("keep") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(Api.readAsked)(read =>
+              published
+                .keep(year, read)
+                .fold(notDone, dropped => answered(Ok, KeptView(dropped, publishedView(year))))
+            )
+          )
+        )
       case Vector("names")      => saving(Method.Put, Api.pairRequest)(published.pair(year, _))
       case Vector("directions") =>
         saving(Method.Put, Api.directionPairRequest)(published.pairDirection(year, _))
@@ -440,32 +450,40 @@ object Handlers:
   private val FourDigits = "([1-9][0-9]{3})".r
 
   /** Why nothing of the published report was read or saved. */
-  private def notDone(why: PublishedRefusal): Response = why match
-    case PublishedRefusal.Busy   => refused(Conflict, "the published report is being read already")
-    case PublishedRefusal.Ending => refused(Conflict, "the page's server ends")
+  private def notDone(why: PublishedRefusal): Response = refused(statusOf(why), told(why))
+
+  private def statusOf(why: PublishedRefusal): Int = why match
+    case PublishedRefusal.Busy | PublishedRefusal.Ending => Conflict
+    case PublishedRefusal.OtherVersion(_)                => PreconditionFailed
+    case PublishedRefusal.NoReading | PublishedRefusal.NoName | PublishedRefusal.NoFinding |
+        PublishedRefusal.NoWorkbook =>
+      NotFound
+    case PublishedRefusal.PairsGone(first, _) => statusOf(first)
+    case _                                    => Unprocessable
+
+  private def told(why: PublishedRefusal): String = why match
+    case PublishedRefusal.Busy            => "the published report is being read already"
+    case PublishedRefusal.Ending          => "the page's server ends"
     case PublishedRefusal.CannotRead(why) =>
-      refused(Unprocessable, s"the published report cannot be read: ${cannotRead(why)}")
-    case PublishedRefusal.NoReading => refused(NotFound, "no such reading waits to be kept")
+      s"the published report cannot be read: ${cannotRead(why)}"
+    case PublishedRefusal.NoReading          => "no such reading waits to be kept"
     case PublishedRefusal.OtherVersion(file) =>
-      refused(
-        PreconditionFailed,
-        s"$file was changed since it was read, or is gone: nothing was saved"
-      )
+      s"$file was changed since it was read, or is gone: nothing was saved"
     case PublishedRefusal.Unread(file) =>
-      refused(Unprocessable, s"$file cannot be read, so nothing was saved: correct it first")
+      s"$file cannot be read, so nothing was saved: correct it first"
     case PublishedRefusal.WouldLose(file) =>
-      refused(
-        Unprocessable,
-        s"$file has columns of its own, which would be lost: nothing was saved"
-      )
-    case PublishedRefusal.NoName  => refused(NotFound, "the published report has no such name")
-    case PublishedRefusal.NotOurs =>
-      refused(Unprocessable, "the project has no such programme or direction")
+      s"$file has columns of its own, which would be lost: nothing was saved"
+    case PublishedRefusal.NoName    => "the published report has no such name"
+    case PublishedRefusal.NotOurs   => "the project has no such programme or direction"
     case PublishedRefusal.NoFinding =>
-      refused(NotFound, "nothing is found any more of this with these figures")
-    case PublishedRefusal.NoWorkbook =>
-      refused(NotFound, "the project's folder has no such .xlsx file")
-    case PublishedRefusal.NotWritten(why) => refused(Unprocessable, why)
+      "nothing is found any more of this with these figures"
+    case PublishedRefusal.NoWorkbook              => "the project's folder has no such .xlsx file"
+    case PublishedRefusal.NotWritten(why)         => why
+    case PublishedRefusal.PairsGone(first, names) =>
+      val gone = names.directions ++ names.programmes.map(_.name)
+      s"the reading was not kept (${told(first)}), but these pairs were taken from " +
+        s"${PublishedFiles.NamesFile} before and could not be put back, so pair them again: " +
+        gone.mkString(", ")
 
   private def cannotRead(why: String): String = why match
     case PublishedView.NoAddress    => "the project's links have no address of it"

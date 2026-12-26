@@ -6,6 +6,7 @@ import type {
   DocumentView,
   ExplainRequest,
   HeldReportView,
+  KeptView,
   LiveReportView,
   NamesView,
   PairRequest,
@@ -178,7 +179,7 @@ export function readPublished(year: number): Promise<ReadAnswer> {
 }
 
 /** Keeps the reading that asked. Refused with 412 when the table was changed meanwhile. */
-export function keepPublished(year: number, read: string): Promise<PublishedView> {
+export function keepPublished(year: number, read: string): Promise<KeptView> {
   return ask('POST', published(year, 'keep'), { read })
 }
 

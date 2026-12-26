@@ -103,13 +103,15 @@ private[published] final class CountFindings(
   private def ofProgrammes: Vector[Compared] = for
     row <- rows
     metric <- row.figures.map(_.metric).distinct
-    if isCompared(metric) && (row.only.isDefined || isOfPages(metric))
+    if isCompared(metric) && (row.only.isDefined || isOfPages(metric)) && row.isWhole(metric)
     figure <- row.together(metric)
     counted <- wholly(row, metric).orElse(sum(metric, row.ids))
   yield compare(figure, counted, 0) match
     case Compared.Differs(_) if isAlone(row, figure) => Compared.Same
-    case Compared.Differs(finding) => Compared.Differs(underOthers(row, figure, finding))
-    case other                     => other
+    case Compared.Differs(finding)                   =>
+      val told = underOthers(row, figure, finding)
+      Compared.Differs(told.copy(figures = row.of(metric)))
+    case other => other
 
   /** Whether the figure is what the count has of the programme and of no other. */
   private def isAlone(row: PairedRows, figure: PublishedFigure): Boolean =
@@ -202,7 +204,8 @@ private[published] object CountFindings:
     None,
     Vector.empty,
     false,
-    Vector(Remark.NotCompared(figures))
+    Vector(Remark.NotCompared(figures)),
+    Vector.empty
   )
 
   extension (whole: YearData)

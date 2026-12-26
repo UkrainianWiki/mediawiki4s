@@ -5,6 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Affiliate
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import upickle.default.ReadWriter
+import upickle.implicits.flatten
 
 import Api.given
 
@@ -205,7 +206,7 @@ final case class PublishedFindingView(
 ) derives ReadWriter
 
 object PublishedFindingView:
-  private[ui] def of(finding: Finding, figures: Vector[PublishedFigure]): PublishedFindingView =
+  private[ui] def of(finding: Finding): PublishedFindingView =
     PublishedFindingView(
       finding.key,
       finding.kind.id,
@@ -222,7 +223,7 @@ object PublishedFindingView:
       finding.comments,
       finding.isSmall,
       finding.remarks.map(RemarkView.of),
-      Findings.figuresOf(finding, figures).map(PublishedTable.id)
+      finding.figures.map(PublishedTable.id).distinct
     )
 
 /** A finding that a person explained. */
@@ -245,23 +246,67 @@ object PublishedNameLists:
     names.directions
   )
 
-/** A name that a person paired with the project's `programmes`, by their ids; with none of them
-  * when it is none of the project's.
+/** Names whose pairs were dropped, or are to be. `otherYears` are those for whose published report
+  * one of the pairs held too, as one does that a person typed for any year.
   */
-final case class PairView(name: String, direction: Option[String], programmes: Vector[String])
-    derives ReadWriter
+final case class DroppedView(
+    programmes: Vector[PublishedNameView],
+    directions: Vector[String],
+    otherYears: Vector[Int]
+) derives ReadWriter
+
+object DroppedView:
+  private[ui] val Empty: DroppedView = DroppedView(Vector.empty, Vector.empty, Vector.empty)
+
+  private[ui] def of(names: PublishedNames, otherYears: Vector[Int]): DroppedView =
+    val lists = PublishedNameLists.of(names)
+    DroppedView(lists.programmes, lists.directions, otherYears)
+
+/** A name that a person paired with the project's `programmes`, by their ids; with none of them
+  * when it is none of the project's. `otherYears` are those in whose published report the pair
+  * holds too, and which lose it when it is taken back.
+  */
+final case class PairView(
+    name: String,
+    direction: Option[String],
+    programmes: Vector[String],
+    otherYears: Vector[Int]
+) derives ReadWriter
 
 /** The same for the name of a direction, which has one id at most. */
-final case class DirectionPairView(name: String, directions: Vector[String]) derives ReadWriter
+final case class DirectionPairView(
+    name: String,
+    directions: Vector[String],
+    otherYears: Vector[Int]
+) derives ReadWriter
 
 final case class PairsView(programmes: Vector[PairView], directions: Vector[DirectionPairView])
     derives ReadWriter
 
 object PairsView:
-  private[ui] def of(pairs: Pairs): PairsView = PairsView(
-    pairs.names.programmes.map(of => PairView(of.name, of.direction, pairs.programmes(of))),
-    pairs.names.directions.map(name => DirectionPairView(name, pairs.directions(name).toVector))
-  )
+
+  /** The `all` pairs as they hold in `year`; `otherYears` tells those that lose what the pairs lack
+    * that it is given.
+    */
+  private[ui] def of(all: Pairs, year: Int, otherYears: Pairs => Vector[Int]): PairsView =
+    val pairs = all.of(year)
+    PairsView(
+      pairs.names.programmes.map(of =>
+        PairView(
+          of.name,
+          of.direction,
+          pairs.programmes(of),
+          otherYears(all.paired(year, of, None))
+        )
+      ),
+      pairs.names.directions.map(name =>
+        DirectionPairView(
+          name,
+          pairs.directions(name).toVector,
+          otherYears(all.paired(year, name, None))
+        )
+      )
+    )
 
 /** A programme or a direction of the project's: a programme with its `direction`'s id. */
 final case class OurProgramme(id: String, name: String, direction: String) derives ReadWriter
@@ -304,7 +349,8 @@ final case class PublishedNamesView(
   * @param edited
   *   whether the table of the figures is not as the bot wrote it
   * @param notRead
-  *   `None` when it is not known; then nothing is found of what a sheet has
+  *   `None` when it is not known, as for a table that was edited since; then nothing is found of
+  *   what a sheet has, but for an edited table what was found in it as it was read, and still is
   * @param figures
   *   each once; the findings name them by their ids
   * @param compared
@@ -346,6 +392,11 @@ object PublishedView:
   val NoContact: String = "no-contact"
 
   val CannotRead: Vector[String] = Vector(NoAddress, NotWikimedia, NoContact)
+
+/** What the project has once a reading is kept that waited, with the names whose pairs were
+  * `dropped` by that.
+  */
+final case class KeptView(dropped: DroppedView, @flatten view: PublishedView) derives ReadWriter
 
 /** A figure that a reading changed: `before` is `None` for a new one, `now` for one that is gone.
   */
@@ -438,7 +489,7 @@ final case class ReadAnswer(
     asks: Vector[String],
     changes: Option[Vector[FigureChangeView]],
     others: Int,
-    dropped: PublishedNameLists,
+    dropped: DroppedView,
     problem: Option[ReadProblemView]
 ) derives ReadWriter
 
@@ -469,7 +520,7 @@ object ReadAnswer:
       Vector.empty,
       None,
       0,
-      PublishedNameLists.Empty,
+      DroppedView.Empty,
       Some(problem)
     )
 

@@ -91,9 +91,23 @@ private[published] object WikiTemplates:
     case (name, "")    => Case(name, None)
     case (name, value) => Case(name.trim, Some(value.drop(1).trim))
 
+  private val Number = """[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?""".r
+  private val WholeNumber = """[+-]?\d{1,18}""".r
+
+  /** Whether a switch takes the two for the same: PHP compares two numbers by their value. */
+  private def isSame(one: String, other: String): Boolean = one == other || ((one, other) match
+    case (WholeNumber(), WholeNumber()) => one.toLong == other.toLong
+    case (Number(), Number())           => one.toDouble == other.toDouble
+    case _                              => false)
+
   private def chosen(of: String, cases: Vector[Case]): String =
     def default = cases.lastOption
       .filter(_.value.isEmpty)
       .map(_.name)
       .orElse(cases.find(_.name == Default).flatMap(_.value))
-    cases.dropWhile(_.name != of).flatMap(_.value).headOption.orElse(default).getOrElse("")
+    cases
+      .dropWhile(one => !isSame(one.name, of))
+      .flatMap(_.value)
+      .headOption
+      .orElse(default)
+      .getOrElse("")

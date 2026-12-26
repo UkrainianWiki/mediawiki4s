@@ -68,11 +68,7 @@ private[published] final class PartXml private (parser: XMLStreamReader):
   def skip(): Unit = skip(1)
 
   /** A text with the characters that it has as their codes, `_x000D_`. */
-  private def plainText(): String =
-    Coded.replaceAllIn(
-      text(),
-      code => Regex.quoteReplacement(Integer.parseInt(code.group(1), Hexadecimal).toChar.toString)
-    )
+  private def plainText(): String = PartXml.plain(text())
 
   @tailrec
   private def skip(depth: Int): Unit =
@@ -105,6 +101,12 @@ private[published] object PartXml:
 
   private val Coded = "_x([0-9A-Fa-f]{4})_".r
   private val Hexadecimal = 16
+
+  /** `text` with the characters that it has as their codes. */
+  def plain(text: String): String = Coded.replaceAllIn(
+    text,
+    code => Regex.quoteReplacement(Integer.parseInt(code.group(1), Hexadecimal).toChar.toString)
+  )
 
   /** What `use` makes of the outermost element, which must have this name. */
   def read[A](part: Array[Byte], outermost: String)(use: PartXml => A): A =

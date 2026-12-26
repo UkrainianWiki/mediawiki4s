@@ -214,6 +214,20 @@ final class Pairing private[published] (
   /** The names that pair with nothing, each once, a programme's once for each direction. */
   val unpaired: PublishedNames = PublishedNames.of(figures.filter(of(_).isEmpty))
 
+  /** The project's programmes that have a name, paired or their own, of which `rows` have no
+    * figure.
+    */
+  def unseen(rows: Vector[PublishedFigure]): Set[String] =
+    val seen = rows.map(of => nameOf(of).key).distinct
+    def isSeen(name: ProgrammeName) = seen.exists(of =>
+      of.name == name.name && name.direction.forall(in => of.direction.forall(_ == in))
+    )
+    (ofProgrammes.keySet ++ affiliate.programmes.map(of => ProgrammeName(of.name, None).key))
+      .filterNot(isSeen)
+      .flatMap(programmes)
+      .collect { case PairedWith.Programmes(ids) => ids }
+      .flatten
+
   private def nameOf(figure: PublishedFigure): ProgrammeName =
     ProgrammeName(figure.name, figure.direction)
 

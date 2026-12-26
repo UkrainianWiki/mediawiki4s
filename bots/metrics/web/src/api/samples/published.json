@@ -86,7 +86,7 @@
       "ours": []
     },
     {
-      "id": "result|rows|direction 1|direction 1|files|2025 Results",
+      "id": "result|rows|direction 1||files|2025 Results",
       "part": "result",
       "level": "rows",
       "name": "direction 1",
@@ -252,7 +252,7 @@
         "small": false,
         "remarks": [],
         "figures": [
-          "result|rows|direction 1|direction 1|files|2025 Results"
+          "result|rows|direction 1||files|2025 Results"
         ]
       },
       "reason": "the walks are told apart"
@@ -273,7 +273,8 @@
         {
           "name": "Example walks",
           "direction": null,
-          "programmes": []
+          "programmes": [],
+          "otherYears": []
         }
       ],
       "directions": []

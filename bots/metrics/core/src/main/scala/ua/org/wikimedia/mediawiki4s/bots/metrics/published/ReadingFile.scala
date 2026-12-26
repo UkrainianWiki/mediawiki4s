@@ -7,15 +7,16 @@ import scala.util.control.NonFatal
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
-/** What is kept of a reading beside the table of its figures, as `published-{year}.json`: `figures`
-  * is the digest of that table as the bot wrote it, by which a table that a person changed is
-  * known, and `workbook` the name of the file that a person gave for the sheets. `notRead` is
-  * `None` when it cannot be told: an entry left out would let the checks speak where they must not.
+/** What is kept of a reading beside the table of its figures, as `published-{year}.json`: `table`
+  * is the text of that table as the bot wrote it, by which one that a person changed is known and
+  * held against what was read, and `workbook` the name of the file that a person gave for the
+  * sheets. `notRead` is `None` when it cannot be told: an entry left out would let the checks speak
+  * where they must not.
   */
 final case class ReadingFile(
     year: Int,
     readAt: Instant,
-    figures: String,
+    table: String,
     workbook: Option[String],
     sources: Vector[SourceRead],
     notRead: Option[Vector[NotRead]]
@@ -31,7 +32,7 @@ object ReadingFile:
   private val FormKey = "form"
   private val YearKey = "year"
   private val ReadAtKey = "readAt"
-  private val FiguresKey = "figures"
+  private val TableKey = "table"
   private val WorkbookKey = "workbook"
   private val SourcesKey = "sources"
   private val NotReadKey = "notRead"
@@ -53,7 +54,7 @@ object ReadingFile:
       FormKey -> Form,
       YearKey -> of.year,
       ReadAtKey -> of.readAt.toString,
-      FiguresKey -> of.figures,
+      TableKey -> of.table,
       WorkbookKey -> orNull(of.workbook)(ujson.Str(_)),
       SourcesKey -> ujson.Arr.from(of.sources.map(source)),
       NotReadKey -> orNull(of.notRead)(all => ujson.Arr.from(all.map(notRead)))
@@ -68,7 +69,7 @@ object ReadingFile:
         ReadingFile(
           json(YearKey).num.toInt,
           Instant.parse(json(ReadAtKey).str),
-          json(FiguresKey).str,
+          json(TableKey).str,
           unlessNull(json(WorkbookKey))(_.str),
           json(SourcesKey).arr.map(sourceOf).toVector,
           notReadOf(json(NotReadKey))

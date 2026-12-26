@@ -422,6 +422,12 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
     ByOrder.reread(2025, results, plan("Quizzes")).directions shouldBe empty
   }
 
+  it should "hold for a direction with a total alone while that is the same" in {
+    val total = figure(Level.Direction, "direction 1", Some("direction 1"))
+    ByOrder.reread(2025, Vector(total), Vector(total)) shouldBe ByOrder
+    ByOrder.reread(2025, Vector(total), Vector(total.copy(figure = 9))) shouldBe NoneYet
+  }
+
   "The names of a report" should "be found as they are compared" in {
     val names = PublishedNames.of(
       reading(1 -> "Talks", 1 -> "talks") :+ figure(Level.Rows, "Fairs", Some("Fairs"))

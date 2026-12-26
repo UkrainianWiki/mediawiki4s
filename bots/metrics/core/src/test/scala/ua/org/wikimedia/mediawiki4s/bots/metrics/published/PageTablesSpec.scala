@@ -155,6 +155,20 @@ class PageTablesSpec extends AnyFlatSpec with Matchers:
       "[[Example|one]], 2"
   }
 
+  it should "take two numbers of one value for the same, as the wiki does" in {
+    cell("{{#switch:01|1=20|#default=30}}") shouldBe "20"
+    cell("{{#switch:1|1.0=20|#default=30}}") shouldBe "20"
+    cell("{{#switch:100|1e2=20|#default=30}}") shouldBe "20"
+    cell("{{#switch:-.5|-0.50=20|#default=30}}") shouldBe "20"
+    cell("{{#switch:01|2|1|3=20|#default=30}}") shouldBe "20"
+    cell("{{#switch:1|2=20|#default=30}}") shouldBe "30"
+    cell("{{#switch:Year 01|Year 1=20|#default=30}}") shouldBe "30"
+    cell("{{#switch:a|A=20|#default=30}}") shouldBe "30"
+    cell("{{#switch:1f|1=20|#default=30}}") shouldBe "30"
+    cell("{{#switch:0x1|1=20|#default=30}}") shouldBe "30"
+    cell("{{#switch:9007199254740993|9007199254740992=20|#default=30}}") shouldBe "30"
+  }
+
   it should "stand as it is where another template decides" in {
     val byTemplate = "{{#switch:{{Year}}|a = 1|b = 2}}"
     cell(byTemplate) shouldBe byTemplate

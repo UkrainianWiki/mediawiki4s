@@ -85,10 +85,28 @@ private[ui] enum HeldFile:
     case Read(bytes) => Some(String(bytes, UTF_8))
     case _           => None
 
+/** The files of a project that lie in its folder itself, each by its name. */
+private[ui] trait HeldFiles:
+
+  /** What the file is now. A link is not opened. */
+  private[ui] def held(name: String): HeldFile
+
+  /** Gives the file the content `bytes` when it is still of the `version`, empty for none, which is
+    * looked at last of all.
+    */
+  private[ui] def replaceHeld(
+      name: String,
+      version: String,
+      bytes: Array[Byte]
+  ): Either[NotSaved, Unit]
+
+  /** Takes the file away when it is still of the `version`. */
+  private[ui] def removeHeld(name: String, version: String): Either[NotSaved, Unit]
+
 /** The folder of a project: the one place that knows where its files are. A count keeps the wikis'
   * answers in `cache`.
   */
-final class ProjectFolder(folder: Path, cache: Path):
+final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
   import ProjectFolder.*
 
   /** Every path given out is of this form, so that those of the engine's problems compare. */
@@ -132,13 +150,16 @@ final class ProjectFolder(folder: Path, cache: Path):
     try change
     finally settingsLock.unlock()
 
-  /** The workbook that a person chose for the published report of `year`, also when it is gone. */
+  /** The workbook that a person chose for the published report of `year`, also when it is gone;
+    * `None` for what somebody wrote there that is not the name of a file in the folder.
+    */
   private[ui] def workbook(year: Int): Option[String] =
     for
       held <- kept.toOption
       files <- held.json.objOpt.flatMap(_.get(WorkbooksKey))
       file <- files.objOpt.flatMap(_.get(year.toString))
       name <- file.strOpt
+      if name.toLowerCase(Locale.ROOT).endsWith(Xlsx) && !name.exists(Separators.contains(_))
     yield name
 
   /** Keeps the choice of a workbook, or takes it back, beside what else the file of settings holds;
@@ -176,7 +197,10 @@ final class ProjectFolder(folder: Path, cache: Path):
   /** The place of a file that lies in the folder itself. */
   private[ui] def inRoot(name: String): Path = root.resolve(name)
 
-  /** A file that lies in the folder itself, by its name. A link is not opened. */
+  /** The years for which there is a table of what was published, ascending. */
+  private[ui] def publishedYears: Vector[Int] =
+    entries.collect { case PublishedName(year) => year.toInt }.sorted
+
   private[ui] def held(name: String): HeldFile =
     if !isThere(inRoot(name)) then HeldFile.Missing
     else
@@ -185,17 +209,19 @@ final class ProjectFolder(folder: Path, cache: Path):
         .flatMap(bytes)
         .fold(HeldFile.NotOpened)(HeldFile.Read(_))
 
-  /** Gives such a file the content `text` when it is still of the `version`, empty for none, which
-    * is looked at last of all.
-    */
-  private[ui] def replaceHeld(name: String, version: String, text: String): Either[NotSaved, Unit] =
-    saved(replaceIf(inRoot(name), text)(held(name).version.contains(version)))
+  private[ui] def replaceHeld(
+      name: String,
+      version: String,
+      bytes: Array[Byte]
+  ): Either[NotSaved, Unit] =
+    saved(replaceIf(inRoot(name), bytes)(held(name).version.contains(version)))
       .flatMap(Either.cond(_, (), NotSaved.OtherVersion))
 
-  /** Takes such a file away, when it is there; or says why not. */
-  private[ui] def remove(name: String): Either[String, Unit] =
-    try Right(Files.deleteIfExists(inRoot(name)): Unit)
-    catch case e: IOException => Left(s"$name cannot be replaced: ${SafeError.describe(e)}")
+  private[ui] def removeHeld(name: String, version: String): Either[NotSaved, Unit] =
+    for
+      _ <- Either.cond(held(name).version.contains(version), (), NotSaved.OtherVersion)
+      _ <- saved(Files.deleteIfExists(inRoot(name)): Unit)
+    yield ()
 
   /** The programmes and the directions, which must both be there, without the targets. */
   private[ui] def affiliate: Checked[Affiliate] =
@@ -367,7 +393,7 @@ final class ProjectFolder(folder: Path, cache: Path):
     def isSame = ownFile(year, Engine.DifferencesFile)
       .flatMap(bytes)
       .exists(KeptFile.digest(_) == version)
-    saved(replaceIf(differencesOf(year), text)(isSame))
+    saved(replaceIf(differencesOf(year), text.getBytes(UTF_8))(isSame))
       .flatMap(Either.cond(_, (), NotSaved.OtherVersion))
 
   /** Whether there is no table of the year's differences but one kept aside, which [[restore]] puts
@@ -629,6 +655,12 @@ object ProjectFolder:
 
   private val Xlsx = ".xlsx"
 
+  /** What parts the names of a path, on any system. */
+  private val Separators = "/\\"
+
+  /** The table of what was published in a year. */
+  private val PublishedName = "published-([1-9][0-9]{3})\\.tsv".r
+
   /** With what the name of a file begins that a program keeps while a workbook is open. */
   private val OpenMark = "~$"
   private val Indent = 2
@@ -695,11 +727,11 @@ object ProjectFolder:
 
   /** Gives `file` the content `text` whole or, when that fails, not at all. */
   private[ui] def replace(file: Path, text: String): Unit =
-    replaceIf(file, text)(true): Unit
+    replaceIf(file, text.getBytes(UTF_8))(true): Unit
 
   /** As [[replace]], but only if `still` holds just before; gives whether it did. */
-  private def replaceIf(file: Path, text: String)(still: => Boolean): Boolean =
-    placeIf(file, ATOMIC_MOVE, REPLACE_EXISTING)(Files.writeString(_, text, UTF_8): Unit)(still)
+  private def replaceIf(file: Path, bytes: Array[Byte])(still: => Boolean): Boolean =
+    placeIf(file, ATOMIC_MOVE, REPLACE_EXISTING)(Files.write(_, bytes): Unit)(still)
 
   /** Makes `file` of what `write` writes into a file beside it, which is then moved there. */
   private def place(file: Path, how: CopyOption*)(write: Path => Unit): Unit =

@@ -1192,6 +1192,217 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     against()(Three :+ rowsTotal(Wikipedia, 600, "G7", None)*) shouldBe empty
   }
 
+  "A coefficient" should "be told of pages created and improved in one target too" in {
+    def plan(figure: Long, times: String) = against()(
+      row(Photos, "pages:wikipedia", 500, "G4"),
+      rowsTotal("pages:wikipedia", 500, "G5", sum(Photos)),
+      total("pages:wikipedia", figure, "G6", scaled(times, 1))
+    )
+    plan(450, "0.9").map(of => (of.kind, of.other)) shouldBe
+      Vector(FindingKind.Coefficient -> Some(500L))
+    plan(500, "1") shouldBe empty
+  }
+
+  /** Two published names of one programme. */
+  private val OneAndTwo = Pairs(
+    Map(
+      ProgrammeName("One", None) -> Vector("photos"),
+      ProgrammeName("Two", None) -> Vector("photos")
+    ),
+    Map.empty
+  )
+
+  "Several published names" should "not be added where a cell of one was not read" in {
+    val rows = Vector(row("One", "files", 60, "K4"), row("Two", "organisers", 5, "T5"))
+    val year = NoYear.copy(programmes = Vector(ofProgramme("photos", known("files", 100))))
+    def withCount(told: Option[String]) = Findings
+      .of(
+        2025,
+        rows,
+        Some(told.map(at => NotRead(s"$Tab!$at", Reason.NotWhole)).toVector),
+        OneAndTwo,
+        Ours,
+        Some(report(year)),
+        Vector.empty
+      )
+      .filter(_.kind == FindingKind.Counted)
+    withCount(Some("K5")) shouldBe empty
+    // Its column is not known where no figure stands in it.
+    withCount(Some("L5")) shouldBe empty
+    // An empty cell has nothing, and another row's is no part of them.
+    withCount(None).map(_.published) shouldBe Vector(Some(60L))
+    withCount(Some("T9")).map(_.published) shouldBe Vector(Some(60L))
+    withCount(Some("T4")).map(_.published) shouldBe Vector(Some(60L))
+    def withTarget(told: String*) = Findings
+      .of(
+        2025,
+        rows.map(aimed),
+        Some(told.map(at => NotRead(s"$Tab!$at", Reason.NotWhole)).toVector),
+        OneAndTwo,
+        Ours,
+        None,
+        Vector(target(OfFiles, Some("photos"), 100))
+      )
+      .filter(_.metric.contains("files"))
+    withTarget("K5") shouldBe empty
+    withTarget() should have size 1
+  }
+
+  "One of several names" should "not be compared where another may be a row of which nothing was read" in {
+    val one = row("One", "files", 60, "K4")
+    val beside = Vector(row(Articles, "organisers", 5, "T6"), row(Articles, "editors", 5, "D6"))
+    val counted = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("files", 100), known("editors", 9)))
+    )
+    def of(pairs: Pairs, figures: PublishedFigure*)(told: (String, Reason)*) =
+      val notRead = told.toVector.map((at, why) => NotRead(s"$Tab!$at", why))
+      val rows = figures.toVector ++ beside
+      val ours = Vector(target(OfFiles, Some("photos"), 100))
+      val withCount =
+        Findings.of(2025, rows, Some(notRead), pairs, Ours, Some(report(counted)), Vector.empty)
+      val withTarget =
+        Findings.of(2025, rows.map(aimed), Some(notRead), pairs, Ours, None, ours)
+      (
+        ofKind(withCount, FindingKind.Counted).flatMap(_.published),
+        ofKind(withTarget, FindingKind.TargetDiffers)
+          .filter(_.metric.contains("files"))
+          .flatMap(_.published)
+      )
+    val both = (Vector(60L), Vector(60L))
+    val none = (Vector.empty, Vector.empty)
+    of(OneAndTwo, one)() shouldBe both
+    of(OneAndTwo, one)("K5" -> Reason.NotWhole) shouldBe none
+    of(OneAndTwo, one)("L5" -> Reason.NoValue) shouldBe none
+    of(OneAndTwo, one)("A5" -> Reason.SeveralRows) shouldBe none
+    // A cell of another metric, one of a row that has a figure, and a heading.
+    of(OneAndTwo, one)("T5" -> Reason.NotWhole) shouldBe both
+    of(OneAndTwo, one)("K6" -> Reason.NotWhole) shouldBe both
+    of(OneAndTwo, one)("Z1" -> Reason.ColumnUnknown) shouldBe both
+    // The row may have the programme's own name too, but none that is of another programme.
+    val onlyOne = Pairs(Map(ProgrammeName("One", None) -> Vector("photos")), Map.empty)
+    of(onlyOne, one)("K5" -> Reason.NotWhole) shouldBe none
+    of(NoPairs, one.copy(name = Photos))("K5" -> Reason.NotWhole) shouldBe both
+    // People of the one name are no more certain.
+    of(OneAndTwo, row("One", "editors", 7, "D4"))("D5" -> Reason.NotWhole) shouldBe none
+    // Nor is it that the one has no figure of what the count has.
+    def onlyCounted(told: String*) = Findings
+      .of(
+        2025,
+        row("One", "editors", 9, "D4") +: beside :+
+          row(Articles, "files", 5, "K6").copy(direction = Some(People)),
+        Some(told.toVector.map(at => NotRead(s"$Tab!$at", Reason.NotWhole))),
+        OneAndTwo,
+        Ours,
+        Some(report(counted)),
+        Vector.empty
+      )
+      .filter(of => of.kind == FindingKind.OnlyCounted && of.metric.contains("files"))
+    onlyCounted() should have size 1
+    onlyCounted("K9") shouldBe empty
+  }
+
+  "Several names of programmes" should "be compared only with those whose names have the metric" in {
+    val pairs = Pairs(
+      Map(
+        ProgrammeName("One", None) -> Vector("photos", "articles"),
+        ProgrammeName("Two", None) -> Vector("articles", "libraries")
+      ),
+      Map.empty
+    )
+    val year = NoYear.copy(programmes =
+      Vector("photos" -> 60L, "articles" -> 40L, "libraries" -> 50L)
+        .map((id, files) => ofProgramme(id, known("files", files)))
+    )
+    val one = row("One", "files", 100, "K4")
+    ofKind(
+      compared(year, pairs)(one, row("Two", "editors", 5, "D5")),
+      FindingKind.Counted
+    ) shouldBe empty
+    ofKind(
+      compared(year, pairs)(one, row("Two", "files", 90, "K5")),
+      FindingKind.Counted
+    ).map(of => (of.published, of.other)) shouldBe Vector((Some(190L), Some(150L)))
+  }
+
+  they should "be two rows though quotation marks alone tell them apart" in {
+    val pairs = Pairs(Map(ProgrammeName(Photos, None) -> Vector("photos")), Map.empty)
+    val year = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("editors", 10), known("files", 7)))
+    )
+    def two(files: Long) = compared(year, pairs)(
+      row(Photos, "editors", 7, "D4"),
+      row(s"\"$Photos\"", "editors", 8, "D5"),
+      row(Photos, "files", 3, "K4"),
+      row(s"\"$Photos\"", "files", files, "K5")
+    )
+    two(4) shouldBe empty
+    two(9).map(of => (of.kind, of.metric)) shouldBe
+      Vector(FindingKind.Counted -> Some("files"))
+    // What a person added goes with the row, whatever marks the sheet has.
+    val added = compared(year, pairs)(
+      row(s"\"$Photos\"", "files", 7, "K4"),
+      row(Photos, "editors", 8, "").copy(place = "")
+    )
+    added.map(of => (of.kind, of.published, of.other)) shouldBe
+      Vector((FindingKind.Counted, Some(8L), Some(10L)))
+  }
+
+  "One name in two tabs" should "be two programmes where its directions are paired apart" in {
+    val pairs = Pairs(
+      Map(
+        ProgrammeName("Workshop", Some(Contests)) -> Vector("photos"),
+        ProgrammeName("Workshop", Some(People)) -> Vector("training")
+      ),
+      Map.empty
+    )
+    val year = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("files", 5)), ofProgramme("training", known("files", 70)))
+    )
+    val first = row("Workshop", "files", 5, "K4")
+    val second = first.copy(direction = Some(People), figure = 70, place = "2025 Other!K4")
+    compared(year, pairs)(first, second) shouldBe empty
+    compared(year, pairs)(first, second.copy(figure = 90)).map(of => (of.kind, of.other)) shouldBe
+      Vector(FindingKind.Counted -> Some(70L))
+    // One programme in both is there once.
+    val both = Pairs(Map(ProgrammeName("Workshop", None) -> Vector("photos")), Map.empty)
+    val photos = year.copy(programmes = year.programmes.take(1))
+    compared(photos, both)(first, second.copy(figure = 5)) shouldBe empty
+  }
+
+  "A programme that only the count has" should "be told without figures that may be less" in {
+    def names(figures: FigureData*) =
+      val year = NoYear.copy(programmes =
+        Vector(ofProgramme("photos", known("files", 5)), ofProgramme("articles", figures*))
+      )
+      compared(year, NoPairs)(row(Photos, "files", 5, "K4")).map(_.names)
+    val bound = known("returning_editors", 100, Mark.AtMost)
+    names(bound, known("files", 7)) shouldBe Vector(Vector("files" -> 7L))
+    names(known("editors", 9, Mark.Incomplete), known("files", 7)) shouldBe
+      Vector(Vector("files" -> 7L))
+    names(bound) shouldBe empty
+    names(known("files", 7, Mark.AtLeast)) shouldBe Vector(Vector("files" -> 7L))
+  }
+
+  "The people of a direction" should "be told where their rows do not explain them" in {
+    val metrics = Vector("new_editors" -> "B", "returning_editors" -> "C", "editors" -> "D")
+    def levels(made: Option[PublishedSum], rows: Long*)(totals: Long*) =
+      val sums = metrics.zip(rows).map { case ((metric, column), n) =>
+        rowsTotal(metric, n, s"${column}7", None)
+      }
+      val own = metrics.zip(totals).map { case ((metric, column), n) =>
+        total(metric, n, s"${column}8", made)
+      }
+      ofKind(found(sums ++ own*), FindingKind.PeopleParts).map(_.level)
+    val half = scaled("0.5", 10)
+    // Too few by 100 in the sum of the rows, and by 900 or by the other way in the total.
+    levels(None, 500, 500, 900)(500, 500, 100) shouldBe Vector(Level.Direction, Level.Rows)
+    levels(None, 500, 500, 900)(300, 300, 900) should contain(Level.Direction)
+    levels(None, 500, 500, 900)(450, 450, 810) shouldBe Vector(Level.Rows)
+    levels(half, 500, 500, 900)(250, 250, 450) shouldBe Vector(Level.Rows)
+    levels(half, 500, 500, 900)(250, 250, 440) shouldBe Vector(Level.Rows)
+    levels(half, 500, 500, 900)(250, 250, 400) should contain(Level.Direction)
+  }
+
   "A finding" should "be small below 10, or below 1 % of what it is compared with" in {
     def isSmall(page: Long, sheet: Long) =
       found(ofYear("files", page), cell(Level.Year, "", "files", sheet, "K2", None)).map(_.isSmall)
@@ -1207,6 +1418,16 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     val plan = files.map(aimed)
     found(files*).map(_.key) shouldBe found(changed*).map(_.key)
     found(files ++ plan*).map(_.key).distinct should have size 2
+  }
+
+  it should "have a key that no other name and direction make" in {
+    def key(name: String, direction: String) =
+      val of = row(name, "files", 5, "K4").copy(direction = Some(direction))
+      Finding.of(FindingKind.Counted, of, Some(7), Vector.empty, Vector.empty).key
+    key("a|b", "c") should not be key("a", "b|c")
+    key("a\\", "b") should not be key("a", "\\b")
+    key("\"a\"", "b") should not be key("a", "b")
+    key("a", "b") shouldBe s"counted|result|programme|a|b|files|$Tab"
   }
 
   it should "be told of the page and of the sheet where their figures are not the same" in {
@@ -1264,7 +1485,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     val rows = Three :+ total
     val left = found(rows*).filter(_.kind == FindingKind.RowsLeftOut)
     left.map(_.kind.namesAre) shouldBe Vector(NamesAre.Published)
-    left.flatMap(Findings.figuresOf(_, rows)) shouldBe Vector(total)
+    left.flatMap(_.figures) shouldBe Vector(total)
     // The page's and the sheet's figure of a year.
     val both = Vector(
       ofYear(Wikipedia, 500),
@@ -1272,21 +1493,28 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       cell(Level.Year, "", "files", 600, "H9", None)
     )
     val differs = found(both*).filter(_.kind == FindingKind.PageAndSheet)
-    differs.flatMap(Findings.figuresOf(_, both)) shouldBe both.take(2)
+    differs.flatMap(_.figures) shouldBe both.take(2)
     FindingKind.PeopleParts.namesAre shouldBe NamesAre.Metrics
     FindingKind.Counted.namesAre shouldBe NamesAre.Ours
   }
 
   it should "be of the figures of every name that was added up" in {
-    val rows = Vector(row(Photos, "files", 10, "F4"), row("Photo walks", "files", 20, "F5"))
-    val one = Finding.of(
-      FindingKind.Counted,
-      rows.head.copy(name = s"$Photos; Photo walks", figure = 30),
-      Some(5),
-      Vector.empty,
-      Vector.empty
+    val rows = Vector(row(Photos, "files", 10, "F4"), row("Photo; walks", "files", 20, "F5"))
+    val both = Pairs(
+      Map(ProgrammeName("Photo; walks", None) -> Vector("photos")),
+      Map.empty
     )
-    Findings.figuresOf(one, rows :+ row(Articles, "files", 1, "F6")) shouldBe rows
+    val others = Vector(row(Articles, "files", 1, "F6"), row(Photos, Wikipedia, 3, "G4"))
+    val year = NoYear.copy(programmes = Vector(ofProgramme("photos", known("files", 5))))
+    ofKind(compared(year, both)(rows ++ others*), FindingKind.Counted)
+      .filter(_.metric.contains("files"))
+      .map(_.figures) shouldBe Vector(rows)
+    // Pages created and improved, which the report has apart, are held against one target.
+    val pages = Vector(row(Photos, Wikipedia, 10, "G4"), row(Photos, Improved, 5, "H4")).map(aimed)
+    val aims = target(OfPages, Some("photos"), 20)
+    against(aims)(pages ++ rows.map(aimed)*)
+      .filter(_.other.contains(20))
+      .map(_.figures) shouldBe Vector(pages)
   }
 
   "People on a page" should "not be held against each other when the directions are not known" in {

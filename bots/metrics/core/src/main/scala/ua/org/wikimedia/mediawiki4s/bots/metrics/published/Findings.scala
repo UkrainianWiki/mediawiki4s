@@ -1,12 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  Affiliate,
-  ReportData,
-  Target,
-  TargetMetric,
-  YearData
-}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, ReportData, Target, YearData}
 
 /** What does not add up in a published report, what differs from the count, and what only one of
   * the two has. A finding accuses somebody's report, so whatever is not certain gives none.
@@ -54,48 +48,27 @@ object Findings:
         against(_, results, notRead.getOrElse(Vector.empty), isWhole, pairing, affiliate)
       ) ++
       TargetFindings(targets.filter(_.year == year), aimed.year, aimed.rows).all
-    all
-      .distinctBy(same)
-      .sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
+    ordered(all.distinctBy(same))
 
-  /** The published figures that `finding` is of: where several were added up all of them, and of a
-    * figure that the page and a sheet both have the one that the finding's place tells. None for
-    * one of what only the count has.
+  /** The findings of a table that a person edited after the bot wrote it. What was not read is
+    * known only of the table as it was `read`, so that of the findings that the table gives `now`
+    * with that those hold which it gave then too, with the same figures and names. Beside them hold
+    * those that are `sure`, given without knowing what was not read.
     */
-  def figuresOf(finding: Finding, figures: Vector[PublishedFigure]): Vector[PublishedFigure] =
-    val same = figures.filter(of => of.part == finding.part && of.level == finding.level)
-    val named = ofMetric(finding, same).filter(isWithin(finding, _))
-    val placed = named.filter(of => finding.place.contains(of.place))
-    finding.kind match
-      case FindingKind.OnlyCounted                            => Vector.empty
-      case FindingKind.PageAndSheet                           => named
-      case _ if finding.published.contains(sumOf(placed))     => placed
-      case _ if finding.level == Level.Year && placed.isEmpty => Vector.empty
-      case _                                                  => named
+  def ofEdited(
+      now: Vector[Finding],
+      read: Vector[Finding],
+      sure: Vector[Finding]
+  ): Vector[Finding] =
+    def isIn(all: Vector[Finding])(one: Finding) = all.exists(of =>
+      of.key == one.key && of.published == one.published && of.other == one.other &&
+        of.names == one.names
+    )
+    val held = now.filter(isIn(read))
+    ordered(held ++ sure.filterNot(isIn(held)))
 
-  private def sumOf(figures: Vector[PublishedFigure]): Long = figures.map(_.figure).sum
-
-  /** Whether a figure is of the year, the direction or one of the programmes of `finding`. */
-  private def isWithin(finding: Finding, figure: PublishedFigure): Boolean =
-    val name = KeptCell.key(figure.name)
-    def isIn(names: Vector[String]) = names.exists(KeptCell.key(_) == name)
-    val isNamed = finding.name.map(KeptCell.key) match
-      // Without a name of its own the finding is of several, which it names.
-      case None         => isIn(finding.names.map((of, _) => of))
-      case Some(`name`) =>
-        figure.direction.map(KeptCell.key) == finding.direction.map(KeptCell.key)
-      case _ => finding.name.map(PairedRows.namesIn).exists(isIn)
-    finding.level == Level.Year || isNamed
-
-  /** The figures of the finding's metric; for a target of pages created and improved together those
-    * of each too.
-    */
-  private def ofMetric(finding: Finding, of: Vector[PublishedFigure]): Vector[PublishedFigure] =
-    finding.metric.fold(of) { metric =>
-      val parts =
-        TargetMetric.of(metric).fold(_ => Vector.empty, _.metrics.toVector.map(_.id))
-      of.filter(figure => figure.metric == metric || parts.contains(figure.metric))
-    }
+  private def ordered(all: Vector[Finding]): Vector[Finding] =
+    all.sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
 
   /** Those that lean on nothing that may not have been read: none in a cell, nor what a person
     * added to a sheet that has such.
@@ -116,7 +89,12 @@ object Findings:
     */
   private def same(of: Finding): Finding =
     if of.level == Level.Year then
-      of.copy(place = None, comments = Vector.empty, remarks = Vector.empty)
+      of.copy(
+        place = None,
+        comments = Vector.empty,
+        remarks = Vector.empty,
+        figures = Vector.empty
+      )
     else of
 
   /** A report with the figures of its whole year. */
@@ -134,17 +112,22 @@ object Findings:
   private object Lines:
     def of(parts: Vector[PublishedPart], pairing: Pairing): Lines = Lines(
       parts.flatMap(_.ofYear).distinctBy(_.metric),
-      once(parts, Level.Direction),
-      PairedRows.all(once(parts, Level.Programme), pairing)
+      once(parts, Level.Direction, pairing),
+      PairedRows.all(once(parts, Level.Programme, pairing), pairing, parts)
     )
 
-    /** The figures of a level, of a document those that none before it has. */
-    private def once(parts: Vector[PublishedPart], level: Level): Vector[PublishedFigure] =
+    /** The figures of a level, of a document those that none before it has. One name that is paired
+      * otherwise in another direction is another.
+      */
+    private def once(
+        parts: Vector[PublishedPart],
+        level: Level,
+        pairing: Pairing
+    ): Vector[PublishedFigure] =
+      def named(of: PublishedFigure) = (KeptCell.key(of.name), of.metric, pairing.of(of))
       parts.foldLeft(Vector.empty[PublishedFigure]) { (before, part) =>
-        val known = before.map(of => (KeptCell.key(of.name), of.metric)).toSet
-        before ++ part.figures.filter(of =>
-          of.level == level && !known((KeptCell.key(of.name), of.metric))
-        )
+        val known = before.map(named).toSet
+        before ++ part.figures.filter(of => of.level == level && !known(named(of)))
       }
 
   private def against(
@@ -180,7 +163,11 @@ object Findings:
       comments = (published.comment ++ other.comment).toVector.distinct
     yield Finding
       .of(FindingKind.PageAndSheet, published, Some(other.figure), Vector.empty, Vector.empty)
-      .copy(place = Some(other.place), comments = comments)
+      .copy(
+        place = Some(other.place),
+        comments = comments,
+        figures = Vector(published, other)
+      )
 
   /** What the count knows of a programme's figure that a total takes away: that nothing else counts
     * it, or how much of the programme does count under others.
