@@ -157,6 +157,34 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
 
+  /** Pages with many places to change, and the names to set in each call. */
+  private val changed = Vector(
+    "one parameter of many calls" -> (times("{{a|b=c}}"), Vector("b")),
+    "a new parameter of many calls" -> (times("{{a\n| b = c}}"), Vector("d")),
+    "many parameters of one call" ->
+      ("{{a" + (1 to Times).map(n => s"|b$n=c").mkString + "}}", (1 to Times).map(n => s"b$n")),
+    "many new parameters of one call" -> ("{{a}}", (1 to Times).map(n => s"b$n")),
+    "one parameter of many without a name" -> ("{{a" + times("|b") + "}}", Vector("1")),
+    "calls after many open tags" -> (times("<ref> ") + times("{{a|b=c}}"), Vector("b")),
+    "calls in many tags" -> (times("<ref>{{a|b=c}}</ref>"), Vector("b"))
+  )
+
+  behavior of "Document.edited"
+
+  changed.foreach:
+    case (what, (text, names)) =>
+      it should s"change $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          val edits = page.templates("a").flatMap(call => names.map(call.set(_, "e=<b>")))
+          page.edited(edits.reverse).length should be > text.length
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
   behavior of "TreeReader"
 
   it should "read many small parts of a long text without looking at the rest" in {

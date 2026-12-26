@@ -307,12 +307,9 @@ private final class TreeReader(
     for
       nameEnd <- text.tagNameEnd(at + 1)
       name = source.substring(at + 1, nameEnd)
-      if isKnown(Stretch.lowerCase(name))
+      if isTag(Stretch.lowerCase(name), syntax)
       end <- tagEnd(nameEnd)
     yield OpeningTag(name, end)
-
-  private def isKnown(tag: String): Boolean =
-    syntax.words.extensionTags(tag) || IgnoredMarks(tag) || tag == IncludeOnly
 
   private def tagEnd(from: Int): Option[Int] =
     val found = if noTagEnds then None else text.find('>', from)
@@ -371,6 +368,12 @@ private[wikitext] object TreeReader:
   ): Vector[Node] =
     TreeReader(source, within, syntax, finish).read()
 
+  /** Whether `name`, in lower case and with its `/` when it closes, is that of a tag that means
+    * something here.
+    */
+  def isTag(name: String, syntax: WikiSyntax): Boolean =
+    syntax.words.extensionTags(name) || IgnoredMarks(name) || name == IncludeOnly
+
   /** A tag's `name` as written, and the `end` of the tag that opens. */
   private final case class OpeningTag(name: String, end: Int)
 
@@ -382,7 +385,8 @@ private[wikitext] object TreeReader:
   /** The ends of a heading's line, each with its `=`. */
   private val LineEnds = 2
 
-  private val MostOpen = 5000
+  /** MediaWiki reads no more open brackets of a kind. */
+  val MostOpen: Int = 5000
 
   private val CommentStart = "<!--"
   private val CommentEnd = "-->"

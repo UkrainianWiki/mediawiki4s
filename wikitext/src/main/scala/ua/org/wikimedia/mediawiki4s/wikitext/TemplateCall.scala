@@ -16,7 +16,7 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
   /** The name as written, without blanks around; of a function, its first argument too, which
     * follows the `:`.
     */
-  def name: String = TemplateNames.trimmed(document.kept(node.name))
+  def name: String = Blanks.trimmed(document.kept(node.name))
 
   /** The page that is called. `None` for a function, for a name with a template or a parameter in
     * it or one that no page can have, for a page of another wiki (`{{w:x}}`), and for a subpage
@@ -48,10 +48,59 @@ final class TemplateCall private[wikitext] (document: Document, val node: Node.T
     * cuts, so a no-break space stays. Of a function these are the arguments after the first `|`.
     */
   lazy val values: SeqMap[String, String] =
-    val (values, _) = node.arguments.foldLeft((VectorMap.empty[String, String], 1)):
-      case ((done, number), Argument(None, value)) =>
-        (done.updated(number.toString, document.kept(value)), number + 1)
-      case ((done, number), Argument(Some(name), value)) =>
-        val key = TemplateNames.trimmed(document.kept(name))
-        (done.updated(key, TemplateNames.trimmed(document.kept(value))), number)
-    values
+    parameters.indices.foldLeft(VectorMap.empty[String, String]): (done, n) =>
+      done.updated(parameters(n).name, valueAt(n))
+
+  /** Sets the parameter `name`, the last one when the name is given twice; [[Document.edited]] puts
+    * the change in the page. Only the value changes: the blanks around it stay, and so do comments
+    * at its ends, while a comment inside it goes with it. For the value that is there already the
+    * page stays as it is.
+    *
+    * A parameter that is missing is added at the end, with its name, laid out as the last named one
+    * is. A value with a `=` for a parameter without a name is written with its number, and then
+    * those without a name after it get theirs too.
+    *
+    * The page read again has this value for this name, and every other parameter and call as
+    * before. Where that cannot be promised, the change is refused with an
+    * `IllegalArgumentException` whose message tells the name and not the value:
+    *   - a value or a name that would read differently: with a `|` or a `}}` outside links and
+    *     calls, a bracket or a tag that is not closed, a comment, or, but for the value of a
+    *     parameter without a name, blanks at its ends;
+    *   - a value that closes a tag which is open before it, as a `<ref>` in a call inside a
+    *     `<ref>`;
+    *   - a parameter without a name after this one that would lose its blanks with a name;
+    *   - a call of a function or a variable, or of a name that no page can have;
+    *   - a page with nearly as many open brackets as MediaWiki reads.
+    */
+  def set(name: String, value: String): Edit = ArgumentEdit(document, this, name, value).edit
+
+  /** The arguments with their names, a number for one without a name. */
+  private[wikitext] lazy val parameters: Vector[CallParameter] =
+    val numbers = node.arguments.scanLeft(1): (number, argument) =>
+      if argument.name.isEmpty then number + 1 else number
+    node.arguments
+      .zip(numbers)
+      .map: (argument, number) =>
+        val name =
+          argument.name.fold(number.toString)(part => Blanks.trimmed(document.kept(part)))
+        CallParameter(name, argument)
+
+  private lazy val positions: Map[String, Int] = parameters.map(_.name).zipWithIndex.toMap
+
+  /** Which of [[parameters]] counts for `name`: the last one. */
+  private[wikitext] def position(name: String): Option[Int] = positions.get(name)
+
+  private[wikitext] def repeatsName: Boolean = positions.size < parameters.size
+
+  /** The value of the parameter at `n`. */
+  private[wikitext] def valueAt(n: Int): String =
+    val argument = parameters(n).argument
+    val kept = document.kept(argument.value)
+    if argument.name.isEmpty then kept else Blanks.trimmed(kept)
+
+  private[wikitext] lazy val lastNamed: Option[NamedArgument] =
+    node.arguments.reverseIterator
+      .collectFirst { case Argument(Some(name), value) => NamedArgument(name, value) }
+
+/** An argument with the `name` that counts, its number when it is written without one. */
+private[wikitext] final case class CallParameter(name: String, argument: Argument)

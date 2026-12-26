@@ -1,0 +1,234 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+
+class EditSpec extends AnyFlatSpec with Matchers:
+
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+
+  private def parse(source: String): Document = Wikitext.parse(source, syntax)
+
+  /** `source` after `name` is set in its first call of `t`. */
+  private def after(source: String, name: String, value: String): String =
+    val page = parse(source)
+    page.edited(Vector(page.templates("t").head.set(name, value)))
+
+  private final case class Row(source: String, name: String, value: String, after: String)
+
+  private def check(rows: Row*): Unit = rows.foreach: row =>
+    withClue(s"${row.source} ${row.name}: "):
+      after(row.source, row.name, row.value) shouldBe row.after
+      parse(row.after).templates("t").head.value(row.name) shouldBe Some(row.value)
+
+  behavior of "TemplateCall.set"
+
+  it should "change the value and keep the blanks around it" in check(
+    Row("{{t\n| a = 1\n| b = 2\n}}", "a", "9", "{{t\n| a = 9\n| b = 2\n}}"),
+    Row("{{t\n| a = \n}}", "a", "9", "{{t\n| a = 9\n}}"),
+    Row("{{t\n| a =\n}}", "a", "9", "{{t\n| a =9\n}}"),
+    Row("{{t| a = 1 }}", "a", "", "{{t| a =  }}"),
+    Row("{{t|a=\n1\n}}", "a", "9", "{{t|a=\n9\n}}"),
+    Row("😀{{t|a=1}}😀", "a", "😀", "😀{{t|a=😀}}😀")
+  )
+
+  it should "change the last of the parameters with one name" in check(
+    Row("{{t|a=1|a=2}}", "a", "9", "{{t|a=1|a=9}}"),
+    Row("{{t|x|1=y}}", "1", "z", "{{t|x|1=z}}"),
+    Row("{{t|1=y|x}}", "1", "z", "{{t|1=y|z}}")
+  )
+
+  it should "keep the comments at the ends of a value and drop those inside" in check(
+    Row("{{t\n| a = <!-- note -->\n}}", "a", "9", "{{t\n| a = 9<!-- note -->\n}}"),
+    Row("{{t|a=<!--c--> 1 <!--d-->}}", "a", "9", "{{t|a=<!--c--> 9 <!--d-->}}"),
+    Row("{{t|a=1<!--c-->2}}", "a", "9", "{{t|a=9}}"),
+    Row("{{t|a=\n<!--c-->\n}}", "a", "9", "{{t|a=9\n<!--c-->\n}}"),
+    Row("{{t|<!--c-->x<!--d-->}}", "1", " z", "{{t|<!--c--> z<!--d-->}}"),
+    Row("{{t|<!--c-->}}", "1", "z", "{{t|z<!--c-->}}"),
+    Row("{{t|a=<noinclude>1</noinclude>}}", "a", "9", "{{t|a=<noinclude>9</noinclude>}}")
+  )
+
+  it should "add a parameter laid out as the last named one" in check(
+    Row(
+      "{{t\n| a    = 1\n| bb   = 2\n}}",
+      "ccc",
+      "3",
+      "{{t\n| a    = 1\n| bb   = 2\n| ccc  = 3\n}}"
+    ),
+    Row("{{t\n| a = 1}}", "b", "2", "{{t\n| a = 1\n| b = 2}}"),
+    Row("{{t\n| a = 1\n}}", "long", "2", "{{t\n| a = 1\n| long = 2\n}}"),
+    Row("{{t\n| a = \n}}", "b", "2", "{{t\n| a = \n| b = 2\n}}"),
+    Row("{{t\n  | a = 1\n}}", "b", "2", "{{t\n  | a = 1\n  | b = 2\n}}"),
+    Row("{{t\n  | a = 1}}", "b", "2", "{{t\n  | a = 1\n  | b = 2}}"),
+    Row("{{t\n  | a = 1\n  }}", "b", "2", "{{t\n  | a = 1\n  | b = 2\n  }}"),
+    Row("{{t|a=1}}", "b", "2", "{{t|a=1|b=2}}"),
+    Row("{{t|long=1}}", "b", "2", "{{t|long=1|b=2}}"),
+    Row("{{t|a\t=1}}", "b", "2", "{{t|a\t=1|b\t=2}}"),
+    Row("{{t}}", "b", "2", "{{t|b=2}}"),
+    Row("{{t|x}}", "3", "2", "{{t|x|3=2}}"),
+    Row("{{t\n| a = 1\n|x }}", "b", "2", "{{t\n| a = 1\n|x | b = 2\n}}")
+  )
+
+  it should "keep a parameter without a name as it is where it can" in check(
+    Row("{{t|x|y}}", "1", "z", "{{t|z|y}}"),
+    Row("{{t| x |y}}", "1", " z\n", "{{t| z\n|y}}"),
+    Row("{{t|x}}", "1", "{{b|c=d}}", "{{t|{{b|c=d}}}}"),
+    Row("{{t|x|y}}", "2", "", "{{t|x|}}")
+  )
+
+  it should "name a parameter whose value has a =, and those without a name after it" in check(
+    Row("{{t|x|y}}", "1", "a=b", "{{t|1=a=b|2=y}}"),
+    Row("{{t|x|y}}", "2", "a=b", "{{t|x|2=a=b}}"),
+    Row("{{t|x|c=1|y|<!--c-->z}}", "1", "a=b", "{{t|1=a=b|c=1|2=y|3=<!--c-->z}}")
+  )
+
+  it should "refuse to name a parameter whose blanks would be lost" in {
+    refusal("{{t|x| y}}", "1", "a=b")
+    refusal("{{t|x}}", "1", " a=b")
+  }
+
+  it should "take calls, links and closed tags as values" in
+    Vector(
+      "[[b|c]]",
+      "{{b|c}}",
+      "{{b|c=d}}",
+      "<ref>b</ref>",
+      "<ref name=b />",
+      "<nowiki>|}}</nowiki>",
+      "a<br>b",
+      "a < b > c",
+      "a\n== b ==\nc",
+      "=",
+      "{",
+      "a]]"
+    ).foreach: value =>
+      check(Row("{{t|a=1}}.", "a", value, s"{{t|a=$value}}."))
+
+  it should "change nothing for the value that is there" in {
+    after("{{t|a=1<!--c-->2}}", "a", "12") shouldBe "{{t|a=1<!--c-->2}}"
+    after("{{t|a <nowiki>}}", "1", "a <nowiki>") shouldBe "{{t|a <nowiki>}}"
+  }
+
+  /** The message with which the value is refused. */
+  private def refusal(source: String, name: String, value: String): String =
+    val call = parse(source).templates("t").head
+    withClue(s"$source $name $value: "):
+      the[IllegalArgumentException].thrownBy(call.set(name, value)).getMessage
+
+  it should "refuse a value that would not be read back, and name the parameter only" in
+    Vector(
+      "zz|b",
+      "zz}}",
+      "zz}",
+      "{{zz",
+      "[[zz",
+      "-{zz",
+      "<!--",
+      "zz<!--b-->",
+      "<nowiki>",
+      "zz <ref name=b",
+      "<ref",
+      "</noinclude",
+      "<includeonly>zz</includeonly>",
+      " zz",
+      "zz\n",
+      "zz\n=b"
+    ).foreach: value =>
+      Vector("{{t|param=1}}", "{{t}}").foreach: source =>
+        val message = refusal(source, "param", value)
+        message should include("param")
+        message should not include value.trim
+        message should not include "zz"
+
+  it should "refuse a name that would not be read back" in
+    Vector("a=b", "a|b", " a", "a\n", "a}}", "{{a", "<!--a-->", "<ref").foreach: name =>
+      refusal("{{t\n| c = 1}}", name, "2")
+
+  it should "refuse a value that a line's start would make a heading of" in {
+    refusal("{{t|a=\n1}}", "a", "== b ==")
+    check(Row("{{t|a=1}}", "a", "== b ==", "{{t|a=== b ==}}"))
+  }
+
+  it should "refuse a call that is of no template" in
+    Vector("{{#if:a|1=b}}", "{{PAGENAME}}", "{{lc:A}}", "{{a[b}}").foreach: source =>
+      withClue(s"$source: "):
+        an[IllegalArgumentException] should be thrownBy
+          parse(source).templates.head.set("1", "c")
+
+  it should "refuse what would close a tag that is open before the value" in {
+    refusal("<ref>{{t|a=1}}</ref>", "a", "<ref>b</ref>")
+    refusal("<ref>{{t}}</ref>", "a", "</REF >")
+    refusal("<pre> {{t|a=1}}", "a", "<pre>b</pre>")
+    refusal("{{t|b=<pre>|a=1}}", "a", "<nowiki></pre></nowiki>")
+    refusal("<INCLUDEONLY>{{t|a=1}}", "a", "</includeonly>")
+    check(
+      Row("<ref>b</ref>{{t|a=1}}", "a", "<ref>c</ref>", "<ref>b</ref>{{t|a=<ref>c</ref>}}"),
+      Row("{{t|a=1}}<pre>", "a", "<pre>c</pre>", "{{t|a=<pre>c</pre>}}<pre>")
+    )
+  }
+
+  it should "refuse a > that would end a tag before the value" in {
+    refusal("<noinclude {{t|a=1}}", "a", "b > c")
+    refusal("<poem><ref {{t|a=1}}</poem>", "a", "<br/>")
+    check(Row("<ref >{{t|a=1}}", "a", "b > c", "<ref >{{t|a=b > c}}"))
+  }
+
+  it should "refuse a new line that would make a tag of the last value" in {
+    refusal("{{t\n| a = <ref}} b></ref>", "b", "2")
+  }
+
+  it should "refuse where MediaWiki would open no further bracket" in {
+    refusal("{{b|" * 4998 + "{{t|a=1}}", "a", "{{c}}")
+    refusal("{{b|" * 4999 + "{{t}}", "a", "1")
+    refusal("[[a" * 5000 + "{{t|a=1}}", "a", "[[c]]")
+    val many = "{{b|[[c]]}}" * 6000
+    check(Row(s"$many{{t|a=1}}", "a", "[[c]]", s"$many{{t|a=[[c]]}}"))
+  }
+
+  behavior of "Document.edited"
+
+  it should "give the source for no edits" in {
+    parse("a{{t}}").edited(Nil) shouldBe "a{{t}}"
+  }
+
+  it should "make edits of several calls in any order" in {
+    val page = parse("{{t|a=1}} b {{t|a=2|c={{t|a=3}}}} d")
+    val edits = page.templates.zipWithIndex.map((call, n) => call.set("a", s"new $n"))
+    val changed = "{{t|a=new 0}} b {{t|a=new 1|c={{t|a=new 2}}}} d"
+    edits.permutations.foreach(page.edited(_) shouldBe changed)
+  }
+
+  it should "add several parameters to one call in the order given" in {
+    val page = parse("{{t\n| a =}}")
+    val call = page.templates.head
+    page.edited(Vector(call.set("c", "3"), call.set("b", "2"), call.set("a", "1"))) shouldBe
+      "{{t\n| a =1\n| c =3\n| b =2}}"
+  }
+
+  it should "refuse a parameter added twice to one call" in {
+    val page = parse("{{t}}")
+    val call = page.templates.head
+    refused(page, call.set("b", "2"), call.set("c", "3"), call.set("b", "4"))
+  }
+
+  it should "refuse edits that overlap" in {
+    val page = parse("{{t|a=|b={{t|a=2}}|x|<!--c-->y}}")
+    val outer = page.templates.head
+    val inner = page.templates.last
+    refused(page, outer.set("a", "3"), outer.set("a", "4"))
+    refused(page, outer.set("a", ""), outer.set("a", "4"))
+    refused(page, outer.set("b", "3"), inner.set("a", "4"))
+    refused(page, inner.set("c", "3"), outer.set("b", "4"))
+    refused(page, outer.set("1", "a=b"), outer.set("2", " z"))
+    refused(page, outer.set("1", "a=b"), outer.set("2", "a=b"))
+  }
+
+  it should "refuse a change that is outside the page" in {
+    refused(parse("a"), Edit(Vector(Edit.Change(Span(1, 2), "b"))))
+    refused(parse("a"), Edit(Vector(Edit.Change(Span(1, 0), "b"))))
+  }
+
+  private def refused(page: Document, edits: Edit*): Unit =
+    an[IllegalArgumentException] should be thrownBy page.edited(edits)

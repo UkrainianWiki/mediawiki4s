@@ -40,6 +40,19 @@ final class Document private[wikitext] (
   /** The source that `span` covers. */
   def text(span: Span): String = span.in(source)
 
+  /** The source with `edits` made and nothing else changed. They have to be of this document's own
+    * calls, and may come in any order.
+    *
+    * Edits that overlap are refused with an `IllegalArgumentException`: two of one parameter, one
+    * of a call that stands in a value which another replaces, and two of parameters without a name
+    * when one of them has to write the number of the other. Several parameters may be added to one
+    * call: they come in the order of the edits, and one name twice is refused.
+    */
+  def edited(edits: Iterable[Edit]): String = Edit.applied(this, edits)
+
+  /** What changes of this page have to heed. */
+  private[wikitext] lazy val surroundings: Surroundings = Surroundings(this)
+
   /** The source of `part` without what MediaWiki removes from a text: comments, and what a page
     * that is viewed does not take as text. An extension's tag keeps all that is in it.
     */

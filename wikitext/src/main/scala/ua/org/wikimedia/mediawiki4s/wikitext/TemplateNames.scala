@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 
+import Blanks.trimmed
+
 /** What the name between `{{` and the first `|` stands for. */
 private[wikitext] enum CalledName:
 
@@ -44,13 +46,6 @@ private[wikitext] object TemplateNames:
     else if rest.exists(holdsCall) then CalledName.Unread
     else if rest.exists(isNeverInName) then CalledName.Impossible
     else pageOf(withoutModifiers(withoutSubst(trimmed(document.kept(call.name)))), syntax)
-
-  /** `text` without the blanks around that PHP's `trim` cuts. */
-  def trimmed(text: String): String =
-    val from = text.indexWhere(!isBlank(_))
-    if from < 0 then "" else text.substring(from, text.lastIndexWhere(!isBlank(_)) + 1)
-
-  private def isBlank(char: Char): Boolean = " \t\n\r\u0000\u000b".indexOf(char) >= 0
 
   private def isPlain(node: Node): Boolean = node match
     case _: (Node.Text | Node.Comment | Node.Ignored) => true

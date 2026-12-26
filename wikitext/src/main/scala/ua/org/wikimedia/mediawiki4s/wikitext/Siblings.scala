@@ -56,8 +56,8 @@ private[wikitext] object Siblings:
     case _: (Node.Template | Node.Parameter) => Unknown.toString
     case _                                   => Marker.toString
 
-  /** The index of the last of `starts`, which grow, that is not after `at`. */
-  private def lastUpTo(starts: Array[Int], at: Int): Int =
+  /** The index of the last of `starts`, which grow, that is not after `at`; -1 for none. */
+  def lastUpTo(starts: Array[Int], at: Int): Int =
     val found = Arrays.binarySearch(starts, at)
     val after = if found >= 0 then found + 1 else ~found
     after - 1
