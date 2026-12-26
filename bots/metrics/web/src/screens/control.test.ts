@@ -252,7 +252,7 @@ describe('A count', () => {
     await click(byRole('button', 'Finish with what is counted'))
     await click(inDialog('Finish with what is counted'))
     expect(text(byRole('status'))).toBe(
-      'Nothing was left to leave out any more, so the count goes on to its end.'
+      'There was nothing left to skip, so the count goes on to its end.'
     )
     expect(allByRole('button', 'Finish with what is counted')).toEqual([])
     expect(document.activeElement).not.toBe(document.body)
@@ -266,7 +266,7 @@ describe('A count', () => {
     }
     await click(byRole('button', 'Finish with what is counted'))
     await click(inDialog('Finish with what is counted'))
-    expect(text(byRole('status'))).not.toContain('Nothing was left')
+    expect(text(byRole('status'))).not.toContain('nothing left to skip')
     expect(text(byRole('status'))).not.toBe('')
   })
 
