@@ -436,7 +436,8 @@ function measureRoom(table: HTMLElement, grown: NodeListOf<HTMLElement>): void {
   // observer may tell again before a new one is put there.
   // A scrollbar under a wide table takes of its height, and none of it is room for the rows.
   const box = table.getBoundingClientRect()
-  const seen = table.clientHeight ? box.top + table.clientTop + table.clientHeight : box.bottom
+  // Its own heights are whole numbers: their difference is taken from where it really ends.
+  const seen = box.bottom - Math.max(0, table.offsetHeight - table.clientHeight - table.clientTop)
   const bottom = seen - (parseFloat(table.style.paddingBottom) || 0)
   // Where the lowest of them stands, however far the box has scrolled itself to the caret.
   const lowest =
@@ -950,5 +951,11 @@ function follow(event: Event): void {
   height: 1px;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Out of the flow it stands where it would have, which under the last value is a pixel past the
+   table, and the table scrolls for that pixel. */
+.ml-grid .ml-cell .ml-hidden {
+  top: 0;
 }
 </style>

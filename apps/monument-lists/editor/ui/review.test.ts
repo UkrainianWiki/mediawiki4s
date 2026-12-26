@@ -115,6 +115,7 @@ test('the room takes no account of the scrollbar that a wide table has under it'
   const body = editor.find('[data-body]').element as HTMLElement
   // 100 of rows seen, and 15 of the scrollbar under them.
   Object.defineProperty(body, 'clientHeight', { value: 100 })
+  Object.defineProperty(body, 'offsetHeight', { value: 115 })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement
   ) {
