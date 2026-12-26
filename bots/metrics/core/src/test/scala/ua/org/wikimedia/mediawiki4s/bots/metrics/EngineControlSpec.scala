@@ -4,7 +4,14 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, CyclicBarrier, TimeUnit}
+import java.util.concurrent.{
+  ConcurrentLinkedQueue,
+  CountDownLatch,
+  CyclicBarrier,
+  Semaphore,
+  TimeUnit
+}
+import java.util.zip.GZIPInputStream
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -13,7 +20,13 @@ import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
+import sttp.client4.testing.{BackendStub, ResponseStub}
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.bots.Sites
+import ua.org.wikimedia.mediawiki4s.cache.{AnswerCache, JsonAnswers}
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
+import ua.org.wikimedia.mediawiki4s.testkit.{Fixtures, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 
 /** Runs in which a person skips activities, puts them off or finishes early. */
@@ -504,6 +517,106 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     reads.left("one") shouldBe (0, 1)
     run.notCounted shouldBe empty
     Files.exists(project.out) shouldBe false
+  }
+
+  // The wikis' own answers, kept under those of the reads
+
+  /** Runs over the real reads of a wiki that has nothing, whose listing of category "one" waits to
+    * be let go. The wikis' answers are kept in the project's folder.
+    */
+  private final class Asked(project: Project, swallows: Boolean):
+    private val asked = Semaphore(0)
+    private val open = Semaphore(0)
+    private val requests = ConcurrentLinkedQueue[String]()
+    private val answers = AnswerCache(project.options.cache, None, () => Now)
+
+    private val wiki = BackendStub.synchronous.whenAnyRequest.thenRespondF { request =>
+      val params = request.uri.params.toMap
+      val isListing = params.get("cmtitle").contains("Category:one")
+      requests.add(params.getOrElse("cmtitle", params.getOrElse("meta", "other"))): Unit
+      if isListing then
+        asked.release()
+        try open.acquire()
+        // The answer comes all the same, just as the reader is told to end.
+        catch case _: InterruptedException if swallows => Thread.currentThread.interrupt()
+      val body =
+        if params.get("meta").contains("siteinfo") then Fixtures.load("/siteinfo", "site")
+        else """{"batchcomplete":true,"query":{"categorymembers":[],"pages":[]}}"""
+      ResponseStub.adjust(body)
+    }
+
+    private val tool =
+      HashtagTool(Http(wiki, UserAgent("Example/1.0 (https://example.org)"), _ => ()))
+
+    val run: Running = Running(
+      project,
+      LiveReads(
+        site =>
+          Sites.reader(
+            None,
+            TestWiki.config.copy(endpoint = site.endpoint),
+            answers.over(JsonAnswers(wiki))
+          ),
+        tool,
+        Some(answers)
+      )
+    )
+
+    def isAsked: Boolean = asked.tryAcquire(LimitSeconds, TimeUnit.SECONDS)
+    def letGo(): Unit = open.release()
+    def listings: Int = requests.asScala.count(_ == "Category:one")
+
+  /** The kept files, each read to its end, so that half a one fails. */
+  private def keptIn(project: Project): Vector[String] =
+    Using.resource(Files.list(project.options.cache))(_.iterator.asScala.toVector).map { file =>
+      Using.resource(GZIPInputStream(Files.newInputStream(file)))(_.readAllBytes()): Unit
+      file.getFileName.toString
+    }
+
+  /** Ends the listing of "one" by `act` in both ways an interrupt may end it, which `ended` then
+    * looks at, and counts anew.
+    */
+  private def cutThenCounted(act: Running => Unit)(ended: (Project, Running) => Unit): Unit =
+    for swallows <- Vector(false, true) do
+      withClue(s"swallows: ${swallows.toString}: ") {
+        val project = Project(One)
+        val first = Asked(project, swallows)
+        first.isAsked shouldBe true
+        act(first.run)
+        ended(project, first.run)
+        every(keptIn(project)) should not endWith ".part"
+        val again = Asked(project, swallows = false)
+        // An answer that came whole before the end is kept, and is not asked for again.
+        if !swallows then again.isAsked shouldBe true
+        again.letGo()
+        again.run.ended shouldBe Right(Outcome.Done)
+        again.run.counted shouldBe Vector("one")
+      }
+
+  "A question to a wiki whose answers are kept" should "end when its activity is skipped" in
+    cutThenCounted(_.control.skip("one") shouldBe true) { (_, run) =>
+      run.ended shouldBe Right(Outcome.NothingCounted)
+      run.counted shouldBe empty
+    }
+
+  it should "end when the count is stopped, which writes no report" in
+    cutThenCounted(_.thread.interrupt()) { (project, run) =>
+      run.ended.left.map(_.getClass) shouldBe Left(classOf[InterruptedException])
+      Files.exists(project.out) shouldBe false
+    }
+
+  it should "be asked again when its activity was put off" in {
+    val project = Project(One)
+    val asked = Asked(project, swallows = false)
+    asked.isAsked shouldBe true
+    asked.run.control.later("one") shouldBe true
+    asked.run.waits(1)
+    every(keptIn(project)) should not endWith ".part"
+    asked.run.control.resume("one") shouldBe true
+    asked.isAsked shouldBe true
+    asked.letGo()
+    asked.run.ended shouldBe Right(Outcome.Done)
+    asked.listings shouldBe 2
   }
 
   "Finishing" should "skip the rest and count those whose lists are read, from the files" in {
