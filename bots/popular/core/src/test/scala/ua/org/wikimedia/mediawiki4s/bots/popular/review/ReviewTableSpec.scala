@@ -20,7 +20,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       flagged = true,
       Some("Назва"),
       None,
-      Some("technical")
+      Verdict.Out(Some("technical"))
     )
 
   "read" should "read the decisions by header, whatever the order" in {
@@ -28,7 +28,16 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       "leave_out\ttitle\tnotes\tpage_id\tcard_name",
       "technical\tExample_Page\tmine\t12\t"
     ) shouldBe
-      Right(Vector(Decision(Some(PageId(12)), PageTitle("Example Page"), None, Some("technical"))))
+      Right(
+        Vector(
+          Decision(
+            Some(PageId(12)),
+            PageTitle("Example Page"),
+            None,
+            Verdict.Out(Some("technical"))
+          )
+        )
+      )
   }
 
   it should "read a spreadsheet's export" in {
@@ -40,8 +49,13 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       "Other Page\r"
     ) shouldBe Right(
       Vector(
-        Decision(Some(PageId(12)), PageTitle("Example Page"), Some("Name"), Some("technical")),
-        Decision(None, PageTitle("Other Page"), None, None)
+        Decision(
+          Some(PageId(12)),
+          PageTitle("Example Page"),
+          Some("Name"),
+          Verdict.Out(Some("technical"))
+        ),
+        Decision(None, PageTitle("Other Page"), None, Verdict.Open)
       )
     )
   }
@@ -53,7 +67,16 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
 
   it should "read a cell of spaces as empty" in {
     read("title\tleave_out\tcard_name", "Example Page\t  \t ") shouldBe
-      Right(Vector(Decision(None, PageTitle("Example Page"), None, None)))
+      Right(Vector(Decision(None, PageTitle("Example Page"), None, Verdict.Open)))
+  }
+
+  it should "read yes and no as decisions without a reason, and the flag as nobody's" in {
+    val cells = Vector("yes", "No", "perhaps not readers", "not a stub")
+    val lines = cells.zipWithIndex.map((cell, index) => s"Page ${index.toString}\t$cell")
+    read("title\tleave_out" +: lines*).map(_.map(_.leaveOut)) shouldBe
+      Right(
+        Vector(Verdict.Out(None), Verdict.Keep, Verdict.Flagged, Verdict.Out(Some("not a stub")))
+      )
   }
 
   it should "refuse a header without title or leave_out" in {
@@ -95,7 +118,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
         false,
         None,
         Some("A\nname"),
-        None
+        Verdict.Open
       )
     ReviewTable.write(Vector(row("Example Page", 12), kept), allTraffic = false) shouldBe
       "place\tpage_id\ttitle\treaders\tmobile\tflag\tsuggested_name\tcard_name\tleave_out\n" +
@@ -111,6 +134,17 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       )
   }
 
+  it should "write every verdict as the cell it is read back from" in {
+    val verdicts = Vector(
+      Verdict.Open,
+      Verdict.Keep,
+      Verdict.Out(None),
+      Verdict.Out(Some("technical")),
+      Verdict.Flagged
+    )
+    verdicts.map(verdict => Verdict.read(verdict.cell)) shouldBe verdicts
+  }
+
   it should "be read back as the decisions it holds" in {
     val rows = Vector(row("Example Page", 12), row("Other Page", 13).copy(cardName = Some("Інша")))
     ReviewTable.read(
@@ -119,8 +153,18 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
     ) shouldBe
       Right(
         Vector(
-          Decision(Some(PageId(12)), PageTitle("Example Page"), None, Some("technical")),
-          Decision(Some(PageId(13)), PageTitle("Other Page"), Some("Інша"), Some("technical"))
+          Decision(
+            Some(PageId(12)),
+            PageTitle("Example Page"),
+            None,
+            Verdict.Out(Some("technical"))
+          ),
+          Decision(
+            Some(PageId(13)),
+            PageTitle("Other Page"),
+            Some("Інша"),
+            Verdict.Out(Some("technical"))
+          )
         )
       )
   }

@@ -303,7 +303,7 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     Files.deleteIfExists(review)
     Files.createDirectories(review.resolve("inside"))
     def decide(why: String) =
-      post(fixture.routes, Vector("leave_out" -> "", "card_name" -> why), "review", "1")
+      post(fixture.routes, Vector("reason" -> "", "card_name" -> why), "review", "1")
     decide("Uno").status shouldBe 200
     fixture.workspace.unsaved should not be empty
     // Still in the way: told, and everything else written.
@@ -367,15 +367,16 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
   "a list held back" should "be told in the Write step as soon as a decision leaves it short" in {
     val fixture = counted(FakeSources(suggested))
     element(text(get(fixture.routes)), "write-held").getTextContent shouldBe ""
-    def leaveOut(id: String, why: String): String =
-      text(post(fixture.routes, Vector("leave_out" -> why, "card_name" -> ""), "review", id))
-    leaveOut("1", "x"): Unit
-    val held = element(leaveOut("2", "x"), "write-held")
+    def decide(id: String, ticked: Boolean): String =
+      val tick = Option.when(ticked)("leave_out" -> "on").toVector
+      text(post(fixture.routes, tick :+ ("card_name" -> ""), "review", id))
+    decide("1", true): Unit
+    val held = element(decide("2", true), "write-held")
     held.getAttribute("hx-swap-oob") shouldBe "true"
     held.getTextContent should include("list short by 1")
     get(fixture.routes, "download", "list", "text").status shouldBe 409
     get(fixture.routes, "download", "table").status shouldBe 200
-    element(leaveOut("2", ""), "write-held").getTextContent shouldBe ""
+    element(decide("2", false), "write-held").getTextContent shouldBe ""
     get(fixture.routes, "download", "list", "text").status shouldBe 200
   }
 

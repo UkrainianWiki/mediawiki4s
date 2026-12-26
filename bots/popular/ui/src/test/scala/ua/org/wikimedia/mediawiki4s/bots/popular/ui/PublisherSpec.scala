@@ -130,8 +130,8 @@ class PublisherSpec extends AnyFlatSpec with Matchers:
 
   it should "be refused for a list the review leaves short" in {
     val f = Fixture()
-    f.workspace.decide(PageId(1), Some("no"), None).isRight shouldBe true
-    f.workspace.decide(PageId(2), Some("no"), None).isRight shouldBe true
+    f.workspace.decide(PageId(1), true, Some("no"), None).isRight shouldBe true
+    f.workspace.decide(PageId(2), true, Some("no"), None).isRight shouldBe true
     f.publisher.preview(PublishAsked.List(page)) shouldBe
       Left(PublishRefusal.Held(Vector("list short by 1: raise Extra articles and count again")))
   }
@@ -172,7 +172,7 @@ class PublisherSpec extends AnyFlatSpec with Matchers:
   it should "not write a list the person has changed since" in {
     val f = Fixture()
     val (id, _) = f.previewed(PublishAsked.List(page))
-    f.workspace.decide(PageId(1), Some("a list"), None).isRight shouldBe true
+    f.workspace.decide(PageId(1), true, Some("a list"), None).isRight shouldBe true
     f.publisher.confirm(id) shouldBe Left(Publisher.Changed)
     f.publisher.state shouldBe Publication.Idle
     f.run()

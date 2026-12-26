@@ -7,7 +7,7 @@ import java.util.Base64
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Rendered, RenderedSvg}
-import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow, Verdict}
 
 /** The page and its fragments, in Codex's classes. Every address is relative: the page is served at
   * `/{token}/`, so `count` and `assets/…` stay under the token without the markup knowing it. htmx
@@ -17,7 +17,7 @@ object Pages:
 
   /** The whole page, its tabs ([[steps]]) at `open`: the `account` above the steps where the bot
     * can sign in, the steps, the Run step's `form`, the Progress step's `progress`, the Review and
-    * Cards steps' sections ([[review]] and [[drawing]], or [[noReview]] and [[noCards]]) and the
+    * Cards steps' sections ([[review]] and [[cards]], or [[noReview]] and [[noCards]]) and the
     * Write step's ([[WritePage.section]], or [[WritePage.waiting]]), then the Publish step's
     * `publish` where the page can publish.
     */
@@ -242,15 +242,16 @@ ${countButton(counting, false)}
   val noCards: Html =
     html"""<section id="cards"><h2>4 Cards</h2><p>The cards' previews, once a count has ended.</p></section>"""
 
-  /** The Cards step of an ended count before its previews are drawn: it asks for them (`GET cards`)
-    * as soon as it is on the page, so the page and the progress do not wait for the cards' fonts
-    * and logos. The bot's failure to answer (a 5xx answer) is told in the step, which stays for the
-    * previews a decision brings. With `oob` it replaces the page's section out of band.
+  /** The Cards step of an ended count: the form of its settings ([[cardForm]]) and a place for the
+    * drawings, which asks for them (`GET cards`) as soon as it is on the page, so the page and the
+    * progress do not wait for the cards' fonts and logos. The bot's failure to answer (a 5xx
+    * answer) is told in that place, which stays for the drawings a decision brings. With `oob` the
+    * step replaces the page's section out of band.
     */
-  def drawing(oob: Boolean): Html =
+  def cards(settings: Html, oob: Boolean): Html =
     html"""<section id="cards"${outOfBand(
         oob
-      )} hx-get="cards" hx-trigger="load" hx-swap="outerHTML" hx-status:5xx="target:#drawing-message swap:innerHTML"><h2>4 Cards</h2><p id="drawing-message">Drawing the cards.</p></section>"""
+      )}><h2>4 Cards</h2>$settings<div id="card-drawings" hx-get="cards" hx-trigger="load" hx-swap="outerHTML" hx-status:5xx="target:#drawing-message swap:innerHTML"><p id="drawing-message">Drawing the cards.</p></div></section>"""
 
   /** The Review step of an ended count: where the decisions are kept (`file`), the summary
     * ([[summary]]), the place for a refused decision's message, and a row per counted article of
@@ -268,7 +269,7 @@ ${countButton(counting, false)}
 <p id="review-kept">Your decisions are saved as you make them, in ${file.toAbsolutePath.toString}, and used again when you count this wiki the next time.</p>
 $summary
 $limits
-<p>To leave an article out, give any reason; the next article takes its place. An empty field keeps it.</p>
+<p>Ticked articles are left out of the list, and the next ones take their places. Those whose mobile share is outside the limits, perhaps not read by people, are ticked for you: untick one to keep it.</p>
 ${reviewMessage(false)}
 ${reviewTable(table)}
 </section>
@@ -278,23 +279,32 @@ ${reviewTable(table)}
   def reviewTable(table: Vector[TableRow]): Html =
     val rows = table.filter(_.place.isDefined).map(row)
     html"""<div id="review-table" class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
-<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Reason to leave out</th><th scope="col">Card name</th></tr></thead>
+<thead><tr><th scope="col">Place</th><th scope="col">Title, and its name on a card</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Leave out, and why</th></tr></thead>
 <tbody>
 $rows
 </tbody>
 </table></div></div>"""
 
-  /** One counted article's row: its place, title, readers, mobile share and flag, and its two
-    * decisions as inputs that post both on a change. The answer swaps nothing into the row, where
-    * the person may be typing in its other input: the summary and the cards come out of band, and a
-    * refusal (a 4xx answer) or the bot's failure (a 5xx answer) goes to the review's message.
+  /** One counted article's row: its place, title, readers, mobile share and flag, and the
+    * decisions, a card name (under the title, to compare them) and a tick to leave it out with a
+    * reason beside it (shown while it is ticked), as inputs that post all three on a change. The
+    * answer swaps nothing into the row, where the person may be typing in another input: the
+    * summary and the cards come out of band, and a refusal (a 4xx answer) or the bot's failure (a
+    * 5xx answer) goes to the review's message.
     */
   def row(row: TableRow): Html =
     val id = row.pageId.fold("")(_.value.toString)
-    def cell(name: String, label: String, value: Option[String], hint: Option[String]): Html =
+    val posted =
+      html"""hx-post="review/$id" hx-trigger="change" hx-swap="none" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" hx-status:5xx="target:#review-message swap:innerHTML""""
+    val ticked = if row.leaveOut.reason.isDefined then html""" checked="checked"""" else html""
+    val why = row.leaveOut match
+      case Verdict.Out(typed) => typed
+      case _                  => None
+    val hint = if row.leaveOut == Verdict.Flagged then ReviewTable.Flag else "e.g. main page"
+    def input(name: String, label: String, value: Option[String], hint: Option[String]): Html =
       val placeholder = hint.fold(html"")(text => html""" placeholder="$text"""")
       val typed = value.getOrElse("")
-      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title.value}"$placeholder hx-post="review/$id" hx-trigger="change" hx-swap="none" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" hx-status:5xx="target:#review-message swap:innerHTML" /></div></td>"""
+      html"""<div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title.value}"$placeholder $posted /></div>"""
     val flag =
       if row.flagged then
         html"""<span class="cdx-icon cdx-icon--medium" title="${ReviewTable.Flag}"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="${Icons.ViewBox}" role="img" aria-label="${ReviewTable.Flag}"><title>${ReviewTable.Flag}</title><path fill="currentColor" d="${Icons.Alert}" /></svg></span>"""
@@ -302,12 +312,9 @@ $rows
     val place = row.place.fold("")(_.toString)
     val readers = row.readers.fold("")(_.toString)
     val mobile = row.mobile.fold("")(share => s"${share.toString}%")
-    html"""<tr id="row-$id"><td>$place</td><td>${row.title.value}</td><td>$readers</td><td>$mobile</td><td>$flag</td>${cell(
-        "leave_out",
-        "Reason to leave out",
-        row.leaveOut,
-        Some("e.g. main page")
-      )}${cell("card_name", "Card name", row.cardName, row.suggestedName)}</tr>"""
+    val cardName = input("card_name", "Card name", row.cardName, row.suggestedName)
+    val reason = input("reason", "Reason to leave out (optional)", why, Some(hint))
+    html"""<tr id="row-$id"><td>$place</td><td class="article">${row.title.value}$cardName</td><td>$readers</td><td><div class="beside">$mobile$flag</div></td><td><div class="beside"><div class="cdx-checkbox"><div class="cdx-checkbox__wrapper"><input id="input-leave_out-$id" class="cdx-checkbox__input" type="checkbox" name="leave_out" value="on" aria-label="Leave out: ${row.title.value}"$ticked $posted /><span class="cdx-checkbox__icon"></span></div></div>$reason</div></td></tr>"""
 
   /** What the review makes of the list: the lines of `Review.notes`, how short the list is,
     * `conflicts` (rows of the table for one article twice) and why the table on disk lacks a
@@ -335,18 +342,12 @@ $rows
     val failed = unsaved.toVector.map(alert)
     html"""<div id="summary"${outOfBand(oob)}>$lines$short$twice$failed</div>"""
 
-  /** The Cards step: the four cards as images of their SVGs (each SVG carries element ids, which
-    * four inline copies would repeat in one page), the names a card had to cut, or why there are
-    * none, below the form of their settings ([[cardForm]]). With `oob` it replaces the page's
-    * section out of band.
+  /** The four cards as images of their SVGs (each SVG carries element ids, which four inline copies
+    * would repeat in one page) and the names a card had to cut, or why there are none. They stand
+    * below their settings, and with `oob` replace the page's out of band, never the settings, where
+    * the person may be typing.
     */
-  def cards(previews: Either[String, Rendered], settings: Html, oob: Boolean): Html =
-    html"""<section id="cards"${outOfBand(
-        oob
-      )}><h2>4 Cards</h2>$settings${drawings(previews)}</section>"""
-
-  /** The cards below their settings, which a change of these replaces. */
-  def drawings(previews: Either[String, Rendered]): Html =
+  def drawings(previews: Either[String, Rendered], oob: Boolean): Html =
     val shown = previews match
       case Left(why)       => message("notice", "status", why)
       case Right(rendered) =>
@@ -355,7 +356,7 @@ $rows
           html"<p>name cut on a card: $name; give a shorter one in card_name</p>"
         )
         html"""<div class="card-previews">$images</div>$cut"""
-    html"""<div id="card-drawings">$shown</div>"""
+    html"""<div id="card-drawings"${outOfBand(oob)}>$shown</div>"""
 
   /** A card's image, which a click opens in full over the page, and a link that saves its file: by
     * its own address, since the desktop app's window opens no `data:` address.

@@ -151,10 +151,12 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
    button `Count` is off while one runs, and a second count from another tab is refused with a
    message, and so is a `Count` while a decision or a write is being saved, so a count never reads
    the table without a decision made.
-3. **Review:** one row per article of the table. A change of `leave_out` or `card_name` is sent at
+3. **Review:** one row per article of the table, with a box to leave it out, ticked from the start
+   where the mobile limits flag the article and nobody decided, an optional reason and a card name
+   (amended 2026-12-26; before, a reason alone left an article out). A change of any of them is sent at
    once (`hx-post`, on `change`), applied to the run's table, saved to the table's file and answered
    with the list's summary (`list: 48 of 50 …`, or `list short by 3: raise Extra articles and count again`) and the card
-   previews; nothing is swapped into the row, where the person may be typing in its other field.
+   previews; nothing is swapped into the row or the cards' settings, where the person may be typing.
 4. **Cards:** the four SVGs inline, as `CardSvg.render` draws them for the list's first card rows,
    the fonts and logos loaded once per server.
 5. **Write:** the list, the cards and the sheet, and, when a path is given, a copy of the table, each
