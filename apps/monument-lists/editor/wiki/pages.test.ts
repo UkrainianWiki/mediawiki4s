@@ -2,7 +2,14 @@ import { describe, expect, test } from 'vitest'
 
 import { edit, get, scripted } from '../testing/wiki.ts'
 import { WikiError, type Params, type WikiApi } from './api.ts'
-import { latestRevision, readRevision, revisionsBetween, save, type Revision } from './pages.ts'
+import {
+  latestRevision,
+  readRevision,
+  revisionsBetween,
+  save,
+  UnknownOutcome,
+  type Revision
+} from './pages.ts'
 
 const title = 'Project:List'
 const slot = (content: string) => ({ main: { content } })
@@ -29,6 +36,17 @@ describe('reading', () => {
     )
     expect(await readRevision(api, title, 7000)).toEqual({ title, id: 7000, text: '' })
     api.done()
+  })
+
+  test.each([
+    ['an invalid title', { query: { pages: [{ title: 'a[b', invalid: true }] } }, 'invalidtitle'],
+    ['an empty title', { batchcomplete: true }, 'invalidtitle'],
+    ['another wiki’s title', { query: { interwiki: [{ title: 'de:x' }] } }, 'invalidtitle'],
+    ['a special page', { query: { pages: [{ title: 'Special:X', special: true }] } }, 'specialpage']
+  ])('%s fails with a code', async (_, answer, code) => {
+    const error = await latestRevision(scripted(get(newest, answer)), title).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(WikiError)
+    expect(error).toMatchObject({ code })
   })
 
   test('the number of the newest revision', async () => {
@@ -153,6 +171,31 @@ describe('saving', () => {
     api.done()
   })
 
+  const success = (oldrevid: number) => ({
+    edit: { result: 'Success', oldrevid, newrevid: 7009 }
+  })
+
+  test('tells the revision it was saved over when that is not the one read', async () => {
+    expect(await saving(scripted(asked, edit(sent, success(7005))))).toEqual({
+      kind: 'saved',
+      revision: 7009,
+      over: 7005
+    })
+    expect(await saving(scripted(asked, edit(sent, success(7001))))).toStrictEqual({
+      kind: 'saved',
+      revision: 7009
+    })
+  })
+
+  test.each([{}, { edit: {} }, { edit: { result: 'Other' } }])(
+    'rejects an answer that is neither success nor failure as unknown: %j',
+    async answer => {
+      const api = scripted(asked, edit(sent, answer))
+      await expect(saving(api)).rejects.toBeInstanceOf(UnknownOutcome)
+      api.done()
+    }
+  )
+
   test('is unchanged when the wiki says so', async () => {
     const api = scripted(asked, edit(sent, { edit: { result: 'Success', nochange: true } }))
     expect(await saving(api)).toEqual({ kind: 'unchanged' })
@@ -189,14 +232,18 @@ describe('saving', () => {
   })
 
   test('rejects without an answer, saying the outcome is unknown, and does not send again', async () => {
-    const api = failing(new Error('no answer from the wiki: http'))
-    await expect(saving(api)).rejects.toThrow(/outcome of the save is unknown.*http/)
+    const error = new Error('no answer from the wiki: http')
+    const api = failing(error)
+    const failed = await saving(api).catch((e: unknown) => e)
+    expect(failed).toBeInstanceOf(UnknownOutcome)
+    expect(failed).toMatchObject({ cause: error })
     api.done()
   })
 
   test('rejects when the newest revision cannot be asked, sending nothing', async () => {
     const error = new Error('no answer from the wiki: http')
     const api = scripted({ method: 'get', params: newest, error })
+    // Not an unknown outcome: nothing was sent.
     await expect(saving(api)).rejects.toBe(error)
     api.done()
   })

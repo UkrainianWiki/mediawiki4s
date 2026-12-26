@@ -1,7 +1,7 @@
 // What is looked up about the values of rows: photos, orders, the uses of an id and the next free
 // one, places and Wikidata's values.
 import type { IdSeries, ListConfig } from '../../config/lists.ts'
-import { plainText, type WikiApi } from './api.ts'
+import { plainText, type Params, type WikiApi } from './api.ts'
 import { readRevision } from './pages.ts'
 
 /** The wiki of the list, Commons and Wikidata. */
@@ -32,6 +32,8 @@ const placesShown = 10
 const thumbWidth = 250
 /** The keys of the category that are asked, so that one of another form does not stop it. */
 const keysAsked = 10
+/** The most parts of the category that are asked while none holds a key of an id. */
+const mostParts = 5
 /** The most numbers in use that are passed over in search of a free one. */
 const mostInUse = 50
 
@@ -47,19 +49,26 @@ function chunks<T>(all: T[], size: number): T[][] {
   )
 }
 
+/** An id as it can stand in a phrase of the search. */
+const cleanId = (id: string): string => id.replace(/"/g, '').trim()
+
 // A phrase matches words, so it also finds an id inside a longer number. That is not checked: a
 // false hit only makes a proposed number be passed over.
 const phrase = (id: string): string => `insource:"${id}"`
 
-/** The files of Commons whose text has the id, 50 at most. */
-export async function photosFor(apis: Apis, id: string): Promise<{ file: string; thumb: string }[]> {
-  if (id === '') return []
+/** The files of Commons whose text has the id, 50 at most; some have no thumbnail. */
+export async function photosFor(
+  apis: Apis,
+  id: string
+): Promise<{ file: string; thumb?: string }[]> {
+  const sought = cleanId(id)
+  if (sought === '') return []
   const answer: {
-    query?: { pages: { index: number; title: string; imageinfo?: { thumburl: string }[] }[] }
+    query?: { pages: { index: number; title: string; imageinfo?: { thumburl?: string }[] }[] }
   } = await apis.commons.get({
     action: 'query',
     generator: 'search',
-    gsrsearch: phrase(id),
+    gsrsearch: phrase(sought),
     gsrnamespace: fileNamespace,
     gsrlimit: filesShown,
     prop: 'imageinfo',
@@ -68,11 +77,10 @@ export async function photosFor(apis: Apis, id: string): Promise<{ file: string;
   })
   return (answer.query?.pages ?? [])
     .sort((a, b) => a.index - b.index)
-    .flatMap(({ title, imageinfo }) =>
-      imageinfo === undefined
-        ? []
-        : [{ file: title.replace(/^File:/, ''), thumb: imageinfo[0]!.thumburl }]
-    )
+    .map(({ title, imageinfo }) => {
+      const thumb = imageinfo?.[0]?.thumburl
+      return { file: title.replace(/^File:/, ''), ...(thumb !== undefined && { thumb }) }
+    })
 }
 
 interface Titles {
@@ -84,7 +92,8 @@ interface Titles {
 
 /** The title to ask for a value; nothing where it names no file. */
 function fileTitle(value: string): string | undefined {
-  const name = value.replace(comment, '').trim()
+  // The composed form, as the wiki keeps titles.
+  const name = value.replace(comment, '').normalize('NFC').trim()
   if (name === '') return undefined
   return /^file\s*:/i.test(name) ? name : `File:${name}`
 }
@@ -114,20 +123,57 @@ export async function missingFiles(apis: Apis, files: string[]): Promise<Set<str
   return new Set(asked.filter(a => !there.has(a.title)).map(a => a.file))
 }
 
-/** The `|key=text` lines of a `#switch`; several keys may stand before one text. */
-function switchLines(wikitext: string): Order[] {
-  const lines = wikitext.replace(comment, '').matchAll(/^[ \t]*\|([^=[\]{}<>\n]+)=(.*)$/gm)
-  return [...lines].flatMap(([, keys = '', text = '']) => {
-    // The switch may close on the line of its last case.
-    const opened = text.split('{{').length
-    const closed = text.split('}}').length
-    const title = titleOf(closed > opened ? text.replace(/\}\}\s*$/, '') : text)
-    return keys
-      .split('|')
-      .map(key => key.trim())
-      .filter(key => key !== '' && key !== '#default')
-      .map(key => ({ key, title }))
-  })
+const switchStart = /\{\{\s*#switch\s*:/i
+// A link is one token, so that its bar parts nothing; an unclosed one is text.
+const token = /\[\[[^[\]\n]*\]\]|\{\{\{|\{\{|\}\}\}|\}\}|[|=]|[^[{}|=]+|./gs
+
+/** The parts of the first `#switch` between its bars, each with where its own `=` stands. */
+function switchParts(wikitext: string): { text: string; equals?: number }[] {
+  const start = switchStart.exec(wikitext)
+  if (start === null) return []
+  const parts: { text: string; equals?: number }[] = [{ text: '' }]
+  /** The closings that are awaited, of the templates and parameters inside. */
+  const open: string[] = []
+  token.lastIndex = start.index + start[0].length
+  for (let found = token.exec(wikitext); found; found = token.exec(wikitext)) {
+    let [next] = found
+    if (next === '{{{') open.push('}}}')
+    else if (next === '{{') open.push('}}')
+    else if (next === '}}}' || next === '}}') {
+      const awaited = open.pop()
+      if (awaited === undefined) break
+      // Three braces may close a template and leave one.
+      next = next.slice(0, awaited.length)
+      token.lastIndex = found.index + next.length
+    } else if (open.length === 0 && next === '|') {
+      parts.push({ text: '' })
+      continue
+    }
+    const part = parts.at(-1)!
+    if (open.length === 0 && next === '=') part.equals ??= part.text.length
+    part.text += next
+  }
+  // The first is what the switch is by.
+  return parts.slice(1)
+}
+
+/** The keys of a `#switch` with their texts; a key without one has that of the next. */
+function switchCases(wikitext: string): Order[] {
+  const cases: Order[] = []
+  let waiting: string[] = []
+  for (const { text, equals } of switchParts(wikitext.replace(comment, ''))) {
+    if (equals === undefined) {
+      waiting.push(text)
+      continue
+    }
+    const title = titleOf(text.slice(equals + 1))
+    for (const key of [...waiting, text.slice(0, equals)].map(k => k.trim())) {
+      if (key !== '' && key !== '#default') cases.push({ key, title })
+    }
+    waiting = []
+  }
+  // What still waits is the switch's default.
+  return cases
 }
 
 /** Wikitext as plain text: links as their labels, no tags, no quotes of italics. */
@@ -148,7 +194,7 @@ export function orders(apis: Apis, titlesFrom: string): Promise<Order[]> {
   ordersRead.set(apis.list, read)
   let found = read.get(titlesFrom)
   if (found === undefined) {
-    found = readRevision(apis.list, titlesFrom).then(({ text }) => switchLines(text))
+    found = readRevision(apis.list, titlesFrom).then(({ text }) => switchCases(text))
     read.set(titlesFrom, found)
     found.catch(() => read.delete(titlesFrom))
   }
@@ -173,19 +219,22 @@ async function search(api: WikiApi, srsearch: string, srnamespace: string, srlim
 }
 
 /**
- * Where an id is used: the pages of the list's wiki, how many files and categories of Commons
- * have it, and the items of Wikidata. The search lags behind the newest edits.
+ * Where an id is used: the lists, which are the pages of the list's wiki that have a row template,
+ * how many files and categories of Commons have it, and the items of Wikidata. The search lags
+ * behind the newest edits.
  */
 export async function idTaken(
   apis: Apis,
   config: ListConfig,
   id: string
 ): Promise<{ lists: string[]; photos: number; items: string[] }> {
-  const asked = id.replace(/"/g, '').trim()
+  const asked = cleanId(id)
   if (asked === '') return { lists: [], photos: 0, items: [] }
-  const { namespaces, wikidataPrefix } = config
+  const { namespaces, templates, wikidataPrefix } = config
+  // Bots' reports and talk of the project name ids too. The bar is the search's "or".
+  const listed = `${phrase(asked)} hastemplate:"${templates.row.join('|')}"`
   const [lists, commons, items] = await Promise.all([
-    search(apis.list, phrase(asked), namespaces.join('|'), titlesShown),
+    search(apis.list, listed, namespaces.join('|'), titlesShown),
     search(apis.commons, phrase(asked), fileAndCategory, 1),
     wikidataPrefix === undefined
       ? undefined
@@ -197,6 +246,11 @@ export async function idTaken(
         )
   ])
   return { lists: lists.titles, photos: commons.total, items: items?.titles ?? [] }
+}
+
+interface Members {
+  query: { categorymembers: { sortkeyprefix: string }[] }
+  continue?: Params
 }
 
 /**
@@ -233,23 +287,32 @@ export async function nextId(
       return number >= series.from && number <= series.to ? [number] : []
     })
 
-  const answer: { query: { categorymembers: { sortkeyprefix: string }[] } } = await apis.commons.get(
-    {
-      action: 'query',
-      list: 'categorymembers',
-      cmtitle: `Category:${commonsTrackerCategory}`,
-      cmtype: 'file',
-      cmprop: 'sortkeyprefix',
-      cmsort: 'sortkey',
-      cmdir: 'desc',
-      // The space after the highest id: without it the files of that id itself are left out.
-      cmstartsortkeyprefix: ` ${idOf(series.to)} `,
-      cmendsortkeyprefix: ` ${idOf(series.from)}`,
-      cmlimit: keysAsked
+  const asked = {
+    action: 'query',
+    list: 'categorymembers',
+    cmtitle: `Category:${commonsTrackerCategory}`,
+    cmtype: 'file',
+    cmprop: 'sortkeyprefix',
+    cmsort: 'sortkey',
+    cmdir: 'desc',
+    // The space after the highest id: without it the files of that id itself are left out.
+    cmstartsortkeyprefix: ` ${idOf(series.to)} `,
+    cmendsortkeyprefix: ` ${idOf(series.from)}`,
+    cmlimit: keysAsked
+  }
+  /** The numbers of the first part of the category that holds any, the highest first. */
+  const numbersOnCommons = async (): Promise<number[]> => {
+    let more: Params | undefined = {}
+    for (let part = 0; more && part < mostParts; part++) {
+      const answer: Members = await apis.commons.get({ ...asked, ...more })
+      const numbers = numbersIn(answer.query.categorymembers.map(member => member.sortkeyprefix))
+      if (numbers.length) return numbers
+      more = answer.continue
     }
-  )
-  const onCommons = answer.query.categorymembers.map(member => member.sortkeyprefix)
-  const highest = Math.max(series.from - 1, ...numbersIn(onPage), ...numbersIn(onCommons))
+    if (more) throw new Error(`no free id of ${prefix}: no key of an id in ${mostParts} parts`)
+    return []
+  }
+  const highest = Math.max(series.from - 1, ...numbersIn(onPage), ...(await numbersOnCommons()))
   for (let number = highest + 1; number <= series.to; number++) {
     if (number > highest + mostInUse) {
       throw new Error(`no free id of ${prefix}: ${mostInUse} numbers in use`)

@@ -17,6 +17,7 @@ import {
 const config: ListConfig = {
   ...listConfig({ country: 'xx', lang: 'en', project: 'wikipedia', rowTemplate: 'Row' }),
   namespaces: [0, 4],
+  templates: { row: ['Row', 'Other row'], header: [] },
   idPrefixLength: 6,
   idSeparator: '-',
   idSeries: [
@@ -71,28 +72,34 @@ interface Use {
 /** The three searches for a use of an id. */
 function looked(id: string, { lists = [], photos = 0, items = [] }: Use = {}) {
   return {
-    list: get(search(`insource:"${id}"`, '0|4', 50), found(lists.length, ...lists)),
+    list: get(
+      search(`insource:"${id}" hastemplate:"Row|Other row"`, '0|4', 50),
+      found(lists.length, ...lists)
+    ),
     commons: get(search(`insource:"${id}"`, '6|14', 1), found(photos)),
     wikidata: get(search(`haswbstatement:P2186=XX-${id}`, '0', 50), found(items.length, ...items))
   }
 }
 
+const topAsked = (from: string, to: string): Params => ({
+  action: 'query',
+  list: 'categorymembers',
+  cmtitle: 'Category:Example ids',
+  cmtype: 'file',
+  cmprop: 'sortkeyprefix',
+  cmsort: 'sortkey',
+  cmdir: 'desc',
+  cmstartsortkeyprefix: ` 99-999-${to} `,
+  cmendsortkeyprefix: ` 99-999-${from}`,
+  cmlimit: 10
+})
+
+const members = (...keys: string[]) => ({
+  query: { categorymembers: keys.map(sortkeyprefix => ({ sortkeyprefix })) }
+})
+
 const highest = (from: string, to: string, ...keys: string[]) =>
-  get(
-    {
-      action: 'query',
-      list: 'categorymembers',
-      cmtitle: 'Category:Example ids',
-      cmtype: 'file',
-      cmprop: 'sortkeyprefix',
-      cmsort: 'sortkey',
-      cmdir: 'desc',
-      cmstartsortkeyprefix: ` 99-999-${to} `,
-      cmendsortkeyprefix: ` 99-999-${from}`,
-      cmlimit: 10
-    },
-    { query: { categorymembers: keys.map(sortkeyprefix => ({ sortkeyprefix })) } }
-  )
+  get(topAsked(from, to), members(...keys))
 
 /** What nextId asks: the highest on Commons, then each candidate in turn. */
 function asking(commonsHighest: Expected, ...candidates: ReturnType<typeof looked>[]) {
@@ -139,6 +146,34 @@ describe('the next id', () => {
     const keys = [' 99-999-0030a', '', ' 99-999-31', ' 99-998-0040', ' 99-999-0015']
     const wiki = asking(highest('0001', '4999', ...keys), looked('99-999-0016'))
     expect(await next(wiki, [])).toBe('99-999-0016')
+    wiki.done()
+  })
+
+  const more = (cmcontinue: string) => ({ cmcontinue, continue: '-||' })
+  const odd = (part: number) =>
+    get(
+      { ...topAsked('0001', '4999'), ...(part > 1 && more(`${part - 1}`)) },
+      { ...members(...Array.from({ length: 10 }, () => ' 99-999-9x')), continue: more(`${part}`) }
+    )
+
+  test('asks further while no key of Commons is of an id', async () => {
+    const step = looked('99-999-0016')
+    const wiki = apis({
+      list: [step.list],
+      commons: [
+        odd(1),
+        get({ ...topAsked('0001', '4999'), ...more('1') }, members(' 99-999-0015')),
+        step.commons
+      ],
+      wikidata: [step.wikidata]
+    })
+    expect(await next(wiki, ['99-999-0007'])).toBe('99-999-0016')
+    wiki.done()
+  })
+
+  test('is not given when five parts hold no key of an id and there are more', async () => {
+    const wiki = apis({ commons: [1, 2, 3, 4, 5].map(odd) })
+    await expect(next(wiki, ['99-999-0007'])).rejects.toThrow('no key of an id')
     wiki.done()
   })
 
@@ -249,20 +284,21 @@ describe('the photos of an id', () => {
     imageinfo: [{ thumburl: `https://example.org/thumb/${name}` }]
   })
 
-  test('are the files of Commons that have it, in the order of the search', async () => {
-    const pages = [file(2, 'B.jpg'), file(1, 'A: one.jpg'), { index: 3, title: 'File:C.jpg' }]
+  test('are the files of Commons that have it, one without a thumbnail too', async () => {
+    const pages = [file(2, 'B.jpg'), file(1, 'A: one.jpg'), { index: 3, title: 'File:C.ogg' }]
     const wiki = apis({ commons: [get(asked, { query: { pages } })] })
     expect(await photosFor(wiki, '99-999-0016')).toEqual([
       { file: 'A: one.jpg', thumb: 'https://example.org/thumb/A: one.jpg' },
-      { file: 'B.jpg', thumb: 'https://example.org/thumb/B.jpg' }
+      { file: 'B.jpg', thumb: 'https://example.org/thumb/B.jpg' },
+      { file: 'C.ogg' }
     ])
     wiki.done()
   })
 
   test('are none when nothing is found', async () => {
     const wiki = apis({ commons: [get(asked, { batchcomplete: true })] })
-    expect(await photosFor(wiki, '99-999-0016')).toEqual([])
-    expect(await photosFor(wiki, '')).toEqual([])
+    expect(await photosFor(wiki, ' "99-999-0016" ')).toEqual([])
+    expect(await photosFor(wiki, ' "" ')).toEqual([])
     wiki.done()
   })
 })
@@ -296,6 +332,17 @@ describe('missing files', () => {
       new Set(['gone_one.jpg', 'a[b.jpg', 'gone_one.jpg<!-- old -->', 'a|b.jpg'])
     )
     wiki.done()
+  })
+
+  test('are asked in the composed form and named as given', async () => {
+    const given = 'Їжак й.jpg'.normalize('NFD')
+    const answer = { query: { pages: [{ title: 'File:Їжак й.jpg' }] } }
+    const wiki = apis({ list: [get(titles(['Їжак й.jpg']), answer)] })
+    expect(await missingFiles(wiki, [given])).toEqual(new Set())
+    wiki.done()
+    const gone = { query: { pages: [{ title: 'File:Їжак й.jpg', missing: true }] } }
+    const without = apis({ list: [get(titles(['Їжак й.jpg']), gone)] })
+    expect(await missingFiles(without, [given])).toEqual(new Set([given]))
   })
 
   test('are asked in groups of 50', async () => {
@@ -351,10 +398,29 @@ describe('orders', () => {
     wiki.done()
   })
 
+  test('take keys without a text to the next one, a case on the switch’s line too', async () => {
+    const cases = [
+      '{{ #switch: {{{1|}}} |0-2000=First',
+      '|1-2001',
+      '| 2-2001 = Two {{x|a=b}}',
+      '|3-2001|4-2001=[[a|Both]]',
+      '|5-2001}}',
+      '|6-2001=Outside'
+    ]
+    const wiki = apis({ list: [get(asked, page(cases.join('\n')))] })
+    expect(await orders(wiki, 'Template:Orders')).toEqual([
+      { key: '0-2000', title: 'First' },
+      { key: '1-2001', title: 'Two {{x|a=b}}' },
+      { key: '2-2001', title: 'Two {{x|a=b}}' },
+      { key: '3-2001', title: 'Both' },
+      { key: '4-2001', title: 'Both' }
+    ])
+  })
+
   test('are read once, but again after a failure', async () => {
     const error = new Error('no answer')
     const wiki = apis({
-      list: [{ method: 'get', params: asked, error }, get(asked, page('|1-2000=One}}'))]
+      list: [{ method: 'get', params: asked, error }, get(asked, page('{{#switch:{{{1}}}\n|1-2000=One}}'))]
     })
     await expect(orders(wiki, 'Template:Orders')).rejects.toBe(error)
     const read = [{ key: '1-2000', title: 'One' }]

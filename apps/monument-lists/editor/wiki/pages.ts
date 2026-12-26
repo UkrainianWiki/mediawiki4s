@@ -7,11 +7,30 @@ export interface Revision {
   text: string
 }
 
+/**
+ * How a save ended. `over` is there when the page was not edited straight over the revision read:
+ * it is the revision that was edited, saved by somebody between the question and the save and
+ * merged by the wiki, or the account's own, which the wiki lets it replace without a conflict.
+ * Either way the stored text may differ from the one sent, so the page is read again before the
+ * next save.
+ */
 export type Saved =
-  | { kind: 'saved'; revision: number }
+  | { kind: 'saved'; revision: number; over?: number }
   | { kind: 'unchanged' }
   | { kind: 'stale' }
   | { kind: 'refused'; code: string; message: string }
+
+/**
+ * A save that may have been made or not: the edit was asked for and no answer told how it ended.
+ * A failed fetch of the token, before the edit was sent, is reported as this too, since mw.Api
+ * does not tell the two apart.
+ */
+export class UnknownOutcome extends Error {
+  constructor(why: string, cause?: unknown) {
+    super(`the outcome of the save is unknown: ${why}`, { cause })
+    this.name = 'UnknownOutcome'
+  }
+}
 
 /** The most revisions between two that are fetched. */
 const mostBetween = 50
@@ -25,16 +44,26 @@ interface Answered {
 }
 
 interface PageAnswer {
-  query: {
-    pages?: { title: string; missing?: boolean; revisions?: Answered[] }[]
+  /** Absent for an empty title. */
+  query?: {
+    /** Absent for a title of another wiki. */
+    pages?: {
+      title: string
+      missing?: boolean
+      invalid?: boolean
+      special?: boolean
+      revisions?: Answered[]
+    }[]
     badrevids?: object
   }
   continue?: Params
 }
 
 function pageOf(answer: PageAnswer): { title: string; revisions: Answered[] } {
-  if (answer.query.badrevids) throw new WikiError('nosuchrevid', 'no such revision')
-  const page = answer.query.pages![0]!
+  if (answer.query?.badrevids) throw new WikiError('nosuchrevid', 'no such revision')
+  const page = answer.query?.pages?.[0]
+  if (!page || page.invalid) throw new WikiError('invalidtitle', 'not a title of a page')
+  if (page.special) throw new WikiError('specialpage', `${page.title} is a special page`)
   if (page.missing) throw new WikiError('missingtitle', `no page ${page.title}`)
   return { title: page.title, revisions: page.revisions ?? [] }
 }
@@ -102,6 +131,7 @@ export async function revisionsBetween(
 interface Edited {
   edit?: {
     result?: string
+    oldrevid?: number
     newrevid?: number
     nochange?: boolean
     captcha?: object
@@ -115,8 +145,8 @@ function refused({ code, message }: WikiError): Saved {
 }
 
 /**
- * Saves the text of a page over the revision it was made from, as one edit. Rejects when no answer
- * came; then the edit may have been saved or not, and it is not sent again.
+ * Saves the text of a page over the revision it was made from, as one edit. Rejects with
+ * UnknownOutcome when no answer told how the edit ended; it is not sent again.
  */
 export async function save(
   api: WikiApi,
@@ -147,12 +177,18 @@ export async function save(
       return error.code === 'editconflict' ? { kind: 'stale' } : refused(error)
     }
     const why = error instanceof Error ? error.message : String(error)
-    throw new Error(`the outcome of the save is unknown: ${why}`, { cause: error })
+    throw new UnknownOutcome(why, error)
   }
-  const { result, newrevid, nochange, captcha, code, info = '' } = answer.edit ?? {}
-  if (result !== 'Success') {
+  const { result, oldrevid, newrevid, nochange, captcha, code, info = '' } = answer.edit ?? {}
+  if (result === 'Failure') {
     const refusal = captcha ? 'captcha' : (code ?? 'failure')
     return { kind: 'refused', code: refusal, message: plainText(info) }
   }
-  return nochange ? { kind: 'unchanged' } : { kind: 'saved', revision: newrevid! }
+  if (result !== 'Success') throw new UnknownOutcome('the answer does not tell how the edit ended')
+  if (nochange) return { kind: 'unchanged' }
+  return {
+    kind: 'saved',
+    revision: newrevid!,
+    ...(oldrevid !== undefined && oldrevid !== base.id && { over: oldrevid })
+  }
 }

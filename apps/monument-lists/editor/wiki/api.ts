@@ -24,10 +24,19 @@ export class WikiError extends Error {
   }
 }
 
+/** The elements whose edges part words. */
+const parting =
+  'address, article, aside, blockquote, br, caption, center, dd, div, dl, dt, figure, figcaption, ' +
+  'h1, h2, h3, h4, h5, h6, header, footer, hr, li, ol, p, pre, section, table, td, th, tr, ul'
+
 /** The text of a piece of HTML. A parsed document runs no script and loads nothing. */
 export function plainText(html: string): string {
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   for (const element of body.querySelectorAll('style, script')) element.remove()
+  for (const element of body.querySelectorAll(parting)) {
+    element.before(' ')
+    element.after(' ')
+  }
   return (body.textContent ?? '').replace(/\s+/g, ' ').trim()
 }
 

@@ -60,5 +60,6 @@ describe('mw.Api as a WikiApi', () => {
 })
 
 test('plainText drops markup and joins spaces', () => {
-  expect(plainText('<i>a</i>&nbsp;b\n <br/>c &lt;d&gt;')).toBe('a b c <d>')
+  expect(plainText('<i>a</i>&nbsp;b<br/>c\n &lt;d&gt;')).toBe('a b c <d>')
+  expect(plainText('<p>One</p><ul><li>two</li><li>th<b>re</b>e</li></ul>')).toBe('One two three')
 })
