@@ -99,6 +99,21 @@ const orderOf = (sheet: Sheet, entries: Entry[]): string =>
   JSON.stringify(layout(sheet, entries).map(table => table.map(s => s.row ?? `+${s.entry.key}`)))
 
 /**
+ * The entries without the moves that leave their row where it was read, as one can be once the row
+ * it was taken past has moved or gone: written, it would put the row after itself. The removed rows
+ * count where they stand, so that a row seen beyond one stays moved.
+ */
+function settled(sheet: Sheet, entries: Entry[]): Entry[] {
+  const seen = (list: Entry[]): string =>
+    JSON.stringify(layout(sheet, list, true).map(table => table.map(s => s.row ?? `+${s.entry.key}`)))
+  const idle = entries.find(
+    entry =>
+      entry.change.kind === 'move' && seen(entries) === seen(entries.filter(one => one !== entry))
+  )
+  return idle ? settled(sheet, entries.filter(one => one !== idle)) : entries
+}
+
+/**
  * The entries with an add or a move put right after the row of `anchor`, or at the start or the end
  * of the table. Of the rows put at one place, applyChanges writes the first of the list first.
  */
@@ -170,11 +185,11 @@ export function moveRow(
   if (!next) return entries
   // A row put back where it was read is not moved.
   if (!added && orderOf(sheet, next) === orderOf(sheet, without)) next = without
-  return orderOf(sheet, next) === orderOf(sheet, entries) ? entries : next
+  return orderOf(sheet, next) === orderOf(sheet, entries) ? entries : settled(sheet, next)
 }
 
 export function removeRow(sheet: Sheet, entries: Entry[], key: number): Entry[] {
-  if (addOf(entries, key)) return entries.filter(entry => entry.key !== key)
+  if (addOf(entries, key)) return settled(sheet, entries.filter(entry => entry.key !== key))
   const row = indexOf(sheet, key)
   if (row === undefined || isDeleted(entries, row)) return entries
   const own = ({ change }: Entry): boolean => change.kind !== 'add' && change.row === row
@@ -186,14 +201,14 @@ export function removeRow(sheet: Sheet, entries: Entry[], key: number): Entry[] 
   // In the place of its move, which tells where it stands among the rows put at one place.
   const moved = entries.findIndex(entry => own(entry) && entry.change.kind === 'move')
   const at = moved < 0 ? entries.length : entries.slice(0, moved).filter(e => !own(e)).length
-  return entries.filter(entry => !own(entry)).toSpliced(at, 0, made)
+  return settled(sheet, entries.filter(entry => !own(entry)).toSpliced(at, 0, made))
 }
 
 /** The removal of a row taken back, with what had been changed in it. */
 export function restoreRow(sheet: Sheet, entries: Entry[], key: number): Entry[] {
   const row = indexOf(sheet, key)
   const at = entries.findIndex(({ change }) => change.kind === 'delete' && change.row === row)
-  return at < 0 ? entries : entries.toSpliced(at, 1, ...(entries[at]!.was ?? []))
+  return at < 0 ? entries : settled(sheet, entries.toSpliced(at, 1, ...(entries[at]!.was ?? [])))
 }
 
 /** The pairs with the field set, a new one placed by the order of fields. */

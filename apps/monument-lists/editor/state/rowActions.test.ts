@@ -232,9 +232,11 @@ describe('a new row’s id', () => {
         row(id(9001), 'Complex')
       )
     )
-    const added = list.add(key('Complex'), 0)!
+    const added = list.add(key('Mill'), 0)!
     expect(proposal(list, added)).toBe(id(8))
-    expect(list.rows.value.at(-1)!.values.get('ID') ?? '').toBe('')
+    expect(list.rows.value[1]!.values.get('ID') ?? '').toBe('')
+    // Beside a row of another series, the next of that one.
+    expect(proposal(list, list.add(key('Complex'), 0)!)).toBe(id(9002))
   })
 
   test('counts a removed row’s id as taken', async () => {
@@ -346,5 +348,53 @@ describe('random actions on rows', () => {
     }
     while (list.canUndo.value) list.undo()
     expect(list.diff()).toBe(rich)
+  })
+})
+
+describe('a move that leaves its row where it was read', () => {
+  const steps: Record<string, (list: Awaited<ReturnType<typeof opened>>['list'], key: number) => void> = {
+    'added below, the row moved down, the new one down': (list, key) => {
+      const made = list.add(key, 0)!
+      list.moveBy(key, 'down')
+      list.moveBy(made, 'down')
+    },
+    'added below, the row moved down, the new one removed': (list, key) => {
+      const made = list.add(key, 0)!
+      list.moveBy(key, 'down')
+      list.remove(made)
+    }
+  }
+  const after = { 'alone on its line': '', 'with a comment after it': ' <!-- c -->' }
+
+  for (const [where, tail] of Object.entries(after)) {
+    for (const [how, take] of Object.entries(steps)) {
+      test(`is dropped, ${where}: ${how}`, async () => {
+        const second = row(id(2), 'Barn').trimEnd() + `${tail}\n`
+        const text = table('A', row(id(1), 'Mill'), second, row(id(3), 'Well'))
+        const { list } = await opened(text)
+        const key = list.rows.value[1]!.key
+        take(list, key)
+        expect(list.rows.value.find(one => one.key === key)!.moved).toBeFalsy()
+        expect(list.findings.value.filter(one => one.stops)).toEqual([])
+        if (list.count.value === 0) expect(list.diff()).toBe(text)
+        expect((await list.save('')).kind).not.toBe('unmeant')
+      })
+    }
+  }
+})
+
+describe('a row moved below one that is then removed', () => {
+  test('stays where it was put, is saved, and comes back below it', async () => {
+    const { list } = await opened(
+      table('A', row(id(1), 'Mill'), row(id(2), 'Barn'), row(id(3), 'Well'))
+    )
+    const [, barn, well] = list.rows.value
+    list.moveBy(barn!.key, 'down')
+    list.remove(well!.key)
+    list.restore(well!.key)
+    expect(seen(list)).toEqual(['Mill', 'Well', 'Barn'])
+    list.remove(well!.key)
+    expect((await list.save('')).kind).toBe('saved')
+    expect(seen(list)).toEqual(['Mill', 'Barn'])
   })
 })
