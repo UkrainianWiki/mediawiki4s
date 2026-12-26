@@ -116,6 +116,20 @@ final class Pairing private[published] (
         .distinctBy(KeptCell.key)
     )
 
+  /** The project's programmes that have a name, paired or their own, of which `rows` have no
+    * figure.
+    */
+  def unseen(rows: Vector[PublishedFigure]): Set[String] =
+    val seen = rows.map(of => key(nameOf(of))).distinct
+    def isSeen(name: ProgrammeName) = seen.exists(of =>
+      of.name == name.name && name.direction.forall(in => of.direction.forall(_ == in))
+    )
+    (ofProgrammes.keySet ++ affiliate.programmes.map(of => key(ProgrammeName(of.name, None))))
+      .filterNot(isSeen)
+      .flatMap(programmes)
+      .collect { case PairedWith.Programmes(ids) => ids }
+      .flatten
+
   private def nameOf(figure: PublishedFigure): ProgrammeName =
     ProgrammeName(figure.name, figure.direction)
 

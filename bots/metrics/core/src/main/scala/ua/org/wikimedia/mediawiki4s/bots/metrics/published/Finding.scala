@@ -115,16 +115,16 @@ final case class Finding(
 
   /** The finding without its figures, by which an explained one is known again. It has the tab too,
     * since the page and a sheet may both have it; and of a programme in no known direction the
-    * cell, since one name may stand in two.
+    * cell, since one name may stand in two. Two programmes may differ by quotation marks alone.
     */
   def key: String =
     val isProgramme = level == Level.Programme
     val within = direction.filter(_ => isProgramme)
     val cell = place.filter(_ => isProgramme && direction.isEmpty)
     val source = cell.orElse(place.flatMap(PublishedTable.cellAt).map(_.tab))
+    val called = name.map(if isProgramme then PublishedText.name else KeptCell.key)
     val parts = Vector(kind.id, PublishedTable.word(part), PublishedTable.word(level)) ++
-      Vector(name, within).map(_.fold("")(KeptCell.key)) ++
-      Vector(metric, source).map(_.getOrElse(""))
+      Vector(called, within.map(KeptCell.key), metric, source).map(_.getOrElse(""))
     parts.map(Finding.escaped).mkString(Finding.Separator)
 
   def difference: Long = (published, other) match

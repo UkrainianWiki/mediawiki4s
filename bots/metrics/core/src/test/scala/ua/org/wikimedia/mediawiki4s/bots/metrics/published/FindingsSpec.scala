@@ -1231,7 +1231,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     withCount(Some("L5")) shouldBe empty
     // An empty cell has nothing, and another row's is no part of them.
     withCount(None).map(_.published) shouldBe Vector(Some(60L))
-    withCount(Some("K9")).map(_.published) shouldBe Vector(Some(60L))
+    withCount(Some("T9")).map(_.published) shouldBe Vector(Some(60L))
     withCount(Some("T4")).map(_.published) shouldBe Vector(Some(60L))
     def withTarget(told: String*) = Findings
       .of(
@@ -1248,7 +1248,60 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     withTarget() should have size 1
   }
 
-  they should "be compared only with the programmes whose names have the metric" in {
+  "One of several names" should "not be compared where another may be a row of which nothing was read" in {
+    val one = row("One", "files", 60, "K4")
+    val beside = Vector(row(Articles, "organisers", 5, "T6"), row(Articles, "editors", 5, "D6"))
+    val counted = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("files", 100), known("editors", 9)))
+    )
+    def of(pairs: Pairs, figures: PublishedFigure*)(told: (String, Reason)*) =
+      val notRead = told.toVector.map((at, why) => NotRead(s"$Tab!$at", why))
+      val rows = figures.toVector ++ beside
+      val ours = Vector(target(OfFiles, Some("photos"), 100))
+      val withCount =
+        Findings.of(2025, rows, Some(notRead), pairs, Ours, Some(report(counted)), Vector.empty)
+      val withTarget =
+        Findings.of(2025, rows.map(aimed), Some(notRead), pairs, Ours, None, ours)
+      (
+        ofKind(withCount, FindingKind.Counted).flatMap(_.published),
+        ofKind(withTarget, FindingKind.TargetDiffers)
+          .filter(_.metric.contains("files"))
+          .flatMap(_.published)
+      )
+    val both = (Vector(60L), Vector(60L))
+    val none = (Vector.empty, Vector.empty)
+    of(OneAndTwo, one)() shouldBe both
+    of(OneAndTwo, one)("K5" -> Reason.NotWhole) shouldBe none
+    of(OneAndTwo, one)("L5" -> Reason.NoValue) shouldBe none
+    of(OneAndTwo, one)("A5" -> Reason.SeveralRows) shouldBe none
+    // A cell of another metric, one of a row that has a figure, and a heading.
+    of(OneAndTwo, one)("T5" -> Reason.NotWhole) shouldBe both
+    of(OneAndTwo, one)("K6" -> Reason.NotWhole) shouldBe both
+    of(OneAndTwo, one)("Z1" -> Reason.ColumnUnknown) shouldBe both
+    // The row may have the programme's own name too, but none that is of another programme.
+    val onlyOne = Pairs(Map(ProgrammeName("One", None) -> Vector("photos")), Map.empty)
+    of(onlyOne, one)("K5" -> Reason.NotWhole) shouldBe none
+    of(NoPairs, one.copy(name = Photos))("K5" -> Reason.NotWhole) shouldBe both
+    // People of the one name are no more certain.
+    of(OneAndTwo, row("One", "editors", 7, "D4"))("D5" -> Reason.NotWhole) shouldBe none
+    // Nor is it that the one has no figure of what the count has.
+    def onlyCounted(told: String*) = Findings
+      .of(
+        2025,
+        row("One", "editors", 9, "D4") +: beside :+
+          row(Articles, "files", 5, "K6").copy(direction = Some(People)),
+        Some(told.toVector.map(at => NotRead(s"$Tab!$at", Reason.NotWhole))),
+        OneAndTwo,
+        Ours,
+        Some(report(counted)),
+        Vector.empty
+      )
+      .filter(of => of.kind == FindingKind.OnlyCounted && of.metric.contains("files"))
+    onlyCounted() should have size 1
+    onlyCounted("K9") shouldBe empty
+  }
+
+  "Several names of programmes" should "be compared only with those whose names have the metric" in {
     val pairs = Pairs(
       Map(
         ProgrammeName("One", None) -> Vector("photos", "articles"),
@@ -1373,6 +1426,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       Finding.of(FindingKind.Counted, of, Some(7), Vector.empty, Vector.empty).key
     key("a|b", "c") should not be key("a", "b|c")
     key("a\\", "b") should not be key("a", "\\b")
+    key("\"a\"", "b") should not be key("a", "b")
     key("a", "b") shouldBe s"counted|result|programme|a|b|files|$Tab"
   }
 

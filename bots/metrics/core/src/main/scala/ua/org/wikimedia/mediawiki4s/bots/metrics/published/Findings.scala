@@ -90,11 +90,7 @@ object Findings:
     def of(parts: Vector[PublishedPart], pairing: Pairing): Lines = Lines(
       parts.flatMap(_.ofYear).distinctBy(_.metric),
       once(parts, Level.Direction, pairing),
-      PairedRows.all(
-        once(parts, Level.Programme, pairing),
-        pairing,
-        (of, metric) => parts.exists(_.isUnread(of, metric))
-      )
+      PairedRows.all(once(parts, Level.Programme, pairing), pairing, parts)
     )
 
     /** The figures of a level, of a document those that none before it has. One name that is paired

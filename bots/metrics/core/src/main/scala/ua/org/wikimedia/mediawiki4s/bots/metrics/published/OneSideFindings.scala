@@ -194,6 +194,6 @@ private[published] final class OneSideFindings(
       counted <- programme.figures
       value <- counted.value.filter(_ > 0)
       metric = counted.metric
-      if isCompared(metric) && row.of(metric).isEmpty && isRead(metric)
+      if isCompared(metric) && row.of(metric).isEmpty && isRead(metric) && !row.mayLack(metric)
       if !mayBeLess(counted)
     yield counts(Level.Programme, Some(row.name), direction, metric, value)

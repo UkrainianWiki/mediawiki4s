@@ -5,13 +5,15 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, People}
 /** The figures of one part, results or targets, in one document: a tab, or without one the page.
   * `told` are the cells of the tab of which something was told and not read, and `hasUnknownColumn`
   * whether it has figures under a heading that the bot does not know, which may be of any metric.
-  * `ownFormulas` are the cells of programmes whose formula the bot does not follow.
+  * `unread` are those of them that a programme's row may have, and `ownFormulas` are the cells of
+  * programmes whose formula the bot does not follow.
   */
 private[published] final case class PublishedPart(
     part: Part,
     tab: Option[String],
     figures: Vector[PublishedFigure],
     told: Vector[CellRef],
+    unread: Vector[CellRef],
     hasUnknownColumn: Boolean,
     ownFormulas: Set[CellRef]
 ):
@@ -87,13 +89,18 @@ private[published] final case class PublishedPart(
   /** Whether the row of the figure has something that was not read and may be of the metric: a cell
     * of its column, or of one that no figure tells the metric of.
     */
-  def isUnread(of: PublishedFigure, metric: String): Boolean = cells
-    .get(of)
-    .exists(at =>
-      told.exists(cell =>
-        cell.row == at.row && (isOf(cell, metric) || !cells.values.exists(_.column == cell.column))
-      )
-    )
+  def isUnread(of: PublishedFigure, metric: String): Boolean =
+    cells.get(of).exists(at => told.exists(cell => cell.row == at.row && mayBeOf(cell, metric)))
+
+  /** Whether a row without any figure may be a programme's, with one of the metric that was not
+    * read.
+    */
+  def hasUnreadRow(metric: String): Boolean =
+    val rows = cells.values.map(_.row).toSet
+    unread.exists(cell => !rows(cell.row) && mayBeOf(cell, metric))
+
+  private def mayBeOf(cell: CellRef, metric: String): Boolean =
+    isOf(cell, metric) || !cells.values.exists(_.column == cell.column)
 
   private def isOf(cell: CellRef, metric: String): Boolean =
     isName(cell) || figures.exists(of =>
@@ -112,6 +119,7 @@ private[published] object PublishedPart:
   def all(figures: Vector[PublishedFigure], notRead: Vector[NotRead]): Vector[PublishedPart] =
     def cells(of: Vector[NotRead]) = of.flatMap(one => PublishedTable.cellAt(one.place))
     val told = cells(notRead.filterNot(of => LeavesNothing(of.reason)))
+    val ofRows = cells(notRead.filter(of => OfRow(of.reason)))
     val own = cells(notRead.filter(_.reason == Reason.OwnFormula))
     val unknown = cells(notRead.filter(_.reason == Reason.ColumnUnknown)).map(_.tab).toSet
     val documents = for
@@ -122,6 +130,7 @@ private[published] object PublishedPart:
       tab,
       ofPart,
       told.filter(of => tab.contains(of.tab)).map(_.at),
+      ofRows.filter(of => tab.contains(of.tab)).map(_.at),
       tab.exists(unknown),
       own.filter(of => tab.contains(of.tab)).map(_.at).toSet
     )
@@ -129,6 +138,17 @@ private[published] object PublishedPart:
 
   /** What is told and leaves no figure open that the bot looks for. */
   private val LeavesNothing = Set(Reason.ColumnNotCounted, Reason.OwnFormula)
+
+  /** What is told of the row of a programme, or of a cell in it. */
+  private val OfRow = Set(
+    Reason.Nameless,
+    Reason.SeveralRows,
+    Reason.SeveralInDirection,
+    Reason.LikeTotal,
+    Reason.Merged,
+    Reason.NotWhole,
+    Reason.NoValue
+  )
 
   private type Document = (Option[String], Vector[PublishedFigure])
 
