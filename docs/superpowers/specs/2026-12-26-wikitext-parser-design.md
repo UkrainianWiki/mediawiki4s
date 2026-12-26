@@ -40,6 +40,8 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
 - A page is read as it is viewed: what is in `<noinclude>` is read, an `<includeonly>` is one node with its text, and the marks of
   `<onlyinclude>` hide nothing. So a call inside `<includeonly>` is not found. Reading a template's page as it is transcluded can come later.
 - Nothing inside a comment, `<nowiki>` or `<pre>` is a node of the page.
+- `Document.categories` gives the categories that the page's own text puts it in, each with its sort key. Those that a template adds are
+  not in the text and not here.
 
 **Templates**
 
@@ -61,6 +63,8 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
 - A value that would break the call (a `|` or `}}` outside links and templates) is refused with an `IllegalArgumentException`; so are two
   edits that overlap. A value with `=` for a parameter without a name is written with its number, and the ones without a name after it get
   theirs too, or they would count from 1 again.
+- `remove(name)` takes away every argument of that name, since an earlier one would count again, each from its `|` to the next one, with
+  the comments in it. Those without a name after it are written with their numbers. It is refused where `set` would be.
 - Rows that are commented out are not found, so they are not changed. scalawiki's `ListUpdater` changes them today (56 rows on 53 pages in
   one of the checks); the tool that takes its place will not.
 
@@ -78,6 +82,12 @@ What never closes becomes text and gives its content to what surrounds it, so no
 remembered, so many open `<ref>` cost no more than one.
 
 The content of `<ref>`, `<poem>` and the other tags that hold wikitext is parsed as a text of its own, with spans in the page.
+
+**Only what is asked for.** Links are read when somebody asks for a node or a link, a template's name is resolved once for each way it is
+written, and `value` makes one value. On 1,650 monument lists one value of each row took 9.5 s of CPU time and 19.4 GB of allocation without
+this, and 1.3 s and 2.5 GB in a trial of it. What is left is the tree. It is not worth a second way of reading without one: a tree lives as
+long as its page is read, and collecting the garbage took 2 to 7 ms of 270 to 280 for 43 MB of text. Trees that are kept take about five times the
+memory of their text, so a tool that reads many pages keeps the values.
 
 **The module** is `wikitext/`, artifact `mediawiki4s-wikitext`, package `wikitext`. It depends on `model` only.
 
