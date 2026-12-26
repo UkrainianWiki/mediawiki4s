@@ -1,6 +1,6 @@
 // What a person types stays with its input until they are done with it, since taking it into the
 // page costs much more than a keystroke should. The cells and the fields of the form share this.
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
 import type { Msg } from '../i18n/messages.ts'
@@ -33,6 +33,12 @@ export function settled(
   const cleaned = cleanPhoto(draft, files)
   if (!cleaned.address && cleaned.taken.length === 0) return { value: draft }
   return { value: cleaned.name, told: cleanedText(msg, cleaned) }
+}
+
+/** What is still typed is taken when the page is left, which tells no input of it. */
+export function useLeaving(commit: () => void): void {
+  onMounted(() => window.addEventListener('pagehide', commit))
+  onBeforeUnmount(() => window.removeEventListener('pagehide', commit))
 }
 
 /** The draft of one value, which follows the value when it changes from elsewhere. */

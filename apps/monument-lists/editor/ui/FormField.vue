@@ -10,7 +10,7 @@ import { onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import { useEditor } from './context.ts'
-import { chooses, settled, useDraft } from './drafting.ts'
+import { chooses, settled, useDraft, useLeaving } from './drafting.ts'
 import FieldInput from './FieldInput.vue'
 import ReferenceInput from './inputs/ReferenceInput.vue'
 import type { Note } from './notes.ts'
@@ -49,6 +49,7 @@ function commit(): void {
 }
 // Should the form go to another row with the field still in hand.
 onBeforeUnmount(commit)
+useLeaving(commit)
 
 function taken(value: string | number): void {
   draft.value = String(value)
@@ -79,6 +80,7 @@ function keydown(event: KeyboardEvent): void {
     event.preventDefault()
     event.stopPropagation()
     restore()
+    told.value = ''
   }
 }
 
@@ -94,7 +96,10 @@ function focusout(event: FocusEvent): void {
   commit()
 }
 
-const focusInput = (): void => root.value?.querySelector<HTMLElement>('input, textarea')?.focus()
+const focusInput = (): void =>
+  root.value
+    ?.querySelector<HTMLElement>('.ml-field__input input, .ml-field__input textarea')
+    ?.focus()
 
 const reference = config.references?.[0]
 </script>
@@ -109,11 +114,22 @@ const reference = config.references?.[0]
   >
     <span class="ml-field__label" @click="focusInput">{{ label }}</span>
     <span v-if="changed" class="ml-field__changed">{{ msg('changed') }}</span>
+    <ReferenceInput
+      v-if="field.kind === 'reference' && reference"
+      :value="draft"
+      :label="label"
+      :template="reference.template"
+      :titles-from="reference.titlesFrom"
+      :lang="lang"
+      :disabled="disabled"
+      @chosen="complete"
+    />
     <FieldInput
       class="ml-field__input"
       :model-value="draft"
       :field="field"
       :initial="initial"
+      :committed="initial"
       :language="language"
       :label="label"
       :lang="lang"
@@ -124,15 +140,6 @@ const reference = config.references?.[0]
       @update:model-value="taken"
       @chosen="complete()"
       @told="(text: string) => (told = text)"
-    />
-    <ReferenceInput
-      v-if="field.kind === 'reference' && reference"
-      :value="draft"
-      :template="reference.template"
-      :titles-from="reference.titlesFrom"
-      :lang="lang"
-      :disabled="disabled"
-      @chosen="complete"
     />
     <p v-if="told" class="ml-field__told" role="status">{{ told }}</p>
     <p

@@ -89,7 +89,6 @@
 	"previous-row": "Button of the form of a row.",
 	"next-row": "Button of the form of a row.",
 	"close-row": "Button that closes the form of a row.",
-	"open": "Button on a row of the list on a phone: it opens the form of the row.",
 	"open-row": "Spoken name of that button. $1 is the number of the row.",
 	"mend-apply": "Button under the wikitext of a broken row, which the person has mended by hand.",
 	"photo-search": "Button that searches Commons for files whose page has the id of the monument.",
@@ -107,5 +106,7 @@
 	"order-search": "Label and placeholder of the search of orders.",
 	"order-none": "The search of orders finds nothing.",
 	"order-has": "The order chosen is in the field.",
-	"orders-failed": "Shown in place of the orders."
+	"orders-failed": "Shown in place of the orders.",
+	"order-choose-for": "Spoken name of the button that lists orders. $1 is the label of the field.",
+	"coordinates-centre": "Told after the address of a map was pasted that marks no point."
 }

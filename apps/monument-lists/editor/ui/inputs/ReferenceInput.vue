@@ -13,6 +13,8 @@ import { useEditor } from '../context.ts'
 
 const props = defineProps<{
   value: string
+  /** The field's label, for the button to say which it is of. */
+  label: string
   template: string
   titlesFrom: string
   lang: string
@@ -61,13 +63,30 @@ function choose(key: string | number | null): void {
   had.value = made === props.value
   open.value = false
   if (!had.value) emit('chosen', made)
-  void nextTick(() => root.value?.querySelector('button')?.focus())
+  void nextTick(focusButton)
+}
+
+const focusButton = (): void => root.value?.querySelector('button')?.focus()
+
+// Escape closes the search of orders first: heard before the search, whose menu would take it.
+function keydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !open.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  open.value = false
+  focusButton()
 }
 </script>
 
 <template>
-  <div ref="root" class="ml-reference">
-    <CdxButton :aria-expanded="open ? 'true' : 'false'" :disabled="disabled" @click="toggle">
+  <div ref="root" class="ml-reference" @keydown.capture="keydown">
+    <CdxButton
+      weight="quiet"
+      :aria-label="msg('order-choose-for', label)"
+      :aria-expanded="open ? 'true' : 'false'"
+      :disabled="disabled"
+      @click="toggle"
+    >
       {{ msg('order-choose') }}
     </CdxButton>
     <p class="ml-reference__said" role="status">
@@ -92,11 +111,20 @@ function choose(key: string | number | null): void {
 </template>
 
 <style>
+/* Its parts are the field's own: the button stands in the line of the label, the rest below the
+   input. */
 .ml-reference {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
+  display: contents;
+}
+
+.ml-form .ml-field .ml-reference > .cdx-button {
+  margin-inline-start: auto;
+}
+
+.ml-form .ml-field .ml-reference > .ml-reference__said,
+.ml-form .ml-field .ml-reference > .ml-orders {
+  flex: 1 1 100%;
+  order: 1;
 }
 
 .ml-reference__said {
@@ -106,9 +134,5 @@ function choose(key: string | number | null): void {
 
 .ml-reference__said:empty {
   display: none;
-}
-
-.ml-reference .ml-orders {
-  align-self: stretch;
 }
 </style>

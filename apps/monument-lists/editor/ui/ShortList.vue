@@ -4,9 +4,9 @@
  * wrong with it, and a button that opens its form. As in the table, only those near the window are
  * mounted.
  */
-import { CdxButton, CdxIcon } from '@wikimedia/codex'
-import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
+import { CdxIcon } from '@wikimedia/codex'
+import { cdxIconAlert, cdxIconError, cdxIconNext } from '@wikimedia/codex-icons'
+import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
@@ -37,6 +37,7 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [key: number] }>()
 
 const msg = useMessages()
+const uid = useId()
 const { files } = useEditor()
 
 const columns = computed(() => columnsOf(props.config, props.language, true))
@@ -76,7 +77,7 @@ const shortOf = (row: RowView) => {
 function heightOf(entry: ReturnType<typeof shortOf>): number {
   const name = textWidth(entry.name, valueSize) > room.value ? 2 : 1
   const wrong = entry.wrong.reduce((sum, note) => sum + linesIn(note.text, room.value, 3), 0)
-  return 3 + name * 1.25 + (entry.place ? 1.25 : 0) + wrong
+  return 2.25 + name * 1.25 + (entry.place ? 1.25 : 0) + wrong
 }
 
 type Item =
@@ -143,7 +144,12 @@ async function focusRow(key: number): Promise<void> {
   button?.focus({ preventScroll: true })
   button?.scrollIntoView?.({ block: 'nearest' })
 }
-defineExpose({ focusRow })
+/** The focus goes back into the list, as after what took it away. */
+function refocus(): void {
+  const key = active.value ?? props.rows[0]?.key
+  if (key !== undefined) void focusRow(key)
+}
+defineExpose({ focusRow, refocus })
 </script>
 
 <template>
@@ -171,15 +177,8 @@ defineExpose({ focusRow })
           <span class="ml-short__id" :lang="config.lang">{{ item.entry.id }}</span>
           <span v-if="item.row.added" class="ml-short__tag">{{ msg('row-new') }}</span>
           <span v-else-if="item.row.changed.size" class="ml-short__tag">{{ msg('changed') }}</span>
-          <CdxButton
-            class="ml-short__open"
-            :aria-label="msg('open-row', numberOf(item.row.key))"
-            @click="emit('open', item.row.key)"
-          >
-            {{ msg('open') }}
-          </CdxButton>
         </div>
-        <div class="ml-short__main">
+        <div :id="`${uid}-${item.row.key}`" class="ml-short__main">
           <Thumb v-if="item.entry.photo" :name="item.entry.photo" />
           <div class="ml-short__text" :lang="config.lang">
             <div class="ml-short__name">{{ item.entry.name }}</div>
@@ -195,6 +194,16 @@ defineExpose({ focusRow })
           <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
           <span>{{ note.text }}</span>
         </p>
+        <!-- Laid over the whole entry: a tap anywhere opens the row, by one button. -->
+        <button
+          type="button"
+          class="ml-short__open"
+          :aria-label="msg('open-row', numberOf(item.row.key))"
+          :aria-describedby="`${uid}-${item.row.key}`"
+          @click="emit('open', item.row.key)"
+        >
+          <CdxIcon :icon="cdxIconNext" size="small" />
+        </button>
       </div>
     </template>
     <div v-if="below" :style="{ height: `${below}px` }" role="presentation" />
@@ -219,10 +228,11 @@ defineExpose({ focusRow })
 }
 
 .ml-short__entry {
+  position: relative;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem 2rem 0.25rem 0.5rem;
   overflow: hidden;
   border-bottom: 1px solid var(--border-color-muted, #dadde3);
 }
@@ -231,7 +241,6 @@ defineExpose({ focusRow })
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  height: 2rem;
   flex: none;
 }
 
@@ -249,7 +258,21 @@ defineExpose({ focusRow })
 }
 
 .ml-short .ml-short__open {
-  margin-inline-start: auto;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 0.5rem;
+  border: 0;
+  color: var(--color-subtle, #54595d);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ml-short .ml-short__open:focus-visible {
+  outline: 2px solid var(--color-progressive, #36c);
+  outline-offset: -2px;
 }
 
 .ml-short__main {

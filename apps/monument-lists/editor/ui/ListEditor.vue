@@ -16,6 +16,7 @@ import {
   computed,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   provide,
   ref,
   shallowRef,
@@ -150,7 +151,10 @@ async function undo(): Promise<void> {
   undone.value = changes.value.length ? '' : msg('changes', 0)
   await nextTick()
   // With nothing left to undo the button takes no focus, and the focus would be nowhere.
-  if (!canUndo.value) table.value?.refocus()
+  if (canUndo.value) return
+  if (!phone.value) table.value?.refocus()
+  else if (openRow.value) form.value?.focusHeading()
+  else short.value?.refocus()
 }
 
 /** What was done to a value typed or pasted in a cell, which has no room to say it. */
@@ -159,12 +163,30 @@ function tell(text: string): void {
   done.value = text
 }
 
-/** A screen as narrow as a phone's shows the rows as short entries, or one form. */
-const narrowWindow = (): boolean => window.innerWidth < 640
-const phone = shallowRef(narrowWindow())
-const resized = (): void => void (phone.value = narrowWindow())
-window.addEventListener('resize', resized)
-onBeforeUnmount(() => window.removeEventListener('resize', resized))
+/**
+ * A screen as narrow as a phone's shows the rows as short entries, or one form. It is narrow by
+ * the size of the text too, and by the room the editor has where it is put.
+ */
+const editor = useTemplateRef<HTMLElement>('editor')
+const narrowRoom = (): boolean =>
+  (editor.value?.offsetWidth || window.innerWidth) <
+  40 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+const phone = shallowRef(narrowRoom())
+const resized = (): void => void (phone.value = narrowRoom())
+let observed: ResizeObserver | undefined
+onMounted(() => {
+  resized()
+  window.addEventListener('resize', resized)
+  if (typeof ResizeObserver !== 'undefined') {
+    observed = new ResizeObserver(resized)
+    observed.observe(editor.value!)
+  }
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', resized)
+  observed?.disconnect()
+})
+const form = useTemplateRef<InstanceType<typeof RowForm>>('form')
 
 const numbers = computed(() => new Map(rows.value.map((row, at) => [row.key, at + 1])))
 const numberOf = (key: number): number => numbers.value.get(key) ?? 0
@@ -256,7 +278,7 @@ async function dropStored(): Promise<void> {
 </script>
 
 <template>
-  <div class="ml-editor" :class="{ 'ml-editor--row': phone && openRow }" :lang="language">
+  <div ref="editor" class="ml-editor" :class="{ 'ml-editor--row': phone && openRow }" :lang="language">
     <header class="ml-bar">
       <h2 class="ml-bar__title" :lang="config.lang">{{ title }}</h2>
       <CdxSearchInput
@@ -375,6 +397,7 @@ async function dropStored(): Promise<void> {
         </div>
         <RowForm
           v-if="openRow"
+          ref="form"
           class="ml-main__form"
           :view="openRow"
           :number="numberOf(openRow.key)"
@@ -476,7 +499,7 @@ async function dropStored(): Promise<void> {
 }
 
 /* The icon alone on a narrow screen; the button keeps its name. */
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
   .ml-editor .ml-bar__word {
     display: none;
   }

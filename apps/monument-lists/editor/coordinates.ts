@@ -5,6 +5,8 @@
 export interface Coordinates {
   lat: string
   lon: string
+  /** Read from the middle of a map's view, for want of a marked point. */
+  centre?: true
 }
 
 /** The digits after the point that a list's coordinates are given at most. */
@@ -22,36 +24,70 @@ function pair(lat: string, lon: string): Coordinates | null {
   return { lat: written(lat), lon: written(lon) }
 }
 
-const number = String.raw`-?\d+(?:\.\d+)?`
-/** Where an address of a map holds the point, the surest first: a place before the view of it. */
-const inAddress = [
-  new RegExp(`!3d(${number})!4d(${number})`),
-  new RegExp(`[?&]mlat=(${number})&(?:[^#]*&)?mlon=(${number})`),
-  new RegExp(`[?&](?:q|query|ll)=(${number}),(${number})`),
-  new RegExp(`[@](${number}),(${number})`),
-  new RegExp(`#map=\\d+(?:\\.\\d+)?/(${number})/(${number})`)
-]
+/** OpenStreetMap and Google Maps, whose addresses write the latitude first. Others may not. */
+const openStreetMap = /^(?:www\.)?(?:openstreetmap|osm)\.org$/i
+const google = /^(?:www\.|maps\.)?google(?:\.[a-z]{2,3}){1,2}$/i
 
-function fromAddress(address: string): Coordinates | null {
-  let read = address
-  try {
-    read = decodeURIComponent(address)
-  } catch {
-    // A stray % leaves the address as it is.
-  }
-  for (const form of inAddress) {
-    const found = form.exec(read)
-    if (found) return pair(found[1]!, found[2]!)
-  }
-  return null
+const number = String.raw`-?\d+(?:\.\d+)?`
+const numbers = new RegExp(`^(${number}),\\s*(${number})$`)
+
+function fromNumbers(text: string | undefined): Coordinates | null {
+  const found = numbers.exec(text?.trim() ?? '')
+  return found ? pair(found[1]!, found[2]!) : null
 }
 
-// A comma between digits is a decimal one only where something else parts the two numbers.
+/** The point that an address names, as against what its map happens to show. */
+function namedPoint(url: URL, path: string): Coordinates | null {
+  const data = new RegExp(`!3d(${number})!4d(${number})`).exec(path)
+  if (data) return pair(data[1]!, data[2]!)
+  for (const name of ['q', 'query']) {
+    const found = fromNumbers(url.searchParams.get(name) ?? undefined)
+    if (found) return found
+  }
+  // A plus stands for a space in a path too, as the maps write it.
+  const sought = /\/(?:search|place)\/([^/]+)/.exec(path)?.[1]?.replace(/\+/g, ' ')
+  if (sought !== undefined) {
+    const found = sought.includes('°') ? fromDegrees(sought) : fromNumbers(sought)
+    if (found) return found
+  }
+  const [lat, lon] = ['mlat', 'mlon'].map(name => url.searchParams.get(name))
+  return lat && lon ? fromNumbers(`${lat},${lon}`) : null
+}
+
+function centre(url: URL, path: string): Coordinates | null {
+  const viewed =
+    new RegExp(`@(${number}),(${number})`).exec(path) ??
+    new RegExp(`^#map=\\d+(?:\\.\\d+)?/(${number})/(${number})`).exec(url.hash)
+  const found = viewed
+    ? pair(viewed[1]!, viewed[2]!)
+    : fromNumbers(url.searchParams.get('ll') ?? undefined)
+  return found && { ...found, centre: true }
+}
+
+function fromAddress(address: string): Coordinates | null {
+  let url: URL
+  let path: string
+  try {
+    url = new URL(address.startsWith('//') ? `https:${address}` : address)
+    path = decodeURIComponent(url.pathname)
+  } catch {
+    return null
+  }
+  const maps =
+    openStreetMap.test(url.hostname) ||
+    (google.test(url.hostname) &&
+      (url.hostname.startsWith('maps.') || /^\/maps(?:\/|$)/.test(path)))
+  // Directions name two points or more, and which is meant cannot be told.
+  if (!maps || /\/(?:dir|directions)(?:\/|$)/.test(path)) return null
+  return namedPoint(url, path) ?? centre(url, path)
+}
+
+// A comma between digits is a decimal one only where something else parts the two numbers. Every
+// point of the lists is written to three places at least: fewer is a house, a flat or a year.
 function plainPair(text: string): Coordinates | null {
   const forms = [
-    /^(-?\d+(?:\.\d+)?)(?:\s*[;,]\s+|\s*;\s*|\s+)(-?\d+(?:\.\d+)?)$/,
-    /^(-?\d+\.\d+),(-?\d+\.\d+)$/,
-    /^(-?\d+(?:,\d+)?)(?:\s*;\s*|,?\s+)(-?\d+(?:,\d+)?)$/
+    /^(-?\d+\.\d{3,})(?:\s*[;,]\s*|\s+)(-?\d+\.\d{3,})$/,
+    /^(-?\d+,\d{3,})(?:\s*;\s*|,?\s+)(-?\d+,\d{3,})$/
   ]
   for (const form of forms) {
     const found = form.exec(text)
@@ -89,6 +125,10 @@ interface Angle {
 function angleOf(found: RegExpExecArray): Angle | null {
   const [, before, minus, degrees, minutes, seconds, after] = found
   const [d, m, s] = [degrees, minutes, seconds].map(text => text?.replace(',', '.'))
+  // A fraction of a unit beside the finer one says two things.
+  if ((decimals(d!) && m !== undefined) || (decimals(m ?? '') && s !== undefined)) return null
+  // As do a minus and a side.
+  if (minus && (before ?? after) !== undefined) return null
   if (Number(m ?? 0) >= 60 || Number(s ?? 0) >= 60) return null
   const letter = (before ?? after)?.match(/^\p{L}+/u)?.[0]
   const named = letter === undefined ? undefined : sides[letter.length === 1 ? letter.toUpperCase() : letter.toLowerCase()]
@@ -112,9 +152,20 @@ function fromDegrees(text: string): Coordinates | null {
   return pair(one.value, other.value)
 }
 
+// Decimal degrees told by the letters of the sides alone, without the sign of degrees.
+const lettered = new RegExp(
+  `^(?:${side}\\s*)?\\d+[.,]\\d+(?:\\s*${side})?[\\s,;]+(?:${side}\\s*)?\\d+[.,]\\d+(?:\\s*${side})?$`,
+  'iu'
+)
+const hasSide = new RegExp(side, 'giu')
+
 export function parseCoordinates(text: string): Coordinates | null {
-  const read = text.trim().replace(/−/g, '-')
+  // A minus is typed as a dash or as the sign of minus too.
+  const read = text.trim().replace(/[−–]/g, '-')
   if (/^(?:https?:)?\/\//i.test(read)) return fromAddress(read)
   if (read.includes('°')) return fromDegrees(read)
+  if (lettered.test(read) && read.match(hasSide)?.length === 2) {
+    return fromDegrees(read.replace(/\d+[.,]\d+/g, '$&°'))
+  }
   return plainPair(read)
 }

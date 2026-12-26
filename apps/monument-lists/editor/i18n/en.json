@@ -89,13 +89,12 @@
 	"previous-row": "Previous row",
 	"next-row": "Next row",
 	"close-row": "Close the row",
-	"open": "Open",
 	"open-row": "Open row $1",
 	"mend-apply": "Apply the wikitext",
 	"photo-search": "Find photos with this id",
 	"photo-searching": "Searching…",
 	"photo-none": "No file on Commons has the id $1.",
-	"photo-search-failed": "Commons could not be searched.",
+	"photo-search-failed": "The search on Commons failed.",
 	"photo-taken-off": "Taken off: $1",
 	"photo-underscores": "“_” written as a space",
 	"photo-from-address": "The name was taken from the address.",
@@ -107,5 +106,7 @@
 	"order-search": "Number or title of the order",
 	"order-none": "No order matches.",
 	"order-has": "The field has this order already.",
-	"orders-failed": "The list of orders could not be read."
+	"orders-failed": "The list of orders could not be read.",
+	"order-choose-for": "Choose an order: $1",
+	"coordinates-centre": "This is the middle of the map, not a marked point. Check it."
 }

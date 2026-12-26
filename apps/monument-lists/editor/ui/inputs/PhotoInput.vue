@@ -20,6 +20,8 @@ const props = defineProps<{
   multiline?: boolean
   /** With the picture and the search, as the form has it. */
   full?: boolean
+  /** The name as last taken: what the picture is of, and what the wiki is asked about. */
+  committed?: string
   /** The id of the monument of the row, for the search. */
   id?: string
   disabled?: boolean
@@ -36,7 +38,7 @@ const { apis, config, files } = useEditor()
 
 if (props.full) {
   watch(
-    () => props.modelValue,
+    () => props.committed ?? '',
     name => files.want('form', [name]),
     { immediate: true }
   )
@@ -88,10 +90,10 @@ function pick(file: string): void {
 <template>
   <div class="ml-photo" @paste="paste">
     <img
-      v-if="full && files.picture(modelValue)"
-      :key="files.picture(modelValue)"
+      v-if="full && files.picture(committed ?? '')"
+      :key="files.picture(committed ?? '')"
       class="ml-photo__picture"
-      :src="files.picture(modelValue)"
+      :src="files.picture(committed ?? '')"
       alt=""
       @error="($event.target as HTMLImageElement).hidden = true"
     />

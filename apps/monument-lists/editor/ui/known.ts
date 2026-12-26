@@ -24,7 +24,6 @@ export function fileLookups(apis: Apis, known: Ref<Known>): FileLookups {
   let timer: ReturnType<typeof setTimeout> | undefined
 
   async function ask(): Promise<void> {
-    timer = undefined
     const names = [...new Set([...wanted.values()].flat())].filter(
       name => name !== '' && !asked.has(name)
     )
@@ -47,7 +46,8 @@ export function fileLookups(apis: Apis, known: Ref<Known>): FileLookups {
   return {
     want(source, names) {
       wanted.set(source, names)
-      timer ??= setTimeout(ask, pause)
+      clearTimeout(timer)
+      timer = setTimeout(ask, pause)
     },
     picture: name => pictures.get(name)
   }

@@ -135,14 +135,32 @@ function fixed(sign: Sign, fix?: Fix): void {
   emit('fix', props.view.key, sign, fix)
 }
 
-onMounted(() => heading.value?.focus())
+const focusHeading = (): void => heading.value?.focus({ preventScroll: true })
+defineExpose({ focusHeading })
+
+/**
+ * Brings the start of the form into sight: it may have been left scrolled to its end, and on a
+ * phone the page itself is where the list was.
+ */
+function toStart(): void {
+  const form = root.value!
+  form.scrollTop = 0
+  const { top } = form.getBoundingClientRect()
+  if (top < 0 || top >= window.innerHeight) form.scrollIntoView?.({ block: 'start' })
+}
+
+onMounted(() => {
+  focusHeading()
+  toStart()
+})
 // What led to another row may be gone, or be of no use there: the focus is not to be lost.
 watch(
   () => props.view.key,
   async () => {
     await nextTick()
     const held = document.activeElement as HTMLButtonElement | null
-    if (!held || !root.value?.contains(held) || held.disabled) heading.value?.focus()
+    if (!held || !root.value?.contains(held) || held.disabled) focusHeading()
+    toStart()
   }
 )
 
@@ -291,6 +309,11 @@ function keydown(event: KeyboardEvent): void {
   padding: 0.75rem 0;
 }
 
+/* What the focus is brought to is not to end up under the heading that stays in sight. */
+.ml-form :is(input, textarea, button, a) {
+  scroll-margin-top: 3rem;
+}
+
 .ml-form__state {
   margin: 0;
   color: var(--color-subtle, #54595d);
@@ -331,6 +354,11 @@ function keydown(event: KeyboardEvent): void {
 .ml-form .ml-field > * {
   flex: 1 1 100%;
   min-width: 0;
+}
+
+.ml-form .ml-field > .ml-note,
+.ml-form .ml-field > .ml-field__told {
+  order: 2;
 }
 
 .ml-form .ml-field > .ml-field__label {

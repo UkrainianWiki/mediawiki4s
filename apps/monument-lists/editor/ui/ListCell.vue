@@ -11,7 +11,7 @@ export type Ending = 'enter' | 'escape' | 'next' | 'previous' | 'leave'
  */
 import { CdxIcon } from '@wikimedia/codex'
 import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import { labelIn, type Column } from './columns.ts'
@@ -54,12 +54,24 @@ const msg = useMessages()
 const draft = ref('')
 const initial = ref('')
 let ended = true
+/** Whether something was told of a value typed in the cell since it was opened. */
+let toldOf = false
+function tellOf(text: string): void {
+  toldOf = true
+  emit('told', text)
+}
+
+// Heard only while the cell is edited: the table has hundreds of cells.
+const leaving = (): void => end('leave')
+const unheard = (): void => window.removeEventListener('pagehide', leaving)
+onBeforeUnmount(unheard)
 watch(
   () => props.editing,
   editing => {
-    if (!editing) return
+    if (!editing) return unheard()
     draft.value = initial.value = props.value
-    ended = false
+    ended = toldOf = false
+    window.addEventListener('pagehide', leaving)
   },
   { immediate: true }
 )
@@ -91,8 +103,10 @@ function end(how: Ending): void {
     const { field, files } = props.column
     const { value, told } = settled(msg, field, draft.value, files)
     if (value !== initial.value) emit('commit', field.name, value)
-    if (told) emit('told', told)
+    if (told) tellOf(told)
   }
+  // What was said of a value goes with it.
+  if (how === 'escape' && toldOf) emit('told', '')
   emit('done', props.index, how)
 }
 
@@ -160,7 +174,7 @@ function focusout(event: FocusEvent): void {
       :label="column.label"
       :lang="lang"
       @more="more = true"
-      @told="(text: string) => emit('told', text)"
+      @told="tellOf"
     />
     <div v-else class="ml-cell__content">
       <Thumb v-if="column.field.kind === 'photo' && value" :name="value" />

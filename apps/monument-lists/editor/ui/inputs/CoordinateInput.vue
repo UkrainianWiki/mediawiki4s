@@ -6,12 +6,12 @@
  */
 import { CdxButton, CdxIcon, CdxTextInput } from '@wikimedia/codex'
 import { cdxIconAlert, cdxIconError, cdxIconLinkExternal } from '@wikimedia/codex-icons'
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 import { useMessages } from '../../i18n/messages.ts'
-import { parseCoordinates } from '../../coordinates.ts'
+import { parseCoordinates, type Coordinates } from '../../coordinates.ts'
 import { useEditor } from '../context.ts'
-import { useDraft } from '../drafting.ts'
+import { useDraft, useLeaving } from '../drafting.ts'
 import type { Note } from '../notes.ts'
 import NoteText from '../NoteText.vue'
 
@@ -50,18 +50,32 @@ function set(values: Partial<Record<Side, string>>): void {
   if (changed.length) emit('commit', changed.map(side => [props[side].name, values[side]!]))
 }
 
+/** The point that was taken from the middle of a map, for as long as it stands. */
+const fromMiddle = ref('')
+const middle = computed(() => fromMiddle.value === `${props.lat.value},${props.lon.value}`)
+
+function read(pair: Coordinates): void {
+  if (props.disabled) return
+  fromMiddle.value = pair.centre ? `${pair.lat},${pair.lon}` : ''
+  set(pair)
+}
+
 function commit(side: Side): void {
   const { draft, initial } = drafts[side]
   if (draft.value === initial.value) return
-  set(parseCoordinates(draft.value) ?? { [side]: draft.value })
+  const pair = parseCoordinates(draft.value)
+  if (pair) read(pair)
+  else set({ [side]: draft.value })
 }
-onBeforeUnmount(() => sides.forEach(commit))
+const commitBoth = (): void => sides.forEach(commit)
+onBeforeUnmount(commitBoth)
+useLeaving(commitBoth)
 
 function paste(event: ClipboardEvent): void {
   const pair = parseCoordinates(event.clipboardData?.getData('text/plain') ?? '')
   if (!pair) return
   event.preventDefault()
-  set(pair)
+  read(pair)
 }
 
 function keydown(event: KeyboardEvent, side: Side): void {
@@ -133,6 +147,7 @@ const swapped = computed(() => {
         <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
       </p>
     </div>
+    <p v-if="middle" class="ml-point__middle" role="status">{{ msg('coordinates-centre') }}</p>
     <div v-if="map || swapped" class="ml-point__actions">
       <CdxButton
         v-if="swapped"
@@ -167,6 +182,12 @@ const swapped = computed(() => {
   grid-column: 1 / -1;
   align-items: center;
   gap: 0.75rem;
+}
+
+.ml-point__middle {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-subtle, #54595d);
 }
 
 .ml-map {

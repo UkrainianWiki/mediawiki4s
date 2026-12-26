@@ -19,6 +19,8 @@ const props = defineProps<{
   modelValue: string
   /** The value when the editing began. */
   initial: string
+  /** The value as last taken, in the form, where the input stays open over several. */
+  committed?: string
   language: string
   /** The language of the wiki's text. */
   lang: string
@@ -139,11 +141,11 @@ onMounted(() => {
     <CdxCheckbox
       v-if="field.kind === 'flag'"
       :model-value="modelValue !== ''"
-      :aria-label="label"
       :disabled="disabled"
       @update:model-value="check"
     >
-      {{ msg('yes') }}
+      <!-- The box's name is its label's text: «yes» alone would not say of what. -->
+      <span class="ml-hidden">{{ label }}: </span>{{ msg('yes') }}
     </CdxCheckbox>
     <CdxCombobox
       v-else-if="field.kind === 'choice'"
@@ -163,6 +165,7 @@ onMounted(() => {
       :lang="lang"
       :multiline="multiline"
       :full="full"
+      :committed="committed ?? initial"
       :id="id"
       :disabled="disabled"
       @update:model-value="set"

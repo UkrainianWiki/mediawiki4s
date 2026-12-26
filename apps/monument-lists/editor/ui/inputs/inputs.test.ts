@@ -315,3 +315,70 @@ describe('a reference', () => {
     expect(changes(editor)).toBe('')
   })
 })
+
+describe('what was told of a pasted value', () => {
+  test('goes when Escape takes the value back, in the form', async () => {
+    const { editor } = await openList([mill()])
+    await openForm(editor)
+    await paste(inputOf(editor, 'Photo'), 'Datei:Mill.jpg')
+    expect(fieldOf(editor, 'Photo').text()).toContain('Taken off')
+    await press(editor, 'Escape')
+    expect(fieldOf(editor, 'Photo').text()).not.toContain('Taken off')
+    expect(form(editor).exists()).toBe(true)
+  })
+
+  test('and in a cell', async () => {
+    const { editor } = await openList([mill()])
+    await cell(editor, 0, 'Photo').trigger('click')
+    await paste(focused(), 'Datei:Mill.jpg')
+    expect(editor.find('.ml-told').exists()).toBe(true)
+    await press(editor, 'Escape')
+    expect(editor.find('.ml-told').exists()).toBe(false)
+  })
+})
+
+test('a file is asked of the wiki once its name is taken, not as it is typed', async () => {
+  const { editor, wiki } = await openList([mill()])
+  await openForm(editor)
+  const asked = () => wiki.asked.filter(params => params.prop === 'imageinfo')
+  inputOf(editor, 'Photo').focus()
+  await type('Mill.j')
+  await new Promise(done => setTimeout(done, 300))
+  expect(asked()).toHaveLength(0)
+  await type('Mill.jpg')
+  await press(editor, 'Enter')
+  await vi.waitFor(() => expect(form(editor).find('img.ml-photo__picture').exists()).toBe(true))
+  expect(asked()).toHaveLength(1)
+})
+
+test('the middle of a map is taken for a point, and said to be that', async () => {
+  const { editor } = await openList([mill()])
+  await openForm(editor)
+  await paste(inputOf(editor, 'Latitude'), 'https://www.google.com/maps/@50.4501,30.5234,17z')
+  expect(inputOf(editor, 'Longitude').value).toBe('30.5234')
+  expect(form(editor).text()).toContain('This is the middle of the map, not a marked point')
+  await button(editor, 'Undo').trigger('click')
+  expect(form(editor).text()).not.toContain('middle of the map')
+})
+
+describe('the button that chooses an order', () => {
+  test('is named with its field', async () => {
+    const { editor } = await openList([mill()])
+    await openForm(editor)
+    const choose = button(editor, 'Choose an order')
+    expect(choose.attributes('aria-label')).toBe('Choose an order: Source')
+  })
+
+  test('opens a search that Escape closes, and then the form', async () => {
+    const { editor } = await openList([mill()])
+    await openForm(editor)
+    await button(editor, 'Choose an order').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(form(editor).find('.ml-orders input').element)
+    await press(editor, 'Escape')
+    expect(form(editor).find('.ml-orders').exists()).toBe(false)
+    expect(document.activeElement).toBe(button(editor, 'Choose an order').element)
+    await press(editor, 'Escape')
+    expect(form(editor).exists()).toBe(false)
+  })
+})

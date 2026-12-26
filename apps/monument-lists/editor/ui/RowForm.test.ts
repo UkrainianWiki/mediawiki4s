@@ -201,3 +201,81 @@ describe('on a phone', () => {
     expect(editor.find('.ml-short__entry').text()).toContain('written twice')
   })
 })
+
+describe('a tick box', () => {
+  test('is named by its field', async () => {
+    const { editor } = await openList([row('01-001', 'Mill', { gone: '1' })])
+    await openForm(editor)
+    const box = inputOf(editor, 'Delisted')
+    expect(box.labels![0]!.textContent).toContain('Delisted')
+    expect(box.labels![0]!.textContent).toContain('Yes')
+  })
+})
+
+describe('the start of the form', () => {
+  test('is brought into view on opening and on another row', async () => {
+    const seen = vi.fn()
+    HTMLElement.prototype.scrollIntoView = function () {
+      if (this.classList.contains('ml-form')) seen()
+    }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return { top: this.classList.contains('ml-form') ? -500 : 0, bottom: 0 } as DOMRect
+    })
+    const { editor } = await openList(three)
+    await openForm(editor)
+    expect(seen).toHaveBeenCalledTimes(1)
+    await button(editor, 'Next row').trigger('click')
+    await flushPromises()
+    expect(seen).toHaveBeenCalledTimes(2)
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+  })
+})
+
+describe('leaving the page', () => {
+  test('takes what is still typed, in the form', async () => {
+    const { editor } = await openList(three)
+    await openForm(editor)
+    inputOf(editor, 'Name').focus()
+    await type('Barn')
+    window.dispatchEvent(new Event('pagehide'))
+    await flushPromises()
+    expect(changes(editor)).toBe('1 change')
+  })
+
+  test('takes what is still typed, in a cell', async () => {
+    const { editor } = await openList(three)
+    await cell(editor, 0, 'Name').trigger('click')
+    await type('Barn')
+    window.dispatchEvent(new Event('pagehide'))
+    await flushPromises()
+    expect(changes(editor)).toBe('1 change')
+  })
+})
+
+describe('the size of the text', () => {
+  afterEach(() => (document.documentElement.style.fontSize = ''))
+
+  test('at twice the size, a window of 1024 is as narrow as a phone', async () => {
+    document.documentElement.style.fontSize = '32px'
+    const { editor } = await openList(three)
+    expect(editor.find('[role="grid"]').exists()).toBe(false)
+    expect(editor.find('.ml-short').exists()).toBe(true)
+  })
+})
+
+test('on a phone an entry is one button, and takes the focus back after the last undo', async () => {
+  vi.stubGlobal('innerWidth', 360)
+  const { editor } = await openList(three)
+  const entry = editor.find('.ml-short__entry')
+  expect(entry.findAll('button')).toHaveLength(1)
+  expect(entry.text()).not.toContain('Open')
+  await entry.find('button').trigger('click')
+  await flushPromises()
+  await fill(editor, 'Name', 'Barn')
+  ;(button(editor, 'Undo').element as HTMLButtonElement).focus()
+  await button(editor, 'Undo').trigger('click')
+  await flushPromises()
+  expect(document.activeElement).toBe(form(editor).find('h3').element)
+})
