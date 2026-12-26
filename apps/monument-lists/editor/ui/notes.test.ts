@@ -18,7 +18,7 @@ test('a removal refused after all names the row, which is gone from sight', () =
 })
 
 test('the next id offered to a twin passes over one that has a comment by it', () => {
-  const view = (key: number, id: string) => ({ key, values: new Map([['ID', id]]) }) as RowView
+  const view = (key: number, id: string) => ({ key, values: new Map([['ID', id]]) }) as unknown as RowView
   const rows = [view(1, '01-001'), view(2, '01-001 <!-- old -->'), view(3, '01-002<!-- new -->')]
   const { ask } = asking({
     findings: () => [{ row: 2, field: 'ID', kind: 'id-twice', stops: false, other: 1 }],

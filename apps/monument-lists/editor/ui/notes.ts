@@ -1,8 +1,8 @@
 // What the table tells about each row in words: its warnings at their cells, and at the row's
 // number those that have no cell. A row's notes stay the same object while they say the same, so
 // that the other rows are not drawn again.
-import { shownText } from '../checks.ts'
 import type { ListConfig } from '../../config/lists.ts'
+import { shownText } from '../checks.ts'
 import type { MessageKey, Msg } from '../i18n/messages.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
 import { signText } from './broken.ts'
