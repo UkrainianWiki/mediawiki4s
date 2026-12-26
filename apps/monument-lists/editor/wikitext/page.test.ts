@@ -37,6 +37,7 @@ test.each([
   '<PRE class="a">{{Row|ID=1}}</PRE >',
   '<math>{{Row|ID=1}}</math>',
   '<ref>{{Row|ID=1}}</ref>',
+  '<includeonly>{{Row|ID=1}}</includeonly>',
   '{{Rows|ID=1}}',
   '{{ROW|ID=1}}',
   '{{:Row|ID=1}}',
@@ -69,6 +70,19 @@ describe('values', () => {
     expect(values(row(`{{Row|name=${value}|ID=1}}`))).toEqual([
       ['name', value],
       ['ID', '1']
+    ])
+  })
+
+  test.each(
+    ('abschnitt article-guidance categorytree ce charinsert chem gallery graph hiero imagemap ' +
+      'indicator inputbox langconvert languages mapframe maplink math nowiki page-collection phonos ' +
+      'poem pre ref references score section source syntaxhighlight templatedata templatestyles ' +
+      'timeline includeonly').split(' ')
+  )('the content of <%s> splits nothing', tag => {
+    const value = `<${tag}>x|y=z}}</${tag}>`
+    expect(values(row(`{{Row|a=${value}|b=2}}`))).toEqual([
+      ['a', value],
+      ['b', '2']
     ])
   })
 
@@ -149,6 +163,45 @@ test('a row inside another template is a row, in text order', () => {
   expect(p.rows.map(r => valueOf(r, 'a'))).toEqual(['1', '{{Row|a=2}}', '2'])
 })
 
+describe('a line that starts with =', () => {
+  test('is read to its end as a heading, whose | and = do not split', () =>
+    expect(values(row('{{Row\n|a=t\n== x | y=z ==\n|b=2\n}}'))).toEqual([
+      ['a', 't\n== x | y=z =='],
+      ['b', '2']
+    ]))
+
+  test('hides a closer also when it is no heading', () => {
+    const text = '{{Row\n|a=t\n==foo|b=2}}\n}}'
+    const p = readPage(text, T)
+    expect(spansOfRows(p)).toEqual([text])
+    expect(values(p.rows[0]!)).toEqual([['a', 't\n==foo|b=2}}']])
+  })
+
+  test('has nested templates, which close', () =>
+    expect(values(row('{{Row\n|a=t\n== {{x|y}} [[z|w]] ==\n|b=2\n}}'))).toEqual([
+      ['a', 't\n== {{x|y}} [[z|w]] =='],
+      ['b', '2']
+    ]))
+
+  test('a single = separates a name that has none yet', () =>
+    expect(values(row('{{Row\n|a\n= v =\n|b=2\n}}'))).toEqual([
+      ['a', 'v ='],
+      ['b', '2']
+    ]))
+
+  test.each([
+    ['== A ==', 'A'],
+    ['=== A == <!-- c --> ', '= A'],
+    ['== A <!-- c --> ==\t<!-- d --><!-- e -->', 'A'],
+    ['=====', '='],
+    ['== A', ''],
+    ['== A == b', '']
+  ])('%j heads a table %j', (line, heading) => {
+    expect(readPage(`${line}\n{{Row|a=1}}`, T).tables[0]!.heading).toBe(heading)
+    expect(readPage(`{{Row|a=1}}\n${line}`, T).tables[0]!.heading).toBe('')
+  })
+})
+
 describe('unclosed rows', () => {
   test('an unclosed row is a problem and does not swallow the next', () => {
     const p = readPage('{{Row\n| ID = 1\n| name = {{x\n}}\n{{Row\n| ID = 2\n}}', T)
@@ -190,6 +243,12 @@ test('marks a repeated and a positional parameter', () =>
     'positional'
   ]))
 
+test('marks a repeated long name', () => {
+  const name = 'n'.repeat(300)
+  expect(row(`{{Row|${name}=1|${name}=2}}`).problem).toBe('duplicate-param')
+  expect(row(`{{Row|${name}=1|${name}x=2}}`).problem).toBeUndefined()
+})
+
 test('an empty part is no parameter', () => {
   const r = row('{{Row|a=1||<!-- c -->\n|b=2|\n}}')
   expect(r.problem).toBeUndefined()
@@ -222,9 +281,19 @@ test('tables by header and heading', () => {
   ])
 })
 
-test('reads a large page of unclosed tags and rows in time', () => {
-  const text = '{{Row|a=<ref>|b=1}}\n'.repeat(20_000) + '{{Row|a=[[x}}\n'.repeat(5_000)
+// About 500 KB each, of shapes that a careless reader takes quadratic time over.
+test.each<[string, string, number]>([
+  ['unclosed tags and rows', '{{Row|a=<ref>|b=1}}\n'.repeat(20_000) + '{{Row|a=[[x}}\n'.repeat(5_000), 25_000],
+  ['rows above many open braces', '{{\n'.repeat(80_000) + '{{Row}}\n'.repeat(32_000), 32_000],
+  ['rows nested in unnamed parts', '{{Row|'.repeat(62_000) + '}}'.repeat(62_000), 62_000],
+  ['rows nested in values', '{{Row|a='.repeat(50_000) + '}}'.repeat(50_000), 50_000],
+  ['rows nested in names', '{{Row|'.repeat(50_000) + '=}}'.repeat(50_000), 50_000],
+  ['one run of braces', '{'.repeat(250_000) + '}'.repeat(250_000), 0],
+  ['comments opened on a heading line', '=' + '=<!--'.repeat(100_000), 0],
+  ['tags that never end', '<ref '.repeat(100_000), 0],
+  ['tags that end far away', '<ref '.repeat(100_000) + '/>', 0]
+])('reads %s in time', (_, text, rows) => {
   const started = performance.now()
-  expect(readPage(text, T).rows).toHaveLength(25_000)
-  expect(performance.now() - started).toBeLessThan(5_000)
+  expect(readPage(text, T).rows).toHaveLength(rows)
+  expect(performance.now() - started).toBeLessThan(3_000)
 })
