@@ -40,7 +40,9 @@ final class OfflineSites(fonts: Map[Face, Array[Byte]]):
     */
   def answer(asked: Asked): Answer =
     val found =
-      try answered(asked).toRight("")
+      try
+        val agent = asked.headers.getOrElse("user-agent", "")
+        if agent == Named then answered(asked).toRight("") else Left(s" (User-Agent: $agent)")
       catch case NonFatal(e) => Left(s" ($e)")
     found match
       case Right(answer) => answer
@@ -295,6 +297,9 @@ final class OfflineSites(fonts: Map[Face, Array[Byte]]):
       ujson.Obj("entities" -> ujson.Obj.from(entities), "success" -> 1)
 
 object OfflineSites:
+
+  /** What the bot calls itself when nobody named a contact; the sites answer no other. */
+  val Named: String = "mediawiki4s-popular/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 
   /** The status of a request there is no answer for; the bot retries none of its kind. */
   val Unanswered: Int = 410
