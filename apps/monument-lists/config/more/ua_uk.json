@@ -1,4 +1,5 @@
 {
+  "aliases": { "row": ["WLM-рядок", "WLM рядок"], "header": ["ВЛП-шапка"] },
   "filePrefixes": ["Файл", "Зображення"],
   "prefixes": [
     "Шаблон",

@@ -1,4 +1,5 @@
 {
+  "aliases": { "row": ["WLE-рядок", "WLE рядок"], "header": ["WLE-шапка"] },
   "filePrefixes": ["Файл", "Зображення"],
   "prefixes": [
     "Шаблон",

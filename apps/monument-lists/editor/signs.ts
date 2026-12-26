@@ -140,7 +140,7 @@ export function nearField(name: string, config: ListConfig): string | undefined 
     for (const { name: field } of config.fields) {
       const other = normal(field)
       // The shorter the name, the less of it may differ.
-      const most = other.length <= 2 ? 0 : other.length <= 4 ? 1 : 2
+      const most = other.length <= 2 ? 0 : other.length <= 8 ? 1 : 2
       if (Math.abs(other.length - written.length) > most) continue
       const found = distance(written, other)
       if (found <= most && found < least) {

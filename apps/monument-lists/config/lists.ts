@@ -68,6 +68,8 @@ export interface ListConfig {
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
   summaryLink?: string
+  /** Other names of the list's templates, which old versions use; read by the finder alone. */
+  aliases?: { row: string[]; header: string[] }
   /** The wiki's own names of the file namespace, beside `File` and `Image`. */
   filePrefixes?: string[]
   /** The country's box: south, west, north, east. */
@@ -104,6 +106,7 @@ export interface MoreConfig
     | 'wikidataPrefix'
     | 'summaryLink'
     | 'filePrefixes'
+    | 'aliases'
     | 'bounds'
     | 'references'
     | 'complexField'

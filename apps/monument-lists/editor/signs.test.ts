@@ -96,6 +96,10 @@ describe('an unknown field', () => {
     expect(inRow(`|${name} = a`)).toEqual([{ kind: 'unknown-field', row: 0, field: name, near }])
   })
 
+  test('not another word of the same beginning', () => {
+    expect(nearField('ref-date', wlm)).toBeUndefined()
+  })
+
   test('near none', () => {
     expect(inRow('|something-else = a')).toEqual([
       { kind: 'unknown-field', row: 0, field: 'something-else' }
