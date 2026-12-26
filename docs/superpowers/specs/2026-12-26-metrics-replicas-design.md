@@ -30,7 +30,7 @@ lookups ([its design](2026-12-25-replicas-design.md)); this is the first bot tha
   `replica.my.cnf`): they are read directly. Toolforge documents
   [one variable](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Envvars) by which a job knows
   where it runs and none for its login hosts, so the signs are a variable that only it sets
-  (`TOOL_REPLICA_USER`, `TOOL_DATA_DIR`, `TOOL_TOOLFORGE_API_URL`) or its mounted dumps
+  (`TOOL_DATA_DIR`, `TOOL_TOOLFORGE_API_URL`; the account's own are set for a tunnel too) or its mounted dumps
   (`DumpSource.Mounted`).
 - **Else the API**, as before. An account file on somebody's own computer is no sign: without a tunnel
   it leads nowhere, and the bot would refuse every count there.
@@ -57,8 +57,9 @@ and asks this layer for what the files do not have.
 ## What must give the same answer
 
 - **Titles** are looked for exactly as the wiki writes them, so a title from the register goes through
-  the wiki's `TitleCodec` first: its prefix in any form, its first letter's case. One that is no title
-  is given to the API, whose refusal stays the same.
+  the wiki's `TitleCodec` first: its prefix in any form, its first letter's case. One that is no title,
+  or that only the wiki can read (a percent sequence, a character reference), is given to the
+  API, whose refusal stays the same.
 - **Shared files.** A category of a wiki may hold the local page of a Commons file. The API answers
   with Commons' versions; a replica has only its own wiki's. So the files a wiki lacks are asked of
   Commons' replica.
@@ -70,7 +71,8 @@ and asks this layer for what the files do not have.
 
 Known differences, to be told and not hidden: an account that a block hides is not in a replica; a
 page deleted since, with its tagged edits, is not there either, and nothing tells that there was one;
-a version or a revision whose text is hidden has no size.
+a version or a revision whose text is hidden has no size; and a file of Commons renamed there since is not
+found by the old name that another wiki's category has, where the API follows Commons' redirect.
 
 ## The age of an answer
 
@@ -87,10 +89,12 @@ answer of the API under it is kept by `AnswerCache` as before, so nothing is ask
 
 The run stops: `Outcome.NoReplicas` with one line that names the host and what to do, exit status as
 for the history files, nothing written. Before anything is counted every wiki of the activities is
-asked for its lag, so a missing port or a closed tunnel is told at once. A failure later stops the
+asked for its lag (not with `--keep`, whose answers may all be kept), so a missing port or a closed tunnel is told at once. A failure later stops the
 activities that are being counted beside it as soon as they ask for anything. What was read is kept,
 so the next run goes on from there. The bot never turns to the API by itself, since a figure would then
 come from two sources and nobody could say which.
+
+A query is stopped after 10 minutes, so that a connection that broke without a word is noticed.
 
 A `ReplicaError` names hosts and tables, never an account or a value, so its text is printed.
 

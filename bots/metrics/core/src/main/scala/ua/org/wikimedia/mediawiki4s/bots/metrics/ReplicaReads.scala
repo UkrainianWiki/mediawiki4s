@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.text.Normalizer
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
-import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.jdk.DurationConverters.*
 
 import ua.org.wikimedia.mediawiki4s.id.UserId
@@ -173,12 +174,15 @@ final class ReplicaReads private[metrics] (
         else own ++ ask(Commons, _.lag)(_.uploads(shared))
 
     /** `title`, written with or without the prefix of `ns`, as the wiki writes it. A prefix of
-      * another namespace is a part of the name.
+      * another namespace is a part of the name. `None` for a text that is no title there, or that
+      * only the wiki itself can tell.
       */
     private def titleIn(ns: Namespace, title: String): Option[Title] =
       val codec = titles(wiki)
       def read(text: String) = codec.parse(text).toOption.filter(of => of.ns == ns && isHere(of))
-      read(title).orElse(read(s"${Namespace.CanonicalNames(ns)}:$title"))
+      val clean = Normalizer.normalize(Invisible.replaceAllIn(title, ""), Normalizer.Form.NFC)
+      if OnlyByTheWiki.findFirstIn(clean).nonEmpty then None
+      else read(clean).orElse(read(s"${Namespace.CanonicalNames(ns)}:$clean"))
 
     /** Sorted, since a replica promises no order. */
     private def refsOf(pages: Vector[Page]): Vector[PageRef] =
@@ -200,11 +204,27 @@ object ReplicaReads:
       replicas: Replicas,
       titles: String => TitleCodec,
       now: () => Instant
-  ): ReplicaReads = new ReplicaReads(under, wiki => LiveTables(replicas.wiki(wiki)), titles, now)
+  ): ReplicaReads =
+    val limited = replicas.within(QueryLimit)
+    new ReplicaReads(under, wiki => LiveTables(limited.wiki(wiki)), titles, now)
 
   /** What a line about replicas that cannot be read ends with. */
   private[metrics] val InsteadOfReplicas =
     "run again later, or with --no-replicas to ask the wikis' API instead"
+
+  /** How long one query may take. Those of the bot take seconds, a very large category a minute or
+    * two. Without a limit a connection that broke without a word would hold the run for hours.
+    */
+  private val QueryLimit = 10.minutes
+
+  /** The marks of direction that a wiki drops from a title. They come along with a copied one. */
+  private val Invisible = "[\\u200E\\u200F\\u202A-\\u202E]".r
+
+  /** What a wiki refuses in a title, or reads as something else, and `TitleCodec` does not: a
+    * percent sequence, a character reference, a signature and a relative path.
+    */
+  private val OnlyByTheWiki =
+    """%[0-9A-Fa-f]{2}|&(?:#\d+|#[xX][0-9A-Fa-f]+|\w+);|~~~|(?:^|[:/])\.{1,2}(?:/|$)""".r
 
   private val Commons = "commons.wikimedia"
 

@@ -31,15 +31,17 @@ class ReplicaChoiceSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   they should "be read directly on Toolforge, in a job and on a login host" in {
-    val job = choice(Variables)
+    val job = choice(Variables + ("TOOL_DATA_DIR" -> "/example"))
     val host = choice(Map.empty, withAccount(), folder())
     for found <- Vector(job, host) do
       found should matchPattern { case Right(Some(Access.Toolforge(_))) => }
   }
 
-  they should "not be read elsewhere, with an account's file or without" in {
+  they should "not be read elsewhere, with an account or without" in {
     choice(Map.empty) shouldBe Right(None)
     choice(Map.empty, withAccount()) shouldBe Right(None)
+    // Somebody whose tunnel is closed now.
+    choice(Variables) shouldBe Right(None)
     choice(Map("MEDIAWIKI4S_REPLICA_TUNNEL" -> "")) shouldBe Right(None)
   }
 

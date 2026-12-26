@@ -293,8 +293,9 @@ object Report:
   private[metrics] final case class Person(activity: String, account: String, as: Metric)
 
   private val FromReplicas =
-    "Accounts, categories, templates and files are read from the wikis' replicas, which do not " +
-      "have an account that a block hides."
+    "Accounts, categories, templates and who uploaded files are read from the wikis' replicas, " +
+      "which do not have an account that a block hides. The authors that file pages name are read " +
+      "from the wikis."
 
   private def second(at: Instant): String = at.truncatedTo(SECONDS).toString
 

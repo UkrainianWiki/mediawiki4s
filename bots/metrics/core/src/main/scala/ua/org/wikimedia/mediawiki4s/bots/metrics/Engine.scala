@@ -112,8 +112,9 @@ final class Engine(
     val apart = cohorts.filterNot(begun.toSet)
     try
       val all = begun ++ apart
-      // Before the files are downloaded: a closed tunnel is told at once.
-      wikis.ready(all.flatMap(_.workWikis).distinct)
+      // Before the files are downloaded: a closed tunnel is told at once. A repeated count may have
+      // all its answers and need none.
+      if !options.keep then wikis.ready(all.flatMap(_.workWikis).distinct)
       val needed = needs(all, options, started)(_.historyWikis)
       // Before anything is counted, so that a run that cannot have its files stops early.
       val plan = history.plan(

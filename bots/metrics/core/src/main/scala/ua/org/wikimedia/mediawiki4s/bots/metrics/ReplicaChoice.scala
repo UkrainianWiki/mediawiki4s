@@ -10,15 +10,15 @@ object ReplicaChoice:
 
   private val Tunnel = "MEDIAWIKI4S_REPLICA_TUNNEL"
 
-  /** What only Toolforge sets ([[https://wikitech.wikimedia.org/wiki/Help:Toolforge/Envvars its
-    * variables]]). A login host sets none, but has the dumps mounted.
+  /** What Toolforge sets for a job ([[https://wikitech.wikimedia.org/wiki/Help:Toolforge/Envvars
+    * its variables]]). A login host sets none, but has the dumps mounted. The account's own
+    * variables are no sign: people set them for a tunnel too.
     */
-  private val OfToolforge =
-    Vector("TOOL_REPLICA_USER", "TOOL_DATA_DIR", "TOOL_TOOLFORGE_API_URL")
+  private val OfToolforge = Vector("TOOL_DATA_DIR", "TOOL_TOOLFORGE_API_URL")
 
   /** How the replicas are reached by what `env` and the account's file in `home` say: through the
     * tunnel that is described, else directly on Toolforge with an account; `None` when neither, so
-    * the wikis' API is to be asked. An account's file alone is no sign of Toolforge.
+    * the wikis' API is to be asked. An account alone is no sign of Toolforge.
     *
     * A tunnel that does not read or lacks an account is why nothing is to be counted.
     */
@@ -48,4 +48,4 @@ object ReplicaChoice:
     val how = access match
       case Access.Tunnel(_, _) => " through the tunnel"
       case _                   => ""
-    s"accounts, categories, templates and files are read from the wikis' replicas$how"
+    s"accounts, categories, templates and who uploaded files are read from the wikis' replicas$how"

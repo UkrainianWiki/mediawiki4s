@@ -91,7 +91,7 @@
 	"run-not-written": "The count of $1 has ended, but its report could not be written. In the report's folder some of its files may be new and others those of the last count, so do not use them until a count has written the report. The reason is below.",
 	"run-refused": "The count of $1 did not run, because the files had problems. The tab “Check and count” shows the problems.",
 	"run-no-history": "The count of $1 did not run, because the edit history files could not be had or read. Try again later, or in the tab “Check and count” turn off “Use the edit history files” to count without them.",
-	"run-no-replicas": "The count of $1 did not run to its end, because a replica of a wiki’s database could not be read or was far behind the wiki. What was read is kept: try again later. The bot’s messages say which wiki it was.",
+	"run-no-replicas": "The count of $1 did not run to its end, because the replicas of the wikis’ databases could not be read: the bot’s messages say why. What was read is kept, so you can try again later. To count without the replicas, start this page without the variable MEDIAWIKI4S_REPLICA_TUNNEL.",
 	"run-stopped": "The count of $1 was stopped. The last report is as it was.",
 	"run-failed": "The count of $1 broke off because of an error. Start it again; if it breaks off again, tell those who maintain the bot what is said below.",
 	"results-of": "Results of $1",

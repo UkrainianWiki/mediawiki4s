@@ -177,6 +177,14 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     Files.exists(fixture.out) shouldBe false
   }
 
+  it should "not be needed to repeat a count whose answers are kept" in {
+    val fixture = Fixture(Vector(Photos, SignUp))
+    val kept = fixture.options.copy(keep = true)
+    fixture.run(kept, over = overReplicas(fixture, FakeTables())) shouldBe Outcome.Done
+    val down = FakeTables(broken = Some(ReplicaError.Unreachable("ukwiki")))
+    fixture.run(kept, over = overReplicas(fixture, down)) shouldBe Outcome.Done
+  }
+
   it should "be told in the notes when it was read" in {
     val fixture = Fixture(Vector(Photos, SignUp))
     fixture.run(over = overReplicas(fixture, FakeTables())) shouldBe Outcome.Done

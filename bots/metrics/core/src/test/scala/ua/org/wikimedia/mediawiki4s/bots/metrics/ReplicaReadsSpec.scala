@@ -110,6 +110,28 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     tables.calls shouldBe empty
   }
 
+  it should "be found by a title copied with marks that nobody sees" in {
+    val composed = "\u0419\u043e\u0434"
+    val tables = FakeTables(categories = Map(CategoryName(composed) -> articles))
+    val wiki = reads(FakeReads(), Wiki -> tables)(Wiki)
+    wiki.category("\u0418\u0306\u043e\u0434").pages should have size 4
+    wiki.category(s"\u200e$composed\u200e").pages should have size 4
+    wiki.category("Example").pages shouldBe empty
+  }
+
+  it should "be left to the wiki when only it can read the title" in {
+    val tables = FakeTables()
+    val under = FakeReads()
+    val wiki = reads(under, Wiki -> tables)(Wiki)
+    val names =
+      Vector("Category:%D0%9F", "A &amp; B", "A&#39;s", "A ~~~", "./A", "Category:../A", "A/..")
+    names.foreach(wiki.category)
+    under.calls shouldBe names.map(Call.Category(Wiki, _))
+    for name <- Vector("100% A", "A & B; C", "A...", "St. A/B", "~A") do wiki.category(name)
+    under.calls should have size names.size.toLong
+    tables.calls should have size 5
+  }
+
   "The pages with a template" should "be articles and their talk pages" in {
     val tables = FakeTables(templates = Map(TitleText("Приклад") -> articles))
     val wiki = reads(FakeReads(), Wiki -> tables)(Wiki)

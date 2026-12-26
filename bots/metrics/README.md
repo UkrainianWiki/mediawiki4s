@@ -315,10 +315,11 @@ All else comes from the wikis and the files of edit history as before.
 **When.** On Toolforge the bot reads the replicas by itself, with the account that Toolforge gives each tool and
 member (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`). On your own computer it reads
 them only through an SSH tunnel, which you open and describe in `MEDIAWIKI4S_REPLICA_TUNNEL`: a port for each wiki,
-and one for Commons' links, as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. The run then begins with
+and one for Commons' links, as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. Open it with
+`ssh -o ServerAliveInterval=30 …`, so that a broken connection is noticed at once. The run then begins with
 
 ```text
-accounts, categories, templates and files are read from the wikis' replicas
+accounts, categories, templates and who uploaded files are read from the wikis' replicas
 ```
 
 and `notes.txt` says so too. Without this line everything is asked of the wikis. `--no-replicas` turns the
@@ -334,15 +335,21 @@ goes on from there. The message begins with `the replica of {wiki} cannot be rea
 | message | what to do |
 |---|---|
 | `no port for {host} in the tunnel: open one with ssh …` | open the tunnel with this port too and add it to the variable |
-| `cannot reach {host}` | look whether the tunnel is open and the wiki's name in the register is right; on Toolforge, run again later |
+| `cannot reach {host}` | look whether the tunnel is open and the wiki's name in the register is right; on Toolforge, run again later. A private wiki has no replica, and one with an unusual database name, as Wikitech, is not found: use `--no-replicas` |
+| `the query of … was stopped by the server` or `the connection ended …` | a query took over 10 minutes, or the connection broke: run again |
 | `it is {n} hours behind the wiki` | run again later |
 | `MEDIAWIKI4S_REPLICA_TUNNEL does not read …` or `no account found: …` | correct the variable, or give the account |
 
 `--no-replicas` helps with each of them. Answers of the replicas and of the wikis are kept apart, so with it the
-bot asks the wikis anew.
+bot asks the wikis anew. To [repeat a count](#the-final-count-and-the-same-figures-again) with `--keep`, describe the
+same tunnel as before; it need not be open while every answer is kept.
 
-**What a replica does not show:** an account that was blocked with its name hidden. Nobody finds it there, so when it
-was registered is not known.
+**What a replica does not show:**
+
+- an account that was blocked with its name hidden: nobody finds it there, so when it was registered is not known;
+- in a category of another wiki than Commons, a photo of Commons that was renamed there since: the wiki still shows it
+  by its old name, and the replica does not, so it is not counted. `notes.txt` counts it among the pages without a
+  file.
 
 ## The register
 
