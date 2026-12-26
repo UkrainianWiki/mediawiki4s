@@ -1,12 +1,13 @@
 //! The app's window: the starting page, then the bot's.
 
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{env, io, thread};
 
-use tauri::webview::NewWindowResponse;
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::{App, AppHandle, Manager, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::{form_urlencoded, Url};
 
 use crate::bot::{agent, Bot, Event, Voice};
@@ -22,11 +23,16 @@ struct Running(Mutex<Option<Bot>>);
 pub fn open(app: &mut App) -> tauri::Result<()> {
     let page = Arc::new(Mutex::new(None));
     let allowed = page.clone();
+    let source = page.clone();
+    let places = Mutex::new(HashMap::new());
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Popular articles")
         .inner_size(1100.0, 800.0)
         .on_navigation(move |url| may_open(url, lock(&allowed).as_ref()))
         .on_new_window(|_, _| NewWindowResponse::Deny)
+        .on_download(move |webview, event| {
+            download(&webview, event, lock(&source).as_ref(), &places)
+        })
         .build()?;
     let (bot, events) = match start_bot(app) {
         Ok((bot, events)) => {
@@ -138,6 +144,49 @@ pub fn told(said: &str) -> Url {
     url
 }
 
+/// Lets a file of the bot's page into the person's downloads, where the system's webview puts it,
+/// and tells in the window how it ended: no webview shows that by itself. `places` keeps where each
+/// address is saved, which macOS does not tell at the end.
+fn download(
+    webview: &Webview,
+    event: DownloadEvent<'_>,
+    bot: Option<&Url>,
+    places: &Mutex<HashMap<Url, PathBuf>>,
+) -> bool {
+    match event {
+        DownloadEvent::Requested { url, destination } => {
+            let allowed = bot.is_some() && may_open(&url, bot);
+            if allowed {
+                lock(places).insert(url, destination.clone());
+            }
+            allowed
+        }
+        DownloadEvent::Finished { url, path, success } => {
+            let place = path.or_else(|| lock(places).get(&url).cloned());
+            // It fails only for a window that has closed.
+            let _ = webview.eval(notice(&ended(place.as_deref(), success)));
+            true
+        }
+        _ => true,
+    }
+}
+
+/// How a download into `file` ended, for the person.
+fn ended(file: Option<&Path>, saved: bool) -> String {
+    match (file, saved) {
+        (Some(file), true) => format!("Saved as {}", file.display()),
+        (None, true) => "The file is saved.".to_string(),
+        (Some(file), false) => format!("The file could not be saved: {}", file.display()),
+        (None, false) => "The file could not be saved.".to_string(),
+    }
+}
+
+/// The script that shows `text` at the foot of the page for a while, in place of an earlier one.
+fn notice(text: &str) -> String {
+    let text = serde_json::Value::from(text);
+    format!("({})({text})", include_str!("notice.js").trim_end())
+}
+
 /// The address Tauri serves the app's own page at.
 fn start() -> Url {
     let address = if cfg!(windows) {
@@ -189,6 +238,24 @@ mod tests {
         assert!(may_open(&start(), None));
         assert!(may_open(&told("broken"), None));
         assert!(!may_open(&url(BOT), None));
+    }
+
+    #[test]
+    fn a_download_is_told_by_its_file() {
+        let saved = |path: Option<&str>| ended(path.map(Path::new), true);
+        assert_eq!(saved(Some("/docs/list.txt")), "Saved as /docs/list.txt");
+        assert_eq!(saved(None), "The file is saved.");
+        let failed = ended(Some(Path::new("/docs/list.txt")), false);
+        assert_eq!(failed, "The file could not be saved: /docs/list.txt");
+    }
+
+    #[test]
+    fn a_notice_is_text_and_never_code() {
+        let script = notice("a\"b\\c\n</script>`${x}` файл");
+        assert!(
+            script.ends_with(r#"("a\"b\\c\n</script>`${x}` файл")"#),
+            "{script}"
+        );
     }
 
     #[test]
