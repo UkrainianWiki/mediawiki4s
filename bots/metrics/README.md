@@ -929,7 +929,8 @@ What the bot can read, and what it cannot:
   bot's name with the project's page as the contact, never your own contact or anything of your files.
 - **No comments of cells:** Google's public link leaves them out. A column "Comment" of the sheet is read.
 - **One tab for the results and one for the targets.** When several tabs could be the year's, the one that the page
-  links to is read, else none, and that is told.
+  links to is read, else none, and that is told. When a linked tab could not be had, no tab of another document
+  is read in its place.
 - **One year:** a page whose title names another year than the one asked for is refused, and so is one that an
   address leads on to.
 - **Limits:** a sheet of at most 10 MB and 50,000 cells, for a workbook unpacked 50 MB a part and 100 MB together, 30 seconds for the page and for each sheet, 20 linked

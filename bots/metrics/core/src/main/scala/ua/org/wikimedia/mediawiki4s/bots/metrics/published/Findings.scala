@@ -89,17 +89,26 @@ object Findings:
   private object Lines:
     def of(parts: Vector[PublishedPart], pairing: Pairing): Lines = Lines(
       parts.flatMap(_.ofYear).distinctBy(_.metric),
-      once(parts, Level.Direction),
-      PairedRows.all(once(parts, Level.Programme), pairing)
+      once(parts, Level.Direction, pairing),
+      PairedRows.all(
+        once(parts, Level.Programme, pairing),
+        pairing,
+        (of, metric) => parts.exists(_.isUnread(of, metric))
+      )
     )
 
-    /** The figures of a level, of a document those that none before it has. */
-    private def once(parts: Vector[PublishedPart], level: Level): Vector[PublishedFigure] =
+    /** The figures of a level, of a document those that none before it has. One name that is paired
+      * otherwise in another direction is another.
+      */
+    private def once(
+        parts: Vector[PublishedPart],
+        level: Level,
+        pairing: Pairing
+    ): Vector[PublishedFigure] =
+      def named(of: PublishedFigure) = (KeptCell.key(of.name), of.metric, pairing.of(of))
       parts.foldLeft(Vector.empty[PublishedFigure]) { (before, part) =>
-        val known = before.map(of => (KeptCell.key(of.name), of.metric)).toSet
-        before ++ part.figures.filter(of =>
-          of.level == level && !known((KeptCell.key(of.name), of.metric))
-        )
+        val known = before.map(named).toSet
+        before ++ part.figures.filter(of => of.level == level && !known(named(of)))
       }
 
   private def against(

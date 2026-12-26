@@ -122,10 +122,10 @@ final case class Finding(
     val within = direction.filter(_ => isProgramme)
     val cell = place.filter(_ => isProgramme && direction.isEmpty)
     val source = cell.orElse(place.flatMap(PublishedTable.cellAt).map(_.tab))
-    (Vector(kind.id, PublishedTable.word(part), PublishedTable.word(level)) ++
-      Vector(name, within).map(_.fold("")(KeptCell.key)) :+ metric.getOrElse("") :+ source
-        .getOrElse(""))
-      .mkString("|")
+    val parts = Vector(kind.id, PublishedTable.word(part), PublishedTable.word(level)) ++
+      Vector(name, within).map(_.fold("")(KeptCell.key)) ++
+      Vector(metric, source).map(_.getOrElse(""))
+    parts.map(Finding.escaped).mkString(Finding.Separator)
 
   def difference: Long = (published, other) match
     case (Some(one), Some(two)) => (one - two).abs
@@ -144,6 +144,13 @@ final case class Finding(
     largest.fold(BigDecimal(0))(BigDecimal(difference) / _)
 
 private[published] object Finding:
+
+  private val Separator = "|"
+  private val Escape = "\\"
+
+  /** A part of a key, so that no `|` of a name is taken for the end of one. */
+  private def escaped(part: String): String =
+    part.replace(Escape, Escape + Escape).replace(Separator, Escape + Separator)
 
   private val SmallNumber = 10
   private val Percents = 100

@@ -180,7 +180,8 @@ object PublishedTable:
     figure.part,
     figure.level,
     PublishedText.name(figure.name),
-    figure.direction.map(PublishedText.name),
+    // A direction's own total may name it again.
+    figure.direction.filter(_ => figure.level == Level.Programme).map(PublishedText.name),
     figure.metric,
     source(figure)
   )
@@ -191,7 +192,8 @@ object PublishedTable:
     */
   private def source(figure: PublishedFigure): String =
     cellOf(figure).fold("")(cell =>
-      if figure.level == Level.Programme && figure.direction.isEmpty then figure.place
+      if figure.level == Level.Programme && figure.direction.isEmpty then
+        s"${cell.tab}!${cell.at.text}"
       else cell.tab
     )
 

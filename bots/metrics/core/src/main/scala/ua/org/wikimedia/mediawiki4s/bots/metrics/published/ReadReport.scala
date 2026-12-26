@@ -79,8 +79,11 @@ object ReadReport:
     yield
       val had = workbook.fold(
         fetched(source, reading.sheets, year, () => clock() - began > Patience)
-      )(tabs => ofYear("The workbook", None, tabs, year, isLinked = false))
-      val (sure, nameless) = once(had.found).partition(tab => tab.isLinked || tab.isNamed(year))
+      )(tabs =>
+        Fetched(ofYear("The workbook", None, tabs, year, isLinked = false), areAllHad = true)
+      )
+      val (sure, nameless) =
+        once(had.tabs.found).partition(tab => tab.isLinked || tab.isNamed(year))
       val unsure = Option.when(nameless.nonEmpty)(
         NotRead(
           names(nameless),
@@ -88,13 +91,13 @@ object ReadReport:
           Vector(year.toString)
         )
       )
-      val (tabs, unclear) = onePerPart(sure)
+      val (tabs, unclear) = onePerPart(sure, had.areAllHad)
       val figures = reading.figures ++ tabs.flatMap(_.reading.figures)
       ReadReport(
         figures,
         SourceRead.Page(PageAddress(page.wiki, title), text.revision, text.at, reading.form) +:
           tabs.map(tab => SourceRead.Tab(tab.name, tab.address, tab.reading.form)),
-        reading.notRead ++ had.notRead ++ unsure ++ unclear ++ tabs.flatMap(
+        reading.notRead ++ had.tabs.notRead ++ unsure ++ unclear ++ tabs.flatMap(
           _.reading.notRead
         ) ++ missing(figures)
       )
@@ -132,22 +135,30 @@ object ReadReport:
     /** One tab may come by several addresses, its formulas written in another way. */
     def tab: (Option[String], String) = (address.map(_.document), sheet.name)
 
+  /** The tabs that were had. `areAllHad` unless the page links to a very tab that was not, whose
+    * document did not come whole either.
+    */
+  private final case class Fetched(tabs: Partly[TabRead], areAllHad: Boolean)
+
   private def fetched(
       source: PublishedSource,
       links: Vector[SheetAddress],
       year: Int,
       isLate: () => Boolean
-  ): Partly[TabRead] =
-    val all = links.take(MostTabs).map { address =>
+  ): Fetched =
+    val asked = links.take(MostTabs).map { address =>
+      val sheets =
+        if isLate() then Left(Reason.TooLate) else source.sheet(address).left.map(_.reason)
+      address -> sheets
+    }
+    val all = asked.map { (address, had) =>
       val place = Spreadsheet + address.tab.fold("")(id => s", tab ${id.toString}")
-      if isLate() then Partly.told(place, Reason.TooLate)
-      else
-        source.sheet(address) match
-          case Right(sheets) =>
-            // More than the tab asked for does not tell which of them it is.
-            val isLinked = address.tab.isDefined && sheets.size == 1
-            ofYear(place, Some(address), sheets, year, isLinked)
-          case Left(problem) => Partly.told(place, problem.reason)
+      had match
+        case Right(sheets) =>
+          // More than the tab asked for does not tell which of them it is.
+          val isLinked = address.tab.isDefined && sheets.size == 1
+          ofYear(place, Some(address), sheets, year, isLinked)
+        case Left(reason) => Partly.told(place, reason)
     }
     val more = Option.when(links.size > MostTabs)(
       NotRead(
@@ -156,7 +167,10 @@ object ReadReport:
         Vector(links.size.toString, MostTabs.toString)
       )
     )
-    Partly.all(all :+ Partly(Vector.empty, more.toVector))
+    val had = asked.collect { case (address, Right(_)) => address }
+    val whole = had.filter(_.tab.isEmpty).map(_.document).toSet
+    val areAllHad = links.forall(of => of.tab.isEmpty || had.contains(of) || whole(of.document))
+    Fetched(Partly.all(all :+ Partly(Vector.empty, more.toVector)), areAllHad)
 
   /** The tabs that a form reads as of `year`. The others are told only when there is none, since a
     * workbook has those of other years too.
@@ -185,9 +199,13 @@ object ReadReport:
     (linked ++ found).distinctBy(_.tab)
 
   /** Of several tabs that all have the results, or the targets, the one that the page links to is
-    * read, and otherwise none. Where that one gave no figure, no other is read in its place.
+    * read, and otherwise none. Where that one gave no figure, or may be one that was not had, no
+    * other is read in its place.
     */
-  private def onePerPart(tabs: Vector[TabRead]): (Vector[TabRead], Vector[NotRead]) =
+  private def onePerPart(
+      tabs: Vector[TabRead],
+      areAllHad: Boolean
+  ): (Vector[TabRead], Vector[NotRead]) =
     val (linked, found) = tabs.partition(_.isLinked)
     val left = for
       Lacking(part, several, other, empty) <- Lacking.All
@@ -195,6 +213,8 @@ object ReadReport:
       out <- linked.filter(_.has(part)) match
         case Vector() if linked.exists(_.isSilent(part)) =>
           leftOut(others, empty)
+        case Vector() if !areAllHad =>
+          leftOut(others, Reason.TabNotHad)
         case Vector() if others.sizeIs > 1 =>
           leftOut(others, several)
         case Vector()  => None
@@ -202,7 +222,7 @@ object ReadReport:
         case all       => leftOut(all ++ others, several)
     yield out
     val out = left.flatMap(_.tabs)
-    (tabs.filterNot(out.contains), left.map(_.told))
+    (tabs.filterNot(out.contains), left.map(_.told).distinct)
 
   /** Why tabs of a `part` are left out: `several` have it, the page links to an `other` one, or to
     * one that is `empty`.

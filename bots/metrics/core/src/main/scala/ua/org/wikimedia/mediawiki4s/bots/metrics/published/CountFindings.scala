@@ -103,7 +103,7 @@ private[published] final class CountFindings(
   private def ofProgrammes: Vector[Compared] = for
     row <- rows
     metric <- row.figures.map(_.metric).distinct
-    if isCompared(metric) && (row.only.isDefined || isOfPages(metric))
+    if isCompared(metric) && (row.only.isDefined || isOfPages(metric)) && row.isWhole(metric)
     figure <- row.together(metric)
     counted <- wholly(row, metric).orElse(sum(metric, row.ids))
   yield compare(figure, counted, 0) match

@@ -35,9 +35,8 @@ private[published] object SumText:
     Escaped.replaceAllIn(part, mark => Matcher.quoteReplacement(mark.group(1)))
 
   private def split(text: String): Vector[String] =
-    Piece.findAllIn(text).foldLeft(Vector("")) { (parts, piece) =>
-      if piece == Separator then parts :+ "" else parts.init :+ (parts.last + piece)
-    }
+    val ends = Piece.findAllMatchIn(text).filter(_.matched == Separator).map(_.start).toVector
+    (-1 +: ends).zip(ends :+ text.length).map((before, end) => text.substring(before + 1, end))
 
   private val Decimal = s"(${PublishedText.Decimal})".r
   private val To = """to\s+([1-9][0-9]{0,9})""".r

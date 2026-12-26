@@ -80,6 +80,19 @@ private[published] final class PeopleFindings(
         sheet.ofYear.exists(own => own.metric == of.metric && own.figure == of.figure)
       )
 
+  /** Whether what a direction's total differs by is what the sum of its `rows` does, by the
+    * coefficient of the formulas. Where they tell none, it is no more than that.
+    */
+  private def isMadeOf(total: Mismatch, rows: Mismatch): Boolean =
+    val figures = total.whole +: total.parts
+    val tolerance = HalfOfTen * figures.size
+    val times = figures.map(_.sum.map(_.times.getOrElse(BigDecimal(1)))).distinct
+    (total.parts.size != rows.parts.size) || (times match
+      case Vector(Some(one)) => (one * rows.excess - total.excess).abs <= tolerance
+      case _                 =>
+        total.excess.sign == rows.excess.sign &&
+        total.excess.abs <= rows.excess.abs + tolerance)
+
   /** Whether a total only adds up what is found on the lines that it is made of. */
   private def isInherited(one: Mismatch, all: Vector[Mismatch]): Boolean =
     def below(level: Level) = all.filter(other =>
@@ -91,7 +104,7 @@ private[published] final class PeopleFindings(
     one.whole.level match
       case Level.Programme => false
       case Level.Rows      => below(Level.Programme).map(_.excess).sum == one.excess
-      case Level.Direction => below(Level.Rows).nonEmpty
+      case Level.Direction => below(Level.Rows).exists(isMadeOf(one, _))
       case Level.Year      =>
         val lower = below(Level.Direction)
         lower.nonEmpty && (lower.map(_.excess).sum - one.excess).abs <=
