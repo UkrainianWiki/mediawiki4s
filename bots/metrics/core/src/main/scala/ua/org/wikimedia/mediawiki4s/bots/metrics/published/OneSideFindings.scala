@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{
 
 /** What only the published results have, or only the count. What may stand on the other side after
   * all is not told: something not read or not paired, or an activity that is still to be counted.
-  * `sheet` has the programmes, `parts` are the results of every document.
+  * `parts` are the results of every document.
   */
 private[published] final class OneSideFindings(
     report: ReportData,
@@ -19,15 +19,17 @@ private[published] final class OneSideFindings(
     parts: Vector[PublishedPart],
     notRead: Vector[NotRead],
     year: Vector[PublishedFigure],
-    sheet: Option[PublishedPart],
     rows: Vector[PairedRows]
 ):
-  import CountFindings.{figure, isOpen}
+  import CountFindings.{figure, inAllOf, isOpen}
   import PublishedPart.{isCompared, isOfPages}
 
   def all: Vector[Finding] =
     onlyPublishedOfYear ++ onlyCountedOfYear ++ rows.flatMap(onlyPublished) ++
-      sheet.toVector.flatMap(of => onlyCounted(of) ++ rows.flatMap(onlyCountedOf(of, _)))
+      onlyCounted ++ rows.flatMap(onlyCountedOf)
+
+  /** The documents with a row for each programme. */
+  private val sheets = parts.filter(_.programmes.nonEmpty)
 
   private val isWholeOpen = whole.marks.exists(mark => isOpen(FigureData("", None, Vector(mark))))
 
@@ -36,7 +38,7 @@ private[published] final class OneSideFindings(
     else
       year
         .filter(of => of.figure > 0 && isCompared(of.metric) && isNowhere(of.metric, whole.figure))
-        .map(one(FindingKind.OnlyPublished, _))
+        .map(onlyPublished)
 
   /** Whether the count, by its `figure` of a metric, has none of it. Where it could not tell who
     * was new, all are in the bound of those who returned, so nothing is said of new editors.
@@ -46,8 +48,11 @@ private[published] final class OneSideFindings(
       figure(Metric.ReturningEditors.id).exists(_.marks.exists(CountFindings.IsAtMost))
     !isNotTold && figure(metric).forall(of => of.value.isEmpty && !isOpen(of))
 
-  private def one(kind: FindingKind, figure: PublishedFigure): Finding =
-    Finding.of(kind, figure, None, Vector.empty, Vector.empty)
+  private def onlyPublished(figure: PublishedFigure): Finding =
+    val others = Option.when(report.elsewhere.nonEmpty)(
+      Remark.InOtherYears(report.elsewhere.map(_.name))
+    )
+    Finding.of(FindingKind.OnlyPublished, figure, None, Vector.empty, others.toVector)
 
   /** A figure of the count that the report has not; that of people is made of others, so that only
     * what is not is told.
@@ -97,7 +102,7 @@ private[published] final class OneSideFindings(
     val filled = row.figures.filter(of => of.figure > 0 && isCompared(of.metric))
     if !row.ids.exists(hasActivity) then
       Option
-        .when(filled.nonEmpty && report.notCounted.forall(_.programme.isDefined))(
+        .when(filled.nonEmpty && isWholeRegister)(
           filled.map(of => of.metric -> of.figure)
         )
         .map(programme(FindingKind.OnlyPublished, row.name, filled.head.direction, _))
@@ -108,9 +113,21 @@ private[published] final class OneSideFindings(
         metric <- filled.map(_.metric).distinct
         if row.only.isDefined || isOfPages(metric)
         if !toldOfYear(metric) && row.ids.forall(isWhole)
-        if programmesOf(row).forall(of => isNowhere(metric, id => of.figures.find(_.metric == id)))
+        if programmesOf(row).forall(of => isNowhere(metric, figureOf(of, _)))
         figure <- row.together(metric)
-      yield one(FindingKind.OnlyPublished, figure)
+      yield onlyPublished(figure)
+
+  /** Whether every activity that may be a programme's is told with it: one that was not counted may
+    * lack its programme, and one that counts in another year does.
+    */
+  private def isWholeRegister: Boolean =
+    report.elsewhere.isEmpty && report.notCounted.forall(_.programme.isDefined)
+
+  /** A programme's figure, or without one that of all it has, also under others. */
+  private def figureOf(programme: ProgrammeData, metric: String): Option[FigureData] =
+    programme.figures
+      .find(of => of.metric == metric && (of.value.isDefined || isOpen(of)))
+      .orElse(inAllOf(programme, metric).map(_.figure))
 
   private def hasActivity(programme: String): Boolean =
     isCounted(programme) || report.notCounted.exists(_.programme.contains(programme))
@@ -124,9 +141,10 @@ private[published] final class OneSideFindings(
   private def isCounted(programme: String): Boolean =
     report.activities.exists(_.programme == programme)
 
-  /** Those of the count that no row of the sheet is paired with. */
-  private def onlyCounted(of: PublishedPart): Vector[Finding] =
-    val isSure = !of.hasUnreadRows && pairing.unpaired.programmes.isEmpty
+  /** Those of the count that no published row is paired with. */
+  private def onlyCounted: Vector[Finding] =
+    val isSure =
+      sheets.nonEmpty && !sheets.exists(_.hasUnreadRows) && pairing.unpaired.programmes.isEmpty
     val published = rows.flatMap(_.ids).toSet
     for
       own <- if isSure then whole.programmes else Vector.empty
@@ -158,17 +176,21 @@ private[published] final class OneSideFindings(
       Vector.empty
     )
 
-  /** What a row has no figure of, though the sheet has a column of it. */
-  private def onlyCountedOf(of: PublishedPart, row: PairedRows): Vector[Finding] =
-    val columns = of.figures.map(_.metric).toSet
+  /** What a row has no figure of, though its sheet has a column of it. */
+  private def onlyCountedOf(row: PairedRows): Vector[Finding] =
     val direction = row.figures.headOption.flatMap(_.direction)
+    val tabs = row.figures.flatMap(PublishedTable.cellOf).map(_.tab).toSet
+    val own = sheets.filter(_.tab.exists(tabs))
     def isRead(metric: String) =
-      direction.fold(!of.isTold(metric))(in => !of.isTold(PublishedPart.key(in), metric))
+      val having = own.filter(_.figures.exists(_.metric == metric))
+      having.nonEmpty && !having.exists(of =>
+        direction.fold(of.isTold(metric))(in => of.isTold(PublishedPart.key(in), metric))
+      )
     for
-      own <- row.only.toVector.flatMap(id => whole.programmes.filter(_.id == id))
-      counted <- own.figures
+      programme <- row.only.toVector.flatMap(id => whole.programmes.filter(_.id == id))
+      counted <- programme.figures
       value <- counted.value.filter(_ > 0)
       metric = counted.metric
-      if isCompared(metric) && columns(metric) && row.of(metric).isEmpty && isRead(metric)
+      if isCompared(metric) && row.of(metric).isEmpty && isRead(metric)
       if !isOpen(counted) && !counted.marks.exists(CountFindings.IsAtMost)
     yield counts(Level.Programme, Some(row.name), direction, metric, value)

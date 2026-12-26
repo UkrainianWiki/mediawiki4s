@@ -17,11 +17,16 @@ private[published] final class TargetFindings(
       val ofYear = differing(year, None)
       val ofProgrammes = for
         row <- rows
-        id <- row.only.toVector
-        finding <- differing(row.figures, Some(id))
+        id <- Option.when(row.ids.size == 1)(row.ids.head).toVector
+        finding <- differing(figuresOf(row), Some(id))
       yield finding
       val (missing, others) = ofProgrammes.partition(_.other.isEmpty)
       ofYear ++ others ++ missing.groupBy(_.metric).values.map(together)
+
+  /** Those of a programme. Of several names of it only pages and files can be added. */
+  private def figuresOf(row: PairedRows): Vector[PublishedFigure] =
+    if row.only.isDefined then row.figures
+    else row.figures.map(_.metric).distinct.filter(TargetFindings.isAdded).flatMap(row.together)
 
   private def differing(figures: Vector[PublishedFigure], programme: Option[String]) =
     val ours = targets
@@ -33,16 +38,21 @@ private[published] final class TargetFindings(
       metric <- TargetMetric.of(figure.metric).toOption.toVector
       other = known(metric, ours)
       if figure.figure > 0 && !other.contains(figure.figure) && !isApart(metric, ours)
-    yield Finding.of(FindingKind.TargetDiffers, figure, other, Vector.empty, Vector.empty)
+      remarks = if other.isEmpty then alone(metric, ours) else Vector.empty
+    yield Finding.of(FindingKind.TargetDiffers, figure, other, Vector.empty, remarks)
+
+  /** The file's targets for a part of `metric`, which are none for the whole of it. */
+  private def alone(metric: TargetMetric, ours: Map[TargetMetric, Long]): Vector[Remark] =
+    TargetFindings
+      .partsOf(metric)
+      .flatMap(part => ours.get(part).map(Remark.TargetAlone(part.id, _)))
 
   /** The file's target; for pages created and improved together those of each, added. */
   private def known(metric: TargetMetric, ours: Map[TargetMetric, Long]): Option[Long] =
-    ours
-      .get(metric)
-      .orElse(metric match
-        case TargetMetric.Pages(_) =>
-          metric.metrics.toVector.map(TargetMetric.Counted(_)).flatMap(ours.get).reduceOption(_ + _)
-        case TargetMetric.Counted(_) => None)
+    val parts = TargetFindings.partsOf(metric)
+    val both =
+      Option.when(parts.nonEmpty && parts.forall(ours.contains))(parts.flatMap(ours.get).sum)
+    ours.get(metric).orElse(both)
 
   /** Whether the file has only the two together of which `metric` is one, so that nothing can be
     * said of one alone.
@@ -76,11 +86,21 @@ private[published] final class TargetFindings(
       published = Some(all),
       names = names,
       place = None,
+      remarks = Vector.empty,
       comments = Vector.empty,
       isSmall = Finding.isSmall(all, all)
     )
 
 private[published] object TargetFindings:
+
+  /** Whether the metric is of pages or files, whose figures under several names can be added. */
+  private def isAdded(metric: String): Boolean =
+    TargetMetric.of(metric).exists(_.metrics.forall(of => PublishedPart.isOfPages(of.id)))
+
+  /** Those that the target is for together, none for one of a single metric. */
+  private def partsOf(metric: TargetMetric): Vector[TargetMetric] = metric match
+    case TargetMetric.Pages(_)   => metric.metrics.toVector.map(TargetMetric.Counted(_))
+    case TargetMetric.Counted(_) => Vector.empty
 
   private def togetherOf(metric: TargetMetric): Option[TargetMetric] = metric match
     case TargetMetric.Counted(Metric.PagesCreated(project))  => Some(TargetMetric.Pages(project))

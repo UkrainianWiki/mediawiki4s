@@ -27,9 +27,9 @@ private[published] final class SumFindings(
     val sums = of.ofDirection(Level.Rows, direction)
     val own = sums.flatMap(found(_, direction, sums))
     val totals = of.ofDirection(Level.Direction, direction)
-    val lost = own.map(one => one.metric -> one.names).toSet
+    val lost = own.filter(_.names.nonEmpty).map(one => one.metric -> one.names).toSet
     val further = totals
-      .filterNot(total => of.isTold(direction, total.metric))
+      .filterNot(total => of.isUnsure(direction, total.metric))
       .flatMap { total =>
         SumFindings.preliminary(total) match
           case Some(sum) => sums.find(_.metric == total.metric).flatMap(scaled(total, sum, _))
@@ -45,7 +45,7 @@ private[published] final class SumFindings(
     val rows = of.rowsOf(direction)
     val made =
       Made(rows.filter(_.metric == total.metric), rows.map(row => key(row.name)).toSet, line)
-    if of.isTold(direction, total.metric) || isInherited(total, line, direction) then Vector.empty
+    if of.isUnsure(direction, total.metric) || isInherited(total, line, direction) then Vector.empty
     else check(total, made)
 
   /** The total of a direction that its formula makes of the sum of the rows. */
@@ -72,7 +72,7 @@ private[published] final class SumFindings(
         totals.map(total => key(total.name)).toSet,
         of.ofYear
       )
-      if of.isTold(year.metric) || lacksTotal(year.metric) then Vector.empty
+      if of.isUnsure(year.metric) || lacksTotal(year.metric) then Vector.empty
       else check(year, made)
     }
 
@@ -86,10 +86,20 @@ private[published] final class SumFindings(
   private def check(total: PublishedFigure, made: Made): Vector[Finding] =
     if made.parts.isEmpty then Vector.empty
     else
-      total.sum.filter(SumFindings.takesOnly(_, made.known)) match
-        case Some(sum)                              => byFormula(total, sum, made)
-        case None if total.level == Level.Direction => Vector.empty
-        case None                                   => byDifference(total, made)
+      total.sum match
+        case Some(sum) if isKnown(total, sum, made)                  => byFormula(total, sum, made)
+        case _ if total.level == Level.Direction                     => Vector.empty
+        case None                                                    => byDifference(total, made)
+        case Some(sum) if SumFindings.isMade(total, sum, made.whole) => Vector.empty
+        case Some(sum)                                               =>
+          Vector(differs(total, SumFindings.scaled(sum, made.whole), Vector.empty))
+
+  /** Whether it is known what the formula takes. A name that no figure has is of a row with none,
+    * when the total is what the others make.
+    */
+  private def isKnown(total: PublishedFigure, sum: PublishedSum, made: Made): Boolean =
+    SumFindings.takesOnly(sum, made.known) ||
+      SumFindings.isMade(total, sum, SumFindings.taken(sum, made.parts))
 
   private def byFormula(total: PublishedFigure, sum: PublishedSum, made: Made): Vector[Finding] =
     val other = SumFindings.scaled(sum, made.whole)
@@ -106,22 +116,23 @@ private[published] final class SumFindings(
     then Vector(differs(total, other, Vector.empty))
     else named(total, other, left, taken, made.line)
 
-  /** Of a total whose formula is not known only what makes the very difference is named. */
+  /** Of a total whose formula is not known only the one row, or pair of rows, that makes the very
+    * difference is named.
+    */
   private def byDifference(total: PublishedFigure, made: Made): Vector[Finding] =
     val lacking = made.whole - total.figure
     val filled = made.parts.filter(_.figure != 0)
-    if lacking == 0 then Vector.empty
-    else
-      val single = filled.filter(_.figure == lacking).map(Vector(_))
-      val pairs = for
-        (first, at) <- filled.zipWithIndex
-        second <- filled.drop(at + 1)
-        if first.figure + second.figure == lacking
-      yield Vector(first, second)
-      (if single.nonEmpty then single else pairs) match
-        case Vector(left) => named(total, made.whole, left, Vector.empty, made.line)
-        case Vector()     => Vector(differs(total, made.whole, Vector.empty))
-        case _            => Vector(differs(total, made.whole, Vector(Remark.Several)))
+    val single = filled.filter(_.figure == lacking).map(Vector(_))
+    val pairs = for
+      (first, at) <- filled.zipWithIndex
+      second <- filled.drop(at + 1)
+      if first.figure + second.figure == lacking
+    yield Vector(first, second)
+    single ++ pairs match
+      case _ if lacking == 0 => Vector.empty
+      case Vector(left)      => named(total, made.whole, left, Vector.empty, made.line)
+      case Vector()          => Vector(differs(total, made.whole, Vector.empty))
+      case _                 => Vector(differs(total, made.whole, Vector(Remark.Several)))
 
   private def differs(total: PublishedFigure, other: Long, remarks: Vector[Remark]): Finding =
     Finding.of(kind(FindingKind.SumDiffers), total, Some(other), Vector.empty, remarks)
@@ -161,8 +172,16 @@ private[published] final class SumFindings(
           finding(
             FindingKind.RowsTakenAway,
             taken,
-            SumFindings.takenFor(total, taken, line).toVector ++ taken.flatMap(counted(_)).distinct
+            SumFindings.takenFor(total, taken, line).toVector ++ ofAll(taken).toVector
           )
+
+  /** What the count knows of the rows, where that is the same of all. How many count under others
+    * is of one row alone.
+    */
+  private def ofAll(taken: Vector[PublishedFigure]): Option[Remark] = taken.map(counted) match
+    case Vector(one)                                         => one
+    case each if each.forall(_.contains(Remark.NowhereElse)) => Some(Remark.NowhereElse)
+    case _                                                   => None
 
   /** Whether a sum of people lacks only what its parts lack, which is found there. */
   private def isInherited(

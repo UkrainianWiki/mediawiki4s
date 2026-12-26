@@ -13,12 +13,8 @@ private[published] final case class PublishedPart(
 ):
   import PublishedPart.key
 
-  private final case class Line(level: Level, name: String, direction: Option[String])
-
-  private val byLine: Map[Line, Vector[PublishedFigure]] = figures.groupBy(of =>
-    val within = of.direction.map(key).filter(_ => of.level == Level.Programme)
-    Line(of.level, key(of.name), within)
-  )
+  private val byLine: Map[PublishedLine, Vector[PublishedFigure]] =
+    figures.groupBy(PublishedLine.of)
 
   private val cells: Map[PublishedFigure, CellRef] =
     figures.flatMap(of => PublishedTable.cellOf(of).map(cell => of -> cell.at)).toMap
@@ -32,9 +28,10 @@ private[published] final case class PublishedPart(
 
   /** The figures of a total of the direction. */
   def ofDirection(level: Level, direction: String): Vector[PublishedFigure] =
-    byLine.getOrElse(Line(level, direction, None), Vector.empty)
+    byLine.getOrElse(PublishedLine(level, direction, None, None), Vector.empty)
 
-  val ofYear: Vector[PublishedFigure] = byLine.getOrElse(Line(Level.Year, "", None), Vector.empty)
+  val ofYear: Vector[PublishedFigure] =
+    byLine.getOrElse(PublishedLine(Level.Year, "", None, None), Vector.empty)
 
   val programmes: Vector[PublishedFigure] = figures.filter(_.level == Level.Programme)
 
@@ -63,8 +60,22 @@ private[published] final case class PublishedPart(
   /** The same for the whole tab. */
   def isTold(metric: String): Boolean = told.exists(isOf(_, metric))
 
-  /** Whether some row was not read, which is told at the cell of its name. */
-  def hasUnreadRows: Boolean = told.exists(isName)
+  /** Whether the totals of the metric in the direction may be made of something else than its
+    * figures here: something was not read, or a person added what the sheet does not have there.
+    */
+  def isUnsure(direction: String, metric: String): Boolean =
+    isTold(direction, metric) || added(metric).exists(_.direction.forall(key(_) == direction))
+
+  /** The same for the year. */
+  def isUnsure(metric: String): Boolean = isTold(metric) || added(metric).nonEmpty
+
+  private def added(metric: String): Vector[PublishedFigure] =
+    figures.filter(of => tab.isDefined && of.metric == metric && !cells.contains(of))
+
+  /** Whether a row may be there of which no figure was read. */
+  def hasUnreadRows: Boolean =
+    val rows = cells.values.map(_.row).toSet
+    told.exists(cell => !rows(cell.row))
 
   private def isOf(cell: CellRef, metric: String): Boolean =
     isName(cell) || figures.exists(of =>
@@ -75,19 +86,65 @@ private[published] final case class PublishedPart(
 
 private[published] object PublishedPart:
 
+  /** What [[SheetHead]] tells of a column that has no metric of the bot's, so that nothing that the
+    * bot looks for is missing.
+    */
+  val NotCounted: String = "the bot does not count this column"
+
   /** A name as it is compared. */
   def key(name: String): String = KeptCell.key(name)
 
-  /** The parts of each document, the page first: it is the report itself. */
+  /** The parts of each document, the page first: it is the report itself. A figure of a programme
+    * or direction that stands in no cell, since a person added it, goes with those of the sheet.
+    */
   def all(figures: Vector[PublishedFigure], notRead: Vector[NotRead]): Vector[PublishedPart] =
-    val told = notRead.flatMap(of => PublishedTable.cellAt(of.place))
-    val tabs = figures.map(tabOf).distinct.sortBy(_.isDefined)
-    for
-      tab <- tabs
+    val told = notRead.filterNot(_.why == NotCounted).flatMap(of => PublishedTable.cellAt(of.place))
+    val documents = for
       part <- Part.values.toVector
-      own = figures.filter(of => of.part == part && tabOf(of) == tab)
-      if own.nonEmpty
+      (tab, own) <- byDocument(figures.filter(_.part == part))
     yield PublishedPart(part, tab, own, told.filter(of => tab.contains(of.tab)).map(_.at))
+    documents.sortBy(_.tab.isDefined)
+
+  private type Document = (Option[String], Vector[PublishedFigure])
+
+  private def byDocument(figures: Vector[PublishedFigure]): Vector[Document] =
+    val (loose, placed) =
+      figures.partition(of => of.level != Level.Year && tabOf(of).isEmpty)
+    val tabs = figures.map(tabOf).distinct
+    placed.filter(_.level != Level.Year).flatMap(tabOf).distinct match
+      case Vector(sheet) =>
+        val own = placed.filter(tabOf(_).contains(sheet))
+        val others = placed.filter(tabOf(_).isEmpty)
+        val further = tabs.flatten.filter(_ != sheet)
+        val all = (None -> others) +: (Some(sheet) -> (own ++ missing(loose, own))) +:
+          further.map(tab => Some(tab) -> placed.filter(tabOf(_).contains(tab)))
+        all.filter((_, figures) => figures.nonEmpty)
+      case _ => tabs.map(tab => tab -> figures.filter(tabOf(_) == tab))
+
+  /** Those of the added figures that the sheet's `own` have not, each in the direction of the one
+    * row with its name where it has none.
+    */
+  private def missing(
+      added: Vector[PublishedFigure],
+      own: Vector[PublishedFigure]
+  ): Vector[PublishedFigure] =
+    val lines = own.map(PublishedLine.of).distinct
+    def isSame(line: PublishedLine, of: PublishedFigure) =
+      line.level == of.level && line.name == key(of.name)
+    added
+      .map(of =>
+        lines.filter(isSame(_, of)) match
+          case Vector(one) if of.direction.isEmpty =>
+            val direction = own.find(PublishedLine.of(_) == one).flatMap(_.direction)
+            of.copy(direction = direction)
+          case _ => of
+      )
+      .filterNot(of => own.exists(isGiven(_, of)))
+
+  /** Whether `one` is the figure that `added` gives again. */
+  private def isGiven(one: PublishedFigure, added: PublishedFigure): Boolean =
+    one.level == added.level && one.metric == added.metric && key(one.name) == key(added.name) &&
+      (added.direction.isEmpty || one.direction.map(key) == added.direction.map(key))
 
   private def tabOf(figure: PublishedFigure): Option[String] =
     PublishedTable.cellOf(figure).map(_.tab)

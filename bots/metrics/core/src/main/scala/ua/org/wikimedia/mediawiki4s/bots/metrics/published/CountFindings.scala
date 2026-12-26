@@ -14,7 +14,7 @@ private[published] final class CountFindings(
     directions: Vector[PublishedFigure],
     rows: Vector[PairedRows]
 ):
-  import CountFindings.{added, figure, isOpen}
+  import CountFindings.{added, figure, inAllOf, isOpen, Halves}
   import PublishedPart.{isCompared, isOfPages}
 
   /** What a comparison gave. */
@@ -32,7 +32,7 @@ private[published] final class CountFindings(
     figure <- year
     if isCompared(figure.metric)
     counted <- whole.figure(figure.metric)
-  yield compare(figure, counted, Year.RoundedTo) match
+  yield compare(figure, counted, rounding(figure.metric)) match
     case Compared.Differs(finding) => Compared.Differs(once(figure, counted, finding))
     case other                     => other
 
@@ -51,24 +51,48 @@ private[published] final class CountFindings(
     * have no more, since a total would have that twice.
     */
   private def alone(programme: ProgrammeData, metric: String): Option[Long] =
-    val inAll = programme.inAll.getOrElse(Vector.empty).find(_.figure.metric == metric)
-    inAll
+    inAllOf(programme, metric)
       .flatMap(all => all.figure.value.map(_ - all.underOthers.fold(0L)(_.n)))
       .orElse(programme.figures.find(_.metric == metric).flatMap(_.value))
 
-  private def ofDirections: Vector[Compared] =
-    val paired = for
+  /** The published figures of the project's directions. Two published directions of one are left
+    * out: nobody knows what they share.
+    */
+  private val paired: Map[String, Vector[PublishedFigure]] =
+    val each = for
       figure <- directions
       id <- pairing.of(figure).collect { case PairedWith.Direction(id) => id }
     yield id -> figure
-    for
-      (id, own) <- paired.groupMap((id, _) => id)((_, figure) => figure).toVector
-      // Two published directions of one are in no comparison: nobody knows what they share.
-      if own.map(of => PublishedPart.key(of.name)).distinct.size == 1
-      direction <- whole.directions.filter(_.id == id)
-      figure <- own
-      counted <- direction.figures.find(_.metric == figure.metric)
-    yield compare(figure, counted, unit(direction, figure.metric))
+    each
+      .groupMap((id, _) => id)((_, figure) => figure)
+      .filter((_, own) => own.map(of => PublishedPart.key(of.name)).distinct.size == 1)
+
+  private def ofDirections: Vector[Compared] = for
+    direction <- whole.directions
+    figure <- paired.getOrElse(direction.id, Vector.empty)
+    counted <- direction.figures.find(_.metric == figure.metric)
+  yield compare(figure, counted, unit(direction, figure.metric).toLong)
+
+  /** Twice what the rounding of its directions may add to or take from a year's figure: that of
+    * each published one, and of one that is not the most there may be.
+    */
+  private def rounding(metric: String): Long =
+    if isOfPages(metric) then 0
+    else
+      whole.directions
+        .flatMap(direction =>
+          direction.figures.find(_.metric == metric).flatMap(_.value).map { counted =>
+            val most = unit(direction, metric)
+            paired.getOrElse(direction.id, Vector.empty).find(_.metric == metric) match
+              case Some(figure) => within(figure.figure, counted, most).getOrElse(0L)
+              case None         => if most > 1 then most.toLong else 0L
+          }
+        )
+        .sum
+
+  /** Twice the difference, where rounding to `unit` may make it. */
+  private def within(published: Long, counted: Long, unit: Int): Option[Long] =
+    Some((published - counted).abs * Halves).filter(_ <= unit)
 
   private def unit(direction: DirectionData, metric: String): Int =
     affiliate.directions
@@ -81,8 +105,8 @@ private[published] final class CountFindings(
     metric <- row.figures.map(_.metric).distinct
     if isCompared(metric) && (row.only.isDefined || isOfPages(metric))
     figure <- row.together(metric)
-    counted <- sum(metric, whole.programmes.filter(of => row.ids(of.id)))
-  yield compare(figure, counted, 1) match
+    counted <- wholly(row, metric).orElse(sum(metric, row.ids))
+  yield compare(figure, counted, 0) match
     case Compared.Differs(_) if isAlone(row, figure) => Compared.Same
     case Compared.Differs(finding) => Compared.Differs(underOthers(row, figure, finding))
     case other                     => other
@@ -93,10 +117,23 @@ private[published] final class CountFindings(
       .filter(of => row.only.contains(of.id))
       .exists(alone(_, figure.metric).contains(figure.figure))
 
-  /** The programmes' figures of a metric as one, `None` when none of them has any. */
-  private def sum(metric: String, programmes: Vector[ProgrammeData]): Option[FigureData] =
-    val own = programmes.flatMap(_.figures.filter(_.metric == metric))
-    Option.when(own.nonEmpty)(
+  /** All that the programme has of a metric, where it has none that counts as its own. */
+  private def wholly(row: PairedRows, metric: String): Option[FigureData] = for
+    programme <- whole.programmes.find(of => row.only.contains(of.id))
+    if programme.figures
+      .find(_.metric == metric)
+      .forall(of => !isOpen(of) && of.value.forall(_ == 0))
+    all <- inAllOf(programme, metric)
+    if isOpen(all.figure) || all.figure.value.exists(_ > 0)
+  yield all.figure
+
+  /** The programmes' figures of a metric as one, `None` when that of one is not known. */
+  private def sum(metric: String, ids: Set[String]): Option[FigureData] =
+    val own = whole.programmes
+      .filter(of => ids(of.id))
+      .flatMap(_.figures.filter(_.metric == metric))
+      .filter(of => of.value.isDefined || isOpen(of))
+    Option.when(own.size == ids.size)(
       FigureData(
         metric,
         Option(own.flatMap(_.value)).filter(_.nonEmpty).map(_.sum),
@@ -109,21 +146,19 @@ private[published] final class CountFindings(
     val told = for
       id <- row.only
       of <- whole.programmes.find(_.id == id)
-      inAll <- of.inAll.getOrElse(Vector.empty).find(_.figure.metric == figure.metric)
-      if inAll.figure.value.contains(figure.figure)
+      inAll <- inAllOf(of, figure.metric)
+      if inAll.figure.value.exists(all => all == figure.figure || finding.other.contains(all))
       others <- inAll.underOthers
     yield Remark.UnderOthers(others.n, others.programmes)
     finding.copy(remarks = finding.remarks ++ told)
 
-  /** `unit` is what the count rounds to, by which a published figure may differ. */
-  private def compare(figure: PublishedFigure, counted: FigureData, unit: Int): Compared =
-    def isRounded(value: Long) = Year.times(figure.figure, 1, unit) == value
+  /** `rounding` is twice what rounding may make between the two. */
+  private def compare(figure: PublishedFigure, counted: FigureData, rounding: Long): Compared =
     counted.value match
-      case _ if isOpen(counted)                                         => Compared.NotYet
-      case None                                                         => Compared.Same
-      case Some(value) if value == figure.figure                        => Compared.Same
-      case Some(value) if isRounded(value) && !isOfPages(figure.metric) => Compared.Same
-      case Some(value)                                                  =>
+      case _ if isOpen(counted)                                            => Compared.NotYet
+      case None                                                            => Compared.Same
+      case Some(value) if (figure.figure - value).abs * Halves <= rounding => Compared.Same
+      case Some(value)                                                     =>
         val bound = counted.marks.find(mark => mark == Mark.AtLeast || mark == Mark.AtMost)
         val isWithin = bound.exists {
           case Mark.AtLeast => figure.figure > value
@@ -131,7 +166,8 @@ private[published] final class CountFindings(
         }
         if isWithin then Compared.Same
         else
-          val remarks = bound.map(Remark.Bounded(_)).toVector
+          val remarks = bound.map(Remark.Bounded(_)).toVector ++
+            Option.when(counted.marks.contains(Mark.SeeNotes))(Remark.SeeNotes)
           val finding =
             Finding.of(FindingKind.Counted, figure, Some(value), Vector.empty, remarks)
           Compared.Differs(finding)
@@ -142,6 +178,12 @@ private[published] object CountFindings:
 
   /** A figure that may be 0. */
   val IsAtMost: Set[Mark] = Set(Mark.AtMost)
+
+  private val Halves = 2
+
+  /** All that a programme has of a metric, also what counts under others. */
+  def inAllOf(programme: ProgrammeData, metric: String): Option[InAllData] =
+    programme.inAll.getOrElse(Vector.empty).find(_.figure.metric == metric)
 
   /** Whether the figure may still become another. */
   def isOpen(figure: FigureData): Boolean = figure.marks.exists(Open)

@@ -41,7 +41,7 @@ private[published] final class CoefficientFindings(
       val rows = of.rowsOf(direction)
       val names = rows.map(row => PublishedPart.key(row.name)).toSet
       Option.when(
-        SumFindings.takesOnly(sum, names) && !of.isTold(direction, total.metric)
+        SumFindings.takesOnly(sum, names) && !of.isUnsure(direction, total.metric)
       )(SumFindings.taken(sum, rows.filter(_.metric == total.metric)))
 
   private def paired(total: PublishedFigure): Option[Direction] = pairing.of(total) match
@@ -61,10 +61,11 @@ private[published] object CoefficientFindings:
   /** A coefficient, and what is rounded to. */
   final case class Scale(times: BigDecimal, to: Int)
 
-  /** `None` for pages and files, which the affiliate's method takes as they are. */
+  /** Pages and files are taken as they are. */
   def scaleOf(direction: Direction, metric: String): Option[Scale] =
     Metric.of(metric).toOption.collect {
       case people if People.Metrics(people) => Scale(direction.people, Year.RoundedTo)
       case Metric.Organisers                => Scale(direction.organisers, Year.RoundedTo)
       case Metric.Partnerships => Scale(direction.partnerships, direction.partnershipsTo)
+      case _ if PublishedPart.isOfPages(metric) => Scale(BigDecimal(1), 1)
     }

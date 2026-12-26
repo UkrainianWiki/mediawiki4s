@@ -7,11 +7,14 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, ReportData, Target,
   */
 object Findings:
 
-  /** The findings of a year's published `figures`, those with the largest share first and the small
-    * ones after them. `notRead` is what was not read beside the figures, `report` the year's count,
-    * without which nothing is compared with it, and `targets` those of the year.
+  /** The findings of a `year`'s published `figures`: what does not add up in the report itself,
+    * then what differs from the count, then the targets, those that the file lacks last; of each
+    * those with the largest share first, and the small ones after them. `notRead` is what was not
+    * read beside the figures, `report` the year's count, without which nothing is compared with it,
+    * and `targets` those of the file, of which the year's are taken.
     */
   def of(
+      year: Int,
       figures: Vector[PublishedFigure],
       notRead: Vector[NotRead],
       pairs: Pairs,
@@ -21,45 +24,61 @@ object Findings:
   ): Vector[Finding] =
     val pairing = pairs.pairing(figures, affiliate)
     val parts = PublishedPart.all(figures, notRead)
-    val year = report.flatMap(of => of.whole.map(whole => Counts(of, whole)))
+    val counts =
+      report.filter(_.year == year).flatMap(of => of.whole.map(whole => Counts(of, whole)))
     val inside = parts.flatMap(part =>
-      SumFindings(part, inOthers(year.map(_.whole), pairing, _)).all ++
+      SumFindings(part, inOthers(counts.map(_.whole), pairing, _)).all ++
         CoefficientFindings(part, pairing, affiliate).all ++
-        PeopleFindings(part, affiliate.directions.size).all
+        PeopleFindings(
+          part,
+          parts.filter(_.part == part.part),
+          affiliate.directions.size
+        ).all
     )
     val (results, plans) = parts.partition(_.part == Part.Result)
     val aimed = Lines.of(plans, pairing)
     val all = inside ++ pageAndSheet(results) ++ pageAndSheet(plans) ++
-      year.toVector.flatMap(against(_, results, notRead, pairing, affiliate)) ++
-      TargetFindings(targets, aimed.year, aimed.rows).all
-    // What the page and the sheet both have is told of the page.
-    all.distinctBy(_.key).sortBy(of => (of.isSmall, -of.share, -of.difference, of.key))
+      counts.toVector.flatMap(against(_, results, notRead, pairing, affiliate)) ++
+      TargetFindings(targets.filter(_.year == year), aimed.year, aimed.rows).all
+    all
+      .distinctBy(same)
+      .sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
+
+  /** The finding as another is the same: what the page and a sheet both have of the year, with the
+    * same figures, is told once, of the page.
+    */
+  private def same(of: Finding): Finding =
+    if of.level == Level.Year then
+      of.copy(place = None, comments = Vector.empty, remarks = Vector.empty)
+    else of
 
   /** A report with the figures of its whole year. */
   private final case class Counts(report: ReportData, whole: YearData)
 
   /** The figures of every document that are compared with something else, each once: the page's
-    * before those of a sheet. The programmes are of the first document that has any, `sheet`.
+    * before those of a sheet.
     */
   private final case class Lines(
       year: Vector[PublishedFigure],
       directions: Vector[PublishedFigure],
-      sheet: Option[PublishedPart],
       rows: Vector[PairedRows]
   )
 
   private object Lines:
-    def of(parts: Vector[PublishedPart], pairing: Pairing): Lines =
-      val sheet = parts.find(_.programmes.nonEmpty)
-      Lines(
-        parts.flatMap(_.ofYear).distinctBy(_.metric),
-        parts
-          .find(part => part.figures.exists(_.level == Level.Direction))
-          .toVector
-          .flatMap(_.figures.filter(_.level == Level.Direction)),
-        sheet,
-        PairedRows.all(sheet.toVector.flatMap(_.programmes), pairing)
-      )
+    def of(parts: Vector[PublishedPart], pairing: Pairing): Lines = Lines(
+      parts.flatMap(_.ofYear).distinctBy(_.metric),
+      once(parts, Level.Direction),
+      PairedRows.all(once(parts, Level.Programme), pairing)
+    )
+
+    /** The figures of a level, of a document those that none before it has. */
+    private def once(parts: Vector[PublishedPart], level: Level): Vector[PublishedFigure] =
+      parts.foldLeft(Vector.empty[PublishedFigure]) { (before, part) =>
+        val known = before.map(of => (PublishedPart.key(of.name), of.metric)).toSet
+        before ++ part.figures.filter(of =>
+          of.level == level && !known((PublishedPart.key(of.name), of.metric))
+        )
+      }
 
   private def against(
       counts: Counts,
@@ -77,7 +96,6 @@ object Findings:
         results,
         notRead,
         lines.year,
-        lines.sheet,
         lines.rows
       ).all
 
@@ -107,12 +125,14 @@ object Findings:
       year <- whole
       id <- pairing.of(row).collect { case PairedWith.Programmes(Vector(id)) => id }
       programme <- year.programmes.find(_.id == id)
-      inAll <- programme.inAll.getOrElse(Vector.empty).find(_.figure.metric == row.metric)
+      inAll <- CountFindings.inAllOf(programme, row.metric)
       if !CountFindings.isOpen(inAll.figure)
       value <- inAll.figure.value
       others = inAll.underOthers
       n = others.fold(0L)(_.n)
-      told <-
-        if value - n == row.figure then Some(Remark.NowhereElse)
-        else others.filter(_.n >= row.figure).map(of => Remark.UnderOthers(of.n, of.programmes))
+      // As much may count under others as does not, and then either may be what is taken away.
+      told <- (value - n == row.figure, n >= row.figure) match
+        case (true, false) => Some(Remark.NowhereElse)
+        case (false, true) => others.map(of => Remark.UnderOthers(of.n, of.programmes))
+        case _             => None
     yield told

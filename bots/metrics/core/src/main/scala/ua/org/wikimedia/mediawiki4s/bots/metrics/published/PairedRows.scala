@@ -5,9 +5,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
   */
 private[published] final case class PairedRows(ids: Set[String], figures: Vector[PublishedFigure]):
 
-  /** The rows, each by its name and direction. */
-  private val rows: Vector[(String, Option[String])] =
-    figures.map(of => (PublishedPart.key(of.name), of.direction.map(PublishedPart.key))).distinct
+  private val rows: Vector[PublishedLine] = figures.map(PublishedLine.of).distinct
 
   /** The one programme that has one name. People are only compared then: one of them may be in
     * several.

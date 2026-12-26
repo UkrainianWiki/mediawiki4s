@@ -81,11 +81,11 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
   )
 
   private def found(figures: PublishedFigure*): Vector[Finding] =
-    Findings.of(figures.toVector, Vector.empty, NoPairs, Ours, None, Vector.empty)
+    Findings.of(2025, figures.toVector, Vector.empty, NoPairs, Ours, None, Vector.empty)
 
   private def foundBut(told: String*)(figures: PublishedFigure*): Vector[Finding] =
     val notRead = told.map(NotRead(_, "not a whole number")).toVector
-    Findings.of(figures.toVector, notRead, NoPairs, Ours, None, Vector.empty)
+    Findings.of(2025, figures.toVector, notRead, NoPairs, Ours, None, Vector.empty)
 
   private def ofKind(all: Vector[Finding], kind: FindingKind): Vector[Finding] =
     all.filter(_.kind == kind)
@@ -103,9 +103,9 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "name by the difference the only row that makes it, when the formula is not known" in {
-    val all = found(Three :+ rowsTotal(Wikipedia, 300, "G7", None)*)
+    val all = found(Three :+ rowsTotal(Wikipedia, 500, "G7", None)*)
     all.map(of => (of.kind, of.names)) shouldBe
-      Vector(FindingKind.RowsLeftOut -> Vector(Libraries -> 300L))
+      Vector(FindingKind.RowsLeftOut -> Vector(Photos -> 100L))
     val unknownName = sum(Photos, Articles, "Example that was renamed")
     found(Three :+ rowsTotal(Wikipedia, 300, "G7", unknownName)*).map(_.names) shouldBe
       Vector(Vector(Libraries -> 300L))
@@ -126,6 +126,10 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     val several = found(four :+ rowsTotal(Wikipedia, 600, "G8", None)*)
     several.map(of => (of.kind, of.names, of.other, of.remarks)) shouldBe
       Vector((FindingKind.SumDiffers, Vector.empty, Some(900L), Vector(Remark.Several)))
+    // A row and a pair of rows, too.
+    found(Three :+ rowsTotal(Wikipedia, 300, "G7", None)*).map(of =>
+      (of.kind, of.names, of.remarks)
+    ) shouldBe Vector((FindingKind.SumDiffers, Vector.empty, Vector(Remark.Several)))
     for wrong <- Vector(599L, 700L) do
       found(Three :+ rowsTotal(Wikipedia, wrong, "G7", None)*).map(of =>
         (of.kind, of.names, of.remarks)
@@ -184,6 +188,35 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       withClue(told)(foundBut(told)(figures :+ row(Photos, "files", 0, "D4")*) should have size 1)
   }
 
+  it should "not be said to leave out a row that its formula takes, beside one without figures" in {
+    // The quizzes have only dashes, so no figure tells of their row.
+    val rows = Three :+ row(Quizzes, Wikipedia, 30, "G8") :+ row(People, Wikipedia, 70, "G9")
+    val takes = sum(Photos, Articles, Libraries, "Example dashes")
+    found(rows :+ rowsTotal(Wikipedia, 600, "G10", takes)*).map(of =>
+      (of.kind, of.names)
+    ) shouldBe Vector(FindingKind.RowsLeftOut -> Vector(Quizzes -> 30L, People -> 70L))
+    val away = PublishedSum(
+      Vector(Photos, Articles, Libraries, "Example dashes"),
+      Vector(Libraries),
+      None,
+      None
+    )
+    found(Three :+ rowsTotal(Wikipedia, 300, "G10", Some(away))*).map(of =>
+      (of.kind, of.names)
+    ) shouldBe Vector(FindingKind.RowsTakenAway -> Vector(Libraries -> 300L))
+    // What the unknown row has is in the total, so nobody knows what makes the difference.
+    found(Three :+ rowsTotal(Wikipedia, 500, "G10", takes)*).map(of =>
+      (of.kind, of.names, of.remarks)
+    ) shouldBe Vector((FindingKind.SumDiffers, Vector.empty, Vector.empty))
+  }
+
+  it should "have none where a person added a row that the sheet has not" in {
+    val added = row(Quizzes, Wikipedia, 50, "G9").copy(place = "")
+    val sheet = Three :+ rowsTotal(Wikipedia, 600, "G7", sum(Photos, Articles, Libraries))
+    found(sheet :+ added*) shouldBe empty
+    found(sheet :+ added.copy(direction = None)*) shouldBe empty
+  }
+
   it should "be known by its formula to be another figure than the formula gives" in {
     found(Three :+ rowsTotal(Wikipedia, 500, "G7", sum(Photos, Articles, Libraries))*).map(of =>
       (of.kind, of.other, of.names)
@@ -220,6 +253,15 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       Vector(FindingKind.SumDiffers -> Some(450L))
     // Without its formula nobody knows what it should be.
     ofPeople(460, None) shouldBe empty
+    // Another cause than that of the sum before it, though neither has a name.
+    found(
+      row(Photos, "non_editors", 505, "E4"),
+      rowsTotal("non_editors", 500, "E5", sum(Photos)),
+      total("non_editors", 700, "E6", scaled("0.9", 10))
+    ).map(of => (of.kind, of.level)) should contain theSameElementsAs Vector(
+      FindingKind.SumDiffers -> Level.Rows,
+      FindingKind.SumDiffers -> Level.Direction
+    )
   }
 
   it should "be told of another coefficient than the affiliate's, or another rounding" in {
@@ -240,6 +282,18 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       )
     organisers(253, "0.5", 1).map(of => (of.kind, of.other, of.remarks)) shouldBe
       Vector((FindingKind.Coefficient, Some(250L), Vector(Remark.Rounding(1, 10))))
+    // Pages are taken as they are, so any coefficient is another.
+    found(
+      row(Photos, Wikipedia, 500, "G4"),
+      rowsTotal(Wikipedia, 500, "G5", sum(Photos)),
+      total(Wikipedia, 450, "G6", scaled("0.9", 1))
+    ).map(of => (of.kind, of.other, of.remarks)) shouldBe Vector(
+      (
+        FindingKind.Coefficient,
+        Some(500L),
+        Vector(Remark.Coefficients(BigDecimal("0.9"), BigDecimal(1)))
+      )
+    )
     // One whose formula adds the rows itself.
     val direct = PublishedSum(Vector(Photos), Vector.empty, Some(BigDecimal("0.8")), Some(10))
     found(
@@ -294,7 +348,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     // Each rounded to tens by itself.
     editors(5000, 4010, 1000) shouldBe empty
     found(ofYear("editors", 5000), ofYear("new_editors", 5000)) shouldBe empty
-    found(ofYear("participants", 60), ofYear("editors", 50), ofYear("non_editors", 5)).map(
+    found(ofYear("participants", 90), ofYear("editors", 50), ofYear("non_editors", 5)).map(
       _.kind
     ) shouldBe Vector(FindingKind.PeopleParts)
   }
@@ -311,6 +365,59 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
         Vector("editors" -> 700L)
       )
     )
+  }
+
+  they should "be allowed what the rounding of their totals makes" in {
+    def direction(name: String, at: Int, to: Option[Int])(figures: Long*) =
+      Vector("new_editors", "returning_editors", "editors").zip(figures).map { (metric, n) =>
+        val made = to.map(unit =>
+          PublishedSum(
+            Vector("Preliminary total"),
+            Vector.empty,
+            Some(BigDecimal("0.9")),
+            Some(unit)
+          )
+        )
+        total(metric, n, s"B${at.toString}", made).copy(name = name, direction = Some(name))
+      }
+    // 2.7, 2.7 and 5.4.
+    found(direction(Contests, 8, Some(1))(3, 3, 5)*) shouldBe empty
+    found(direction(Contests, 8, None)(3, 3, 5)*) shouldBe empty
+    found(direction(Contests, 8, Some(1))(3, 3, 4)*).map(_.kind) shouldBe
+      Vector(FindingKind.PeopleParts)
+    // One direction in tens and one in units: the year has the rounding of both.
+    val both =
+      direction(Contests, 8, Some(10))(50, 50, 90) ++ direction(People, 20, Some(1))(3, 3, 5)
+    def year(all: Long) = Vector(
+      cell(Level.Year, "", "new_editors", 53, "C2", None),
+      cell(Level.Year, "", "returning_editors", 53, "D2", None),
+      cell(Level.Year, "", "editors", all, "E2", None)
+    )
+    ofKind(found(both ++ year(95)*), FindingKind.PeopleParts) shouldBe empty
+    ofKind(found(both ++ year(94)*), FindingKind.PeopleParts) should have size 1
+    // A page has none of this, so its directions may be rounded to tens.
+    found(
+      ofYear("new_editors", 53),
+      ofYear("returning_editors", 53),
+      ofYear("editors", 95)
+    ) shouldBe empty
+  }
+
+  they should "not be added from two rows of one name whose directions are not known" in {
+    val rows = Vector(
+      row(Photos, "participants", 10, "F4"),
+      row(Photos, "editors", 8, "D4"),
+      row(Photos, "participants", 50, "F20"),
+      row(Photos, "editors", 40, "D20")
+    ).map(_.copy(direction = None))
+    found(Vector(rows(0), rows(3))*) shouldBe empty
+    found(rows*) shouldBe empty
+    // Nor are they compared as one with the programme that a person paired the name with.
+    val pairs = Pairs(Map(ProgrammeName(Photos, None) -> Vector("photos")), Map.empty)
+    val year = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("participants", 10), known("editors", 8)))
+    )
+    compared(year, pairs)(rows*) shouldBe empty
   }
 
   "The page and the sheet" should "have one figure of a metric" in {
@@ -384,7 +491,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
   private def compared(year: YearData, pairs: Pairs)(
       figures: PublishedFigure*
   ): Vector[Finding] =
-    Findings.of(figures.toVector, Vector.empty, pairs, Ours, Some(report(year)), Vector.empty)
+    Findings.of(2025, figures.toVector, Vector.empty, pairs, Ours, Some(report(year)), Vector.empty)
 
   private def people(metric: String, method: FigureData): PeopleData =
     PeopleData(metric, known(metric, 9000), method, known(metric, 7000))
@@ -519,6 +626,72 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Vector(Vector.empty)
   }
 
+  it should "be held against all that the programme has, where all of it counts under others" in {
+    val inAll =
+      InAllData(known("editors", 30), None, Some(UnderOthersData(30, Vector(Articles))))
+    def against(own: FigureData*)(published: Long) =
+      val photos = ofProgramme("photos", own*).copy(inAll = Some(Vector(inAll)))
+      compared(NoYear.copy(programmes = Vector(photos)), NoPairs)(
+        row(Photos, "editors", published, "D4")
+      ).map(of => (of.kind, of.other, of.remarks))
+    for own <- Vector(Vector.empty, Vector(FigureData("editors", None, Vector.empty))) do
+      against(own*)(30) shouldBe empty
+      against(own*)(45) shouldBe Vector(
+        (FindingKind.Counted, Some(30L), Vector(Remark.UnderOthers(30, Vector(Articles))))
+      )
+  }
+
+  it should "be compared wherever it stands, each once" in {
+    val year = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("files", 5)), ofProgramme("articles", known("files", 70)))
+    )
+    // A person added a row by hand, which has no place.
+    val added = row(Articles, "files", 70, "K5").copy(place = "", direction = None)
+    val photos = row(Photos, "files", 5, "K4")
+    compared(year, NoPairs)(photos, added) shouldBe empty
+    compared(year, NoPairs)(photos.copy(figure = 50), added).map(_.name) shouldBe
+      Vector(Some(Photos))
+    // One that the sheet has is not added to it.
+    compared(year, NoPairs)(photos, row(Articles, "files", 70, "K5"), added) shouldBe empty
+  }
+
+  it should "not differ by what the rounding of the directions makes" in {
+    val directions = Vector("contests", "people")
+    val year = NoYear.copy(
+      directions = directions.map(ofDirection(_, known("editors", 110))),
+      people = Vector(people("editors", known("editors", 220)))
+    )
+    def totals(figure: Long) = Vector(Contests, People)
+      .zip(Vector("D8", "D20"))
+      .map((name, at) =>
+        total("editors", figure, at, None).copy(name = name, direction = Some(name))
+      )
+    compared(year, NoPairs)(totals(114) :+ ofYear("editors", 228)*) shouldBe empty
+    // 114.6 are 115 in units and 110 in tens.
+    compared(year, NoPairs)(totals(115) :+ ofYear("editors", 230)*) shouldBe empty
+    compared(year, NoPairs)(ofYear("editors", 230)) shouldBe empty
+    // Directions that are the count's leave nothing to rounding.
+    compared(year, NoPairs)(totals(110) :+ ofYear("editors", 230)*).map(_.level) shouldBe
+      Vector(Level.Year)
+    compared(year, NoPairs)(ofYear("editors", 240)).map(_.level) shouldBe Vector(Level.Year)
+  }
+
+  it should "say so where the count's own notes doubt the figure" in {
+    val year = NoYear.copy(content = Vector(known("files", 500, Mark.SeeNotes)))
+    compared(year, NoPairs)(ofYear("files", 400)).map(_.remarks) shouldBe
+      Vector(Vector(Remark.SeeNotes))
+  }
+
+  it should "not be compared for two programmes of which one is not known" in {
+    val name = "Example photos and articles"
+    val pairs = Pairs(Map(ProgrammeName(name, None) -> Vector("photos", "articles")), Map.empty)
+    val unknown = FigureData("files", None, Vector.empty)
+    val year = NoYear.copy(programmes =
+      Vector(ofProgramme("photos", known("files", 100)), ofProgramme("articles", unknown))
+    )
+    compared(year, pairs)(row(name, "files", 120, "K4")) shouldBe empty
+  }
+
   it should "tell how much of the difference is of pages that the year has once" in {
     val year = NoYear.copy(
       programmes = Vector(
@@ -554,6 +727,24 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     val under = UnderOthersData(58, Vector(Photos))
     against(58, Some(under)) shouldBe Vector(Vector(Remark.UnderOthers(58, Vector(Photos))))
     against(70, None) shouldBe Vector(Vector.empty)
+    // As much counts under others as does not: either may be what was taken away.
+    against(116, Some(under)) shouldBe Vector(Vector.empty)
+  }
+
+  it should "not say of all rows taken away what the count knows of one" in {
+    val taken =
+      PublishedSum(Vector(Photos, Articles, Libraries), Vector(Articles, Libraries), None, None)
+    def against(libraries: Long) =
+      def of(id: String, n: Long) = ofProgramme(id, known(Wikipedia, n))
+        .copy(inAll = Some(Vector(InAllData(known(Wikipedia, n), None, None))))
+      val year = NoYear.copy(programmes =
+        Vector(ofProgramme("photos", known(Wikipedia, 100)), of("articles", 200)) :+
+          of("libraries", libraries)
+      )
+      val all = compared(year, NoPairs)(Three :+ rowsTotal(Wikipedia, 100, "G7", Some(taken))*)
+      ofKind(all, FindingKind.RowsTakenAway).map(_.remarks)
+    against(300) shouldBe Vector(Vector(Remark.NowhereElse))
+    against(310) shouldBe Vector(Vector.empty)
   }
 
   "What is on one side only" should "be told of programmes" in {
@@ -579,6 +770,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     // A name that nobody has paired yet, or a row that was not read, may be it.
     compared(year, NoPairs)(figures :+ row(Quizzes, "files", 5, "K5")*) shouldBe empty
     Findings.of(
+      2025,
       figures :+ rowsTotal("files", 5, "K7", None),
       Vector(NotRead(s"$Tab!A5", "a row without a name")),
       NoPairs,
@@ -586,12 +778,39 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       Some(report(year)),
       Vector.empty
     ) shouldBe empty
+    // So may a row of which no cell could be read, but not a column that the bot does not count.
+    def told(at: String, why: String) = Findings.of(
+      2025,
+      figures,
+      Vector(NotRead(s"$Tab!$at", why)),
+      NoPairs,
+      Ours,
+      Some(report(year)),
+      Vector.empty
+    )
+    told("K5", "not a whole number") shouldBe empty
+    told("T4", "not a whole number") should have size 1
+    told("Z1", "the bot does not count this column") should have size 1
+    // An activity that counts in another year may be its own.
+    val published = Vector(row(Libraries, "files", 9, "K6"))
+    def of2025(elsewhere: ElsewhereData*) = Findings.of(
+      2025,
+      published,
+      Vector.empty,
+      NoPairs,
+      Ours,
+      Some(report(NoYear).copy(elsewhere = elsewhere.toVector)),
+      Vector.empty
+    )
+    of2025().map(_.kind) shouldBe Vector(FindingKind.OnlyPublished)
+    of2025(ElsewhereData("libraries-2024", "Example of two years", 2024)) shouldBe empty
     // One of an activity that was not counted has something in the register.
     val waiting =
       NotCountedData("libraries-2025", "Example", None, None, None, Some("libraries"))
     val of = report(year.copy(programmes = year.programmes.take(1)))
       .copy(notCounted = Vector(waiting))
     Findings.of(
+      2025,
       figures :+ row(Libraries, "files", 9, "K6"),
       Vector.empty,
       NoPairs,
@@ -606,12 +825,45 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     def of(marks: Mark*)(waiting: NotCountedData*) =
       val photos = ofProgramme("photos", known("files", 5, marks*))
       val all = report(NoYear.copy(programmes = Vector(photos))).copy(notCounted = waiting.toVector)
-      Findings.of(figures, Vector.empty, NoPairs, Ours, Some(all), Vector.empty)
+      Findings.of(2025, figures, Vector.empty, NoPairs, Ours, Some(all), Vector.empty)
     of()().map(one => (one.kind, one.metric)) shouldBe
       Vector(FindingKind.OnlyPublished -> Some("organisers"))
     ofKind(of(Mark.SoFar)(), FindingKind.OnlyPublished) shouldBe empty
     for programme <- Vector(Some("photos"), None) do
       of()(NotCountedData("x", "Example", None, None, None, programme)) shouldBe empty
+  }
+
+  it should "be told with the activities that count in another year, which may have the metric" in {
+    val year = NoYear.copy(programmes = Vector(ofProgramme("photos", known("files", 5))))
+    val elsewhere = ElsewhereData("photos-2024", "Example of two years", 2024)
+    Findings
+      .of(
+        2025,
+        Vector(row(Photos, "files", 5, "K4"), row(Photos, "organisers", 40, "T4")),
+        Vector.empty,
+        NoPairs,
+        Ours,
+        Some(report(year).copy(elsewhere = Vector(elsewhere))),
+        Vector.empty
+      )
+      .map(_.remarks) shouldBe Vector(Vector(Remark.InOtherYears(Vector("Example of two years"))))
+  }
+
+  it should "be told of the year though a column is not one that the bot counts" in {
+    val year = NoYear.copy(content = Vector(known("files", 5), known("organisers", 20)))
+    def told(why: String) = Findings
+      .of(
+        2025,
+        Vector(cell(Level.Year, "", "files", 5, "K2", None)),
+        Vector(NotRead(s"$Tab!Z1", why)),
+        NoPairs,
+        Ours,
+        Some(report(year)),
+        Vector.empty
+      )
+      .flatMap(_.metric)
+    told(PublishedPart.NotCounted) shouldBe Vector("organisers")
+    told("several columns have this meaning") shouldBe empty
   }
 
   it should "not be told of new editors where the count could not tell who was new" in {
@@ -657,7 +909,15 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     // The page's table of projects was not read whole.
     val told = NotRead("Contributions to Wikimedia Projects: Example", "a row")
     Findings
-      .of(Vector(ofYear("files", 5)), Vector(told), NoPairs, Ours, Some(report(year)), Vector.empty)
+      .of(
+        2025,
+        Vector(ofYear("files", 5)),
+        Vector(told),
+        NoPairs,
+        Ours,
+        Some(report(year)),
+        Vector.empty
+      )
       .flatMap(_.metric) shouldBe Vector("organisers")
     // An activity that is still to be counted may have it.
     val open = NoYear.copy(marks = Vector(Mark.Incomplete))
@@ -671,7 +931,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
 
   private def against(targets: Target*)(figures: PublishedFigure*): Vector[Finding] =
     val all = figures.map(aimed).toVector
-    Findings.of(all, Vector.empty, NoPairs, Ours, None, targets.toVector)
+    Findings.of(2025, all, Vector.empty, NoPairs, Ours, None, targets.toVector)
 
   private val OfPages = TargetMetric.Pages("wikipedia")
   private val OfFiles = TargetMetric.Counted(Metric.Files)
@@ -693,7 +953,11 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     def created(n: Long) = target(TargetMetric.Counted(Metric.PagesCreated("wikipedia")), None, n)
     def improved(n: Long) = target(TargetMetric.Counted(Metric.PagesImproved("wikipedia")), None, n)
     against(created(600), improved(400))(ofYear("pages:wikipedia", 1000)) shouldBe empty
-    against(created(600))(ofYear("pages:wikipedia", 1000)).map(_.other) shouldBe Vector(Some(600L))
+    // Created pages alone are not both, whatever their number.
+    for n <- Vector(600L, 1000L) do
+      against(created(n))(ofYear("pages:wikipedia", 1000)).map(of =>
+        (of.other, of.remarks)
+      ) shouldBe Vector(None -> Vector(Remark.TargetAlone(Wikipedia, n)))
     val apart = Vector(ofYear(Wikipedia, 600), ofYear(Improved, 400))
     against(target(OfPages, None, 1000))(apart*) shouldBe empty
     against(target(OfPages, None, 900))(apart*).map(of =>
@@ -706,6 +970,38 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       ofYear("pages:wikipedia", 900),
       ofYear(Wikipedia, 600)
     ).map(_.metric) shouldBe Vector(Some(Wikipedia))
+  }
+
+  it should "be the one of its own year" in {
+    val files = ofYear("files", 500)
+    val other = target(OfFiles, None, 900).copy(year = 2026)
+    against(target(OfFiles, None, 500), other)(files) shouldBe empty
+    against(other)(files) shouldBe empty
+  }
+
+  it should "be compared for two published names of one programme by pages and files, added" in {
+    val pairs = Pairs(
+      Map(
+        ProgrammeName("One", None) -> Vector("photos"),
+        ProgrammeName("Two", None) -> Vector("photos")
+      ),
+      Map.empty
+    )
+    val figures = Vector(
+      row("One", "files", 60, "K4"),
+      row("Two", "files", 40, "K5"),
+      row("One", "editors", 60, "D4"),
+      row("Two", "editors", 40, "D5")
+    ).map(aimed)
+    def against(files: Long) =
+      val ours = Vector(
+        target(OfFiles, Some("photos"), files),
+        target(TargetMetric.Counted(Metric.Editors), Some("photos"), 90)
+      )
+      Findings.of(2025, figures, Vector.empty, pairs, Ours, None, ours)
+    against(100) shouldBe empty
+    against(120).map(of => (of.metric, of.published, of.other)) shouldBe
+      Vector((Some("files"), Some(100L), Some(120L)))
   }
 
   it should "be told once for all programmes that have none in the file" in {
@@ -753,7 +1049,46 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     found(files ++ plan*).map(_.key).distinct should have size 2
   }
 
-  "The findings" should "begin with the largest share" in {
+  it should "be told of the page and of the sheet where their figures are not the same" in {
+    def sheet(all: Long) = Vector(
+      cell(Level.Year, "", "participants", all, "F2", None),
+      cell(Level.Year, "", "editors", 700, "D2", None)
+    )
+    val page = Vector(ofYear("participants", 500), ofYear("editors", 700))
+    val two = ofKind(found(page ++ sheet(400)*), FindingKind.PeopleParts)
+    two.map(_.published) should contain theSameElementsAs Vector(Some(500L), Some(400L))
+    two.map(_.key).distinct should have size 2
+    ofKind(found(page ++ sheet(500)*), FindingKind.PeopleParts).map(_.place) shouldBe
+      Vector(Some("Table: row"))
+  }
+
+  "The findings" should "begin with the report itself, then the count, then the targets" in {
+    val year = NoYear.copy(content = Vector(known("files", 1000), known("organisers", 1003)))
+    val plan = Vector(ofYear("files", 90), ofYear("organisers", 50)).map(aimed)
+    val figures = Three :+ rowsTotal(Wikipedia, 595, "G7", None) :+
+      ofYear("files", 100) :+ ofYear("organisers", 1000) :+
+      cell(Level.Year, "", "files", 99, "K2", None)
+    val all = Findings.of(
+      2025,
+      figures ++ plan,
+      Vector.empty,
+      NoPairs,
+      Ours,
+      Some(report(year)),
+      Vector(target(OfFiles, None, 100))
+    )
+    val told = all.filterNot(_.kind == FindingKind.OnlyPublished)
+    told.map(of => (of.kind, of.metric, of.isSmall)) shouldBe Vector(
+      (FindingKind.PageAndSheet, Some("files"), true),
+      (FindingKind.SumDiffers, Some(Wikipedia), true),
+      (FindingKind.Counted, Some("files"), false),
+      (FindingKind.Counted, Some("organisers"), true),
+      (FindingKind.TargetDiffers, Some("files"), false),
+      (FindingKind.TargetDiffers, Some("organisers"), false)
+    )
+  }
+
+  they should "begin with the largest share" in {
     val year = NoYear.copy(content =
       Vector(known("files", 1000), known(Wikipedia, 100), known("organisers", 1003))
     )

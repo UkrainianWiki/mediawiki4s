@@ -42,6 +42,12 @@ enum FindingKind(val id: String):
   /** A total of targets that is not what its rows make. */
   case TargetSum extends FindingKind("target-sum")
 
+/** What findings are about, in the order in which they are told: the report itself, the count, the
+  * targets of the project's file, and those that the file lacks.
+  */
+private[published] enum FindingGroup:
+  case Report, Count, Targets, NoTarget
+
 /** What is to be said of a finding beside its figures. */
 enum Remark:
 
@@ -54,13 +60,14 @@ enum Remark:
   /** The totals of these metrics on the same line do take the rows. */
   case TakenFor(metrics: Vector[String])
 
-  /** By the count, what is taken away counts under no other programme. */
+  /** By the count, none of what is taken away counts under another programme. */
   case NowhereElse
 
   case Coefficients(published: BigDecimal, ours: BigDecimal)
   case Rounding(published: Int, ours: Int)
 
-  /** The published figure is of all that the programme has, and so many count under others. */
+  /** One of the two figures is of all that the programme has, of which so many count under others.
+    */
   case UnderOthers(n: Long, programmes: Vector[String])
 
   /** So much of the difference is there because the year has a page once, and the programmes of the
@@ -70,6 +77,17 @@ enum Remark:
 
   /** The counted figure is only a bound, [[Mark.AtLeast]] or [[Mark.AtMost]]. */
   case Bounded(mark: Mark)
+
+  /** One of the notes of the count changes how its figure is to be read. */
+  case SeeNotes
+
+  /** These activities have days in the year and count whole in another, so that it may be theirs.
+    */
+  case InOtherYears(activities: Vector[String])
+
+  /** The targets' file has none of pages created and improved together, only this one of the two.
+    */
+  case TargetAlone(metric: String, target: Long)
 
   /** So many published figures have a counted one that is not complete yet. */
   case NotCompared(figures: Int)
@@ -95,15 +113,30 @@ final case class Finding(
     remarks: Vector[Remark]
 ):
 
-  /** The finding without its figures, by which an explained one is known again. */
+  /** The finding without its figures, by which an explained one is known again. It has the tab too,
+    * since the page and a sheet may both have it; and of a programme in no known direction the
+    * cell, since one name may stand in two.
+    */
   def key: String =
-    val within = direction.filter(_ => level == Level.Programme)
+    val isProgramme = level == Level.Programme
+    val within = direction.filter(_ => isProgramme)
+    val cell = place.filter(_ => isProgramme && direction.isEmpty)
+    val source = cell.orElse(place.flatMap(PublishedTable.cellAt).map(_.tab))
     (Vector(kind.id, PublishedTable.word(part), PublishedTable.word(level)) ++
-      Vector(name, within).map(_.fold("")(KeptCell.key)) :+ metric.getOrElse("")).mkString("|")
+      Vector(name, within).map(_.fold("")(KeptCell.key)) :+ metric.getOrElse("") :+ source
+        .getOrElse(""))
+      .mkString("|")
 
   def difference: Long = (published, other) match
     case (Some(one), Some(two)) => (one - two).abs
     case _                      => published.orElse(other).getOrElse(0L)
+
+  private[published] def group: FindingGroup = kind match
+    case FindingKind.Counted | FindingKind.OnlyPublished | FindingKind.OnlyCounted =>
+      FindingGroup.Count
+    case FindingKind.TargetDiffers if other.isEmpty => FindingGroup.NoTarget
+    case FindingKind.TargetDiffers                  => FindingGroup.Targets
+    case _                                          => FindingGroup.Report
 
   /** The difference as a part of the larger figure. */
   private[published] def share: BigDecimal =
