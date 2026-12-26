@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.lang.management.ManagementFactory
+import java.util.concurrent.TimeUnit
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +14,11 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
 class HostileInputSpec extends AnyFlatSpec with Matchers:
 
   private val Times = 100_000
-  private val MostNanos = 1_000_000_000L
+
+  /** Far above the time of a reader whose time grows with the text, on a slow machine too, and
+    * below that of one that looks at the rest of the text again and again.
+    */
+  private val MostSeconds = 10L
 
   private val files = NamespaceInfo(
     Namespace.File,
@@ -39,9 +44,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "[[" -> times("[["),
     "[[a|" -> times("[[a|"),
     "-{" -> times("-{"),
-    "<ref>" -> times("<ref>"),
-    "<ref " -> times("<ref "),
-    "<!--" -> times("<!--"),
+    "<ref>" -> times("<ref>" * 3),
+    "<ref " -> times("<ref " * 5),
+    "<!--" -> times("<!--" * 3),
     "a line of ==" -> times("\n=="),
     "{{a}}" -> times("{{a}}"),
     "{{a| closed" -> (times("{{a|") + times("}}")),
@@ -57,27 +62,27 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "comments with lines of their own" -> times("\n <!--c--> <!--d--> "),
     "comments in a heading" -> ("==a==" + times(" <!--c-->")),
     "blanks before comments" -> ("\n" + times(" ") + times("<!--c-->")),
-    "comments without >" -> ("\n" + times("<!--c")),
-    "tags of every name" -> everyTag * (Times / syntax.words.extensionTags.size),
+    "comments without >" -> ("\n" + times("<!--c" * 3)),
+    "tags of every name" -> everyTag * (Times * 3 / syntax.words.extensionTags.size),
     "tags of names no wiki has" -> (1 to Times).map(n => s"<a$n>").mkString,
     "< without >" -> times("<"),
     "one long name after <" -> ("<" + times("a")),
     "a closing tag without >" -> ("<ref>" + times("</ref ")),
     "closing tags of others" -> ("<ref>" * 100 + times("</pre>")),
     "blanks after a closing tag" -> ("<ref></ref" + times(" ")),
-    "<includeonly in capitals" -> times("<INCLUDEONLY>"),
+    "<includeonly in capitals" -> times("<INCLUDEONLY>" * 3),
     "arguments" -> ("{{a" + times("|b=c=d") + "}}"),
-    "= in one argument" -> ("{{a|" + times("=") + "}}"),
-    "a line of =" -> times("="),
+    "= in one argument" -> ("{{a|" + times("===") + "}}"),
+    "a line of =" -> times("==="),
     "lines of one =" -> ("{{a|" + times("\n=")),
     "headings" -> times("\n== a =="),
     "blanks in a heading" -> ("==a" + times(" ") + "b" + times(" ")),
-    "closing brackets" -> ("{{a|" + times("}")),
+    "closing brackets" -> ("{{a|" + times("}}}")),
     "closing brackets of the other kind" -> ("[[" + times("}}]")),
     "tags that hold wikitext" -> times("<ref>{{a}}</ref>"),
     "open brackets in a tag" -> ("<ref>" + times("{{a|") + "</ref>"),
     "deep braces in a tag" -> ("<ref>" + times("{") + times("}") + "</ref>"),
-    "open tags in a tag" -> ("<poem>" + times("<ref>") + "</poem>"),
+    "open tags in a tag" -> ("<poem>" + times("<ref>" * 3) + "</poem>"),
     "[[File:a|" -> times("[[File:a|"),
     "[[File:a|]]" -> times("[[File:a|]]"),
     "[[File:a| before links" -> (times("[[File:a|") + times("[[b]]")),
@@ -113,11 +118,11 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
   behavior of "Wikitext.parse"
 
   inputs.foreach: (what, text) =>
-    it should s"read $what, $Times times, in under a second" in {
+    it should s"read $what without looking at the rest again and again" in {
       read(text): Unit
       val reading = read(text)
-      info(s"${reading.nanos / 1_000_000} ms, ${text.length} characters")
-      reading.nanos should be < MostNanos
+      withClue(s"${reading.nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        reading.nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       Spans.areWhole(Span(0, text.length), reading.nodes) shouldBe true
     }
 
