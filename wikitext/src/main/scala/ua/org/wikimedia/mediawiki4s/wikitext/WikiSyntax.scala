@@ -17,8 +17,9 @@ object WikiSyntax:
   /** The syntax of Wikimedia's wikis without asking one, with the wiki's own `titles`: the
     * extension tags of Wikimedia's wikis, and the functions, variables and protocols that
     * `en.wikipedia.org` listed on 2026-12-26 (`siprop=functionhooks|variables|protocols|
-    * magicwords`), the functions without their `#` and colon. A wiki's words of its own language
-    * are not among them: ask the wiki and use [[of]].
+    * magicwords`), the functions without a closing colon. As the wiki gives them, a function's word
+    * has its `#` only where the wiki's own word does (`#FORMAL`, but `if`). A wiki's words of its
+    * own language are not among them: ask the wiki and use [[of]].
     */
   def wikimedia(titles: TitleCodec): WikiSyntax = of(titles, WikimediaWords)
 
@@ -35,31 +36,30 @@ object WikiSyntax:
       split(insensitive).map(MarkupWords.Word(_, caseSensitive = false))).toSet
 
   private val Tags =
-    """abusefilter-hook-none pre nowiki gallery indicator langconvert ref references poem section
+    """pre nowiki gallery indicator langconvert ref references poem section
       |math chem ce score timeline templatedata mapframe maplink graph hiero inputbox
       |syntaxhighlight source templatestyles imagemap categorytree pagelist pages pagequality
       |phonos"""
 
   private val CaseSensitiveFunctions =
-    """ARTICLEPAGENAME ARTICLEPAGENAMEE ARTICLESPACE ARTICLESPACEE BASEPAGENAME BASEPAGENAMEE bcp47
-      |CASCADINGSOURCES CATEGORYSORT contentmodel DEFAULTCATEGORYSORT DEFAULTSORT DEFAULTSORTKEY dir
-      |DISPLAYTITLE FORMAL FULLPAGENAME FULLPAGENAMEE interlanguagelink interwikilink isbn NAMESPACE
-      |NAMESPACEE NAMESPACENUMBER NUMBERINGROUP NUMBEROFACTIVEUSERS NUMBEROFADMINS NUMBEROFARTICLES
-      |NUMBEROFEDITS NUMBEROFFILES NUMBEROFPAGES NUMBEROFUSERS NUMINGROUP PAGENAME PAGENAMEE
-      |PAGESINCAT PAGESINCATEGORY PAGESIZE PROTECTIONEXPIRY PROTECTIONLEVEL REVISIONDAY REVISIONDAY2
-      |REVISIONID REVISIONMONTH REVISIONMONTH1 REVISIONTIMESTAMP REVISIONUSER REVISIONYEAR
-      |ROOTPAGENAME ROOTPAGENAMEE SHORTDESC SUBJECTPAGENAME SUBJECTPAGENAMEE SUBJECTSPACE
-      |SUBJECTSPACEE SUBPAGENAME SUBPAGENAMEE TALKPAGENAME TALKPAGENAMEE TALKSPACE TALKSPACEE timef
-      |timefl"""
+    """#bcp47 #contentmodel #dir #FORMAL #interlanguagelink #interwikilink #isbn ARTICLEPAGENAME
+      |ARTICLEPAGENAMEE ARTICLESPACE ARTICLESPACEE BASEPAGENAME BASEPAGENAMEE CASCADINGSOURCES
+      |CATEGORYSORT DEFAULTCATEGORYSORT DEFAULTSORT DEFAULTSORTKEY DISPLAYTITLE FULLPAGENAME
+      |FULLPAGENAMEE NAMESPACE NAMESPACEE NAMESPACENUMBER NUMBERINGROUP NUMBEROFACTIVEUSERS
+      |NUMBEROFADMINS NUMBEROFARTICLES NUMBEROFEDITS NUMBEROFFILES NUMBEROFPAGES NUMBEROFUSERS
+      |NUMINGROUP PAGENAME PAGENAMEE PAGESINCAT PAGESINCATEGORY PAGESIZE PROTECTIONEXPIRY
+      |PROTECTIONLEVEL REVISIONDAY REVISIONDAY2 REVISIONID REVISIONMONTH REVISIONMONTH1
+      |REVISIONTIMESTAMP REVISIONUSER REVISIONYEAR ROOTPAGENAME ROOTPAGENAMEE SHORTDESC
+      |SUBJECTPAGENAME SUBJECTPAGENAMEE SUBJECTSPACE SUBJECTSPACEE SUBPAGENAME SUBPAGENAMEE
+      |TALKPAGENAME TALKPAGENAMEE TALKSPACE TALKSPACEE timef timefl"""
 
   private val AnyCaseFunctions =
-    """ANCHORENCODE assessment babel BIDI CANONICALURL CANONICALURLE categorytree chart
+    """#LANGUAGE ANCHORENCODE assessment babel BIDI CANONICALURL CANONICALURLE categorytree chart
       |commaseparatedlist coordinates dateformat expr FILEPATH formatdate FORMATNUM FULLURL FULLURLE
-      |GENDER GRAMMAR if ifeq iferror ifexist ifexpr INT invoke LANGUAGE LC LCFIRST LOCALURL
-      |LOCALURLE lst lsth lstx mentor noexternallanglinks NS NSE PADLEFT PADRIGHT PAGEID
-      |pendingchangelevel PLURAL property rel2abs related section section-h section-x special
-      |speciale statements switch tag target time timel titleparts UC UCFIRST uic URLENCODE
-      |userinfocard"""
+      |GENDER GRAMMAR if ifeq iferror ifexist ifexpr INT invoke LC LCFIRST LOCALURL LOCALURLE lst
+      |lsth lstx mentor noexternallanglinks NS NSE PADLEFT PADRIGHT PAGEID pendingchangelevel PLURAL
+      |property rel2abs related section section-h section-x special speciale statements switch tag
+      |target time timel titleparts UC UCFIRST uic URLENCODE userinfocard"""
 
   private val CaseSensitiveVariables =
     """! #bcp47 #contentmodel #dir = ARTICLEPAGENAME ARTICLEPAGENAMEE ARTICLESPACE ARTICLESPACEE
