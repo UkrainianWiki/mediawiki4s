@@ -168,19 +168,38 @@ describe('changes', () => {
     expect(list.rows.value[0]!.changed.size).toBe(0)
   })
 
-  test('undo takes back one action, a setMany and a paste whole', async () => {
+  test('many values are one action, taken back whole', async () => {
     const { list, keys } = await opened()
     list.set(keys[0]!, 'name', 'x')
-    list.setMany(keys, 'town', 'Elsewhere')
-    list.paste(keys, 'name', ['a', 'b'])
-    expect(names(list.rows.value)).toEqual(['a', 'b', 'School'])
+    const writes = keys.map(key => ({ key, field: 'town', from: 'Sometown', to: 'Elsewhere' }))
+    expect(list.setEach(writes)).toBe('done')
+    expect(list.rows.value.map(r => r.values.get('town'))).toEqual(Array(3).fill('Elsewhere'))
     list.undo()
+    expect(list.rows.value.map(r => r.values.get('town'))).toEqual(Array(3).fill('Sometown'))
     expect(names(list.rows.value)).toEqual(['x', 'Church', 'School'])
-    list.undo()
-    expect(list.changes.value).toHaveLength(1)
-    list.undo()
-    list.undo()
-    expect(list.changes.value).toEqual([])
+  })
+
+  test.each([
+    ['a value is no longer what it was', 'name', 'Mill'],
+    ['a row is gone', 'gone', 'Church']
+  ])('many values are not written at all where %s', async (_, field, from) => {
+    const { list, keys } = await opened()
+    if (field === 'gone') list.remove(keys[1]!)
+    else list.set(keys[0]!, 'name', 'x')
+    const writes = [
+      { key: keys[2]!, field: 'name', from: 'School', to: 'b' },
+      { key: field === 'gone' ? keys[1]! : keys[0]!, field: 'name', from, to: 'a' }
+    ]
+    const before = names(list.rows.value)
+    expect(list.setEach(writes)).toBe('gone')
+    expect(names(list.rows.value)).toEqual(before)
+  })
+
+  test('many values are not written into a row with broken markup', async () => {
+    const { list, keys } = await opened(listOf(row('1', 'Mill'), '{{Row\n| ID = 2\n| stray\n}}\n'))
+    const writes = [{ key: keys[1]!, field: 'name', from: '', to: 'a' }]
+    expect(list.setEach(writes)).toBe('gone')
+    expect(list.count.value).toBe(0)
   })
 
   test('what changes nothing is not an action', async () => {
@@ -418,7 +437,8 @@ describe('the stored changes', () => {
     expect(again.status.value).toBe('failed')
     expect(again.failure.value).toEqual({
       code: 'texthidden',
-      stored: { revision: 1, changes: list.changes.value }
+      stored: { revision: 1, changes: list.changes.value },
+      kept: 0
     })
     // A newest text that is hidden fails with the same code, and says nothing of stored changes.
     const newestHidden = start(
@@ -429,6 +449,38 @@ describe('the stored changes', () => {
     expect(newestHidden.failure.value).toEqual({ code: 'texthidden' })
     again.drop()
     expect(storage.getItem(key)).toBeNull()
+  })
+
+  test('of an old revision that cannot be read are dropped without the texts not applied', async () => {
+    const { list, keys, storage } = await opened()
+    list.set(keys[1]!, 'name', 'Chapel')
+    const draft = { text: 'half', sign: 0, from: row('1', 'Mill').trimEnd(), alone: true }
+    list.keepDrafts([draft], true)
+    const hidden = get({ ...content, revids: 1 }, answered([{ revid: 1, slots: { main: {} } }]))
+    const wiki = scripted(newest(3, `${text}x`), hidden, newest(3, `${text}x`))
+    const again = start(wiki, storage)
+    await again.ready
+    expect(again.failure.value).toMatchObject({ kept: 1 })
+    again.drop()
+    await again.reload()
+    expect(again.status.value).toBe('ready')
+    expect(again.changes.value).toEqual([])
+    expect(again.drafts.value).toEqual([draft])
+    expect(JSON.parse(storage.getItem(key)!).drafts).toEqual([draft])
+    wiki.done()
+  })
+
+  test('keep what can be read beside a damaged text, and tell of it', async () => {
+    const { list, keys, storage } = await opened()
+    list.set(keys[1]!, 'name', 'Chapel')
+    const draft = { text: 'half', sign: 0, from: row('1', 'Mill').trimEnd(), alone: true }
+    const record = JSON.parse(storage.getItem(key)!)
+    storage.setItem(key, JSON.stringify({ ...record, drafts: [{ text: 5 }, draft] }))
+    const again = start(scripted(newest(1, text)), storage)
+    await again.ready
+    expect(again.changes.value).toEqual(list.changes.value)
+    expect(again.drafts.value).toEqual([draft])
+    expect(again.storageFailed.value).toBe(true)
   })
 
   const taken = text.replace('Mill', 'x')

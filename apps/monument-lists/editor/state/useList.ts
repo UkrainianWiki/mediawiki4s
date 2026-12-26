@@ -89,6 +89,14 @@ export type Rewritten =
   /** The text is without `count` of the rows that the row holds inside. */
   | { kind: 'held'; count: number }
 
+/** One value of a row to be written, with the value that it is to take the place of. */
+export interface Write {
+  key: number
+  field: string
+  from: string
+  to: string
+}
+
 export type SaveOutcome =
   | Exclude<Saved, { kind: 'stale' }>
   /** The page had moved on: the changes are reapplied to it and nothing is saved. */
@@ -146,7 +154,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   /** The text of a save that may or may not have arrived. */
   const sent = shallowRef<string>()
   const outcome = shallowRef<SaveOutcome>()
-  const failure = shallowRef<{ code?: string; stored?: Group } | null>(null)
+  const failure = shallowRef<{ code?: string; stored?: Group; kept?: number } | null>(null)
   const arrivalUnknown = shallowRef(false)
   const storageFailed = shallowRef(false)
   const versionsUnused = shallowRef(false)
@@ -289,7 +297,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       if (run !== reads) return undefined
       failure.value = {
         code: codeOf(error),
-        ...(error instanceof StoredUnreadable && { stored: error.stored })
+        ...(error instanceof StoredUnreadable && {
+          stored: error.stored,
+          // The texts not applied are kept when the changes are dropped, and the person told so.
+          kept: storedDrafts.length
+        })
       }
       // What was read before is still good to work on, unless it was to be replaced.
       if (anew) base.value = undefined
@@ -373,21 +385,28 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       )
     )
 
-  const setMany = (keys: number[], field: string, to: string): void =>
+  /**
+   * Many values at once, as one step, as a preview has told them: none of them is written where a
+   * row or a value is no longer as the preview found it, or a row takes none.
+   */
+  function setEach(writes: readonly Write[]): Applied {
+    const sheet = editable()
+    if (!sheet) return 'busy'
+    const views = new Map(rows.value.map(view => [view.key, view]))
+    const stale = writes.some(({ key, field, from }) => {
+      const view = views.get(key)
+      if (!view || view.problem || (view.values.get(field) ?? '') !== from) return true
+      return view.locked !== undefined && (view.locked.fields?.has(field) ?? true)
+    })
+    if (stale) return 'gone'
     edit((sheet, list) =>
-      keys.reduce((made, key) => setValue(sheet, made, written.order, key, field, to), list)
+      writes.reduce(
+        (made, { key, field, to }) => setValue(sheet, made, written.order, key, field, to),
+        list
+      )
     )
-
-  /** The values go to the rows in turn; what there is more of is left out. */
-  const paste = (keys: number[], field: string, values: string[]): void =>
-    edit((sheet, list) =>
-      keys
-        .slice(0, values.length)
-        .reduce(
-          (made, key, i) => setValue(sheet, made, written.order, key, field, values[i]!),
-          list
-        )
-    )
+    return 'done'
+  }
 
   /** The key of the row made, when one is. */
   function insert(
@@ -647,7 +666,9 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     history.value = []
     sent.value = undefined
     arrivalUnknown.value = false
-    drafts.value = []
+    // Where the changes are dropped for a version that cannot be read, the texts stay: each finds
+    // its row by its own text and needs no version.
+    drafts.value = failure.value?.stored ? storedDrafts : []
     restored = true
     persist()
   }
@@ -798,8 +819,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     rewrite,
     set,
     setValues,
-    setMany,
-    paste,
+    setEach,
     add,
     duplicate,
     remove,

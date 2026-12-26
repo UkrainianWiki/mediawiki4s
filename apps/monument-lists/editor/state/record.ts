@@ -45,8 +45,16 @@ export function readRecord(storage: Storage, key: string): { stored?: Stored; fa
   try {
     const text = storage.getItem(key)
     if (text === null) return {}
-    const { version: written, ...stored } = JSON.parse(text) ?? {}
-    if (written === version && isStored(stored)) return { stored }
+    const { version: written, drafts, ...stored } = JSON.parse(text) ?? {}
+    if (written === version && isStored(stored)) {
+      if (drafts === undefined) return { stored }
+      // A damaged text costs that text alone, not the changes beside it.
+      const good: Kept[] = Array.isArray(drafts) ? drafts.filter(isKept) : []
+      return {
+        stored: { ...stored, ...(good.length > 0 && { drafts: good }) },
+        ...(good.length !== drafts.length && { failed: true })
+      }
+    }
   } catch {
     // Told below.
   }
@@ -127,7 +135,7 @@ function isChange(value: unknown): boolean {
 const isMend = (value: unknown): boolean =>
   isObject(value) && isIndex(value.at) && isText(value.from) && isText(value.to)
 
-const isKept = (value: unknown): boolean =>
+const isKept = (value: unknown): value is Kept =>
   isObject(value) &&
   isText(value.text) &&
   isText(value.from) &&
@@ -144,12 +152,11 @@ function isGroup(value: unknown): boolean {
 }
 
 function isStored(value: Fields): value is Fields & Stored {
-  const { held, sent, lost, drafts } = value
+  const { held, sent, lost } = value
   return (
     isGroup(value) &&
     isList(held, isGroup) &&
     (sent === undefined || isText(sent)) &&
-    (lost === undefined || isList(lost, isMend)) &&
-    (drafts === undefined || isList(drafts, isKept))
+    (lost === undefined || isList(lost, isMend))
   )
 }
