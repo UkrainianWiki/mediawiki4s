@@ -6,8 +6,8 @@ import scala.collection.mutable
 
 import Document.*
 
-/** A page's `source`, read by `syntax`; [[Wikitext.parse]] makes it. Two documents are equal only
-  * when they are the same one.
+/** A page's `source`, read by `syntax`; [[Wikitext.parse]] and [[Wikitext.parseTranscluded]] make
+  * it. Two documents are equal only when they are the same one.
   *
   * It reads the source when it is first asked, and only as far as it has to: finding calls, their
   * values and changing them seldom needs the links. They are read for a call with a `[` or a
@@ -16,18 +16,22 @@ import Document.*
   * reads the page a second time, and both readings are kept as long as the document. Several
   * threads may ask one document.
   */
-final class Document private[wikitext] (val source: String, val syntax: WikiSyntax):
+final class Document private[wikitext] (
+    val source: String,
+    val syntax: WikiSyntax,
+    private[wikitext] val reading: Reading
+):
 
   /** By this an [[Edit]] knows its document without keeping it. */
   private[wikitext] val mark: Mark = Mark()
 
   /** What the page is made of, one after another. */
   lazy val nodes: Vector[Node] =
-    TreeReader.read(source, whole, syntax, Reading.Viewed, LinkReader.read(source, _, syntax))
+    TreeReader.read(source, whole, syntax, reading, LinkReader.read(source, _, syntax))
 
   /** The same with the links still text. */
   private[wikitext] lazy val nodesWithoutLinks: Vector[Node] =
-    TreeReader.read(source, whole, syntax)
+    TreeReader.read(source, whole, syntax, reading)
 
   private def whole: Span = Span(0, source.length)
 
@@ -124,8 +128,8 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
     else called
 
   /** The source of `part`, whose links are still text, without what MediaWiki removes from a text:
-    * comments, and what a page that is viewed does not take as text. An extension's tag keeps all
-    * that is in it.
+    * comments, and what is no text in this reading of the page. An extension's tag keeps all that
+    * is in it.
     */
   private[wikitext] def kept(part: Part): String = part.nodes match
     // Nearly every name and value.

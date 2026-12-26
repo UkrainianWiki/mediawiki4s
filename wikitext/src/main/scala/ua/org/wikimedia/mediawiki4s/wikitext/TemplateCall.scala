@@ -82,6 +82,7 @@ final class TemplateCall private[wikitext] (
     *   - in a call with such a mark in it, a new parameter and any value with markup;
     *   - a parameter without a name after this one that would lose its blanks with a name;
     *   - a call of a function or a variable, or of a name that no page can have;
+    *   - a call of a page read with [[Wikitext.parseTranscluded]];
     *   - an old value that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
     *   - a value or a new name with a call, a parameter or a link, in a page that nests nearly as
@@ -106,6 +107,7 @@ final class TemplateCall private[wikitext] (
     * value of itself needs it. All else that is refused is refused then too.
     */
   def set(name: String, value: String, swallowed: Swallowed): Edit =
+    requireViewed()
     ArgumentEdit(document, this, name, value, swallowed).edit
 
   /** Removes the parameter `name`; [[Document.edited]] puts the change in the page. All arguments
@@ -126,7 +128,8 @@ final class TemplateCall private[wikitext] (
     *     arguments;
     *   - an argument that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
-    *   - a call of a function or a variable, or of a name that no page can have.
+    *   - a call of a function or a variable, or of a name that no page can have;
+    *   - a call of a page read with [[Wikitext.parseTranscluded]].
     */
   def remove(name: String): Edit = remove(name, Swallowed.Refuse)
 
@@ -134,7 +137,13 @@ final class TemplateCall private[wikitext] (
     * [[set]]: [[Swallowed.Refuse]] refuses the removal, and [[Swallowed.Drop]] takes them away too.
     */
   def remove(name: String, swallowed: Swallowed): Edit =
+    requireViewed()
     ArgumentRemoval(document, this, name, swallowed).edit
+
+  private def requireViewed(): Unit = require(
+    document.reading == Reading.Viewed,
+    "a page read as it is transcluded is not changed: read it with Wikitext.parse"
+  )
 
   /** The arguments with their names, a number for one without a name. */
   private[wikitext] lazy val parameters: Vector[CallParameter] =

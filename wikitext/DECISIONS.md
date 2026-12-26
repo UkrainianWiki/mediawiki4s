@@ -27,6 +27,12 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
   own words is exact.
 - **`<ref=`** opens no tag, as in MediaWiki, so it may stand in a value.
 
+### Pages as they are transcluded
+
+- `Wikitext.parseTranscluded` is for reading. A change is made on the page as it is viewed, whose edits heed the pages that transclude it anyway.
+- **`<onlyinclude>`** counts only in exactly this form and with a `</onlyinclude>` somewhere, as in MediaWiki. `<onlyinclude >` and `<ONLYINCLUDE>` are text
+  there, though a page that is viewed drops them as tags.
+
 ### Links and categories
 
 - **Which `[[` is a link:** the text is cut at every `[[`. A piece is a link when a target that a title may have is followed by `]]`, or by `|`, at least
