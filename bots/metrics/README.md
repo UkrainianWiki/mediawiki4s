@@ -70,6 +70,11 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    stays as it was: the figures shown until then are not saved. Above *Count* the page says of which year the
    targets are. When only other years have targets, nothing is compared unless you choose one of them there.
 
+   What is only typed in the register is counted at once. The rest goes wiki by wiki: activities that share a
+   wiki are read one after another, those of other wikis at the same time, so the first figures come while a
+   long list is still being read. An activity whose lists are read may wait for the edit history of its wiki;
+   its line then names the wiki. The histories of several wikis are read one at a time.
+
    If one activity takes too long, press *Later* beside it: the bot goes on with the others and reads this one
    when you press *Continue*. If it was reading the activity already, it begins its lists again with the answers
    it has saved, and asks the wikis only for what is missing or too old. When the count can go no further
