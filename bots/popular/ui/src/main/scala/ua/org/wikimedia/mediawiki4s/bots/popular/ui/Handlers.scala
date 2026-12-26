@@ -241,7 +241,15 @@ final class Handlers(
 
   private def writeStep(run: CountedRun, oob: Boolean): Html =
     val fields = WritePage.defaults(run, workspace.folder)
-    WritePage.section(Some(run), fields, Vector.empty, Vector.empty, Vector.empty, oob)
+    WritePage.section(
+      Some(run),
+      fields,
+      Vector.empty,
+      heldBack(run),
+      Vector.empty,
+      Vector.empty,
+      oob
+    )
 
   /** The Cards step drawn: the previews of an ended count, loading the fonts and logos the first
     * time; before a count has ended, the step's placeholder.
@@ -269,8 +277,11 @@ final class Handlers(
     * is held back from being written.
     */
   private def told(run: CountedRun): Html =
-    val held = Workspace.held(run, run.reviewed).getOrElse(Vector.empty)
-    html"${summary(run, workspace.unsaved, true)}${WritePage.held(held, true)}"
+    html"${summary(run, workspace.unsaved, true)}${WritePage.held(heldBack(run), true)}"
+
+  /** Why the review of `run` holds its list back, empty when it does not. */
+  private def heldBack(run: CountedRun): Vector[String] =
+    Workspace.held(run, run.reviewed).getOrElse(Vector.empty)
 
   private def cards(run: CountedRun, oob: Boolean): Html =
     val settings = Pages.cardForm(RunForm.cardFields(run.options))
@@ -378,7 +389,8 @@ final class Handlers(
       case Stage.Counted(found) => Some(found)
       case _                    => None
     def step(refusals: Vector[WritePage.Refusal], messages: Vector[String], lines: Vector[String]) =
-      WritePage.section(run, fields, refusals, messages, lines, false)
+      val held = run.fold(Vector.empty)(heldBack)
+      WritePage.section(run, fields, refusals, held, messages, lines, false)
     WritePage.read(fields) match
       case Left(refusals) =>
         answered(Unprocessable, step(refusals, Vector.empty, Vector.empty))
@@ -392,8 +404,9 @@ final class Handlers(
           case Left(WriteRefusal.Fields(refusals)) =>
             val atFolder = refusals.map((_, text) => "folder" -> text)
             answered(Unprocessable, step(atFolder.distinct, Vector.empty, Vector.empty))
-          case Left(WriteRefusal.Held(_)) => // told by the step itself
-            answered(Unprocessable, step(Vector.empty, Vector.empty, Vector.empty))
+          case Left(WriteRefusal.Held(why)) => // of the run the write saw, maybe newer than `run`
+            val none = Vector.empty
+            answered(Unprocessable, WritePage.section(run, fields, none, why, none, none, false))
 
   /** The files as the form's format names them; 422 for an unknown one, 409 without a count. */
   private def writeFiles(fields: Vector[(String, String)]): Response =

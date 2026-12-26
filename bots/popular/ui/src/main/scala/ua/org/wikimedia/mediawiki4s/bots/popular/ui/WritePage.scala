@@ -58,16 +58,17 @@ object WritePage:
   def asked(fields: Vector[(String, String)]): Either[Refusal, Format] =
     format(RunForm.value(fields, "format")).toRight("format" -> "Format is text, wiki or tsv")
 
-  /** The step of `run`: the form with the values `fields` hold and each refusal at its field,
-    * `messages` above the button, and below it the `lines` of a write and the files. The form posts
-    * to `write` and is answered with the step, a refusal (a 4xx answer) too; the bot's failure (a
-    * 5xx answer) goes to the step's message. Without a run there are no files. With `oob` it
-    * replaces the page's section out of band.
+  /** The step of `run`: the form with the values `fields` hold and each refusal at its field, why
+    * the list is `heldBack` and `messages` above the button, and below it the `lines` of a write
+    * and the files. The form posts to `write` and is answered with the step, a refusal (a 4xx
+    * answer) too; the bot's failure (a 5xx answer) goes to the step's message. Without a run there
+    * are no files. With `oob` it replaces the page's section out of band.
     */
   def section(
       run: Option[CountedRun],
       fields: Vector[(String, String)],
       refusals: Vector[Refusal],
+      heldBack: Vector[String],
       messages: Vector[String],
       lines: Vector[String],
       oob: Boolean
@@ -93,7 +94,7 @@ object WritePage:
 <div hx-post="write/files" hx-trigger="change" hx-target="#write-files" hx-swap="outerHTML" hx-status:4xx="target:#write-message swap:innerHTML" hx-status:5xx="target:#write-message swap:innerHTML">$formats</div>
 ${folderPlace(RunForm.value(fields, "folder"), at("folder"))}
 $copy
-${held(run.flatMap(found => Workspace.held(found, found.reviewed)).getOrElse(Vector.empty), false)}
+${held(heldBack, false)}
 <div id="write-message">${messages.map(Pages.alert)}</div>
 <button type="submit" class="cdx-button cdx-button--action-progressive cdx-button--weight-primary">Write</button>
 </form>

@@ -379,6 +379,15 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     get(fixture.routes, "download", "list", "text").status shouldBe 200
   }
 
+  it should "be told with the reasons a refused write gave, not those of an earlier run" in {
+    val counted = run(this.counted(FakeSources(suggested)).workspace)
+    val none = Vector.empty
+    val fields = WritePage.defaults(counted, folder)
+    val why = Vector("list short by 1")
+    val step = WritePage.section(Some(counted), fields, none, why, none, none, false)
+    element(step.text, "write-held").getTextContent should include("list short by 1")
+  }
+
   "the format" should "change the list's name and download as it is chosen" in {
     val fixture = counted(FakeSources(suggested))
     val changed = post(fixture.routes, Vector("format" -> "tsv"), "write", "files")
