@@ -508,8 +508,10 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     val text = wiki(of)
     text should include(
       "* Editors: 30 people were counted for the parts of “Example photo contest” (“National " +
-        "part”), but not for “Example photo contest” itself. So the sum of the activities and the " +
-        "affiliate’s method do not count them for this activity, while the exact count does."
+        "part”), but not for “Example photo contest” itself. So neither the sum of the activities " +
+        "nor the year’s total by the affiliate’s method counts them for this activity, while the " +
+        "exact count does. But the figure that a target of the programme “Community” is compared " +
+        "with has those counted for its own activities.\n"
     )
     text should include("* New editors: 10 people were counted for the parts")
     text should include("* “see the notes”:")
@@ -522,6 +524,48 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       Set("yes")
     text should not include "ExampleUser"
     wiki(counted(OfContest, OfNational)) should not include "were counted for the parts"
+  }
+
+  it should "tell of the same people that the year lacks them and their programme's target not" in {
+    val national = OfNational.copy(
+      editors = accounts((1 to 24) ++ (301 to 314)*),
+      newEditors = Set.empty
+    )
+    val editors = Target(2025, Metric.Editors, Some("community"), 150, Basis.Method)
+    val text = wiki(counted(OfContest, national), Made.copy(targets = Vector(editors)))
+    val (_, rows) = table(text, "Totals against targets")
+    rows.head(3) shouldBe "38"
+    text should include("a target of its own programme is compared with has both.\n")
+    text should include(
+      "* Editors: 14 people were counted for the parts of “Example photo contest” (“National " +
+        "part”), but not for “Example photo contest” itself. So neither the sum of the activities " +
+        "nor the year’s total by the affiliate’s method counts them for this activity, while the " +
+        "exact count does. But the figure that a target of the programme “Community” is compared " +
+        "with has those counted for its own activities.\n"
+    )
+  }
+
+  it should "not say that a target's figure has people whom it lacks too, or whom no other has" in {
+    val claim = "has those counted for its own activities"
+    val plain = "while the exact count does.\n"
+    // The national part lacks the region's editors as the contest does.
+    val both = wiki(counted(OfContest, OfNational, count(Region, accounts(301, 302))))
+    both should (include(plain) and include("the programme “Community”: 2 people were counted"))
+    both should not include claim
+    // The part is of the contest's own programme.
+    val own = count(National.copy(programme = "contests"), accounts(301))
+    wiki(counted(OfContest, own)) should (include(plain) and not include claim)
+  }
+
+  it should "name each programme whose target's figure has some of the people" in {
+    val talks = count(
+      National.copy(id = "talk", name = "Talk part", programme = "talks"),
+      accounts(311, 312)
+    )
+    wiki(counted(OfContest, OfNational.copy(editors = accounts(301)), talks)) should include(
+      "But the figures that targets of the programmes “Community”, “Talks” are compared with " +
+        "have those counted for their own activities.\n"
+    )
   }
 
   it should "tell of a programme the signers of a part who edited in another programme" in {

@@ -638,8 +638,10 @@ People are counted in three ways, side by side:
 
 An activity `within` another is not added again, also when the two are in different programmes: the
 figures of the other should have its people already. Those whom the other lacks, such as the editors of a
-hashtag week within a month that has only a list of who signed up, are in the exact count but not in the
-sum or the method, so the exact count can be the higher one. The report says how many they are. A number
+hashtag week within a month that has only a list of who signed up, are in the exact count of the year but
+not in its sum or its total by the method, so the exact count can be the higher one. The report says how many
+they are. The figure that a target of the part's own programme is compared with has them, as above, unless
+the part is within an activity of that programme that lacks them too. A number
 typed for the part is not added to the totals of the year: it should be in the other's number. When the
 other has no such number, or a smaller one, the report says that the year lacks it. The figure that a target
 of the part's own programme is compared with has the number, unless the part is within an activity of the

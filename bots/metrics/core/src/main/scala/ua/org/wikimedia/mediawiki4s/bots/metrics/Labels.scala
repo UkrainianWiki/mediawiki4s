@@ -133,6 +133,16 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case PartInTargetAlone
       extends Label("metrics-activities-part-in-target", Text, Text, Number, Text, Text)
   case PeopleNotAdded extends Label("metrics-activities-people-not-added", Text, Number, Text, Text)
+  case PeopleInTargets
+      extends Label(
+        "metrics-activities-people-in-targets",
+        Text,
+        Number,
+        Text,
+        Text,
+        Text,
+        Number
+      )
   case ContestsNotAdded
       extends Label("metrics-activities-contests-not-added", Text, Text, Number, Text)
   case TypedTooLow extends Label("metrics-activities-typed-too-low", Text, Text)

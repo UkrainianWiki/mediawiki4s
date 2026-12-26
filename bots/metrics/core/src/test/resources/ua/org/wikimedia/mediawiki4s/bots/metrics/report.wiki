@@ -37,7 +37,7 @@
 |-
 | Files || whole affiliate || – || 400 || – || count || – || incomplete, so far
 |}
-* The figure beside a programme’s target is worked out before the coefficients of its direction. It has all that the programme has, also what counts in the year’s totals under another programme, so the programmes may add up to more than the whole affiliate.
+* The figure beside a programme’s target is worked out before the coefficients of its direction. It has also what counts in the year’s totals under another programme, so the programmes may add up to more than the whole affiliate.
 * Shares are rounded down; those marked “at most” are rounded up.
 * The affiliate’s method rounds the figures of each direction, most of them to tens, so a small number can become 0 in the totals of the whole affiliate.
 

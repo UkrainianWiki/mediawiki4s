@@ -91,13 +91,21 @@ private[metrics] final class YearNotes(
           )
     )
     val people = year.peopleNotAdded.map(of =>
-      labels(
-        Label.PeopleNotAdded,
-        written(of.metric),
-        of.n,
-        quoted(of.whole.name),
-        quoted(of.parts.map(_.name))
-      )
+      val metric = written(of.metric)
+      val whole = quoted(of.whole.name)
+      val parts = quoted(of.parts.map(_.name))
+      val having = havingAll(of)
+      if having.isEmpty then labels(Label.PeopleNotAdded, metric, of.n, whole, parts)
+      else
+        labels(
+          Label.PeopleInTargets,
+          metric,
+          of.n,
+          whole,
+          parts,
+          quoted(having.map(_.name)),
+          having.size
+        )
     )
     val contests = (year.contestsNotAdded ++ inAll.flatMap(_.contestsNotAdded)).distinct.map(of =>
       labels(
@@ -123,6 +131,19 @@ private[metrics] final class YearNotes(
       labels(Label.OwnMeasures, own.mkString(ListSeparator))
     )
     parts.toVector ++ added ++ notAdded ++ people ++ contests ++ tooLow ++ measures
+
+  /** The other programmes than that of the whole whose own figure has everybody counted for their
+    * parts.
+    */
+  private def havingAll(of: PartPeople): Vector[Programme] =
+    for
+      row <- year.programmes
+      programme = row.programme
+      own = of.parts.filter(_.programme == programme.id).map(_.id).toSet
+      if own.nonEmpty && programme.id != of.whole.programme
+      lacking = row.inAll.peopleNotAdded.filter(_.metric == of.metric).flatMap(_.parts)
+      if !lacking.exists(part => own(part.id))
+    yield programme
 
   /** Whether the same number of the same part is told of there, by whatever whole. */
   private def isIn(numbers: Vector[PartNumber], number: PartNumber): Boolean =
