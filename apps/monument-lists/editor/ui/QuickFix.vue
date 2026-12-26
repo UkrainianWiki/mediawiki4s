@@ -170,14 +170,17 @@ onBeforeUnmount(() => observer?.disconnect())
   white-space: nowrap;
 }
 
-/* The icon of a warning stays of its size, the button around it taking no line of its own. */
+/* The icon of a warning stays of its size, the button around it taking no line of its own, and has
+   the edge of a button, by which it is told from a warning that only says. */
 .ml-quickfix.ml-quickfix--icon .cdx-button.cdx-button.cdx-button {
   min-width: 0;
   min-height: 0;
   width: 1rem;
   height: 1rem;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--border-color-interactive, #72777d);
+  border-radius: 2px;
+  background-color: var(--background-color-interactive-subtle, #f8f9fa);
 }
 
 /* The button's wrappers take no more than the button. */
