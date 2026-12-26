@@ -10,7 +10,9 @@ private[wikitext] enum CalledName:
   /** A parser function or a variable. */
   case Function
 
-  /** A name with a template or a parameter in it, which only the wiki can tell. */
+  /** A name that is not read here: with a template or a parameter in it, which only the wiki can
+    * tell, or with a character by a name that [[Escapes]] does not have.
+    */
   case Unread
 
   /** A page of another wiki, or a subpage of one that is not known here. */
@@ -29,11 +31,16 @@ private[wikitext] final case class WrittenName(text: String, noArguments: Boolea
 /** Reads the names of calls as `Parser::braceSubstitution` of MediaWiki 1.47 does. */
 private[wikitext] object TemplateNames:
 
-  /** The page that a call of `name` calls; `None` when `name` is no page of this wiki. */
+  /** The page that a call of `name` calls; `None` when `name` is a function's or no page of this
+    * wiki.
+    */
   def title(name: String, syntax: WikiSyntax): Option[PageTitle] =
-    pageOf(withoutModifiers(withoutSubst(trimmed(name))), syntax) match
-      case CalledName.Page(title) => Some(title)
-      case _                      => None
+    val called = withoutModifiers(withoutSubst(trimmed(name)))
+    if isFunction(called, syntax) then None
+    else
+      pageOf(called, syntax) match
+        case CalledName.Page(title) => Some(title)
+        case _                      => None
 
   /** Whether a link may stand in `name`, whose links are still text. */
   def mayHoldLinks(source: String, name: Part): Boolean = name.nodes.exists:
@@ -150,7 +157,8 @@ private[wikitext] object TemplateNames:
     LinkTarget.titleOf(name, syntax.titles)
 
   private def page(title: Title, syntax: WikiSyntax): CalledName =
-    CalledName.Page(PageTitle(syntax.titles.format(title.copy(fragment = None))))
+    if title.text.value.contains(Siblings.Unknown) then CalledName.Unread
+    else CalledName.Page(PageTitle(syntax.titles.format(title.copy(fragment = None))))
 
   private def beginsWithColon(name: String): Boolean =
     name.dropWhile(char => char == '_' || Character.isSpaceChar(char)).startsWith(":")

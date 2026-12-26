@@ -4,7 +4,7 @@ import java.io.{ByteArrayInputStream, IOException, UncheckedIOException}
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{FileSystemException, Files, Path, StandardCopyOption}
+import java.nio.file.{FileSystemException, Files, NoSuchFileException, Path, StandardCopyOption}
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.HexFormat
@@ -162,13 +162,16 @@ object SuiteFiles:
         val file = ours.resolve(path)
         Files.createDirectories(file.getParent)
         Files.write(file, bytes)
-      if Files.exists(folder) then move(folder, work.resolve("old"))
-      move(ours, folder)
+      if Files.exists(folder) then
+        // Another build may have moved it away first.
+        try move(folder, work.resolve("old"))
+        catch case _: NoSuchFileException => ()
+      try move(ours, folder)
+      catch case _: FileSystemException if Files.isDirectory(folder) => ()
     finally filesIn(work).reverse.foreach(Files.delete)
 
   private def move(from: Path, to: Path): Unit =
-    try Files.move(from, to, StandardCopyOption.ATOMIC_MOVE): Unit
-    catch case _: FileSystemException => ()
+    Files.move(from, to, StandardCopyOption.ATOMIC_MOVE): Unit
 
   /** `folder` and all that is in it, a folder before its files. */
   private def filesIn(folder: Path): Vector[Path] =

@@ -61,7 +61,7 @@ case "$COMMAND" in
   save)
     if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then usage; fi
     SEED="$2"
-    if ! [[ "$SEED" =~ ^[0-9]{1,18}$ ]]; then usage; fi
+    if ! [[ "$SEED" =~ ^(0|[1-9][0-9]{0,17})$ ]]; then usage; fi
     OUT="$(absolute "$3")"
     if [ "$#" -eq 4 ]; then
       MORE="$(absolute "$4")"
@@ -75,7 +75,9 @@ if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_S
 
 WORK="$(mktemp -d)" || fail "no temporary folder could be made"
 STARTED=""
+STAGED=""
 cleanup() {
+  if [ -n "$STAGED" ]; then rm -f "$STAGED"; fi
   if [ -n "$STARTED" ]; then docker rm -f "$NAME" > /dev/null 2>&1 || true; fi
   rm -rf "$WORK"
 }
@@ -124,6 +126,15 @@ check_count() {
   if [ "$(texts "$1")" -ne "$2" ]; then fail "MediaWiki answered $(texts "$1") lines, not $2"; fi
 }
 
+# Puts the result in its place whole: a copy that fails leaves what was there.
+publish() {
+  STAGED="$(mktemp "$OUT.XXXXXX")" || fail "cannot write $OUT"
+  # mktemp makes a file that only its owner can read.
+  { cp "$WORK/out" "$STAGED" && chmod "$(printf '%o' $((0666 & ~$(umask))))" "$STAGED" &&
+    mv -f "$STAGED" "$OUT"; } || fail "cannot write $OUT"
+  STAGED=""
+}
+
 trees_or_links() {
   local expected
   expected="$(texts "$IN")"
@@ -135,7 +146,7 @@ trees_or_links() {
   fi
   in_parts "$COMMAND" "$IN" "$WORK/out"
   check_count "$WORK/out" "$expected"
-  cp "$WORK/out" "$OUT" || fail "cannot write $OUT"
+  publish
 }
 
 save() {
@@ -155,7 +166,7 @@ save() {
   LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most="$MOST_BYTES" \
     '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/trees" >> "$WORK/out" ||
     fail "the saved trees could not be put together"
-  cp "$WORK/out" "$OUT" || fail "cannot write $OUT"
+  publish
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/trees") trees to $OUT" >&2
 }
 

@@ -144,6 +144,12 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
     refused("{{Big_row|a=<ref {{big__row}} />}}", _.set("a", "9"))
   }
 
+  it should "not take a function in a tag for a template of that name" in {
+    val source = "{{Template:lc:A|a=<nowiki>{{lc:A}}</nowiki>}}"
+    after(source, _.set("a", "9")) shouldBe "{{Template:lc:A|a=9}}"
+    refused("{{Template:lc:A|a=<nowiki>{{Template:lc:A}}</nowiki>}}", _.set("a", "9"))
+  }
+
   it should "leave the page as it is for the value that is there" in
     swallowing.foreach: (where, value) =>
       withClue(s"$where: "):
