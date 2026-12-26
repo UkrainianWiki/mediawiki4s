@@ -10,6 +10,8 @@ export interface Note {
   text: string
   /** Whether the page cannot be saved with it. */
   stops: boolean
+  /** The words of the text that name another row, and that row. */
+  link?: { label: string; key: number }
 }
 
 export interface RowNotes {
@@ -17,14 +19,29 @@ export interface RowNotes {
   row: Note[]
 }
 
-export function findingText(msg: Msg, finding: ListFinding, numberOf: (key: number) => number) {
+/** The value as a warning names it: one line, and not the whole of a long one. */
+const named = (value: string): string => {
+  const line = value.replace(/\s+/g, ' ').trim()
+  return line.length > 24 ? `${line.slice(0, 23)}…` : line
+}
+
+export function findingText(
+  msg: Msg,
+  finding: ListFinding,
+  numberOf: (key: number) => number,
+  value = ''
+): string {
   const { kind, problem, reason, other } = finding
-  if (kind === 'value-unsafe') return msg(`finding-value-${problem!}`, '{{!}}')
+  if (kind === 'value-unsafe') {
+    return problem === 'pipe'
+      ? msg('finding-value-pipe', '{{!}}', named(value))
+      : msg(`finding-value-${problem!}`, named(value))
+  }
   if (kind === 'change-refused') return msg(`finding-refused-${reason!}`)
   if (kind === 'id-twice' || kind === 'number-twice') {
-    return msg(`finding-${kind}`, numberOf(other!))
+    return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))
   }
-  return msg(`finding-${kind}`)
+  return msg(`finding-${kind}`, named(value))
 }
 
 export function rowNotes(): (
@@ -47,6 +64,7 @@ export function rowNotes(): (
       if (!notes) made.set(key, (notes = { cells: {}, row: [] }))
       return notes
     }
+    const values = new Map(rows.map(row => [row.key, row.values]))
     for (const { key, changed, added, problem } of rows) {
       // The fields of a new row are all the person's: the row is marked, not they.
       if (added || problem) continue
@@ -57,14 +75,18 @@ export function rowNotes(): (
       }
     }
     for (const finding of findings) {
-      const { row, field, stops } = finding
+      const { row, field, stops, other } = finding
       if (row === undefined) continue
-      const text = findingText(msg, finding, numberOf)
+      const value = field === undefined ? '' : values.get(row)?.get(field)
+      const text = findingText(msg, finding, numberOf, value)
+      const link =
+        other === undefined ? undefined : { label: msg('row-ref', numberOf(other)), key: other }
       const notes = notesOf(row)
-      if (field !== undefined && shown.has(field)) (notes.cells[field] ??= []).push({ text, stops })
-      else {
+      if (field !== undefined && shown.has(field)) {
+        ;(notes.cells[field] ??= []).push({ text, stops, link })
+      } else {
         const worded = field === undefined ? text : msg('row-word', label(field), text)
-        notes.row.push({ text: worded, stops })
+        notes.row.push({ text: worded, stops, link })
       }
     }
     const next: typeof cache = new Map()

@@ -55,6 +55,8 @@ export interface ListConfig {
   templates: Templates
   fields: Field[]
   order: string[]
+  /** The fields a screen shows at first, in its order; `order` where a country names none. */
+  columns?: string[]
   idFields: string[]
   idPattern?: string
   /** The length of the part before the running number. */
@@ -112,6 +114,7 @@ export interface MoreConfig
   /** Fields that the source lacks. */
   added?: Record<string, FieldMore>
   order?: string[]
+  columns?: string[]
 }
 
 const kindOfDest: Partial<Record<string, Kind>> = {
@@ -152,6 +155,9 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   })
   const names = fields.map(field => field.name)
   refuse(id, 'unknown fields in the order', (order ?? []).filter(name => !names.includes(name)))
+  const { columns = [] } = rest
+  refuse(id, 'unknown columns', columns.filter(name => !names.includes(name)))
+  refuse(id, 'columns given twice', columns.filter((name, i) => columns.indexOf(name) !== i))
   const { complexField } = more
   if (complexField !== undefined && !names.includes(complexField)) {
     refuse(id, 'unknown complex field', [complexField])

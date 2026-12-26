@@ -277,3 +277,26 @@ test('the rules that reapply tells rows by', () => {
     commonFields: ['place', 'choice', 'flag', 'reference', 'hidden'].map(kind => `${kind} field`)
   })
 })
+
+describe('the columns shown first', () => {
+  test('are those the country names, in its order', () => {
+    expect(listConfig(source, { columns: ['note', 'No'] }).columns).toEqual(['note', 'No'])
+    expect(listConfig(source).columns).toBeUndefined()
+  })
+
+  test.each([
+    [['No', 'nothing'], 'unknown columns: nothing'],
+    [['No', 'No'], 'columns given twice: No']
+  ])('are refused when %s', (columns, message) => {
+    expect(() => listConfig(source, { columns })).toThrow(message)
+  })
+
+  test('of the Ukrainian lists begin with the id and end with the Wikidata item', () => {
+    for (const template of ['ВЛП-рядок', 'ВЛЗ-рядок']) {
+      const found = configFor('uk.wikipedia.org', [template])
+      if (!found) continue
+      expect(found.columns?.[0]).toBe(found.idFields[0])
+      expect(fieldOf(found, found.columns!.at(-1)!)?.kind).toBe('wikidata')
+    }
+  })
+})

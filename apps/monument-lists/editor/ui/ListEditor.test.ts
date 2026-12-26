@@ -6,6 +6,10 @@ import { memoryWiki } from '../testing/memory.ts'
 import { WikiError } from '../wiki/api.ts'
 import {
   cell,
+  changes,
+  config,
+  headers,
+  roomOf,
   closeEditors,
   focused,
   listOf,
@@ -53,15 +57,15 @@ describe('the table', () => {
   test('is in the language it is given', async () => {
     const { editor } = await openEditor(text, { language: 'uk' })
     expect(editor.findAll('[role="columnheader"]').map(h => h.text())).toContain('Назва')
-    count(editor, '0 змін')
+    count(editor, 'Лише з проблемами')
     await editor.setProps({ language: 'en' })
-    count(editor, '0 changes')
+    count(editor, 'Only with problems')
   })
 
   test('tells a warning in words at its cell', async () => {
     const { editor } = await openEditor(listOf(row('01-001', 'Mill'), row('01-001', 'Church')))
-    expect(cell(editor, 0, 'ID').text()).toContain('Id also in row 2')
-    expect(cell(editor, 1, 'ID').text()).toContain('Id also in row 1')
+    expect(cell(editor, 0, 'ID').text()).toContain('Same id as row 2')
+    expect(cell(editor, 1, 'ID').text()).toContain('Same id as row 1')
     expect(cell(editor, 0, 'Name').text()).toBe('Mill')
   })
 
@@ -87,19 +91,26 @@ describe('the table', () => {
     expect(header).toContain('Brackets')
   })
 
-  test('shows a broken row as its wikitext, without inputs', async () => {
-    const broken = '{{Row\n| ID = 01-002\n| Example.jpg|thumb\n}}'
+  test('shows where a broken row is broken, and all of it when asked, without inputs', async () => {
+    const broken =
+      '{{Row\n| ID = 01-002\n| name = Barn\n| type = A\n| note = x.jpg|thumb\n| gone = \n| secret = 1\n}}'
     const { editor } = await openEditor(listOf(row('01-001', 'Mill'), `${broken}\n`))
     const shown = rows(editor)[1]!
-    expect(shown.find('pre').element.textContent).toBe(broken)
-    expect(shown.text()).toContain('markup is broken')
-    await shown.find('pre').trigger('click')
+    expect(shown.text()).toContain('After the field “note” there is text without a field name: “thumb”.')
+    expect(shown.text()).toContain('ID: 01-002')
+    expect(shown.text()).toContain('Name: Barn')
+    expect(shown.find('pre').text()).not.toContain('| name = Barn')
+    expect(shown.find('mark').text()).toContain('|thumb')
+    const all = () => shown.findAll('button').find(button => /Show/.test(button.text()))!
+    expect(all().attributes('aria-expanded')).toBe('false')
+    await all().trigger('click')
+    expect(shown.find('pre').text()).toContain('| name = Barn')
     expect(shown.find('input, textarea').exists()).toBe(false)
   })
 })
 
 describe('the wikitext of a broken row', () => {
-  test('is entered with Enter, so that the keys scroll it, and left with Escape', async () => {
+  test('is shown whole and entered with Enter, so that the keys scroll it, and left with Escape', async () => {
     const { editor } = await openEditor(listOf('{{Row\n| ID = 01-002\n| stray\n}}\n'))
     const line = rows(editor)[0]!
     ;(line.find('[data-col="1"]').element as HTMLElement).focus()
@@ -119,7 +130,7 @@ describe('a cell', () => {
     expect(focused().value).toBe('Mill')
     await type('Water mill')
     expect(cell(editor, 0, 'Name').attributes('class')).not.toContain('changed')
-    count(editor, '0 changes')
+    expect(changes(editor)).toBe('')
     await press(editor, 'Enter')
     expect(cell(editor, 0, 'Name').find('input').exists()).toBe(false)
     expect(cell(editor, 0, 'Name').text()).toContain('Water mill')
@@ -134,7 +145,7 @@ describe('a cell', () => {
     await type('Water mill')
     await press(editor, 'Escape')
     expect(cell(editor, 0, 'Name').text()).toBe('Mill')
-    count(editor, '0 changes')
+    expect(changes(editor)).toBe('')
     expect(focused()).toBe(cell(editor, 0, 'Name').element)
   })
 
@@ -186,7 +197,7 @@ describe('a cell', () => {
     await cell(editor, 0, 'Name').trigger('click')
     expect(focused().tagName).toBe('TEXTAREA')
     await press(editor, 'Enter')
-    count(editor, '0 changes')
+    expect(changes(editor)).toBe('')
     await cell(editor, 0, 'Name').trigger('click')
     await type(`${long}\nthird`)
     await press(editor, 'Enter', { shiftKey: true })
@@ -207,7 +218,7 @@ describe('a cell', () => {
     await cell(editor, 0, 'Type').trigger('click')
     expect(focused().value).toBe('X ,Y')
     await press(editor, 'Enter')
-    count(editor, '0 changes')
+    expect(changes(editor)).toBe('')
     await cell(editor, 0, 'Type').trigger('click')
     const history = () => editor.findAll('[role="option"]').find(o => o.text().includes('history'))!
     await history().trigger('click')
@@ -246,6 +257,69 @@ describe('a cell', () => {
   })
 })
 
+describe('the columns', () => {
+  const first = { ...config, columns: ['name', 'ID'] }
+  const toggle = (editor: Awaited<ReturnType<typeof openEditor>>['editor']) =>
+    editor.findAll('button').find(b => b.text() === 'All fields')
+
+  test('shown at first are those of the config, and the others behind a toggle', async () => {
+    const { editor } = await openEditor(text, { settings: first })
+    expect(headers(editor)).toEqual(['№', 'ID', 'Name'])
+    await toggle(editor)!.trigger('click')
+    expect(headers(editor)).toEqual(['№', 'ID', 'Name', 'Type', 'Delisted', 'Note'])
+    await toggle(editor)!.trigger('click')
+    expect(headers(editor)).toEqual(['№', 'ID', 'Name'])
+  })
+
+  test('not shown have their warnings told at the row number', async () => {
+    const settings = { ...first, columns: ['name'] }
+    const { editor } = await openEditor(listOf(row('1', 'Mill')), { settings })
+    expect(rows(editor)[0]!.find('[role="rowheader"]').text()).toContain('ID: ')
+  })
+
+  test('have no toggle where the config names none', async () => {
+    const { editor } = await openEditor(text)
+    expect(toggle(editor)).toBeUndefined()
+  })
+})
+
+describe('a narrow screen', () => {
+  test('tells the warnings below the values of the row, over its whole width', async () => {
+    roomOf(340)
+    const { editor } = await openEditor(listOf(row('01-001', 'Mill'), row('01-001', 'Church')))
+    const below = rows(editor)[0]!.find('[data-below]')
+    expect(below.text()).toContain('Same id as row 2')
+    expect(rows(editor)[0]!.find('[data-col="1"] .ml-note').exists()).toBe(false)
+    expect(cell(editor, 0, 'ID').text()).toContain('Same id as row 2')
+    expect(editor.find('[role="grid"]').classes()).toContain('ml-grid--narrow')
+  })
+})
+
+describe('a warning', () => {
+  test('names the value and leads to the other row', async () => {
+    const page = listOf(row('01-001', 'Mill'), row('01-002', 'Barn'), row('01-001', 'Church'))
+    const { editor } = await openEditor(page)
+    const warned = cell(editor, 0, 'ID')
+    expect(warned.text()).toContain('Same id as row 3.')
+    const link = warned.findAll('button').find(button => button.text() === 'row 3')!
+    await link.trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(cell(editor, 2, 'ID').element)
+    expect(editor.find('[role="grid"] input').exists()).toBe(false)
+  })
+
+  test('shows the other row also when the search had left it out', async () => {
+    const page = listOf(row('01-001', 'Mill'), row('01-001', 'Church'))
+    const { editor } = await openEditor(page)
+    await editor.find('input[type="search"]').setValue('Mill')
+    expect(rows(editor)).toHaveLength(1)
+    await cell(editor, 0, 'ID').findAll('button')[0]!.trigger('click')
+    await flushPromises()
+    expect(rows(editor)).toHaveLength(2)
+    expect(document.activeElement).toBe(cell(editor, 1, 'ID').element)
+  })
+})
+
 describe('the toolbar', () => {
   const names = (editor: Awaited<ReturnType<typeof openEditor>>['editor']) =>
     rows(editor).map((_, at) => cell(editor, at, 'Name').text())
@@ -277,13 +351,16 @@ describe('the toolbar', () => {
 
   test('undoes, and has no review yet', async () => {
     const { editor } = await openEditor(text)
+    expect(editor.find('button[aria-label="Undo"]').attributes('disabled')).toBeDefined()
     await cell(editor, 0, 'Name').trigger('click')
     await type('x')
     await press(editor, 'Enter')
     const button = (label: string) => editor.findAll('button').find(b => b.text() === label)!
     expect(button('Review').attributes('disabled')).toBeDefined()
+    expect(changes(editor)).toBe('1 change')
     await button('Undo').trigger('click')
-    count(editor, '0 changes')
+    expect(changes(editor)).toBe('')
+    expect(button('Undo').attributes('disabled')).toBeDefined()
     expect(cell(editor, 0, 'Name').text()).toBe('Mill')
   })
 

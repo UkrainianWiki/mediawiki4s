@@ -117,6 +117,7 @@ describe('reading', () => {
     const view = list.rows.value[3]!
     expect(view.problem).toBe('positional')
     expect(list.wikitext(view.row!)).toBe(broken)
+    expect(list.offset(view.row!)).toBe(text.length)
     // As read, whatever has been changed since; nothing for a row that the page lacks.
     list.set(list.rows.value[0]!.key, 'name', 'x')
     expect(list.wikitext(0)).toBe(row('1', 'Mill').trimEnd())
@@ -291,6 +292,20 @@ describe('changes', () => {
     expect(list.rows.value[2]).toBe(after[2])
     list.move(added, null, 0)
     expect(list.rows.value.at(-1)).toBe(after[1])
+  })
+})
+
+describe('undo', () => {
+  test('is there to do only while a step of this reading is kept', async () => {
+    const { list, keys } = await opened()
+    expect(list.canUndo.value).toBe(false)
+    list.set(keys[0]!, 'name', 'x')
+    expect(list.canUndo.value).toBe(true)
+    list.undo()
+    expect(list.canUndo.value).toBe(false)
+    list.set(keys[0]!, 'name', 'x')
+    list.drop()
+    expect(list.canUndo.value).toBe(false)
   })
 })
 

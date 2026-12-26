@@ -9,9 +9,13 @@ import { computed } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import type { RowView } from '../state/useList.ts'
+import BrokenRow from './BrokenRow.vue'
 import type { Column } from './columns.ts'
+import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
 import type { RowNotes } from './notes.ts'
+import NoteText from './NoteText.vue'
+import type { Fix, Sign } from './standin.ts'
 
 const props = defineProps<{
   view: RowView
@@ -27,7 +31,16 @@ const props = defineProps<{
   active: number | null
   editing: number | null
   language: string
-  wikitext?: string
+  layout: RowLayout
+  broken?: {
+    wikitext: string
+    offset: number
+    signs: Sign[]
+    known: string
+    whole: boolean
+    most: number
+  }
+  narrow: boolean
 }>()
 const emit = defineEmits<{
   activate: [key: number, col: number]
@@ -35,12 +48,20 @@ const emit = defineEmits<{
   commit: [key: number, field: string, value: string]
   done: [key: number, col: number, how: Ending]
   open: [key: number]
+  showAll: [key: number]
+  fix: [key: number, sign: Sign, fix?: Fix]
+  go: [key: number]
 }>()
 
 const msg = useMessages()
 
 const stops = computed(() => props.notes?.row.some(note => note.stops) === true)
 const words = computed(() => props.notes?.row.map(note => note.text).join(' '))
+const below = computed(() =>
+  props.narrow
+    ? belowOf(props.notes, props.columns, (label, text) => msg('row-word', label, text))
+    : []
+)
 
 const activate = (col: number): void => emit('activate', props.view.key, col)
 const edit = (col: number): void => emit('edit', props.view.key, col)
@@ -59,7 +80,13 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     role="row"
     :aria-rowindex="line"
     :data-key="view.key"
-    :style="{ gridTemplateColumns: template, height: `${height}px` }"
+    :style="{
+      gridTemplateColumns: template,
+      gridTemplateRows: layout.below
+        ? `calc(100% - ${layout.below}rem) ${layout.below}rem`
+        : undefined,
+      height: `${height}px`
+    }"
   >
     <div
       class="ml-cell ml-cell--number"
@@ -75,29 +102,43 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         <span class="ml-cell__value">{{ number }}</span>
         <span v-if="view.added" class="ml-tag">{{ msg('row-new') }}</span>
         <span v-else-if="view.moved" class="ml-tag">{{ msg('row-moved') }}</span>
-        <span v-if="words" class="ml-note">
-          <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
-          <span>{{ words }}</span>
-        </span>
+        <template v-if="words">
+          <span v-if="narrow" class="ml-cell__value">
+            <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+            <span class="ml-hidden">{{ words }}</span>
+          </span>
+          <span v-else class="ml-note" :style="{ '--ml-lines': layout.words }">
+            <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
+            <span>
+              <NoteText
+                v-for="(note, at) in notes!.row"
+                :key="at"
+                :note="note"
+                :tabbable="active === 0"
+                @go="emit('go', $event)"
+              />
+            </span>
+          </span>
+        </template>
       </div>
     </div>
     <div
-      v-if="view.problem"
+      v-if="view.problem && broken"
       class="ml-cell ml-broken"
       role="gridcell"
       aria-colindex="2"
       :aria-colspan="columns.length"
       data-col="1"
       :tabindex="active !== null && active > 0 ? 0 : -1"
-      @focus="activate(1)"
+      @focusin="activate(1)"
     >
-      <div class="ml-broken__inner">
-        <p class="ml-note">
-          <CdxIcon :icon="cdxIconAlert" size="x-small" />
-          <span>{{ msg(`broken-${view.problem}`) }}</span>
-        </p>
-        <pre :aria-label="msg('broken-wikitext', number)" tabindex="-1">{{ wikitext }}</pre>
-      </div>
+      <BrokenRow
+        v-bind="broken"
+        :label="msg('broken-wikitext', number)"
+        :tabbable="active !== null && active > 0"
+        @show-all="emit('showAll', view.key)"
+        @fix="(sign, fix) => emit('fix', view.key, sign, fix)"
+      />
     </div>
     <template v-else>
       <ListCell
@@ -108,6 +149,9 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :value="view.values.get(column.field.name) ?? ''"
         :changed="!view.added && view.changed.has(column.field.name)"
         :notes="notes?.cells[column.field.name]"
+        :lines="layout.values[at]!"
+        :note-lines="layout.notes[at]!"
+        :narrow="narrow"
         :active="active === at + 1"
         :editing="editing === at + 1"
         :language="language"
@@ -115,7 +159,19 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         @edit="edit"
         @commit="commit"
         @done="done"
+        @go="emit('go', $event)"
       />
     </template>
+    <div v-if="below.length" class="ml-below" data-below role="gridcell">
+      <p
+        v-for="(note, at) in below"
+        :key="at"
+        class="ml-note"
+        :class="{ 'ml-note--stops': note.stops }"
+      >
+        <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
+      </p>
+    </div>
   </div>
 </template>

@@ -1,0 +1,118 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, test } from 'vitest'
+
+import { messagesIn, messagesKey } from '../i18n/messages.ts'
+import BrokenRow from './BrokenRow.vue'
+import type { Fix, Sign } from './standin.ts'
+
+const mounted: { unmount(): void }[] = []
+afterEach(() => mounted.splice(0).forEach(one => one.unmount()))
+
+const offset = 1000
+const wikitext = [
+  '{{Row',
+  '| ID = 01-002',
+  '| name = Barn',
+  '| photo = x.jpg|thumb',
+  '| type = A',
+  '| gone = ',
+  '| note = ',
+  '}}'
+].join('\n')
+
+const at = (piece: string, from = 0) => {
+  const start = wikitext.indexOf(piece, from) + offset
+  return { start, end: start + piece.length }
+}
+
+const fix: Fix = {
+  kind: 'remove',
+  edits: [{ at: at('|thumb'), to: '' }],
+  safe: true,
+  values: ['|thumb']
+}
+const sign: Sign = {
+  kind: 'photo-form',
+  row: 0,
+  field: 'photo',
+  text: '|thumb',
+  at: [at('|thumb')],
+  fixes: [fix]
+}
+
+function show(signs: Sign[], props: object = {}, language = 'en') {
+  const component = mount(BrokenRow, {
+    props: { wikitext, offset, signs, label: 'Wikitext of row 2', ...props },
+    global: { provide: { [messagesKey as symbol]: messagesIn(() => language) } },
+    attachTo: document.body
+  })
+  mounted.push(component)
+  return component
+}
+
+/** The text as it is seen: what is only read aloud left out. */
+function seen(component: ReturnType<typeof show>): string {
+  const pre = component.find('pre').element.cloneNode(true) as HTMLElement
+  pre.querySelectorAll('.ml-hidden').forEach(one => one.remove())
+  return pre.textContent!
+}
+
+describe('a broken row', () => {
+  test('names the piece and marks it, with a line around it', () => {
+    const row = show([sign])
+    expect(row.text()).toContain('Extra “|thumb” after the name of the photo. Remove it.')
+    expect(seen(row)).toBe('| name = Barn\n| photo = x.jpg|thumb\n| type = A')
+    expect(row.find('mark').text()).toContain('|thumb')
+    expect(row.find('mark .ml-hidden').text()).toBe('marked:')
+  })
+
+  test('says it in Ukrainian', () => {
+    expect(show([sign], {}, 'uk').text()).toContain(
+      'Зайве «|thumb» після назви фото. Приберіть його.'
+    )
+  })
+
+  test('shows the whole when asked, with the mark', async () => {
+    const row = show([sign], { whole: true })
+    expect(seen(row)).toBe(wikitext)
+    expect(row.find('mark').text()).toContain('|thumb')
+  })
+
+  test('cuts a long line around the mark and never the mark', () => {
+    const piece = `|${'m'.repeat(60)}`
+    const long = `{{Row|ID = 1|note = ${'x'.repeat(300)}${piece}|type = ${'y'.repeat(300)}}}`
+    const start = long.indexOf(piece) + offset
+    const row = show([{ ...sign, at: [{ start, end: start + piece.length }] }], {
+      wikitext: long,
+      most: 40
+    })
+    expect(row.find('mark').text()).toContain(piece)
+    expect(seen(row).length).toBeLessThan(120)
+    expect(seen(row).startsWith('…')).toBe(true)
+  })
+
+  test('says the general sentence and shows the end where no place is known', () => {
+    const row = show([{ kind: 'unclosed', row: 0, text: '', at: [] }])
+    expect(row.text()).toContain('a bracket is not closed')
+    expect(seen(row)).toBe('| gone = \n| note = \n}}')
+    expect(row.find('mark').exists()).toBe(false)
+  })
+
+  test.each([
+    [['a', 'b'], 'written twice: “a” and “b”. Keep one.'],
+    [['a', 'a'], 'written twice with the same value. Remove one.']
+  ])('tells a field written twice with %s', (values, text) => {
+    const twice: Sign = { kind: 'duplicate-param', row: 0, field: 'name', text: '', values, at: [] }
+    expect(show([twice]).text()).toContain(text)
+  })
+
+  test('has no fix to offer without one, and does the one safe fix at once', async () => {
+    expect(show([{ ...sign, fixes: undefined }]).find('.ml-quickfix').exists()).toBe(false)
+    const row = show([sign])
+    const button = row.find('.ml-quickfix button')
+    expect(button.text()).toBe('Remove “|thumb”')
+    await button.trigger('click')
+    await flushPromises()
+    expect(row.emitted('fix')).toEqual([[sign, fix]])
+  })
+})

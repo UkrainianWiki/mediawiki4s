@@ -1,5 +1,6 @@
 // What the tests of the screens share: a made-up country's list and an editor mounted over it.
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { listConfig, type ListConfig } from '../../config/lists.ts'
@@ -64,11 +65,11 @@ const open: VueWrapper[] = []
 
 export async function openEditor(
   wikitext: string,
-  { language = 'en', wiki = memoryWiki({ [title]: wikitext }), global = {} } = {}
+  { language = 'en', wiki = memoryWiki({ [title]: wikitext }), global = {}, settings = config } = {}
 ): Promise<Opened> {
   const apis = { list: wiki, commons: wiki, wikidata: wiki }
   const editor = mount(ListEditor, {
-    props: { apis, config, title, language },
+    props: { apis, config: settings, title, language },
     global,
     attachTo: document.body
   })
@@ -113,3 +114,14 @@ export async function type(text: string): Promise<void> {
 }
 
 export const focused = (): HTMLInputElement => document.activeElement as HTMLInputElement
+
+/** The number of changes the toolbar tells; '' for none. */
+export const changes = (editor: VueWrapper): string => editor.find('.ml-bar__changes').text()
+
+export const headers = (editor: VueWrapper): string[] =>
+  editor.findAll('[role="columnheader"]').map(header => header.text())
+
+/** As if the table had this much room, for the editor that is mounted next. */
+export function roomOf(width: number): void {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width)
+}

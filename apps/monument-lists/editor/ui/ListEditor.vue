@@ -22,14 +22,21 @@ import type { Change } from '../wikitext/change.ts'
 import { labelIn } from './columns.ts'
 import ListTable from './ListTable.vue'
 import { findingText } from './notes.ts'
+import type { Fix, Sign } from './standin.ts'
 
 const props = defineProps<{
   apis: Apis
   config: ListConfig
   title: string
   language: string
+  /** The signs of a broken row, by its place on the page, where the caller knows them. */
+  signsOf?: (row: number) => Sign[] | undefined
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{
+  close: []
+  /** A fix of a broken row is chosen; none to fix it by hand. Nothing does them yet. */
+  fix: [key: number, sign: Sign, fix?: Fix]
+}>()
 defineSlots<{
   /** The way to the review of the changes, in the place of the button that does nothing yet. */
   review?(props: { list: ReturnType<typeof useList> }): unknown
@@ -69,15 +76,23 @@ const {
   uncertain,
   arrivalUnknown,
   storageFailed,
-  versionsUnused
+  versionsUnused,
+  canUndo
 } = list
 
 const query = ref('')
 const onlyProblems = ref(false)
+const allFields = ref(false)
 const opened = shallowRef<number>()
 
 const troubled = computed(() => new Set(findings.value.map(finding => finding.row)))
 const filtering = computed(() => query.value.trim() !== '' || onlyProblems.value)
+
+/** Every row is shown again. */
+function reveal(): void {
+  query.value = ''
+  onlyProblems.value = false
+}
 
 function holds(row: RowView, sought: string): boolean {
   const values = [...row.values.values()]
@@ -145,10 +160,21 @@ async function dropStored(): Promise<void> {
         clearable
       />
       <CdxToggleButton v-model="onlyProblems">{{ msg('only-problems') }}</CdxToggleButton>
-      <span class="ml-bar__changes" role="status">{{ msg('changes', changes.length) }}</span>
-      <CdxButton :disabled="readonly" @click="list.undo">
+      <CdxToggleButton v-if="config.columns" v-model="allFields">
+        {{ msg('all-fields') }}
+      </CdxToggleButton>
+      <span class="ml-bar__changes" role="status">{{
+        changes.length ? msg('changes', changes.length) : ''
+      }}</span>
+      <CdxButton
+        class="ml-bar__undo"
+        :disabled="!canUndo"
+        :aria-label="msg('undo')"
+        :title="msg('undo')"
+        @click="list.undo"
+      >
         <CdxIcon :icon="cdxIconUndo" />
-        {{ msg('undo') }}
+        <span class="ml-bar__word">{{ msg('undo') }}</span>
       </CdxButton>
       <slot name="review" :list="list">
         <CdxButton action="progressive" weight="primary" disabled>{{ msg('review') }}</CdxButton>
@@ -201,7 +227,12 @@ async function dropStored(): Promise<void> {
         :language="language"
         :label="title"
         :readonly="readonly"
+        :all="allFields"
         :wikitext="list.wikitext"
+        :offset="list.offset"
+        :signs-of="signsOf"
+        @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+        @reveal="reveal"
         @commit="list.set"
         @open="opened = $event"
       />
@@ -251,6 +282,13 @@ async function dropStored(): Promise<void> {
 .ml-editor .ml-bar__changes {
   color: var(--color-subtle, #54595d);
   white-space: nowrap;
+}
+
+/* The icon alone on a narrow screen; the button keeps its name. */
+@media (max-width: 640px) {
+  .ml-editor .ml-bar__word {
+    display: none;
+  }
 }
 
 .ml-editor .cdx-message p {

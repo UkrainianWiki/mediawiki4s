@@ -17,6 +17,7 @@ import { useMessages } from '../i18n/messages.ts'
 import { labelIn, type Column } from './columns.ts'
 import FieldInput from './FieldInput.vue'
 import type { Note } from './notes.ts'
+import NoteText from './NoteText.vue'
 
 const props = defineProps<{
   column: Column
@@ -24,6 +25,11 @@ const props = defineProps<{
   value: string
   changed: boolean
   notes?: Note[]
+  /** The lines its value and its warning are given. */
+  lines: number
+  noteLines: number
+  /** Whether the warning stands below the row, and only its mark here. */
+  narrow: boolean
   /** Whether it is the one cell of the grid that Tab reaches. */
   active: boolean
   editing: boolean
@@ -34,6 +40,7 @@ const emit = defineEmits<{
   edit: [index: number]
   commit: [field: string, value: string]
   done: [index: number, how: Ending]
+  go: [key: number]
 }>()
 
 const msg = useMessages()
@@ -139,15 +146,28 @@ function focusout(event: FocusEvent): void {
       :label="column.label"
     />
     <div v-else class="ml-cell__content">
-      <span class="ml-cell__value" :class="{ 'ml-cell__value--alone': !told && !choiceLabels }">{{
-        written
-      }}</span>
+      <span class="ml-cell__value" :class="{ 'ml-cell__value--two': lines > 1 }">
+        <CdxIcon
+          v-if="told && narrow"
+          :icon="stops ? cdxIconError : cdxIconAlert"
+          size="x-small"
+        />{{ written }}</span
+      >
       <span v-if="changed" class="ml-hidden">, {{ msg('changed') }}</span>
-      <span v-if="told" class="ml-note">
+      <span v-if="told && narrow" class="ml-hidden">{{ told }}</span>
+      <span v-else-if="told" class="ml-note" :style="{ '--ml-lines': noteLines }">
         <CdxIcon :icon="stops ? cdxIconError : cdxIconAlert" size="x-small" />
-        <span>{{ told }}</span>
+        <span>
+          <NoteText
+            v-for="(note, at) in notes"
+            :key="at"
+            :note="note"
+            :tabbable="active"
+            @go="emit('go', $event)"
+          />
+        </span>
       </span>
-      <span v-else-if="choiceLabels" class="ml-cell__label">{{ choiceLabels }}</span>
+      <span v-if="choiceLabels" class="ml-cell__label">{{ choiceLabels }}</span>
     </div>
   </div>
 </template>
