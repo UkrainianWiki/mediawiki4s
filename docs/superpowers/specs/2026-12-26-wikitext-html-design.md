@@ -1,6 +1,6 @@
 # From wikitext to HTML without MediaWiki
 
-Status: approved by the owner, 2026-12-26, with the classic HTML first. The trial (step 0) comes first, and the owner decides after it whether to go on.
+Status: approved by the owner, 2026-12-26, with the classic HTML first. The trial (step 0) is done, [its findings](#what-the-trial-found) are below; the owner decides whether to go on.
 It builds on stage 1 of [the parser](2026-12-26-wikitext-parser-design.md). What it says of MediaWiki was read in the source of 1.47.
 
 ## Why
@@ -16,7 +16,7 @@ templates anyway; and that other tools may use it in place of MediaWiki, through
 - **The same HTML as MediaWiki 1.47** for what is supported: the page's body as its parser makes it. What `action=parse` adds afterwards (links to edit a
   section, the contents box, whole addresses) is a last stage of its own.
 - **Nothing is wrong in silence.** What is not supported is named in the result, with its place.
-- **Fast after a change:** the longest list whole within 1 s, and within 100 ms after a change of one row, on a warm JVM. These are aims, not measurements.
+- **Fast after a change:** the longest list whole within 1 s, and within 100 ms after a change of one row, on a warm JVM. These are aims; [the trial](#what-the-trial-found) met the first and nearly the second.
 - **Useful in steps.** The expanded text of a page is worth having without HTML: categories that templates add, for example.
 - **No network of its own.** Pages, templates and facts of files come from what the caller gives: a dump, a cache, the API or memory.
 
@@ -32,7 +32,7 @@ over 1 % of the lists use, so a few are in branches that no list takes.
 | --- | --- |
 | Templates | 111 in all, 48 on over 1 % of the pages |
 | Lua modules, with their data and styles | 54 in all, 24 on over 1 %. `UkWikiLink` on every page, `String` on all but three, so **not even one row can do without Lua** |
-| Wikidata | `#property` stands in one of these templates, `Commonscat-inline`, on 1,291 pages; whether they come to it, the trial shows |
+| Wikidata | `#property` stands in one of these templates, `Commonscat-inline`, on 1,291 pages; the trial's four lists did not come to it |
 | `Cite web` | on 83 pages; with it come the modules of `Citation/CS1` |
 | Functions | `#invoke`, `#tag`, `#switch`, `#if`, `#ifeq`, `#ifexpr`, `#iferror`, `#expr`, `#property`, `ns`, `lc`, `urlencode`, `padleft` |
 | Variables | `PAGENAME`, `NAMESPACE`, `FULLPAGENAME`, `FULLPAGENAMEE` |
@@ -52,7 +52,7 @@ In MediaWiki 1.47 [Parsoid is the default](https://www.mediawiki.org/wiki/Releas
 [all its wikis on it by the end of June 2027](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates). No end of the classic one is announced on these pages.
 
 **The classic one comes first**, as the owner decided: it is what `action=parse` gives unless told otherwise, which is the API that other tools use, and it is
-smaller. For the editor the two should look alike, since the same styles apply; step 0 looks at that on some lists.
+smaller. For the editor the two look alike, as the trial showed on one list.
 
 **Parsoid's would not be a small addition later.** It reads the result of each template by itself, as if it stood at the start of a line, while the classic
 parser reads the page's text after everything was put in. So the same page can have other elements, not only other marks. Expansion, Lua, references and the source of pages would serve
@@ -119,8 +119,8 @@ written again in Scala.
 | [LuaJ](https://central.sonatype.com/artifact/org.luaj/luaj-jse) 3.0.1 (2015) | on Maven Central; ran Scribunto's modules in the offline reader XOWA | no release for 11 years |
 | Lua itself, as a program beside the JVM | what MediaWiki does | a program for each system; not one jar |
 
-**Step 0 decides** between the first two: the modules of the lists and Lua's own tests on both, with time, memory and how a module that never
-ends is stopped. Cobalt would be put into our jar under a package of ours, which its licence allows. The rest of the code sees Lua only through a port of
+**Step 0 chose Cobalt** ([why](#what-the-trial-found)); Lua's own tests, memory and how a module that never
+ends is stopped are for step 3. Cobalt is put into our jar under a package of ours, which its licence allows. The rest of the code sees Lua only through a port of
 our own, so the choice can be changed.
 
 **Modules are other people's programs.** They get no files, no network, no system functions and no Java classes. Each `#invoke`
@@ -128,6 +128,42 @@ starts with fresh globals and the same random numbers, as in Scribunto. A page h
 otherwise (Scribunto's own are 7 s and 50 MB; [Wikimedia sets](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/CommonSettings.php) 10 s). Where the Lua library
 lets us, work is counted instead of time, so that a slow computer gives the same page. MediaWiki's other limits hold too: the depth, the size of the expanded text, the number of
 nodes and of expensive functions. A page over a limit gets a problem, never an endless run or a full memory.
+
+## What the trial found
+
+Run on 2026-12-26 on four real lists of 43 to 592 rows from the Ukrainian Wikipedia (MediaWiki 1.48.0-wmf.9), with throwaway code over stage 1 of the
+parser, Scribunto's Lua files of REL1_47 and Cobalt 0.9.10.
+
+**The result can be the same.**
+
+- The expanded text of all four lists is exactly the wiki's `expandtemplates`, up to 579,533 characters.
+- The HTML, compared as trees written one element or text to a line, differs from `action=parse` in 20 to 43 lines a list; the longest has over 20,000. All causes are known: marks of the extension
+  DiscussionTools; classes that extensions or the wiki's settings add; the arrow of a reference used once; `«` and `»` beside a link, which Ukrainian takes into it; the line break before a category, which goes with it; a class of a picture on its
+  frame; one file used by its old name, whose redirect the trial did not follow; the class of a link to a disambiguation page. None needs another way of working.
+- Not tested: sizes and addresses of files, missing pages and redirects were taken from the wiki's own HTML, template styles were left out, and no list with `Cite web` was among the four.
+- `#property` was not reached in the four lists.
+
+**Times**, median in ms, one thread, on a computer shared with other work (load about 5 on 12 cores), so rough:
+
+| Rows | First page of a new JVM | Whole page, warm | Expansion, HTML | One row changed, warm | Expansion, HTML |
+| --- | --- | --- | --- | --- | --- |
+| 592 | 1,675 | 544 | 440, 108 | 120 | 15, 104 |
+| 163 | 1,112 | 193 | 145, 47 | 54 | 11, 43 |
+| 43 | 736 | 81 | 57, 24 | 31 | 9, 22 |
+
+So the aim of 1 s for the whole longest list is met. The aim of 100 ms after a change is **missed by a little** on that list (95 of 100 changes within 133 to 139 ms) and met on the others.
+What is left there is phase 2 over the whole page, written without any care for speed.
+
+**Lua: Cobalt.**
+
+- Most of the time goes into Scribunto's fresh copy of the globals for each `#invoke`, over 3,500 times on the longest list. With Scribunto's own copying in Lua a warm expansion took about 5 s on Cobalt and 2.1 s
+  on LuaJ; with the copy made in Scala 0.47 s on Cobalt, the globals still fresh each time. Without any copy it would be 0.17 s, but one call could then change the next.
+- LuaJ 3.0.1 lacks `setfenv`, which Scribunto needs. LuaJ 2.0.3 has it, but refuses `unpack(t, nil, nil)`, lacks `string.gfind`, which `Navbox` uses, and fails when a key is removed during `next`, which Lua allows.
+- Cobalt had no fault on these pages; it needed only a table `os` from us. It still has to go into our jar, since it is not on Maven Central. Lua's own tests, memory, and how a module that never ends is stopped were **not** tried; they
+  belong to step 3.
+
+**The two kinds of HTML look the same.** Chrome's pictures of the smallest list, with the wiki's styles, differ between the classic and Parsoid's HTML in 1,407 of 15.6 million pixels, all in the last part of the page. So an editor
+can show the classic one. Ours differs there only by the links to edit a section and one empty paragraph (the category's line break above).
 
 ## Approaches
 
