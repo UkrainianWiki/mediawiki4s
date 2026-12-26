@@ -215,6 +215,41 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
 
+  /** Values with much that may hide a call of `a`; none of them has one. */
+  private val hiding = Vector(
+    "tags in tags" -> (times("<ref>{{b}}<poem {{c}}>") + times("</poem></ref>")),
+    "tags with a call in the opening tag" -> times("<ref {{b}}>c</ref>"),
+    "one long opening tag" -> s"<ref ${times("<ref {{b|")}>c</ref>",
+    "many names in one tag" -> s"<ref ${(1 to Times).map(n => s"{{b$n|").mkString} />",
+    "braces in a tag" -> s"<nowiki>${times("{{{{{")}</nowiki>",
+    "comments that do not end in a tag" -> s"<nowiki>${times("<!--{{b")}</nowiki>",
+    "comments in a tag" -> s"<gallery>${times("<!--{{a}}-->")}</gallery>"
+  )
+
+  hiding.foreach: (what, value) =>
+    it should s"look for hidden calls in $what once" in {
+      val text = s"{{a|b=$value}}"
+      val page = SmallStack(Wikitext.parse(text, syntax))
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        page.edited(Vector(page.templates.head.set("b", "c"))) shouldBe "{{a|b=c}}"
+        threads.getCurrentThreadCpuTime - before
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  it should "look for hidden calls once for all calls that stand in one another" in {
+    val page = Wikitext.parse(deep("{{a|b=<ref {{c}}>d</ref>", "}}"), syntax)
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    page.templates("a").count(call => Try(call.remove("b")).isFailure) shouldBe DeepTimes - 1
+    page.templates("a").foreach(call => call.remove("b", Swallowed.Drop): Unit)
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
   /** Pages whose calls stand in one another, and the parameter to remove from each. */
   private val removed = Vector(
     "calls in values" -> (deep("{{a|c=", "|b=1}}"), "b"),
@@ -252,7 +287,7 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     )
     val threads = ManagementFactory.getThreadMXBean
     val before = threads.getCurrentThreadCpuTime
-    val edits = page.templates.map(_.remove("b"))
+    val edits = page.templates.map(_.remove("b", Swallowed.Drop))
     an[IllegalArgumentException] should be thrownBy page.edited(edits)
     val nanos = threads.getCurrentThreadCpuTime - before
     withClue(s"${nanos / 1_000_000} ms of CPU time: "):

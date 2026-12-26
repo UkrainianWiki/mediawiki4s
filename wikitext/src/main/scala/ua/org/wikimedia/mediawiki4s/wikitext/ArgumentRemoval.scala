@@ -6,8 +6,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext
   * When nothing follows, the `}}` comes to stand where the `|` was. What is before it has to read
   * the same then, which is checked for every argument: another edit may take away all that follows.
   */
-private[wikitext] final class ArgumentRemoval(page: Document, call: TemplateCall, name: String)
-    extends ArgumentChange(page, call, name, "removed"):
+private[wikitext] final class ArgumentRemoval(
+    page: Document,
+    call: TemplateCall,
+    name: String,
+    swallowed: Swallowed
+) extends ArgumentChange(page, call, name, swallowed, "removed"):
 
   protected def changes: Vector[Edit.Change] =
     checkCall()

@@ -399,8 +399,8 @@ class EditSpec extends AnyFlatSpec with Matchers:
     refused(page, outer.set("a", "3"), outer.remove("a"))
     refused(page, outer.set("a", ""), outer.remove("a"))
     refused(page, outer.remove("a"), outer.remove("a"))
-    refused(page, outer.remove("b"), inner.set("a", "3"))
-    refused(page, outer.remove("b"), inner.set("c", "3"))
+    refused(page, outer.remove("b", Swallowed.Drop), inner.set("a", "3"))
+    refused(page, outer.remove("b", Swallowed.Drop), inner.set("c", "3"))
     refused(page, outer.remove("1"), outer.set("2", "z"))
   }
 
@@ -440,8 +440,8 @@ class EditSpec extends AnyFlatSpec with Matchers:
     val inner = page.templates.last
     refused(page, outer.set("a", "3"), outer.set("a", "4"))
     refused(page, outer.set("a", ""), outer.set("a", "4"))
-    refused(page, outer.set("b", "3"), inner.set("a", "4"))
-    refused(page, inner.set("c", "3"), outer.set("b", "4"))
+    refused(page, outer.set("b", "3", Swallowed.Drop), inner.set("a", "4"))
+    refused(page, inner.set("c", "3"), outer.set("b", "4", Swallowed.Drop))
     refused(page, outer.set("1", "a=b"), outer.set("2", " z"))
     refused(page, outer.set("1", "a=b"), outer.set("2", "a=b"))
   }

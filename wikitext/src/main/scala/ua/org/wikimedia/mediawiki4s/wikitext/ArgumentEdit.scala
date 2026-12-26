@@ -15,8 +15,9 @@ private[wikitext] final class ArgumentEdit(
     page: Document,
     call: TemplateCall,
     name: String,
-    value: String
-) extends ArgumentChange(page, call, name, "set"):
+    value: String,
+    swallowed: Swallowed
+) extends ArgumentChange(page, call, name, swallowed, "set"):
 
   protected def changes: Vector[Edit.Change] =
     checkCall()

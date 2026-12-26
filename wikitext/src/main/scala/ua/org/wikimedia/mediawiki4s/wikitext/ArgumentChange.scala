@@ -7,6 +7,7 @@ private[wikitext] abstract class ArgumentChange(
     page: Document,
     call: TemplateCall,
     name: String,
+    swallowed: Swallowed,
     done: String
 ):
 
@@ -22,7 +23,11 @@ private[wikitext] abstract class ArgumentChange(
     if call.isFunction then refuse("the call is of a function, not of a template")
     else if !call.isCallable then refuse("the call has a name that no page can have")
 
-  protected def checkLoss(old: Span): Unit = page.surroundings.loss(old).foreach(refuse)
+  /** Checks that the source in `old` may be taken away. */
+  protected def checkLoss(old: Span): Unit =
+    page.surroundings.loss(old).foreach(refuse)
+    if swallowed == Swallowed.Refuse && call.title.exists(page.surroundings.holdsCallOf(_, old))
+    then refuse("other calls of the same template stand in what it would take away")
 
   /** All that an argument is made of, from its `|` on. */
   protected def whole(argument: Argument): Span =

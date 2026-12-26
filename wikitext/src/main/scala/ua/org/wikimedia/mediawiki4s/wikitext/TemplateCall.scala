@@ -82,12 +82,30 @@ final class TemplateCall private[wikitext] (
     *   - in a call with such a mark in it, a new parameter and any value with markup;
     *   - a parameter without a name after this one that would lose its blanks with a name;
     *   - a call of a function or a variable, or of a name that no page can have;
+    *   - an old value that holds another call of the same template; the form with [[Swallowed]] may
+    *     drop it;
     *   - a value or a new name with a call, a parameter or a link, in a page that nests nearly as
     *     many as MediaWiki opens; those that do not close count there, and those in a comment or a
     *     tag that is not read. A new parameter without any is refused only where its `|` may be
     *     text.
     */
-  def set(name: String, value: String): Edit = ArgumentEdit(document, this, name, value).edit
+  def set(name: String, value: String): Edit = set(name, value, Swallowed.Refuse)
+
+  /** The same, told what to do with other calls of this template in the old value.
+    *
+    * A list's page may be broken before it is changed. In a row with `<ref name="x">` for
+    * `<ref name="x" />` all that follows up to the next `</ref>`, more rows too, is the value of
+    * the parameter, for MediaWiki as well, and a new value takes the rows away. So
+    * [[Swallowed.Refuse]], which the form without it means, refuses that. A call counts at any
+    * depth of the value and in any tag in it, `<nowiki>` and the attributes of an opening tag
+    * included, but not one in a comment. Names are compared as [[Document.templates]] does, so a
+    * call without a [[title]] is never refused for this.
+    *
+    * [[Swallowed.Drop]] takes the calls away with the value; a template that rightly stands in a
+    * value of itself needs it. All else that is refused is refused then too.
+    */
+  def set(name: String, value: String, swallowed: Swallowed): Edit =
+    ArgumentEdit(document, this, name, value, swallowed).edit
 
   /** Removes the parameter `name`; [[Document.edited]] puts the change in the page. All arguments
     * of that name go, since an earlier one would count again without the last, each from its `|` to
@@ -105,9 +123,17 @@ final class TemplateCall private[wikitext] (
     *   - an argument after a text that the `}}` would be read into, as in `{{t|b=}|a=1}}`, also
     *     when others follow it, and the first one after a name that is a variable's without
     *     arguments;
+    *   - an argument that holds another call of the same template; the form with [[Swallowed]] may
+    *     drop it;
     *   - a call of a function or a variable, or of a name that no page can have.
     */
-  def remove(name: String): Edit = ArgumentRemoval(document, this, name).edit
+  def remove(name: String): Edit = remove(name, Swallowed.Refuse)
+
+  /** The same, told what to do with other calls of this template in the arguments that go, as in
+    * [[set]]: [[Swallowed.Refuse]] refuses the removal, and [[Swallowed.Drop]] takes them away too.
+    */
+  def remove(name: String, swallowed: Swallowed): Edit =
+    ArgumentRemoval(document, this, name, swallowed).edit
 
   /** The arguments with their names, a number for one without a name. */
   private[wikitext] lazy val parameters: Vector[CallParameter] =

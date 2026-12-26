@@ -268,13 +268,36 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
     val at = call.node.span.end - 2
     Span(at, at)
 
+  /** Checks that a change that may take no other call away is the same as one that may, or is
+    * refused, and that it is refused only where the text of such a call goes.
+    */
+  private def checkSwallowed(page: Document, call: TemplateCall, setting: Setting): Unit =
+    def changes(swallowed: Swallowed) = Try:
+      setting.value
+        .fold(call.remove(setting.name, swallowed))(call.set(setting.name, _, swallowed))
+        .changes
+    val (careful, all) = (changes(Swallowed.Refuse), changes(Swallowed.Drop))
+    careful.foreach(changes => all.toOption shouldBe Some(changes))
+    all.foreach: changes =>
+      val gone = changes.filter(change => page.text(change.span) != change.text)
+      val lost = page.templates.exists: other =>
+        val source = page.text(other.plain.span)
+        other.title.isDefined && other.title == call.title && gone.exists: change =>
+          change.span.start <= other.plain.span.start &&
+            other.plain.span.start < change.span.end && !change.text.contains(source)
+      if lost then careful.isFailure shouldBe true
+      if careful.isFailure then
+        gone.exists(change => page.text(change.span).contains("{{t")) shouldBe true
+
   /** Makes the settings in one go and checks the page, or tells that they were refused. */
   private def check(source: String, settings: Vector[Setting]): Boolean =
     val page = parse(source)
     val calls = page.templates
     def edits = settings.map: setting =>
       val call = calls(setting.n)
-      setting.value.fold(call.remove(setting.name))(call.set(setting.name, _))
+      setting.value.fold(call.remove(setting.name, Swallowed.Drop)):
+        call.set(setting.name, _, Swallowed.Drop)
+    settings.foreach(setting => checkSwallowed(page, calls(setting.n), setting))
     val done = Try(edits).flatMap(edits => Try((edits, page.edited(edits))))
     done.failed.foreach(_ shouldBe an[IllegalArgumentException])
     done.foreach: (edits, changed) =>

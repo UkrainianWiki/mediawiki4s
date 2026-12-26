@@ -68,6 +68,11 @@ page.edited(rows.filter(_.value("фото").isEmpty).map(_.set("фото", "Exam
   theirs too, or they would count from 1 again.
 - `remove(name)` takes away every argument of that name, since an earlier one would count again, each from its `|` to the next one, with
   the comments in it. Those without a name after it are written with their numbers. It is refused where `set` would be.
+- A page may be broken before it is changed. In `{{Row|a=<ref name="x">|b=1}}⏎{{Row|a=2}}…</ref>|c=3}}` the reference lacks its slash, so for MediaWiki
+  and for us the next rows are part of the value of `a`, and a new value would take them away without a word. So `set` and `remove` are refused when
+  what they take away holds another call of the same template: in the value at any depth, in the content of any tag in it, or among the attributes of an
+  opening tag that lacks its `>`. One in a comment does not count. `set(name, value, Swallowed.Drop)` and `remove(name, Swallowed.Drop)` take them away all the
+  same, which a template that rightly stands in itself needs; every other refusal holds then too. The value that is there may be set again.
 - Rows that are commented out are not found, so they are not changed. scalawiki's `ListUpdater` changes them today (56 rows on 53 pages in
   one of the checks); the tool that takes its place will not.
 

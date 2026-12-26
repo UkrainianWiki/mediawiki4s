@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.util.matching.Regex
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+
 import Surroundings.*
 
 /** What a changed argument could do outside its call, though it reads well alone: end a tag or a
@@ -44,6 +46,16 @@ private[wikitext] final class Surroundings(page: Document):
             Span(start, start)
         .toVector
 
+  private lazy val doubleBraces: Places =
+    Places("\\{\\{".r.findAllMatchIn(page.source).map(spanOf).toVector)
+
+  /** Where calls begin, by the template: those of the page, and the tags that hide some. */
+  private lazy val calls: Map[PageTitle, Places] =
+    placesByTitle(page.templates.flatMap(call => call.title.map(_ -> call.plain.span.start)))
+
+  private lazy val hiddenCalls: Map[PageTitle, Places] =
+    placesByTitle(HiddenCalls.in(page).map(hidden => hidden.title -> hidden.tag).toVector)
+
   private lazy val lessThanSigns: Places =
     Places("<".r.findAllMatchIn(page.source).map(spanOf).toVector)
 
@@ -84,6 +96,13 @@ private[wikitext] final class Surroundings(page: Document):
     else if marks.nonEmpty && (endsWhatIsOpenBefore(span) || hasOpenTag(span)) then
       Some("the old value has a part of a tag, which may count where the page is transcluded")
     else None
+
+  /** Whether a call of `template` begins in `span`, one that a tag hides too. A tag is whole in
+    * `span` or not in it at all.
+    */
+  def holdsCallOf(template: PageTitle, span: Span): Boolean =
+    doubleBraces.isIn(span) &&
+      Vector(calls, hiddenCalls).exists(_.get(template).exists(_.isIn(span)))
 
   /** Whether an opening tag in `span` is read as text, which a text after it could make a tag. The
     * links of the page are only read when there is a `<`.
@@ -177,6 +196,13 @@ private[wikitext] object Surroundings:
   private def endOf(text: String, tag: Int): Int =
     val end = text.indexOf('>', tag)
     if end < 0 then text.length else end
+
+  private def placesByTitle(starts: Vector[(PageTitle, Int)]): Map[PageTitle, Places] =
+    starts
+      .groupMap((title, _) => title)((_, start) => Span(start, start))
+      .view
+      .mapValues(Places(_))
+      .toMap
 
   private def placesByName(tags: Vector[Tag]): Map[String, Places] =
     tags.groupMap(_.name)(_.span).view.mapValues(Places(_)).toMap
