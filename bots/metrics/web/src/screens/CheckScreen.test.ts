@@ -699,6 +699,7 @@ describe('A count', () => {
     ['failed', false],
     ['refused', false],
     ['no-history', false],
+    ['no-replicas', false],
     ['incomplete', false],
     ['incomplete', true],
     ['stopped', false]
@@ -804,6 +805,7 @@ describe('A count', () => {
     ['done', 'The count of 2025 is done.', true],
     ['refused', 'because the files had problems', false],
     ['no-history', 'the edit history files could not be had or read', false],
+    ['no-replicas', 'the replicas of the wikis’ databases could not be read', false],
     ['stopped', 'The count of 2025 was stopped.', false],
     ['failed', 'broke off because of an error', false]
   ])('that ended as %s says so', async (ended, message, results) => {

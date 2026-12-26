@@ -170,7 +170,8 @@ class AcrossYearsSpec extends AnyFlatSpec with Matchers with InputFiles:
         )
       ),
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
     def run(year: Int, at: Instant = Now, of: Options = options): Outcome =

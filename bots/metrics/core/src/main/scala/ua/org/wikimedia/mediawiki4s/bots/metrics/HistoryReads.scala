@@ -32,7 +32,7 @@ private[metrics] final class HistoryReads(
   private val told = ConcurrentHashMap.newKeySet[(String, Period)]()
   private val unsized = ConcurrentHashMap[(String, PageId), Unit]()
 
-  export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+  export under.{editedAnywhereBefore, hashtagTool, ready, registeredGlobally, source, timed}
 
   /** Whether the edits of `period` on `wiki` are read from the files. */
   def usedFor(wiki: String, period: Period): Boolean =
@@ -123,7 +123,8 @@ private[metrics] final class HistoryReads(
         known ++ rest(pages.filterNot(page => known.contains(page.id)))(live.edits(_, period))
 
     def allTagged(tag: Hashtag, period: Period): Option[AllTagged] =
-      Option.when(usedFor(wiki, period)) {
+      if !usedFor(wiki, period) then live.allTagged(tag, period)
+      else
         val made = index.tagged(tag, period).filterNot(of => isImported(of.edit))
         val pages = factsOf(made.map(_.page))
         val standing = for
@@ -136,8 +137,8 @@ private[metrics] final class HistoryReads(
           actor(edit, names) ->
             TaggedEdit(Some(page.id), on, edit.at, edit.reverted, edit.restores)
         }
-        AllTagged(edits, made.filterNot(of => pages.contains(of.page)).distinctBy(_.page).map(gone))
-      }
+        val lost = made.filterNot(of => pages.contains(of.page)).distinctBy(_.page)
+        Some(AllTagged(edits, lost.map(gone)))
 
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] =
       Option.when(usedFor(wiki, period))(

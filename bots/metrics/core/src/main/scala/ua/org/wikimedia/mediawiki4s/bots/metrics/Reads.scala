@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 import upickle.default.{ReadWriter, readwriter}
 
@@ -107,12 +107,21 @@ final case class TaggedEdit(
   */
 final case class GonePage(id: PageId, title: Option[Title])
 
+object GonePage:
+
+  /** Kept as the namespace and the text of its title. */
+  given ReadWriter[GonePage] = readwriter[(PageId, Option[(Namespace, TitleText)])].bimap(
+    page => page.id -> page.title.map(title => title.ns -> title.text),
+    (id, title) => GonePage(id, title.map((ns, text) => Title(ns, text)))
+  )
+
 /** Every edit of a period with a hashtag, oldest first, and who made it. Its pages are looked up on
   * the wiki, so each edit's page has its id and today's namespace and title. The edits of a page
   * that is gone are left out, and `gone` has the page, once. An edit imported from another wiki is
   * left out as well: nobody made it here.
   */
 final case class AllTagged(edits: Vector[(Actor, TaggedEdit)], gone: Vector[GonePage])
+    derives ReadWriter
 
 /** What the hashtag tool has for a tag: how many edits of each account, its name as
   * [[AccountName.normal]] writes it.
@@ -297,8 +306,25 @@ trait WikiReads:
   */
 abstract class WikiRefused extends IllegalArgumentException
 
+/** Where the bot reads the wikis. */
+enum ReadSource:
+
+  /** From their API alone. */
+  case Api
+
+  /** Partly from their replicas, as [[ReplicaReads]] says. */
+  case Replicas
+
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
+
+  /** Where from. Kept answers of the two are not mixed. */
+  def source: ReadSource
+
+  /** Whether `wikis` can be read, as far as that is known before something is asked of them; when
+    * not, it throws what stops the run.
+    */
+  def ready(wikis: Vector[String]): Unit
 
   /** The reads of one wiki, by its id as the register writes it. It may be asked for the same wiki
     * again and again, and by several threads at once.

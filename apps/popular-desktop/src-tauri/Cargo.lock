@@ -1916,6 +1916,7 @@ name = "mediawiki4s-popular"
 version = "0.1.0"
 dependencies = [
  "keyring",
+ "serde_json",
  "tauri",
  "tauri-build",
  "url",
