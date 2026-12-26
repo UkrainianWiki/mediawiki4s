@@ -290,10 +290,10 @@ The last count only gives the scale: an activity takes as long as it
 did, and what it has more, or all of a new one, as long as so many things took on average; a stage is as long as its
 longest group when that is more than it took. Until the size of each activity still to be done is known, the stage is as
 far as its least advanced group. The time left is then from this run's own pace; in a first count once a tenth of the
-activities, three at least, are counted, and each being counted has a pace of its own or is at most twenty times what
-is counted by then. Otherwise, and
-whenever it takes longer than all the rest, the longest list that is being read gives the least that it can be (`atLeast`), told as "at least about 40 minutes left"; a list tells its own time once
-a twentieth and a minute of it are done. The times of a run are kept only when nothing failed, no edits picked by an
+activities, three at least, are counted, each being counted has a pace of its own or is at most twenty times what
+is counted by then, and, once sizes are known, none that still waits is without one. Otherwise, and whenever it takes
+longer than all the rest, the longest list that is being read gives the least that it can be (`atLeast`), told as "at
+least about 40 minutes left"; a list tells its own time once a twentieth and a minute of it are done. The times of a run are kept only when nothing failed, no edits picked by an
 earlier run were used and at least half of the answers, by their size, were asked anew (`AnswersUsed`); a stage that
 takes longer than in the last run, without a pace of its own, tells no time left. What failed is neither work done nor
 work to do, the time it took is left out of its group's, and a stage with a failure gives no pace to later ones. An activity that the stage of the lists leaves out, such as a contest on Commons alone, has its lists as a

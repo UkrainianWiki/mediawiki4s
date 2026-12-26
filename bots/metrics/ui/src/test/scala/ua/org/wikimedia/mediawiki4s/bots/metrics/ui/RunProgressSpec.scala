@@ -855,6 +855,9 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     withClue("as far as the group has got, each activity as much as another: ")(
       told.map((_, percent, _) => percent).take(5) shouldBe Vector(16, 40, 64, 72, 80)
     )
+    withClue("while it waits, the pace of the others tells nothing of it: ")(
+      told.map((_, _, left) => left).take(4) shouldBe Vector(None, None, None, None)
+    )
   }
 
   it should "raise what the activity had in the last count, and never lower it" in {

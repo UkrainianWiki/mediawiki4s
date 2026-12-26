@@ -316,6 +316,8 @@ private[ui] final case class RunProgress private (
       if works.count(_.isDone) >=
         math.max(FewestCounted, math.ceil(works.size * PartCounted))
       if run.works.forall((id, work) => !work.isBeingDone || work.hasPace(at) || isSmall(id, run))
+      // Once sizes are known, one that still waits without one tells nothing of how long it takes.
+      if sizes.isEmpty || run.works.forall((id, work) => !work.isWaiting || sizes.contains(id))
       here <-
         if run.stage == RunStage.Counting then ownLeft(run, at).map(orLongest(_, run, at))
         else Some(Left(0, isLeast = false))
@@ -496,6 +498,8 @@ private[ui] object RunProgress:
       yield seconds(begun, ended)
 
     def isBeingDone: Boolean = begunAt.nonEmpty && !isDone
+
+    def isWaiting: Boolean = begunAt.isEmpty && !isDone
 
     /** Whether it can be told how long the step being done takes, and that is more than its lists.
       */
