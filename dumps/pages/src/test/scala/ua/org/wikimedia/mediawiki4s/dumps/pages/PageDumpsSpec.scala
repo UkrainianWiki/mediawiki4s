@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.pages
 
 import java.io.{ByteArrayInputStream, IOException, InputStream, SequenceInputStream}
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicReference
@@ -354,6 +355,34 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
     found.get shouldBe Some(Right(1))
   }
 
+  it should "let the threads of a fold wait whose join streams" in temporary { root =>
+    val outer = PageFile(Files.write(root.resolve("outer.xml.bz2"), low.bytes))
+    val dumps = both.streamed
+    val run = dumps.run(XX, Newest)
+    val asking = AtomicReference[Option[Thread]](None)
+    val streams = CountDownLatch(1)
+    val answered = CountDownLatch(1)
+    def waits: Boolean = asking.get.exists(_.getState == Thread.State.WAITING)
+    // The part of the last page asks while the parts before it are joined, which streams.
+    def add(found: Int, page: PageText): Int =
+      if page.id.value != 30 then found
+      else
+        await(streams)
+        asking.set(Some(Thread.currentThread))
+        try dumps.runs(XX).size
+        finally answered.countDown()
+    def join(before: Int, part: Int): Int =
+      if streams.getCount > 0 then
+        run.foreach { page =>
+          if page.id.value == 2 then
+            streams.countDown()
+            // Until it waits for this read to end, or has failed.
+            while !waits && answered.getCount > 0 do Thread.onSpinWait()
+        } shouldBe 60
+      before + part
+    inTime(outer.fold(2)(0)(add, join)) shouldBe Right(1)
+  }
+
   it should "be told when it is gone, or the site refuses" in {
     val some = site(low)
     val run = some.streamed.run(XX, Newest)
@@ -473,6 +502,59 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
         // The other program's own file stays.
         names(root) shouldBe Set("SHA256SUMS") ++ Option.when(alsoItsFile)(low.name)
     }
+
+  it should "not lie under a newer list when they were placed while that was made" in
+    temporary { root =>
+      val newer = otherOf(low)
+      val day = ContentFolder("xxwiki", Newest)
+      val file = fileOf(low, 2, 30)
+      val older = ContentStore(root)
+      // Another program, for which the older list is the site's; it sees no newer one.
+      def another(): Unit =
+        older.keepSums(day, sumsOf(low), Vector(file))
+        val site = ContentSite()
+        site.answer(folder(December) + low.name, low.bytes)
+        older.download(site.http, uri"${folder(December) + low.name}", day, file)
+      // The second time the list that is replaced last is not the one that was there first.
+      for before <- Vector(low, newer) do
+        Files.deleteIfExists(placeOf(root, December).resolve(low.name)): Unit
+        older.keepSums(day, sumsOf(before), Vector(fileOf(before, 2, 30)))
+        ContentStore(root, () => another(), () => ())
+          .keepSums(day, sumsOf(newer), Vector(fileOf(newer, 2, 30)))
+        names(root) shouldBe Set("SHA256SUMS")
+        Files.readAllBytes(placeOf(root, December).resolve("SHA256SUMS")) shouldBe sumsOf(newer)
+    }
+
+  it should "remove no file but their own when a newer list overtakes them" in temporary { root =>
+    val newer = otherOf(low)
+    val day = ContentFolder("xxwiki", Newest)
+    val file = fileOf(low, 2, 30)
+    val place = placeOf(root, December).resolve(low.name)
+    val remade = ContentStore(root)
+    // What another program does to the file just before it is looked at, and what is there then.
+    val another = "another program's".getBytes(UTF_8)
+    def replace(): Unit =
+      val made = put(root, December, "made.part", another)
+      Files.move(made, place, REPLACE_EXISTING): Unit
+    val doings = Vector[(() => Unit, Option[Array[Byte]])](
+      (() => Files.delete(place), None),
+      (() => replace(), Some(another))
+    )
+    for (does, left) <- doings do
+      val site = ContentSite()
+      site.answer(folder(December) + low.name, low.bytes)
+      remade.keepSums(day, sumsOf(low), Vector(file))
+      val store = ContentStore(
+        root,
+        () => remade.keepSums(day, sumsOf(newer), Vector(fileOf(newer, 2, 30))),
+        does
+      )
+      (the[DumpError.Mismatch] thrownBy
+        store.download(site.http, uri"${folder(December) + low.name}", day, file)) shouldBe
+        DumpError.Mismatch(low.name)
+      Option.when(Files.exists(place))(Files.readAllBytes(place).toVector) shouldBe
+        left.map(_.toVector)
+  }
 
   it should "be downloaded once by two threads" in temporary { root =>
     val some = both

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps.pages
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import java.util.concurrent.{Executors, Future, ThreadFactory}
 
 import scala.annotation.tailrec
@@ -16,9 +16,26 @@ private[pages] final class PageThreads(val count: Int) extends AutoCloseable:
 
   if count < 1 then throw IllegalArgumentException(s"$count threads: at least one has to unpack")
 
-  private val pool = Executors.newFixedThreadPool(count, PageThreads.factory(Thread.currentThread))
+  import PageThreads.*
+
+  private val read = Read(Thread.currentThread, Begun.getAndIncrement())
+
+  private val pool = Executors.newFixedThreadPool(count, factory(read))
 
   def submit[A](work: () => A): Future[A] = pool.submit(() => work())
+
+  /** Whether the read of these threads, which goes on now, cannot go on before the current thread
+    * does: that is the reader, one of these threads, or one of a read made within this one. The
+    * threads of a read that the reader had begun before are none of these: that one waits for this.
+    */
+  def waitForCurrentThread: Boolean =
+    @tailrec
+    def go(thread: Thread): Boolean =
+      thread match
+        case worker: Worker if worker.of.reader == read.reader => worker.of.number >= read.number
+        case worker: Worker                                    => go(worker.of.reader)
+        case _                                                 => false
+    Thread.currentThread == read.reader || go(Thread.currentThread)
 
   /** Interrupts the threads and waits until each has left what it is at; what has not begun is not
     * done. Closing them again does nothing.
@@ -29,24 +46,17 @@ private[pages] final class PageThreads(val count: Int) extends AutoCloseable:
 
 private[pages] object PageThreads:
 
-  /** Whether `reader` cannot go on before the current thread does: it is that thread, or the
-    * current one is of a read of `reader`'s, or of a read made by a thread of such a one.
-    */
-  def isWaitedForBy(reader: Thread): Boolean =
-    @tailrec
-    def go(thread: Thread): Boolean =
-      thread == reader || (thread match
-        case worker: Worker => go(worker.reader)
-        case _              => false)
-    go(Thread.currentThread)
+  private val Begun = AtomicLong()
 
-  /** A thread that works for the read of `reader`. */
-  private final class Worker(val reader: Thread, work: Runnable, name: String)
-      extends Thread(work, name)
+  /** A read of the thread `reader`; its `number` is higher than that of any begun before. */
+  private final case class Read(reader: Thread, number: Long)
 
-  private def factory(reader: Thread): ThreadFactory =
+  /** One of the threads `of` a read. */
+  private final class Worker(val of: Read, work: Runnable, name: String) extends Thread(work, name)
+
+  private def factory(read: Read): ThreadFactory =
     val made = AtomicInteger()
     work =>
-      val worker = Worker(reader, work, s"dump-pages-${made.getAndIncrement()}")
+      val worker = Worker(read, work, s"dump-pages-${made.getAndIncrement()}")
       worker.setDaemon(true)
       worker

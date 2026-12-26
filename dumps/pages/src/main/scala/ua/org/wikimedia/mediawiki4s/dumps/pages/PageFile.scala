@@ -44,17 +44,20 @@ private[pages] trait PagesSource:
   /** How failures call it. */
   def name: String
 
-  /** What `use` makes of the whole file, which it reads to its end unless it fails. */
-  def read[A](use: InputStream => A): A
+  /** What `use` makes of the whole file, which it reads to its end unless it fails; `workers` are
+    * the threads of the read.
+    */
+  def read[A](workers: PageThreads)(use: InputStream => A): A
 
   /** What `use` makes of the start of the file. */
-  def top[A](use: InputStream => A): A = read(use)
+  def top[A](workers: PageThreads)(use: InputStream => A): A = read(workers)(use)
 
 /** A file that `open` opens, closed when it was read. */
 private[pages] final class OpenedFile(val name: String, open: () => InputStream)
     extends PagesSource:
 
-  def read[A](use: InputStream => A): A = Using.resource(Interruptible(open()))(use)
+  def read[A](workers: PageThreads)(use: InputStream => A): A =
+    Using.resource(Interruptible(open()))(use)
 
 /** The pages that are `wanted` of `files`, in their order; no more than one is open at a time. */
 private[pages] final class FilePages(files: Vector[PagesSource], wanted: PageHead => Boolean)
@@ -66,7 +69,7 @@ private[pages] final class FilePages(files: Vector[PagesSource], wanted: PageHea
   def head: FileHead =
     val first = files.head
     Using.resource(PageThreads(1)) { workers =>
-      first.top { in =>
+      first.top(workers) { in =>
         Using.resource(PagePieces(in, first.name, workers)) { pieces =>
           PageXml.head(pieces.next(), first.name)
         }
@@ -122,7 +125,7 @@ private[pages] final class FilePages(files: Vector[PagesSource], wanted: PageHea
   ): A =
     Using.resource(PageThreads(threads)) { workers =>
       files.foldLeft(start) { (before, file) =>
-        file.read { in =>
+        file.read(workers) { in =>
           Using.resource(PagePieces(in, file.name, workers)) { pieces =>
             pieces.next(): Unit
             read(before, file.name, pieces, workers)

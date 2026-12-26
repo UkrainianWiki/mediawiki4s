@@ -59,8 +59,8 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
 
   private val site = ReentrantLock()
 
-  /** The thread that reads a file as it streams, and so has the site until it has read it. */
-  private val streaming = AtomicReference[Option[Thread]](None)
+  /** The threads of the read of a file that streams, which has the site until the file is read. */
+  private val streaming = AtomicReference[Option[PageThreads]](None)
 
   def runs(database: String): Option[Vector[LocalDate]] =
     listing(SiteLayout.Content :+ database).map(text =>
@@ -109,7 +109,7 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
     * own read streams would wait for that read, which waits for it, so it is refused.
     */
   private def alone[A](ask: => A): A =
-    if streaming.get.exists(PageThreads.isWaitedForBy) then
+    if streaming.get.exists(_.waitForCurrentThread) then
       throw IllegalStateException(
         "asked within the read of a file that streams, while the site is asked one thing at a time: " +
           "ask before the read, also for the run's head, or keep the files in a folder"
@@ -125,20 +125,20 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
 
     def name: String = file.name
 
-    def read[A](use: InputStream => A): A = streamed { in =>
+    def read[A](workers: PageThreads)(use: InputStream => A): A = streamed(workers) { in =>
       val made = use(in)
       if in.sha256 != file.sha256 then throw DumpError.Mismatch(name)
       made
     }
 
-    override def top[A](use: InputStream => A): A = streamed(use)
+    override def top[A](workers: PageThreads)(use: InputStream => A): A = streamed(workers)(use)
 
     /** What fails once the body has started is a value for the HTTP client, which would take it for
       * a failure of its own.
       */
-    private def streamed[A](use: SummedBody => A): A =
+    private def streamed[A](workers: PageThreads)(use: SummedBody => A): A =
       val made = alone {
-        streaming.set(Some(Thread.currentThread))
+        streaming.set(Some(workers))
         try
           val response = http.stream(address) { in =>
             try Right(use(SummedBody(in)))
