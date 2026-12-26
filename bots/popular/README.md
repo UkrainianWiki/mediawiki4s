@@ -522,9 +522,12 @@ Progress opens when a count starts:
    their settings: the rows of a card and, for `cards.csv` alone, the bar width of a Figma template.
    A click opens a card in full, and a link saves it as SVG. What was changed here or
    in the Review step is used by the next count too, until the bot stops.
-5. **Write:** the list, the cards and, when a path is given, a copy of the review table, each where
-   the page says: a path that is a folder gets the file inside it, and one that cannot be written
-   does not hold up the others. Decisions that could not be saved before are saved now, if they
+5. **Write:** the list, the cards and, when asked for, a copy of the review table go into one folder,
+   typed or chosen with **Browse…**, which shows the folders of this computer. The files are named by
+   the wiki and the period (`list-uk.wikipedia-2025.txt`, `cards-uk.wikipedia-2025/`,
+   `review-uk.wikipedia-2025.tsv`), and those of an earlier write for the same period are replaced.
+   One that cannot be written does not hold up the others. **Download** saves a single file through
+   the browser instead, without a write. Decisions that could not be saved before are saved now, if they
    can be. Nothing is written before this step but the review table.
 6. **Publish:** the list on a page of the wiki, the cards on Wikimedia Commons, for an account that is
    signed in or whose credentials the bot was started with.
