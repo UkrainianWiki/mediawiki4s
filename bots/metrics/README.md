@@ -449,6 +449,7 @@ What `notes.txt` says of it:
 |---|---|
 | `Pages proofread: from the edit history files of version {v}, without pages deleted since and hidden names.` | where the figure comes from |
 | `Pages proofread were not counted: only the edit history files tell of them, and they were not read for this activity` | the activity's cell is empty: the files were not read, as with `--no-history` or for a contest not over by the end of their version. The year's figure is marked incomplete. When the activity has two Wikisources and only one was not read, its cell is empty too, and the year has the pages of the other |
+| `Line {n} of the register: {wiki} has no proofreading (the extension ProofreadPage is not installed there), so the pages proofread are not known` | the activity's cell is empty and the year's figure is marked incomplete: check the row's wiki |
 | `Line {n} of the register gave nothing: check its wiki and value.` | the page links to no work: give the page that does |
 | `Pages counted as proofread whose earlier edits tell no level, so that they may have been proofread before the activity` | they count; look at them when they are many |
 | `Pages saved as validated with no level known before, by their first edit or after edits that tell none, not counted as validated` | they are in neither figure |
