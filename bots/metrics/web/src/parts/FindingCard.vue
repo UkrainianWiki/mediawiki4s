@@ -4,7 +4,7 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 
 import type { PublishedFindingView, PublishedSourceView } from '../api/types'
 import { msg } from '../i18n/messages'
-import { usePublished, type NotExplained } from '../state/usePublished'
+import { usePublished, type NotSaved } from '../state/usePublished'
 import type { FindingCard } from './findingCards'
 import {
   commentsOf,
@@ -18,7 +18,7 @@ import {
   targetLine,
   ownerText
 } from './findingTexts'
-import NotExplainedText from './NotExplainedText.vue'
+import NotSavedText from './NotSavedText.vue'
 import { metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
 
@@ -39,7 +39,7 @@ const props = defineProps<{
   isLow?: boolean
   /** Whether the table has its row. */
   hasRow: boolean
-  save(reason: string): Promise<NotExplained | undefined>
+  save(reason: string): Promise<NotSaved | undefined>
 }>()
 const emit = defineEmits<{ show: [] }>()
 
@@ -47,7 +47,7 @@ const { drafts } = usePublished()
 
 const id = useId()
 const root = useTemplateRef('root')
-const problem = ref<NotExplained>()
+const problem = ref<NotSaved>()
 const isSaving = ref(false)
 
 const first = computed(() => props.card.findings[0]!)
@@ -252,7 +252,7 @@ function submit(): void {
     </p>
     <p v-if="isSaving" class="finding__remark" role="status">{{ msg('being-saved') }}</p>
     <p v-if="problem !== undefined" class="finding__problem" role="alert">
-      <not-explained-text :problem="problem" />
+      <not-saved-text of="explain" :problem="problem" />
     </p>
   </li>
 </template>

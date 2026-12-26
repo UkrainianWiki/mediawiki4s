@@ -41,17 +41,23 @@ export function wordsFor({
       .map((of) => [of.name, ours.get(of.ours![0]!)])
   )
   return {
-    direction: (name) => {
-      const inOrder = byOrder.exec(name)?.[1]
-      return inOrder === undefined
-        ? name
-        : (paired.get(name) ?? msg('direction-by-order', inOrder))
-    }
+    direction: (name) => (isByOrder(name) && paired.get(name)) || publishedDirection(name)
   }
 }
 
 /** A direction without a name in the report, as the bot calls it. */
 const byOrder = /^direction (\d+)$/
+
+/** Whether the report has no name for the direction, which the bot then calls by its order. */
+export function isByOrder(direction: string): boolean {
+  return byOrder.test(direction)
+}
+
+/** The name of a direction as the report has it, also of one that is matched with one of ours. */
+export function publishedDirection(name: string): string {
+  const inOrder = byOrder.exec(name)?.[1]
+  return inOrder === undefined ? name : msg('direction-by-order', inOrder)
+}
 
 /** Whose a published figure is. */
 export function whoseText(

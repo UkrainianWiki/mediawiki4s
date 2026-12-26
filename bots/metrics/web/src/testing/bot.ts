@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, vi } from 'vitest'
 
 import checkNone from '../api/samples/check-none.json'
@@ -89,5 +90,18 @@ export class FakeBot {
     const [status, view] = await reply(body)
     if (typeof view === 'object') return new Response(JSON.stringify(view), { status })
     return new Response(view, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+  }
+}
+
+/** A reply that comes only once the test gives it with `answer`. */
+export function held(): { reply: Reply; answer(view: object, status?: number): Promise<void> } {
+  let resolve!: (answer: [number, object]) => void
+  const reply = new Promise<[number, object]>((done) => (resolve = done))
+  return {
+    reply,
+    answer: async (view, status = 200) => {
+      resolve([status, view])
+      await flushPromises()
+    }
   }
 }

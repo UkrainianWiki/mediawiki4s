@@ -116,6 +116,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       </p>
       <template v-if="isAsking">
         <p v-if="reading.notKept === 'no-answer'" role="alert">{{ msg('not-saved-no-answer') }}</p>
+        <p v-else-if="reading.notKept === 'unknown'" role="alert">{{ msg('reading-unknown') }}</p>
         <p v-else-if="reading.notKept" role="alert">
           <with-reason message="reading-not-kept" :why="reading.notKept.why" />
         </p>

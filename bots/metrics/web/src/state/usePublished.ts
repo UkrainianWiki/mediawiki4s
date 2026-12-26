@@ -3,12 +3,15 @@ import { reactive, readonly, ref, shallowRef, watch, type InjectionKey, type Ref
 import {
   getPublished,
   keepPublished,
+  putDirectionPair,
   putExplained,
+  putPair,
   putWorkbook,
   readPublished
 } from '../api/client'
 import type { PublishedFindingView, PublishedView, ReadAnswer } from '../api/types'
 import { inTurn, provided, type Asked, type Bot } from './bot'
+import { keyOfName, type PublishedName } from './publishedName'
 
 const notFound = 404
 const otherVersion = 412
@@ -26,17 +29,18 @@ export interface Reading {
   answer?: ReadAnswer
   /** Why there is no answer. */
   failed?: NotDone
-  /** Why what was read was not kept: `gone` when the bot does not have it any more. */
-  notKept?: 'gone' | NotDone
+  /** Why what was read was not kept: `gone` when the bot does not have it any more, and `unknown`
+   * when it may have been kept, since the bot answered nothing. */
+  notKept?: 'gone' | 'unknown' | NotDone
   /** Whether a person left the figures as they were. */
   isDropped?: boolean
 }
 
 /**
- * Why an explanation was not saved: the file was changed, or the figures were. With `unknown` it
- * may have been saved, since the bot answered neither to it nor to what it has now.
+ * Why an explanation or a match was not saved: the file was changed, or what it is of is gone. With
+ * `unknown` it may have been saved, since the bot answered neither to it nor to what it has now.
  */
-export type NotExplained = 'changed' | 'gone' | 'unknown' | NotDone
+export type NotSaved = 'changed' | 'gone' | 'unknown' | NotDone
 
 export interface Published {
   /** What the project has of the published report of the year; none before it is read. */
@@ -47,6 +51,8 @@ export interface Published {
   readings: ReadonlyMap<number, Reading>
   /** What a person typed as a reason and did not save, by the year and the card. */
   drafts: Map<string, string>
+  /** What a person chose for a name and did not save, by the year and the name. */
+  choices: Map<string, string[]>
   /** Asks again what the project has; what is shown stays until the answer is there. */
   again(): Promise<void>
   /** Reads the published report, which may take minutes. */
@@ -55,7 +61,10 @@ export interface Published {
   keep(): Promise<void>
   dropRead(): void
   /** Explains all of `findings` with one reason, or none; an empty one takes that back. */
-  explain(findings: PublishedFindingView[], reason: string): Promise<NotExplained | undefined>
+  explain(findings: PublishedFindingView[], reason: string): Promise<NotSaved | undefined>
+  /** Matches `name` with the project's of these `ids`, with none of them for an empty list, or for
+   * `null` takes that back. */
+  match(name: PublishedName, ids: string[] | null): Promise<NotSaved | undefined>
   /** Takes the sheets from `file` from now on, or from the web without one. */
   takeFrom(file: string | null): Promise<NotDone | undefined>
 }
@@ -72,6 +81,7 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
   const refused = ref<string>()
   const readings = reactive(new Map<number, Reading>())
   const drafts = reactive(new Map<string, string>())
+  const choices = reactive(new Map<string, string[]>())
   // A reading is not in turn with the others: these go on while it does.
   const next = inTurn()
 
@@ -115,6 +125,7 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     const { answer: before } = reading
     readings.set(of, { isOn: false, answer: before, isKeeping: true })
     await next(async () => {
+      const readBefore = view.value?.reading?.readAt
       const asked = await bot.ask(() => keepPublished(of, id))
       if (asked.answer) {
         // The names' pairs may have been changed since the reading, so the keeping tells its own.
@@ -123,13 +134,18 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
         readings.set(of, { isOn: false, answer: { ...before, state: 'saved', read: null, dropped } })
         return
       }
-      await load(of)
+      const found = await load(of)
+      if (asked.status === undefined && found && isKept(found, before, readBefore)) {
+        readings.set(of, { isOn: false, answer: { ...before, state: 'saved', read: null } })
+        return
+      }
       const isGone = asked.status === notFound || asked.status === otherVersion
+      const isUnknown = asked.status === undefined && !found
       readings.set(
         of,
         isGone
           ? { isOn: false, notKept: 'gone' }
-          : { isOn: false, answer: before, notKept: notDone(asked) }
+          : { isOn: false, answer: before, notKept: isUnknown ? 'unknown' : notDone(asked) }
       )
     })
   }
@@ -139,21 +155,16 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     readings.set(year.value, { isOn: false, isDropped: true })
   }
 
-  function explain(
-    findings: PublishedFindingView[],
-    reason: string
-  ): Promise<NotExplained | undefined> {
+  /** Saves by `ask`, against what is shown; `isDone` tells whether a view has it. */
+  function save(
+    ask: (of: number, now: PublishedView) => Promise<PublishedView>,
+    isDone: (found: PublishedView) => boolean
+  ): Promise<NotSaved | undefined> {
     const of = year.value
     return next(async () => {
       const now = view.value
       if (of === undefined || now?.year !== of) return 'gone'
-      const asked = await bot.ask(() =>
-        putExplained(of, {
-          version: now.explainedVersion,
-          findings: findings.map(({ key, published, counted }) => ({ key, published, counted })),
-          reason
-        })
-      )
+      const asked = await bot.ask(() => ask(of, now))
       if (asked.answer) {
         show(of, asked.answer)
         return undefined
@@ -162,12 +173,38 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
         // It may have been saved all the same.
         const found = await load(of)
         if (!found) return 'unknown'
-        return isExplained(found, findings, reason) ? undefined : 'no-answer'
+        return isDone(found) ? undefined : 'no-answer'
       }
       if (asked.status !== notFound && asked.status !== otherVersion) return notDone(asked)
       await load(of)
       return asked.status === notFound ? 'gone' : 'changed'
     })
+  }
+
+  function explain(
+    findings: PublishedFindingView[],
+    reason: string
+  ): Promise<NotSaved | undefined> {
+    return save(
+      (of, now) =>
+        putExplained(of, {
+          version: now.explainedVersion,
+          findings: findings.map(({ key, published, counted }) => ({ key, published, counted })),
+          reason
+        }),
+      (found) => isExplained(found, findings, reason)
+    )
+  }
+
+  function match(of: PublishedName, ids: string[] | null): Promise<NotSaved | undefined> {
+    const { kind, name, direction } = of
+    return save(
+      (inYear, { names: { version } }) =>
+        kind === 'direction'
+          ? putDirectionPair(inYear, { version, name, directions: ids })
+          : putPair(inYear, { version, name, direction, programmes: ids }),
+      (found) => isMatched(found, of, ids)
+    )
   }
 
   function takeFrom(file: string | null): Promise<NotDone | undefined> {
@@ -194,11 +231,13 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     refused: readonly(refused),
     readings,
     drafts,
+    choices,
     again,
     read,
     keep,
     dropRead,
     explain,
+    match,
     takeFrom
   }
 }
@@ -220,4 +259,33 @@ function isExplained(
     )
     return (said?.reason ?? '') === reason
   })
+}
+
+/** Whether a person's match of `name` in `view` is with `ids`; for `null`, whether there is none. */
+function isMatched({ names }: PublishedView, name: PublishedName, ids: string[] | null): boolean {
+  const all = [
+    ...names.paired.programmes.map((one) => ({ kind: 'programme' as const, ...one })),
+    ...names.paired.directions.map(({ name, directions }) => ({
+      kind: 'direction' as const,
+      name,
+      direction: null,
+      programmes: directions
+    }))
+  ]
+  const has = all.find((one) => keyOfName(one) === keyOfName(name))?.programmes
+  if (!has || !ids) return !has && !ids
+  return has.length === ids.length && ids.every((id) => has.includes(id))
+}
+
+/** Whether `view` has what the reading `answer` came to, where one of `readBefore` was. */
+function isKept(
+  { reading, figures }: PublishedView,
+  { changes }: ReadAnswer,
+  readBefore: string | undefined
+): boolean {
+  if (!reading || reading.readAt === readBefore) return false
+  const now = new Map(figures.map(({ id, figure }) => [id, String(figure)]))
+  return (changes ?? []).every(
+    (one) => now.get(one.id) === (one.now === null ? undefined : String(one.now))
+  )
 }

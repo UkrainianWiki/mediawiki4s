@@ -7,14 +7,15 @@ import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import { usePageSeen } from '../state/usePageSeen'
 import { botKey, provided } from '../state/bot'
-import { usePublished, type NotExplained } from '../state/usePublished'
+import { usePublished, type NotSaved } from '../state/usePublished'
 import type { Tree } from '../state/useTree'
 import FindingCardView from './FindingCard.vue'
 import { cardsOf, explainedCardsOf, type FindingCard } from './findingCards'
 import { headingOf, notReadText, wordsFor } from './findingTexts'
-import NotExplainedText from './NotExplainedText.vue'
 import GroupToggle from './GroupToggle.vue'
 import { placesOf } from './groups'
+import NotSavedText from './NotSavedText.vue'
+import PairNames from './PairNames.vue'
 import ProblemTable from './ProblemTable.vue'
 import PublishedSource from './PublishedSource.vue'
 import { publishedRowsOf, rowKeysOf } from './publishedRows'
@@ -49,7 +50,7 @@ const told = ref('')
 /** Whether a person left a list open or closed, by its name. */
 const opened = ref(new Map<string, boolean>())
 /** What was not saved of a card that is gone since: its heading, why, and what was typed. */
-const lost = ref<{ heading: string; problem: NotExplained; reason: string }>()
+const lost = ref<{ heading: string; problem: NotSaved; reason: string }>()
 
 const words = computed(() => wordsFor(view.value!))
 const cards = computed(() => cardsOf(view.value?.findings ?? [], view.value?.figures ?? []))
@@ -74,11 +75,6 @@ const sources = computed(() => view.value?.reading?.sources ?? [])
 const hasRead = computed(
   () => view.value !== undefined && (view.value.reading !== null || view.value.figures.length > 0)
 )
-const unpaired = computed(() => {
-  const { programmes = [], directions = [] } = view.value?.names.unpaired ?? {}
-  return programmes.length + directions.length
-})
-
 const problems = computed(() => {
   const files = new Map<string, ProblemView[]>()
   for (const one of view.value?.problems ?? []) {
@@ -167,7 +163,7 @@ async function save(
   card: FindingCard,
   reason: string,
   place: string
-): Promise<NotExplained | undefined> {
+): Promise<NotSaved | undefined> {
   const heading = headingOf(card, words.value)
   lost.value = undefined
   const before = shownCards().map((one) => one.dataset.finding)
@@ -256,15 +252,14 @@ watch(
           </ul>
         </section>
 
-        <!-- Here the names without a pair are to be paired. -->
-        <p v-if="unpaired">{{ msg('published-unpaired', unpaired, numberText(unpaired)) }}</p>
+        <pair-names :view="view" :words="words" @told="told = $event" />
 
         <p v-if="!view.compared">{{ msg('findings-not-counted', year) }}</p>
         <p v-if="noFinding !== undefined">{{ msg(noFinding) }}</p>
         <div v-if="lost !== undefined" ref="lostWarning" tabindex="-1">
           <cdx-message type="warning" class="published__notice">
             <p><strong>{{ lost.heading }}</strong></p>
-            <p><not-explained-text :problem="lost.problem" /></p>
+            <p><not-saved-text of="explain" :problem="lost.problem" /></p>
             <p v-if="lost.reason">{{ msg('explain-typed', lost.reason) }}</p>
           </cdx-message>
         </div>

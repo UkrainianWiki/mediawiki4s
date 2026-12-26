@@ -10,7 +10,7 @@ import sample from '../api/samples/published.json'
 import ready from '../api/samples/report-ready.json'
 import type { ExplainRequest, PublishedView } from '../api/types'
 import { setLanguage } from '../i18n/messages'
-import { FakeBot, type Reply } from '../testing/bot'
+import { FakeBot, held } from '../testing/bot'
 import { allByRole, byRole, text } from '../testing/find'
 import { figure, finding, remark, total } from '../testing/published'
 
@@ -106,18 +106,6 @@ function card(heading: string): HTMLElement {
 
 function focused(): string {
   return text(document.activeElement!)
-}
-
-function held(): { reply: Reply; answer(view: object, status?: number): Promise<void> } {
-  let resolve!: (answer: [number, object]) => void
-  const reply = new Promise<[number, object]>((done) => (resolve = done))
-  return {
-    reply,
-    answer: async (view, status = 200) => {
-      resolve([status, view])
-      await flushPromises()
-    }
-  }
 }
 
 describe('The tab', () => {
@@ -472,6 +460,30 @@ describe('A reading that asks', () => {
     await asked()
     await click(byRole('button', 'Keep what was read'))
     expect(shown()).toContain('It was not kept: the names have a mistake')
+    byRole('button', 'Keep what was read')
+  })
+
+  it('that is kept without an answer is settled by what the bot has', async () => {
+    bot.replies[keep] = () => Promise.reject(new TypeError('no connection'))
+    await asked()
+    await click(byRole('button', 'Keep what was read'))
+    expect(shown()).toContain('Not saved: the bot did not answer.')
+    const reading = { ...published.reading!, readAt: '2026-03-01T10:00:00Z' }
+    const figures = readAsks.changes.flatMap(({ id, now }) =>
+      now === null ? [] : [figure({ id, figure: now })]
+    )
+    has({ reading, figures })
+    await click(byRole('button', 'Keep what was read'))
+    expect(shown()).toContain('The report was read.')
+    expect(focused()).toBe('Read again')
+  })
+
+  it('that is kept without an answer to anything is told as not known', async () => {
+    bot.replies[keep] = () => Promise.reject(new TypeError('no connection'))
+    await asked()
+    bot.replies[get] = () => Promise.reject(new TypeError('no connection'))
+    await click(byRole('button', 'Keep what was read'))
+    expect(shown()).toContain('not known whether this was kept')
     byRole('button', 'Keep what was read')
   })
 
