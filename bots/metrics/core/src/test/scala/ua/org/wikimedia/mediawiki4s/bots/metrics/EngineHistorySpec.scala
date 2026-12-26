@@ -1087,6 +1087,32 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
+  it should "say that a wiki has no proofreading, and mark the pages as not known" in {
+    val site = scans(leveled(1, InFiles, 3))
+    // The made-up wiki answers so for a page that it was not given.
+    val without = proofreading("Project:Without the extension")
+    // Alone, and beside a row whose pages are counted: the year has those, and says that some lack.
+    val runs = Vector((Seq(without), 2, "not known"), (Seq(proofreading(), without), 3, "1"))
+    for (rows, line, ofYear) <- runs do
+      val fixture = Fixture(site, rows :+ Naming).naming(InFiles, OnWiki)
+      fixture.run() shouldBe Outcome.Done
+      figure(fixture, Created) shouldBe Map("results" -> "")
+      figure(fixture, Validated) shouldBe Map("results" -> "")
+      val notes = fixture.text("notes.txt")
+      notes should include(
+        s"- Line ${line.toString} of the register: $Scans has no proofreading (the extension " +
+          "ProofreadPage is not installed there), so the pages proofread are not known\n"
+      )
+      notes should not include "gave nothing"
+      notes should not include NotCountedNote
+      notes should not include Outside
+      notes should not include "- Pages proofread: from the edit history files"
+      ReportData.read(fixture.text("report.json")).get.completeness shouldBe Completeness.Gaps
+      fixture.text("report.wiki") should include(
+        s"| Pages created, Wikisource || whole affiliate || $ofYear || count || – || incomplete"
+      )
+  }
+
   it should "count those of editors named without a wiki, asking the Wikisource of no newness" in {
     val site = scans(leveled(1, InFiles, 3))
     val anywhere = editorsOf(march("results")("", "accounts", Results))
