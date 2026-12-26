@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
+import ua.org.wikimedia.mediawiki4s.session.UserInfo.HighMultiValueLimit
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikibase.model.EntityLookup
 
@@ -42,9 +43,6 @@ export generated.WbGetEntitiesParams
   * }}}
   */
 object WbGetEntities:
-
-  /** Most ids one request takes for an account without `apihighlimits`. */
-  val MaxIds: Int = 50
 
   private val meta = WbGetEntitiesParams.meta
 
@@ -134,8 +132,10 @@ object WbGetEntities:
       Option[ujson.Value] *: Option[ujson.Value] *: Option[String] *: EmptyTuple
   ] = identity ++ info ++ labels ++ descriptions ++ aliases ++ claims ++ sitelinks ++ datatype
 
-  /** The entities with these ids, with [[default]]. For no id and for more than [[MaxIds]] the call
-    * fails inside `F`, sending nothing.
+  /** The entities with these ids, with [[default]]. One request takes 50 ids, or 500 from an
+    * account with `apihighlimits` (`session.UserInfo.multiValueLimit`): split a longer list by the
+    * session's limit. The wiki refuses more than the account may send, as an `ApiError`. For no id
+    * and for more than 500 the call fails inside `F`, sending nothing.
     */
   def byIds(ids: Seq[String]): ApiCall[Vector[EntityLookup[default.Row]]] = byIds(ids, default)
 
@@ -148,9 +148,9 @@ object WbGetEntities:
       val name = wireName(meta, "ids")
       if ids.isEmpty then
         throw IllegalArgumentException(s"$name is empty: give WbGetEntities.byIds at least one id")
-      if ids.size > MaxIds then
+      if ids.size > HighMultiValueLimit then
         throw IllegalArgumentException(
-          s"$name has ${ids.size} ids, at most $MaxIds in one request: split them over several " +
+          s"$name has ${ids.size} ids, at most $HighMultiValueLimit in one request: split them over several " +
             "requests"
         )
       WbGetEntitiesParams().ids(ids*)

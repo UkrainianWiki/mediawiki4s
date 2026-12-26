@@ -182,17 +182,19 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     (call.request.post, call.request.write, call.request.token) shouldBe (false, false, None)
   }
 
-  it should "fail inside F for no id and for more than 50, sending nothing" in {
+  it should "fail inside F for no id and for more than 500, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val w = wiki(backend)
     val none = WbGetEntities.byIds(Nil)
-    val tooMany = WbGetEntities.byIds((1 to 51).map(i => s"Q$i"), WbGetEntities.identity)
+    val tooMany = WbGetEntities.byIds((1 to 501).map(i => s"Q$i"), WbGetEntities.identity)
+    val most = WbGetEntities.byIds((1 to 500).map(i => s"Q$i"))
     (the[IllegalArgumentException] thrownBy w.call(none)).getMessage should startWith(
       "ids is empty"
     )
     (the[IllegalArgumentException] thrownBy w.call(tooMany)).getMessage should
-      startWith("ids has 51 ids, at most 50")
-    WbGetEntities.MaxIds shouldBe 50
+      startWith("ids has 501 ids, at most 500")
+    most.request.params.toMap.apply("ids") shouldBe
+      ParamValue.Multi((1 to 500).map(i => s"Q$i"))
     backend.sent shouldBe empty
     backend.assertExhausted()
   }

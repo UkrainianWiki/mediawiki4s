@@ -270,6 +270,25 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     read()(_.bots(Seq.empty)) shouldBe empty
   }
 
+  it should "ask for as many names as the wiki takes from an operator with high limits" in {
+    val names = (1 to 501).map(i => s"ExampleUser$i")
+    def asked(users: Seq[String]) = Step.user(
+      "action" -> "query",
+      "list" -> "users",
+      "ususers" -> users.mkString("|"),
+      "usprop" -> "groups"
+    )(
+      Reply.json(
+        users
+          .map(n => s"""{"userid":${n.stripPrefix("ExampleUser")},"name":"$n","groups":["bot"]}""")
+          .mkString("""{"batchcomplete":true,"query":{"users":[""", ",", "]}}")
+      )
+    )
+    val fx = TestSession.loggedIn(asked(names.take(500)), asked(names.drop(500)))
+    WikiSiteReader(site, fx.wiki).bots(names.map(UserName(_))) should have size 501
+    fx.backend.assertExhausted()
+  }
+
   "WikiSiteReader.existing" should "keep the page ids that are pages now" in {
     read(
       query("pageids" -> "7|8")(

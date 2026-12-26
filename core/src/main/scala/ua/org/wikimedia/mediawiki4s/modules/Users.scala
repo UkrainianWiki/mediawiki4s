@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
+import ua.org.wikimedia.mediawiki4s.session.UserInfo.HighMultiValueLimit
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 import BindingSupport.{objectOf, propParameter, wireName}
@@ -35,9 +36,6 @@ export generated.UsersParams
   * }}}
   */
 object Users:
-
-  /** Most names one request takes for an account without `apihighlimits`. */
-  val MaxNames: Int = 50
 
   /** Always sent for a found user: the id and the name. */
   val identity: Fields["userid" *: "name" *: EmptyTuple, UserId *: UserName *: EmptyTuple] =
@@ -119,8 +117,11 @@ object Users:
   ): ListModule[UserLookup[RowOf[N, V]]] =
     ListModule("users", propParameter(UsersParams.meta, fields, params.toParams))(lookup(fields, _))
 
-  /** The users with these names, with `identity`. For no name and for more than [[MaxNames]] the
-    * call fails inside the pager, sending nothing.
+  /** The users with these names, with `identity`. One request takes 50 names, or 500 from an
+    * account with `apihighlimits` (`session.UserInfo.multiValueLimit`): split a longer list by the
+    * session's limit. The wiki refuses more than the account may send, as an `ApiError`
+    * (`toomanyvalues`), and answers for none of them. For no name and for more than 500 the call
+    * fails inside the pager, sending nothing.
     */
   def byNames(names: Seq[UserName]): ListModule[UserLookup[default.Row]] =
     byNames(names, default)
@@ -137,9 +138,9 @@ object Users:
     val users = wireName(UsersParams.meta, "users")
     if names.isEmpty then
       throw IllegalArgumentException(s"$users is empty: give Users.byNames at least one name")
-    if names.size > MaxNames then
+    if names.size > HighMultiValueLimit then
       throw IllegalArgumentException(
-        s"$users has ${names.size} names, at most $MaxNames in one request: split them over " +
+        s"$users has ${names.size} names, at most $HighMultiValueLimit in one request: split them over " +
           "several requests"
       )
     UsersParams().users(names.map(_.value)*)
