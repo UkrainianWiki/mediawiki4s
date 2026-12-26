@@ -1,0 +1,295 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.published
+
+import java.time.Instant
+
+import scala.collection.mutable
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+
+/** The addresses that are read, and a year put together of a made-up page and its sheets. */
+class PublishedSourceSpec extends AnyFlatSpec with Matchers:
+
+  private val Year = 2025
+  private val Document1 = "Example_Sheet-1"
+  private val ResultsTab = SheetAddress(Document1, Some(11))
+  private val PlanTab = SheetAddress(Document1, Some(12))
+  private val Address =
+    PageAddress("meta.wikimedia", "Grants:Example fund/Yearly Report (2025)")
+  private val Saved = Instant.parse("2026-02-03T04:05:06Z")
+
+  /** The report's page, its comments linking to these tabs. */
+  private def pageOf(links: String*): PageText =
+    val comment = links
+      .map(link => s"https://docs.google.com/spreadsheets/d/$Document1/edit$link")
+      .mkString(" ")
+    PageText(
+      PageId(101),
+      RevisionId(7001),
+      Saved,
+      s"""{| class="wikitable"
+         |!Wikimedia Metrics
+         |!Target (Year 2)
+         |!Results (Year 2)
+         |!Comments and tools used
+         ||-
+         ||Number of all participants
+         ||800
+         ||1,250
+         ||$comment
+         ||}""".stripMargin
+    )
+
+  private val Page = pageOf("?gid=11#gid=11", "#gid=12")
+
+  /** A tab of one programme with one figure, its total a formula. */
+  private def tab(name: String, figure: Int, formula: String): Sheet =
+    val rows = Vector(
+      Vector("", "Editors (total)", "Participants (total)"),
+      Vector("Grand total", "", figure.toString),
+      Vector("Example contests"),
+      Vector("Example articles", "", figure.toString),
+      Vector("Preliminary total", "", figure.toString),
+      Vector("Total", "", figure.toString)
+    )
+    val cells = for
+      (row, at) <- rows.zipWithIndex
+      (text, column) <- row.zipWithIndex
+      if text.nonEmpty
+    yield CellRef(column, at) -> SheetCell(
+      text,
+      Option.when(at == 1 && column == 2)(formula),
+      None
+    )
+    Sheet(name, cells.toMap)
+
+  private val Results = tab("2025 Results", 1300, "SUM(C6)")
+  private val Plan = tab("2025 Plan", 900, "SUM(C6)")
+
+  private final class Script(
+      page: Either[FetchProblem, PageText],
+      sheets: Map[SheetAddress, Either[FetchProblem, Vector[Sheet]]]
+  ) extends PublishedSource:
+    val asked: mutable.Buffer[SheetAddress] = mutable.Buffer.empty
+    def page(address: PageAddress): Either[FetchProblem, PageText] = page
+    def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
+      asked += address
+      sheets(address)
+
+  private def read(source: PublishedSource): ReadReport = read(source, None)
+
+  private def read(source: PublishedSource, workbook: Option[Vector[Sheet]]): ReadReport =
+    ReadReport.of(source, Address, Year, workbook) match
+      case Right(report) => report
+      case Left(problem) => fail(problem.toString)
+
+  private def participants(report: ReadReport): Vector[(Part, Level, Long)] =
+    report.figures
+      .filter(of => of.metric == "participants" && of.level != Level.Rows)
+      .map(of => (of.part, of.level, of.figure))
+
+  private val OfPage =
+    Vector((Part.Result, Level.Year, 1250L), (Part.Target, Level.Year, 800L))
+
+  private def ofTab(part: Part, figure: Long): Vector[(Part, Level, Long)] =
+    Vector(Level.Year, Level.Direction, Level.Programme).map((part, _, figure))
+
+  private val NoProgrammes = NotRead("Spreadsheet", "figures by programme are missing")
+
+  "PageAddress.of" should "read the title of an address, its escapes and without its fragment" in {
+    PageAddress.of(
+      "https://meta.wikimedia.org/wiki/Grants:Example_fund/Yearly%20Report_%282025%29" +
+        "#Part_2:_Metrics_for_Year_2"
+    ) shouldBe Some(Address)
+    PageAddress.of(
+      "https://meta.wikimedia.org/w/index.php?action=view&title=Grants:Example+fund/" +
+        "Yearly_Report_(2025)#Part"
+    ) shouldBe Some(Address)
+    PageAddress.of("https://XX.wikipedia.org/wiki/C%2B%2B_%D0%B0+b?action=raw") shouldBe
+      Some(PageAddress("xx.wikipedia", "C++ а+b"))
+    PageAddress.of("  https://meta.wikimedia.org/wiki/Example \n") shouldBe
+      Some(PageAddress("meta.wikimedia", "Example"))
+  }
+
+  it should "refuse what is no page of a Wikimedia wiki" in {
+    Vector(
+      "",
+      "Grants:Example",
+      "https://example.org/wiki/Example",
+      "https://example.org/https://meta.wikimedia.org/wiki/Example",
+      "https://meta.wikimedia.org.example.org/wiki/Example",
+      "https://examplewikimedia.org/wiki/Example",
+      "https://meta.wikimedia.org@example.org/wiki/Example",
+      "https://user:x@meta.wikimedia.org/wiki/Example",
+      "https://meta.wikimedia.org:8443/wiki/Example",
+      "http://meta.wikimedia.org/wiki/Example",
+      "https://meta.wikimedia.org",
+      "https://meta.wikimedia.org/wiki/",
+      "https://meta.wikimedia.org/wiki/#Example",
+      "https://meta.wikimedia.org/w/index.php?curid=5",
+      "https://meta.wikimedia.org/w/api.php?title=Example",
+      "https://meta.wikimedia.org/wiki/Example%zz",
+      "https://meta.wikimedia.org/wiki/Example%ff",
+      "https://meta.wikimedia.org/wiki/One%7CTwo",
+      "https://meta.wikimedia.org/wiki/One%0ATwo"
+    ).filter(PageAddress.of(_).isDefined) shouldBe empty
+  }
+
+  "ReadReport.of" should "put the page's and both sheets' figures side by side" in {
+    val source = Script(
+      Right(Page),
+      Map(ResultsTab -> Right(Vector(Results)), PlanTab -> Right(Vector(Plan)))
+    )
+    val report = read(source)
+    participants(report) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+    report.sources shouldBe Vector(
+      SourceRead.Page(Address, RevisionId(7001), Saved, FundReport.name),
+      SourceRead.Tab("2025 Results", Some(ResultsTab), ProgrammeSheet.name),
+      SourceRead.Tab("2025 Plan", Some(PlanTab), ProgrammeSheet.name)
+    )
+    source.asked shouldBe Vector(ResultsTab, PlanTab)
+    report.notRead.map(_.place) should not contain "Spreadsheet"
+    // What a form tells of its document is kept.
+    report.notRead.map(_.place) should contain("Contributions to Wikimedia Projects")
+  }
+
+  it should "leave the others' figures when a sheet cannot be had, and tell of it" in {
+    val report = read(
+      Script(
+        Right(Page),
+        Map(ResultsTab -> Right(Vector(Results)), PlanTab -> Left(FetchProblem.NotPublic))
+      )
+    )
+    participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Result, 1300)
+    report.notRead should contain(
+      NotRead("Spreadsheet, tab 12", FetchProblem.NotPublic.text)
+    )
+    report.notRead should not contain NoProgrammes
+  }
+
+  it should "say that figures by programme are missing when no sheet gave any" in {
+    val refused = read(
+      Script(
+        Right(pageOf("")),
+        Map(SheetAddress(Document1, None) -> Left(FetchProblem.NoAnswer))
+      )
+    )
+    participants(refused) should contain theSameElementsAs OfPage
+    refused.notRead should contain allOf (
+      NotRead("Spreadsheet", FetchProblem.NoAnswer.text),
+      NoProgrammes
+    )
+    read(Script(Right(pageOf()), Map.empty)).notRead should contain(NoProgrammes)
+  }
+
+  it should "tell of a sheet that is not of the year or of no known form" in {
+    val source = Script(
+      Right(Page),
+      Map(
+        ResultsTab -> Right(Vector(tab("2024 Results", 5, "SUM(C6)"))),
+        PlanTab -> Right(Vector(Sheet("Example", Map.empty)))
+      )
+    )
+    val report = read(source)
+    participants(report) should contain theSameElementsAs OfPage
+    val why = "it has no tab of 2025 in a form that the bot knows"
+    report.notRead should contain allOf (
+      NotRead("Spreadsheet, tab 11", why),
+      NotRead("Spreadsheet, tab 12", why),
+      NoProgrammes
+    )
+  }
+
+  it should "take a workbook in place of the sheets, and of it the tabs of the year" in {
+    val source = Script(Right(Page), Map.empty)
+    val old = tab("2024 Results", 5, "SUM(C6)")
+    val report = read(source, Some(Vector(old, Plan, Results, Sheet("Notes", Map.empty))))
+    source.asked shouldBe empty
+    participants(report) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+    report.sources.drop(1) shouldBe Vector(
+      SourceRead.Tab("2025 Plan", None, ProgrammeSheet.name),
+      SourceRead.Tab("2025 Results", None, ProgrammeSheet.name)
+    )
+    read(source, Some(Vector(old))).notRead should contain allOf (
+      NotRead("The workbook", "it has no tab of 2025 in a form that the bot knows"),
+      NoProgrammes
+    )
+  }
+
+  it should "read none of several tabs that all have the results" in {
+    val copy = tab("Copy of 2025 Results", 1200, "SUM(C6)")
+    val report = read(Script(Right(Page), Map.empty), Some(Vector(Results, Plan, copy)))
+    participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Target, 900)
+    report.notRead should contain(
+      NotRead("2025 Results, Copy of 2025 Results", "several tabs have the year's results")
+    )
+  }
+
+  it should "read a tab once that two addresses give" in {
+    val whole = SheetAddress(Document1, None)
+    val report = read(
+      Script(
+        Right(pageOf("", "#gid=11")),
+        Map(whole -> Right(Vector(Results, Plan)), ResultsTab -> Right(Vector(Results)))
+      )
+    )
+    participants(report) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+    report.sources should have size 3
+  }
+
+  it should "ask for no more sheets than a report has" in {
+    val links = (1 to 25).map(id => s"#gid=${id.toString}")
+    val all =
+      (1 to 25).map(id => SheetAddress(Document1, Some(id.toLong)) -> Left(FetchProblem.Gone))
+    val source = Script(Right(pageOf(links*)), all.toMap)
+    val report = read(source)
+    source.asked should have size 20
+    report.notRead should contain(
+      NotRead("Spreadsheet", "the page links to 25 tabs; only the first 20 were asked for")
+    )
+  }
+
+  it should "give no sum for a total of another tab's cells" in {
+    def sum(formula: String): Option[PublishedSum] =
+      val bytes = TestWorkbook(
+        """<row r="1"><c r="B1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row>""" +
+          s"""<row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><f>$formula</f><v>7</v></c></row>""" +
+          """<row r="3"><c r="A3" t="s"><v>3</v></c></row>""" +
+          """<row r="4"><c r="A4" t="s"><v>4</v></c><c r="C4"><v>7.0</v></c></row>""" +
+          """<row r="5"><c r="A5" t="s"><v>5</v></c><c r="C5"><v>7.0</v></c></row>""" +
+          """<row r="6"><c r="A6" t="s"><v>6</v></c><c r="C6"><v>7.0</v></c></row>""",
+        Vector(
+          "Editors (total)",
+          "Participants (total)",
+          "Grand total",
+          "Example contests",
+          "Example articles",
+          "Preliminary total",
+          "Total"
+        ).map(text => s"<t>$text</t>")*
+      ).bytes
+      val sheets = Workbook.read(bytes).fold(error => fail(error.text), identity)
+      val report = read(Script(Right(Page), Map.empty), Some(sheets))
+      report.figures.filter(of => of.level == Level.Year && of.figure == 7) match
+        case Vector(one) => one.sum
+        case other       => fail(other.toString)
+    sum("SUM(C6)").map(_.rows) shouldBe defined
+    sum("'2025 Plan'!C6") shouldBe None
+    sum("SUM('2025 Plan'!C6)") shouldBe None
+    sum("C6+Plan!C6") shouldBe None
+    sum("SUM(#REF!)") shouldBe None
+  }
+
+  it should "give nothing when the page cannot be had, or has a form that the bot does not know" in {
+    def problem(page: Either[FetchProblem, PageText]): Either[ReadProblem, ReadReport] =
+      ReadReport.of(Script(page, Map.empty), Address, Year, None)
+    problem(Left(FetchProblem.Gone)) shouldBe Left(ReadProblem.Fetch(FetchProblem.Gone))
+    problem(Right(Page.copy(text = "Some text"))) shouldBe Left(
+      ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
+    )
+  }

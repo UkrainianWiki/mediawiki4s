@@ -44,7 +44,7 @@ final case class PublishedFigure(
 /** Something at a `place` that gave no figure, or that is to be known about those read, and why. */
 final case class NotRead(place: String, why: String)
 
-/** A tab of a spreadsheet, by the ids of its address; without a `tab` the first one. */
+/** A tab of a spreadsheet, by the ids of its address; without a `tab` all of its tabs. */
 final case class SheetAddress(document: String, tab: Option[Long])
 
 /** What a form reads in a document: the figures, the sheets that it links to, each once, and what
