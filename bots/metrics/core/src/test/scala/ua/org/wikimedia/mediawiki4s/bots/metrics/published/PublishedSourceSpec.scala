@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.collection.mutable
+import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -73,7 +75,8 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
       sheets: Map[SheetAddress, Either[FetchProblem, Vector[Sheet]]]
   ) extends PublishedSource:
     val asked: mutable.Buffer[SheetAddress] = mutable.Buffer.empty
-    def page(address: PageAddress): Either[FetchProblem, PageText] = page
+    def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
+      page.map(PublishedPage(address.title, _))
     def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
       asked += address
       sheets(address)
@@ -129,6 +132,8 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
       "https://meta.wikimedia.org/wiki/",
       "https://meta.wikimedia.org/wiki/#Example",
       "https://meta.wikimedia.org/w/index.php?curid=5",
+      "https://meta.wikimedia.org/w/index.php?title=Example&title=Other",
+      "https://meta.wikimedia.org/wiki/Example?title=Other",
       "https://meta.wikimedia.org/w/api.php?title=Example",
       "https://meta.wikimedia.org/wiki/Example%zz",
       "https://meta.wikimedia.org/wiki/Example%ff",
@@ -242,6 +247,115 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     report.sources should have size 3
   }
 
+  it should "take the year and the title from the page that the address leads to" in {
+    def moved(title: String): Either[ReadProblem, ReadReport] =
+      val source = new PublishedSource:
+        def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
+          Right(PublishedPage(title, pageOf()))
+        def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
+          Left(FetchProblem.Gone)
+      ReadReport.of(source, Address, Year, None)
+    moved("Grants:Example fund/Yearly Report (2024)") shouldBe Left(
+      ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
+    )
+    val title = "Grants:Example fund/Report of 2025"
+    moved(title).map(_.sources) shouldBe Right(
+      Vector(
+        SourceRead
+          .Page(PageAddress("meta.wikimedia", title), RevisionId(7001), Saved, FundReport.name)
+      )
+    )
+  }
+
+  private val Nameless = "its name has no year, so it is not read as that of 2025"
+
+  it should "read a tab without a year in its name only when the page links to it" in {
+    val results = tab("Results", 1300, "SUM(C6)")
+    val more = Script(
+      Right(Page),
+      Map(ResultsTab -> Right(Vector(results)), PlanTab -> Right(Vector(Plan)))
+    )
+    participants(read(more)) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+
+    val tabs = Vector(results, Plan, tab("Old plan", 5, "SUM(C6)"), Sheet("Notes", Map.empty))
+    val whole = Script(
+      Right(pageOf("")),
+      Map(SheetAddress(Document1, None) -> Right(tabs))
+    )
+    // A service that gives more than the tab asked for does not tell which that is.
+    val many = Script(Right(pageOf("#gid=11")), Map(ResultsTab -> Right(tabs)))
+    // One of them is linked to besides, and so it is read, and not told as left out.
+    val both = read(
+      Script(
+        Right(pageOf("", "#gid=11")),
+        Map(SheetAddress(Document1, None) -> Right(tabs), ResultsTab -> Right(Vector(results)))
+      )
+    )
+    participants(both) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+    both.notRead should contain(NotRead("Old plan", Nameless))
+
+    Vector(read(whole), read(many), read(whole, Some(tabs))).foreach { report =>
+      participants(report) should contain theSameElementsAs OfPage ++ ofTab(Part.Target, 900)
+      report.notRead should contain(NotRead("Results, Old plan", Nameless))
+      report.notRead.map(_.place).mkString should not include "Notes"
+    }
+  }
+
+  it should "read the tab that the page links to, and not another of the same document" in {
+    val draft = tab("2025 Results (old)", 1200, "SUM(C6)")
+    val whole = SheetAddress(Document1, None) -> Right(Vector(draft, Results, Plan))
+    val source =
+      Script(Right(pageOf("", "#gid=11")), Map(whole, ResultsTab -> Right(Vector(Results))))
+    val report = read(source)
+    participants(report) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+    report.notRead should contain(
+      NotRead("2025 Results (old)", "the page links to another tab with the year's results")
+    )
+  }
+
+  it should "know a tab by its document and name, though its cells came otherwise" in {
+    val other = tab("2025 Results", 1300, "SUM(#REF!)")
+    val whole = SheetAddress(Document1, None) -> Right(Vector(other, Plan))
+    val source =
+      Script(Right(pageOf("", "#gid=11")), Map(whole, ResultsTab -> Right(Vector(Results))))
+    val report = read(source)
+    participants(report) should contain theSameElementsAs
+      OfPage ++ ofTab(Part.Result, 1300) ++ ofTab(Part.Target, 900)
+    report.sources should contain(
+      SourceRead.Tab("2025 Results", Some(ResultsTab), ProgrammeSheet.name)
+    )
+  }
+
+  it should "ask for nothing more once the whole reading has taken too long" in {
+    val now = AtomicReference(5.hours)
+    val asked = mutable.Buffer.empty[SheetAddress]
+    val links = (1 to 9).map(id => s"#gid=${id.toString}")
+    // The page came by a chain of redirects, and each tab drips for as long as it may.
+    val slow = new PublishedSource:
+      def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
+        now.updateAndGet(_ + 25.seconds)
+        Right(PublishedPage(address.title, pageOf(links*)))
+      def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
+        now.updateAndGet(_ + 30.seconds)
+        asked += address
+        Left(FetchProblem.NoAnswer)
+    val report = ReadReport.of(slow, Address, Year, None, () => now.get) match
+      case Right(report) => report
+      case Left(problem) => fail(problem.toString)
+    // 25 s and six times 30 s are more than three minutes.
+    asked.flatMap(_.tab) shouldBe (1L to 6L)
+    participants(report) should contain theSameElementsAs OfPage
+    report.notRead.filter(_.why.contains("too long")) shouldBe (7 to 9).map(id =>
+      NotRead(
+        s"Spreadsheet, tab ${id.toString}",
+        "the reading had taken too long, so it was not asked for"
+      )
+    )
+  }
+
   it should "ask for no more sheets than a report has" in {
     val links = (1 to 25).map(id => s"#gid=${id.toString}")
     val all =
@@ -273,7 +387,9 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
           "Total"
         ).map(text => s"<t>$text</t>")*
       ).bytes
-      val sheets = Workbook.read(bytes).fold(error => fail(error.text), identity)
+      val sheets = Workbook
+        .read(bytes)
+        .fold(error => fail(error.text), _.map(_.copy(name = "2025 Results")))
       val report = read(Script(Right(Page), Map.empty), Some(sheets))
       report.figures.filter(of => of.level == Level.Year && of.figure == 7) match
         case Vector(one) => one.sum

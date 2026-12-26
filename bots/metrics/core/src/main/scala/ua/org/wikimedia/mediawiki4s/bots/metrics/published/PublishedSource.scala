@@ -12,15 +12,24 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
 /** Where a published report is had from: each document is asked for once, one after another. */
 trait PublishedSource:
 
-  /** The latest text of the page, or of the one that it redirects to. */
-  def page(address: PageAddress): Either[FetchProblem, PageText]
+  /** The latest text of the page, or of the one that it redirects to, with the title of the page
+    * that came: that title may name another year.
+    */
+  def page(address: PageAddress): Either[FetchProblem, PublishedPage]
 
   /** The sheets of the workbook that has the tab; all of the document's without a tab. */
   def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]]
 
-/** Why a document was not had. `text` names no address and quotes nothing that was answered. */
+/** A page as it was read, by the `title` that the wiki gives it. */
+final case class PublishedPage(title: String, text: PageText)
+
+/** Why a document was not had: `NotNow` when the site says that it is busy or failing, `NoAnswer`
+  * when nothing came or what came tells no other reason. `text` names no address and quotes nothing
+  * that was answered.
+  */
 enum FetchProblem(val text: String):
-  case NoAnswer extends FetchProblem("no answer came")
+  case NoAnswer extends FetchProblem("it could not be had")
+  case NotNow extends FetchProblem("the site did not answer now: try later")
   case Gone extends FetchProblem("it is not there")
   case NotPublic extends FetchProblem("it is not public")
   case TooBig extends FetchProblem("it is too big to be read")
@@ -43,19 +52,22 @@ object PageAddress:
   private val NoTitle = """[\p{Cntrl}\ufffd<>\[\]{}|#]""".r.unanchored
 
   /** The page that a browser shows at `address`, `None` when it is not a Wikimedia wiki's. The
-    * section that the address names is dropped, and so is a revision: the latest is read.
+    * section that the address names is dropped, and so is a revision: the latest is read. An
+    * address that gives two titles is refused.
     */
   def of(address: String): Option[PageAddress] = address.trim match
     case Address(host, path, query) if Site.isWikimediaHost(host) =>
+      val inQuery = Option(query).toVector.flatMap(titlesIn)
       val title = path match
-        case Pages(title)       => decoded(title.replace("+", "%2B"))
-        case _ if Scripts(path) => Option(query).flatMap(titleIn)
-        case _                  => None
+        case Pages(title) if inQuery.isEmpty => decoded(title.replace("+", "%2B"))
+        case _ if Scripts(path)              =>
+          Option(inQuery).collect { case Vector(one) => one }.flatMap(decoded)
+        case _ => None
       title.map(PageAddress(host.toLowerCase(Locale.ROOT).stripSuffix(Domain), _))
     case _ => None
 
-  private def titleIn(query: String): Option[String] =
-    query.split('&').find(_.startsWith(TitleKey)).flatMap(of => decoded(of.drop(TitleKey.length)))
+  private def titlesIn(query: String): Vector[String] =
+    query.split('&').toVector.filter(_.startsWith(TitleKey)).map(_.drop(TitleKey.length))
 
   private def decoded(text: String): Option[String] =
     Try(URLDecoder.decode(text, UTF_8)).toOption

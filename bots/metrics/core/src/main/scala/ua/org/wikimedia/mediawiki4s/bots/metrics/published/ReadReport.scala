@@ -2,12 +2,16 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import java.time.Instant
 
+import scala.concurrent.duration.*
+
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 
 /** A document that figures were read from, and the name of its form. */
 enum SourceRead:
 
-  /** The page, in the revision that was saved at `savedAt`. */
+  /** The page that was read, where the address given may have led to another, in the revision that
+    * was saved at `savedAt`.
+    */
   case Page(address: PageAddress, revision: RevisionId, savedAt: Instant, form: String)
 
   /** A tab by its name; `address` is `None` for one of a workbook that a person gave. */
@@ -32,11 +36,16 @@ object ReadReport:
   /** Anybody can add links to a page; a year's report has two, to its plan and its results. */
   private val MostTabs = 20
 
+  /** For the whole reading; a document has a limit of its own. */
+  private val Patience = 3.minutes
+
   private val Spreadsheet = "Spreadsheet"
 
   /** Reads the page and then each tab that it links to, or the tabs of `workbook` in their place,
     * when nothing but the page is asked for. A tab that cannot be had or is not of `year` leaves
-    * the other figures, and is told.
+    * the other figures, and is told. A tab without a year in its name is read only when the page
+    * links to it: among the other tabs of a document it may be of any year. A tab that was not
+    * asked for, since the reading had taken too long by then, is told too.
     */
   def of(
       source: PublishedSource,
@@ -44,43 +53,81 @@ object ReadReport:
       year: Int,
       workbook: Option[Vector[Sheet]]
   ): Either[ReadProblem, ReadReport] =
+    of(source, page, year, workbook, () => System.nanoTime().nanos)
+
+  /** `clock` tells the time since some moment. */
+  private[published] def of(
+      source: PublishedSource,
+      page: PageAddress,
+      year: Int,
+      workbook: Option[Vector[Sheet]],
+      clock: () => FiniteDuration
+  ): Either[ReadProblem, ReadReport] =
     for
-      text <- source.page(page).left.map(ReadProblem.Fetch(_))
+      began = clock()
+      PublishedPage(title, text) <- source.page(page).left.map(ReadProblem.Fetch(_))
       reading <- PublishedForm
-        .read(Document.Page(page.title, text.text), year)
+        .read(Document.Page(title, text.text), year)
         .left
         .map(ReadProblem.Form(_))
     yield
-      val had = workbook.fold(fetched(source, reading.sheets, year))(tabs =>
-        ofYear("The workbook", None, tabs, year)
+      val had = workbook.fold(
+        fetched(source, reading.sheets, year, () => clock() - began > Patience)
+      )(tabs => ofYear("The workbook", None, tabs, year, isLinked = false))
+      val (sure, nameless) = once(had.tabs).partition(tab => tab.isLinked || tab.isNamed(year))
+      val unsure = Option.when(nameless.nonEmpty)(
+        NotRead(
+          names(nameless),
+          s"its name has no year, so it is not read as that of ${year.toString}"
+        )
       )
-      val (tabs, unclear) = onePerPart(had.tabs.distinctBy(_.sheet))
+      val (tabs, unclear) = onePerPart(sure)
       val figures = reading.figures ++ tabs.flatMap(_.reading.figures)
       val missing = Option.unless(figures.exists(_.level == Level.Programme))(
         NotRead(Spreadsheet, "figures by programme are missing")
       )
       ReadReport(
         figures,
-        SourceRead.Page(page, text.revision, text.at, reading.form) +:
+        SourceRead.Page(PageAddress(page.wiki, title), text.revision, text.at, reading.form) +:
           tabs.map(tab => SourceRead.Tab(tab.sheet.name, tab.address, tab.reading.form)),
-        reading.notRead ++ had.notRead ++ unclear ++ tabs.flatMap(_.reading.notRead) ++ missing
+        reading.notRead ++ had.notRead ++ unsure ++ unclear ++ tabs.flatMap(
+          _.reading.notRead
+        ) ++ missing
       )
 
+  /** A tab that a form reads. `isLinked` when the page links to this very tab, and not to the
+    * document that it stands in.
+    */
   private final case class TabRead(
       sheet: Sheet,
       address: Option[SheetAddress],
-      reading: Reading
+      reading: Reading,
+      isLinked: Boolean
   ):
     def part: Option[Part] = reading.figures.headOption.map(_.part)
+    def isNamed(year: Int): Boolean = PublishedText.years(sheet.name).contains(year)
+
+    /** One tab may come by several addresses, its formulas written in another way. */
+    def tab: (Option[String], String) = (address.map(_.document), sheet.name)
 
   private final case class Had(tabs: Vector[TabRead], notRead: Vector[NotRead])
 
-  private def fetched(source: PublishedSource, links: Vector[SheetAddress], year: Int): Had =
+  private def fetched(
+      source: PublishedSource,
+      links: Vector[SheetAddress],
+      year: Int,
+      isLate: () => Boolean
+  ): Had =
     val all = links.take(MostTabs).map { address =>
       val place = Spreadsheet + address.tab.fold("")(id => s", tab ${id.toString}")
-      source.sheet(address) match
-        case Right(sheets) => ofYear(place, Some(address), sheets, year)
-        case Left(problem) => Had(Vector.empty, Vector(NotRead(place, problem.text)))
+      if isLate() then told(place, "the reading had taken too long, so it was not asked for")
+      else
+        source.sheet(address) match
+          case Right(sheets) =>
+            // More than the tab asked for does not tell which of them it is.
+            val isLinked = address.tab.isDefined && sheets.size == 1
+            ofYear(place, Some(address), sheets, year, isLinked)
+          case Left(problem) => told(place, problem.text)
     }
     val more = Option.when(links.size > MostTabs)(
       NotRead(
@@ -91,6 +138,8 @@ object ReadReport:
     )
     Had(all.flatMap(_.tabs), all.flatMap(_.notRead) ++ more)
 
+  private def told(place: String, why: String): Had = Had(Vector.empty, Vector(NotRead(place, why)))
+
   /** The tabs that a form reads as of `year`. The others are told only when there is none, since a
     * workbook has those of other years too.
     */
@@ -98,26 +147,36 @@ object ReadReport:
       place: String,
       address: Option[SheetAddress],
       sheets: Vector[Sheet],
-      year: Int
+      year: Int,
+      isLinked: Boolean
   ): Had =
-    val tabs = for
+    val fitting = for
       sheet <- sheets
       reading <- PublishedForm.read(Document.Grid(sheet), year).toOption
-    yield TabRead(sheet, address, reading)
-    val none = Option.when(tabs.isEmpty)(
+    yield TabRead(sheet, address, reading, isLinked)
+    val none = Option.when(fitting.isEmpty)(
       NotRead(place, s"it has no tab of ${year.toString} in a form that the bot knows")
     )
-    Had(tabs, none.toVector)
+    Had(fitting, none.toVector)
 
-  /** Of several tabs that all have the results, or the targets, none is chosen. */
+  private def names(tabs: Vector[TabRead]): String = tabs.map(_.sheet.name).mkString(", ")
+
+  /** Each tab once, as the page links to it where it does. */
+  private def once(tabs: Vector[TabRead]): Vector[TabRead] =
+    val (linked, found) = tabs.partition(_.isLinked)
+    (linked ++ found).distinctBy(_.tab)
+
+  /** Of several tabs that all have the results, or the targets, the one that the page links to is
+    * read, and otherwise none.
+    */
   private def onePerPart(tabs: Vector[TabRead]): (Vector[TabRead], Vector[NotRead]) =
-    val unclear = for
+    val left = for
       (part, what) <- Vector(Part.Result -> "results", Part.Target -> "targets")
       same = tabs.filter(_.part.contains(part))
       if same.size > 1
-    yield part -> NotRead(
-      same.map(_.sheet.name).mkString(", "),
-      s"several tabs have the year's $what"
-    )
-    val parts = unclear.map((part, _) => part)
-    (tabs.filterNot(_.part.exists(parts.contains)), unclear.map((_, told) => told))
+    yield same.partition(_.isLinked) match
+      case (Vector(_), others) =>
+        others -> NotRead(names(others), s"the page links to another tab with the year's $what")
+      case _ => same -> NotRead(names(same), s"several tabs have the year's $what")
+    val leftOut = left.flatMap((tabs, _) => tabs)
+    (tabs.filterNot(leftOut.contains), left.map((_, told) => told))

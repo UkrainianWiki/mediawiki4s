@@ -5,6 +5,7 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 
 import scala.collection.mutable
 import scala.concurrent.duration.*
@@ -20,6 +21,7 @@ import sttp.client4.{Backend, DefaultSyncBackend, GenericRequest, Response}
 import sttp.model.{Header, HeaderNames, StatusCode, Uri}
 import sttp.monad.MonadError
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.BotConfig
 import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
@@ -29,7 +31,8 @@ import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step}
 /** The page and the sheets over a scripted network, and the bounds over a server of its own. */
 class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
 
-  private val Agent = BotConfig.userAgent("metrics", Map.empty)
+  /** What a person set for the wikis. */
+  private val Agent = UserAgent("ExampleBot/1.0 (https://example.org/ExampleBot)")
   private val Tab = SheetAddress("Example_Sheet-1", Some(11))
   private val Export =
     "https://docs.google.com/spreadsheets/d/Example_Sheet-1/export?format=xlsx&gid=11"
@@ -84,11 +87,12 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
     read.addresses shouldBe Vector(Export, Content)
   }
 
-  it should "be asked for without cookies or credentials, with the bot's User-Agent" in {
+  it should "be asked for without cookies or credentials, naming the project's page alone" in {
     val sent = to(Content)
     val withCookie = sent.copy(headers = sent.headers :+ (HeaderNames.SetCookie -> "a=b"))
     fetched(withCookie, ok(Bytes, XlsxType)).asked.foreach { request =>
-      request.header(HeaderNames.UserAgent) shouldBe Some(Agent.value)
+      request.header(HeaderNames.UserAgent) shouldBe
+        Some(BotConfig.userAgent("metrics", Map.empty).value)
       request.header(HeaderNames.Cookie) shouldBe None
       request.header(HeaderNames.Authorization) shouldBe None
       request.header(HeaderNames.Referer) shouldBe None
@@ -159,8 +163,11 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
   it should "be told apart when it is gone, no workbook or not given" in {
     problem(html(404)) shouldBe Some(FetchProblem.Gone)
     problem(html(410)) shouldBe Some(FetchProblem.Gone)
-    problem(html(429)) shouldBe Some(FetchProblem.NoAnswer)
-    problem(html(500)) shouldBe Some(FetchProblem.NoAnswer)
+    problem(html(429)) shouldBe Some(FetchProblem.NotNow)
+    problem(html(503)) shouldBe Some(FetchProblem.NotNow)
+    // An answer came, so the text does not say that there was none.
+    problem(html(400)) shouldBe Some(FetchProblem.NoAnswer)
+    FetchProblem.NoAnswer.text shouldBe "it could not be had"
     problem(ok("a,b".getBytes(UTF_8), "text/csv")) shouldBe Some(FetchProblem.NotWorkbook)
     problem(ok(Bytes.take(Bytes.length / 2), XlsxType)) shouldBe Some(FetchProblem.NotWorkbook)
   }
@@ -214,6 +221,39 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
     finally over.countDown()
   }
 
+  /** What a tab gives when `answer` may take 300 ms in all. */
+  private def slowly(answer: HttpExchange => Unit): Either[FetchProblem, Vector[Sheet]] =
+    served(answer) { backend =>
+      failAfter(Span(20, Seconds))(PublishedFetch(backend, Agent, 300.millis).sheet(Tab))
+    }
+
+  it should "end within its time though its body drips, or each step of the way is slow" in {
+    slowly { exchange =>
+      exchange.sendResponseHeaders(200, 0)
+      try
+        while true do
+          exchange.getResponseBody.write(0)
+          exchange.getResponseBody.flush()
+          Thread.sleep(20)
+      catch case _: IOException => ()
+    } shouldBe Left(FetchProblem.NoAnswer)
+
+    // Four steps of 100 ms, none too long by itself: read to the end, they would give the tab.
+    val steps = AtomicInteger()
+    slowly { exchange =>
+      Thread.sleep(100)
+      try
+        if steps.incrementAndGet() <= 3 then
+          exchange.getResponseHeaders.add(HeaderNames.Location, Content)
+          exchange.sendResponseHeaders(307, -1)
+        else
+          exchange.sendResponseHeaders(200, Bytes.length.toLong)
+          exchange.getResponseBody.write(Bytes)
+        exchange.close()
+      catch case _: IOException => ()
+    } shouldBe Left(FetchProblem.NoAnswer)
+  }
+
   it should "be left as soon as it is too big, though it has no end" in {
     served { exchange =>
       exchange.sendResponseHeaders(200, 0)
@@ -230,7 +270,7 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
 
   private val Address = PageAddress("meta.wikimedia", "Project:Example")
 
-  private def text(answer: String): Step = Step.api(
+  private def text(answer: Reply): Step = Step.api(
     "action" -> "query",
     "prop" -> "revisions",
     "titles" -> "Project:Example",
@@ -238,9 +278,11 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
     "rvprop" -> "content|ids|timestamp",
     "rvslots" -> "main",
     "maxlag" -> "5"
-  )(Reply.json(answer))
+  )(answer)
 
-  private def page(step: Step): Either[FetchProblem, PageText] =
+  private def text(answer: String): Step = text(Reply.json(answer))
+
+  private def page(step: Step): Either[FetchProblem, PublishedPage] =
     val backend = ScriptedBackend.sync(step)
     val read = PublishedFetch(backend, Agent).page(Address)
     backend.assertExhausted()
@@ -251,17 +293,40 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
     }
     read
 
-  "A page" should "be its latest text with its revision, asked for without signing in" in {
+  "A page" should "be its latest text with its revision, and the title that the way led to" in {
     page(
       text(
-        """{"batchcomplete":true,"query":{"pages":[
-          |{"pageid":2,"ns":4,"title":"Project:Example","revisions":[
+        """{"batchcomplete":true,"query":{
+          |"redirects":[{"from":"Project:Example","to":"Project:Moved"}],"pages":[
+          |{"pageid":2,"ns":4,"title":"Project:Moved","revisions":[
           |{"revid":7001,"parentid":7000,"timestamp":"2025-03-05T10:00:00Z","slots":{"main":
           |{"contentmodel":"wikitext","contentformat":"text/x-wiki","content":"Some text"}}}]}]}}""".stripMargin
       )
     ) shouldBe Right(
-      PageText(PageId(2), RevisionId(7001), Instant.parse("2025-03-05T10:00:00Z"), "Some text")
+      PublishedPage(
+        "Project:Moved",
+        PageText(PageId(2), RevisionId(7001), Instant.parse("2025-03-05T10:00:00Z"), "Some text")
+      )
     )
+  }
+
+  it should "end within its time" in {
+    val over = CountDownLatch(1)
+    try
+      served(_ => over.await()) { backend =>
+        failAfter(Span(20, Seconds)) {
+          PublishedFetch(backend, Agent, 300.millis).page(Address) shouldBe
+            Left(FetchProblem.NoAnswer)
+        }
+      }
+    finally over.countDown()
+  }
+
+  it should "be told as not had now when the wiki is busy" in {
+    val busy = SyncBackendStub.whenAnyRequest.thenRespondF { _ =>
+      ResponseStub.adjust("", StatusCode.ServiceUnavailable, Vector(Header("Retry-After", "0")))
+    }
+    PublishedFetch(busy, Agent).page(Address) shouldBe Left(FetchProblem.NotNow)
   }
 
   it should "be told apart when it is gone, on a private wiki or not given" in {
