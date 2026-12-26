@@ -341,9 +341,9 @@ final class Engine(
         period <- files.windows.getOrElse(wiki, Vector.empty)
       yield Map(wiki -> Wanted.editorsIn(period))
       onePass.acquire()
-      val indexes =
-        try
-          // Nobody is left to count by them or to follow.
+      try
+        // Nobody is left to count by them or to follow.
+        val indexes: Map[String, EditIndex] =
           if control.exists(_.hasNothingLeft(pass.units ++ followed)) then Map.empty
           else
             tell(RunEvent.PassBegun(pass.wikis))
@@ -353,9 +353,10 @@ final class Engine(
               options.cache,
               (done, of) => tell(RunEvent.PassMeasured(pass.wikis, done, of))
             )
-        finally onePass.release()
-      tell(RunEvent.PassEnded(pass.wikis))
-      indexes
+        // Told before the next pass can begin.
+        tell(RunEvent.PassEnded(pass.wikis))
+        indexes
+      finally onePass.release()
 
     private def unit(activity: Activity): RunUnit = unitOf(activity, apart)
 
