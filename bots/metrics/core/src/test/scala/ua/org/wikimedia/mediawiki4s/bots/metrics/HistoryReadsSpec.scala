@@ -6,7 +6,7 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 
 class HistoryReadsSpec extends AnyFlatSpec with Matchers:
@@ -271,6 +271,7 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
         Actor.Account("Renamed") -> TaggedEdit(
           Some(PageId(1)),
           PageRef(Namespace.User, PageTitle("User:A/Old")),
+          RevisionId(7002),
           Inside,
           reverted = false,
           restores = false
@@ -278,6 +279,7 @@ class HistoryReadsSpec extends AnyFlatSpec with Matchers:
         Actor.Ip -> TaggedEdit(
           Some(PageId(2)),
           PageRef(Namespace.Main, PageTitle("New")),
+          RevisionId(7002),
           Later,
           reverted = false,
           restores = false

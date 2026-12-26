@@ -72,7 +72,8 @@ export const activitySteps = [
   'beginnings',
   'edits',
   'tagged',
-  'accounts'
+  'accounts',
+  'sources'
 ] as const
 export type ActivityStep = (typeof activitySteps)[number]
 
@@ -143,7 +144,7 @@ export type PeopleCountAs = (typeof peopleCountAs)[number]
 
 /** The rules by which the values compared may differ on an account; `named` is that of an editor
  * whom the register names, on whom there is no verdict. */
-export const decisionRules = ['photo-person', 'new', 'improved', 'named'] as const
+export const decisionRules = ['photo-person', 'new', 'improved', 'tagged', 'named'] as const
 export type DecisionRule = (typeof decisionRules)[number]
 
 /** What a person says of an account, whatever the rule says. */

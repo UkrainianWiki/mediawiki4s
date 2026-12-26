@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Collected as Facts
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
@@ -143,6 +143,19 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       ActivityStep.Lists -> None,
       ActivityStep.Files -> Some(4),
       ActivityStep.Accounts -> Some(1)
+    )
+    val tagging = changing(1L -> AddsTwo)(
+      "ExampleUser" -> Vector(tagged(article("Old"), revision = 1))
+    )(ToolRead(Map("ExampleUser" -> 1)))
+    val other = "en.wikipedia" -> Reading.Hashtag(Tag, sources = true)
+    begun(tagging, SourcesRow, other).filter((step, _) =>
+      Set(ActivityStep.Tagged, ActivityStep.Sources)(step)
+    ) shouldBe Vector(
+      ActivityStep.Tagged -> None,
+      ActivityStep.Tagged -> None,
+      // One wiki's edits are known before the other's.
+      ActivityStep.Sources -> None,
+      ActivityStep.Sources -> Some(1)
     )
   }
 
@@ -388,14 +401,25 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
       page: PageRef,
       at: Instant = Inside,
       reverted: Boolean = false,
-      restores: Boolean = false
-  ): TaggedEdit = TaggedEdit(None, page, at, reverted, restores)
+      restores: Boolean = false,
+      revision: Long = 0
+  ): TaggedEdit =
+    // The same edit has the same id, and another one another.
+    val id = if revision > 0 then revision else (page, at, reverted, restores).hashCode.abs.toLong
+    TaggedEdit(None, page, RevisionId(id), at, reverted, restores)
 
   private def counted(found: Facts): ActivityCount =
     Rules.count(found, RuleSet.BuiltIn, Vector.empty)
 
   /** A wiki where the tool names OtherUser alone, and ExampleUser signed up. */
-  private def week(edits: (String, Vector[TaggedEdit])*)(tool: ToolRead): FakeReads = FakeReads(
+  private def week(edits: (String, Vector[TaggedEdit])*)(tool: ToolRead): FakeReads =
+    changing()(edits*)(tool)
+
+  /** The same, with what the edits of these ids did to the sources. */
+  private def changing(changes: (Long, SourceChange)*)(
+      edits: (String, Vector[TaggedEdit])*
+  )(tool: ToolRead): FakeReads = FakeReads(
+    changes = changes.map((id, change) => (Wikipedia, RevisionId(id)) -> change).toMap,
     pages = existing(
       facts(1, "Old", "Founder", Before),
       facts(2, "New", "OtherUser", Inside),
@@ -612,8 +636,8 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "leave bots, names that are no people and addresses out of the tagged edits" in {
-    val one = Vector(tagged(article("Old")))
-    val wikis = week("ExampleBot" -> one, "OtherUser" -> one, "192.0.2.1" -> one)(
+    def one(revision: Long) = Vector(tagged(article("Old"), revision = revision))
+    val wikis = week("ExampleBot" -> one(1), "OtherUser" -> one(2), "192.0.2.1" -> one(3))(
       ToolRead(Map("ExampleBot" -> 0, "OtherUser" -> 1, "192.0.2.1" -> 1))
     )
     val found = collect(wikis, Seq(TagRow), notPeople = Set("OtherUser"))
@@ -1208,4 +1232,166 @@ class CollectorSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
     val found = collect(wikis, Seq(PhotoRow, pages(Listed.Auto)))
     Rules.count(found, RuleSet.BuiltIn, Vector.empty).newEditors shouldBe Set("OtherUser")
+  }
+
+  private val SourcesRow = Wikipedia -> Reading.Hashtag(Tag, sources = true)
+  private val AddsTwo = SourceChange(begins = false, added = 2, cites = true, links = false)
+
+  "The sources of tagged edits" should "be asked only for a row that says so" in {
+    val wikis = changing(1L -> AddsTwo)("ExampleUser" -> Vector(tagged(article("Old"))))(
+      ToolRead(Map("ExampleUser" -> 1))
+    )
+    val count = counted(collect(wikis, Seq(TagRow)))
+    count.value(Metric.EditsWithSources) shouldBe None
+    count.value(Metric.SourcesAdded) shouldBe None
+    count.comparisons shouldBe empty
+    wikis.calls.collect { case of: Call.SourceChanges => of } shouldBe empty
+  }
+
+  it should "be asked for the edits of articles that count, and counted" in {
+    val talk = PageRef(Namespace.Talk, PageTitle("Talk:Old"))
+    val undone = tagged(article("Old"), reverted = true, revision = 6)
+    val wikis = changing(
+      1L -> AddsTwo,
+      2L -> SourceChange(begins = false, added = 0, cites = true, links = false),
+      3L -> SourceChange(begins = true, added = 4, cites = true, links = false),
+      4L -> SourceChange(begins = false, added = 0, cites = false, links = true),
+      6L -> AddsTwo
+    )(
+      "ExampleUser" -> Vector(
+        tagged(article("Old"), revision = 1),
+        tagged(article("Old"), revision = 2),
+        tagged(talk, revision = 7),
+        undone
+      ),
+      "OtherUser" -> Vector(
+        tagged(article("New"), revision = 3),
+        tagged(article("Old"), revision = 4),
+        tagged(article("Old"), revision = 5)
+      )
+    )(ToolRead(Map("ExampleUser" -> 4, "OtherUser" -> 3)))
+    val found = collect(wikis, Seq(SourcesRow))
+    val count = counted(found)
+    wikis.calls.collect { case Call.SourceChanges(_, of) => of.map(_.value).toSet } shouldBe
+      Vector(Set(1L, 2L, 3L, 4L, 5L))
+    count.value(Metric.Edits) shouldBe Some(7)
+    count.value(Metric.EditsWithSources) shouldBe Some(2)
+    count.value(Metric.SourcesAdded) shouldBe Some(2)
+    found.notes should contain allOf (
+      Note.SourcesUnread(1),
+      Note.SourcesOfNew(1, 4),
+      Note.SourcesCitedAgain(1),
+      Note.OnlyLinks(1)
+    )
+    found.notes should contain(Note.OnlyFootnotes(Vector(Wikipedia)))
+  }
+
+  it should "say of which wiki only the footnotes are read" in {
+    val other = "de.wikipedia"
+    val both = Seq(
+      "en.wikipedia" -> Reading.Hashtag(Tag, sources = true),
+      other -> Reading.Hashtag(Tag, sources = true)
+    )
+    val found = collect(changing()()(ToolRead(Map.empty)), both)
+    found.notes should contain(Note.OnlyFootnotes(Vector(other)))
+  }
+
+  it should "count an edit once that two rows find, one of which asks for sources" in {
+    val wikis = changing(1L -> AddsTwo)(
+      "ExampleUser" -> Vector(tagged(article("Old"), revision = 1))
+    )(ToolRead(Map("ExampleUser" -> 1)))
+    val plain = Wikipedia -> Reading.Hashtag(Tag)
+    for rows <- Vector(Seq(plain, SourcesRow), Seq(SourcesRow, plain)) do
+      val count = counted(collect(wikis, rows))
+      count.value(Metric.Edits) shouldBe Some(1)
+      count.value(Metric.SourcesAdded) shouldBe Some(2)
+  }
+
+  it should "leave out the edits of whoever is no person" in {
+    val wikis = changing(1L -> AddsTwo)("ExampleBot" -> Vector(tagged(article("Old"))))(
+      ToolRead(Map("ExampleBot" -> 1))
+    )
+    val count = counted(collect(wikis, Seq(SourcesRow)))
+    count.value(Metric.EditsWithSources) shouldBe Some(0)
+    wikis.calls.collect { case Call.SourceChanges(_, of) => of }.flatten shouldBe empty
+  }
+
+  "The rule tagged" should "tell who would drop out, and drop them when it asks for a source" in {
+    val talk = PageRef(Namespace.Talk, PageTitle("Talk:Old"))
+    def reads = changing(
+      1L -> AddsTwo,
+      2L -> SourceChange.Nothing,
+      3L -> SourceChange(begins = true, added = 1, cites = true, links = false),
+      6L -> SourceChange(begins = true, added = 0, cites = false, links = false)
+    )(
+      "ExampleUser" -> Vector(tagged(article("Old"), revision = 1)),
+      "OtherUser" -> Vector(tagged(article("Old"), revision = 2)),
+      "Founder" -> Vector(tagged(article("Else"), revision = 3))
+    )(ToolRead(Map("ExampleUser" -> 1, "OtherUser" -> 1, "Founder" -> 1)))
+    val built = counted(collect(reads, Seq(SourcesRow)))
+    built.editors shouldBe Set("ExampleUser", "OtherUser", "Founder")
+    built.comparisons shouldBe Vector(Comparison(RuleName.Tagged, "tag", "source", 3, 2))
+    built.differences.map(of => of.rule -> of.account) shouldBe
+      Vector(RuleName.Tagged -> "OtherUser")
+
+    val strict = rules("tagged\tsource\t")
+    val found = collect(reads, Seq(SourcesRow), strict)
+    Rules.count(found, strict.of(found.activity), Vector.empty).editors shouldBe
+      Set("ExampleUser", "Founder")
+    // Of a row that does not ask for the sources each edit counts.
+    val other = collect(reads, Seq(TagRow), strict)
+    Rules.count(other, strict.of(other.activity), Vector.empty).editors should have size 3
+
+    // Nobody is dropped for an edit that could not be read; one on a talk page adds no source.
+    val unread = changing()(
+      "ExampleUser" -> Vector(tagged(article("Old"), revision = 4)),
+      "OtherUser" -> Vector(tagged(talk, revision = 5))
+    )(ToolRead(Map("ExampleUser" -> 1, "OtherUser" -> 1)))
+    val ofUnread = collect(unread, Seq(SourcesRow), strict)
+    Rules.count(ofUnread, strict.of(ofUnread.activity), Vector.empty).editors shouldBe
+      Set("ExampleUser")
+  }
+
+  it should "be settled by a decision" in {
+    val wikis = changing(1L -> SourceChange.Nothing)(
+      "ExampleUser" -> Vector(tagged(article("Old")))
+    )(ToolRead(Map("ExampleUser" -> 1)))
+    val found = collect(wikis, Seq(SourcesRow))
+    def settled(verdict: Verdict) = Rules.count(
+      found,
+      RuleSet.BuiltIn,
+      Vector(Decision("contest", RuleName.Tagged, "ExampleUser", Some(verdict), ""))
+    )
+    settled(Verdict.LeaveOut).editors shouldBe empty
+    settled(Verdict.LeaveOut).decisionsApplied shouldBe 1
+    settled(Verdict.Count).editors shouldBe Set("ExampleUser")
+    settled(Verdict.Count).decisionsApplied shouldBe 0
+  }
+
+  it should "be told by its decisions as applied only where they change who is an editor" in {
+    val (listed, uploads) = photos(file("A", "ExampleUser"))
+    val wikis = FakeReads(
+      changes = Map((Wikipedia, RevisionId(1)) -> SourceChange.Nothing),
+      categories = listed ++ category(Articles, article("Old")),
+      uploads = uploads,
+      pages = existing(facts(1, "Old", "Founder", Before)),
+      history = Map((Wikipedia, PageTitle("Old")) -> Vector(edit("ExampleUser", 5000))),
+      users = Map(account(Wikipedia, "ExampleUser"), account(Commons, "ExampleUser")),
+      hashtagged = Map(
+        (Wikipedia, "ExampleUser") -> Vector(tagged(article("Old"), revision = 1))
+      ),
+      tool = Map(Wikipedia -> ToolRead(Map("ExampleUser" -> 1)))
+    )
+    val rows = Seq(SourcesRow, pages(Listed.Auto), PhotoRow)
+    val found = collect(wikis, rows)
+    def leaving(rules: RuleName*) = Rules.count(
+      found,
+      RuleSet.BuiltIn,
+      rules.toVector.map(Decision("contest", _, "ExampleUser", Some(Verdict.LeaveOut), ""))
+    )
+    leaving(RuleName.Tagged).decisionsIdle shouldBe 1
+    leaving(RuleName.Tagged, RuleName.Improved).editors shouldBe Set("ExampleUser")
+    val all = leaving(RuleName.Tagged, RuleName.Improved, RuleName.PhotoPerson)
+    all.editors shouldBe empty
+    (all.decisionsApplied, all.decisionsIdle) shouldBe (3, 0)
   }

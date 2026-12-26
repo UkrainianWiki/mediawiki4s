@@ -7,7 +7,7 @@ import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.{AtomicReference, LongAdder}
 
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
@@ -39,10 +39,10 @@ final class AnswerSizes:
   * account is in a name. The files do hold account names. A list of titles, names or ids is asked
   * sorted and without repeats, so their order makes no other read. What is asked of pages (when
   * they were begun, by whom, their edits) is kept a file for each page, so a list asks only for the
-  * pages that no earlier one had, and whether somebody edited is kept a file for each account. A
-  * file is written beside and moved into place, so it is there whole or not at all, also with
-  * several threads; one that cannot be read is read anew. A read that fails keeps nothing. A folder
-  * that cannot be written fails the read.
+  * pages that no earlier one had, and whether somebody edited is kept a file for each account, and
+  * what an edit did to the sources a file for each edit. A file is written beside and moved into
+  * place, so it is there whole or not at all, also with several threads; one that cannot be read is
+  * read anew. A read that fails keeps nothing. A folder that cannot be written fails the read.
   *
   * @param told
   *   is given, before the rest is asked, the method of a list of which some answers were kept one
@@ -187,6 +187,12 @@ final class CachedReads(
       case ReadSource.Replicas =>
         of("allTagged", between(period) :+ tag.text*)(_.allTagged(tag, period))
 
+    def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange] =
+      val asked = revisions.sortBy(_.value)
+      keptEach("sourceChanges", asked, Seq.empty, LiveReads.TextsAtOnce)(_.toString)(
+        _.sourceChanges(_)
+      )
+
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 
     def works(page: Option[String]): Option[WorksRead] = of("works", page.toSeq*)(_.works(page))
@@ -295,7 +301,9 @@ object CachedReads:
     * link leads to calls its user pages, and since 10 by the Sweble parser; 9 and 10 were numbers
     * of all the kinds in another line of the program, so `files` went on from 8 to 11. So did
     * `works`, since a wiki is asked whether it has ProofreadPage: before, one whose namespaces have
-    * other canonical names was taken for one without.
+    * other canonical names was taken for one without. The edits of `tagged` and `allTagged` have
+    * ids of their own since 9 and 2. What [[Citations]] takes for a source is a part of what the
+    * answers of `sourceChanges` mean.
     */
   private[metrics] val Versions: Map[String, Int] = Map(
     "userPages" -> 1,
@@ -314,8 +322,9 @@ object CachedReads:
     "accounts" -> 8,
     "accountsById" -> 8,
     "editedIn" -> 8,
-    "tagged" -> 8,
-    "allTagged" -> 1,
+    "tagged" -> 9,
+    "allTagged" -> 2,
+    "sourceChanges" -> 1,
     "works" -> 11,
     "registeredGlobally" -> 8,
     "editedAnywhereBefore" -> 8,

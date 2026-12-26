@@ -211,6 +211,50 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     wiki(counted(OfContest)) should not include "with a hashtag"
   }
 
+  it should "tell in the notes what the figures of the sources leave out" in {
+    val notes = Vector(
+      Note.SourcesUnread(2),
+      Note.SourcesOfNew(3, 7),
+      Note.SourcesCitedAgain(4),
+      Note.OnlyLinks(5),
+      Note.OnlyFootnotes(Vector("de.wikipedia", "fr.wikipedia"))
+    )
+    Report.notesOf(counted(OfContest), OfContest.copy(notes = notes)) should contain allOf (
+      "Edits with a hashtag of which it is not known whether they added a source, as a text of " +
+        "the article is hidden or was deleted: 2",
+      "Articles begun with a tagged edit, in neither figure of the sources added: 3, with 7 sources",
+      "Edits, among those that added a source, that only cite one the article had already: 4",
+      "Edits that added an external link and no source, not among those that added one: 5",
+      "Sources are found only in footnotes on de.wikipedia, fr.wikipedia: what its articles call " +
+        "their lists of literature and sources is not known to the bot"
+    )
+  }
+
+  it should "show the sources added for its activity, and the rule on them only there" in {
+    val tag = Wikipedia -> Reading.Hashtag(Hashtag.of("#ExampleWeek").get, sources = true)
+    val week = activity("week", "Example week", "community", "2025-02-01", "2025-02-07")(tag)
+    val of = counted(
+      count(week, accounts(1 to 3*)).copy(taggedEdits = 12, sources = Some(AddedSources(9, 21))),
+      OfContest
+    )
+    val text = wiki(of)
+    val (header, rows) = table(text, "Activities")
+    rows.map(_(header.indexOf("Edits that added a source"))) shouldBe Vector("", "9")
+    rows.map(_(header.indexOf("Sources added"))) shouldBe Vector("", "21")
+    text should include("Whom an edit with the hashtag counts")
+    text should include("* Activities whose sources are counted (“Example week”)")
+    text should not include "An exception to the rule on hashtags"
+    val lines = Report.activities(of).linesIterator.map(_.split("\t", -1).toVector).toVector
+    lines.tail.map(_(lines.head.indexOf("sources_added"))) shouldBe Vector("21", "")
+    wiki(of, labels = Labels.of("uk").value) should include("(«Example week»): редагування додало")
+    wiki(counted(OfContest)) should not include "Whom an edit with the hashtag counts"
+    val file = write(folder().resolve("rules.tsv"), Seq("rule\tscope\tvalue", "tagged\t\tsource"))
+    val strict = RuleBook.read(file, Set.empty, Set.empty, Map.empty).value
+    Report.wiki(yearOf(of, Made), of, strict, Labels.English, YearsEnd) should include(
+      "An exception to the rule on hashtags"
+    )
+  }
+
   it should "say of whom the rule improved is not asked where the register names the editors" in {
     val results = Wikipedia ->
       Reading.Accounts(Path.of("results.txt"), accounts(1).toVector, PeopleAs.Editors)

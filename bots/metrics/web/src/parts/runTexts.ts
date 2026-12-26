@@ -119,7 +119,8 @@ const rowNames: Record<ActivityStep, MessageKey> = {
   beginnings: 'row-wiki',
   edits: 'row-wiki',
   tagged: 'row-hashtag',
-  accounts: 'row-wiki'
+  accounts: 'row-wiki',
+  sources: 'row-wiki'
 }
 
 /**

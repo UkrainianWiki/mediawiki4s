@@ -1161,6 +1161,10 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     compares shouldBe false
     file("rules.tsv", "rule\tvalue\tcompare", "new\twiki:0\tglobal:0")
     compares shouldBe true
+    file("rules.tsv", "rule\tvalue\tcompare", "tagged\ttag\t")
+    compares shouldBe false
+    file("rules.tsv", "rule\tvalue\tcompare", "tagged\ttag\tsource")
+    compares shouldBe true
     file("rules.tsv", "nothing")
     compares shouldBe true
   }

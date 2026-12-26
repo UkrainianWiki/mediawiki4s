@@ -10,6 +10,7 @@ private[metrics] object RuleText:
     case RuleName.PhotoPerson => Some(labels(Label.PhotoPerson))
     case RuleName.New         => Some(labels(Label.NewRuleName))
     case RuleName.Improved    => Some(labels(Label.ImprovedRuleName))
+    case RuleName.Tagged      => Some(labels(Label.TaggedRuleName))
     case RuleName.Year        => Some(labels(Label.YearRuleName))
     // The section on retention says it where it hides a group.
     case RuleName.SmallGroup => None
@@ -35,6 +36,11 @@ private[metrics] object RuleText:
         case ImprovedRule.Added(bytes) => labels(Label.Added, bytes)
         case ImprovedRule.Net(bytes)   => labels(Label.Net, bytes)
         case ImprovedRule.Edits(n)     => labels(Label.Edits, n)
+      }
+    case RuleName.Tagged =>
+      TaggedRule.of(value).map {
+        case TaggedRule.Tag    => labels(Label.AnyTagged)
+        case TaggedRule.Source => labels(Label.WithSource)
       }
     case RuleName.Year =>
       YearRule.of(value).map {
