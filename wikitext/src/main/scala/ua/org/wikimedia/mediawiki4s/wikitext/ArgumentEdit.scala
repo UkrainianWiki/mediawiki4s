@@ -16,26 +16,21 @@ private[wikitext] final class ArgumentEdit(
     call: TemplateCall,
     name: String,
     value: String
-):
+) extends ArgumentChange(page, call, name, "set"):
 
   def edit: Edit =
-    if call.isFunction then refuse("the call is of a function, not of a template")
-    else if !call.isCallable then refuse("the call has a name that no page can have")
-    else
-      call.position(name) match
-        case Some(n) if call.valueAt(n) == value =>
-          Edit(Vector(unchanged(call.parameters(n).argument)))
-        case Some(n) =>
-          checkMarks(value)
-          if call.isCut then checkPlain()
-          Edit(changes(n))
-        case None =>
-          checkMarks(name + value)
-          if call.isCut then refuse("the call has a mark such as <noinclude> in it")
-          Edit(Vector(added))
-
-  private def refuse(why: String): Nothing =
-    throw IllegalArgumentException(s"""parameter "$name" cannot be set: $why""")
+    checkCall()
+    call.position(name) match
+      case Some(n) if call.valueAt(n) == value =>
+        Edit(Vector(unchanged(call.parameters(n).argument)))
+      case Some(n) =>
+        checkMarks(value)
+        if call.isCut then checkPlain()
+        Edit(changes(n))
+      case None =>
+        checkMarks(name + value)
+        if call.isCut then refuse("the call has a mark such as <noinclude> in it")
+        Edit(Vector(added))
 
   // A parameter that is there
 
@@ -47,12 +42,8 @@ private[wikitext] final class ArgumentEdit(
 
   /** Writes the value that is there once more, so that no other edit can change it. */
   private def unchanged(old: Argument): Edit.Change =
-    val span = Span(startOf(old), old.value.span.end)
+    val span = whole(old)
     Edit.Change(span, page.text(span))
-
-  /** The place of the `|` of an argument. */
-  private def startOf(argument: Argument): Int =
-    argument.name.getOrElse(argument.value).span.start - 1
 
   /** Changes a value that has a name, `written` so. */
   private def changed(written: Part, old: Part): Edit.Change =
@@ -81,13 +72,9 @@ private[wikitext] final class ArgumentEdit(
 
   /** Writes the numbers of the parameters without a name after the one at `n`. */
   private def namesAfter(n: Int): Vector[Edit.Change] =
-    call.parameters.zipWithIndex
-      .drop(n + 1)
-      .collect:
-        case (CallParameter(number, Argument(None, old)), at) =>
-          if !readsAs(s"$number=${page.text(old.span)}", Some(number), call.valueAt(at)) then
-            refuse("one without a name after it needs a name, by which it would lose its blanks")
-          Edit.Change(Span(old.span.start - 1, old.span.start), s"|$number=")
+    (n + 1 until call.parameters.size).toVector
+      .filter(call.parameters(_).argument.name.isEmpty)
+      .map(numbered)
 
   /** The source of `old` with the new value at `place`. */
   private def around(old: Part, place: Span): String =
@@ -164,8 +151,6 @@ private[wikitext] final class ArgumentEdit(
     if value.exists(Markup.contains(_)) then
       refuse("the call has a mark such as <noinclude> in it, and the value has markup")
 
-  private def checkLoss(old: Span): Unit = page.surroundings.loss(old).foreach(refuse)
-
   private def checkNamed(argument: String, at: Int): Unit =
     if !readsAs(argument, Some(name), value) then
       refuse("the name or the value would not be read back as given")
@@ -173,16 +158,6 @@ private[wikitext] final class ArgumentEdit(
 
   private def checkSurroundings(argument: String, at: Int): Unit =
     page.surroundings.conflict(argument, at).foreach(refuse)
-
-  /** Whether `argument`, what follows a `|`, is one argument with this name and value. */
-  private def readsAs(argument: String, name: Option[String], value: String): Boolean =
-    val alone = Wikitext.parse(s"{{t|$argument}}", page.syntax)
-    alone.nodesWithoutLinks match
-      case Vector(node @ Node.Template(_, _, Vector(read))) =>
-        val call = TemplateCall(alone, node)
-        read.name.isDefined == name.isDefined && name.forall(call.position(_).isDefined) &&
-        call.valueAt(0) == value
-      case _ => false
 
 private object ArgumentEdit:
 

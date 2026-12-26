@@ -222,7 +222,128 @@ class EditSpec extends AnyFlatSpec with Matchers:
     check(Row(s"$many{{t|a=1}}", "a", "[[c]]", s"$many{{t|a=[[c]]}}"))
   }
 
+  behavior of "TemplateCall.remove"
+
+  /** `source` after `name` is removed from its first call of `t`. */
+  private def without(source: String, name: String): String =
+    val page = parse(source)
+    page.edited(Vector(page.templates("t").head.remove(name)))
+
+  private def checkRemoved(rows: (String, String, String)*): Unit = rows.foreach:
+    (source, name, after) =>
+      withClue(s"$source $name: "):
+        without(source, name) shouldBe after
+        parse(after).templates("t").head.value(name) shouldBe None
+
+  it should "take the parameter from its | to the next one or the end" in checkRemoved(
+    ("{{t\n| a = 1\n| b = 2\n}}", "a", "{{t\n| b = 2\n}}"),
+    ("{{t\n| a = 1\n| b = 2\n}}", "b", "{{t\n| a = 1\n}}"),
+    ("{{t\n| a = 1\n| b = 2}}", "b", "{{t\n| a = 1\n}}"),
+    ("{{t|a=1}}", "a", "{{t}}"),
+    ("{{t|a=1<!--c-->|<!--d-->b<!--e-->=2|c=3}}", "b", "{{t|a=1<!--c-->|c=3}}"),
+    ("{{t|a={{t|a=1|b=2}}|b=3}}", "b", "{{t|a={{t|a=1|b=2}}}}"),
+    ("{{t|a=[[b|c]]|b=<ref>|</ref>}}", "a", "{{t|b=<ref>|</ref>}}")
+  )
+
+  it should "take all arguments of the name" in checkRemoved(
+    ("{{t|a=1|b=2|a=3}}", "a", "{{t|b=2}}"),
+    ("{{t|a=1|a=2}}", "a", "{{t}}"),
+    ("{{t|x|1=y|z}}", "1", "{{t|2=z}}")
+  )
+
+  it should "write the numbers of those without a name after one without a name" in checkRemoved(
+    ("{{t|x|y|z}}", "1", "{{t|2=y|3=z}}"),
+    ("{{t|x|y|z}}", "3", "{{t|x|y}}"),
+    ("{{t|x|a=1|y}}", "a", "{{t|x|y}}"),
+    ("{{t|1=x|y}}", "1", "{{t}}"),
+    ("{{t|2=x|y}}", "2", "{{t|y}}")
+  )
+
+  it should "change nothing in a call that lacks the parameter" in {
+    without("{{t|a=1}}", "b") shouldBe "{{t|a=1}}"
+    without("{{t|a=<noinclude>1</noinclude>}}", "b") shouldBe "{{t|a=<noinclude>1</noinclude>}}"
+  }
+
+  /** The message with which the removal is refused. */
+  private def notRemoved(source: String, name: String): String =
+    val call = parse(source).templates.head
+    withClue(s"$source $name: "):
+      the[IllegalArgumentException].thrownBy(call.remove(name)).getMessage
+
+  it should "refuse where one without a name would lose its blanks, and name the parameter only" in {
+    notRemoved("{{t|x| yy }}", "1") shouldBe "parameter \"1\" cannot be removed: " +
+      "one without a name after it needs a name, by which it would lose its blanks"
+  }
+
+  it should "refuse a call that is of no template" in
+    Vector("{{#if:a|1=b}}", "{{lc:A|1=b}}", "{{a[b|1=c}}").foreach(notRemoved(_, "1"))
+
+  it should "refuse what would change the page where it is transcluded" in {
+    notRemoved("{{t|a=<noinclude>1</noinclude>}}", "a")
+    notRemoved("{{t|a=1|b=<noinclude>1</noinclude>}}", "a")
+    notRemoved("{{t|a=1<includeonly>|b=2</includeonly>}}", "a")
+    notRemoved("<includeonly><pre></includeonly>{{t|a=b</pre>}}", "a")
+    notRemoved("<noinclude>c</noinclude>{{t|a=<pre>}}", "a")
+    checkRemoved(("<noinclude>c</noinclude>{{t|a=1}}", "a", "<noinclude>c</noinclude>{{t}}"))
+  }
+
+  it should "refuse where the end of the call would be read into what stands before it" in {
+    notRemoved("{{t|a=1}|b=2}}", "b")
+    notRemoved("{{t|a=1}|b=2|c=3}}", "b")
+    notRemoved("{{t|a={{{x}}|b=2}}", "b")
+    notRemoved("{{ {{t}}}|b=2}}", "b")
+    checkRemoved(("{{t|a=1}|b=2|c=3}}", "c", "{{t|a=1}|b=2}}"))
+  }
+
+  it should "refuse to make a variable of a template" in {
+    notRemoved("{{PAGENAME|a=1}}", "a")
+    notRemoved("{{PAGENAME|a=1|b=2}}", "a")
+  }
+
   behavior of "Document.edited"
+
+  it should "set, add and remove parameters of one call" in {
+    val page = parse("{{t\n| a = 1\n| b = 2\n| c = 3\n}}")
+    val call = page.templates.head
+    val edits = Vector(call.set("a", "9"), call.remove("b"), call.set("d", "4"))
+    edits.permutations.foreach:
+      page.edited(_) shouldBe "{{t\n| a = 9\n| c = 3\n| d = 4\n}}"
+  }
+
+  it should "put a new parameter in the place of a last one that is removed" in {
+    def changed(source: String) =
+      val page = parse(source)
+      val call = page.templates.head
+      page.edited(Vector(call.set("c", "3"), call.set("d", "4"), call.remove("b")))
+    changed("{{t\n| a = 1\n| b = 2}}") shouldBe "{{t\n| a = 1\n| c = 3\n| d = 4}}"
+    changed("{{t|x\n| b = 2}}") shouldBe "{{t|x\n| c = 3\n| d = 4}}"
+    changed("{{t|x|b=2}}") shouldBe "{{t|x|c=3|d=4}}"
+  }
+
+  it should "remove several parameters of one call" in {
+    val page = parse("{{t|a=1|b=2|x|c=3}}")
+    val call = page.templates.head
+    page.edited(Vector("c", "a", "b").map(call.remove)) shouldBe "{{t|x}}"
+    page.edited(Vector("c", "a", "b", "1").map(call.remove)) shouldBe "{{t}}"
+  }
+
+  it should "refuse to set and remove one parameter" in {
+    val page = parse("{{t|a=1|b={{t|a=2}}|a=|x|y}}")
+    val outer = page.templates.head
+    val inner = page.templates.last
+    refused(page, outer.set("a", "3"), outer.remove("a"))
+    refused(page, outer.set("a", ""), outer.remove("a"))
+    refused(page, outer.remove("a"), outer.remove("a"))
+    refused(page, outer.remove("b"), inner.set("a", "3"))
+    refused(page, outer.remove("b"), inner.set("c", "3"))
+    refused(page, outer.remove("1"), outer.set("2", "z"))
+  }
+
+  it should "add a parameter that is missing beside a removal of it" in {
+    val page = parse("{{t}}")
+    val call = page.templates.head
+    page.edited(Vector(call.remove("a"), call.set("a", "1"))) shouldBe "{{t|a=1}}"
+  }
 
   it should "give the source for no edits" in {
     parse("a{{t}}").edited(Nil) shouldBe "a{{t}}"

@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-/** Pieces of a page's source, each with the text to put in its place. [[TemplateCall.set]] makes
-  * one, and [[Document.edited]] of the same document puts it in. It means nothing in any other
-  * document, the same page read again after a change included.
+/** Pieces of a page's source, each with the text to put in its place. [[TemplateCall.set]] and
+  * [[TemplateCall.remove]] make one, and [[Document.edited]] of the same document puts it in. It
+  * means nothing in any other document, the same page read again after a change included.
   */
 final case class Edit(changes: Vector[Edit.Change])
 
@@ -13,12 +13,26 @@ object Edit:
 
   /** The source of `page` with all `edits`, as [[Document.edited]] tells. */
   private[wikitext] def applied(page: Document, edits: Iterable[Edit]): String =
-    val changes =
-      edits.flatMap(_.changes).toVector.sortBy(change => (change.span.start, change.span.end))
+    val changes = inOrder(edits)
     require(changes.forall(change => isIn(page, change.span)), "a change is outside the page")
     require(!overlap(changes), "two edits change the same place")
     require(!addTwice(page, changes), "two edits add a parameter of one name to the same call")
-    put(changes, page.source)
+    put(inPlaceOfRemoved(changes), page.source)
+
+  /** A parameter that is added where the last one is removed takes its place, line and all: with a
+    * line of its own it would add one to the parameter before it.
+    */
+  private[wikitext] def inPlaceOfRemoved(changes: Vector[Change]): Vector[Change] =
+    val before = None +: changes.map(Some(_))
+    before
+      .zip(changes)
+      .map: (last, change) =>
+        val isInPlace = last.exists(last => last.text.isEmpty && last.span.end == change.span.end)
+        if isInPlace then change.copy(text = change.text.dropWhile(Blanks.isBlank)) else change
+
+  /** The changes of `edits` in the order of the text, those at one place as they were given. */
+  private[wikitext] def inOrder(edits: Iterable[Edit]): Vector[Change] =
+    edits.flatMap(_.changes).toVector.sortBy(change => (change.span.start, change.span.end))
 
   private def put(changes: Vector[Change], source: String): String =
     val out = StringBuilder()

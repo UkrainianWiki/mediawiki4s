@@ -209,6 +209,19 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
 
+  it should "remove many parameters of one call without looking at the rest again and again" in {
+    val names = (1 to Times).map(n => s"b$n").toVector
+    val source = "{{a" + names.map(name => s"|$name=c").mkString + "}}"
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    val page = Wikitext.parse(source, syntax)
+    val call = page.templates.head
+    page.edited(names.map(call.remove)) shouldBe "{{a}}"
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
   behavior of "TreeReader"
 
   it should "read many small parts of a long text without looking at the rest" in {

@@ -59,10 +59,10 @@ final class Document private[wikitext] (val source: String, val syntax: WikiSynt
     * calls, and may come in any order.
     *
     * Edits that overlap are refused with an `IllegalArgumentException`: two of one parameter, one
-    * of a call that stands in the name or the value of a parameter which another sets, and two of
-    * parameters without a name when one of them has to write the number of the other. Several
-    * parameters may be added to one call: they come in the order of the edits, and one name twice
-    * is refused.
+    * of a call that stands in the name or the value of a parameter which another sets or removes,
+    * and two of parameters without a name when one of them has to write the number of the other.
+    * Several parameters may be added to one call: they come in the order of the edits, and one name
+    * twice is refused.
     */
   def edited(edits: Iterable[Edit]): String = Edit.applied(this, edits)
 

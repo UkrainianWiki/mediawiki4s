@@ -7,8 +7,8 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 
-/** Sets made-up values in made-up pages, both full of marks that do not match, and reads the pages
-  * again.
+/** Sets made-up values in made-up pages and removes parameters from them, pages and values both
+  * full of marks that do not match, and reads the pages again.
   */
 class EditPropertySpec extends AnyFlatSpec with Matchers:
 
@@ -105,8 +105,8 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
       case 1 => oneOf(pieces)
       case _ => some(4)(oneOf(pieces))
 
-  /** A value to set in the call `n` of a page. */
-  private final case class Setting(n: Int, name: String, value: String)
+  /** A value to set in the call `n` of a page, `None` to remove the parameter. */
+  private final case class Setting(n: Int, name: String, value: Option[String])
 
   private final case class Counts(set: Int, refused: Int):
     def add(done: Boolean): Counts =
@@ -157,13 +157,21 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
         is.isFunction shouldBe was.isFunction
         if !touches(was.node.name.span, changes) then is.name shouldBe was.name
         val added = changes.count(_.span == endOf(was))
-        is.parameters.size shouldBe was.parameters.size + added
-        was.parameters.zipWithIndex.foreach: (parameter, n) =>
+        val left = was.parameters.zipWithIndex
+          .filterNot((parameter, _) => isRemoved(parameter.argument, changes))
+        is.parameters.size shouldBe left.size + added
+        left.zipWithIndex.foreach: (old, now) =>
+          val (parameter, n) = old
           val nameIsKept = !parameter.argument.name.exists(part => touches(part.span, changes))
           if nameIsKept || isSet(was, parameter.name) then
-            is.parameters(n).name shouldBe parameter.name
+            is.parameters(now).name shouldBe parameter.name
           if !isSet(was, parameter.name) && !touches(parameter.argument.value.span, changes) then
-            is.valueAt(n) shouldBe was.valueAt(n)
+            is.valueAt(now) shouldBe was.valueAt(n)
+
+  private def isRemoved(argument: Argument, changes: Vector[Edit.Change]): Boolean =
+    changes.exists: change =>
+      change.text.isEmpty && change.span.start < argument.value.span.start &&
+        argument.value.span.end == change.span.end
 
   /** What a page has at a place of its source: a node, or a parameter with its name. */
   private final case class Mark(what: String, span: Span)
@@ -259,16 +267,22 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
   private def check(source: String, settings: Vector[Setting]): Boolean =
     val page = parse(source)
     val calls = page.templates
-    def edits = settings.map(setting => calls(setting.n).set(setting.name, setting.value))
+    def edits = settings.map: setting =>
+      val call = calls(setting.n)
+      setting.value.fold(call.remove(setting.name))(call.set(setting.name, _))
     val done = Try(edits).flatMap(edits => Try((edits, page.edited(edits))))
     done.failed.foreach(_ shouldBe an[IllegalArgumentException])
     done.foreach: (edits, changed) =>
-      val changes = edits.flatMap(_.changes)
+      val changes = Edit.inPlaceOfRemoved(Edit.inOrder(edits))
       val after = parse(changed)
+      // A call that another change replaces has nothing removed: it lacked the parameter.
+      val outside = callsOutside(page, changes.map(_.span)).map(_.node.span)
       settings.foreach: setting =>
-        val start = moved(calls(setting.n).node.span.start, changes)
-        after.templates.find(_.node.span.start == start).flatMap(_.value(setting.name)) shouldBe
-          Some(setting.value)
+        val call = calls(setting.n).node.span
+        if setting.value.isDefined || outside.contains(call) then
+          val start = moved(call.start, changes)
+          after.templates.find(_.node.span.start == start).flatMap(_.value(setting.name)) shouldBe
+            setting.value
       val set = settings.map(setting => (calls(setting.n).node.span, setting.name)).toSet
       othersAreSame(page, after, changes, (call, name) => set((call.node.span, name)))
       isIncludedTheSame(page, after, changes)
@@ -283,8 +297,9 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
     changed.endsWith(source.drop(end)) shouldBe true
     ()
 
-  private def run(settingsOfOne: Int): Counts =
-    val random = Random(Seed + settingsOfOne)
+  /** Makes so many changes of each page, one in `removals` of them a removal, none when it is 0. */
+  private def run(settingsOfOne: Int, removals: Int): Counts =
+    val random = Random(Seed + settingsOfOne + removals)
     val maker = Maker(random)
     Iterator
       .fill(Pages)(maker.page)
@@ -293,20 +308,37 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
       .foldLeft(Counts(0, 0)):
         case (counts, (source, calls)) =>
           val settings = Vector
-            .fill(settingsOfOne)(Setting(random.nextInt(calls), maker.name, maker.value))
+            .fill(settingsOfOne):
+              val removes = removals > 0 && random.nextInt(removals) == 0
+              val value = Option.unless(removes)(maker.value)
+              Setting(random.nextInt(calls), maker.name, value)
             .distinctBy(setting => (setting.n, setting.name))
           withClue(s"$source\n$settings\n")(counts.add(check(source, settings)))
 
   behavior of "TemplateCall.set"
 
   it should "give the value set and leave the rest of any page, or refuse" in {
-    val counts = run(1)
+    val counts = run(1, removals = 0)
     counts.set should be > Pages / 5
     counts.refused should be > Pages / 5
   }
 
   it should "do so for several edits made in one go" in {
-    val counts = run(3)
+    val counts = run(3, removals = 0)
+    counts.set should be > Pages / 50
+    counts.refused should be > Pages / 5
+  }
+
+  behavior of "TemplateCall.remove"
+
+  it should "take the parameter away and leave the rest of any page, or refuse" in {
+    val counts = run(1, removals = 1)
+    counts.set should be > Pages / 5
+    counts.refused should be > Pages / 20
+  }
+
+  it should "do so for several edits made in one go" in {
+    val counts = run(3, removals = 2)
     counts.set should be > Pages / 50
     counts.refused should be > Pages / 5
   }

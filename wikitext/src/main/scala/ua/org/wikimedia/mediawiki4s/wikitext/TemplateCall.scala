@@ -85,6 +85,26 @@ final class TemplateCall private[wikitext] (
     */
   def set(name: String, value: String): Edit = ArgumentEdit(document, this, name, value).edit
 
+  /** Removes the parameter `name`; [[Document.edited]] puts the change in the page. All arguments
+    * of that name go, since an earlier one would count again without the last, each from its `|` to
+    * the next one or to the `}}`, with its blanks and the comments in it. Those without a name
+    * after a removed one without a name are written with their numbers. A call that lacks the
+    * parameter gives an edit that changes nothing, so beside a `set` of that name the parameter is
+    * added.
+    *
+    * The page read again has no value for this name, and every other parameter and call as before,
+    * also where another page transcludes it. Where that cannot be promised, the removal is refused
+    * with an `IllegalArgumentException` whose message tells the name and not the value:
+    *   - in a call with a `<noinclude>`, `<onlyinclude>` or `<includeonly>` in it;
+    *   - an argument with a part of a tag, in a page with such a mark;
+    *   - a parameter without a name after this one that would lose its blanks with a name;
+    *   - an argument after a text that the `}}` would be read into, as in `{{t|b=}|a=1}}`, also
+    *     when others follow it, and the first one after a name that is a variable's without
+    *     arguments;
+    *   - a call of a function or a variable, or of a name that no page can have.
+    */
+  def remove(name: String): Edit = ArgumentRemoval(document, this, name).edit
+
   /** The arguments with their names, a number for one without a name. */
   private[wikitext] lazy val parameters: Vector[CallParameter] =
     val numbers = plain.arguments.iterator.scanLeft(1): (number, argument) =>
@@ -102,6 +122,13 @@ final class TemplateCall private[wikitext] (
 
   /** Which of [[parameters]] counts for `name`: the last one. */
   private[wikitext] def position(name: String): Option[Int] = positions.get(name)
+
+  private lazy val allPositions: Map[String, Vector[Int]] =
+    parameters.indices.toVector.groupBy(parameters(_).name)
+
+  /** Those of [[parameters]] that have this name, in order. */
+  private[wikitext] def positionsOf(name: String): Vector[Int] =
+    allPositions.getOrElse(name, Vector.empty)
 
   private[wikitext] def repeatsName: Boolean = positions.size < parameters.size
 
