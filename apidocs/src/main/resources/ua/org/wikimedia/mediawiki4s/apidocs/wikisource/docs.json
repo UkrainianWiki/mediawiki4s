@@ -1,0 +1,513 @@
+{"generatedBy": "sbt generateModules from snapshots/wikisource/manifest.json",
+ "mediawiki": "1.48.0-wmf.9",
+ "modules": [
+  {
+   "className": "ImageForPageParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "Pre-renders and provides URLs to images for a given page in the \"Page:\" namespace."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [],
+   "generator": false,
+   "group": "prop",
+   "helpUrls": [],
+   "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "imageforpage",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "filename|size|fullsize|responsiveimages",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Which types of images or properties of images to return for a given page in the \"Page:\" namespace."
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": false,
+      "type": "Prop",
+      "values": [
+       {
+        "case": "Filename",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Return the filename associated with the page being queried"
+           }
+          ]
+         }
+        ],
+        "wire": "filename"
+       },
+       {
+        "case": "Fullsize",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Return the URL of the full-sized image associated with the page being queried"
+           }
+          ]
+         }
+        ],
+        "wire": "fullsize"
+       },
+       {
+        "case": "Responsiveimages",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Return a list containing the URLs of images at 1x, 1.5x and 2x of the fullsized image associated with the page being queried"
+           }
+          ]
+         }
+        ],
+        "wire": "responsiveimages"
+       },
+       {
+        "case": "Size",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Return the size of the image associated with the page being queried"
+           }
+          ]
+         }
+        ],
+        "wire": "size"
+       }
+      ]
+     },
+     "highLimit": 500,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "prop",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "prppifpprop"
+    }
+   ],
+   "path": "query+imageforpage",
+   "prefix": "prppifp"
+  },
+  {
+   "className": "ProofreadParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "Returns information about the current proofread status of the given pages."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Return proofread status for pages in namespace 250"
+        }
+       ]
+      }
+     ],
+     "query": "action=query&generator=allpages&gapnamespace=250&prop=proofread"
+    }
+   ],
+   "generator": false,
+   "group": "prop",
+   "helpUrls": [],
+   "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "proofread",
+   "parameters": [],
+   "path": "query+proofread",
+   "prefix": ""
+  },
+  {
+   "className": "ProofreadInfoParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "Return information about configuration of ProofreadPage extension."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Return default information"
+        }
+       ]
+      }
+     ],
+     "query": "action=query&meta=proofreadinfo"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Return namespace information"
+        }
+       ]
+      }
+     ],
+     "query": "action=query&meta=proofreadinfo&prpiprop=namespaces"
+    }
+   ],
+   "generator": false,
+   "group": "meta",
+   "helpUrls": [],
+   "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "proofreadinfo",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "namespaces|qualitylevels",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Which proofread properties to get:"
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": false,
+      "type": "Prop",
+      "values": [
+       {
+        "case": "Namespaces",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Information about \"Page\" and \"Index\" namespaces."
+           }
+          ]
+         }
+        ],
+        "wire": "namespaces"
+       },
+       {
+        "case": "Qualitylevels",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "List of proofread quality levels."
+           }
+          ]
+         }
+        ],
+        "wire": "qualitylevels"
+       }
+      ]
+     },
+     "highLimit": 500,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "prop",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "prpiprop"
+    }
+   ],
+   "path": "query+proofreadinfo",
+   "prefix": "prpi"
+  },
+  {
+   "className": "ProofreadPagesInIndexParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "List the pages in a given index"
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Return default information"
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=proofreadpagesinindex&prppiititle=Index:Sandbox.djvu"
+    }
+   ],
+   "generator": true,
+   "group": "list",
+   "helpUrls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:ProofreadPage/Index pagination API"
+   ],
+   "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "proofreadpagesinindex",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "ids|title",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Which properties to get for each page"
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": false,
+      "type": "Prop",
+      "values": [
+       {
+        "case": "Formattedpagenumber",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Return the formatted page numbers of each page linked to the index page"
+           }
+          ]
+         }
+        ],
+        "wire": "formattedpagenumber"
+       },
+       {
+        "case": "Ids",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Return the page ID of each page linked to the index page"
+           }
+          ]
+         }
+        ],
+        "wire": "ids"
+       },
+       {
+        "case": "Title",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Return the page title of each page linked to the index page"
+           }
+          ]
+         }
+        ],
+        "wire": "title"
+       },
+       {
+        "case": "FormattedPageNumber",
+        "deprecated": true,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Deprecated. Return the formatted page numbers of each page linked to the index page. Deprecated, use \"formattedpagenumber\" instead."
+           }
+          ]
+         }
+        ],
+        "wire": "formattedPageNumber"
+       }
+      ]
+     },
+     "highLimit": 500,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "prop",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "prppiiprop"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "The title of the Index page to get pages for"
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "title",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "title",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": "page",
+     "userTypes": [],
+     "wireName": "prppiititle"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "The page ID of the Index page to get pages for"
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "idType": "PageId",
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "pageid",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "pageid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "prppiipageid"
+    }
+   ],
+   "path": "query+proofreadpagesinindex",
+   "prefix": "prppii"
+  }
+ ],
+ "package": "ua.org.wikimedia.mediawiki4s.wikisource.generated",
+ "set": "wikisource"
+}

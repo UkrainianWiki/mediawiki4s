@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty-one artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-two artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -17,6 +17,7 @@ Twenty-one artifacts, all under the organization `ua.org.wikimedia` and all at o
 | `mediawiki4s-ox` | `Flow`s over the blocking API, for ox's direct style |
 | `mediawiki4s-ext-wikibase` | the Wikibase modules |
 | `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
+| `mediawiki4s-ext-wikisource` | the modules of ProofreadPage, the extension of the Wikisources |
 | `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
@@ -178,7 +179,7 @@ The raw tier takes any module, even one the library has never seen, and gives it
 
 ## Extension packs
 
-`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). The other modules of a pack have generated parameters, and their answers are raw.
+`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). `mediawiki4s-ext-wikisource` has the generated parameters of the proofreading modules, none typed yet. The other modules of a pack have generated parameters, and their answers are raw.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -194,7 +195,7 @@ val wikidata = Wiki("www.wikidata.org")
 println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```
 
-`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
+`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata, Commons or English Wikisource on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
 
 ## Keeping answers
 
@@ -446,7 +447,7 @@ A connection that cannot be opened is an `SQLException` with a `ReplicaError` as
 
 ## API help and request checks
 
-`mediawiki4s-apidocs` holds the facts and code names of every generated module of the three sets, and the API's own help for `core`'s modules, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
+`mediawiki4s-apidocs` holds the facts and code names of every generated module of the four sets, and the API's own help for the modules of `core` and `wikisource`, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}

@@ -1,0 +1,179 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+proofreadpagesinindex-summary",
+        "params": [
+          "prppii",
+          "proofreadpagesinindex",
+          "query+proofreadpagesinindex"
+        ]
+      },
+      {
+        "key": "apihelp-query+proofreadpagesinindex-extended-description",
+        "params": [
+          "prppii",
+          "proofreadpagesinindex",
+          "query+proofreadpagesinindex"
+        ]
+      }
+    ],
+    "text": "List the pages in a given index\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofreadpagesinindex-example-1",
+            "params": [
+              "prppii",
+              "proofreadpagesinindex",
+              "query+proofreadpagesinindex"
+            ]
+          }
+        ],
+        "text": "Return default information"
+      },
+      "query": "action=query&list=proofreadpagesinindex&prppiititle=Index:Sandbox.djvu"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:ProofreadPage/Index pagination API"
+  ],
+  "licenselink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofreadpagesinindex-param-prop",
+            "params": [
+              "prppii",
+              "prop",
+              "proofreadpagesinindex",
+              "query+proofreadpagesinindex"
+            ]
+          }
+        ],
+        "text": "Which properties to get for each page"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+proofreadpagesinindex-paramvalue-prop-formattedpagenumber",
+                "params": [
+                  "prppii",
+                  "prop",
+                  "proofreadpagesinindex",
+                  "query+proofreadpagesinindex",
+                  "formattedpagenumber"
+                ]
+              }
+            ],
+            "text": "Return the formatted page numbers of each page linked to the index page"
+          },
+          "value": "formattedpagenumber"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+proofreadpagesinindex-paramvalue-prop-ids",
+                "params": [
+                  "prppii",
+                  "prop",
+                  "proofreadpagesinindex",
+                  "query+proofreadpagesinindex",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Return the page ID of each page linked to the index page"
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+proofreadpagesinindex-paramvalue-prop-title",
+                "params": [
+                  "prppii",
+                  "prop",
+                  "proofreadpagesinindex",
+                  "query+proofreadpagesinindex",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Return the page title of each page linked to the index page"
+          },
+          "value": "title"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+proofreadpagesinindex-paramvalue-prop-formattedpagenumber-deprecated",
+                "params": [
+                  "prppii",
+                  "prop",
+                  "proofreadpagesinindex",
+                  "query+proofreadpagesinindex",
+                  "formattedPageNumber"
+                ]
+              }
+            ],
+            "text": "<span class='apihelp-deprecated'>Deprecated.</span> Return the formatted page numbers of each page linked to the index page. Deprecated, use \"formattedpagenumber\" instead."
+          },
+          "value": "formattedPageNumber"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofreadpagesinindex-param-title",
+            "params": [
+              "prppii",
+              "title",
+              "proofreadpagesinindex",
+              "query+proofreadpagesinindex"
+            ]
+          }
+        ],
+        "text": "The title of the Index page to get pages for"
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofreadpagesinindex-param-pageid",
+            "params": [
+              "prppii",
+              "pageid",
+              "proofreadpagesinindex",
+              "query+proofreadpagesinindex"
+            ]
+          }
+        ],
+        "text": "The page ID of the Index page to get pages for"
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    }
+  ],
+  "path": "query+proofreadpagesinindex"
+}
