@@ -95,12 +95,9 @@ function chosen(sheet: Sheet, pending: Pending, choice?: Choice): Change | Resol
   const { page } = sheet
   const picked =
     choice && 'row' in choice && candidates?.includes(choice.row) ? choice.row : undefined
-  // Here the candidates are what the changed row itself may be.
-  if (
-    change.kind === 'set' ||
-    change.kind === 'delete' ||
-    (change.kind === 'move' && row === undefined)
-  ) {
+  // The reason tells what the candidates are, not the fields: for 'which-row' they are what the
+  // changed row itself may be, and `row` is then a broken row beside them.
+  if (conflict.reason === 'which-row') {
     if (!candidates) return { kind: 'impossible' }
     if (picked === undefined) return { kind: 'needs-row', candidates }
     if (change.kind === 'set') {
@@ -116,7 +113,7 @@ function chosen(sheet: Sheet, pending: Pending, choice?: Choice): Change | Resol
     return { ...pending, conflict: { ...next, was: conflict.was } }
   }
   // Else the place of an add or a move is chosen: a row to go after, or a table.
-  if (!tables) return { kind: 'impossible' }
+  if (!tables || change.kind === 'set' || change.kind === 'delete') return { kind: 'impossible' }
   let place: { after: Place; table: number }
   if (picked !== undefined) {
     place = { after: picked, table: page.tables.findIndex(t => t.rows.includes(picked)) }
@@ -170,10 +167,10 @@ export function settle(
     return { resolution: { kind: 'needs-place', tables: made.conflict.tables! }, next }
   }
   if (!isChange(made)) return { resolution: made }
-  /** Those left, of which what waited for this one waits no more and is asked for by itself. */
+  /** Those left, of which what waited for a settled one waits no more and is asked for by itself. */
   const release = (settled: Pending[]): Pending[] =>
     without(settled).map(p => {
-      if (!dependents.includes(p)) return p
+      if (!settled.some(s => s.conflict.change === p.conflict.because)) return p
       const { because: _, ...free } = p.conflict
       return { ...p, conflict: free }
     })

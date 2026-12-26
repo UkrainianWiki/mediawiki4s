@@ -34,7 +34,13 @@ import {
   type State
 } from './conflicts.ts'
 import { findingsOf, type ListFinding } from './findings.ts'
-import { readRecord, writeRecord, type Group } from './record.ts'
+import {
+  readRecord,
+  recordText,
+  removeRecord,
+  writeRecord,
+  type Group
+} from './record.ts'
 import {
   addRow,
   moveRow,
@@ -85,7 +91,8 @@ const ownKinds = new Set(['id', 'wikidata', 'photo', 'commonscat'])
  * since its changes would speak of rows by the old page's numbers.
  *
  * The storage is written by what the person does, and by a reading only when it settles a save
- * whose answer was lost: a tab that changed nothing leaves what another has kept there.
+ * whose answer was lost: a tab that changed nothing leaves what another has kept there. A reading
+ * that leaves nothing to keep removes the record, if it is still as this tab last had it.
  */
 export function useList(apis: Apis, config: ListConfig, title: string, storage: Storage) {
   const storageKey = `monument-lists:${config.wiki}:${title}`
@@ -111,6 +118,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   let saving = false
   /** Whether the storage has been taken in, so that it is not taken twice. */
   let restored = false
+  /** The record as this tab last read or wrote it. */
+  let seen: string | null = null
   const newKey = (): number => nextKey++
 
   function persist(sending = sent.value): void {
@@ -125,6 +134,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       ...(sending !== undefined && { sent: sending })
     }
     if (!writeRecord(storage, storageKey, record)) storageFailed.value = true
+    seen = recordText(storage, storageKey)
   }
 
   /** The pages that the conflicts speak of, to reapply them again when the page moves on. */
@@ -150,6 +160,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     if (restored) return { groups: [] }
     const { stored, failed } = readRecord(storage, storageKey)
     if (failed) storageFailed.value = true
+    // What cannot be read is left as it is: it may be of a newer version of the editor.
+    seen = stored ? recordText(storage, storageKey) : null
     return stored ? { groups: [...stored.held, stored], sent: stored.sent } : { groups: [] }
   }
 
@@ -202,6 +214,9 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       if (unanswered !== undefined) {
         unsettle()
         persist()
+      } else if (entries.value.length === 0 && pending.value.length === 0 && seen !== null) {
+        // The page has every change already: kept longer, they would be asked about again.
+        if (!removeRecord(storage, storageKey, seen)) storageFailed.value = true
       }
       return arrived ? 'arrived' : 'moved'
     } catch (error) {

@@ -31,6 +31,25 @@ export function readRecord(storage: Storage, key: string): { stored?: Stored; fa
   return { failed: true }
 }
 
+/** The record as it is kept, or null when there is none or the storage threw. */
+export function recordText(storage: Storage, key: string): string | null {
+  try {
+    return storage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+/** Removes the record if it is still `text`, so that what was written since stays. */
+export function removeRecord(storage: Storage, key: string, text: string): boolean {
+  try {
+    if (storage.getItem(key) === text) storage.removeItem(key)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Removes the record when there is nothing to keep. False when the storage threw. */
 export function writeRecord(storage: Storage, key: string, stored: Stored): boolean {
   try {
