@@ -220,11 +220,11 @@ class PagePiecesSpec extends AnyFlatSpec with Matchers:
         broken(index) = (broken(index) ^ 0x10).toByte
         val (pieces, failure) = read(broken)
         val got = pieces.map(latin).mkString
-        failure.toVector should have size 1
-        Vector(CutShort, NoExport) should contain(failure.get)
-        // Damage of a mark takes the block before it too.
-        Vector(wholePart(texts.take(i).mkString), wholePart(texts.take(i - 1).mkString)) should
-          contain(got)
+        // A block whose mark is damaged is taken for the rest of the one before it, and the first
+        // block, with the top in it, is then not seen at all.
+        val inMark = at < 6
+        failure shouldBe Some(if inMark && i == 0 then NoExport else CutShort)
+        got shouldBe wholePart(texts.take(if inMark then i - 1 else i).mkString)
       }
   }
 
@@ -515,6 +515,45 @@ class PagePiecesSpec extends AnyFlatSpec with Matchers:
       Thread.interrupted() shouldBe false
       pieces shouldBe empty
       error.toVector.map(_.getClass) shouldBe Vector(classOf[InterruptedException])
+  }
+
+  /** The first piece, and what `next` gives once the thread is interrupted after it. */
+  private def interruptedAfterOne(pieces: PagePieces)(ready: => Unit): Option[Throwable] =
+    Using.resource(pieces) { _ =>
+      latin(pieces.next()) shouldBe latin(bytesOf(MadeExport.Head))
+      ready
+      Thread.currentThread.interrupt()
+      val failure =
+        try
+          pieces.next()
+          None
+        catch case e: InterruptedException => Some(e)
+      withClue("the flag is still set: ")(Thread.interrupted() shouldBe false)
+      failure
+    }
+
+  it should "see an interrupt when nothing is left to be read or unpacked" in {
+    val made = MadeExport(pages(3, 10))
+    val texts = Vector(
+      "a block for each piece" -> Vector(MadeExport.Head, made.pages.mkString, MadeExport.End),
+      "a block for all of them" -> Vector(made.xml)
+    )
+    for (what, blocks) <- texts do
+      withClue(s"$what: ") {
+        val unpacked = CountDownLatch(blocks.size)
+        val pieces = PagePieces.ofBlocks(
+          blocks.iterator.map(textBlock),
+          Name,
+          2,
+          block =>
+            unpacked.countDown()
+            Some(block.bytes)
+        )
+        interruptedAfterOne(pieces)(await(unpacked)) shouldBe defined
+      }
+    withClue("not packed: ") {
+      interruptedAfterOne(PagePieces(input(bytesOf(made.xml)), Name, 2))(()) shouldBe defined
+    }
   }
 
   it should "refuse fewer threads than one before it reads" in {

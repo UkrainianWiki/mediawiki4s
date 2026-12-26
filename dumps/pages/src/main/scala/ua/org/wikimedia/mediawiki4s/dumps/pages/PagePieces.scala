@@ -15,8 +15,10 @@ import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
   *
   * A file that is cut short or corrupt, or no such export, is [[DumpError.Damaged]] with the file's
   * name, after the pieces that are whole before the damage; so the last piece comes only from a
-  * file read whole. A failure to read the file stays what it is, and an interrupt of the caller's
-  * thread is an `InterruptedException`. Any failure is final: `next` gives it again.
+  * file read whole. Of a packed file that is cut, the pages that end in its last block are lost
+  * too, also when the cut is right after it: only the mark that follows a block tells its end. A
+  * failure to read the file stays what it is, and an interrupt of the caller's thread is an
+  * `InterruptedException`. Any failure is final: `next` gives it again.
   *
   * `next` reads the file on the caller's thread, and threads of its own unpack it. It holds at most
   * [[UnpackedText.HeldPerThread]] unpacked blocks for each of them, the one last given included,
@@ -87,7 +89,9 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
           piece()
         else cutAt(part, cut)
 
+  /** Looks for an interrupt first: when all is read and unpacked, nothing else would see it. */
   private def nextPart(): Option[Array[Byte]] =
+    if Thread.interrupted() then throw InterruptedException()
     val waiting = rest
     rest = None
     waiting.orElse(parts.next())
