@@ -46,6 +46,14 @@ class WikiSliceSpec extends AnyFlatSpec with Matchers:
     a[PageviewsError.Damaged] should be thrownBy read(cut, "zz.example")
   }
 
+  it should "name the file of a block that does not decode" in {
+    val broken = file.clone()
+    val middle = broken.length / 2
+    broken(middle) = (broken(middle) ^ 0x10).toByte
+    the[PageviewsError.Damaged] thrownBy read(DumpBytes.InMemory(broken), "zz.example") shouldBe
+      PageviewsError.Damaged("a block of memory.bz2 does not decode")
+  }
+
   it should "read a file in a folder, and stop when another is put in its place" in
     DumpBytes.temporary { root =>
       val path = "monthly/2026/2026-01/pageviews-202601-user.bz2"
