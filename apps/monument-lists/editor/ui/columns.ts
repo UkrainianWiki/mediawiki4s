@@ -1,4 +1,5 @@
 // The columns of the table: which fields have one, in what order and how wide.
+import { shownText } from '../checks.ts'
 import type { Field, Kind, ListConfig } from '../../config/lists.ts'
 import { plain } from './links.ts'
 import { smallSize, textWidth, valueSize } from './text.ts'
@@ -77,13 +78,16 @@ export function columnsOf(config: ListConfig, language: string, all: boolean): C
   }))
 }
 
-/** The id of a row's monument, its parts joined; '' where it has none. */
+/**
+ * The id of a row's monument, its parts joined; '' where it has none. Comments are not of it, as
+ * the checks of the list read it: two rows that differ by one are of one id.
+ */
 export const monumentOf = (
   values: ReadonlyMap<string, string>,
   { idFields }: Pick<ListConfig, 'idFields'>
 ): string =>
   idFields
-    .map(name => values.get(name) ?? '')
+    .map(name => shownText(values.get(name) ?? ''))
     .filter(part => part !== '')
     .join('-')
 

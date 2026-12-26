@@ -223,3 +223,28 @@ describe('a pasted column', () => {
     expect(plan.told.map(one => one.number)).toEqual([1, 2])
   })
 })
+
+describe('an id written with a comment', () => {
+  const commented = [
+    view(1, { ID: '01-001<!-- moved -->', name: 'Mill' }),
+    view(2, { ID: '01-002', name: 'Barn' }),
+    view(3, { ID: '01-002<!-- twin -->', name: 'Kiln' })
+  ]
+  const byId = (...lines: string[][]) =>
+    planPaste(given({ rows: commented }), { targets: [], field: 'name', lines })
+
+  test('is the id without it, as the checks of the table read it', () => {
+    const plan = byId(['01-001', 'X'], ['01-001<!-- pasted so -->', 'Y'])
+    expect(plan.twiceText).toEqual(['01-001'])
+    const one = byId(['01-001', 'X'])
+    expect(writes(one)).toEqual([[1, 'name', 'Mill', 'X']])
+    expect(one.unknown).toEqual([])
+    expect(one.pairs.map(pair => pair.id)).toEqual(['01-001'])
+  })
+
+  test('counts as standing twice beside the id without one', () => {
+    const plan = byId(['01-002', 'X'])
+    expect(plan.twicePage).toEqual(['01-002'])
+    expect(writes(plan)).toEqual([])
+  })
+})

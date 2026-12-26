@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { cell, changes, closeEditors, focused, listOf, openEditor, press, row, rows, type } from './testing.ts'
+import { cell, changes, closeEditors, focused, listOf, openEditor, press, row, rows, title, type } from './testing.ts'
 import {
   agree,
   choose,
@@ -14,6 +14,8 @@ import {
   tick,
   told
 } from './bulk.testing.ts'
+import { config as withPhoto } from './inputs/testing.ts'
+import { memoryWiki } from '../testing/memory.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -28,8 +30,73 @@ const page = listOf(
   row('01-004', 'Well')
 )
 
+/** Turns on the choice of the whole text as one value. */
+async function intoOneCell(): Promise<void> {
+  const label = [...dialog()!.querySelectorAll('label')].find(
+    one => one.textContent!.trim() === 'Put it all into this one cell'
+  )!
+  const box = label.closest('.cdx-checkbox')!.querySelector('input')!
+  box.click()
+  await settle()
+}
+
 const names = (editor: Parameters<typeof rows>[0]): string[] =>
   rows(editor).map(one => one.find('[data-col="2"]').text().replace(/, changed$/, ''))
+
+const ids = (): string[][] =>
+  [...dialog()!.querySelectorAll('tbody tr')].map(tr => [
+    tr.querySelector('td')!.textContent!.trim(),
+    tr.querySelectorAll('td')[4]!.textContent!.replace('replaces', '').trim()
+  ])
+
+describe('a paste into a list that the filter cuts', () => {
+  test('keeps its rows when a late answer brings another into sight', async () => {
+    const wiki = memoryWiki({
+      [title]: listOf(
+        row('01-001', 'Mill'),
+        row('01-002', 'Barn', { photo: 'Gone.jpg' }),
+        row('01-001', 'Kiln'),
+        row('01-001', 'Well')
+      )
+    })
+    let answer = () => {}
+    const late = new Promise<void>(resolve => (answer = resolve))
+    const get = wiki.get.bind(wiki)
+    wiki.get = async params => {
+      if (params.prop === 'imageinfo') await late
+      return get(params)
+    }
+    const { editor } = await openEditor('', { wiki, settings: withPhoto })
+    // Until the files of the rows on the screen have been asked about.
+    await new Promise(resolve => setTimeout(resolve, 200))
+    await pressButton(editor, 'Only with problems')
+    expect(rows(editor)).toHaveLength(3)
+    ;(cell(editor, 0, 'Name').element as HTMLElement).focus()
+    await pasteAt(focused(), 'One\nTwo\nThree')
+    const before = ids()
+    expect(before.map(pair => pair[0])).toEqual(['1', '3', '4'])
+    answer()
+    await settle()
+    expect(rows(editor)).toHaveLength(4)
+    expect(ids()).toEqual(before)
+    await agree()
+    expect(names(editor)).toEqual(['One', 'Barn', 'Two', 'Three'])
+  })
+
+  test('tells that it is shown anew where its pairs change', async () => {
+    const { editor } = await openEditor(page, { settings })
+    ;(cell(editor, 1, 'Name').element as HTMLElement).focus()
+    await pasteAt(focused(), 'One\nTwo')
+    await paged(editor, 'Un\nDeux')
+    expect(told()).not.toContain('rows have changed')
+    const { list } = editor.vm as unknown as {
+      list: { rows: { value: { key: number }[] }; set: (...a: unknown[]) => void }
+    }
+    list.set(list.rows.value[2]!.key, 'name', 'Oven')
+    await settle()
+    expect(told()).toContain('rows have changed')
+  })
+})
 
 describe('several lines pasted', () => {
   test('into a focused cell are shown as pairs from that row down, and then written', async () => {
@@ -96,12 +163,38 @@ describe('several lines pasted', () => {
     const { editor } = await openEditor(page, { settings })
     ;(cell(editor, 1, 'Note').element as HTMLElement).focus()
     await pasteAt(focused(), '<gallery>\nA.jpg\n</gallery>')
-    const all = [...document.querySelectorAll<HTMLButtonElement>('.cdx-dialog button')]
-    all.find(one => one.textContent!.trim() === 'Put it all into this one cell')!.click()
-    await settle()
+    await intoOneCell()
+    await agree()
     expect(dialog()).toBeNull()
     expect(rows(editor)[1]!.find('[data-col="3"]').text()).toContain('</gallery>')
     expect(changes(editor)).toBe('1 change')
+  })
+
+  test('show what the one cell has and would have, before it is written', async () => {
+    const { editor } = await openEditor(page, { settings })
+    ;(cell(editor, 1, 'Name').element as HTMLElement).focus()
+    await pasteAt(focused(), 'Heading\tx\nSecond\ty')
+    expect(told()).toContain('not an id')
+    expect(confirm().disabled).toBe(true)
+    await intoOneCell()
+    expect(told()).not.toContain('not an id')
+    const pair = [...dialog()!.querySelectorAll('tbody td')].map(td => td.textContent!.trim())
+    expect(pair[3]).toBe('Barn')
+    expect(pair[4]).toContain('Heading\tx\nSecond\ty')
+    expect(pair[4]).toContain('replaces')
+    expect(changes(editor)).toBe('')
+    await agree()
+    expect(changes(editor)).toBe('1 change')
+  })
+
+  test('say why the one cell cannot take them', async () => {
+    const { editor } = await openEditor(page, { settings })
+    ;(cell(editor, 1, 'Name').element as HTMLElement).focus()
+    await pasteAt(focused(), 'a|b\tc\td\ne')
+    await intoOneCell()
+    expect(dialog()!.querySelector('.ml-bulk__problem')!.textContent).toContain('Name')
+    expect(confirm().disabled).toBe(true)
+    expect(changes(editor)).toBe('')
   })
 
   test('are left to a box that holds lines already', async () => {

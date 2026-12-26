@@ -40,7 +40,9 @@ const labelOf = (name: string): string => {
       <tr v-for="pair in pairs" :key="`${pair.key} ${pair.field}`">
         <td>{{ pair.number }}</td>
         <td :lang="config.lang">{{ pair.id }}</td>
-        <td :lang="config.lang">{{ pair.name }}</td>
+        <td>
+          <div class="ml-pairs__name" :title="pair.name" :lang="config.lang">{{ pair.name }}</div>
+        </td>
         <td class="ml-pairs__now" :data-label="msg('bulk-now')" :lang="config.lang">
           {{ pair.from }}
         </td>
@@ -62,6 +64,15 @@ const labelOf = (name: string): string => {
   table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+/* A long name is told by its start: the whole of it is in the title. */
+.ml-pairs__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .ml-pairs caption {

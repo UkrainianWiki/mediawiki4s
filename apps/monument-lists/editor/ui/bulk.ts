@@ -2,6 +2,7 @@
 // rows, or a pasted column. Nothing here changes anything; the writes of a plan are what is then
 // done, and only while each row and value are still as the plan found them.
 import type { Field, ListConfig } from '../../config/lists.ts'
+import { shownText } from '../checks.ts'
 import { parseCoordinates } from '../coordinates.ts'
 import type { Msg } from '../i18n/messages.ts'
 import type { RowView, Write } from '../state/useList.ts'
@@ -194,6 +195,18 @@ export function planSet(
   return plan
 }
 
+/** What one cell has and would have, filled or not: the whole of a pasted text as its value. */
+export function planCell(
+  given: Given,
+  { row, field, value }: { row: RowView; field: string; value: string }
+): SetPlan {
+  const plan = planSet(given, { targets: [row], field, value, onlyEmpty: false })
+  const replaced = plan.writes.map(write =>
+    pairOf(given, row, write.field, write.from, write.to)
+  )
+  return { ...plan, replaced }
+}
+
 /** Each value that stands more than once. */
 function repeated(values: string[]): Set<string> {
   const seen = new Set<string>()
@@ -257,13 +270,13 @@ export function planPaste(
     const pattern = config.idPattern === undefined ? undefined : new RegExp(config.idPattern)
     const filled = lines.filter(line => line.some(cell => cell.trim() !== ''))
     const not = filled.find(line => {
-      const id = line[0]!.trim()
+      const id = shownText(line[0]!)
       return !byId.has(id) && !pattern?.test(id)
     })
     if (not) return { ...plan, error: { kind: 'not-ids', text: not[0]!.trim() } }
     plan.byId = true
     plan.empty = lines.length - filled.length
-    const ids = filled.map(line => line[0]!.trim())
+    const ids = filled.map(line => shownText(line[0]!))
     const inText = repeated(ids)
     plan.twiceText = [...inText]
     const told = new Set<string>()

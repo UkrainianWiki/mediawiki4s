@@ -56,6 +56,13 @@ describe('a text', () => {
     expect([1, 2].map(n => msg('changes', n))).toEqual(['1 change', '2 changes'])
     language = 'uk'
     expect([1, 2, 5, 21].map(n => msg('changes', n))).toEqual(['1 зміна', '2 зміни', '5 змін', '21 зміна'])
+    language = 'uk'
+    expect([1, 2, 5, 21].map(n => msg('bulk-changes', n))).toEqual([
+      'Зміниться 1 рядок.',
+      'Зміняться 2 рядки.',
+      'Зміниться 5 рядків.',
+      'Зміниться 21 рядок.'
+    ])
     language = 'nl'
     expect(msg('undo')).toBe(en.undo)
   })

@@ -1,9 +1,12 @@
 // What the reviews of the table asked for, beside ticking and pasting.
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { cell, closeEditors, focused, listOf, openEditor, row, rows, title } from './testing.ts'
+import { listConfig } from '../../config/lists.ts'
+import { messagesIn, messagesKey } from '../i18n/messages.ts'
+import BulkPairs from './BulkPairs.vue'
+import { cell, closeEditors, config, focused, listOf, openEditor, row, rows, title } from './testing.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -85,5 +88,56 @@ describe('stored changes that cannot be read', () => {
     const { editor } = await openEditor(page)
     await idle()
     expect(editor.text()).toContain('Unfinished wikitexts are kept (1)')
+  })
+})
+
+describe('a field that holds a number', () => {
+  test('is not drawn as the row’s own number is', async () => {
+    const numbered = listConfig(
+      {
+        country: 'xx',
+        lang: 'en',
+        project: 'wikipedia',
+        rowTemplate: 'Row',
+        headerTemplate: 'Head',
+        primkey: 'id',
+        fields: [{ source: 'ID', dest: 'id' }, { source: 'name' }, { source: 'order' }]
+      },
+      { fields: { order: { label: { en: 'Order no.' }, kind: 'number' } } }
+    )
+    const wiki = listOf(row('01-001', 'Mill', { order: '5' }))
+    const { editor } = await openEditor(wiki, { settings: numbered })
+    expect(cell(editor, 0, 'Order no.').classes()).not.toContain('ml-cell--number')
+  })
+})
+
+describe('the name in the pairs of a change', () => {
+  test('is whole in its title, where two lines cannot show it', () => {
+    const name = 'A very long name of a building '.repeat(5).trim()
+    const pairs = mount(BulkPairs, {
+      props: {
+        pairs: [{ key: 1, number: 1, id: '01', name, field: 'name', from: '', to: 'x' }],
+        config,
+        language: 'en'
+      },
+      global: { provide: { [messagesKey as symbol]: messagesIn(() => 'en') } }
+    })
+    expect(pairs.find('.ml-pairs__name').attributes('title')).toBe(name)
+  })
+})
+
+describe('the bar of ticked rows', () => {
+  test('tells its height, by which the focused field stays clear of it', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.classList.contains('ml-ticked') ? 130 : 0
+    })
+    const { editor } = await openEditor(page)
+    const style = () => (editor.find('.ml-editor').element as HTMLElement).style
+    expect(style().getPropertyValue('--ml-ticked')).toBe('')
+    await editor.find('.ml-row .ml-tick input').trigger('click')
+    await idle()
+    expect(style().getPropertyValue('--ml-ticked')).toBe('130px')
   })
 })

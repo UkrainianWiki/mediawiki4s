@@ -186,9 +186,11 @@ function pageFindings(rows: RowValues[], config: ListConfig, page: Page): Findin
   })
 }
 
-/** A value as the wiki shows it, without its comments. */
-function shown(values: Map<string, string>, field: string): string {
-  return (values.get(field) ?? '').replace(comment, '').trim()
+/** A value as a reader of the page has it: without its comments and the space around. */
+export const shownText = (value: string): string => value.replace(comment, '').trim()
+
+function shown(values: ReadonlyMap<string, string>, field: string): string {
+  return shownText(values.get(field) ?? '')
 }
 
 function fieldsOfKind(config: ListConfig, kind: Kind): string[] {

@@ -3,13 +3,13 @@
  * A pasted column, shown as pairs before anything is written: which row each line goes to, what it
  * has and what it would get. Where the lines and rows do not agree, nothing is guessed.
  */
-import { CdxButton, CdxDialog, CdxSelect, CdxTextArea } from '@wikimedia/codex'
-import { computed, ref, watch } from 'vue'
+import { CdxCheckbox, CdxDialog, CdxSelect, CdxTextArea } from '@wikimedia/codex'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import { pastedLines } from '../paste.ts'
 import type { Applied, RowView, Write } from '../state/useList.ts'
-import { planPaste, planSet, type Given } from './bulk.ts'
+import { planCell, planPaste, type Given } from './bulk.ts'
 import { bulkColumns } from './bulkFields.ts'
 import BulkOut from './BulkOut.vue'
 import BulkPairs from './BulkPairs.vue'
@@ -45,6 +45,14 @@ const msg = useMessages()
 const field = ref('')
 const text = ref('')
 const anew = ref(false)
+/** Whether the whole text is the value of the one cell it was pasted into. */
+const whole = ref(false)
+/**
+ * The rows the lines are for, by their keys and fixed as the paste is made: those shown from its
+ * row down, or the ticked ones. What the search shows changes under an open dialog, as when a
+ * file's lookup is answered, and the lines must not move to other monuments for that.
+ */
+const held = shallowRef<readonly number[]>([])
 
 const columns = computed(() => bulkColumns(props.given.config, props.language))
 const items = computed(() =>
@@ -65,47 +73,61 @@ watch(
     field.value = intoId.value ? '' : (pasted.field ?? '')
     text.value = pasted.text
     anew.value = false
+    whole.value = false
+    if (!pasted.down) held.value = props.ticked.map(row => row.key)
+    else {
+      const at = props.shown.findIndex(row => row.key === pasted.key)
+      held.value = at < 0 ? [] : props.shown.slice(at).map(row => row.key)
+    }
   },
   { immediate: true }
 )
-watch([field, text], () => (anew.value = false))
-watch([() => props.given.rows, () => props.given.asText], () => (anew.value = open.value))
 
 const lines = computed(() => pastedLines(text.value))
 
 const targets = computed((): RowView[] => {
+  const byKey = new Map(props.given.rows.map(row => [row.key, row]))
+  const keys = props.pasted?.down ? held.value.slice(0, lines.value.length) : held.value
+  return keys.flatMap(key => byKey.get(key) ?? [])
+})
+
+/** The one cell it was pasted into, where that is of the field chosen. */
+const cellRow = computed(() => {
   const { pasted } = props
-  if (!pasted?.down) return props.ticked
-  const at = props.shown.findIndex(row => row.key === pasted.key)
-  return at < 0 ? [] : props.shown.slice(at, at + lines.value.length)
+  if (!pasted || !field.value || pasted.field !== field.value) return undefined
+  return props.given.rows.find(row => row.key === pasted.key)
+})
+
+const cell = computed(() => {
+  if (!open.value || !whole.value || !cellRow.value) return undefined
+  const value = `${props.pasted!.before ?? ''}${text.value}${props.pasted!.after ?? ''}`
+  return planCell(props.given, { row: cellRow.value, field: field.value, value })
 })
 
 const plan = computed(() =>
-  open.value && field.value
+  open.value && field.value && !cell.value
     ? planPaste(props.given, { targets: targets.value, field: field.value, lines: lines.value })
     : undefined
 )
+const made = computed(() => cell.value ?? plan.value)
 
-/** The whole of the text as the value of the one cell it was pasted into. */
-const one = computed(() => {
-  const { pasted } = props
-  if (!pasted || !field.value || pasted.field !== field.value) return undefined
-  const row = props.given.rows.find(row => row.key === pasted.key)
-  if (!row) return undefined
-  const value = `${pasted.before ?? ''}${text.value}${pasted.after ?? ''}`
-  const made = planSet(props.given, {
-    targets: [row],
-    field: field.value,
-    value,
-    onlyEmpty: false
-  })
-  return made.writes.length ? made.writes : undefined
-})
+// Told where the preview is another than the person last saw, unless their own typing or choice
+// made it so.
+watch(
+  [
+    () => JSON.stringify([field.value, text.value, whole.value]),
+    () => JSON.stringify(made.value ?? null)
+  ],
+  ([typed, shown], [typedBefore, shownBefore]) => {
+    if (typed !== typedBefore) anew.value = false
+    else if (shownBefore !== 'null' && shown !== shownBefore) anew.value = true
+  }
+)
 
 const primary = computed(() => ({
-  label: msg('bulk-apply', plan.value?.rows ?? 0),
+  label: msg('bulk-apply', made.value?.rows ?? 0),
   actionType: 'progressive' as const,
-  disabled: props.readonly || !plan.value?.rows
+  disabled: props.readonly || !made.value?.rows
 }))
 
 function write(writes: Write[]): void {
@@ -124,7 +146,7 @@ function write(writes: Write[]): void {
     :primary-action="primary"
     :default-action="{ label: msg('cancel') }"
     :lang="language"
-    @primary="write(plan!.writes)"
+    @primary="write(made!.writes)"
     @default="emit('close')"
     @update:open="emit('close')"
   >
@@ -148,11 +170,25 @@ function write(writes: Write[]): void {
       />
     </div>
     <p v-if="!field">{{ msg('paste-no-field') }}</p>
-    <template v-if="one">
-      <p>
-        <CdxButton :disabled="readonly" @click="write(one)">{{ msg('paste-cell') }}</CdxButton>
+    <CdxCheckbox v-if="cellRow" v-model="whole" class="ml-bulk__whole">
+      {{ msg('paste-cell') }}
+    </CdxCheckbox>
+    <div v-if="cell" class="ml-bulk__plan">
+      <p v-if="anew" class="ml-bulk__anew" role="alert">{{ msg('bulk-anew') }}</p>
+      <p v-if="cell.told">{{ cell.told }}</p>
+      <p v-if="cell.problem" class="ml-bulk__problem" role="alert">{{ cell.problem }}</p>
+      <p v-else class="ml-bulk__count" role="status">
+        {{ cell.rows ? msg('bulk-changes', cell.rows) : msg('bulk-nothing') }}
       </p>
-    </template>
+      <p v-if="cell.same">{{ msg('bulk-same', cell.same) }}</p>
+      <BulkOut :out="cell.out" />
+      <BulkPairs
+        v-if="cell.replaced.length"
+        :pairs="cell.replaced"
+        :config="given.config"
+        :language="language"
+      />
+    </div>
     <div v-if="plan" class="ml-bulk__plan">
       <p v-if="anew" class="ml-bulk__anew" role="alert">{{ msg('bulk-anew') }}</p>
       <p v-if="plan.error" class="ml-bulk__problem" role="alert">

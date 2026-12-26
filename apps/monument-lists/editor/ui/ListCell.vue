@@ -205,7 +205,8 @@ function focusout(event: FocusEvent): void {
       'ml-cell--noted': notes,
       'ml-cell--stops': stops,
       'ml-cell--editing': editing,
-      [`ml-cell--${column.field.kind}`]: true
+      // A field of numbers is not the column of the rows' own numbers.
+      [`ml-cell--${column.field.kind === 'number' ? 'digits' : column.field.kind}`]: true
     }"
     role="gridcell"
     :aria-colindex="index + 1"

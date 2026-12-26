@@ -866,6 +866,10 @@ function follow(event: Event): void {
   background-color: var(--background-color-progressive-subtle, #eaf3ff);
 }
 
+.ml-grid .ml-cell--digits {
+  text-align: end;
+}
+
 .ml-grid .ml-cell--id {
   position: sticky;
   left: var(--ml-number);
@@ -952,6 +956,7 @@ function follow(event: Event): void {
 
 .ml-grid .ml-cell--id .ml-cell__value,
 .ml-grid .ml-cell--number .ml-cell__value,
+.ml-grid .ml-cell--digits .ml-cell__value,
 .ml-grid .ml-cell--wikidata .ml-cell__value,
 .ml-grid .ml-cell--lat .ml-cell__value,
 .ml-grid .ml-cell--lon .ml-cell__value {

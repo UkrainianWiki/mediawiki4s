@@ -246,6 +246,25 @@ onBeforeUnmount(() => {
 })
 const form = useTemplateRef<InstanceType<typeof RowForm>>('form')
 
+// The bar of ticked rows lies over the foot of the window, and what has the focus must stand above
+// it. Its height goes to the scroll margins and to the height of the form beside the table, neither
+// of which changes the bar's: it is laid out by the width, so nothing goes round.
+const bar = useTemplateRef<HTMLElement>('bar')
+const barHeight = shallowRef(0)
+let barSized: ResizeObserver | undefined
+watch(
+  bar,
+  element => {
+    barSized?.disconnect()
+    barHeight.value = element?.offsetHeight ?? 0
+    if (!element || typeof ResizeObserver === 'undefined') return
+    barSized = new ResizeObserver(() => (barHeight.value = element.offsetHeight))
+    barSized.observe(element)
+  },
+  { flush: 'post' }
+)
+onBeforeUnmount(() => barSized?.disconnect())
+
 // The table or the list goes, and with it what had the focus: what a cell holds is taken while it
 // still stands, and the row gets the focus in what takes its place.
 watch(phone, async narrow => {
@@ -486,6 +505,7 @@ async function dropStored(): Promise<void> {
       'ml-editor--roomy': roomy,
       'ml-editor--ticked': tickedText
     }"
+    :style="barHeight ? { '--ml-ticked': `${barHeight}px` } : undefined"
     :lang="language"
   >
     <header class="ml-bar">
@@ -696,7 +716,7 @@ async function dropStored(): Promise<void> {
       </div>
     </template>
     <span class="ml-hidden" role="status">{{ tickedText || unticked }}</span>
-    <div v-if="tickedText && !(phone && openRow)" class="ml-ticked">
+    <div v-if="tickedText && !(phone && openRow)" ref="bar" class="ml-ticked">
       <span class="ml-ticked__count">{{ tickedText }}</span>
       <CdxButton :disabled="readonly" @click="setting = true">{{ msg('set-field') }}</CdxButton>
       <CdxButton :disabled="readonly" @click="pasting = { text: '' }">
@@ -851,10 +871,16 @@ async function dropStored(): Promise<void> {
   font-weight: 700;
 }
 
-/* A cell or an entry brought into sight stands clear of the bar. */
+/* What is brought into sight stands clear of the bar. */
 .ml-editor--ticked .ml-grid .ml-body .ml-cell,
-.ml-editor--ticked .ml-short__open {
-  scroll-margin-bottom: 4rem;
+.ml-editor--ticked .ml-short__open,
+.ml-editor--ticked .ml-main :is(input, textarea, button, a) {
+  scroll-margin-bottom: calc(var(--ml-ticked, 4rem) + 0.25rem);
+}
+
+/* The form that scrolls in itself ends where the bar begins. */
+.ml-editor--ticked .ml-main--beside .ml-main__form {
+  max-height: calc(100vh - var(--ml-ticked, 4rem));
 }
 
 .ml-editor .ml-lost textarea {
