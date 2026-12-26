@@ -1,0 +1,172 @@
+case	kind	reason	mediawiki
+nopkg-basic/block-list-1	stage 3	a list	
+nopkg-basic/block-list-2	stage 3	a list	
+nopkg-basic/block-list-deflist-inline-1	stage 3	a list	
+nopkg-basic/block-list-deflist-inline-2	stage 3	a list	
+nopkg-basic/block-list-deflist-inline-3	stage 3	a tag, attributes, a web link, a list	
+nopkg-basic/block-list-deflist-inline-4	stage 3	a tag, bold or italic text, a list	
+nopkg-basic/block-list-deflist-inline-5	stage 3	a list	
+nopkg-basic/block-section	stage 3	a list	
+nopkg-basic/block-semipre	stage 3	preformatted lines	
+nopkg-basic/block-table-1	stage 3	a table	
+nopkg-basic/block-table-2	stage 3	attributes, a table	
+nopkg-basic/block-table-3	stage 3	attributes, a table	
+nopkg-basic/block-table-4	stage 3	a table	
+nopkg-basic/block-table-5	stage 3	attributes, a table	
+nopkg-basic/block-table-6	stage 3	attributes, a table	
+nopkg-basic/block-table-indented-1	stage 3	a table, a list	
+nopkg-basic/block-table-indented-2	stage 3	attributes, a table, a list	
+nopkg-basic/block-table-indented-3	stage 3	a table, a list	
+nopkg-basic/block-table-indented-4	stage 3	a list	
+nopkg-basic/funny-codepoints	stage 2	bold or italic text	
+nopkg-basic/img-link	stage 2	a web link	
+nopkg-basic/inline-external-link-1	stage 2	a web link	
+nopkg-basic/inline-external-link-2	stage 2	a web link	
+nopkg-basic/inline-external-link-3	stage 2	a web link	
+nopkg-basic/inline-internal-link-2	exception	a link with an empty label	text
+nopkg-basic/inline-mix	stage 3	an entity, bold or italic text, a web link, preformatted lines	
+nopkg-basic/inline-plain-external-link-1	stage 2	a web link	
+nopkg-basic/inline-plain-external-link-2	stage 3	a web link, a rule	
+nopkg-basic/inline-signature	stage 3	a list	
+nopkg-basic/inline-xmlref	stage 2	an entity	
+nopkg-basic/int-ext-link-1	stage 2	a web link	
+nopkg-basic/int-ext-link-2	stage 2	a web link	
+nopkg-basic/lct-content-13	stage 2	a web link	
+nopkg-basic/lct-content-16	stage 2	a web link	
+nopkg-basic/lct-content-4	stage 3	a list	
+nopkg-basic/lct-content-5	stage 3	a table	
+nopkg-basic/lct-content-6	stage 3	a rule	
+nopkg-basic/lct-content-7	stage 2	a web link	
+nopkg-basic/lct-content-8	stage 2	bold or italic text	
+nopkg-basic/lct-scope-2	stage 3	a table	
+nopkg-basic/nested-list	stage 3	bold or italic text, a list	
+nopkg-basic/nesting-11	stage 3	a tag, attributes, a table	
+nopkg-basic/nesting-3	stage 2	a tag, a web link	
+nopkg-basic/nesting-4	stage 2	a web link	
+nopkg-basic/nesting-5	stage 3	a list	
+nopkg-basic/nesting-6	stage 3	a table	
+nopkg-basic/nesting-7	exception	a link that goes over the end of a heading's line	a link
+nopkg-basic/nesting-8	stage 3	a table	
+nopkg-basic/nesting-9	exception	a link that goes over the lines of a table's cells	a link
+nopkg-basic/newlines-and-paragraphs-09	stage 3	a table	
+nopkg-basic/newlines-and-paragraphs-10	stage 3	a table	
+nopkg-basic/newlines-and-paragraphs-11	stage 3	a table	
+nopkg-basic/newlines-and-paragraphs-12	stage 3	a table	
+nopkg-basic/p-hr-1	stage 3	a rule	
+nopkg-basic/p-hr-2	stage 3	a rule	
+nopkg-basic/p-hr-3	stage 3	a rule	
+nopkg-basic/p-text-1	stage 3	preformatted lines	
+nopkg-basic/special-magicword	stage 3	a list	
+nopkg-basic/tbody	stage 2	a tag	
+nopkg-basic/ticks-2	stage 3	bold or italic text, a list, preformatted lines	
+nopkg-basic/ticks-3	stage 2	bold or italic text	
+nopkg-basic/tmpl-in-link-title-1	exception	a template as the target of a link	a link
+nopkg-basic/url-delim-2	stage 2	a web link	
+nopkg-basic/url-delim	stage 2	a web link	
+nopkg-basic/xml-attr-with-parser-entity-1	stage 2	a tag, attributes	
+nopkg-basic/xml-attr-with-parser-entity-2	stage 2	a tag, attributes	
+nopkg-basic/xml-attr-with-parser-entity-3	stage 2	a tag	
+nopkg-complex/page-1	stage 3	a tag, attributes, an entity, bold or italic text, a web link, a table, a list, preformatted lines	
+nopkg-complex/page-2	stage 3	a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
+nopkg-complex/page-3	stage 3	bold or italic text, a list	
+nopkg-complex/page-4	stage 3	a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
+nopkg-complex/page-5	stage 3	a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
+nopkg-complex/page-6	stage 3	a tag, bold or italic text, a web link, a list	
+nopkg-complex/page-7	stage 3	a tag, attributes	
+nopkg-complex/page-8	exception	comments on lines of their own, one of them of two lines	each comment takes its line's end with it
+nopkg-complex/page-9	stage 3	a tag, attributes, an entity, bold or italic text, a web link, a list, a rule, preformatted lines	
+nopkg-complex/page-10	exception	<noinclude> tags after a heading on its line	the preprocessor reads no heading
+nopkg-regression/beware-text	stage 2	a tag	
+nopkg-regression/cpp	stage 2	a tag	
+nopkg-regression/def_list-1	stage 3	a list	
+nopkg-regression/issue-35-1	stage 3	a tag, attributes, a web link, preformatted lines	
+nopkg-regression/issue-35-2	stage 2	a tag	
+nopkg-regression/issue-91-adjacent-ticks	stage 2	bold or italic text	
+nopkg-regression/issue-91-attribute-quotes	stage 3	a tag, attributes, a table	
+nopkg-regression/issue-91-comment-own-line	stage 3	a table	
+nopkg-regression/issue-91-empty-ticks	stage 2	bold or italic text	
+nopkg-regression/issue-91-pre-at-cell-start	stage 3	attributes, a table, preformatted lines	
+nopkg-regression/issue-91-table-markers	stage 3	a table, preformatted lines	
+nopkg-regression/issue54	stage 2	a tag	
+nopkg-regression/link-in-table-crashes	stage 3	a table	
+nopkg-regression/links-entities	stage 2	an entity, also of a made-up name, in a link's target	no link where the name is made up
+nopkg-regression/list-1	stage 3	a list	
+nopkg-regression/list-with-templates-1	stage 3	a list	
+nopkg-regression/nesting-7	exception	a heading's line that goes on in a link's label	a heading
+nopkg-regression/ref-exttag-with-template-body	stage 2	attributes	
+nopkg-regression/sweble-issue-1	stage 3	a table	
+nopkg-regression/table-1	stage 3	a table	
+nopkg-regression/table-2	stage 3	a tag, bold or italic text	
+nopkg-regression/table-caption-1	stage 3	a table	
+nopkg-regression/table-with-comments-1	stage 3	bold or italic text, a table	
+nopkg-regression/table-with-templates-1	stage 3	attributes, a table	
+nopkg-regression/table-with-templates-2	stage 3	a table	
+nopkg-regression/table-with-templates-3	stage 3	attributes, a table	
+nopkg-regression/tbody-with-spaces	stage 3	a table	
+nopkg-regression/ticks-1	stage 2	bold or italic text	
+nopkg-regression/xml-tag-with-templates-1	stage 2	a tag, attributes	
+nopkg-regression/xml_attribute-1	stage 3	attributes, a table	
+nopkg-regression/xml_attribute-2	stage 3	attributes, a table	
+nopkg-regression/xml_attribute-3	stage 3	attributes, a table	
+nopkg-regression/xml_attribute-5	stage 3	a table	
+nopkg-scopes/x01	stage 2	a tag	
+nopkg-scopes/x02	stage 2	a tag	
+nopkg-scopes/x03	stage 2	a tag	
+nopkg-scopes/x04	stage 2	a tag	
+nopkg-scopes/x05	stage 2	a tag	
+nopkg-scopes/x06	stage 2	a tag	
+nopkg-scopes/x07	stage 2	a tag	
+nopkg-scopes/x08	stage 2	a tag	
+nopkg-scopes/x09	stage 2	a tag	
+nopkg-scopes/x10	stage 2	a tag	
+nopkg-scopes/x11	stage 2	a tag	
+nopkg-scopes/x12	stage 2	a tag	
+nopkg-scopes/x13	stage 2	a tag, an entity	
+nopkg-scopes/x14	stage 2	a tag	
+nopkg-scopes/x15	stage 2	a tag	
+nopkg-scopes/x16	stage 2	a tag	
+nopkg-scopes/x17	stage 3	a tag	
+nopkg-scopes/x18	stage 2	a tag	
+nopkg-scopes/x19	stage 2	a tag	
+nopkg-scopes/x20	stage 2	a tag	
+nopkg-scopes/x21	stage 3	a tag, a list	
+nopkg-scopes/x22	stage 2	a tag	
+nopkg-scopes/x23	stage 2	a tag	
+nopkg-tree/block-table-7	stage 3	a tag, a table	
+nopkg-tree/br_end_tag	stage 2	a tag	
+nopkg-tree/horrible-1	stage 2	a tag, bold or italic text	
+nopkg-tree/horrible-1b	stage 2	bold or italic text	
+nopkg-tree/horrible-2	stage 2	a tag, attributes, bold or italic text	
+nopkg-tree/horrible-3	stage 2	a tag, attributes, bold or italic text	
+nopkg-tree/horrible-4	stage 2	a tag, bold or italic text	
+nopkg-tree/ignore_throws_exception	stage 3	a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
+nopkg-tree/ignored_stuff-02	stage 3	preformatted lines	
+nopkg-tree/ignored_stuff-03	stage 3	preformatted lines	
+nopkg-tree/ilink_test-02	stage 2	a tag	
+nopkg-tree/misnested-tags-12.2.8.1	stage 2	a tag	
+nopkg-tree/misnested-tags-12.2.8.2	stage 2	a tag	
+nopkg-tree/native_bold_and_italics	stage 2	bold or italic text	
+nopkg-tree/native_list-01	stage 3	a list	
+nopkg-tree/native_list-02	stage 3	a tag, a list	
+nopkg-tree/native_list_and_html-01	stage 3	a tag, a list	
+nopkg-tree/table-colgroup-01	stage 3	a tag, attributes	
+nopkg-tree/table-colgroup-02	stage 3	a tag, attributes	
+nopkg-tree/table-colgroup-03	stage 3	a tag, attributes	
+nopkg-tree/table-colgroup-04	stage 3	a tag	
+nopkg-tree/table-colgroup-05	stage 3	a tag, attributes	
+nopkg-tree/table-colgroup-06	stage 3	a tag	
+nopkg-tree/table-colgroup-07	stage 3	a tag	
+nopkg-tree/table-colgroup-08	stage 3	a tag, attributes, a table	
+nopkg-tree/table-fostering	stage 3	a tag	
+nopkg-tree/tables-and-sections-1	stage 3	a tag	
+nopkg-tree/tables-and-sections-2	stage 3	a tag	
+nopkg-tree/text_and_address	stage 2	a tag	
+nopkg-tree/text_and_dt_dd	stage 2	a tag	
+nopkg-tree/text_and_h1	stage 2	a tag	
+nopkg-tree/text_and_li	stage 2	a tag	
+nopkg-tree/text_and_nested_headings	stage 2	a tag	
+nopkg-tree/too_much_i_after_section	stage 2	a tag	
+nopkg-tree/unclosed_formatting_elements-12.2.8.6	stage 2	a tag, attributes	
+nopkg-tree/unknown-elements	stage 2	a tag, attributes	
+nopkg-tree/wrong_nesting_of_fmt_and_li	stage 2	a tag	
+nopkg-tree/xml_entity_and_char_refs	stage 2	an entity	
