@@ -185,9 +185,18 @@ on 3.
 
 **What a change leaves alone.** Five changes were made in every row: the photo where there is none, a new parameter,
 another name of the monument, `remove` of the photo and `remove` of the last parameter. None of the 579,147 changes was
-refused. On every page the text outside the rows is the same to the character, and so is each other argument of each
-row; of a changed value the blanks and comments around it are the same. The page read again, by the module and by
-MediaWiki, has the change and nothing else. A page without a change comes back as it was.
+refused. The page read again by the module has the change and nothing else, and a page without a change comes back as it
+was. MediaWiki's trees of the page before and after were compared piece by piece, to the character:
+
+- the text outside the rows, each row's name and each other argument are the same;
+- a changed argument is its old source with only the value replaced: the longest runs of blanks and comments on both
+  sides stay whole. In a value of blanks and comments only, the new one stands after the first blanks of its first line;
+- a new parameter adds blanks, its name and its value before the `}}` and nothing else;
+- of a removed one, all arguments of its name are gone and the others are the same.
+
+The kinds of scalawiki's differences above are checked as strictly: each allows only what it names, and no difference is
+left without a kind. The script first gives each of these checks made-up wrong pages, 107 cases in all with the right
+ones, and stops when one is judged wrongly.
 
 **Time**, for all 1,650 pages in one thread, each step on the pages' texts anew. The two programs ran in turn, twice,
 three rounds each: CPU time from the least to the most of the rounds after the first of each run, OpenJDK 21.0.13,
