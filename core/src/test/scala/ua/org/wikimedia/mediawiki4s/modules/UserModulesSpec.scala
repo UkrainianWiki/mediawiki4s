@@ -133,16 +133,16 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     Users(Users.identity, ignored).request.params.map((name, _) => name) should not contain "usprop"
   }
 
-  it should "fail inside the pager for no name and for more than 50, sending nothing" in {
+  it should "fail inside the pager for no name and for more than 500, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
     val none = wiki.pager(Users.byNames(Nil))
-    val many = wiki.pager(Users.byNames((1 to 51).map(i => UserName(s"ExampleUser$i"))))
+    val many = wiki.pager(Users.byNames((1 to 501).map(i => UserName(s"ExampleUser$i"))))
     (the[IllegalArgumentException] thrownBy none.all).getMessage shouldBe
       "ususers is empty: give Users.byNames at least one name"
     (the[IllegalArgumentException] thrownBy many.all).getMessage shouldBe
-      "ususers has 51 names, at most 50 in one request: split them over several requests"
-    Users.byNames((1 to 50).map(i => UserName(s"ExampleUser$i"))).params.size shouldBe 1
+      "ususers has 501 names, at most 500 in one request: split them over several requests"
+    Users.byNames((1 to 500).map(i => UserName(s"ExampleUser$i"))).params.size shouldBe 1
     backend.sent shouldBe empty
   }
 

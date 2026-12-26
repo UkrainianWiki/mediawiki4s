@@ -955,17 +955,19 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
     wiki()(_.accountsById(Vector.empty)) shouldBe empty
   }
 
-  it should "ask for as many as the wiki takes from an account with high limits" in {
+  /** `use` with the reads of an account with high limits, whose one question names the `asked`; the
+    * answer has the accounts 1 to 51.
+    */
+  private def withHighLimits[A](asked: (String, String))(use: WikiReads => A): A =
     val user = TestSession.user.copy(rights = Set(UserRight.Apihighlimits.wire))
-    val ids = (1 to 51).toVector
     val step = Step.user(
       "action" -> "query",
       "list" -> "users",
-      "ususerids" -> ids.mkString("|"),
+      asked,
       "usprop" -> "groups|registration"
     )(
       Reply.json(
-        s"""{"batchcomplete":true,"query":{"users":[${ids.map(bareUser).mkString(",")}]}}"""
+        s"""{"batchcomplete":true,"query":{"users":[${(1 to 51).map(bareUser).mkString(",")}]}}"""
       )
     )
     val backend = ScriptedBackend.sync(TestSession.login(user) :+ step*)
@@ -974,8 +976,20 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
       TestWiki.config.copy(endpoint = site.endpoint),
       backend
     )
-    LiveReads(open, tool(backend))(Wiki).accountsById(ids.map(UserId(_))) should have size 51
+    val result = use(LiveReads(open, tool(backend))(Wiki))
     backend.assertExhausted()
+    result
+
+  it should "ask for as many as the wiki takes from an account with high limits" in {
+    val ids = (1 to 51).toVector
+    withHighLimits("ususerids" -> ids.mkString("|"))(
+      _.accountsById(ids.map(UserId(_)))
+    ) should have size 51
+  }
+
+  "accounts" should "ask for as many names as an account with high limits may" in {
+    val names = Vector.tabulate(51)(n => s"ExampleUser${n + 1}")
+    withHighLimits("ususers" -> names.mkString("|"))(_.accounts(names)).keySet shouldBe names.toSet
   }
 
   // editedIn
