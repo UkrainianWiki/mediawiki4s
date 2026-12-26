@@ -4,6 +4,7 @@ import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException, InputS
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.{ConcurrentLinkedQueue, CyclicBarrier, TimeUnit}
 import java.util.zip.GZIPOutputStream
 
@@ -32,6 +33,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   private val Run = Vector("xxwiki", "20261201")
   private val StatusName = "dumpstatus.json"
+  private val Prefix = "xxwiki-20261201-"
 
   /** The folder of the run under `root`. */
   private def runIn(root: Path): Path = root.resolve("xxwiki").resolve("20261201")
@@ -54,7 +56,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   /** Keeps `bytes`, a status, as a run that was read does. */
   private def keep(store: DumpStore, bytes: Array[Byte]): Unit =
-    val status = RunStatus.read(bytes, "a status", "xxwiki-20261201-", Address.withPath(_))
+    val status = RunStatus.read(bytes, "a status", Prefix, Address.withPath(_))
     store.keepStatus(Run, bytes, status)
 
   private final class Server(answer: () => Response[StubBody]):
@@ -231,6 +233,101 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     }
     a[DumpError.Mismatch] should be thrownBy store.file(server.http, Dump, Run)
     names(root) shouldBe Vector(StatusName)
+  }
+
+  /** A store that does `act` once, when the writing of `name` comes to the step `at`. */
+  private def holding(root: Path, at: DumpStore.Step)(act: => Unit): DumpStore =
+    val pending = AtomicBoolean(true)
+    DumpStore(root, step => if step == at && pending.getAndSet(false) then act)
+
+  private def serves(bytes: Array[Byte]): Http = serving(ByteArrayInputStream(bytes)).http
+
+  it should "remove an old file that another program placed around the writing of the status" in
+    temporary { root =>
+      keep(DumpStore(root), statusOf(Content))
+      val store = holding(root, DumpStore.Step.Written(StatusName)) {
+        DumpStore(root).file(serves(Content), Dump, Run): Unit
+      }
+      keep(store, statusOf(Regenerated))
+      names(root) shouldBe Vector(StatusName)
+      Files.readAllBytes(runIn(root).resolve(StatusName)) shouldBe statusOf(Regenerated)
+    }
+
+  it should "remove an old file that came with an older status, kept while the same one is kept again" in
+    temporary { root =>
+      keep(DumpStore(root), statusOf(Regenerated))
+      val store = holding(root, DumpStore.Step.Written(StatusName)) {
+        keep(DumpStore(root), statusOf(Content))
+        DumpStore(root).file(serves(Content), Dump, Run): Unit
+      }
+      keep(store, statusOf(Regenerated))
+      names(root) shouldBe Vector(StatusName)
+    }
+
+  it should "leave the new file that another program placed after the status" in temporary { root =>
+    keep(DumpStore(root), statusOf(Content))
+    val store = holding(root, DumpStore.Step.Placed(StatusName)) {
+      DumpStore(root).file(serves(Regenerated), dumpOf(Regenerated), Run): Unit
+    }
+    keep(store, statusOf(Regenerated))
+    Files.readAllBytes(runIn(root).resolve(Name)) shouldBe Regenerated
+  }
+
+  it should "remove its own download when a newer status came just before the renaming" in
+    temporary { root =>
+      keep(DumpStore(root), statusOf(Content))
+      val store = holding(root, DumpStore.Step.Written(Name)) {
+        keep(DumpStore(root), statusOf(Regenerated))
+      }
+      the[DumpError.Mismatch] thrownBy store.file(serves(Content), Dump, Run) shouldBe
+        DumpError.Mismatch(Name)
+      names(root) shouldBe Vector(StatusName)
+    }
+
+  it should "leave the newer status's file that has taken the place of its download" in
+    temporary { root =>
+      keep(DumpStore(root), statusOf(Content))
+      val store = holding(root, DumpStore.Step.Placed(Name)) {
+        keep(DumpStore(root), statusOf(Regenerated))
+        DumpStore(root).file(serves(Regenerated), dumpOf(Regenerated), Run): Unit
+      }
+      a[DumpError.Mismatch] should be thrownBy store.file(serves(Content), Dump, Run)
+      Files.readAllBytes(runIn(root).resolve(Name)) shouldBe Regenerated
+    }
+
+  it should "end with the status's file or none when a status meets a download" in
+    temporary { root =>
+      given ExecutionContext = ExecutionContext.global
+      (1 to 200).foreach { round =>
+        // The older status is kept and its file is arriving when the newer status comes.
+        keep(DumpStore(root), statusOf(Content))
+        Files.deleteIfExists(runIn(root).resolve(Name))
+        val arriving = CyclicBarrier(2)
+        val server = Server { () =>
+          arriving.await(10, TimeUnit.SECONDS)
+          ResponseStub.adjust(ByteArrayInputStream(Content))
+        }
+        val download = Future(blocking {
+          try DumpStore(root).file(server.http, Dump, Run): Unit
+          catch case _: DumpError.Mismatch => ()
+        })
+        val replacing = Future(blocking {
+          arriving.await(10, TimeUnit.SECONDS)
+          keep(DumpStore(root), statusOf(Regenerated))
+        })
+        Await.result(Future.sequence(Vector(download, replacing)), 30.seconds)
+        withClue(s"round $round: ")(names(root) shouldBe Vector(StatusName))
+      }
+    }
+
+  it should "tell a kept file that is gone before it is opened as no file" in temporary { root =>
+    val file = runIn(root).resolve(Name)
+    val store = holding(root, DumpStore.Step.Placed(Name))(Files.delete(file))
+    val server = Server { () => ResponseStub.adjust(ByteArrayInputStream(Content)) }
+    val status = RunStatus.read(statusOf(Content), "a status", Prefix, Address.withPath(_))
+    val run = DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), server.http, Some(store), status)
+    the[DumpError.NoFile] thrownBy run.raw("page")(_ => ()) shouldBe
+      DumpError.NoFile(file.toString)
   }
 
   it should "keep a download when the status of its run could not be kept" in temporary { root =>
@@ -450,6 +547,9 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     val hostile = String(statusOf(Content), UTF_8).replace(Name, "xxwiki-20261201-/../../a.sql.gz")
     val server = Server(() => ResponseStub.adjust(hostile.getBytes(UTF_8)))
     val dumps = DatabaseDumps(server.http, DumpStore(root))
-    a[DumpError.Damaged] should be thrownBy dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1))
+    val error = the[DumpError.Damaged] thrownBy
+      dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1))
+    error.getMessage should include("https://dumps.wikimedia.org/xxwiki/20261201/dumpstatus.json")
+    error.getMessage should not include "/../"
     root.toFile.list() shouldBe empty
   }

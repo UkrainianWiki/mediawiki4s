@@ -20,11 +20,22 @@ import java.util.HexFormat
   * its `.part` file, which is never read and is safe to delete.
   *
   * The kept status tells which file is there, since a table that the site makes again has the old
-  * one's name. Before a status is kept, every file of the run that it describes otherwise than the
-  * one kept before is removed: a file with the SHA-1 of the kept status is known, any other of the
-  * announced size is hashed, once. A stop on the way leaves the older status and fewer files, which
-  * the next read of the run repairs. Nothing else is ever removed, so the folder grows until its
-  * owner clears it.
+  * one's name. When a status is kept, every file of the run that it describes otherwise than the
+  * one kept before is removed, unless it is the announced one after all: a file with the SHA-1 of
+  * the kept status is known, any other of the announced size is hashed, before the status is
+  * written and again after it. So files put here by hand without their status are all hashed when
+  * their run is first read, and at each read of the run while its status cannot be written: copy
+  * `dumpstatus.json` along with the files. A stop before the status is written leaves the older one
+  * and fewer files, which the next read of the run repairs. Nothing else is ever removed, so the
+  * folder grows until its owner clears it.
+  *
+  * Two programs may use one folder without a lock. Each looks again after its own renaming: the one
+  * that keeps a status at the files, the one that downloads a file at the status. So whichever
+  * comes second sees the other, and a file of an older status is removed. The other's new file may
+  * be removed too, which costs a download or a [[DumpError.NoFile]], never wrong rows. Only a
+  * process killed between its renaming and that look can leave an older file of the same size under
+  * a newer status (or one stopped just before its renaming while another keeps an older status and
+  * downloads a whole file).
   *
   * A table made again at the site is so closed to [[DumpFolder]] until it is read online once. A
   * status that cannot be written is left out, without a failure; a table's file that cannot be
@@ -32,15 +43,20 @@ import java.util.HexFormat
   * `Files.createTempFile`), so a folder is not shared between accounts. Two mirrors with different
   * files do not share a folder either: each would remove the other's.
   */
-final class DumpStore(root: Path):
+final class DumpStore private[dumps] (root: Path, at: DumpStore.Step => Unit):
   import DumpStore.*
+
+  /** The store of the files under `root`. */
+  def this(root: Path) = this(root, _ => ())
 
   /** The kept file of `dump` in the folder `run`, downloaded when it is not there or is not the
     * announced one: it has another size, or the kept status does not give it the announced SHA-1
     * and its own is another. A missing file is [[DumpError.NoFile]], a refusal [[DumpError.Http]],
     * a body that breaks off [[DumpError.Damaged]] and one that is not the announced file
-    * [[DumpError.Mismatch]], as is one that another process's newer status describes otherwise by
-    * the time it has come; a failure to write to the folder stays the `IOException` it is, and a
+    * [[DumpError.Mismatch]], as is one that another program's status, kept during the download,
+    * describes otherwise. Only a status that changed during the download is noticed: one that was
+    * there before and describes another file is not, since a run whose own status could not be
+    * written is still read. A failure to write to the folder stays the `IOException` it is, and a
     * connection that never opens stays sttp's `SttpClientException`.
     */
   private[dumps] def file(http: Http, dump: TableDump, run: Vector[String]): Path =
@@ -50,23 +66,44 @@ final class DumpStore(root: Path):
     if !isAnnounced(file, dump, described) then
       PartialFile.write(SiteLayout.in(root, run), name) { partial =>
         download(http, dump, name, partial)
-        val now = keptEntry(run, dump)
-        if now != described && now.exists(!_.hasSha1Of(dump)) then throw DumpError.Mismatch(name)
+        if overtaking(run, dump, described).isDefined then throw DumpError.Mismatch(name)
+        at(Step.Written(name))
+      }
+      at(Step.Placed(name))
+      overtaking(run, dump, described).foreach { newer =>
+        removeUnlessAnnounced(file, newer)
+        throw DumpError.Mismatch(name)
       }
     file
 
-  /** Keeps `bytes`, the `status` of the run in the folder `run`, replacing an older one, after the
-    * files that it describes otherwise are removed.
+  /** What the kept status says of the file of `dump` when it says so since it `described` it, and
+    * means another file.
+    */
+  private def overtaking(
+      run: Vector[String],
+      dump: TableDump,
+      described: Option[TableDump]
+  ): Option[TableDump] =
+    keptEntry(run, dump).filter(now => !described.contains(now) && !now.hasSha1Of(dump))
+
+  /** Keeps `bytes`, the `status` of the run in the folder `run`, replacing an older one. The files
+    * that it describes otherwise are removed just before, all hashing done, and looked for once
+    * more after, since another program may have placed one meanwhile.
     */
   private[dumps] def keepStatus(run: Vector[String], bytes: Array[Byte], status: RunStatus): Unit =
-    val kept = keptStatus(run)
-    status.files.filterNot(dump => entry(kept, dump).exists(_.hasSha1Of(dump))).foreach { dump =>
-      val file = SiteLayout.in(root, run :+ fileName(dump))
-      if !isAnnounced(file, dump, None) then Files.deleteIfExists(file): Unit
+    def place(dump: TableDump): Path = SiteLayout.in(root, run :+ fileName(dump))
+    val changed = changedSince(keptStatus(run), status)
+    val stale = changed.map(dump => place(dump) -> dump).filterNot(isAnnounced(_, _, None))
+    stale.foreach((file, _) => Files.deleteIfExists(file): Unit)
+    // Another program may have kept a status of its own since: the last one before ours counts too.
+    val replaced = PartialFile.write(SiteLayout.in(root, run), SiteLayout.StatusName) { partial =>
+      Files.write(partial, bytes): Unit
+      at(Step.Written(SiteLayout.StatusName))
+      keptStatus(run)
     }
-    PartialFile.write(SiteLayout.in(root, run), SiteLayout.StatusName)(
-      Files.write(_, bytes): Unit
-    )
+    at(Step.Placed(SiteLayout.StatusName))
+    (changed ++ changedSince(replaced, status)).distinct
+      .foreach(dump => removeUnlessAnnounced(place(dump), dump))
 
   /** The kept status of the run in the folder `run`. One that cannot be read counts as none: its
     * files are then hashed.
@@ -80,6 +117,15 @@ final class DumpStore(root: Path):
     entry(keptStatus(run), dump)
 
 object DumpStore:
+
+  /** Where the writing of the file `name` is, told so that a spec can hold it there. */
+  private[dumps] enum Step:
+
+    /** The temporary file is whole and is renamed next. */
+    case Written(name: String)
+
+    /** The file has its name; what follows is checked next. */
+    case Placed(name: String)
 
   /** `$XDG_CACHE_HOME/mediawiki4s/dumps`, or `~/.cache/mediawiki4s/dumps` without it. */
   def defaultFolder(env: Map[String, String]): Path =
@@ -98,6 +144,10 @@ object DumpStore:
   private def entry(status: Option[RunStatus], dump: TableDump): Option[TableDump] =
     status.flatMap(_.files.find(_.name == dump.name))
 
+  /** The files that `status` describes otherwise than the `kept` one, or that it lacks. */
+  private def changedSince(kept: Option[RunStatus], status: RunStatus): Vector[TableDump] =
+    status.files.filterNot(dump => entry(kept, dump).exists(_.hasSha1Of(dump)))
+
   /** Whether `file` is there and is the one of `dump`: it has the size, and the SHA-1 by what is
     * `described` of it, else its own.
     */
@@ -106,6 +156,10 @@ object DumpStore:
       Files.isRegularFile(file) && Files.size(file) == dump.size &&
         (described.exists(_.hasSha1Of(dump)) || dump.hasSha1(TableDump.sha1(file)))
     catch case _: NoSuchFileException => false // removed by another process
+
+  /** Removes `file`, unless its own SHA-1 is that of `dump`. */
+  private def removeUnlessAnnounced(file: Path, dump: TableDump): Unit =
+    if !isAnnounced(file, dump, None) then Files.deleteIfExists(file): Unit
 
   private def download(http: Http, dump: TableDump, name: String, partial: Path): Unit =
     val digest = MessageDigest.getInstance("SHA-1")

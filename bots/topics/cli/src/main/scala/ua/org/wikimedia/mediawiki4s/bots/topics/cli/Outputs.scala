@@ -10,6 +10,7 @@ import scala.util.Using
 import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.dumps.SiteLayout
 
 /** A file to write, and what writes it. */
 private[cli] final case class Output(file: Path, write: Writer => Unit)
@@ -112,4 +113,4 @@ private[cli] object Inputs:
 
   private def isTable(file: Path): Boolean =
     val name = file.getFileName.toString
-    name.endsWith(".sql.gz") || name == "dumpstatus.json"
+    name.endsWith(SiteLayout.TableSuffix) || name == SiteLayout.StatusName

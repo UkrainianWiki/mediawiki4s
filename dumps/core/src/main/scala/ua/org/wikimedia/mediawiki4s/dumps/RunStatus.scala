@@ -52,6 +52,7 @@ private[dumps] object RunStatus:
       value.flatMap(_.objOpt).getOrElse(damaged(s"$what is not an object"))
 
     def dump(table: String, file: String, entry: ujson.Value): TableDump =
+      if !SiteLayout.isName(file) then damaged("the name of a file is not one name")
       val described = fields(Some(entry), s"the entry of $file")
       val size = described
         .get("size")

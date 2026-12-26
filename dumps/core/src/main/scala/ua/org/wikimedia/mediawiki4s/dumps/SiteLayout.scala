@@ -12,8 +12,9 @@ import sttp.model.Uri
   * {{{
   * {db}/{yyyyMMdd}/dumpstatus.json
   * {db}/{yyyyMMdd}/{db}-{yyyyMMdd}-{table}.sql.gz
+  * {db}/{yyyyMMdd}/{db}-{yyyyMMdd}-siteinfo-namespaces.json.gz
   * other/mediawiki_history/{version}/{db}/{file}
-  * other/pageview_complete/{file}
+  * other/pageview_complete/{path of DumpFile}
   * }}}
   */
 private[mediawiki4s] object SiteLayout:
@@ -57,7 +58,10 @@ private[mediawiki4s] object SiteLayout:
   /** What separates the parts of a path on some system, and the character that no name can have. */
   private val Forbidden = Set('/', '\\', '\u0000')
 
+  /** Whether `part` is the name of one file or folder, which leads nowhere else. */
+  def isName(part: String): Boolean =
+    part.nonEmpty && part != "." && part != ".." && !part.exists(Forbidden)
+
   private def plain(part: String): String =
-    if part.isEmpty || part == "." || part == ".." || part.exists(Forbidden) then
-      throw DumpError.Damaged(s"'$part' is not the name of a file or a folder")
+    if !isName(part) then throw DumpError.Damaged(s"'$part' is not the name of a file or a folder")
     part
