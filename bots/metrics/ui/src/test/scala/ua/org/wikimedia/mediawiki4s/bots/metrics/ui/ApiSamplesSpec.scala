@@ -544,6 +544,17 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         Some(figure("participants", 28, Mark.SoFar)),
         Some(75),
         UnderContests
+      ),
+      TargetData(
+        Some(2025),
+        "pages:wikipedia",
+        None,
+        1000,
+        "count",
+        figure("pages:wikipedia", 1100, Mark.Incomplete, Mark.SoFar),
+        None,
+        Some(110),
+        None
       )
     ),
     Vector(

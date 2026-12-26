@@ -86,6 +86,7 @@
 	"metrics-metric-sources-added": "Додано джерел",
 	"metrics-metric-pages-created": "Створені сторінки, $1",
 	"metrics-metric-pages-improved": "Поліпшені сторінки, $1",
+	"metrics-metric-pages-together": "Створені й поліпшені сторінки, $1",
 	"metrics-metric-pages-validated": "Схвалені сторінки, $1",
 	"metrics-project-wikipedia": "Вікіпедія",
 	"metrics-project-wikiquote": "Вікіцитати",

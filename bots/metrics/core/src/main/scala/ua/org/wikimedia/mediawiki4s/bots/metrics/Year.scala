@@ -199,7 +199,8 @@ final case class UnderOthers(n: Long, programmes: Vector[Programme])
   *
   *   - `underOthers` tells of a figure how many of it are in the totals under other programmes, and
   *     `exactUnderOthers` the same of an exact one: what is left are the programme's own and those
-  *     whom the other activity lacks. A metric without any is not there.
+  *     whom the other activity lacks. A metric without any is not there. `pagesUnderOthers` is the
+  *     same of a project's pages created and improved together.
   *   - The rest is as in [[YearCount]], among the programme's activities alone.
   */
 final case class InAll(
@@ -210,6 +211,7 @@ final case class InAll(
     newUnknown: Long,
     underOthers: Map[Metric, UnderOthers],
     exactUnderOthers: Map[Metric, UnderOthers],
+    pagesUnderOthers: Map[String, UnderOthers],
     partsNotAdded: Vector[PartNumber],
     peopleNotAdded: Vector[PartPeople],
     contestsNotAdded: Vector[PartContests],
@@ -229,6 +231,7 @@ object InAll:
     Map.empty,
     Map.empty,
     0,
+    Map.empty,
     Map.empty,
     Map.empty,
     Vector.empty,
@@ -479,7 +482,7 @@ private object YearCount:
 object Year:
 
   /** What people and organisers are rounded to, once a direction's coefficients are applied. */
-  private val RoundedTo = 10
+  private[metrics] val RoundedTo = 10
 
   /** What a contest's page tells by a number alone. */
   private val OfContests = Vector(Metric.Objects, Metric.ObjectsFirst)
@@ -605,11 +608,18 @@ object Year:
       byMethod: Figures,
       bounds: Bounds
   ): TargetRow =
-    val metric = target.metric
-    val exactly = year.exact.of(metric)
-    val people = if isExact(target) then exactly else byMethod.of(metric)
-    val bound = bounds.of(None, metric, year.newUnknown)
-    TargetRow(target, people.orElse(year.content.get(metric)), exactly, bound, None)
+    target.metric match
+      case TargetMetric.Counted(metric) =>
+        val exactly = year.exact.of(metric)
+        val people = if isExact(metric, target) then exactly else byMethod.of(metric)
+        val bound = bounds.of(None, metric, year.newUnknown)
+        TargetRow(target, people.orElse(year.content.get(metric)), exactly, bound, None)
+      case pages: TargetMetric.Pages =>
+        TargetRow(target, pagesOf(pages, year.content), None, None, None)
+
+  /** The pages created and improved together; `None` where nobody looked for either. */
+  private def pagesOf(pages: TargetMetric.Pages, content: Map[Metric, Long]): Option[Long] =
+    pages.metrics.toVector.flatMap(content.get).reduceOption(_ + _)
 
   /** What was reached of a target of `programme`, which has `inAll`. */
   private def reached(
@@ -618,16 +628,20 @@ object Year:
       inAll: InAll,
       bounds: Bounds
   ): TargetRow =
-    val metric = target.metric
-    val exactly = inAll.exact.of(metric)
-    val bound = bounds.inAll(programme, metric, inAll.newUnknown)
-    if isExact(target) then
-      TargetRow(target, exactly, exactly, bound, inAll.exactUnderOthers.get(metric))
-    else TargetRow(target, inAll.of(metric), exactly, bound, inAll.underOthers.get(metric))
+    target.metric match
+      case TargetMetric.Counted(metric) =>
+        val exactly = inAll.exact.of(metric)
+        val bound = bounds.inAll(programme, metric, inAll.newUnknown)
+        if isExact(metric, target) then
+          TargetRow(target, exactly, exactly, bound, inAll.exactUnderOthers.get(metric))
+        else TargetRow(target, inAll.of(metric), exactly, bound, inAll.underOthers.get(metric))
+      case pages: TargetMetric.Pages =>
+        val under = inAll.pagesUnderOthers.get(pages.project)
+        TargetRow(target, pagesOf(pages, inAll.content), None, None, under)
 
   /** The basis matters only for people. */
-  private def isExact(target: Target): Boolean =
-    target.basis == Basis.Exact && People.Metrics(target.metric)
+  private def isExact(metric: Metric, target: Target): Boolean =
+    target.basis == Basis.Exact && People.Metrics(metric)
 
   /** All that `programme` has of `counts`, the whole year's, whose `wholes` are of every programme.
     */
@@ -657,10 +671,14 @@ object Year:
       * typed for the others have no room for, `tooMany`.
       */
     def under(metric: Metric, n: Long, tooMany: Long): Option[(Metric, UnderOthers)] =
-      val others = shared.filter(_.has(metric)).map(_.whole.activity.programme).toSet
+      underAny(Set(metric), n, tooMany).map(metric -> _)
+
+    def underAny(metrics: Set[Metric], n: Long, tooMany: Long): Option[UnderOthers] =
+      val others =
+        shared.filter(of => metrics.exists(of.has)).map(_.whole.activity.programme).toSet
       Some(n - tooMany)
         .filter(_ > 0 && others.nonEmpty)
-        .map(metric -> UnderOthers(_, affiliate.programmes.filter(of => others(of.id))))
+        .map(UnderOthers(_, affiliate.programmes.filter(of => others(of.id))))
 
     /** The excess as the figure has it: of the participants the coefficient takes the editors
       * alone.
@@ -684,12 +702,27 @@ object Year:
     val exactly = for
       metric <- People.Metrics
       _ <- all.exact.of(metric)
-      of <- under(metric, lostOf(metric, all, rest), excess(shared, metric))
+      of <- under(metric, lostOf(Set(metric), all, rest), excess(shared, metric))
     yield of
     val ofContent =
       all.content.keySet.flatMap(metric =>
-        under(metric, lostOf(metric, all, rest), excess(shared, metric))
+        under(
+          metric,
+          lostOf(Set(metric), all, rest),
+          excess(shared, metric, rest.members(metric))
+        )
       )
+    val projects = all.content.keySet.collect {
+      case Metric.PagesCreated(project)  => project
+      case Metric.PagesImproved(project) => project
+    }
+    val ofPages = for
+      project <- projects
+      metrics = TargetMetric.Pages(project).metrics
+      kept = metrics.flatMap(rest.members)
+      tooMany = metrics.toVector.map(excess(shared, _, kept)).sum
+      of <- underAny(metrics, lostOf(metrics, all, rest), tooMany)
+    yield project -> of
     val ofMethod = People.Metrics + Metric.Organisers + Metric.Partnerships
     InAll(
       figures,
@@ -699,6 +732,7 @@ object Year:
       all.newUnknown,
       (ofMethod.flatMap(byMethod) ++ ofContent).toMap,
       exactly.toMap,
+      ofPages.toMap,
       all.partsNotAdded,
       all.peopleNotAdded,
       all.contestsNotAdded,
@@ -706,13 +740,15 @@ object Year:
       isTooLow(programme, all.sum)
     )
 
-  /** How many of what `all` has of `metric` the group `rest` lacks, one by one. It is not what the
-    * two numbers differ by: without the others one that is left may count as something else, a page
-    * created as improved, or an editor as somebody who only signed up.
+  /** How many of what `all` has of the `metrics` the group `rest` lacks, one by one. It is not what
+    * the two numbers differ by: without the others one that is left may count as something else, a
+    * page created as improved, or an editor as somebody who only signed up.
     */
-  private def lostOf(metric: Metric, all: Group, rest: Group): Long =
-    ActivityCount.sizeOf(all.members(metric) -- rest.members(metric)) +
-      (all.typedNumber(metric) - rest.typedNumber(metric)).max(0)
+  private def lostOf(metrics: Set[Metric], all: Group, rest: Group): Long =
+    ActivityCount.sizeOf(metrics.flatMap(all.members) -- metrics.flatMap(rest.members)) +
+      metrics.toVector
+        .map(metric => (all.typedNumber(metric) - rest.typedNumber(metric)).max(0))
+        .sum
 
   /** How many of the `n` returning editors that a coefficient leaves count elsewhere, by the share
     * of those whom `rest` lacks: where many of these are new, the coefficient takes more from them
@@ -725,7 +761,15 @@ object Year:
   /** How many of `metric` the parts have that count nowhere: they are taken for those whom the
     * whole typed, and are more than its number.
     */
-  private def excess(shared: Vector[Shared], metric: Metric): Long = metric match
+  private def excess(shared: Vector[Shared], metric: Metric): Long =
+    excess(shared, metric, Set.empty)
+
+  /** The same without the `kept`, which count under the programme itself. */
+  private def excess(
+      shared: Vector[Shared],
+      metric: Metric,
+      kept: Set[ActivityCount.Found]
+  ): Long = metric match
     case Metric.Participants =>
       excess(shared, Metric.Editors) + excess(shared, Metric.NonEditors)
     case Metric.ReturningEditors =>
@@ -734,7 +778,7 @@ object Year:
       val ofWholes = for
         (whole, parts) <- shared.groupBy(_.whole).toVector
         typed <- whole.typed.get(metric)
-        taken = parts.flatMap(_.part.found(metric)).toSet -- heldBy(whole, metric)
+        taken = parts.flatMap(_.part.found(metric)).toSet -- heldBy(whole, metric) -- kept
       yield (ActivityCount.sizeOf(taken) - typed).max(0)
       ofWholes.sum
 
@@ -799,7 +843,7 @@ object Year:
     )
 
   /** `n` by a coefficient, rounded to a multiple of `to`, a half up. */
-  private def times(n: Long, coefficient: BigDecimal, to: Int): Long =
+  private[metrics] def times(n: Long, coefficient: BigDecimal, to: Int): Long =
     ((BigDecimal(n) * coefficient / to).setScale(0, RoundingMode.HALF_UP) * to).toLong
 
   /** What each activity is within, followed through those that were not counted. */

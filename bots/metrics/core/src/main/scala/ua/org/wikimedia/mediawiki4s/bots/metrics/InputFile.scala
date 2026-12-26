@@ -112,10 +112,61 @@ private[metrics] object InputFile:
           .map(records => Content(bare, header(bare), records.toVector))
       }
       .left
-      .map { error =>
-        if error.column.forall((required ++ optional).contains) then Vector(error)
-        else Vector(ReadError(name, error.line, None, "the header has two columns of one name"))
+      .map(error => Vector(withoutName(error, required ++ optional)))
+
+  /** The problem of a header, without the name of a column that is not one of `known`. */
+  private def withoutName(error: ReadError, known: Vector[String]): ReadError =
+    if error.column.forall(known.contains) then error
+    else ReadError(error.file, error.line, None, "the header has two columns of one name")
+
+  /** The rows of a table with those that hold more than the header has columns for, as problems. */
+  final case class Kept(records: Vector[Record], problems: Vector[ReadError])
+
+  /** As [[records]], of a table that a spreadsheet program may have saved. A line that starts with
+    * `#` is a row, since such a program takes away the quotation marks that would tell a name from
+    * a comment; and cells are read without the marks that it puts around them.
+    */
+  def kept(
+      file: Path,
+      required: Vector[String],
+      optional: Vector[String],
+      unread: String
+  ): Checked[Kept] =
+    val name = file.toString
+    val columns = required.map(Field.optionalText(_).requireColumn)
+    lines(file, TheFile, unread).left
+      .map(ReadError(name, None, None, _))
+      .flatMap { read =>
+        val cells = withoutMark(read).map(split(_).map(unquoted))
+        val width = cells
+          .find(_.exists(!_.isBlank))
+          .fold(0)(_.lastIndexWhere(!_.isBlank) + 1)
+        def isTooWide(record: Record): Boolean =
+          cells(record.line.toInt - 1).drop(width).exists(!_.isBlank)
+        Tsv
+          .records(cells.iterator.map(_.mkString(Tab)), name, columns, ReadOptions(None, true))
+          .map { records =>
+            val (wide, fitting) = records.toVector.partition(isTooWide)
+            Kept(fitting, wide.map(record => ReadError(name, Some(record.line), None, TooWide)))
+          }
       }
+      .left
+      .map(error => Vector(withoutName(error, required ++ optional)))
+
+  private val TooWide = "the row has more cells than the header has columns"
+
+  private val Quote = "\""
+
+  /** A text in quotation marks, each one inside it doubled. */
+  def quoted(text: String): String = Quote + text.replace(Quote, Quote + Quote) + Quote
+
+  /** `text` without the marks of [[quoted]], or as it is where it is not written so. */
+  def unquoted(text: String): String =
+    val trimmed = text.trim
+    val inside = trimmed.stripPrefix(Quote).stripSuffix(Quote)
+    val isQuoted = trimmed.length == inside.length + (Quote + Quote).length &&
+      !inside.replace(Quote + Quote, "").contains(Quote)
+    if isQuoted then inside.replace(Quote + Quote, Quote) else text
 
   /** The rows of a table that the bot wrote with the columns `required`, perhaps after one line
     * that begins with `mark`: any other line is a row, also one that starts with `#`. `None` for a

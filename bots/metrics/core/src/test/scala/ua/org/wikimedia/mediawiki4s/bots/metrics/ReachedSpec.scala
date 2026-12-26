@@ -27,7 +27,8 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
       overlap: BigDecimal = 1,
       programme: Option[String] = None
   )(first: ActivityCount*)(later: ActivityCount*) =
-    val of = affiliate(overlap, Target(2025, metric, programme, before, basis))
+    val of =
+      affiliate(overlap, Target(2025, TargetMetric.Counted(metric), programme, before, basis))
     val all = first ++ later
     val meanwhile = report(of, first.map(_.activity.id).toSet)(all*)
     (valueOf(meanwhile), valueOf(report(of, all.map(_.activity.id).toSet)(all*))) shouldBe
@@ -76,6 +77,20 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
       )
   }
 
+  it should "not be certain: the pages created and improved together, where a number is typed" in {
+    val of = affiliate(1, Target(2025, TargetMetric.Pages("wikipedia"), None, 6, Basis.Method))
+    val whole = count(named("whole"), typed = Map(Articles -> 5L))
+    val other = count(named("other")).copy(improved = pages(1))
+    // The typed number has the page, so that it is no more among the improved.
+    val part = count(named("part", within = "whole")).copy(created = pages(1))
+    val meanwhile = report(of, Set("whole", "other"))(whole, other, part)
+    valueOf(meanwhile) shouldBe Some(6)
+    valueOf(report(of, Set("whole", "other", "part"))(whole, other, part)) shouldBe Some(5)
+    Reached.certain(meanwhile) shouldBe empty
+    Reached.certain(report(of, Set("whole", "other"))(whole, other)) shouldBe
+      Vector(ReachedTarget("pages:wikipedia", None))
+  }
+
   it should "not be certain: any figure of a part whose whole is still to come" in {
     val typed = Map[Metric, Long](Metric.Editors -> 40, Metric.Organisers -> 40)
     val part = count(named("part", within = "middle"), typed = typed)
@@ -93,9 +108,9 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
 
   "A target" should "be certain once reached where another activity can only add" in {
     val targets = Vector(
-      Target(2025, Metric.Editors, None, 30, Basis.Method),
-      Target(2025, Metric.Participants, Some("contests"), 31, Basis.Method),
-      Target(2025, Metric.Files, None, 5, Basis.Method)
+      Target(2025, TargetMetric.Counted(Metric.Editors), None, 30, Basis.Method),
+      Target(2025, TargetMetric.Counted(Metric.Participants), Some("contests"), 31, Basis.Method),
+      Target(2025, TargetMetric.Counted(Metric.Files), None, 5, Basis.Method)
     )
     val one = count(named("one"), accounts(1 to 30*)).copy(files = photos(5))
     val two = count(named("two"), accounts(1 to 30*))
@@ -108,9 +123,9 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
   it should "be certain by any figure once nothing is missing, unless that is only a bound" in {
     val of = affiliate(
       0.5,
-      Target(2025, Metric.ReturningEditors, None, 20, Basis.Method),
-      Target(2025, Metric.Editors, None, 20, Basis.Method),
-      Target(2025, Metric.Files, None, 20, Basis.Method)
+      Target(2025, TargetMetric.Counted(Metric.ReturningEditors), None, 20, Basis.Method),
+      Target(2025, TargetMetric.Counted(Metric.Editors), None, 20, Basis.Method),
+      Target(2025, TargetMetric.Counted(Metric.Files), None, 20, Basis.Method)
     )
     Reached.certain(report(of, Set("one"))(count(named("one"), accounts(1 to 30*)))) shouldBe
       Vector(ReachedTarget("returning_editors", None), ReachedTarget("editors", None))
@@ -119,7 +134,10 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
   }
 
   it should "be certain in its programme while a whole in another programme is still to come" in {
-    val of = affiliate(1, Target(2025, Metric.Editors, Some("contests"), 30, Basis.Method))
+    val of = affiliate(
+      1,
+      Target(2025, TargetMetric.Counted(Metric.Editors), Some("contests"), 30, Basis.Method)
+    )
     val part = count(named("part", within = "whole"), accounts(1 to 30*))
     val other = count(named("other"), accounts(1 to 3*))
     val whole = count(named("whole", "community"), accounts(1 to 2*))
@@ -137,7 +155,7 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
   }
 
   it should "be none of a report whose file somebody has changed into nonsense" in {
-    val of = affiliate(1, Target(2025, Metric.Files, None, 5, Basis.Method))
+    val of = affiliate(1, Target(2025, TargetMetric.Counted(Metric.Files), None, 5, Basis.Method))
     val one = count(named("one")).copy(files = photos(5))
     val two = count(named("two")).copy(files = photos(5))
     val good = report(of, Set("one"))(one, two)
@@ -156,7 +174,10 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
   }
 
   it should "end for a circle through an activity of another programme that was not counted" in {
-    val of = affiliate(1, Target(2025, Metric.Files, Some("contests"), 5, Basis.Method))
+    val of = affiliate(
+      1,
+      Target(2025, TargetMetric.Counted(Metric.Files), Some("contests"), 5, Basis.Method)
+    )
     val one = count(named("one")).copy(files = photos(5))
     val good = report(of, Set("one"))(one, count(named("two")))
     Reached.certain(good) should have size 1
@@ -168,7 +189,7 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
   }
 
   it should "end for two activities with one id, of which the first is within itself" in {
-    val of = affiliate(1, Target(2025, Metric.Files, None, 5, Basis.Method))
+    val of = affiliate(1, Target(2025, TargetMetric.Counted(Metric.Files), None, 5, Basis.Method))
     val one = count(named("one")).copy(files = photos(5))
     val good = report(of, Set("one"))(one, count(named("two")))
     val first = good.activities.head.copy(within = Some("one"))
@@ -247,7 +268,7 @@ class ReachedSpec extends AnyFlatSpec with Matchers with YearSoFar:
         for
           metric <- Metrics
           programme <- scopes
-        yield Target(2025, metric, programme, of(metric, programme), basis)
+        yield Target(2025, TargetMetric.Counted(metric), programme, of(metric, programme), basis)
       def rows(of: Affiliate, n: Int) =
         report(of, order.take(n).toSet)(all*)
       def values(of: ReportData) =

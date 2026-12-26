@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PageCell, PageTableRow, PageTables}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** Why a contest's page does not tell a number. `text` quotes nothing of the page but the names of
@@ -74,18 +75,10 @@ object ContestPage:
 
   private val Total = "Total"
 
-  private val Comment = "(?s)<!--.*?-->".r
   private val Link = """\[\[[^\[\]|]*\|([^\[\]|]*)\]\]""".r
 
   /** As many digits as every `Long` can hold. */
   private val Number = """(\d{1,18})""".r
-
-  private val TableStart = "{|"
-  private val TableEnd = "|}"
-  private val RowStart = "|-"
-  private val Caption = "|+"
-  private val HeaderMark = "!"
-  private val CellMark = "|"
 
   private def objectsOf(year: Int): String = s"${year.toString} Objects"
 
@@ -96,14 +89,15 @@ object ContestPage:
   def total(text: String, year: Int): Either[ContestGap, ContestTotal] =
     val column = objectsOf(year)
     val headed = for
-      table <- tables(text)
-      header <- table
-      if header.isHeader && header.texts.contains(column)
-    yield table -> header.texts
+      table <- PageTables.read(text)
+      rows = table.rows.map(own)
+      header <- rows
+      if header.forall(_.isHeader) && texts(header).contains(column)
+    yield rows -> texts(header)
     for
       found <- only(headed, ContestGap.NoColumn(column), ContestGap.SeveralColumns(column))
       (table, header) = found
-      totals = table.map(_.texts).filter(_.headOption.contains(Total))
+      totals = table.map(texts).filter(_.headOption.contains(Total))
       cells <- only(totals, ContestGap.NoTotal, ContestGap.SeveralTotals)
       _ <- Either.cond(cells.size == header.size, (), ContestGap.CellsDiffer)
       columns = header.zip(cells)
@@ -129,50 +123,13 @@ object ContestPage:
     case Vector()    => Left(none)
     case _           => Left(several)
 
-  private final case class Cell(text: String, isHeader: Boolean)
+  /** The cells that the page has in the row itself. */
+  private def own(row: PageTableRow): Vector[PageCell] = row.cells.filterNot(_.isRepeated)
 
-  private final case class Row(cells: Vector[Cell]):
-    def isHeader: Boolean = cells.forall(_.isHeader)
-
-    /** The cells' texts, that of a link for a cell that is one. */
-    def texts: Vector[String] = cells.map(_.text.trim match
+  /** The cells as the page has them, that of a link by its text. wlx writes no attribute, bold mark
+    * or merged cell, so nothing is read past one.
+    */
+  private def texts(cells: Vector[PageCell]): Vector[String] =
+    cells.map(_.source.replace('\n', ' ').trim match
       case Link(label) => label.trim
       case text        => text)
-
-    /** With a line that belongs to the last cell. */
-    def continued(line: String): Row =
-      Row(cells.dropRight(1) ++ cells.lastOption.map(of => of.copy(text = s"${of.text} $line")))
-
-  /** The tables so far, and whether the last one goes on. */
-  private final case class Tables(all: Vector[Vector[Row]], isOpen: Boolean):
-
-    def next(line: String): Tables =
-      if line.startsWith(TableStart) then Tables(all :+ Vector.empty, isOpen = true)
-      else if !isOpen || line.isEmpty then this
-      else if line.startsWith(TableEnd) then copy(isOpen = false)
-      else if line.startsWith(RowStart) || line.startsWith(Caption) then
-        withLast(_ :+ Row(Vector.empty))
-      else if line.startsWith(HeaderMark) then
-        inRow(_ ++ cells(line.replace("!!", "||"), isHeader = true))
-      else if line.startsWith(CellMark) then inRow(_ ++ cells(line, isHeader = false))
-      else withLast(rows => rows.dropRight(1) ++ rows.lastOption.map(_.continued(line)))
-
-    private def withLast(change: Vector[Row] => Vector[Row]): Tables =
-      copy(all = all.dropRight(1) ++ all.lastOption.map(change))
-
-    private def inRow(change: Vector[Cell] => Vector[Cell]): Tables =
-      withLast(rows =>
-        rows.dropRight(1) :+ Row(change(rows.lastOption.fold(Vector.empty)(_.cells)))
-      )
-
-  /** The cells of a line, cut as MediaWiki does it, which looks at no link. */
-  private def cells(line: String, isHeader: Boolean): Vector[Cell] =
-    line.drop(1).split("""\|\|""", -1).toVector.map(Cell(_, isHeader))
-
-  private def tables(text: String): Vector[Vector[Row]] =
-    Comment
-      .replaceAllIn(text, "")
-      .linesIterator
-      .map(_.trim)
-      .foldLeft(Tables(Vector.empty, isOpen = false))(_.next(_))
-      .all

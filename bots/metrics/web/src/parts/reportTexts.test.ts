@@ -15,6 +15,7 @@ const measures = [
   'partnerships',
   'pages_created:wikipedia',
   'pages_improved:wikipedia',
+  'pages:wikipedia',
   'pages_validated:wikisource',
   'files',
   'objects',
@@ -59,7 +60,7 @@ describe('The hint of a measure', () => {
   })
 
   it('is not there for a measure of the register’s own', () => {
-    for (const own of ['course_completed', 'pages_created', 'files:wikipedia', 'toString', '']) {
+    for (const own of ['course_completed', 'pages_created', 'pages', 'files:wikipedia', 'toString', '']) {
       expect(measureHint(own), own).toBeUndefined()
       expect(metricText(own)).toBe(own)
     }

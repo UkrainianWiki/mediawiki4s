@@ -28,6 +28,8 @@ final case class ReachedTarget(metric: String, programme: Option[String])
   *   - The returning editors may fall by both: one of them may be new in another activity.
   *   - The pages improved may fall, as one may be created in another activity, and the objects, as
   *     another activity may read a later revision of the same page.
+  *   - So may the pages created and improved together: one improved that a part of another activity
+  *     created is only in the number typed for that activity.
   */
 object Reached:
 

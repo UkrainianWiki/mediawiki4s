@@ -17,7 +17,7 @@ page lays them out in a tab of Results.
 - Two pull requests: Tasks 1 to 6, Tasks 7 to 10. Neither is merged without the owner's approval of it. The first starts once the screen "Decisions" is merged.
 - What is not certain is told as not read, never guessed, and gives no finding.
 - The bot changes no figure of the count or of the report, and writes to no wiki or spreadsheet.
-- Nothing published is asked for but at a person's press of the button. Hosts: Wikimedia's wikis; `docs.google.com` and hosts ending in `.googleusercontent.com`; https alone, no cookies, no credentials, at most 5 redirects, 10 MB (10,485,760 bytes; unpacked at most 50 MB), 30 s.
+- Nothing published is asked for but at a person's press of the button. Hosts: Wikimedia's wikis; `docs.google.com` and hosts ending in `.googleusercontent.com`; https alone, no cookies, no credentials, at most 5 redirects, 10 MB (10,485,760 bytes; unpacked at most 50 MB a part and 100 MB together), 30 s.
 - No name of who wrote a comment is kept, shown or logged. No affiliate is named in the repository, its programmes neither.
 
 ## Review Focus
@@ -90,7 +90,7 @@ enum Part: case Result, Target
 enum Level: case Year, Direction, Programme, Rows
 final case class PublishedFigure(part: Part, level: Level, name: String, direction: Option[String], metric: String, figure: Long, place: String, comment: Option[String], sum: Option[PublishedSum])
 final case class PublishedSum(rows: Vector[String], without: Vector[String], times: Option[BigDecimal], roundedTo: Option[Int])
-final case class NotRead(place: String, why: String)
+final case class NotRead(place: String, reason: Reason, values: Vector[String])  // Reason: an enum with ids, `why` its English text
 final case class Reading(form: String, figures: Vector[PublishedFigure], sheets: Vector[SheetAddress], notRead: Vector[NotRead])
 trait PublishedForm:
   def name: String
@@ -151,7 +151,7 @@ enum FindingKind(val id: String):  // ids: rows-left-out, rows-taken-away, sum-d
 final case class Finding(kind: FindingKind, level: Level, name: Option[String], metric: Option[String], published: Option[Long], other: Option[Long], names: Vector[(String, Long)], place: Option[String], comments: Vector[String], isSmall: Boolean):
   def key: String      // kind, level, name and metric; without figures
 object Findings:
-  def of(figures: Vector[PublishedFigure], pairs: Pairs, affiliate: Affiliate, report: Option[ReportData], targets: Vector[Target]): Vector[Finding]  // the largest share first
+  def of(year: Int, figures: Vector[PublishedFigure], notRead: Option[Vector[NotRead]], pairs: Pairs, affiliate: Affiliate, report: Option[ReportData], targets: Vector[Target]): Vector[Finding]  // the largest share first; `notRead` `None` when not known
 ```
 
 `TargetMetric` is `Counted(metric: Metric)` or `Pages(project: String)`, in place of `Metric` in `Target`; its id for the second `pages:{project}`. Reached is created and improved together; its mark is the weaker of the two.

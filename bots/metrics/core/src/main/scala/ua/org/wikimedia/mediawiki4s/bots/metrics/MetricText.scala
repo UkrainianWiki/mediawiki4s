@@ -7,10 +7,16 @@ private[metrics] object MetricText:
 
   private val ProjectKey = "metrics-project-"
 
+  /** What a target is set for. */
+  def of(metric: TargetMetric, labels: Messages): String = metric match
+    case TargetMetric.Counted(counted) => of(counted, labels)
+    case TargetMetric.Pages(project)   => labels(Label.PagesTogether, named(project, labels))
+
+  private def named(project: String, labels: Messages): String =
+    Label.values.find(_.key == s"$ProjectKey$project").fold(project)(labels(_))
+
   /** The name in the language of `labels`; a measure of the register's own has its own. */
   def of(metric: Metric, labels: Messages): String =
-    def named(project: String) =
-      Label.values.find(_.key == s"$ProjectKey$project").fold(project)(labels(_))
     metric match
       case Metric.Participants            => labels(Label.Participants)
       case Metric.Editors                 => labels(Label.Editors)
@@ -25,7 +31,7 @@ private[metrics] object MetricText:
       case Metric.Edits                   => labels(Label.HashtagEdits)
       case Metric.EditsWithSources        => labels(Label.EditsWithSources)
       case Metric.SourcesAdded            => labels(Label.SourcesAdded)
-      case Metric.PagesCreated(project)   => labels(Label.PagesCreated, named(project))
-      case Metric.PagesImproved(project)  => labels(Label.PagesImproved, named(project))
-      case Metric.PagesValidated(project) => labels(Label.PagesValidated, named(project))
+      case Metric.PagesCreated(project)   => labels(Label.PagesCreated, named(project, labels))
+      case Metric.PagesImproved(project)  => labels(Label.PagesImproved, named(project, labels))
+      case Metric.PagesValidated(project) => labels(Label.PagesValidated, named(project, labels))
       case Metric.Other(id)               => id

@@ -388,18 +388,22 @@ object ReportData:
   ): YearData =
     /** A figure of some programmes or, without any given, of the year. */
     def figure(programmes: Option[Set[String]], bound: Option[Bound])(
-        metric: Metric,
+        metric: TargetMetric,
         value: Option[Long]
     ) =
       val known = bound.filter(_ => value.nonEmpty)
-      FigureData(metric.id, value, Marks.of(year, programmes, Set(metric), known))
+      FigureData(metric.id, value, Marks.of(year, programmes, metric.metrics, known))
     def ofYear(metric: Metric, value: Option[Long]) =
-      figure(None, year.bounds.of(None, metric, year.newUnknown))(metric, value)
+      val bound = year.bounds.of(None, metric, year.newUnknown)
+      figure(None, bound)(TargetMetric.Counted(metric), value)
 
     /** A figure of all that a programme has. */
-    def inAll(programme: String, bound: Option[Bound])(metric: Metric, value: Option[Long]) =
+    def inAll(programme: String, bound: Option[Bound])(
+        metric: TargetMetric,
+        value: Option[Long]
+    ) =
       val known = bound.filter(_ => value.nonEmpty)
-      FigureData(metric.id, value, Marks.inAll(year, programme, metric, known))
+      FigureData(metric.id, value, Marks.inAll(year, programme, metric.metrics, known))
     def underOthers(of: UnderOthers) = UnderOthersData(of.n, of.programmes.map(_.name))
     val content = Shown.ofYear(year)
     val targets = year.targets.map { row =>
@@ -414,7 +418,7 @@ object ReportData:
         row.target.target,
         Totals.figureOf(row.target).id,
         of(row.reached),
-        Option.when(People.Metrics(metric))(of(row.exact)),
+        Option.when(metric.metrics.exists(People.Metrics))(of(row.exact)),
         Shown.percent(row.target.target, row.reached, row.bound),
         row.underOthers.map(underOthers)
       )
@@ -432,14 +436,14 @@ object ReportData:
           .map(metric =>
             val own = Some(Set(of.id))
             val bound = year.bounds.of(own, metric, row.newUnknown)
-            figure(own, bound)(metric, Shown.value(row, metric))
+            figure(own, bound)(TargetMetric.Counted(metric), Shown.value(row, metric))
           ),
         Some(
           Shown
             .inAll(year)
             .map { metric =>
               val bound = year.bounds.inAll(of.id, metric, row.inAll.newUnknown)
-              val all = inAll(of.id, bound)(metric, _)
+              val all = inAll(of.id, bound)(TargetMetric.Counted(metric), _)
               InAllData(
                 all(row.inAll.of(metric)),
                 Option.when(People.Metrics(metric))(all(row.inAll.exact.of(metric))),
@@ -465,7 +469,7 @@ object ReportData:
           .map(metric =>
             val ids = Some(own.map(_.id).toSet)
             val bound = year.bounds.of(ids, metric, row.newUnknown)
-            figure(ids, bound)(metric, row.figures.of(metric))
+            figure(ids, bound)(TargetMetric.Counted(metric), row.figures.of(metric))
           )
       )
     }
