@@ -14,7 +14,17 @@ private[metrics] final case class PageCell(
     isHeader: Boolean,
     isMerged: Boolean,
     isRepeated: Boolean
-)
+):
+
+  /** The text as a name, a long one cut with `…`, and whether it says nothing. Each is read once,
+    * for all the rows in which a merged cell [[repeated]] stands.
+    */
+  private[published] lazy val name: String = PublishedText.shortLine(text)
+  private[published] lazy val key: String = PublishedText.name(name)
+  private[published] lazy val isBlank: Boolean = PublishedText.isBlank(PublishedText.short(text))
+
+  /** The cell as it stands in all rows but its first, the same one in each. */
+  private[published] def repeated: PageCell = if isRepeated then this else copy(isRepeated = true)
 
 /** The cells of a row, one for each column, up to the first column that has none. */
 private[metrics] final case class PageTableRow(cells: Vector[PageCell])
@@ -204,7 +214,7 @@ private[metrics] object PageTables:
         val cells = Iterator.from(0).map(all.get).takeWhile(_.isDefined).flatten.map(_.cell)
         val next = all.collect {
           case (column, Held(cell, left)) if left > 1 =>
-            column -> Held(cell.copy(isRepeated = true), left - 1)
+            column -> Held(cell.repeated, left - 1)
         }
         Grid(rows :+ PageTableRow(cells.toVector), next, filled)
       }

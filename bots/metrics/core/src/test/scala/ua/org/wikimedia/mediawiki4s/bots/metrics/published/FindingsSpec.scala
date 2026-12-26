@@ -1524,3 +1524,16 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     told(Ours) shouldBe Vector(FindingKind.PeopleParts)
     told(Affiliate(Vector.empty, Vector.empty, Vector.empty)) shouldBe empty
   }
+
+  "The findings of a large report" should "take as much more work as it has more figures" in {
+    def work(rows: Int) =
+      val figures = LargeTable.figures(rows)
+      val affiliate = LargeTable.affiliate(rows)
+      def all =
+        Findings.of(2025, figures, Some(Vector.empty), NoPairs, affiliate, None, Vector.empty)
+      LargeTable.allocated(all)
+    // The first time has the classes loaded too.
+    val _ = work(24)
+    // 1,000 and 4,000 figures.
+    work(99) should be < work(24) * 6
+  }

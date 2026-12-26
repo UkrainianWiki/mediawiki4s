@@ -184,13 +184,15 @@ private[published] final class OneSideFindings(
     * of it.
     */
   private def onlyCountedOf(row: PairedRows): Vector[Finding] =
-    val direction = row.figures.headOption.flatMap(_.direction)
-    val tabs = row.figures.flatMap(PublishedTable.cellOf).map(_.tab).toSet
+    val first = row.figures.headOption
+    val direction = first.flatMap(_.direction)
+    val within = first.flatMap(_.directionKey)
+    val tabs = row.figures.flatMap(_.cell).map(_.tab).toSet
     val own = sheets.filter(_.tab.exists(tabs))
     def isRead(metric: String) =
       val having = own.filter(_.figures.exists(_.metric == metric))
       having.nonEmpty && !own.exists(_.hasUnknownColumn) && !having.exists(of =>
-        direction.fold(of.isTold(metric))(in => of.isTold(KeptCell.key(in), metric))
+        within.fold(of.isTold(metric))(of.isTold(_, metric))
       )
     for
       programme <- row.only.toVector.flatMap(id => whole.programmes.filter(_.id == id))

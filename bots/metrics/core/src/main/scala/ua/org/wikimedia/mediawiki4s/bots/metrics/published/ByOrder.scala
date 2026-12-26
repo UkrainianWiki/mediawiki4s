@@ -38,15 +38,14 @@ private[published] object ByOrder:
   def moved(before: Vector[PublishedFigure], now: Vector[PublishedFigure]): Set[String] =
     val (old, own) = (rows(before), rows(now))
     now
-      .flatMap(_.direction)
-      .map(KeptCell.key)
+      .flatMap(_.directionKey)
       .filter(Named.matches)
       .toSet
       .filterNot(name =>
         val parts = own.getOrElse(name, Map.empty)
         val earlier = old.getOrElse(name, Map.empty)
         def all(of: Vector[PublishedFigure]) =
-          of.filter(_.direction.exists(KeptCell.key(_) == name))
+          of.filter(_.directionKey.contains(name))
         def isSame = PublishedTable.changes(all(before), all(now)).isEmpty
         // A part that was not there before is held against what was.
         val hasSameRows = parts.nonEmpty && earlier.nonEmpty && parts.forall((part, names) =>
@@ -60,12 +59,12 @@ private[published] object ByOrder:
     val named = for
       figure <- of
       if figure.level == Level.Programme
-      direction <- figure.direction
-    yield KeptCell.key(direction) -> figure
+      direction <- figure.directionKey
+    yield direction -> figure
     named
       .groupMap((direction, _) => direction)((_, figure) => figure)
       .view
       .mapValues { figures =>
-        figures.groupMap(_.part)(figure => KeptCell.key(figure.name)).view.mapValues(_.toSet).toMap
+        figures.groupMap(_.part)(_.key).view.mapValues(_.toSet).toMap
       }
       .toMap

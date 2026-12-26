@@ -65,7 +65,7 @@ private[published] final class CountFindings(
     yield id -> figure
     each
       .groupMap((id, _) => id)((_, figure) => figure)
-      .filter((_, own) => own.map(of => KeptCell.key(of.name)).distinct.size == 1)
+      .filter((_, own) => own.map(_.key).distinct.size == 1)
 
   private def ofDirections: Vector[Compared] = for
     direction <- whole.directions
