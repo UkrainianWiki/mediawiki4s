@@ -15,11 +15,12 @@ import { computed, ref, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import { labelIn, type Column } from './columns.ts'
+import { chooses, settled } from './drafting.ts'
 import FieldInput from './FieldInput.vue'
 import { linked } from './links.ts'
 import type { Note } from './notes.ts'
 import NoteText from './NoteText.vue'
-import { closed } from './several.ts'
+import Thumb from './Thumb.vue'
 
 const props = defineProps<{
   column: Column
@@ -45,6 +46,7 @@ const emit = defineEmits<{
   commit: [field: string, value: string]
   done: [index: number, how: Ending]
   go: [key: number]
+  told: [text: string]
 }>()
 
 const msg = useMessages()
@@ -84,13 +86,12 @@ let more = false
 function end(how: Ending): void {
   if (ended) return
   ended = true
-  const { several } = props.column.field
-  // A separator that nothing was added after is no part of the value.
-  if (several !== undefined && draft.value !== initial.value) {
-    draft.value = closed(draft.value, several)
-  }
+  // A value that was not typed in is left as it is, whatever it holds.
   if (how !== 'escape' && draft.value !== initial.value) {
-    emit('commit', props.column.field.name, draft.value)
+    const { field, files } = props.column
+    const { value, told } = settled(msg, field, draft.value, files)
+    if (value !== initial.value) emit('commit', field.name, value)
+    if (told) emit('told', told)
   }
   emit('done', props.index, how)
 }
@@ -105,13 +106,7 @@ function keydown(event: KeyboardEvent): void {
   const how: Ending =
     key === 'Escape' ? 'escape' : key === 'Enter' ? 'enter' : shiftKey ? 'previous' : 'next'
   event.preventDefault()
-  // An entry counts as chosen only while the menu shows it.
-  const highlighted = input.getAttribute('aria-activedescendant')
-  const choosing =
-    how !== 'escape' &&
-    input.getAttribute('aria-expanded') === 'true' &&
-    !!highlighted &&
-    !!(event.currentTarget as HTMLElement).querySelector(`[id="${highlighted}"]`)
+  const choosing = chooses(event, event.currentTarget as HTMLElement)
   // The menu takes the choice first, and then the cell is done with. A task, since a browser runs
   // microtasks between one listener of a key and the next.
   if (choosing) {
@@ -165,8 +160,10 @@ function focusout(event: FocusEvent): void {
       :label="column.label"
       :lang="lang"
       @more="more = true"
+      @told="(text: string) => emit('told', text)"
     />
     <div v-else class="ml-cell__content">
+      <Thumb v-if="column.field.kind === 'photo' && value" :name="value" />
       <span
         class="ml-cell__value"
         :class="{ 'ml-cell__value--two': lines > 1 }"

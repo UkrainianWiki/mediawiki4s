@@ -1,0 +1,203 @@
+import { flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import {
+  button,
+  fieldOf,
+  fill,
+  form,
+  inputOf,
+  labels,
+  leave,
+  openForm,
+  openList
+} from './inputs/testing.ts'
+import { cell, changes, closeEditors, focused, press, row, rows, type } from './testing.ts'
+
+afterEach(closeEditors)
+
+const three = [
+  row('01-001', 'Mill', { extra: 'x', town: '[[Sometown]]' }),
+  row('01-002', 'Church'),
+  row('01-003', 'School')
+]
+
+const heading = (editor: Awaited<ReturnType<typeof openList>>['editor']) =>
+  form(editor).find('h3')
+
+describe('the form of a row', () => {
+  test('is opened from the number, with every field in order and those it does not know', async () => {
+    const { editor } = await openList(three)
+    expect(form(editor).exists()).toBe(false)
+    await openForm(editor)
+    expect(heading(editor).text()).toBe('Row 1 of 3')
+    expect(document.activeElement).toBe(heading(editor).element)
+    expect(labels(editor)).toEqual([
+      'ID',
+      'Name',
+      'Town',
+      'Photo',
+      'Latitude',
+      'Longitude',
+      'Source',
+      'Delisted',
+      'extra'
+    ])
+    expect(inputOf(editor, 'Name').value).toBe('Mill')
+    expect(inputOf(editor, 'extra').value).toBe('x')
+    // The table stays beside it.
+    expect(editor.find('[role="grid"]').exists()).toBe(true)
+    expect(changes(editor)).toBe('')
+  })
+
+  test('shows a field that is not shown in the table only when the row has it', async () => {
+    const { editor } = await openList([row('01-001', 'Mill', { points: '5' })])
+    await openForm(editor)
+    expect(labels(editor)).toContain('Points')
+  })
+
+  test('takes a value when the field is left, not at each key', async () => {
+    const { editor } = await openList(three)
+    await openForm(editor)
+    inputOf(editor, 'Name').focus()
+    await type('Barn')
+    expect(changes(editor)).toBe('')
+    await leave()
+    expect(changes(editor)).toBe('1 change')
+    expect(cell(editor, 0, 'Name').text()).toContain('Barn')
+  })
+
+  test('takes a value by Enter; Escape leaves it, and then closes the form', async () => {
+    const { editor } = await openList(three)
+    await openForm(editor, 1)
+    inputOf(editor, 'Name').focus()
+    await type('Barn')
+    await press(editor, 'Enter')
+    expect(changes(editor)).toBe('1 change')
+    await type('Stable')
+    await press(editor, 'Escape')
+    expect(focused().value).toBe('Barn')
+    expect(form(editor).exists()).toBe(true)
+    await press(editor, 'Escape')
+    expect(form(editor).exists()).toBe(false)
+    expect(cell(editor, 1, 'Name').text()).toContain('Barn')
+    // The focus goes back to the row.
+    expect(document.activeElement).toBe(rows(editor)[1]!.find('[role="rowheader"]').element)
+  })
+
+  test('goes to the previous and the next row, and is closed by its button', async () => {
+    const { editor } = await openList(three)
+    await openForm(editor)
+    expect(button(editor, 'Previous row').attributes('disabled')).toBeDefined()
+    await button(editor, 'Next row').trigger('click')
+    expect(heading(editor).text()).toBe('Row 2 of 3')
+    expect(inputOf(editor, 'Name').value).toBe('Church')
+    await button(editor, 'Next row').trigger('click')
+    expect(button(editor, 'Next row').attributes('disabled')).toBeDefined()
+    await button(editor, 'Previous row').trigger('click')
+    expect(heading(editor).text()).toBe('Row 2 of 3')
+    await button(editor, 'Close the row').trigger('click')
+    await flushPromises()
+    expect(form(editor).exists()).toBe(false)
+    expect(document.activeElement).toBe(rows(editor)[1]!.find('[role="rowheader"]').element)
+  })
+
+  test('keeps what was typed when another row is gone to', async () => {
+    const { editor } = await openList(three)
+    await openForm(editor)
+    inputOf(editor, 'Name').focus()
+    await type('Barn')
+    await button(editor, 'Next row').trigger('click')
+    await flushPromises()
+    expect(cell(editor, 0, 'Name').text()).toContain('Barn')
+    expect(cell(editor, 1, 'Name').text()).toBe('Church')
+  })
+
+  test('says beside each field what is wrong with it', async () => {
+    const { editor } = await openList([row('01-001', 'Mill'), row('01-001', 'Church')])
+    await openForm(editor)
+    expect(fieldOf(editor, 'ID').text()).toContain('Same id as row 2')
+    expect(fieldOf(editor, 'Name').text()).not.toContain('Same id')
+    await fieldOf(editor, 'ID').find('.ml-goto').trigger('click')
+    expect(heading(editor).text()).toBe('Row 2 of 2')
+  })
+
+  test('follows a value that an undo brings back', async () => {
+    const { editor } = await openList(three)
+    await openForm(editor)
+    await fill(editor, 'Name', 'Barn')
+    await button(editor, 'Undo').trigger('click')
+    expect(inputOf(editor, 'Name').value).toBe('Mill')
+  })
+
+  test('takes nothing while the values are as they were', async () => {
+    const { editor } = await openList([row('01-001', 'Mill', { photo: 'File:A_b.jpg' })])
+    await openForm(editor)
+    inputOf(editor, 'Photo').focus()
+    await leave()
+    expect(changes(editor)).toBe('')
+    expect(inputOf(editor, 'Photo').value).toBe('File:A_b.jpg')
+  })
+})
+
+describe('the form of a broken row', () => {
+  const broken = [row('01-001', 'Mill'), '{{Row\n| ID = 01-002\n| name = a\n| name = b\n}}\n']
+
+  test('shows where it is broken and no inputs', async () => {
+    const { editor } = await openList(broken)
+    await openForm(editor, 1)
+    expect(form(editor).find('pre').text()).toContain('name = a')
+    expect(form(editor).findAll('input, textarea')).toHaveLength(0)
+    expect(labels(editor)).toEqual([])
+  })
+
+  test('is mended as wikitext where something can take it', async () => {
+    const mend = vi.fn()
+    const { editor } = await openList(broken, { given: { mend } })
+    await openForm(editor, 1)
+    const area = form(editor).find('textarea')
+    expect((area.element as HTMLTextAreaElement).value).toBe(
+      '{{Row\n| ID = 01-002\n| name = a\n| name = b\n}}'
+    )
+    expect(button(editor, 'Apply the wikitext').attributes('disabled')).toBeDefined()
+    await area.setValue('{{Row\n| ID = 01-002\n| name = a\n}}')
+    await button(editor, 'Apply the wikitext').trigger('click')
+    expect(mend).toHaveBeenCalledWith(1, '{{Row\n| ID = 01-002\n| name = a\n}}')
+  })
+})
+
+describe('on a phone', () => {
+  const phone = () => vi.stubGlobal('innerWidth', 360)
+
+  test('the rows are short entries, and the form takes their place', async () => {
+    phone()
+    const { editor } = await openList([
+      row('01-001', 'Mill', { town: '[[Sometown (village)|Sometown]]', photo: 'Mill.jpg' }),
+      row('01-001', 'Church')
+    ])
+    expect(editor.find('[role="grid"]').exists()).toBe(false)
+    const entries = editor.findAll('.ml-short__entry')
+    expect(entries).toHaveLength(2)
+    expect(entries[0]!.text()).toContain('1')
+    expect(entries[0]!.text()).toContain('01-001')
+    expect(entries[0]!.text()).toContain('Mill')
+    expect(entries[0]!.text()).toContain('Sometown')
+    expect(entries[0]!.text()).not.toContain('[[')
+    expect(entries[0]!.text()).toContain('Same id as row 2')
+    await entries[1]!.find('button.ml-short__open').trigger('click')
+    await flushPromises()
+    expect(editor.find('.ml-short').exists()).toBe(false)
+    expect(heading(editor).text()).toBe('Row 2 of 2')
+    await button(editor, 'Close the row').trigger('click')
+    await flushPromises()
+    await nextTick()
+    expect(document.activeElement).toBe(editor.findAll('button.ml-short__open')[1]!.element)
+  })
+
+  test('a broken row says so in its entry', async () => {
+    phone()
+    const { editor } = await openList(['{{Row\n| ID = 01-002\n| name = a\n| name = b\n}}\n'])
+    expect(editor.find('.ml-short__entry').text()).toContain('written twice')
+  })
+})

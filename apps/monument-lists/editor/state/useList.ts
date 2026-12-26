@@ -285,6 +285,15 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   const set = (row: number, field: string, to: string): void =>
     edit((sheet, list) => setValue(sheet, list, written.order, row, field, to))
 
+  /** Several fields of a row at once, as one step. */
+  const setValues = (row: number, values: [string, string][]): void =>
+    edit((sheet, list) =>
+      values.reduce(
+        (made, [field, to]) => setValue(sheet, made, written.order, row, field, to),
+        list
+      )
+    )
+
   const setMany = (keys: number[], field: string, to: string): void =>
     edit((sheet, list) =>
       keys.reduce((made, key) => setValue(sheet, made, written.order, key, field, to), list)
@@ -490,6 +499,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     versionsUnused,
     known,
     set,
+    setValues,
     setMany,
     paste,
     add,

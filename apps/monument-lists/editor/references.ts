@@ -1,6 +1,6 @@
 // The orders that a reference names, as the templates of a field's value.
 import { partsFrom } from './parts.ts'
-import { templateNames } from './wikitext/page.ts'
+import { templateNames, type Templates } from './wikitext/page.ts'
 
 const comment = /<!--[\s\S]*?(?:-->|$)/g
 // The start of a call of a template: its name, up to its bar or its end.
@@ -11,7 +11,7 @@ export function namesOrder(
   value: string,
   template: string,
   key: string,
-  prefixes: string[]
+  prefixes: Templates['prefixes']
 ): boolean {
   const templateOf = templateNames({ row: [template], header: [], prefixes })
   const read = value.replace(comment, '')
@@ -30,7 +30,7 @@ export function withOrder(
   value: string,
   template: string,
   key: string,
-  prefixes: string[]
+  prefixes: Templates['prefixes']
 ): string {
   return namesOrder(value, template, key, prefixes) ? value : `${value}{{${template}|${key}}}`
 }

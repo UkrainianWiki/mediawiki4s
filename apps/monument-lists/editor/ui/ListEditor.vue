@@ -12,16 +12,30 @@ import {
   CdxToggleButton
 } from '@wikimedia/codex'
 import { cdxIconClose, cdxIconUndo } from '@wikimedia/codex-icons'
-import { computed, nextTick, provide, ref, shallowRef, useTemplateRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  provide,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch
+} from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { messagesIn, messagesKey } from '../i18n/messages.ts'
 import { useList, type RowView } from '../state/useList.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { Change } from '../wikitext/change.ts'
-import { labelIn } from './columns.ts'
+import { brokenRow, signText } from './broken.ts'
+import { columnsOf, labelIn } from './columns.ts'
+import { contextKey } from './context.ts'
+import { fileLookups, lookUpOrders } from './known.ts'
 import ListTable from './ListTable.vue'
-import { findingText } from './notes.ts'
+import { findingText, rowNotes } from './notes.ts'
+import RowForm from './RowForm.vue'
+import ShortList from './ShortList.vue'
 import type { Fix, Sign } from './standin.ts'
 
 const props = defineProps<{
@@ -31,6 +45,8 @@ const props = defineProps<{
   language: string
   /** The signs of a broken row, by its place on the page, where the caller knows them. */
   signsOf?: (row: number) => Sign[] | undefined
+  /** Takes the wikitext of a broken row mended by hand; without it none is offered. */
+  mend?: (key: number, wikitext: string) => void
 }>()
 const emit = defineEmits<{
   close: []
@@ -40,12 +56,6 @@ const emit = defineEmits<{
 defineSlots<{
   /** The way to the review of the changes, in the place of the button that does nothing yet. */
   review?(props: { list: ReturnType<typeof useList> }): unknown
-  /** The form of the row whose number was chosen. */
-  'row-form'?(props: {
-    list: ReturnType<typeof useList>
-    row: number
-    close: () => void
-  }): unknown
 }>()
 
 const msg = messagesIn(() => props.language)
@@ -79,6 +89,10 @@ const {
   versionsUnused,
   canUndo
 } = list
+
+const files = fileLookups(props.apis, list.known)
+provide(contextKey, { apis: props.apis, config: props.config, rows, files })
+void list.ready.then(() => lookUpOrders(props.apis, props.config, list.known))
 
 const query = ref('')
 const onlyProblems = ref(false)
@@ -131,11 +145,85 @@ const table = useTemplateRef<InstanceType<typeof ListTable>>('table')
 const undone = ref('')
 
 async function undo(): Promise<void> {
+  done.value = ''
   list.undo()
   undone.value = changes.value.length ? '' : msg('changes', 0)
   await nextTick()
   // With nothing left to undo the button takes no focus, and the focus would be nowhere.
   if (!canUndo.value) table.value?.refocus()
+}
+
+/** What was done to a value typed or pasted in a cell, which has no room to say it. */
+const done = ref('')
+function tell(text: string): void {
+  done.value = text
+}
+
+/** A screen as narrow as a phone's shows the rows as short entries, or one form. */
+const narrowWindow = (): boolean => window.innerWidth < 640
+const phone = shallowRef(narrowWindow())
+const resized = (): void => void (phone.value = narrowWindow())
+window.addEventListener('resize', resized)
+onBeforeUnmount(() => window.removeEventListener('resize', resized))
+
+const numbers = computed(() => new Map(rows.value.map((row, at) => [row.key, at + 1])))
+const numberOf = (key: number): number => numbers.value.get(key) ?? 0
+
+const openRow = computed(() => rows.value.find(row => row.key === opened.value))
+// A row that is no more has no form: the page was read again, or the row removed.
+watch(openRow, row => {
+  if (!row) opened.value = undefined
+})
+
+/** The rows that the form goes through: those shown, or all where its own is not among them. */
+const walked = computed(() =>
+  shown.value.some(row => row.key === opened.value) ? shown.value : rows.value
+)
+const beside = (step: 1 | -1): number | undefined => {
+  const at = walked.value.findIndex(row => row.key === opened.value)
+  return walked.value[at + step]?.key
+}
+
+const columns = computed(() => columnsOf(props.config, props.language, true))
+const read = {
+  wikitext: list.wikitext,
+  offset: list.offset,
+  signsOf: (row: number) => props.signsOf?.(row)
+}
+const broken = computed(() => {
+  const row = openRow.value
+  return row?.problem
+    ? brokenRow(row, columns.value, props.config, props.language, read)
+    : undefined
+})
+const faults = (row: RowView): string =>
+  brokenRow(row, columns.value, props.config, props.language, read)
+    .signs.map(sign => signText(msg, sign))
+    .join(' ')
+
+const noted = rowNotes()
+const shortNotes = computed(() =>
+  phone.value
+    ? noted(
+        rows.value,
+        findings.value,
+        columns.value,
+        props.config,
+        props.language,
+        msg,
+        numberOf
+      )
+    : new Map()
+)
+
+const short = useTemplateRef<InstanceType<typeof ShortList>>('short')
+
+async function close(): Promise<void> {
+  const key = opened.value
+  opened.value = undefined
+  await nextTick()
+  if (key === undefined) return
+  await (phone.value ? short.value : table.value)?.focusRow(key)
 }
 
 /** What the search and the filter leave, told as it changes. */
@@ -168,7 +256,7 @@ async function dropStored(): Promise<void> {
 </script>
 
 <template>
-  <div class="ml-editor" :lang="language">
+  <div class="ml-editor" :class="{ 'ml-editor--row': phone && openRow }" :lang="language">
     <header class="ml-bar">
       <h2 class="ml-bar__title" :lang="config.lang">{{ title }}</h2>
       <CdxSearchInput
@@ -234,37 +322,77 @@ async function dropStored(): Promise<void> {
       <CdxProgressBar :aria-label="msg('loading')" />
       <p>{{ msg('loading') }}</p>
     </div>
+    <p v-if="done" class="ml-told-line" role="status">
+      <span class="ml-told">{{ done }}</span>
+      <CdxButton weight="quiet" :aria-label="msg('dismiss')" @click="done = ''">
+        <CdxIcon :icon="cdxIconClose" size="small" />
+      </CdxButton>
+    </p>
     <template v-if="revision">
       <p v-if="rows.length === 0" class="ml-empty">{{ msg('no-rows') }}</p>
-      <p v-else-if="shown.length === 0" class="ml-empty">{{ msg('no-rows-match') }}</p>
-      <ListTable
-        ref="table"
-        v-show="shown.length"
-        :rows="rows"
-        :shown="shown"
-        :filtering="filtering"
-        :tables="tables"
-        :findings="findings"
-        :config="config"
-        :language="language"
-        :label="title"
-        :readonly="readonly"
-        :all="allFields"
-        :wikitext="list.wikitext"
-        :offset="list.offset"
-        :signs-of="signsOf"
-        @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
-        @reveal="reveal"
-        @commit="list.set"
-        @open="opened = $event"
-      />
-      <slot
-        v-if="opened !== undefined"
-        name="row-form"
-        :list="list"
-        :row="opened"
-        :close="() => (opened = undefined)"
-      />
+      <p v-else-if="shown.length === 0 && !openRow" class="ml-empty">{{ msg('no-rows-match') }}</p>
+      <div class="ml-main" :class="{ 'ml-main--beside': openRow && !phone }">
+        <template v-if="phone">
+          <ShortList
+            v-if="!openRow"
+            v-show="shown.length"
+            ref="short"
+            :rows="shown"
+            :filtering="filtering"
+            :tables="tables"
+            :notes="shortNotes"
+            :faults="faults"
+            :number-of="numberOf"
+            :config="config"
+            :language="language"
+            :label="title"
+            @open="opened = $event"
+          />
+        </template>
+        <div v-else v-show="shown.length" class="ml-main__table">
+          <ListTable
+            ref="table"
+            :rows="rows"
+            :shown="shown"
+            :filtering="filtering"
+            :tables="tables"
+            :findings="findings"
+            :config="config"
+            :language="language"
+            :label="title"
+            :readonly="readonly"
+            :all="allFields"
+            :wikitext="list.wikitext"
+            :offset="list.offset"
+            :signs-of="signsOf"
+            :current="opened"
+            @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+            @reveal="reveal"
+            @commit="list.set"
+            @told="tell"
+            @open="opened = $event"
+          />
+        </div>
+        <RowForm
+          v-if="openRow"
+          class="ml-main__form"
+          :view="openRow"
+          :number="numberOf(openRow.key)"
+          :count="rows.length"
+          :previous="beside(-1)"
+          :next="beside(1)"
+          :findings="findings"
+          :number-of="numberOf"
+          :language="language"
+          :broken="broken"
+          :mend="mend"
+          :readonly="readonly"
+          @close="close"
+          @go="opened = $event"
+          @commit="list.setValues"
+          @fix="(key: number, sign: Sign, fix?: Fix) => emit('fix', key, sign, fix)"
+        />
+      </div>
     </template>
   </div>
 </template>
@@ -309,6 +437,42 @@ async function dropStored(): Promise<void> {
 .ml-editor .ml-bar__changes {
   color: var(--color-subtle, #54595d);
   white-space: nowrap;
+}
+
+.ml-editor .ml-main--beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 32%, 26rem);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.ml-editor .ml-main__table {
+  min-width: 0;
+}
+
+/* Beside the table the form stays in sight as the page is scrolled, and scrolls in itself. */
+.ml-editor .ml-main--beside .ml-main__form {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  padding: 0 0.25rem;
+  overflow: auto;
+}
+
+.ml-editor .ml-told-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--color-subtle, #54595d);
+  font-size: 0.875rem;
+}
+
+/* With a row open on a phone, the rows' search has nothing to do. */
+.ml-editor--row .ml-bar__search,
+.ml-editor--row .ml-bar .cdx-toggle-button {
+  display: none;
 }
 
 /* The icon alone on a narrow screen; the button keeps its name. */

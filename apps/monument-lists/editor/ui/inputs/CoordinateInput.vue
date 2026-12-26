@@ -1,0 +1,175 @@
+<script setup lang="ts">
+/**
+ * Latitude and longitude in one place. A pair pasted or typed into either field fills both; the
+ * point is shown on the wiki's map; and the two are offered to be swapped when only the swapped
+ * pair is in the country.
+ */
+import { CdxButton, CdxIcon, CdxTextInput } from '@wikimedia/codex'
+import { cdxIconAlert, cdxIconError, cdxIconLinkExternal } from '@wikimedia/codex-icons'
+import { computed, onBeforeUnmount } from 'vue'
+
+import { useMessages } from '../../i18n/messages.ts'
+import { parseCoordinates } from '../../coordinates.ts'
+import { useEditor } from '../context.ts'
+import { useDraft } from '../drafting.ts'
+import type { Note } from '../notes.ts'
+import NoteText from '../NoteText.vue'
+
+export interface Axis {
+  name: string
+  label: string
+  value: string
+  changed: boolean
+  notes?: Note[]
+}
+
+const props = defineProps<{ lat: Axis; lon: Axis; disabled?: boolean }>()
+const emit = defineEmits<{
+  /** The fields to set, at once. */
+  commit: [values: [string, string][]]
+  go: [key: number]
+}>()
+
+const msg = useMessages()
+const { config } = useEditor()
+
+const drafts = {
+  lat: useDraft(() => props.lat.value),
+  lon: useDraft(() => props.lon.value)
+}
+const sides = ['lat', 'lon'] as const
+type Side = (typeof sides)[number]
+
+function set(values: Partial<Record<Side, string>>): void {
+  if (props.disabled) return
+  const changed = sides.filter(side => values[side] !== undefined && values[side] !== props[side].value)
+  for (const side of sides) {
+    const value = values[side]
+    if (value !== undefined) drafts[side].restore(value)
+  }
+  if (changed.length) emit('commit', changed.map(side => [props[side].name, values[side]!]))
+}
+
+function commit(side: Side): void {
+  const { draft, initial } = drafts[side]
+  if (draft.value === initial.value) return
+  set(parseCoordinates(draft.value) ?? { [side]: draft.value })
+}
+onBeforeUnmount(() => sides.forEach(commit))
+
+function paste(event: ClipboardEvent): void {
+  const pair = parseCoordinates(event.clipboardData?.getData('text/plain') ?? '')
+  if (!pair) return
+  event.preventDefault()
+  set(pair)
+}
+
+function keydown(event: KeyboardEvent, side: Side): void {
+  if (event.isComposing) return
+  const { draft, initial, restore } = drafts[side]
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    commit(side)
+  } else if (event.key === 'Escape' && draft.value !== initial.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    restore()
+  }
+}
+
+const decimal = /^\s*-?\d+(?:\.\d+)?\s*$/
+
+/** The point of the two values, when both are numbers. */
+const point = computed(() => {
+  const { lat, lon } = props
+  if (!decimal.test(lat.value) || !decimal.test(lon.value)) return undefined
+  return { lat: Number(lat.value), lon: Number(lon.value) }
+})
+
+const map = computed(() => {
+  const at = point.value
+  if (!at || Math.abs(at.lat) > 90 || Math.abs(at.lon) > 180) return undefined
+  return `https://${config.wiki}/wiki/Special:Map/16/${props.lat.value.trim()}/${props.lon.value.trim()}`
+})
+
+const swapped = computed(() => {
+  const at = point.value
+  if (!at || !config.bounds) return false
+  const [south, west, north, east] = config.bounds
+  const inside = (lat: number, lon: number): boolean =>
+    lat >= south && lat <= north && lon >= west && lon <= east
+  return !inside(at.lat, at.lon) && inside(at.lon, at.lat)
+})
+</script>
+
+<template>
+  <div class="ml-point">
+    <div
+      v-for="side in sides"
+      :key="side"
+      class="ml-field"
+      :class="{ 'ml-field--changed': props[side].changed }"
+    >
+      <span class="ml-field__label">{{ props[side].label }}</span>
+      <span v-if="props[side].changed" class="ml-field__changed">{{ msg('changed') }}</span>
+      <CdxTextInput
+        class="ml-field__input"
+        :model-value="drafts[side].draft.value"
+        :aria-label="props[side].label"
+        :disabled="disabled"
+        inputmode="decimal"
+        @update:model-value="(value: string | number) => (drafts[side].draft.value = String(value))"
+        @paste="paste"
+        @keydown="keydown($event, side)"
+        @blur="commit(side)"
+      />
+      <p
+        v-for="(note, at) in props[side].notes"
+        :key="at"
+        class="ml-note"
+        :class="{ 'ml-note--stops': note.stops }"
+      >
+        <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
+      </p>
+    </div>
+    <div v-if="map || swapped" class="ml-point__actions">
+      <CdxButton
+        v-if="swapped"
+        :disabled="disabled"
+        @click="set({ lat: lon.value, lon: lat.value })"
+      >
+        {{ msg('swap') }}
+      </CdxButton>
+      <a v-if="map" class="ml-map" :href="map" target="_blank" rel="noopener noreferrer">
+        {{ msg('map-link') }}
+        <CdxIcon :icon="cdxIconLinkExternal" size="x-small" />
+      </a>
+    </div>
+  </div>
+</template>
+
+<style>
+.ml-point {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem 0.5rem;
+  align-items: start;
+}
+
+.ml-point .cdx-text-input {
+  min-width: 0;
+}
+
+.ml-point__actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ml-map {
+  color: var(--color-progressive, #36c);
+}
+</style>

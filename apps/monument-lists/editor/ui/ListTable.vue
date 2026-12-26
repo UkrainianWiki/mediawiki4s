@@ -10,13 +10,14 @@ import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
 import { unlinked } from '../parts.ts'
-import { brokenHeight } from './broken.ts'
-import { columnsOf, labelIn, sizeColumns } from './columns.ts'
+import { brokenHeight, brokenRow } from './broken.ts'
+import { columnsOf, sizeColumns } from './columns.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
 import { rowNotes } from './notes.ts'
-import { readerSigns, type Fix, type Sign } from './standin.ts'
+import { useEditor } from './context.ts'
+import type { Fix, Sign } from './standin.ts'
 import { useInView } from './virtual.ts'
 
 const props = defineProps<{
@@ -39,6 +40,8 @@ const props = defineProps<{
   offset: (row: number) => number
   /** The signs of a broken row, where they are known better than the reader tells them. */
   signsOf?: (row: number) => Sign[] | undefined
+  /** The row whose form is open beside the table. */
+  current?: number
 }>()
 const emit = defineEmits<{
   commit: [key: number, field: string, value: string]
@@ -47,6 +50,8 @@ const emit = defineEmits<{
   fix: [key: number, sign: Sign, fix?: Fix]
   /** A row is gone to that the search has left out. */
   reveal: []
+  /** What was done to a value pasted or typed in a cell. */
+  told: [text: string]
 }>()
 
 const msg = useMessages()
@@ -112,31 +117,12 @@ function showAll(key: number): void {
   whole.value = next
 }
 
-/** The name of a monument, to tell which row is broken: the first field of text that is no id. */
-const nameColumn = computed(() =>
-  columns.value.find(column => !column.id && column.field.kind === 'text')
-)
-
 /** What a broken row shows. */
 function brokenOf(row: RowView) {
-  const at = row.row!
-  const wikitext = props.wikitext(at)
-  const offset = props.offset(at)
-  const signs =
-    props.signsOf?.(at) ?? readerSigns(wikitext, at, offset, row.problem!, props.config)
-  const known = [...columns.value.filter(column => column.id), nameColumn.value]
-    .flatMap(column => {
-      const value = column && row.values.get(column.field.name)
-      if (!value) return []
-      // The value of an unclosed row may run on over the fields that follow it.
-      const line = value.split(/\n/)[0]!
-      const short = line.length > 40 ? `${line.slice(0, 39)}…` : line
-      return [`${labelIn(column.field.label, props.language)}: ${short}`]
-    })
-    .join(' · ')
   // As many characters as the box holds, so that the fault is never out of sight to the side.
   const most = Math.max(24, Math.min(120, Math.floor((room.value - numberWidth.value - 3) / 0.46)))
-  return { wikitext, offset, signs, known, whole: whole.value.has(row.key), most }
+  const told = brokenRow(row, columns.value, props.config, props.language, props)
+  return { ...told, whole: whole.value.has(row.key), most }
 }
 
 interface Line {
@@ -226,12 +212,21 @@ function measure(): void {
   // 0 while the table is hidden, which tells nothing.
   if (width) room.value = width / rem
 }
+// The table is made narrower also by what is put beside it, without the window changing.
+let resized: ResizeObserver | undefined
 onMounted(() => {
   measure()
   window.addEventListener('resize', measure)
+  if (typeof ResizeObserver !== 'undefined') {
+    resized = new ResizeObserver(measure)
+    resized.observe(body.value!)
+  }
 })
 onUpdated(measure)
-onBeforeUnmount(() => window.removeEventListener('resize', measure))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measure)
+  resized?.disconnect()
+})
 
 // The columns are other ones now, and a cell is known by its place among them.
 watch(
@@ -262,6 +257,33 @@ const below = computed(() => {
   const last = mounted.value.at(-1)
   return offsets.value.at(-1)! - offsets.value[last ? last.line - 1 : 0]!
 })
+
+// The pictures and the files of the rows near the window are asked of the wiki, and no others.
+const { files } = useEditor()
+const photos = computed(() =>
+  props.config.fields.filter(field => field.kind === 'photo').map(field => field.name)
+)
+watch(
+  () =>
+    JSON.stringify(
+      mounted.value.flatMap(({ item }) =>
+        item.row ? photos.value.map(name => item.row.values.get(name) ?? '') : []
+      )
+    ),
+  names => files.want('table', JSON.parse(names)),
+  { immediate: true }
+)
+
+// A row whose form is opened or gone to is brought into sight beside it.
+watch(
+  () => props.current,
+  async key => {
+    if (key === undefined) return
+    if (active.value?.key !== key) active.value = { key, col: 0 }
+    await nextTick()
+    cellOf({ key, col: 0 })?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }
+)
 
 const cellOf = ({ key, col }: Position): HTMLElement | null | undefined =>
   body.value?.querySelector<HTMLElement>(`[data-key="${key}"] [data-col="${col}"]`)
@@ -426,7 +448,9 @@ function refocus(): void {
   const held = tabbable.value
   if (held) void focusOn(held)
 }
-defineExpose({ refocus })
+/** The focus goes to a row's number, as when its form is closed. */
+const focusRow = (key: number): Promise<void> => focusOn({ key, col: 0 })
+defineExpose({ refocus, focusRow })
 
 /** The header and the rows are scrolled sideways together. */
 function follow(event: Event): void {
@@ -514,6 +538,8 @@ function follow(event: Event): void {
             :layout="lines.get(item.row.key)!.line.layout"
             :broken="lines.get(item.row.key)!.line.broken"
             :narrow="narrow"
+            :current="current === item.row.key"
+            @told="emit('told', $event)"
             @activate="activate"
             @edit="edit"
             @commit="commit"
@@ -601,6 +627,14 @@ function follow(event: Event): void {
   background-color: var(--background-color-neutral-subtle, #f8f9fa);
   overflow-wrap: break-word;
   cursor: default;
+}
+
+.ml-grid .ml-row--current .ml-cell:not(.ml-cell--noted) {
+  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+}
+
+.ml-grid .ml-row--current .ml-cell--number {
+  box-shadow: inset 4px 0 0 var(--color-progressive, #36c);
 }
 
 .ml-grid .ml-cell--number {
@@ -825,9 +859,24 @@ function follow(event: Event): void {
 /* A column is only as wide as what it holds; a choice or a text takes more room to be made. */
 .ml-grid .ml-cell--choice .ml-cell__input,
 .ml-grid .ml-cell--text .ml-cell__input,
+.ml-grid .ml-cell--photo .ml-cell__input,
 .ml-grid .ml-cell--place .ml-cell__input,
 .ml-grid .ml-cell--reference .ml-cell__input {
   width: max(calc(100% - 0.5rem), 14rem);
+  max-width: calc(100cqw - var(--ml-number) - var(--ml-ids) - 0.5rem);
+}
+
+.ml-grid--narrow .ml-cell__input {
+  max-width: calc(100cqw - var(--ml-ids) - 0.5rem);
+}
+
+.ml-grid .ml-cell__content .ml-thumb {
+  float: left;
+  margin: -0.125rem 0.375rem 0 0;
+}
+
+.ml-grid .ml-cell__content .ml-note {
+  clear: left;
 }
 
 .ml-grid .ml-cell__input .cdx-combobox,

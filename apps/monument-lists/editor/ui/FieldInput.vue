@@ -9,6 +9,9 @@ import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from 'vue'
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import { labelIn } from './columns.ts'
+import PhotoInput from './inputs/PhotoInput.vue'
+import PlaceInput from './inputs/PlaceInput.vue'
+import { useUnhighlight } from './menus.ts'
 import { heldIn, matches, picked, soughtIn, type Several } from './several.ts'
 
 const props = defineProps<{
@@ -20,11 +23,22 @@ const props = defineProps<{
   /** The language of the wiki's text. */
   lang: string
   label: string
+  /** As the form has it: with what a cell has no room for. */
+  full?: boolean
+  /** The id of the monument of the row. */
+  id?: string
+  disabled?: boolean
+  /** Whether it leaves the focus where it is when put up, unlike the input of a cell. */
+  unfocused?: boolean
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   /** Another value of several is begun: the input goes on. */
   more: []
+  /** The value is complete, without the field being left. */
+  chosen: []
+  /** What was done to a pasted value. */
+  told: [text: string]
 }>()
 
 const msg = useMessages()
@@ -46,14 +60,7 @@ const another = 'more'
 const cursor = shallowRef(props.initial.length)
 const typed = shallowRef(false)
 
-// The menu keeps its highlight through typing, and Enter would take that entry over what is typed.
-const combobox = useTemplateRef('combobox')
-function unhighlight(): void {
-  const { menu } = combobox.value as unknown as {
-    menu?: { handleMenuItemChange(change: 'highlighted', item: null): void }
-  }
-  menu?.handleMenuItemChange('highlighted', null)
-}
+const unhighlight = useUnhighlight('combobox')
 
 const inputOf = () => root.value?.querySelector<HTMLInputElement>('input')
 
@@ -123,7 +130,7 @@ onMounted(() => {
   if (input?.tagName === 'TEXTAREA' && input.scrollHeight) {
     input.style.height = `${input.scrollHeight + 2}px`
   }
-  input?.focus()
+  if (!props.unfocused) input?.focus()
 })
 </script>
 
@@ -133,6 +140,7 @@ onMounted(() => {
       v-if="field.kind === 'flag'"
       :model-value="modelValue !== ''"
       :aria-label="label"
+      :disabled="disabled"
       @update:model-value="check"
     >
       {{ msg('yes') }}
@@ -144,14 +152,38 @@ onMounted(() => {
       :menu-items="items"
       :aria-label="label"
       :lang="lang"
+      :disabled="disabled"
       @update:selected="chose"
       @input="unhighlight"
+    />
+    <PhotoInput
+      v-else-if="field.kind === 'photo'"
+      :model-value="modelValue"
+      :label="label"
+      :lang="lang"
+      :multiline="multiline"
+      :full="full"
+      :id="id"
+      :disabled="disabled"
+      @update:model-value="set"
+      @chosen="emit('chosen')"
+      @told="(text: string) => emit('told', text)"
+    />
+    <PlaceInput
+      v-else-if="field.kind === 'place'"
+      :model-value="modelValue"
+      :field="field.name"
+      :label="label"
+      :lang="lang"
+      :disabled="disabled"
+      @update:model-value="set"
     />
     <CdxTextArea
       v-else-if="multiline"
       :model-value="modelValue"
       :aria-label="label"
       :lang="lang"
+      :disabled="disabled"
       autosize
       @update:model-value="set"
     />
@@ -160,6 +192,7 @@ onMounted(() => {
       :model-value="modelValue"
       :aria-label="label"
       :lang="lang"
+      :disabled="disabled"
       @update:model-value="set"
     />
   </div>

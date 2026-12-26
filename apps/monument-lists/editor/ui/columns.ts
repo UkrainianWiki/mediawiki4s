@@ -17,7 +17,7 @@ const most: Record<Kind, number> = {
   text: 30,
   id: 12,
   number: 10,
-  photo: 9,
+  photo: 11,
   commonscat: 9,
   lat: 8,
   lon: 8,
@@ -47,6 +47,8 @@ const noted = 7.5
 /** What the mark of a warning takes beside a value, on a narrow screen. */
 const mark = 1.25
 const padding = 1.125
+/** What the small picture beside a photo's name takes. */
+export const thumb = 1.875
 
 /** A label of the configuration in a language, in English or in whatever there is. */
 export function labelIn(labels: Record<string, string>, language: string, other = ''): string {
@@ -97,7 +99,9 @@ export function sizeColumns(
     // A flag holds a word of the screen's own, far shorter than any heading.
     if (field.kind !== 'flag') {
       for (const row of rows) {
-        longest = Math.max(longest, textWidth(plain(row.values.get(field.name) ?? '', files), size))
+        const value = row.values.get(field.name) ?? ''
+        const picture = field.kind === 'photo' && value !== '' ? thumb : 0
+        longest = Math.max(longest, textWidth(plain(value, files), size) + picture)
         if (longest >= most[field.kind]) break
       }
     }

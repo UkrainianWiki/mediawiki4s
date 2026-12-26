@@ -1,0 +1,379 @@
+<script setup lang="ts">
+/**
+ * Every field of one row, those the list does not name by their own names, each with what is wrong
+ * with it. A broken row shows its wikitext instead, and takes no input.
+ */
+import { CdxButton, CdxIcon, CdxTextArea } from '@wikimedia/codex'
+import {
+  cdxIconAlert,
+  cdxIconClose,
+  cdxIconError,
+  cdxIconNext,
+  cdxIconPrevious
+} from '@wikimedia/codex-icons'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+
+import type { Field } from '../../config/lists.ts'
+import { useMessages } from '../i18n/messages.ts'
+import type { ListFinding, RowView } from '../state/useList.ts'
+import type { brokenRow } from './broken.ts'
+import BrokenRow from './BrokenRow.vue'
+import { labelIn } from './columns.ts'
+import { useEditor } from './context.ts'
+import FormField from './FormField.vue'
+import CoordinateInput, { type Axis } from './inputs/CoordinateInput.vue'
+import { rowNotes, type Note } from './notes.ts'
+import NoteText from './NoteText.vue'
+import type { Fix, Sign } from './standin.ts'
+
+const props = defineProps<{
+  view: RowView
+  /** Its place among the rows of the page, from 1, and how many there are. */
+  number: number
+  count: number
+  /** The rows before and after it. */
+  previous?: number
+  next?: number
+  findings: ListFinding[]
+  numberOf: (key: number) => number
+  language: string
+  /** What a broken row shows. */
+  broken?: ReturnType<typeof brokenRow>
+  /** Takes the wikitext of a broken row mended by hand, where something can. */
+  mend?: (key: number, wikitext: string) => void
+  readonly: boolean
+}>()
+const emit = defineEmits<{
+  close: []
+  go: [key: number]
+  commit: [key: number, values: [string, string][]]
+  fix: [key: number, sign: Sign, fix?: Fix]
+}>()
+
+const msg = useMessages()
+const { config } = useEditor()
+
+/** The fields to show: the list's in its order, then those of the row that it does not name. */
+const fields = computed((): { field: Field; label: string }[] => {
+  const known = new Map(config.fields.map(field => [field.name, field]))
+  const names = [...new Set([...config.order, ...known.keys(), ...props.view.values.keys()])]
+  return names.flatMap(name => {
+    const field = known.get(name) ?? { name, label: {}, kind: 'text' as const }
+    // A field that no screen shows is in sight only where a row has something in it.
+    if (!known.has(name) && !props.view.values.has(name)) return []
+    if (field.kind === 'hidden' && !props.view.values.get(name)) return []
+    return [{ field, label: labelIn(field.label, props.language, name) }]
+  })
+})
+
+const noted = rowNotes()
+const notes = computed(() => {
+  const own = props.findings.filter(finding => finding.row === props.view.key)
+  const columns = fields.value.map(one => ({ ...one, id: false }))
+  const made = noted(
+    [props.view],
+    own,
+    columns,
+    config,
+    props.language,
+    msg,
+    props.numberOf
+  )
+  return made.get(props.view.key)
+})
+const notesOf = (name: string): Note[] | undefined => notes.value?.cells[name]
+
+const value = (name: string): string => props.view.values.get(name) ?? ''
+const changed = (name: string): boolean => !props.view.added && props.view.changed.has(name)
+
+const monument = computed(() => config.idFields.map(value).filter(part => part !== '').join('-'))
+
+const axis = ({ field, label }: { field: Field; label: string }): Axis => ({
+  name: field.name,
+  label,
+  value: value(field.name),
+  changed: changed(field.name),
+  notes: notesOf(field.name)
+})
+
+type Drawn = { field: Field; label: string; point?: { lat: Axis; lon: Axis } }
+
+/** The fields as they are drawn: latitude and longitude as one, where the first of them stands. */
+const drawn = computed((): Drawn[] => {
+  const lat = fields.value.find(one => one.field.kind === 'lat')
+  const lon = fields.value.find(one => one.field.kind === 'lon')
+  if (!lat || !lon) return fields.value
+  let placed = false
+  return fields.value.flatMap((one): Drawn[] => {
+    if (one !== lat && one !== lon) return [one]
+    if (placed) return []
+    placed = true
+    return [{ ...one, point: { lat: axis(lat), lon: axis(lon) } }]
+  })
+})
+
+const whole = ref(false)
+const written = ref('')
+watch(
+  () => [props.view.key, props.broken?.wikitext] as const,
+  ([, wikitext]) => {
+    written.value = wikitext?.replace(/\n+$/, '') ?? ''
+    whole.value = false
+  },
+  { immediate: true }
+)
+const unmended = computed(() => written.value === props.broken?.wikitext.replace(/\n+$/, ''))
+
+const root = useTemplateRef<HTMLElement>('root')
+const heading = useTemplateRef<HTMLElement>('heading')
+const area = (): HTMLTextAreaElement | null | undefined =>
+  root.value?.querySelector<HTMLTextAreaElement>('.ml-form__mend textarea')
+
+function fixed(sign: Sign, fix?: Fix): void {
+  // «By hand» leads to where it is done.
+  if (!fix) area()?.focus()
+  emit('fix', props.view.key, sign, fix)
+}
+
+onMounted(() => heading.value?.focus())
+// What led to another row may be gone, or be of no use there: the focus is not to be lost.
+watch(
+  () => props.view.key,
+  async () => {
+    await nextTick()
+    const held = document.activeElement as HTMLButtonElement | null
+    if (!held || !root.value?.contains(held) || held.disabled) heading.value?.focus()
+  }
+)
+
+function keydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  // A menu that is open is closed by it first.
+  if ((event.target as HTMLElement).getAttribute('aria-expanded') === 'true') return
+  event.preventDefault()
+  emit('close')
+}
+</script>
+
+<template>
+  <section ref="root" class="ml-form" :aria-labelledby="'ml-form-heading'" @keydown="keydown">
+    <header class="ml-form__head">
+      <h3 id="ml-form-heading" ref="heading" tabindex="-1">{{ msg('row-of', number, count) }}</h3>
+      <CdxButton
+        weight="quiet"
+        :disabled="previous === undefined"
+        :aria-label="msg('previous-row')"
+        :title="msg('previous-row')"
+        @click="previous === undefined || emit('go', previous)"
+      >
+        <CdxIcon :icon="cdxIconPrevious" />
+      </CdxButton>
+      <CdxButton
+        weight="quiet"
+        :disabled="next === undefined"
+        :aria-label="msg('next-row')"
+        :title="msg('next-row')"
+        @click="next === undefined || emit('go', next)"
+      >
+        <CdxIcon :icon="cdxIconNext" />
+      </CdxButton>
+      <CdxButton
+        weight="quiet"
+        :aria-label="msg('close-row')"
+        :title="msg('close-row')"
+        @click="emit('close')"
+      >
+        <CdxIcon :icon="cdxIconClose" />
+      </CdxButton>
+    </header>
+    <div v-for="row in [view]" :key="row.key" class="ml-form__body">
+      <p v-if="row.added || row.moved" class="ml-form__state">
+        {{ msg(row.added ? 'row-new' : 'row-moved') }}
+      </p>
+      <p
+        v-for="(note, at) in notes?.row"
+        :key="at"
+        class="ml-note"
+        :class="{ 'ml-note--stops': note.stops }"
+      >
+        <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+        <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
+      </p>
+      <template v-if="row.problem && broken">
+        <BrokenRow
+          v-bind="broken"
+          :whole="whole"
+          :most="48"
+          :lang="config.lang"
+          :ui-lang="language"
+          :label="msg('broken-wikitext', number)"
+          tabbable
+          @show-all="whole = !whole"
+          @fix="fixed"
+        />
+        <div v-if="mend" class="ml-form__mend">
+          <CdxTextArea
+            v-model="written"
+            :aria-label="msg('broken-wikitext', number)"
+            :lang="config.lang"
+            :disabled="readonly"
+            autosize
+          />
+          <CdxButton
+            action="progressive"
+            :disabled="readonly || unmended"
+            @click="mend(row.key, written)"
+          >
+            {{ msg('mend-apply') }}
+          </CdxButton>
+        </div>
+      </template>
+      <template v-else>
+        <template v-for="one in drawn" :key="one.field.name">
+          <CoordinateInput
+            v-if="one.point"
+            :lat="one.point.lat"
+            :lon="one.point.lon"
+            :disabled="readonly"
+            @commit="emit('commit', row.key, $event)"
+            @go="emit('go', $event)"
+          />
+          <FormField
+            v-else
+            :field="one.field"
+            :label="one.label"
+            :value="value(one.field.name)"
+            :changed="changed(one.field.name)"
+            :notes="notesOf(one.field.name)"
+            :language="language"
+            :lang="config.lang"
+            :id="monument || undefined"
+            :disabled="readonly"
+            @commit="(text: string) => emit('commit', row.key, [[one.field.name, text]])"
+            @go="emit('go', $event)"
+          />
+        </template>
+      </template>
+    </div>
+  </section>
+</template>
+
+<style>
+.ml-form {
+  box-sizing: border-box;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.ml-form__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border-color-base, #a2a9b1);
+  background-color: var(--background-color-base, #fff);
+}
+
+.ml-form__head h3 {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  font-size: 1rem;
+}
+
+.ml-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.ml-form__state {
+  margin: 0;
+  color: var(--color-subtle, #54595d);
+}
+
+.ml-form__mend {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.ml-form__mend .cdx-text-area {
+  align-self: stretch;
+}
+
+.ml-form__mend textarea {
+  font-family: monospace;
+}
+
+.ml-form .ml-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.ml-form .ml-field > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.ml-form .ml-field > .ml-field__label {
+  flex: 0 1 auto;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* A bar beside the value and not a colour alone, as in the table. */
+.ml-form .ml-field > .ml-field__changed {
+  flex: 0 0 auto;
+  padding-inline-start: 0.375rem;
+  border-inline-start: 4px solid var(--color-progressive, #36c);
+  color: var(--color-subtle, #54595d);
+  font-size: 0.75rem;
+}
+
+.ml-form .ml-field .cdx-text-input,
+.ml-form .ml-field .cdx-combobox,
+.ml-form .ml-field .cdx-text-area,
+.ml-form .ml-field .cdx-lookup {
+  width: 100%;
+  min-width: 0;
+}
+
+.ml-form p.ml-field__told {
+  margin: 0;
+  color: var(--color-subtle, #54595d);
+}
+
+.ml-form .ml-note {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ml-form .ml-note .cdx-icon {
+  color: var(--color-warning, #886425);
+}
+
+.ml-form .ml-note--stops .cdx-icon {
+  color: var(--color-error, #bf3c2c);
+}
+
+.ml-form .ml-goto {
+  padding: 0;
+  border: 0;
+  color: var(--color-progressive, #36c);
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+</style>

@@ -2,7 +2,7 @@
 // is drawn: the rows out of view are not drawn at all, and the rows in view are given these lines
 // and no more, so that what is drawn is as high as what was reckoned.
 import type { RowView } from '../state/useList.ts'
-import type { Column } from './columns.ts'
+import { thumb, type Column } from './columns.ts'
 import type { Note, RowNotes } from './notes.ts'
 import { plain } from './links.ts'
 import { linesIn, shownValue, smallSize, textWidth, valueSize } from './text.ts'
@@ -63,10 +63,11 @@ export function rowLayout(
     const size = narrow && id ? smallSize : valueSize
     const bold = view.changed.has(field.name) ? 1.08 : 1
     const note = narrow ? undefined : notes?.cells[field.name]
+    const picture = field.kind === 'photo' && value !== '' ? thumb : 0
     const wraps =
       !note &&
       !oneLine.has(field.kind) &&
-      (value.includes('\n') || textWidth(value, size) * bold > widths[at]! - padding)
+      (value.includes('\n') || textWidth(value, size) * bold > widths[at]! - padding - picture)
     return {
       value: wraps ? 2 : 1,
       note: note ? linesIn(told(note), widths[at]! - padding - icon) : 0

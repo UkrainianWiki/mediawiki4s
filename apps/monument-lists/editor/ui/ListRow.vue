@@ -43,6 +43,8 @@ const props = defineProps<{
     most: number
   }
   narrow: boolean
+  /** Whether its form is open. */
+  current?: boolean
 }>()
 const emit = defineEmits<{
   activate: [key: number, col: number]
@@ -53,6 +55,7 @@ const emit = defineEmits<{
   showAll: [key: number]
   fix: [key: number, sign: Sign, fix?: Fix]
   go: [key: number]
+  told: [text: string]
 }>()
 
 const msg = useMessages()
@@ -76,6 +79,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     class="ml-row"
     :class="{
       'ml-row--added': view.added,
+      'ml-row--current': current,
       'ml-row--broken': view.problem,
       'ml-row--editing': editing !== null
     }"
@@ -164,6 +168,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         @edit="edit"
         @commit="commit"
         @done="done"
+        @told="emit('told', $event)"
         @go="emit('go', $event)"
       />
     </template>

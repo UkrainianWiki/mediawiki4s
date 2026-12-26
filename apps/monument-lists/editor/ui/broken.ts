@@ -1,8 +1,11 @@
 // What a broken row shows of its wikitext: the lines around each mark, or all of them, with the
 // marked pieces told apart, and what a fix would make of them.
+import type { ListConfig } from '../../config/lists.ts'
 import type { Msg } from '../i18n/messages.ts'
+import type { RowView } from '../state/useList.ts'
+import { labelIn, type Column } from './columns.ts'
 import { linesIn } from './text.ts'
-import type { Fix, Sign } from './standin.ts'
+import { readerSigns, type Fix, type Sign } from './standin.ts'
 
 export interface Piece {
   text: string
@@ -173,4 +176,37 @@ export function brokenHeight(msg: Msg, shown: Shown, room: number, narrow: boole
   }, 0)
   // The padding, the line with the id and the button, the signs and the box.
   return 0.75 + 2 + signs + 0.25 + boxHeight(shown)
+}
+
+/** How a broken row of the page as read is told: its wikitext, what is wrong, and which it is. */
+export interface Reading {
+  wikitext: (row: number) => string
+  offset: (row: number) => number
+  signsOf?: (row: number) => Sign[] | undefined
+}
+
+export function brokenRow(
+  row: RowView,
+  columns: readonly Column[],
+  config: ListConfig,
+  language: string,
+  read: Reading
+) {
+  const at = row.row!
+  const wikitext = read.wikitext(at)
+  const offset = read.offset(at)
+  const signs = read.signsOf?.(at) ?? readerSigns(wikitext, at, offset, row.problem!, config)
+  // Its id and the name of the monument: the first field of text that is no id.
+  const name = columns.find(column => !column.id && column.field.kind === 'text')
+  const known = [...columns.filter(column => column.id), name]
+    .flatMap(column => {
+      const value = column && row.values.get(column.field.name)
+      if (!value) return []
+      // The value of an unclosed row may run on over the fields that follow it.
+      const line = value.split(/\n/)[0]!
+      const short = line.length > 40 ? `${line.slice(0, 39)}…` : line
+      return [`${labelIn(column.field.label, language)}: ${short}`]
+    })
+    .join(' · ')
+  return { wikitext, offset, signs, known }
 }

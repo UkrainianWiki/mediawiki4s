@@ -65,11 +65,18 @@ const open: VueWrapper[] = []
 
 export async function openEditor(
   wikitext: string,
-  { language = 'en', wiki = memoryWiki({ [title]: wikitext }), global = {}, settings = config } = {}
+  {
+    language = 'en',
+    wiki = memoryWiki({ [title]: wikitext }),
+    global = {},
+    settings = config,
+    /** Further props of the editor. */
+    given = {} as Record<string, unknown>
+  } = {}
 ): Promise<Opened> {
   const apis = { list: wiki, commons: wiki, wikidata: wiki }
   const editor = mount(ListEditor, {
-    props: { apis, config: settings, title, language },
+    props: { apis, config: settings, title, language, ...given },
     global,
     attachTo: document.body
   })

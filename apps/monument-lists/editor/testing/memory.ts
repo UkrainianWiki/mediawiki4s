@@ -5,6 +5,16 @@ import { WikiError, type Params, type WikiApi } from '../wiki/api.ts'
 export interface MemoryWiki extends WikiApi {
   /** A new revision of a page, as somebody else would save it. */
   change(title: string, make: (text: string) => string): void
+  /** The reads made, for a test to see what was asked. */
+  asked: Params[]
+}
+
+/** What the wiki has beside its pages. */
+export interface Holdings {
+  /** By name without the namespace: the address of a small picture, and what the file's page says. */
+  files?: Record<string, { thumb: string; text?: string }>
+  /** The titles of articles. */
+  articles?: string[]
 }
 
 interface Saved {
@@ -12,7 +22,10 @@ interface Saved {
   text: string
 }
 
-export function memoryWiki(pages: Record<string, string>): MemoryWiki {
+export function memoryWiki(
+  pages: Record<string, string>,
+  { files = {}, articles = [] }: Holdings = {}
+): MemoryWiki {
   let last = 0
   const revisions = new Map(
     Object.entries(pages).map(([title, text]): [string, Saved[]] => [title, [{ id: ++last, text }]])
@@ -62,12 +75,48 @@ export function memoryWiki(pages: Record<string, string>): MemoryWiki {
     return answered(title, between, content)
   }
 
+  const imageinfo = (name: string) => [{ thumburl: files[name]!.thumb }]
+
+  function fileInfo(params: Params): unknown {
+    const pages = String(params.titles)
+      .split('|')
+      .map(title => {
+        const name = title.replace(/^File:/, '')
+        // As a wiki says of a file of a shared repository: not here, but known.
+        return name in files
+          ? { title, missing: true, known: true, imageinfo: imageinfo(name) }
+          : { title, missing: true }
+      })
+    return { query: { pages } }
+  }
+
+  function search(params: Params): unknown {
+    const sought = String(params.gsrsearch).replace(/^insource:"|"$/g, '')
+    const pages = Object.entries(files)
+      .filter(([, file]) => file.text?.includes(sought))
+      .map(([name], at) => ({ index: at + 1, title: `File:${name}`, imageinfo: imageinfo(name) }))
+    return pages.length ? { query: { pages } } : {}
+  }
+
+  function prefixed(params: Params): unknown {
+    const start = String(params.pssearch).toLocaleLowerCase()
+    const found = articles.filter(title => title.toLocaleLowerCase().startsWith(start))
+    return { query: { prefixsearch: found.map(title => ({ title })) } }
+  }
+
+  const asked: Params[] = []
+
   return {
+    asked,
     async get(params) {
-      if (params.action !== 'query' || params.prop !== 'revisions') {
-        throw new WikiError('unknownaction', 'the wiki in memory reads revisions only')
+      asked.push(params)
+      if (params.action === 'query') {
+        if (params.prop === 'revisions') return query(params)
+        if (params.generator === 'search') return search(params)
+        if (params.prop === 'imageinfo') return fileInfo(params)
+        if (params.list === 'prefixsearch') return prefixed(params)
       }
-      return query(params)
+      throw new WikiError('unknownaction', 'the wiki in memory cannot answer this')
     },
     async edit(params) {
       const title = String(params.title)

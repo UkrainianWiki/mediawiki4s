@@ -295,6 +295,18 @@ describe('changes', () => {
   })
 })
 
+describe('several fields of a row', () => {
+  test('set at once are one step of undo', async () => {
+    const { list } = await opened()
+    const key = list.rows.value[0]!.key
+    list.setValues(key, [['name', 'Barn'], ['town', 'Elsewhere']])
+    expect(list.changes.value).toHaveLength(2)
+    list.undo()
+    expect(list.changes.value).toEqual([])
+    expect(list.canUndo.value).toBe(false)
+  })
+})
+
 describe('undo', () => {
   test('is there to do only while a step of this reading is kept', async () => {
     const { list, keys } = await opened()

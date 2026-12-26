@@ -1,0 +1,144 @@
+<script setup lang="ts">
+/**
+ * A field of the form: its label, its input and what is wrong with it. The value is taken when the
+ * field is left or by Enter; Escape leaves it as it was.
+ */
+import { CdxIcon } from '@wikimedia/codex'
+import { cdxIconAlert, cdxIconError } from '@wikimedia/codex-icons'
+import { onBeforeUnmount, ref, useTemplateRef } from 'vue'
+
+import type { Field } from '../../config/lists.ts'
+import { useMessages } from '../i18n/messages.ts'
+import { useEditor } from './context.ts'
+import { chooses, settled, useDraft } from './drafting.ts'
+import FieldInput from './FieldInput.vue'
+import ReferenceInput from './inputs/ReferenceInput.vue'
+import type { Note } from './notes.ts'
+import NoteText from './NoteText.vue'
+
+const props = defineProps<{
+  field: Field
+  label: string
+  value: string
+  changed: boolean
+  notes?: Note[]
+  language: string
+  /** The language of the wiki's text. */
+  lang: string
+  /** The id of the monument of the row. */
+  id?: string
+  disabled?: boolean
+}>()
+const emit = defineEmits<{
+  commit: [value: string]
+  go: [key: number]
+}>()
+
+const msg = useMessages()
+const { config } = useEditor()
+const { draft, initial, restore } = useDraft(() => props.value)
+const root = useTemplateRef<HTMLElement>('root')
+const told = ref('')
+
+function commit(): void {
+  if (props.disabled || draft.value === initial.value) return
+  const made = settled(msg, props.field, draft.value, config.filePrefixes)
+  if (made.told) told.value = made.told
+  restore(made.value)
+  if (made.value !== props.value) emit('commit', made.value)
+}
+// Should the form go to another row with the field still in hand.
+onBeforeUnmount(commit)
+
+function taken(value: string | number): void {
+  draft.value = String(value)
+  // A box is done with as soon as it is ticked.
+  if (props.field.kind === 'flag') commit()
+}
+
+function complete(value = draft.value): void {
+  draft.value = value
+  commit()
+}
+
+function keydown(event: KeyboardEvent): void {
+  const { key, shiftKey } = event
+  if (event.isComposing || (key !== 'Enter' && key !== 'Escape')) return
+  const input = event.target as HTMLElement
+  if (!['INPUT', 'TEXTAREA'].includes(input.tagName) || input.closest('.ml-orders')) return
+  if (key === 'Enter' && shiftKey && input.tagName === 'TEXTAREA') return
+  if (chooses(event, root.value!)) {
+    // The menu takes the choice first. A task, since a browser runs microtasks between listeners.
+    setTimeout(commit)
+    return
+  }
+  if (key === 'Enter') {
+    event.preventDefault()
+    commit()
+  } else if (draft.value !== initial.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    restore()
+  }
+}
+
+function focusout(event: FocusEvent): void {
+  const to = event.relatedTarget as Node | null
+  if (to && root.value!.contains(to)) return
+  // The window lost the focus, not the input: the person may be fetching what to paste.
+  if (to === null && document.activeElement === event.target) return
+  commit()
+}
+
+const focusInput = (): void => root.value?.querySelector<HTMLElement>('input, textarea')?.focus()
+
+const reference = config.references?.[0]
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="ml-field"
+    :class="{ 'ml-field--changed': changed }"
+    @keydown.capture="keydown"
+    @focusout="focusout"
+  >
+    <span class="ml-field__label" @click="focusInput">{{ label }}</span>
+    <span v-if="changed" class="ml-field__changed">{{ msg('changed') }}</span>
+    <FieldInput
+      class="ml-field__input"
+      :model-value="draft"
+      :field="field"
+      :initial="initial"
+      :language="language"
+      :label="label"
+      :lang="lang"
+      :id="id"
+      :disabled="disabled"
+      unfocused
+      full
+      @update:model-value="taken"
+      @chosen="complete()"
+      @told="(text: string) => (told = text)"
+    />
+    <ReferenceInput
+      v-if="field.kind === 'reference' && reference"
+      :value="draft"
+      :template="reference.template"
+      :titles-from="reference.titlesFrom"
+      :lang="lang"
+      :disabled="disabled"
+      @chosen="complete"
+    />
+    <p v-if="told" class="ml-field__told" role="status">{{ told }}</p>
+    <p
+      v-for="(note, at) in notes"
+      :key="at"
+      class="ml-note"
+      :class="{ 'ml-note--stops': note.stops }"
+    >
+      <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+      <span><NoteText :note="note" tabbable @go="emit('go', $event)" /></span>
+    </p>
+  </div>
+</template>
