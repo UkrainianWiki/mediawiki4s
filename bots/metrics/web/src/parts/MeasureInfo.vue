@@ -38,12 +38,15 @@ const about = computed(() =>
 /** What there is to say of the figure of the cell. */
 const ofCell = computed(() => {
   if (!props.cell) return []
-  const { exact, basis, target, of, underOthers } = props.cell
+  const { exact, basis, target, of, underOthers, beside } = props.cell
   return [
     ...(target !== null && of !== undefined ? [msg('target-of', of, numberText(target))] : []),
     ...(mayStillFall(props.cell) ? [msg('target-may-fall')] : []),
     ...(bases[basis] ? [msg(bases[basis])] : []),
     ...(exact && basis !== 'exact' ? [`${msg('exact-count')} ${figureWords(exact)}`] : []),
+    ...(beside
+      ? [msg(beside.isInAll ? 'figure-in-all' : 'figure-of-totals', figureWords(beside.figure))]
+      : []),
     ...(underOthers
       ? [
           msg(

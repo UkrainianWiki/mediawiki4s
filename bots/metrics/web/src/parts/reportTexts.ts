@@ -1,4 +1,5 @@
 import type {
+  ComparisonData,
   Failure,
   FigureData,
   Input,
@@ -238,6 +239,24 @@ function measureOf(id: string): Measure | undefined {
   return isOfProject === (project !== undefined) ? measure : undefined
 }
 
+/** What a measure is of; `other` for one of the register's own, of which only the affiliate knows. */
+export type MeasureKind = 'people' | 'pages' | 'other'
+
+const ofPeople = new Set([
+  'participants',
+  'editors',
+  'new_editors',
+  'returning_editors',
+  'non_editors',
+  'organisers',
+  'partnerships'
+])
+
+export function kindOf(id: string): MeasureKind {
+  if (ofPeople.has(id)) return 'people'
+  return measureOf(id) ? 'pages' : 'other'
+}
+
 /** The metrics that some of `lists` have, each once, those with words first and in one order. */
 export function metricsOf(lists: FigureData[][]): string[] {
   const order = Object.keys(metrics)
@@ -247,6 +266,11 @@ export function metricsOf(lists: FigureData[][]): string[] {
   }
   const ids = new Set(lists.flat().map((figure) => figure.metric))
   return [...ids].sort((one, other) => place(one) - place(other))
+}
+
+/** Whether another rule would give another number. */
+export function isDifferent({ byValue, byCompare }: ComparisonData): boolean {
+  return byValue !== byCompare
 }
 
 export function ruleText(rule: string): string {

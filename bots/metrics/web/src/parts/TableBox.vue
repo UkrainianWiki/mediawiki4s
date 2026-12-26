@@ -21,7 +21,7 @@ defineProps<{
     :aria-labelledby="labelledby"
     :aria-label="label"
   >
-    <!-- The roles are written out for rows that a narrow window shows as blocks, see TargetTree. -->
+    <!-- The roles are written out for rows that a narrow window shows as blocks, see ResultsTree. -->
     <table class="cdx-table__table" role="table"><slot /></table>
   </div>
 </template>

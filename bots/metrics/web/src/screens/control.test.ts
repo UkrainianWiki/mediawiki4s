@@ -234,10 +234,12 @@ describe('A held report', () => {
     await opened('results', runHeld)
     expect(shown()).toContain('Partial: 1 of 3 activities')
     expect(shown()).toContain('until the bot ends')
-    expect(shown()).toContain('Example contest: skipped during the count')
+    await click(byRole('button', 'Open all'))
+    expect(shown()).toMatch(/Example contest\s*skipped during the count/)
     expect(shown()).not.toContain('Example marathon')
     expect(allByRole('link', 'report.wiki')).toEqual([])
     await click(byRole('button', 'Show the saved report'))
+    await click(byRole('button', 'Open all'))
     expect(shown()).toContain('Example marathon')
     await click(byRole('button', 'Show the partial report'))
     expect(shown()).not.toContain('Example marathon')
@@ -245,6 +247,7 @@ describe('A held report', () => {
 
   it('does not offer the people of the saved one', async () => {
     await opened('results', runHeld)
+    await click(byRole('button', 'Open all'))
     await click(byRole('button', 'Example photos'))
     expect(allByRole('button', 'Show the people')).toEqual([])
     expect(shown()).toContain('once the report is saved')
@@ -311,6 +314,7 @@ describe('A held report', () => {
       return [200, saved]
     }
     await opened('results', runHeld)
+    await click(byRole('button', 'Open all'))
     await click(byRole('button', 'Save this report'))
     await click(inDialog('Replace the saved report'))
     expect(shown()).toContain('Partial: 1 of 3 activities')
@@ -335,9 +339,10 @@ describe('A held report', () => {
       return [200, saved]
     }
     await opened('results', runHeld)
+    await click(byRole('button', 'Open all'))
     await click(byRole('button', 'Save this report'))
     await click(inDialog('Replace the saved report'))
-    expect(shown()).toContain('Example contest: skipped during the count')
+    expect(shown()).toMatch(/Example contest\s*skipped during the count/)
     expect(shown()).not.toContain('Example marathon')
     bot.running = true
     document.dispatchEvent(new Event('visibilitychange'))

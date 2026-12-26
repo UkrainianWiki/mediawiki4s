@@ -19,6 +19,11 @@ const props = defineProps<{
   nothing?: string
 }>()
 
+/** Whether there is more to say of a figure without a target than of its measure. */
+const hasMore = computed(() => {
+  const { exact, beside, underOthers } = props.cell
+  return Boolean(exact ?? beside ?? underOthers)
+})
 const marks = computed(() => props.cell.figure.marks.filter((mark) => !isBound(mark)))
 const bound = computed(() => props.cell.figure.marks.find(isBound))
 
@@ -39,15 +44,23 @@ const share = computed(() => {
     </template>
     <template v-else>
       <template v-if="bound"><mark-words :marks="[bound]" />{{ ' ' }}</template>
-      <!-- The button stays in the line of the number. -->
-      <span class="target__number">
-        <span class="target__reached">{{ numberText(cell.figure.value) }}</span>
-        <template v-if="cell.target !== null"> / {{ numberText(cell.target) }}</template>
+      <!-- The button stays in the line of the last number. -->
+      <span class="target__number" :class="{ target__reached: cell.target !== null }">
+        {{ numberText(cell.figure.value) }}
+        <measure-info
+          v-if="cell.target === null && hasMore"
+          :metric="cell.figure.metric"
+          :cell="{ ...cell, whose, of }"
+        />
+      </span>
+      {{ ' ' }}
+      <span v-if="cell.target !== null" class="target__number">
+        / {{ numberText(cell.target) }}
         <measure-info :metric="cell.figure.metric" :cell="{ ...cell, whose, of }" />
       </span>
     </template>
     <measure-info
-      v-if="cell.figure.value === null"
+      v-if="cell.figure.value === null && (cell.target !== null || hasMore)"
       :metric="cell.figure.metric"
       :cell="{ ...cell, whose, of }"
     />

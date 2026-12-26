@@ -70,6 +70,12 @@ describe('The page', () => {
     expect(chosen()).toBe('Results')
   })
 
+  it('opens the results by an address that names a tab of theirs too', async () => {
+    history.replaceState(null, '', '#results/pages')
+    await opened()
+    expect(chosen()).toBe('Results')
+  })
+
   it('keeps the chosen tab in its address, and follows the address', async () => {
     await opened()
     await page.findAll('[role=tab]')[1]!.trigger('click')

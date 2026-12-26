@@ -1,16 +1,6 @@
 <script setup lang="ts">
 import { CdxMessage, CdxTab, CdxTabs } from '@wikimedia/codex'
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  provide,
-  ref,
-  useTemplateRef,
-  watch,
-  watchEffect
-} from 'vue'
+import { computed, onMounted, provide, useTemplateRef, watchEffect } from 'vue'
 
 import { percentText } from './i18n/formats'
 import { msg } from './i18n/messages'
@@ -18,16 +8,20 @@ import PageChoices from './parts/PageChoices.vue'
 import WithReason from './parts/WithReason.vue'
 import CheckScreen from './screens/CheckScreen.vue'
 import ResultsScreen from './screens/ResultsScreen.vue'
+import { useAddress } from './state/address'
 import { botKey, newBot } from './state/bot'
 import { checkKey, newCheck } from './state/useCheck'
 import { newProject, projectKey } from './state/useProject'
 import { isGoing, newRun, runKey } from './state/useRun'
+import { useTabFocus } from './state/useTabFocus'
 
 const tabs = ['check', 'results'] as const
 type Tab = (typeof tabs)[number]
 
 const bot = newBot()
-const tab = ref(tabOfAddress())
+const { parts, go } = useAddress()
+/** The tab that the address names, else the first. */
+const tab = computed<Tab>(() => tabs.find((name) => name === parts.value[0]) ?? tabs[0])
 const runState = newRun(bot)
 const projectState = newProject(bot, {
   isResults: computed(() => tab.value === 'results'),
@@ -42,33 +36,13 @@ const { gone } = bot
 const { project, problem } = projectState
 const tabList = useTemplateRef('tabList')
 
-/** The tab that the address's hash names, else the first. */
-function tabOfAddress(): Tab {
-  const named = location.hash.slice(1)
-  return tabs.find((name) => name === named) ?? tabs[0]
-}
-
-function followAddress(): void {
-  tab.value = tabOfAddress()
-}
-
+/** The one that is open keeps the rest of its address. */
 function open(name: string): void {
-  location.hash = name
-  followAddress()
+  if (name !== tab.value) go(name)
 }
 
 // A link in one tab may lead to the other, and goes with its own.
-watch(
-  tab,
-  async () => {
-    await nextTick()
-    const left = document.activeElement?.closest('[aria-hidden=true]')
-    if (!left && document.activeElement !== document.body) return
-    const list = tabList.value?.$el as HTMLElement | undefined
-    list?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus()
-  },
-  { flush: 'post' }
-)
+useTabFocus(tab, tabList)
 
 watchEffect(() => {
   const name = project.value?.name ?? msg('page-title')
@@ -79,11 +53,9 @@ watchEffect(() => {
 })
 
 onMounted(() => {
-  window.addEventListener('hashchange', followAddress)
   void projectState.reload()
   void runState.refresh()
 })
-onBeforeUnmount(() => window.removeEventListener('hashchange', followAddress))
 </script>
 
 <template>

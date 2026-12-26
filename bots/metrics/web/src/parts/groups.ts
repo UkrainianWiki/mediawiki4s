@@ -11,6 +11,8 @@ export interface Part<T> {
 /** A direction with its parts. */
 export interface Group<T> {
   key: string
+  /** The direction's id; `null` for the items whose programme is not known. */
+  direction: string | null
   /** `null` for the items whose programme is not known. */
   name: string | null
   count: number
@@ -42,11 +44,11 @@ export function groupsOf<T extends { programme: string }>(
         name: place.name,
         items: itemsOf([place])
       }))
-    return group(keyOf(direction), name, [...sections, ...alone])
+    return group(keyOf(direction), direction, name, [...sections, ...alone])
   })
   const known = new Set(places.map((place) => place.id))
   const others = items.filter((item) => !known.has(item.programme))
-  const last = group(keyOf(), null, [{ key: keyOf('others'), name: null, items: others }])
+  const last = group(keyOf(), null, null, [{ key: keyOf('others'), name: null, items: others }])
   return [...groups, last].filter(({ count }) => count > 0)
 
   function itemsOf(of: ProgrammePlace[]): T[] {
@@ -79,11 +81,18 @@ export function placesOf(whole: YearData | null): ProgrammePlace[] {
   return new Set(places.map(({ id }) => id)).size === places.length ? places : []
 }
 
-function group<T>(key: string, name: string | null, parts: Part<T>[]): Group<T> {
+function group<T>(
+  key: string,
+  direction: string | null,
+  name: string | null,
+  parts: Part<T>[]
+): Group<T> {
   const shown = parts.filter((part) => part.items.length)
-  return { key, name, parts: shown, count: shown.reduce((sum, part) => sum + part.items.length, 0) }
+  const count = shown.reduce((sum, part) => sum + part.items.length, 0)
+  return { key, direction, name, parts: shown, count }
 }
 
-function keyOf(...names: string[]): string {
+/** The key of what `names` name; that of a direction has its id alone. */
+export function keyOf(...names: string[]): string {
   return JSON.stringify(names)
 }

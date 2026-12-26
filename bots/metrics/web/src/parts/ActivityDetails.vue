@@ -34,10 +34,9 @@ const people = shallowRef<PeopleView['people']>()
 const problem = ref<{ status?: number; why: string }>()
 let asking = false
 
-const programme = computed(
-  () =>
-    props.report.whole?.programmes.find((one) => one.id === props.activity.programme)?.name ??
-    props.activity.programme
+/** Whether the activity stands under its programme already. */
+const isPlaced = computed(() =>
+  props.report.whole?.programmes.some(({ id }) => id === props.activity.programme)
 )
 
 const whole = computed(() => {
@@ -76,7 +75,7 @@ async function showPeople(): Promise<void> {
 <template>
   <div class="details">
     <p v-if="whole !== null">{{ msg('part-of', whole) }}</p>
-    <p>{{ msg('programme-is', programme) }}</p>
+    <p v-if="!isPlaced">{{ msg('programme-is', activity.programme) }}</p>
     <template v-if="typed.length">
       <h4 :id="`${id}-typed`" class="details__heading">{{ msg('typed-in') }}</h4>
       <ul class="details__list" :aria-labelledby="`${id}-typed`">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CdxAccordion, CdxButton, CdxMessage } from '@wikimedia/codex'
+import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import {
   computed,
   nextTick,
@@ -7,35 +7,23 @@ import {
   onMounted,
   ref,
   shallowRef,
-  useId,
   useTemplateRef,
   watch
 } from 'vue'
 
-import type { HeldReportView, NotCountedData, ProjectView, Role, RunView } from '../api/types'
+import type { HeldReportView, ProjectView, Role, RunView } from '../api/types'
 import { instantText, knownZone, listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import ActivityTable from '../parts/ActivityTable.vue'
 import BotMessages from '../parts/BotMessages.vue'
-import ComparisonTable from '../parts/ComparisonTable.vue'
-import CopyReport from '../parts/CopyReport.vue'
-import DirectionTable from '../parts/DirectionTable.vue'
 import DropHeldDialog from '../parts/DropHeldDialog.vue'
-import FailureReason from '../parts/FailureReason.vue'
-import { placesOf } from '../parts/groups'
 import HeldReport from '../parts/HeldReport.vue'
 import LiveReport from '../parts/LiveReport.vue'
-import NoteText from '../parts/NoteText.vue'
-import PeopleTable from '../parts/PeopleTable.vue'
-import ProgrammeTable from '../parts/ProgrammeTable.vue'
 import ProjectLinks from '../parts/ProjectLinks.vue'
-import { fileTexts, inputTexts, partialMeans, partialText } from '../parts/reportTexts'
-import RulesTable from '../parts/RulesTable.vue'
+import { inputTexts, partialMeans, partialText } from '../parts/reportTexts'
+import ResultsTabs from '../parts/ResultsTabs.vue'
 import RunProgress from '../parts/RunProgress.vue'
 import { endOf, pendingText, runText } from '../parts/runTexts'
-import { targetRowsOf, type PendingActivity } from '../parts/targetRows'
-import TargetTree from '../parts/TargetTree.vue'
-import TotalsTable from '../parts/TotalsTable.vue'
+import type { PendingActivity, SoFar } from '../parts/targetRows'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
@@ -44,6 +32,7 @@ import { useLive } from '../state/useLive'
 import { useProject } from '../state/useProject'
 import { useReport } from '../state/useReport'
 import { isGoing, useRun } from '../state/useRun'
+import { useTree } from '../state/useTree'
 
 /**
  * The report of the year, and that of a count that runs. It is there only while its tab is open.
@@ -90,7 +79,6 @@ const live = useLive(year)
 const justSaved = shallowRef<HeldReportView>()
 const held = computed(() => heldNow.value ?? justSaved.value)
 
-const id = useId()
 const progress = useTemplateRef('progress')
 const heading = useTemplateRef('heading')
 
@@ -98,6 +86,8 @@ const notStarted = ref<string>()
 /** When the last count that was started here began. */
 const startedHere = ref<string | null>()
 let starting = false
+/** What is open in the tree, also while another report takes the place of the one shown. */
+const tree = useTree()
 /** What a screen reader is told of a change; nothing of what was so when the tab was opened. */
 const told = ref('')
 
@@ -154,24 +144,16 @@ const pending = computed<PendingActivity[]>(() => {
     const activity = known.get(id)
     if (failure !== 'waiting') return []
     const far = activity ? pendingText(activity) : msg('activity-waiting')
-    return { id, name, programme: activity?.programme ?? '', far }
+    return { id, name, programme: activity?.programme ?? null, far }
   })
 })
 
-/** What was not counted and is no more to come. */
-const notCounted = computed(() =>
-  (report.value?.notCounted ?? []).filter(({ failure }) => failure !== 'waiting')
+/** What there is beside the figures of a report that lacks activities. */
+const soFar = computed<SoFar | undefined>(() =>
+  showsLive.value || isPartial.value
+    ? { certain: view.value?.certain ?? [], pending: pending.value }
+    : undefined
 )
-
-const targetRows = computed(() => {
-  if (!report.value) return undefined
-  const lacksSome = showsLive.value || isPartial.value
-  const certain = view.value?.certain ?? []
-  return targetRowsOf(report.value, lacksSome ? { certain, pending: pending.value } : undefined)
-})
-
-/** Whether there is anything but targets to show of the whole year. */
-const hasTotals = computed(() => !showsLive.value || report.value?.activities.length !== 0)
 
 /** Whether the report is of the time when a programme's target was compared with less. */
 const hasOldTargets = computed(() => {
@@ -247,15 +229,6 @@ const notices = computed<Notice[]>(() => {
 /** The notice that has the button to count again. */
 const recountAt = computed(() =>
   settledByCount.find((name) => notices.value.some((notice) => notice.name === name))
-)
-
-const files = computed(() =>
-  (view.value?.files ?? []).map((name) => ({
-    name,
-    // Relative to the page's address, which holds the token.
-    address: `api/reports/${year.value}/files/${name}`,
-    about: msg(fileTexts[name])
-  }))
 )
 
 /** One file, or two. */
@@ -407,11 +380,6 @@ watch(
 
 onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
-
-/** The reason in the bot's words, or that it had not begun. */
-function notBegun({ why }: NotCountedData): string | undefined {
-  return why === null ? msg('activity-not-begun') : undefined
-}
 </script>
 
 <template>
@@ -489,146 +457,27 @@ function notBegun({ why }: NotCountedData): string | undefined {
       <template v-if="report">
         <ul class="results__about">
           <li v-if="!showsLive">{{ msg('counted-on', instantText(report.countedOn, zone), zone) }}</li>
-          <li v-if="report.oldestAnswer !== null && !showsLive">
-            {{ msg('oldest-answer', instantText(report.oldestAnswer, zone)) }}
-          </li>
-          <li v-if="report.historyVersion !== null">
-            {{ msg('history-version', report.historyVersion) }}
-          </li>
+          <template v-if="whole">
+            <li v-if="targetsOf !== undefined">
+              {{ msg('heading-targets-of', targetsOf, report.year) }}
+            </li>
+            <li v-if="!whole.targets.length">{{ msg('no-targets', report.year) }}</li>
+            <li v-else-if="whole.day !== null">{{ msg('targets-day', whole.day, whole.days) }}</li>
+          </template>
         </ul>
-
-        <template v-if="whole">
-          <section v-if="whole.targets.length">
-            <h3 :id="`${id}-targets`">
-              {{
-                targetsOf === undefined
-                  ? msg('role-targets')
-                  : msg('heading-targets-of', targetsOf, report.year)
-              }}
-            </h3>
-            <p v-if="whole.day !== null">{{ msg('targets-day', whole.day, whole.days) }}</p>
-            <!-- In that of another report nothing is open. -->
-            <target-tree
-              v-if="targetRows"
-              :key="reportKey"
-              :whole="targetRows.whole"
-              :programmes="targetRows.programmes"
-              :places="placesOf(whole)"
-              :year="report.year"
-              :of="targetsOf"
-              :labelledby="`${id}-targets`"
-              :live="showsLive"
-            />
-          </section>
-          <p v-else>{{ msg('no-targets', report.year) }}</p>
-          <section v-if="hasTotals && whole.people.length">
-            <h3 :id="`${id}-people`">{{ msg('heading-people') }}</h3>
-            <people-table :people="whole.people" :labelledby="`${id}-people`" />
-            <p>{{ msg('people-means') }}</p>
-          </section>
-          <section v-if="hasTotals && whole.content.length">
-            <h3 :id="`${id}-totals`">{{ msg('heading-totals') }}</h3>
-            <totals-table :figures="whole.content" :labelledby="`${id}-totals`" />
-          </section>
-          <section v-if="hasTotals && whole.programmes.length">
-            <h3 :id="`${id}-programmes`">{{ msg('role-programmes') }}</h3>
-            <programme-table
-              :programmes="whole.programmes"
-              :labelledby="`${id}-programmes`"
-            />
-            <p>{{ msg('programmes-mean') }}</p>
-          </section>
-          <section v-if="hasTotals && whole.directions.length">
-            <h3 :id="`${id}-directions`">{{ msg('role-directions') }}</h3>
-            <direction-table
-              :directions="whole.directions"
-              :labelledby="`${id}-directions`"
-            />
-          </section>
-          <section v-if="whole.notes.length">
-            <h3 :id="`${id}-notes`">{{ msg('heading-notes') }}</h3>
-            <!-- The bot writes these, unlike those of an activity, in the language of the report. -->
-            <ul
-              class="results__list"
-              :lang="report.from.language ?? 'en'"
-              :aria-labelledby="`${id}-notes`"
-            >
-              <li v-for="(note, index) in whole.notes" :key="index"><note-text :note="note" /></li>
-            </ul>
-          </section>
-        </template>
-
-        <section v-if="report.activities.length">
-          <h3 :id="`${id}-activities`">{{ msg('activities') }}</h3>
-          <!-- In that of another report nothing is open. -->
-          <activity-table
-            :key="reportKey"
-            :report="report"
-            :no-people="noPeople"
-            :live="showsLive"
-            :labelledby="`${id}-activities`"
-          />
-          <p>{{ msg('empty-cell') }}</p>
-        </section>
-        <section v-if="pending.length">
-          <h3 :id="`${id}-pending`">{{ msg('live-to-count') }}</h3>
-          <ul class="results__list" :aria-labelledby="`${id}-pending`">
-            <li v-for="one in pending" :key="one.id">{{ one.name }}: {{ one.far }}</li>
-          </ul>
-        </section>
-        <section v-if="notCounted.length">
-          <h3 :id="`${id}-not-counted`">{{ msg('activities-failed') }}</h3>
-          <ul class="results__list" :aria-labelledby="`${id}-not-counted`">
-            <li v-for="one in notCounted" :key="one.id">
-              {{ one.name }}:{{ ' ' }}
-              <template v-if="notBegun(one)">{{ notBegun(one) }}</template>
-              <failure-reason v-else :why="one.why ?? ''" :failure="one.failure" />
-            </li>
-          </ul>
-        </section>
-        <section v-if="report.elsewhere.length">
-          <h3 :id="`${id}-elsewhere`">{{ msg('heading-elsewhere') }}</h3>
-          <ul class="results__list" :aria-labelledby="`${id}-elsewhere`">
-            <li v-for="one in report.elsewhere" :key="one.id">
-              {{ msg('elsewhere', one.name, one.year) }}
-            </li>
-          </ul>
-        </section>
-        <section v-if="report.comparisons.length">
-          <h3 :id="`${id}-compared`">{{ msg('heading-compared') }}</h3>
-          <comparison-table :report="report" :labelledby="`${id}-compared`" />
-        </section>
-        <section v-if="report.notFollowed.length">
-          <h3 :id="`${id}-not-followed`">{{ msg('heading-not-followed') }}</h3>
-          <ul class="results__list" :aria-labelledby="`${id}-not-followed`">
-            <li v-for="one in report.notFollowed" :key="one.id">
-              {{ one.name }}:{{ ' ' }}
-              <failure-reason :why="one.why ?? ''" :failure="one.failure" />
-            </li>
-          </ul>
-        </section>
-        <p v-if="showsLive">{{ msg('live-later') }}</p>
-        <cdx-accordion v-if="report.rules.length" class="results__rules" heading-level="h3">
-          <template #title>{{ msg('heading-rules') }}</template>
-          <rules-table :report="report" />
-        </cdx-accordion>
       </template>
-
-      <div v-if="files.length" role="region" :aria-labelledby="`${id}-files`">
-        <h3 :id="`${id}-files`">{{ msg('heading-files') }}</h3>
-        <copy-report
-          v-if="report && view.files.includes('report.wiki')"
-          :key="reportKey"
-          :year="year!"
-          :completeness="report.completeness"
-        />
-        <ul class="results__list">
-          <li v-for="file in files" :key="file.name">
-            <a class="page__link" :href="file.address" :download="file.name">{{ file.name }}</a
-            >: {{ file.about }}
-          </li>
-        </ul>
-      </div>
+      <results-tabs
+        :year="year!"
+        :report="report"
+        :report-key="reportKey"
+        :files="view.files"
+        :tree="tree"
+        :so-far="soFar"
+        :of="targetsOf"
+        :no-people="noPeople"
+        :live="showsLive"
+        :zone="zone"
+      />
     </template>
     <drop-held-dialog
       v-if="asksToDrop"
@@ -650,16 +499,6 @@ function notBegun({ why }: NotCountedData): string | undefined {
   font-size: var(--font-size-x-large);
 }
 
-.results h3 {
-  margin: 1.5rem 0 0.5rem;
-  font-size: var(--font-size-large);
-}
-
-.results__list {
-  margin: 0.5rem 0;
-  padding-inline-start: 1.25rem;
-}
-
 .results__about {
   margin: 0.5rem 0;
   padding: 0;
@@ -669,9 +508,5 @@ function notBegun({ why }: NotCountedData): string | undefined {
 
 .results__notice {
   margin: 0.75rem 0;
-}
-
-.results__rules {
-  margin-top: 1.5rem;
 }
 </style>

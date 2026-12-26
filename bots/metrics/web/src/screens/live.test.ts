@@ -50,7 +50,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function opened(tab: 'check' | 'results' = 'results'): Promise<void> {
+async function opened(tab: 'check' | 'results' | `results/${string}` = 'results'): Promise<void> {
   history.replaceState(null, '', `#${tab}`)
   mount(App, { attachTo: document.body })
   await flushPromises()
@@ -116,35 +116,41 @@ function progress(): HTMLElement {
   return byRole('progressbar').closest('section')!
 }
 
-/** The rows of the table `name`, each as its cells. */
-function rows(name: string): string[][] {
-  const table = byRole('region', name).querySelector('table')!
-  return [...table.rows].map((row) => [...row.cells].map(text))
-}
-
-function rowOf(name: string, first: string): string[] {
-  const found = rows(name).filter(([cell]) => cell?.startsWith(first))
+/** The cells of the row of the tree that begins with `first`, by the names of their columns. */
+function rowOf(first: string): Record<string, string> {
+  const table = byRole('region', 'Everything').querySelector('table')!
+  const found = [...table.tBodies]
+    .flatMap((body) => [...body.rows])
+    .filter((row) => text(row.cells[0]!).startsWith(first))
   expect(found, first).toHaveLength(1)
-  return found[0]!
+  const cells = [...found[0]!.cells].slice(1).filter((cell) => text(cell))
+  return Object.fromEntries(cells.map((cell) => [cell.dataset.measure ?? '', text(cell)]))
 }
 
-function inRegion(name: string, button: string): HTMLElement {
-  const found = [...byRole('region', name).querySelectorAll('button')].filter(
-    (one) => text(one) === button
-  )
-  expect(found, button).toHaveLength(1)
-  return found[0]!
+/** The one word `word` that opens what it means in the row that begins with `first`. */
+function wordIn(first: string, measure: string, word: string): HTMLElement {
+  const row = [...byRole('region', 'Everything').querySelectorAll('tr')].find((one) =>
+    text(one.cells[0]!).startsWith(first)
+  )!
+  const cells = [...row.querySelectorAll<HTMLElement>(measure && `td[data-measure="${measure}"]`)]
+  return [...cells[0]!.querySelectorAll('button')].find((one) => text(one) === word)!
+}
+
+async function openAll(): Promise<void> {
+  await click(byRole('button', 'Open all'))
 }
 
 describe('The report of a count that runs', () => {
   it('is shown with how many activities it has, and nothing is said to have failed', async () => {
     await opened()
     expect(shown()).toContain('Counting: 1 of 4 activities so far')
-    expect(rows('Activities').flat().join()).toContain('Example photos')
+    await openAll()
+    expect(rowOf('Example photos').Files).toBe('400')
     expect(shown()).not.toContain('could not be counted')
     expect(shown()).not.toContain('not counted yet')
-    expect(shown()).not.toContain('Activities that were not counted')
+    expect(shown()).not.toContain('not counted.')
     expect(shown()).not.toContain('The report is incomplete')
+    await click(byRole('tab', 'How it is counted'))
     expect(shown()).toContain('are known only when the count ends')
   })
 
@@ -153,16 +159,17 @@ describe('The report of a count that runs', () => {
     liveWith(nothingCounted)
     await opened()
     expect(shown()).toContain('Counting: 0 of 4 activities so far')
-    const [, participants, , files] = rowOf('Targets', 'Whole year')
-    for (const cell of [participants, files]) expect(cell).toMatch(/^waiting/)
-    expect(participants).toContain('Target: 200')
-    expect(rowOf('Targets', 'Whole year').join()).not.toMatch(/%|not known/)
+    const { Participants, Files } = rowOf('Whole year')
+    for (const cell of [Participants, Files]) expect(cell).toMatch(/^waiting/)
+    expect(Participants).toContain('Target: 200')
+    expect(Object.values(rowOf('Whole year')).join()).not.toMatch(/%|not known/)
+    await click(byRole('tab', 'How it is counted'))
     expect(allByRole('heading').map(text)).not.toContain('People, counted in three ways')
   })
 
   it('says of a figure that it is so far, and of a target that it is reached', async () => {
     await opened()
-    const whole = rowOf('Targets', 'Whole year').join(' | ')
+    const whole = Object.values(rowOf('Whole year')).join(' | ')
     expect(whole).toContain('100 / 200')
     expect(whole).toContain('50% so far')
     expect(whole).toContain('400 / 300')
@@ -178,47 +185,37 @@ describe('The report of a count that runs', () => {
   it('has under a programme what waits and what is read, with what was found', async () => {
     liveWith(ofContests)
     await opened()
-    await click(inRegion('Targets', 'Content 2 programmes'))
-    expect(rowOf('Targets', 'Training').join()).toContain('waiting')
-    await click(inRegion('Targets', 'Contests'))
-    expect(rowOf('Targets', 'Example monuments')[1]).toBe(
-      'reading: Photos and their authors: 31,500 of about 82,000, about 40 minutes left'
-    )
-    expect(rowOf('Targets', 'Example contest')[1]).toContain('1,240 articles')
+    await openAll()
+    expect(rowOf('Training')['New editors']).toContain('waiting')
+    expect(rowOf('Example training')).toEqual({ '': 'waiting' })
+    expect(rowOf('Example monuments')).toEqual({
+      '': 'reading: Photos and their authors: 31,500 of about 82,000, about 40 minutes left'
+    })
+    expect(rowOf('Example contest')['']).toContain('to be counted')
+    expect(rowOf('Example contest')['']).toContain('1,240 articles')
   })
 
-  it('lists what is still to be counted, with how far each is', async () => {
-    await opened()
-    const list = text(byRole('list', 'Still to be counted'))
-    expect(list).toContain('Example training: waiting')
-    expect(list).toContain('Example monuments: reading: Photos and their authors: 31,500')
-    expect(list).toContain('Example contest: to be counted')
-  })
-
-  it('lists what was skipped and what failed apart from what waits', async () => {
+  it('tells what was skipped and what failed apart from what waits', async () => {
     liveWith(({ report }) => {
       Object.assign(report.report.notCounted[0]!, { why: 'skipped', failure: 'skipped' })
     })
     await opened()
-    expect(text(byRole('list', 'Activities that were not counted'))).toBe(
-      'Example contest: skipped during the count'
-    )
-    expect(text(byRole('list', 'Still to be counted'))).not.toContain('Example contest')
+    expect(shown()).toContain('1 activity was not counted.')
+    await click(byRole('link', 'Show in the table'))
+    expect(rowOf('Example contest')).toEqual({ '': 'skipped during the count' })
+    expect(text(document.activeElement!)).toBe('Example contest')
+    expect(rowOf('Example monuments')['']).toContain('reading')
   })
 
   it('says of the word incomplete that something is still to come', async () => {
     await opened()
-    const words = [...byRole('region', 'Targets').querySelectorAll('button')]
-    await click(words.find((one) => text(one) === 'incomplete')!)
+    await click(wordIn('Whole year', 'Participants', 'incomplete'))
     expect(text(byRole('dialog', 'incomplete'))).toContain('not counted yet')
   })
 
   it('says so too of a figure that nothing still to be counted is asked for', async () => {
     await opened()
-    const row = [...byRole('region', 'Other totals of the year').querySelectorAll('tr')].find((one) =>
-      text(one).startsWith('Organisers')
-    )!
-    await click([...row.querySelectorAll('button')].find((one) => text(one) === 'incomplete')!)
+    await click(wordIn('Whole year', 'Organisers', 'incomplete'))
     expect(text(byRole('dialog', 'incomplete'))).toContain('not counted yet')
   })
 
@@ -237,21 +234,14 @@ describe('The report of a count that runs', () => {
       for (const figure of contests.figures) Object.assign(figure, failed)
       // Something is counted, so that the tables are there.
       view.report.report.activities.push(structuredClone(live.report.report.activities[0]!))
+      notCounted.shift()
     })
     await opened()
-    await click(inRegion('Targets', 'Content 2 programmes'))
-    const rowIn = (table: string, name: string): string =>
-      rows(table).find(([cell]) => cell === name)!.join()
-    expect(rowIn('Targets', 'Contests')).toContain('not known, incomplete')
-    expect(rowIn('Targets', 'Contests')).not.toContain('waiting')
-    expect(rowIn('Targets', 'Training')).toContain('waiting')
-    expect(rowIn('Programmes', 'Contests')).toContain('not known, incomplete')
-    expect(rowIn('Programmes', 'Contests')).not.toContain('waiting')
-    expect(rowIn('Programmes', 'Training')).toContain('waiting')
-    const row = [...byRole('region', 'Programmes').querySelectorAll('tr')].find((one) =>
-      [...one.cells].map(text)[0] === 'Contests'
-    )!
-    await click([...row.querySelectorAll('button')].find((one) => text(one) === 'incomplete')!)
+    await openAll()
+    expect(rowOf('Contests 3').Files).toContain('not known, incomplete')
+    expect(rowOf('Contests 3').Files).not.toContain('waiting')
+    expect(rowOf('Training').Files).toBe('waiting')
+    await click(wordIn('Contests 3', 'Files', 'incomplete'))
     expect(text(byRole('dialog', 'incomplete'))).toContain('could not be counted')
   })
 
@@ -260,16 +250,17 @@ describe('The report of a count that runs', () => {
       report.report.activities[0]!.marks = ['incomplete'] as never[]
     })
     await opened()
-    const words = [...byRole('region', 'Activities').querySelectorAll('button')]
-    await click(words.find((one) => text(one) === 'incomplete')!)
+    await openAll()
+    const row = byRole('button', 'Example photos').closest('th')!
+    await click([...row.querySelectorAll('button')].find((one) => text(one) === 'incomplete')!)
     expect(text(byRole('dialog', 'incomplete'))).toContain('could not be counted')
   })
 
   it('says why a target that is met so far is not told as reached', async () => {
     liveWith(({ report }) => (report.certain.length = 0))
     await opened()
-    expect(rowOf('Targets', 'Whole year').join()).not.toContain('Target reached')
-    const table = byRole('region', 'Targets')
+    expect(Object.values(rowOf('Whole year')).join()).not.toContain('Target reached')
+    const table = byRole('region', 'Everything')
     await click(table.querySelector<HTMLElement>('button[aria-label*="Files"][aria-label*="Whole year"]')!)
     expect(text(byRole('dialog', 'Files'))).toContain('may still fall')
   })
@@ -286,7 +277,7 @@ describe('The report of a count that runs', () => {
     bot.replies[report] = () => [200, ready]
     await opened()
     expect(shown()).not.toContain('Counting: ')
-    byRole('region', 'Targets')
+    byRole('region', 'Everything')
   })
 })
 
@@ -385,10 +376,11 @@ describe('When the live report is made again', () => {
     bot.replies[livePeople] = () => [200, people]
     liveWith(ofContests)
     await opened()
-    await click(inRegion('Targets', 'Content 2 programmes'))
-    await click(inRegion('Activities', 'Example photos'))
+    await click(byRole('button', 'Content 2 programmes'))
+    await click(byRole('button', 'Contests 3 activities'))
+    await click(byRole('button', 'Example photos'))
     await click(byRole('button', 'Show the people'))
-    const toggle = inRegion('Targets', 'Contests')
+    const toggle = byRole('button', 'Contests 3 activities')
     toggle.focus()
     liveWith((view) => {
       ofContests(view)
@@ -418,18 +410,18 @@ describe('Beside the live report', () => {
     bot.replies[report] = () => [200, ready]
   })
 
-  it('each has its own people', async () => {
+  it('each has its own people, and what was opened stays open', async () => {
     const saved = structuredClone(people)
     saved.people = [{ account: 'ExampleEarlier', countsAs: 'editors' }]
     bot.replies[savedPeople] = () => [200, saved]
     bot.replies[livePeople] = () => [200, people]
     await opened()
-    await click(inRegion('Activities', 'Example photos'))
+    await openAll()
+    await click(byRole('button', 'Example photos'))
     await click(byRole('button', 'Show the people'))
     expect(shown()).toContain('ExampleUser')
     await click(byRole('button', 'Show the saved report'))
     expect(shown()).not.toContain('ExampleUser')
-    await click(inRegion('Activities', 'Example photos'))
     await click(byRole('button', 'Show the people'))
     expect(shown()).toContain('ExampleEarlier')
     expect(shown()).not.toContain('ExampleUser')
@@ -534,7 +526,7 @@ describe('A partial report', () => {
     bot.replies[current] = () => [200, runIdle]
     bot.replies[report] = () => [200, partial]
     await opened()
-    const whole = rowOf('Targets', 'Whole year').join(' | ')
+    const whole = Object.values(rowOf('Whole year')).join(' | ')
     expect(whole).toContain('50% so far')
     expect(whole).toContain('Target reached')
     byRole('checkbox', 'Only what is behind its target')
@@ -545,7 +537,7 @@ describe('A partial report', () => {
     bot.replies[current] = () => [200, runIdle]
     bot.replies[report] = () => [200, { ...ready, certain: [{ metric: 'files', programme: null }] }]
     await opened()
-    expect(text(byRole('region', 'Targets'))).not.toMatch(/% so far|Target reached/)
+    expect(text(byRole('region', 'Everything'))).not.toMatch(/% so far|Target reached/)
   })
 })
 
