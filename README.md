@@ -219,7 +219,7 @@ Only answers to reads are kept: no error, no write, no login, and nothing sent w
 
 ## Reading wikitext
 
-`mediawiki4s-wikitext` finds the template calls and the links of a wikitext as MediaWiki reads them, inside other templates too. Each is a span of the source, so a page's text can be changed in one place and stays as it was in every other. A wiki is asked only for the names of its namespaces, once:
+`mediawiki4s-wikitext` finds the template calls, the links and the categories of a wikitext as MediaWiki reads them, inside other templates too. A wiki is asked only for the names of its namespaces, once. `value` gives a parameter of a call as the template gets it, its text not expanded, and `values` gives all of them:
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -230,10 +230,32 @@ val text = "{{Information|description=An example|author=[[User:ExampleUser|Examp
 val page = Wikitext.parse(text, syntax)
 val authors = page.templates("information").flatMap(_.value("author"))
 println(authors) // Vector([[User:ExampleUser|Example]])
-println(page.links.map(link => page.text(link.target.span))) // Vector(User:ExampleUser)
 ```
 
-Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`).
+`set` and `remove` change a parameter of a call, and `edited` gives the text with the changes. Each part of a text is known by its place in the source, so the rest stays as it was, blanks and comments too; only parameters without a name may get their numbers written out. A change after which the text would read otherwise than asked, such as a value with a `|` outside links and calls, is refused with an `IllegalArgumentException`:
+
+```scala
+val list = Wikitext.parse("{{Row|name=A|photo=|note=none}} {{Row|photo=B.jpg}}", syntax)
+val edits = list.templates("Row").filter(_.value("photo").contains("")).flatMap { row =>
+  Vector(row.set("photo", "Example.jpg"), row.remove("note"))
+}
+println(list.edited(edits)) // {{Row|name=A|photo=Example.jpg}} {{Row|photo=B.jpg}}
+```
+
+`links` gives the links, also those in a file's caption, and `categories` the categories that the text itself puts the page in, with their sort keys:
+
+```scala
+val article = Wikitext.parse(
+  "[[Example|An example]] [[File:Example.jpg|thumb|From [[A]]]] [[Category:Example files|key]]",
+  syntax
+)
+println(article.links.map(link => article.text(link.target.span)))
+// Vector(Example, File:Example.jpg, A, Category:Example files)
+println(article.categories.map(category => category.name -> category.sortKey))
+// Vector((Example files,Some(key)))
+```
+
+Templates are found, not expanded: what a template shows, only the wiki knows (`Parse`, `ExpandTemplates`). Tables, lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own.
 
 ## Page views
 
