@@ -284,6 +284,27 @@ is done by an interface administrator there: this project writes the files, and 
 
 Reading scanned documents is left out; the text must be there to paste.
 
+### Matching has a design of its own
+
+The owner asked for the matching to be planned well, with a cross-check against several databases. So stage 3 starts
+with a design of its own, written from a trial on real orders, and this document fixes only its frame:
+
+- **One tested part** serves both the orders and the register: it finds candidates widely, compares field by field
+  with reasons for and against, and solves a document's lines together.
+- **Sources that agree count once when one is copied from the other.** Wikidata and the monuments database are
+  mostly copies of the lists; the register, the orders and the places of Commons photos are not.
+- **The place comes first,** and is mostly solved: [scalawiki](https://github.com/UkrainianWiki/scalawiki) has
+  `Country.byIdAndName` and `MonumentDB.placeByMonumentId` (the settlement from an id's prefix, a name and a type,
+  in the old codes, KOATUU), `KatotthResolver` (the list's title and the old code to today's district and community,
+  KATOTTH, with renamed settlements and same-named communities told apart) and both codifiers as files. On
+  115,683 monuments it leaves none with a valid id prefix without at least a district. What is missing is a
+  place from the free text of an order, without an id, and the old names of streets.
+- **The test set is the editors' own work:** about 33,000 references to ministry orders in the lists. An order is matched
+  against the rows as they were before the edit that cited it, and compared with what the editor chose. A wrong
+  match counts as much worse than a missed one.
+- **To be settled there:** reading Word, Excel and PDF files, scans, a page for a place that has none, complexes
+  and their parts, and orders that remove or change monuments.
+
 ### The state register and the documents
 
 A row's side panel shows its Wikidata item, its register record and its documents, each value beside the row's
