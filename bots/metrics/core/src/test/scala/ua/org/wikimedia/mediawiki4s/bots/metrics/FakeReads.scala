@@ -6,9 +6,12 @@ import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** One read asked of [[FakeReads]]. */
 enum Call:
+  case UserPages(wiki: String)
+  case TemporaryNames(wiki: String)
   case Category(wiki: String, title: String)
   case Template(wiki: String, title: String)
   case LinkedUsers(wiki: String, page: String)
@@ -43,7 +46,8 @@ enum Call:
   * `failure`, and so does the tool when `toolDown`. `works` has the works that a page links to; a
   * wiki without an entry for the page has no ProofreadPage. `texts` has the pages whose text is
   * asked for. A question about names takes `atOnce`, and one that asks who of some names edited
-  * throws when a name of `lost` is among them.
+  * throws when a name of `lost` is among them. `userPrefixes` has what a wiki calls its user pages
+  * beside `User`.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -67,8 +71,12 @@ final class FakeReads(
     texts: Map[(String, String), PageText] = Map.empty,
     atOnce: Int = 50,
     lost: Set[String] = Set.empty,
+    userPrefixes: Map[String, Vector[String]] = Map.empty,
+    temporary: Map[String, TemporaryNames] = Map.empty,
     failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
 ) extends Wikis:
+
+  def timed[A](read: => A): (A, Option[Instant]) = (read, None)
 
   /** The articles, under a name that no method has. */
   private val existing = pages
@@ -87,6 +95,12 @@ final class FakeReads(
       record(call)
       if broken.contains(wiki) then throw failure(wiki)
       answer
+
+    def userPages: Vector[String] =
+      read(Call.UserPages(wiki))("User" +: userPrefixes.getOrElse(wiki, Vector.empty))
+
+    def temporaryNames: TemporaryNames =
+      read(Call.TemporaryNames(wiki))(temporary.getOrElse(wiki, TemporaryNames(Vector("~2$1"))))
 
     def category(title: String): CategoryRead =
       read(Call.Category(wiki, title))(

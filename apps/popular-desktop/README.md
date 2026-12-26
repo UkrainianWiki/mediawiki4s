@@ -7,9 +7,10 @@ files the bot writes, are described there.
 
 ## Installing
 
-CI's workflow `Native` makes an installer for each system and keeps it for 7 days (the artifacts
-`popular-app-{target}` of a run), the one for Apple silicon only when a maintainer starts the workflow
-by hand; no release carries one yet.
+CI's workflow `Native` makes an installer for each system for a release's tag and when a maintainer
+starts it by hand (`gh workflow run native.yml --ref {branch}`), and keeps it for 7 days (the artifacts
+`popular-app-{target}` of the run); no release carries one yet. A pull request does not build or test
+the app: for one that changes it, start the workflow on its branch before merging.
 
 | System | File | Needs |
 | --- | --- | --- |

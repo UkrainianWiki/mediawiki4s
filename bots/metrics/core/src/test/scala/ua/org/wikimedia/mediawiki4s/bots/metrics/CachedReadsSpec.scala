@@ -90,6 +90,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   private def everything(reads: Wikis): Vector[Any] =
     val wiki = reads(Wiki)
     Vector(
+      wiki.temporaryNames,
       wiki.category("Example category"),
       wiki.template("Example template"),
       wiki.linkedUsers("Project:Example"),
@@ -119,6 +120,20 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
   "FakeReads" should "count a missing title once" in {
     fake()(Wiki).pages(Vector(PageTitle("Missing page"), Title, PageTitle("Missing page"))) shouldBe
       PagesRead(Vector(page), 1)
+  }
+
+  "The names of temporary accounts" should "be kept, their age not noted" in {
+    val in = folder()
+    val clock = Clock()
+    val first = cached(fake(), in, clock, keep = true)(Wiki).temporaryNames
+    clock.pass(Duration.ofDays(40))
+    val under = fake()
+    val later = cached(under, in, clock, keep = true)
+    later(Wiki).temporaryNames shouldBe first
+    under.calls shouldBe empty
+    later.oldestRead shouldBe None
+    later(Wiki).category("Example category")
+    later.oldestRead shouldBe Some(clock.read())
   }
 
   "CachedReads" should "ask once, and give the same answers from disk to a later run" in {
@@ -436,6 +451,7 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         under.editedAnywhereBefore(name, at)
       def hashtagTool(wiki: String, tag: Hashtag, period: Period): ToolRead =
         under.hashtagTool(wiki, tag, period)
+      def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
     val ticks = AtomicReference(Start)
     val reads = CachedReads(gated, in, () => ticks.getAndUpdate(_.plusSeconds(1)), false)
     val answers = AtomicReference(Vector.empty[Option[Instant]])

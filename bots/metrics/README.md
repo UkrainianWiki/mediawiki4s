@@ -331,7 +331,7 @@ Third example
   of the year it is one person, whatever else it took part in.
 - `wiki` is where the bot looks up who is new and whether they edited, so give the wiki they worked on, for a
   file of accounts too. Without any wiki in the activity it is not known who is new: they count as
-  returning, and `notes.txt` says so. (For accounts of a file that only signed up, the `wiki` of the row is not used.)
+  returning, and `notes.txt` says so. (For accounts of a file that only signed up, nobody is looked up on the `wiki` of the row.)
 - If the page or the category with the names is on another wiki than their work, put the names into a file.
 - A `people-page` gives everyone whose user or talk page it links to, the jury and the organisers too. Use a
   file when it names others than the editors.
@@ -512,6 +512,12 @@ ExampleUser
 User:Another example
 ```
 
+A name may be written with or without the prefix of a user page, here, among the names that are not people
+and in your decisions. `User:` is always understood. When a name has another prefix (`Benutzer:`,
+`Користувачка:`), the bot asks the wikis of the register what they call their user pages and takes it off.
+`notes.txt` says how many names still have a prefix that none of them knows: these are taken as written.
+Two decisions that differ for one account, written with and without its prefix, stop the run.
+
 And the names that are not people, for `--not-people` (bots with a bot flag are left out anyway):
 
 ```text not-people.txt
@@ -663,7 +669,9 @@ Some more things to know:
 - An edit that only undoes another adds nothing, and an edit that undoes something and adds text in
   the same save is not counted either. Edits that were reverted never count.
 - A photo's author is read from the `{{Information}}` template of the file page, from links to user
-  pages and user templates in the languages the bot knows. Otherwise the uploader counts.
+  pages and user templates. A link to another Wikimedia wiki (`[[:de:Benutzer:…]]`) is read by what that wiki
+  calls its user pages, so the bot asks it, and when that wiki does not answer the activity is not counted:
+  run again later. Otherwise the uploader counts.
 - An account that the activity's wikis do not know is not new: an author who has no account on them
   is not new.
 - An account that a wiki has without a date of registration is not new either. MediaWiki keeps these
@@ -673,7 +681,9 @@ Some more things to know:
 - Nor is an account new when the rule needs what cannot be known: for `global` the date of the unified
   account, for `no-edits-before` a unified account that is missing or hidden. `notes.txt` says how many
   there are.
-- IP addresses, temporary accounts and bots are left out of the people.
+- IP addresses, temporary accounts and bots are left out of the people. A temporary account is told by how
+  the wikis of its activity name them; for an activity without a wiki nobody can tell, so such a name counts
+  as any other.
 
 ### Working with differences.tsv
 
@@ -876,8 +886,9 @@ whose editors could not be followed; `report.json` has them under `notFollowed`,
 
 **Do not publish `local/`, the cache folder or the files of edit history: they hold account names.** Unless
 `--cache` says otherwise, the cache is `$XDG_CACHE_HOME/mediawiki4s/metrics`, or
-`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. It holds the wikis' answers and the edits
-picked from the files of edit history. A stopped run may leave files that end in `.part` in `local/` and in the
+`~/.cache/mediawiki4s/metrics` when `XDG_CACHE_HOME` is not set. It holds the wikis' answers, each
+as it came (`….answer.gz`) and as the bot read it (`….json.gz`), and the edits picked from the files of edit
+history. The bot never deletes any of them. A stopped run may leave files that end in `.part` in `local/` and in the
 cache folder: they hold account names too, and are safe to delete once no run is going.
 
 ## The final count, and the same figures again
@@ -897,8 +908,8 @@ are not the last ones.
    folder in `--cache`.
 2. To get the same figures again later, run the same jar with `--keep`, the same files, the same cache and
    `--history-version` with the version that `notes.txt` names. It then takes the answers of the final
-   count, however old they are. A newer jar may keep answers in another form; it then reads the wikis anew,
-   even with `--keep`. The table [who still edits](#who-still-edits) may change all the same: a window that was
+   count, however old they are. A newer jar may read more or something else from the answers; it then takes
+   them from the wikis' own answers, which the bot keeps too, and asks the wikis only for what is not among them. The table [who still edits](#who-still-edits) may change all the same: a window that was
    `not yet` over then has a number once it is over, and the bot asks the wikis for it.
 3. **Keep the files of edit history of that version with your register and the other files of the report.**
    Their names begin with the version, as `2026-11.ukwiki.2025.tsv.bz2`. The site has a version for about

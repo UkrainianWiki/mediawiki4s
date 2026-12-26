@@ -15,9 +15,8 @@ object BotConfig:
     * (`UserAgent.from`, which [[forSite]] then refuses).
     */
   def userAgent(tool: String, env: Map[String, String]): UserAgent =
-    UserAgent.from(env) match
-      case UserAgent.Default => UserAgent(s"mediawiki4s-$tool/$Version ($ProjectPage)")
-      case own               => own
+    if env.get("MEDIAWIKI4S_USER_AGENT").exists(!_.isBlank) then UserAgent.from(env)
+    else UserAgent(s"mediawiki4s-$tool/$Version ($ProjectPage)")
 
   private val Version = "0.1"
 

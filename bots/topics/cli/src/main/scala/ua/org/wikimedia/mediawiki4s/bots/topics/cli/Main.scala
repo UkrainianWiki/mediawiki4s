@@ -79,7 +79,7 @@ object Main:
     private val backend = DefaultSyncBackend()
     private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
     val runs: Runs = Runs.site(DatabaseDumps(http, DumpStore.default))
-    val statements: StatementSource = StatementSource.wikidata
+    val statements: StatementSource = StatementSource.wikidata(userAgent)
     def close(): Unit = backend.close()
 
   /** What the tool runs on, so that a spec can run it without the network or the process.
