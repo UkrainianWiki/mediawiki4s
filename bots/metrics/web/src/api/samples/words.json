@@ -135,5 +135,22 @@
   "verdicts": [
     "count",
     "leave-out"
+  ],
+  "foundKinds": [
+    "registered",
+    "registered-unknown",
+    "registered-long-ago",
+    "registered-elsewhere",
+    "unified",
+    "unified-unknown",
+    "edited",
+    "not-edited",
+    "edited-unknown",
+    "works"
+  ],
+  "listSources": [
+    "people-category",
+    "people-page",
+    "accounts"
   ]
 }

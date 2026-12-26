@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 
 import scala.util.control.NonFatal
 
@@ -179,42 +179,110 @@ final case class PersonView(account: String, countsAs: String) derives ReadWrite
 /** Whom an activity counted; nobody for one that the report's people lack. It holds accounts. */
 final case class PeopleView(activity: String, people: Vector[PersonView]) derives ReadWriter
 
+/** One thing found of an account: `date` the ISO day that the `kind` is about, `works` the first of
+  * its files or articles as one text, and `more` how many others there are.
+  */
+final case class FoundView(kind: String, date: Option[String], works: String, more: Int)
+    derives ReadWriter
+
+object FoundView:
+
+  private val Registered = "registered"
+
+  /** No wiki of the activity tells the day. */
+  private val RegisteredUnknown = "registered-unknown"
+
+  /** A wiki of the activity has the account without a day, as one of long ago. */
+  private val RegisteredLongAgo = "registered-long-ago"
+
+  /** The day that another wiki tells of an account that one has as of long ago. */
+  private val RegisteredElsewhere = "registered-elsewhere"
+  private val Unified = "unified"
+  private val UnifiedUnknown = "unified-unknown"
+
+  /** Whether the account edited before the day; `EditedUnknown` when it is not known. */
+  private val Edited = "edited"
+  private val NotEdited = "not-edited"
+  private val EditedUnknown = "edited-unknown"
+  private val Works = "works"
+
+  val Kinds: Vector[String] = Vector(
+    Registered,
+    RegisteredUnknown,
+    RegisteredLongAgo,
+    RegisteredElsewhere,
+    Unified,
+    UnifiedUnknown,
+    Edited,
+    NotEdited,
+    EditedUnknown,
+    Works
+  )
+
+  private[ui] def of(finding: Finding): Vector[FoundView] =
+    def on(kind: String, day: LocalDate) = FoundView(kind, Some(day.toString), "", 0)
+    def undated(kind: String) = FoundView(kind, None, "", 0)
+    finding match
+      case Finding.Registered(day, true) =>
+        undated(RegisteredLongAgo) +: day.map(on(RegisteredElsewhere, _)).toVector
+      case Finding.Registered(day, false) =>
+        Vector(day.fold(undated(RegisteredUnknown))(on(Registered, _)))
+      case Finding.Unified(day) =>
+        Vector(day.fold(undated(UnifiedUnknown))(on(Unified, _)))
+      case Finding.Edited(before, known) =>
+        val kind = known.fold(EditedUnknown)(edited => if edited then Edited else NotEdited)
+        Vector(on(kind, before))
+      case Finding.Works(titles, more) => Vector(FoundView(Works, None, titles, more))
+
 /** What two values of a rule, `value` and `compare`, say of an account: `byValue` and `byCompare`
-  * whether each counts it.
+  * whether each counts it. `detail` is what the bot wrote of it, in English, and `found` the same
+  * as data, empty when that text tells something else.
   */
 final case class ComparedView(
     value: String,
     compare: String,
     byValue: Boolean,
     byCompare: Boolean,
-    detail: String
+    detail: String,
+    found: Vector[FoundView]
 ) derives ReadWriter
 
 object ComparedView:
 
   private[ui] def of(found: Difference): ComparedView =
-    ComparedView(found.value, found.compare, found.byValue, found.byCompare, found.detail)
+    ComparedView(
+      found.value,
+      found.compare,
+      found.byValue,
+      found.byCompare,
+      found.detail,
+      Finding.read(found.rule, found.detail).flatMap(FoundView.of)
+    )
 
 /** An account on which a person decides for one rule of one activity, with every value compared,
   * none for a decision that meets no difference now. `wikis` are those to look at its edits on,
   * `rule` is the id of a rule and `verdict` the word of one. `canDecide` is false for a named
-  * editor, on whom there can be a reason and no verdict. It holds an account.
+  * editor, on whom there can be a reason and no verdict: `lists` are those that may name that
+  * account, empty for any other rule. `activityName` is `None` and `programme`, an id, empty when
+  * nothing tells them. It holds an account.
   */
 final case class CardView(
     activity: String,
-    activityName: String,
+    activityName: Option[String],
+    programme: String,
     wikis: Vector[String],
     rule: String,
     account: String,
     compared: Vector[ComparedView],
     verdict: Option[String],
     reason: String,
-    canDecide: Boolean
-) derives ReadWriter:
-
-  private[ui] def isUndecided: Boolean = compared.nonEmpty && canDecide && verdict.isEmpty
+    canDecide: Boolean,
+    lists: Vector[EditorList]
+) derives ReadWriter
 
 object CardView:
+
+  given ReadWriter[EditorList] = macroRW
 
   /** The cards of `file`: those with a difference in the file's order, then the others. `about`
     * tells of an activity for a rule.
@@ -232,22 +300,35 @@ object CardView:
       CardView(
         activity,
         of.name,
+        of.programme,
         of.wikis,
         rule.id,
         account,
         differences.getOrElse(key, Vector.empty).map(ComparedView.of),
         decision.flatMap(_.verdict).map(_.word),
         decision.fold("")(_.reason),
-        rule != RuleName.Named
+        canDecide(rule),
+        of.lists
       )
     }
+
+  /** How many cards of `file` have a difference on which a person can decide and has not. */
+  private[ui] def undecided(file: DifferencesFile): Int =
+    val decided = file.decisions.filter(_.verdict.nonEmpty).map(Decisions.key).toSet
+    file.differences
+      .filter(found => canDecide(found.rule))
+      .map(Decisions.key)
+      .distinct
+      .count(!decided(_))
+
+  private def canDecide(rule: RuleName): Boolean = rule != RuleName.Named
 
 /** The differences and decisions of a year's report. It holds accounts. `version` is that of the
   * file read, which a save gives back, and empty when there is none or it is not opened.
   * `undecided` counts the cards with a difference on which a person can decide and has not.
   * `notInFigures` tells that the decisions are not those that the report was counted with,
-  * `hasMore` that the file holds what a save would not keep, `compares` whether a rule has a value
-  * to compare, also when the rules cannot be read, and `keptAside` that there is no table but one
+  * `hasMore` that the file holds what a save would not keep, `compares` whether a value is compared
+  * in the year, also when the rules cannot be read, and `keptAside` that there is no table but one
   * of an earlier count that can be put back. A file that cannot be read has `problems` and no
   * cards.
   */
@@ -261,6 +342,11 @@ final case class DecisionsView(
     keptAside: Boolean,
     problems: Vector[ProblemView]
 ) derives ReadWriter
+
+/** The number that [[DecisionsView]] has as `undecided`, alone, so that it names nobody; `None`
+  * without a report or a table that can be read.
+  */
+final case class UndecidedView(undecided: Option[Int])
 
 /** What a person says on one card of the table's `version`. */
 final case class DecisionRequest(
@@ -302,6 +388,7 @@ object Api:
   given ReadWriter[HistoryView] = macroRW
   given ReadWriter[RunActivity] = macroRW
   given ReadWriter[PartView] = macroRW
+  given ReadWriter[UndecidedView] = macroRW
   given ReadWriter[RunView] = macroRW
   given ReadWriter[ReachedTarget] = macroRW
   given ReadWriter[LacksView] = macroRW

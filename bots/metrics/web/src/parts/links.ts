@@ -40,3 +40,21 @@ export function linksOf({ links }: Settings, year: number | undefined): PageLink
   }
   return found
 }
+
+/** A wiki as the register names it, such as `uk.wikipedia`: the first parts of its address. */
+const wikiForm = /^[a-z\d]+(?:-[a-z\d]+)*(?:\.[a-z\d]+(?:-[a-z\d]+)*)+$/
+
+/**
+ * What `account` did on each of `wikis`, `name` being the wiki. There is no link to one whose name
+ * is no part of an address.
+ */
+export function contributionsOf(account: string, wikis: string[]): PageLink[] {
+  // As MediaWiki writes it in an address.
+  const page = encodeURIComponent(account.replaceAll(' ', '_'))
+  return wikis
+    .filter((wiki) => wikiForm.test(wiki))
+    .map((wiki) => ({
+      name: wiki,
+      address: `https://${wiki}.org/wiki/Special:Contributions/${page}`
+    }))
+}

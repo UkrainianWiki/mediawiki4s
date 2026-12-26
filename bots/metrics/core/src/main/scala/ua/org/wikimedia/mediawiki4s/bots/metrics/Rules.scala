@@ -321,7 +321,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   /** The works by which either value counts an account. */
   private def works[A](by: A => Vector[Credit])(value: A, compare: A): String => String =
     val titles = (by(value) ++ by(compare)).groupMap(_.by)(_.title)
-    name => shortened(titles.getOrElse(Actor.Account(name), Vector.empty).distinct)
+    name => Finding.works(titles.getOrElse(Actor.Account(name), Vector.empty).distinct).text
 
   private def comparisons: Vector[(Comparison, Vector[Difference])] =
     compared(RuleName.PhotoPerson, rules.photoPerson, _.text)(
@@ -330,7 +330,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
     ) ++ compared(RuleName.New, rules.newEditor, _.text)(
       newcomers.among(editors, _),
       (value, compare) =>
-        name => Vector(value, compare).map(newcomers.reason(name, _)).distinct.mkString(Separator)
+        name => Finding.text(Vector(value, compare).map(newcomers.reason(name, _)))
     ) ++
       compared(RuleName.Improved, rules.improved, _.text)(
         value => credited(credits.improvers(value)) ++ photographers ++ taggers ++ byNoRule,
@@ -519,20 +519,11 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
 
 private object Counting:
 
-  /** How many files or articles a difference names. */
-  private val NamedWorks = 10
-  private val Separator = "; "
-
   /** The `counts` of a row that names editors, and what it is compared with. */
   private val NamedValue = "editors"
   private val AnyEdit = "any-edit"
   private val WorksEdit = "works-edit"
   private val WorksBot = "works-bot"
-
-  private def shortened(titles: Vector[String]): String =
-    val more = titles.size - NamedWorks
-    val rest = Option.when(more > 0)(s"and ${more.toString} more")
-    (titles.take(NamedWorks) ++ rest).mkString(Separator)
 
   private def key(article: Article): PageKey = PageKey(article.wiki, article.facts.page.id)
 

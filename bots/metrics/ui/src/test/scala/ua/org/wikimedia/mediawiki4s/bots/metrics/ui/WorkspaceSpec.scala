@@ -685,6 +685,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Some(StepView("user-pages", None, None))
     step(RunEvent.AskingUserPages, Begun) shouldBe Some(StepView("files", None, None))
     step(Begun) shouldBe Some(StepView("files", None, None))
+    // So there is a line also while the replicas are asked whether they are ready.
+    step(RunEvent.ReplicasUsed("example"), Begun) shouldBe Some(StepView("files", None, None))
     step(Begun, RunEvent.Counted("photos", Figures, Vector(Mark.SoFar))) shouldBe
       Some(StepView("files", None, None))
     val downloading = RunEvent.Downloading("example.tsv.bz2", None)

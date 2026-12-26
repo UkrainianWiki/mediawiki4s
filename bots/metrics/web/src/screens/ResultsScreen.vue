@@ -3,15 +3,13 @@ import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import {
   computed,
   nextTick,
-  onBeforeUnmount,
-  onMounted,
   ref,
   shallowRef,
   useTemplateRef,
   watch
 } from 'vue'
 
-import type { HeldReportView, ProjectView, Role, RunView } from '../api/types'
+import type { HeldReportView, ProjectView, Role } from '../api/types'
 import { instantText, knownZone, listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import BotMessages from '../parts/BotMessages.vue'
@@ -26,12 +24,13 @@ import { endOf, pendingText, runText } from '../parts/runTexts'
 import type { PendingActivity, SoFar } from '../parts/targetRows'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
-import { useCheck } from '../state/useCheck'
 import { useHeld } from '../state/useHeld'
 import { useLive } from '../state/useLive'
+import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
+import { useRecount } from '../state/useRecount'
 import { useReport } from '../state/useReport'
-import { isGoing, useRun } from '../state/useRun'
+import { isGoing, isUnseen, useRun } from '../state/useRun'
 import { useTree } from '../state/useTree'
 
 /**
@@ -70,8 +69,7 @@ const settledByCount: Notice['name'][] = [
 const ofAYear: Role[] = ['programmes', 'directions']
 
 const { year, pick } = useProject()
-const { run, start, stop, saveHeld, gone } = useRun()
-const { checked, refused: checkRefused, again: checkFiles } = useCheck()
+const { run, stop, saveHeld, gone } = useRun()
 const { view: saved, missing, refused, again } = useReport(year)
 const { view: heldNow, refused: heldRefused } = useHeld(year)
 const live = useLive(year)
@@ -82,10 +80,6 @@ const held = computed(() => heldNow.value ?? justSaved.value)
 const progress = useTemplateRef('progress')
 const heading = useTemplateRef('heading')
 
-const notStarted = ref<string>()
-/** When the last count that was started here began. */
-const startedHere = ref<string | null>()
-let starting = false
 /** What is open in the tree, also while another report takes the place of the one shown. */
 const tree = useTree()
 /** What a screen reader is told of a change; nothing of what was so when the tab was opened. */
@@ -102,6 +96,11 @@ const view = computed(() => {
 
 const report = computed(() => view.value?.report ?? undefined)
 const whole = computed(() => report.value?.whole ?? undefined)
+const { targetsOf, recountAsked, asksToDrop, dropAndCount, keepHeld, notStarted, startedHere } =
+  useRecount(year, report, async () => {
+    await nextTick()
+    progress.value?.focus()
+  })
 const zone = computed(() => knownZone(props.project.settings.zone))
 const going = computed(() => isGoing(run.value))
 /** Whether the first report of a count of this year is still to come, and not known to fail. */
@@ -117,23 +116,12 @@ const shownRun = computed(() => {
   return going.value || isUnseen(run.value) ? run.value : undefined
 })
 
-/** Whether a count ended with nothing to show for it here. A held report tells its own. */
-function isUnseen({ state, written, held }: RunView): boolean {
-  return state === 'ended' && !written && !held
-}
-
 /** What the bot said in a count that was started here and wrote its report, or whose is held. */
 const saidHere = computed(() => {
   const { value } = run
   const isHere = value?.written ? value.startedAt === startedHere.value : showsHeld.value
   const isShown = value && value.year === year.value && isHere
   return isShown && !going.value ? value.messages : []
-})
-
-/** The other year whose targets the report is compared with. */
-const targetsOf = computed(() => {
-  const of = whole.value?.targets[0]?.year ?? undefined
-  return of === report.value?.year ? undefined : of
 })
 
 /** What the live report does not have yet, each with how far it is now. */
@@ -240,35 +228,6 @@ function keepYear(): void {
   pick(year.value)
 }
 
-/** Leads to the first screen, which shows why nothing can be counted. */
-function leadToCheck(): void {
-  keepYear()
-  location.hash = '#check'
-}
-
-/** The other year whose targets a new count is compared with: the report's, while it has some. */
-function targetsAgain(): number | undefined {
-  return checked.value?.targetYears.find((year) => year === targetsOf.value)
-}
-
-/** Whether to count with the saved answers, while a person is asked if the held report may go. */
-const asksToDrop = ref<{ keep: boolean }>()
-
-/**
- * Counts the year again as before, when the first screen would let it: without kept answers, or with
- * them for what is missing, so that only that is asked of the wikis.
- */
-function recountAsked(keep: boolean): void {
-  if (run.value?.held) asksToDrop.value = { keep }
-  else void recount(keep)
-}
-
-async function dropAndCount(): Promise<void> {
-  const { keep } = asksToDrop.value ?? { keep: false }
-  asksToDrop.value = undefined
-  await recount(keep)
-}
-
 const notSaved = ref<string>()
 let saving = false
 
@@ -297,54 +256,16 @@ async function replaced(): Promise<void> {
   heading.value?.focus()
 }
 
-async function recount(keep: boolean): Promise<void> {
-  if (starting) return
-  starting = true
-  notStarted.value = undefined
-  try {
-    await checkAndCount(keep)
-  } finally {
-    starting = false
-  }
-}
-
-async function checkAndCount(keep: boolean): Promise<void> {
-  const of = year.value
-  if (of === undefined) return
-  if (props.project.cannotCount !== null) return leadToCheck()
-  // Once more when a newer check took the place of this one.
-  while (!(await checkFiles())) {
-    if (gone.value || year.value !== of) return
-  }
-  if (year.value !== of) return
-  if (checkRefused.value !== undefined || checked.value?.problems.length) return leadToCheck()
-  // With the history files, as the first screen offers, when the report cannot tell.
-  const history = report.value?.historyAllowed ?? true
-  const why = await start(of, keep, history, targetsAgain())
-  // Without an answer the count known here is still an earlier one.
-  if (why === undefined && !gone.value) startedHere.value = run.value?.startedAt
-  // When one runs already, it is shown instead.
-  if (!going.value && year.value === of) notStarted.value = why
-  await nextTick()
-  // The button went.
-  if (going.value) progress.value?.focus()
-}
-
 async function stopCount(): Promise<void> {
   await stop()
   await nextTick()
   if (document.activeElement === document.body) heading.value?.focus()
 }
 
-function lookWhenSeen(): void {
-  // The first screen, which is always there, reads the project and the count again.
-  if (document.visibilityState === 'visible') void again()
-}
+// The first screen, which is always there, reads the project and the count again.
+usePageSeen(() => void again())
 
-watch(year, () => {
-  notStarted.value = undefined
-  justSaved.value = undefined
-})
+watch(year, () => (justSaved.value = undefined))
 watch(
   [saved, refused],
   () => {
@@ -387,8 +308,6 @@ watch(
   }
 )
 
-onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
 </script>
 
 <template>
@@ -499,7 +418,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
       v-if="asksToDrop"
       :year="run?.year ?? ''"
       @confirm="dropAndCount"
-      @close="asksToDrop = undefined"
+      @close="keepHeld"
     />
   </div>
 </template>

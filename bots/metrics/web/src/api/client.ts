@@ -12,7 +12,8 @@ import type {
   ReportView,
   Role,
   RunView,
-  Settings
+  Settings,
+  UndecidedView
 } from './types'
 
 const notFound = 404
@@ -133,6 +134,11 @@ export async function getReportFile(year: number, name: ReportFile): Promise<str
 /** Whom the activity of that id counted, by the year's saved report. */
 export function getPeople(year: number, activity: string): Promise<PeopleView> {
   return ask('GET', ['reports', `${year}`, 'people', activity])
+}
+
+/** How many decisions of `year` wait, without the names that `getDecisions` gives. */
+export function getUndecided(year: number): Promise<UndecidedView> {
+  return ask('GET', ['reports', `${year}`, 'undecided'])
 }
 
 /** The differences and decisions of the report of `year`. */

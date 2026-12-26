@@ -36,6 +36,11 @@ export function daysText(start: string, end: string): string {
   return format.formatRange(new Date(start), new Date(end))
 }
 
+/** A day as `2025-01-31`. */
+export function dayText(day: string): string {
+  return daysText(day, day)
+}
+
 export function instantText(instant: string, timeZone: string): string {
   return new Intl.DateTimeFormat(language.value, {
     dateStyle: 'long',

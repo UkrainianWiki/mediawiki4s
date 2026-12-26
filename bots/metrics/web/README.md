@@ -48,6 +48,21 @@ program on this computer: stop it when you are done.
   more entry of the list `tabs` of `ResultsTabs.vue`. The open tabs are in the address (`src/state/address.ts`: `#results/pages`).
   While a count runs the rows keep the register's order, and those that say the same as before are the same objects
   (`src/state/shared.ts`), so that a new report every few seconds changes only what differs.
+- The decisions are one state for all screens, `src/state/useDecisions.ts`, since the tab's name has their number. That
+  number is a request of its own that names nobody (`getUndecided`); the names are asked for only while the tab is open. What a
+  person typed or chose stands in `unsaved` until the bot has saved it, by the year and the card, so it outlives a
+  new read of the cards, a refusal and another tab; the browser asks before a reload of the page, which would lose it. Reads and saves go one after another, each save with the version of the last answer.
+  After 412 the cards are read anew, and what was refused waits for *Save again*: its card
+  stands in one message above the filters, whatever they, the groups and the pages of 50 hide, and not below as well. As a card moves, who types goes on in its
+  field and never on another card. Every count starts through
+  `src/state/useStart.ts`: it waits for the saves (`settled`), checks the files, saves what was said meanwhile and lets nothing
+  more be said until the start is answered (`whileHeld`), and does not start when a save was refused or another year was chosen; *Recount* goes off only when one takes longer than a moment: a button that went off as a field is left would
+  miss the click that left it. The screen is kept alive while another tab is open. Why somebody is asked is
+  told in `src/parts/decisionTexts.ts`: a sentence for each rule, and for a new editor what each of the values says. What
+  the bot found comes as data (`found`), so a new rule, value or kind of finding needs its text there.
+  An account's name goes only into the page and into the link to its contributions.
+- Codex shows arrows over tabs that fit once the page is scrolled past them, so `useShownTab` marks the tabs that do not
+  fit and `App.vue` hides the arrows of the others.
 - An address that a person typed makes a link only through `src/parts/links.ts`. The bot asks for the same form
   (`Links.scala`), and the sample `addresses.json` holds both to it; the page also asks the browser whether it can read
   the address.
