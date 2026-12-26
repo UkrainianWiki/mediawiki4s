@@ -125,7 +125,7 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
 │             check: dumps 580 072 367, REST API 580 129 125, under 1% apart       │
 │ 3 Review    the table: place, title, views, mobile, flag, leave out, card name   │
 │ 4 Cards     the four previews, redrawn after each edit                           │
-│ 5 Write     [list → list-2026.txt]  [cards → cards-2026/]  [table → …tsv]        │
+│ 5 Write     folder [/home/…] [Browse…]  list-uk.wikipedia-2026.txt [Download] …  │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -160,6 +160,11 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
 5. **Write:** the list, the cards and the sheet, and, when a path is given, a copy of the table, each
    to a path the person gives (a folder gets the file inside it), with what each wrote and any
    refusal (`--out` among the cards' files) shown in place. One that fails does not stop the others.
+   Amended 2026-12-26: they go into one folder (`WriteFiles` names them by wiki and period), typed or
+   chosen among the folders that the page lists (`POST write/folders`, `POST write/folder`, `Folders`),
+   since a browser tells no page the path of a folder picked in the system's dialog; a folder that is
+   not there is refused, never made. Each file is a download too (`GET download/…`, `Downloads`), made
+   when asked for. A list that the review holds back is told in the step at once.
 
 ## Safety
 

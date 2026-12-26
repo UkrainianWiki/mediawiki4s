@@ -157,6 +157,64 @@ body:has(#step-publish:checked) #publish {
   background: rgb(0 0 0 / 60%);
 }
 
+#folder-browse {
+  margin-top: 0.5rem;
+}
+
+#folder-browser {
+  width: min(95vw, 36rem);
+  max-height: 80vh;
+  margin: auto;
+  padding: 1rem;
+  overflow: auto;
+}
+
+#folder-browser::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+#folder-at {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+
+#folder-list,
+.files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#folder-list .cdx-button {
+  max-width: none;
+  width: 100%;
+  justify-content: start;
+}
+
+.folder-choice {
+  position: sticky;
+  bottom: -1rem;
+  padding: 0.75rem 0;
+  background: Canvas;
+}
+
+#write-files {
+  margin-top: 1.5rem;
+}
+
+.files li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  max-width: 48rem;
+  padding: 0.25rem 0;
+}
+
+.files code {
+  overflow-wrap: anywhere;
+}
+
 #account form {
   display: inline-block;
   margin-inline-end: 0.5rem;

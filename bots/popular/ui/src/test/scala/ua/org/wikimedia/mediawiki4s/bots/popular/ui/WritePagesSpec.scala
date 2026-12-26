@@ -6,6 +6,8 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 
+import scala.util.Using
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.w3c.dom.Element
@@ -33,14 +35,17 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     "review" -> review.toString
   )
 
+  /** How the files of the count are named: its wiki and its period. */
+  private val Named = "xx.wiki-2026-01-01-to-2026-02-01"
+
   /** A folder of its own for one case's files. */
   private def fresh: Path = Files.createTempDirectory(folder, "run")
 
   private final case class Fixture(workspace: Workspace, routes: Handlers, place: Path):
     def review: Path = place.resolve("review.tsv")
-    def list: Path = place.resolve("list.txt")
-    def cards: Path = place.resolve("cards")
-    def table: Path = place.resolve("table.tsv")
+    def list: Path = place.resolve(s"list-$Named.txt")
+    def cards: Path = place.resolve(s"cards-$Named")
+    def table: Path = place.resolve(s"review-$Named.tsv")
 
   private final case class Served(workspace: Workspace, routes: Handlers)
 
@@ -61,20 +66,17 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
   private def post(routes: Routes, fields: Vector[(String, String)], path: String*): Response =
     routes(Sent.post(fields, path))
 
-  private def write(routes: Routes, list: Path, cards: Path, table: Path): Response =
-    post(
-      routes,
-      Vector(
-        "format" -> "text",
-        "list" -> list.toString,
-        "cards" -> cards.toString,
-        "table" -> table.toString
-      ),
-      "write"
-    )
+  private def write(routes: Routes, place: Path, more: (String, String)*): Response =
+    post(routes, Vector("format" -> "text", "folder" -> place.toString) ++ more, "write")
 
+  /** A write with the copy of the review table. */
   private def write(fixture: Fixture): Response =
-    write(fixture.routes, fixture.list, fixture.cards, fixture.table)
+    write(fixture.routes, fixture.place, "copy" -> "on")
+
+  /** The elements `tag` in the element `id`. */
+  private def within(markup: String, id: String, tag: String): Vector[Element] =
+    val found = element(markup, id).getElementsByTagName(tag)
+    Vector.tabulate(found.getLength)(found.item).collect { case e: Element => e }
 
   private def text(response: Response): String = String(response.body, UTF_8)
 
@@ -90,7 +92,7 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     case Stage.Counted(run) => run
     case other              => fail(s"not counted: ${other.toString}")
 
-  "the Write step" should "offer the count's format and paths named by its period" in {
+  "the Write step" should "offer the count's format and one folder, and name its files" in {
     val fixture = counted(FakeSources(suggested))
     val page = text(get(fixture.routes))
     val form = element(page, "write-form")
@@ -98,9 +100,16 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     // A failure of the bot goes to the step's message: the step stays.
     form.getAttribute("hx-status:5xx") shouldBe "target:#write-message swap:innerHTML"
     element(page, "write-message")
-    element(page, "input-list").getAttribute("value") shouldBe "list-2026-01-01-to-2026-02-01.txt"
-    element(page, "input-cards").getAttribute("value") shouldBe "cards-2026-01-01-to-2026-02-01"
-    element(page, "input-table").getAttribute("value") shouldBe ""
+    element(page, "input-folder").getAttribute("value") shouldBe Path.of("").toAbsolutePath.toString
+    element(page, "input-copy").hasAttribute("checked") shouldBe false
+    val files = element(page, "write-files").getTextContent
+    files should include(s"list-$Named.txt")
+    files should include(s"review-$Named.tsv")
+    files should include(s"cards-$Named")
+    within(page, "write-files", "a").map(_.getAttribute("href")) shouldBe
+      Vector("download/list/text", "download/table") ++
+      Cards.files(Path.of("")).map(file => s"download/cards/${file.toString}")
+    within(page, "write-files", "a").forall(_.hasAttribute("download")) shouldBe true
     val chosen = element(page, "input-format").getElementsByTagName("option")
     val options = Vector.tabulate(chosen.getLength)(chosen.item).collect { case e: Element => e }
     options.map(_.getAttribute("value")) shouldBe Vector("text", "wiki", "tsv")
@@ -109,10 +118,10 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "name a whole year's files by the year" in {
-    WritePage.period(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)) shouldBe "2025"
-    WritePage.period(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 30)) shouldBe
+    WriteFiles.period(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)) shouldBe "2025"
+    WriteFiles.period(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 30)) shouldBe
       "2025-01-01-to-2025-12-30"
-    WritePage.period(LocalDate.of(2025, 1, 2), LocalDate.of(2026, 1, 1)) shouldBe
+    WriteFiles.period(LocalDate.of(2025, 1, 2), LocalDate.of(2026, 1, 1)) shouldBe
       "2025-01-02-to-2026-01-01"
   }
 
@@ -148,18 +157,17 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     Files.readString(fixture.table, UTF_8) shouldBe ReviewTable.write(ended.table, false)
     Cards.files(fixture.cards).forall(Files.isRegularFile(_)) shouldBe true
     // The form keeps what was posted.
-    element(markup, "input-list").getAttribute("value") shouldBe fixture.list.toString
+    element(markup, "input-folder").getAttribute("value") shouldBe fixture.place.toString
+    element(markup, "input-copy").hasAttribute("checked") shouldBe true
   }
 
   it should "write the list in the format chosen" in {
     val fixture = counted(FakeSources(suggested))
-    val fields = Vector(
-      "format" -> "wiki",
-      "list" -> fixture.list.toString,
-      "cards" -> fixture.cards.toString,
-      "table" -> fixture.table.toString
-    )
-    post(fixture.routes, fields, "write").status shouldBe 200
+    post(
+      fixture.routes,
+      Vector("format" -> "wiki", "folder" -> fixture.place.toString),
+      "write"
+    ).status shouldBe 200
     val ended = run(fixture.workspace)
     Files.readString(fixture.list, UTF_8) shouldBe Render.list(
       ended.reviewed.list,
@@ -169,53 +177,41 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "refuse the list file and the cards' folder at one path, at both fields" in {
+  it should "refuse the list over the review table read in, at the folder" in {
+    val server = served(FakeSources(suggested))
+    val place = fresh
+    val review = place.resolve(s"list-$Named.txt")
+    post(server.routes, form(review), "count").status shouldBe 200
+    val response = write(server.routes, place)
+    response.status shouldBe 422
+    element(text(response), "field-folder").getTextContent should include("give each its place")
+    Files.exists(review) shouldBe false
+  }
+
+  it should "refuse a blank folder, one that is not there and a file, at its field" in {
     val fixture = counted(FakeSources(suggested))
-    val same = fixture.place.resolve("same")
-    val inside = fixture.cards.resolve("cards.csv")
-    Vector(same -> same, inside -> fixture.cards).foreach { (list, cards) =>
-      val response = write(fixture.routes, list, cards, fixture.table)
+    val file = Files.writeString(fixture.place.resolve("notes.txt"), "mine", UTF_8).toString
+    val missing = fixture.place.resolve("no-such-folder").toString
+    val told = Vector(
+      " " -> "choose a folder",
+      missing -> s"there is no folder $missing",
+      file -> s"there is no folder $file"
+    )
+    told.foreach { (typed, why) =>
+      val response =
+        post(fixture.routes, Vector("format" -> "text", "folder" -> typed), "write")
       response.status shouldBe 422
-      val markup = text(response)
-      Vector("list", "cards").foreach { name =>
-        val field = element(markup, s"field-$name")
-        field.getAttribute("class") should include("cdx-field--status-error")
-        field.getTextContent should include("give each its place")
-      }
-      Files.exists(list) shouldBe false
-      Files.exists(cards) shouldBe false
-      Files.exists(fixture.table) shouldBe false
+      val field = element(text(response), "field-folder")
+      field.getAttribute("class") should include("cdx-field--status-error")
+      field.getTextContent should include(why)
+      element(text(response), "input-folder").getAttribute("value") shouldBe typed
     }
-  }
-
-  it should "refuse the list over the review table read in, at the table's field" in {
-    val fixture = counted(FakeSources(suggested))
-    val response = write(fixture.routes, fixture.review, fixture.cards, fixture.table)
-    response.status shouldBe 422
-    element(text(response), "field-table").getTextContent should include("give each its place")
-    Files.exists(fixture.review) shouldBe false
-  }
-
-  it should "refuse a blank path at its field" in {
-    val fixture = counted(FakeSources(suggested))
-    val fields =
-      Vector("format" -> "text", "list" -> " ", "cards" -> "", "table" -> fixture.table.toString)
-    val response = post(fixture.routes, fields, "write")
-    response.status shouldBe 422
-    val markup = text(response)
-    element(markup, "field-list").getTextContent should include("give the list file's path")
-    element(markup, "field-cards").getTextContent should include("give the cards folder's path")
-    Files.exists(fixture.table) shouldBe false
+    Files.exists(fixture.cards) shouldBe false
   }
 
   it should "refuse a format it does not know" in {
     val fixture = counted(FakeSources(suggested))
-    val fields = Vector(
-      "format" -> "html",
-      "list" -> fixture.list.toString,
-      "cards" -> fixture.cards.toString,
-      "table" -> fixture.table.toString
-    )
+    val fields = Vector("format" -> "html", "folder" -> fixture.place.toString)
     val response = post(fixture.routes, fields, "write")
     response.status shouldBe 422
     element(text(response), "field-format").getTextContent should include(
@@ -237,7 +233,7 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     }
     val response = write(fixture)
     response.status shouldBe 422
-    element(text(response), "write-message").getTextContent should include(
+    element(text(response), "write-held").getTextContent should include(
       "list short by 1: raise Extra articles and count again"
     )
     Files.exists(fixture.list) shouldBe false
@@ -266,13 +262,12 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     val place = fresh
     post(routes, form(place.resolve("review.tsv")), "count").status shouldBe 200
     entered.await()
-    val list = place.resolve("list.txt")
-    val refused = write(routes, list, place.resolve("cards"), place.resolve("table.tsv"))
+    val refused = write(routes, place)
     refused.status shouldBe 409
     element(text(refused), "write-message").getTextContent should include("a count is running")
     open.countDown()
     threads.result().foreach(_.join())
-    Files.exists(list) shouldBe false
+    Files.exists(place.resolve(s"list-$Named.txt")) shouldBe false
   }
 
   it should "be refused before any count, and be a POST" in {
@@ -280,26 +275,25 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     val workspace = server.workspace
     val routes = server.routes
     val place = fresh
-    val list = place.resolve("list.txt")
-    val refused = write(routes, list, place.resolve("cards"), place.resolve("table.tsv"))
+    val refused = write(routes, place)
     refused.status shouldBe 409
     element(text(refused), "write-message").getTextContent should include("count first")
-    workspace.write(Format.Text, list, place.resolve("cards"), None) shouldBe
+    workspace.write(Format.Text, place, false) shouldBe
       Left(WriteRefusal.NoRun(Workspace.CountFirst))
-    Files.exists(list) shouldBe false
+    Using.resource(Files.list(place))(_.count) shouldBe 0
     get(routes, "write").status shouldBe 405
   }
 
   it should "write the other files when one fails, and say why without a trace" in {
     val fixture = counted(FakeSources(suggested))
-    val table = fixture.place.resolve("no-such-folder").resolve("table.tsv")
-    val response = write(fixture.routes, fixture.list, fixture.cards, table)
+    Files.createDirectories(fixture.list.resolve("inside"))
+    val response = write(fixture)
     response.status shouldBe 200
     lines(text(response)) shouldBe Vector(
-      s"list: ${fixture.list.toString}",
-      s"the review table could not be written: ${table.toString} (NoSuchFileException)"
+      s"the list could not be written: ${fixture.list.toString} (FileSystemException)",
+      s"review table: ${fixture.table.toString}"
     ) ++ Cards.files(fixture.cards).map(file => s"card: ${file.toString}")
-    Files.exists(fixture.list) shouldBe true
+    Files.exists(fixture.table) shouldBe true
     Cards.files(fixture.cards).forall(Files.isRegularFile(_)) shouldBe true
   }
 
@@ -326,43 +320,20 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     lines(text(write(fixture))).exists(_.startsWith("decisions saved")) shouldBe false
   }
 
-  it should "put a file whose path is a folder into it, under its usual name" in {
+  it should "write no copy of the review table unless it is asked for" in {
     val fixture = counted(FakeSources(suggested))
-    val folder = Files.createDirectory(fixture.place.resolve("folder"))
-    val said = lines(text(write(fixture.routes, folder, fixture.cards, folder)))
-    val named = WritePage.defaults(run(fixture.workspace)).toMap
-    said.take(2) shouldBe Vector(
-      s"list: ${folder.resolve(named("list")).toString}",
-      s"review table: ${folder.resolve("review.tsv").toString}"
-    )
-    Files.isRegularFile(folder.resolve("review.tsv")) shouldBe true
-  }
-
-  it should "write no copy of the review table unless a path is given, and say it is kept" in {
-    val fixture = counted(FakeSources(suggested))
-    val field = element(text(get(fixture.routes)), "field-table")
-    field.getTextContent should include("Leave it empty unless you want a copy")
-    field.getTextContent should not include "already saved"
-    element(text(get(fixture.routes)), "input-table").getAttribute("value") shouldBe ""
-    val fields = Vector(
-      "format" -> "text",
-      "list" -> fixture.list.toString,
-      "cards" -> fixture.cards.toString,
-      "table" -> " "
-    )
-    val response = post(fixture.routes, fields, "write")
+    val response = write(fixture.routes, fixture.place)
     response.status shouldBe 200
     lines(text(response)).filter(_.contains("table")) shouldBe empty
+    Files.exists(fixture.table) shouldBe false
     Files.exists(fixture.cards) shouldBe true
   }
 
-  it should "resolve a relative path against the working directory" in {
+  it should "offer the folder of the last write afterwards" in {
     val fixture = counted(FakeSources(suggested))
-    val relative = Path.of("no-such-folder-of-the-write-spec", "list.txt")
-    val said = fixture.workspace.write(Format.Text, relative, fixture.cards, None)
-    val absolute = relative.toAbsolutePath
-    said.map(_.head) shouldBe
-      Right(s"the list could not be written: ${absolute.toString} (NoSuchFileException)")
+    write(fixture).status shouldBe 200
+    element(text(get(fixture.routes)), "input-folder").getAttribute("value") shouldBe
+      fixture.place.toString
   }
 
   it should "write the list and the table without names, and say why the cards are not" in {
@@ -391,4 +362,106 @@ class WritePagesSpec extends AnyFlatSpec with Matchers:
     lines(text(write(fixture))).last shouldBe s"cards not written: ${Cards.describe(error)}"
     Files.exists(fixture.list) shouldBe true
     Files.exists(fixture.table) shouldBe true
+  }
+
+  "a list held back" should "be told in the Write step as soon as a decision leaves it short" in {
+    val fixture = counted(FakeSources(suggested))
+    element(text(get(fixture.routes)), "write-held").getTextContent shouldBe ""
+    def leaveOut(id: String, why: String): String =
+      text(post(fixture.routes, Vector("leave_out" -> why, "card_name" -> ""), "review", id))
+    leaveOut("1", "x"): Unit
+    val held = element(leaveOut("2", "x"), "write-held")
+    held.getAttribute("hx-swap-oob") shouldBe "true"
+    held.getTextContent should include("list short by 1")
+    get(fixture.routes, "download", "list", "text").status shouldBe 409
+    get(fixture.routes, "download", "table").status shouldBe 200
+    element(leaveOut("2", ""), "write-held").getTextContent shouldBe ""
+    get(fixture.routes, "download", "list", "text").status shouldBe 200
+  }
+
+  "the format" should "change the list's name and download as it is chosen" in {
+    val fixture = counted(FakeSources(suggested))
+    val changed = post(fixture.routes, Vector("format" -> "tsv"), "write", "files")
+    changed.status shouldBe 200
+    element(text(changed), "write-files").getTextContent should include(s"list-$Named.tsv")
+    within(text(changed), "write-files", "a").head.getAttribute("href") shouldBe "download/list/tsv"
+    post(fixture.routes, Vector("format" -> "html"), "write", "files").status shouldBe 422
+    val before = served(FakeSources(suggested)).routes
+    post(before, Vector("format" -> "tsv"), "write", "files").status shouldBe 409
+  }
+
+  "a download" should "be the file a write would write, by its name" in {
+    val fixture = counted(FakeSources(suggested))
+    write(fixture).status shouldBe 200
+    def same(file: Path, name: String, path: String*) =
+      val response = get(fixture.routes, "download" +: path*)
+      response.status shouldBe 200
+      response.headers shouldBe Vector("Content-Disposition" -> s"attachment; filename=\"$name\"")
+      text(response) shouldBe Files.readString(file, UTF_8)
+    same(fixture.list, s"list-$Named.txt", "list", "text")
+    same(fixture.table, s"review-$Named.tsv", "table")
+    Cards.files(fixture.cards).foreach { file =>
+      val name = file.getFileName.toString
+      same(file, name, "cards", name)
+    }
+  }
+
+  it should "be nothing for another name, and be refused before a count has ended" in {
+    val routes = counted(FakeSources(suggested)).routes
+    Vector(Vector("cards", "other.svg"), Vector("list", "html"), Vector("other")).foreach { path =>
+      get(routes, "download" +: path*).status shouldBe 404
+    }
+    post(routes, Vector.empty, "download", "table").status shouldBe 405
+    val before = served(FakeSources(suggested)).routes
+    Vector(Vector("cards", "cards.csv"), Vector("list", "text"), Vector("table")).foreach { path =>
+      get(before, "download" +: path*).status shouldBe 409
+    }
+  }
+
+  it should "not be offered for cards that cannot be drawn" in {
+    val fixture = counted(FakeSources.failing(IOException("down")))
+    within(text(get(fixture.routes)), "write-files", "a").map(_.getAttribute("href")) shouldBe
+      Vector("download/list/text", "download/table")
+    get(fixture.routes, "download", "cards", "cards.csv").status shouldBe 409
+  }
+
+  "browsing" should "show the folders of the one typed, and lead into them and out" in {
+    val fixture = counted(FakeSources(suggested))
+    val place = fixture.place
+    Vector("beta", "Alpha", ".hidden").foreach(name => Files.createDirectory(place.resolve(name)))
+    Files.writeString(place.resolve("notes.txt"), "mine", UTF_8)
+    val shown = text(post(fixture.routes, Vector("folder" -> place.toString), "write", "folders"))
+    val buttons = within(shown, "folder-list", "button")
+    buttons.map(_.getAttribute("value")) shouldBe
+      Vector(place.getParent, place.resolve("Alpha"), place.resolve("beta")).map(_.toString)
+    buttons.map(_.getAttribute("name")).distinct shouldBe Vector("at")
+    buttons.map(_.getAttribute("type")).distinct shouldBe Vector("button")
+    element(shown, "folder-list").getTextContent should not include "notes.txt"
+    element(shown, "folder-at").getTextContent should include(place.toString)
+    // A click on a folder wins over the one in the field.
+    val inside = Vector("folder" -> place.toString, "at" -> place.resolve("beta").toString)
+    val beta = text(post(fixture.routes, inside, "write", "folders"))
+    element(beta, "folder-at").getTextContent should include(place.resolve("beta").toString)
+    element(beta, "folder-use").getAttribute("value") shouldBe place.resolve("beta").toString
+  }
+
+  it should "begin at the nearest folder that is there" in {
+    val fixture = counted(FakeSources(suggested))
+    val missing = fixture.place.resolve("no").resolve("such")
+    val shown = text(post(fixture.routes, Vector("folder" -> missing.toString), "write", "folders"))
+    element(shown, "folder-use").getAttribute("value") shouldBe fixture.place.toString
+    val nothing = text(post(fixture.routes, Vector("folder" -> " "), "write", "folders"))
+    element(nothing, "folder-use").getAttribute("value") shouldBe
+      Path.of("").toAbsolutePath.toString
+  }
+
+  it should "put the folder chosen in the field and remember it" in {
+    val fixture = counted(FakeSources(suggested))
+    val fields = Vector("folder" -> "/else", "at" -> fixture.place.toString)
+    val chosen = post(fixture.routes, fields, "write", "folder")
+    chosen.status shouldBe 200
+    element(text(chosen), "folder-place")
+    element(text(chosen), "input-folder").getAttribute("value") shouldBe fixture.place.toString
+    element(text(get(fixture.routes)), "input-folder").getAttribute("value") shouldBe
+      fixture.place.toString
   }
