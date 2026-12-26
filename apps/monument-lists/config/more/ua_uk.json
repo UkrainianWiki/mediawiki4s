@@ -1,0 +1,508 @@
+{
+  "prefixes": [
+    "Шаблон",
+    "Template"
+  ],
+  "idPattern": "^\\d\\d-\\d{3}-\\d{4}$",
+  "idPrefixLength": 6,
+  "idSeparator": "-",
+  "idSeries": [
+    { "from": 1, "to": 4999, "label": { "uk": "звичайні", "en": "ordinary" } },
+    { "from": 9001, "to": 9999, "label": { "uk": "комплекси й додані редакторами", "en": "complexes and added by editors" } }
+  ],
+  "wikidataPrefix": "UA-",
+  "bounds": [
+    44.0,
+    22.0,
+    52.5,
+    40.3
+  ],
+  "references": [
+    {
+      "template": "нмку2",
+      "titlesFrom": "Шаблон:Нмку"
+    }
+  ],
+  "complexField": "комплекс",
+  "order": [
+    "ID",
+    "wikidata",
+    "назва",
+    "назва-уточн",
+    "рік",
+    "комплекс",
+    "нас_пункт",
+    "тип-нп",
+    "адреса",
+    "сорт-адреса",
+    "широта",
+    "довгота",
+    "охоронний номер",
+    "тип",
+    "ref-type",
+    "галерея",
+    "фото",
+    "бали"
+  ],
+  "fields": {
+    "ID": {
+      "label": {
+        "uk": "ID",
+        "en": "ID"
+      }
+    },
+    "назва": {
+      "label": {
+        "uk": "Назва",
+        "en": "Name"
+      }
+    },
+    "адреса": {
+      "label": {
+        "uk": "Адреса",
+        "en": "Address"
+      }
+    },
+    "нас_пункт": {
+      "label": {
+        "uk": "Населений пункт",
+        "en": "Settlement"
+      },
+      "kind": "place"
+    },
+    "широта": {
+      "label": {
+        "uk": "Широта",
+        "en": "Latitude"
+      }
+    },
+    "довгота": {
+      "label": {
+        "uk": "Довгота",
+        "en": "Longitude"
+      }
+    },
+    "фото": {
+      "label": {
+        "uk": "Фото",
+        "en": "Photo"
+      }
+    },
+    "галерея": {
+      "label": {
+        "uk": "Галерея",
+        "en": "Gallery"
+      }
+    },
+    "рік": {
+      "label": {
+        "uk": "Рік",
+        "en": "Year"
+      }
+    },
+    "охоронний номер": {
+      "label": {
+        "uk": "Охор. номер",
+        "en": "Protection no."
+      },
+      "kind": "number"
+    },
+    "тип": {
+      "label": {
+        "uk": "Тип",
+        "en": "Type"
+      },
+      "kind": "choice",
+      "choices": [
+        {
+          "value": "А-нац",
+          "label": {
+            "uk": "архітектура, національного значення",
+            "en": "architecture, national importance"
+          }
+        },
+        {
+          "value": "А-місц",
+          "label": {
+            "uk": "архітектура, місцевого значення",
+            "en": "architecture, local importance"
+          }
+        },
+        {
+          "value": "А-щв",
+          "label": {
+            "uk": "архітектура, щойно виявлений",
+            "en": "architecture, newly discovered"
+          }
+        },
+        {
+          "value": "І-нац",
+          "label": {
+            "uk": "історія, національного значення",
+            "en": "history, national importance"
+          }
+        },
+        {
+          "value": "І-місц",
+          "label": {
+            "uk": "історія, місцевого значення",
+            "en": "history, local importance"
+          }
+        },
+        {
+          "value": "І-щв",
+          "label": {
+            "uk": "історія, щойно виявлений",
+            "en": "history, newly discovered"
+          }
+        },
+        {
+          "value": "М-нац",
+          "label": {
+            "uk": "монументальне мистецтво, національного значення",
+            "en": "monumental art, national importance"
+          }
+        },
+        {
+          "value": "М-місц",
+          "label": {
+            "uk": "монументальне мистецтво, місцевого значення",
+            "en": "monumental art, local importance"
+          }
+        },
+        {
+          "value": "М-щв",
+          "label": {
+            "uk": "монументальне мистецтво, щойно виявлений",
+            "en": "monumental art, newly discovered"
+          }
+        },
+        {
+          "value": "Х-нац",
+          "label": {
+            "uk": "археологія, національного значення",
+            "en": "archaeology, national importance"
+          }
+        },
+        {
+          "value": "Х-місц",
+          "label": {
+            "uk": "археологія, місцевого значення",
+            "en": "archaeology, local importance"
+          }
+        },
+        {
+          "value": "Х-щв",
+          "label": {
+            "uk": "археологія, щойно виявлений",
+            "en": "archaeology, newly discovered"
+          }
+        },
+        {
+          "value": "НТ-нац",
+          "label": {
+            "uk": "наука і техніка, національного значення",
+            "en": "science and technology, national importance"
+          }
+        },
+        {
+          "value": "НТ-місц",
+          "label": {
+            "uk": "наука і техніка, місцевого значення",
+            "en": "science and technology, local importance"
+          }
+        },
+        {
+          "value": "НТ-щв",
+          "label": {
+            "uk": "наука і техніка, щойно виявлений",
+            "en": "science and technology, newly discovered"
+          }
+        },
+        {
+          "value": "СП-нац",
+          "label": {
+            "uk": "садово-паркове мистецтво, національного значення",
+            "en": "garden and park art, national importance"
+          }
+        },
+        {
+          "value": "СП-місц",
+          "label": {
+            "uk": "садово-паркове мистецтво, місцевого значення",
+            "en": "garden and park art, local importance"
+          }
+        },
+        {
+          "value": "СП-щв",
+          "label": {
+            "uk": "садово-паркове мистецтво, щойно виявлений",
+            "en": "garden and park art, newly discovered"
+          }
+        },
+        {
+          "value": "Л-нац",
+          "label": {
+            "uk": "ландшафт, національного значення",
+            "en": "landscape, national importance"
+          }
+        },
+        {
+          "value": "Л-місц",
+          "label": {
+            "uk": "ландшафт, місцевого значення",
+            "en": "landscape, local importance"
+          }
+        },
+        {
+          "value": "Л-щв",
+          "label": {
+            "uk": "ландшафт, щойно виявлений",
+            "en": "landscape, newly discovered"
+          }
+        },
+        {
+          "value": "МБ-нац",
+          "label": {
+            "uk": "містобудування, національного значення",
+            "en": "urban planning, national importance"
+          }
+        },
+        {
+          "value": "МБ-місц",
+          "label": {
+            "uk": "містобудування, місцевого значення",
+            "en": "urban planning, local importance"
+          }
+        },
+        {
+          "value": "МБ-щв",
+          "label": {
+            "uk": "містобудування, щойно виявлений",
+            "en": "urban planning, newly discovered"
+          }
+        }
+      ],
+      "several": ", "
+    },
+    "iso": {
+      "label": {
+        "uk": "Код ISO",
+        "en": "ISO code"
+      }
+    },
+    "район": {
+      "label": {
+        "uk": "Район",
+        "en": "District"
+      }
+    },
+    "ref-address": {
+      "label": {
+        "uk": "Джерело адреси",
+        "en": "Address source"
+      },
+      "kind": "reference"
+    },
+    "ref-name": {
+      "label": {
+        "uk": "Джерело назви",
+        "en": "Name source"
+      },
+      "kind": "reference"
+    },
+    "ref-number": {
+      "label": {
+        "uk": "Джерело номера",
+        "en": "Number source"
+      },
+      "kind": "reference"
+    },
+    "ref-place": {
+      "label": {
+        "uk": "Джерело пункту",
+        "en": "Settlement source"
+      },
+      "kind": "reference"
+    },
+    "ref-type": {
+      "label": {
+        "uk": "Джерело типу",
+        "en": "Type source"
+      },
+      "kind": "reference"
+    },
+    "ref-year": {
+      "label": {
+        "uk": "Джерело року",
+        "en": "Year source"
+      },
+      "kind": "reference"
+    },
+    "wikidata": {
+      "label": {
+        "uk": "Вікідані",
+        "en": "Wikidata"
+      }
+    },
+    "виключена": {
+      "label": {
+        "uk": "Виключена",
+        "en": "Delisted (fem.)"
+      },
+      "kind": "flag"
+    },
+    "виключений": {
+      "label": {
+        "uk": "Виключений",
+        "en": "Delisted"
+      },
+      "kind": "flag"
+    },
+    "документ": {
+      "label": {
+        "uk": "Документ виключення",
+        "en": "Delisting document"
+      }
+    },
+    "комплекс": {
+      "label": {
+        "uk": "Комплекс",
+        "en": "Complex"
+      },
+      "kind": "choice",
+      "choices": [
+        {
+          "value": "1",
+          "label": {
+            "uk": "сам комплекс",
+            "en": "the complex itself"
+          }
+        },
+        {
+          "value": "begin",
+          "label": {
+            "uk": "перша частина",
+            "en": "first part"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "uk": "частина",
+            "en": "part"
+          }
+        },
+        {
+          "value": "end",
+          "label": {
+            "uk": "остання частина",
+            "en": "last part"
+          }
+        },
+        {
+          "value": "begin3",
+          "label": {
+            "uk": "перша підчастина",
+            "en": "first subpart"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "uk": "підчастина",
+            "en": "subpart"
+          }
+        },
+        {
+          "value": "begin4",
+          "label": {
+            "uk": "перша підпідчастина",
+            "en": "first sub-subpart"
+          }
+        },
+        {
+          "value": "4",
+          "label": {
+            "uk": "підпідчастина",
+            "en": "sub-subpart"
+          }
+        }
+      ]
+    },
+    "координати": {
+      "label": {
+        "uk": "Координати",
+        "en": "Coordinates"
+      }
+    },
+    "назва-уточн": {
+      "label": {
+        "uk": "Уточнення назви",
+        "en": "Name note"
+      }
+    },
+    "наказ": {
+      "label": {
+        "uk": "Наказ",
+        "en": "Order"
+      }
+    },
+    "паспорт": {
+      "label": {
+        "uk": "Паспорт",
+        "en": "Passport"
+      }
+    },
+    "сорт-адреса": {
+      "label": {
+        "uk": "Сортування адреси",
+        "en": "Address sort key"
+      }
+    },
+    "тип-нп": {
+      "label": {
+        "uk": "Тип нас. пункту",
+        "en": "Settlement type"
+      },
+      "kind": "choice",
+      "choices": [
+        {
+          "value": "С",
+          "label": {
+            "uk": "село",
+            "en": "village"
+          }
+        },
+        {
+          "value": "М",
+          "label": {
+            "uk": "місто",
+            "en": "city"
+          }
+        },
+        {
+          "value": "Т",
+          "label": {
+            "uk": "смт",
+            "en": "urban-type settlement"
+          }
+        },
+        {
+          "value": "Щ",
+          "label": {
+            "uk": "селище",
+            "en": "rural settlement"
+          }
+        }
+      ]
+    },
+    "бали": {
+      "label": {
+        "uk": "Бали",
+        "en": "Points"
+      },
+      "kind": "hidden"
+    }
+  }
+}
