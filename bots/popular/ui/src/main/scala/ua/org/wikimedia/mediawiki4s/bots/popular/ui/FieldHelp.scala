@@ -14,7 +14,7 @@ private[ui] object FieldHelp:
 
   private val Lines = Map(
     "year" -> "The current year is counted up to yesterday.",
-    "review" -> "Leave it empty unless you have a table from an earlier list."
+    "review" -> "Leave it empty: your decisions are kept for each wiki."
   )
 
   private val Explained = Map(
@@ -26,10 +26,10 @@ private[ui] object FieldHelp:
     ),
     "min-views" -> "Every article read at least this many times in the period is in the list.",
     "review" -> (
-      "The file that keeps your decisions: which articles to leave out of the list, and which " +
-        "shorter names the cards show. Give the table of an earlier list, and its decisions are " +
-        "used again. Leave the field empty, and the bot uses review-{language}.{project}.tsv in " +
-        "the folder it was started in, and makes it when it is not there."
+      "What you decide in the Review step is kept in a file, review-{language}.{project}.tsv in " +
+        "the folder the bot was started in, and used again for the next list of that wiki. Give " +
+        "the path of another file to use one you have already, such as a table that somebody " +
+        "sent you or that you edit in a spreadsheet."
     ),
     "flag-below" -> (
       "Views by programs often come from one kind of device only. An article with a smaller " +

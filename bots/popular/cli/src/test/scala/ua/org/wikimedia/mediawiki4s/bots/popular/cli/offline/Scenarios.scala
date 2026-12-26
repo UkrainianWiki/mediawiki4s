@@ -321,7 +321,6 @@ object Scenarios:
       "selection" -> "top",
       "top" -> "3",
       "spare" -> "2",
-      "card-rows" -> "3",
       "review" -> review
     )
 
