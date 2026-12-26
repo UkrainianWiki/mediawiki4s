@@ -213,8 +213,12 @@ banana-i18n, with the interface in English and Ukrainian first.
 - **Changing or removing an id that a row had** warns at once and shows where the old id is used: photos and categories on Commons,
   local files of the wiki, other lists, and the row's Wikidata item. (On 2026-12-26 Commons had some 491,000 files and 35,000
   categories with the Ukrainian monument template, and the Ukrainian Wikipedia 1,357 local files.) Once the list is saved, the
-  editor offers to change the id in those files and categories: thumbnails with a tick each, all ticked when the old
-  id is now nobody's, none when another row still has it, since each photo then belongs to one of the two. Each page is
+  editor offers to change the id in those files and categories, and the person selects which. The photos' ids are not consistent
+  either: some have the new id already, some have both, and some have the old one by mistake. So they are shown as thumbnails with
+  their title, categories and distance from the row's point, in groups: **likely this monument** (the row's own photo, or in the row's
+  Commons category), ticked, unless another row still has the old id; **not known** and **speaks against it** (in another row's category, or
+  over 1 km from the row's point), not ticked; and those that have the new id already or both, shown apart, where the old one
+  can be taken out. A group can be ticked at once, and a photo of another monument given that one's id **(my call)**. Each page is
   an edit of the person's own account, at a gentle pace, only the id in the template changed; it can be stopped, says
   what was not done, and goes on from there later. Photos beyond 200 are given as a list for a bot instead **(my call)**.
   The Wikidata item is shown with the value to change, by hand until stage 4.
