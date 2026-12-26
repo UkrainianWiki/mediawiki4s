@@ -80,7 +80,9 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    the missing* counts the year again and uses the saved answers, so that it asks mostly for what is
    missing.
 4. *Results* shows the report: the targets, the totals, each activity with its notes and, when you ask, its
-   people. The targets are a table: open a direction to see its programmes, and a programme to see its
+   people. You can open it while the bot counts: it then shows what is counted so far beside the targets of
+   the year, *waiting* where nothing is counted yet, and *Target reached* only where counting more cannot
+   change that. None of it is saved before the count ends. A button there shows the saved report instead. The targets are a table: open a direction to see its programmes, and a programme to see its
    activities. *Only what is behind its target* leaves those whose target is not reached. The *i* beside the
    name of a measure opens what it counts, whether the bot finds it or you enter it in the register, and
    what a grant's report form calls it; beside a figure also how that figure was counted. A dotted word
