@@ -43,7 +43,7 @@ private[metrics] enum Finding:
 
 private[metrics] object Finding:
 
-  /** How many files or articles are named. */
+  /** How many files or pages are named. */
   private val NamedWorks = 10
   private val Separator = "; "
   private val UnknownDate = "on an unknown date"
@@ -71,7 +71,7 @@ private[metrics] object Finding:
     case RuleName.New =>
       val read = text.split(Separator).toVector.map(ofNew)
       if read.contains(None) then Vector.empty else read.flatten
-    case RuleName.PhotoPerson | RuleName.Improved =>
+    case RuleName.PhotoPerson | RuleName.Improved | RuleName.Tagged =>
       text match
         case ""                     => Vector.empty
         case WithMore(titles, more) => more.toIntOption.map(Works(titles, _)).toVector

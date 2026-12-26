@@ -60,6 +60,9 @@ function whyKey(
       return (byValue ? value : compare) === 'uploader' ? 'differs-uploader' : 'differs-author'
     case 'improved':
       return byValue ? 'differs-improved-first' : 'differs-improved-second'
+    // Whoever counts by a source counts by the hashtag too, so it differs in one way only.
+    case 'tagged':
+      return 'differs-tagged'
     case 'named':
       return keyIn(named, compare) ?? 'named-no-edit'
   }
@@ -72,6 +75,13 @@ export function countsNow({ rule, compared }: CardView): string {
   return msg(isCounted ? 'counts-now' : 'counts-now-not')
 }
 
+/** The works of a rule, by what they are. */
+const evidence: Partial<Record<DecisionRule, MessageKey>> = {
+  'photo-person': 'evidence-photo-person',
+  improved: 'evidence-improved',
+  tagged: 'evidence-tagged'
+}
+
 /** What the bot found of the account, each once, in the language of the page. */
 export function foundTexts({ rule, compared }: CardView): string[] {
   return compared.flatMap((one) => one.found.map((of) => foundText(rule, of))).filter(isFirst)
@@ -80,7 +90,7 @@ export function foundTexts({ rule, compared }: CardView): string[] {
 function foundText(rule: DecisionRule, { kind, date, works, more }: FoundView): string {
   if (kind !== 'works') return msg(found[kind], date === null ? '' : dayText(date))
   const names = more ? msg('found-more', works, numberText(more)) : works
-  return msg(rule === 'improved' ? 'evidence-improved' : 'evidence-photo-person', names)
+  return msg(evidence[rule] ?? 'evidence-photo-person', names)
 }
 
 /** What the bot wrote of the account and the page has no words for, in English. */
@@ -100,6 +110,12 @@ export function rulesTexts({ rule, compared }: CardView): string[] {
       msg(isNew ? 'details-compared-new' : 'details-compared', valueText(rule, compare))
     )
   ]
+}
+
+/** What a decision to leave the account out does not touch; nothing to say of who is new. */
+export function limitText(rule: DecisionRule): string {
+  if (rule === 'new') return ''
+  return msg(rule === 'tagged' ? 'details-still-editor-tagged' : 'details-still-editor')
 }
 
 /** The name of an activity, or that nothing tells it. */

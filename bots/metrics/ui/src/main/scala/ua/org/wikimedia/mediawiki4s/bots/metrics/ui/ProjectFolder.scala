@@ -151,12 +151,13 @@ final class ProjectFolder(folder: Path, cache: Path):
       register.years(rules(register).getOrElse(RuleBook.BuiltIn))
     }
 
-  /** Whether a rule has a value to compare, also when the rules cannot be read, which a check
+  /** Whether a value is compared in `year`: by a row of the rules, or for an activity that asks for
+    * the sources of its edits with a hashtag; also when the rules cannot be read, which a check
     * tells.
     */
-  def compares: Boolean =
+  def compares(year: Int): Boolean =
     val register = ofRegister(Register.read(_).toOption).getOrElse(Register(Vector.empty))
-    rules(register).fold(_ => true, _.compares)
+    rules(register).fold(_ => true, book => book.comparesFor(register.of(year, book).activities))
 
   /** The rules, for the activities of `register`; the built-in ones without their file. */
   private def rules(register: Register): Checked[RuleBook] =

@@ -860,6 +860,37 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample("report-live", LiveReportView(3, ReportView.inMemory(LiveSample.Report, Vector.empty)))
 
+  /** Of an activity that asks for the sources of its edits with a hashtag, without rules. */
+  sample(
+    "decisions-tagged",
+    DecisionsView(
+      "ef56",
+      Vector(
+        CardView(
+          "марафон",
+          Some("Example marathon"),
+          "training",
+          Vector("uk.wikipedia"),
+          RuleName.Tagged.id,
+          "ExampleUser",
+          Vector(
+            compared(RuleName.Tagged, "tag", "source", "Example article; Another; and 2 more")
+          ),
+          None,
+          "",
+          true,
+          Vector.empty
+        )
+      ),
+      undecided = 1,
+      notInFigures = false,
+      hasMore = false,
+      compares = true,
+      keptAside = false,
+      problems = Vector.empty
+    )
+  )
+
   sample(
     "decisions-none",
     DecisionsView("", Vector.empty, 0, false, false, false, true, Vector.empty)

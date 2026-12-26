@@ -232,7 +232,7 @@ final class Handlers(
       file.fold(0)(CardView.undecided),
       project.decidedSince(year),
       file.exists(_.hasMore),
-      project.compares,
+      project.compares(year),
       project.keptAside(year),
       problems.map(problem(_, project.out(year)))
     )

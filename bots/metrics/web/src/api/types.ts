@@ -695,7 +695,7 @@ export interface DecisionsView {
   notInFigures: boolean
   /** Whether the file holds what a save does not keep: comments, columns or rows of one's own. */
   hasMore: boolean
-  /** Whether a rule has a value to compare, also when the rules cannot be read. */
+  /** Whether a value is compared in the year, also when the rules cannot be read. */
   compares: boolean
   /** Whether there is no table but one of an earlier count, for `restoreDecisions`. */
   keptAside: boolean

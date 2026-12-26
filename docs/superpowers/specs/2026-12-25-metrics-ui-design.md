@@ -502,6 +502,8 @@ Added by the owner on 26 December 2026:
 - The rule `named` (the third pull request of the history files) lists named editors without an edit, or with deleted ones only, and
   the engine takes no verdict on them. Such a card says to take the name off the list, and which list. It has
   a reason and no choice, and is not among the undecided.
+- The rule `tagged` is compared without a row in `rules.tsv` for an activity that asks for the sources of its edits with
+  a hashtag, so its cards come unasked; the pages edited stand on the card.
 - When no compared value is set there are no differences of that kind: the page says what a compared value is and how to
   set one in `rules.tsv`.
 

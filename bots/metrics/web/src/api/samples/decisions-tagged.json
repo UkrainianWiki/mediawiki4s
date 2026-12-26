@@ -1,0 +1,42 @@
+{
+  "version": "ef56",
+  "cards": [
+    {
+      "activity": "марафон",
+      "activityName": "Example marathon",
+      "programme": "training",
+      "wikis": [
+        "uk.wikipedia"
+      ],
+      "rule": "tagged",
+      "account": "ExampleUser",
+      "compared": [
+        {
+          "value": "tag",
+          "compare": "source",
+          "byValue": true,
+          "byCompare": false,
+          "detail": "Example article; Another; and 2 more",
+          "found": [
+            {
+              "kind": "works",
+              "date": null,
+              "works": "Example article; Another",
+              "more": 2
+            }
+          ]
+        }
+      ],
+      "verdict": null,
+      "reason": "",
+      "canDecide": true,
+      "lists": []
+    }
+  ],
+  "undecided": 1,
+  "notInFigures": false,
+  "hasMore": false,
+  "compares": true,
+  "keptAside": false,
+  "problems": []
+}

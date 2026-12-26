@@ -10,6 +10,7 @@ import {
   activityText,
   countsNow,
   foundTexts,
+  limitText,
   ownWords,
   rulesTexts,
   saidText,
@@ -193,8 +194,8 @@ onDeactivated(gone)
     <div v-if="showsMore" :id="`${id}-more`" class="decision__details">
       <template v-if="card.canDecide">
         <p v-for="(words, at) in rulesTexts(card)" :key="at">{{ words }}</p>
-        <p>{{ msg('details-in-rules', inRules) }}</p>
-        <p v-if="card.rule !== 'new'">{{ msg('details-still-editor') }}</p>
+        <p>{{ msg(card.rule === 'tagged' ? 'details-in-rules-tagged' : 'details-in-rules', inRules) }}</p>
+        <p v-if="limitText(card.rule)">{{ limitText(card.rule) }}</p>
       </template>
       <p v-for="words in ownWords(card)" :key="words">
         <with-reason message="details-in-english" :why="words" />

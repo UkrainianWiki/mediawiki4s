@@ -50,7 +50,7 @@ class FindingSpec extends AnyFlatSpec with Matchers:
   "The works found" should "be read back with how many more there are" in {
     val some = Vector.tabulate(3)(at => s"Example $at")
     val many = Vector.tabulate(13)(at => s"Example $at")
-    for rule <- Vector(RuleName.PhotoPerson, RuleName.Improved) do
+    for rule <- Vector(RuleName.PhotoPerson, RuleName.Improved, RuleName.Tagged) do
       Finding.read(rule, Finding.works(some).text) shouldBe
         Vector(Works("Example 0; Example 1; Example 2", 0))
       Finding.read(rule, Finding.works(many).text) shouldBe

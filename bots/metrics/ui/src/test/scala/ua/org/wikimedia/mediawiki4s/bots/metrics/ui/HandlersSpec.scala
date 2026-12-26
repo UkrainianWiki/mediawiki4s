@@ -1082,6 +1082,8 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       Vector(dated("edited-unknown", day))
     found("photo-person", "author", "File:A.jpg; and 3 more") shouldBe
       Vector(("works", "", "File:A.jpg", 3))
+    found("tagged", "source", "Example article; Another") shouldBe
+      Vector(("works", "", "Example article; Another", 0))
     found("new", "global:0", "a note of an older bot") shouldBe empty
     found("named", "any-edit", "no edit on xx.wikipedia") shouldBe empty
   }
@@ -1167,6 +1169,31 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     compares shouldBe true
     file("rules.tsv", "nothing")
     compares shouldBe true
+  }
+
+  it should "tell that the edits with a hashtag are compared where the year asks for sources" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    file("report-2024/notes.txt", "notes")
+    def tagged(year: Int, counts: String) =
+      s"week\tExample week\tcontent\t$year-03-10\t$year-03-20\txx.wikipedia\thashtag\t" +
+        s"#ExampleWeek\t$counts\t\t"
+    def compares(year: Int = 2025) =
+      status(get(s"api/reports/$year/decisions"), 200)("compares").bool
+    register(tagged(2025, ""))
+    compares() shouldBe false
+    register(tagged(2025, "sources"))
+    compares() shouldBe true
+    compares(2024) shouldBe false
+    file("rules.tsv", "rule\tscope\tvalue\tcompare", "tagged\tweek\tsource\t")
+    compares() shouldBe false
+    file(
+      "rules.tsv",
+      "rule\tscope\tvalue\tcompare",
+      "tagged\t\tsource\t",
+      "tagged\tweek\ttag\tsource"
+    )
+    compares() shouldBe true
   }
 
   it should "tell of what a save would not keep" in {

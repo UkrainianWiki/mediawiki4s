@@ -327,8 +327,8 @@ object CardView:
   * file read, which a save gives back, and empty when there is none or it is not opened.
   * `undecided` counts the cards with a difference on which a person can decide and has not.
   * `notInFigures` tells that the decisions are not those that the report was counted with,
-  * `hasMore` that the file holds what a save would not keep, `compares` whether a rule has a value
-  * to compare, also when the rules cannot be read, and `keptAside` that there is no table but one
+  * `hasMore` that the file holds what a save would not keep, `compares` whether a value is compared
+  * in the year, also when the rules cannot be read, and `keptAside` that there is no table but one
   * of an earlier count that can be put back. A file that cannot be read has `problems` and no
   * cards.
   */

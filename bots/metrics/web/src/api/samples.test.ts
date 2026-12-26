@@ -5,6 +5,7 @@ import checkNotUsed from './samples/check-not-used.json'
 import checkProblems from './samples/check-problems.json'
 import decisionsNone from './samples/decisions-none.json'
 import decisionsProblems from './samples/decisions-problems.json'
+import decisionsTagged from './samples/decisions-tagged.json'
 import decisions from './samples/decisions.json'
 import undecided from './samples/undecided.json'
 import documentRegister from './samples/document-register.json'
@@ -105,6 +106,7 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof people, PeopleView>>,
   true satisfies NoneOf<Unknown<typeof decisions, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof decisionsNone, DecisionsView>>,
+  true satisfies NoneOf<Unknown<typeof decisionsTagged, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof decisionsProblems, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof undecided, UndecidedView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
@@ -235,6 +237,7 @@ describe('The samples of the API', () => {
     )
     expect(waiting).toHaveLength(sample.undecided)
     expect((undecided satisfies Json<UndecidedView>).undecided).toBe(sample.undecided)
+    expect((decisionsTagged satisfies Json<DecisionsView>).cards[0]?.rule).toBe('tagged')
     expect((decisionsNone satisfies Json<DecisionsView>).cards).toEqual([])
     expect((decisionsProblems satisfies Json<DecisionsView>).problems).toHaveLength(1)
   })

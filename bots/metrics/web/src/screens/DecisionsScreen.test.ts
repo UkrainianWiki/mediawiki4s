@@ -5,6 +5,7 @@ import App from '../App.vue'
 import checkNone from '../api/samples/check-none.json'
 import sample from '../api/samples/decisions.json'
 import none from '../api/samples/decisions-none.json'
+import tagged from '../api/samples/decisions-tagged.json'
 import withProblems from '../api/samples/decisions-problems.json'
 import project from '../api/samples/project.json'
 import ready from '../api/samples/report-ready.json'
@@ -1312,6 +1313,28 @@ describe('What the bot found', () => {
     expect(words).not.toMatch(/registered|2025-01-26/)
     // A day ends with a full stop of its own there.
     expect(words).not.toContain('..')
+  })
+})
+
+describe('An edit with a hashtag', () => {
+  it('is asked about in words, with both ways of counting it in the details', async () => {
+    table = structuredClone(tagged) as DecisionsView
+    await opened()
+    const one = card('ExampleUser')
+    expect(text(one)).toContain('Whom an edit with the hashtag counts')
+    expect(text(one)).toContain('Pages with such edits: Example article; Another and 2 more')
+    expect(text(one)).toContain('Counts until you decide.')
+    button('ExampleUser', 'Do not count')
+    await click(button('ExampleUser', 'Details'))
+    const details = text(one.querySelector('.decision__details')!)
+    expect(details).toContain('whoever made an edit with the hashtag')
+    expect(details).toContain('whoever added a source in an edit with the hashtag')
+    expect(details).toContain('for its edits with the hashtag only')
+    expect(details).not.toContain('files or articles')
+    // There may be no such line: the bot compares these by itself.
+    expect(details).not.toContain('In rules.tsv')
+    expect(details).toContain('Without such a line the bot compares these two by itself.')
+    expect(details).toContain('tagged tag source')
   })
 })
 

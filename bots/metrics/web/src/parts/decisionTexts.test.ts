@@ -35,6 +35,8 @@ describe('Why a person is asked', () => {
     [card('photo-person', ['author', 'uploader', true]), /name this account as the author/],
     [card('improved', ['added:1000', 'edits:1', false]), /did not do enough/],
     [card('improved', ['edits:1', 'added:1000', true]), /did enough for the articles by your rule/],
+    [card('tagged', ['tag', 'source', true]), /edited with the hashtag, but the bot found no source/],
+    [card('tagged', ['source', 'tag', false]), /edited with the hashtag, but the bot found no source/],
     [card('named', ['editors', 'any-edit', true]), /found no edit of it, or only edits deleted since/],
     [card('named', ['editors', 'works-edit', true]), /on the pages of the contest’s works, or only edits deleted since/],
     [card('named', ['editors', 'works-bot', true]), /it is a bot/]
@@ -113,6 +115,9 @@ describe('What the bot found', () => {
     expect(of('photo-person', found('works', null, 'File:A.jpg; File:B.jpg'))).toEqual([
       'Files: File:A.jpg; File:B.jpg'
     ])
+    expect(of('tagged', found('works', null, 'Example; Talk:Example', 2))).toEqual([
+      'Pages with such edits: Example; Talk:Example and 2 more'
+    ])
     setLanguage('uk')
     expect(of('improved', found('works', null, 'Example', 3))).toEqual(['Статті: Example та ще 3'])
   })
@@ -135,12 +140,22 @@ describe('The rules in the details', () => {
       `The rule compared with it counts ${valueText('photo-person', 'author')}.`
     ])
   })
+
+  it('name the hashtag in each way of counting its edits, as each stands alone', () => {
+    const one = card('tagged', ['tag', 'source', true])
+    expect(rulesTexts(one)).toHaveLength(2)
+    expect(rulesTexts(one).every((words) => words.includes('hashtag'))).toBe(true)
+    setLanguage('uk')
+    expect(rulesTexts(one).every((words) => words.includes('гештегом'))).toBe(true)
+  })
 })
 
 describe('What the figures have now', () => {
   it('is what the rule says', () => {
     expect(countsNow(card('photo-person', ['uploader', 'author', true]))).toMatch(/^Counts until/)
     expect(countsNow(card('improved', ['added:1000', 'net:1', false]))).toMatch(/^Does not count until/)
+    expect(countsNow(card('tagged', ['tag', 'source', true]))).toMatch(/^Counts until/)
+    expect(countsNow(card('tagged', ['source', 'tag', false]))).toMatch(/^Does not count until/)
     expect(countsNow(card('new', ['wiki:0', 'global:0', true]))).toMatch(/^Counts as new/)
   })
 })

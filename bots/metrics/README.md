@@ -125,8 +125,9 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    You can go on using a spreadsheet for the same file. If you save it there while the page is open, the page
    writes nothing over it: it shows what the file says now beside what you typed, and *Save again* takes yours.
    Comments, columns and rows of your own in this file are not kept once the page saves a decision; it warns you.
-   When no rule has [a second value to compare](#working-with-differencestsv) there is nothing to decide, and the page
-   shows a line for `rules.tsv` that sets one.
+   When no rule has [a second value to compare](#working-with-differencestsv) and no activity of the year asks for
+   [the sources that tagged edits added](#the-sources-that-tagged-edits-added), there is nothing to decide, and the
+   page shows a line for `rules.tsv` that sets such a value.
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
@@ -965,7 +966,8 @@ Some more things to know:
 ### Working with differences.tsv
 
 When a compared value is set, `local/differences.tsv` has a row for each account on which the two
-values disagree. It also has the rows of the rule `named`, on
+values disagree; for a `hashtag` row with `counts` `sources` the rule `tagged` is compared without a line in
+`rules.tsv`. It also has the rows of the rule `named`, on
 [people you named](#did-the-people-you-name-edit), which take no decision. To act on a row, write `count` or
 `leave-out` in `decision`, and why in `reason`, then run again and give the file with `--decisions report-2025/local/differences.tsv`. The bot writes
 the file again with what you wrote kept, also for rows that no longer differ.
