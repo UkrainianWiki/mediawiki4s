@@ -550,6 +550,25 @@ describe('A reason', () => {
     expect(table.cards[0]!.reason).toBe('')
   })
 
+  it('chosen three times is told when the last choice, the same as the first, is refused', async () => {
+    await opened()
+    const answer = held()
+    await click(button('ExampleUser', 'Count as new'))
+    await click(button('ExampleUser', 'Do not count as new'))
+    await click(button('ExampleUser', 'Count as new'))
+    await answer()
+    // The third is sent once the second is answered.
+    bot.replies[save] = () => [422, { why: 'no space is left' }]
+    await answer()
+    expect(bot.count(save)).toBe(3)
+    expect(table.cards[0]!.verdict).toBe('leave-out')
+    expect(above()).toEqual(['ExampleUser'])
+    expect(shown()).toContain('no space is left')
+    expect(isPressed('ExampleUser', 'Count as new')).toBe(true)
+    button('ExampleUser', 'Save again')
+    expect(asks()).toBe(true)
+  })
+
   it('that was saved leaves the page where a person looks', async () => {
     await opened()
     await leaves(await types('ExampleUser', 'met in person'))

@@ -263,8 +263,9 @@ export function newDecisions(
     if (answer) {
       answered(key, said)
       const draft = drafts.get(key)
-      // A person may have typed on, or chosen again, meanwhile.
-      if (draft && isSaid(said, draft)) drafts.delete(key)
+      // A person may have typed on, or chosen again, meanwhile: also the same once more, after
+      // something else, which then waits for an answer of its own.
+      if (draft && !draft.sent && isSaid(said, draft)) drafts.delete(key)
       take(of, answer, true)
       if (of === year.value) tell('saved', card)
       return
