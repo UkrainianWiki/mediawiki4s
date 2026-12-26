@@ -171,6 +171,37 @@ describe('The tree of the targets', () => {
     expect(rows()).toEqual([['a name', 'at least 8 / 10 at least 80% see the notes']])
   })
 
+  it('does not take a target as reached by a figure that may be smaller', async () => {
+    const atMost = (id: string, value: number, target: number, percent?: number) =>
+      row(id, { ...cell(value, target, percent), figure: figure('files', value, 'at-most') })
+    shown([atMost('a', 160, 150, 107), atMost('b', 8, 10, 80), atMost('c', 5, 0)], [])
+    await onlyBehind(true)
+    expect(rows()).toEqual([
+      ['a name', 'at most 160 / 150 at most 107% not known whether the target is reached'],
+      ['b name', 'at most 8 / 10 at most 80%']
+    ])
+  })
+
+  it('says what an empty cell means', () => {
+    shown([row('a', cell(5, 10, 50))], [])
+    expect(text(document.body)).toContain('An empty cell means that')
+  })
+
+  it('has the roles of a table also where a narrow window shows it as a list', async () => {
+    shown(programmes, places, whole)
+    await press('One name 3 programmes')
+    await press('c name')
+    const table = byRole('region', 'Targets').querySelector('table')!
+    expect(table.getAttribute('role')).toBe('table')
+    const roles = (selector: string) =>
+      new Set([...table.querySelectorAll(selector)].map((one) => one.getAttribute('role')))
+    expect(roles('thead, tbody')).toEqual(new Set(['rowgroup']))
+    expect(roles('tr')).toEqual(new Set(['row']))
+    expect(roles('thead th')).toEqual(new Set(['columnheader']))
+    expect(roles('tbody th')).toEqual(new Set(['rowheader']))
+    expect(roles('td')).toEqual(new Set(['cell']))
+  })
+
   it('has the programmes that are in no direction last, under a heading', () => {
     shown([row('x', cell(5, 10, 50))], places)
     expect(rows()).toEqual([['Not in the list of programmes'], ['x name', '5 / 10 50%']])
@@ -213,6 +244,25 @@ describe('The rows of a report', () => {
     expect(of(true).exact?.value).toBe(100)
     expect(of(false).figure.value).toBe(80)
     expect(of(false).exact).toBeNull()
+  })
+
+  it('take what counts under others as an estimate only by a coefficient', () => {
+    const people = report.whole!.targets[0]!
+    const under = { n: 99, programmes: ['Contests'] }
+    const roughOf = (metric: string, basis: string, overlap: string) => {
+      const reached = { ...people.reached, metric }
+      const of = { metric, programme: 'contests', basis, underOthers: under }
+      const target = { ...people, ...of, reached }
+      const programmes = report.whole!.programmes.map((one) => ({ ...one, overlap }))
+      const whole = { ...report.whole!, targets: [target], programmes }
+      return targetRowsOf({ ...report, whole }).programmes[0]!.cells[0]!.underOthers?.isRough
+    }
+    expect(roughOf('editors', 'method', '0.8')).toBe(true)
+    expect(roughOf('participants', 'method', '0.8')).toBe(true)
+    expect(roughOf('editors', 'method', '1.00')).toBe(false)
+    expect(roughOf('editors', 'exact', '0.8')).toBe(false)
+    expect(roughOf('new_editors', 'method', '0.8')).toBe(false)
+    expect(roughOf('files', 'count', '0.8')).toBe(false)
   })
 
   it('leave out the whole year without a target of its own', () => {

@@ -1,4 +1,12 @@
-import type { FigureData, Long, Mark, ReportData, UnderOthersData, YearData } from '../api/types'
+import type {
+  FigureData,
+  Long,
+  Mark,
+  ReportData,
+  TargetData,
+  UnderOthersData,
+  YearData
+} from '../api/types'
 import { msg } from '../i18n/messages'
 import { metricsOf } from './reportTexts'
 
@@ -13,7 +21,13 @@ export interface TargetCell {
   basis: string
   /** The exact count, for a measure of people. */
   exact: FigureData | null
-  underOthers: UnderOthersData | null
+  underOthers: UnderOthers | null
+}
+
+/** How many count under other programmes. */
+export interface UnderOthers extends UnderOthersData {
+  /** Whether it is by this programme's coefficient: the year has them by those of the others. */
+  isRough: boolean
 }
 
 /** An activity of a programme, with figures only. */
@@ -46,7 +60,9 @@ export function targetRowsOf({ whole, activities }: ReportData): TargetRows {
   const cellsOf = (programme: string | null, other: (metric: string) => TargetCell | undefined) =>
     metrics.flatMap((metric) => {
       const of = whole.targets.find((one) => one.programme === programme && one.metric === metric)
-      return of ? { ...of, figure: of.reached } : (other(metric) ?? [])
+      if (!of) return other(metric) ?? []
+      const overlap = whole.programmes.find(({ id }) => id === programme)?.overlap
+      return { ...of, figure: of.reached, underOthers: underOthersOf(of, metric, overlap) }
     })
   const has = (programme: string | null) =>
     whole.targets.some((target) => target.programme === programme)
@@ -67,17 +83,39 @@ export function targetRowsOf({ whole, activities }: ReportData): TargetRows {
         cells: cellsOf(programme.id, (metric) => {
           const all = programme.inAll?.find(({ figure }) => figure.metric === metric)
           const figure = all?.figure ?? programme.figures.find((one) => one.metric === metric)
-          return figure && untargeted(figure, all?.exact, all?.underOthers)
+          if (!figure) return undefined
+          const cell = untargeted(figure, all?.exact)
+          const under = { basis: cell.basis, underOthers: all?.underOthers ?? null }
+          return { ...cell, underOthers: underOthersOf(under, metric, programme.overlap) }
         }),
         activities: activities.filter((activity) => activity.programme === programme.id)
       }))
   }
 }
 
-/** Whether less was reached than the target, or it is not known how much. */
-export function isBehind({ figure, target }: TargetCell): boolean {
+/** Whether less was reached than the target, or it is not known whether it was reached. */
+export function isBehind(cell: TargetCell): boolean {
+  const { figure, target } = cell
   if (target === null) return false
-  return figure.value === null || BigInt(figure.value) < BigInt(target)
+  return figure.value === null || BigInt(figure.value) < BigInt(target) || isUnsure(cell)
+}
+
+/** Whether the target seems reached by a figure that may be smaller than it is shown. */
+export function isUnsure({ figure, target }: TargetCell): boolean {
+  if (target === null || figure.value === null || !figure.marks.includes('at-most')) return false
+  return BigInt(target) > 0n && BigInt(figure.value) >= BigInt(target)
+}
+
+/** The measures of people that a programme's coefficient changes. */
+const overlapped = ['participants', 'editors', 'returning_editors']
+
+function underOthersOf(
+  { basis, underOthers }: Pick<TargetData, 'basis' | 'underOthers'>,
+  metric: string,
+  overlap: string | undefined
+): UnderOthers | null {
+  const isRough = basis === 'method' && overlapped.includes(metric) && Number(overlap) !== 1
+  return underOthers && { ...underOthers, isRough }
 }
 
 function figureOfYear({ people, content }: YearData, metric: string): TargetCell | undefined {
@@ -89,11 +127,7 @@ function figureOfYear({ people, content }: YearData, metric: string): TargetCell
 /** The measures without an exact count that have the coefficients of the method. */
 const estimated = ['organisers', 'partnerships']
 
-function untargeted(
-  figure: FigureData,
-  exact: FigureData | null = null,
-  underOthers: UnderOthersData | null = null
-): TargetCell {
+function untargeted(figure: FigureData, exact: FigureData | null = null): TargetCell {
   const basis = exact || estimated.includes(figure.metric) ? 'method' : 'count'
-  return { figure, target: null, percent: null, basis, exact, underOthers }
+  return { figure, target: null, percent: null, basis, exact, underOthers: null }
 }

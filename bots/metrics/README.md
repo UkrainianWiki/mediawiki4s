@@ -631,9 +631,11 @@ An activity `within` another is not added again, also when the two are in differ
 figures of the other should have its people already. Those whom the other lacks, such as the editors of a
 hashtag week within a month that has only a list of who signed up, are in the exact count but not in the
 sum or the method, so the exact count can be the higher one. The report says how many they are. A number
-typed for the part is in no total. When the other has no such number, or a smaller one, the report says
-that too. What you type in is matched to no account or page. For the objects of a photo contest see
-[above](#the-objects-of-a-photo-contest).
+typed for the part is not added to the totals of the year: it should be in the other's number. When the
+other has no such number, or a smaller one, the report says that the year lacks it. The figure that a target
+of the part's own programme is compared with has the number, unless the part is within an activity of the
+same programme that lacks it: the report says that too. What you type in is matched to no account or page.
+For the objects of a photo contest see [above](#the-objects-of-a-photo-contest).
 
 ## Who counts: rules, compared values and decisions
 

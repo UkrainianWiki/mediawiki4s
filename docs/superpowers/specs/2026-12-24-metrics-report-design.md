@@ -305,7 +305,8 @@ content, but not for a metric that the other types: that number has them already
 has too stays in through that one. Nor are the objects of its contests joined where the other has its own number
 of them, since a page's number does not tell which are the same: that is told. A typed number of the other that cannot hold what was counted for its
 part is told, and so is a number typed for the part of which the other has none, or fewer, since no
-total has it. The sum and the method take the other's own people alone, so people counted for the part
+total of the year has it. The notes say whether the figure that a target of the part's own programme is
+compared with has it, and tell of a number that this figure alone lacks. The sum and the method take the other's own people alone, so people counted for the part
 whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told
 with their number, and the figures are marked.
 

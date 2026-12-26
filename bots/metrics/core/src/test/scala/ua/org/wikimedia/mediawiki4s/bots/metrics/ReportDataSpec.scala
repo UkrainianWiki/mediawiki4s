@@ -123,7 +123,7 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   private val Unread =
     count(Scans, accounts(1)).copy(notProofread = true, notes = Vector(Note.NotProofread))
 
-  /** The numbers typed for the part are in no total. */
+  /** The numbers typed for the part are in no total of the year. */
   private val Odd = OfNational.copy(typed = Map(Metric.Organisers -> 4))
   private val OfFiles = Target(2025, Metric.Objects, None, 5, Basis.Method)
   private val OfReturning = Target(2025, Metric.ReturningEditors, None, 90, Basis.Method)

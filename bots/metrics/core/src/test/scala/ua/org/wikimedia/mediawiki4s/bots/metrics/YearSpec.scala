@@ -895,7 +895,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val inAll = ofNational(TwoDirections, typed, part)
     inAll.underOthers(Metric.Editors).n shouldBe 138
     inAll.underOthers(Metric.Files).n shouldBe 8
-    // The other has no organisers, so these are in no total.
+    // The other has no organisers, so these are in no total of the year.
     inAll.of(Metric.Organisers) shouldBe Some(5)
     inAll.underOthers.get(Metric.Organisers) shouldBe None
   }
@@ -909,6 +909,51 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val under = ofNational(affiliate, World, Country, album, pictures).underOthers
     under(Metric.Editors).programmes.map(_.id) shouldBe Vector("international")
     under(Metric.Files).programmes.map(_.id) shouldBe Vector("international", "photos")
+  }
+
+  it should "have a part whole through three programmes, and name the outermost" in {
+    val affiliate = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, programme("photos"), OfCountry)
+    )
+    val middle = count(named("middle", "photos", within = "world"), people(1 to 20*))
+    val inner = count(
+      named("inner", "national", within = "middle"),
+      people((11 to 30) ++ (1001 to 1003)*),
+      typed = Map(Metric.Organisers -> 2)
+    )
+    val counted = year(affiliate, World, middle, inner)
+    val photos = counted.programmes(1).inAll
+    val national = counted.programmes.last.inAll
+    national.of(Metric.Editors) shouldBe Some(23)
+    // Of the world's contest, which has 11 to 30, and not of the middle one.
+    national.underOthers(Metric.Editors) shouldBe
+      UnderOthers(20, Vector(affiliate.programmes.head))
+    national.of(Metric.Organisers) shouldBe Some(2)
+    photos.of(Metric.Editors) shouldBe Some(20)
+    photos.of(Metric.Organisers) shouldBe None
+    counted.partsNotAdded shouldBe empty
+  }
+
+  it should "count nothing elsewhere when the other programme's activity was not counted" in {
+    val failed = Incomplete.Nothing.copy(failed = Vector(World.activity))
+    val counted = yearOf(TwoDirections, failed, Country)
+    val national = counted.programmes.last
+    national.inAll.of(Metric.Editors) shouldBe Some(138)
+    national.inAll.of(Metric.Organisers) shouldBe Some(5)
+    national.inAll.underOthers shouldBe empty
+    national.inAll.exactUnderOthers shouldBe empty
+    counted.sum.people.editors shouldBe 138
+  }
+
+  it should "tell which numbers of its parts it lacks, whether or not the year has them" in {
+    val region =
+      count(named("region", "national", within = "country"), typed = Map(Metric.Organisers -> 3))
+    val bare = Country.copy(typed = Map.empty)
+    val counted = year(TwoDirections, World, bare, region)
+    counted.partsNotAdded shouldBe empty
+    counted.programmes.last.inAll.partsNotAdded shouldBe
+      Vector(PartNumber(region.activity, bare.activity, Metric.Organisers, 3))
+    counted.doubtfulInAll("national") shouldBe Set(Metric.Organisers)
   }
 
   it should "be doubtful for its own reasons alone, each of them told" in {

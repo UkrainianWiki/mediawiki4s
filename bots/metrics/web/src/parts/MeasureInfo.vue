@@ -46,7 +46,7 @@ const ofCell = computed(() => {
     ...(underOthers
       ? [
           msg(
-            'under-others',
+            underOthers.isRough ? 'under-others-about' : 'under-others',
             numberText(underOthers.n),
             listText(underOthers.programmes),
             underOthers.programmes.length

@@ -6,7 +6,7 @@ import { msg } from '../i18n/messages'
 import MarkWords from './MarkWords.vue'
 import MeasureInfo from './MeasureInfo.vue'
 import { isBound, markTexts } from './reportTexts'
-import type { TargetCell } from './targetRows'
+import { isUnsure, type TargetCell } from './targetRows'
 
 /** What was reached of a target and its share, or a figure alone, with what is to be known of it. */
 const props = defineProps<{
@@ -59,6 +59,8 @@ const share = computed(() => {
   </template>
   <template v-else>
     <span v-if="share !== undefined" class="target__more">{{ share }}</span>
+    {{ ' ' }}
+    <span v-if="isUnsure(cell)" class="target__more">{{ msg('target-unsure') }}</span>
     {{ ' ' }}
     <span v-if="marks.length" class="target__more"><mark-words :marks="marks" /></span>
   </template>

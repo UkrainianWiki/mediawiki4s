@@ -114,8 +114,12 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case RowsDoNotAdd extends Label("metrics-programmes-not-added")
   case OverlapTooLow extends Label("metrics-programmes-overlap-too-low", Text)
   case PartElsewhere extends Label("metrics-programmes-part-elsewhere", Text, Text, Text)
+  case PartElsewhereLacking
+      extends Label("metrics-programmes-part-elsewhere-lacking", Text, Text, Text)
   case PeopleNotInRow
       extends Label("metrics-programmes-people-not-added", Text, Text, Number, Text, Text)
+  case PartNotInTarget
+      extends Label("metrics-programmes-part-not-added", Text, Text, Number, Text, Text)
   case DirectionsMean extends Label("metrics-directions-rows")
   case DirectionsAdd extends Label("metrics-directions-add")
   case ActivitiesGroup extends Label("metrics-activities-group", Text, Number)
@@ -125,6 +129,8 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case NoFigures extends Label("metrics-activities-no-figures")
   case PartAdded extends Label("metrics-activities-part-added", Text, Text)
   case PartNotAdded extends Label("metrics-activities-part-not-added", Text, Text, Number)
+  case PartInTargetAlone
+      extends Label("metrics-activities-part-in-target", Text, Text, Number, Text, Text)
   case PeopleNotAdded extends Label("metrics-activities-people-not-added", Text, Number, Text, Text)
   case ContestsNotAdded
       extends Label("metrics-activities-contests-not-added", Text, Text, Number, Text)

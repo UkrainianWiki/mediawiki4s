@@ -434,13 +434,15 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     ) and not include "not added to the totals again")
   }
 
-  it should "tell a number typed for a part that is in no total, and mark the figure" in {
+  it should "tell a number typed for a part that the year lacks and its programme's target has" in {
     val part = OfNational.copy(typed = Map(Metric.Organisers -> 4))
     val text = wiki(counted(OfContest, part, OfTraining))
     text should include(
-      "* Organisers: the number typed in for “National part” (4) is in no total, as the activity " +
-        "it is a part of has no such figure, or a smaller one."
+      "* Organisers: the number typed in for “National part” (4) is in no total of the year, as " +
+        "“Example photo contest” has no such figure, or a smaller one. But the figure that a " +
+        "target of its own programme, “Community”, is compared with has it.\n"
     )
+    text should not include "or of a programme"
     val (_, rows) = table(text, "Totals against targets")
     rows.filter(_.last == "see the notes").map(_.head) shouldBe Vector("Organisers")
     // Contests has none of the four, so nothing may say that it does.
@@ -448,6 +450,55 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     val (_, programmes) = table(text, "Programmes")
     programmes.map(row => row.head -> row.last).toMap.get("Contests") shouldBe
       Some("see the notes")
+  }
+
+  it should "tell a number typed for a part of its own programme's activity that no total has" in {
+    val part = OfNational.copy(
+      activity = National.copy(programme = "contests"),
+      typed = Map(Metric.Organisers -> 4)
+    )
+    val text = wiki(counted(OfContest, part))
+    text should include(
+      "* Organisers: the number typed in for “National part” (4) is in no total of the year or of " +
+        "a programme, as the activity it is a part of has no such figure, or a smaller one.\n"
+    )
+    text should not include "The totals of the year have it"
+  }
+
+  /** A region in a country's part, itself in a contest of another programme. */
+  private val Region = activity("region", "Region", "community", "2025-03-02", "2025-03-05")(Photos)
+    .copy(within = Some("national"))
+
+  it should "tell a number that the year has and the target of the part's programme lacks" in {
+    val contest = OfContest.copy(typed = Map(Metric.Organisers -> 12))
+    val region = count(Region, typed = Map(Metric.Organisers -> 3))
+    val organisers = Target(2025, Metric.Organisers, Some("community"), 10, Basis.Method)
+    val text = wiki(
+      counted(contest, OfNational, region),
+      Made.copy(targets = Vector(organisers))
+    )
+    text should include(
+      "* Organisers: the number typed in for “Region” (3) is not in the figure that a target of " +
+        "the programme “Community” is compared with, as “National part” has no such figure, or a " +
+        "smaller one. The totals of the year have it, in the number of a larger activity of " +
+        "another programme.\n"
+    )
+    text should not include "in no total"
+    // The note on what the row lacks does not say that the figure has all of the region.
+    text should include(
+      "* “Region” is a part of “Example photo contest”, which is in the programme “Contests”. So " +
+        "the row of its own programme has neither its people nor the numbers typed in for it. " +
+        "What the figure that a target of its own programme is compared with lacks of them is " +
+        "told below.\n"
+    )
+    text.split("is compared with has both.", -1) should have size 2
+  }
+
+  it should "tell once of a number that neither the year nor the programme's target has" in {
+    val region = count(Region, typed = Map(Metric.Organisers -> 3))
+    val text = wiki(counted(OfContest, OfNational, region))
+    text.split("the number typed in for “Region”", -1) should have size 2
+    text should include("“Region” (3) is in no total of the year or of a programme, as")
   }
 
   it should "tell the people of a part whom its whole lacks, and mark the figures" in {
@@ -483,9 +534,10 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     text should include(
       "* Came or signed up, no edits, the programme “Contests”: 2 people were counted for the " +
         "parts of “Example photo contest” (“National part”), but not for “Example photo contest” " +
-        "itself. So the row of the programme does not count them for this activity, while an exact " +
-        "count for the programme does. Whoever of them edited in another programme is an editor in " +
-        "the exact count of the year.\n"
+        "itself. So neither the row of the programme nor, by the affiliate’s method, the figure " +
+        "that its target is compared with counts them for this activity, while an exact count for " +
+        "the programme does. Whoever of them edited in another programme is an editor in the exact " +
+        "count of the year.\n"
     )
     text should include("* Came or signed up, no edits: 1 person was counted for the parts")
     // Where the year lacks the same people, it is told once.

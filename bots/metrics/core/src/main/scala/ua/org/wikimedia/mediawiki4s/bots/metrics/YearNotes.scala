@@ -18,7 +18,7 @@ private[metrics] final class YearNotes(
   def ofProgrammes: Vector[String] =
     val elsewhere = year.partsElsewhere.map(of =>
       labels(
-        Label.PartElsewhere,
+        if isLacking(of.part) then Label.PartElsewhereLacking else Label.PartElsewhere,
         quoted(of.part.name),
         quoted(of.whole.name),
         quoted(programmeName(of.whole.programme))
@@ -37,12 +37,25 @@ private[metrics] final class YearNotes(
       quoted(of.whole.name),
       quoted(of.parts.map(_.name))
     )
+    val typed = for
+      row <- year.programmes
+      number <- row.inAll.partsNotAdded
+      // What the year lacks too is told below the activities.
+      if !isIn(year.partsNotAdded, number)
+    yield labels(
+      Label.PartNotInTarget,
+      written(number.metric),
+      quoted(number.part.name),
+      number.n,
+      quoted(row.programme.name),
+      quoted(number.whole.name)
+    )
     val low = year.programmes
       .filter(row => row.inAll.overlapTooLow || year.overlapTooLow.contains(row.programme))
     val tooLow = Option.when(low.nonEmpty)(
       labels(Label.OverlapTooLow, quoted(low.map(_.programme.name)))
     )
-    tooLow.toVector ++ elsewhere ++ people
+    tooLow.toVector ++ elsewhere ++ people ++ typed
 
   /** Those on the activities and their share in the totals. */
   def ofActivities: Vector[String] =
@@ -58,17 +71,25 @@ private[metrics] final class YearNotes(
       )
     )
     val inAll = year.programmes.map(_.inAll)
-    // Those of a programme alone are within an activity that is itself a part of another's.
-    val notAdded = (year.partsNotAdded ++ inAll.flatMap(_.partsNotAdded))
-      .distinctBy(number => (number.part.id, number.metric))
-      .map(number =>
-        labels(
-          Label.PartNotAdded,
-          written(number.metric),
-          quoted(number.part.name),
-          number.n
-        )
-      )
+    val notAdded = year.partsNotAdded.map(number =>
+      year.programmes.find(_.programme.id == number.part.programme) match
+        case Some(own) if !isIn(own.inAll.partsNotAdded, number) =>
+          labels(
+            Label.PartInTargetAlone,
+            written(number.metric),
+            quoted(number.part.name),
+            number.n,
+            quoted(number.whole.name),
+            quoted(own.programme.name)
+          )
+        case _ =>
+          labels(
+            Label.PartNotAdded,
+            written(number.metric),
+            quoted(number.part.name),
+            number.n
+          )
+    )
     val people = year.peopleNotAdded.map(of =>
       labels(
         Label.PeopleNotAdded,
@@ -102,6 +123,21 @@ private[metrics] final class YearNotes(
       labels(Label.OwnMeasures, own.mkString(ListSeparator))
     )
     parts.toVector ++ added ++ notAdded ++ people ++ contests ++ tooLow ++ measures
+
+  /** Whether the same number of the same part is told of there, by whatever whole. */
+  private def isIn(numbers: Vector[PartNumber], number: PartNumber): Boolean =
+    numbers.exists(of => of.part.id == number.part.id && of.metric == number.metric)
+
+  /** Whether the figure of all that its programme has lacks any people or typed number of `part`.
+    */
+  private def isLacking(part: Activity): Boolean =
+    year.programmes
+      .filter(_.programme.id == part.programme)
+      .map(_.inAll)
+      .exists(all =>
+        all.partsNotAdded.exists(_.part.id == part.id) ||
+          all.peopleNotAdded.exists(_.parts.exists(_.id == part.id))
+      )
 
   /** The activities of the year, those not counted too. */
   private def activities: Vector[Activity] =

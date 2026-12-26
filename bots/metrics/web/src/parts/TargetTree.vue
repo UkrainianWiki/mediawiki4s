@@ -94,18 +94,29 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
   <cdx-checkbox v-model="onlyBehind">{{ msg('targets-behind') }}</cdx-checkbox>
   <p v-if="!shownWhole && !groups.length">{{ msg('targets-none-behind') }}</p>
   <table-box v-else class="targets" :labelledby="labelledby" :label="label">
-    <thead>
-      <tr>
-        <th scope="col">{{ msg('column-programme') }}</th>
-        <th v-for="metric in metrics" :key="metric" scope="col" :abbr="metricText(metric)">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th role="columnheader" scope="col">{{ msg('column-programme') }}</th>
+        <th
+          v-for="metric in metrics"
+          :key="metric"
+          role="columnheader"
+          scope="col"
+          :abbr="metricText(metric)"
+        >
           <measure-name :metric="metric" />
         </th>
       </tr>
     </thead>
-    <tbody v-if="shownWhole">
-      <tr>
-        <th scope="row" class="targets__whole">{{ shownWhole.name }}</th>
-        <td v-for="metric in metrics" :key="metric" :data-measure="metricText(metric)">
+    <tbody v-if="shownWhole" role="rowgroup">
+      <tr role="row">
+        <th role="rowheader" scope="row" class="targets__whole">{{ shownWhole.name }}</th>
+        <td
+          v-for="metric in metrics"
+          :key="metric"
+          role="cell"
+          :data-measure="metricText(metric)"
+        >
           <target-figure
             v-if="cellOf(shownWhole, metric)"
             :cell="cellOf(shownWhole, metric)!"
@@ -116,9 +127,9 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
       </tr>
     </tbody>
     <template v-for="(group, at) in groups" :key="group.key">
-      <tbody v-if="places.length">
-        <tr>
-          <th scope="rowgroup" :colspan="columns" class="targets__direction">
+      <tbody v-if="places.length" role="rowgroup">
+        <tr role="row">
+          <th role="rowheader" scope="rowgroup" :colspan="columns" class="targets__direction">
             <group-toggle
               v-if="group.name !== null"
               class="targets__sticky"
@@ -133,9 +144,9 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
         </tr>
       </tbody>
       <template v-if="isOpen(group)">
-        <tbody v-for="(part, nthPart) in group.parts" :key="part.key">
-          <tr v-if="isSection(part)">
-            <th scope="rowgroup" :colspan="columns" class="targets__section">
+        <tbody v-for="(part, nthPart) in group.parts" :key="part.key" role="rowgroup">
+          <tr v-if="isSection(part)" role="row">
+            <th role="rowheader" scope="rowgroup" :colspan="columns" class="targets__section">
               <group-toggle
                 class="targets__sticky"
                 :name="part.name ?? ''"
@@ -148,8 +159,8 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
           </tr>
           <template v-if="sections.isOpen(part.key)">
             <template v-for="(row, index) in part.items" :key="row.programme">
-              <tr>
-                <th scope="row" class="targets__programme">
+              <tr role="row">
+                <th role="rowheader" scope="row" class="targets__programme">
                   <group-toggle
                     v-if="row.activities.length"
                     :name="row.name"
@@ -159,7 +170,12 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
                   />
                   <span v-else class="targets__alone">{{ row.name }}</span>
                 </th>
-                <td v-for="metric in metrics" :key="metric" :data-measure="metricText(metric)">
+                <td
+                  v-for="metric in metrics"
+                  :key="metric"
+                  role="cell"
+                  :data-measure="metricText(metric)"
+                >
                   <target-figure
                     v-if="cellOf(row, metric)"
                     :cell="cellOf(row, metric)!"
@@ -176,11 +192,17 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
                   v-for="(activity, nth) in row.activities"
                   :id="`${id}-${at}-${nthPart}-${index}-${nth}`"
                   :key="activity.id"
+                  role="row"
                 >
-                  <th scope="row" class="targets__activity">
+                  <th role="rowheader" scope="row" class="targets__activity">
                     {{ activity.name }}{{ ' ' }}<mark-words :marks="activity.marks" />
                   </th>
-                  <td v-for="metric in metrics" :key="metric" :data-measure="metricText(metric)">
+                  <td
+                    v-for="metric in metrics"
+                    :key="metric"
+                    role="cell"
+                    :data-measure="metricText(metric)"
+                  >
                     <template v-for="figure in activity.figures" :key="figure.metric">
                       <figure-text v-if="figure.metric === metric" :figure="figure" />
                     </template>
@@ -193,6 +215,7 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
       </template>
     </template>
   </table-box>
+  <p v-if="shownWhole || groups.length">{{ msg('targets-empty-cell') }}</p>
 </template>
 
 <style scoped>
@@ -242,7 +265,10 @@ function hasNothing({ programme, activities }: TargetRow, { figure }: TargetCell
   font-weight: var(--font-weight-normal);
 }
 
-/* In a narrow window the cells are under each other in their row, each with its measure's name. */
+/*
+ * In a narrow window the cells are under each other in their row, each with its measure's name. A
+ * table's parts shown as blocks lose their roles in some browsers, so the template writes them out.
+ */
 @container (max-width: 32rem) {
   .targets :deep(thead) {
     display: none;

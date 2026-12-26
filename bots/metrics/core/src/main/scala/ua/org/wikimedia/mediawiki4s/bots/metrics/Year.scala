@@ -298,7 +298,8 @@ final case class PartElsewhere(part: Activity, whole: Activity, typed: Set[Metri
   *   - `partsElsewhere` are the parts whose people and typed numbers are not in the row of their
   *     own programme; its exact count has their accounts.
   *   - `partsNotAdded` are the numbers typed for a part of which the whole has none, or fewer: they
-  *     are in no total, and the report has to say so.
+  *     are in no total of the year, and the report has to say so. Where the whole is of another
+  *     programme, the part's own may have them ([[InAll]]).
   *   - `peopleNotAdded` are the people counted for a part whom its whole lacks, where the whole
   *     does not type how many it has: the exact count has them, and the sum and the method do not.
   *   - `contestsNotAdded` are the numbers of objects of a part whose whole has its own from another

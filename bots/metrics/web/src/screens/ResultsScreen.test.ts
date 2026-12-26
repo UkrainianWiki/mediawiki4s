@@ -283,6 +283,19 @@ describe('The figures', () => {
     expect(exact).not.toContain('of them count')
   })
 
+  it('tell how many count under another programme as an estimate, by a coefficient', async () => {
+    changedReport((view) => {
+      const { whole } = view.report as { whole: { programmes: { overlap: string }[] } }
+      for (const programme of whole.programmes) programme.overlap = '0.8'
+    })
+    await opened()
+    await click(inTargets('Content 1 programme'))
+    await click(byRole('button', 'About “Participants”: Training'))
+    expect(text(byRole('dialog', 'Participants'))).toContain(
+      'About 15 of them count in the year’s totals under the programme Contests.'
+    )
+  })
+
   it('of an older report are shown as they are, and a new count gives those of all', async () => {
     calmReport((view) => {
       for (const programme of view.report.whole.programmes as { inAll: unknown }[]) {
