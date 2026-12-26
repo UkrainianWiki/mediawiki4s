@@ -458,8 +458,8 @@ object Handlers:
     case PublishedRefusal.NoReading | PublishedRefusal.NoName | PublishedRefusal.NoFinding |
         PublishedRefusal.NoWorkbook =>
       NotFound
-    case PublishedRefusal.PairsGone(first, _) => statusOf(first)
-    case _                                    => Unprocessable
+    // `PairsGone` too, whatever came first: its text has the names to be paired again.
+    case _ => Unprocessable
 
   private def told(why: PublishedRefusal): String = why match
     case PublishedRefusal.Busy            => "the published report is being read already"

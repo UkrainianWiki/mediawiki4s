@@ -109,7 +109,7 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ msg('reading-others', answer.others, numberText(answer.others)) }}
       </p>
       <p v-if="dropped.length">
-        {{ msg('reading-dropped', listText(dropped)) }}
+        {{ msg(isAsking ? 'reading-would-drop' : 'reading-dropped', listText(dropped)) }}
         <template v-if="otherYears.length">{{
           msg('reading-dropped-years', otherYears.length, listText(otherYears.map(String)))
         }}</template>
@@ -120,9 +120,15 @@ defineExpose({ focus: () => heading.value?.focus() })
           <with-reason message="reading-not-kept" :why="reading.notKept.why" />
         </p>
         <p class="reading-answer__buttons">
-          <cdx-button @click="emit('keep')">{{ msg('reading-keep') }}</cdx-button>
-          <cdx-button @click="emit('drop')">{{ msg('reading-drop') }}</cdx-button>
+          <!-- They keep the focus while the bot saves; a press then does nothing. -->
+          <cdx-button :aria-disabled="reading.isKeeping || undefined" @click="emit('keep')">
+            {{ msg('reading-keep') }}
+          </cdx-button>
+          <cdx-button :aria-disabled="reading.isKeeping || undefined" @click="emit('drop')">
+            {{ msg('reading-drop') }}
+          </cdx-button>
         </p>
+        <p v-if="reading.isKeeping" role="status">{{ msg('being-saved') }}</p>
       </template>
     </template>
   </cdx-message>

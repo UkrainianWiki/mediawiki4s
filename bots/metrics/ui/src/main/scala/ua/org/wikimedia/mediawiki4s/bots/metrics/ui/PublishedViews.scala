@@ -541,11 +541,8 @@ final case class DirectionPairRequest(
     direction: Option[Option[String]]
 )
 
-/** Asks to explain a finding with its two figures; an empty reason takes that back. */
-final case class ExplainRequest(
-    version: String,
-    key: String,
-    published: Option[Long],
-    counted: Option[Long],
-    reason: String
-)
+/** A finding as the page names it: by its key and its two figures. */
+final case class FindingRef(key: String, published: Option[Long], counted: Option[Long])
+
+/** Asks to explain `findings`, all with one reason; an empty reason takes that back. */
+final case class ExplainRequest(version: String, findings: Vector[FindingRef], reason: String)

@@ -42,7 +42,8 @@ const publishedTexts = computed(() => {
     note === undefined ? numberText(figure) : msg('cell-of', numberText(figure), note)
   )
   if (isAlone) return texts
-  return (texts.length ? texts : [msg('figure-none')]).map((one) => msg('cell-in-report', one))
+  // The report may have one that was not read, or that stands under a name without a pair.
+  return texts.length ? texts.map((one) => msg('cell-in-report', one)) : [msg('cell-not-found')]
 })
 </script>
 

@@ -141,8 +141,11 @@ function sourceOf(
       .filter((one) => level === 'year' || one.name === name)
       .map((of) => ({ card, of }))
   )
-  const named = ({ names }: PublishedFindingView) =>
-    names.reduce((sum, { figure }) => sum + Number(figure), 0)
+  // A total that takes a row away lacks twice as much as the row has.
+  const named = ({ kind, names, remarks }: PublishedFindingView) =>
+    kind === 'rows-taken-away' || remarks.some((one) => one.kind === 'takes-away')
+      ? undefined
+      : names.reduce((sum, { figure }) => sum + Number(figure), 0)
   return [named, differenceOf]
     .flatMap((lacks) => rows.filter(({ of }) => shows(of, lacks(of), difference, figures)))
     .at(0)?.card

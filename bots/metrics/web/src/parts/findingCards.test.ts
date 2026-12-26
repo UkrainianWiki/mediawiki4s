@@ -140,8 +140,16 @@ describe('What follows from rows that a total lacks', () => {
     const all = finding({ ...ofYear, published: 1000, counted: 1609 })
     expect(shape([...both, own, all])).toEqual([
       'rows-left-out rows files > counted year files',
-      'rows-taken-away rows files > counted direction files'
+      'rows-taken-away rows files',
+      'counted direction files'
     ])
+  })
+
+  it('is not found by a row that is taken away, which makes a total lack twice as much', () => {
+    const taken = total('rows-taken-away', 'files', 100, 116, { B: 8 })
+    const by = (counted: number) => finding({ ...ofOne, published: 50, counted })
+    expect(shape([taken, by(58)])).toHaveLength(2)
+    expect(shape([taken, by(66)])).toEqual(['rows-taken-away rows files > counted direction files'])
   })
 
   it.each([

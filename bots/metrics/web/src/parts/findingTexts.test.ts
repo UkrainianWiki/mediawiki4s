@@ -196,7 +196,7 @@ describe('The sentence of a finding', () => {
     const editors = finding({ metric: 'editors', published: 117, counted: 234 })
     const participants = finding({ metric: 'participants', published: 147, counted: 264 })
     expect(told([editors, participants])).toBe(
-      'Editors: The report says 117, the bot counted 234. Participants: The report says 147, the bot counted 264.'
+      'Editors: 117 in the report, 234 counted by the bot. Participants: 147 in the report, 264 counted by the bot.'
     )
   })
 

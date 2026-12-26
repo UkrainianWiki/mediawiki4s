@@ -193,7 +193,8 @@ export function putDirectionPair(year: number, pair: DirectionPairRequest): Prom
   return ask('PUT', published(year, 'directions'), pair)
 }
 
-/** Explains a finding. Refused with 412 when the file was changed. */
+/** Explains findings, or none of them: refused with 412 when the file was changed, and with 404 when
+ * one is not found any more. */
 export function putExplained(year: number, explained: ExplainRequest): Promise<PublishedView> {
   return ask('PUT', published(year, 'explained'), explained)
 }

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
+import scala.annotation.targetName
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
@@ -18,14 +19,14 @@ private final class PublishedFixture(dir: Path, contact: Option[String], outcome
   val report: AtomicReference[ReadPublished] =
     AtomicReference((_, _, _) => Right(PublishedFixture.report(Published)))
 
-  /** Whether the write of a file is to fail. */
-  private val fails: AtomicReference[String => Boolean] = AtomicReference(_ => false)
+  /** Why the write of a file is to fail; it does not without a reason. */
+  private val fails: AtomicReference[String => Option[NotSaved]] = AtomicReference(_ => None)
 
   val project: ProjectFolder = ProjectFolder(dir, dir.resolveSibling("cache"))
 
   private object held extends HeldFiles:
     private def written(name: String)(write: => Either[NotSaved, Unit]) =
-      if fails.get()(name) then Left(NotSaved.NotWritten("IOException")) else write
+      fails.get()(name).fold(write)(Left(_))
     def held(name: String): HeldFile = project.held(name)
     def replaceHeld(name: String, version: String, bytes: Array[Byte]): Either[NotSaved, Unit] =
       written(name)(project.replaceHeld(name, version, bytes))
@@ -36,6 +37,11 @@ private final class PublishedFixture(dir: Path, contact: Option[String], outcome
     * now on.
     */
   def failing(which: (String, Int) => Boolean): Unit =
+    failing((name, times) => Option.when(which(name, times))(NotSaved.NotWritten("IOException")))
+
+  /** The same, for the reason that `which` gives. */
+  @targetName("failingFor")
+  def failing(which: (String, Int) => Option[NotSaved]): Unit =
     val counted = AtomicReference(Map.empty[String, Int])
     fails.set { name =>
       val before = counted.getAndUpdate(of => of.updated(name, of.getOrElse(name, 0) + 1))

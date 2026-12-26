@@ -4,13 +4,15 @@ import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from
 
 import type { ProblemView, ReportView } from '../api/types'
 import { numberText } from '../i18n/formats'
-import { msg } from '../i18n/messages'
+import { msg, type MessageKey } from '../i18n/messages'
 import { usePageSeen } from '../state/usePageSeen'
+import { botKey, provided } from '../state/bot'
 import { usePublished, type NotExplained } from '../state/usePublished'
 import type { Tree } from '../state/useTree'
 import FindingCardView from './FindingCard.vue'
 import { cardsOf, explainedCardsOf, type FindingCard } from './findingCards'
 import { headingOf, notReadText, wordsFor } from './findingTexts'
+import NotExplainedText from './NotExplainedText.vue'
 import GroupToggle from './GroupToggle.vue'
 import { placesOf } from './groups'
 import ProblemTable from './ProblemTable.vue'
@@ -38,15 +40,16 @@ const props = defineProps<{
 const fewLines = 5
 
 const { view, refused, drafts, again, explain } = usePublished()
+const { gone } = provided(botKey)
 
 const id = useId()
 const root = useTemplateRef('root')
 const lostWarning = useTemplateRef('lostWarning')
 const told = ref('')
-/** The lists that a person opened. */
-const opened = ref(new Set<string>())
-/** A card that went while its reason was being saved, by its heading. */
-const lost = ref<string>()
+/** Whether a person left a list open or closed, by its name. */
+const opened = ref(new Map<string, boolean>())
+/** What was not saved of a card that is gone since: its heading, why, and what was typed. */
+const lost = ref<{ heading: string; problem: NotExplained; reason: string }>()
 
 const words = computed(() => wordsFor(view.value!))
 const cards = computed(() => cardsOf(view.value?.findings ?? [], view.value?.figures ?? []))
@@ -97,19 +100,41 @@ const columns = computed(() => (placed.value ? columnsOf(placed.value.rows) : []
 const isBeside = computed(() => Boolean(props.saved?.report?.whole))
 const tableName = computed(() => msg(isBeside.value ? 'published-table' : 'published-table-alone'))
 
+/** What to say when no difference is shown: no more than what is known. */
+const noFinding = computed((): MessageKey | undefined => {
+  const { figures, findings, explained, notRead, problems, compared } = view.value!
+  if (findings.length || !figures.length) return undefined
+  const isUnsure = notRead === null || problems.length > 0
+  if (explained.length) return isUnsure ? 'findings-all-explained-unsure' : 'findings-all-explained'
+  if (isUnsure) return 'findings-none-unsure'
+  return compared ? 'findings-none' : 'findings-none-alone'
+})
+
 /** A few lines are open until they are closed, more only once they are opened. */
 const isNotReadOpen = computed(
-  () => (view.value?.notRead?.length ?? 0) <= fewLines !== opened.value.has('not-read')
+  () => opened.value.get('not-read') ?? (view.value?.notRead?.length ?? 0) <= fewLines
 )
 
-/** Whether a list is open: also when something was typed in it and not saved. */
-function isOpen(name: string, own: FindingCard[] = []): boolean {
+/** Whether a list is open: until a person closes it also when something was typed in it. */
+function isOpen(name: string, own: FindingCard[]): boolean {
   const kind = name === 'explained' ? 'explained' : 'open'
-  return opened.value.has(name) || own.some(({ key }) => drafts.has(`${props.year} ${kind} ${key}`))
+  return opened.value.get(name) ?? own.some(({ key }) => drafts.has(keyOf(kind, key)))
 }
 
-function toggle(name: string): void {
-  if (!opened.value.delete(name)) opened.value.add(name)
+function toggle(name: string, isOpen: boolean): void {
+  opened.value.set(name, !isOpen)
+}
+
+const isExplainedOpen = computed(() =>
+  isOpen(
+    'explained',
+    explained.value.map(({ card }) => card)
+  )
+)
+
+/** By what a card is found on the page, and what was typed on it. */
+function keyOf(kind: 'open' | 'explained', key: string): string {
+  return `${props.year} ${kind} ${key}`
 }
 
 function rowOf({ findings: [first] }: FindingCard): ReturnType<typeof rowKeysOf> {
@@ -135,7 +160,8 @@ function shownCards(): HTMLElement[] {
 
 /**
  * Saves the reason of `card`, which then goes to another list. The focus goes with it where it is
- * shown, else to the card after it, to the one before it, or to the explained ones.
+ * shown, else to the card after it, to the one before it, or to the explained ones; it stays with
+ * a person who went elsewhere meanwhile.
  */
 async function save(
   card: FindingCard,
@@ -146,30 +172,39 @@ async function save(
   lost.value = undefined
   const before = shownCards().map((one) => one.dataset.finding)
   const problem = await explain([...card.findings, ...card.also], reason)
+  if (problem === undefined) {
+    drafts.delete(keyOf('open', card.key))
+    drafts.delete(keyOf('explained', card.key))
+  }
   await nextTick()
   const now = shownCards()
   const find = (key: string | undefined) => now.find((one) => one.dataset.finding === key)
   const at = before.indexOf(place)
+  const focused = document.activeElement
+  const isFree = focused === document.body || find(place)?.contains(focused)
   if (problem !== undefined) {
     if (find(place)) return problem
-    lost.value = heading
+    lost.value = { heading, problem, reason }
     await nextTick()
-    lostWarning.value?.focus()
+    if (isFree) lostWarning.value?.focus()
     return problem
   }
   told.value = msg(reason ? 'said-explained' : 'said-explained-back', heading)
   const next =
     find(place) ??
-    (reason ? undefined : find(`${props.year} open ${card.key}`)) ??
+    (reason ? undefined : find(keyOf('open', card.key))) ??
     [...before.slice(at + 1), ...before.slice(0, at).reverse()].map(find).find((one) => one)
   const target =
     next?.querySelector<HTMLElement>('.finding__heading') ??
     root.value?.querySelector<HTMLElement>('[data-explained] button')
-  target?.focus()
+  if (isFree) target?.focus()
   return undefined
 }
 
 onMounted(() => void again())
+watch(gone, (isGone) => {
+  if (!isGone && !view.value) void again()
+})
 usePageSeen(() => void again())
 watch(
   () => [props.year, props.saved?.report?.countedOn],
@@ -209,7 +244,7 @@ watch(
             <group-toggle
               :name="msg('not-read-heading', numberText(view.notRead.length))"
               :open="isNotReadOpen"
-              @toggle="toggle('not-read')"
+              @toggle="toggle('not-read', isNotReadOpen)"
             />
           </h3>
           <ul
@@ -225,12 +260,12 @@ watch(
         <p v-if="unpaired">{{ msg('published-unpaired', unpaired, numberText(unpaired)) }}</p>
 
         <p v-if="!view.compared">{{ msg('findings-not-counted', year) }}</p>
-        <p v-if="!view.findings.length">
-          {{ msg(view.explained.length ? 'findings-all-explained' : 'findings-none') }}
-        </p>
+        <p v-if="noFinding !== undefined">{{ msg(noFinding) }}</p>
         <div v-if="lost !== undefined" ref="lostWarning" tabindex="-1">
           <cdx-message type="warning" class="published__notice">
-            {{ msg('finding-of', lost, msg('explain-gone')) }}
+            <p><strong>{{ lost.heading }}</strong></p>
+            <p><not-explained-text :problem="lost.problem" /></p>
+            <p v-if="lost.reason">{{ msg('explain-typed', lost.reason) }}</p>
           </cdx-message>
         </div>
 
@@ -246,7 +281,7 @@ watch(
               :sources="sources"
               :year="year"
               :has-row="rowOf(card) !== undefined"
-              :save="(reason) => save(card, reason, `${year} open ${card.key}`)"
+              :save="(reason) => save(card, reason, keyOf('open', card.key))"
               @show="show(card)"
             />
           </ul>
@@ -255,7 +290,7 @@ watch(
               <group-toggle
                 :name="msg('findings-small', numberText(small.length))"
                 :open="isOpen(name, small)"
-                @toggle="toggle(name)"
+                @toggle="toggle(name, isOpen(name, small))"
               />
             </h4>
             <ul
@@ -267,11 +302,12 @@ watch(
                 v-for="card in small"
                 :key="card.key"
                 :card="card"
+                is-low
                 :words="words"
                 :sources="sources"
                 :year="year"
                 :has-row="rowOf(card) !== undefined"
-                :save="(reason) => save(card, reason, `${year} open ${card.key}`)"
+                :save="(reason) => save(card, reason, keyOf('open', card.key))"
                 @show="show(card)"
               />
             </ul>
@@ -283,7 +319,7 @@ watch(
             <group-toggle
               :name="msg('findings-targets', numberText(targets.length))"
               :open="isOpen('targets', targets)"
-              @toggle="toggle('targets')"
+              @toggle="toggle('targets', isOpen('targets', targets))"
             />
           </h3>
           <template v-if="isOpen('targets', targets)">
@@ -298,7 +334,7 @@ watch(
                 :year="year"
                 line
                 :has-row="false"
-                :save="(reason) => save(card, reason, `${year} open ${card.key}`)"
+                :save="(reason) => save(card, reason, keyOf('open', card.key))"
               />
             </ul>
           </template>
@@ -308,12 +344,12 @@ watch(
           <h3 :id="`${id}-explained`" class="published__low" data-explained>
             <group-toggle
               :name="msg('findings-explained', numberText(explained.length))"
-              :open="isOpen('explained', explained.map(({ card }) => card))"
-              @toggle="toggle('explained')"
+              :open="isExplainedOpen"
+              @toggle="toggle('explained', isExplainedOpen)"
             />
           </h3>
           <ul
-            v-if="isOpen('explained', explained.map(({ card }) => card))"
+            v-if="isExplainedOpen"
             class="published__cards"
             :aria-labelledby="`${id}-explained`"
           >
@@ -326,7 +362,7 @@ watch(
               :year="year"
               :reason="reason"
               :has-row="rowOf(card) !== undefined"
-              :save="(now) => save(card, now, `${year} explained ${card.key}`)"
+              :save="(now) => save(card, now, keyOf('explained', card.key))"
               @show="show(card)"
             />
           </ul>

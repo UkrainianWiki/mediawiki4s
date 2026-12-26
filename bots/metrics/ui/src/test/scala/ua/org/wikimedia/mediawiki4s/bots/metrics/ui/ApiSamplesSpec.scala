@@ -1008,8 +1008,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       val walks = PairRequest(names.version, ProgrammeName("Example walks", None), Some(Vector()))
       done(of.published.pair(2025, walks))
       val left = viewOf(of).findings.head
-      val said =
-        ExplainRequest("", left.key, left.published, left.counted, "the walks are told apart")
+      val one = FindingRef(left.key, left.published, left.counted)
+      val said = ExplainRequest("", Vector(one), "the walks are told apart")
       done(of.published.explain(2025, said))
       val view = viewOf(of)
       view.copy(

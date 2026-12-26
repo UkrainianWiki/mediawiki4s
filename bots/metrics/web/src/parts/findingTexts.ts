@@ -93,8 +93,8 @@ export function sentencesOf(card: FindingCard, words: PublishedWords): string[] 
   const [first, ...others] = card.findings
   if (hasTable(card)) return rowsSentences(first!, words)
   if (!others.length) return sentencesOfOne(first!, words)
-  return card.findings.map((one) =>
-    msg('finding-of', metricText(one.metric ?? ''), sentencesOfOne(one, words).join(' '))
+  return card.findings.map(({ metric, published, counted }) =>
+    msg('finding-counted-of', metricText(metric ?? ''), numberOf(published), numberOf(counted))
   )
 }
 

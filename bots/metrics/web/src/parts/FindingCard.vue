@@ -18,9 +18,9 @@ import {
   targetLine,
   ownerText
 } from './findingTexts'
+import NotExplainedText from './NotExplainedText.vue'
 import { metricText } from './reportTexts'
 import TableBox from './TableBox.vue'
-import WithReason from './WithReason.vue'
 
 /**
  * What the published report was found to have, for a person to look at and to explain. `save` gives
@@ -35,6 +35,8 @@ const props = defineProps<{
   reason?: string
   /** Whether it is one line in a list, as a target to be added is. */
   line?: boolean
+  /** Whether it stands in a list whose heading is as high as that of other cards. */
+  isLow?: boolean
   /** Whether the table has its row. */
   hasRow: boolean
   save(reason: string): Promise<NotExplained | undefined>
@@ -75,6 +77,11 @@ function linkOf({ place }: PublishedFindingView): { name: string; address?: stri
   return place === null ? undefined : placeLink(place, props.sources)
 }
 
+/** The name of a link or a button for a screen reader: its text is the same on every card. */
+function nameOf(text: string): string {
+  return msg('finding-act', title.value, text)
+}
+
 function figureOf({ names }: PublishedFindingView, row: string): string {
   const found = names.find(({ name }) => name === row)
   return found ? numberOf(found.figure) : ''
@@ -87,6 +94,7 @@ async function open(): Promise<void> {
 }
 
 async function close(): Promise<void> {
+  if (isSaving.value) return
   drafts.delete(draftKey.value)
   problem.value = undefined
   await nextTick()
@@ -96,16 +104,15 @@ async function close(): Promise<void> {
 async function give(reason: string): Promise<void> {
   if (isSaving.value) return
   isSaving.value = true
-  const key = draftKey.value
-  const typed = drafts.get(key)
-  // Before the card goes, so that it does not come back with the field open.
-  drafts.delete(key)
-  problem.value = await props.save(reason)
+  problem.value = undefined
+  const found = await props.save(reason)
+  problem.value = found
   isSaving.value = false
-  if (problem.value === undefined || typed === undefined) return
-  drafts.set(key, typed)
   await nextTick()
-  root.value?.querySelector('input')?.focus()
+  // The focus is lost with the field that could not be used, unless a person went elsewhere.
+  if (found !== undefined && document.activeElement === document.body) {
+    root.value?.querySelector<HTMLElement>('input, [data-explain]')?.focus()
+  }
 }
 
 function submit(): void {
@@ -116,7 +123,11 @@ function submit(): void {
 
 <template>
   <li ref="root" class="finding" :class="{ 'finding--line': line }" :data-finding="draftKey">
-    <component :is="line ? 'p' : 'h4'" class="finding__heading" tabindex="-1">{{ title }}</component>
+    <component
+      :is="line ? 'p' : isLow ? 'h5' : 'h4'"
+      class="finding__heading"
+      tabindex="-1"
+    >{{ title }}</component>
     <p v-if="sentencesOf(card, words).length">{{ sentencesOf(card, words).join(' ') }}</p>
     <table-box v-if="isTable" :label="heading">
       <thead>
@@ -139,7 +150,7 @@ function submit(): void {
               :href="linkOf(one)!.address"
               target="_blank"
               rel="noopener noreferrer"
-              :aria-label="`${numberOf(one.published)}, ${linkOf(one)!.name}`"
+              :aria-label="nameOf(msg('figure-at', numberOf(one.published), linkOf(one)!.name))"
             >{{ numberOf(one.published) }}</a>
             <template v-else>{{ numberOf(one.published) }}</template>
           </td>
@@ -179,6 +190,7 @@ function submit(): void {
           :href="place.address"
           target="_blank"
           rel="noopener noreferrer"
+          :aria-label="nameOf(place.name)"
         >{{ place.name }}</a>
         <span v-else>{{ place.name }}</span>
       </template>
@@ -186,6 +198,7 @@ function submit(): void {
         v-if="hasRow"
         class="page__link"
         href="#results/published"
+        :aria-label="nameOf(msg('show-in-table'))"
         @click.prevent="emit('show')"
       >{{ msg('show-in-table') }}</a>
     </p>
@@ -198,34 +211,48 @@ function submit(): void {
           :model-value="draft"
           :aria-label="msg('reason-on', title)"
           :aria-describedby="`${id}-means`"
+          :disabled="isSaving"
           @update:model-value="drafts.set(draftKey, String($event))"
           @keydown.esc="close"
         />
       </div>
       <p :id="`${id}-means`" class="finding__remark">{{ msg('explain-means') }}</p>
       <p class="finding__buttons">
-        <cdx-button type="submit" action="progressive" weight="primary" :disabled="!draft.trim()">
+        <cdx-button
+          type="submit"
+          action="progressive"
+          weight="primary"
+          :disabled="isSaving || !draft.trim()"
+        >
           {{ msg('save') }}
         </cdx-button>
-        <cdx-button type="button" @click="close">{{ msg('cancel') }}</cdx-button>
+        <cdx-button type="button" :disabled="isSaving" @click="close">
+          {{ msg('cancel') }}
+        </cdx-button>
       </p>
     </form>
     <p v-else class="finding__buttons">
       <cdx-button
         data-explain
-        :aria-label="reason === undefined ? msg('explain-one', title) : undefined"
+        :aria-label="reason === undefined ? msg('explain-one', title) : nameOf(msg('explain-change'))"
+        :disabled="isSaving"
         @click="open"
       >
         {{ msg(reason === undefined ? 'explain' : 'explain-change') }}
       </cdx-button>
-      <cdx-button v-if="reason !== undefined" weight="quiet" @click="give('')">
+      <cdx-button
+        v-if="reason !== undefined"
+        weight="quiet"
+        :aria-label="nameOf(msg('explain-back'))"
+        :disabled="isSaving"
+        @click="give('')"
+      >
         {{ msg('explain-back') }}
       </cdx-button>
     </p>
+    <p v-if="isSaving" class="finding__remark" role="status">{{ msg('being-saved') }}</p>
     <p v-if="problem !== undefined" class="finding__problem" role="alert">
-      <with-reason v-if="typeof problem === 'object'" message="not-saved-why" :why="problem.why" />
-      <template v-else-if="problem === 'no-answer'">{{ msg('not-saved-no-answer') }}</template>
-      <template v-else>{{ msg(`explain-${problem}`) }}</template>
+      <not-explained-text :problem="problem" />
     </p>
   </li>
 </template>

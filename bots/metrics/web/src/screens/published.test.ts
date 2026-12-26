@@ -23,6 +23,14 @@ const workbook = 'PUT api/reports/2025/published/workbook'
 
 const published = sample as unknown as PublishedView
 const saved = { ...readAsks, state: 'saved', read: null, asks: [] }
+const problem = {
+  role: 'published',
+  file: 'published-names.tsv',
+  folder: null,
+  line: 3,
+  column: 'name',
+  message: 'an odd thing'
+} as never
 
 let bot: FakeBot
 
@@ -85,12 +93,12 @@ function status(): string {
 
 /** The headings of the cards that are shown. */
 function cards(): string[] {
-  return [...panel().querySelectorAll('[data-finding] h4')].map(text)
+  return [...panel().querySelectorAll('[data-finding] :is(h4, h5)')].map(text)
 }
 
 function card(heading: string): HTMLElement {
   const found = [...panel().querySelectorAll<HTMLElement>('[data-finding]')].filter(
-    (one) => text(one.querySelector('h4')!) === heading
+    (one) => text(one.querySelector('.finding__heading')!) === heading
   )
   expect(found, `${heading} of ${cards().join(' | ')}`).toHaveLength(1)
   return found[0]!
@@ -118,6 +126,17 @@ describe('The tab', () => {
     const all = tabs()
     expect(all[all.indexOf('Pages and files') + 1]).toBe('Compared with the report')
     expect(shown()).toContain('Which of them is right, this does not say')
+  })
+
+  it('asks again once the bot is back', async () => {
+    const { reply, answer } = held()
+    bot.replies['GET api/reports/2025/undecided'] = () => reply
+    bot.replies[get] = () => Promise.reject(new TypeError('no connection'))
+    await opened()
+    expect(shown()).toContain('is being read')
+    has({})
+    await answer({ undecided: null })
+    expect(shown()).toContain('Read on')
   })
 
   it('asks for nothing published while another tab is open', async () => {
@@ -200,7 +219,7 @@ describe('What was read', () => {
   it('has its day and its sources with links', async () => {
     await opened()
     expect(shown()).toMatch(/Read on February 3, 2026 at \d+:05 [AP]M \(.*\):/)
-    const page = byRole('link', 'page “Example affiliate/Report 2025”')
+    const page = byRole('link', /^page “Example affiliate\/Report 2025”/)
     expect(page.getAttribute('href')).toBe(published.address)
     expect(text(page.closest('li')!)).toMatch(/, as it was saved on January 2, 2026/)
     byRole('link', 'spreadsheet, sheet “2025 Results”')
@@ -249,17 +268,54 @@ describe('What was read', () => {
   })
 
   it('shows the problems of its files', async () => {
-    const problem = {
-      role: 'published',
-      file: 'published-names.tsv',
-      folder: null,
-      line: 3,
-      column: 'name',
-      message: 'an odd thing'
-    }
-    has({ problems: [problem as never] })
+    has({ problems: [problem] })
     await opened()
     expect(shown()).toContain('an odd thing')
+  })
+})
+
+describe('Without a difference', () => {
+  const agree = /agree|fit each other|is explained/
+
+  it('says that the numbers agree where the bot could compare', async () => {
+    has({ findings: [], explained: [] })
+    await opened()
+    expect(shown()).toContain('Wherever the bot could compare, the numbers agree.')
+  })
+
+  it.each([
+    ['nobody knows what was not read', { notRead: null }],
+    ['the table was changed by hand', { notRead: null, edited: true }],
+    ['a file does not read', { problems: [problem] }]
+  ] as [string, Partial<PublishedView>][])('claims no agreement when %s', async (_, of) => {
+    has({ ...of, findings: [], explained: [] })
+    await opened()
+    expect(shown()).toContain('The bot knows of no difference, but it could not look for all of them.')
+    expect(shown()).not.toMatch(agree)
+    has({ ...of, findings: [] })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(shown()).toContain(
+      'Every difference that the bot knows of is explained, but it could not look for all of them.'
+    )
+    expect(shown()).not.toContain('agree')
+  })
+
+  it('says of a year without a count only that the report fits itself', async () => {
+    has({ compared: false, findings: [], explained: [] })
+    await opened()
+    expect(shown()).toContain(
+      'The numbers of the report fit each other wherever the bot could check.'
+    )
+    expect(shown()).not.toContain('agree')
+  })
+
+  it('says nothing of agreement when there are no figures', async () => {
+    has({ figures: [], findings: [], explained: [] })
+    await opened()
+    expect(shown()).toContain('Read on')
+    expect(shown()).not.toMatch(agree)
+    expect(shown()).not.toContain('no difference')
   })
 })
 
@@ -322,6 +378,15 @@ describe('A reading', () => {
     await opened()
     await click(byRole('button', 'Read again'))
     expect(shown()).toContain('The file with the spreadsheet was not read: it is no spreadsheet file')
+  })
+
+  it('that lost pairs shows how it is now', async () => {
+    bot.replies[read] = () => [422, { why: 'pair them again: Example fair' }]
+    await opened()
+    has({ findings: [finding({ name: 'New' })] })
+    await click(byRole('button', 'Read again'))
+    expect(shown()).toContain('pair them again: Example fair')
+    expect(cards()).toEqual(['New: Files'])
   })
 
   it('that the bot refused tells its reason', async () => {
@@ -410,6 +475,44 @@ describe('A reading that asks', () => {
     byRole('button', 'Keep what was read')
   })
 
+  it('that lost pairs at its keeping names them, and shows how it is now', async () => {
+    const why = 'the reading was not kept, so pair them again: Example fair'
+    bot.replies[keep] = () => [422, { why }]
+    await asked()
+    has({ findings: [finding({ name: 'New' })] })
+    await click(byRole('button', 'Keep what was read'))
+    expect(shown()).toContain(why)
+    expect(cards()).toEqual(['New: Files'])
+  })
+
+  it.each(['Keep what was read', 'Leave as it was', 'Read again'])(
+    'is kept once, whatever is pressed meanwhile: %s',
+    async (name) => {
+      const { reply, answer } = held()
+      const dropped = { programmes: [], directions: ['Example fairs'], otherYears: [] }
+      let times = 0
+      bot.replies[keep] = () => (times++ ? [404, { why: 'no such reading' }] : reply)
+      await asked()
+      const button = byRole('button', name)
+      await click(byRole('button', 'Keep what was read'))
+      expect(byRole('button', 'Keep what was read').getAttribute('aria-disabled')).toBe('true')
+      await click(button)
+      expect(shown()).toContain('This is being saved.')
+      await answer({ ...published, dropped })
+      expect(bot.count(keep)).toBe(1)
+      expect(bot.count(read)).toBe(1)
+      expect(shown()).toContain('The report was read.')
+      expect(shown()).toContain('programmes and directions: Example fairs.')
+      expect(shown()).not.toMatch(/was not kept|stays/)
+    }
+  )
+
+  it('tells of the pairs as of what a keeping would do', async () => {
+    await asked()
+    expect(shown()).toContain('If you keep what was read, you will have to say anew')
+    expect(shown()).not.toContain('stand under these names now, so')
+  })
+
   it.each([
     ['fewer', 'no results by programme'],
     ['names', 'Correct it first']
@@ -457,6 +560,13 @@ describe('A finding', () => {
     expect(text(link)).toBe('2025 Results, cell B2')
     expect(link.rel).toBe('noopener noreferrer')
     expect(link.href).toMatch(/gid=11&range=B2$/)
+  })
+
+  it('has its heading in the names of its links', async () => {
+    has({ findings: [finding()] })
+    await opened()
+    byRole('link', 'Example photos: Files: Show in the table')
+    byRole('link', 'Example photos: Files: 2025 Results, cell B2')
   })
 
   it('quotes the comments of the spreadsheet as text', async () => {
@@ -518,6 +628,8 @@ describe('A finding', () => {
     expect(cards()).toEqual(['One: Files', 'Two: Files'])
     await click(byRole('button', 'Small differences (1)'))
     expect(cards()).toEqual(['One: Files', 'Two: Files', 'Three: Files'])
+    expect(card('Two: Files').querySelector('h4')).not.toBeNull()
+    expect(card('Three: Files').querySelector('h5')).not.toBeNull()
   })
 
   it('that is a target the file lacks is a line in a folded list', async () => {
@@ -555,18 +667,18 @@ describe('Explaining', () => {
     let version = 1
     bot.replies[get] = () => [200, view]
     bot.replies[explained] = (body) => {
-      const { key, reason } = body as ExplainRequest
+      const { findings, reason } = body as ExplainRequest
+      const isAsked = ({ key }: { key: string }) => findings.some((of) => of.key === key)
       const all = [...view.findings, ...view.explained.map(({ finding }) => finding)]
-      const found = all.find((of) => of.key === key)!
-      const rest = view.explained.filter(({ finding }) => finding.key !== key)
+      const found = all.filter(isAsked)
       view = {
         ...view,
         explainedVersion: `${++version}`,
-        findings: [
-          ...view.findings.filter((of) => of.key !== key),
-          ...(reason ? [] : [found])
-        ],
-        explained: [...rest, ...(reason ? [{ finding: found, reason }] : [])]
+        findings: [...view.findings.filter((of) => !isAsked(of)), ...(reason ? [] : found)],
+        explained: [
+          ...view.explained.filter(({ finding }) => !isAsked(finding)),
+          ...(reason ? found.map((finding) => ({ finding, reason })) : [])
+        ]
       }
       return [200, view]
     }
@@ -594,9 +706,7 @@ describe('Explaining', () => {
     expect(bot.bodies(explained)).toEqual([
       {
         version: published.explainedVersion,
-        key: one.key,
-        published: 100,
-        counted: 140,
+        findings: [{ key: one.key, published: 100, counted: 140 }],
         reason: 'a known thing'
       }
     ])
@@ -612,20 +722,20 @@ describe('Explaining', () => {
     await explain('One: Files', 'x')
     await explain('Two: Files', 'x')
     expect(focused()).toBe('Explained (2)')
-    expect(shown()).toContain('Every difference is explained.')
+    expect(shown()).toContain('Every difference that the bot found is explained.')
   })
 
   it('can be taken back and changed', async () => {
     await opened()
     await explain('One: Files', 'first')
     await click(byRole('button', 'Explained (1)'))
-    await click(byRole('button', 'Change the reason'))
+    await click(byRole('button', 'One: Files: Change the reason'))
     expect((document.activeElement as HTMLInputElement).value).toBe('first')
     await type('second')
     await click(byRole('button', 'Save'))
     expect(text(card('One: Files'))).toContain('Your explanation: second')
     expect(focused()).toBe('One: Files')
-    await click(byRole('button', 'Take the explanation back'))
+    await click(byRole('button', 'One: Files: Take the explanation back'))
     expect(cards()).toEqual(['Two: Files', 'One: Files'])
     expect(focused()).toBe('One: Files')
   })
@@ -652,33 +762,115 @@ describe('Explaining', () => {
     expect(bot.count(get)).toBe(asked)
   })
 
-  it('takes all measures of one card at once', async () => {
+  describe('a card of several findings', () => {
     const rows = ['files', 'editors'].map((metric) =>
       total('rows-left-out', metric, 1, 3, { A: 2 })
     )
-    const { [explained]: reply } = bot.replies
-    has({ findings: rows, explained: [] })
-    bot.replies[explained] = (body) => {
-      const { key, version } = body as ExplainRequest
-      const isLast = key === rows[1]!.key
-      const reasons = rows.map((of) => ({ finding: of, reason: 'one cause' }))
-      return [
+    const year = finding({ level: 'year', name: null, direction: null, published: 5, counted: 7 })
+    const heading = 'unnamed direction 1'
+    const reason = 'one cause'
+
+    beforeEach(() => has({ findings: [...rows, year], explained: [] }))
+
+    it('is one request for all of them', async () => {
+      const all = [...rows, year]
+      bot.replies[explained] = () => [
         200,
-        {
-          ...published,
-          explainedVersion: `${version}+`,
-          findings: isLast ? [] : [rows[1]!],
-          explained: isLast ? reasons : [reasons[0]!]
-        }
+        { ...published, findings: [], explained: all.map((finding) => ({ finding, reason })) }
       ]
-    }
-    expect(reply).toBeDefined()
+      await opened()
+      await explain(heading, reason)
+      expect(bot.bodies(explained)).toEqual([
+        {
+          version: published.explainedVersion,
+          findings: all.map(({ key, published, counted }) => ({ key, published, counted })),
+          reason
+        }
+      ])
+      await click(byRole('button', 'Explained (1)'))
+      expect(cards()).toEqual([heading])
+    })
+
+    it('that is refused is one card still, with what was typed and the reason of the bot', async () => {
+      bot.replies[explained] = () => [422, { why: 'the disk is full' }]
+      await opened()
+      await explain(heading, reason)
+      expect(bot.count(explained)).toBe(1)
+      expect(cards()).toEqual([heading])
+      expect(text(card(heading))).toContain('Not saved: the disk is full')
+      expect((byRole('textbox', /^Reason/) as HTMLInputElement).value).toBe(reason)
+      expect(shown()).not.toContain('the numbers have changed')
+    })
+  })
+
+  it.each([
+    [404, 'the numbers have changed meanwhile', 'the explanations were changed'],
+    [412, 'the explanations were changed elsewhere', 'the numbers have changed']
+  ])('of a card that went (%i) says why, with what was typed', async (code, words, others) => {
+    bot.replies[explained] = () => [code, { why: 'no' }]
     await opened()
-    await explain('unnamed direction 1', 'one cause')
-    const versions = (bot.bodies(explained) as ExplainRequest[]).map(({ version }) => version)
-    expect(versions).toEqual([published.explainedVersion, `${published.explainedVersion}+`])
-    await click(byRole('button', 'Explained (1)'))
-    expect(cards()).toEqual(['unnamed direction 1'])
+    await click(byRole('button', 'One: Files: explain'))
+    await type('mine')
+    has({ findings: [other], explained: [] })
+    await click(byRole('button', 'Save'))
+    expect(cards()).toEqual(['Two: Files'])
+    expect(shown()).toContain(words)
+    expect(shown()).toContain('What you typed: “mine”')
+    expect(shown()).not.toContain(others)
+    expect(focused()).toContain('One: Files')
+  })
+
+  it('without an answer is settled by what the bot has', async () => {
+    const reason = 'mine'
+    bot.replies[explained] = () => {
+      has({ findings: [other], explained: [{ finding: one, reason }] })
+      return Promise.reject(new TypeError('no connection'))
+    }
+    await opened()
+    await explain('One: Files', reason)
+    expect(status()).toContain('One: Files: explained.')
+    expect(shown()).not.toContain('Not saved')
+    bot.replies[explained] = () => Promise.reject(new TypeError('no connection'))
+    await explain('Two: Files', reason)
+    expect(text(card('Two: Files'))).toContain('Not saved: the bot did not answer.')
+  })
+
+  it('without an answer to anything is told as not known', async () => {
+    await opened()
+    await click(byRole('button', 'One: Files: explain'))
+    await type('mine')
+    bot.running = false
+    await click(byRole('button', 'Save'))
+    expect(text(card('One: Files'))).toContain('it is not known whether this was saved')
+    expect((byRole('textbox', /^Reason/) as HTMLInputElement).value).toBe('mine')
+  })
+
+  it('says that it saves, and leaves the focus where a person went meanwhile', async () => {
+    const { reply, answer } = held()
+    bot.replies[explained] = () => reply
+    await opened()
+    await explain('One: Files', 'mine')
+    const field = byRole('textbox', 'Reason: One: Files') as HTMLInputElement
+    expect([field.disabled, field.value]).toEqual([true, 'mine'])
+    expect(text(card('One: Files'))).toContain('This is being saved.')
+    const elsewhere = byRole('button', 'Read again')
+    elsewhere.focus()
+    await answer({ ...published, findings: [other], explained: [] })
+    expect(cards()).toEqual(['Two: Files'])
+    expect(document.activeElement).toBe(elsewhere)
+  })
+
+  it('in a folded list lets the list be closed, and keeps what was typed', async () => {
+    has({ findings: [{ ...one, small: true }], explained: [] })
+    await opened()
+    const list = 'Small differences (1)'
+    await click(byRole('button', list))
+    await click(byRole('button', 'One: Files: explain'))
+    await type('mine')
+    await click(byRole('button', list))
+    expect(cards()).toEqual([])
+    await click(byRole('button', list))
+    expect((byRole('textbox', /^Reason/) as HTMLInputElement).value).toBe('mine')
   })
 })
 
@@ -699,6 +891,24 @@ describe('The table', () => {
     for (const button of allByRole('button', 'Open all')) await click(button)
     expect(text(table)).toContain('not counted in the report: 1,234')
     expect(text(table)).toContain('Example fair')
+  })
+})
+
+describe('A cell without a number of the report', () => {
+  it('does not say that the report has none, as when the name has no pair', async () => {
+    const [programme] = ready.report.whole.programmes
+    has({
+      figures: [
+        figure({ ours: [programme!.id], metric: 'files' }),
+        figure({ name: 'Example snaps', metric: 'editors', ours: null })
+      ]
+    })
+    await opened()
+    const table = byRole('region', 'The report beside the count')
+    for (const button of allByRole('button', 'Open all')) await click(button)
+    expect(text(table)).toContain('no number found in the report')
+    expect(text(table)).not.toContain('in the report: none')
+    expect(shown()).toContain('under a name that is not among yours')
   })
 })
 

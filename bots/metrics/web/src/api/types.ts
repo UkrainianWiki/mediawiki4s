@@ -1135,11 +1135,12 @@ export interface DirectionPairRequest {
   directions: string[] | null
 }
 
-/** Explains a finding by its key and both figures; an empty reason takes that back. */
+/** A finding by its key and both figures. */
+export type FindingRef = Pick<PublishedFindingView, 'key' | 'published' | 'counted'>
+
+/** Explains findings, all with one reason; an empty reason takes that back. */
 export interface ExplainRequest {
   version: string
-  key: string
-  published: Long | null
-  counted: Long | null
+  findings: FindingRef[]
   reason: string
 }

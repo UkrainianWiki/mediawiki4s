@@ -155,18 +155,16 @@ final class PublishedFiles private[ui] (
       yield pairs.paired(year, asked.name, asked.direction)
     }
 
-  /** Explains a finding, or takes that back. */
+  /** Explains findings, or takes that back: all of them, or none when one is not found. */
   def explain(year: Int, asked: ExplainRequest): Either[PublishedRefusal, Unit] = locked {
     val state = this.state(year)
-    val said = Explained(year, asked.key, asked.published, asked.counted, asked.reason)
+    val said =
+      asked.findings.map(of => Explained(year, of.key, of.published, of.counted, asked.reason))
     for
       all <- state.explained.writable(ExplainedFile, asked.version)
-      _ <- Either.cond(
-        asked.reason.isBlank || state.findings.exists(isSaid(said, _)),
-        (),
-        NoFinding
-      )
-      _ <- replace(ExplainedFile, asked.version, Explained.write(Explained.having(all, said)))
+      _ <- Either.cond(said.forall(one => state.findings.exists(isSaid(one, _))), (), NoFinding)
+      text = Explained.write(said.foldLeft(all)(Explained.having))
+      _ <- replace(ExplainedFile, asked.version, text)
     yield ()
   }
 

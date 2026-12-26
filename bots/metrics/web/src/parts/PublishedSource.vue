@@ -2,7 +2,7 @@
 import { CdxButton, CdxField, CdxMessage, CdxSelect } from '@wikimedia/codex'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
-import type { PublishedView } from '../api/types'
+import type { PublishedSourceView, PublishedView } from '../api/types'
 import { instantText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import { useProject } from '../state/useProject'
@@ -34,6 +34,8 @@ const notTaken = ref<NotDone>()
 
 const reading = computed(() => readings.get(props.view.year))
 const isOn = computed(() => reading.value?.isOn === true)
+/** Whether the button does nothing now. */
+const isBusy = computed(() => isOn.value || reading.value?.isKeeping === true)
 const hasFigures = computed(() => props.view.figures.length > 0)
 /** Whether nothing was read yet. */
 const isNew = computed(() => !hasFigures.value && props.view.reading === null)
@@ -54,6 +56,13 @@ const files = computed(() => {
   ]
 })
 
+function sourceText({ kind, name, savedAt }: PublishedSourceView): string {
+  if (kind !== 'page') return msg('published-sheet', name)
+  return savedAt === null
+    ? msg('published-page', name)
+    : msg('published-page-saved', name, instantText(savedAt, props.zone))
+}
+
 function focusButton(): void {
   ;(button.value?.$el as HTMLElement | undefined)?.focus()
 }
@@ -65,10 +74,12 @@ async function choose(file: string | number | null): Promise<void> {
 async function keepIt(): Promise<void> {
   await keep()
   await nextTick()
-  if (reading.value?.answer?.state !== 'asks') focusButton()
+  // The button that had the focus is gone; a person may be elsewhere by now.
+  if (document.activeElement === document.body) focusButton()
 }
 
 async function dropIt(): Promise<void> {
+  if (reading.value?.isKeeping) return
   dropRead()
   await nextTick()
   focusButton()
@@ -114,13 +125,8 @@ watch(
               :href="one.address"
               target="_blank"
               rel="noopener noreferrer"
-            >{{ msg(one.kind === 'page' ? 'published-page' : 'published-sheet', one.name) }}</a>
-            <template v-else>{{
-              msg(one.kind === 'page' ? 'published-page' : 'published-sheet', one.name)
-            }}</template>
-            <template v-if="one.savedAt !== null">{{
-              `, ${msg('published-page-saved', instantText(one.savedAt, zone))}`
-            }}</template>
+            >{{ sourceText(one) }}</a>
+            <template v-else>{{ sourceText(one) }}</template>
           </li>
         </ul>
         <p v-if="view.reading.workbook !== null">
@@ -175,7 +181,7 @@ watch(
           ref="button"
           :action="isNew ? 'progressive' : 'default'"
           :weight="isNew ? 'primary' : 'normal'"
-          :aria-disabled="isOn || undefined"
+          :aria-disabled="isBusy || undefined"
           @click="read"
         >
           {{ msg(isNew ? 'published-read' : 'published-read-again') }}

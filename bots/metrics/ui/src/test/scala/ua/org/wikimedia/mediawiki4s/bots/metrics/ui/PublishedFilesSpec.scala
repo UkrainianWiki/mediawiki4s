@@ -78,16 +78,21 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
       )
     )
 
-  private def explain(of: PublishedFixture, finding: ujson.Value, reason: String) =
-    of.put(
-      "explained",
-      ujson.Obj(
-        "version" -> ok(of.get())("explainedVersion"),
-        "key" -> finding("key"),
-        "published" -> finding("published"),
-        "counted" -> finding("counted"),
-        "reason" -> reason
-      )
+  private def explain(of: PublishedFixture, finding: ujson.Value, reason: String): Response =
+    explainAll(of, Vector(finding), reason)
+
+  private def explainAll(of: PublishedFixture, findings: Vector[ujson.Value], reason: String) =
+    of.put("explained", explaining(ok(of.get())("explainedVersion"), findings, reason))
+
+  private def explaining(version: ujson.Value, findings: Vector[ujson.Value], reason: String) =
+    ujson.Obj(
+      "version" -> version,
+      "findings" -> findings.map(finding =>
+        ujson.Obj.from(
+          Vector("key", "published", "counted").map(name => name -> finding(name))
+        )
+      ),
+      "reason" -> reason
     )
 
   "GET published" should "tell a project with nothing read, and write nothing" in {
@@ -520,6 +525,18 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     read(of)("changes").arr should have size 1
   }
 
+  it should "be told as a refusal of its own when pairs are gone, whatever came first" in {
+    val of = fixture()
+    read(of): Unit
+    ok(pairDirection(of, Fairs, ujson.Arr("contests"))): Unit
+    of.gives(OfYear, Photos, Walks, Rows, row("Example fair", 5, "B5"))
+    of.failing((name, times) =>
+      if name == Figures then Some(NotSaved.OtherVersion)
+      else Option.when(name == Names && times == 1)(NotSaved.NotWritten("IOException"))
+    )
+    answer(of.post("read", Nothing), 422)("why").str should endWith(s"pair them again: $Fairs")
+  }
+
   it should "leave a first reading without a file" in {
     val of = fixture()
     val before = files(of)
@@ -634,17 +651,38 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     answer(explain(of, finding, "why"), 404): Unit
   }
 
+  it should "be explained with others at once, or none of them" in {
+    val of = fixture()
+    def people(figure: PublishedFigure) = figure.copy(metric = "editors")
+    of.gives(OfYear, Photos, Walks, Rows, people(Photos), people(Walks), people(Rows))
+    read(of): Unit
+    val both = ok(of.get())("findings").arr.toVector
+    both should have size 2
+    val before = files(of)
+    val other = ujson.copy(both(1))
+    other("counted") = 1
+    for reason <- Vector("why", "") do
+      answer(explainAll(of, Vector(both(0), other), reason), 404): Unit
+      files(of) shouldBe before
+    answer(explainAll(of, Vector.empty, "why"), 400): Unit
+
+    // The file is written once, not once for each.
+    of.failing((name, times) => name == Said && times > 0)
+    val view = ok(explainAll(of, both, "one cause"))
+    view("findings") shouldBe ujson.Arr()
+    view("explained").arr.map(_("reason").str) shouldBe Vector("one cause", "one cause")
+    of.failing((_, _) => false)
+    val explained = files(of)
+    answer(explainAll(of, Vector(both(0), other), ""), 404): Unit
+    files(of) shouldBe explained
+    ok(explainAll(of, both, ""))("findings").arr should have size 2
+  }
+
   it should "not be explained in a file that was changed or does not read" in {
     val of = fixture()
     read(of): Unit
     val finding = ok(of.get())("findings")(0)
-    val body = ujson.Obj(
-      "version" -> "",
-      "key" -> finding("key"),
-      "published" -> finding("published"),
-      "counted" -> finding("counted"),
-      "reason" -> "why"
-    )
+    val body = explaining("", Vector(finding), "why")
     of.write(Said, Explained.write(Vector.empty))
     answer(of.put("explained", body), 412): Unit
     of.write(Said, "year\tfinding\tpublished\tcounted\treason\n25\tx\t1\t2\twhy\n")

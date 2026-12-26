@@ -464,16 +464,23 @@ object Api:
       )
     )
 
+  /** None that names no finding. */
   def explainRequest(body: Vector[Byte]): Option[ExplainRequest] =
     parsed(body)(json =>
       ExplainRequest(
         json("version").str,
-        json("key").str,
-        unlessNull(json("published"))(long),
-        unlessNull(json("counted"))(long),
+        json("findings").arr
+          .map(finding =>
+            FindingRef(
+              finding("key").str,
+              unlessNull(finding("published"))(long),
+              unlessNull(finding("counted"))(long)
+            )
+          )
+          .toVector,
         json("reason").str
       )
-    )
+    ).filter(_.findings.nonEmpty)
 
   /** The name of a workbook, `None` within for none. */
   def workbookAsked(body: Vector[Byte]): Option[Option[String]] =
