@@ -313,3 +313,13 @@ describe('the columns shown first', () => {
     }
   })
 })
+
+test('the Ukrainian lists show the gallery right after the photo', () => {
+  for (const [wiki, row] of [
+    ['uk.wikipedia.org', 'ВЛП-рядок'],
+    ['uk.wikipedia.org', 'ВЛЗ-рядок']
+  ] as const) {
+    const { columns } = configFor(wiki, [row])!
+    expect(columns![columns!.indexOf('фото') + 1], row).toBe('галерея')
+  }
+})
