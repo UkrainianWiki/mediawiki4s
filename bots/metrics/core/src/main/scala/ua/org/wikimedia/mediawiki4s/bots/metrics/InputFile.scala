@@ -168,15 +168,18 @@ private[metrics] object InputFile:
       .left
       .map(error => Vector(withoutName(error, required ++ optional)))
 
-  /** Whether the header of a table's `bytes`, which [[kept]] reads, has a column that is not one of
-    * `known`: who writes the table again would lose it.
+  /** Whether a table's `bytes`, which [[kept]] reads, have a column that is not one of `known`, or
+    * cells in one without a heading: who writes the table again would lose them.
     */
   def hasMore(bytes: Array[Byte], known: Vector[String]): Boolean =
-    val header = lines(bytes, TheFile)
+    val rows = lines(bytes, TheFile)
       .getOrElse(Vector.empty)
       .map(line => split(unmarked(line)).map(unquoted(_).trim))
-      .find(_.exists(_.nonEmpty))
-    header.exists(_.exists(cell => cell.nonEmpty && !known.contains(cell)))
+      .filter(_.exists(_.nonEmpty))
+    rows.headOption.exists { header =>
+      val kept = header.indices.filter(at => known.contains(header(at))).toSet
+      rows.exists(_.zipWithIndex.exists((cell, at) => cell.nonEmpty && !kept(at)))
+    }
 
   private val TooWide = "the row has more cells than the header has columns"
 

@@ -113,7 +113,9 @@ enum Remark:
 /** Something in a published report that a person should look at. `name` is that of the programme or
   * direction, as published where it is there, and `direction` the published one that a programme
   * stands in; `other` is what `published` is compared with. The `names` explain the finding, each
-  * with its figure, and `comments` are those of the cells involved.
+  * with its figure, and `comments` are those of the cells involved. `figures` are the published
+  * ones that it is of, all of them where several were added up, and none for one of what only the
+  * count has.
   */
 final case class Finding(
     kind: FindingKind,
@@ -128,7 +130,8 @@ final case class Finding(
     place: Option[String],
     comments: Vector[String],
     isSmall: Boolean,
-    remarks: Vector[Remark]
+    remarks: Vector[Remark],
+    figures: Vector[PublishedFigure]
 ):
 
   /** The finding without its figures, by which an explained one is known again. It has the tab too,
@@ -177,7 +180,9 @@ private[published] object Finding:
   def isSmall(difference: Long, of: Long): Boolean =
     difference.abs < SmallNumber || BigDecimal(difference.abs) * Percents < BigDecimal(of.abs)
 
-  /** A finding on a published figure, which is compared with `other`. */
+  /** A finding on a published figure, which is compared with `other`. Where `figure` is made of
+    * several, the caller gives the finding those.
+    */
   def of(
       kind: FindingKind,
       figure: PublishedFigure,
@@ -197,5 +202,6 @@ private[published] object Finding:
     Some(figure.place).filter(_.nonEmpty),
     figure.comment.toVector,
     isSmall(other.fold(figure.figure)(figure.figure - _), other.getOrElse(figure.figure)),
-    remarks
+    remarks,
+    Vector(figure)
   )

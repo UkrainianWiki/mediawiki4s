@@ -18,13 +18,36 @@ private final class PublishedFixture(dir: Path, contact: Option[String], outcome
   val report: AtomicReference[ReadPublished] =
     AtomicReference((_, _, _) => Right(PublishedFixture.report(Published)))
 
+  /** Whether the write of a file is to fail. */
+  private val fails: AtomicReference[String => Boolean] = AtomicReference(_ => false)
+
   val project: ProjectFolder = ProjectFolder(dir, dir.resolveSibling("cache"))
+
+  private object held extends HeldFiles:
+    private def written(name: String)(write: => Either[NotSaved, Unit]) =
+      if fails.get()(name) then Left(NotSaved.NotWritten("IOException")) else write
+    def held(name: String): HeldFile = project.held(name)
+    def replaceHeld(name: String, version: String, bytes: Array[Byte]): Either[NotSaved, Unit] =
+      written(name)(project.replaceHeld(name, version, bytes))
+    def removeHeld(name: String, version: String): Either[NotSaved, Unit] =
+      written(name)(project.removeHeld(name, version))
+
+  /** Has the writes fail for which `which` holds, given the file and how often it was written from
+    * now on.
+    */
+  def failing(which: (String, Int) => Boolean): Unit =
+    val counted = AtomicReference(Map.empty[String, Int])
+    fails.set { name =>
+      val before = counted.getAndUpdate(of => of.updated(name, of.getOrElse(name, 0) + 1))
+      which(name, before.getOrElse(name, 0))
+    }
   val published: PublishedFiles =
     PublishedFiles(
       project,
       (page, year, book) => report.get()(page, year, book),
       contact,
-      () => Now
+      () => Now,
+      held
     )
   val workspace: Workspace = Workspace((_, _, _) => outcome(), () => Now)
   val handlers: Handlers =

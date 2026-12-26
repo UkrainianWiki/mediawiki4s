@@ -14,11 +14,11 @@ private[published] final class TargetFindings(
   def all: Vector[Finding] =
     if targets.isEmpty then Vector.empty
     else
-      val ofYear = differing(year, None)
+      val ofYear = differing(year, None, year)
       val ofProgrammes = for
         row <- rows
         id <- Option.when(row.ids.size == 1)(row.ids.head).toVector
-        finding <- differing(figuresOf(row), Some(id))
+        finding <- differing(figuresOf(row), Some(id), row.figures)
       yield finding
       val (missing, others) = ofProgrammes.partition(_.other.isEmpty)
       ofYear ++ others ++ missing.groupBy(_.metric).values.map(together)
@@ -33,7 +33,12 @@ private[published] final class TargetFindings(
       )
       .flatMap(row.together)
 
-  private def differing(figures: Vector[PublishedFigure], programme: Option[String]) =
+  /** `each` are the published figures that `figures` were added up of. */
+  private def differing(
+      figures: Vector[PublishedFigure],
+      programme: Option[String],
+      each: Vector[PublishedFigure]
+  ) =
     val ours = targets
       .filter(_.programme == programme)
       .map(of => of.metric -> of.target)
@@ -44,7 +49,19 @@ private[published] final class TargetFindings(
       other = known(metric, ours)
       if figure.figure > 0 && !other.contains(figure.figure) && !isApart(metric, ours)
       remarks = if other.isEmpty then alone(metric, ours) else Vector.empty
-    yield Finding.of(FindingKind.TargetDiffers, figure, other, Vector.empty, remarks)
+    yield Finding
+      .of(FindingKind.TargetDiffers, figure, other, Vector.empty, remarks)
+      .copy(figures = madeOf(figure.metric, metric, each))
+
+  /** Those of the metric, or where the report has it as its parts alone, those of the parts. */
+  private def madeOf(
+      name: String,
+      metric: TargetMetric,
+      each: Vector[PublishedFigure]
+  ): Vector[PublishedFigure] =
+    val own = each.filter(_.metric == name)
+    val parts = metric.metrics.map(_.id).toSet
+    if own.nonEmpty then own else each.filter(of => parts(of.metric))
 
   /** The file's targets for a part of `metric`, which are none for the whole of it. */
   private def alone(metric: TargetMetric, ours: Map[TargetMetric, Long]): Vector[Remark] =
@@ -93,7 +110,8 @@ private[published] final class TargetFindings(
       place = None,
       remarks = Vector.empty,
       comments = Vector.empty,
-      isSmall = Finding.isSmall(all, all)
+      isSmall = Finding.isSmall(all, all),
+      figures = missing.flatMap(_.figures)
     )
 
 private[published] object TargetFindings:

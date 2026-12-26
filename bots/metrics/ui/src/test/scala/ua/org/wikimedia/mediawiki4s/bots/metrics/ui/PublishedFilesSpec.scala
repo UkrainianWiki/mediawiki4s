@@ -342,10 +342,93 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     of.text(Names) should include("direction 1 (2025)\t\tdirection:contests")
     of.gives(OfYear, Photos, Walks, Rows, row("Example fair", 5, "B5"))
     read(of)("dropped") shouldBe
-      ujson.Obj("programmes" -> ujson.Arr(), "directions" -> ujson.Arr(Fairs))
+      ujson.Obj(
+        "programmes" -> ujson.Arr(),
+        "directions" -> ujson.Arr(Fairs),
+        "otherYears" -> ujson.Arr()
+      )
     of.text(Names) should not include "direction:contests"
     of.text(Names) should include("Example walks")
     strings(ok(of.get())("names")("unpaired")("directions")) shouldBe Vector(Fairs)
+  }
+
+  it should "ask before a column of a person's own is lost" in {
+    val of = fixture()
+    read(of): Unit
+    def withNotes(heading: String) =
+      val lines = PublishedTable.write(Published).linesIterator.toVector
+      (s"${lines.head}\t$heading" +: lines.tail.map(_ + "\tmine")).mkString("\n") + "\n"
+    of.write(Figures, withNotes("note"))
+    val asked = read(of)
+    strings(asked("asks")) shouldBe Vector("edited")
+    asked("changes") shouldBe ujson.Arr()
+    of.text(Figures) shouldBe withNotes("note")
+    ok(of.post("keep", ujson.Obj("read" -> asked("read"))))("edited").bool shouldBe false
+    of.text(Figures) shouldBe PublishedTable.write(Published)
+  }
+
+  it should "drop no pair of a direction with a total alone that is read again" in {
+    val of = fixture()
+    of.gives(OfYear, Rows)
+    read(of): Unit
+    ok(pairDirection(of, Fairs, ujson.Arr("contests"))): Unit
+    strings(read(of)("dropped")("directions")) shouldBe empty
+    of.gives(OfYear, Rows.copy(figure = 101))
+    strings(read(of)("dropped")("directions")) shouldBe Vector(Fairs)
+  }
+
+  it should "tell at its keeping what pairs were dropped, also one made meanwhile" in {
+    val of = fixture()
+    read(of): Unit
+    of.write(Figures, of.text(Figures).replace("\t200\t", "\t222\t"))
+    of.gives(OfYear, Photos, Walks, Rows, row("Example fair", 5, "B5"))
+    val asked = read(of)
+    strings(asked("dropped")("directions")) shouldBe empty
+    ok(pairDirection(of, Fairs, ujson.Arr("contests"))): Unit
+    val kept = ok(of.post("keep", ujson.Obj("read" -> asked("read"))))
+    kept("dropped") shouldBe ujson.Obj(
+      "programmes" -> ujson.Arr(),
+      "directions" -> ujson.Arr(Fairs),
+      "otherYears" -> ujson.Arr()
+    )
+    kept("names")("paired")("directions") shouldBe ujson.Arr()
+    kept("figures").arr should have size 5
+  }
+
+  it should "tell the other years of a pair that was typed for any" in {
+    val of = fixture()
+    read(of): Unit
+    of.write("published-2024.tsv", PublishedTable.write(Published))
+    of.write("published-2023.tsv", PublishedTable.write(Vector(OfYear)))
+    of.write("published-2022.tsv", PublishedTable.write(Published))
+    val header = "name\tdirection\tprogramme\n"
+    val ofAny = "direction 1\t\tdirection:contests\n"
+    of.write(Names, header + ofAny + "direction 1 (2022)\t\tdirection:-\n")
+    def paired = ok(of.get())("names")("paired")("directions")(0)("otherYears")
+    paired shouldBe ujson.Arr(2024)
+    of.gives(OfYear, Photos, Walks, Rows, row("Example fair", 5, "B5"))
+    val dropped = read(of)("dropped")
+    strings(dropped("directions")) shouldBe Vector(Fairs)
+    dropped("otherYears") shouldBe ujson.Arr(2024)
+    ok(pairDirection(of, Fairs, ujson.Arr("contests"))): Unit
+    paired shouldBe ujson.Arr()
+  }
+
+  it should "leave a reading's list alone that is not of the table" in {
+    val of = fixture()
+    val table = PublishedTable.write(Published)
+    of.write(Figures, table)
+    val view = ok(of.get())
+    view("findings") shouldBe ujson.Arr()
+    read(of): Unit
+    ok(of.get())("findings").arr should have size 1
+    of.write(Figures, PublishedTable.write(Published.map(of => of.copy(comment = Some("why")))))
+    val edited = ok(of.get())
+    edited("notRead") shouldBe ujson.Null
+    edited("findings") shouldBe ujson.Arr()
+    edited("reading")("readAt").str shouldBe Now.toString
+    of.write(Figures, table)
+    ok(of.get())("findings").arr should have size 1
   }
 
   it should "wait when pairs are to be dropped from names that do not read" in {
@@ -360,6 +443,58 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     ok(of.post("keep", ujson.Obj("read" -> asked("read")))): Unit
   }
 
+  "A save that fails" should "leave every file as it was, or tell the pairs that are gone" in {
+    val of = fixture()
+    val fair = row("Example fair", 5, "B5")
+    read(of): Unit
+    ok(pairDirection(of, Fairs, ujson.Arr("contests"))): Unit
+    of.gives(OfYear, Photos, Walks, Rows, fair)
+    val before = files(of)
+    for file <- Vector(Names, Figures, Reading) do
+      of.failing((name, times) => name == file && times == 0)
+      withClue(file) {
+        answer(of.post("read", Nothing), 422)("why").str should include(file)
+        files(of) shouldBe before
+      }
+    // The pairs cannot be put back either.
+    of.failing((name, times) => name == Figures || name == Names && times == 1)
+    val why = answer(of.post("read", Nothing), 422)("why").str
+    why should include(Figures)
+    why should endWith(s"pair them again: $Fairs")
+    files(of).removed(Names) shouldBe before.removed(Names)
+    // What is left is as before a first pairing: the next reading is kept, and finds the rest.
+    of.failing((_, _) => false)
+    read(of)("changes").arr should have size 1
+  }
+
+  it should "leave a first reading without a file" in {
+    val of = fixture()
+    val before = files(of)
+    of.failing((name, times) => name == Reading && times == 0)
+    answer(of.post("read", Nothing), 422): Unit
+    files(of) shouldBe before
+    // A table that stays is told as one of which nothing else is known.
+    of.failing((name, times) => name == Reading || name == Figures && times == 1)
+    answer(of.post("read", Nothing), 422): Unit
+    val view = ok(of.get())
+    view("edited").bool shouldBe true
+    view("notRead") shouldBe ujson.Null
+    of.failing((_, _) => false)
+    read(of)("state").str shouldBe "saved"
+    ok(of.get())("edited").bool shouldBe false
+  }
+
+  it should "still wait to be kept when its keeping fails" in {
+    val of = fixture()
+    of.write(Figures, PublishedTable.write(Vector(Photos)))
+    val asked = read(of)
+    val body = ujson.Obj("read" -> asked("read"))
+    of.failing((name, _) => name == Figures)
+    answer(of.post("keep", body), 422): Unit
+    of.failing((_, _) => false)
+    ok(of.post("keep", body))("figures").arr should have size 4
+  }
+
   "The names" should "be paired, be none of ours, and be taken back" in {
     val of = fixture()
     read(of): Unit
@@ -369,7 +504,8 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
       ujson.Obj(
         "name" -> "Example walks",
         "direction" -> Fairs,
-        "programmes" -> ujson.Arr("photos", "talks")
+        "programmes" -> ujson.Arr("photos", "talks"),
+        "otherYears" -> ujson.Arr()
       )
     )
     ok(pair(of, "example WALKS", Fairs, ujson.Arr()))("figures")(2)("ours") shouldBe ujson.Arr()
@@ -378,7 +514,9 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     ok(pairDirection(of, Fairs, ujson.Arr("contests")))("figures")(3)("ours") shouldBe
       ujson.Arr("contests")
     ok(pairDirection(of, Fairs, ujson.Arr()))("names")("paired")("directions") shouldBe
-      ujson.Arr(ujson.Obj("name" -> Fairs, "directions" -> ujson.Arr()))
+      ujson.Arr(
+        ujson.Obj("name" -> Fairs, "directions" -> ujson.Arr(), "otherYears" -> ujson.Arr())
+      )
     ok(pairDirection(of, Fairs, ujson.Null))("names")("unpaired")("directions") shouldBe
       ujson.Arr(Fairs)
   }
@@ -413,6 +551,7 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     def current = ok(of.get())("names")("version").str
     kept("name\tdirection\tprogramme\nExample\t\t-\n", 412, () => "")
     kept("name\tdirection\tprogramme\tnote\nExample\t\t-\tmine\n", 422, () => current)
+    kept("name\t\tdirection\tprogramme\nExample\tmine\t\t-\n", 422, () => current)
     kept("name\tdirection\tprogramme\nExample\t\t\n", 422, () => current)
     ok(of.get())("names")("canSave").bool shouldBe false
   }
@@ -493,6 +632,15 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     Files.isSymbolicLink(of.path(Figures)) shouldBe true
   }
 
+  it should "not be replaced either when it is the other file of a reading" in {
+    val of = fixture()
+    val outside = Files.writeString(folder().resolve("other.json"), "{}")
+    Files.createSymbolicLink(of.path(Reading), outside)
+    answer(of.post("read", Nothing), 422)("why").str should include(Reading)
+    Files.isSymbolicLink(of.path(Reading)) shouldBe true
+    of.has(Figures) shouldBe false
+  }
+
   "A workbook" should "be chosen among those of the folder, and kept beside the settings" in {
     val of = fixture()
     val bytes = TestWorkbook("""<row r="1"><c r="A1"><v>5</v></c></row>""").bytes
@@ -528,6 +676,15 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     ok(of.get())("reading")("workbook").str shouldBe "example.xlsx"
     ok(choose(ujson.Null))("workbook") shouldBe ujson.Null
     ujson.read(of.text("project.json")).obj.contains("workbooks") shouldBe false
+  }
+
+  it should "not be one that somebody wrote as a path" in {
+    val of = fixture()
+    for name <- Vector("/example/x.xlsx", "sub/x.xlsx", "C:\\x.xlsx", "..", "") do
+      val json = ujson.read(of.text("project.json"))
+      json("workbooks") = ujson.Obj("2025" -> name)
+      of.write("project.json", ujson.write(json))
+      ok(of.get())("workbook") shouldBe ujson.Null
   }
 
   it should "be told when it is gone, too large or none" in {

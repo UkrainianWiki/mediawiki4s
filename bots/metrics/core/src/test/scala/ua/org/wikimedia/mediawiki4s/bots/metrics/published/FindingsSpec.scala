@@ -1485,7 +1485,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     val rows = Three :+ total
     val left = found(rows*).filter(_.kind == FindingKind.RowsLeftOut)
     left.map(_.kind.namesAre) shouldBe Vector(NamesAre.Published)
-    left.flatMap(Findings.figuresOf(_, rows)) shouldBe Vector(total)
+    left.flatMap(_.figures) shouldBe Vector(total)
     // The page's and the sheet's figure of a year.
     val both = Vector(
       ofYear(Wikipedia, 500),
@@ -1493,21 +1493,28 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       cell(Level.Year, "", "files", 600, "H9", None)
     )
     val differs = found(both*).filter(_.kind == FindingKind.PageAndSheet)
-    differs.flatMap(Findings.figuresOf(_, both)) shouldBe both.take(2)
+    differs.flatMap(_.figures) shouldBe both.take(2)
     FindingKind.PeopleParts.namesAre shouldBe NamesAre.Metrics
     FindingKind.Counted.namesAre shouldBe NamesAre.Ours
   }
 
   it should "be of the figures of every name that was added up" in {
-    val rows = Vector(row(Photos, "files", 10, "F4"), row("Photo walks", "files", 20, "F5"))
-    val one = Finding.of(
-      FindingKind.Counted,
-      rows.head.copy(name = s"$Photos; Photo walks", figure = 30),
-      Some(5),
-      Vector.empty,
-      Vector.empty
+    val rows = Vector(row(Photos, "files", 10, "F4"), row("Photo; walks", "files", 20, "F5"))
+    val both = Pairs(
+      Map(ProgrammeName("Photo; walks", None) -> Vector("photos")),
+      Map.empty
     )
-    Findings.figuresOf(one, rows :+ row(Articles, "files", 1, "F6")) shouldBe rows
+    val others = Vector(row(Articles, "files", 1, "F6"), row(Photos, Wikipedia, 3, "G4"))
+    val year = NoYear.copy(programmes = Vector(ofProgramme("photos", known("files", 5))))
+    ofKind(compared(year, both)(rows ++ others*), FindingKind.Counted)
+      .filter(_.metric.contains("files"))
+      .map(_.figures) shouldBe Vector(rows)
+    // Pages created and improved, which the report has apart, are held against one target.
+    val pages = Vector(row(Photos, Wikipedia, 10, "G4"), row(Photos, Improved, 5, "H4")).map(aimed)
+    val aims = target(OfPages, Some("photos"), 20)
+    against(aims)(pages ++ rows.map(aimed)*)
+      .filter(_.other.contains(20))
+      .map(_.figures) shouldBe Vector(pages)
   }
 
   "People on a page" should "not be held against each other when the directions are not known" in {

@@ -52,15 +52,9 @@ private[published] final case class PairedRows(
   def name: String = names(figures)
 
   private def names(of: Vector[PublishedFigure]): String =
-    of.map(_.name).distinctBy(KeptCell.key).mkString(PairedRows.Between)
+    of.map(_.name).distinctBy(KeptCell.key).mkString("; ")
 
 private[published] object PairedRows:
-
-  private val Between = "; "
-
-  /** The names that [[PairedRows.name]] has. A name with a semicolon of its own is cut there too.
-    */
-  def namesIn(name: String): Vector[String] = name.split(Between).toVector
 
   def all(
       programmes: Vector[PublishedFigure],

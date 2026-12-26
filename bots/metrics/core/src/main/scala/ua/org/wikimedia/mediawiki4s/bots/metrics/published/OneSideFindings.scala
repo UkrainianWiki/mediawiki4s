@@ -87,6 +87,7 @@ private[published] final class OneSideFindings(
     None,
     Vector.empty,
     Finding.isSmall(value, value),
+    Vector.empty,
     Vector.empty
   )
 
@@ -101,6 +102,7 @@ private[published] final class OneSideFindings(
           filled.map(of => of.metric -> of.figure)
         )
         .map(programme(FindingKind.OnlyPublished, row.name, filled.head.direction, _))
+        .map(_.copy(figures = filled))
         .toVector
     else
       val toldOfYear = onlyPublishedOfYear.flatMap(_.metric).toSet
@@ -110,7 +112,7 @@ private[published] final class OneSideFindings(
         if !toldOfYear(metric) && row.ids.forall(isAllCounted)
         if programmesOf(row).forall(of => isNowhere(metric, figureOf(of, _)))
         figure <- row.together(metric)
-      yield onlyPublished(figure)
+      yield onlyPublished(figure).copy(figures = row.of(metric))
 
   /** Whether every activity that may be a programme's is told with it: one that was not counted may
     * lack its programme, and one that counts in another year does.
@@ -174,6 +176,7 @@ private[published] final class OneSideFindings(
       None,
       Vector.empty,
       Finding.isSmall(largest, largest),
+      Vector.empty,
       Vector.empty
     )
 

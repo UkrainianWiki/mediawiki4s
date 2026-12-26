@@ -995,9 +995,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Some(s"${PublishedFixture.Tab}!B2"),
       Vector.empty,
       isSmall = false,
-      remarks.toVector
-    ),
-    PublishedFixture.Published
+      remarks.toVector,
+      published.map(_ => PublishedFixture.Photos).toVector
+    )
   )
 
   sample(

@@ -33,7 +33,7 @@ private[published] object ByOrder:
     case _                => Some(Held(written, isOwn = false))
 
   /** The names by order in `now`, as compared, under which other rows stand than `before`, or of
-    * which that is not known.
+    * which that is not known. One without rows has not changed while all its figures are the same.
     */
   def moved(before: Vector[PublishedFigure], now: Vector[PublishedFigure]): Set[String] =
     val (old, own) = (rows(before), rows(now))
@@ -45,10 +45,14 @@ private[published] object ByOrder:
       .filterNot(name =>
         val parts = own.getOrElse(name, Map.empty)
         val earlier = old.getOrElse(name, Map.empty)
+        def all(of: Vector[PublishedFigure]) =
+          of.filter(_.direction.exists(KeptCell.key(_) == name))
+        def isSame = PublishedTable.changes(all(before), all(now)).isEmpty
         // A part that was not there before is held against what was.
-        parts.nonEmpty && earlier.nonEmpty && parts.forall((part, names) =>
+        val hasSameRows = parts.nonEmpty && earlier.nonEmpty && parts.forall((part, names) =>
           earlier.get(part).fold(earlier.values.exists(_ == names))(_ == names)
         )
+        hasSameRows || isSame
       )
 
   /** The names of the programmes of each direction, in the results and in the targets. */

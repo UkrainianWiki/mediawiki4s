@@ -815,6 +815,7 @@ export const notReadReasons = [
   'other-targets',
   'empty-results',
   'empty-targets',
+  'tab-not-had',
   'no-programmes',
   'no-results',
   'no-targets',
@@ -1009,15 +1010,25 @@ export interface PublishedNameLists {
   directions: string[]
 }
 
+/** Names whose pairs were dropped, or are to be. */
+export interface DroppedView extends PublishedNameLists {
+  /** The other years for whose published report one of the pairs held too. */
+  otherYears: number[]
+}
+
 /** A name that a person paired, with none of the project's when there is no id. */
 export interface PairView extends PublishedNameView {
   programmes: string[]
+  /** The other years in whose published report the pair holds, and which lose it when it is taken
+   * back. */
+  otherYears: number[]
 }
 
 /** The same for the name of a direction, which has one id at most. */
 export interface DirectionPairView {
   name: string
   directions: string[]
+  otherYears: number[]
 }
 
 /** The project's own programmes and directions. */
@@ -1052,7 +1063,8 @@ export interface PublishedView {
   reading: PublishedReadingView | null
   /** Whether the table of the figures is not as the bot wrote it. */
   edited: boolean
-  /** `null` when it is not known; then nothing is found of what a sheet has. */
+  /** `null` when it is not known, as for a table that was edited since; then nothing is found of
+   * what a sheet has. */
   notRead: NotReadView[] | null
   figures: PublishedFigureView[]
   /** Whether the year's report has figures with which these are compared. */
@@ -1064,6 +1076,12 @@ export interface PublishedView {
   explainedVersion: string
   names: PublishedNamesView
   problems: ProblemView[]
+}
+
+/** The answer to `keepPublished`. */
+export interface KeptView extends PublishedView {
+  /** The names whose pairs were dropped by the keeping, also of pairs made since the reading. */
+  dropped: DroppedView
 }
 
 /** A figure that a reading changed: `before` is `null` for a new one, `now` for one that is gone. */
@@ -1096,7 +1114,7 @@ export interface ReadAnswer {
   /** How many other figures stand elsewhere, or have another comment or formula. */
   others: number
   /** The names whose pair does not hold for the new figures. */
-  dropped: PublishedNameLists
+  dropped: DroppedView
   /** There when it `failed`. */
   problem: ReadProblemView | null
 }
