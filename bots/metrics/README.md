@@ -72,8 +72,8 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    people. A dotted word beside a number, such as *incomplete*, opens what it means. When the targets are of
    another year, the heading and each target say so. *Copy the wikitext* gives you the report for a wiki
    page. When you change your files afterwards, the page says so and offers
-   *Recount*. The files are in the folder `report-{year}` in your folder and
-   [are described below](#what-to-look-at-first).
+   *Recount*, which compares with the targets of the same year as before while the file has some. The files are
+   in the folder `report-{year}` in your folder and [are described below](#what-to-look-at-first).
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
@@ -568,9 +568,10 @@ for a metric and a programme. A file made before there was this column is refuse
 header and the year first in every other line, each with a tab after it.
 
 `metric` is one of those a typed number may count (not a measure of your own), or `participants` or
-`returning_editors`. An empty
-`programme` stands for the whole organisation. `basis` says which figure of people the target is
-compared with: `method` (also when empty), your organisation's method, or `exact`, the exact count.
+`returning_editors`. An empty `programme` stands for the whole organisation. Any other must be in
+`programmes.tsv`, in the rows of every year: when you take a programme out there, take its old targets out
+too, or no year can be counted. `basis` says which figure of people the target is compared with: `method`
+(also when empty), your organisation's method, or `exact`, the exact count.
 
 A report is compared with the targets of its own year. With the file above the report of 2025 has three
 targets and that of 2026 two. The report of 2027 has none and says so: the bot never takes another year's by

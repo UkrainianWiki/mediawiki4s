@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.ZoneId
+import java.time.{Instant, ZoneId}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -12,11 +12,15 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{
   AffiliateFiles,
   Engine,
+  FakeReads,
   HistoryChoice,
+  HistorySource,
   InputFiles,
   Options,
+  Outcome,
   TargetsFile
 }
+import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
 
 class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
 
@@ -331,6 +335,34 @@ class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:
     project.targetYears shouldBe Vector(2026)
     of(2026) shouldBe Right(Some(2026))
     of(2024).isLeft shouldBe true
+  }
+
+  "A file taken away after a count with another year's targets" should "be told as itself" in {
+    for (name, told) <- Vector(
+        "targets.tsv" -> Vector("targets"),
+        "programmes.tsv" -> Vector("directions", "programmes", "targets")
+      )
+    do
+      val fixture = Fixture()
+      import fixture.*
+      register(typed("photos", "2025-03-10", "2025-03-20"))
+      file("programmes.tsv", "programme\tname\tdirection\toverlap", "contests\tContests\td\t")
+      file(
+        "directions.tsv",
+        "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+        "d\tDirection\t\t\t\t"
+      )
+      file("targets.tsv", "year\tmetric\tprogramme\ttarget\tbasis", "2024\tfiles\t\t5\t")
+      val store = HistoryStore(folder())
+      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, _ => ())
+      val now = Instant.parse("2026-01-10T12:00:00Z")
+      project
+        .options(2025, keep = false, history = true, Some(2024))
+        .map(Engine(FakeReads(), history, _ => (), () => now).run(_)) shouldBe Right(Outcome.Done)
+      def changed = project.yearReport(2025).map(_.changed)
+      changed shouldBe Some(Vector.empty)
+      Files.delete(dir.resolve(name))
+      withClue(name)(changed shouldBe Some(told))
   }
 
   it should "say how the answers and the history files are used" in {

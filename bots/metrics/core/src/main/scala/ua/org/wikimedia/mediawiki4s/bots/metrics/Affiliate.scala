@@ -132,11 +132,13 @@ object Affiliate:
   private val TargetColumns =
     Vector(YearColumn, MetricColumn, ProgrammeColumn, TargetColumn, BasisColumn)
 
-  /** For who made the file before it had years: all that there is to do. */
+  /** For who made the file before it had years: all that there is to do. Its example has no tabs,
+    * which a terminal is shown escaped.
+    */
   private val WithoutYears =
-    "there is no column year, the year that a target is for: put it first, \"year\" in the " +
-      "header and the year in every other line, each with a tab after it, as in " +
-      "\"2026\tfiles\tcontests\t500\tmethod\""
+    "there is no column year, the year that a target is for: put \"year\" first in the header " +
+      "and the year first in every other line, as in \"2026 files contests 500 method\", with a " +
+      "tab, not a space, between the parts"
 
   private val FourDigits = "[1-9][0-9]{3}".r
 
@@ -207,6 +209,12 @@ object Affiliate:
     */
   def targetYears(targets: Path): Vector[Int] =
     targetRecords(targets).fold(_ => Vector.empty, _.flatMap(yearOf).distinct.sorted)
+
+  /** The targets that the file has for `year`, whatever is wrong with those of other years. */
+  private[metrics] def targetsFor(targets: Path, year: Int): Checked[Vector[Target]] =
+    targetRecords(targets).flatMap(rows =>
+      checked(rows.filter(yearOf(_).contains(year)), target, Vector.empty)
+    )
 
   private def targetRecords(file: Path): Checked[Vector[Record]] =
     InputFile

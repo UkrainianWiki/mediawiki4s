@@ -152,14 +152,9 @@ function leadToCheck(): void {
   location.hash = '#check'
 }
 
-/**
- * The other year whose targets a new count is compared with: the report's, while there are such
- * targets and none of the year's own.
- */
-function targetsAgain(of: number): number | undefined {
-  const years = checked.value?.targetYears ?? []
-  const again = targetsOf.value
-  return again !== undefined && years.includes(again) && !years.includes(of) ? again : undefined
+/** The other year whose targets a new count is compared with: the report's, while it has some. */
+function targetsAgain(): number | undefined {
+  return checked.value?.targetYears.find((year) => year === targetsOf.value)
 }
 
 /** Counts the year again as before, but without kept answers, when the first screen would let it. */
@@ -186,7 +181,7 @@ async function checkAndCount(): Promise<void> {
   if (checkRefused.value !== undefined || checked.value?.problems.length) return leadToCheck()
   // With the history files, as the first screen offers, when the report cannot tell.
   const history = report.value?.historyAllowed ?? true
-  const why = await start(of, false, history, targetsAgain(of))
+  const why = await start(of, false, history, targetsAgain())
   // Without an answer the count known here is still an earlier one.
   if (why === undefined && !gone.value) startedHere.value = run.value?.startedAt
   // When one runs already, it is shown instead.

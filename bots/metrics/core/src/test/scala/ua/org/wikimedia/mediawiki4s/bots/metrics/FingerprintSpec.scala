@@ -194,8 +194,7 @@ class FingerprintSpec
       "rules.tsv" -> "rules",
       "not-people.txt" -> "not-people",
       "programmes.tsv" -> "programmes",
-      "directions.tsv" -> "directions",
-      "targets.tsv" -> "targets"
+      "directions.tsv" -> "directions"
     )
     for (name, key) <- changes do
       val options = inputs()
@@ -225,13 +224,74 @@ class FingerprintSpec
       Vector("targets")
   }
 
-  it should "tell the year whose targets were chosen, when it is another" in {
-    val options = inputs()
-    def of(year: Int) = options.copy(affiliate =
+  private val TargetHeader = "year\tmetric\tprogramme\ttarget\tbasis"
+  private val OfEditors = "2025\teditors\t\t5\t"
+
+  /** The keys that differ between the targets `before` and `after`, for `options` of them. */
+  private def changedTargets(options: Options)(before: String*)(after: String*): Vector[String] =
+    val path = beside(options, "targets.tsv")
+    write(path, TargetHeader +: before)
+    changedBy(options, options)(write(path, TargetHeader +: after))
+
+  /** `options` compared with the targets of `year`. */
+  private def withTargetsOf(options: Options, year: Int): Options =
+    options.copy(affiliate =
       options.affiliate.map(files =>
         files.copy(targets = files.targets.map(_.copy(of = Some(year))))
       )
     )
+
+  it should "tell only the targets of the year that a report is compared with" in {
+    val changed = Vector("targets")
+    val options = inputs()
+    val ofFiles = "2025\tfiles\ttalks\t7\t"
+    def own(after: String*) = changedTargets(options)(OfEditors, ofFiles)(after*)
+    withClue("rows of other years: ") {
+      own(OfEditors, ofFiles, "2026\teditors\t\t9\t", "2024\tfiles\t\tmany\t") shouldBe empty
+    }
+    withClue("another order, a comment, the basis spelt out: ") {
+      own("# a comment", ofFiles, "", "2025\teditors\t\t5\tmethod") shouldBe empty
+    }
+    for row <- Vector("2025\teditors\t\t6\t", "2025\teditors\ttalks\t5\t") ++
+        Vector("2025\teditors\t\t5\texact", "2025\tnew_editors\t\t5\t", "2026\teditors\t\t5\t")
+    do withClue(row)(own(row, ofFiles) shouldBe changed)
+    withClue("one row fewer: ")(own(OfEditors) shouldBe changed)
+  }
+
+  it should "tell the targets of the chosen year, and not the report's own" in {
+    val options = withTargetsOf(inputs(), 2024)
+    def chosen(after: String*) = changedTargets(options)("2024\tfiles\t\t5\t")(after*)
+    chosen("2024\tfiles\t\t5\t", OfEditors) shouldBe empty
+    chosen("2024\tfiles\t\t6\t") shouldBe Vector("targets")
+  }
+
+  it should "have no key for the targets of a year without any, until it has some" in {
+    val options = inputs()
+    write(beside(options, "targets.tsv"), Seq(TargetHeader, "2026\tfiles\t\t5\t"))
+    Fingerprint.of(options).keySet should not contain "targets"
+    changedTargets(options)("2026\tfiles\t\t5\t")("2026\tfiles\t\t6\t") shouldBe empty
+    changedTargets(options)("2026\tfiles\t\t5\t")(OfEditors) shouldBe Vector("targets")
+  }
+
+  it should "tell targets that cannot be read as targets" in {
+    val options = inputs()
+    val path = beside(options, "targets.tsv")
+    for lines <- Vector(
+        Seq("metric\tprogramme\ttarget\tbasis", "editors\t\t5\t"),
+        Seq(TargetHeader, "2025\teditors\t\tmany\t")
+      )
+    do
+      write(path, Seq(TargetHeader, OfEditors))
+      withClue(lines)(changedBy(options, options)(write(path, lines)) shouldBe Vector("targets"))
+  }
+
+  it should "tell the year whose targets were chosen, when it is another" in {
+    val options = inputs()
+    write(
+      beside(options, "targets.tsv"),
+      Seq(TargetHeader, OfEditors, OfEditors.replace("2025", "2024"))
+    )
+    def of(year: Int) = withTargetsOf(options, year)
     Fingerprint.of(options).keySet should not contain "targets-of"
     withClue("the year's own, by itself or chosen: ") {
       Fingerprint.of(of(2025)) shouldBe Fingerprint.of(options)

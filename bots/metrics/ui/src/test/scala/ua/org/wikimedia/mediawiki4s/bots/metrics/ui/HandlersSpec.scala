@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.nio.charset.StandardCharsets.{UTF_16LE, UTF_8}
 import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
+import java.security.MessageDigest
 import java.time.Instant
+import java.util.HexFormat
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
@@ -129,6 +131,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
         report.resolve(name),
         FileTime.from(counted.plusSeconds(seconds))
       ): Unit
+
+  private def sha256(file: Path): String =
+    HexFormat.of.formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)))
 
   private def text(response: Response): String = String(response.body, UTF_8)
 
@@ -360,7 +365,10 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     file("targets.tsv", "metric\tprogramme\ttarget\tbasis", "files\t\t5\t")
     val problem = checked("problems").arr.head
     (problem("role").str, problem("column").str) shouldBe ("targets", "year")
-    problem("message").str should startWith("there is no column year")
+    val message = problem("message").str
+    message should startWith("there is no column year")
+    message should include("a tab, not a space, between the parts")
+    message.filter(_.isControl) shouldBe empty
     checked("targetYears").arr shouldBe empty
   }
 
@@ -547,7 +555,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
 
   private val Photos = typed("photos", "2025-03-10", "2025-03-20")
 
-  "A report with targets of another year" should "not be changed until the targets are" in {
+  "A report with targets of another year" should "not be changed until those are" in {
     val fixture = Fixture()
     import fixture.*
     register(Photos)
@@ -556,9 +564,53 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     countWithTargetsOf(2024)
     status(get("api/reports/2025"), 200)("report")("whole")("targets")(0)("year").num shouldBe 2024
     changed shouldBe empty
-    targets(2024 -> 5, 2025 -> 6)
+    targets(2026 -> 7, 2025 -> 6, 2024 -> 5)
+    changed shouldBe empty
+    targets(2024 -> 6, 2025 -> 6)
     changed shouldBe Vector("targets")
   }
+
+  "A report without targets" should "be changed once its own year has some" in {
+    val fixture = Fixture()
+    import fixture.*
+    register(Photos)
+    affiliate()
+    targets(2026 -> 5)
+    count(keep = false, history = false)
+    targets(2026 -> 6)
+    changed shouldBe empty
+    targets(2026 -> 6, 2025 -> 5)
+    changed shouldBe Vector("targets")
+  }
+
+  "An older report, whose fingerprint has the whole file" should
+    "be changed only when the file and its targets are" in {
+      val fixture = Fixture()
+      import fixture.*
+      register(Photos)
+      affiliate()
+      targets(2025 -> 5)
+      count(keep = false, history = false)
+      // As the bot wrote it: a file without years, its bytes hashed, and targets without a year.
+      val before = Vector("metric\tprogramme\ttarget\tbasis", "files\t\t5\t")
+      val counted = file("targets.tsv", before*)
+      val report = dir.resolve("report-2025/report.json")
+      val json = ujson.read(Files.readString(report, UTF_8))
+      json("from")("targets") = sha256(counted)
+      json("whole")("targets").arr.foreach(_.obj.remove("year"))
+      Files.writeString(report, ujson.write(json), UTF_8)
+      withClue("the file as it was: ")(changed shouldBe empty)
+      targets(2025 -> 5)
+      withClue("the year added: ")(changed shouldBe empty)
+      targets(2025 -> 5, 2026 -> 9)
+      withClue("another year added: ")(changed shouldBe empty)
+      targets(2025 -> 6)
+      changed shouldBe Vector("targets")
+      targets(2026 -> 5)
+      changed shouldBe Vector("targets")
+      Files.delete(counted)
+      changed shouldBe Vector("targets")
+    }
 
   "GET api/reports/{year}" should "give the report of a count, which has not changed" in {
     for (keep, history) <- Vector(false -> true, true -> false) do

@@ -536,8 +536,7 @@ describe('Above the figures', () => {
     expect(text(told)).toContain(
       'Changed since this count: the register, the lists of accounts that the register names, ' +
         'the rules, the list of accounts that are not people, the programmes, the directions, ' +
-        'the targets, the year whose targets were chosen, the decisions, the time zone, ' +
-        'and the language of the report.'
+        'the targets, the decisions, the time zone, and the language of the report.'
     )
     expect(told.contains(byRole('button', 'Recount'))).toBe(true)
   })
@@ -991,7 +990,8 @@ describe('Recount', () => {
 
   it.each([
     ['those of another year, which are still there', 2024, [2024, 2026], 2024],
-    ['its own, which it has now', 2024, [2024, 2025], undefined],
+    ['those of another year, also when it has its own', 2024, [2024, 2025], 2024],
+    ['its own, when those of the other year are gone', 2024, [2025, 2026], undefined],
     ['none, when those of the other year are gone', 2024, [2026], undefined],
     ['its own as before', 2025, [2024, 2025], undefined]
   ])('compares with %s', async (_, of, targetYears, targetsOf) => {

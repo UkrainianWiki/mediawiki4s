@@ -87,7 +87,7 @@ export const reportFiles = [
 export type ReportFile = (typeof reportFiles)[number]
 
 /** What a report is counted from: the files by their roles, `accounts` all the register's lists of
- * accounts together, `targets-of` the year whose targets were chosen, and the settings. */
+ * accounts together, and the settings. */
 export const inputs = [
   'register',
   'accounts',
@@ -96,7 +96,6 @@ export const inputs = [
   'programmes',
   'directions',
   'targets',
-  'targets-of',
   'decisions',
   'zone',
   'language'
@@ -453,8 +452,9 @@ export interface ReportData {
   historyAllowed: boolean
   /** The version of the edit history files, when they were read. */
   historyVersion: string | null
-  /** A hash of each input, and the settings. */
-  from: { [K in Input]?: string }
+  /** A hash of each input, the settings, and as `targets-of` the other year whose targets were
+   * chosen. */
+  from: { [K in Input | 'targets-of']?: string }
   activities: ActivityData[]
   notCounted: NotCountedData[]
   elsewhere: ElsewhereData[]

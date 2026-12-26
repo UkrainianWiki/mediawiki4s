@@ -30,7 +30,14 @@ import sttp.model.HeaderNames
 import sttp.monad.{IdentityMonad, MonadError}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Labels, Options, WikiRefused}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  AffiliateFiles,
+  HistoryChoice,
+  Labels,
+  Options,
+  TargetsFile,
+  WikiRefused
+}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
@@ -90,6 +97,30 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     val (_, told) = run(asked, Contact)
     told should contain("a\\u001b[2J\\u202e: not counted: NotAWikimediaWiki")
     told.mkString should not include "\u001b"
+  }
+
+  it should "tell how to mend targets without years in a line that can be copied" in {
+    val asked = options()
+    def file(name: String, lines: String*) =
+      Files.writeString(asked.register.resolveSibling(name), lines.mkString("", "\n", "\n"), UTF_8)
+    val targets = file("targets.tsv", "metric\tprogramme\ttarget\tbasis", "files\t\t5\t")
+    val files = AffiliateFiles(
+      file("programmes.tsv", "programme\tname\tdirection\toverlap", "p\tP\td\t"),
+      file(
+        "directions.tsv",
+        "direction\tname\tpeople\torganisers\tpartnerships\tpartnerships_to",
+        "d\tD\t\t\t\t"
+      ),
+      Some(TargetsFile(targets, None))
+    )
+    val (status, told) = run(asked.copy(affiliate = Some(files)), Contact)
+    status shouldBe ExitStatus.Usage
+    val line = told.find(_.contains("no column year")).get
+    line should include("targets.tsv")
+    line should endWith(
+      "as in \"2026 files contests 500 method\", with a tab, not a space, between the parts"
+    )
+    line should not include "\\u"
   }
 
   it should "be refused when the site has no history files, asking no wiki" in {

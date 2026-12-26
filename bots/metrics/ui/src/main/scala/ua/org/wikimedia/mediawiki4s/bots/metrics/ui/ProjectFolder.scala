@@ -210,7 +210,7 @@ final class ProjectFolder(folder: Path, cache: Path):
       val files = filesOf(year, data)
       YearReport(
         data,
-        data.fold(Vector.empty)(of => changedSince(year, of.from)),
+        data.fold(Vector.empty)(of => changedSince(year, of)),
         files,
         data.fold(Vector.empty)(_ => newerOf(year, files))
       )
@@ -294,8 +294,7 @@ final class ProjectFolder(folder: Path, cache: Path):
     * register is not there or is no table.
     */
   def decidedSince(year: Int): Boolean =
-    val decided = Fingerprint.DecisionsKey
-    dataOf(year).exists(data => present(year, data.from).get(decided) != data.from.get(decided))
+    dataOf(year).exists(inputsSince(year, _).contains(Fingerprint.DecisionsKey))
 
   /** What the activity of an id is called and on which wikis a person who decides by a rule looks
     * at an account: by the register, else by the year's report, which has the wikis of its accounts
@@ -414,34 +413,27 @@ final class ProjectFolder(folder: Path, cache: Path):
         .map(Path.of(_).getFileName.toString)
     }
 
-  /** The keys of what is not as in `counted`, the fingerprint of the year's report. For a register
-    * that is no table it is the register alone, as the files of accounts are not known then. When
-    * the settings cannot be used, both of them are told.
+  /** The keys of what is not as when the year's `report` was counted. For a register that is no
+    * table it is the register alone, as the files of accounts are not known then.
     */
-  private def changedSince(year: Int, counted: Map[String, String]): Vector[String] =
+  private def changedSince(year: Int, report: ReportData): Vector[String] =
     if ofRegister(file => Option.when(Register.isTable(file))(file)).isEmpty then
       Vector(Fingerprint.RegisterKey)
-    else Fingerprint.changed(present(year, counted), counted)
+    else inputsSince(year, report)
 
-  /** The fingerprint of what a count of the year would be given now, compared with the targets of
-    * the year that was chosen for the one `counted`, and without the settings when they cannot be
-    * used.
+  /** The keys of what a count of the year, compared with the targets of the same year as its
+    * `report`, would be given otherwise now. When the settings cannot be used, both of them are
+    * told.
     */
-  private def present(year: Int, counted: Map[String, String]): Map[String, String] =
+  private def inputsSince(year: Int, report: ReportData): Vector[String] =
     // How a count would use answers and history files is not in the fingerprint.
-    def now(settings: Usable) =
-      Fingerprint.of(
-        optionsWith(
-          year,
-          settings,
-          keep = false,
-          history = true,
-          Fingerprint.targetsOf(counted)
-        )
-      )
+    def since(settings: Usable) =
+      val chosen = Fingerprint.targetsOf(report.from)
+      val now = optionsWith(year, settings, keep = false, history = true, chosen)
+      Fingerprint.changedSince(report, now)
     kept
       .flatMap(of => usable(of.settings))
-      .fold(_ => now(Usable.Default) -- Fingerprint.SettingsKeys, now)
+      .fold(_ => (since(Usable.Default) ++ Fingerprint.SettingsKeys).distinct.sorted, since)
 
   private def pathOf(role: Role): Path = root.resolve(role.file)
 

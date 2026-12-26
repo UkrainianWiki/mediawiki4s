@@ -117,9 +117,12 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
 
     places(problems) shouldBe Vector(("targets.tsv", None, Some("year")))
     problems.map(_.message) shouldBe Vector(
-      "there is no column year, the year that a target is for: put it first, \"year\" in the " +
-        "header and the year in every other line, each with a tab after it, as in " +
-        "\"2026\tfiles\tcontests\t500\tmethod\""
+      "there is no column year, the year that a target is for: put \"year\" first in the header " +
+        "and the year first in every other line, as in \"2026 files contests 500 method\", with a " +
+        "tab, not a space, between the parts"
+    )
+    withClue("a control character is escaped in a terminal: ")(
+      problems.flatMap(_.message).filter(_.isControl) shouldBe empty
     )
   }
 
