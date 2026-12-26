@@ -148,7 +148,7 @@ final class CachedReads(
         val (answers, oldest) = under.timed(ask(under(wiki), group))
         group.map { one =>
           val answer = Kept(earliest(at, oldest), answers.get(one))
-          keepAt(path(one), answer)
+          keepAt(path(one), answer, oldest.nonEmpty)
           one -> answer
         }
       }
@@ -233,7 +233,7 @@ final class CachedReads(
     usable[A](path, time).getOrElse {
       val (value, oldest) = under.timed(ask)
       val fresh = Kept(earliest(time, oldest), value)
-      keepAt(path, fresh)
+      keepAt(path, fresh, oldest.nonEmpty)
       fresh
     }
 
@@ -259,9 +259,12 @@ final class CachedReads(
   private def kept[A: ReadWriter](path: Path): Option[Kept[A]] =
     KeptFile.read(path)(file => read[Kept[A]](file.readAllBytes()))
 
-  private def keepAt[A: ReadWriter](path: Path, answer: Kept[A]): Unit =
+  /** Keeps the answer. One that was read from an answer of the wiki `wasSaved` before took hardly
+    * any time, so it counts as saved and not as asked, also when other answers for it were asked.
+    */
+  private def keepAt[A: ReadWriter](path: Path, answer: Kept[A], wasSaved: Boolean): Unit =
     KeptFile.write(path)(_.write(write(answer).getBytes(UTF_8)))
-    sizes.addAsked(sizeOf(path))
+    if wasSaved then sizes.addSaved(sizeOf(path)) else sizes.addAsked(sizeOf(path))
 
 object CachedReads:
 

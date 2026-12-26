@@ -558,6 +558,27 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       case (again, none) => (again > 0, none) shouldBe (true, 0L)
   }
 
+  it should "tell an answer read from a wiki's saved one as saved, and as old as that" in {
+    val under = fake()
+    val before = Start.minus(Duration.ofHours(3))
+    // The wikis' own answers were kept for the category alone.
+    val saved = new Wikis:
+      export under.{apply, editedAnywhereBefore, hashtagTool, registeredGlobally}
+      def timed[A](read: => A): (A, Option[Instant]) =
+        val calls = under.calls.size
+        val answer = read
+        val asked = under.calls.drop(calls)
+        answer -> Option.when(asked.exists(_.isInstanceOf[Call.Category]))(before)
+    val in = folder()
+    val sizes = AnswerSizes()
+    val reads = CachedReads(saved, in, () => Start, false, (_, _) => (), sizes)
+    reads(Wiki).creators(Sixty.take(10))
+    val asked = sizes.asked
+    (sizes.saved, asked > 0, reads.oldestRead) shouldBe (0L, true, Some(Start))
+    reads(Wiki).category("Example category")
+    (sizes.saved > 0, sizes.asked, reads.oldestRead) shouldBe (true, asked, Some(before))
+  }
+
   /** A failure over these means that the name or the form of what is kept changed. For another form
     * give every kind that keeps the type a new number in `CachedReads.Versions`, one whose spec
     * still passes too, and write it here with the new name; else a run takes the answers of the

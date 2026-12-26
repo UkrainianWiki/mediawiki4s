@@ -645,12 +645,18 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
 
   /** What a reader that `use` calls told of how far it is, in order. */
   private def heard(steps: Step*)(use: WikiReads => Any): Vector[String] =
-    val told = AtomicReference(Vector.empty[String])
-    val listener = new ReadProgress:
-      def more(step: ActivityStep, things: Int): Unit =
-        told.updateAndGet(_ :+ s"${step.id} ${things.toString}"): Unit
+    val listener = Listener()
     wikis(steps*)(reads => use(reads.tellingTo(listener)(Wiki))): Unit
-    told.get
+    listener.told
+
+  /** Keeps what it is told, in order. */
+  private final class Listener extends ReadProgress:
+    private val heard = AtomicReference(Vector.empty[String])
+    def told: Vector[String] = heard.get
+    def more(step: ActivityStep, things: Int): Unit =
+      heard.updateAndGet(_ :+ s"${step.id} ${things.toString}"): Unit
+    def saved(step: ActivityStep, things: Int): Unit =
+      heard.updateAndGet(_ :+ s"${step.id} ${things.toString} saved"): Unit
 
   "A listener" should "be told each member of a category as it comes" in {
     heard(
@@ -1331,6 +1337,12 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
     * [[CachedReads.Versions]] does.
     */
   private def runAt[A](raw: Path, now: Instant)(steps: Step*)(use: CachedReads => A): A =
+    liveAt(raw, now)(steps*) { live =>
+      temporaryFolder(own => use(CachedReads(live, own, () => now, false)))
+    }
+
+  /** As [[runAt]], without what the run reads from the wikis' answers. */
+  private def liveAt[A](raw: Path, now: Instant)(steps: Step*)(use: LiveReads => A): A =
     val backend = ScriptedBackend.sync(steps*)
     val answers = AnswerCache(raw, Some(1.day), () => now)
     val json = JsonAnswers(backend)
@@ -1340,9 +1352,7 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
         TestWiki.config.copy(endpoint = site.endpoint),
         answers.over(json)
       )
-    val result = temporaryFolder { own =>
-      use(CachedReads(LiveReads(open, tool(backend), Some(answers)), own, () => now, false))
-    }
+    val result = use(LiveReads(open, tool(backend), Some(answers)))
     backend.assertExhausted()
     result
 
@@ -1384,6 +1394,69 @@ class LiveReadsSpec extends AnyFlatSpec with Matchers with Eventually:
         reads.oldestRead
       } shouldBe None
     }
+
+  it should "be told to a listener as saved, whatever it is an answer about" in temporaryFolder {
+    raw =>
+      val year = Period(From, From.plus(365, DAYS))
+      def told(steps: Step*)(use: WikiReads => Any): Vector[String] =
+        val listener = Listener()
+        liveAt(raw, DayStart)(steps*)(reads => use(reads.tellingTo(listener)(Wiki))): Unit
+        listener.told
+      def everyKind(steps: Step*)(kinds: (WikiReads => Any)*): Unit =
+        val first = told(steps*)(reads => kinds.foreach(_(reads)))
+        first should not be empty
+        told()(reads => kinds.foreach(_(reads))) shouldBe first.map(line => s"$line saved")
+      everyKind(
+        siteinfo,
+        query(categoryRequest*)(
+          """{"batchcomplete":true,"query":{"categorymembers":[
+            |{"pageid":1,"ns":0,"title":"One"},{"pageid":2,"ns":0,"title":"Two"}]}}"""
+        ),
+        pages((("prop" -> "info|imageinfo") +: filesRequest)*)(
+          file(1, First),
+          file(2, s"$Third,$Second"),
+          file(3, First, ""","redirect":true""")
+        ),
+        fileHistory(2)(s"$Third,$Second,$First"),
+        ByFirst,
+        pages(historyRequest*)(history()),
+        users("ExampleUser")()
+      )(
+        _.category("Example"),
+        _.files("Example", false),
+        _.begun(Vector(New), year),
+        _.edits(Vector(New), March),
+        _.accounts(Vector("ExampleUser"))
+      )
+  }
+
+  it should "be told as saved only where it is one, when others are asked anew" in
+    temporaryFolder { raw =>
+      val more = """{"continue":{"cmcontinue":"page|2","continue":"-||"},"""
+      val first = query(categoryRequest*)(
+        more + """"query":{"categorymembers":[{"pageid":1,"ns":0,"title":"One"}]}}"""
+      )
+      val next = query((categoryRequest ++ Seq("cmcontinue" -> "page|2", "continue" -> "-||"))*)
+      val failed = next("""{"errors":[{"code":"internal_api_error","text":"No"}]}""")
+      an[ApiError] should be thrownBy
+        runAt(raw, DayStart)(siteinfo, first, failed)(_(Wiki).category("Example"))
+      val listener = Listener()
+      liveAt(raw, DayStart)(
+        next("""{"batchcomplete":true,"query":{"categorymembers":[
+               |{"pageid":2,"ns":0,"title":"Two"}]}}""")
+      )(_.tellingTo(listener)(Wiki).category("Example"))
+      listener.told shouldBe Vector("lists 1 saved", "lists 1")
+    }
+
+  it should "tell of an article begun in the log when the log was saved" in temporaryFolder { raw =>
+    val log = creationLog(entry(1, """"user":"ExampleUser"""", "2025-03-05T10:00:00Z"))
+    def told(steps: Step*) =
+      val listener = Listener()
+      liveAt(raw, DayStart)(steps*)(_.tellingTo(listener)(Wiki).begun(Vector(New), March)): Unit
+      listener.told
+    told(log) shouldBe Vector("beginnings 1")
+    told() shouldBe Vector("beginnings 1 saved")
+  }
 
   it should "not give the time of its request in place of a date" in temporaryFolder { raw =>
     def read(reads: CachedReads) = reads.registeredGlobally("ExampleUser")

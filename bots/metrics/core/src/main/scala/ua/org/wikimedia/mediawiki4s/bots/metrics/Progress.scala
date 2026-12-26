@@ -85,6 +85,9 @@ trait ReadProgress:
   /** So many more `things` of `step` are read. */
   def more(step: ActivityStep, things: Int): Unit
 
+  /** As [[more]], of `things` that an answer kept from before told, so that they took no time. */
+  def saved(step: ActivityStep, things: Int): Unit
+
 /** Lets what is told often through once a second, by `now`. */
 private[metrics] final class OnceASecond(now: () => Instant):
   import OnceASecond.Pause
@@ -263,17 +266,16 @@ private[metrics] final class StepCounter private (
   def more(step: ActivityStep, things: Int): Unit =
     during(step)(row => row.copy(done = row.done + things))
 
+  def saved(step: ActivityStep, things: Int): Unit =
+    during(step)(row => row.copy(done = row.done + things, kept = row.kept + things))
+
   /** So many `things` of the row that is being done are done by now. */
   def reached(step: ActivityStep, things: Int): Unit =
     during(step)(row => row.copy(done = math.max(row.done, things)))
 
   /** So many `answers` of a read, by its `method`, were kept from before. */
   def kept(method: String, answers: Int): Unit =
-    ByMethod
-      .get(method)
-      .foreach(
-        during(_)(row => row.copy(done = row.done + answers, kept = row.kept + answers))
-      )
+    ByMethod.get(method).foreach(saved(_, answers))
 
   private def change(step: ActivityStep)(to: Count => Count): Unit =
     steps.updateAndGet(all => all.updated(step, to(all.getOrElse(step, Count.Unasked)))): Unit

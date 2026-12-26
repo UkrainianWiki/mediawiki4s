@@ -125,6 +125,17 @@ class StepCounterSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "count what a kept answer of a wiki told as kept too" in {
+    val fixture = Fixture(Photos)
+    fixture.steps.doing(Files, Some(100)) {
+      fixture.after(1)
+      fixture.steps.saved(Files, 50)
+      fixture.after(1)
+      fixture.steps.more(Files, 10)
+      fixture.last(1) shouldBe StepAt(Files, 60, Some(100), Doing, None, 50)
+    }
+  }
+
   /** Two categories of photos, one after the other. */
   private val Countries = Example.activity(
     Commons -> Reading.Category("Example one", Listed.Auto),
