@@ -49,7 +49,7 @@ class LiveSourcesSpec extends AnyFlatSpec with Matchers:
     val refusing = SyncBackendStub.whenAnyRequest.thenThrow(AssertionError("asked the network"))
     val sources = LiveSources(refusing, TestWiki.userAgent, () => None, source)
     val error = the[Throwable] thrownBy
-      sources.count(options(cache), event => (told += event.text): Unit)
+      sources.count(options(cache), event => told ++= event.line)
     (error, told.toVector)
 
   "A count" should "read the page views of a folder of dumps, say so and ask no site for them" in {

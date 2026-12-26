@@ -1,18 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
-/** What a page shows of a run's progress, in the address it polls: how many lines and their hash,
-  * and the files counted. By it the poll answers nothing while nothing has changed, and else only
-  * the lines the page lacks, so that a text selected among those it has stays selected.
+/** Which lines of a run a page shows, in the address it polls: how many and their hash. By it the
+  * poll answers only the lines the page lacks, so that a text selected among those it has stays
+  * selected.
   */
 object ProgressMark:
-  private val Form = "([0-9]{1,9})-(-?[0-9]{1,10})-.*".r
+  private val Form = "([0-9]{1,9})-(-?[0-9]{1,10})".r
 
-  /** The mark of a page that shows `stage` and `lines`. */
-  def of(stage: Stage, lines: Vector[String]): String =
-    val files = stage match
-      case Stage.Counting(done, total) => s"${done.toString}-${total.toString}"
-      case _                           => "0-0"
-    s"${lines.size.toString}-${lines.hashCode.toString}-$files"
+  /** The mark of a page that shows `lines`. */
+  def of(lines: Vector[String]): String = s"${lines.size.toString}-${lines.hashCode.toString}"
 
   /** Those of `lines` that the page of `mark` lacks; `None` when what it shows is not their
     * beginning (another count's lines, or more of them than are kept), so all must be sent.
