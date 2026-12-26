@@ -423,6 +423,11 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     get(routes, "assets", "page.css").body shouldBe Assets.PageCss
   }
 
+  it should "use no CSS that freezes the desktop app" in {
+    // WebKitGTK 2.50 never ends its layout when a section with such a popover is hidden
+    String(Assets.PageCss, UTF_8) should not include "position-try-"
+  }
+
   it should "answer 405 for the other method of a route and 404 for no route" in {
     val routes = handlers(FakeSources(suggested))
     // Each 405 names the one method its route takes.

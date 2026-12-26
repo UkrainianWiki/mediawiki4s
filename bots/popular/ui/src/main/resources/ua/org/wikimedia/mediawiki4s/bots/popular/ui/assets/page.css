@@ -287,13 +287,14 @@ form .cdx-text-input > [type="number"] {
   max-width: 8rem;
 }
 
-/* Where the browser can, the explanation opens under its button, else in the middle. */
+/* Where the browser can, the explanation opens under its button, else in the middle. Never with a
+   fallback for one that does not fit there: WebKitGTK 2.50, the desktop app's on Linux, then never
+   ends its layout once the section is hidden. */
 @supports (position-area: bottom) {
   .cdx-popover[popover] {
     inset: auto;
     margin: 0.25rem 0;
     position-area: bottom span-right;
-    position-try-fallbacks: flip-block;
   }
 }
 
