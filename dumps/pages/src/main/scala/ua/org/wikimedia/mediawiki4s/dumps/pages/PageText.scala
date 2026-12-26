@@ -47,6 +47,8 @@ final case class PageHead(
   *   and in the older files without it
   * @param slots
   *   the other texts of the revision, such as the structured data of a file of Commons
+  * @param visibility
+  *   its `contentHidden` is of `text` alone; [[SlotText.hidden]] tells of each other one
   */
 final case class PageText(
     id: PageId,
@@ -80,7 +82,8 @@ final case class PageText(
   /** The page and its revision as the records that every source gives, the titles read by `codec`;
     * `Left` when it refuses one of them. The page's length is `bytes`, and the revision's that of
     * all slots together, as in MediaWiki's own tables; a revision with several slots has no SHA-1
-    * here, since the wiki's is one of them all.
+    * here, since the wiki's is one of them all. The content of a hidden text is `None`, and so is
+    * that of one the wiki could not give ([[textMissing]]); an empty page's is `""`.
     */
   def toRecords(codec: TitleCodec): Either[TitleError, (PageRecord, RevisionRecord)] =
     for
@@ -112,7 +115,7 @@ final case class PageText(
       minor = Some(minor),
       bytes = Some(bytes + slots.map(_.bytes).sum),
       sha1 = sha1.filter(_ => slots.isEmpty),
-      content = Option.when(!visibility.contentHidden)(text),
+      content = Option.when(!visibility.contentHidden && !textMissing)(text),
       contentModel = Some(model),
       visibility = visibility
     )
@@ -130,7 +133,7 @@ final case class PageText(
   * @param sha1
   *   as in [[PageText]]
   * @param hidden
-  *   whether an administrator has hidden it, with the revision's other texts
+  *   whether an administrator has hidden it
   */
 final case class SlotText(
     role: String,

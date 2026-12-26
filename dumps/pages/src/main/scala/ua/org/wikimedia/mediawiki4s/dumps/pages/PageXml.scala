@@ -284,7 +284,7 @@ private final class PageReader(xml: XmlCursor, wanted: PageHead => Boolean):
       sha1 = content.sha1,
       slots = parts.slots,
       visibility = Visibility(
-        contentHidden = content.hidden || parts.slots.exists(_.hidden),
+        contentHidden = content.hidden,
         commentHidden = parts.commentHidden,
         contributorHidden = contributor == Contributor.Hidden
       )

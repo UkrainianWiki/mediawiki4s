@@ -168,6 +168,7 @@ class PageXmlSpec extends AnyFlatSpec with Matchers:
     found.sha1 shouldBe None
     found.visibility shouldBe Visibility()
     only(withText("""<text bytes="0" sha1="" />""")).sha1 shouldBe None
+    found.toRecords(codec).map((_, r) => r.content) shouldBe Right(Some(""))
   }
 
   it should "count the bytes of a text whose length an older file does not give" in {
@@ -270,12 +271,31 @@ class PageXmlSpec extends AnyFlatSpec with Matchers:
         found.slots.map(_.textMissing) shouldBe Vector(false)
         only(withText(body))
           .toRecords(codec)
-          .map((page, r) => (page.length, r.bytes, r.sha1)) shouldBe
-          Right((Some(12L), Some(12L), Sha1.fromBase36(MainSha1)))
+          .map((page, r) => (page.length, r.bytes, r.sha1, r.content)) shouldBe
+          Right((Some(12L), Some(12L), Sha1.fromBase36(MainSha1), None))
+        found.toRecords(codec).map((_, r) => r.content) shouldBe Right(None)
     }
     val slot = only(withText(Text + MediaInfo.replace(">{}</text>", "></text>")))
     slot.textMissing shouldBe false
     slot.slots.map(s => (s.textMissing, s.text, s.bytes)) shouldBe Vector((true, "", 2L))
+  }
+
+  it should "tell a hidden main text and a hidden other one apart" in {
+    val hidden = """<text bytes="12" deleted="deleted" />"""
+    val hiddenSlot = MediaInfo.replaceAll("<text.*</text>", hidden)
+
+    val other = only(withText(Text + hiddenSlot))
+    other.visibility shouldBe Visibility()
+    other.slots.map(_.hidden) shouldBe Vector(true)
+    other.toRecords(codec).map((_, r) => (r.content, r.visibility)) shouldBe
+      Right((Some("main"), Visibility()))
+    only(withText("""<text bytes="12" />""" + hiddenSlot)).textMissing shouldBe true
+
+    val main = only(withText(hidden + MediaInfo))
+    main.visibility shouldBe Visibility(contentHidden = true)
+    main.slots.map(s => s.hidden -> s.text) shouldBe Vector(false -> "{}")
+    main.toRecords(codec).map((_, r) => (r.content, r.visibility)) shouldBe
+      Right((None, Visibility(contentHidden = true)))
   }
 
   it should "not take another text for one that the wiki could not give" in {
@@ -374,9 +394,11 @@ class PageXmlSpec extends AnyFlatSpec with Matchers:
         bytes(random.nextInt(bytes.length)) = random.nextInt(256).toByte
       }
       drained(PageXml.pages(bytes, Name, _ => true)) match
-        case (_, Some(error: DumpError.Damaged)) => error.what should startWith(s"$Name: ")
-        case (_, Some(other))                    => fail(s"round $round", other)
-        case (_, None)                           => succeed
+        case (_, Some(error: DumpError.Damaged)) =>
+          error.what should startWith(s"$Name: ")
+          (error.what should not).include(SecretTitle)
+        case (_, Some(other)) => fail(s"round $round", other)
+        case (_, None)        => succeed
     }
   }
 
