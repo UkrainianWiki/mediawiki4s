@@ -17,6 +17,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Ui, UiPublishing}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Browser, Serving, SignIn, WikimediaSignIn}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, MessagesNotRead}
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpSource
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -63,6 +64,17 @@ object Main:
 
   private def agent(env: Map[String, String]): UserAgent = BotConfig.userAgent("popular", env)
 
+  /** The system property with which the bot does not look for Toolforge's mounted dumps, so that
+    * its offline check reads the same made-up site on every machine. A folder that the environment
+    * names is read all the same.
+    */
+  private[popular] val NoMount = "mediawiki4s.popular.noMount"
+
+  /** Where the dumps are read from by `env`. */
+  private def dumps(env: Map[String, String]): DumpSource =
+    if sys.props.contains(NoMount) && !env.contains(DumpSource.Variable) then DumpSource.site(env)
+    else DumpSource.fromEnv(env)
+
   /** Serves the UI until the JVM stops, then gives `None`, the server being stopped and the backend
     * closed. A server that cannot start gives its status, and one without a `browser`, whose
     * address goes to the standard output, ends well when the standard input does, whose lines are
@@ -107,7 +119,7 @@ object Main:
       if signInFromInput then Pipes.follow(_, signIn) else Serving.untilClosed
     try
       val inputEnded = Serving.run(browser, surroundings, read, () => backend.close()) { open =>
-        val sources = LiveSources(backend, userAgent, () => credentials())
+        val sources = LiveSources(backend, userAgent, () => credentials(), () => dumps(sys.env))
         val today = () => LocalDate.now(ZoneOffset.UTC)
         Ui.start(sources, today, cache, tell, Some(publishing), open)
       }
@@ -128,7 +140,8 @@ object Main:
         val wiring = Wiring(
           sys.env,
           backend,
-          (userAgent, credentials) => LiveSources(backend, userAgent, () => credentials),
+          (userAgent, credentials) =>
+            LiveSources(backend, userAgent, () => credentials, () => dumps(sys.env)),
           stop => CtrlC.install(stop, () => tell(Stopping), code => sys.exit(code)),
           write(System.out, _),
           tell

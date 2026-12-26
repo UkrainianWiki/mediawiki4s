@@ -349,7 +349,7 @@ object OfflineSites:
   private def Total: Int = Known.map(page => page.desktop + page.mobile).sum
 
   /** The wiki's rows between two others', whose rows make the file several blocks long. */
-  private lazy val Dump: Array[Byte] =
+  lazy val Dump: Array[Byte] =
     val rows = Known.flatMap { page =>
       val title = page.title.replace(' ', '_')
       Vector("desktop" -> page.desktop, "mobile-web" -> page.mobile)
@@ -360,8 +360,11 @@ object OfflineSites:
       DumpBytes.rows("aa.example", filler) ++ rows ++ DumpBytes.rows("zz.example", filler)
     )
 
-  private def path(day: LocalDate): String =
-    s"/other/pageview_complete/${DumpFile(DumpSpan.Day(day), Agent.User).path}"
+  /** Where the dumps have a day's file, under their root. */
+  def place(day: LocalDate): String =
+    s"other/pageview_complete/${DumpFile(DumpSpan.Day(day), Agent.User).path}"
+
+  private def path(day: LocalDate): String = s"/${place(day)}"
 
   /** A picture's first bytes: the cards hold the logo's bytes as they came. */
   private val Png: Array[Byte] = Array(0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n').map(_.toByte)

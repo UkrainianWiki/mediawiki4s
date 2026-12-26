@@ -39,7 +39,7 @@ object DumpSource:
   val Mounted: Path = Path.of("/public/dumps/public")
 
   /** The variable that names a folder of dumps. */
-  private val Variable = "MEDIAWIKI4S_DUMPS"
+  private[mediawiki4s] val Variable = "MEDIAWIKI4S_DUMPS"
 
   /** Wikimedia's site, its files kept in the [[defaultFolder]] of `env`. They stay there until they
     * are removed by hand, or the site has made them again.

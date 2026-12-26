@@ -13,6 +13,8 @@ import scala.annotation.tailrec
 import scala.util.Using
 import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main
+
 /** What a program's runs left: the files by their scenario and path, what went wrong, and the lines
   * in which Java (or the executable's own runtime) warns of something.
   */
@@ -44,6 +46,7 @@ object Scenarios:
       "help" -> (() => runs.help()),
       "count" -> (() => runs.count()),
       "reviewed" -> (() => runs.reviewed()),
+      "folder" -> (() => runs.folder()),
       "ui" -> (() => runs.ui()),
       "signed" -> (() => runs.signed()),
       // The last one: it is killed, and the tracing agent then lets no other run start.
@@ -70,14 +73,20 @@ object Scenarios:
   private final class Runs(program: Program, proxy: OfflineProxy, base: Path):
     private val cache = base.resolve("cache")
 
+    /** A folder of dumps with the day's page views and no table. */
+    private val dumps = cache.resolve("folder")
+
     private def start(scenario: String, stdout: Option[String], words: Seq[String]): Process =
       val folder = base.resolve(scenario)
-      val builder = ProcessBuilder((program.command(proxy.settings) ++ words)*)
+      // Without this a machine that has the dumps mounted would read those.
+      val settings = proxy.settings :+ s"-D${Main.NoMount}=true"
+      val builder = ProcessBuilder((program.command(settings) ++ words)*)
       val environment = builder.environment
       environment.keySet.removeIf(_.startsWith("MEDIAWIKI4S_"))
       // The bot's default cache, which the UI uses.
       environment.put("XDG_CACHE_HOME", cache.toString)
       environment.put("MEDIAWIKI4S_OAUTH2_CLIENT_ID", OfflineSites.ClientId)
+      if scenario == "folder" then environment.put("MEDIAWIKI4S_DUMPS", dumps.toString)
       // No browser is found there, so none opens.
       if scenario == "service" || scenario == "signed" then environment.put("PATH", "/nonexistent")
       stdout.foreach(name => builder.redirectOutput(folder.resolve(name).toFile))
@@ -117,7 +126,7 @@ object Scenarios:
         lacks("the help", said, "popular ui", "--publish-cards")
       }
 
-    private val day = Vector(
+    private def dayIn(kept: String) = Vector(
       "--wiki",
       OfflineSites.WikiName,
       "--from",
@@ -131,8 +140,10 @@ object Scenarios:
       "--card-rows",
       "3",
       "--cache",
-      cache.resolve("cli").toString
+      cache.resolve(kept).toString
     )
+
+    private val day = dayIn("cli")
 
     def count(): Vector[String] =
       val words = day ++ Vector(
@@ -143,17 +154,31 @@ object Scenarios:
         "--cards",
         at("count", "cards")
       )
-      whole("count", "out.txt", words*) { _ =>
+      whole("count", "out.txt", words*) { said =>
         val rows = text("count", "list.txt").linesIterator.toVector
         val order = Vector("Приклад", "Зразок", "Калина")
         val places = order.map(title => rows.indexWhere(_.contains(title)))
         val ordered = places.forall(_ >= 0) && places == places.sorted
         val cards = Folders.files(base.resolve("count/cards"))
-        Option.when(!ordered)(s"the list is not $order: $rows").toVector ++
+        val source = "page views and redirect tables: the dumps' site"
+        lacks("the count", said, source) ++
+          Option.when(!ordered)(s"the list is not $order: $rows") ++
           cards.collect {
             case (name, svg) if name.endsWith(".svg") =>
               lacks(name, String(svg, UTF_8), "січня")
           }.flatten
+      }
+
+    /** The count from a folder of dumps gives the list that the site's dumps give. */
+    def folder(): Vector[String] =
+      val file = dumps.resolve(OfflineSites.place(OfflineSites.Day))
+      Files.createDirectories(file.getParent)
+      Files.write(file, OfflineSites.Dump)
+      val words = dayIn("folder-counts") ++ Vector("--cards", at("folder", "cards"))
+      whole("folder", "list.txt", words*) { said =>
+        val same = text("folder", "list.txt") == text("count", "list.txt")
+        lacks("the folder's count", said, s"page views and redirect tables: the dumps in $dumps") ++
+          Option.when(!same)("the list differs from that of the site's dumps")
       }
 
     def reviewed(): Vector[String] =
