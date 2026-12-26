@@ -304,6 +304,13 @@ with a design of its own, written from a trial on real orders, and this document
   used to compare addresses, not copied into the lists. [data.gov.ua](https://data.gov.ua/) has no national list that
   was found: of 57 street and address tables of single communities that could be read, 3 had a column of former
   names or addresses. The lists' own history may add pairs.
+- **Buildings** come from OpenStreetMap too, and narrow the search by distance. A first try on five towns (Poltava,
+  Bila Tserkva, Chernivtsi, Nizhyn, Ostroh), with a rough comparison of names: of 1,272 rows with a street and a
+  number, 586 (46%) were found as a building, and for most of the others only the street. Of 473 found that have a
+  point in the list, 347 are within 50 m of it, 71 within 50 to 200 m and 55 further. Over all lists about 24,800 rows
+  have such an address, some 8,400 of them without coordinates; mounds, graves and the like have none.
+  A point found so is a proposal, with its distance and source shown; whether many may be added to the lists
+  under ODbL is to be settled there.
 - **The test set is the editors' own work:** about 33,000 references to ministry orders in the lists. An order is matched
   against the rows as they were before the edit that cited it, and compared with what the editor chose. A wrong
   match counts as much worse than a missed one.
