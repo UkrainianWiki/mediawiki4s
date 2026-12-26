@@ -10,6 +10,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{Pairs, PublishedTable}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.Role
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
@@ -46,6 +47,15 @@ class ReadmeSpec extends AnyFlatSpec with Matchers:
 
   "The guide's table of files" should "have the names that the page looks for" in {
     for role <- Role.values do text should include(s"`${role.file}`")
+  }
+
+  "The guide's published figures and names" should "be read" in {
+    val dir = Files.createTempDirectory("published")
+    val files = FileBlock.findAllMatchIn(text).map(of => of.group(1) -> of.group(2)).toMap
+    def file(name: String) = Files.writeString(dir.resolve(name), files(name), UTF_8)
+    PublishedTable.read(file("published-2025.tsv")).map(_.size) shouldBe Right(6)
+    Pairs.read(file("published-names.tsv")).map(_.directions) shouldBe
+      Right(Map("Example contests" -> Some("content"), "Example trips" -> None))
   }
 
   "The guide's year" should "be read and counted over wikis that have nothing" in {

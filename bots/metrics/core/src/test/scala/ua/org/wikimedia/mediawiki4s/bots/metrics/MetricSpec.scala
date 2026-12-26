@@ -43,6 +43,25 @@ class MetricSpec extends AnyFlatSpec with Matchers with EitherValues:
     Metric.inOrder(metrics.toSet) should contain theSameElementsAs metrics
   }
 
+  "A target's metric" should "be any metric, or a project's pages created and improved together" in {
+    for (metric, id) <- ids do
+      val counted = TargetMetric.Counted(metric)
+      (counted.id, counted.metrics) shouldBe (id, Set(metric))
+      TargetMetric.of(id) shouldBe Right(counted)
+    val pages = TargetMetric.Pages("wikipedia")
+    pages.id shouldBe "pages:wikipedia"
+    TargetMetric.of("pages:wikipedia") shouldBe Right(pages)
+    pages.metrics shouldBe
+      Set(Metric.PagesCreated("wikipedia"), Metric.PagesImproved("wikipedia"))
+  }
+
+  it should "need a project for the pages, and be no metric that a register can type" in {
+    TargetMetric.of("pages").left.value should include("needs a project, as in pages:wikipedia")
+    for id <- Vector("pages:", "pages:Wikipedia", "pages:a:b") do
+      TargetMetric.of(id).left.value should include("not a metric's id")
+    Metric.of("pages:wikipedia").left.value should include("takes no project")
+  }
+
   "An id" should "need a project for pages" in {
     for id <- Vector("pages_created", "pages_improved", "pages_validated") do
       Metric.of(id).left.value should include("needs a project")

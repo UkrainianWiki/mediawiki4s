@@ -336,6 +336,7 @@ describe('The tabs of the results', () => {
     const people = ['Participants', 'Editors', 'New editors', 'Returning editors', 'Organisers']
     const pages = [
       'Pages created, Wikipedia',
+      'Pages created and improved, Wikipedia',
       'Files',
       'Objects pictured',
       'Objects pictured for the first time'
@@ -433,6 +434,7 @@ describe('The figures', () => {
       'Returning editors': 'not known',
       Organisers: '3',
       'Pages created, Wikipedia': '50',
+      'Pages created and improved, Wikipedia': '1,100 / 1,000 110% incomplete, so far',
       Files: '400 / 500 80%',
       'Objects pictured': '61',
       'Objects pictured for the first time': 'not known, incomplete'

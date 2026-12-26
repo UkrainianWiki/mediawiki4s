@@ -439,6 +439,8 @@ export interface InAllData {
 export interface TargetData {
   /** The year it was set for; `null` in a report written before this was told. */
   year: number | null
+  /** A metric's id, or `pages:{project}` of the pages created and improved together, which only a
+   * target has. */
   metric: string
   /** `null` for a target of the whole year. */
   programme: string | null

@@ -806,6 +806,7 @@ year	metric	programme	target	basis
 2025	participants		1000	
 2025	new_editors		200	exact
 2025	pages_created:wikipedia	community	100	
+2025	pages:wikipedia		900	
 2026	participants		1200	
 2026	new_editors		250	exact
 ```
@@ -815,7 +816,9 @@ for a metric and a programme. A file made before there was this column is refuse
 header and the year first in every other line, each with a tab after it.
 
 `metric` is one of those a typed number may count (not a measure of your own), or `participants` or
-`returning_editors`. An empty `programme` stands for the whole organisation. Any other must be in
+`returning_editors`. It may also be `pages:{project}`, as in `pages:wikipedia`, for a plan that sets one number
+for the pages created and improved together: what is reached is the two added up. Only a target can have it, not
+the register. An empty `programme` stands for the whole organisation. Any other must be in
 `programmes.tsv`, in the rows of every year: when you take a programme out there, take its old targets out
 too, or no year can be counted. `basis` says which figure of people the target is compared with: `method`
 (also when empty), your organisation's method, or `exact`, the exact count.
@@ -831,7 +834,7 @@ the 100, and a note tells that the typed number is lower than what was counted f
 year and of the directions have each activity once, as below, and a part of an activity in the *same* programme
 is not added there either.
 
-A report is compared with the targets of its own year. With the file above the report of 2025 has three
+A report is compared with the targets of its own year. With the file above the report of 2025 has four
 targets and that of 2026 two. The report of 2027 has none and says so: the bot never takes another year's by
 itself. To see how 2027 does against the targets of 2026, add `--targets-of 2026`, or choose them on the page
 beside *Count*. The report then says at each place of which year the targets are. A year that has none in the
@@ -856,6 +859,82 @@ other has no such number, or a smaller one, the report says that the year lacks 
 of the part's own programme is compared with has the number, unless the part is within an activity of the
 same programme that lacks it: the report says that too. What you type in is matched to no account or page.
 For the objects of a photo contest see [above](#the-objects-of-a-photo-contest).
+
+## The figures you published
+
+**Nothing uses this yet: no command and no screen reads a published report or shows what was found in one.**
+The bot's code can read a report and compare it, and the files below have their final form; the part of the
+page that works with them is still to come.
+
+The aim is to set a year's published figures beside the count and to tell what does not add up inside the
+report, what differs from the count, and what only one of the two has. The bot changes neither. What it cannot
+read for certain it tells as not read, and it never guesses a figure.
+
+`published-{year}.tsv` has a row for each published figure. It comes from reading the report, and you may
+correct it, or fill it in yourself for a report that the bot cannot read. This one is made up:
+
+```tsv published-2025.tsv
+part	level	name	direction	metric	figure	place	comment	sums	times
+result	year			editors	270	2025 Results!C2			
+result	direction	Example contests	Example contests	editors	270	2025 Results!C7		Preliminary total	0.9 to 10
+result	rows	Example contests	Example contests	editors	300	2025 Results!C6		Example photos; Example articles	
+result	programme	Example photos	Example contests	editors	200	2025 Results!C4	with the workshops		
+result	programme	Example articles	Example contests	editors	100	2025 Results!C5			
+target	year			pages:wikipedia	900	2025 Plan!D2			
+```
+
+| column | |
+|---|---|
+| `part` | `result` or `target` |
+| `level` | `year`, `direction`, `programme`, or `rows`: the sum of a direction's rows before its coefficient |
+| `name` | the programme or direction as published; empty for the year |
+| `direction` | the published direction that a programme stands in, empty where it is not known; for a direction its own name, which you may leave out; empty for the year |
+| `metric` | a metric as in [`targets.tsv`](#programmes-directions-and-targets), `pages:{project}` too |
+| `figure` | a whole number |
+| `place` | where it was read: the table and its row, or the cell |
+| `comment` | what is written beside it, on one line |
+| `sums` | for a total, the rows that it adds, with `;` between them and `-` before one that it takes away; for a direction it may be the row "Preliminary total" alone, as in the sheet; empty when not known. In a name, put `\` before a `;`, a `\` or a `-` that begins it |
+| `times` | the coefficient of that total and what it is rounded to, `0.9 to 10`, or one of the two |
+
+You may change any cell, but the header needs every column. A row that does not read, and a figure given twice,
+is told with its line.
+
+`published-names.tsv` says which published name is which of yours. Equal names need no row; capital letters,
+spaces and quotation marks make no difference.
+
+```tsv published-names.tsv
+name	direction	programme
+Example contests		direction:content
+Example trips		direction:-
+Example photos		contests
+Example articles	Example contests	marathons
+Example grants		-
+```
+
+`programme` is the id of a programme in `programmes.tsv`, or `-` for none of yours. For the name of a direction it
+is `direction:` and the id from `directions.tsv`, or `direction:-` for none of yours. A name that covers several of
+your programmes has a row for each: their pages and files are added, their people are not compared.
+`direction` is the published direction that the programme's name stands in, for a name that stands in two; empty,
+the row holds for any. The column itself must be there. Directions that a sheet gives no heading are called
+`direction 1`, `direction 2` and so on, in their order, and need a row each. A name that nothing tells apart is
+paired with nothing and told.
+
+What the bot can read, and what it cannot:
+
+- **Two forms:** the yearly report of a Community Fund grant on Meta, which has the year's totals, and a
+  spreadsheet with a row for each programme under its directions, with the totals named "Preliminary total",
+  "Total" and "Grand total". For any other report fill in the file.
+- **Only what is public:** a page of a Wikimedia wiki, and the Google sheets that it links to, had without
+  signing in. A sheet that is not public is told and left out. Google is sent the address of the sheet and the
+  bot's name with the project's page as the contact, never your own contact or anything of your files.
+- **No comments of cells:** Google's public link leaves them out. A column "Comment" of the sheet is read.
+- **One tab for the results and one for the targets.** When several tabs could be the year's, the one that the page
+  links to is read, else none, and that is told. When a linked tab could not be had, no tab of another document
+  is read in its place.
+- **One year:** a page whose title names another year than the one asked for is refused, and so is one that an
+  address leads on to.
+- **Limits:** a sheet of at most 10 MB and 50,000 cells, for a workbook unpacked 50 MB a part and 100 MB together, 30 seconds for the page and for each sheet, 20 linked
+  tabs, and about three minutes for all. What is over a limit is told as not read.
 
 ## Who counts: rules, compared values and decisions
 
@@ -1134,7 +1213,8 @@ year that the `target` beside it was set for, and `figure` is one of these:
 - `in_all`: all that a programme has, by your method or counted, also what counts under another programme. The
   targets of the programmes stand here, or at `exact`, which for a programme has these people too.
 - `exact_accounts`: the accounts of `exact` alone, without the people you typed in.
-- `count`: pages, files and objects, each once, and the ones you typed.
+- `count`: pages, files and objects, each once, and the ones you typed. A target of `pages:{project}` has a row of
+  its own, with the created and improved pages added; a programme's is at `in_all`.
 
 In `activity-figures.tsv` a cell is empty when nothing in the activity's rows could give the figure,
 such as the files of a training.

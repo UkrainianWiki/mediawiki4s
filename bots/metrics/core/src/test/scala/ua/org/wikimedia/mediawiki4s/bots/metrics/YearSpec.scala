@@ -59,7 +59,7 @@ class YearSpec extends AnyFlatSpec with Matchers:
       metric: Metric,
       programme: Option[String] = None,
       basis: Basis = Basis.Method
-  ): Target = Target(2025, metric, programme, 100, basis)
+  ): Target = Target(2025, TargetMetric.Counted(metric), programme, 100, basis)
 
   private def named(id: String, programme: String = "contests", within: String = ""): Activity =
     Example
@@ -803,6 +803,35 @@ class YearSpec extends AnyFlatSpec with Matchers:
     counted.targets.last shouldBe TargetRow(affiliate.targets.last, Some(10), None, None, None)
   }
 
+  private def pagesTarget(project: String, programme: Option[String]): Target =
+    Target(2025, TargetMetric.Pages(project), programme, 1000, Basis.Method)
+
+  it should "be compared with the pages created and improved together, each page once" in {
+    val affiliate = Affiliate(
+      Vector(Contests, programme("courses")),
+      Vector(Content),
+      Vector(
+        pagesTarget("wikipedia", None),
+        pagesTarget("wikipedia", Some("courses")),
+        pagesTarget("wikiquote", None)
+      )
+    )
+    val counted = year(
+      affiliate,
+      count(named("a"), created = (1 to 600).map(page(_)).toSet),
+      count(
+        named("b", "courses"),
+        improved = (501 to 1100).map(page(_)).toSet,
+        typed = Map(Metric.PagesImproved("wikipedia") -> 7)
+      )
+    )
+    // 600 created, 500 of the others improved and 7 typed; nobody looked for the last project.
+    counted.targets.map(_.reached) shouldBe Vector(Some(1107), Some(607), None)
+    counted.targets.map(_.exact) shouldBe Vector(None, None, None)
+    val onlyImproved = count(named("a"), improved = Set(page(1)))
+    year(affiliate, onlyImproved).targets.head.reached shouldBe Some(1)
+  }
+
   /** What was reached of targets of the national programme for `metrics`. */
   private def reachedIn(of: Affiliate, basis: Basis, counts: ActivityCount*)(
       metrics: Metric*
@@ -942,6 +971,23 @@ class YearSpec extends AnyFlatSpec with Matchers:
     ofNational(half, both, part).underOthers(Metric.Participants).n shouldBe 12
   }
 
+  it should "not take a page that stays the programme's own from those that count elsewhere" in {
+    val world = count(named("world", "international"), created = Set(page(1)))
+      .copy(typed = Map(Articles -> 0))
+    val country = count(
+      named("country", "national", within = "world"),
+      created = Set(page(1), page(2))
+    )
+    def under(own: ActivityCount) =
+      ofNational(TwoDirections, world, country, own).pagesUnderOthers.view.mapValues(_.n).toMap
+    // The second page counts as improved here, whatever the other types.
+    under(count(named("talk", "national"), improved = Set(page(2)))) shouldBe Map("wikipedia" -> 1)
+    // Without that it counts nowhere, for which the other has no room.
+    under(count(named("talk", "national"))) shouldBe Map("wikipedia" -> 1)
+    val again = count(named("talk", "national"), created = Set(page(2)))
+    ofNational(TwoDirections, world, country, again).underOthers(Articles).n shouldBe 1
+  }
+
   it should "tell what counts elsewhere where the rest counts as something else" in {
     val world = count(
       named("world", "international"),
@@ -963,6 +1009,8 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val inAll = ofNational(TwoDirections, world, country, talk)
     inAll.of(Improved) shouldBe Some(1)
     inAll.underOthers(Improved).n shouldBe 1
+    // Of the two pages together the first is its own too, so only the second counts elsewhere.
+    inAll.pagesUnderOthers.view.mapValues(_.n).toMap shouldBe Map("wikipedia" -> 1)
     inAll.exact.of(Metric.NonEditors) shouldBe Some(2)
     inAll.exactUnderOthers(Metric.NonEditors).n shouldBe 2
   }

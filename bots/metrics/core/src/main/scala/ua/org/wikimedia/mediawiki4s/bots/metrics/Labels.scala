@@ -89,6 +89,7 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case SourcesAdded extends Label("metrics-metric-sources-added")
   case PagesCreated extends Label("metrics-metric-pages-created", Text)
   case PagesImproved extends Label("metrics-metric-pages-improved", Text)
+  case PagesTogether extends Label("metrics-metric-pages-together", Text)
   case PagesValidated extends Label("metrics-metric-pages-validated", Text)
   case Wikipedia extends Label("metrics-project-wikipedia")
   case Wikiquote extends Label("metrics-project-wikiquote")

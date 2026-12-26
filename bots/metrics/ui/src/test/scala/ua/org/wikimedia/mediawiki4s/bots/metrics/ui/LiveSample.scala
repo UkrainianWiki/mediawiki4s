@@ -36,9 +36,9 @@ object LiveSample extends YearSoFar:
     ),
     Vector(Content.copy(people = 1)),
     Vector(
-      Target(2025, Metric.Participants, None, 200, Basis.Method),
-      Target(2025, Metric.Files, None, 300, Basis.Method),
-      Target(2025, Metric.NewEditors, Some("training"), 20, Basis.Exact)
+      Target(2025, TargetMetric.Counted(Metric.Participants), None, 200, Basis.Method),
+      Target(2025, TargetMetric.Counted(Metric.Files), None, 300, Basis.Method),
+      Target(2025, TargetMetric.Counted(Metric.NewEditors), Some("training"), 20, Basis.Exact)
     )
   )
 

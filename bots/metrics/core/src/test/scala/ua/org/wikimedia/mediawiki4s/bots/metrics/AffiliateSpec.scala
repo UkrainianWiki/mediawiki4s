@@ -79,11 +79,35 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
         Direction("people", "People", BigDecimal(1), BigDecimal(1), BigDecimal(0), 1)
       ),
       Vector(
-        Target(2025, Metric.Participants, None, 500, Basis.Exact),
-        Target(2025, Metric.PagesCreated("wikipedia"), Some("campaigns"), 0, Basis.Method),
-        Target(2025, Metric.Participants, Some("training"), 40, Basis.Method)
+        Target(2025, TargetMetric.Counted(Metric.Participants), None, 500, Basis.Exact),
+        Target(
+          2025,
+          TargetMetric.Counted(Metric.PagesCreated("wikipedia")),
+          Some("campaigns"),
+          0,
+          Basis.Method
+        ),
+        Target(2025, TargetMetric.Counted(Metric.Participants), Some("training"), 40, Basis.Method)
       )
     )
+  }
+
+  it should "read a target of a project's pages created and improved together" in {
+    val rows = targets(
+      tsv("2025", "pages:wikipedia", "", "1000", ""),
+      tsv("2025", "pages_created:wikipedia", "", "400", "")
+    )
+    read(targets = rows).value.targets shouldBe Vector(
+      Target(2025, TargetMetric.Pages("wikipedia"), None, 1000, Basis.Method),
+      Target(2025, TargetMetric.Counted(Metric.PagesCreated("wikipedia")), None, 400, Basis.Method)
+    )
+    val problems = read(targets = targets(tsv("2025", "pages", "", "5", ""))).left.value
+    places(problems) shouldBe Vector(at("targets", 2, "metric"))
+    val again = targets(
+      tsv("2025", "pages:wikipedia", "", "5", ""),
+      tsv("2025", "pages:wikipedia", "", "6", "")
+    )
+    places(read(targets = again).left.value) shouldBe Vector(at("targets", 3, "metric"))
   }
 
   it should "take what an empty cell leaves unsaid" in {
@@ -92,7 +116,9 @@ class AffiliateSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     affiliate.programmes shouldBe
       Vector(Programme("campaigns", "Campaigns", "content", 1, None))
     affiliate.directions shouldBe Vector(Direction("content", "Content", 1, 1, 1, 10))
-    affiliate.targets shouldBe Vector(Target(2025, Metric.Editors, None, 10, Basis.Method))
+    affiliate.targets shouldBe Vector(
+      Target(2025, TargetMetric.Counted(Metric.Editors), None, 10, Basis.Method)
+    )
     read().value.targets shouldBe empty
   }
 
