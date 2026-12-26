@@ -75,7 +75,8 @@ function choose(value: unknown): void {
 
 function expanded(open: boolean): void {
   if (!open) look(undefined)
-  else if (!actions.value) actions.value = props.ask()
+  // At each opening: the page may be another than the last time.
+  else actions.value = props.ask()
 }
 
 // The menu tells what is chosen but not what is looked at: its highlighted entry is read off it.

@@ -404,6 +404,19 @@ function opening({ text }: Page, { span }: Row): Span {
   return { start: at, end: at + 2 }
 }
 
+/**
+ * Whether two signs are told of the same pieces. A sign is taken for one of a page only when the
+ * page itself has one like it: nothing else ties the two together.
+ */
+export const sameSign = (a: Found, b: Found): boolean =>
+  a.kind === b.kind &&
+  a.row === b.row &&
+  a.field === b.field &&
+  a.name === b.name &&
+  a.near === b.near &&
+  a.count === b.count &&
+  JSON.stringify(a.inValue ?? a.at) === JSON.stringify(b.inValue ?? b.at)
+
 function readerFound(page: Page, row: Row): Found[] {
   if (row.problem === 'unclosed') {
     return [{ kind: 'unclosed', row: row.index, at: [opening(page, row)] }]
@@ -572,7 +585,18 @@ function once(sign: Found, told: Set<number>): Found[] {
   return [{ ...sign, at, ...(sign.inValue && { inValue: left.map(i => sign.inValue![i]!) }) }]
 }
 
+const onPage = new WeakMap<ListConfig, WeakMap<Page, Found[]>>()
+
+/** The signs of a page, read once however many ask. */
 export function found(page: Page, config: ListConfig): Found[] {
+  let pages = onPage.get(config)
+  if (!pages) onPage.set(config, (pages = new WeakMap()))
+  let signs = pages.get(page)
+  if (!signs) pages.set(page, (signs = readSigns(page, config)))
+  return signs
+}
+
+function readSigns(page: Page, config: ListConfig): Found[] {
   const skipped = pieces(page.text)
   const outer = [
     ...page.rows.flatMap(row => readerFound(page, row)),

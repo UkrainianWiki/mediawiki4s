@@ -133,6 +133,8 @@ function focusout(event: FocusEvent): void {
   const cell = event.currentTarget as HTMLElement
   const to = event.relatedTarget as Node | null
   if (!props.editing || (to && cell.contains(to))) return
+  // Only the input's: what goes from the cell as the editing begins, a menu's entry, tells the same.
+  if (!(event.target as Element).closest('.ml-cell__input')) return
   // The window lost the focus, not the input: the person may be fetching what to paste.
   if (to === null && document.activeElement === event.target) return
   end('leave')

@@ -482,6 +482,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     const sheet = editable()
     if (!sheet) return 'busy'
     if (pending.value.length > 0) return 'conflicts'
+    if (offers.length === 0) return 'gone'
     const next = taken(sheet, offers)
     if (!next) return 'gone'
     act(next)

@@ -10,6 +10,7 @@ import {
   isDisplay,
   isKnown,
   isPhoto,
+  sameSign,
   tagEnd,
   valueFound,
   type Found
@@ -494,9 +495,10 @@ function tried(
 
 /** The fixes of a sign of the page that hold when tried on all of it, best first. */
 export function fixesOf(page: Page, sign: Found, config: ListConfig): Fix[] {
-  const proposals = proposed(page, sign, config)
-  if (proposals.length === 0) return []
   const signs = found(page, config)
+  // The places of another page's sign are not those of this one.
+  if (!signs.some(one => sameSign(one, sign))) return []
+  const proposals = proposed(page, sign, config)
   return proposals.flatMap(fix => tried(page, config, sign, signs, fix) ?? [])
 }
 
@@ -511,6 +513,8 @@ export function fixesOfValue(
   config: ListConfig
 ): Fix[] {
   const before = valueFound(field, value, config)
+  // A sign of a value alone: the row is the caller's, the value is what ties them.
+  if (!before.some(one => sameSign({ ...one, row: sign.row, field: sign.field }, sign))) return []
   return valueFixes(value, { ...sign, at: sign.inValue ?? sign.at }, config).flatMap(fix => {
     const next = fix.value!
     if (!mends(sign, before, valueFound(field, next, config))) return []

@@ -472,3 +472,20 @@ describe('what a fix tells and offers', () => {
     expect(found.filter(s => s.kind === 'unbalanced' && s.at.some(a => a.start === at))).toEqual([])
   })
 })
+
+describe('a sign of another page', () => {
+  const doubled = around(row('|назва = a\n|назва = a'))
+
+  test('has no fix, though the row stands at the same index', () => {
+    const [sign] = signs(doubled)
+    expect(fixesOf(read(doubled), sign!, wlm)).not.toEqual([])
+    const moved = doubled.replace('|назва = first', '|назва = first, longer')
+    expect(fixesOf(read(moved), sign!, wlm)).toEqual([])
+  })
+
+  test('of a value that is another has none either', () => {
+    const [sign] = valueSigns('фото', 'x.jpg|thumb', wlm)
+    expect(fixesOfValue('фото', 'x.jpg|thumb', sign!, wlm)).not.toEqual([])
+    expect(fixesOfValue('фото', 'longer name.jpg|thumb', sign!, wlm)).toEqual([])
+  })
+})

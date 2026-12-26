@@ -135,14 +135,20 @@ const signsOfRows = computed(() => {
 /** The fixes of one finding, each found again as it is taken, the page being another by then. */
 function fixesFor(finding: ListFinding): Action[] {
   const same = ({ fix }: Offer) => JSON.stringify([fix.kind, fix.values])
+  // By what it says: its places move as the page is mended above it.
+  const told = ({ row, kind, field, sign }: ListFinding) =>
+    JSON.stringify([row, kind, field, sign?.kind, sign?.text])
+  const anew = () => props.findings.find(one => told(one) === told(finding))
   return props.offers(finding).map(offer => ({
     label: fixLabel(msg, offer.sign, offer.fix),
     description: offer.fix.loses === undefined ? undefined : msg('fix-loses', offer.fix.loses),
     safe: offer.fix.safe,
     preview: offer.fix,
     run: () => {
-      const now = props.offers(finding).find(one => same(one) === same(offer))
-      emit('apply', [now ?? offer])
+      const found = anew()
+      const now = found && props.offers(found).find(one => same(one) === same(offer))
+      // Nothing where the fault is gone, which the person is told.
+      emit('apply', now ? [now] : [])
     }
   }))
 }
@@ -150,10 +156,18 @@ function fixesFor(finding: ListFinding): Action[] {
 function twiceActions({ row, field, other }: ListFinding): Action[] {
   const goes = { label: msg('fix-go', msg('row-ref', numberOf(other!))), safe: false, run: () => void go(other!) }
   const idOf = (view: RowView): string => view.values.get(field!) ?? ''
-  const view = props.rows.find(one => one.key === row)
-  const free = view && nextId(idOf(view), props.rows.map(idOf), props.config)
+  const freeNow = (): string | undefined => {
+    const view = props.rows.find(one => one.key === row)
+    return view && nextId(idOf(view), props.rows.map(idOf), props.config)
+  }
+  const free = freeNow()
   if (free === undefined) return [goes]
-  const takes = { label: msg('fix-next-id', free), safe: false, run: () => commit(row!, field!, free) }
+  const run = (): void => {
+    const still = props.findings.some(one => one.row === row && one.kind === 'id-twice')
+    if (still && freeNow() === free) commit(row!, field!, free)
+    else emit('apply', [])
+  }
+  const takes = { label: msg('fix-next-id', free), safe: false, run }
   return [goes, takes]
 }
 

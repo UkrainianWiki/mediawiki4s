@@ -179,3 +179,37 @@ describe('fix the safe ones', () => {
     expect(editor.find('.ml-safe').exists()).toBe(false)
   })
 })
+
+describe('a menu', () => {
+  const same = listOf(row('99-999-001', 'Mill'), row('99-999-001', 'Barn'), row('99-999-001', 'Church'))
+  const second = (editor: Editor) => cell(editor, 1, 'ID')
+  const entries = (editor: Editor) =>
+    second(editor)
+      .findAll('.cdx-menu-item')
+      .map(one => one.text())
+      .join()
+  async function opened(editor: Editor): Promise<string> {
+    await second(editor).find('.ml-quickfix button').trigger('click')
+    await flushPromises()
+    const told = entries(editor)
+    await second(editor).find('.ml-quickfix button').trigger('click')
+    await flushPromises()
+    return told
+  }
+
+  test('asks at each opening, so that no id is offered that was taken meanwhile', async () => {
+    const { editor } = await open(same)
+    expect(await opened(editor)).toContain('99-999-002')
+    await choose(cell(editor, 2, 'ID'), 'Take “99-999-002”')
+    expect(await opened(editor)).toContain('99-999-003')
+    expect(entries(editor)).not.toContain('99-999-002')
+  })
+
+  test('starts a cell’s editing by hand, which its own going does not end', async () => {
+    const { editor } = await open(same)
+    await choose(second(editor), 'Fix by hand')
+    // The removed entry of the menu tells that the focus left the cell.
+    await second(editor).trigger('focusout')
+    expect(second(editor).find('input').exists()).toBe(true)
+  })
+})
