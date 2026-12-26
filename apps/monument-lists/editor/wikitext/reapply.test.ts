@@ -1315,6 +1315,19 @@ describe('a row that stands there broken', () => {
     expect(result.conflicts.map(c => c.reason)).toEqual([reason])
   })
 
+  test.each([
+    ['a name of its own', 'mill', 'row-broken'],
+    ['a name that further rows have', 'house', 'row-gone']
+  ])('beside its place a row and a broken one with %s', (_, name, reason) => {
+    // With fields named as common, so that the name is not one of them.
+    const rules = { ...numbered, commonFields: ['city'] }
+    const further = row('99-999-0003', 'house') + row('99-999-0004', 'house')
+    const before = church + row('S/N', name) + school + further
+    const after = church + row('S/N', name, '|photo=Example.jpg|thumb') + school + further
+    const result = reapply(page(before), page(after), [del(1)], rules)
+    expect(result.conflicts.map(c => c.reason)).toEqual([reason])
+  })
+
   test('is row-gone for a row that the page as read lacks', () => {
     const old = page(church + mill)
     const changes: Change[] = [

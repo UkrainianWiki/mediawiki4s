@@ -170,9 +170,8 @@ export function reapply(
 
   const common = new Set(rules.commonFields)
   /**
-   * Whether a row of the new page has a value of an old one, of a field that is no id's and whose
-   * values are not common. Where no fields are named as common, the value must be one that no other
-   * row of either page has there.
+   * Whether a row of the new page has a value of an old one that tells it: of a field that is no
+   * id's and is not named as common, and one that no other row of either page has there.
    */
   const sharesValue = (was: Row, now: Row): boolean =>
     was.params.some(({ name }) => {
@@ -181,7 +180,7 @@ export function reapply(
       if (value === '' || valueOf(now, name) !== value) return false
       const alone = (page: Page): boolean =>
         page.rows.filter(row => valueOf(row, name) === value).length === 1
-      return common.size > 0 || (alone(old) && alone(fresh))
+      return alone(old) && alone(fresh)
     })
 
   /**
