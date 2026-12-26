@@ -1,7 +1,7 @@
 // Reapplying changes made on one reading of a page to a newer one, which somebody else saved:
 // every row of the old page is looked for in the new one, and a change is kept only where nothing
 // it would undo or overwrite has happened there.
-import { takesAt, trimmed, type Change, type Place } from './change.ts'
+import { takesAt, trimmed, type Change } from './change.ts'
 import {
   followThrough,
   placeholders,
@@ -20,26 +20,35 @@ export interface Conflict {
   change: Change
   /**
    * 'value': the field, or for a delete the row, was changed; 'id-taken': another row has the id
-   * that an add or a set would give; 'row-gone': the row is not there, or, for a place in a
-   * section, the page has no table that would take it; 'which-row' and 'which-section': the row, or
-   * the table, must be chosen.
+   * that an add or a set would give.
+   *
+   * Of the row of a set, a delete or a move: 'which-row', it must be chosen; 'row-broken', it is
+   * there, or a row with its id is, but cannot be changed as it is written; 'row-gone', it is not
+   * there.
+   *
+   * Of the place of an add or of a move whose row is found: 'which-section', a table must be chosen,
+   * as when the row to go after is gone, cannot be changed or is in doubt; 'row-gone', no table of
+   * the page takes a row.
    */
-  reason: 'value' | 'id-taken' | 'row-gone' | 'which-row' | 'which-section'
+  reason: 'value' | 'id-taken' | 'row-gone' | 'row-broken' | 'which-row' | 'which-section'
   /** The value that the field has on the new page, or the id that is taken. */
   now?: string
-  /** The row of the change on the new page, when it is known. */
+  /** The row of the change on the new page, when it is known; for 'row-broken', the broken one. */
   row?: number
   /**
-   * For 'which-row', the rows of the new page to choose from, the likeliest first: those the changed
-   * row may be, or, for an add or a move with a `row`, those it may go after. The field of a set may
-   * hold another value there than the person saw, so the set made on the chosen row takes `from`
-   * from that row.
+   * For 'which-row', the rows of the new page that the changed row may be, the likeliest first. The
+   * field of a set may hold another value there than the person saw, so the set made on the chosen
+   * row takes `from` from that row.
    */
   candidates?: number[]
   /**
-   * For 'which-section', the tables of the new page to choose from, numbered as `table` of a change
-   * is: those under the heading of the change's table, or all of them when none is. The change made
-   * on one takes its `after`, 'start' or null, and that `table`.
+   * For 'which-section', and for an add with 'id-taken' whose place is not sure, the tables of the
+   * new page to choose from, numbered as `table` of a change is, each of which takes a row. They are
+   * those under the heading of the change's table, or all when none of those takes one. Where the
+   * table of the row to go after is known and takes a row, it is the first. Where the section is
+   * known but takes no row there, all that do are offered, none before another, and the known one is
+   * not among them. The change made on a table takes that `table`, and as `after` its own where that
+   * is 'start' or null, else one of the two that the table takes.
    */
   tables?: number[]
   /** The change that this one waits for; the reason is that one's. */
@@ -83,6 +92,8 @@ export function reapply(
   // For an id that is given only what the person saw counts: two rows that somebody has just added
   // with it, or had for a while, do not make it one that many rows may have.
   const placeholder = placeholders(rules, [old])
+  /** The ids that tell no row, by the rule that the rows are followed by. */
+  const tellsNone = placeholders(rules, [old, ...between, fresh])
   const rowAt = (index: number): Found => found[index] ?? 'gone'
   /** Where the row of a change stands, if it can be changed there. */
   const ownRow = (index: number): Found => {
@@ -96,20 +107,29 @@ export function reapply(
     if (change.kind === 'set') lastSets.set(setKey(change.row, change.field), change)
   }
 
-  /** The conflict of a change whose row, or the one it goes after, is not found for sure. */
-  const lost = (
-    change: Change,
-    state: Exclude<Found, number>,
-    candidates: () => number[],
-    row?: number
-  ): Conflict => {
-    const may = state === 'unsure' ? candidates() : []
-    return may.length > 0
-      ? { change, reason: 'which-row', candidates: may, row }
-      : { change, reason: 'row-gone', row }
+  /**
+   * The row of the new page that cannot be changed and that a row of the old one was followed to,
+   * else the first such row that no other was followed to and that has its ids.
+   */
+  const brokenRow = (index: number): number | undefined => {
+    const at = rowAt(index)
+    if (typeof at === 'number') return unusable.has(at) ? at : undefined
+    const ids = idFields.map(field => valueOf(old.rows[index]!, field))
+    if (ids.every(id => id === '') || tellsNone(ids)) return undefined
+    return [...unusable].find(
+      other => !found.includes(other) && hasIds(fresh.rows[other]!, ids, idFields)
+    )
   }
-  /** The rows of the new page that the row of a change may be and that can be changed. */
-  const rowsFor = (row: number): number[] => likely(row).filter(at => !unusable.has(at))
+  /** The conflict of a change whose own row is not found for sure, or cannot be changed. */
+  const lost = (change: Change, index: number): Conflict => {
+    const state = ownRow(index)
+    const may = state === 'unsure' ? likely(index).filter(at => !unusable.has(at)) : []
+    if (may.length > 0) return { change, reason: 'which-row', candidates: may }
+    const broken = brokenRow(index)
+    return broken === undefined
+      ? { change, reason: 'row-gone' }
+      : { change, reason: 'row-broken', row: broken }
+  }
 
   /**
    * The ids that an add or a set of an id field gives a row, when it gives any. The parts that a set
@@ -143,7 +163,7 @@ export function reapply(
   const set = (change: SetChange): Outcome => {
     if (lastSets.get(setKey(change.row, change.field)) !== change) return undefined
     const row = ownRow(change.row)
-    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change.row))
+    if (typeof row !== 'number') return lost(change, change.row)
     const now = valueOf(fresh.rows[row]!, change.field)
     if (now === trimmed(change.to)) return undefined
     const mine = { ...change, row, from: now }
@@ -153,40 +173,51 @@ export function reapply(
 
   const remove = (change: Extract<Change, { kind: 'delete' }>): Outcome => {
     const row = ownRow(change.row)
-    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change.row))
+    if (typeof row !== 'number') return lost(change, change.row)
     const mine = { ...change, row }
     if (sameValues(old.rows[change.row]!, fresh.rows[row]!)) return mine
     return { change, reason: 'value', row, mine }
   }
 
-  /** The tables that may be the section of an old one and would take a row at this place. */
-  const sections = (table: number, after: 'start' | null): number[] => {
-    const heading = old.tables[table]?.heading
-    const all = fresh.tables.map((_, i) => i)
+  /**
+   * The conflict of an add or a move whose place must be chosen: with the tables that take a row at
+   * one of `places`, as `Conflict.tables` says. `section` is the table that the change's section is
+   * now, when that is known, and `stood` that of the row it goes after.
+   */
+  const choose = <C extends Add | Move>(
+    change: C,
+    places: ('start' | null)[],
+    { section, stood }: { section?: number; stood?: number },
+    row?: number
+  ): Conflict => {
+    const takes = (table: number): boolean => places.some(after => takesAt(fresh, table, after))
+    const all = fresh.tables.map((_, i) => i).filter(takes)
+    const heading = old.tables[change.table]?.heading
     const named = all.filter(i => fresh.tables[i]!.heading === heading)
-    return (named.length > 0 ? named : all).filter(i => takesAt(fresh, i, after))
+    let tables = named.length > 0 ? named : all
+    if (stood !== undefined && takes(stood)) tables = [stood, ...tables.filter(i => i !== stood)]
+    // The one that is the section takes no row, so no other of its heading is likelier.
+    else if (section !== undefined && !takes(section)) tables = all
+    return tables.length > 0
+      ? { change, reason: 'which-section', tables, row }
+      : { change, reason: 'row-gone', row }
   }
 
   /** The place of an added or moved row in the new page; `row` is that of the moved one. */
   const place = <C extends Add | Move>(change: C, row?: number): C | Conflict => {
-    const gone: Conflict = { change, reason: 'row-gone', row }
-    let after: Place
-    let table: number
-    if (typeof change.after === 'number') {
-      const at = rowAt(change.after)
-      if (typeof at !== 'number') {
-        const old = change.after
-        const anchors = (): number[] =>
-          likely(old).filter(
-            other => other !== row && takesAt(fresh, tableOf(fresh, other), other)
-          )
-        return lost(change, at, anchors, row)
-      }
-      after = at
-      // The table is that of the row, which somebody may have moved to another.
-      table = tableOf(fresh, at)
-    } else return inSection(change, change.after, row)
-    return takesAt(fresh, table, after) ? { ...change, after, table } : gone
+    if (typeof change.after !== 'number') return inSection(change, change.after, row)
+    const at = rowAt(change.after)
+    // The table is that of the row, which somebody may have moved to another.
+    if (typeof at === 'number') {
+      const table = tableOf(fresh, at)
+      if (takesAt(fresh, table, at)) return { ...change, after: at, table }
+    }
+    const there = typeof at === 'number' ? at : brokenRow(change.after)
+    const section = tableThrough(change.table)
+    // A row that stands in another is in no table.
+    const own = there === undefined ? -1 : tableOf(fresh, there)
+    const stood = own < 0 ? section : own
+    return choose(change, ['start', null], { section: stood, stood }, row)
   }
 
   /** The place at the start or the end of a section, asked for when its table is not sure. */
@@ -202,22 +233,21 @@ export function reapply(
     if (table !== undefined && !past && takesAt(fresh, table, after)) {
       return { ...change, after, table }
     }
-    const tables = sections(change.table, after)
-    return tables.length > 0
-      ? { change, reason: 'which-section', tables, row }
-      : { change, reason: 'row-gone', row }
+    return choose(change, [after], { section: table }, row)
   }
 
   const move = (change: Move): Outcome => {
     const row = ownRow(change.row)
-    if (typeof row !== 'number') return lost(change, row, () => rowsFor(change.row))
+    if (typeof row !== 'number') return lost(change, change.row)
     const placed = place(change, row)
     return 'reason' in placed ? placed : { ...placed, row }
   }
 
   const add = (change: Add): Outcome => {
     const placed = place(change)
-    return idTaken(change, 'reason' in placed ? undefined : placed) ?? placed
+    if (!('reason' in placed)) return idTaken(change, placed) ?? placed
+    const taken = idTaken(change)
+    return taken === undefined ? placed : { ...taken, tables: placed.tables }
   }
 
   const outcomes = changes.map(change => {
@@ -235,7 +265,11 @@ export function reapply(
 
 /** How many rows of a page have these ids. */
 function holders(page: Page, ids: string[], idFields: string[]): number {
-  return page.rows.filter(row => idFields.every((field, i) => valueOf(row, field) === ids[i])).length
+  return page.rows.filter(row => hasIds(row, ids, idFields)).length
+}
+
+function hasIds(row: Row, ids: string[], idFields: string[]): boolean {
+  return idFields.every((field, i) => valueOf(row, field) === ids[i])
 }
 
 /**
