@@ -4,7 +4,7 @@ import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, Cell}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleUnavailable, ParamInfo}
-import ua.org.wikimedia.mediawiki4s.title.{SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** What a wiki says about itself, fetched with `meta=siteinfo` on first use and kept for the life
@@ -29,13 +29,22 @@ final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * is; `TemporaryNames.None` for a wiki that has none or is older than MediaWiki 1.41.
     */
   def temporaryNames: F[TemporaryNames] =
+    keptIn(temporary, modules.SiteInfo.temporaryNames())
+
+  private lazy val markup: Cell[F, Option[MarkupWords]] = wiki.runtime.unsafeCell(None)
+
+  /** The words of this wiki's markup, asked by themselves on first use and kept as [[info]] is. */
+  def markupWords: F[MarkupWords] = keptIn(markup, modules.SiteInfo.markupWords())
+
+  /** What `cell` holds, else the answer of `call`, kept there. */
+  private def keptIn[A](cell: Cell[F, Option[A]], call: => ApiCall[A]): F[A] =
     val monad = wiki.monad
-    monad.flatMap(monad.suspend(temporary.get)) {
-      case Some(names) => monad.unit(names)
+    monad.flatMap(monad.suspend(cell.get)) {
+      case Some(value) => monad.unit(value)
       case None        =>
         for
-          names <- wiki.call(modules.SiteInfo.temporaryNames())
-          kept <- temporary.modify(_ => (Some(names), names))
+          value <- wiki.call(call)
+          kept <- cell.modify(_ => (Some(value), value))
         yield kept
     }
 

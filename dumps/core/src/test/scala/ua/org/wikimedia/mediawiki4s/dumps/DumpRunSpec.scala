@@ -80,7 +80,7 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
       }
     val dumps = DatabaseDumps(
       Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()),
-      DatabaseDumps.Root
+      DumpSource.Site(DatabaseDumps.Root, None)
     )
     def requests: Vector[String] = sent.asScala.toVector
 

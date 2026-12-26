@@ -11,8 +11,8 @@ import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** One count over Wikimedia's wikis, as the command line and the page both run it. It only reads
@@ -50,6 +50,9 @@ private[cli] object Counting:
     *
     * @param env
     *   the environment that the contact and the credentials are read from
+    * @param source
+    *   chooses by the environment where the history files are, when the count may use them; an
+    *   `IllegalArgumentException` says what is wrong with it, and nothing is then counted
     * @param tell
     *   what the count is doing; it is called from several threads at once
     * @param warn
@@ -58,19 +61,44 @@ private[cli] object Counting:
   def run(
       options: Options,
       env: Map[String, String],
+      source: Map[String, String] => DumpSource,
       backend: () => Backend[Identity],
       tell: RunEvent => Unit,
       warn: String => Unit
   ): Outcome =
     // Said once, before anything is written.
     cannotCount(env).foreach(why => throw UsageError(why))
+    chosen(options, env, source) match
+      case Left(why) =>
+        tell(RunEvent.NoHistory(why))
+        Outcome.NoHistory(why)
+      case Right(dumps) => counted(options, env, dumps, backend, tell, warn)
+
+  /** Where the history files are; a count without them asks nothing of the site it is given. */
+  private def chosen(
+      options: Options,
+      env: Map[String, String],
+      source: Map[String, String] => DumpSource
+  ): Either[String, DumpSource] =
+    if options.history == HistoryChoice.Off then Right(DumpSource.site(env))
+    else
+      try Right(source(env))
+      catch case e: IllegalArgumentException => Left(HistorySource.misplaced(e.getMessage))
+
+  private def counted(
+      options: Options,
+      env: Map[String, String],
+      dumps: DumpSource,
+      backend: () => Backend[Identity],
+      tell: RunEvent => Unit,
+      warn: String => Unit
+  ): Outcome =
     val userAgent = agent(env)
     val credentials = Credentials.from(env)
     val connected = backend()
     try
       val http = Http(connected, userAgent, wait => Thread.sleep(wait.toMillis))
-      val store = HistoryStore(HistoryStore.defaultFolder(env))
-      val history = HistorySource(HistoryFiles(http, store), store, tell)
+      val history = HistorySource(HistoryFiles(http, dumps), tell)
       // The wikis' own answers, below those that the bot has read into its types: a new version of
       // the bot, whose types have changed, is given them without a request.
       val answers =

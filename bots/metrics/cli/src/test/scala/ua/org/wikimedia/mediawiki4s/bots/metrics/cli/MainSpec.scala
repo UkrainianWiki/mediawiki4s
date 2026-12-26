@@ -34,6 +34,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{HistoryChoice, Labels, Options
 import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.dumps.DumpSource
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
@@ -73,9 +74,15 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       HistoryChoice.Off
     )
 
+  private val Dumps = "MEDIAWIKI4S_DUMPS"
+
+  /** The source by `env`, but never a folder that this machine has mounted. */
+  private def source(env: Map[String, String]): DumpSource =
+    env.get(Dumps).fold(DumpSource.site(env))(_ => DumpSource.fromEnv(env))
+
   private def run(of: Options, env: Map[String, String]): (ExitStatus, Vector[String]) =
     val told = ConcurrentLinkedQueue[String]()
-    val status = Main.run(of, env, () => ScriptedBackend.sync(), told.add(_): Unit)
+    val status = Main.run(of, env, source, () => ScriptedBackend.sync(), told.add(_): Unit)
     (status, told.asScala.toVector)
 
   "A run" should "send nothing to a host that is not Wikimedia's, and tell the activity" in {
@@ -101,13 +108,40 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     val site = HistorySite(Map(listing -> HistorySite.page()))
     val cache = Map("XDG_CACHE_HOME" -> asked.cache.toString)
     val told = ConcurrentLinkedQueue[String]()
-    val status = Main.run(asked, Contact ++ cache, () => site.backend, told.add(_): Unit)
+    val status = Main.run(asked, Contact ++ cache, source, () => site.backend, told.add(_): Unit)
     status shouldBe ExitStatus.Usage
     told.asScala.toVector shouldBe Vector(
       "the site lists no history files: run with --no-history to ask the wikis instead"
     )
     site.requests shouldBe Vector(listing)
     Files.exists(asked.out) shouldBe false
+  }
+
+  private val WithoutHistory = "run with --no-history to ask the wikis instead"
+
+  it should "read the history files of the folder that the environment names, and no other" in {
+    val asked = options().copy(history = HistoryChoice.Newest)
+    val dumps = Files.createTempDirectory("dumps")
+    val (status, told) = run(asked, Contact + (Dumps -> dumps.toString))
+    status shouldBe ExitStatus.Usage
+    told shouldBe Vector(
+      s"${dumps.resolve("other").resolve("mediawiki_history")} is not there: $WithoutHistory"
+    )
+    Files.exists(asked.out) shouldBe false
+  }
+
+  it should "be refused when the environment names no folder, but not without history files" in {
+    val asked = options().copy(history = HistoryChoice.Newest)
+    val wrong = Contact + (Dumps -> "no-such-folder")
+    val told = ConcurrentLinkedQueue[String]()
+    Main.run(asked, wrong, source, () => fail("a backend was made"), told.add(_): Unit) shouldBe
+      ExitStatus.Usage
+    told.asScala.toVector shouldBe Vector(
+      s"MEDIAWIKI4S_DUMPS names no folder: no-such-folder: set it right, or $WithoutHistory"
+    )
+    Files.exists(asked.out) shouldBe false
+    val (_, without) = run(asked.copy(history = HistoryChoice.Off), wrong)
+    without should contain("a: not counted: NotAWikimediaWiki")
   }
 
   private def open(site: Site) =
@@ -183,6 +217,7 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       Main.serve(
         Invocation.Ui(dir, browser),
         env + ("XDG_CACHE_HOME" -> dir.resolve("cache").toString),
+        source,
         backend,
         told.add(_): Unit,
         surroundings
@@ -348,6 +383,23 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     page.exit()
   }
 
+  it should "tell why a count has no history files when the environment names no folder" in {
+    val page = Page(
+      Contact + (Dumps -> "no-such-folder"),
+      browser = true,
+      ended,
+      () => fail("a backend was made")
+    )
+    page.address
+    Files.writeString(page.dir.resolve("activities.tsv"), OfAWiki, UTF_8)
+    page.post("api/runs", """{"year": 2025, "keep": false, "history": true}""")
+    eventually(page.json("api/runs/current")("ended") shouldBe ujson.Str("no-history"))
+    page.json("api/runs/current")("messages").arr.map(_.str).toVector shouldBe Vector(
+      s"MEDIAWIKI4S_DUMPS names no folder: no-such-folder: set it right, or $WithoutHistory"
+    )
+    page.exit()
+  }
+
   it should "escape in what it tells what would act on the terminal" in {
     val page = Page(Contact, browser = true, ended, () => ScriptedBackend.sync())
     val register = OfAWiki.replace("xx.wikipedia", "xx.wikipeda").replace("a\tA", "a\u001b[2J\tA")
@@ -364,6 +416,7 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     val status = Main.serve(
       Invocation.Ui(missing, browser = true),
       Contact,
+      source,
       () => fail("a backend was made"),
       told.add(_): Unit,
       Serving.Surroundings(ended, System.out, _ => fail("opened"), _ => fail("served"))

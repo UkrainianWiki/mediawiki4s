@@ -9,7 +9,6 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   CategoryLinksTable,
@@ -17,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   PagePropsTable,
   PageTable
 }
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource}
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
 
 /** Every error of a rulebook's files. */
@@ -53,34 +53,53 @@ private[cli] final class Commands(wiring: Main.Wiring):
   // prepare
 
   private def prepare(common: Common): Unit =
+    // First of all, so that a wrong one is told whatever else is wrong.
+    val dumps = common.folder.toLeft(chosen())
     val book = rulebook(common)
     Files.createDirectories(kept.folder): Unit
     Outputs.writable(kept.folder)
     val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
-    common.folder match
-      case Some(folder) =>
-        val runs = Runs.in(existing(folder))
-        val run = inFolder(common)(preparation.graph(common.wiki, common.run, runs))
-        val held = kept.statements(common.wiki).headOption
-        val those = held.fold(s"none are kept, so run: ${command(common, None)}") { day =>
-          s"those of ${Kept.stamp(day)}"
-        }
-        wiring.tell(
-          s"statements left as they are, since --folder asks nothing of the network: $those"
-        )
-        held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
-      case None =>
-        val userAgent = BotConfig.userAgent("topics", wiring.env)
-        // As the other bots do for a Wikimedia host.
-        if !userAgent.hasContact then
-          throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
-        val today = wiring.today()
-        Using.resource(wiring.network(userAgent)) { network =>
-          wiring.tell("looking for the run; a table that is not kept yet is downloaded")
-          val run = preparation.graph(common.wiki, common.run, network.runs)
-          preparation.statements(common.wiki, named(book), network.statements, today)
-          Warnings.apart(run, today).foreach(wiring.tell)
-        }
+    dumps match
+      case Left(folder)  => prepareIn(common, existing(folder), preparation)
+      case Right(source) => prepareFrom(common, book, source, preparation)
+
+  /** Where the dumps are read from by the environment. */
+  private def chosen(): DumpSource =
+    try wiring.source(wiring.env)
+    catch case e: IllegalArgumentException => throw UsageError(e.getMessage)
+
+  /** Makes the graph of the run in `--folder`. */
+  private def prepareIn(common: Common, folder: Path, preparation: Preparation): Unit =
+    val run = inFolder(common)(preparation.graph(common.wiki, common.run, Runs.in(folder)))
+    val held = kept.statements(common.wiki).headOption
+    val those = held.fold(s"none are kept, so run: ${command(common, None)}") { day =>
+      s"those of ${Kept.stamp(day)}"
+    }
+    wiring.tell(s"statements left as they are, since --folder asks nothing of the network: $those")
+    held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
+
+  /** Makes the graph of the run in `source` and fetches the statements. */
+  private def prepareFrom(
+      common: Common,
+      book: Rulebook,
+      source: DumpSource,
+      preparation: Preparation
+  ): Unit =
+    val userAgent = BotConfig.userAgent("topics", wiring.env)
+    // As the other bots do for a Wikimedia host.
+    if !userAgent.hasContact then
+      throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+    val today = wiring.today()
+    Using.resource(wiring.network(userAgent, source)) { network =>
+      wiring.tell(s"looking for the run; source: ${source.line}${downloads(source)}")
+      val run = preparation.graph(common.wiki, common.run, network.runs)
+      preparation.statements(common.wiki, named(book), network.statements, today)
+      Warnings.apart(run, today).foreach(wiring.tell)
+    }
+
+  private def downloads(source: DumpSource): String = source match
+    case _: DumpSource.Site   => "; a table that is not kept yet is downloaded"
+    case _: DumpSource.Folder => ""
 
   /** The properties that the topics' files name. */
   private def named(book: Rulebook): Set[Property] =
@@ -94,10 +113,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
     */
   private def inFolder[A](common: Common)(read: => A): A =
     def needs: String =
-      val start = s"${DatabaseDumps.database(common.wiki)}-{yyyymmdd}-"
+      val database = DatabaseDumps.database(common.wiki)
+      val start = s"$database/{yyyymmdd}/$database-{yyyymmdd}-"
       val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
       val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
-      s"$files (the last one not for an older run, which --run names); to download them, run: " +
+      s"$files (the last one not for an older run, which --run names); without such a folder, run: " +
         command(common, common.run)
     try read
     catch
@@ -114,8 +134,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
             )
           case _ => throw error
 
-  /** The command that prepares the graph of `run`, else of the newest one, and the statements, over
-    * the network.
+  /** The command that prepares the graph of `run`, else of the newest one, and the statements,
+    * without a `--folder`.
     */
   private def command(common: Common, run: Option[LocalDate]): String =
     val options = Vector("--wiki", common.wiki) ++
@@ -147,8 +167,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val statements: Statements = prepared.statements
     val decider: Decider = Decider(Facts(graph, statements), book)
 
-    /** Tells what a person is warned of in every command. */
-    def warn(): Unit = Warnings.of(prepared).foreach(wiring.tell)
+    def warn(warnings: Prepared => Vector[String]): Unit =
+      warnings(prepared).foreach(wiring.tell)
 
     /** The category that `text` names. */
     def topic(text: String): CategoryNode =
@@ -169,7 +189,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
   // status
 
   private def status(work: Work): Unit =
-    work.warn()
+    work.warn(Warnings.ofStatus)
     wiring.stdout(
       StatusText(
         work.prepared,
@@ -191,7 +211,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       Inputs.of(
         rulesOf(asked.common),
         kept.folder,
-        asked.common.folder,
+        asked.common.folder.map(_.resolve(DatabaseDumps.database(asked.common.wiki))),
         asked.statements
       )
     )
@@ -231,7 +251,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val decisions = work.decider.topic(topic)
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
-    work.warn()
+    work.warn(Warnings.of)
     Words.notes(work.notes(list)).filter(_.nonEmpty).foreach(wiring.tell)
     val explained =
       Explain.article(work.graph, decisions, list, topic, article, asked.most)

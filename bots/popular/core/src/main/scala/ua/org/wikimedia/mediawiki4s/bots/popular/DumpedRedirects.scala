@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import java.io.IOException
+import java.nio.file.FileSystemException
 import java.time.{Duration, Instant, LocalDate, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
@@ -85,10 +87,11 @@ enum RedirectStep:
   *
   * Without a dump, with one older than [[DumpedRedirects.Reach]] (the recent changes would not
   * reach back to it), when the newest run does not list one of the two tables (no older run is
-  * taken in its place), or with a dump that cannot be read (its site failing or out of reach
-  * included), `directory`'s own list is read, with the changes since [[RedirectChanges.Overlap]]
-  * before its read began, and every title is asked. A change hidden from the reader is not read and
-  * is counted. Each step is told to `told`, and how far the dump's tables are read to `advanced`;
+  * taken in its place), or with a dump that cannot be read (its site failing or out of reach, or a
+  * folder's file or listing that may not be read, included), `directory`'s own list is read, with
+  * the changes since [[RedirectChanges.Overlap]] before its read began, and every title is asked. A
+  * change hidden from the reader is not read and is counted. Each step is told to `told`, and how
+  * far the dump's tables are read to `advanced`;
   * `mainPage` is the wiki's main page, as it names it.
   */
 final class DumpedRedirects(
@@ -179,6 +182,8 @@ final class DumpedRedirects(
             s"the dumps' site was not reached (${e.getClass.getSimpleName})"
           )
         )
+      // Of a folder of dumps.
+      case e: IOException if !Http.interrupted(e) => Left(RedirectStep.DumpUnreadable(unread(e)))
 
   /** The changes since `since`, told, a hidden part counted. */
   private def changesSince(since: Instant): RedirectChanges =
@@ -188,6 +193,15 @@ final class DumpedRedirects(
     changes
 
 object DumpedRedirects:
+
+  /** Which file or folder could not be read, where the system names it, and the class of what made
+    * the read fail.
+    */
+  private def unread(error: IOException): String = error match
+    case named: FileSystemException if Option(named.getFile).isDefined =>
+      val reason = Option(named.getCause).getOrElse(named)
+      s"${named.getFile} cannot be read (${reason.getClass.getSimpleName})"
+    case other => s"a file cannot be read (${other.getClass.getSimpleName})"
 
   /** How long before its run's day the changes are read: a page's row is read during the run, which
     * may take more than its day, and a change read twice does no harm.

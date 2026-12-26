@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.HttpError
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistorySite, HistoryStore}
+import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Whole runs for 2025 with cohorts, on 1 June 2025: photo contests, whose uploaders are their
@@ -138,9 +138,9 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
 
     def run(of: Options = options): Outcome =
-      val store = HistoryStore(dir.resolve("history"))
+      val files = HistorySite(Map.empty).files(dir.resolve("history"))
       val told: RunEvent => Unit = all.add(_): Unit
-      val history = HistorySource(HistoryFiles(HistorySite(Map.empty).http, store), store, told)
+      val history = HistorySource(files, told)
       Engine(reads, history, told, () => Now).run(of)
 
     def text(name: String): String = Files.readString(out.resolve(name), UTF_8)

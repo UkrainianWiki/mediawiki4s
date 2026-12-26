@@ -64,7 +64,7 @@ logs out at the end.
 | `--flag-mobile-below P`, `--flag-mobile-above P` | mark an article whose mobile share is under P% (5) or over P% (95) for a person to look at |
 | `--format text`, `wiki` or `tsv` | the list's form |
 | `--out FILE` | write the list there instead of the standard output |
-| `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more |
+| `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more. For [a folder of dumps](#on-toolforge), the reads at once, 1 to 3 too |
 | `--cards DIR` | also write the list's first articles as SVG cards and a sheet there ([Cards](#cards)) |
 | `--card-rows N` | the articles of a card, 1 to 13 (10; with `--cards`, at most `--top`); fewer than 10 keep the sizes of 10 |
 | `--bar-width PX` | the longest bar of the Figma template the sheet fills (with `--cards`; the square card's, 952) |
@@ -370,6 +370,33 @@ page and the file names, and logs out), and Ctrl-C quits it at once, without the
   [REST API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/)'s.
 - **All traffic** is asked of the REST API for the article's title and each redirect that leads to it
   today (the wiki's `prop=redirects`).
+
+## On Toolforge
+
+[Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps in a folder,
+`/public/dumps/public`. When that is there, the bot reads both the page views and the redirect tables from
+it. Every count, in the page of `popular ui` too, begins with a line that says where they are read:
+
+```text
+page views and redirect tables: the dumps in /public/dumps/public
+```
+
+Elsewhere it is `page views and redirect tables: the dumps' site`. `MEDIAWIKI4S_DUMPS` names another folder
+laid out as the dumps' site is, on any computer; the desktop app reads the variable as well, when it is set
+before the app starts. A variable that names no folder ends the run with status 2 before anything is counted.
+
+The folder is only read, and what it lacks is never downloaded instead:
+
+- without a file of page views the count ends with status 1 and names the file
+  (`no such dump file or folder: …`), as it does for one it may not read (`a file could not be read or
+  written: …`);
+- without the tables, or with an old or a damaged run of them, or tables that may not be read, the redirects
+  are read from the wiki's API, as [above](#how-the-views-are-counted), and the bot says why, naming a file
+  that could not be read.
+
+The wiki's parts of the page views and their counts are kept under `--cache` from either source. A file of the
+folder and the same file of the site count as two versions, so a count that goes over from one to the other
+reads the files again. The redirect tables are not kept: from the site they are read as they stream.
 
 ## The review table
 
