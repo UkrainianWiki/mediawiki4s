@@ -71,4 +71,10 @@ final class HistoryFiles(http: Http, private[mediawiki4s] val source: DumpSource
     * `IOException` of that read. Nothing of the download is then kept, and a file that was there
     * stays.
     */
-  def file(part: PartFile): HistoryPart = sourceParts.file(part)
+  def file(part: PartFile): HistoryPart = file(part, _ => ())
+
+  /** The same, telling `seen` how many bytes of a download have come so far, at each piece of it;
+    * nothing when there is no download: [[kept]] has the file, or the source is a folder. A failure
+    * of `seen` ends the download.
+    */
+  def file(part: PartFile, seen: Long => Unit): HistoryPart = sourceParts.file(part, seen)

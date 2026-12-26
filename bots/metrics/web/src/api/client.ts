@@ -1,6 +1,10 @@
 import type {
   CheckView,
+  DecisionRequest,
+  DecisionsView,
   DocumentView,
+  HeldReportView,
+  LiveReportView,
   NamesView,
   PeopleView,
   ProjectView,
@@ -62,9 +66,15 @@ export function check(year: number): Promise<CheckView> {
  *
  * @param keep whether answers kept from earlier counts are used whatever their age
  * @param history whether the edits are read from the edit history files
+ * @param targetsOf the other year whose targets it is compared with; its own without one
  */
-export function startRun(year: number, keep: boolean, history: boolean): Promise<RunView> {
-  return ask('POST', ['runs'], { year, keep, history })
+export function startRun(
+  year: number,
+  keep: boolean,
+  history: boolean,
+  targetsOf?: number
+): Promise<RunView> {
+  return ask('POST', ['runs'], { year, keep, history, targetsOf })
 }
 
 export function getRun(): Promise<RunView> {
@@ -73,6 +83,39 @@ export function getRun(): Promise<RunView> {
 
 export function stopRun(): Promise<RunView> {
   return ask('POST', ['runs', 'current', 'stop'])
+}
+
+/** What a person may say of an activity of the count. */
+export type ActivityWord = 'skip' | 'later' | 'continue'
+
+/** Says it of the activity of that id; refused when that comes too late. */
+export function tellOfActivity(word: ActivityWord, activity: string): Promise<RunView> {
+  return ask('POST', ['runs', 'current', word], { activity })
+}
+
+/** Skips every activity that is not listed or counted yet. */
+export function finishRun(): Promise<RunView> {
+  return ask('POST', ['runs', 'current', 'finish'], {})
+}
+
+/** The partial report that the bot holds in memory. */
+export function getHeldReport(): Promise<HeldReportView> {
+  return ask('GET', ['runs', 'current', 'report'])
+}
+
+/** The report of what the count that runs has counted so far. */
+export function getLiveReport(): Promise<LiveReportView> {
+  return ask('GET', ['runs', 'current', 'live'])
+}
+
+/** Whom that count has counted so far for the activity of that id. */
+export function getLivePeople(activity: string): Promise<PeopleView> {
+  return ask('GET', ['runs', 'current', 'people', activity])
+}
+
+/** Writes the partial report over the year's. */
+export function saveHeldReport(): Promise<RunView> {
+  return ask('POST', ['runs', 'current', 'report', 'save'], {})
 }
 
 /** The report of `year`, and whether it is still what a count would give. */
@@ -87,9 +130,27 @@ export async function getReportFile(year: number, name: ReportFile): Promise<str
   throw failure(answer)
 }
 
-/** Whom the activity of that id counted. */
+/** Whom the activity of that id counted, by the year's saved report. */
 export function getPeople(year: number, activity: string): Promise<PeopleView> {
   return ask('GET', ['reports', `${year}`, 'people', activity])
+}
+
+/** The differences and decisions of the report of `year`. */
+export function getDecisions(year: number): Promise<DecisionsView> {
+  return ask('GET', ['reports', `${year}`, 'decisions'])
+}
+
+/**
+ * Saves one decision and gives them all with it. Refused with 412, and nothing is saved, when the
+ * file is not of the `version` any more.
+ */
+export function putDecision(year: number, decision: DecisionRequest): Promise<DecisionsView> {
+  return ask('PUT', ['reports', `${year}`, 'decisions'], decision)
+}
+
+/** Puts back the last table that a count kept aside, when there is none in its place. */
+export function restoreDecisions(year: number): Promise<DecisionsView> {
+  return ask('POST', ['reports', `${year}`, 'decisions', 'restore'], {})
 }
 
 type Method = 'GET' | 'POST' | 'PUT'

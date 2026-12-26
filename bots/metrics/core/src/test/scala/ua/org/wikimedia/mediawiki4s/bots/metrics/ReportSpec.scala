@@ -81,7 +81,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     def shareOf(target: Long) =
       val text = wiki(
         counted(OfContest),
-        Made.copy(targets = Vector(Target(Metric.Files, None, target, Basis.Method))),
+        Made.copy(targets = Vector(Target(2025, Metric.Files, None, target, Basis.Method))),
         today = Today
       )
       table(text, "Totals against targets") match
@@ -92,7 +92,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   }
 
   it should "round up the share of a figure that is at most so much" in {
-    val returning = Target(Metric.ReturningEditors, None, 90, Basis.Method)
+    val returning = Target(2025, Metric.ReturningEditors, None, 90, Basis.Method)
     val text =
       wiki(counted(OfContest, OfTraining), Made.copy(targets = Vector(returning)), today = Today)
     val (header, rows) = table(text, "Totals against targets")
@@ -144,7 +144,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
         .totals(yearOf(counted(of*), Made))
         .linesIterator
         .map(_.split("\t", -1).toVector)
-        .filter(row => row.head.isEmpty && row(6) == "yes")
+        .filter(row => row.head.isEmpty && row(7) == "yes")
         .map(row => Vector(row(1), row(3)))
         .toVector
     marked(known, other) shouldBe empty
@@ -193,7 +193,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     val of = counted(count(week, accounts(1 to 3*)).copy(taggedEdits = 12), OfContest)
     val text = wiki(of)
     val (header, rows) = table(text, "Activities")
-    rows.map(_(header.indexOf("Edits with the hashtag"))) shouldBe Vector("12", "")
+    rows.map(_(header.indexOf("Edits with the hashtag"))) shouldBe Vector("", "12")
     text should include("never added up: Edits with the hashtag.")
     table(text, "Totals against targets") match
       case (_, totals) => totals.map(_.head) should not contain "Edits with the hashtag"
@@ -265,6 +265,30 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     rows.head shouldBe
       Vector("Participants", "whole affiliate", "80", "affiliate’s method", "100")
     // 100 × 0.8 = 80 editors, of them 40 new: 40 × 0.9 = 36 -> 40, and the same returning.
+  }
+
+  it should "say once that the year has no targets, in every language" in {
+    val none = Made.copy(targets = Vector.empty)
+    val text = wiki(counted(OfContest), none, today = Today)
+    text.linesIterator.count(_ == "* There are no targets for 2025.") shouldBe 1
+    wiki(counted(OfContest), today = Today) should not include "no targets"
+    wiki(counted(OfContest), none, labels = Labels.of("uk").value) should include(
+      "* На 2025 рік цілей немає.\n"
+    )
+  }
+
+  it should "say of which year the targets are when it is another" in {
+    val earlier = Made.copy(targets = Made.targets.map(_.copy(year = 2024)))
+    val text = wiki(counted(OfContest), earlier, today = Today)
+    val (header, _) = table(text, "Totals against the targets of 2024")
+    header should contain("Target of 2024")
+    header should not contain "Target"
+    text should include("* These are the targets of 2024, not of 2025.\n")
+    val totals = Report.totals(yearOf(counted(OfContest), earlier)).linesIterator.toVector
+    val at = totals.head.split("\t").indexOf("target_year")
+    totals.tail.map(_.split("\t", -1)(at)).toSet shouldBe Set("", "2024")
+    val ukrainian = wiki(counted(OfContest), earlier, labels = Labels.of("uk").value)
+    ukrainian should include("== Підсумки й цілі 2024 року ==")
   }
 
   it should "say what a typed total is made of" in {
@@ -343,7 +367,7 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     of("Participants") shouldBe Vector("180", "220")
     of("Returning editors") shouldBe Vector("90", "at most 20")
     of("New editors") shouldBe Vector("60", "not known")
-    of("Participants who did not edit") shouldBe Vector("30", "200")
+    of("Came or signed up, no edits") shouldBe Vector("30", "200")
     of("Organisers") shouldBe Vector("not known", "10")
     of("Remarks") shouldBe Vector("incomplete, so far", "")
   }
@@ -358,15 +382,41 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     text should include("The totals follow the rule used and all the decisions.")
   }
 
-  it should "tell what the row of a part's programme lacks, and what its exact count has" in {
-    val editors = Target(Metric.Editors, Some("community"), 100, Basis.Method)
+  it should "tell what the row of a part's programme lacks, and what its target is compared with" in {
+    val editors = Target(2025, Metric.Editors, Some("community"), 100, Basis.Method)
     val text = wiki(Whole, Made.copy(targets = Vector(editors)))
     val (_, rows) = table(text, "Totals against targets")
-    rows.head.slice(3, 6) shouldBe Vector("80", "affiliate’s method", "105")
+    rows.head.slice(3, 6) shouldBe Vector("110", "affiliate’s method", "105")
     text should include(
       "* “National part” is a part of “Example photo contest”, which is in the programme " +
         "“Contests”. So the row of its own programme has neither its people nor the numbers " +
-        "typed in for it, though an exact count for its own programme has its accounts."
+        "typed in for it, but the figure that a target of its own programme is compared with " +
+        "has both."
+    )
+    // All of it is in the figure, so nothing below the tables changes how it is to be read.
+    rows.head.last shouldBe "so far"
+    table(text, "Programmes") match
+      case (header, programmes) => programmes(1)(header.indexOf("Editors")) shouldBe "80"
+  }
+
+  it should "say why the programmes may add up to more than the affiliate, once" in {
+    val why = "so the programmes may add up to more than the whole affiliate."
+    for basis <- Basis.values do
+      val editors = Target(2025, Metric.Editors, Some("community"), 100, basis)
+      wiki(Whole, Made.copy(targets = Vector(editors))).split(why, -1) should have size 2
+    wiki(Whole, Made.copy(targets = Vector(Everyone))) should not include why
+  }
+
+  it should "tell what contradicts a part of another programme's activity in its own programme" in {
+    val inner = activity("inner", "Inner part", "community", "2025-03-02", "2025-03-05")(Photos)
+      .copy(within = Some("national"))
+    val national = count(National, typed = Map(Metric.Editors -> 5))
+    val of = counted(OfContest, national, count(inner, accounts(1 to 9*)))
+    val text = wiki(of, Made.copy(targets = Vector.empty))
+    text should include("the number typed in for “National part” is lower")
+    val lacking = counted(OfContest, OfNational, count(inner, accounts(31 to 34*)))
+    wiki(lacking, Made.copy(targets = Vector.empty)) should include(
+      "the programme “Community”: 4 people were counted for the parts of “National part”"
     )
   }
 
@@ -384,13 +434,15 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     ) and not include "not added to the totals again")
   }
 
-  it should "tell a number typed for a part that is in no total, and mark the figure" in {
+  it should "tell a number typed for a part that the year lacks and its programme's target has" in {
     val part = OfNational.copy(typed = Map(Metric.Organisers -> 4))
     val text = wiki(counted(OfContest, part, OfTraining))
     text should include(
-      "* Organisers: the number typed in for “National part” (4) is in no total, as the activity " +
-        "it is a part of has no such figure, or a smaller one."
+      "* Organisers: the number typed in for “National part” (4) is in no total of the year, as " +
+        "“Example photo contest” has no such figure, or a smaller one. But the figure that a " +
+        "target of its own programme, “Community”, is compared with has it.\n"
     )
+    text should not include "or of a programme"
     val (_, rows) = table(text, "Totals against targets")
     rows.filter(_.last == "see the notes").map(_.head) shouldBe Vector("Organisers")
     // Contests has none of the four, so nothing may say that it does.
@@ -400,6 +452,55 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       Some("see the notes")
   }
 
+  it should "tell a number typed for a part of its own programme's activity that no total has" in {
+    val part = OfNational.copy(
+      activity = National.copy(programme = "contests"),
+      typed = Map(Metric.Organisers -> 4)
+    )
+    val text = wiki(counted(OfContest, part))
+    text should include(
+      "* Organisers: the number typed in for “National part” (4) is in no total of the year or of " +
+        "a programme, as the activity it is a part of has no such figure, or a smaller one.\n"
+    )
+    text should not include "The totals of the year have it"
+  }
+
+  /** A region in a country's part, itself in a contest of another programme. */
+  private val Region = activity("region", "Region", "community", "2025-03-02", "2025-03-05")(Photos)
+    .copy(within = Some("national"))
+
+  it should "tell a number that the year has and the target of the part's programme lacks" in {
+    val contest = OfContest.copy(typed = Map(Metric.Organisers -> 12))
+    val region = count(Region, typed = Map(Metric.Organisers -> 3))
+    val organisers = Target(2025, Metric.Organisers, Some("community"), 10, Basis.Method)
+    val text = wiki(
+      counted(contest, OfNational, region),
+      Made.copy(targets = Vector(organisers))
+    )
+    text should include(
+      "* Organisers: the number typed in for “Region” (3) is not in the figure that a target of " +
+        "the programme “Community” is compared with, as “National part” has no such figure, or a " +
+        "smaller one. The totals of the year have it, in the number of a larger activity of " +
+        "another programme.\n"
+    )
+    text should not include "in no total"
+    // The note on what the row lacks does not say that the figure has all of the region.
+    text should include(
+      "* “Region” is a part of “Example photo contest”, which is in the programme “Contests”. So " +
+        "the row of its own programme has neither its people nor the numbers typed in for it. " +
+        "What the figure that a target of its own programme is compared with lacks of them is " +
+        "told below.\n"
+    )
+    text.split("is compared with has both.", -1) should have size 2
+  }
+
+  it should "tell once of a number that neither the year nor the programme's target has" in {
+    val region = count(Region, typed = Map(Metric.Organisers -> 3))
+    val text = wiki(counted(OfContest, OfNational, region))
+    text.split("the number typed in for “Region”", -1) should have size 2
+    text should include("“Region” (3) is in no total of the year or of a programme, as")
+  }
+
   it should "tell the people of a part whom its whole lacks, and mark the figures" in {
     val month = Contest.copy(sources = Vector.empty)
     val whole = count(month).copy(signedUp = accounts(1))
@@ -407,8 +508,10 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     val text = wiki(of)
     text should include(
       "* Editors: 30 people were counted for the parts of “Example photo contest” (“National " +
-        "part”), but not for “Example photo contest” itself. So the sum of the activities and the " +
-        "affiliate’s method do not count them for this activity, while the exact count does."
+        "part”), but not for “Example photo contest” itself. So neither the sum of the activities " +
+        "nor the year’s total by the affiliate’s method counts them for this activity, while the " +
+        "exact count does. But the figure that a target of the programme “Community” is compared " +
+        "with has those counted for its own activities.\n"
     )
     text should include("* New editors: 10 people were counted for the parts")
     text should include("* “see the notes”:")
@@ -423,6 +526,48 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     wiki(counted(OfContest, OfNational)) should not include "were counted for the parts"
   }
 
+  it should "tell of the same people that the year lacks them and their programme's target not" in {
+    val national = OfNational.copy(
+      editors = accounts((1 to 24) ++ (301 to 314)*),
+      newEditors = Set.empty
+    )
+    val editors = Target(2025, Metric.Editors, Some("community"), 150, Basis.Method)
+    val text = wiki(counted(OfContest, national), Made.copy(targets = Vector(editors)))
+    val (_, rows) = table(text, "Totals against targets")
+    rows.head(3) shouldBe "38"
+    text should include("a target of its own programme is compared with has both.\n")
+    text should include(
+      "* Editors: 14 people were counted for the parts of “Example photo contest” (“National " +
+        "part”), but not for “Example photo contest” itself. So neither the sum of the activities " +
+        "nor the year’s total by the affiliate’s method counts them for this activity, while the " +
+        "exact count does. But the figure that a target of the programme “Community” is compared " +
+        "with has those counted for its own activities.\n"
+    )
+  }
+
+  it should "not say that a target's figure has people whom it lacks too, or whom no other has" in {
+    val claim = "has those counted for its own activities"
+    val plain = "while the exact count does.\n"
+    // The national part lacks the region's editors as the contest does.
+    val both = wiki(counted(OfContest, OfNational, count(Region, accounts(301, 302))))
+    both should (include(plain) and include("the programme “Community”: 2 people were counted"))
+    both should not include claim
+    // The part is of the contest's own programme.
+    val own = count(National.copy(programme = "contests"), accounts(301))
+    wiki(counted(OfContest, own)) should (include(plain) and not include claim)
+  }
+
+  it should "name each programme whose target's figure has some of the people" in {
+    val talks = count(
+      National.copy(id = "talk", name = "Talk part", programme = "talks"),
+      accounts(311, 312)
+    )
+    wiki(counted(OfContest, OfNational.copy(editors = accounts(301)), talks)) should include(
+      "But the figures that targets of the programmes “Community”, “Talks” are compared with " +
+        "have those counted for their own activities.\n"
+    )
+  }
+
   it should "tell of a programme the signers of a part who edited in another programme" in {
     val signed = count(National.copy(programme = "contests")).copy(signedUp = accounts(1, 2))
     val beside = count(Summer, accounts(1))
@@ -431,30 +576,36 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       case (_, rows) => rows.map(row => row.head -> row.last).toMap
     programmes("Contests") shouldBe "see the notes"
     text should include(
-      "* Participants who did not edit, the programme “Contests”: 2 people were counted for the " +
+      "* Came or signed up, no edits, the programme “Contests”: 2 people were counted for the " +
         "parts of “Example photo contest” (“National part”), but not for “Example photo contest” " +
-        "itself. So the row of the programme does not count them for this activity, while an exact " +
-        "count for the programme does. Whoever of them edited in another programme is an editor in " +
-        "the exact count of the year.\n"
+        "itself. So neither the row of the programme nor, by the affiliate’s method, the figure " +
+        "that its target is compared with counts them for this activity, while an exact count for " +
+        "the programme does. Whoever of them edited in another programme is an editor in the exact " +
+        "count of the year.\n"
     )
-    text should include("* Participants who did not edit: 1 person was counted for the parts")
+    text should include("* Came or signed up, no edits: 1 person was counted for the parts")
     // Where the year lacks the same people, it is told once.
     val same = wiki(counted(count(Contest, accounts(3)), signed))
     same should not include "the programme “Contests”:"
-    same should include("* Participants who did not edit: 2 people were counted for the parts")
+    same should include("* Came or signed up, no edits: 2 people were counted for the parts")
   }
 
   it should "mark the content that a programme lacks of its part's typed numbers" in {
     val part = OfNational.copy(typed = Map(Metric.Files -> 50))
-    val files = Target(Metric.Files, Some("community"), 200, Basis.Method)
+    val files = Target(2025, Metric.Files, Some("community"), 200, Basis.Method)
     val of = counted(OfContest, part)
     val affiliate = Made.copy(targets = Vector(files))
     val (_, rows) = table(wiki(of, affiliate), "Totals against targets")
     rows.head.head shouldBe "Files"
-    rows.head.last shouldBe "see the notes"
-    val totals = Report.totals(yearOf(of, affiliate)).linesIterator.toVector
-    totals.filter(_.startsWith("community\tfiles")).map(_.split('\t').last) shouldBe Vector("yes")
-    totals.filter(_.startsWith("contests\tfiles")).map(_.split('\t').last) shouldBe Vector("no")
+    // The target is compared with the 120 files counted and the 50 typed in, so it lacks none.
+    rows.head(3) shouldBe "170"
+    rows.head.last should not include "see the notes"
+    val totals = Report.totals(yearOf(of, affiliate)).linesIterator.map(_.split('\t')).toVector
+    def marks(programme: String) = totals
+      .filter(row => row.head == programme && row(1) == "files")
+      .map(row => (row(2), row(3), row.last))
+    marks("community") shouldBe Vector(("count", "120", "yes"), ("in_all", "170", "no"))
+    marks("contests").map((_, _, notes) => notes) shouldBe Vector("no", "no")
   }
 
   it should "tell a typed number too low for its parts, and mark what is made of it" in {
@@ -471,13 +622,63 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
 
   it should "tell a coefficient that is too low, and mark the programme" in {
     val low = Made.copy(programmes =
-      Vector(Programme("contests", "Contests", "content", BigDecimal("0.3")))
+      Vector(Programme("contests", "Contests", "content", BigDecimal("0.3"), None))
     )
     val text = wiki(counted(OfContest), low.copy(targets = Vector.empty))
     text should include("fewer editors than the new ones alone: “Contests”.")
     val (_, rows) = table(text, "Programmes")
     rows.map(_.last) shouldBe Vector("see the notes")
     rows.head.take(6) shouldBe Vector("Contests", "0.3", "40", "40", "40", "0")
+  }
+
+  /** The table of activities by its heading rows and, under them, the first cells of the rows. */
+  private def outline(text: String): Vector[String] =
+    val own = text.linesIterator.dropWhile(_ != "== Activities ==").drop(1).toVector
+    own
+      .takeWhile(_ != "|}")
+      .collect {
+        case line if line.startsWith("! colspan") => line
+        case line if line.startsWith("| ")        => line.split(""" \|\|""", -1).head
+      }
+
+  it should "group the activities by the sections of the programmes, without a sum" in {
+    val sections =
+      Map("contests" -> "Contests & meetings!!", "community" -> "Contests & meetings!!")
+    val named =
+      Made.copy(programmes = Made.programmes.map(of => of.copy(section = sections.get(of.id))))
+    val text = wiki(Whole, named)
+    val left = """ style="text-align: left" | """
+    val columns = table(text, "Activities") match
+      case (header, _) => header.size.toString
+    val section = "<nowiki>Contests & meetings&#33;&#33;</nowiki>"
+    outline(text) shouldBe Vector(
+      s"""! colspan="$columns" | Content""",
+      s"""! colspan="$columns"$left$section: 6 activities""",
+      "| Example photo contest",
+      "| National part",
+      "| Example marathon",
+      "| Example summer week",
+      "| Example lost contest",
+      "| Example autumn contest",
+      s"""! colspan="$columns" | Learning""",
+      s"""! colspan="$columns"${left}Education: 1 activity""",
+      "| Example training"
+    )
+    def others(of: String) = of.linesIterator.takeWhile(_ != "== Activities ==").toVector
+    others(text) shouldBe others(wiki(Whole))
+  }
+
+  it should "show last an activity whose programme is not among the affiliate's" in {
+    val fewer =
+      Made.copy(programmes = Made.programmes.filter(_.id == "contests"), targets = Vector.empty)
+    outline(wiki(counted(OfNational, OfContest), fewer)).map(_.replaceFirst(".*\\| ", "")) shouldBe
+      Vector(
+        "Content",
+        "Contests: 1 activity",
+        "Example photo contest",
+        "Not in the list of programmes: 1 activity",
+        "National part"
+      )
   }
 
   it should "write a name so that it cannot change the page" in {

@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import checkNone from './samples/check-none.json'
 import checkNotUsed from './samples/check-not-used.json'
 import checkProblems from './samples/check-problems.json'
+import decisionsNone from './samples/decisions-none.json'
+import decisionsProblems from './samples/decisions-problems.json'
+import decisions from './samples/decisions.json'
 import documentRegister from './samples/document-register.json'
 import names from './samples/names.json'
 import people from './samples/people.json'
@@ -11,28 +14,41 @@ import project from './samples/project.json'
 import refusal from './samples/refusal.json'
 import reportActivitiesOnly from './samples/report-activities-only.json'
 import reportGaps from './samples/report-gaps.json'
+import reportHeld from './samples/report-held.json'
+import reportLive from './samples/report-live.json'
 import reportOld from './samples/report-old.json'
 import reportReady from './samples/report-ready.json'
 import runCounting from './samples/run-counting.json'
 import runEndedIncomplete from './samples/run-ended-incomplete.json'
+import runHeld from './samples/run-held.json'
 import runIdle from './samples/run-idle.json'
+import runWaits from './samples/run-waits.json'
 import words from './samples/words.json'
 import {
   activityStates,
+  activitySteps,
+  activityStepStates,
   completeness,
+  decisionRules,
   failures,
   inputs,
   marks,
   peopleCountAs,
   problemRoles,
+  progressUnits,
   reportFiles,
   reportStates,
   roles,
   runEnds,
+  runStages,
   runStates,
   stepKinds,
+  verdicts,
   type CheckView,
+  type DecisionsView,
   type DocumentView,
+  type HeldReportView,
+  type LiveReportView,
   type NamesView,
   type PeopleView,
   type ProjectView,
@@ -74,11 +90,18 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof runIdle, RunView>>,
   true satisfies NoneOf<Unknown<typeof runCounting, RunView>>,
   true satisfies NoneOf<Unknown<typeof runEndedIncomplete, RunView>>,
+  true satisfies NoneOf<Unknown<typeof runWaits, RunView>>,
+  true satisfies NoneOf<Unknown<typeof runHeld, RunView>>,
+  true satisfies NoneOf<Unknown<typeof reportHeld, HeldReportView>>,
+  true satisfies NoneOf<Unknown<typeof reportLive, LiveReportView>>,
   true satisfies NoneOf<Unknown<typeof reportReady, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportActivitiesOnly, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportGaps, ReportView>>,
   true satisfies NoneOf<Unknown<typeof reportOld, ReportView>>,
   true satisfies NoneOf<Unknown<typeof people, PeopleView>>,
+  true satisfies NoneOf<Unknown<typeof decisions, DecisionsView>>,
+  true satisfies NoneOf<Unknown<typeof decisionsNone, DecisionsView>>,
+  true satisfies NoneOf<Unknown<typeof decisionsProblems, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -112,7 +135,9 @@ describe('The samples of the API', () => {
   it('of a check have problems of known roles', () => {
     expect((checkNone satisfies Json<CheckView>).problems).toEqual([])
     expect((checkNotUsed satisfies Json<CheckView>).notUsed.missing).toEqual(['directions.tsv'])
+    expect(checkNotUsed.targetYears).toEqual([])
     const sample = checkProblems satisfies Json<CheckView>
+    expect(sample.targetYears).toEqual([2025, 2026])
     for (const problem of sample.problems) expect(problemRoles).toContain(problem.role)
   })
 
@@ -120,7 +145,9 @@ describe('The samples of the API', () => {
     for (const sample of [
       runIdle satisfies Json<RunView>,
       runCounting satisfies Json<RunView>,
-      runEndedIncomplete satisfies Json<RunView>
+      runEndedIncomplete satisfies Json<RunView>,
+      runWaits satisfies Json<RunView>,
+      runHeld satisfies Json<RunView>
     ]) {
       expect(runStates).toContain(sample.state)
       if (sample.step) expect(stepKinds).toContain(sample.step.kind)
@@ -128,11 +155,20 @@ describe('The samples of the API', () => {
       for (const activity of sample.activities) {
         expect(activityStates).toContain(activity.state)
         if (activity.failure) expect(failures).toContain(activity.failure)
+        for (const { step, state } of activity.steps) {
+          expect(activitySteps).toContain(step)
+          expect(activityStepStates).toContain(state)
+        }
       }
     }
     expect(runIdle.state).toBe('idle')
-    expect(runCounting.step.kind).toBe('download')
+    expect(runCounting.step.kind).toBe('count')
+    expect(runCounting.progress.pass).toEqual({ wikis: ['uk.wikipedia'], percent: 60 })
+    expect(runCounting.progress.stages).toEqual(runStages)
+    expect(progressUnits).toContain(runCounting.progress.unit)
     expect(runEndedIncomplete.ended).toBe('incomplete')
+    expect(runWaits.waits).toBe(true)
+    expect(runHeld.held).toEqual({ counted: 1, of: 3 })
   })
 
   it('of a report have known words, and a figure that is not known as null', () => {
@@ -140,7 +176,9 @@ describe('The samples of the API', () => {
       reportReady satisfies Json<ReportView>,
       reportActivitiesOnly satisfies Json<ReportView>,
       reportGaps satisfies Json<ReportView>,
-      reportOld satisfies Json<ReportView>
+      reportOld satisfies Json<ReportView>,
+      (reportHeld satisfies Json<HeldReportView>).report,
+      (reportLive satisfies Json<LiveReportView>).report
     ]) {
       expect(reportStates).toContain(sample.state)
       for (const name of sample.files) expect(reportFiles).toContain(name)
@@ -156,6 +194,18 @@ describe('The samples of the API', () => {
     expect(reportReady.report.activities.flatMap((of) => of.notes).join(' ')).toContain('?oldid=')
     expect(reportActivitiesOnly.report.whole).toBeNull()
     expect(reportOld.report).toBeNull()
+    expect(reportHeld.report.report.notCounted.map(({ failure }) => failure)).toEqual([
+      'skipped',
+      'skipped'
+    ])
+    expect(reportHeld.existing).toEqual({ counted: 3, of: 3 })
+  })
+
+  it('of a report of a count that runs have what waits, and the targets that are reached', () => {
+    const { number, report } = reportLive
+    expect(number).toBe(runCounting.live)
+    expect(report.report.notCounted.map(({ failure }) => failure)).toContain('waiting')
+    expect(report.certain).toEqual([{ metric: 'files', programme: null }])
   })
 
   it('of people say what each counts as', () => {
@@ -164,12 +214,31 @@ describe('The samples of the API', () => {
     for (const person of sample.people) expect(peopleCountAs).toContain(person.countsAs)
   })
 
+  it('of decisions have known rules and verdicts', () => {
+    const sample = decisions satisfies Json<DecisionsView>
+    for (const card of sample.cards) {
+      expect(decisionRules).toContain(card.rule)
+      if (card.verdict !== null) expect(verdicts).toContain(card.verdict)
+      expect(card.canDecide).toBe(card.rule !== 'named')
+    }
+    const waiting = sample.cards.filter(
+      (card) => card.compared.length > 0 && card.canDecide && card.verdict === null
+    )
+    expect(waiting).toHaveLength(sample.undecided)
+    expect((decisionsNone satisfies Json<DecisionsView>).cards).toEqual([])
+    expect((decisionsProblems satisfies Json<DecisionsView>).problems).toHaveLength(1)
+  })
+
   it('of its words are those of the types, none more and none less', () => {
     expect(words).toEqual({
       roles,
       problemRoles,
       runStates,
       activityStates,
+      runStages,
+      progressUnits,
+      activitySteps,
+      activityStepStates,
       stepKinds,
       runEnds,
       reportStates,
@@ -178,7 +247,9 @@ describe('The samples of the API', () => {
       marks,
       completeness,
       failures,
-      peopleCountAs
+      peopleCountAs,
+      decisionRules,
+      verdicts
     })
   })
 

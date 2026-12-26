@@ -8,6 +8,12 @@ enum Mark(val id: String):
   /** The figure lacks an activity or a part of one. */
   case Incomplete extends Mark("incomplete")
 
+  /** Something that may be of the figure has still to be counted, in a run that goes on, or nothing
+    * is missing but what has. It stands beside [[Incomplete]], and never beside an activity or in a
+    * report that was written.
+    */
+  case Waiting extends Mark("waiting")
+
   /** The figure may still change, as an activity has not begun or was not over. */
   case SoFar extends Mark("so-far")
   case AtLeast extends Mark("at-least")
@@ -27,20 +33,42 @@ private[metrics] object Marks:
       programmes: Option[Set[String]],
       metrics: Set[Metric],
       bound: Option[Bound]
+  ): Vector[Mark] = marks(year, programmes, metrics, bound, year.doubtful(programmes))
+
+  /** The marks of a figure of all that a programme has ([[InAll]]). */
+  def inAll(
+      year: YearCount,
+      programme: String,
+      metric: Metric,
+      bound: Option[Bound]
+  ): Vector[Mark] =
+    marks(year, Some(Set(programme)), Set(metric), bound, year.doubtfulInAll(programme))
+
+  private def marks(
+      year: YearCount,
+      programmes: Option[Set[String]],
+      metrics: Set[Metric],
+      bound: Option[Bound],
+      doubtful: Set[Metric]
   ): Vector[Mark] =
     Vector(
       Option.when(year.isIncomplete(programmes, metrics))(Mark.Incomplete),
+      Option.when(year.isWaiting(programmes, metrics))(Mark.Waiting),
       Option.when(year.isOpen(programmes))(Mark.SoFar),
       bound.map {
         case Bound.AtLeast => Mark.AtLeast
         case Bound.AtMost  => Mark.AtMost
       },
-      Option.when(year.doubtful(programmes).exists(metrics))(Mark.SeeNotes)
+      Option.when(doubtful.exists(metrics))(Mark.SeeNotes)
     ).flatten
 
   /** The marks of an activity that was counted. */
   def ofActivity(counted: Counted, count: ActivityCount): Vector[Mark] =
+    ofActivity(count, counted.isNotFinal(count))
+
+  /** The same, by whether its figures may still change. */
+  def ofActivity(count: ActivityCount, isNotFinal: Boolean): Vector[Mark] =
     Vector(
       Option.when(count.pictured.first.isEmpty || count.notProofread)(Mark.Incomplete),
-      Option.when(counted.isNotFinal(count))(Mark.SoFar)
+      Option.when(isNotFinal)(Mark.SoFar)
     ).flatten

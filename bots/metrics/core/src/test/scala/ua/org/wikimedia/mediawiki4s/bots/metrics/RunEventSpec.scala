@@ -5,7 +5,8 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class RunEventSpec extends AnyFlatSpec with Matchers:
-  import RunEvent.*
+  import RunEvent.{ActivityBegun as _, ActivitySteps as _, InTurn as _, StageBegun as _, *}
+  import YearEvents.{ActivityBegun, ActivitySteps, InTurn, StageBegun}
 
   private val File = "2026-11.xxwiki.2025.tsv.bz2"
   private val Aside = "local/differences-before-20250601-120000.tsv"
@@ -16,7 +17,31 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be none for the activities begun" in {
-    Begun(Vector("a" -> "A")).line shouldBe None
+    Begun(Vector(BegunActivity("a", "A", "talks")), Vector.empty).line shouldBe None
+  }
+
+  it should "be none for what only a page shows" in {
+    val step = StepAt(ActivityStep.Files, 1, Some(2), StepState.Doing)
+    val events = Vector(
+      AskingUserPages,
+      AnswersUsed(1, 2),
+      Stages(Vector(RunStage.Counting, RunStage.Writing)),
+      SizesKnown(Map("a" -> 1)),
+      StageBegun(RunStage.Counting, Vector(Vector("a"))),
+      Measured(RunStage.Download, 1, 2),
+      Passes(Vector(HistoryPass(Vector("uk.wikipedia"), Vector(RunUnit.ofYear("a")), 2))),
+      PassKept(Vector("uk.wikipedia")),
+      PassBegun(Vector("uk.wikipedia")),
+      PassMeasured(Vector("uk.wikipedia"), 1, 2),
+      PassEnded(Vector("uk.wikipedia")),
+      ActivityBegun("a"),
+      ActivitySteps("a", Vector(step))
+    )
+    events.flatMap(_.line) shouldBe empty
+  }
+
+  it should "be none for the groups and for the sizes known in part" in {
+    Vector(InTurn(Vector(Vector("a", "b"))), SizesInPart(Set("a"))).flatMap(_.line) shouldBe empty
   }
 
   it should "be what is said of the replicas" in {
@@ -25,7 +50,7 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   "The line of an event of the history files" should "name the version read" in {
-    HistoryFrom("the dumps in /example").line shouldBe
+    HistoryFrom("the dumps in /example", isFolder = true).line shouldBe
       Some("the history files are those of the dumps in /example")
     HistoryUsed("2026-11").line shouldBe
       Some("edits are read from the history files of version 2026-11")
@@ -105,11 +130,18 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   "The line of an event of counting" should "tell that an activity's lists are read" in {
-    ListsRead("a").line shouldBe Some("a: its lists are read")
+    ListsRead(
+      "a",
+      ListedSizes(1, 2, 3, 4, None, Vector.empty, Vector.empty, false)
+    ).line shouldBe Some("a: its lists are read")
   }
 
   it should "tell that an activity is counted" in {
-    Counted("a").line shouldBe Some("a: counted")
+    Counted(
+      "a",
+      Vector(FigureData("files", Some(1), Vector.empty)),
+      Vector(Mark.SoFar)
+    ).line shouldBe Some("a: counted")
   }
 
   it should "tell why an activity is not counted" in {

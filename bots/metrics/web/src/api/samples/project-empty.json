@@ -2,7 +2,11 @@
   "name": "example-project",
   "settings": {
     "zone": "UTC",
-    "language": "en"
+    "language": "en",
+    "links": {
+      "grant": null,
+      "reports": {}
+    }
   },
   "languages": [
     "en",
@@ -43,5 +47,6 @@
   "years": [],
   "reports": [],
   "cannotCount": "set MEDIAWIKI4S_USER_AGENT to a contact, then start the page again",
-  "settingsProblem": "project.json does not hold the page's settings: correct it or delete it"
+  "settingsProblem": "project.json does not hold the page's settings: correct it or delete it",
+  "fromFolder": true
 }

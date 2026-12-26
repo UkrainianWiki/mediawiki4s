@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import type { Failure } from '../api/types'
+import { msg } from '../i18n/messages'
 import NoteText from './NoteText.vue'
 import { failureTexts } from './reportTexts'
 import WithReason from './WithReason.vue'
@@ -13,9 +14,12 @@ import WithReason from './WithReason.vue'
 const props = defineProps<{ why: string; failure: Failure | null }>()
 
 const message = computed(() => props.failure && failureTexts[props.failure])
+/** Whether the words are the whole reason, as nothing went wrong. */
+const isPlain = computed(() => props.failure === 'skipped' || props.failure === 'waiting')
 </script>
 
 <template>
-  <with-reason v-if="message" :message="message" :why="why" />
+  <template v-if="message && isPlain">{{ msg(message) }}</template>
+  <with-reason v-else-if="message" :message="message" :why="why" />
   <span v-else lang="en"><note-text :note="why" /></span>
 </template>
