@@ -284,11 +284,13 @@ deletion whose row is not found is told, and what depends on a change that waits
 with it. Among tables with equal headings the one that holds the old table's rows is taken.
 
 **When the id itself was changed** by somebody else, the row is found by its previous id: the old id is gone, and a row with an id new to
-the page keeps most of the other values, at least one of them its own (a name, an address, a coordinate) and not
+the page keeps at least three quarters of the other filled values and three of them, at least one of them its own (a name, an address, a coordinate) and not
 shared with its neighbours. The lists' history bears this out. Of 119,668 saved versions 3,610 take an id off a page and put another on
 it. In a sample of 649 such edits with at most five ids gone, 1,123 ids went; for 309 a new row clearly
 carried the old one on with at least two thirds of its values, and only for 232 of these with all of them. The rest were empty rows,
-deletions and other monuments.
+deletions and other monuments. Tried on real pages with the id and up to two other fields changed, the row was followed
+in 98%, 98% and 78% and else asked about, never wrongly. The threshold is for the opposite case, a new monument written over a copy of
+the old row under a new id: it was taken for the old one in 2.7% at three quarters and 9% at two thirds.
 
 **The versions in between are used too.** When several were saved since the page was read, rows are followed from each to the next,
 where the steps are smaller than from the first to the last, and an id that left the page and came back later on
