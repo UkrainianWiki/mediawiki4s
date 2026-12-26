@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
+import java.util.Locale
 import java.util.concurrent.Semaphore
 
 import ox.flow.Flow
@@ -49,9 +50,9 @@ final class Dumps(http: Http, store: SliceStore, source: DumpSource, connections
     * store when it has this version, else counted from the wiki's lines (see [[lines]]).
     */
   def counts(wiki: String, file: DumpFile): SliceCounts =
-    val source = open(file)
-    store.load(wiki, file, source.version).getOrElse {
-      val counts = fromKept(source, wiki, file).getOrElse(counted(source, wiki, file))
+    val opened = open(file)
+    store.load(wiki, file, opened.version).getOrElse {
+      val counts = fromKept(opened, wiki, file).getOrElse(counted(opened, wiki, file))
       if counts.pages.isEmpty && counts.unattributed == 0 then
         throw PageviewsError.NoWiki(wiki, file.path)
       store.save(counts)
@@ -73,10 +74,10 @@ final class Dumps(http: Http, store: SliceStore, source: DumpSource, connections
     * source.
     */
   def lines(wiki: String, file: DumpFile)(use: String => Unit): Unit =
-    val source = open(file)
-    if !store.readLines(wiki, file, source.version)(use) then
-      store.writeLines(wiki, file, source.version) { keep =>
-        WikiSlice(source, wiki, connections).foreachPart(lines =>
+    val opened = open(file)
+    if !store.readLines(wiki, file, opened.version)(use) then
+      store.writeLines(wiki, file, opened.version) { keep =>
+        WikiSlice(opened, wiki, connections).foreachPart(lines =>
           Kept(lines, SliceStore.pack(lines))
         ) { kept =>
           keep(kept.packed)
@@ -151,9 +152,14 @@ object Dumps:
 
   private final case class Part(rows: Vector[SliceCounts.Row], packed: SliceStore.Packed)
 
+  /** Whether `source` is at Wikimedia's host, however its address is written. */
   private def isWikimedia(source: DumpSource): Boolean = source match
-    case DumpSource.Site(root, _) => root == DatabaseDumps.Root
+    case DumpSource.Site(root, _) => hostOf(root) == hostOf(DatabaseDumps.Root)
     case DumpSource.Folder(_, _)  => false
+
+  /** The host of `address` in lower case, without the dot that may end it. */
+  private def hostOf(address: Uri): Option[String] =
+    address.host.map(_.toLowerCase(Locale.ROOT).stripSuffix("."))
 
   /** Where the file of `path` ([[DumpFile.path]]) lies under the root of the dumps. */
   private[pageviews] def placeOf(path: String): Vector[String] =

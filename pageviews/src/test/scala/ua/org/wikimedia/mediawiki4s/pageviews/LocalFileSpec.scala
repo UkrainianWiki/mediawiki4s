@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
+import java.nio.channels.ClosedByInterruptException
 import java.nio.file.attribute.{FileTime, PosixFilePermissions}
-import java.nio.file.{AccessDeniedException, FileSystems, Files, Path}
+import java.nio.file.{AccessDeniedException, FileSystemException, FileSystems, Files, Path}
 import java.time.Instant
 
 import scala.jdk.CollectionConverters.*
@@ -109,4 +110,20 @@ class LocalFileSpec extends AnyFlatSpec with Matchers:
         val refused = the[AccessDeniedException] thrownBy LocalFile(root, Name).read(0, 4)
         refused.getMessage should include(place.toString)
       finally Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString(open)): Unit
+  }
+
+  it should "name the file of a read that fails, with the reason" in temporary { root =>
+    // A folder opens as a file does on Linux, and only its read fails, without a path.
+    val folder = Files.createDirectory(root.resolve("folder"))
+    val failed = the[FileSystemException] thrownBy LocalFile.bytesOf(folder, 0, 4)
+    failed.getFile shouldBe folder.toString
+    assume(Option(failed.getReason).isDefined, "a folder does not open as a file here")
+    failed.getMessage shouldBe s"$folder: ${failed.getCause.getMessage}"
+  }
+
+  it should "let an interrupt of a read through" in temporary { root =>
+    val file = Files.write(root.resolve("file"), Bytes)
+    Thread.currentThread.interrupt()
+    try a[ClosedByInterruptException] should be thrownBy LocalFile.bytesOf(file, 0, 4)
+    finally Thread.interrupted(): Unit
   }

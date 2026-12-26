@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
+import java.io.IOException
 import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
+import java.nio.channels.{ClosedByInterruptException, FileChannel}
 import java.nio.file.attribute.{BasicFileAttributes, FileTime}
-import java.nio.file.{Files, NoSuchFileException, Path}
+import java.nio.file.{FileSystemException, Files, NoSuchFileException, Path}
 
 import scala.annotation.tailrec
 import scala.util.Using
@@ -33,21 +34,11 @@ private[pageviews] final class LocalFile(root: Path, val path: String) extends R
     val expected = math.max(math.min(from + length, size) - from, 0).toInt
     // Looked at also after a read that failed: a file replaced or taken away is then the reason.
     val bytes =
-      try bytesAt(from, expected)
+      try bytesOf(file, from, expected)
       finally if now() != opened then throw PageviewsError.Replaced(path)
     if bytes.length != expected then
       throw PageviewsError.Damaged(s"a range of $path came back short")
     bytes
-
-  private def bytesAt(from: Long, length: Int): Array[Byte] =
-    val buffer = ByteBuffer.allocate(length)
-    Using.resource(FileChannel.open(file)) { channel =>
-      @tailrec
-      def fill(): Unit =
-        if buffer.hasRemaining && channel.read(buffer, from + buffer.position()) >= 0 then fill()
-      fill()
-    }
-    buffer.array.take(buffer.position())
 
   /** What is in the file's place now. */
   private def now(): State =
@@ -64,6 +55,29 @@ private[pageviews] final class LocalFile(root: Path, val path: String) extends R
     PageviewsError.NoFile(first.toString)
 
 private[pageviews] object LocalFile:
+
+  /** At most `length` bytes of `file` from `from` on, fewer at its end. */
+  def bytesOf(file: Path, from: Long, length: Int): Array[Byte] =
+    val buffer = ByteBuffer.allocate(length)
+    Using.resource(FileChannel.open(file)) { channel =>
+      @tailrec
+      def fill(): Unit =
+        if buffer.hasRemaining && channel.read(buffer, from + buffer.position()) >= 0 then fill()
+      naming(file)(fill())
+    }
+    buffer.array.take(buffer.position())
+
+  /** `read`, whose failure names `file`: that of a read from an open channel does not. An interrupt
+    * stays what it is.
+    */
+  private def naming(file: Path)(read: => Unit): Unit =
+    try read
+    catch
+      case e: ClosedByInterruptException => throw e
+      case e: IOException                =>
+        val named = FileSystemException(file.toString, Option.empty[String].orNull, e.getMessage)
+        named.initCause(e): Unit
+        throw named
 
   /** What tells a file from another in its place. The size and the time alone would not: a file
     * made again can have both, when its time is set to that of the site's.

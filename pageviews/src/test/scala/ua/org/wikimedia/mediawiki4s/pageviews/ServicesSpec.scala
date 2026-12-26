@@ -175,6 +175,18 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
         Example,
         0
       )
+      for spelling <- Vector(
+          uri"https://dumps.wikimedia.org/",
+          uri"http://dumps.wikimedia.org",
+          uri"https://DUMPS.wikimedia.org",
+          uri"https://dumps.wikimedia.org.",
+          uri"https://dumps.wikimedia.org:443/other"
+        )
+      do
+        withClue(spelling) {
+          an[IllegalArgumentException] should be thrownBy
+            Dumps(http, store, DumpSource.Site(spelling, None), 4)
+        }
       Dumps(http, store, DumpSource.Site(uri"https://mirror.example.org", None), 8): Unit
   }
 
@@ -182,6 +194,20 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
     val server = dumpServer(n => if n < 3 then "\"a\"" else "\"b\"")
     a[PageviewsError.Replaced] should be thrownBy
       Dumps(server.http, store, Example, 3).counts("xx.wiki", dump)
+  }
+
+  it should "keep nothing of a file that is replaced in the middle of a count" in withFolder {
+    folder =>
+      val whole = dumpServer(_ => "\"a\"")
+      Dumps(whole.http, SliceStore(folder.resolve("whole")), Example, 1).counts("xx.wiki", dump)
+      val reads = whole.sent.asScala.count(_.method == Method.GET)
+      reads should be > 1
+      for last <- 1 until reads do
+        val slices = folder.resolve(s"slices-$last")
+        val server = dumpServer(n => if n <= last then "\"a\"" else "\"b\"")
+        a[PageviewsError.Replaced] should be thrownBy
+          Dumps(server.http, SliceStore(slices), Example, 1).counts("xx.wiki", dump)
+        withClue(s"after $last reads: ")(contents(slices) shouldBe empty)
   }
 
   it should "keep a slice whose views belong to no page" in withStore { store =>

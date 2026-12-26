@@ -9,9 +9,9 @@ object PageviewsError:
   final case class Http(status: Int, address: String)
       extends PageviewsError(s"HTTP $status from $address")
 
-  /** The file is not published (yet), or is not in the folder of dumps, which `path` then names
-    * whole; it names that folder itself, or its folder of the page views, when it is that which is
-    * not there.
+  /** The file is not published (yet), or is not in the folder of dumps. At the site `path` is the
+    * file's path under the dumps' folder. For a folder of dumps it is the full path of the first
+    * thing missing: the root, its folder of page views, or the file.
     */
   final case class NoFile(path: String)
       extends PageviewsError(s"no such dump file or folder: $path")
