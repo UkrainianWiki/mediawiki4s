@@ -8,7 +8,7 @@ import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, Site, Sites}
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -123,7 +123,8 @@ object LiveSources:
       def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution] =
         tell(s"resolving ${titles.size.toString} redirect targets")
         directory.resolve(titles)
-    val tables = DumpTables(DatabaseDumps(http), options.wiki)
+    val source = DumpSource.Site(DatabaseDumps.Root, None)
+    val tables = DumpTables(DatabaseDumps(http, source), options.wiki)
     val mainPage = () => wiki.site.info.general.mainpage
     CachedDirectory(
       DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),

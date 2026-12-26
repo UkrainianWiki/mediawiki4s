@@ -451,14 +451,6 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     names(folder) shouldBe Vector(Name)
   }
 
-  "DumpStore.defaultFolder" should "be under XDG_CACHE_HOME, else under ~/.cache" in {
-    DumpStore.defaultFolder(Map("XDG_CACHE_HOME" -> "cache")) shouldBe
-      Path.of("cache", "mediawiki4s", "dumps")
-    val home = Path.of(sys.props("user.home"), ".cache", "mediawiki4s", "dumps")
-    DumpStore.defaultFolder(Map.empty) shouldBe home
-    DumpStore.defaultFolder(Map("XDG_CACHE_HOME" -> "")) shouldBe home
-  }
-
   private def gzipped(text: String): Array[Byte] =
     val bytes = ByteArrayOutputStream()
     Using.resource(GZIPOutputStream(bytes))(_.write(text.getBytes(UTF_8)))
@@ -482,7 +474,8 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
           else ResponseStub.adjust(ByteArrayInputStream(table))
         }
       val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
-      val dumps = DatabaseDumps(http, uri"https://example.org/mirror", DumpStore(folder))
+      val dumps =
+        DatabaseDumps(http, DumpSource.Site(uri"https://example.org/mirror", Some(folder)))
       val run = dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1))
       run.raw("page")(_ => ()) shouldBe 2L
       run.raw("page")(_ => ()) shouldBe 2L
@@ -509,7 +502,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
           else ResponseStub.adjust(ByteArrayInputStream(SiteInfo))
         }
       val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
-      (DatabaseDumps(http, uri"https://example.org/mirror", DumpStore(folder)), sent)
+      (DatabaseDumps(http, DumpSource.Site(uri"https://example.org/mirror", Some(folder))), sent)
     val date = LocalDate.of(2026, 12, 1)
     val portal = PageTitle("Портал:Приклад")
 
@@ -537,16 +530,16 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
   it should "hand its store on to the runs it reads" in temporary { folder =>
     val status = """{"jobs": {}}""".getBytes(UTF_8)
     val server = Server(() => ResponseStub.adjust(status))
-    val store = DumpStore(folder)
     val date = LocalDate.of(2026, 12, 1)
-    DatabaseDumps(server.http, store).run("xx.wikipedia", date).store shouldBe Some(store)
-    DatabaseDumps(server.http).run("xx.wikipedia", date).store shouldBe None
+    val source = DumpSource.Site(DatabaseDumps.Root, Some(folder))
+    DatabaseDumps(server.http, source).run("xx.wikipedia", date).store should not be empty
+    DatabaseDumps(server.http, source.streaming).run("xx.wikipedia", date).store shouldBe None
   }
 
   it should "refuse a status with a table whose name leads out of the folder" in temporary { root =>
     val hostile = String(statusOf(Content), UTF_8).replace(Name, "xxwiki-20261201-/../../a.sql.gz")
     val server = Server(() => ResponseStub.adjust(hostile.getBytes(UTF_8)))
-    val dumps = DatabaseDumps(server.http, DumpStore(root))
+    val dumps = DatabaseDumps(server.http, DumpSource.Site(DatabaseDumps.Root, Some(root)))
     val error = the[DumpError.Damaged] thrownBy
       dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1))
     error.getMessage should include("https://dumps.wikimedia.org/xxwiki/20261201/dumpstatus.json")

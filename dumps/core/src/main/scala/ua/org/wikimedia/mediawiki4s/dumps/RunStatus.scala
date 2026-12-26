@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.{Files, NoSuchFileException, Path}
 
 import scala.util.control.NonFatal
@@ -99,12 +100,15 @@ private[dumps] object RunStatus:
     RunStatus(jobs.map((name, job) => name -> tables(name, job)).toMap, siteInfo)
 
   /** The status in the folder of `run` ([[SiteLayout.run]]) under `root`; `None` when it is not
-    * there. One that does not read is [[DumpError.Damaged]], naming the file.
+    * there. One that does not read is [[DumpError.Damaged]], naming the file; one that may not be
+    * read fails as the `IOException` that names it, so that it is not taken for a missing one.
     */
   def kept(root: Path, run: Vector[String]): Option[RunStatus] =
     val file = SiteLayout.in(root, run :+ SiteLayout.StatusName)
     val bytes =
-      try Option.when(Files.isRegularFile(file))(Files.readAllBytes(file))
+      try
+        val found = Files.readAttributes(file, classOf[BasicFileAttributes])
+        Option.when(found.isRegularFile)(Files.readAllBytes(file))
       catch case _: NoSuchFileException => None
     bytes.map { found =>
       read(found, file.toString, SiteLayout.filePrefix(run), name => Uri.relative(Seq(name)))

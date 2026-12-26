@@ -127,15 +127,6 @@ object DumpStore:
     /** The file has its name; what follows is checked next. */
     case Placed(name: String)
 
-  /** `$XDG_CACHE_HOME/mediawiki4s/dumps`, or `~/.cache/mediawiki4s/dumps` without it. */
-  def defaultFolder(env: Map[String, String]): Path =
-    CacheFolder.of("dumps", env)
-
-  /** The store in [[defaultFolder]] of the process's environment. Its files stay there until they
-    * are removed by hand, or the site has made them again.
-    */
-  def default: DumpStore = DumpStore(defaultFolder(sys.env))
-
   /** The name of `dump`'s file, the last part of its address. It comes from the site's status:
     * [[SiteLayout.in]] refuses one that would lead out of the folder.
     */

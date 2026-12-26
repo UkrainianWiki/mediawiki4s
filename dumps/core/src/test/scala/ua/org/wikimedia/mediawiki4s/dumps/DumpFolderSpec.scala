@@ -205,7 +205,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     run.tables shouldBe Set("page")
     ids(run) shouldBe Vector(101L, 102L)
     the[DumpError.NoTable] thrownBy run.raw("category")(_ => ()) shouldBe
-      DumpError.NoTable("category", "xxwiki 20261201")
+      DumpError.NoTable("category", s"xxwiki 20261201 in $folder")
   }
 
   it should "give only the tables that the status lists as finished" in temporary { folder =>
@@ -217,10 +217,10 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
     the[DumpError.NoTable] thrownBy run.raw("redirect")(_ => ()) shouldBe
       DumpError.NoTable(
         "redirect",
-        "xxwiki 20261201 (its kept status does not list the table as finished)"
+        s"xxwiki 20261201 in $folder (its kept status does not list the table as finished)"
       )
     the[DumpError.NoTable] thrownBy run.raw("image")(_ => ()) shouldBe
-      DumpError.NoTable("image", "xxwiki 20261201")
+      DumpError.NoTable("image", s"xxwiki 20261201 in $folder")
     the[DumpError.NoFile] thrownBy run.raw("category")(_ => ()) shouldBe
       DumpError.NoFile(place(folder, "xxwiki-20261201-category.sql.gz").toString)
   }
@@ -308,7 +308,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
         else ResponseStub.adjust(ByteArrayInputStream(PageFile))
       }
     val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
-    val dumps = DatabaseDumps(http, DumpStore(folder))
+    val dumps = DatabaseDumps(http, DumpSource.Site(DatabaseDumps.Root, Some(folder)))
     ids(dumps.run(Wiki, December)) shouldBe Vector(101L, 102L)
     val asked = sent.asScala.toVector
 
@@ -331,7 +331,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
       )
     val dumps = DatabaseDumps(
       Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()),
-      DumpStore(folder)
+      DumpSource.Site(DatabaseDumps.Root, Some(folder))
     )
     a[DumpError.Damaged] should be thrownBy dumps.run(Wiki, December)
     folder.toFile.list() shouldBe empty
@@ -349,7 +349,7 @@ class DumpFolderSpec extends AnyFlatSpec with Matchers:
         ResponseStub.adjust(body)
       }
     val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
-    val dumps = DatabaseDumps(http, DumpStore(notAFolder))
+    val dumps = DatabaseDumps(http, DumpSource.Site(DatabaseDumps.Root, Some(notAFolder)))
     dumps.run(Wiki, December).tables shouldBe Set("page")
     dumps.latest(Wiki, Set(PageTable)).map(_.date) shouldBe Some(December)
   }

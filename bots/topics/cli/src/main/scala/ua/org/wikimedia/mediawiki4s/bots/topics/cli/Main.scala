@@ -18,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
 }
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpStore, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpSource, Http}
 
 /** What `prepare` asks of the network. */
 private[cli] trait Network extends AutoCloseable:
@@ -78,7 +78,7 @@ object Main:
   private final class Live(userAgent: UserAgent) extends Network:
     private val backend = DefaultSyncBackend()
     private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
-    val runs: Runs = Runs.site(DatabaseDumps(http, DumpStore.default))
+    val runs: Runs = Runs.site(DatabaseDumps(http, DumpSource.site(sys.env)))
     val statements: StatementSource = StatementSource.wikidata
     def close(): Unit = backend.close()
 

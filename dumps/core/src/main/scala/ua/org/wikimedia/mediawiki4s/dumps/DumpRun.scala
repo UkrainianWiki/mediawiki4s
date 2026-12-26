@@ -12,11 +12,11 @@ import sttp.model.Uri
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 
 /** One dated run of a wiki's database dumps: as its `dumpstatus.json` had it when it was read
-  * ([[DatabaseDumps.run]], [[DatabaseDumps.latest]]), or as the files of a folder give it
-  * ([[DumpFolder.run]], which asks nothing of the site). A table of a run of the site is read from
-  * the store of its [[DatabaseDumps]], which downloads a file the first time, or without a store as
-  * it streams, one request for each read. A table the run lacks is [[DumpError.NoTable]], before
-  * any request.
+  * ([[DatabaseDumps.run]], [[DatabaseDumps.latest]]), or, from a folder ([[DumpSource.Folder]],
+  * [[DumpFolder]]), as the files there give it, with nothing asked of the site. A table of a run of
+  * the site is read from the store of its [[DatabaseDumps]], which downloads a file the first time,
+  * or without a store as it streams, one request for each read. A table the run lacks is
+  * [[DumpError.NoTable]], before any request.
   *
   * @param wiki
   *   the wiki as it was asked for (`{language}.{project}`)

@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.IOException
-import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
 import java.time.format.DateTimeParseException
@@ -9,56 +7,43 @@ import java.time.format.DateTimeParseException
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
 
-/** The wikis' database dumps at `root`
+/** The wikis' database dumps of `source`: the site's
   * ([dumps.wikimedia.org](https://dumps.wikimedia.org/backup-index.html), made once a month
-  * (https://meta.wikimedia.org/wiki/Data_dumps), each table as `{db}-{date}-{table}.sql.gz`): a
-  * wiki's runs, one of them by its date, and the newest that has finished the tables asked for. The
-  * rows of its tables are read from the [[DumpRun]]. A file is one request, through `http`. `store`
-  * is where the files of the runs' tables are kept, when they are, and with them the status of each
-  * run read, so that [[DumpFolder]] opens the run from the store's folder without the site. A
-  * status that cannot be written there is not kept, and [[run]] and [[latest]] give the run all the
-  * same.
+  * (https://meta.wikimedia.org/wiki/Data_dumps), each table as `{db}-{date}-{table}.sql.gz`) or
+  * those in a folder of the same layout. It finds a wiki's runs, one of them by its date, and the
+  * newest that has finished the tables asked for. The rows of its tables are read from the
+  * [[DumpRun]].
   *
-  * A connection that never opens is not a [[DumpError]]: after its attempts `http` throws sttp's
-  * `SttpClientException`.
+  * Of a [[DumpSource.Site]] a file is one request, through `http`. When the source keeps files, the
+  * status of each run read is kept with them ([[DumpStore]]), so that the run can be opened from
+  * that folder without the site. A status that cannot be written there is not kept, and [[run]] and
+  * [[latest]] give the run all the same. A connection that never opens is not a [[DumpError]]:
+  * after its attempts `http` throws sttp's `SttpClientException`. Each streamed read or download is
+  * one connection, and nothing here caps them: dumps.wikimedia.org allows three per address at
+  * once, which it may enforce by blocking (https://dumps.wikimedia.org/), so a caller who reads
+  * several tables at once keeps to that.
   *
-  * Each streamed read or download is one connection, and nothing here caps them:
-  * dumps.wikimedia.org allows three per address at once, which it may enforce by blocking
-  * (https://dumps.wikimedia.org/), so a caller who reads several tables at once keeps to that.
+  * Of a [[DumpSource.Folder]] nothing is asked of the network (`http` is not used) and nothing is
+  * written. What is not there is told by a [[DumpError]] that names the folder, and what may not be
+  * read by the `IOException` that names it.
   */
-final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[DumpStore]):
-  import DatabaseDumps.*
+final class DatabaseDumps(http: Http, source: DumpSource):
 
-  /** The dumps at `root`, keeping no files. */
-  def this(http: Http, root: Uri) = this(http, root, None)
+  private val sourceRuns: SourceRuns = source match
+    case DumpSource.Site(root, keptIn)   => SiteRuns(http, root, keptIn.map(DumpStore(_)))
+    case DumpSource.Folder(root, verify) => FolderRuns(DumpFolder(root, verify))
 
-  /** The dumps at [[DatabaseDumps.Root]], keeping no files. */
-  def this(http: Http) = this(http, DatabaseDumps.Root)
-
-  /** The dumps at `root`, a mirror perhaps, the tables and statuses of their runs kept in `store`.
+  /** The days of the runs of `wiki` (`{language}.{project}`), the newest first; none for a wiki
+    * without dumps. At the site they are those of the wiki's listing, in a folder those that have a
+    * file of a table.
     */
-  def this(http: Http, root: Uri, store: DumpStore) = this(http, root, Some(store))
+  def runs(wiki: String): Vector[LocalDate] = sourceRuns.runs(wiki)
 
-  /** The dumps at [[DatabaseDumps.Root]], the tables and statuses of their runs kept in `store`. */
-  def this(http: Http, store: DumpStore) = this(http, DatabaseDumps.Root, Some(store))
-
-  /** The days of the runs in `wiki`'s listing, the newest first; none for a wiki without dumps. */
-  def runs(wiki: String): Vector[LocalDate] =
-    val address = SiteLayout.at(root, Vector(database(wiki))).addPath("")
-    listing(http, address).fold(Vector.empty) { bytes =>
-      RunFolder
-        .findAllMatchIn(String(bytes, UTF_8))
-        .flatMap(found => date(found.group(1)))
-        .toVector
-        .distinct
-        .sorted(using Ordering[LocalDate].reverse)
-    }
-
-  /** `wiki`'s run of `date`; [[DumpError.NoFile]] when it has no `dumpstatus.json`. */
-  def run(wiki: String, date: LocalDate): DumpRun =
-    statusOf(wiki, date) match
-      case Some(status) => DumpRun(wiki, date, http, store, status)
-      case None         => throw DumpError.NoFile(statusAddress(wiki, date).toString)
+  /** `wiki`'s run of `date`. At the site it is [[DumpError.NoFile]] when it has no
+    * `dumpstatus.json`; in a folder it is so when it has no file of a table, and a run without a
+    * status is given with what lies there ([[DumpRun.described]] is `false`).
+    */
+  def run(wiki: String, date: LocalDate): DumpRun = sourceRuns.run(wiki, date)
 
   /** The newest run of `wiki` that has finished every one of `tables`; `None` for a wiki without a
     * run, or without a finished one. A run that still has one of them to finish, or has no status
@@ -67,56 +52,28 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
     * reads such a run by its date. With no `tables` it is the newest run that has a status, even
     * one that has finished nothing. A table the library has no object for is found through [[runs]]
     * and the `tables` of [[run]].
+    *
+    * In a folder the same is told by the statuses that lie there. A run whose folder is removed
+    * meanwhile is passed over, as one the site no longer has. One that may not be read, or whose
+    * status is damaged, fails as it does at the site, again so that no older run is given
+    * unnoticed. A table that the status lists as finished and whose file is not in the folder is
+    * [[DumpError.NoFile]] when it is read.
     */
   def latest(wiki: String, tables: Set[DumpTable]): Option[DumpRun] =
     val wanted = tables.toVector.sortBy(_.tableName)
     val finished =
       for
-        date <- runs(wiki).iterator
-        status <- statusOf(wiki, date)
-        _ = requirePublished(status, wanted, wiki, date)
+        date <- sourceRuns.dated(wiki).iterator
+        status <- sourceRuns.status(wiki, date)
+        _ = requirePublished(status, wanted, sourceRuns.name(wiki, date))
         if wanted.forall(status.hasFinished)
-      yield DumpRun(wiki, date, http, store, status)
+      yield sourceRuns.opened(wiki, date, status)
     finished.nextOption()
 
-  private def requirePublished(
-      status: RunStatus,
-      wanted: Vector[DumpTable],
-      wiki: String,
-      date: LocalDate
-  ): Unit =
+  private def requirePublished(status: RunStatus, wanted: Vector[DumpTable], run: String): Unit =
     wanted.find(!status.publishes(_)).foreach { missing =>
-      throw DumpError.NoTable(missing.tableName, runName(wiki, date))
+      throw DumpError.NoTable(missing.tableName, run)
     }
-
-  /** The status of the run of `date`, kept in the store when there is one; `None` when it has no
-    * `dumpstatus.json`.
-    */
-  private def statusOf(wiki: String, date: LocalDate): Option[RunStatus] =
-    val run = SiteLayout.run(database(wiki), date)
-    val prefix = SiteLayout.filePrefix(run)
-    val address = statusAddress(wiki, date)
-    listing(http, address).map { bytes =>
-      val status =
-        RunStatus.read(bytes, address.toString, prefix, name => SiteLayout.at(root, run :+ name))
-      store.foreach(keep(_, run, bytes, status))
-      status
-    }
-
-  /** Keeps the status for [[DumpFolder]]. A folder that cannot be written to (full, read-only) is
-    * no reason to fail: the status was read, and reading it never needed the folder.
-    */
-  private def keep(
-      kept: DumpStore,
-      run: Vector[String],
-      bytes: Array[Byte],
-      status: RunStatus
-  ): Unit =
-    try kept.keepStatus(run, bytes, status)
-    catch case _: IOException => ()
-
-  private def statusAddress(wiki: String, date: LocalDate): Uri =
-    SiteLayout.at(root, SiteLayout.status(database(wiki), date))
 
 object DatabaseDumps:
 
@@ -125,9 +82,6 @@ object DatabaseDumps:
 
   /** The most a listing or a run's status is read. */
   private val RunBytes = 4 * 1024 * 1024
-
-  /** A dated folder's link in a wiki's listing. */
-  private val RunFolder = """href="(\d{8})/"""".r
 
   /** The languages whose databases are still named after an older code. */
   private val RenamedLanguages = Map("be-tarask" -> "be_x_old")
@@ -173,7 +127,7 @@ object DatabaseDumps:
       RenamedLanguages.getOrElse(language, language.replace('-', '_')) + suffix
     case other => other
 
-  /** How [[DumpError.NoTable]] names a run. */
+  /** How [[DumpError.NoTable]] names a run of the site. */
   private[dumps] def runName(wiki: String, date: LocalDate): String =
     s"${database(wiki)} ${date.format(BASIC_ISO_DATE)}"
 

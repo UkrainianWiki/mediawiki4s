@@ -1,0 +1,67 @@
+package ua.org.wikimedia.mediawiki4s.dumps
+
+import java.nio.file.{Files, Path}
+
+import sttp.model.Uri
+
+/** Where dump files are read from: the dumps' site ([[DumpSource.Site]]) or a folder in the site's
+  * layout ([[DumpSource.Folder]]), such as the one mounted on Toolforge. A program chooses one for
+  * a whole run ([[DumpSource.fromEnv]] finds it); a file that a folder lacks is
+  * [[DumpError.NoFile]] and is never downloaded instead.
+  */
+sealed trait DumpSource:
+
+  /** What a program tells its user: "the dumps' site" or "the dumps in {folder}". */
+  def line: String
+
+object DumpSource:
+
+  /** The site at `root`, Wikimedia's or a mirror of it. Downloaded files are kept in the folder
+    * `keptIn`, in the site's layout ([[DumpStore]]); without one a file is read as it streams.
+    */
+  final case class Site(root: Uri, keptIn: Option[Path]) extends DumpSource:
+
+    def line: String = "the dumps' site"
+
+    /** The same site, keeping nothing. */
+    def streaming: Site = copy(keptIn = None)
+
+  /** The files under the folder `root`, which is only read: nothing is asked of the network and
+    * nothing is written. The size of a table's file is compared with its run's status, and with
+    * `verify` its SHA-1 too, which reads the whole file once more ([[DumpFolder]]).
+    */
+  final case class Folder(root: Path, verify: Boolean) extends DumpSource:
+
+    def line: String = s"the dumps in $root"
+
+  /** Where Toolforge has the dumps (https://wikitech.wikimedia.org/wiki/Help:Shared_storage). */
+  val Mounted: Path = Path.of("/public/dumps/public")
+
+  /** The variable that names a folder of dumps. */
+  private val Variable = "MEDIAWIKI4S_DUMPS"
+
+  /** Wikimedia's site, its files kept in the [[defaultFolder]] of `env`. They stay there until they
+    * are removed by hand, or the site has made them again.
+    */
+  def site(env: Map[String, String]): Site = Site(DatabaseDumps.Root, Some(defaultFolder(env)))
+
+  /** The files under `root`, their SHA-1s not compared. */
+  def folder(root: Path): Folder = Folder(root, false)
+
+  /** The folder that `MEDIAWIKI4S_DUMPS` of `env` names, else [[Mounted]] when that is a folder,
+    * else the [[site]]. A variable that is set, and not empty, but names no folder is an
+    * `IllegalArgumentException`. Nothing is downloaded here, and what a folder holds is not looked
+    * at.
+    */
+  def fromEnv(env: Map[String, String]): DumpSource = fromEnv(env, Mounted)
+
+  private[dumps] def fromEnv(env: Map[String, String], mounted: Path): DumpSource =
+    env.get(Variable).filter(_.nonEmpty).map(Path.of(_)) match
+      case Some(named) if Files.isDirectory(named) => folder(named)
+      case Some(named)                             =>
+        throw IllegalArgumentException(s"$Variable names no folder: $named")
+      case None if Files.isDirectory(mounted) => folder(mounted)
+      case None                               => site(env)
+
+  /** `$XDG_CACHE_HOME/mediawiki4s/dumps` of `env`, or `~/.cache/mediawiki4s/dumps` without it. */
+  def defaultFolder(env: Map[String, String]): Path = CacheFolder.of("dumps", env)

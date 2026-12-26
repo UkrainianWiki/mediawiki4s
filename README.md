@@ -240,11 +240,11 @@ The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's d
 
 ```scala
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpStore, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-val dumps = DatabaseDumps(Http(DefaultSyncBackend()), DumpStore.default)
+val dumps = DatabaseDumps(Http(DefaultSyncBackend()), DumpSource.site(sys.env))
 val fields = PageTable.namespace ++ PageTable.title ++ PageTable.length
 dumps.latest("uk.wikipedia", Set(PageTable)).foreach { run =>
   // every row in the file's order, on this thread

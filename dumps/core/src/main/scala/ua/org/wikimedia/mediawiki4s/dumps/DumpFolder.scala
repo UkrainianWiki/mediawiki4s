@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.InputStream
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.{Files, NoSuchFileException, NotDirectoryException, Path}
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
@@ -37,25 +38,52 @@ final class DumpFolder(root: Path, verify: Boolean):
     * newest first; none when the folder does not exist.
     */
   def runs(wiki: String): Vector[LocalDate] =
-    val database = DatabaseDumps.database(wiki)
-    listed(SiteLayout.in(root, Vector(database)))
-      .flatMap(folder => DatabaseDumps.date(folder.getFileName.toString))
-      .filter(date => tableFiles(SiteLayout.run(database, date)).nonEmpty)
-      .sorted(using Ordering[LocalDate].reverse)
+    dated(wiki).filter(date => tableFiles(parts(wiki, date)).nonEmpty)
+
+  /** The days that `wiki` has a run's folder for, whatever is in it, the newest first. */
+  private[dumps] def dated(wiki: String): Vector[LocalDate] =
+    val days =
+      for
+        folder <- listed(SiteLayout.in(root, Vector(DatabaseDumps.database(wiki))))
+        date <- DatabaseDumps.date(folder.getFileName.toString)
+        if attributes(folder).exists(_.isDirectory)
+      yield date
+    days.sorted(using Ordering[LocalDate].reverse)
+
+  /** The status of `wiki`'s run of `date`, `None` when there is none. */
+  private[dumps] def status(wiki: String, date: LocalDate): Option[RunStatus] =
+    RunStatus.kept(root, parts(wiki, date))
 
   /** `wiki`'s run of `date`; [[DumpError.NoFile]] when the folder has no file of a table of it. */
   def run(wiki: String, date: LocalDate): DumpRun =
-    val parts = SiteLayout.run(DatabaseDumps.database(wiki), date)
-    val folder = SiteLayout.in(root, parts)
-    val prefix = SiteLayout.filePrefix(parts)
-    val found = tableFiles(parts)
-    if found.isEmpty then throw DumpError.NoFile(s"$folder/$prefix*${SiteLayout.TableSuffix}")
-    val status = RunStatus.kept(root, parts)
-    DumpRun(
-      wiki,
-      date,
-      FolderFiles(DatabaseDumps.runName(wiki, date), folder, prefix, status, found, verify)
-    )
+    val run = parts(wiki, date)
+    val found = tableFiles(run)
+    if found.isEmpty then
+      val files = s"${SiteLayout.filePrefix(run)}*${SiteLayout.TableSuffix}"
+      throw DumpError.NoFile(s"${SiteLayout.in(root, run)}/$files")
+    of(wiki, date, status(wiki, date), found)
+
+  /** `wiki`'s run of `date`, whose `status` was read, also when no file of a table is there yet. */
+  private[dumps] def opened(wiki: String, date: LocalDate, status: RunStatus): DumpRun =
+    of(wiki, date, Some(status), tableFiles(parts(wiki, date)))
+
+  /** How [[DumpError.NoTable]] names `wiki`'s run of `date`. */
+  private[dumps] def name(wiki: String, date: LocalDate): String =
+    s"${DatabaseDumps.runName(wiki, date)} in $root"
+
+  private def of(
+      wiki: String,
+      date: LocalDate,
+      status: Option[RunStatus],
+      found: Map[String, Path]
+  ): DumpRun =
+    val run = parts(wiki, date)
+    val folder = SiteLayout.in(root, run)
+    val prefix = SiteLayout.filePrefix(run)
+    DumpRun(wiki, date, FolderFiles(name(wiki, date), folder, prefix, status, found, verify))
+
+  private def parts(wiki: String, date: LocalDate): Vector[String] =
+    SiteLayout.run(DatabaseDumps.database(wiki), date)
 
   /** The files of the tables in the folder of `run`, by table name. */
   private def tableFiles(run: Vector[String]): Map[String, Path] =
@@ -74,6 +102,13 @@ final class DumpFolder(root: Path, verify: Boolean):
   private def listed(folder: Path): Vector[Path] =
     try Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
     catch case _: (NoSuchFileException | NotDirectoryException) => Vector.empty
+
+  /** What `path` is, links followed; `None` when nothing is there. One that may not be looked at
+    * fails as the `IOException` that names it.
+    */
+  private def attributes(path: Path): Option[BasicFileAttributes] =
+    try Some(Files.readAttributes(path, classOf[BasicFileAttributes]))
+    catch case _: NoSuchFileException => None
 
 /** The files of one run in its `folder`: those `found`, by table, and what its `status` lists as
   * finished. With `verify` their SHA-1s are compared too.
