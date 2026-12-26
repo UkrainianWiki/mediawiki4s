@@ -223,13 +223,37 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       Map(PageId(1) -> Actor.Account("ExampleUser"), PageId(2) -> Actor.Ip)
   }
 
+  it should "be asked of the wiki for a page that the replica does not have yet" in {
+    val under = FakeReads()
+    val wiki = reads(under, Wiki -> FakeTables())(Wiki)
+    wiki.begun(Vector(facts(9)), Dates) shouldBe empty
+    wiki.creators(Vector(facts(9))) shouldBe empty
+    under.calls shouldBe
+      Vector(Call.Begun(Wiki, Vector(PageId(9)), Dates), Call.Creators(Wiki, Vector(PageId(9))))
+  }
+
+  it should "be an address also when its end is hidden" in {
+    val tables = FakeTables(revisions =
+      Vector(revision(1, 1, inDays(1), Contributor.Unregistered("192.0.2.xxx")))
+    )
+    reads(FakeReads(), Wiki -> tables)(Wiki).creators(Vector(facts(1))) shouldBe
+      Map(PageId(1) -> Actor.Ip)
+  }
+
   "Edits" should "be those of the period in order, with their sizes and marks" in {
     val tables = FakeTables(
       revisions = Vector(
-        revision(7005, 1, inDays(2), Contributor.Hidden, None),
+        revision(
+          7005,
+          1,
+          inDays(2),
+          Contributor.Hidden,
+          Some(80),
+          Revision.Parent.Known(RevisionId(7004), 80)
+        ),
         revision(7004, 1, inDays(2), named, Some(80), Revision.Parent.Known(RevisionId(7003), 100)),
         revision(7003, 1, inDays(0), named),
-        revision(7006, 1, inDays(3), named, Some(90), Revision.Parent.Unreadable),
+        revision(7006, 1, inDays(3), Contributor.Unregistered("w>Old"), Some(90)),
         revision(7007, 1, inDays(20), named)
       ),
       tags = Map(
@@ -243,10 +267,30 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         Edit(user, inDays(0), 100, reverted = true, restores = false),
         Edit(user, inDays(2), -20, reverted = false, restores = true),
         Edit(Actor.Hidden, inDays(2), 0, reverted = false, restores = false),
-        Edit(user, inDays(3), 0, reverted = false, restores = false)
+        Edit(Actor.Account("w>Old"), inDays(3), 90, reverted = false, restores = false)
       ),
       PageId(2) -> Vector.empty
     )
+  }
+
+  it should "be asked of the wiki for a page with a change of unknown size" in {
+    val tables = FakeTables(revisions =
+      Vector(
+        revision(7001, 1, inDays(1), named, None),
+        revision(7002, 1, inDays(2), named, Some(90), Revision.Parent.Unreadable),
+        revision(7003, 2, inDays(2), named)
+      )
+    )
+    val title = PageTitle("Example")
+    val exact = Vector(Edit(Actor.Account("ExampleUser"), inDays(1), 70, false, false))
+    val under = FakeReads(
+      pages = Map((Wiki, title) -> ArticleFacts(facts(1), inDays(0), None)),
+      history = Map((Wiki, title) -> exact)
+    )
+    val edits = reads(under, Wiki -> tables)(Wiki).edits(Vector(facts(1), facts(2)), Dates)
+    edits(PageId(1)) shouldBe exact
+    edits(PageId(2)) should have size 1
+    under.calls shouldBe Vector(Call.Edits(Wiki, Vector(PageId(1)), Dates))
   }
 
   "Every edit with a hashtag" should "be found by its summary, with its page of today" in {
@@ -285,7 +329,18 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
       )
     )
     under.calls shouldBe empty
-    tables.calls.head shouldBe "mentioning #"
+    tables.calls.count(_ == "mentioning #") shouldBe 3
+  }
+
+  it should "be found once on the border of two weeks, and not at the end" in {
+    val at = Vector(0, 7, 14, 20).map(inDays)
+    val standing = FakeTables(
+      revisions =
+        at.zipWithIndex.map((time, i) => revision(i + 1L, 1, time, named, summary = Tag.text)),
+      standing = articles
+    )
+    val edits = reads(FakeReads(), Wiki -> standing)(Wiki).allTagged(Tag, Dates)
+    edits.map(_.edits.map((_, edit) => edit.at)) shouldBe Some(at.init)
   }
 
   it should "be kept, a page that is gone among them" in {
@@ -297,7 +352,7 @@ class ReplicaReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
         .allTagged(Tag, Dates)
     read() shouldBe Some(AllTagged(Vector.empty, Vector(GonePage(PageId(8), None))))
     read() shouldBe read()
-    tables.calls.count(_.startsWith("mentioning")) shouldBe 1
+    tables.calls.count(_ == "pages") shouldBe 1
   }
 
   "Who edited in a period" should "be found among the names, each as it was asked" in {

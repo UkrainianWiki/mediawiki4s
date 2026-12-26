@@ -313,12 +313,14 @@ register:
   the listed articles, every edit with a hashtag, and who still edited months later.
 
 The files of edit history stay the first source of edits. All else comes from the wikis as before, also the log of new
-pages, by which the bot tells who began an article in an activity of up to a month.
+pages, by which the bot tells who began an article in an activity of up to a month, and the edits of an article of
+which a text was hidden, since a replica does not tell how long it was. Where this guide or a line of the run says
+that the wikis are asked about edits, their replicas are asked instead.
 
 **When.** On Toolforge the bot reads the replicas by itself, with the account that Toolforge gives each tool and
 member (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`). On your own computer it reads
 them only through an SSH tunnel, which you open and describe in `MEDIAWIKI4S_REPLICA_TUNNEL`: a port for each wiki,
-and one for Commons' links, as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. Open it with
+and one for Commons' links (with a `cohort` to follow, every wiki of the register), as `ukwiki=3307,commonswiki=3308,links.commonswiki=3309`. Open it with
 `ssh -o ServerAliveInterval=30 …`, so that a broken connection is noticed within two minutes. The run then begins with
 
 ```text

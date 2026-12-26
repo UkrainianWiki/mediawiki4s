@@ -114,7 +114,9 @@ final class Engine(
       val all = begun ++ apart
       // Before the files are downloaded: a closed tunnel is told at once. A repeated count may have
       // all its answers and need none.
-      if !options.keep then wikis.ready(all.flatMap(_.workWikis).distinct)
+      if !options.keep then
+        val later = Retention.asked(cohorts, inputs.register, options.days, started)
+        wikis.ready((all.flatMap(_.workWikis) ++ later).distinct)
       val needed = needs(all, options, started)(_.historyWikis)
       // Before anything is counted, so that a run that cannot have its files stops early.
       val plan = history.plan(

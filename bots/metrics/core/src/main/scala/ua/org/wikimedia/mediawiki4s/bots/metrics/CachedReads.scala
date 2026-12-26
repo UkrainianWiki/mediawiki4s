@@ -275,4 +275,7 @@ object CachedReads:
       case ReadSource.Replicas => write((Format, OfReplicas, wiki, method, args))
     s"${KeptFile.digest(read)}$Extension"
 
-  private val OfReplicas = "replicas"
+  /** Another one when more is read from the replicas, so that no answer of the API is taken for one
+    * of theirs.
+    */
+  private val OfReplicas = "replicas 2"

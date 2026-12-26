@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.text.Normalizer
-import java.time.Instant
+import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
@@ -192,47 +192,71 @@ final class ReplicaReads private[metrics] (
         goOn()
         val logged = creations(wiki, ids.toSet, period)
         val first = firstOf(ids.filterNot(logged.contains))
-        logged ++ first.map((id, one) => id -> Begun(one.record.timestamp, Some(madeBy(one))))
+        val known =
+          logged ++ first.map((id, one) => id -> Begun(one.record.timestamp, Some(madeBy(one))))
+        known ++ ofWiki(pages.filterNot(page => known.contains(page.id)))(live.begun(_, period))
 
     def creators(pages: Vector[PageFacts]): Map[PageId, Actor] =
-      firstOf(pages.map(_.id).distinct).map((id, one) => id -> madeBy(one))
+      val known = firstOf(pages.map(_.id).distinct).map((id, one) => id -> madeBy(one))
+      known ++ ofWiki(pages.filterNot(page => known.contains(page.id)))(live.creators)
+
+    /** What the wiki itself answers about `pages`, which the replica cannot tell: it may be behind,
+      * and lacks the length of a text that is hidden.
+      */
+    private def ofWiki[A](pages: Vector[PageFacts])(
+        ask: Vector[PageFacts] => Map[PageId, A]
+    ): Map[PageId, A] =
+      if pages.isEmpty then Map.empty
+      else
+        goOn()
+        ask(pages)
 
     private def firstOf(pages: Vector[PageId]): Map[PageId, Revision] =
       if pages.isEmpty then Map.empty else ask(wiki, _.lag)(_.firstRevisions(pages))
 
+    /** A page with a change whose size the replica does not have is asked of the wiki. */
     def edits(pages: Vector[PageFacts], period: Period): Map[PageId, Vector[Edit]] =
       val ids = pages.map(_.id).distinct
       if ids.isEmpty then Map.empty
       else
-        ask(wiki, _.lag) { of =>
+        val (made, tags) = ask(wiki, _.lag) { of =>
           val made = of.revisionsOf(ids, period).sortBy(inTime)
-          val tags = of.tagsOf(made.map(_.record.revId))
-          val byPage = made.groupBy(_.record.pageId)
-          ids
-            .map(id =>
-              id -> byPage.getOrElse(Some(id), Vector.empty).map { one =>
-                val marks = tags.getOrElse(one.record.revId, Set.empty)
-                Edit(
-                  madeBy(one),
-                  one.record.timestamp,
-                  one.delta.getOrElse(0L),
-                  marks.contains(LiveReads.RevertedTag),
-                  marks.exists(LiveReads.RestoringTags)
-                )
-              }
-            )
-            .toMap
+          (made, of.tagsOf(made.map(_.record.revId)))
         }
+        val byPage = made.groupBy(_.record.pageId)
+        val (lacking, whole) = pages
+          .distinctBy(_.id)
+          .partition(page => byPage.get(Some(page.id)).exists(_.exists(_.delta.isEmpty)))
+        val known = whole.map { page =>
+          val edits = for
+            one <- byPage.getOrElse(Some(page.id), Vector.empty)
+            delta <- one.delta
+          yield
+            val marks = tags.getOrElse(one.record.revId, Set.empty)
+            Edit(
+              madeBy(one),
+              one.record.timestamp,
+              delta,
+              marks.contains(LiveReads.RevertedTag),
+              marks.exists(LiveReads.RestoringTags)
+            )
+          page.id -> edits
+        }
+        known.toMap ++ ofWiki(lacking)(live.edits(_, period))
 
     /** The edits on a page deleted since are not in the replica, and nothing tells of them. The
       * replica is asked for every summary with a `#`, since it does not take the same letters for
-      * one as [[Hashtag.isIn]] does; it reads all summaries of the period in either case.
+      * one as [[Hashtag.isIn]] does; it reads all summaries of the period in either case. That is
+      * every edit of the wiki, so it is asked about a week at a time, each within its own time
+      * limit.
       */
     def allTagged(tag: Hashtag, period: Period): Option[AllTagged] =
       val (made, tags, found) = ask(wiki, _.lag) { of =>
-        val made = of
-          .mentioning(Hashtag.Sign, period)(one =>
-            !isImported(one) && one.record.comment.exists(tag.isIn)
+        val made = weeksOf(period)
+          .flatMap(
+            of.mentioning(Hashtag.Sign, _)(one =>
+              !isImported(one) && one.record.comment.exists(tag.isIn)
+            )
           )
           .sortBy(inTime)
         val pages = made.flatMap(_.record.pageId).distinct
@@ -315,8 +339,20 @@ object ReplicaReads:
   /** How many names or pages one question to a replica takes. */
   private[metrics] val AtOnce = 500
 
-  /** How long one query may take. Those of the bot take seconds, a very large category a minute or
-    * two. Without a limit a connection that broke without a word would hold the run for hours.
+  /** How long the edits of a whole wiki are asked for at once. */
+  private val AWeek = Duration.ofDays(7)
+
+  /** `period` in weeks from its beginning, the last one maybe shorter: together all of it, and no
+    * instant twice.
+    */
+  private def weeksOf(period: Period): Vector[Period] =
+    val starts =
+      Iterator.iterate(period.from)(_.plus(AWeek)).takeWhile(_.isBefore(period.until)).toVector
+    starts.map(from => Period(from, Vector(from.plus(AWeek), period.until).min))
+
+  /** How long one query may take. Those of the bot take seconds, a very large category or a week of
+    * the largest wikis' edits a minute or two. Without a limit a connection that broke without a
+    * word would hold the run for hours.
     */
   private val QueryLimit = 10.minutes
 
@@ -340,8 +376,8 @@ object ReplicaReads:
 
   /** Whether the revision was made on another wiki, as [[HistoryReads]] tells it. */
   private def isImported(one: Revision): Boolean = one.record.contributor.exists {
-    case Contributor.Unregistered(_) => true
-    case _                           => false
+    case Contributor.Unregistered(name) => !AccountName.isAddress(name)
+    case _                              => false
   }
 
   /** The name by which a wiki's revisions show `contributor`. */
@@ -367,8 +403,10 @@ object ReplicaReads:
   /** As [[LiveReads.actor]]: an imported name without an account here is an account's all the same.
     */
   private[metrics] def actor(contributor: Contributor): Actor = contributor match
-    case Contributor.Named(_, name)     => Actor.Account(name.value)
-    case Contributor.Temporary(_, _)    => Actor.Temporary
-    case Contributor.Ip(_)              => Actor.Ip
-    case Contributor.Unregistered(name) => Actor.Account(name)
-    case Contributor.Hidden             => Actor.Hidden
+    case Contributor.Named(_, name)  => Actor.Account(name.value)
+    case Contributor.Temporary(_, _) => Actor.Temporary
+    case Contributor.Ip(_)           => Actor.Ip
+    // An old address with its end hidden.
+    case Contributor.Unregistered(name) if AccountName.isAddress(name) => Actor.Ip
+    case Contributor.Unregistered(name)                                => Actor.Account(name)
+    case Contributor.Hidden                                            => Actor.Hidden

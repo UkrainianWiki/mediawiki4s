@@ -83,9 +83,14 @@ class LiveTablesContainerSpec extends AnyFlatSpec with Matchers with NeedsReplic
     reads("uk.wikipedia").editedIn(Set("192.0.2.1", "Nobody here"), All) shouldBe Set("192.0.2.1")
   }
 
-  "Edits with a hashtag" should "be asked for" taggedAs Container in {
-    val found = reads("uk.wikipedia").allTagged(Hashtag.of("#ExampleWeek").get, All)
-    found shouldBe Some(AllTagged(Vector.empty, Vector.empty))
+  "Edits with a hashtag" should "be found in any case, with their pages" taggedAs Container in {
+    val January =
+      Period(Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-02-01T00:00:00Z"))
+    def found(tag: String) =
+      reads("uk.wikipedia").allTagged(Hashtag.of(tag).get, January).toVector.flatMap(_.edits)
+    found("#ПРИКЛАД").map((actor, edit) => (actor, edit.pageId, edit.reverted)) shouldBe
+      Vector((Actor.Ip, Some(page.id), true))
+    found("#при") shouldBe empty
   }
 
   "An account" should "be found by its name" taggedAs Container in {

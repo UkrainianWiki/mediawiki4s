@@ -177,6 +177,31 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     Files.exists(fixture.out) shouldBe false
   }
 
+  it should "stop the run at once when it is needed only to follow somebody" in {
+    val followed = Photos.stripSuffix("\t\t") + "\tyes\t"
+    val older = Lost.replace("2025-", "2023-")
+    val fixture = Fixture(Vector(followed, older))
+    def run(broken: Option[ReplicaError]) =
+      val codec = TitleCodec(Vector.empty)
+      def tables(wiki: String) =
+        if wiki == Broken then FakeTables(broken = broken) else FakeTables()
+      fixture.run(over =
+        new ReplicaReads(fixture.reads, tables, _ => codec, (_, _, _) => Map.empty, () => Now)
+      )
+    run(Some(ReplicaError.NoPort("yywiki", "-L 3307:example:3306"))) should matchPattern {
+      case Outcome.NoReplicas(_) =>
+    }
+    fixture.reads.calls shouldBe empty
+    run(None) shouldBe Outcome.Done
+  }
+
+  it should "tell of every edit with a hashtag, without the hashtag tool" in {
+    val fixture = Fixture(Vector(row("week", Wikipedia, "hashtag", "#ExampleWeek")))
+    fixture.run(fixture.yearly, over = overReplicas(fixture, FakeTables())) shouldBe Outcome.Done
+    fixture.text("report.wiki") should include("looked for in a copy of the wiki’s database")
+    fixture.reads.calls.collect { case call: Call.HashtagTool => call } shouldBe empty
+  }
+
   it should "not be needed to repeat a count whose answers are kept" in {
     val fixture = Fixture(Vector(Photos, SignUp))
     val kept = fixture.options.copy(keep = true)

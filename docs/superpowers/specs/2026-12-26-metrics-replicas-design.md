@@ -71,12 +71,18 @@ and asks this layer for what the files do not have.
 
 - **Hashtags.** The replica is asked for every summary of the period with a `#`, and the bot's own rule
   (`Hashtag.isIn`) decides, as for the history files: the database does not take the same letters for one.
-  It reads all summaries of the period in either case. Edits brought in from another wiki are left out, as
+  It reads all summaries of the period in either case, so it is asked about a week at a time: a year of
+  the largest wikis would not end within one query's limit. Edits brought in from another wiki are left out, as
   from the files.
+
+- **Sizes.** A replica hides the length of a revision whose text is hidden, so neither that edit's size nor
+  the next one's is known, while the API gives both. The edits of such an article are asked of the wiki.
+- **New articles.** One that the replica has no first revision of, since it is some time behind, is asked of
+  the wiki too.
 
 Known differences, to be told and not hidden: an account that a block hides is not in a replica; a
 page deleted since, with its tagged edits, is not there either, and nothing tells that there was one;
-a version or a revision whose text is hidden has no size; and a file of Commons renamed there since is not
+a file's version that is hidden has no size; and a file of Commons renamed there since is not
 found by the old name that another wiki's category has, where the API follows Commons' redirect.
 
 ## The age of an answer
@@ -93,7 +99,8 @@ answer of the API under it is kept by `AnswerCache` as before, so nothing is ask
 ## When a replica does not answer
 
 The run stops: `Outcome.NoReplicas` with one line that names the host and what to do, exit status as
-for the history files, nothing written. Before anything is counted every wiki of the activities is
+for the history files, nothing written. Before anything is counted every wiki of the activities, and with
+somebody to follow (`cohort`) every wiki of the register, is
 asked for its lag (not with `--keep`, whose answers may all be kept), so a missing port or a closed tunnel is told at once. A failure later stops the
 activities that are being counted beside it as soon as they ask for anything. What was read is kept,
 so the next run goes on from there. The bot never turns to the API by itself, since a figure would then
