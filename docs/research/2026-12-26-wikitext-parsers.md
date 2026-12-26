@@ -103,7 +103,12 @@ The prototype and the preprocessor of MediaWiki 1.47 read every page whose conte
 | Ukrainian Wikiquote, Wikivoyage, Wiktionary, Wikinews, Wikibooks, the Crimean Tatar Wikipedia, Wikimedia Ukraine's wiki | 205,772 | 1,513,688 | 0 |
 | File pages of Commons in the metrics bot's kept answers | 45,679 | 429,300 | 0 |
 
-Links, headings and comments were not compared in this run; "Whole wikis" below has the same wikis with all of it, read by the parser of stage 1.
+Links, headings and comments were not compared in this run; "Whole wikis, with links" below has the same wikis with them, read by the parser of stage 1.
+
+That table counts fewer calls, since this run also counted those in the text of an `<includeonly>`, which is one node for the parser of stage 1, those in a `<gallery>`,
+whose content is text for it, and those in a few tags that this run's wiki did not have: 116,479, 8,932 and 5 on the Ukrainian Wikipedia, 3,154, 0 and 2 on Wikisource, 14,397, 547
+and 22 on the seven small wikis. Counted on every page, they are the whole difference. The one page more of the Ukrainian Wikipedia has no text in the dump,
+which gives its length and an empty text; this run counted it as a page with an empty text and the later one left it out.
 
 ## 8. What was not tested
 
@@ -208,12 +213,21 @@ Intel Core i7-8700K (12 threads), load average 3 to 8 from other programs. The s
 | every parameter of every row | 1.9 to 2.8 s, 4.4 GB allocated | 9.0 to 12.2 s, 20.7 GB |
 | the update | 2.4 to 3.4 s, 5.3 GB | 9.8 to 13.1 s, 19.4 GB |
 
+### The metrics bot's authors
+
+The bot reads the author of a photo from its file page with this parser in place of Sweble's. On the 41,857 file pages of its kept answers both give the same
+author on every page. 41,574 of them hold one plain link in the author field and 283 one template that names nobody, so this says nothing about other forms.
+
 ### Whole wikis, with links
 
 On 2026-12-26 every page of the wikis below was read by the parser and by MediaWiki 1.47, none left out but what is no wikitext or empty. Compared
 were the whole trees (calls, parameters, arguments, headings, comments, tags with the trees of what is in `<ref>` and its like, ignored marks); the
 links, files and categories with their sort keys, as sets, on the text with its calls cut out; and that the nodes give the source back whole. The
 dumps were read with `mediawiki4s-dumps-pages`.
+
+**Links inside calls were not compared with MediaWiki.** Each call is replaced by `x` before the links are compared, so a link in a template's argument is
+not in the compared text. The page with its calls in place was read by the parser alone and checked only one way: each link of the cut text has to be among those of the page.
+That check passes over names with an `x` in them, since the `x` may stand for a call. MediaWiki was asked about the page as it is only where links differed (below).
 
 | | Pages | Calls | Links | Files | Categories | Headings | Comments | Tags | Pages whose links differ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -251,7 +265,8 @@ Three faults of the parser showed in the links and were mended, each with a test
 
 The mended parser was not run over all pages against MediaWiki again. Instead the parser before and after the last two was run over all 6,247,491 pages: it gives
 other links, parts, categories or called pages on 24, and nothing of a tree is touched. 24 pages hold U+007F, for the first. All these, and 829 pages with a link to a name
-in italic, were compared with MediaWiki again, the first two groups also line by line: every change is towards its answer, and none is worse.
+in italic, were compared with MediaWiki again, the first two groups also line by line: every change is towards its answer, and none is worse. Of these pages, 872 in all, 13 still
+differ, each by a kind of the table below.
 
 What still differs, all of it in links, files, categories or sort keys (a page may be in more than one row):
 
@@ -268,11 +283,15 @@ What still differs, all of it in links, files, categories or sort keys (a page m
 | a category that MediaWiki gives pages by itself and that the page names too: `Truth.php` leaves it out | the comparison's: MediaWiki's saved answer is at fault | 27 |
 | a link of the cut text that the page as it is does not have | the comparison's, looked at one by one | 15 |
 | a sort key with `<`, `>`, or `''`, which MediaWiki records as `&lt;`, `&gt;` and `<i>` | the parser's, by decision: a key is given as it is written | 14 |
+| a link in a heading's line | the comparison's: on both pages cutting out the calls or the tags changed how much of the rest reads, and MediaWiki has all 5 links on the page as it is | 2 |
 | a comment that the preprocessor leaves as text, since a tag before it does not close: `<ref ⏎<!--[[a]]-->` | the parser's, until stage 2: MediaWiki takes it out later | 1 |
 | a relative link that ends in a blank, `[[/a/ ]]` | the comparison's | 1 |
 
-How the kinds are known. In each of the 4,388 pages with other links the cause alone was taken out (the `link=`, the letter, the table's line), and MediaWiki and the
-parser read them again: none differs (6 needed a second look, since the script had missed five ligatures and digraphs and a tag over several lines). Where cutting out calls and tags may have
+How the kinds are known. In each of the 4,388 pages with other links the cause was taken out, and MediaWiki and the
+parser read them again: none differs (6 needed a second look, since the script had missed five ligatures and digraphs and a tag over several lines).
+For some kinds the script took out more than the cause: every HTML tag of the page for a link in one, every run of two or more braces for a call made by the
+cutting, every tag of `<ref>` and ten other extensions for a tag made by it, and the `=` at both ends of every line for a link in a heading's line. There
+the second reading shows only that the difference comes from something of that sort on the page, not from which place. Where cutting out calls and tags may have
 made the difference, MediaWiki was asked about the page as it is, for all 729 pages whose links differ by more than `link=`: 72,139 links that only the parser found in the
 cut text are links of the page for MediaWiki too, 7,851 stand in a tag such as `<ref>`, whose content the test wiki does not show, 6 have a call beside or in them whose
 template that wiki lacks, one stands in a comment of the page, and two showed the comment after a tag that does not close; the other 726 are of the other rows of the table.
@@ -285,7 +304,17 @@ other languages `Datei:` or `Catégorie:` was read as a page of the main namespa
 they are written in English. HTML was not tidied, which comes after links are recorded; on the Ukrainian Wikivoyage the results with it are the same. In a page with more than one link to a name, a difference in only one of them does not show.
 Before the run, answers of MediaWiki spoiled in ten ways (a changed tree, text, `<ref>`, link, sort key or source, a page or line missing, an empty and a too long answer) were each told.
 
-The time against Sweble's preprocessor was not measured again: the load average of the computer was 14 to 50.
+**Time against Sweble's preprocessor**, measured on 2026-12-26 on the 5,000 pages of section 2 (17,650,173 characters): the three ran in turn in one program,
+five rounds after one to warm up; CPU time of the one thread, from the least to the most of the rounds, and what a round allocated.
+
+| | CPU time | Allocated |
+| --- | ---: | ---: |
+| the parser, links left as text | 167 to 213 ms | 367 MB |
+| the parser, with links | 673 to 771 ms | 1,663 MB |
+| Sweble 4.1.0, preprocessor | 984 to 1,310 ms | 2,304 MB |
+
+The load average was 10.7 to 11.5 on a computer with 12 threads, so the times are good to some 20 to 30 %. The design's bound, no more CPU time than Sweble's preprocessor, holds with
+a wide margin.
 
 Scripts, results and the differing pages are in `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-26-whole-wikis-stage-1/` (else `~/.cache/…`); the pages name accounts, so they stay there.
 
