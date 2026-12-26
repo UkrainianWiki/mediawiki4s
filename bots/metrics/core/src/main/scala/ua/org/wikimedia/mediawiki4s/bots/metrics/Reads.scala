@@ -297,8 +297,25 @@ trait WikiReads:
   */
 abstract class WikiRefused extends IllegalArgumentException
 
+/** Where the bot reads the wikis. */
+enum ReadSource:
+
+  /** From their API alone. */
+  case Api
+
+  /** Partly from their replicas, as [[ReplicaReads]] says. */
+  case Replicas
+
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
+
+  /** Where from. Kept answers of the two are not mixed. */
+  def source: ReadSource
+
+  /** Whether `wikis` can be read, as far as that is known before something is asked of them; when
+    * not, it throws what stops the run.
+    */
+  def ready(wikis: Vector[String]): Unit
 
   /** The reads of one wiki, by its id as the register writes it. It may be asked for the same wiki
     * again and again, and by several threads at once.

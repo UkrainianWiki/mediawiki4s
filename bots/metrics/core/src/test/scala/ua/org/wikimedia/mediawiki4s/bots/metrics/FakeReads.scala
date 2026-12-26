@@ -76,6 +76,10 @@ final class FakeReads(
     failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
 ) extends Wikis:
 
+  def source: ReadSource = ReadSource.Api
+
+  def ready(wikis: Vector[String]): Unit = ()
+
   def timed[A](read: => A): (A, Option[Instant]) = (read, None)
 
   /** The articles, under a name that no method has. */

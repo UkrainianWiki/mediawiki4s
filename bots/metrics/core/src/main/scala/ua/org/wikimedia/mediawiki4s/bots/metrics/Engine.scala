@@ -28,6 +28,11 @@ enum Outcome:
     */
   case NoHistory(why: String)
 
+  /** A wiki's replica cannot be read, or is too far behind, so nothing was written: `why`, and what
+    * to do.
+    */
+  case NoReplicas(why: String)
+
 /** A run of the bot over `wikis`: reads the input files, counts each activity of the year and
   * writes the report. The edits come from the files of `history` where it has them. It tells what
   * happens through `tell`, from several threads at once, and no event of it names an account.
@@ -107,6 +112,8 @@ final class Engine(
     val apart = cohorts.filterNot(begun.toSet)
     try
       val all = begun ++ apart
+      // Before the files are downloaded: a closed tunnel is told at once.
+      wikis.ready(all.flatMap(_.workWikis).distinct)
       val needed = needs(all, options, started)(_.historyWikis)
       // Before anything is counted, so that a run that cannot have its files stops early.
       val plan = history.plan(
@@ -127,6 +134,9 @@ final class Engine(
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
         Outcome.NoHistory(refused.line)
+      case refused: ReplicaRefused =>
+        tell(RunEvent.NoReplicas(refused.line))
+        Outcome.NoReplicas(refused.line)
 
   /** The periods whose edits the history files may have, by wiki: those of the activities that are
     * over, on the wikis that `of` gives of each, without Commons, whose files are too large.
@@ -215,12 +225,13 @@ final class Engine(
     (activities.map(results), indexes)
 
   /** What `act` gives, or why it fails, which is told of the activity or, when `apart`, of its
-    * cohort alone.
+    * cohort alone. A replica that cannot be read stops the run.
     */
   private def attempted[A](activity: Activity, apart: Boolean)(act: => A): Either[Uncounted, A] =
     try Right(act)
     catch
-      case NonFatal(e) =>
+      case refused: ReplicaRefused => throw refused
+      case NonFatal(e)             =>
         val failure = Failure.of(e)
         tell(
           if apart then RunEvent.CohortNotCounted(activity.id, failure.why)
@@ -327,7 +338,8 @@ final class Engine(
       byFiles.toSet,
       ofWikis.toMap,
       retention.cohorts,
-      inputs.prefixesLeft
+      inputs.prefixesLeft,
+      wikis.source
     )
 
   /** The text of the report as data, and the files of the year as a whole; none of these when the

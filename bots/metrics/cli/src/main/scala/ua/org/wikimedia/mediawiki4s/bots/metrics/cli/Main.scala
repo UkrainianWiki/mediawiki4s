@@ -99,6 +99,6 @@ object Main:
       ExitStatus.Failed
 
   private def status(outcome: Outcome): ExitStatus = outcome match
-    case Outcome.Done                              => ExitStatus.Ok
-    case Outcome.Incomplete                        => ExitStatus.Failed
-    case Outcome.Refused(_) | Outcome.NoHistory(_) => ExitStatus.Usage
+    case Outcome.Done                                                      => ExitStatus.Ok
+    case Outcome.Incomplete                                                => ExitStatus.Failed
+    case Outcome.Refused(_) | Outcome.NoHistory(_) | Outcome.NoReplicas(_) => ExitStatus.Usage

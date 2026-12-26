@@ -70,6 +70,7 @@ object RunView:
   val Incomplete: String = "incomplete"
   val Refused: String = "refused"
   val NoHistory: String = "no-history"
+  val NoReplicas: String = "no-replicas"
   val Stopped: String = "stopped"
   val Failed: String = "failed"
 
@@ -190,10 +191,11 @@ object Workspace:
   private final case class State(view: RunView, running: Option[Thread], saving: Boolean)
 
   private def endOf(outcome: Outcome): String = outcome match
-    case Outcome.Done         => RunView.Done
-    case Outcome.Incomplete   => RunView.Incomplete
-    case Outcome.Refused(_)   => RunView.Refused
-    case Outcome.NoHistory(_) => RunView.NoHistory
+    case Outcome.Done          => RunView.Done
+    case Outcome.Incomplete    => RunView.Incomplete
+    case Outcome.Refused(_)    => RunView.Refused
+    case Outcome.NoHistory(_)  => RunView.NoHistory
+    case Outcome.NoReplicas(_) => RunView.NoReplicas
 
   /** `view` once `event` was told. */
   private def after(view: RunView, event: RunEvent, options: Options): RunView =
@@ -247,6 +249,8 @@ object Workspace:
       case RunEvent.NotWritten(_)             => said
       case RunEvent.NotPutBack(_)             => said
       case RunEvent.NoHistory(_)              => said
+      case RunEvent.ReplicasUsed(_)           => said
+      case RunEvent.NoReplicas(_)             => said
       // The check shows the problems beside their rows.
       case RunEvent.Problem(_)    => view
       case RunEvent.PickedUsed(_) => view
