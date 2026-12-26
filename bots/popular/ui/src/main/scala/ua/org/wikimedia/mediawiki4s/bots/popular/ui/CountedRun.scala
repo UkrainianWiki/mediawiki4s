@@ -9,7 +9,8 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A count that has ended: what was asked, the review table it was read with and its decisions, the
   * report, and the names Wikidata suggests for every counted row (`None` when they could not be
-  * looked up, as the run's lines tell).
+  * looked up, as the run's lines tell). `decisions` are a person's; the articles the mobile limits
+  * leave out besides are in [[settled]].
   */
 final case class CountedRun(
     options: Options,
@@ -18,8 +19,14 @@ final case class CountedRun(
     decisions: Vector[Decision],
     names: Option[Map[PageId, DisplayName]]
 ):
+  /** The person's decisions, and the articles left out since the mobile limits flag them and the
+    * person did not decide on them.
+    */
+  def settled: Vector[Decision] =
+    Review.prefilled(report.ranking.rows, decisions, options.flag)
+
   /** The review applied to the count. */
-  def reviewed: Reviewed = Review(report.ranking.rows, decisions, options.selection)
+  def reviewed: Reviewed = Review(report.ranking.rows, settled, options.selection)
 
   /** The review table's articles with a row by page id and one by title alone, as the page tells
     * them: the engine's line, and that a count must read the file again before a decision, whose
@@ -34,7 +41,7 @@ final case class CountedRun(
     */
   def table: Vector[TableRow] =
     val suggested = names.getOrElse(Map.empty).view.mapValues(_.name).toMap
-    Review.table(report.ranking.rows, decisions, suggested, options.flag)
+    Review.table(report.ranking.rows, settled, suggested, options.flag)
 
 object CountedRun:
 

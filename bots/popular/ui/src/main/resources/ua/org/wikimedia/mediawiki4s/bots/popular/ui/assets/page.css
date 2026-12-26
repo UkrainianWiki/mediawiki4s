@@ -247,6 +247,16 @@ pre {
   margin: 1rem 0;
 }
 
+/* A folded part points to the side and an open one down, as a browser's own do; Codex's point down
+   and up. */
+.cdx-accordion > summary::before {
+  transform: rotate(-90deg);
+}
+
+.cdx-accordion[open] > summary::before {
+  transform: none;
+}
+
 /* Codex shows its popover by adding it to the page; the browser's own is there from the start. */
 .cdx-popover[popover] {
   position: fixed;
@@ -301,4 +311,13 @@ form .cdx-text-input > [type="number"] {
 /* Both columns of decisions fit beside the numbers. */
 #review td .cdx-text-input {
   min-width: 9rem;
+}
+
+/* An article that stays needs no reason; one left out is told apart at a glance. */
+#review-table tr:not(:has([name="leave_out"]:checked)) .cdx-text-input:has([name="reason"]) {
+  visibility: hidden;
+}
+
+#review-table tr:has([name="leave_out"]:checked) {
+  background-color: var(--background-color-disabled-subtle, #eaecf0);
 }
