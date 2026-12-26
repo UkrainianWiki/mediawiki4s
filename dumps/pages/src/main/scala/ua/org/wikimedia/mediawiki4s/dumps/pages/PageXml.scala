@@ -43,7 +43,7 @@ private[pages] object PageXml:
     * Of a page not wanted no text is made; that it is damaged is told only when its XML does not
     * read or it has a second revision.
     */
-  def pages(piece: Array[Byte], name: String, wanted: PageHead => Boolean): Iterator[PageText] =
+  def pages(piece: Array[Byte], name: String, wanted: PageHead => Boolean): PagesOfPiece =
     pages(piece, name, wanted, Factory)
 
   /** As the other, with a factory of one's own. */
@@ -52,7 +52,7 @@ private[pages] object PageXml:
       name: String,
       wanted: PageHead => Boolean,
       factory: XMLInputFactory
-  ): Iterator[PageText] = PagesOfPiece(piece, name, wanted, factory)
+  ): PagesOfPiece = PagesOfPiece(piece, name, wanted, factory)
 
   /** The JDK's own parser, whatever other one the class path has. It reads no document type and
     * fetches nothing. The JVM's limits for entities, stricter in newer ones, are off: they count
@@ -147,7 +147,8 @@ private final class HeadReader(xml: XmlCursor):
         before
     }
 
-private final class PagesOfPiece(
+/** What [[PageXml.pages]] gives. */
+private[pages] final class PagesOfPiece private[pages] (
     piece: Array[Byte],
     name: String,
     wanted: PageHead => Boolean,
@@ -159,14 +160,18 @@ private final class PagesOfPiece(
   private var ready = Option.empty[PageText]
   private var over = false
   private var failure = Option.empty[Throwable]
+  private var whole = Option.empty[PageId]
   // scalafix:on DisableSyntax.var
+
+  /** The last page that has been read to its end, wanted or not; `None` when there is none yet. */
+  def lastWhole: Option[PageId] = whole
 
   private lazy val xml =
     val opened = XmlCursor.open(PageXml.rooted(piece), name, factory)
     opened.root()
     opened
 
-  private lazy val reader = PageReader(xml, wanted)
+  private lazy val reader = PageReader(xml, wanted, page => whole = Some(page))
 
   def hasNext: Boolean =
     failure.foreach(throw _)
@@ -197,8 +202,14 @@ private final class PagesOfPiece(
         xml.skip()
         find()
 
-/** Reads one `<page>` after another, at whose start `xml` is. */
-private final class PageReader(xml: XmlCursor, wanted: PageHead => Boolean):
+/** Reads one `<page>` after another, at whose start `xml` is, and tells `whole` of each that it has
+  * read to its end.
+  */
+private final class PageReader(
+    xml: XmlCursor,
+    wanted: PageHead => Boolean,
+    whole: PageId => Unit
+):
 
   import PageReader.*
 
@@ -215,6 +226,7 @@ private final class PageReader(xml: XmlCursor, wanted: PageHead => Boolean):
       case (_, _)          => xml.skip()
     }
     xml.after(head.id)
+    whole(head.id)
     page
 
   /** Reads the children of the page up to its revision, at whose start it ends. */

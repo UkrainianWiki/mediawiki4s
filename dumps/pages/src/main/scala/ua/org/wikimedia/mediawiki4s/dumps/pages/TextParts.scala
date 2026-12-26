@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.pages
 
 import java.io.{IOException, InputStream, PushbackInputStream}
 import java.nio.charset.StandardCharsets.US_ASCII
-import java.util.concurrent.{CompletableFuture, ExecutionException, Executors, Future}
+import java.util.concurrent.{CompletableFuture, ExecutionException, Future}
 import java.util.{Arrays, NoSuchElementException}
 
 import scala.annotation.tailrec
@@ -24,18 +24,17 @@ private[pages] object TextParts:
 
   def damaged(name: String, what: String): DumpError = DumpError.Damaged(s"$name: $what")
 
-  /** The text of the file `in`, unpacked on `threads` threads when it is packed with bzip2. Nothing
-    * is read before the first part is asked for.
+  /** The text of the file `in`, unpacked on `threads` when it is packed with bzip2. Nothing is read
+    * before the first part is asked for. Both are closed with it.
     */
-  def ofFile(in: InputStream, name: String, threads: Int): TextParts =
-    if threads < 1 then
-      throw IllegalArgumentException(s"$threads threads: at least one has to unpack")
+  def ofFile(in: InputStream, name: String, threads: PageThreads): TextParts =
     OfFile(PushbackInputStream(in, PackedStart.length), name, threads)
 
   /** What a file packed with bzip2 begins with, before the size of its blocks, a digit. */
   private val PackedStart = "BZh".getBytes(US_ASCII)
 
-  private final class OfFile(in: PushbackInputStream, name: String, threads: Int) extends TextParts:
+  private final class OfFile(in: PushbackInputStream, name: String, threads: PageThreads)
+      extends TextParts:
     // scalafix:off DisableSyntax.var
     private var opened = Option.empty[TextParts]
     // scalafix:on DisableSyntax.var
@@ -43,7 +42,9 @@ private[pages] object TextParts:
     def next(): Option[Array[Byte]] = opened.getOrElse(open()).next()
 
     def close(): Unit =
-      try opened.foreach(_.close())
+      try
+        opened.foreach(_.close())
+        threads.close()
       finally in.close()
 
     /** Looks at the first bytes. */
@@ -115,30 +116,25 @@ private[pages] object TextParts:
   /** Far more than a packed block can have, which holds at most 900 kB of text. */
   private val LongestBlock = 1 << 23
 
-/** The text of `blocks`, unpacked by `unpack` on `threads` threads and given in their order. The
-  * blocks themselves are taken on the caller's thread, and a failure to take one is told after the
-  * blocks before it.
+/** The text of `blocks`, unpacked by `unpack` on `threads`, which are closed with it, and given in
+  * their order. The blocks themselves are taken on the caller's thread, and a failure to take one
+  * is told after the blocks before it.
   */
 private[pages] final class UnpackedText(
     blocks: Iterator[Bzip2.Block],
     name: String,
-    threads: Int,
+    threads: PageThreads,
     unpack: Bzip2.Block => Option[Array[Byte]]
 ) extends TextParts:
 
   import UnpackedText.*
 
-  def this(blocks: Iterator[Bzip2.Block], name: String, threads: Int) =
+  def this(blocks: Iterator[Bzip2.Block], name: String, threads: PageThreads) =
     this(blocks, name, threads, _.data)
-
-  private val pool = Executors.newFixedThreadPool(
-    threads,
-    Thread.ofPlatform().daemon().name("dump-pages-", 0L).factory()
-  )
 
   /** The blocks begun and not given yet, one fewer than may be held: the caller has the last. */
   private val begun = mutable.Queue.empty[Future[Unpacked]]
-  private val most = HeldPerThread.toLong * threads - 1
+  private val most = HeldPerThread.toLong * threads.count - 1
 
   // scalafix:off DisableSyntax.var
   private var allBegun = false
@@ -151,8 +147,7 @@ private[pages] final class UnpackedText(
     }
 
   def close(): Unit =
-    pool.shutdownNow(): Unit
-    pool.close()
+    threads.close()
     begun.clear()
 
   /** The text of a block that does not unpack: a mark by accident may have parted it, and then it
@@ -192,7 +187,7 @@ private[pages] final class UnpackedText(
     try
       if blocks.hasNext then
         val block = blocks.next()
-        begun += pool.submit(() => unpack(block).toRight(block))
+        begun += threads.submit(() => unpack(block).toRight(block))
       else allBegun = true
     catch
       case NonFatal(e) if !Http.interrupted(e) =>

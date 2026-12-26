@@ -20,7 +20,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
   * failure to read the file stays what it is, and an interrupt of the caller's thread is an
   * `InterruptedException`. Any failure is final: `next` gives it again.
   *
-  * `next` reads the file on the caller's thread, and threads of its own unpack it. It holds at most
+  * `next` reads the file on the caller's thread, and other threads unpack it. It holds at most
   * [[UnpackedText.HeldPerThread]] unpacked blocks for each of them, the one last given included,
   * and what has come of a page longer than a block. One thread at a time may use it.
   */
@@ -35,10 +35,14 @@ private[pages] final class PagePieces private (parts: TextParts, name: String)
     * @param name
     *   how a failure names the file
     * @param threads
-    *   how many unpack; fewer than one are an `IllegalArgumentException`
+    *   those that unpack, closed with this. They may be given other work too, none of which may
+    *   wait for a piece
     */
-  def this(in: InputStream, name: String, threads: Int) =
+  def this(in: InputStream, name: String, threads: PageThreads) =
     this(TextParts.ofFile(in, name, threads), name)
+
+  /** With `threads` threads of its own; fewer than one are an `IllegalArgumentException`. */
+  def this(in: InputStream, name: String, threads: Int) = this(in, name, PageThreads(threads))
 
   // The state of a stream.
   // scalafix:off DisableSyntax.var
@@ -168,7 +172,7 @@ private[pages] object PagePieces:
       name: String,
       threads: Int,
       unpack: Bzip2.Block => Option[Array[Byte]]
-  ): PagePieces = PagePieces(UnpackedText(blocks, name, threads, unpack), name)
+  ): PagePieces = PagePieces(UnpackedText(blocks, name, PageThreads(threads), unpack), name)
 
   private val NoCut = -1
 
