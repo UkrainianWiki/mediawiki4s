@@ -37,18 +37,45 @@ class WikiSyntaxSpec extends AnyFlatSpec with Matchers:
     syntax.words shouldBe words
   }
 
-  "WikiSyntax.wikimedia" should "have the extension tags of Wikimedia's wikis" in {
-    WikiSyntax.wikimedia(codec).words.extensionTags should contain allOf (
-      "ref",
-      "nowiki",
-      "pre",
+  "WikiSyntax.wikimedia" should "have the extension tags of Wikimedia's wikis, and no others" in {
+    WikiSyntax.wikimedia(codec).words.extensionTags shouldBe Set(
+      "abschnitt",
+      "article-guidance",
+      "categorytree",
+      "ce",
+      "charinsert",
+      "chem",
+      "dynamicpagelist",
       "gallery",
+      "graph",
+      "hiero",
+      "imagemap",
+      "indicator",
+      "inputbox",
+      "langconvert",
+      "languages",
+      "mapframe",
+      "maplink",
       "math",
-      "syntaxhighlight",
-      "templatestyles",
-      "pages",
+      "nowiki",
+      "page-collection",
       "pagelist",
-      "pagequality"
+      "pagequality",
+      "pages",
+      "phonos",
+      "poem",
+      "pre",
+      "quiz",
+      "ref",
+      "references",
+      "rss",
+      "score",
+      "section",
+      "source",
+      "syntaxhighlight",
+      "templatedata",
+      "templatestyles",
+      "timeline"
     )
   }
 

@@ -15,11 +15,13 @@ object WikiSyntax:
   def of(titles: TitleCodec, words: MarkupWords): WikiSyntax = new WikiSyntax(titles, words)
 
   /** The syntax of Wikimedia's wikis without asking one, with the wiki's own `titles`: the
-    * extension tags of Wikimedia's wikis, and the functions, variables and protocols that
-    * `en.wikipedia.org` listed on 2026-12-26 (`siprop=functionhooks|variables|protocols|
-    * magicwords`), the functions without a closing colon. As the wiki gives them, a function's word
-    * has its `#` only where the wiki's own word does (`#FORMAL`, but `if`). A wiki's words of its
-    * own language are not among them: ask the wiki and use [[of]].
+    * extension tags that any of ten wikis listed on 2026-12-26 (the English and Ukrainian
+    * Wikipedia, Commons, the Ukrainian Wikisource, the English Wiktionary and Wikinews, Wikidata,
+    * the German Wikivoyage, Wikimedia Ukraine's wiki and mediawiki.org), and the functions,
+    * variables and protocols that `en.wikipedia.org` listed that day (`siprop=functionhooks`,
+    * `variables`, `protocols` and `magicwords`), the functions without a closing colon. As the wiki
+    * gives them, a function's word has its `#` only where the wiki's own word does (`#FORMAL`, but
+    * `if`). A wiki's words of its own language are not among them: ask the wiki and use [[of]].
     */
   def wikimedia(titles: TitleCodec): WikiSyntax = of(titles, WikimediaWords)
 
@@ -39,7 +41,8 @@ object WikiSyntax:
     """pre nowiki gallery indicator langconvert ref references poem section
       |math chem ce score timeline templatedata mapframe maplink graph hiero inputbox
       |syntaxhighlight source templatestyles imagemap categorytree pagelist pages pagequality
-      |phonos"""
+      |phonos abschnitt article-guidance charinsert dynamicpagelist languages page-collection quiz
+      |rss"""
 
   private val CaseSensitiveFunctions =
     """#bcp47 #contentmodel #dir #FORMAL #interlanguagelink #interwikilink #isbn ARTICLEPAGENAME
