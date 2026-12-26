@@ -657,6 +657,22 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     ok(of.get())("names")("canSave").bool shouldBe false
   }
 
+  "The findings" should "be made once for a save and the view after it" in {
+    val of = fixture()
+    of.gives(LargeTable.figures(24)*)
+    ok(of.post("read", Nothing)): Unit
+    // Those of an edited table are made of three. The first time has the classes loaded too.
+    of.write(Figures, PublishedTable.write(LargeTable.figures(24).drop(1)))
+    ok(of.get()): Unit
+    of.write(Figures, PublishedTable.write(LargeTable.figures(24).drop(2)))
+    val first = LargeTable.allocated(of.get())
+    val view = ok(of.get())
+    val asked =
+      explaining(view("explainedVersion"), Vector(view("findings")(0)), "the first is left out")
+    val save = LargeTable.allocated(of.put("explained", asked))
+    save should be < first
+  }
+
   "A finding" should "be explained, and come back when a figure of it changed" in {
     val of = fixture()
     read(of): Unit

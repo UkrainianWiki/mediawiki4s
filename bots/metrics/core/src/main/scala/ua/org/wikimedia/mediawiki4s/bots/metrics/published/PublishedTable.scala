@@ -243,14 +243,11 @@ object PublishedTable:
     * name may stand in two directions.
     */
   private def source(figure: PublishedFigure): String =
-    cellOf(figure).fold("")(cell =>
+    figure.cell.fold("")(cell =>
       if figure.level == Level.Programme && figure.direction.isEmpty then
         s"${cell.tab}!${cell.at.text}"
       else cell.tab
     )
-
-  /** The cell that a figure was read in; `None` where its place is no cell. */
-  private[published] def cellOf(figure: PublishedFigure): Option[TabCell] = cellAt(figure.place)
 
   /** The cell that a place names, `None` for any other place. */
   private[published] def cellAt(place: String): Option[TabCell] =

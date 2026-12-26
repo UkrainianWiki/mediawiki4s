@@ -97,6 +97,9 @@ final class PublishedFiles private[ui] (
 
   private val doing = AtomicReference[Doing](Doing.Nothing)
 
+  /** What findings were made of the last time. */
+  private val compared = AtomicReference(Option.empty[Compared])
+
   /** The reading that a person is asked about, the last one alone. */
   private val waiting = AtomicReference(Option.empty[Pending])
 
@@ -401,6 +404,14 @@ final class PublishedFiles private[ui] (
       case _                        => OtherVersion(file)
     }
 
+  /** The findings of `asked`, those made the last time when they were of the same: a save and the
+    * view after it have them made once.
+    */
+  private def findings(asked: Compared): Vector[Finding] =
+    val own = compared.get().filter(_ == asked).getOrElse(asked)
+    compared.set(Some(own))
+    own.findings
+
   /** All that there is of a year, each file read once. */
   private def state(year: Int): State =
     val hasBoth = project.has(Role.Programmes) && project.has(Role.Directions)
@@ -412,7 +423,8 @@ final class PublishedFiles private[ui] (
       table(ExplainedFile, Vector.empty, Explained.Header)(Explained.read(_, _)),
       if hasBoth then project.affiliate else Right(NoAffiliate),
       if hasBoth then project.targets(year) else Right(Vector.empty),
-      if hasBoth then project.reportData(year) else None
+      if hasBoth then project.reportData(year) else None,
+      findings
     )
 
   private def figuresOf(year: Int): Table[Vector[PublishedFigure]] =
@@ -543,6 +555,44 @@ object PublishedFiles:
         _ <- Either.cond(!hasMore, (), PublishedRefusal.WouldLose(file))
       yield held
 
+  /** All that the findings of a year are made of: the `reading` is the last one, also when the
+    * table was edited since.
+    */
+  private final case class Compared(
+      year: Int,
+      published: Vector[PublishedFigure],
+      reading: Option[ReadingFile],
+      isEdited: Boolean,
+      names: Option[Pairs],
+      affiliate: Option[Affiliate],
+      report: Option[ReportData],
+      targets: Vector[Target]
+  ):
+
+    /** None by names or programmes that do not read: a finding must be certain. */
+    lazy val findings: Vector[Finding] =
+      val known = reading.flatMap(of => of.notRead.map(of.table -> _))
+      known match
+        case Some((table, notRead)) if isEdited =>
+          val read = PublishedTable.read(Path.of(""), table.getBytes(UTF_8)).getOrElse(Vector.empty)
+          Findings.ofEdited(
+            of(published, Some(notRead)),
+            of(read, Some(notRead)),
+            of(published, None)
+          )
+        case _ => of(published, known.map((_, notRead) => notRead))
+
+    private def of(
+        figures: Vector[PublishedFigure],
+        notRead: Option[Vector[NotRead]]
+    ): Vector[Finding] =
+      val found = for
+        pairs <- names
+        affiliate <- affiliate
+        if figures.nonEmpty
+      yield Findings.of(year, figures, notRead, pairs.of(year), affiliate, report, targets)
+      found.getOrElse(Vector.empty)
+
   /** What the project has of a year. The `affiliate` is empty without its files. */
   private final case class State(
       year: Int,
@@ -552,7 +602,8 @@ object PublishedFiles:
       explained: Table[Vector[Explained]],
       affiliate: Checked[Affiliate],
       targets: Checked[Vector[Target]],
-      report: Option[ReportData]
+      report: Option[ReportData],
+      made: Compared => Vector[Finding]
   ):
     def published: Vector[PublishedFigure] = figures.content.getOrElse(Vector.empty)
     def pairs: Pairs = names.content.getOrElse(Pairs.Empty)
@@ -573,36 +624,18 @@ object PublishedFiles:
     val isEdited: Boolean =
       !reading.exists(of => KeptFile.digest(of.table) == figures.version)
 
-    /** None by names or programmes that do not read: a finding must be certain. */
-    lazy val findings: Vector[Finding] =
-      reading.filter(_ => isEdited).flatMap(of => of.notRead.map(of.table -> _)) match
-        case Some((table, notRead)) =>
-          val read = PublishedTable.read(Path.of(""), table.getBytes(UTF_8)).getOrElse(Vector.empty)
-          Findings.ofEdited(
-            findingsOf(published, Some(notRead)),
-            findingsOf(read, Some(notRead)),
-            findingsOf(published, None)
-          )
-        case None => findingsOf(published, notRead)
-
-    private def findingsOf(
-        figures: Vector[PublishedFigure],
-        notRead: Option[Vector[NotRead]]
-    ): Vector[Finding] =
-      val found = for
-        pairs <- names.content.toOption
-        affiliate <- affiliate.toOption
-        if figures.nonEmpty
-      yield Findings.of(
+    lazy val findings: Vector[Finding] = made(
+      Compared(
         year,
-        figures,
-        notRead,
-        pairs.of(year),
-        affiliate,
+        published,
+        reading,
+        isEdited,
+        names.content.toOption,
+        affiliate.toOption,
         report,
         targets.getOrElse(Vector.empty)
       )
-      found.getOrElse(Vector.empty)
+    )
 
     def problems: Vector[ReadError] =
       Vector(figures.content, names.content, explained.content, affiliate, targets)

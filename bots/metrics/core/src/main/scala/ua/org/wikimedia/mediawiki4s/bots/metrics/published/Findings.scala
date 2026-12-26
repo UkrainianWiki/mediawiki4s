@@ -60,12 +60,11 @@ object Findings:
       read: Vector[Finding],
       sure: Vector[Finding]
   ): Vector[Finding] =
-    def isIn(all: Vector[Finding])(one: Finding) = all.exists(of =>
-      of.key == one.key && of.published == one.published && of.other == one.other &&
-        of.names == one.names
-    )
-    val held = now.filter(isIn(read))
-    ordered(held ++ sure.filterNot(isIn(held)))
+    def told(of: Finding) = (of.key, of.published, of.other, of.names)
+    val before = read.map(told).toSet
+    val held = now.filter(of => before(told(of)))
+    val both = held.map(told).toSet
+    ordered(held ++ sure.filterNot(of => both(told(of))))
 
   private def ordered(all: Vector[Finding]): Vector[Finding] =
     all.sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
@@ -74,14 +73,12 @@ object Findings:
     * added to a sheet that has such.
     */
   private def sure(figures: Vector[PublishedFigure]): Vector[PublishedFigure] =
-    val isOfSheet = figures.exists(PublishedTable.cellOf(_).isDefined)
-    figures.filter(of =>
-      PublishedTable.cellOf(of).isEmpty && (of.level == Level.Year || !isOfSheet)
-    )
+    val isOfSheet = figures.exists(_.cell.isDefined)
+    figures.filter(of => of.cell.isEmpty && (of.level == Level.Year || !isOfSheet))
 
   /** Whether a form read the figure, and no person typed it. */
   private def isOfForm(figure: PublishedFigure): Boolean =
-    PublishedTable.cellOf(figure).isDefined ||
+    figure.cell.isDefined ||
       FundTable.values.exists(table => figure.place.startsWith(table.place))
 
   /** The finding as another is the same: what the page and a sheet both have of the year, with the
@@ -124,7 +121,7 @@ object Findings:
         level: Level,
         pairing: Pairing
     ): Vector[PublishedFigure] =
-      def named(of: PublishedFigure) = (KeptCell.key(of.name), of.metric, pairing.of(of))
+      def named(of: PublishedFigure) = (of.key, of.metric, pairing.of(of))
       parts.foldLeft(Vector.empty[PublishedFigure]) { (before, part) =>
         val known = before.map(named).toSet
         before ++ part.figures.filter(of => of.level == level && !known(named(of)))

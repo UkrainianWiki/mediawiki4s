@@ -138,7 +138,7 @@ final case class Finding(
     * since the page and a sheet may both have it; and of a programme in no known direction the
     * cell, since one name may stand in two. Two programmes may differ by quotation marks alone.
     */
-  def key: String =
+  lazy val key: String =
     val isProgramme = level == Level.Programme
     val within = direction.filter(_ => isProgramme)
     val cell = place.filter(_ => isProgramme && direction.isEmpty)
