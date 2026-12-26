@@ -35,11 +35,13 @@ private[ui] final class RunReckoning(
   private val weigh: Map[Phase, String => Option[Double]] =
     Phase.values.map(phase => phase -> weights(phase)).toMap
 
-  /** Whether it is known of any activity how much work it is. While it is of none, each weighs as
-    * much as another, and the pace of those that are done tells how long the others take.
+  /** Whether it is known of any activity how much work it is, or at least is. While it is of none,
+    * each weighs as much as another, and the pace of those that are done tells how long the others
+    * take.
     */
   private val isAnyKnown: Boolean =
     groups.flatMap(_.units).exists { (unit, work) =>
+      atLeast.contains(unit.activity) ||
       work.phases.exists((phase, _) => weigh(phase)(unit.activity).nonEmpty)
     }
 
@@ -65,7 +67,7 @@ private[ui] final class RunReckoning(
       .mapValues(all => math.max(all.sum / all.size, LeastSeconds))
 
   private def isOfLast(phase: Phase, id: String): Boolean =
-    last.flatMap(_.activities.get(phase.id)).exists(_.contains(id))
+    tookOfLast(phase).contains(id)
 
   /** How long all of it takes, in the seconds of the last count: the longest way of a group. */
   def whole: Double = longest(groups.map(wayOf(_, _.cost, pass => Some(costOf(pass)))))
@@ -156,12 +158,14 @@ private[ui] final class RunReckoning(
       group -> wayOf(group, ofPiece, ofPass)
     }
 
-  /** What `piece` has left by how long the part of it took that is done, once that is enough. */
+  /** What `piece` has left by how long the part of it took that is done, once that is enough, and
+    * no less than is known of it: its short rows may be those that are done.
+    */
   private def ownLeft(piece: Piece, at: Instant): Option[Double] =
     piece.work
       .spent(at)
       .filter(_ => piece.part >= PartWithPace)
-      .map(_ * (1 - piece.part) / piece.part)
+      .map(spent => math.max(spent * (1 - piece.part) / piece.part, piece.least - spent))
 
   /** What `piece` has left at the pace `asked`. How long one takes of which nothing is known is a
     * guess in seconds, which no pace changes.
@@ -255,19 +259,21 @@ private[ui] final class RunReckoning(
       (unit, work) <- group.units
       (phase, ofPhase) <- work.phases
     yield weigh(phase)(unit.activity)
-      .map(Piece(phase, ofPhase, _, isGuess = false))
-      .getOrElse(unknown(phase, ofPhase))
+      .map(Piece(phase, ofPhase, _, isGuess = false, 0))
+      .getOrElse(unknown(unit, phase, ofPhase))
 
   /** Beside others that are known one that is done tells nothing any more. One that is being done
-    * and has not told how much it has may be larger than those before it.
+    * and has not told how much it has may be larger than those before it. What it has at least is
+    * the least that it takes.
     */
-  private def unknown(phase: Phase, work: Work): Piece =
+  private def unknown(unit: RunUnit, phase: Phase, work: Work): Piece =
     val isOver = work.isDone && (isAnyKnown || work.took.isEmpty)
+    val least = atLeast.get(unit.activity).fold(0.0)(_ * perThing(phase))
     val seconds =
       if isOver then LeastSeconds
-      else if isAnyKnown && work.isWaiting then learned(phase)
-      else Usual(phase)
-    Piece(phase, work, seconds, isAnyKnown)
+      else if isAnyKnown && work.isWaiting then math.max(learned(phase), least)
+      else math.max(Usual(phase), least)
+    Piece(phase, work, seconds, isAnyKnown, least)
 
   private def costOf(pass: PassWork): Double =
     if pass.seemsKept then LeastSeconds else secondsOf(pass.of)
@@ -281,6 +287,20 @@ private[ui] final class RunReckoning(
     val each = own.fold(perByte)(time => time.seconds / time.bytes)
     math.max(LeastSeconds, pass.bytes * each)
 
+  private def tookOfLast(phase: Phase): Map[String, Double] =
+    last.flatMap(_.activities.get(phase.id)).getOrElse(Map.empty)
+
+  private def hadInLast: Map[String, Int] =
+    last.fold(Map.empty[String, Int])(_.sizes).view.mapValues(math.max(_, 1)).toMap
+
+  /** How many seconds a thing takes in `phase`: as it did on average in the last count, where that
+    * tells it.
+    */
+  private def perThing(phase: Phase): Double =
+    val (took, had) = (tookOfLast(phase), hadInLast)
+    val both = took.keySet.intersect(had.keySet).toVector
+    if both.isEmpty then SecondsPerThing(phase) else both.map(took).sum / both.map(had).sum
+
   /** How many seconds the work of an activity in `phase` is, by the last count: as long as it took
     * there, and for what its lists have more by now, or for all of one that is new, as long as so
     * many things took there on average; for lists that have less, so much less of its own time.
@@ -289,13 +309,11 @@ private[ui] final class RunReckoning(
     * neither its time nor its things are known.
     */
   private def weights(phase: Phase): String => Option[Double] =
-    val took = last.flatMap(_.activities.get(phase.id)).getOrElse(Map.empty)
-    val had = last.fold(Map.empty[String, Int])(_.sizes).view.mapValues(math.max(_, 1)).toMap
-    val both = took.keySet.intersect(had.keySet).toVector
-    val perThing =
-      if both.isEmpty then SecondsPerThing(phase) else both.map(took).sum / both.map(had).sum
+    val took = tookOfLast(phase)
+    val had = hadInLast
+    val each = perThing(phase)
     def changed(seconds: Double, before: Int, now: Int) =
-      if now > before then seconds + (now - before) * perThing else seconds * now / before
+      if now > before then seconds + (now - before) * each else seconds * now / before
     id =>
       val now = sizes.get(id).map(math.max(_, 1))
       def grown(before: Int) = now.orElse(atLeast.get(id).filter(_ > before))
@@ -303,7 +321,7 @@ private[ui] final class RunReckoning(
         case (Some(seconds), Some(before)) =>
           Some(grown(before).fold(seconds)(changed(seconds, before, _)))
         case (Some(seconds), None) => Some(seconds)
-        case _                     => now.map(_ * perThing)
+        case _                     => now.map(_ * each)
       work.map(math.max(_, LeastSeconds))
 
 private[ui] object RunReckoning:
@@ -335,7 +353,14 @@ private[ui] object RunReckoning:
     def isDone: Boolean = units.forall((_, work) => work.isDone) && pass.forall(_.isEnded)
 
   /** What is done of an activity in `phase`, which takes as many seconds as `cost`: a guess while
-    * nobody knows how much work it is, though it is known of others.
+    * nobody knows how much work it is, though it is known of others. Of a guess `least` are the
+    * seconds of what is known of it, 0 when nothing is.
     */
-  private final case class Piece(phase: Phase, work: Work, cost: Double, isGuess: Boolean):
+  private final case class Piece(
+      phase: Phase,
+      work: Work,
+      cost: Double,
+      isGuess: Boolean,
+      least: Double
+  ):
     def part: Double = work.part(phase)

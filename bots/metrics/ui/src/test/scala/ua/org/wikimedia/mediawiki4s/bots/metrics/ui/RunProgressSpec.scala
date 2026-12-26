@@ -1252,8 +1252,13 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     * than a few points above that of the time gone, and agrees with the time that is told.
     */
   private def isOfTheTime(times: Option[RunTimes], whole: Long, events: Vector[(Long, RunEvent)]) =
-    for second <- 0L until whole do
-      val view = after(times, events.takeWhile((at, _) => at <= second)*).view(at(second)).get
+    val eventsAt = events.groupMap((second, _) => second)((_, event) => event)
+    // Each second goes on from the one before, as so many events told anew each time take minutes.
+    val each = (0L until whole).scanLeft(RunProgress.of(times)) { (progress, second) =>
+      eventsAt.getOrElse(second, Vector.empty).foldLeft(progress)(_.after(_, at(second)))
+    }
+    for (progress, second) <- each.tail.zip(0L until whole) do
+      val view = progress.view(at(second)).get
       withClue(s"at ${second.toString} of ${whole.toString}: ${view.toString}: ") {
         view.percent.toDouble should be <= (100.0 * second / whole + 4)
         for left <- view.secondsLeft if !view.atLeast do
@@ -1324,6 +1329,36 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       val told = second / each * each
       withClue(s"at ${second.toString}: ${view.toString}: ")(
         view.percent.toDouble should be >= (100.0 * told / whole - 4)
+      )
+  }
+
+  it should "not go by three small ones for a large one of which the least is known" in {
+    val small = Vector("a", "b", "c")
+    val from = 15L
+    val whole = from + Photos / 34
+    // By template; whether they tell how much they have or not, and "photos" at once or after a while.
+    // The short row of those who signed up is read at once, which is half of its two rows.
+    val signedUp = StepAt(ActivityStep.Lists, 40, None, StepState.Doing, Some(RowsAt(2, 2, 0.5)), 0)
+    for
+      tells <- Vector(true, false)
+      silent <- Vector(1L, 120L)
+      first <- Vector(Vector.empty, Vector(from + 1 -> ActivitySteps("photos", Vector(signedUp))))
+    do
+      val events = Vector(
+        0L -> Stages(Vector(Counting, Writing)),
+        0L -> SizesInPart(Set("photos")),
+        0L -> SizesKnown(Map("photos" -> Photos)),
+        0L -> StageBegun(Counting, Vector(small :+ "photos"))
+      ) ++ small.zipWithIndex.flatMap { (id, n) =>
+        Vector(n * 5L -> ActivityBegun(id)) ++
+          Option.when(tells)(n * 5L + 1 -> files(id, 0, 100)) :+
+          (n * 5L + 5 -> counted(id))
+      } ++ Vector(from -> ActivityBegun("photos")) ++ first ++
+        (from + silent + 1 until whole).map(at => at -> photos(((at - from) * 34).toInt, Photos))
+      withClue(
+        s"sizes told: ${tells.toString}, silent for ${silent.toString}, ${first.size.toString}: "
+      )(
+        isOfTheTime(None, whole, events)
       )
   }
 

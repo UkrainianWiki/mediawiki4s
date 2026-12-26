@@ -344,35 +344,36 @@ short. A pass weighs the bytes that it is to read: of a year's file the share of
 period asked, as the read ends there (`HistorySource.bytes`); a file of all time counts whole, as nobody knows where
 that end is in it. The percentage is that of the last event, the time left that of the moment of asking.
 
-The work of an activity is its size: the people, articles and files of its lists together, and ten for each account that
-is asked for its edits with a hashtag. The sizes of all categories are asked before the first stage that goes by
+The work of an activity is its size: the people, articles and files of its lists together, and ten for each account
+that is asked for its edits with a hashtag. The sizes of all categories are asked before the first stage that goes by
 activities (`SizesKnown`; `categoryinfo`, one question for each wiki and 50 categories, in place of the one for each
 category that was asked before), so a large contest that comes last in its group is known from the start. A failure of
 that question changes nothing but what is shown, and the count does not wait for it: each wiki is asked on a thread of
 its own, the activities begin once all have answered or after three seconds (`Engine.SizesPatience`), what comes later
 is told when it comes and counts for the activities that begin after it, and the questions end with the count, a
-stopped one too. A size that is known of some rows only (a category of those who signed up beside a hashtag) is told
-as the least that the lists can have (`SizesInPart`): it may raise what the activity had in the last count, never
-lower it, and makes nothing known of an activity without such a time. The last count only gives the scale: an activity takes as long as it
-did, and what it has more, or all of a new one, as long as so many things took on average; the counting is as long as
-its longest way when that is more than it took. While the size of no activity is known, each
-weighs as much as another. The time left is then from this run's own pace; in a first count once a tenth of the
-activities, three at least, are counted, each being counted has a pace of its own or is at most twenty times what
-is counted by then, once sizes are known none that still waits is without one, and no pass is to come while none has
-told how fast the files are read, and the group with the most to ask has a pace of its own (how fast short lists come
-tells nothing of the files of a contest; after a last count the time is then told as the least). Lists that were read
-tell nothing either of the step after them. Those that are only typed do not count for that. Otherwise, and whenever it takes
-longer than all the rest, the longest list that is being read gives the least that it can be (`atLeast`), told as "at
-least about 40 minutes left"; a list tells its own time once a twentieth and a minute of it are done. The times of a run are kept only when nothing failed, no edits picked by an
-earlier run were used and at least half of the answers, by their size, were asked anew (`AnswersUsed`); an activity or a
-pass that takes longer than in the last run, without a pace of its own, leaves no time told once it holds up the end. What failed is neither work done nor
-work to do, and the time it took is left out of its group's. An activity that needs no edit history, such as a contest
-on Commons alone, has its lists as a part of its counting. A step of several rows, or wikis, is done after the last; while the size of some row is not known
-it tells the row ("category 3 of 30"). The files of edit history are downloaded
-before the lists are read, so that a run that cannot have them ends at once, and read after them.
-Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another build
-beside them): a file of 240 MB took 153 and 155 s before and 152 and 132 s after, one of 13 MB 7.9 and 8.6 s before
-and 8.1 and 7.7 s after.
+stopped one too. A size that is known of some rows only (a category of those who signed up beside a hashtag) is told as
+the least that the lists can have (`SizesInPart`): it may raise what the activity had in the last count, never lower
+it, and an activity without such a time is still taken as one of unknown size, but never as less than that least takes.
+The last count only gives the scale: an activity takes as long as it did, and what it has more, or all of a new one, as
+long as so many things took on average; the counting is as long as its longest way when that is more than it took.
+While the size of no activity is known, each weighs as much as another. The time left is then from this run's own pace;
+in a first count once a tenth of the activities, three at least, are counted, each being counted has a pace of its own
+or is at most twenty times what is counted by then, once sizes are known none that still waits is without one, and no
+pass is to come while none has told how fast the files are read, and the group with the most to ask has a pace of its
+own (how fast short lists come tells nothing of the files of a contest; after a last count the time is then told as the
+least). Lists that were read tell nothing either of the step after them. Those that are only typed do not count for
+that. Otherwise, and whenever it takes longer than all the rest, the longest list that is being read gives the least
+that it can be (`atLeast`), told as "at least about 40 minutes left"; a list tells its own time once a twentieth and a
+minute of it are done. The times of a run are kept only when nothing failed, no edits picked by an earlier run were
+used and at least half of the answers, by their size, were asked anew (`AnswersUsed`); an activity or a pass that takes
+longer than in the last run, without a pace of its own, leaves no time told once it holds up the end. What failed is
+neither work done nor work to do, and the time it took is left out of its group's. An activity that needs no edit
+history, such as a contest on Commons alone, has its lists as a part of its counting. A step of several rows, or wikis,
+is done after the last; while the size of some row is not known it tells the row ("category 3 of 30"). The files of
+edit history are downloaded before the lists are read, so that a run that cannot have them ends at once, and read after
+them. Telling how far a file is read costs nothing that can be measured (2026-12-26, Java 21, two reads each, another
+build beside them): a file of 240 MB took 153 and 155 s before and 152 and 132 s after, one of 13 MB 7.9 and 8.6 s
+before and 8.1 and 7.7 s after.
 
 Added by the owner on 26 December 2026:
 
