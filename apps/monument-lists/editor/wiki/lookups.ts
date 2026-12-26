@@ -2,6 +2,7 @@
 // one, places and Wikidata's values.
 import type { IdSeries, ListConfig } from '../../config/lists.ts'
 import { partsFrom, unlinked, type Part } from '../parts.ts'
+import { readPage, valueOf } from '../wikitext/page.ts'
 import { plainText, type Params, type WikiApi } from './api.ts'
 import { readRevision } from './pages.ts'
 
@@ -38,7 +39,7 @@ const keysAsked = 10
 /** The most parts of the category that are asked while none holds a key of an id. */
 const mostParts = 5
 /** The most numbers in use that are passed over in search of a free one. */
-const mostInUse = 50
+const mostTried = 3
 
 const itemNamespace = '0'
 const fileAndCategory = '6|14'
@@ -263,16 +264,68 @@ interface Members {
   continue?: Params
 }
 
+interface Listed {
+  query?: {
+    searchinfo?: { totalhits: number }
+    pages?: { revisions?: { slots: { main: { content?: string } } }[] }[]
+  }
+  continue?: Params
+}
+
 /**
- * The next free id of a series: one above the highest of the series on the page and on Commons,
- * or the first above that which nothing uses. It is a proposal, to be checked again before a save.
+ * The ids that the lists have under a prefix, read from the pages that one search finds with it;
+ * `complete` unless there are more such pages than are read. Numbers in use are so found with few
+ * requests, where one asked of each in turn is many, and the search soon says it is too busy.
+ */
+export async function idsOnLists(
+  apis: Apis,
+  config: ListConfig,
+  prefix: string
+): Promise<{ ids: string[]; complete: boolean }> {
+  const { namespaces, templates, idFields } = config
+  const start = cleanId(prefix)
+  const asked = {
+    action: 'query',
+    generator: 'search',
+    gsrsearch: `${phrase(start)} hastemplate:"${templates.row.join('|')}"`,
+    gsrnamespace: namespaces.join('|'),
+    gsrlimit: titlesShown,
+    gsrinfo: 'totalhits',
+    gsrprop: '',
+    prop: 'revisions',
+    rvprop: 'content',
+    rvslots: 'main'
+  }
+  const ids: string[] = []
+  let more: Params | undefined = {}
+  // The pages' texts may come in parts. More pages than one search gives are not asked for.
+  for (let part = 0; more && !('gsroffset' in more) && part < mostParts; part++) {
+    const answer: Listed = await apis.list.get({ ...asked, ...more })
+    for (const page of answer.query?.pages ?? []) {
+      const content = page.revisions?.[0]?.slots.main.content
+      if (content === undefined) continue
+      for (const row of readPage(content, templates).rows) {
+        const id = valueOf(row, idFields[0]!).replace(comment, '').trim()
+        if (id.startsWith(start)) ids.push(id)
+      }
+    }
+    more = answer.continue
+  }
+  return { ids, complete: more === undefined }
+}
+
+/**
+ * The next free id of a series: one above the highest of the series among `onPage` and on Commons,
+ * or the first above that which nothing uses, of a few. `taken` is told of each found in use, so
+ * that it is known though the search then fails. It is a proposal, to be checked before a save.
  */
 export async function nextId(
   apis: Apis,
   config: ListConfig,
   prefix: string,
   onPage: string[],
-  series: IdSeries | undefined = config.idSeries?.[0]
+  series: IdSeries | undefined = config.idSeries?.[0],
+  taken: (id: string) => void = () => {}
 ): Promise<string> {
   const { idPrefixLength, idSeries, idSeparator = '', commonsTrackerCategory } = config
   if (
@@ -326,14 +379,17 @@ export async function nextId(
     if (more) throw new Error(`no free id of ${prefix}: no key of an id in ${mostParts} parts`)
     return []
   }
-  const highest = Math.max(series.from - 1, ...numbersIn(onPage), ...(await numbersOnCommons()))
+  const onCommons = await numbersOnCommons()
+  for (const number of onCommons.slice(0, 1)) taken(idOf(number))
+  const highest = Math.max(series.from - 1, ...numbersIn(onPage), ...onCommons)
   for (let number = highest + 1; number <= series.to; number++) {
-    if (number > highest + mostInUse) {
-      throw new Error(`no free id of ${prefix}: ${mostInUse} numbers in use`)
+    if (number > highest + mostTried) {
+      throw new Error(`no free id of ${prefix}: ${mostTried} numbers in use`)
     }
     // Any page, not the lists alone: an archived list's ids are not to be given again.
     const { pages, photos, items } = await idTaken(apis, config, idOf(number))
     if (pages === 0 && photos === 0 && items.length === 0) return idOf(number)
+    taken(idOf(number))
   }
   throw new Error(`no free id of ${prefix}: the series is full`)
 }

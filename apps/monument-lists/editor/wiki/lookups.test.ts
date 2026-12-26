@@ -5,6 +5,7 @@ import { get, scripted, type Expected, type ScriptedWiki } from '../testing/wiki
 import type { Params } from './api.ts'
 import {
   idTaken,
+  idsOnLists,
   lookUpFiles,
   nextId,
   orders,
@@ -16,6 +17,7 @@ import {
 
 const config: ListConfig = {
   ...listConfig({ country: 'xx', lang: 'en', project: 'wikipedia', rowTemplate: 'Row' }),
+  idFields: ['ID'],
   namespaces: [0, 4],
   templates: { row: ['Row', 'Other row'], header: [] },
   idPrefixLength: 6,
@@ -210,11 +212,24 @@ describe('the next id', () => {
 
   const number = (n: number) => `99-999-${String(n).padStart(4, '0')}`
 
-  test('is not given after 50 numbers in use', async () => {
-    const used = Array.from({ length: 50 }, (_, i) => looked(number(i + 1), { photos: 1 }))
+  test('is given up after three numbers in use, each told', async () => {
+    const used = [1, 2, 3].map(n => looked(number(n), { photos: 1 }))
     const wiki = asking(highest('0001', '4999'), ...used)
-    await expect(next(wiki, [])).rejects.toThrow('50 numbers in use')
+    const taken: string[] = []
+    await expect(
+      nextId(wiki, config, '99-999', [], ordinary, id => taken.push(id))
+    ).rejects.toThrow('3 numbers in use')
+    expect(taken).toEqual([1, 2, 3].map(number))
     wiki.done()
+  })
+
+  test('tells the highest of Commons, though the search then fails', async () => {
+    const wiki = asking(highest('0001', '4999', ' 99-999-0015'))
+    const taken: string[] = []
+    await expect(
+      nextId(wiki, config, '99-999', [], ordinary, id => taken.push(id))
+    ).rejects.toThrow()
+    expect(taken).toEqual(['99-999-0015'])
   })
 
   test('is not given when the series is full', async () => {
@@ -567,6 +582,69 @@ describe('Wikidata values', () => {
     const groups = [items.slice(0, 50), items.slice(50)]
     const wiki = apis({ wikidata: groups.map(group => get(asked(group), { entities: {} })) })
     expect(await wikidataValues(wiki, items)).toEqual(new Map())
+    wiki.done()
+  })
+})
+
+describe('the ids that the lists have', () => {
+  const asked: Params = {
+    action: 'query',
+    generator: 'search',
+    gsrsearch: 'insource:"99-999" hastemplate:"Row|Other row"',
+    gsrnamespace: '0|4',
+    gsrlimit: 50,
+    gsrinfo: 'totalhits',
+    gsrprop: '',
+    prop: 'revisions',
+    rvprop: 'content',
+    rvslots: 'main'
+  }
+  const list = (...ids: string[]) => ({
+    revisions: [
+      { slots: { main: { content: ids.map(id => `{{Row\n| ID = ${id}\n}}\n`).join('') } } }
+    ]
+  })
+  const answer = (total: number, pages: object[], more?: Params) => ({
+    query: { searchinfo: { totalhits: total }, pages },
+    ...(more && { continue: more })
+  })
+
+  test('are read from the pages that one search finds, comments aside', async () => {
+    const wiki = apis({
+      list: [
+        get(asked, answer(2, [list('99-999-0007<!-- a -->', '99-998-0001'), list('99-999-0009', '')]))
+      ]
+    })
+    expect(await idsOnLists(wiki, config, '99-999')).toEqual({
+      ids: ['99-999-0007', '99-999-0009'],
+      complete: true
+    })
+    wiki.done()
+  })
+
+  test('are read on where the text does not come at once', async () => {
+    const more = { rvcontinue: '2', continue: '||' }
+    const wiki = apis({
+      list: [
+        get(asked, answer(2, [list('99-999-0001'), {}], more)),
+        get({ ...asked, ...more }, answer(2, [{}, list('99-999-0002')]))
+      ]
+    })
+    expect(await idsOnLists(wiki, config, '99-999')).toEqual({
+      ids: ['99-999-0001', '99-999-0002'],
+      complete: true
+    })
+    wiki.done()
+  })
+
+  test('are told to be not all where there are more pages than are read', async () => {
+    const wiki = apis({
+      list: [get(asked, answer(80, [list('99-999-0001')], { gsroffset: 50, continue: 'gsroffset||' }))]
+    })
+    expect(await idsOnLists(wiki, config, '99-999')).toEqual({
+      ids: ['99-999-0001'],
+      complete: false
+    })
     wiki.done()
   })
 })

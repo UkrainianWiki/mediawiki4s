@@ -3,6 +3,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { listConfig } from '../../config/lists.ts'
+import type { useList } from '../state/useList.ts'
 import { memoryWiki } from '../testing/memory.ts'
 import { agree, choose, dialog, settle, tick, count } from './bulk.testing.ts'
 import {
@@ -12,6 +13,7 @@ import {
   listOf,
   openEditor,
   press,
+  roomOf,
   row,
   rows,
   title
@@ -49,6 +51,8 @@ const settings = listConfig(
 const south = (...names: string[]): string =>
   `== South ==\n{{Head}}\n${names.map((name, at) => row(`02-00${at + 1}`, name)).join('')}|}\n`
 const page = `${listOf(row('01-001', 'Mill'), row('01-002', 'Barn'))}|}\n${south('Kiln')}`
+
+type List = ReturnType<typeof useList>
 
 const open = (text = page) => openEditor(text, { settings })
 
@@ -174,38 +178,144 @@ describe('the menu of a row', () => {
 describe('where the wiki can be asked for a free id', () => {
   const asking = { ...settings, commonsTrackerCategory: 'Known ids' }
 
-  /** Commons knows of the id 01-007, which the page does not. */
-  async function openAsking(search: () => Promise<unknown>) {
-    const wiki = memoryWiki({ [title]: page })
-    const get = wiki.get.bind(wiki)
-    wiki.get = (async params => {
-      if (params.list === 'categorymembers') {
-        return { query: { categorymembers: [{ sortkeyprefix: ' 01-007' }] } }
-      }
-      return params.list === 'search' ? search() : get(params)
-    }) as typeof wiki.get
-    const opened = await openEditor('', { wiki, settings: asking })
-    await choice(opened.editor, 0, 'Add a row below')
-    await settle()
-    return opened
+  /** What the wiki beyond the page holds, and which of its searches fail. */
+  interface Elsewhere {
+    /** The ids of another list. */
+    lists?: string[]
+    /** Ids of files on Commons, and of no list. */
+    photos?: string[]
+    down?: 'lists' | 'search'
+    /** The lists are never answered. */
+    silent?: true
   }
 
-  test('proposes the one above those found elsewhere, and says what was searched', async () => {
-    const { editor } = await openAsking(async () => ({
-      query: { searchinfo: { totalhits: 0 }, search: [] }
-    }))
-    expect(editor.text()).toContain('Free: 01-008 (searched on Commons, Wikidata and other pages)')
+  async function openAsking(elsewhere: Elsewhere = {}, text = page, given = asking) {
+    const wiki = memoryWiki({ [title]: text })
+    const get = wiki.get.bind(wiki)
+    const searched: string[] = []
+    wiki.get = (async params => {
+      const { lists = [], photos = [], down } = elsewhere
+      await new Promise(resolve => setTimeout(resolve, 1))
+      if (params.list === 'categorymembers') return { query: { categorymembers: [] } }
+      if (params.generator === 'search') {
+        searched.push(String(params.gsrsearch))
+        if (elsewhere.silent) await new Promise(() => {})
+        if (down === 'lists') throw new Error('too busy')
+        const content = lists.map(id => row(id, 'Other')).join('')
+        const pages = lists.length
+          ? [{ title: 'Other list', revisions: [{ slots: { main: { content } } }] }]
+          : []
+        return { query: { searchinfo: { totalhits: pages.length }, pages } }
+      }
+      if (params.list === 'search') {
+        const asked = String(params.srsearch)
+        searched.push(asked)
+        if (down === 'search') throw new Error('too busy')
+        const listed = lists.some(id => asked.includes(id))
+        const photo = params.srnamespace === '6|14' && photos.some(id => asked.includes(id))
+        const found = listed || photo ? ['Other list'] : []
+        return {
+          query: {
+            searchinfo: { totalhits: found.length },
+            search: found.map(title => ({ title }))
+          }
+        }
+      }
+      return get(params)
+    }) as typeof wiki.get
+    const opened = await openEditor('', { wiki, settings: given })
+    return { ...opened, searched }
+  }
+
+  const added = async (editor: VueWrapper) => {
+    await choice(editor, 0, 'Add a row below')
+    await settle()
+  }
+
+  const offered = async (editor: VueWrapper): Promise<string[]> => {
+    const fix = rows(editor)[1]!.find('.ml-quickfix')
+    if (!fix.exists()) return []
+    await fix.find('button').trigger('click')
+    await settle()
+    const items = fix.findAll('.cdx-menu-item').map(one => one.text())
+    return items.length ? items : [fix.text() || fix.find('button').attributes('aria-label')!]
+  }
+
+  test('says that it searches, and offers nothing meanwhile', async () => {
+    const { editor } = await openAsking({ silent: true })
+    await choice(editor, 0, 'Add a row below')
+    expect(editor.text()).toContain('No id. Looking for a free one')
+    expect(rows(editor)[1]!.find('.ml-quickfix').exists()).toBe(false)
+  })
+
+  test('proposes the one above those of other lists, and passes over one in use', async () => {
+    const { editor, searched } = await openAsking({ lists: ['01-007'], photos: ['01-008'] })
+    await added(editor)
+    expect(editor.text()).toContain('Free: 01-009 (searched in lists, on Commons and Wikidata)')
+    expect(searched[0]).toBe('insource:"01" hastemplate:"Row"')
+    expect((await offered(editor)).join()).toContain('01-009')
+  })
+
+  test('after a failure offers no number found in use, says so, and can try again', async () => {
+    const elsewhere: Elsewhere = { lists: ['01-007'], down: 'search' }
+    const { editor } = await openAsking(elsewhere)
+    await added(editor)
+    expect(editor.text()).toContain('01-008 is free on this page and in other lists')
+    expect(editor.text()).toContain('could not be checked on Commons')
+    elsewhere.down = undefined
     const fix = rows(editor)[1]!.find('.ml-quickfix')
     await fix.find('button').trigger('click')
     await settle()
-    expect(fix.findAll('.cdx-menu-item').map(one => one.text())).toContain('Take “01-008”')
+    await fix.findAll('.cdx-menu-item').find(one => one.text() === 'Search again')!.trigger('click')
+    await settle()
+    expect(editor.text()).toContain('Free: 01-008 (searched')
   })
 
-  test('keeps the page’s proposal, not checked, where the search fails', async () => {
-    const { editor } = await openAsking(async () => {
-      throw new Error('no search')
-    })
-    expect(editor.text()).toContain('Free on this page: 01-003 (others not checked)')
+  test('says that other lists were not searched, where that is what failed', async () => {
+    const { editor } = await openAsking({ down: 'lists' })
+    await added(editor)
+    expect(editor.text()).toContain('01-003 is free on this page')
+    expect(editor.text()).toContain('other lists could not be searched')
+  })
+
+  // Where the page writes its numbers shorter than the series, the search writes another id than
+  // the page would: it is not to be asked again and again.
+  test('searches once, though the page writes its numbers otherwise', async () => {
+    const series = [{ from: 1, to: 9999, label: { en: 'all' } }]
+    const { editor, searched } = await openAsking({}, page, { ...asking, idSeries: series })
+    await added(editor)
+    await settle()
+    expect(searched.filter(one => one.startsWith('insource:"01" '))).toEqual([
+      'insource:"01" hastemplate:"Row"'
+    ])
+    expect(searched.length).toBeLessThanOrEqual(5)
+  })
+
+  test('tells of a typed id that is used elsewhere, asking once', async () => {
+    const { editor, searched } = await openAsking({ lists: ['01-050'] })
+    expect(searched).toEqual([])
+    const { list } = editor.vm as unknown as { list: List }
+    list.set(list.rows.value[0]!.key, 'ID', '01-050')
+    await settle()
+    expect(rows(editor)[0]!.text()).toContain('ID 01-050 is also used elsewhere: lists Other list')
+    const asked = searched.length
+    list.set(list.rows.value[0]!.key, 'name', 'Mill house')
+    await settle()
+    expect(searched).toHaveLength(asked)
+  })
+
+  test('tells where a typed id could not be checked', async () => {
+    const { editor } = await openAsking({ down: 'search' })
+    const { list } = editor.vm as unknown as { list: List }
+    list.set(list.rows.value[0]!.key, 'ID', '01-050')
+    await settle()
+    expect(rows(editor)[0]!.text()).toContain('Could not check whether 01-050 is used elsewhere')
+  })
+
+  test('asks nothing of the ids that nobody touched', async () => {
+    const { searched } = await openAsking({ lists: ['01-001'] })
+    await settle()
+    expect(searched).toEqual([])
   })
 })
 
@@ -271,6 +381,36 @@ describe('a removed row with a text not applied', () => {
     await rows(editor)[0]!.find('.ml-rowmenu button').trigger('click')
     await settle()
     expect(area().element.value).toBe(mine)
+  })
+})
+
+describe('where the focus goes when a row is removed under a search', () => {
+  const search = async (editor: VueWrapper, words: string) => {
+    await editor.find('.ml-bar__search input').setValue(words)
+    await settle()
+  }
+
+  test('to the next row that is in sight', async () => {
+    const { editor } = await open()
+    // Mill and Kiln are found, and Barn between them is not.
+    await search(editor, 'l')
+    await choice(editor, 0, 'Remove')
+    expect(rowOfFocus()).toContain('Kiln')
+  })
+
+  test('to the removed row, where no other is in sight', async () => {
+    const { editor } = await open()
+    await search(editor, 'Mill')
+    await choice(editor, 0, 'Remove')
+    expect(focused().closest('[data-key]')).toBe(rows(editor)[0]!.element)
+  })
+
+  test('to its button that restores it, on a phone, though it is the only row', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 360)
+    roomOf(360)
+    const { editor } = await open(`${listOf(row('01-001', 'Mill'))}|}\n`)
+    await choice(editor, 0, 'Remove', '.ml-short__entry')
+    expect(focused().getAttribute('aria-label')).toBe('Restore the row')
   })
 })
 

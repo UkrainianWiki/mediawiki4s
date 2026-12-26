@@ -72,16 +72,17 @@ export function asking({ findings, rows, config, msg, numberOf, offers, ...done 
     return [goes, takes]
   }
 
-  /** The id proposed to a new row, which is written only when the person takes it. */
-  function proposedActions({ row, field, proposal, checked }: ListFinding): Action[] {
-    if (proposal === undefined) return []
+  /** The id proposed to a new row, written only when the person takes it; a search to repeat. */
+  function proposedActions({ row, field, proposal, search, retry }: ListFinding): Action[] {
+    const again = retry ? [{ label: msg('id-search-again'), safe: false, run: retry }] : []
+    if (proposal === undefined) return again
     const run = (): void => {
       const now = findings().find(one => one.row === row && one.kind === 'id-missing')
       if (now?.proposal === proposal) done.commit(row!, field!, proposal)
       else done.apply([])
     }
-    const label = msg(checked ? 'fix-next-id-checked' : 'fix-next-id', proposal)
-    return [{ label, safe: false, run }]
+    const label = msg(search === 'found' ? 'fix-next-id-checked' : 'fix-next-id', proposal)
+    return [{ label, safe: false, run }, ...again]
   }
 
   const actions = (finding: ListFinding): Action[] => {

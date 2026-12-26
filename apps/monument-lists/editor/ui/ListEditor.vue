@@ -112,8 +112,14 @@ const {
 const findings = useIdChecks(
   props.apis,
   props.config,
+  props.title,
   () => listFindings.value,
-  () => listed.value.flatMap(row => props.config.idFields.map(field => row.values.get(field) ?? ''))
+  () => listed.value,
+  row => {
+    if (row.row === undefined) return []
+    const as = list.original(row.row)
+    return props.config.idFields.map(field => shownText(as.get(field) ?? '')).filter(Boolean)
+  }
 )
 const files = fileLookups(props.apis, list.known)
 provide(contextKey, { apis: props.apis, config: props.config, rows, files })
@@ -171,8 +177,12 @@ const shown = computed(() => {
 
 const readonly = computed(() => status.value !== 'ready' || uncertain.value)
 
-const idOf = (row: RowView): string =>
-  props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join(' ').trim()
+/** By which a tick finds its row after a new reading: none where the row has no id of the form. */
+const idShape = props.config.idPattern === undefined ? undefined : new RegExp(props.config.idPattern)
+function idOf(row: RowView): string {
+  const id = props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join('-')
+  return idShape && !idShape.test(id) ? '' : id
+}
 const ticks = useTicks(() => rows.value, idOf)
 const tickedRows = computed(() => rows.value.filter(row => ticks.ticked.value.has(row.key)))
 /** Those shown that will be saved: the removed ones are only looked at. */
@@ -483,11 +493,11 @@ function runRow(key: number, action: RowAction): void {
     list.restore(key)
     void goOn(key, 'row')
   } else {
-    const at = rows.value.findIndex(row => row.key === key)
+    const at = shownLive.value.findIndex(row => row.key === key)
     const inForm = opened.value === key
     if (list.remove(key).kind !== 'done') return
-    // The one that took its place, else the one before; where none is left, the removed row.
-    const next = rows.value[at] ?? rows.value[at - 1]
+    // Of those in sight, the one that took its place, else the one before; else the removed row.
+    const next = shownLive.value[at] ?? shownLive.value[at - 1]
     if (inForm) opened.value = next?.key
     void goOn(next?.key ?? key, 'row')
   }

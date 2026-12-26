@@ -33,6 +33,14 @@ const named = (value: string): string => {
   return line.length > 24 ? `${line.slice(0, 23)}…` : line
 }
 
+const proposalWords = {
+  none: 'finding-id-missing-next',
+  running: 'finding-id-searching',
+  found: 'finding-id-missing-checked',
+  lists: 'finding-id-missing-lists',
+  candidate: 'finding-id-missing-candidate'
+} as const
+
 export function findingText(
   msg: Msg,
   finding: ListFinding,
@@ -51,9 +59,20 @@ export function findingText(
     const why = msg(`finding-refused-${reason!}`)
     return finding.gone === undefined ? why : msg('delete-refused', finding.gone, why)
   }
+  if (kind === 'id-missing' && finding.search === 'running') return msg('finding-id-searching')
   if (kind === 'id-missing' && finding.proposal !== undefined) {
-    const words = finding.checked ? 'finding-id-missing-checked' : 'finding-id-missing-next'
-    return msg(words, finding.proposal)
+    return msg(proposalWords[finding.search ?? 'none'], finding.proposal)
+  }
+  if (kind === 'id-unchecked') return msg('finding-id-unchecked', finding.id!)
+  if (kind === 'id-used') {
+    const { lists, pages, photos, items } = finding.use!
+    const where = [
+      lists.length ? msg('id-used-lists', lists.join(', ')) : '',
+      pages ? msg('id-used-pages', pages) : '',
+      photos ? msg('id-used-photos', photos) : '',
+      items.length ? msg('id-used-items', items.join(', ')) : ''
+    ]
+    return msg('finding-id-used', finding.id!, where.filter(Boolean).join('; '))
   }
   if (kind === 'id-twice' || kind === 'number-twice') {
     return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))
@@ -129,7 +148,11 @@ export function rowNotes(): (
       const link =
         other === undefined ? undefined : { label: msg('row-ref', numberOf(other)), key: other }
       const notes = notesOf(row)
-      const mendable = finding.sign || finding.kind === 'id-twice' || finding.proposal !== undefined
+      const mendable =
+        finding.sign ||
+        finding.kind === 'id-twice' ||
+        finding.proposal !== undefined ||
+        finding.retry !== undefined
       const fix = mendable ? ({ fix: true } as const) : undefined
       if (field !== undefined && shown.has(field)) {
         ;(notes.cells[field] ??= []).push({ text, stops, link, ...fix })

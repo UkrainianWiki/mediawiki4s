@@ -30,8 +30,9 @@ export function nextId(id: string, used: Iterable<string>, config: ListConfig): 
 }
 
 /**
- * The id that a new row may be given: the next of the usual series after those `used`, with the
- * prefix of the first of `around`, its neighbours from the nearest, that has one of this form.
+ * The id that a new row may be given: with the prefix of the first of `around`, its neighbours from
+ * the nearest, that has one of this form, the next after those `used` in that id's series, else in
+ * the usual one.
  */
 export function proposedId(
   around: Iterable<string>,
@@ -46,7 +47,9 @@ export function proposedId(
     const prefix = id.slice(0, idPrefixLength) + idSeparator
     const number = id.slice(prefix.length)
     if (!id.startsWith(prefix) || !/^\d+$/.test(number) || pattern?.test(id) === false) continue
-    return nextId(prefix + String(usual.from).padStart(number.length, '0'), used, config)
+    const own = idSeries.find(one => one.from <= Number(number) && Number(number) <= one.to)
+    const from = (own ?? usual).from
+    return nextId(prefix + String(from).padStart(number.length, '0'), used, config)
   }
   return undefined
 }

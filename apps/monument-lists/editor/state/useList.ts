@@ -208,6 +208,12 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
   let nextKey = 0
   let reads = 0
   let saving = false
+  /**
+   * From a save that arrived until the page is read again: the changes are on the page, and so are
+   * not carried to it or kept. They are still shown meanwhile: without them the rows would be seen
+   * as they were before the save.
+   */
+  let onPage = false
   /** Whether the storage has been taken in, so that it is not taken twice. */
   let restored = false
   /** The wikitexts not applied, kept beside the changes; undefined until the record is taken in. */
@@ -222,10 +228,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     for (const { revision, conflict } of pending.value) {
       held.set(revision, [...(held.get(revision) ?? []), conflict.change])
     }
+    const own = onPage ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
     const record = {
       revision: base.value?.revision.id ?? 0,
-      changes: entries.value.map(entry => entry.change),
-      ...(mends.value.length > 0 && { mends: mends.value }),
+      changes: own.entries.map(entry => entry.change),
+      ...(own.mends.length > 0 && { mends: own.mends }),
       held: [...held].map(([revision, changes]) => ({
         revision,
         changes,
@@ -256,8 +263,8 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       const own = {
         revision: current.revision.id,
         page: current.read,
-        mends: mends.value,
-        changes: entries.value.map(entry => entry.change)
+        mends: onPage ? [] : mends.value,
+        changes: onPage ? [] : entries.value.map(entry => entry.change)
       }
       return { groups: [...conflicted, own], sent: sent.value, lost: lost.value }
     }
@@ -347,6 +354,10 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
       }
       // What was read before is still good to work on, unless it was to be replaced.
       if (anew) base.value = undefined
+      if (onPage) {
+        entries.value = []
+        mends.value = []
+      }
       status.value = base.value ? 'ready' : 'failed'
       return undefined
     }
@@ -922,11 +933,11 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     }
     if (result.kind === 'saved' || result.kind === 'unchanged') {
       arrivalUnknown.value = false
-      entries.value = []
-      mends.value = []
+      onPage = true
       history.value = []
       persist()
       await load(true)
+      onPage = false
       return result
     }
     persist()

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import { listConfig } from '../config/lists.ts'
-import { nextId } from './ids.ts'
+import { nextId, proposedId } from './ids.ts'
 
 const config = listConfig(
   {
@@ -38,4 +38,12 @@ test('takes a gap where the series is at its end, and none where it is full', ()
 test('is none for an id of no series', () => {
   expect(nextId('99-999-5000', [], config)).toBeUndefined()
   expect(nextId('other', [], config)).toBeUndefined()
+})
+
+test('a proposed id is of the series of the nearest row’s, else of the usual one', () => {
+  const used = ['99-999-0001', '99-999-9004']
+  expect(proposedId(['99-999-9004', '99-999-0001'], used, config)).toBe('99-999-9005')
+  expect(proposedId(['99-999-0001', '99-999-9004'], used, config)).toBe('99-999-0002')
+  // Of no series.
+  expect(proposedId(['99-999-5000'], used, config)).toBe('99-999-0002')
 })

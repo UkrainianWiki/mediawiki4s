@@ -225,7 +225,11 @@ function openMenu(event: KeyboardEvent): void {
 async function focusRow(key: number): Promise<void> {
   active.value = key
   await nextTick()
-  const button = body.value?.querySelector<HTMLElement>(`[data-key="${key}"] .ml-short__open`)
+  const entry = body.value?.querySelector<HTMLElement>(`[data-key="${key}"]`)
+  // A removed row is not opened: the focus goes to the button that restores it.
+  const button =
+    entry?.querySelector<HTMLElement>('.ml-short__open') ??
+    entry?.querySelector<HTMLElement>('.ml-rowmenu button')
   button?.focus({ preventScroll: true })
   button?.scrollIntoView?.({ block: 'nearest' })
 }

@@ -1,4 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { watch } from 'vue'
+
+import { memoryWiki } from '../testing/memory.ts'
+import type { useList } from '../state/useList.ts'
 
 import {
   cell,
@@ -12,7 +16,15 @@ import {
   rows,
   title
 } from './testing.ts'
-import { count, named, press as pressButton, settle, tick, ticked } from './bulk.testing.ts'
+import {
+  count,
+  named,
+  press as pressButton,
+  settings,
+  settle,
+  tick,
+  ticked
+} from './bulk.testing.ts'
 import { button } from './inputs/testing.ts'
 
 afterEach(() => {
@@ -26,6 +38,8 @@ const page =
   '== South ==\n{{Head}}\n' +
   row('02-001', 'Well') +
   row('02-002', 'Mill house')
+
+type List = ReturnType<typeof useList>
 
 describe('ticking rows', () => {
   test('brings a bar that tells their number, and no bar stands without it', async () => {
@@ -182,5 +196,89 @@ describe('ticking rows', () => {
     await named(editor, 'Tick all rows shown').trigger('click')
     await settle()
     expect(count(editor)).toBe('5 ticked')
+  })
+})
+
+describe('ticks over a save', () => {
+  /** A wiki that answers reads late, so that what is seen meanwhile would be seen. */
+  function late(text: string) {
+    const wiki = memoryWiki({ [title]: text })
+    const get = wiki.get.bind(wiki)
+    wiki.get = (async params => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      return get(params)
+    }) as typeof wiki.get
+    return wiki
+  }
+
+  async function saved(text: string, act: (list: List) => number) {
+    const { editor } = await openEditor(text, { wiki: late(text), settings })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await settle()
+    const { list } = editor.vm as unknown as { list: List }
+    const key = act(list)
+    await settle()
+    const at = list.rows.value.findIndex(row => row.key === key)
+    await tick(editor, at)
+    const seen = new Set<string>()
+    watch(
+      () => list.rows.value,
+      now => seen.add(now.map(row => row.values.get('name')).join()),
+      { immediate: true }
+    )
+    expect((await list.save('')).kind).toBe('saved')
+    await settle()
+    const names = rows(editor).map(one => one.find('[data-col="2"]').text())
+    return { editor, seen, marked: names.filter((_, i) => ticked(editor)[i]) }
+  }
+
+  const three = listOf(row('01-001', 'Mill'), row('01-002', 'Barn'), row('01-003', 'Kiln'))
+
+  test('stays on its monument where two rows change ids', async () => {
+    const { marked, seen } = await saved(three, list => {
+      const [a, b] = list.rows.value
+      list.setEach([
+        { key: a!.key, field: 'ID', from: '01-001', to: '01-002' },
+        { key: b!.key, field: 'ID', from: '01-002', to: '01-001' }
+      ])
+      return a!.key
+    })
+    expect(marked).toEqual(['Mill'])
+    // The page as it was is not seen between the save and its new reading.
+    expect([...seen]).toHaveLength(1)
+  })
+
+  test('stays on a row that was given a new id', async () => {
+    const { marked } = await saved(three, list => {
+      const key = list.rows.value[1]!.key
+      list.set(key, 'ID', '01-007')
+      return key
+    })
+    expect(marked).toEqual(['Barn'])
+  })
+
+  test('stays on a new row with an id', async () => {
+    const { marked } = await saved(three, list => {
+      const key = list.addAtEnd(0)!
+      list.setValues(key, [
+        ['ID', '01-008'],
+        ['name', 'Ford']
+      ])
+      return key
+    })
+    expect(marked).toEqual(['Ford'])
+  })
+
+  test('is not carried by what is no id', async () => {
+    const text = listOf(row('01-001', 'Mill'), row('-', 'Barn'))
+    const { editor, wiki } = await openEditor(text, { wiki: late(text), settings })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await settle()
+    await tick(editor, 1)
+    wiki.change(title, now => now.replace(row('-', 'Barn'), row('-', 'Other')))
+    await (editor.vm as unknown as { list: List }).list.reload()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await settle()
+    expect(ticked(editor)).toEqual([false, false])
   })
 })

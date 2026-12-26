@@ -12,14 +12,22 @@ import type { RowView } from './views.ts'
 export interface ListFinding extends Omit<Finding, 'row' | 'kind'> {
   /** The key of the row; none when it is of the whole page. */
   row?: number
-  kind: Finding['kind'] | 'change-refused'
+  kind: Finding['kind'] | 'change-refused' | 'id-used' | 'id-unchecked'
   reason?: ChangeError['reason']
   /** What the row is told by, where a refused removal has taken it from the screen. */
   gone?: string
   /** Of a new row without an id, one that it may be given. */
   proposal?: string
-  /** Whether the proposal was searched for beyond the page. */
-  checked?: true
+  /**
+   * Of a proposal, or of one still to come: how far the search beyond the page has got. `lists`
+   * and `candidate` tell what it could not ask.
+   */
+  search?: 'running' | 'found' | 'lists' | 'candidate'
+  /** Asks again what could not be asked. */
+  retry?: () => void
+  /** Of an id found elsewhere or not checked, the id, and where it was found. */
+  id?: string
+  use?: { lists: string[]; pages: number; photos: number; items: string[] }
 }
 
 /**
