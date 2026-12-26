@@ -166,7 +166,8 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
       options: Options => Options = identity,
       watch: (RunControl, RunEvent) => Unit = (_, _) => ()
   ):
-    val control: RunControl = RunControl()
+    private val made = ConcurrentLinkedQueue[CountSoFar]()
+    val control: RunControl = RunControl(made.add(_): Unit)
     private val heard = ConcurrentLinkedQueue[RunEvent]()
     private val result = AtomicReference(Option.empty[Either[Throwable, Outcome]])
     private val over = CountDownLatch(1)
@@ -184,6 +185,9 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     }
 
     def events: Vector[RunEvent] = heard.asScala.toVector
+
+    /** What was counted at each moment, the least first. */
+    def soFar: Vector[CountSoFar] = made.asScala.toVector.sortBy(_.done)
 
     /** How it ended. */
     def ended: Either[Throwable, Outcome] =
@@ -763,6 +767,119 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     Engine(wikis, history, heard.add(_): Unit, () => Now).run(without.options) shouldBe Outcome.Done
     run.events shouldBe heard.asScala.toVector
     with_.files shouldBe without.files
+  }
+
+  /** The same run, compared with a target for the year and one for the programme. */
+  private def withTargets(project: Project)(options: Options): Options =
+    val rows = Vector("2026\teditors\t\t10\t", "2026\teditors\tcontests\t1\t")
+    val file = write(
+      project.dir.resolve("targets.tsv"),
+      "year\tmetric\tprogramme\ttarget\tbasis" +: rows
+    )
+    options.copy(affiliate = options.affiliate.map(_.copy(targets = Some(TargetsFile(file, None)))))
+
+  private def waiting(id: String): NotCountedData =
+    NotCountedData(id, s"$id name", Some("not counted yet"), Some(FailureKind.Waiting))
+
+  private val Reading = Vector(HistoryChoice.Off, HistoryChoice.Newest)
+
+  "What is counted so far" should "be told with the targets before anything is read" in {
+    for choice <- Reading do
+      val project = Project(One, Two)
+      val reads = HeldReads(wikis, "one", "two")
+      val run = Running(
+        project,
+        reads,
+        across,
+        options => withTargets(project)(options).copy(history = choice)
+      )
+      reads.isAsked("one") shouldBe true
+      val data = run.soFar.head.data(Set.empty)
+      run.soFar.map(_.done) shouldBe Vector(0)
+      data.activities shouldBe empty
+      data.notCounted shouldBe Vector(waiting("one"), waiting("two"))
+      data.whole.get.targets.map(of => (of.programme, of.target, of.reached.value)) shouldBe
+        Vector((None, 10, None), (Some("contests"), 1, None))
+      data.whole.get.targets.flatMap(_.reached.marks).distinct shouldBe Vector(Mark.Incomplete)
+      Vector("one", "two").foreach(reads.open)
+      run.ended shouldBe Right(Outcome.Done)
+  }
+
+  it should "be the finished report once all is counted, and hold what each lacks before" in {
+    for choice <- Reading do
+      val project = Project(One, Quoted, lists("two", Wikipedia, within = "one"))
+      val run = Running(
+        project,
+        edited,
+        across,
+        options => withTargets(project)(options).copy(history = choice)
+      )
+      run.ended shouldBe Right(Outcome.Done)
+      run.soFar.map(_.done) shouldBe Vector(0, 1, 2, 3)
+      run.soFar.last.data(Set.empty) shouldBe project.data
+      for of <- run.soFar do
+        val data = of.data(Set.empty)
+        data.activities should have size of.done.toLong
+        data.notCounted.map(_.failure).distinct shouldBe
+          Option.when(of.done < 3)(Some(FailureKind.Waiting)).toVector
+        val (counted, others) = (data.activities.map(_.id), data.notCounted.map(_.id))
+        counted ++ others should contain theSameElementsAs Vector("one", "quoted", "two")
+        // By the register's order, whichever came first.
+        counted shouldBe Vector("one", "quoted", "two").filter(counted.contains)
+  }
+
+  it should "have what a person skipped as skipped, and the rest as waiting" in {
+    val reads = HeldReads(wikis, "one", "two", "three")
+    val run = Running(Project(One, Two, Three), reads)
+    reads.isAsked("one") shouldBe true
+    reads.open("one")
+    reads.isAsked("two") shouldBe true
+    run.control.skip("two") shouldBe true
+    reads.isAsked("three") shouldBe true
+    run.soFar.map(_.done) shouldBe Vector(0, 1)
+    val data = run.soFar.last.data(Set("two"))
+    data.activities.map(_.id) shouldBe Vector("one")
+    data.notCounted shouldBe Vector(skipped("two"), waiting("three"))
+    reads.open("three")
+    run.ended shouldBe Right(Outcome.Incomplete)
+    // What is counted stays so, whatever is said to be skipped.
+    run.soFar.last.data(Set("two", "one")) shouldBe run.soFar.last.data(Set("two"))
+  }
+
+  it should "have an activity that could not be counted, with why" in {
+    val lost = lists("lost", Quotes)
+    val inner = wikis
+    val reads = new Wikis:
+      export inner.{editedAnywhereBefore, hashtagTool, registeredGlobally}
+      def apply(wiki: String): WikiReads =
+        if wiki == Quotes then throw IllegalStateException("example") else inner(wiki)
+    val run = Running(Project(One, lost), reads)
+    run.ended shouldBe Right(Outcome.Incomplete)
+    run.soFar.map(_.done) shouldBe Vector(0, 1, 2)
+    val why = run.notCounted.toMap.apply("lost")
+    run.soFar.last.data(Set.empty).notCounted shouldBe
+      Vector(NotCountedData("lost", "lost name", Some(why.why), Some(why.kind)))
+  }
+
+  it should "leave out what is counted for a cohort alone, and who edited later" in {
+    val old = lists("old", Wikipedia, cohort = "yes", start = "2025-03-10", end = "2025-03-20")
+    val run = Running(Project(One, old), edited)
+    run.ended shouldBe Right(Outcome.Done)
+    run.soFar.map(_.done) shouldBe Vector(0, 1)
+    run.soFar.last.data(Set.empty).activities.map(_.id) shouldBe Vector("one")
+  }
+
+  it should "give an activity's people from memory, and name nobody otherwise" in {
+    val project = Project(One, Quoted)
+    val run = Running(project, wikis)
+    run.ended shouldBe Right(Outcome.Done)
+    val last = run.soFar.last
+    last.people("one").get.map(_.account) shouldBe Vector("ExampleLive")
+    last.people("one") shouldBe
+      Report.readPeople(project.out.resolve("local/people.tsv")).map(_.filter(_.activity == "one"))
+    last.people("absent") shouldBe None
+    run.soFar.head.people("one") shouldBe None
+    s"$last ${last.data(Set.empty)}" should not include "ExampleLive"
   }
 
 private object EngineControlSpec:

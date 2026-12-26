@@ -4,6 +4,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
 import scala.annotation.tailrec
+import scala.util.control.NonFatal
 
 /** What a person says of single activities while one run goes on: to leave one out, to put one off
   * and take it up again, or to finish with what is counted. Its methods may be called from any
@@ -19,9 +20,18 @@ import scala.annotation.tailrec
   * Every event of an activity is told through it, under its lock, so an event and what a person
   * said have one order. Whoever takes the events must therefore not call it while holding a lock
   * that its `tell` needs.
+  *
+  * @param soFar
+  *   is given what is counted so far: nothing as the run begins, then all of it each time an
+  *   activity of the year is counted or could not be. It is called from several threads at once, so
+  *   one with less may come after one with more, and it must not take long, as the count waits for
+  *   it.
   */
-final class RunControl:
+final class RunControl(soFar: CountSoFar => Unit):
   import RunControl.*
+
+  /** One of a run that tells nobody what is counted so far. */
+  def this() = this(_ => ())
 
   private val lock = ReentrantLock()
 
@@ -102,6 +112,11 @@ final class RunControl:
   private[metrics] def begin(units: Vector[RunUnit], tell: RunEvent => Unit): Unit = locked {
     now.set(State(units, units.map(_ -> Place.Waiting).toMap, Vector.empty, 0, tell))
   }
+
+  /** Gives what is counted so far; whatever becomes of it does nothing to the run. */
+  private[metrics] def tellSoFar(of: CountSoFar): Unit =
+    try soFar(of)
+    catch case NonFatal(_) => ()
 
   /** Whether a person skipped so much that no activity is left to count. */
   private[metrics] def hasNothingLeft: Boolean = locked {

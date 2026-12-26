@@ -189,21 +189,22 @@ object Report:
 
   /** One row for each account of each activity, with what it counts as: the id of the metric. */
   def people(counted: Counted): String =
-    val rows = counted.counts.flatMap { count =>
-      (count.editors ++ count.signedUp).toVector.sorted.map { account =>
-        val as =
-          if count.newEditors(account) then Metric.NewEditors
-          else if count.editors(account) then Metric.ReturningEditors
-          else Metric.NonEditors
-        Person(count.activity.id, account, as)
-      }
-    }
     val columns = Columns[Person](
       Column.text(ActivityColumn)(_.activity),
       Column.text(AccountColumn)(_.account),
       Column.text(CountsAsColumn)(_.as.id)
     )
-    counted.mark + Tsv.text(columns, rows)
+    counted.mark + Tsv.text(columns, counted.counts.flatMap(peopleOf))
+
+  /** Whom one activity counted, by their names. */
+  private[metrics] def peopleOf(count: ActivityCount): Vector[Person] =
+    (count.editors ++ count.signedUp).toVector.sorted.map { account =>
+      val as =
+        if count.newEditors(account) then Metric.NewEditors
+        else if count.editors(account) then Metric.ReturningEditors
+        else Metric.NonEditors
+      Person(count.activity.id, account, as)
+    }
 
   /** What an account of an activity may count as. */
   private[metrics] val PeopleCountAs: Vector[Metric] =

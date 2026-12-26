@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.file.{Files, Path}
 import java.time.format.DateTimeFormatter
 import java.time.{Duration, Instant, LocalDate, ZoneId, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -96,6 +97,18 @@ final class Engine(
         inputs.affiliate.fold(Vector.empty)(_.places)
       )
     )
+    def soFar(plan: Option[HistoryPlan]) = SoFar { found =>
+      def data(skipped: Set[String]) =
+        val results = begun.map(activity =>
+          found.getOrElse(activity, Left(Uncounted(activity, notYet(activity, skipped))))
+        )
+        val report = reported(options, inputs, plan, started, results, later, Followed.Nobody)
+        val (data, _) = dataOf(options, report, inputs, fingerprint)
+        data
+      val counts = found.values.flatMap(_.toOption).map(_.count).toVector
+      control.foreach(_.tellSoFar(CountSoFar(found.size, data, counts)))
+    }
+    soFar(None).begin()
     def stages(first: Option[RunStage], withFiles: Boolean): Unit =
       val ofFiles = if withFiles then Vector(RunStage.Lists, RunStage.History) else Vector.empty
       val later = Option.when(cohorts.nonEmpty)(RunStage.Later)
@@ -121,7 +134,7 @@ final class Engine(
       if plan.isEmpty then stages(None, withFiles = false)
       val sizes = AnswerSizes()
       val (each, indexes) =
-        countedOnes(all, apart.toSet, plan, options, inputs, started, sizes)
+        countedOnes(all, apart.toSet, plan, options, inputs, started, sizes, soFar(plan))
       val (results, ofCohorts) = each.splitAt(begun.size)
       val counts = all.zip(results ++ ofCohorts).toMap
       val files = plan.map(_.version -> indexes)
@@ -135,6 +148,10 @@ final class Engine(
       case refused: HistoryRefused =>
         tell(RunEvent.NoHistory(refused.line))
         Outcome.NoHistory(refused.line)
+
+  /** Why the activity is not counted while the run goes on. */
+  private def notYet(activity: Activity, skipped: Set[String]): Failure =
+    if skipped(activity.id) then Failure.Skipped else Failure.Waiting
 
   /** Writes the report, unless a person skipped some of its activities: then a report that the year
     * has already is left for the person to replace, and one of nothing is not made.
@@ -182,7 +199,8 @@ final class Engine(
   /** Each activity's counts or why it has none, in the order of `activities`. The lists of those
     * that read files come first, then each file is read once for all of them, then all are counted.
     * Of those `apart` it is told that they are counted for their retention. The same pass finds who
-    * edited in the plan's windows; what was picked of the files is given too.
+    * edited in the plan's windows; what was picked of the files is given too. Those of the year are
+    * added to `soFar` as they are counted.
     */
   private def countedOnes(
       activities: Vector[Activity],
@@ -191,13 +209,24 @@ final class Engine(
       options: Options,
       inputs: Inputs,
       started: Instant,
-      sizes: AnswerSizes
+      sizes: AnswerSizes,
+      soFar: SoFar
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     val categories = categorySizes(activities, options)
     try
       tell(RunEvent.InTurn(sharingWikis(activities).map(_.map(unitOf(_, apart)))))
       categories.begin(patience)
-      countedBy(activities, apart, plan, options, inputs, started, sizes, () => categories.known)
+      countedBy(
+        activities,
+        apart,
+        plan,
+        options,
+        inputs,
+        started,
+        sizes,
+        soFar,
+        () => categories.known
+      )
     finally categories.close()
 
   /** [[countedOnes]], each activity's steps counted by the sizes that `categories` has when it
@@ -211,6 +240,7 @@ final class Engine(
       inputs: Inputs,
       started: Instant,
       sizes: AnswerSizes,
+      soFar: SoFar,
       categories: () => CategorySizes
   ): (Vector[Either[Uncounted, Answered]], Map[String, EditIndex]) =
     def unit(activity: Activity) = unitOf(activity, apart)
@@ -218,6 +248,9 @@ final class Engine(
       tellOf(unit(activity))(RunEvent.ActivityBegun(unit(activity)))
       act
     }
+    def found(activity: Activity, result: Either[Uncounted, Answered]) =
+      if !apart(activity) then soFar.add(activity, result)
+      result
     def stepsOf(activity: Activity) =
       StepCounter(
         activity,
@@ -264,7 +297,10 @@ final class Engine(
     }
     val lists = plan.fold(Map.empty)(files =>
       byActivity(RunStage.Lists, activities.filter(usesFiles(files, _, options.days)), unit)(
-        listsOf(files)
+        activity =>
+          val listed = listsOf(files)(activity)
+          listed.left.foreach(why => found(activity, Left(why)))
+          listed
       )
     )
     val indexes = plan.fold(Map.empty) { files =>
@@ -296,7 +332,8 @@ final class Engine(
             val cached = answers(steps)
             count(activity, cached)(collector(cached, activity, steps).collect(activity))
           }
-    val results = byActivity(RunStage.Counting, activities, unit)(one)
+    val results =
+      byActivity(RunStage.Counting, activities, unit)(activity => found(activity, one(activity)))
     (activities.map(results), indexes)
 
   /** Asks how large the categories of `activities` are, one question for each wiki, each on a
@@ -470,7 +507,27 @@ final class Engine(
       inputs: Inputs,
       fingerprint: Map[String, String]
   ): (ReportData, Map[String, String]) =
-    val today = LocalDate.ofInstant(report.countedOn, options.days)
+    val (data, year) = dataOf(options, report, inputs, fingerprint)
+    val ofYear = year.fold(Map.empty)(of =>
+      Map(
+        ReportFile ->
+          Report.wiki(of, report, inputs.rules, options.labels, dayOf(report, options)),
+        TotalsFile -> Report.totals(of)
+      )
+    )
+    (data, ofYear)
+
+  /** The day on which the report was counted. */
+  private def dayOf(report: Counted, options: Options): LocalDate =
+    LocalDate.ofInstant(report.countedOn, options.days)
+
+  /** The report as data, and the year it is of when the run was given programmes. */
+  private def dataOf(
+      options: Options,
+      report: Counted,
+      inputs: Inputs,
+      fingerprint: Map[String, String]
+  ): (ReportData, Option[YearCount]) =
     val year =
       inputs.affiliate.map(Year.count(report.counts, _, report.incomplete, inputs.register))
     val data =
@@ -478,18 +535,12 @@ final class Engine(
         report,
         year,
         options.labels,
-        today,
+        dayOf(report, options),
         options.keep,
         options.history != HistoryChoice.Off,
         fingerprint
       )
-    val ofYear = year.fold(Map.empty)(of =>
-      Map(
-        ReportFile -> Report.wiki(of, report, inputs.rules, options.labels, today),
-        TotalsFile -> Report.totals(of)
-      )
-    )
-    (data, ofYear)
+    (data, year)
 
   private def written(
       options: Options,
@@ -639,6 +690,25 @@ object Engine:
       counted: Set[String],
       oldest: Option[Instant]
   )
+
+  private object Followed:
+
+    /** Nobody was looked for. */
+    val Nobody: Followed = Followed(Cohorts.Nobody, Set.empty, None)
+
+  /** What is counted of the year while the run goes on; `tell` is given all of it each time that
+    * there is more.
+    */
+  private final class SoFar(tell: Map[Activity, Either[Uncounted, Answered]] => Unit):
+    private val found =
+      AtomicReference(Map.empty[Activity, Either[Uncounted, Answered]])
+
+    /** Tells that nothing is counted. */
+    def begin(): Unit = tell(found.get)
+
+    /** Adds what the count of `activity` gave, unless it is there. */
+    def add(activity: Activity, result: Either[Uncounted, Answered]): Unit =
+      if !found.get.contains(activity) then tell(found.updateAndGet(_.updated(activity, result)))
 
   /** Whether the files of `plan` have some of the activity's edits, or tell of editors it names or
     * of pages proofread.
