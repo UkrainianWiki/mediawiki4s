@@ -106,8 +106,10 @@ enum RunEvent:
   /** How far the steps of an activity are. */
   case ActivitySteps(unit: RunUnit, steps: Vector[StepAt])
 
-  /** The history files that are read are those of `source`, as a `DumpSource` names itself. */
-  case HistoryFrom(source: String)
+  /** The history files that are read are those of `source`, as a `DumpSource` names itself: a
+    * folder of dumps, or else the site, as usual.
+    */
+  case HistoryFrom(source: String, isFolder: Boolean)
 
   /** The files of `version` are not read although it is newer than those that are: the folder of
     * dumps lacks some of `wiki`.
@@ -156,10 +158,8 @@ enum RunEvent:
   /** The lists of an activity that reads history files are read, and have as much as `listed`. */
   case ListsRead(activity: String, listed: ListedSizes)
 
-  /** An activity is counted: `figures` are those of the report, and `notFinal` tells whether they
-    * may still change, as it was not over.
-    */
-  case Counted(activity: String, figures: Vector[FigureData], notFinal: Boolean)
+  /** An activity is counted: `figures` and the `marks` beside it are those of the report. */
+  case Counted(activity: String, figures: Vector[FigureData], marks: Vector[Mark])
 
   /** An activity cannot be counted, because of `failure`. */
   case NotCounted(activity: String, failure: Failure)
@@ -234,7 +234,7 @@ enum RunEvent:
     case Problem(error)                   => Some(error.text)
     case DecisionsDiffer(error)           => Some(error.text)
     case NamesAsWritten(left)             => Some(left.lines.mkString(" "))
-    case HistoryFrom(source)              => Some(s"the history files are those of $source")
+    case HistoryFrom(source, _)           => Some(s"the history files are those of $source")
     case HistoryPassedOver(version, wiki) =>
       Some(
         s"version $version of the history files is passed over: the folder lacks files of $wiki " +

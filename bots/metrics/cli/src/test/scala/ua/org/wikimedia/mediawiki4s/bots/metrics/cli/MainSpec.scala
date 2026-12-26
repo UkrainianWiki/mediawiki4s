@@ -370,6 +370,14 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
     a[ConnectException] should be thrownBy page.json("api/project")
   }
 
+  it should "tell whether the history files come from a folder, also from one that is not there" in {
+    val dumps = Files.createTempDirectory("dumps").toString
+    for (of, isFolder) <- Vector("site" -> false, dumps -> true, "no-such-folder" -> true) do
+      val page = Page(Contact + (Dumps -> of), true, ended, () => fail("a backend was made"))
+      page.json("api/project")("fromFolder").bool shouldBe isFolder
+      page.exit()
+  }
+
   it should "end with its input also while a count runs" in {
     val writer = PipedOutputStream()
     val waiting = Waiting()

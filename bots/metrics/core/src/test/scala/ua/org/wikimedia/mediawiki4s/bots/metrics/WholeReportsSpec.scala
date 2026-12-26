@@ -89,7 +89,7 @@ class WholeReportsSpec extends AnyFlatSpec with Matchers with SeveralWikis:
     val history =
       HistorySource(HistoryLines.site(Contents).files(project.dir.resolve("history")), tell)
     val engine =
-      Engine(reads, history, tell, () => Now, Engine.SizesPatience, control)
+      Engine(reads, history, tell, () => Now, Some(Engine.SizesPatience), control)
     engine.run(of.options(project)) shouldBe
       (if of.broken.isEmpty then Outcome.Done else Outcome.Incomplete)
     val files = project.files.toVector

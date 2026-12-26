@@ -262,13 +262,14 @@ private[ui] final class RunReckoning(
       .map(Piece(phase, ofPhase, _, isGuess = false, 0))
       .getOrElse(unknown(unit, phase, ofPhase))
 
-  /** Beside others that are known one that is done tells nothing any more. One that is being done
-    * and has not told how much it has may be larger than those before it. What it has at least is
-    * the least that it takes.
+  /** Beside others that are known one that is done tells nothing any more, and has nothing left.
+    * One that is being done and has not told how much it has may be larger than those before it.
+    * What it has at least is the least that it takes.
     */
   private def unknown(unit: RunUnit, phase: Phase, work: Work): Piece =
     val isOver = work.isDone && (isAnyKnown || work.took.isEmpty)
-    val least = atLeast.get(unit.activity).fold(0.0)(_ * perThing(phase))
+    val least =
+      if work.isDone then 0.0 else atLeast.get(unit.activity).fold(0.0)(_ * perThing(phase))
     val seconds =
       if isOver then LeastSeconds
       else if isAnyKnown && work.isWaiting then math.max(learned(phase), least)

@@ -23,6 +23,8 @@ object Ui:
     *   it
     * @param cannotCount
     *   why no count can be started, when none can
+    * @param fromFolder
+    *   whether the counts read the edit history files from a folder of dumps
     * @param tell
     *   where the server's lines go: its address and the requests that failed
     * @param browse
@@ -32,12 +34,14 @@ object Ui:
       project: ProjectFolder,
       run: (Options, RunControl, RunEvent => Unit) => Outcome,
       cannotCount: Option[String],
+      fromFolder: Boolean,
       tell: String => Unit,
       browse: URI => Unit
   ): Server =
     if !project.isFolder then throw UsageError(s"there is no folder \"${project.typed}\"")
     val now = () => Instant.now()
-    val handlers = Handlers(project, Workspace(run, now), cannotCount, now, Assets.resources)
+    val handlers =
+      Handlers(project, Workspace(run, now), cannotCount, fromFolder, now, Assets.resources)
     val server =
       Server.start(_ => handlers, error => tell(s"a request failed: ${SafeError.describe(error)}"))
     tell(addressLine(server.address))

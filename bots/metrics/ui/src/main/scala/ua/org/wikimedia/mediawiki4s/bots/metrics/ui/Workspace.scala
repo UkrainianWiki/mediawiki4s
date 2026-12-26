@@ -4,6 +4,8 @@ import java.time.Instant
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import java.util.concurrent.locks.ReentrantLock
 
+import scala.util.control.NonFatal
+
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 
@@ -57,10 +59,10 @@ object ActivityStepView:
 /** An activity of a count, `programme` the id of its programme: how far it is (a constant of
   * [[RunActivity$ RunActivity]]) and, when it failed, why and what was at fault, `wiki` or `other`
   * as in `report.json`. `listed` is there once its lists are read, which is told only of a count
-  * with the edit history files, and `figures` once it is counted, as the report has them, with
-  * `notFinal`, whether they may still change. `steps` are there while it is being counted, and
-  * `waitsFor` is the id of the activity that has to be done before one that waits, when it is
-  * known. `history` is there while one whose lists are read waits for the edit history files.
+  * with the edit history files, and `figures` once it is counted, with the `marks` beside it, as
+  * the report has them. `steps` are there while it is being counted, and `waitsFor` is the id of
+  * the activity that has to be done before one that waits, when it is known. `history` is there
+  * while one whose lists are read waits for the edit history files.
   */
 final case class RunActivity(
     id: String,
@@ -71,7 +73,7 @@ final case class RunActivity(
     failure: Option[String],
     listed: Option[ListedSizes],
     figures: Option[Vector[FigureData]],
-    notFinal: Boolean,
+    marks: Vector[Mark],
     steps: Vector[ActivityStepView],
     waitsFor: Option[String],
     history: Option[HistoryView]
@@ -110,16 +112,18 @@ object PartView:
     PartView(counted, counted + report.notCounted.count(_.why.nonEmpty))
 
 /** The last count, at one moment. `state` and `ended`, which says how it ended, are constants of
-  * [[RunView$ RunView]]; `written` tells whether it wrote the whole report, and `messages` where
-  * its history files are from and what went otherwise than asked. `progress` tells how far a count
-  * that runs has got, once its stages are known, and `step` the details of it. `programmes` tells
-  * where the activities stand in the affiliate's report, and is empty for a count without the
-  * affiliate's files. `waits` tells that a count goes on only once a person continues or skips the
-  * activities that were put off, though others may wait behind them. `held` is there while the
-  * report of the count is kept in memory, since activities were skipped and the year has a report
-  * already: how much it has. `live` is there while a count runs that has a report of what is
-  * counted so far: the number of that report, another one each time it is made again; `liveFailed`
-  * tells that the last could not be made, for which `messages` has the reason. It names no account.
+  * [[RunView$ RunView]]; `written` tells whether its report is in the year's folder, which may lack
+  * activities that failed or were skipped, and `messages` what went otherwise than asked.
+  * `historyFrom` tells where its history files are from, once it reads some; the messages say so
+  * too when that is a folder and not the site, as usual. `progress` tells how far a count that runs
+  * has got, once its stages are known, and `step` the details of it. `programmes` tells where the
+  * activities stand in the affiliate's report, and is empty for a count without the affiliate's
+  * files. `waits` tells that a count goes on only once a person continues or skips the activities
+  * that were put off, though others may wait behind them. `held` is there while the report of the
+  * count is kept in memory, since activities were skipped and the year has a report already: how
+  * much it has. `live` is there while a count runs that has a report of what is counted so far: the
+  * number of that report, another one each time it is made again; `liveFailed` tells that the last
+  * could not be made, for which `messages` has the reason. It names no account.
   */
 final case class RunView(
     state: String,
@@ -135,7 +139,8 @@ final case class RunView(
     waits: Boolean,
     held: Option[PartView],
     live: Option[Int],
-    liveFailed: Boolean
+    liveFailed: Boolean,
+    historyFrom: Option[String]
 )
 
 object RunView:
@@ -177,7 +182,8 @@ object RunView:
       false,
       None,
       None,
-      false
+      false,
+      None
     )
 
 /** What became of the held report that a person asked to save. */
@@ -371,13 +377,19 @@ final class Workspace(
     val as = state.get
     val isOver = !as.running.contains(by)
     if isOver || as.view.state == RunView.Stopping then throw InterruptedException()
-    state.set(
-      as.copy(view = after(as.view, event, options), progress = as.progress.after(event, now()))
-    )
+    state.set(followed(as, event).copy(view = after(as.view, event, options)))
     event match
       case RunEvent.NotCounted(id, Failure.Skipped) => as.live.foreach(_.skipped(id))
       case _                                        => ()
   }
+
+  /** `as` with how far the count is after `event`. That is shown and nothing else, so when it
+    * cannot be worked out it stays as it was: thrown here, it would be the failure of the activity
+    * that the event is about.
+    */
+  private def followed(as: State, event: RunEvent): State =
+    try as.copy(progress = as.progress.after(event, now()))
+    catch case NonFatal(_) => as
 
   /** Takes an event of the saving of a held report, which is over once it is written. */
   private def toldOfSave(event: RunEvent): Unit = locked {
@@ -500,7 +512,7 @@ object Workspace:
               None,
               None,
               None,
-              false,
+              Vector.empty,
               Vector.empty,
               None,
               None
@@ -510,20 +522,21 @@ object Workspace:
         )
       case RunEvent.AskingUserPages                  => at(StepView.of(StepView.UserPages))
       case RunEvent.StageBegun(RunStage.Counting, _) => at(StepView.of(StepView.Count))
-      case RunEvent.HistoryFrom(_)                   => said
-      case RunEvent.HistoryPassedOver(_, _)          => said
-      case RunEvent.HistoryNotCovering(_, _)         => said
-      case RunEvent.Downloading(file, size) => at(StepView(StepView.Download, Some(file), size))
-      case RunEvent.ListsRead(id, listed)   =>
+      case from: RunEvent.HistoryFrom                =>
+        (if from.isFolder then said else view).copy(historyFrom = from.line)
+      case RunEvent.HistoryPassedOver(_, _)  => said
+      case RunEvent.HistoryNotCovering(_, _) => said
+      case RunEvent.Downloading(file, size)  => at(StepView(StepView.Download, Some(file), size))
+      case RunEvent.ListsRead(id, listed)    =>
         activity(id)(
           _.copy(state = RunActivity.Listed, listed = Some(listed), steps = Vector.empty)
         )
-      case RunEvent.Counted(id, figures, notFinal) =>
+      case RunEvent.Counted(id, figures, marks) =>
         activity(id)(
           _.copy(
             state = RunActivity.Counted,
             figures = Some(figures),
-            notFinal = notFinal,
+            marks = marks,
             steps = Vector.empty
           )
         )

@@ -77,7 +77,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector(2024, 2025),
       Vector(2024),
       None,
-      None
+      None,
+      false
     )
   )
 
@@ -91,7 +92,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector.empty,
       Vector.empty,
       Some("set MEDIAWIKI4S_USER_AGENT to a contact, then start the page again"),
-      Some("project.json does not hold the page's settings: correct it or delete it")
+      Some("project.json does not hold the page's settings: correct it or delete it"),
+      true
     )
   )
 
@@ -189,7 +191,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     None,
     Some(ListedSizes(0, 400, 0, 0, Some(61), Vector.empty, Vector.empty, nothing = false)),
     Some(Vector(figure("editors", 100), notKnown("new_editors"), figure("files", 400))),
-    true,
+    Vector(Mark.Incomplete, Mark.SoFar),
     Vector.empty,
     None,
     None
@@ -204,8 +206,10 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Some(
         ProgressView(
           RunStage.Counting.id,
-          2,
+          1,
           4,
+          0,
+          0,
           ProgressView.Activities,
           45,
           Some(900),
@@ -237,7 +241,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
             )
           ),
           None,
-          false,
+          Vector.empty,
           Vector.empty,
           None,
           Some(HistoryView(Vector("uk.wikipedia"), Some(60)))
@@ -251,7 +255,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           None,
           None,
           None,
-          false,
+          Vector.empty,
           Vector(
             ActivityStepView.of(StepAt(ActivityStep.Lists, 82000, Some(82000), StepState.Done)),
             ActivityStepView
@@ -271,7 +275,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           None,
           None,
           None,
-          false,
+          Vector.empty,
           Vector.empty,
           Some("monuments"),
           None
@@ -284,13 +288,27 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       false,
       None,
       Some(3),
-      false
+      false,
+      Some("the history files are those of the dumps' site")
     )
   )
 
   /** An activity without anything to tell but its `state`. */
   private def bare(id: String, name: String, programme: String, state: String): RunActivity =
-    RunActivity(id, name, programme, state, None, None, None, None, false, Vector.empty, None, None)
+    RunActivity(
+      id,
+      name,
+      programme,
+      state,
+      None,
+      None,
+      None,
+      None,
+      Vector.empty,
+      Vector.empty,
+      None,
+      None
+    )
 
   sample(
     "run-waits",
@@ -302,7 +320,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ProgressView(
           RunStage.Counting.id,
           1,
-          2,
+          3,
+          1,
+          0,
           ProgressView.Activities,
           45,
           None,
@@ -324,7 +344,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       true,
       None,
       None,
-      false
+      false,
+      None
     )
   )
 
@@ -348,7 +369,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       false,
       Some(PartView(1, 3)),
       None,
-      false
+      false,
+      None
     )
   )
 
@@ -371,7 +393,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
           Some(FailureKind.Wiki.id),
           None,
           None,
-          false,
+          Vector.empty,
           Vector.empty,
           None,
           None
@@ -384,7 +406,8 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       false,
       None,
       None,
-      false
+      false,
+      None
     )
   )
 
@@ -640,13 +663,11 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample(
     "report-ready",
-    ReportView(
-      ReportView.Ready,
+    ReportView.of(
       Some(Ready),
       Vector("accounts", "register"),
       Vector("report.wiki", "totals.tsv") ++ OfActivities,
-      Vector("notes.txt", "people.tsv"),
-      Vector.empty
+      Vector("notes.txt", "people.tsv")
     )
   )
 
@@ -672,12 +693,10 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample(
     "report-gaps",
-    ReportView(
-      ReportView.Ready,
+    ReportView.of(
       Some(WithGaps),
       Vector.empty,
       Vector("report.wiki", "totals.tsv") ++ OfActivities,
-      Vector.empty,
       Vector.empty
     )
   )
@@ -689,24 +708,20 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample(
     "report-activities-only",
-    ReportView(
-      ReportView.Ready,
+    ReportView.of(
       Some(ActivitiesOnly),
       Vector.empty,
       OfActivities,
-      Vector.empty,
       Vector.empty
     )
   )
 
   sample(
     "report-old",
-    ReportView(
-      ReportView.Old,
+    ReportView.of(
       None,
       Vector.empty,
       Vector("activity-figures.tsv", "notes.txt"),
-      Vector.empty,
       Vector.empty
     )
   )
@@ -790,8 +805,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   sample(
     "report-held",
     HeldReportView(
-      ReportView(
-        ReportView.Ready,
+      ReportView.of(
         Some(
           ActivitiesOnly.copy(
             completeness = Completeness.CountAgain,
@@ -805,7 +819,6 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
             )
           )
         ),
-        Vector.empty,
         Vector.empty,
         Vector.empty,
         Vector.empty

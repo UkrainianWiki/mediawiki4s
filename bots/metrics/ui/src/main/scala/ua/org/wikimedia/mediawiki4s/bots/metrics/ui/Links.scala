@@ -28,8 +28,9 @@ object Links:
   private val MaxPort = 65535
 
   /** `https://`, a site's name of two parts or more, perhaps a port, and a path without spaces,
-    * characters that are not seen, and those that no address has. The page has the same rule
-    * (`links.ts`), and the sample `addresses` holds both to it.
+    * characters that are not seen, and those that no address has. The page asks for the same form
+    * (`links.ts`), and the sample `addresses` holds both to it. It is the stricter of the two, as
+    * it also asks the browser: `https://256.1.1.1/` may be saved here and makes no link there.
     */
   private val Address: Regex =
     val label = """[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?"""

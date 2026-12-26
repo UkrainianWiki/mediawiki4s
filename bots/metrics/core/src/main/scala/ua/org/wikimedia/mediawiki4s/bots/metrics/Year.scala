@@ -587,6 +587,13 @@ object Year:
   private def isTooLow(programme: Programme, sum: Figures): Boolean =
     left(programme, sum) < sum.people.newEditors
 
+  /** The metrics that the coefficient of a programme changes, by [[overlapped]]: those that have
+    * the returning editors in them. The others are a programme's plain sums.
+    */
+  private[metrics] val Overlapped: Set[Metric] =
+    People.Metrics.filter(People(1, 0, 0).of(_).exists(_ > 0))
+
+  /** The `sum` with as many returning editors as the programme's coefficient leaves. */
   private def overlapped(sum: Figures, programme: Programme): Figures =
     val returning = (left(programme, sum) - sum.people.newEditors).max(0)
     sum.copy(people = sum.people.copy(returning = returning))
@@ -640,21 +647,38 @@ object Year:
         part <- own
         whole <- wholes.countedOf(part.activity).flatMap(of => counts.find(_.activity == of))
         if whole.activity.programme != programme.id
-      yield Shared(part, beyond(part, whole), whole.activity.programme)
+      yield Shared(part, beyond(part, whole), whole)
     val restOf = shared.map(of => of.part.activity.id -> of.rest).toMap
     val rest = Group(own.map(count => restOf.getOrElse(count.activity.id, count)), among)
-
-    def under(metric: Metric, n: Option[Long], left: Option[Long]): Option[UnderOthers] =
-      val others = shared.filter(_.has(metric)).map(_.programme).toSet
-      n.map(_ - left.getOrElse(0L))
-        .filter(_ > 0 && others.nonEmpty)
-        .map(UnderOthers(_, affiliate.programmes.filter(of => others(of.id))))
-
-    def underOf(metrics: Set[Metric])(n: Metric => Option[Long], left: Metric => Option[Long]) =
-      metrics.flatMap(metric => under(metric, n(metric), left(metric)).map(metric -> _)).toMap
-
     val figures = overlapped(all.sum, programme)
     val left = overlapped(rest.sum, programme)
+
+    /** Those of the figure `of` that are not in what is `left`, but for those whom the numbers
+      * typed for the others have no room for.
+      */
+    def under(metric: Metric, n: Long, coefficient: BigDecimal): Option[(Metric, UnderOthers)] =
+      val others = shared.filter(_.has(metric)).map(_.whole.activity.programme).toSet
+      Some(n - times(excess(shared, metric), coefficient, 1))
+        .filter(_ > 0 && others.nonEmpty)
+        .map(metric -> UnderOthers(_, affiliate.programmes.filter(of => others(of.id))))
+
+    def byMethod(metric: Metric): Option[(Metric, UnderOthers)] =
+      figures.of(metric).flatMap { n =>
+        val lost = n - left.of(metric).getOrElse(0L)
+        val least = metric match
+          case Metric.ReturningEditors => shareOfReturning(n, all.sum.people, rest.sum.people)
+          case _                       => 0L
+        val coefficient = if Overlapped(metric) then programme.overlap else BigDecimal(1)
+        under(metric, lost.max(least), coefficient)
+      }
+
+    val exactly = for
+      metric <- People.Metrics
+      _ <- all.exact.of(metric)
+      of <- under(metric, lostOf(metric, all, rest), 1)
+    yield of
+    val ofContent =
+      all.content.keySet.flatMap(metric => under(metric, lostOf(metric, all, rest), 1))
     val ofMethod = People.Metrics + Metric.Organisers + Metric.Partnerships
     InAll(
       figures,
@@ -662,9 +686,8 @@ object Year:
       all.content,
       all.origins,
       all.newUnknown,
-      underOf(ofMethod)(figures.of, left.of) ++
-        underOf(all.content.keySet)(all.content.get, rest.content.get),
-      underOf(People.Metrics)(all.exact.of, rest.exact.of),
+      (ofMethod.flatMap(byMethod) ++ ofContent).toMap,
+      exactly.toMap,
       all.partsNotAdded,
       all.peopleNotAdded,
       all.contestsNotAdded,
@@ -672,8 +695,53 @@ object Year:
       isTooLow(programme, all.sum)
     )
 
-  /** A `part` of an activity in another `programme`, and the `rest` of it that the other lacks. */
-  private final case class Shared(part: ActivityCount, rest: ActivityCount, programme: String):
+  /** How many of what `all` has of `metric` the group `rest` lacks, one by one. It is not what the
+    * two numbers differ by: without the others one that is left may count as something else, a page
+    * created as improved, or an editor as somebody who only signed up.
+    */
+  private def lostOf(metric: Metric, all: Group, rest: Group): Long =
+    ActivityCount.sizeOf(all.members(metric) -- rest.members(metric)) +
+      (all.typedNumber(metric) - rest.typedNumber(metric)).max(0)
+
+  /** How many of the `n` returning editors that a coefficient leaves count elsewhere, by the share
+    * of those whom `rest` lacks: where many of these are new, the coefficient takes more from them
+    * than from the others, so that the two figures may differ by too little or by nothing.
+    */
+  private def shareOfReturning(n: Long, all: People, rest: People): Long =
+    if all.returning <= 0 then 0
+    else times(n * (all.returning - rest.returning).max(0), BigDecimal(1) / all.returning, 1)
+
+  /** How many of `metric` the parts have that count nowhere: they are taken for those whom the
+    * whole typed, and are more than its number.
+    */
+  private def excess(shared: Vector[Shared], metric: Metric): Long = metric match
+    case Metric.Participants =>
+      excess(shared, Metric.Editors) + excess(shared, Metric.NonEditors)
+    case Metric.ReturningEditors =>
+      (excess(shared, Metric.Editors) - excess(shared, Metric.NewEditors)).max(0)
+    case _ =>
+      val ofWholes = for
+        (whole, parts) <- shared.groupBy(_.whole).toVector
+        typed <- whole.typed.get(metric)
+        taken = parts.flatMap(_.part.found(metric)).toSet -- heldBy(whole, metric)
+      yield (ActivityCount.sizeOf(taken) - typed).max(0)
+      ofWholes.sum
+
+  /** What the `whole` has itself of what counts for a part as `metric`, in whatever way. */
+  private def heldBy(whole: ActivityCount, metric: Metric): Set[ActivityCount.Found] =
+    metric match
+      case Metric.Editors | Metric.NewEditors | Metric.NonEditors =>
+        whole.found(Metric.Editors) ++ whole.found(Metric.NonEditors)
+      case Metric.PagesCreated(project) =>
+        whole.found(metric) ++ whole.found(Metric.PagesImproved(project))
+      case Metric.PagesImproved(project) =>
+        whole.found(metric) ++ whole.found(Metric.PagesCreated(project))
+      case _ => whole.found(metric)
+
+  /** A `part` of an activity in another programme, the `whole`, and the `rest` of it that the whole
+    * lacks.
+    */
+  private final case class Shared(part: ActivityCount, rest: ActivityCount, whole: ActivityCount):
 
     /** Whether the other has any of the part's `metric`. */
     def has(metric: Metric): Boolean = amount(part, metric) > amount(rest, metric)
@@ -801,17 +869,25 @@ object Year:
       People.Metrics.filter(metric => added.exists(_.has(metric)))
     )
 
-    /** Whoever edited in any activity is no non-editor, and an editor who is new in any is new,
-      * also where the accounts of that one are held.
+    private val editors = joined(Metric.Editors)(_.editors)
+
+    /** An editor who is new in any activity is new, also where the accounts of that one are held.
       */
-    val exact: Exact =
-      val editors = joined(Metric.Editors)(_.editors)
+    private val newEditors =
       val newAnywhere = counts.flatMap(_.newEditors).toSet
+      joined(Metric.NewEditors)(_.newEditors) ++ editors.intersect(newAnywhere)
+
+    /** Whoever edited in any activity is none. */
+    private val nonEditors = joined(Metric.NonEditors)(_.signedUp) -- counts.flatMap(_.editors)
+
+    private val typedPeople = added.map(_.typedPeople).foldLeft(People.Zero)(_ + _)
+
+    val exact: Exact =
       Exact(
         editors.size,
-        (joined(Metric.NewEditors)(_.newEditors) ++ editors.intersect(newAnywhere)).size,
-        (joined(Metric.NonEditors)(_.signedUp) -- counts.flatMap(_.editors)).size,
-        added.map(_.typedPeople).foldLeft(People.Zero)(_ + _),
+        newEditors.size,
+        nonEditors.size,
+        typedPeople,
         People.Metrics.filter(metric =>
           added.exists(_.has(metric)) || counts.exists(_.counted(metric))
         ),
@@ -820,16 +896,40 @@ object Year:
         )
       )
 
+    private val created = joinedPages(Metric.PagesCreated(_))(_.created)
+
     /** A page created in one activity and improved in another is created, also where the created
-      * are held. What the activities looked for and did not find is 0.
+      * are held.
       */
+    private val improved =
+      joinedPages(Metric.PagesImproved(_))(_.improved) -- counts.flatMap(_.created)
+
+    private val files = joined(Metric.Files)(_.files)
+    private val objects = joined(Metric.Objects)(_.contests(Metric.Objects))
+    private val first = joined(Metric.ObjectsFirst)(_.contests(Metric.ObjectsFirst))
+
+    /** The accounts, pages, files or numbers of objects that are in the exact count of `metric` or
+      * in the content, each once.
+      */
+    def members(metric: Metric): Set[ActivityCount.Found] = metric match
+      case Metric.Participants           => (editors ++ nonEditors).toSet
+      case Metric.Editors                => editors.toSet
+      case Metric.NewEditors             => newEditors.toSet
+      case Metric.ReturningEditors       => (editors -- newEditors).toSet
+      case Metric.NonEditors             => nonEditors.toSet
+      case Metric.PagesCreated(project)  => created.filter(_.project == project).toSet
+      case Metric.PagesImproved(project) => improved.filter(_.project == project).toSet
+      case Metric.Files                  => files.toSet
+      case Metric.Objects                => objects.toSet
+      case Metric.ObjectsFirst           => first.toSet
+      case _                             => Set.empty
+
+    /** What is typed of `metric`, beside its [[members]]. */
+    def typedNumber(metric: Metric): Long =
+      typedPeople.of(metric).orElse(typed(metric)).getOrElse(0L)
+
+    /** What the activities looked for and did not find is 0. */
     val content: Map[Metric, Long] =
-      val created = joinedPages(Metric.PagesCreated(_))(_.created)
-      val improved =
-        joinedPages(Metric.PagesImproved(_))(_.improved) -- counts.flatMap(_.created)
-      val files = joined(Metric.Files)(_.files)
-      val objects = joined(Metric.Objects)(_.contests(Metric.Objects))
-      val first = joined(Metric.ObjectsFirst)(_.contests(Metric.ObjectsFirst))
       val counted = created.toVector.map(page => Metric.PagesCreated(page.project)) ++
         improved.toVector.map(page => Metric.PagesImproved(page.project)) ++
         files.toVector.map(_ => Metric.Files)

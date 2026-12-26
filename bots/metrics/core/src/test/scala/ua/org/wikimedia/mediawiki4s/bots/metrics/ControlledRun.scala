@@ -41,7 +41,7 @@ final class ControlledRun(
       watch(control, event)
     val files = site.files(dir.resolve("history"))
     val history = HistorySource(files, told)
-    val engine = Engine(reads, history, told, now, Engine.SizesPatience, Some(control))
+    val engine = Engine(reads, history, told, now, Some(Engine.SizesPatience), Some(control))
     // Of any kind, an interrupt too: the spec reads how it ended.
     try result.set(Some(Right(engine.run(options))))
     catch case error: Throwable => result.set(Some(Left(error)))

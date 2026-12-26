@@ -45,7 +45,7 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
   }
 
   "The line of an event of the history files" should "name the version read" in {
-    HistoryFrom("the dumps in /example").line shouldBe
+    HistoryFrom("the dumps in /example", isFolder = true).line shouldBe
       Some("the history files are those of the dumps in /example")
     HistoryUsed("2026-11").line shouldBe
       Some("edits are read from the history files of version 2026-11")
@@ -135,7 +135,7 @@ class RunEventSpec extends AnyFlatSpec with Matchers:
     Counted(
       "a",
       Vector(FigureData("files", Some(1), Vector.empty)),
-      notFinal = true
+      Vector(Mark.SoFar)
     ).line shouldBe Some("a: counted")
   }
 

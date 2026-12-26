@@ -35,7 +35,7 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
   ): Outcome =
     val files = HistorySite(Map.empty).files(store)
     val history = HistorySource(files, tell)
-    Engine(FakeReads(), history, tell, () => Later, Engine.SizesPatience, Some(control)).run(
+    Engine(FakeReads(), history, tell, () => Later, Some(Engine.SizesPatience), Some(control)).run(
       options
     )
 
@@ -51,6 +51,7 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
         project(at),
         engine(dir.resolveSibling("history")),
         None,
+        false,
         lines.add(_): Unit,
         opened.add(_): Unit
       )

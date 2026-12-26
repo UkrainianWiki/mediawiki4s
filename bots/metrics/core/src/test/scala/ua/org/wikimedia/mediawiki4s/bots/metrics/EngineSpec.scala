@@ -618,7 +618,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
   /** A run of the register of `fixture` over `wikis` on a thread of its own, which waits so long
     * for the sizes and gives each event to `tell`.
     */
-  private final class Running(fixture: Fixture, wikis: Wikis, patience: Duration)(
+  private final class Running(fixture: Fixture, wikis: Wikis, patience: Option[Duration])(
       tell: RunEvent => Unit
   ):
     private val heard = ConcurrentLinkedQueue[RunEvent]()
@@ -630,7 +630,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
       def told(event: RunEvent): Unit =
         heard.add(event): Unit
         tell(event)
-      val engine = Engine(wikis, history, told, () => Now, patience)
+      val engine = Engine(wikis, history, told, () => Now, patience, None)
       // Of any kind, an interrupt too: the spec reads how it ended.
       try result.set(Some(Right(engine.run(fixture.options))))
       catch case error: Throwable => result.set(Some(Left(error)))
@@ -653,7 +653,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val fixture = Fixture(Seq(Photos))
     val slow = SlowSizes(fixture.reads, Commons)
     try
-      val run = Running(fixture, slow, Duration.ZERO) {
+      val run = Running(fixture, slow, Some(Duration.ZERO)) {
         // The run goes on once the wiki is being asked, so that the order is the same each time.
         case RunEvent.InTurn(_) => reached(slow.asked): Unit
         case _                  => ()
@@ -665,12 +665,20 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     finally slow.open.countDown()
   }
 
+  it should "ask for no sizes when nobody is shown how far it is" in {
+    val fixture = Fixture(Seq(Photos))
+    val run = Running(fixture, fixture.reads, None)(_ => ())
+    run.ended shouldBe Some(Right(Outcome.Done))
+    sizesAsked(fixture) shouldBe empty
+    fixture.text(Figures) should include("\nphotos\t")
+  }
+
   it should "take in the sizes that a wiki tells later, when they come" in {
     val fixture = Fixture(Seq(Photos))
     val slow = SlowSizes(fixture.reads, Commons)
     val came = CountDownLatch(1)
     try
-      val run = Running(fixture, slow, Duration.ZERO) {
+      val run = Running(fixture, slow, Some(Duration.ZERO)) {
         case RunEvent.StageBegun(RunStage.Counting, _)      => slow.open.countDown()
         case RunEvent.SizesKnown(things) if things.nonEmpty => came.countDown()
         // The activity goes on once its size has come, so that the order is the same each time.
@@ -695,7 +703,7 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val fixture = Fixture(Seq(Photos))
     val slow = SlowSizes(fixture.reads, Commons)
     try
-      val run = Running(fixture, slow, Duration.ofSeconds(LimitSeconds))(_ => ())
+      val run = Running(fixture, slow, Some(Duration.ofSeconds(LimitSeconds)))(_ => ())
       reached(slow.asked) shouldBe true
       run.thread.interrupt()
       run.ended.map(_.left.map(_.getClass)) shouldBe Some(Left(classOf[InterruptedException]))
@@ -731,7 +739,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val report = ReportData.read(fixture.text("report.json")).get.activities
     told.map(of => of.activity -> of.figures).toMap shouldBe
       report.map(of => of.id -> of.figures).toMap
-    told.filter(_.notFinal).map(_.activity) shouldBe Vector("open")
+    told.map(of => of.activity -> of.marks).toMap shouldBe
+      report.map(of => of.id -> of.marks).toMap
     report.filter(_.marks.contains(Mark.SoFar)).map(_.id) shouldBe Vector("open")
   }
 
@@ -739,7 +748,8 @@ class EngineSpec extends AnyFlatSpec with Matchers with InputFiles with NamedPip
     val early = Example.contestPage(1, Inside, (2025, 61, 11))
     val fixture = Fixture(Map(Monuments -> early), wlx("one"))
     fixture.run() shouldBe Outcome.Done
-    fixture.events.collect { case of: RunEvent.Counted => of.notFinal } shouldBe Vector(true)
+    fixture.events.collect { case of: RunEvent.Counted => of.marks } shouldBe
+      Vector(Vector(Mark.SoFar))
   }
 
   it should "not count an activity that has not begun, and say so" in {

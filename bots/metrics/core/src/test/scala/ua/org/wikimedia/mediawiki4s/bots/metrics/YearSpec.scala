@@ -894,10 +894,70 @@ class YearSpec extends AnyFlatSpec with Matchers:
     val part = Country.copy(typed = Map(Metric.Organisers -> 5, Metric.Partnerships -> 1))
     val inAll = ofNational(TwoDirections, typed, part)
     inAll.underOthers(Metric.Editors).n shouldBe 138
-    inAll.underOthers(Metric.Files).n shouldBe 8
+    // It types 3 files alone, and none of the other 5 is in any total.
+    inAll.underOthers(Metric.Files).n shouldBe 3
     // The other has no organisers, so these are in no total of the year.
     inAll.of(Metric.Organisers) shouldBe Some(5)
     inAll.underOthers.get(Metric.Organisers) shouldBe None
+  }
+
+  it should "tell of no more than the other types, when its part has more" in {
+    val typed = count(named("world", "international"), typed = Map(Metric.Editors -> 100))
+    val inAll = ofNational(TwoDirections, typed, Country)
+    inAll.of(Metric.Editors) shouldBe Some(138)
+    for metric <- Vector(Metric.Participants, Metric.Editors, Metric.ReturningEditors) do
+      withClue(s"${metric.id}: ") {
+        inAll.underOthers(metric).n shouldBe 100
+        inAll.exactUnderOthers(metric).n shouldBe 100
+      }
+    // Whom it found itself have room beside its number: 124 of them, and 10 of the other 14.
+    val both = World.copy(typed = Map(Metric.Editors -> 10))
+    ofNational(TwoDirections, both, Country).underOthers(Metric.Editors).n shouldBe 134
+    // By the programme's coefficient: (138 - 38) × 0.5.
+    val half = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, OfCountry.copy(overlap = 0.5))
+    )
+    ofNational(half, typed, Country).underOthers(Metric.Editors).n shouldBe 50
+  }
+
+  it should "tell what counts elsewhere where the rest counts as something else" in {
+    val world = count(
+      named("world", "international"),
+      people(1 to 10*),
+      created = Set(page(1)),
+      improved = Set(page(2))
+    )
+    val country =
+      count(
+        named("country", "national", within = "world"),
+        people(1 to 3*),
+        signedUp = people(4 to 5*),
+        created = Set(page(1)),
+        improved = Set(page(2))
+      )
+    // Its own: two who edited there signed up here, and the page created there was improved here.
+    val talk =
+      count(named("talk", "national"), signedUp = people(1 to 2*), improved = Set(page(1)))
+    val inAll = ofNational(TwoDirections, world, country, talk)
+    inAll.of(Improved) shouldBe Some(1)
+    inAll.underOthers(Improved).n shouldBe 1
+    inAll.exact.of(Metric.NonEditors) shouldBe Some(2)
+    inAll.exactUnderOthers(Metric.NonEditors).n shouldBe 2
+  }
+
+  it should "tell of returning editors elsewhere though the coefficient cuts the new there" in {
+    val half = TwoDirections.copy(programmes =
+      Vector(TwoDirections.programmes.head, OfCountry.copy(overlap = 0.5))
+    )
+    // Of the 40 of the world's contest 30 are new; the talk has 50 more, none of them new.
+    val part =
+      count(named("country", "national", within = "world"), people(1 to 40*), people(1 to 30*))
+    val talk = count(named("talk", "national"), people(1001 to 1050*))
+    val inAll = ofNational(half, World, part, talk)
+    // 90 × 0.5 - 30 = 15, and without the part 50 × 0.5 = 25.
+    inAll.of(Metric.ReturningEditors) shouldBe Some(15)
+    // 10 of the 60 who are not new: a sixth of 15, 2.5.
+    inAll.underOthers(Metric.ReturningEditors).n shouldBe 3
   }
 
   it should "name each of the other programmes, for what counts there" in {

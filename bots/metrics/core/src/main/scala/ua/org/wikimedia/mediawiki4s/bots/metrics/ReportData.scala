@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate}
 
+import scala.util.Try
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
@@ -230,6 +231,20 @@ final case class ReportData(
     rules: Vector[RuleData],
     whole: Option[YearData]
 ) derives ReadWriter:
+
+  /** The metrics of each programme, by its id, whose figure by the affiliate's method is an
+    * estimate by the programme's coefficient; its other figures are plain sums. A coefficient that
+    * is no number, as somebody has changed the file, is taken to change them. The figures of a
+    * direction and of the year by the method are all estimates.
+    */
+  def estimated: Map[String, Vector[String]] =
+    whole
+      .fold(Vector.empty)(_.programmes)
+      .map { of =>
+        val isPlain = Try(BigDecimal(of.overlap)).toOption.contains(BigDecimal(1))
+        of.id -> (if isPlain then Vector.empty else Year.Overlapped.map(_.id).toVector.sorted)
+      }
+      .toMap
 
   /** The file's text. */
   private[metrics] def text: String = write(this) + "\n"

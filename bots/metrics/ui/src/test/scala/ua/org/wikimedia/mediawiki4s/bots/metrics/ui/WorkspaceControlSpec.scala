@@ -40,7 +40,7 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
       (of, control, tell) =>
         val files = HistorySite(Map.empty).files(dir.resolve("history"))
         val history = HistorySource(files, tell)
-        Engine(reads, history, tell, () => Now, Engine.SizesPatience, Some(control)).run(of)
+        Engine(reads, history, tell, () => Now, Some(Engine.SizesPatience), Some(control)).run(of)
       ,
       () => Now
     )
@@ -109,7 +109,8 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
           act(made.get.get, event)
         val files = HistorySite(Map.empty).files(dir.resolve("history"))
         val history = HistorySource(files, told)
-        Engine(FakeReads(), history, told, () => Now, Engine.SizesPatience, Some(control)).run(of)
+        Engine(FakeReads(), history, told, () => Now, Some(Engine.SizesPatience), Some(control))
+          .run(of)
       ,
       () => Now
     )
@@ -127,9 +128,9 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     val seen = followed(Turn)((_, _) => ())
     val since = seen.dropWhile((event, _, _) => !event.isInstanceOf[RunEvent.Counted])
     since.map((_, states, _) => states("turn")).distinct shouldBe Vector("counted")
-    since.head.last shouldBe Some((1, 2))
+    since.head.last shouldBe Some((1, 1))
     val cohort = since.find((event, _, _) => event == RunEvent.CohortCounted("turn"))
-    cohort.map(_.last) shouldBe Some(Some((2, 2)))
+    cohort.map(_.last) shouldBe Some(Some((1, 1)))
   }
 
   it should "be shown as put off and skipped with the two of them" in {
@@ -145,7 +146,7 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     val (_, states, _) = seen.last
     states shouldBe Map("turn" -> "skipped", "two" -> "counted")
     val counted = seen.collect { case (RunEvent.Counted("two", _, _), _, progress) => progress }
-    counted shouldBe Vector(Some((1, 1)))
+    counted shouldBe Vector(Some((1, 2)))
   }
 
   "One counted for its cohort alone" should "not be work to do once it is skipped" in {
@@ -161,7 +162,7 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     skipped.map(_.last) shouldBe Some(Some((1, 1)))
   }
 
-  "A skipped activity" should "be shown as such, and be neither done nor to be done" in {
+  "A skipped activity" should "be shown as such, and be one of the year that is not done" in {
     val project = Project("one", "two")
     import project.*
     begin()
@@ -171,7 +172,7 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     states shouldBe Vector("skipped", "counting")
     val one = workspace.view.activities.head
     (one.why, one.failure, one.steps) shouldBe (None, None, Vector.empty)
-    workspace.view.progress.map(of => (of.done, of.of)) shouldBe Some((0, 1))
+    workspace.view.progress.map(of => (of.done, of.of, of.skipped)) shouldBe Some((0, 2, 1))
     workspace.skip("two") shouldBe true
     ended("nothing-counted")
     states shouldBe Vector("skipped", "skipped")
@@ -295,6 +296,42 @@ class WorkspaceControlSpec extends AnyFlatSpec with Matchers with Eventually wit
     reads.isAsked("one") shouldBe true
     workspace.stop() shouldBe true
     ended("stopped"): Unit
+  }
+
+  "The view" should "say that a count waits exactly when its control does" in {
+    val project = Project("one", "two", "three")
+    import project.*
+    val control = AtomicReference(Option.empty[RunControl])
+    val workspace = Workspace(
+      (of, made, tell) =>
+        control.set(Some(made))
+        val history = HistorySource(HistorySite(Map.empty).files(dir.resolve("history")), tell)
+        Engine(reads, history, tell, () => Now, None, Some(made)).run(of)
+      ,
+      () => Now
+    )
+    def agree(waits: Boolean) = eventually {
+      control.get.exists(_.waitingGroups > 0) shouldBe waits
+      workspace.view.waits shouldBe waits
+    }
+    workspace.start(options) shouldBe true
+    reads.isAsked("one") shouldBe true
+    agree(false)
+    workspace.later("one") shouldBe true
+    reads.isAsked("two") shouldBe true
+    agree(false)
+    workspace.later("two") shouldBe true
+    reads.isAsked("three") shouldBe true
+    agree(false)
+    reads.open("three")
+    agree(true)
+    workspace.skip("one") shouldBe true
+    agree(true)
+    workspace.resume("two") shouldBe true
+    reads.isAsked("two") shouldBe true
+    agree(false)
+    reads.open("two")
+    eventually(workspace.view.state shouldBe "ended")
   }
 
   "A control" should "change nothing of the view once its count has ended" in {

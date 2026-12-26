@@ -7,6 +7,7 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import scala.util.control.NonFatal
 
+import ox.uninterruptible
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 
 /** The stages of a run, in the order it has them; a run leaves out those it has no work for. */
@@ -152,8 +153,8 @@ private[metrics] object CategorySizes:
     case _                                => None
 
 /** The sizes of categories, each wiki asked on a thread of its own, so that a wiki that does not
-  * answer holds up nothing: `known` has what has come so far, and `tell` is given all of it, first
-  * by [[begin]] and then whenever a wiki tells more, never after [[close]].
+  * answer holds up no other wiki: `known` has what has come so far, and `tell` is given all of it,
+  * first by [[begin]] and then whenever a wiki tells more, never after [[close]].
   */
 private[metrics] final class SizeQuestions private (wikis: Int, tell: CategorySizes => Unit):
   import SizeQuestions.*
@@ -181,10 +182,19 @@ private[metrics] final class SizeQuestions private (wikis: Int, tell: CategorySi
   def allAnswered(patience: Duration): Boolean =
     answered.await(patience.toMillis, TimeUnit.MILLISECONDS)
 
-  /** Ends the questions that are still asked; nothing is told from now on. */
+  /** Ends the questions that are still asked; nothing is told from now on. It waits for the end of
+    * their threads, so that none asks a wiki or writes an answer after the run, but not for ever
+    * for one that takes no notice of the interrupt; an interrupt of its own cuts no wait short.
+    */
   def close(): Unit =
+    // Not within the lock, which a thread that has its answer needs.
     locked(phase.set(Phase.Closed))
-    threads.get.foreach(_.interrupt())
+    val asking = threads.get
+    asking.foreach(_.interrupt())
+    val until = System.nanoTime + EndLimit.toNanos
+    uninterruptible(
+      asking.foreach(one => one.join(Duration.ofNanos(math.max(until - System.nanoTime, 0))): Unit)
+    )
 
   /** Takes the `answer` of a wiki. One that fails tells nothing, as the sizes are only shown. */
   private def taking(answer: => Map[(String, String), CategorySize]): Unit =
@@ -208,6 +218,9 @@ private[metrics] object SizeQuestions:
 
   /** The name of the virtual threads that ask. */
   val ThreadName: String = "metrics-sizes"
+
+  /** How long [[SizeQuestions.close]] waits for the threads at most. */
+  private val EndLimit = Duration.ofSeconds(1)
 
   private enum Phase:
     case Asking, Telling, Closed

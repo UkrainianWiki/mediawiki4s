@@ -576,7 +576,9 @@ object ProjectFolder:
   private def place(file: Path, how: CopyOption*)(write: Path => Unit): Unit =
     placeIf(file, how*)(write)(true): Unit
 
-  /** As [[place]], but only if `still` holds just before the move; gives whether it did. */
+  /** As [[place]], but only if `still` holds just before the move; gives whether it did. The file
+    * beside it is written either way, and is gone afterwards.
+    */
   private def placeIf(file: Path, how: CopyOption*)(write: Path => Unit)(
       still: => Boolean
   ): Boolean =

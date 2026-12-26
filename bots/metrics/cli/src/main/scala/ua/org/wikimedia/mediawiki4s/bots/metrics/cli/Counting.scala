@@ -88,6 +88,16 @@ private[cli] object Counting:
       try Right(source(env))
       catch case e: IllegalArgumentException => Left(HistorySource.misplaced(e.getMessage))
 
+  /** Whether the history files are to come from a folder, as `source` finds it in `env`: also from
+    * one that cannot be used, for which a count refuses.
+    */
+  def readsFolder(env: Map[String, String], source: Map[String, String] => DumpSource): Boolean =
+    try
+      source(env) match
+        case _: DumpSource.Site   => false
+        case _: DumpSource.Folder => true
+    catch case _: IllegalArgumentException => true
+
   private def counted(
       options: Options,
       env: Map[String, String],
@@ -119,7 +129,9 @@ private[cli] object Counting:
         )
       try
         val now = () => Instant.now()
-        Engine(reads, history, tell, now, Engine.SizesPatience, control).run(options)
+        // They tell only the page how far a count is, which alone gives a control.
+        val patience = control.map(_ => Engine.SizesPatience)
+        Engine(reads, history, tell, now, patience, control).run(options)
       finally reads.close()
     finally connected.close()
 

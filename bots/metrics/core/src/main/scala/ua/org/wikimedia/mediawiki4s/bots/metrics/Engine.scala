@@ -42,14 +42,15 @@ enum Outcome:
 /** A run of the bot over `wikis`: reads the input files, counts each activity of the year and
   * writes the report. The edits come from the files of `history` where it has them. It tells what
   * happens through `tell`, from several threads at once, and no event of it names an account. For
-  * the sizes of the categories, which only show how far it is, it waits `patience` at most.
+  * the sizes of the categories, which only show how far it is, it waits `patience` at most; without
+  * any it does not ask for them, for whoever does not show it.
   */
 final class Engine(
     wikis: Wikis,
     history: HistorySource,
     tell: RunEvent => Unit,
     now: () => Instant,
-    patience: Duration,
+    patience: Option[Duration],
     control: Option[RunControl]
 ):
   import Engine.*
@@ -61,11 +62,11 @@ final class Engine(
       tell: RunEvent => Unit,
       now: () => Instant,
       patience: Duration
-  ) = this(wikis, history, tell, now, patience, None)
+  ) = this(wikis, history, tell, now, Some(patience), None)
 
   /** One that waits for the sizes as long as [[Engine.SizesPatience]]. */
   def this(wikis: Wikis, history: HistorySource, tell: RunEvent => Unit, now: () => Instant) =
-    this(wikis, history, tell, now, Engine.SizesPatience, None)
+    this(wikis, history, tell, now, Engine.SizesPatience)
 
   def run(options: Options): Outcome =
     val started = now()
@@ -280,7 +281,7 @@ final class Engine(
       val categories = categorySizes(all, options)
       try
         tell(RunEvent.InTurn(inTurn))
-        categories.begin(patience)
+        categories.begin(patience.getOrElse(Duration.ZERO))
         plan.foreach(files => tell(RunEvent.Passes(groups.flatMap(passOf(files, _)))))
         tell(RunEvent.StageBegun(RunStage.Counting, inTurn))
         val each = ox.par(
@@ -426,7 +427,8 @@ final class Engine(
       tellOf(unit(activity))(
         if isOfYear(activity) then
           val notFinal = counts.isNotFinal(isOpen(answered, options, started))
-          RunEvent.Counted(activity.id, FigureData.of(counts), notFinal)
+          val marks = Marks.ofActivity(counts, notFinal)
+          RunEvent.Counted(activity.id, FigureData.of(counts), marks)
         else RunEvent.CohortCounted(activity.id)
       )
       answered
@@ -503,10 +505,11 @@ final class Engine(
   /** Asks how large the categories of `activities` are, one question for each wiki, each on a
     * thread of its own; what is known of them is told as [[sizesTold]] tells it. They only show how
     * far the run is, so nothing fails or waits long for them: a wiki that does not answer tells
-    * none.
+    * none. Without `patience` none is asked.
     */
   private def categorySizes(activities: Vector[Activity], options: Options): SizeQuestions =
-    val byWiki = activities
+    val byWiki = patience.toVector
+      .flatMap(_ => activities)
       .flatMap(_.sources)
       .flatMap(CategorySizes.categoryOf)
       .distinct
@@ -515,8 +518,9 @@ final class Engine(
     val cached = CachedReads(wikis, options.cache, now, options.keep)
     SizeQuestions.asking(byWiki, sizesTold(activities, _))(cached(_).categorySizes(_))
 
-  /** Tells how much the lists of `activities` have by the `categories` known: first of which only
-    * some rows are known, whose size is then the least that it can be.
+  /** Tells how much the lists of `activities` have by the `categories` known. First it tells the
+    * activities of which only some rows are known: the size told of these is then the least that
+    * they can have.
     */
   private def sizesTold(activities: Vector[Activity], categories: CategorySizes): Unit =
     val whole = activities.flatMap(of => categories.of(of).map(of.id -> _))

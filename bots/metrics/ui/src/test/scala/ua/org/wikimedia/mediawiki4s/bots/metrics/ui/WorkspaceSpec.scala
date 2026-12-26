@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.io.IOException
 import java.nio.file.Files
 import java.time.Instant
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import java.util.concurrent.{CompletableFuture, CountDownLatch, TimeUnit}
 
 import org.scalatest.Assertion
@@ -110,7 +110,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         false,
         None,
         None,
-        false
+        false,
+        None
       )
     workspace.stop() shouldBe false
   }
@@ -319,7 +320,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   it should "tell that an activity's editors were not followed, and leave its state counted" in {
     val lost = RunEvent.CohortNotCounted("photos", "HttpError(500)")
-    val view = viewAfter(options, Begun, RunEvent.Counted("photos", Figures, notFinal = true), lost)
+    val view =
+      viewAfter(options, Begun, RunEvent.Counted("photos", Figures, Vector(Mark.SoFar)), lost)
     view.activities shouldBe Vector(
       RunActivity(
         "photos",
@@ -330,7 +332,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         None,
         None,
         Some(Figures),
-        true,
+        Vector(Mark.SoFar),
         Vector.empty,
         None,
         None
@@ -344,7 +346,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         None,
         None,
         None,
-        false,
+        Vector.empty,
         Vector.empty,
         None,
         None
@@ -372,7 +374,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         None,
         Some(Lists),
         None,
-        false,
+        Vector.empty,
         Vector.empty,
         None,
         None
@@ -386,7 +388,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
         Some("wiki"),
         None,
         None,
-        false,
+        Vector.empty,
         Vector.empty,
         None,
         None
@@ -447,7 +449,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val begun =
       YearEvents.StageBegun(RunStage.Counting, Vector(Vector("photos"), Vector("contest")))
     viewAfter(options, Begun).progress shouldBe None
-    val one = RunEvent.Counted("photos", Figures, notFinal = false)
+    val one = RunEvent.Counted("photos", Figures, Vector.empty)
     viewAfter(options, Begun, stages, begun, one).progress.map(of =>
       (of.stage, of.done, of.of)
     ) shouldBe
@@ -588,7 +590,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     val workspace = running { tell =>
       tell(Begun)
       tell(RunEvent.ListsRead("photos", Lists))
-      tell(RunEvent.Counted("photos", Figures, notFinal = false))
+      tell(RunEvent.Counted("photos", Figures, Vector.empty))
       throw IOException("no luck")
     }
     workspace.start(options) shouldBe true
@@ -654,7 +656,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Some(StepView("user-pages", None, None))
     step(RunEvent.AskingUserPages, Begun) shouldBe Some(StepView("files", None, None))
     step(Begun) shouldBe Some(StepView("files", None, None))
-    step(Begun, RunEvent.Counted("photos", Figures, notFinal = true)) shouldBe
+    step(Begun, RunEvent.Counted("photos", Figures, Vector(Mark.SoFar))) shouldBe
       Some(StepView("files", None, None))
     val downloading = RunEvent.Downloading("example.tsv.bz2", None)
     step(downloading) shouldBe Some(StepView("download", Some("example.tsv.bz2"), None))
@@ -671,7 +673,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
 
   it should "keep where the files are from and what went otherwise than asked, no other line" in {
     val kept = Vector(
-      RunEvent.HistoryFrom("the dumps in /example"),
+      RunEvent.HistoryFrom("the dumps in /example", isFolder = true),
       RunEvent.HistoryPassedOver("2025-06", "en.wikipedia"),
       RunEvent.HistoryNotCovering("2025-05", "example"),
       RunEvent.HistoryByMonth("en.wikipedia", "example"),
@@ -698,7 +700,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       RunEvent.Downloading("example.tsv.bz2", None),
       RunEvent.Reading("example.tsv.bz2"),
       RunEvent.ListsRead("photos", Lists),
-      RunEvent.Counted("photos", Figures, notFinal = true),
+      RunEvent.Counted("photos", Figures, Vector(Mark.SoFar)),
       RunEvent.NotCounted("contest", NotRead),
       RunEvent.CohortListsRead("old"),
       RunEvent.CohortCounted("old"),
@@ -709,6 +711,33 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
     viewAfter(options, others ++ kept*).messages shouldBe kept.flatMap(_.line)
   }
 
+  it should "tell where the files are from, and that they are the site's not among the messages" in {
+    val site = RunEvent.HistoryFrom("the dumps' site", isFolder = false)
+    val folder = RunEvent.HistoryFrom("the dumps in /example", isFolder = true)
+    viewAfter(options, Begun).historyFrom shouldBe None
+    val ofSite = viewAfter(options, Begun, site)
+    (ofSite.historyFrom, ofSite.messages) shouldBe (site.line, Vector.empty)
+    val ofFolder = viewAfter(options, Begun, folder)
+    (ofFolder.historyFrom, ofFolder.messages) shouldBe (folder.line, folder.line.toVector)
+  }
+
+  it should "take an event also when it cannot work out how far the count is" in {
+    val isBroken = AtomicBoolean(false)
+    val workspace = Workspace(
+      (_, _, tell) =>
+        tell(Begun)
+        isBroken.set(true)
+        tell(RunEvent.Counted("photos", Figures, Vector.empty))
+        isBroken.set(false)
+        Outcome.Done
+      ,
+      () => if isBroken.get then throw ArithmeticException("no time") else Began
+    )
+    workspace.start(options) shouldBe true
+    ended(workspace, "done")
+    workspace.view.activities.map(_.state) shouldBe Vector("counted", "waiting")
+  }
+
   it should "lose nothing told by several threads at once" in {
     val ids = Vector.tabulate(Tellers)(n => s"activity-$n")
     val workspace = running { tell =>
@@ -717,7 +746,7 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       val threads = ids.map(id =>
         Thread.ofVirtual.start { () =>
           go.await()
-          tell(RunEvent.Counted(id, Vector.empty, notFinal = false))
+          tell(RunEvent.Counted(id, Vector.empty, Vector.empty))
           tell(RunEvent.CohortNotCounted(id, "IOException"))
         }
       )

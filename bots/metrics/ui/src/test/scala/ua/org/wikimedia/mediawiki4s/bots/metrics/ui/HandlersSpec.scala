@@ -49,7 +49,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     val dir: Path = Files.createDirectory(folder().resolve("example-project"))
     val project: ProjectFolder = ProjectFolder(dir, dir.resolveSibling("cache"))
     val workspace: Workspace = Workspace(body, () => Now)
-    val handlers: Handlers = Handlers(project, workspace, cannotCount, () => Now, Page)
+    val handlers: Handlers = Handlers(project, workspace, cannotCount, false, () => Now, Page)
 
     def this() = this(None, (_, _, _) => Outcome.Done)
 
@@ -553,7 +553,8 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       (options, control, tell) =>
         val files = HistorySite(Map.empty).files(folder())
         val history = HistorySource(files, tell)
-        Engine(reads, history, tell, () => Now, Engine.SizesPatience, Some(control)).run(options)
+        Engine(reads, history, tell, () => Now, Some(Engine.SizesPatience), Some(control))
+          .run(options)
     )
     val rows = ids.map(id =>
       s"$id\t$id\tcontests\t2025-03-10\t2025-03-20\tuk.wikipedia\tcategory\t$id\t\t\t"
@@ -834,7 +835,9 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       "changed" -> ujson.Arr(),
       "files" -> ujson.Arr("totals.tsv", "notes.txt"),
       "newer" -> ujson.Arr(),
-      "certain" -> ujson.Arr()
+      "certain" -> ujson.Arr(),
+      "lacks" -> ujson.Null,
+      "estimated" -> ujson.Obj()
     )
     status(get("api/reports/2025"), 200) shouldBe old
     file("report-2025/report.json", """{"format": 0}""")

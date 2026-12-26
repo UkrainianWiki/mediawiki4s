@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.Instant
@@ -693,6 +694,23 @@ class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with I
     run.control.finish() shouldBe true
     run.ended shouldBe Right(Outcome.NothingCounted)
     run.events should not contain RunEvent.Writing
+    Files.exists(project.out) shouldBe false
+  }
+
+  it should "make no report when all fail but one whose cohort alone was left out" in {
+    val old = lists("old", Quotes, cohort = "yes", start = "2025-03-10", end = "2025-03-20")
+    val project = Project(One, old)
+    val under = wikis
+    val broken = new Wikis:
+      export under.{editedAnywhereBefore, hashtagTool, registeredGlobally, timed}
+      def apply(wiki: String): WikiReads =
+        if wiki == Wikipedia then throw IOException("no wiki") else under(wiki)
+    val reads = HeldReads(broken, "old")
+    val run = Running(project, reads)
+    reads.isAsked("old") shouldBe true
+    run.control.finish() shouldBe true
+    run.ended shouldBe Right(Outcome.NothingCounted)
+    run.events should contain(RunEvent.CohortNotCounted("old", "skipped"))
     Files.exists(project.out) shouldBe false
   }
 

@@ -131,7 +131,7 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit, now: () =
         asked,
         kept,
         // A file is read a little beyond the end of what is asked.
-        (name, read) => measure.reached(name, math.min(read, bytes.getOrElse(name, 0L)))
+        (name, read) => measure.reached(name, math.min(read, atMost(bytes.getOrElse(name, 0L))))
       )
       // Also those that nothing was read of.
       bytes.foreach(measure.done)
@@ -199,6 +199,11 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit, now: () =
     // A file may turn out larger than its listing said.
     private def told(): Unit =
       measured(math.min(files.get.values.sum, all), all)
+
+  /** How much of a file's `bytes` may be told as read while it is being read: a little less than
+    * all, since the part of a year that is read may have more edits than its share of the days.
+    */
+  private def atMost(bytes: Long): Long = bytes - bytes / UntoldPart
 
   /** The part's length, 0 when it cannot be looked at: the read then says why. */
   private def sizeOf(part: HistoryPart): Long =
@@ -370,7 +375,7 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit, now: () =
     }
     val wanted = found.collect { case (wiki, Found(Split.Files(parts), _, _, _)) => wiki -> parts }
     Option.when(wanted.nonEmpty) {
-      tell(RunEvent.HistoryFrom(files.source.line))
+      tell(RunEvent.HistoryFrom(files.source.line, isFolder = folder.isDefined))
       tell(RunEvent.HistoryUsed(chosen.version.text))
       // Of a folder of dumps none is downloaded, also when it was replaced since the look at it.
       val lacking =
@@ -432,6 +437,9 @@ final class HistorySource(files: HistoryFiles, tell: RunEvent => Unit, now: () =
     folder.fold(orRefused(what)(ask))(_.had(what)(ask))
 
 private[metrics] object HistorySource:
+
+  /** So small a part of a file, one of so many, is told as read only once the file is. */
+  private val UntoldPart = 100
 
   /** What every refusal ends with. */
   private val Instead = "run with --no-history to ask the wikis instead"

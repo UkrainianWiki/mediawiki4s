@@ -568,6 +568,10 @@ class HistorySourceSpec extends AnyFlatSpec with Matchers:
           done shouldBe done.sorted
           done.last shouldBe sizes.sum
           done should contain(sizes.head)
+          // Only an edit after the period ends the read: before that, not all of the part is told.
+          val ofFirst = done.takeWhile(_ < sizes.head)
+          ofFirst.isEmpty shouldBe kept
+          all(ofFirst) should be <= sizes.head - sizes.head / 100
         }
     }
 

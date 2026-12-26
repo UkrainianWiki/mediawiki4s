@@ -4,8 +4,10 @@
   "startedAt": "2025-06-01T12:00:00Z",
   "progress": {
     "stage": "counting",
-    "done": 2,
+    "done": 1,
     "of": 4,
+    "skipped": 0,
+    "cohorts": 0,
     "unit": "activities",
     "percent": 45,
     "secondsLeft": 900,
@@ -63,7 +65,10 @@
           "marks": []
         }
       ],
-      "notFinal": true,
+      "marks": [
+        "incomplete",
+        "so-far"
+      ],
       "steps": [],
       "waitsFor": null,
       "history": null
@@ -90,7 +95,7 @@
         "nothing": false
       },
       "figures": null,
-      "notFinal": false,
+      "marks": [],
       "steps": [],
       "waitsFor": null,
       "history": {
@@ -109,7 +114,7 @@
       "failure": null,
       "listed": null,
       "figures": null,
-      "notFinal": false,
+      "marks": [],
       "steps": [
         {
           "step": "lists",
@@ -148,7 +153,7 @@
       "failure": null,
       "listed": null,
       "figures": null,
-      "notFinal": false,
+      "marks": [],
       "steps": [],
       "waitsFor": "monuments",
       "history": null
@@ -176,5 +181,6 @@
   "waits": false,
   "held": null,
   "live": 3,
-  "liveFailed": false
+  "liveFailed": false,
+  "historyFrom": "the history files are those of the dumps' site"
 }

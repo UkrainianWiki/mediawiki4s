@@ -816,6 +816,19 @@
         "metric": "files",
         "programme": null
       }
-    ]
+    ],
+    "lacks": {
+      "part": {
+        "counted": 1,
+        "of": 4
+      },
+      "partial": false,
+      "failed": true,
+      "laterEdits": false
+    },
+    "estimated": {
+      "contests": [],
+      "training": []
+    }
   }
 }

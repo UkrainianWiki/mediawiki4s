@@ -9,7 +9,10 @@ import scala.util.control.NonFatal
 /** What a person says of single activities while one run goes on: to leave one out, to put one off
   * and take it up again, or to finish with what is counted. Its methods may be called from any
   * thread, and each answers at once whether it holds: an activity is either counted or skipped,
-  * whichever came first. A `false` changed nothing.
+  * whichever came first. A `false` changed nothing. While the run is being stopped, which its
+  * `tell` says by an [[InterruptedException]], a method ends with that; of an activity counted
+  * twice the one unit may then be changed and the other not, which matters to nobody, as such a run
+  * makes no report.
   *
   * A run may count an activity twice, for its year and for its cohort: what a person says of it is
   * for both, and holds as long as it can for the year's, which is the one that a person sees.

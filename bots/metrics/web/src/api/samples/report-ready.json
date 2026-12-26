@@ -544,5 +544,22 @@
     "notes.txt",
     "people.tsv"
   ],
-  "certain": []
+  "certain": [],
+  "lacks": {
+    "part": {
+      "counted": 3,
+      "of": 4
+    },
+    "partial": false,
+    "failed": true,
+    "laterEdits": false
+  },
+  "estimated": {
+    "contests": [
+      "editors",
+      "participants",
+      "returning_editors"
+    ],
+    "training": []
+  }
 }

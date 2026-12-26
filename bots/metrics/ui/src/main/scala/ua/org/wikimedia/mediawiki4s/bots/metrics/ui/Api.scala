@@ -5,6 +5,7 @@ import java.time.Instant
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ReportCodecs.given
 import upickle.default.{ReadWriter, Writer, macroRW, readwriter}
 
 /** Why a request was not done. It never holds a path. */
@@ -14,7 +15,8 @@ final case class Refusal(why: String) derives ReadWriter
 final case class FileView(role: String, file: String, there: Boolean) derives ReadWriter
 
 /** The project as the page opens it. `settingsProblem` tells why `project.json` holds no settings,
-  * when it does not, and `cannotCount` why no count can be started.
+  * when it does not, and `cannotCount` why no count can be started. `fromFolder` tells whether the
+  * counts read the edit history files from a folder of dumps, and so download none.
   */
 final case class ProjectView(
     name: String,
@@ -24,7 +26,8 @@ final case class ProjectView(
     years: Vector[Int],
     reports: Vector[Int],
     cannotCount: Option[String],
-    settingsProblem: Option[String]
+    settingsProblem: Option[String],
+    fromFolder: Boolean
 )
 
 /** The table of one of the project's files. */
@@ -88,13 +91,35 @@ final case class CheckView(
     targetYears: Vector[Int]
 ) derives ReadWriter
 
+/** What a report lacks. `part` is how much it has of the activities that had begun; `partial` tells
+  * whether a person left something out, `failed` whether something failed, and `laterEdits` whether
+  * a person left out who stayed for an activity that is counted all the same.
+  */
+final case class LacksView(part: PartView, partial: Boolean, failed: Boolean, laterEdits: Boolean)
+
+object LacksView:
+  private[ui] def of(report: ReportData): LacksView =
+    val withWhy = (report.notCounted ++ report.notFollowed).filter(_.why.nonEmpty)
+    val (skipped, failed) = withWhy.partition(_.failure.contains(FailureKind.Skipped))
+    val notCounted = report.notCounted.map(_.id).toSet
+    LacksView(
+      PartView.of(report),
+      skipped.nonEmpty,
+      failed.nonEmpty,
+      report.notFollowed.exists(one =>
+        one.failure.contains(FailureKind.Skipped) && !notCounted(one.id)
+      )
+    )
+
 /** The report of a year. `report` is there when `state` is [[ReportView.Ready]], and `changed` then
   * has the keys of the inputs and settings that are not as they were counted
   * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Fingerprint Fingerprint]]). `files` are the names
   * that `files/{name}` gives now, and `newer` those of the report's files, `people.tsv` too, that
   * were changed after `report.json`, so that they may say something else. `certain` has the targets
   * that are reached whatever is counted beside what the report has
-  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Reached Reached]]).
+  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Reached Reached]]). `lacks` tells what the report
+  * is without, and `estimated` has by the id of each programme the metrics whose figure by the
+  * affiliate's method is an estimate; the others are plain sums ([[ReportData.estimated]]).
   */
 final case class ReportView(
     state: String,
@@ -102,14 +127,34 @@ final case class ReportView(
     changed: Vector[String],
     files: Vector[String],
     newer: Vector[String],
-    certain: Vector[ReachedTarget]
+    certain: Vector[ReachedTarget],
+    lacks: Option[LacksView],
+    estimated: Map[String, Vector[String]]
 )
 
 object ReportView:
 
   /** That of a report which is in memory alone, so without files. */
   private[ui] def inMemory(data: ReportData, changed: Vector[String]): ReportView =
-    ReportView(Ready, Some(data), changed, Vector.empty, Vector.empty, Reached.certain(data))
+    of(Some(data), changed, Vector.empty, Vector.empty)
+
+  /** That of the `data` of a report, `None` for one that cannot be read. */
+  private[ui] def of(
+      data: Option[ReportData],
+      changed: Vector[String],
+      files: Vector[String],
+      newer: Vector[String]
+  ): ReportView =
+    ReportView(
+      if data.isEmpty then Old else Ready,
+      data,
+      changed,
+      files,
+      newer,
+      data.fold(Vector.empty)(Reached.certain),
+      data.map(LacksView.of),
+      data.fold(Map.empty)(_.estimated)
+    )
 
   val Ready: String = "ready"
 
@@ -259,6 +304,7 @@ object Api:
   given ReadWriter[PartView] = macroRW
   given ReadWriter[RunView] = macroRW
   given ReadWriter[ReachedTarget] = macroRW
+  given ReadWriter[LacksView] = macroRW
   given ReadWriter[ReportView] = macroRW
   given ReadWriter[LiveReportView] = macroRW
   given ReadWriter[HeldReportView] = macroRW

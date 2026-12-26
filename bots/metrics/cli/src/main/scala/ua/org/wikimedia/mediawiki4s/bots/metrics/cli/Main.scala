@@ -87,7 +87,14 @@ object Main:
     try
       val project = ProjectFolder(ui.folder, CacheFolder.of(CacheName, env))
       val inputEnded = Serving.run(ui.browser, surroundings, () => ()) { open =>
-        Ui.start(project, count, Counting.cannotCount(env), say, open)
+        Ui.start(
+          project,
+          count,
+          Counting.cannotCount(env),
+          Counting.readsFolder(env, source),
+          say,
+          open
+        )
       }
       Option.when(inputEnded)(ExitStatus.Ok)
     catch case NonFatal(e) => Some(failed(e, say))

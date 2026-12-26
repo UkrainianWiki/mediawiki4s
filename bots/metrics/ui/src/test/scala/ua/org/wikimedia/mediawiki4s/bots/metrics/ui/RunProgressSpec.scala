@@ -55,7 +55,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   private def read(done: Long, of: Long): RunEvent = PassMeasured(Wiki, done, of)
 
-  private def counted(id: String) = Counted(id, Vector.empty, notFinal = false)
+  private def counted(id: String) = Counted(id, Vector.empty, Vector.empty)
   private def failed(id: String) = NotCounted(id, Failure("HttpError(503)", FailureKind.Wiki))
   private def files(id: String, done: Int, of: Int) =
     ActivitySteps(id, Vector(StepAt(ActivityStep.Files, done, Some(of), StepState.Doing)))
@@ -140,7 +140,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
 
   private def skipped(id: String) = NotCounted(id, Failure.Skipped)
 
-  "A skipped activity" should "leave the work to be done, and the percent not fall" in {
+  "A skipped activity" should "be told apart from those done, and the percent not fall" in {
     val ids = Vector("a", "b", "c", "d")
     val begun = Vector(
       0L -> Stages(Vector(Counting, RunStage.Writing)),
@@ -149,10 +149,10 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     def told(events: (Long, RunEvent)*) =
       val view = after(None, begun ++ events*).view(at(2)).get
-      (view.done, view.of)
-    told() shouldBe (1, 4)
-    told(2L -> skipped("b")) shouldBe (1, 3)
-    told(2L -> failed("b")) shouldBe (2, 4)
+      (view.done, view.of, view.skipped)
+    told() shouldBe (1, 4, 0)
+    told(2L -> skipped("b")) shouldBe (1, 4, 1)
+    told(2L -> failed("b")) shouldBe (2, 4, 0)
     val all = begun ++ ids.drop(1).zipWithIndex.map((id, n) => (n + 2L) -> skipped(id))
     val percents = views(None, all*).map(_.percent)
     percents shouldBe percents.sorted
@@ -213,7 +213,7 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     after(None, 0L -> Stages(All)).view(at(1)) shouldBe None
   }
 
-  it should "count one of a retention like the others" in {
+  it should "tell one of a retention apart from those of the year" in {
     val inTurn =
       Vector(Vector("old", "lost").map(RunUnit.ofCohort), Vector(RunUnit.ofYear("a")))
     val events = Vector(
@@ -223,11 +223,14 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
       1L -> CohortListsRead("old"),
       2L -> CohortNotCounted("lost", "IOException")
     )
-    after(None, events*).view(at(2)).get.done shouldBe 1
-    after(None, events :+ (4L -> CohortCounted("old"))*).view(at(4)).get.done shouldBe 2
+    def told(events: Vector[(Long, RunEvent)]) =
+      val view = after(None, events*).view(at(4)).get
+      (view.done, view.of, view.cohorts)
+    told(events) shouldBe (0, 1, 1)
+    told(events :+ (4L -> CohortCounted("old"))) shouldBe (0, 1, 0)
   }
 
-  it should "count an activity and its cohort as two, each by itself" in {
+  it should "count an activity once, and tell its cohort by itself" in {
     val (year, cohort) = (RunUnit.ofYear("a"), RunUnit.ofCohort("a"))
     val begun = Vector(
       0L -> Stages(Vector(Counting, Later, RunStage.Writing)),
@@ -237,17 +240,32 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
     def told(events: (Long, RunEvent)*) =
       val progress = after(None, begun ++ events*)
-      progress.view(at(20)).map(view => (view.done, view.of)) -> progress.waits
-    told() shouldBe (Some((1, 2)), false)
+      progress.view(at(20)).map(view => (view.done, view.of, view.cohorts)) -> progress.waits
+    told() shouldBe (Some((1, 1, 1)), false)
     val again = 10L -> RunEvent.ActivityBegun(cohort)
-    told(again) shouldBe (Some((1, 2)), false)
-    told(again, 15L -> CohortCounted("a")) shouldBe (Some((2, 2)), false)
-    told(again, 15L -> RunEvent.PutOff(cohort)) shouldBe (Some((1, 2)), true)
-    told(again, 15L -> CohortNotCounted("a", "skipped")) shouldBe (Some((1, 1)), false)
-    told(again, 15L -> CohortNotCounted("a", "IOException")) shouldBe (Some((2, 2)), false)
+    told(again) shouldBe (Some((1, 1, 1)), false)
+    told(again, 15L -> CohortCounted("a")) shouldBe (Some((1, 1, 0)), false)
+    told(again, 15L -> RunEvent.PutOff(cohort)) shouldBe (Some((1, 1, 1)), true)
+    told(again, 15L -> CohortNotCounted("a", "skipped")) shouldBe (Some((1, 1, 0)), false)
+    told(again, 15L -> CohortNotCounted("a", "IOException")) shouldBe (Some((1, 1, 0)), false)
     val whole = begun ++ Vector(again, 14L -> CohortCounted("a"), 20L -> RunEvent.Writing)
     after(None, whole*).times.activities shouldBe Map("whole" -> Map("a" -> 10.0))
   }
+
+  "An activity that was only known to be long at the least" should
+    "have nothing left of it once it is counted" in {
+      def left(of: Set[String]) =
+        val events = Vector(
+          0L -> Stages(Vector(Counting, Writing)),
+          0L -> SizesInPart(of),
+          0L -> SizesKnown(Map("a" -> 100000).filter((id, _) => of(id))),
+          0L -> StageBegun(Counting, Vector(Vector("a"), Vector("b"))),
+          1L -> counted("a")
+        )
+        val view = after(None, events*).view(at(1)).get
+        (view.secondsLeft, view.atLeast, view.percent)
+      left(Set("a")) shouldBe left(Set.empty)
+    }
 
   private def group(size: Int): Vector[Vector[String]] =
     Vector.tabulate(size)(n => Vector(s"a$n"))
@@ -976,7 +994,19 @@ class RunProgressSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "make nothing known of the activity in a first count" in {
+  "A size that comes in the middle of the stage" should "be gone by from then on" in {
+    def left(sizes: RunEvent*) =
+      val events = thenCampaign(60) ++ sizes.map(60L -> _)
+      after(None, events*).view(at(60)).get.secondsLeft
+    val all = Ten.map(_ -> 100).toMap + ("campaign" -> 1000)
+    left() shouldBe None
+    // Five of 100 things took 60 s, so the 1,500 that are left take 180.
+    left(SizesKnown(all)).get should (be >= 175 and be <= 190)
+    val percents = views(None, (thenCampaign(60) :+ (60L -> SizesKnown(all)))*).map(_.percent)
+    percents shouldBe percents.sorted
+  }
+
+  "A size that is known in part" should "make nothing known of the activity in a first count" in {
     val moments = Vector(30L, 60L, 100L, 118L, 121L, 300L)
     val told = toldOfCampaign(None, SignedUpOnly)(moments*)
     told shouldBe toldOfCampaign(None, Vector(SizesKnown(SmallSizes)))(moments*)

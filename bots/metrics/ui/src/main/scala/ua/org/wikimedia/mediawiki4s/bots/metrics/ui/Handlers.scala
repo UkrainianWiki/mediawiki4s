@@ -6,7 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options, Reached, Report}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options, Report}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import upickle.default.Writer
@@ -24,6 +24,8 @@ import Api.given
   *
   * @param cannotCount
   *   why no count can be started, when none can
+  * @param fromFolder
+  *   whether the counts read the edit history files from a folder of dumps
   * @param now
   *   the time, for the current year
   */
@@ -31,6 +33,7 @@ final class Handlers(
     project: ProjectFolder,
     workspace: Workspace,
     cannotCount: Option[String],
+    fromFolder: Boolean,
     now: () => Instant,
     assets: Assets
 ) extends Routes:
@@ -126,7 +129,8 @@ final class Handlers(
       project.yearsOffered(now()),
       project.reports,
       cannotCount,
-      project.settingsProblem
+      project.settingsProblem,
+      fromFolder
     )
 
   private def save(request: Request): Response =
@@ -160,9 +164,7 @@ final class Handlers(
 
   private def report(year: String): Response =
     yearOf(year).flatMap(project.yearReport).fold(refused(NotFound, NoReport)) { of =>
-      val state = if of.data.isEmpty then ReportView.Old else ReportView.Ready
-      val certain = of.data.fold(Vector.empty)(Reached.certain)
-      answered(Ok, ReportView(state, of.data, of.changed, of.files, of.newer, certain))
+      answered(Ok, ReportView.of(of.data, of.changed, of.files, of.newer))
     }
 
   private def reportFile(year: String, name: String): Response =

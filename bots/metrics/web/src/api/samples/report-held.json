@@ -81,7 +81,17 @@
     "changed": [],
     "files": [],
     "newer": [],
-    "certain": []
+    "certain": [],
+    "lacks": {
+      "part": {
+        "counted": 1,
+        "of": 3
+      },
+      "partial": true,
+      "failed": false,
+      "laterEdits": false
+    },
+    "estimated": {}
   },
   "existing": {
     "counted": 3,
