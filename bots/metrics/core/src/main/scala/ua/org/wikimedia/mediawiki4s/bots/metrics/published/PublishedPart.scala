@@ -5,13 +5,15 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, People}
 /** The figures of one part, results or targets, in one document: a tab, or without one the page.
   * `told` are the cells of the tab of which something was told and not read, and `hasUnknownColumn`
   * whether it has figures under a heading that the bot does not know, which may be of any metric.
+  * `ownFormulas` are the cells of programmes whose formula the bot does not follow.
   */
 private[published] final case class PublishedPart(
     part: Part,
     tab: Option[String],
     figures: Vector[PublishedFigure],
     told: Vector[CellRef],
-    hasUnknownColumn: Boolean
+    hasUnknownColumn: Boolean,
+    ownFormulas: Set[CellRef]
 ):
   import KeptCell.key
 
@@ -43,6 +45,9 @@ private[published] final case class PublishedPart(
 
   /** The figures of each line: of a programme, a direction, its sum of rows or the year. */
   def lines: Vector[Vector[PublishedFigure]] = byLine.values.toVector
+
+  /** Whether the figure is made in a way that the bot does not follow. */
+  def hasOwnFormula(figure: PublishedFigure): Boolean = cells.get(figure).exists(ownFormulas)
 
   /** Whether something of the metric was not read in the rows of the direction, down to its totals:
     * a cell of the column, or a row by the cell of its name.
@@ -91,24 +96,28 @@ private[published] object PublishedPart:
   import KeptCell.key
 
   /** The parts of each document, the page first: it is the report itself. A figure of a programme
-    * or direction that stands in no cell, since a person added it, goes with those of the sheet. A
-    * column that the bot does not count leaves nothing open.
+    * or direction that stands in no cell, since a person added it, goes with those of the sheet.
     */
   def all(figures: Vector[PublishedFigure], notRead: Vector[NotRead]): Vector[PublishedPart] =
     def cells(of: Vector[NotRead]) = of.flatMap(one => PublishedTable.cellAt(one.place))
-    val told = cells(notRead.filterNot(_.reason == Reason.ColumnNotCounted))
+    val told = cells(notRead.filterNot(of => LeavesNothing(of.reason)))
+    val own = cells(notRead.filter(_.reason == Reason.OwnFormula))
     val unknown = cells(notRead.filter(_.reason == Reason.ColumnUnknown)).map(_.tab).toSet
     val documents = for
       part <- Part.values.toVector
-      (tab, own) <- byDocument(figures.filter(_.part == part))
+      (tab, ofPart) <- byDocument(figures.filter(_.part == part))
     yield PublishedPart(
       part,
       tab,
-      own,
+      ofPart,
       told.filter(of => tab.contains(of.tab)).map(_.at),
-      tab.exists(unknown)
+      tab.exists(unknown),
+      own.filter(of => tab.contains(of.tab)).map(_.at).toSet
     )
     documents.sortBy(_.tab.isDefined)
+
+  /** What is told and leaves no figure open that the bot looks for. */
+  private val LeavesNothing = Set(Reason.ColumnNotCounted, Reason.OwnFormula)
 
   private type Document = (Option[String], Vector[PublishedFigure])
 

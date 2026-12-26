@@ -7,11 +7,14 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Decisions, InputFile}
   */
 private[published] object KeptCell:
 
-  /** `text` on one line, a tab or a line break in it a space. One that begins with a quotation mark
-    * is written in such marks, since a reader takes away a pair around a cell.
+  /** `text` as a cell gives it back: on one line, a tab or a line break in it a space. */
+  def line(text: String): String = Decisions.onOneLine(text)
+
+  /** The [[line]] of a `text`. One that begins with a quotation mark is written in such marks,
+    * since a reader takes away a pair around a cell.
     */
   def written(text: String): String =
-    val line = Decisions.onOneLine(text)
+    val line = KeptCell.line(text)
     if line.startsWith("\"") then InputFile.quoted(line) else line
 
   /** A published name as it is compared: in any case, with any spaces, and without quotation marks

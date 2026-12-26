@@ -8,7 +8,7 @@ private[published] final class SheetView private (
     merged: Map[Int, Vector[CellRange]]
 ):
 
-  val name: String = PublishedText.short(sheet.name)
+  val name: String = PublishedText.tab(sheet.name)
 
   /** A cell as a person is told of it, `2025 Results!B19`. */
   def place(at: CellRef): String = s"$name!${at.text}"

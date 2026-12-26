@@ -81,11 +81,11 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
   )
 
   private def found(figures: PublishedFigure*): Vector[Finding] =
-    Findings.of(2025, figures.toVector, Vector.empty, NoPairs, Ours, None, Vector.empty)
+    Findings.of(2025, figures.toVector, Some(Vector.empty), NoPairs, Ours, None, Vector.empty)
 
   private def foundBut(told: String*)(figures: PublishedFigure*): Vector[Finding] =
     val notRead = told.map(NotRead(_, Reason.NotWhole)).toVector
-    Findings.of(2025, figures.toVector, notRead, NoPairs, Ours, None, Vector.empty)
+    Findings.of(2025, figures.toVector, Some(notRead), NoPairs, Ours, None, Vector.empty)
 
   private def ofKind(all: Vector[Finding], kind: FindingKind): Vector[Finding] =
     all.filter(_.kind == kind)
@@ -434,11 +434,25 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     def onPage(participants: Long, editors: Long) =
       kinds(found(ofYear("participants", participants), ofYear("editors", editors)))
     onPage(50, 70) shouldBe Vector(FindingKind.PeopleParts)
-    onPage(50, 60) shouldBe Vector(FindingKind.PeopleParts)
     onPage(60, 60) shouldBe empty
-    // One may be in tens and the other not: five for each of the two directions.
+    // Two directions may each round one of them alone: 20 + 30 editors, 15 + 25 participants.
+    onPage(40, 50) shouldBe empty
     onPage(50, 59) shouldBe empty
     onPage(50, 61) shouldBe Vector(FindingKind.PeopleParts)
+    // Of one direction the order is kept.
+    def ofOne(participants: Long, editors: Long) = kinds(
+      Findings.of(
+        2025,
+        Vector(ofYear("participants", participants), ofYear("editors", editors)),
+        Some(Vector.empty),
+        NoPairs,
+        Ours.copy(directions = Ours.directions.take(1)),
+        None,
+        Vector.empty
+      )
+    )
+    ofOne(40, 50) shouldBe Vector(FindingKind.PeopleParts)
+    ofOne(50, 54) shouldBe empty
     // The sheet tells how its direction was rounded, and a page may round that again.
     def ofSheet(to: Int, participants: Long, editors: Long) = kinds(
       found(
@@ -451,7 +465,74 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     ofSheet(10, 50, 56) shouldBe Vector(FindingKind.PeopleParts)
   }
 
-  they should "not be added from two rows of one name whose directions are not known" in {
+  they should "not be held against a row's figure whose formula the bot does not follow" in {
+    val figures = Vector(
+      row(Photos, "new_editors", 33, "B4"),
+      row(Photos, "returning_editors", 66, "C4"),
+      row(Photos, "editors", 100, "D4"),
+      row(Articles, "new_editors", 1, "B5"),
+      row(Articles, "returning_editors", 1, "C5"),
+      row(Articles, "editors", 5, "D5")
+    )
+    def told(at: String*) = Findings
+      .of(
+        2025,
+        figures :+ rowsTotal("new_editors", 34, "B6", None) :+
+          rowsTotal("returning_editors", 67, "C6", None) :+ rowsTotal("editors", 105, "D6", None),
+        Some(at.map(cell => NotRead(s"$Tab!$cell", Reason.OwnFormula)).toVector),
+        NoPairs,
+        Ours,
+        None,
+        Vector.empty
+      )
+      .map(of => (of.kind, of.name))
+    val both = Vector(Photos, Articles).map(name => FindingKind.PeopleParts -> Some(name))
+    told() should contain theSameElementsAs both
+    // Of the whole or of a part; the sum of the rows is not blamed in its place.
+    told("D4") shouldBe both.drop(1)
+    told("B4") shouldBe both.drop(1)
+    told("B4", "D5") shouldBe empty
+    // The column is still added up.
+    val lacking = Findings.of(
+      2025,
+      Three :+ rowsTotal(Wikipedia, 500, "G7", sum(Articles, Libraries)),
+      Some(Vector(NotRead(s"$Tab!G4", Reason.OwnFormula))),
+      NoPairs,
+      Ours,
+      None,
+      Vector.empty
+    )
+    kinds(lacking) shouldBe Vector(FindingKind.RowsLeftOut)
+  }
+
+  "Figures of which it is not known what was not read" should "give nothing from cells" in {
+    val rows = Three :+ rowsTotal(Wikipedia, 700, "G7", None)
+    def unknown(figures: PublishedFigure*)(year: YearData) = Findings.of(
+      2025,
+      figures.toVector,
+      None,
+      NoPairs,
+      Ours,
+      Some(report(year)),
+      Vector.empty
+    )
+    kinds(found(rows*)) shouldBe Vector(FindingKind.SumDiffers)
+    unknown(rows*)(NoYear) shouldBe empty
+    // What a person added to the sheet goes with it.
+    def byHand(figure: PublishedFigure) = figure.copy(place = "")
+    unknown(rows.updated(0, byHand(rows(0)))*)(NoYear) shouldBe empty
+    unknown(rows.map(byHand)*)(NoYear).map(_.kind) should contain(FindingKind.SumDiffers)
+    // The year's figures of the page are compared, but it may have more than was read.
+    val year = NoYear.copy(content = Vector(known("files", 5), known(Wikipedia, 20)))
+    val ofPage = ofYear("files", 7).copy(place = s"${FundTable.Projects.place}: Wikimedia Commons")
+    unknown(ofPage)(year).map(of => of.kind -> of.metric) shouldBe
+      Vector(FindingKind.Counted -> Some("files"))
+    unknown(byHand(ofPage))(year).map(of => of.kind -> of.metric) should contain(
+      FindingKind.OnlyCounted -> Some(Wikipedia)
+    )
+  }
+
+  "The people of a line" should "not be added from two rows of one name whose directions are not known" in {
     val rows = Vector(
       row(Photos, "participants", 10, "F4"),
       row(Photos, "editors", 8, "D4"),
@@ -539,7 +620,15 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
   private def compared(year: YearData, pairs: Pairs)(
       figures: PublishedFigure*
   ): Vector[Finding] =
-    Findings.of(2025, figures.toVector, Vector.empty, pairs, Ours, Some(report(year)), Vector.empty)
+    Findings.of(
+      2025,
+      figures.toVector,
+      Some(Vector.empty),
+      pairs,
+      Ours,
+      Some(report(year)),
+      Vector.empty
+    )
 
   private def people(metric: String, method: FigureData): PeopleData =
     PeopleData(metric, known(metric, 9000), method, known(metric, 7000))
@@ -820,7 +909,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     Findings.of(
       2025,
       figures :+ rowsTotal("files", 5, "K7", None),
-      Vector(NotRead(s"$Tab!A5", Reason.Nameless)),
+      Some(Vector(NotRead(s"$Tab!A5", Reason.Nameless))),
       NoPairs,
       Ours,
       Some(report(year)),
@@ -830,7 +919,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     def told(at: String, why: Reason) = Findings.of(
       2025,
       figures,
-      Vector(NotRead(s"$Tab!$at", why)),
+      Some(Vector(NotRead(s"$Tab!$at", why))),
       NoPairs,
       Ours,
       Some(report(year)),
@@ -845,7 +934,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     def of2025(elsewhere: ElsewhereData*) = Findings.of(
       2025,
       published,
-      Vector.empty,
+      Some(Vector.empty),
       NoPairs,
       Ours,
       Some(report(NoYear).copy(elsewhere = elsewhere.toVector)),
@@ -861,7 +950,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     Findings.of(
       2025,
       figures :+ row(Libraries, "files", 9, "K6"),
-      Vector.empty,
+      Some(Vector.empty),
       NoPairs,
       Ours,
       Some(of),
@@ -874,7 +963,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     def of(marks: Mark*)(waiting: NotCountedData*) =
       val photos = ofProgramme("photos", known("files", 5, marks*))
       val all = report(NoYear.copy(programmes = Vector(photos))).copy(notCounted = waiting.toVector)
-      Findings.of(2025, figures, Vector.empty, NoPairs, Ours, Some(all), Vector.empty)
+      Findings.of(2025, figures, Some(Vector.empty), NoPairs, Ours, Some(all), Vector.empty)
     of()().map(one => (one.kind, one.metric)) shouldBe
       Vector(FindingKind.OnlyPublished -> Some("organisers"))
     ofKind(of(Mark.SoFar)(), FindingKind.OnlyPublished) shouldBe empty
@@ -889,7 +978,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       .of(
         2025,
         Vector(row(Photos, "files", 5, "K4"), row(Photos, "organisers", 40, "T4")),
-        Vector.empty,
+        Some(Vector.empty),
         NoPairs,
         Ours,
         Some(report(year).copy(elsewhere = Vector(elsewhere))),
@@ -904,7 +993,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       .of(
         2025,
         Vector(cell(Level.Year, "", "files", 5, "K2", None)),
-        Vector(NotRead(s"$Tab!Z1", why)),
+        Some(Vector(NotRead(s"$Tab!Z1", why))),
         NoPairs,
         Ours,
         Some(report(year)),
@@ -925,7 +1014,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       .of(
         2025,
         Vector(row(Photos, "files", 5, "K4"), row(Articles, "organisers", 0, "T5")),
-        Vector(NotRead(s"$Tab!Z1", why)),
+        Some(Vector(NotRead(s"$Tab!Z1", why))),
         NoPairs,
         Ours,
         Some(report(year)),
@@ -983,7 +1072,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       .of(
         2025,
         Vector(ofYear("files", 5)),
-        Vector(told),
+        Some(Vector(told)),
         NoPairs,
         Ours,
         Some(report(year)),
@@ -1002,7 +1091,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
 
   private def against(targets: Target*)(figures: PublishedFigure*): Vector[Finding] =
     val all = figures.map(aimed).toVector
-    Findings.of(2025, all, Vector.empty, NoPairs, Ours, None, targets.toVector)
+    Findings.of(2025, all, Some(Vector.empty), NoPairs, Ours, None, targets.toVector)
 
   private val OfPages = TargetMetric.Pages("wikipedia")
   private val OfFiles = TargetMetric.Counted(Metric.Files)
@@ -1069,7 +1158,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
         target(OfFiles, Some("photos"), files),
         target(TargetMetric.Counted(Metric.Editors), Some("photos"), 90)
       )
-      Findings.of(2025, figures, Vector.empty, pairs, Ours, None, ours)
+      Findings.of(2025, figures, Some(Vector.empty), pairs, Ours, None, ours)
     against(100) shouldBe empty
     against(120).map(of => (of.metric, of.published, of.other)) shouldBe
       Vector((Some("files"), Some(100L), Some(120L)))
@@ -1142,7 +1231,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     val all = Findings.of(
       2025,
       figures ++ plan,
-      Vector.empty,
+      Some(Vector.empty),
       NoPairs,
       Ours,
       Some(report(year)),

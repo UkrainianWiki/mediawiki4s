@@ -14,7 +14,7 @@ private[published] enum CellFigure:
 /** How the names and numbers of a published document are read. */
 private[published] object PublishedText:
 
-  private val OtherSpace = """[\u00a0\u2009\u202f]|&nbsp;|<br\s*/?>""".r
+  private val OtherSpace = """[\u00a0\u2009\u202f\u0085\u2028\u2029\p{Cntrl}]|&nbsp;|<br\s*/?>""".r
   private val Spaces = """\s+""".r
   private val Blank = Set("", "n/a", "-", "–", "—")
 
@@ -51,6 +51,11 @@ private[published] object PublishedText:
   /** A name on one line, a long one [[short]]. */
   def shortLine(text: String): String =
     if text.length <= MostName then line(text) else line(start(text, MostName)) + "…"
+
+  /** The name of a tab, the same wherever it is given: in the places of its cells, among the
+    * sources and in what was not read. Its own may have what a table's file does not keep.
+    */
+  def tab(name: String): String = Some(shortLine(name)).filter(_.nonEmpty).getOrElse("sheet")
 
   /** On one line, with single spaces. */
   def line(text: String): String = Spaces.replaceAllIn(OtherSpace.replaceAllIn(text, " "), " ").trim

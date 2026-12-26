@@ -109,6 +109,13 @@ enum Reason(val id: String, val text: String):
   case NotWhole extends Reason("not-whole", "not a whole number")
   case NoValue extends Reason("no-value", "a formula without its value")
 
+  /** The figure is read all the same. */
+  case OwnFormula
+      extends Reason(
+        "own-formula",
+        "the bot does not follow its formula, so it is not held against the others of its row"
+      )
+
   // Of the directions of a sheet and their totals.
   case ByOrder
       extends Reason(

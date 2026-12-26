@@ -234,8 +234,8 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
         .comment("B1", "of the column")
         .comment("A5", "of the row")
         .comment("B5", "of the cell")
-    at(commented, "B5").comment shouldBe Some("of the cell\nof the row\nof the column")
-    at(commented, "B4").comment shouldBe Some("a note\nof the column")
+    at(commented, "B5").comment shouldBe Some("of the cell of the row of the column")
+    at(commented, "B4").comment shouldBe Some("a note of the column")
     at(commented, "C5").comment shouldBe Some("of the row")
     at(commented, "C4").comment shouldBe Some("a note")
   }
@@ -420,7 +420,9 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
 
   "Rows right below a preliminary total" should "leave the next totals unread" in {
     val open = Results.having("A9", "Example maps")
-    told(open).map((place, _) => place) shouldBe Vector("2025 Results!A3", "2025 Results!A9")
+    // What was the total is now a programme's row, with a formula of its own.
+    told(open).map((place, _) => place) shouldBe
+      Vector("2025 Results!A3", "2025 Results!B9", "2025 Results!A9")
     of(open, Level.Rows, "new_editors") shouldBe Vector("Example contests" -> 10L)
     of(open, Level.Direction, "new_editors") shouldBe empty
     at(open, "B12").direction shouldBe None
@@ -572,10 +574,33 @@ class ProgrammeSheetSpec extends AnyFlatSpec with Matchers:
       .comment("B1", "of the column")
       .comment("A4", "of the row")
       .comment("B4", "of the cell")
-    at(said, "B4").comment shouldBe Some("of the cell\nof the row\na note\nof the column")
+    at(said, "B4").comment shouldBe Some("of the cell of the row a note of the column")
     at(Results.comment("B4", "a note"), "B4").comment shouldBe Some("a note")
     at(Results.having("I1", "Comments"), "B4").comment shouldBe Some("a note")
     at(Results, "B5").comment shouldBe None
+  }
+
+  "The formula of a programme's people" should "be told when the bot does not follow it" in {
+    val own = Results
+      .formula("B4", "SUM(C4)-D4")
+      .formula("C4", "7+3 - 1")
+      .formula("D4", "ROUND(B4+C4,0)")
+      .formula("H4", "ROUND(G4*0.3,0)")
+    told(own) shouldBe empty
+    for formula <- Vector(
+        "C4*0.3",
+        "ROUND(D4*0.3,-1)",
+        "ROUND(D4,-1)",
+        "100/3",
+        "B4+5",
+        "AVERAGE(B1:B2)"
+      )
+    do
+      withClue(formula) {
+        told(Results.formula("C4", formula)) shouldBe
+          Vector("2025 Results!C4" -> Reason.OwnFormula.text)
+      }
+    at(Results.formula("C4", "D4*0.3"), "C4").figure shouldBe 100
   }
 
   "A merged cell" should "be told where it has a figure, and be no name of several rows" in {

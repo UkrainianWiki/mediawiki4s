@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Finding as _, *}
 
 /** What only the published results have, or only the count. What may stand on the other side after
   * all is not told: something not read or not paired, or an activity that is still to be counted.
-  * `parts` are the results of every document.
+  * `parts` are the results of every document, and `isWhole` tells whether `notRead` is known.
   */
 private[published] final class OneSideFindings(
     report: ReportData,
@@ -12,6 +12,7 @@ private[published] final class OneSideFindings(
     pairing: Pairing,
     parts: Vector[PublishedPart],
     notRead: Vector[NotRead],
+    isWhole: Boolean,
     year: Vector[PublishedFigure],
     rows: Vector[PairedRows]
 ):
@@ -65,7 +66,7 @@ private[published] final class OneSideFindings(
       if isOfPages(metric) then FundTable.Projects
       else if metric == Metric.Partnerships.id then FundTable.Others
       else FundTable.People
-    parts.exists(_.told.nonEmpty) || notRead.exists(_.place.startsWith(table.place))
+    !isWhole || parts.exists(_.told.nonEmpty) || notRead.exists(_.place.startsWith(table.place))
 
   private def counts(
       level: Level,
@@ -106,7 +107,7 @@ private[published] final class OneSideFindings(
       for
         metric <- filled.map(_.metric).distinct
         if row.only.isDefined || isOfPages(metric)
-        if !toldOfYear(metric) && row.ids.forall(isWhole)
+        if !toldOfYear(metric) && row.ids.forall(isAllCounted)
         if programmesOf(row).forall(of => isNowhere(metric, figureOf(of, _)))
         figure <- row.together(metric)
       yield onlyPublished(figure)
@@ -127,7 +128,7 @@ private[published] final class OneSideFindings(
     isCounted(programme) || report.notCounted.exists(_.programme.contains(programme))
 
   /** Whether nothing of the programme is still to be counted, which may have any metric. */
-  private def isWhole(programme: String): Boolean =
+  private def isAllCounted(programme: String): Boolean =
     isCounted(programme) &&
       report.notCounted.forall(_.programme.exists(_ != programme)) &&
       !whole.programmes.filter(_.id == programme).exists(_.figures.exists(isOpen))

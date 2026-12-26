@@ -19,7 +19,13 @@ private[published] final class PeopleFindings(
       (whole, parts) <- PartsOf.toVector
       one <- mismatch(line, whole, parts)
     yield one
-    each.filterNot(isInherited(_, each)).map(_.finding)
+    each.filterNot(one => isInherited(one, each) || isOfOwnFormula(one)).map(_.finding)
+
+  /** Whether a figure of a programme's row may rightly be another than its parts make. The totals
+    * that inherit it are not told of either.
+    */
+  private def isOfOwnFormula(one: Mismatch): Boolean =
+    (one.whole +: one.parts).exists(of.hasOwnFormula)
 
   private def mismatch(
       line: Vector[PublishedFigure],
@@ -54,7 +60,7 @@ private[published] final class PeopleFindings(
             // What rounding left in its order stays so when it is rounded again.
             if made.sum == 0 then 0 else made.sum + again
           case None =>
-            if allowed == Allowed.ForOrder && figures.forall(isInTens) then 0
+            if allowed == Allowed.ForOrder && directions <= 1 && figures.forall(isInTens) then 0
             else allowed.most * directions.max(1)
       case _ => 0
 

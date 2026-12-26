@@ -277,13 +277,11 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
           Left(FetchProblem.Gone)
       ReadReport.of(source, Address.copy(title = PageTitle(asked)), Year, None)
     // The address named another year, and the page that came names none.
-    from("Example/Yearly Report (2024)", "Example/Yearly Report") shouldBe Left(
-      ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
-    )
+    from("Example/Yearly Report (2024)", "Example/Yearly Report") shouldBe
+      Left(ReadProblem.OtherYear(PageTitle("Example/Yearly Report (2024)")))
     from("Example/Yearly Report", "Example/Yearly Report (2025)").isRight shouldBe true
-    moved("Grants:Example fund/Yearly Report (2024)") shouldBe Left(
-      ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
-    )
+    moved("Grants:Example fund/Yearly Report (2024)") shouldBe
+      Left(ReadProblem.OtherYear(PageTitle("Grants:Example fund/Yearly Report (2024)")))
     val title = "Grants:Example fund/Report of 2025"
     moved(title).map(_.sources) shouldBe Right(
       Vector(

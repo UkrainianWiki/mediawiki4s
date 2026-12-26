@@ -25,6 +25,19 @@ private[published] final class SheetFormulas(sheet: SheetView):
       }
     )
 
+  /** Whether a figure is what a person typed, or a plain sum of cells, to whole numbers. */
+  def isFollowed(at: CellRef): Boolean =
+    sheet
+      .cell(at)
+      .flatMap(_.formula)
+      .forall(formula =>
+        SheetFormulas.Typed.matches(formula) ||
+          of(at).exists(sum => sum.times.isEmpty && sum.roundedTo.forall(_ == 1))
+      )
+
 private[published] object SheetFormulas:
+
+  /** Whole numbers that a person added up in the cell itself. */
+  private val Typed = """[0-9\s+-]+""".r
 
   private val MostCells = 1_000_000

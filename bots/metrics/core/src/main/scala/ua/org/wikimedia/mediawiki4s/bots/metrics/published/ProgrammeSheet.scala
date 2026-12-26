@@ -40,7 +40,7 @@ object ProgrammeSheet extends PublishedForm:
     * at.
     */
   private def tooLarge(sheet: Sheet, year: Int): Option[Reading] =
-    val tab = PublishedText.short(sheet.name)
+    val tab = PublishedText.tab(sheet.name)
     partOf(tab, Vector.empty)
       .filter(_ => PublishedText.years(tab).contains(year))
       .map(part => notRead(NotRead(tab, Reason.LargeSheet), Some(part)))
@@ -110,15 +110,10 @@ object ProgrammeSheet extends PublishedForm:
   /** A heading that would be taken for a name that the bot gives. */
   private val LikeByOrder = s"$ByOrder [0-9]+".r
 
-  /** Of the comments of all figures together: a long one on a heading is given to each below. */
-  private val MostLetters = 10_000_000
-
   private final class Tab(sheet: SheetView, head: SheetHead, part: Part):
 
     private val formulas = SheetFormulas(sheet)
-
-    // The state of one reading.
-    private var letters = MostLetters // scalafix:ok DisableSyntax.var
+    private val comments = FigureComments(sheet, head)
 
     def reading(year: Int, notes: Vector[NotRead]): Reading =
       val lines = SheetLine.all(sheet, head, year)
@@ -140,7 +135,7 @@ object ProgrammeSheet extends PublishedForm:
           NotRead(sheet.name, Reason.ManyFormulas)
         )
         .toVector ++
-        Option.when(letters < 0)(
+        Option.when(comments.isSpent)(
           NotRead(sheet.name, Reason.ManyComments)
         )
 
@@ -267,28 +262,14 @@ object ProgrammeSheet extends PublishedForm:
               column.metric,
               number,
               sheet.place(at),
-              comment(at),
+              comments.of(at),
               sum(at, owner.known)
             )
-            Partly(Vector(read), Vector.empty)
-
-    /** The comments of a cell and its row's name, what the sheet's own comments say on the row, and
-      * the comment of the column's heading.
-      */
-    private def comment(at: CellRef): Option[String] =
-      def commentOf(at: CellRef): Option[String] = sheet.cell(at).flatMap(_.comment)
-      val own = head.comments.map(column => CellRef(column, at.row)).filterNot(sheet.isBlank)
-      val all = (commentOf(at).toVector ++
-        commentOf(at.copy(column = head.names)) ++
-        own.flatMap(sheet.cell(_).map(_.value)) ++
-        commentOf(at.copy(row = head.row))).filterNot(_.isBlank).distinct
-      // Nothing is taken away once they are spent, however many follow.
-      if letters >= 0 then letters -= all.map(_.length).sum
-      if letters < 0 then None
-      else
-        all match
-          case Vector(one) => Some(one)
-          case _           => Option.when(all.nonEmpty)(all.mkString("\n"))
+            // Only people are held against each other on a row: the other metrics have no parts there.
+            val isOwn = owner.level == Level.Programme &&
+              PublishedPart.isOfPeople(column.metric) && !formulas.isFollowed(at)
+            val note = Option.when(isOwn)(NotRead(sheet.place(at), Reason.OwnFormula))
+            Partly(Vector(read), note.toVector)
 
     /** What the formula of a total takes, `None` when that is not all of its column's `known` rows.
       * A cell without a figure in another row adds nothing, and is left out.

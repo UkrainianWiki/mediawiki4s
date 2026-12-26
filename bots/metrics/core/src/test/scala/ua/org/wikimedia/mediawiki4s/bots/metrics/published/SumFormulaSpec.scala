@@ -63,6 +63,15 @@ class SumFormulaSpec extends AnyFlatSpec with Matchers:
     read("ROUND(-B4*0.9,-1)") shouldBe Some(("-B4", Some(BigDecimal("0.9")), Some(10)))
   }
 
+  it should "be read within the bounds within which a table keeps it" in {
+    for zeros <- 0 to 9 do
+      val sum = SumFormula.read(s"ROUND(B4*0.9,-${zeros.toString})").get
+      val kept = PublishedSum(Vector("Example"), Vector.empty, sum.times, sum.roundedTo)
+      SumText.readScale(SumText.scale(kept)) shouldBe Some((sum.times, sum.roundedTo))
+    SumText.readScale("0.9 to 9999999999") shouldBe None
+    SumText.readScale("to 2147483648") shouldBe None
+  }
+
   "Any other formula" should "not be known" in {
     Vector(
       "Round((16+18)/2-10,0)",

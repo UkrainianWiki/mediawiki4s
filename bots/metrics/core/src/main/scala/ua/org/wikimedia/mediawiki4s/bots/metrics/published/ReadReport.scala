@@ -18,8 +18,11 @@ enum SourceRead:
   /** A tab by its name; `address` is `None` for one of a workbook that a person gave. */
   case Tab(name: String, address: Option[SheetAddress], form: String)
 
-/** Why a report gives nothing: its page was not had, or no form reads it. */
+/** Why a report gives nothing: its page was not had, its title, or the one that the address had,
+  * names another year than the one asked for, or several, or no form reads it.
+  */
 enum ReadProblem:
+  case OtherYear(title: PageTitle)
   case Fetch(problem: FetchProblem)
   case Form(problem: FormProblem)
 
@@ -67,8 +70,11 @@ object ReadReport:
     for
       began = clock()
       PublishedPage(title, text) <- source.page(page).left.map(ReadProblem.Fetch(_))
-      // Where the address led to another page, neither title may name another year.
-      _ <- if title == page.title then Right(()) else read(page.title, text.text, year)
+      // The address may have led to another page: neither title may name another year.
+      _ <- Vector(title, page.title)
+        .find(!FundReport.isOf(_, year))
+        .map(ReadProblem.OtherYear(_))
+        .toLeft(())
       reading <- read(title, text.text, year)
     yield
       val had = workbook.fold(
@@ -87,7 +93,7 @@ object ReadReport:
       ReadReport(
         figures,
         SourceRead.Page(PageAddress(page.wiki, title), text.revision, text.at, reading.form) +:
-          tabs.map(tab => SourceRead.Tab(tab.sheet.name, tab.address, tab.reading.form)),
+          tabs.map(tab => SourceRead.Tab(tab.name, tab.address, tab.reading.form)),
         reading.notRead ++ had.notRead ++ unsure ++ unclear ++ tabs.flatMap(
           _.reading.notRead
         ) ++ missing(figures)
@@ -115,6 +121,7 @@ object ReadReport:
       reading: Reading,
       isLinked: Boolean
   ):
+    def name: String = PublishedText.tab(sheet.name)
     def has(part: Part): Boolean = reading.figures.exists(_.part == part)
 
     /** Whether nothing is read of a tab that has this part, or may have it. */
@@ -170,7 +177,7 @@ object ReadReport:
     )
     Partly(fitting, none.toVector)
 
-  private def names(tabs: Vector[TabRead]): String = tabs.map(_.sheet.name).mkString(", ")
+  private def names(tabs: Vector[TabRead]): String = tabs.map(_.name).mkString(", ")
 
   /** Each tab once, as the page links to it where it does. */
   private def once(tabs: Vector[TabRead]): Vector[TabRead] =

@@ -40,7 +40,7 @@ private[published] object SumText:
     }
 
   private val Decimal = s"(${PublishedText.Decimal})".r
-  private val To = """to\s+([1-9][0-9]{0,8})""".r
+  private val To = """to\s+([1-9][0-9]{0,9})""".r
   private val DecimalTo = s"${Decimal.regex}\\s+${To.regex}".r
 
   def scale(sum: PublishedSum): String =
@@ -51,6 +51,6 @@ private[published] object SumText:
   def readScale(text: String): Option[(Option[BigDecimal], Option[Int])] = text match
     case ""                   => Some((None, None))
     case Decimal(times)       => Some((Some(BigDecimal(times)), None))
-    case To(to)               => Some((None, Some(to.toInt)))
-    case DecimalTo(times, to) => Some((Some(BigDecimal(times)), Some(to.toInt)))
+    case To(to)               => to.toIntOption.map(n => (None, Some(n)))
+    case DecimalTo(times, to) => to.toIntOption.map(n => (Some(BigDecimal(times)), Some(n)))
     case _                    => None

@@ -29,7 +29,8 @@ final case class PublishedSum(
 
 /** A published figure. The `name` is that of its programme or direction as published, empty for the
   * year; `metric` is the bot's id; `place` is where it was read, the table and the row or the cell;
-  * `comment` what is written beside it; and `sum` what a total is made of, where that is known.
+  * `comment` what is written beside it, on one line; and `sum` what a total is made of, where that
+  * is known.
   */
 final case class PublishedFigure(
     part: Part,

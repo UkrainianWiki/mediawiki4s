@@ -35,7 +35,7 @@ object FundReport extends PublishedForm:
     * own, and one before it tells the report's year only when it is nothing but years: the grant's
     * name may say when it began. Of several years none is chosen.
     */
-  private def isOf(title: PageTitle, year: Int): Boolean =
+  private[published] def isOf(title: PageTitle, year: Int): Boolean =
     val parts = CutYears.replaceAllIn(title.value, "$1-$2").split('/').toVector.reverse
     val own = parts.take(1).flatMap(years)
     val before = parts.drop(1).filter(OnlyYears.matches).map(years).find(_.nonEmpty)
@@ -186,7 +186,7 @@ object FundReport extends PublishedForm:
     table.headings.zipWithIndex.collect {
       case (heading, at) if Comments.matches(heading) => at
     } match
-      case Vector(at) => row.cells.lift(at).filterNot(isBlank).map(_.text)
+      case Vector(at) => row.cells.lift(at).filterNot(isBlank).map(of => KeptCell.line(of.text))
       case _          => None
 
   private val Comments = """comments?\b.*""".r
