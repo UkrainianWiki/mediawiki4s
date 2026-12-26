@@ -2,8 +2,10 @@
 // every row of the old page is looked for in the new one, and a change is kept only where nothing
 // it would undo or overwrite has happened there.
 import { takesAt, trimmed, type Change, type Place } from './change.ts'
-import { followThrough, tableOf, unchangeable, type Found } from './follow.ts'
+import { followThrough, tableOf, unchangeable, type Found, type RowRules } from './follow.ts'
 import { valueOf, type Page, type Row } from './page.ts'
+
+export type { RowRules }
 
 /** A change of the old page that the new one does not take, and what it takes to settle it. */
 export interface Conflict {
@@ -44,24 +46,23 @@ type Outcome = Change | Conflict | undefined
 /**
  * The changes of `old` that hold on `fresh`, speaking of its rows and tables, and the rest.
  * A doubt is a conflict: a needless question costs a click, a wrong row somebody's work.
+ * `rules` says what tells the rows apart (see RowRules).
  *
  * `between` are the versions saved after `old` and before `fresh`, the oldest first. They serve to
  * follow the rows (see followThrough); values are compared between `old` and `fresh` alone. Where
  * they were too much to follow, they are left out and `versionsIgnored` is set.
- *
- * `commonFields` are the fields whose values many monuments share, which tell no row by itself.
  */
 export function reapply(
   old: Page,
   fresh: Page,
   changes: Change[],
-  idFields: string[],
-  between: Page[] = [],
-  commonFields: string[] = []
+  rules: RowRules,
+  between: Page[] = []
 ): { changes: Change[]; conflicts: Conflict[]; versionsIgnored?: true } {
   if (old.text === fresh.text) return { changes: [...changes], conflicts: [] }
   const unusable = unchangeable(fresh)
-  const followed = followThrough(old, between, fresh, idFields, commonFields)
+  const { idFields } = rules
+  const followed = followThrough(old, between, fresh, rules)
   const { found, likely, tableThrough, versionsIgnored } = followed
   const rowAt = (index: number): Found => found[index] ?? 'gone'
   /** Where the row of a change stands, if it can be changed there. */

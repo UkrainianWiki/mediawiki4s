@@ -8,6 +8,16 @@ import { valueOf, type Page, type Row } from './page.ts'
  */
 export type Found = number | 'gone' | 'unsure'
 
+/** What tells the rows of a list apart, as its configuration says. */
+export interface RowRules {
+  /** The fields that together are a row's id. */
+  idFields: string[]
+  /** The form of an id, the fields of one joined with a hyphen. */
+  idPattern?: string
+  /** The fields whose values many monuments share, which tell no row by itself. */
+  commonFields: string[]
+}
+
 /** Where the rows of one page stand in another, and for one in doubt what it may be there. */
 interface Following {
   found: Found[]
@@ -70,14 +80,13 @@ export function followThrough(
   old: Page,
   between: Page[],
   fresh: Page,
-  idFields: string[],
-  commonFields: string[]
+  rules: RowRules
 ): Followed {
-  const common = new Set(commonFields)
+  const common = new Set(rules.commonFields)
   const cache = new Map<Row, Seen>()
   const seen = (row: Row): Seen => {
     let known = cache.get(row)
-    if (!known) cache.set(row, (known = see(row, idFields, common)))
+    if (!known) cache.set(row, (known = see(row, rules.idFields, common)))
     return known
   }
   const pages = [old, ...between, fresh].filter((page, i, all) => page.text !== all[i - 1]?.text)
@@ -219,9 +228,10 @@ function mend(states: State[], page: Page, persons: Seen[], seen: (row: Row) => 
  * The rows that went are found again among those of a page that no row of the version before was
  * followed to, that can be changed, whose ids no row of that version had but those the old rows
  * were in (another monument may stand under an id before it is like the one that went), and that
- * replace no value of the row as the person saw it: those with every value as
- * last seen, when as many are so as went, in their order, and then those that are as they were, or
- * as the person saw them, and can be no other, either way.
+ * replace no value of the row as the person saw it (one that cannot be changed comes back only with
+ * every value as the person saw it): those with every value as last seen, when as many are so as
+ * went, in their order, and then those that are as they were, or as the person saw them, and can be
+ * no other, either way.
  */
 function bringBack(
   states: State[],
@@ -246,13 +256,17 @@ function bringBack(
     at.before.rows.filter(row => !at.held.has(row.index)).map(row => at.seen(row).key)
   )
   const unusable = unchangeable(at.page)
+  const seenByPerson = new Set(lost.map(({ person }) => person.values))
   const free = news.filter(
     row =>
       !claimed.has(row.index) &&
       !followed.has(row.index) &&
-      !unusable.has(row.index) &&
+      (!unusable.has(row.index) || seenByPerson.has(row.values)) &&
       !others.has(row.key)
   )
+  /** Whether a row may be the person's: one that cannot be changed only just as it was seen. */
+  const may = (person: Seen, now: Seen): boolean =>
+    !unusable.has(now.index) || now.values === person.values
   const there = groupBy(free, row => row.values)
   const returned = new Set<number>()
   const take = (row: number, to: number): void => {
@@ -263,7 +277,7 @@ function bringBack(
     const back = there.get(values)
     if (back?.length !== rows.length) continue
     rows.forEach(({ row, person }, i) => {
-      if (!replaced(person, back[i]!)) take(row, back[i]!.index)
+      if (!replaced(person, back[i]!) && may(person, back[i]!)) take(row, back[i]!.index)
     })
   }
   const left = groupBy(
@@ -281,7 +295,12 @@ function bringBack(
     const [{ row, was, person }] = rows as [(typeof rows)[number]]
     const now = back[0]!
     const same = now.values === person.values
-    if (same || (asItWas(was, now) && !replaced(person, now) && cameBack(person, now, inOld, inNew))) {
+    const changed =
+      may(person, now) &&
+      asItWas(was, now) &&
+      !replaced(person, now) &&
+      cameBack(person, now, inOld, inNew)
+    if (same || changed) {
       take(row, now.index)
     }
   }

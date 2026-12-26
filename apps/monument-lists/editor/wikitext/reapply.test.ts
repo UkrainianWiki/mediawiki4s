@@ -2,10 +2,11 @@ import { describe, expect, test } from 'vitest'
 
 import { applyChanges, type Change, type Source } from './change.ts'
 import { readPage, valueOf, type Page } from './page.ts'
-import { reapply, type Conflict } from './reapply.ts'
+import { reapply, type Conflict, type RowRules } from './reapply.ts'
 
 const T = { row: ['Row'], header: ['Head'] }
 const ids = ['ID']
+const plain: RowRules = { idFields: ids, commonFields: [] }
 const source: Source = { kind: 'person' }
 const page = (text: string): Page => readPage(text, T)
 const row = (id: string, name = 'n', more = ''): string => `{{Row|ID=${id}|name=${name}${more}}}\n`
@@ -33,7 +34,7 @@ function over(
   const old = page(before)
   const fresh = page(after)
   const changes = make(old)
-  const result = reapply(old, fresh, changes, idFields, between.map(page))
+  const result = reapply(old, fresh, changes, { idFields, commonFields: [] }, between.map(page))
   const text = (): string => applyChanges(fresh, result.changes, { rowTemplate: 'Row', order: [] })
   return { ...result, made: changes, text, fresh }
 }
@@ -983,6 +984,14 @@ describe('through the versions saved in between', () => {
     asked([[n2, n3], [n3], ...later].map(rows => lines(...rows)), [0])
   })
 
+  test('follows a spoilt row that comes back as it was', () => {
+    const spoilt = `${n2},x`
+    const versions = [lines(n3, spoilt), head, lines('9,n9,a9,Q,T,1', n3, spoilt)]
+    const { steps } = both(versions, () => [add(1, '7'), add(null, '8')])
+    expect(steps.conflicts).toEqual([])
+    expect(steps.changes).toEqual([{ ...steps.made[0], after: 2 }, steps.made[1]])
+  })
+
   test('takes no row for a nameless one that went, where nothing tells', () => {
     const versions = [lines('2,,,P,T,2', n3), lines(n3), lines('2,other,a9,P,T,2', n3)]
     const { steps } = both(versions)
@@ -1054,16 +1063,18 @@ describe('values that are common by nature', () => {
   const [before, after] = [page(monument('3', 'n3')), page(monument('5', 'n5', '|address=a'))]
   const changes = [set(before, 0, 'photo', 'x.jpg')]
 
+  const common: RowRules = { idFields: ids, commonFields: ['city', 'type', 'date'] }
+
   test('tell no row by themselves', () => {
-    expect(reapply(before, after, changes, ids).changes).toHaveLength(1)
-    const result = reapply(before, after, changes, ids, [], ['city', 'type', 'date'])
+    expect(reapply(before, after, changes, plain).changes).toHaveLength(1)
+    const result = reapply(before, after, changes, common)
     expect(result.changes).toEqual([])
     expect(result.conflicts).toMatchObject([{ reason: 'which-row', candidates: [0] }])
   })
 
   test('leave a corrected id followed where another value tells', () => {
     const corrected = page(monument('5', 'n3'))
-    const result = reapply(before, corrected, changes, ids, [], ['city', 'type', 'date'])
+    const result = reapply(before, corrected, changes, common)
     expect(result.changes).toMatchObject([{ row: 0 }])
   })
 
@@ -1072,9 +1083,9 @@ describe('values that are common by nature', () => {
     const back = page(monument('3', 'other'))
     const gone = page('{{Head}}\n')
     const make = [set(nameless, 0, 'photo', 'x.jpg')]
-    const taken = reapply(nameless, back, make, ids, [gone])
+    const taken = reapply(nameless, back, make, plain, [gone])
     expect(taken.changes).toHaveLength(1)
-    const result = reapply(nameless, back, make, ids, [gone], ['city', 'type', 'date'])
+    const result = reapply(nameless, back, make, common, [gone])
     expect(result.changes).toEqual([])
   })
 })
@@ -1295,7 +1306,7 @@ function compare(seed: number, cases: number, operations: string[], versions: Ve
     const olds = all(old)
     const news = all(fresh)
     const passed = versions === 'used' ? between.map(list => page(render(list))) : []
-    const result = reapply(page(before), page(after), changes, ids, passed)
+    const result = reapply(page(before), page(after), changes, plain, passed)
     const nameOf = (change: Change): string => (change.source as { name: string }).name
     const kept = new Map(result.changes.map(change => [nameOf(change), change]))
     const conflicts = new Map(result.conflicts.map(c => [nameOf(c.change), c.reason]))
@@ -1416,7 +1427,9 @@ describe('against a model that knows each row', () => {
     for (let i = 0; i < 2000; i += 1) {
       const { old, fresh, changes } = scene(pick, everything)
       const [before, after] = [page(render(old)), page(render(fresh))]
-      expect(reapply(before, after, changes, ids, [])).toEqual(reapply(before, after, changes, ids))
+      expect(reapply(before, after, changes, plain, [])).toEqual(
+        reapply(before, after, changes, plain)
+      )
     }
   })
 

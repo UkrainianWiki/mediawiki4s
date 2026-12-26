@@ -1,6 +1,7 @@
 // The countries' lists. Each is a file of the monuments database (sources/) and, beside it, what
 // that one does not say: labels, kinds, choices, the form of an id (more/).
 import type { Layout } from '../editor/wikitext/change.ts'
+import type { RowRules } from '../editor/wikitext/follow.ts'
 import { templateNames, type Templates } from '../editor/wikitext/page.ts'
 import moreNl from './more/nl_nl.json' with { type: 'json' }
 import moreWle from './more/ua-wle_uk.json' with { type: 'json' }
@@ -203,9 +204,14 @@ export function configFor(wiki: string, templatesOnPage: string[]): ListConfig |
 /** The kinds of the fields whose values many monuments of a list share. */
 const commonKinds: Kind[] = ['place', 'choice', 'flag', 'reference', 'hidden']
 
-/** The fields that reapply does not tell a row by. */
-export function commonFields({ fields }: Pick<ListConfig, 'fields'>): string[] {
-  return fields.filter(field => commonKinds.includes(field.kind)).map(field => field.name)
+/** What reapply tells the rows of a list by. */
+export function rowRules({
+  idFields,
+  idPattern,
+  fields
+}: Pick<ListConfig, 'idFields' | 'idPattern' | 'fields'>): RowRules {
+  const common = fields.filter(field => commonKinds.includes(field.kind))
+  return { idFields, idPattern, commonFields: common.map(field => field.name) }
 }
 
 /** How applyChanges writes the rows of a list. */
