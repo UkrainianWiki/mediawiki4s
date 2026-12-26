@@ -212,6 +212,7 @@ new           marathon-2025   wiki:2
 | `pages_validated:wikisource` | counted for a `proofread` row only; shown for its activity, never added up | no |
 | `files` | counted | yes |
 | `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
+| `edits_with_sources`, `sources_added` | counted for a `hashtag` row with `counts` `sources` only; shown for its activity, never added up | no |
 | `objects`, `objects_first` | the totals on wlx's page, once for a page and a year; a part's are not added to its whole's | yes, but not beside a `wlx` row of the activity |
 | `organisers`, `partnerships` | – | only typed |
 

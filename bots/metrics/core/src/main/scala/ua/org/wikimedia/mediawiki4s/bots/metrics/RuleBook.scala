@@ -220,8 +220,9 @@ final class RuleBook private (rows: Vector[Row]):
 
   /** Whether a row has a value to compare, for whatever scope. */
   private[metrics] def compares: Boolean = rows.exists { row =>
-    val rules = row.set(RuleSet.BuiltIn)
-    Vector(rules.photoPerson, rules.newEditor, rules.improved).exists(_.compare.nonEmpty)
+    val rules = row.set(RuleBook.ComparingNothing)
+    Vector(rules.photoPerson, rules.newEditor, rules.improved, rules.tagged)
+      .exists(_.compare.nonEmpty)
   }
 
   /** Every setting in use, as scope, rule, value and whether the value is the built-in one: each
@@ -249,6 +250,10 @@ object RuleBook:
 
   private val Required = Vector(RuleColumn, ValueColumn)
   private val Optional = Vector(ScopeColumn, CompareColumn)
+
+  /** The built-in rules without what they compare by themselves, so that a row's own shows. */
+  private val ComparingNothing: RuleSet =
+    RuleSet.BuiltIn.copy(tagged = RuleSet.BuiltIn.tagged.copy(compare = Vector.empty))
 
   /** The scope of a row for all activities. */
   private[metrics] val Everything = ""

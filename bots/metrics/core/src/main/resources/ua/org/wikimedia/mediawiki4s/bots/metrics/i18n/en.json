@@ -169,7 +169,7 @@
 	"metrics-value-net": "whoever made it longer by at least $1 {{PLURAL:$1|byte|bytes}}",
 	"metrics-value-edits": "whoever edited it at least {{PLURAL:$1|once|$1 times}}",
 	"metrics-value-tag": "whoever made one, however small",
-	"metrics-value-source": "whoever added a source with it",
+	"metrics-value-source": "whoever added a source with it, or whose edit the bot could not read",
 	"metrics-value-year-end": "the year of its last day, with all its days",
 	"metrics-value-year-start": "the year of its first day, with all its days",
 	"metrics-value-year-days": "each year that it has days in, with the days of that year alone",

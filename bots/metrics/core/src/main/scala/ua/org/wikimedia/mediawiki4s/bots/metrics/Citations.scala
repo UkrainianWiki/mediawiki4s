@@ -13,7 +13,7 @@ import scala.util.matching.Regex
   *   A footnote of a group is a comment and no source
   * @param uses
   *   how many footnotes and short citations it has, those that repeat a source among them, but no
-  *   footnote of a group
+  *   footnote of a group and none that names what the text does not have
   * @param links
   *   how many other entries its sections of external links have
   */
@@ -34,16 +34,20 @@ private[metrics] object Citations:
   def of(wiki: String, wikitext: String): Citations =
     val text = without(wikitext, elements(wikitext, Unread))
     val footnotes = elements(text, Footnote)
-    val named = footnotes.filterNot(_.isGrouped).flatMap(_.body).map(oneLine)
+    // What a list of a group holds is of that group, whether it says so or not.
+    val ofGroups = elements(text, FootnoteList).filter(_.isGrouped)
+    val sources = elements(without(text, ofGroups), Footnote).filter(_.isSource)
+    val named = sources.flatMap(_.body).map(oneLine)
+    val names = sources.flatMap(_.name).toSet
     val prose = without(text, footnotes)
     // A list of footnotes says what those of the text cite, and is no use of it.
     val shown = without(text, elements(text, FootnoteList))
     val sections = if knows(wiki) then entries(withoutBreaks(prose)) else Sections()
     Citations(
-      (named.filterNot(body =>
-        body.isEmpty || ShortAlone.matches(body)
-      ) ++ sections.works).distinct.size,
-      elements(shown, Footnote).count(_.isUse) + Short.findAllIn(prose).size,
+      (named.filterNot(ShortAlone.matches(_)) ++ sections.works).distinct.size,
+      elements(shown, Footnote).count(of =>
+        of.isSource || (!of.isGrouped && of.name.exists(names))
+      ) + Short.findAllIn(prose).size,
       sections.links.distinct.size
     )
 
@@ -62,18 +66,25 @@ private[metrics] object Citations:
   ):
 
     /** Whether it is a footnote of a group, which is a comment and no source. */
-    def isGrouped: Boolean = Grouped.findFirstIn(names).nonEmpty
+    def isGrouped: Boolean = valueOf("group").nonEmpty
 
-    /** Whether, as a footnote, it cites something. */
-    def isUse: Boolean =
-      !isGrouped && (body.exists(!_.isBlank) || Named.findFirstIn(names).nonEmpty)
+    /** Whether it is a footnote with a text of its own that is no comment. */
+    def isSource: Boolean = !isGrouped && body.exists(!_.isBlank)
 
-    /** The attributes without their quoted values, which may hold anything. */
-    private def names: String = Quoted.replaceAllIn(attributes, " ")
+    /** What a footnote is called, by which others repeat it. */
+    def name: Option[String] = valueOf("name")
 
-  private val Quoted = """"[^"]*+"|'[^']*+'""".r
-  private val Grouped = """(?i)(?<!\S)group\s*=""".r
-  private val Named = """(?i)(?<!\S)name\s*=""".r
+    private def valueOf(attribute: String): Option[String] =
+      Attribute
+        .findAllMatchIn(attributes.stripSuffix("/"))
+        .find(_.group("name").equalsIgnoreCase(attribute))
+        .map(found => oneLine(Quotes.replaceAllIn(found.group("value"), "")))
+        .filter(_.nonEmpty)
+
+  /** An attribute with its value, which may be quoted and then hold anything. */
+  private val Attribute =
+    """(?<![\w-])(?<name>[\w-]++)\s*+=\s*+(?<value>"[^"]*+"|'[^']*+'|\S*+)""".r
+  private val Quotes = """^["']|["']$""".r
 
   private val Unread = """(?i)<(?:!--|(?<name>nowiki|pre)(?![\w-])(?<attributes>[^<>]*+)>)""".r
   private val Footnote = """(?i)<(?<name>ref)(?![\w-])(?<attributes>[^<>]*+)>""".r

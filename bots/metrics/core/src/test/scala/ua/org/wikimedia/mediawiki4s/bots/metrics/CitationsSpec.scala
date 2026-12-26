@@ -15,12 +15,30 @@ class CitationsSpec extends AnyFlatSpec with Matchers:
     of(
       """A.<ref>First source</ref> B.<ref name="two/x">Second
         |source</ref> C.<ref name="two/x" /> D.<REF>First  source</REF> E.<ref name=x></ref>""".stripMargin
-    ) shouldBe Citations(works = 2, uses = 5, links = 0)
+    ) shouldBe Citations(works = 2, uses = 4, links = 0)
+  }
+
+  it should "count a footnote without a text only when the text has what it names" in {
+    of("A.<ref name=x></ref>") shouldBe Citations.Nothing
+    of("A.<ref name=x />") shouldBe Citations.Nothing
+    of("A.<ref name=x/> B.<ref name='x'>First source</ref>").uses shouldBe 2
+    of(
+      """A.<ref name=x/><references><ref name="x">First source</ref></references>"""
+    ).uses shouldBe 1
+    of("A.<ref name=x/><ref name=x group=note>An explanation</ref>") shouldBe Citations.Nothing
+  }
+
+  it should "take what a list of a group holds for comments" in {
+    of(
+      """A.<ref group="note" name="n"/>
+        |<references group="note"><ref name="n">An explanation</ref></references>""".stripMargin
+    ) shouldBe Citations.Nothing
   }
 
   it should "take a footnote for one of a group by the attribute, not by a word in its name" in {
     of("""A.<ref name="a group = b">Example, A. A book. 2020.</ref>""").works shouldBe 1
     of("""A.<ref name="b" group="note">Example, A. A book. 2020.</ref>""").works shouldBe 0
+    of("""A.<ref name=O'Neil group='note'>An explanation</ref>""") shouldBe Citations.Nothing
   }
 
   it should "take no comment, nowiki, group of notes or list of footnotes for a source" in {

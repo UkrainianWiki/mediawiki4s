@@ -650,7 +650,8 @@ row the wiki and the tag, `counts` empty, and **add a row with whoever signed up
 - Whoever made a tagged edit is an editor, however small the edit: the rule `improved` is not asked. An
   edit that was reverted, or that undoes another, makes nobody an editor.
 - To leave an editor by a hashtag out of one activity, write a decision `leave-out` for the rule `tagged` in
-  [the differences](#working-with-differencestsv). `--not-people` leaves an account out of all activities.
+  [the differences](#working-with-differencestsv). When the table has no row for them, add one with
+  `activity`, `rule`, `account` and `decision`, and give the file with `--decisions`. `--not-people` leaves an account out of all activities.
 - An article with such an edit counts as `auto` says: created if it was begun during the activity's days,
   by whomever, else improved. One that another row lists counts as that row says. An edit of another
   page, a talk page too, is an edit and no article.
