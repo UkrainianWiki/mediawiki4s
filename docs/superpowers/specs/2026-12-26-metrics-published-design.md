@@ -73,11 +73,12 @@ checks say that it is missing. A number is digits with spaces or commas as separ
 | `part` | `result` or `target` |
 | `level` | `year`, `direction`, `programme`; `rows` for the sum of a direction's rows before its coefficient |
 | `name` | the name as published; empty for the year |
+| `direction` | the published name of the direction that it stands in, since one programme's name may stand in two; empty where that is not known, and for the year |
 | `metric` | the bot's id of a metric, or `pages:{project}` for created and improved together |
 | `figure` | the number |
 | `place` | where it was read: the table and row, or the cell |
 | `comment` | the comments of the cell, its row's name and its column's heading, joined |
-| `sums` | for a total, the names of the rows that its formula takes, `-` before one it takes away; empty when unknown |
+| `sums` | for a total, the names of the rows that its formula takes, separated by `;`, `-` before one it takes away; empty when unknown. In a name, `;`, `\` and a `-` that begins it stand after a `\` |
 | `times` | the coefficient and rounding that the formula has, `0.9 to 10` |
 
 Beside it `published-{year}.json`: the sources with revision or time of reading, the form's name, and what was not read. Reading again shows first what changed, and asks before it replaces a file that a person edited.

@@ -1,0 +1,198 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.published
+
+import java.nio.file.Path
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile, Metric}
+import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
+
+/** The TSV file of a year's published figures, `published-{year}.tsv`, a row for each. A person may
+  * edit it, or fill it in for a report that no form reads. Its header must have every column, so
+  * that a misspelt one is not read as empty.
+  */
+object PublishedTable:
+
+  import InputFile.problem
+  import KeptCell.filled
+
+  private val PartColumn = "part"
+  private val LevelColumn = "level"
+  private val NameColumn = "name"
+  private val DirectionColumn = "direction"
+  private val MetricColumnName = "metric"
+  private val FigureColumn = "figure"
+  private val PlaceColumn = "place"
+  private val CommentColumn = "comment"
+  private val SumsColumn = "sums"
+  private val TimesColumn = "times"
+
+  private def word(part: Part): String = part match
+    case Part.Result => "result"
+    case Part.Target => "target"
+
+  private def word(level: Level): String = level match
+    case Level.Year      => "year"
+    case Level.Direction => "direction"
+    case Level.Programme => "programme"
+    case Level.Rows      => "rows"
+
+  private val Parts: Map[String, Part] = Part.values.map(part => word(part) -> part).toMap
+  private val Levels: Map[String, Level] = Level.values.map(level => word(level) -> level).toMap
+
+  private def text(name: String)(of: PublishedFigure => String): Column[PublishedFigure] =
+    Column.text(name)(figure => KeptCell.written(of(figure)))
+
+  private val Written = Columns[PublishedFigure](
+    text(PartColumn)(figure => word(figure.part)),
+    text(LevelColumn)(figure => word(figure.level)),
+    text(NameColumn)(_.name),
+    text(DirectionColumn)(_.direction.getOrElse("")),
+    text(MetricColumnName)(_.metric),
+    Column.long(FigureColumn)(_.figure),
+    text(PlaceColumn)(_.place),
+    text(CommentColumn)(_.comment.getOrElse("")),
+    text(SumsColumn)(_.sum.fold("")(SumText.names)),
+    text(TimesColumn)(_.sum.fold("")(SumText.scale))
+  )
+
+  /** The file's text. A comment stands on one line, a tab or a line break in it a space. */
+  def write(figures: Vector[PublishedFigure]): String = Tsv.text(Written, figures)
+
+  /** The figures of `file` in its order, or every problem of it. The messages quote no cell. */
+  def read(file: Path): Checked[Vector[PublishedFigure]] =
+    InputFile
+      .records(file, Written.headers, Vector.empty, "the published figures cannot be read")
+      .flatMap { records =>
+        val rows = records.map(record => record -> figure(record))
+        val figures = rows.flatMap((record, read) => read.toOption.map(record -> _))
+        val problems = rows.flatMap((_, read) => read.left.getOrElse(Vector.empty)) ++
+          givenAgain(figures)
+        Either.cond(problems.isEmpty, figures.map((_, figure) => figure), problems.sortBy(_.line))
+      }
+
+  private def figure(record: Record): Checked[PublishedFigure] =
+    val part = oneOf(record, PartColumn, Parts)
+    val level = oneOf(record, LevelColumn, Levels)
+    val name = level.fold(_ => Right(""), named(record, _))
+    val direction = level.fold(_ => Right(None), directionOf(record, _))
+    val metric = metricOf(record)
+    val number = PublishedText.figure(KeptCell.read(record, FigureColumn)) match
+      case CellFigure.Whole(figure) => Right(figure)
+      case _ => Left(problem(record, FigureColumn, "figure is a whole number, as in 1200"))
+    val sum = sumOf(record)
+    (part, level, name, direction, metric, number, sum) match
+      case (Right(p), Right(l), Right(of), Right(in), Right(id), Right(figure), Right(made)) =>
+        val comment = Some(KeptCell.read(record, CommentColumn)).filter(_.nonEmpty)
+        val place = KeptCell.read(record, PlaceColumn)
+        Right(PublishedFigure(p, l, of, in, id, figure, place, comment, made))
+      case _ =>
+        val read = Vector(part, level, name, direction, metric, number, sum)
+        Left(read.flatMap(_.left.toOption))
+
+  private def oneOf[A](
+      record: Record,
+      column: String,
+      words: Map[String, A]
+  ): Either[ReadError, A] =
+    words
+      .get(KeptCell.read(record, column))
+      .toRight(problem(record, column, s"$column is ${words.keys.toVector.sorted.mkString(", ")}"))
+
+  private def named(record: Record, level: Level): Either[ReadError, String] =
+    if level == Level.Year then ofYear(record, NameColumn).map(_ => "")
+    else filled(record, NameColumn)
+
+  private def directionOf(record: Record, level: Level): Either[ReadError, Option[String]] =
+    if level == Level.Year then ofYear(record, DirectionColumn).map(_ => None)
+    else Right(Some(KeptCell.read(record, DirectionColumn)).filter(_.nonEmpty))
+
+  private def ofYear(record: Record, column: String): Either[ReadError, Unit] =
+    Either.cond(
+      KeptCell.read(record, column).isEmpty,
+      (),
+      problem(record, column, s"a figure of the year has no $column: leave it empty")
+    )
+
+  private val Together = s"${MetricColumn.Together}:[a-z][a-z0-9_]*".r
+
+  /** The id of a metric that the bot knows, or of a project's pages created and improved together.
+    */
+  private def metricOf(record: Record): Either[ReadError, String] =
+    def isKnown(id: String) = Together.matches(id) || Metric.of(id).exists {
+      case Metric.Other(_) => false
+      case _               => true
+    }
+    Some(KeptCell.read(record, MetricColumnName))
+      .filter(isKnown)
+      .toRight(
+        problem(
+          record,
+          MetricColumnName,
+          "metric is not a metric's id, as in files, pages_created:wikipedia or pages:wikipedia"
+        )
+      )
+
+  /** `None` when both cells are empty. A coefficient of unknown rows would tell nothing. */
+  private def sumOf(record: Record): Either[ReadError, Option[PublishedSum]] =
+    val names = SumText
+      .readNames(KeptCell.read(record, SumsColumn))
+      .toRight(problem(record, SumsColumn, "sums has a - without a name after it"))
+    val scale = SumText
+      .readScale(KeptCell.read(record, TimesColumn))
+      .toRight(
+        problem(
+          record,
+          TimesColumn,
+          "times is a coefficient with a point and what the sum is rounded to, as in 0.9 to 10, " +
+            "or one of them, as in 0.9 or to 10"
+        )
+      )
+    for
+      (rows, without) <- names
+      (times, to) <- scale
+      isKnown = rows.nonEmpty || without.nonEmpty
+      _ <- Either.cond(
+        isKnown || times.isEmpty && to.isEmpty,
+        (),
+        problem(record, SumsColumn, "times without sums: name the rows, or leave both empty")
+      )
+    yield Option.when(isKnown)(PublishedSum(rows, without, times, to))
+
+  /** What tells one figure from another. */
+  private final case class Key(
+      part: Part,
+      level: Level,
+      name: String,
+      direction: Option[String],
+      metric: String,
+      source: String
+  )
+
+  private def key(figure: PublishedFigure): Key = Key(
+    figure.part,
+    figure.level,
+    PublishedText.name(figure.name),
+    figure.direction.map(PublishedText.name),
+    figure.metric,
+    source(figure)
+  )
+
+  /** The tab that a figure stands in, or nothing for a page. A page and a sheet may both have a
+    * figure of one metric. A programme whose direction is not known is told by its whole place,
+    * since one name may stand in two directions.
+    */
+  private def source(figure: PublishedFigure): String =
+    if figure.level == Level.Programme && figure.direction.isEmpty then figure.place
+    else
+      Some(figure.place.lastIndexOf('!'))
+        .filter(at => at >= 0 && CellRef.read(figure.place.drop(at + 1)).isDefined)
+        .fold("")(figure.place.take)
+
+  private def givenAgain(rows: Vector[(Record, PublishedFigure)]): Vector[ReadError] =
+    for
+      same <- rows.groupMap((_, figure) => key(figure))((record, _) => record).values.toVector
+      later <- same.drop(1)
+    yield problem(
+      later,
+      FigureColumn,
+      s"this figure is given on line ${same.head.line.toString} too"
+    )
