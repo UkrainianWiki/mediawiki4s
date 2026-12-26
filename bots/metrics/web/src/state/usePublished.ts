@@ -109,8 +109,10 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     await next(async () => {
       const asked = await bot.ask(() => keepPublished(of, id))
       if (asked.answer) {
-        show(of, asked.answer)
-        readings.set(of, { isOn: false, answer: { ...before, state: 'saved', read: null } })
+        // The names' pairs may have been changed since the reading, so the keeping tells its own.
+        const { dropped, ...now } = asked.answer
+        show(of, now)
+        readings.set(of, { isOn: false, answer: { ...before, state: 'saved', read: null, dropped } })
       } else if (asked.status === notFound || asked.status === otherVersion) {
         readings.set(of, { isOn: false, notKept: 'gone' })
         await load(of)

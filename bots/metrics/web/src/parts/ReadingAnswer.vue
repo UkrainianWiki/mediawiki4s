@@ -36,6 +36,8 @@ const dropped = computed(() => {
   const { programmes = [], directions = [] } = answer.value?.dropped ?? {}
   return [...programmes.map(({ name }) => name), ...directions.map(props.words.direction)]
 })
+/** The other years whose published report had one of these pairs. */
+const otherYears = computed(() => answer.value?.dropped.otherYears ?? [])
 const type = computed(() => {
   const { failed, notKept } = props.reading
   if (failed !== undefined || answer.value?.state === 'failed') return 'error'
@@ -68,6 +70,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <template v-if="isAsking">
         <h3 ref="heading" class="reading-answer__ask" tabindex="-1">{{ msg('reading-ask') }}</h3>
         <p v-for="why in answer.asks" :key="why">{{ msg(asksFor[why]) }}</p>
+        <p v-if="changes && !changes.length">{{ msg('reading-no-changes') }}</p>
       </template>
       <p v-else>
         {{ msg('reading-saved') }}
@@ -105,7 +108,12 @@ defineExpose({ focus: () => heading.value?.focus() })
       <p v-if="answer.others">
         {{ msg('reading-others', answer.others, numberText(answer.others)) }}
       </p>
-      <p v-if="dropped.length">{{ msg('reading-dropped', listText(dropped)) }}</p>
+      <p v-if="dropped.length">
+        {{ msg('reading-dropped', listText(dropped)) }}
+        <template v-if="otherYears.length">{{
+          msg('reading-dropped-years', otherYears.length, listText(otherYears.map(String)))
+        }}</template>
+      </p>
       <template v-if="isAsking">
         <p v-if="reading.notKept === 'no-answer'" role="alert">{{ msg('not-saved-no-answer') }}</p>
         <p v-else-if="reading.notKept" role="alert">

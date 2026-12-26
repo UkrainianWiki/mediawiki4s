@@ -229,6 +229,14 @@ describe('What was read', () => {
     expect(shown()).toContain('It is not known when these figures were read')
   })
 
+  it('of a table changed by hand tells what a new reading does, beside what still holds', async () => {
+    has({ notRead: null, edited: true })
+    await opened()
+    expect(shown()).toContain('A new reading replaces these changes')
+    expect(shown()).toContain('new differences in the spreadsheet are looked for only then')
+    expect(cards()).toContain('Example photos: Files')
+  })
+
   it.each([
     [1, '1 name in the report is not among'],
     [2, '2 names in the report are not among']
@@ -292,7 +300,7 @@ describe('A reading', () => {
   })
 
   it('says so when nothing changed', async () => {
-    const same = { ...saved, changes: [], dropped: none.names.unpaired }
+    const same = { ...saved, changes: [], dropped: { ...none.names.unpaired, otherYears: [] } }
     bot.replies[read] = () => [200, same]
     await opened()
     await click(byRole('button', 'Read again'))
@@ -343,13 +351,38 @@ describe('A reading that asks', () => {
   })
 
   it('is kept at a word', async () => {
-    bot.replies[keep] = () => [200, { ...published, findings: [], explained: [] }]
+    const dropped = { programmes: [], directions: [], otherYears: [] }
+    bot.replies[keep] = () => [200, { ...published, findings: [], explained: [], dropped }]
     await asked()
     await click(byRole('button', 'Keep what was read'))
     expect(bot.bodies(keep)).toEqual([{ read: readAsks.read }])
     expect(shown()).toContain('The report was read.')
     expect(cards()).toEqual([])
     expect(focused()).toBe('Read again')
+  })
+
+  it('tells of the pairs that went at the keeping, and of the other years that had them', async () => {
+    const dropped = { programmes: [{ name: 'Example fair', direction: null }], directions: [] }
+    bot.replies[keep] = () => [200, { ...published, dropped: { ...dropped, otherYears: [2023, 2024] } }]
+    await asked()
+    await click(byRole('button', 'Keep what was read'))
+    expect(shown()).toContain('programmes and directions: Example fair.')
+    expect(shown()).toContain('the reports of 2023 and 2024')
+  })
+
+  it('tells before the keeping of the other years that lose a pair', async () => {
+    const dropped = { ...readAsks.dropped, otherYears: [2024] }
+    bot.replies[read] = () => [200, { ...readAsks, dropped }]
+    await asked()
+    expect(shown()).toContain('the report of 2024')
+  })
+
+  it('without another figure tells that something of the table goes', async () => {
+    bot.replies[read] = () => [200, { ...readAsks, asks: ['edited'], changes: [], others: 0 }]
+    await asked()
+    expect(shown()).toContain('The figures are the same as before.')
+    expect(shown()).toContain('such as a column of your own')
+    expect(allByRole('region', /figures are not as before/)).toEqual([])
   })
 
   it('is left at another', async () => {
