@@ -180,6 +180,12 @@ function linkClosing(text: string, start: number, end: number): Fix[] {
   return [fix('close', [edit(close, close, ']]')], { values: { text: ']]' } })]
 }
 
+/** Whether taking a piece out would join two texts into a number. */
+const joinsNumber = (text: string, start: number, end: number): boolean => {
+  const around = `${text.slice(Math.max(start - 1, 0), start)}|${text.slice(end, end + 1)}`
+  return /^(?:\p{N}\|[\p{L}\p{N}]|\p{L}\|\p{N})$/u.test(around)
+}
+
 /** A reference whose tag or content has no end. */
 function reference(text: string, { start, end }: Span): Fix[] {
   const piece = text.slice(start, end)
@@ -188,24 +194,26 @@ function reference(text: string, { start, end }: Span): Fix[] {
   // Nothing after it: what it would hold is not there, so it is closed by itself.
   const empty = /^[ \t]*(?:$|\||\}\})/.test(rest) && /\sname\s*=/i.test(piece)
   const named = /\sname\s*=\s*[^\s>/]/i.test(piece)
-  const unopen = fix('unopen', [edit(start, end)], {
-    values: { text: piece },
-    ...(named && { loses: piece })
-  })
+  const unopen = joinsNumber(text, start, end)
+    ? []
+    : [fix('unopen', [edit(start, end)], { values: { text: piece }, ...(named && { loses: piece }) })]
   const completing = (at: number, mark: string): Fix =>
     fix('close', [edit(at, at, mark)], { values: { text: mark } })
   if (!tag.complete) {
     const read = attributes.exec(piece)![0].length
-    if (piece.endsWith('/')) return [completing(end, '>'), unopen]
+    if (piece.endsWith('/')) return [completing(end, '>'), ...unopen]
     const after = piece.slice(read).trim()
     return after !== '' || !named
-      ? [unopen]
-      : [completing(end, empty ? '/>' : '>'), unopen]
+      ? unopen
+      : [completing(end, empty ? '/>' : '>'), ...unopen]
   }
+  // A closing tag that stands there without its own end only wants that.
+  const half = /<\/ref(?=[ \t]*(?:$|[|}<]))/i.exec(rest)
+  if (half) return [completing(end + half.index + half[0].length, '>'), ...unopen]
   if (empty) {
-    return [fix('close', [edit(end - 1, end, '/>')], { values: { text: '/>' } }), unopen]
+    return [fix('close', [edit(end - 1, end, '/>')], { values: { text: '/>' } }), ...unopen]
   }
-  return [completing(closing(text, end, piece), '</ref>'), unopen]
+  return [completing(closing(text, end, piece), '</ref>'), ...unopen]
 }
 
 /** The fixes of an opening or a closing that pairs with nothing; `close` ends what holds it. */
@@ -268,6 +276,8 @@ function ofValue(value: string, sign: Found, config: ListConfig): Fix[] {
     if (name === undefined) return []
     return [fix('remove', [edit(at[0]!.start, at[0]!.end, name)], { loses: pieces[0]! })]
   }
+  // What follows a link that is not closed is no option of the photo: the link is closed first.
+  if (value.startsWith('[[') && !value.includes(']]')) return []
   const options = pieces.find(piece => piece.startsWith('|') || piece.startsWith('{{!}}'))
   const shown = options === undefined || isDisplay(options.replaceAll('{{!}}', '|'), config)
   const more = { safe: shown, ...(options !== undefined && { loses: options }) }
@@ -423,7 +433,10 @@ const goneToo = (lost: string, loses: string): boolean => {
 
 /** The fix with all that it loses told, safe only where that is nothing to keep. */
 function losing(fix: Fix, lost: string[], config: ListConfig): Fix {
-  const more = lost.filter(piece => !goneToo(piece, fix.loses ?? ''))
+  // Of two values the one kept stays, whichever of them the comparison took to be gone.
+  const kept = fix.kind.startsWith('keep-') ? fix.values!.value : ''
+  const told = `${fix.loses ?? ''} ${kept}`
+  const more = lost.filter(piece => !goneToo(piece, told))
   const loses = [fix.loses, ...more].filter(piece => piece !== undefined).join(' ')
   const safe = fix.safe && more.every(piece => isDisplay(`x|${piece}`, config))
   return { ...fix, safe, ...(loses !== '' && { loses }) }
@@ -456,9 +469,11 @@ function tried(
   })
   if (changed.length > 0 || fewer || outside) return undefined
   const from = origin(fix.edits)
+  const same = own ? after.rows.find(r => from(r.span.start, r.span.start + 1) === row.span.start) : undefined
+  // A fix of anything else leaves no row without its end: that break is mended first.
+  if (sign.kind !== 'unclosed' && same?.problem === 'unclosed') return undefined
   // The values that a row holding others seemed to have go back to the rows they are of.
   if (own && sign.kind !== 'swallowed') {
-    const same = after.rows.find(r => from(r.span.start, r.span.start + 1) === row.span.start)
     if (!fields(sign, row, same)) return undefined
   }
   // What a row that was no row before holds was wrong already, unless the fix wrote it.

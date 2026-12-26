@@ -15,8 +15,27 @@ for them.
 `fixesOf(page, sign, config)`, asked when a sign's menu is opened, gives the fixes that hold when
 applied to the whole page and read again: every other row is byte for byte as it was, none is
 gone, the sign is gone (or swallows fewer rows) and none is new, and every word that would be lost
-is told in `loses`. `damage(before, after, config, {rows})` (`editor/damage.ts`) is that
-comparison, for the editor's own text before it is saved; `rows` are those it meant to change.
+is told in `loses`. A fix of anything but an unclosed row that would leave its row without an end
+is not offered.
+
+Before the editor's own text is saved, `unmeant(before, after, meant)` (`editor/damage.ts`) tells
+where it differs from what was meant, comparing text exactly and using none of the code that makes
+the changes. `meant` has the shape of the changes (`applyChanges`' list may be given as it is):
+
+- `set {row, field, to}`: the field has exactly `to` (without the blanks around it); every other
+  parameter of the row is the same by name, order and exact text, and no text comes before or after
+  them that was not there. The blanks after the `=` of a set field are the editor's own.
+- `add {table, after, values}`: a new row with these fields in this order and nothing else.
+- `delete {row}`: that row is gone, with its lines where nothing else is on them.
+- `move {row, table, after}`: the row stands there, as it was but for the fields set.
+- `after` is the point where the row goes in: behind the row of that number (right after its `}}`,
+  or at the end of that line where only blanks and comments follow), before the first row of the
+  table for `'start'`, at the table's end for `null`, behind the header of a table without rows.
+  A new or a moved row brings the blanks before it on its line and one line end, after it or before
+  it; these are the editor's own.
+
+Everything else is the same text, and there are as many rows as before, less those deleted, plus
+those added.
 
 A config is a file of `config/sources/` and, after it, the file of `config/more/` of the same name.
 Its `rows` name further row templates in use; its `aliases` the names that are gone, which old

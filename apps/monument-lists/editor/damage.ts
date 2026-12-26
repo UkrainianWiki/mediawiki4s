@@ -1,5 +1,7 @@
-// What a changed text of a page lost or touched beyond the rows that were meant to change: asked of
-// every fix before it is offered, and of the editor's own text before it is saved.
+// What a changed text of a page lost or touched beyond what was meant: `damage`, which counts words,
+// is asked of every fix before it is offered; `unmeant`, which compares text exactly, of the
+// editor's own text before it is saved. Neither uses the code that makes the changes, whose
+// mistakes they are there to find.
 import type { ListConfig } from '../config/lists.ts'
 import { filePrefix, isPhoto } from './detect.ts'
 import type { Page, Row, Span } from './wikitext/page.ts'
@@ -234,4 +236,380 @@ export function damage(
   })
   between(text.length, after.text.length)
   return { changed, fewer: after.rows.length < before.rows.length, outside, lost }
+}
+
+/** What a save means to do; rows and tables are told as in the page before it. */
+export type Meant =
+  | { kind: 'set'; row: number; field: string; to: string }
+  | { kind: 'add'; table: number; after: number | 'start' | null; values: [string, string][] }
+  | { kind: 'delete'; row: number }
+  | { kind: 'move'; row: number; table: number; after: number | 'start' | null }
+
+/** Where a changed text is not what was meant. */
+export interface Unmeant {
+  /**
+   * - 'place': what was meant names a row or a table that the page does not have;
+   * - 'rows': there are more rows, or fewer, than meant;
+   * - 'row': a row is not the one that was to be there, or differs beyond its fields;
+   * - 'field': a field of a row is not as it was, or not as meant;
+   * - 'text': the text between the rows is another, or a row stands elsewhere than meant.
+   */
+  what: 'place' | 'rows' | 'row' | 'field' | 'text'
+  /** The row of `before`. */
+  row?: number
+  field?: string
+}
+
+/** A row that a save puts somewhere. */
+interface Placed {
+  /** The row of `before` that moves there; a new one has none. */
+  row?: number
+  values?: [string, string][]
+  /** The order among rows put in one stretch of text. */
+  order: number
+  /** The offset of `before` that the row goes by, and whether it goes before it. */
+  at: number
+  ahead: boolean
+  /** Where a row that is moved to the place it has among the rows stands now: it may stay. */
+  home?: number
+}
+
+/** A stretch of `before` between two rows that stay, without the rows that leave it. */
+interface Stretch {
+  start: number
+  end: number
+  cuts: Span[]
+  placed: Placed[]
+}
+
+const trim = (value: string): string => value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+
+/** The rows that are whole and stand in no other: what is compared row by row. */
+function wholeRows(page: Page): Row[] {
+  let end = 0
+  return page.rows.filter(row => {
+    if (row.problem === 'unclosed' || row.span.start < end) return false
+    end = row.span.end
+    return true
+  })
+}
+
+/** The blanks before a place where nothing else stands on its line; none where something does. */
+function indent(text: string, at: number): number {
+  let from = at
+  while (text[from - 1] === ' ' || text[from - 1] === '\t') from -= 1
+  return from === 0 || text[from - 1] === '\n' ? at - from : 0
+}
+
+const alone = (text: string, at: number): boolean => {
+  let from = at
+  while (text[from - 1] === ' ' || text[from - 1] === '\t') from -= 1
+  return from === 0 || text[from - 1] === '\n'
+}
+
+const rowEnd = /[ \t\r]*(?:\n|$)/y
+const lineAfter = /^[ \t]*\r?\n/
+
+/** What goes with a row that leaves: its lines where nothing else is on them. */
+function cutOf(text: string, { start, end }: Span, moved: boolean): Span {
+  rowEnd.lastIndex = end
+  const tail = rowEnd.exec(text)?.[0]
+  if (tail !== undefined && alone(text, start)) {
+    return { start: start - indent(text, start), end: end + tail.length }
+  }
+  return { start: moved ? start - indent(text, start) : start, end }
+}
+
+/**
+ * The places, in a stretch without its leaving rows, where a row may be put by `at`: there, and,
+ * behind a row or a header that only blanks and comments follow on its line, at that line's end.
+ */
+function points(rest: string, at: number, ahead: boolean): number[] {
+  if (ahead) return [at, at - indent(rest, at)]
+  const newline = rest.indexOf('\n', at)
+  const line = rest.slice(at, newline < 0 ? rest.length : newline)
+  if (!/^(?:[ \t\r]|<!--(?:(?!-->).)*-->)*$/.test(line)) return [at]
+  const end = at + line.length - (line.endsWith('\r') ? 1 : 0)
+  return newline < 0 ? [at, end] : [at, end, newline + 1]
+}
+
+/**
+ * Whether `text` from `start` to `end` is `rest` with the rows put at their places. A row that is
+ * put brings the blanks before it on its line and one line end, after it or before it.
+ */
+function holds(
+  text: string,
+  start: number,
+  end: number,
+  rows: Span[],
+  rest: string,
+  places: number[][]
+): boolean {
+  // How much of `rest` is told, with how much of the next literal a row before it took.
+  let states = new Map<string, [number, number]>([['0 0', [0, 0]]])
+  for (let i = 0; i <= rows.length; i += 1) {
+    const from = i === 0 ? start : rows[i - 1]!.end
+    const literal = text.slice(from, i === rows.length ? end : rows[i]!.start)
+    const next = new Map<string, [number, number]>()
+    for (const [done, taken] of states.values()) {
+      const piece = literal.slice(taken)
+      if (i === rows.length) {
+        if (rest.slice(done) === piece) return true
+        continue
+      }
+      const row = rows[i]!
+      const before = indent(text, row.start)
+      const head = piece.slice(0, Math.max(piece.length - before, 0))
+      const following = text.slice(row.end, i + 1 === rows.length ? end : rows[i + 1]!.start)
+      const after = lineAfter.exec(following)?.[0].length
+      const forms: [string, number][] = []
+      if (after !== undefined) forms.push([head, after])
+      if (alone(text, row.start)) {
+        const eol = /\r?\n$/.exec(head)
+        if (eol) forms.push([head.slice(0, eol.index), 0])
+        if (row.end === text.length) forms.push([head, 0])
+      }
+      for (const [told, skip] of forms) {
+        const at = done + told.length
+        if (!rest.startsWith(told, done) || !places[i]!.includes(at)) continue
+        next.set(`${at} ${skip}`, [at, skip])
+      }
+    }
+    states = next
+  }
+  return false
+}
+
+const rowHead = /\{\{(?:<!--[\s\S]*?-->|<(?!!--)|[^|}<])*?(?=[ \t\r\n]*(?:\||\}\}))/y
+
+/** A parameter as written: what stands before its value, back to the one before, and the value. */
+interface Written {
+  name: string
+  value: string
+  lead: string
+  /** The blanks between \`=\` and a value. */
+  gap: string
+}
+
+/** A row as its name, its parameters and what follows the last. */
+function written(text: string, row: Row): { head: string; params: Written[]; tail: string } {
+  rowHead.lastIndex = row.span.start
+  const head = rowHead.exec(text)?.[0] ?? '{{'
+  let at = row.span.start + head.length
+  const params = row.params.map(({ name, value, valueSpan }) => {
+    let equals = valueSpan.start
+    while (/[ \t\r\n]/.test(text[equals - 1]!)) equals -= 1
+    const lead = text.slice(at, equals)
+    at = value === '' ? equals : valueSpan.end
+    const gap = value === '' ? '' : text.slice(equals, valueSpan.start)
+    return { name, value, lead, gap }
+  })
+  return { head, params, tail: text.slice(at, row.span.end) }
+}
+
+/**
+ * Where a row differs from the one of `before` beyond the fields set. Every other parameter is the
+ * same by name, order and exact text; of a set one the blanks after its `=` are free; a new one is
+ * a bar, its name, `=` and its value.
+ */
+function rowUnmeant(
+  before: Page,
+  row: Row,
+  after: Page,
+  found: Row,
+  sets: Map<string, string>,
+  index: number
+): Unmeant[] {
+  const was = before.text.slice(row.span.start, row.span.end)
+  if (sets.size === 0) {
+    return after.text.slice(found.span.start, found.span.end) === was
+      ? []
+      : [{ what: 'row', row: index }]
+  }
+  if (found.problem !== row.problem) return [{ what: 'row', row: index }]
+  const a = written(before.text, row)
+  const b = written(after.text, found)
+  const wrong: Unmeant[] = []
+  const isNew = [...sets.keys()].filter(field => !a.params.some(p => p.name === field))
+  const last = new Map(a.params.map((p, i) => [p.name, i]))
+  let next = 0
+  // Whether blanks may stand or be gone where the text goes on after a set value.
+  let free = false
+  const loose = (text: string): string => (free ? text.replace(/^[ \t]+/, '') : text)
+  for (const param of b.params) {
+    if (isNew.includes(param.name) && param.value === sets.get(param.name)) {
+      isNew.splice(isNew.indexOf(param.name), 1)
+      const lead = /^[ \t\r\n]*\|[ \t\r\n]*([^|={}<>]*?)[ \t\r\n]*=$/.exec(loose(param.lead))
+      if (lead?.[1] !== param.name) wrong.push({ what: 'field', row: index, field: param.name })
+      free = true
+      continue
+    }
+    const old = a.params[next]
+    const set = old && last.get(old.name) === next ? sets.get(old.name) : undefined
+    const value = set ?? old?.value
+    next += 1
+    const same =
+      old !== undefined &&
+      param.name === old.name &&
+      param.value === value &&
+      loose(param.lead) === loose(old.lead) &&
+      (set !== undefined || param.gap === old.gap)
+    if (!same) {
+      wrong.push({ what: 'field', row: index, field: old?.name ?? param.name })
+    }
+    free = set !== undefined
+  }
+  for (const old of a.params.slice(next)) wrong.push({ what: 'field', row: index, field: old.name })
+  // A field set to nothing need not be written.
+  for (const field of isNew) {
+    if (sets.get(field) !== '') wrong.push({ what: 'field', row: index, field })
+  }
+  const added = b.params.length > a.params.length
+  const bare = a.params.length === 0 && added
+  const sameTail = bare ? b.tail.trim() === '}}' : loose(b.tail) === loose(a.tail)
+  if (b.head !== a.head || !sameTail) wrong.push({ what: 'row', row: index })
+  return wrong
+}
+
+/** Whether a new row holds its fields and nothing else. */
+function newRowHolds(page: Page, row: Row, values: [string, string][]): boolean {
+  const { head, params, tail } = written(page.text, row)
+  const blanks = /^[ \t\r\n]*\}\}$/
+  return (
+    row.problem === undefined &&
+    /^\{\{[^<>{}[\]]*$/.test(head) &&
+    blanks.test(tail) &&
+    params.length === values.length &&
+    params.every(({ name, value, lead }, i) => {
+      const [field, to] = values[i]!
+      const clean = /^[ \t\r\n]*\|[ \t\r\n]*([^|={}<>]*?)[ \t\r\n]*=$/.exec(lead)
+      return name === field && value === trim(to) && clean?.[1] === field
+    })
+  )
+}
+
+/**
+ * Where `after` is not `before` with what was meant done to it; nothing when it is. Outside the
+ * rows that are meant to change, the two are the same text. A deleted or a moved row takes its
+ * lines with it where nothing else is on them. A new or a moved row brings the blanks before it on
+ * its line and one line end, after it or before it, and stands by the row it was put by: behind it
+ * (or at the end of its line, where only blanks and comments follow), before the first row of a
+ * table for 'start', and behind the header of a table without rows. Rows put at one place stand in
+ * the order they are meant in. A row moved to the place it already has among the rows may stay.
+ */
+export function unmeant(before: Page, after: Page, meant: Meant[]): Unmeant[] {
+  const rows = wholeRows(before)
+  const whole = new Set(rows.map(row => row.index))
+  const sets = new Map<number, Map<string, string>>()
+  const deleted = new Set<number>()
+  const moved = new Map<number, Extract<Meant, { kind: 'move' }>>()
+  for (const change of meant) {
+    if (change.kind === 'add') continue
+    if (!whole.has(change.row)) return [{ what: 'place', row: change.row }]
+    if (change.kind === 'delete') deleted.add(change.row)
+    else if (change.kind === 'move') moved.set(change.row, change)
+    else {
+      const fields = sets.get(change.row) ?? new Map<string, string>()
+      sets.set(change.row, fields.set(change.field, trim(change.to)))
+    }
+  }
+  const puts: Placed[] = []
+  for (const [order, change] of meant.entries()) {
+    if (change.kind !== 'add' && change.kind !== 'move') continue
+    if (change.kind === 'move' && (moved.get(change.row) !== change || deleted.has(change.row))) {
+      continue
+    }
+    const table = before.tables[change.table]
+    if (!table) return [{ what: 'place' }]
+    const { after: by } = change
+    if (typeof by === 'number' && !table.rows.includes(by)) return [{ what: 'place', row: by }]
+    const index = by === 'start' ? table.rows[0] : (by ?? table.rows.at(-1))
+    const anchor = index === undefined ? undefined : before.rows[index]!
+    const ahead = anchor !== undefined && by === 'start'
+    const at = !anchor ? table.header!.end : ahead ? anchor.span.start : anchor.span.end
+    const row = change.kind === 'move' ? before.rows[change.row]! : undefined
+    const previous = row && (table.rows[table.rows.indexOf(row.index) - 1] ?? 'start')
+    const stays =
+      row !== undefined && table.rows.includes(row.index) && (by === row.index || index === previous)
+    puts.push({
+      order,
+      ...(stays && { home: row.span.start }),
+      at,
+      ahead,
+      ...(change.kind === 'add' ? { values: change.values } : { row: change.row })
+    })
+  }
+  puts.sort((a, b) => a.at - b.at || a.order - b.order)
+
+  const leaves = (index: number): boolean => deleted.has(index) || moved.has(index)
+  const stretches: Stretch[] = [{ start: 0, end: before.text.length, cuts: [], placed: [] }]
+  for (const row of rows) {
+    const stretch = stretches.at(-1)!
+    if (leaves(row.index)) {
+      stretch.cuts.push(cutOf(before.text, row.span, !deleted.has(row.index)))
+    } else {
+      stretch.end = row.span.start
+      stretches.push({ start: row.span.end, end: before.text.length, cuts: [], placed: [] })
+    }
+  }
+  for (const put of puts) {
+    stretches.findLast(stretch => stretch.start <= put.at)!.placed.push(put)
+  }
+
+  const found = wholeRows(after)
+  const stay = rows.filter(row => !leaves(row.index))
+  if (found.length !== stay.length + puts.length) return [{ what: 'rows' }]
+  const wrong: Unmeant[] = []
+  let next = 0
+  let from = 0
+  stretches.forEach((stretch, i) => {
+    let rest = ''
+    let at = stretch.start
+    const gone: { start: number; end: number; size: number }[] = []
+    for (const cut of stretch.cuts) {
+      rest += before.text.slice(at, Math.max(at, cut.start))
+      gone.push({ ...cut, size: rest.length })
+      at = cut.end
+    }
+    rest += before.text.slice(at, Math.max(at, stretch.end))
+    /** Where an offset of `before` stands in what is left of the stretch. */
+    const left = (offset: number): number => {
+      let shift = stretch.start
+      for (const cut of gone) {
+        if (offset <= cut.start) break
+        if (offset <= cut.end) return cut.size
+        shift += cut.end - cut.start
+      }
+      return Math.min(Math.max(offset - shift, 0), rest.length)
+    }
+    const places = stretch.placed.map(put => [
+      ...points(rest, left(put.at), put.ahead),
+      ...(put.home === undefined ? [] : [left(put.home)])
+    ])
+    const spans: Span[] = []
+    for (const put of stretch.placed) {
+      const row = found[next]!
+      next += 1
+      spans.push(row.span)
+      if (put.values) {
+        if (!newRowHolds(after, row, put.values)) wrong.push({ what: 'row' })
+      } else {
+        const old = before.rows[put.row!]!
+        wrong.push(...rowUnmeant(before, old, after, row, sets.get(put.row!) ?? new Map(), put.row!))
+      }
+    }
+    const ending = stay[i]
+    const match = ending ? found[next]! : undefined
+    const end = match ? match.span.start : after.text.length
+    if (!holds(after.text, from, end, spans, rest, places)) {
+      wrong.push({ what: 'text', ...(ending && { row: ending.index }) })
+    }
+    if (ending && match) {
+      next += 1
+      from = match.span.end
+      const fields = sets.get(ending.index) ?? new Map<string, string>()
+      wrong.push(...rowUnmeant(before, ending, after, match, fields, ending.index))
+    }
+  })
+  return wrong
 }

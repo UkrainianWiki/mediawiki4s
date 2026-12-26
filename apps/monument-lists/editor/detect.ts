@@ -569,7 +569,7 @@ function once(sign: Found, told: Set<number>): Found[] {
   if (left.length === sign.at.length) return [sign]
   if (left.length === 0) return []
   const at = left.map(i => sign.at[i]!)
-  return [{ ...sign, at, inValue: left.map(i => sign.inValue![i]!) }]
+  return [{ ...sign, at, ...(sign.inValue && { inValue: left.map(i => sign.inValue![i]!) }) }]
 }
 
 export function found(page: Page, config: ListConfig): Found[] {
@@ -580,13 +580,12 @@ export function found(page: Page, config: ListConfig): Found[] {
     ...lost(page, skipped),
     ...unheaded(page, skipped)
   ]
-  const told = new Set(
-    outer.flatMap(({ kind, at }) =>
-      kind === 'unclosed' || kind === 'unbalanced' ? at.map(a => a.start) : []
-    )
-  )
+  const startsOf = (kinds: Found['kind'][]): Set<number> =>
+    new Set(outer.flatMap(({ kind, at }) => (kinds.includes(kind) ? at.map(a => a.start) : [])))
+  const swallowing = startsOf(['swallowed'])
+  const told = startsOf(['unclosed', 'unbalanced', 'swallowed'])
   return [
-    ...outer,
+    ...outer.flatMap(sign => once(sign, swallowing)),
     ...page.rows.flatMap(({ index, params }) =>
       params.flatMap(param =>
         valueFound(param.name, param.value, config).flatMap(sign =>

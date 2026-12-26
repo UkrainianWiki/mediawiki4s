@@ -416,3 +416,59 @@ test('a row whose end is missing before the next row of the table ends there', (
   const found = told(tested, 'unclosed')
   expect(found.fixes[0]).toEqual(['close', false, row('|назва = a') + '\n|-'])
 })
+
+describe('a fix leaves its row ending', () => {
+  test('no photo fix while its link is unclosed', () => {
+    const text = around(row('|фото = [[Файл:X.jpg\n|галерея ='))
+    const found = signs(text)
+    expect(found.map(s => s.kind)).toContain('unclosed')
+    for (const sign of found.filter(s => s.kind === 'photo-form')) {
+      expect(fixesOf(read(text), sign, wlm)).toEqual([])
+      expect(fixesOfValue('фото', '[[Файл:X.jpg\n|галерея =\n}}', sign, wlm)).toEqual([])
+    }
+    const close = fixesOf(read(text), found.find(s => s.kind === 'unclosed')!, wlm)
+    expect(apply(text, close[0]!)).toContain('|галерея =')
+  })
+
+  test('no other fix is offered in a row that stays unclosed', () => {
+    const text = around(row('|назва = [[a\n|нзва = b'))
+    for (const sign of signs(text).filter(s => s.kind !== 'unclosed')) {
+      for (const fix of fixesOf(read(text), sign, wlm)) {
+        expect(read(apply(text, fix)).rows.every(r => r.problem !== 'unclosed')).toBe(true)
+      }
+    }
+  })
+})
+
+describe('what a fix tells and offers', () => {
+  test('keeping one of two values names only the other as lost', () => {
+    const text = around(row('|wikidata = Q101\n|wikidata = Q102'))
+    const fixes = fixesOf(read(text), signs(text).find(s => s.kind === 'duplicate-param')!, wlm)
+    expect(fixes.map(f => [f.values!.value, f.loses])).toEqual([
+      ['Q101', 'Q102'],
+      ['Q102', 'Q101']
+    ])
+  })
+
+  test('a reference tag is not taken out where that joins two texts into a number', () => {
+    const text = around(row('|охоронний номер = 2033-Пл<ref>131'))
+    const fixes = signs(text).flatMap(s => fixesOf(read(text), s, wlm))
+    expect(fixes.map(f => f.kind)).not.toContain('unopen')
+    expect(fixes.map(f => f.kind)).toContain('close')
+  })
+
+  test('a closing tag without its > gets it', () => {
+    const text = around(row('|назва = a<ref>131</ref'))
+    const fixes = signs(text).flatMap(s => fixesOf(read(text), s, wlm))
+    const mended = fixes.map(fix => apply(text, fix))
+    expect(mended).toContain(text.replace('131</ref', '131</ref>'))
+    expect(mended.join()).not.toContain('</ref</ref>')
+  })
+
+  test('a reference that swallows rows is not told as unbalanced too', () => {
+    const tested = [row('|назва = <ref>a', '0001'), row('|назва = b</ref>', '0002')].join('\n')
+    const found = signs(around(tested))
+    const at = found.find(s => s.kind === 'swallowed')!.at[0]!.start
+    expect(found.filter(s => s.kind === 'unbalanced' && s.at.some(a => a.start === at))).toEqual([])
+  })
+})
