@@ -110,6 +110,26 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    heading and the *i* of each figure say so. When you change your files afterwards, the page says so and offers
    *Recount*, which compares with the targets of the same year as before while the file has some. The files are
    in the folder `report-{year}` in your folder and [are described below](#what-to-look-at-first).
+5. *Decisions* asks you about the accounts that one value of a rule counts and another does not, and the number
+   in its name is how many wait for you. Each says why you are asked and links to what the account did. Press
+   *Count* or *Do not count* (for a new editor *Count as new* or *Do not count as new*), and write a reason if you
+   like. A choice is saved at once, a reason when you leave its field or press Enter, both in the file [`local/differences.tsv`](#working-with-differencestsv) of the report.
+   The figures change with the next count: *Recount* above the accounts counts the year again with the saved answers.
+   While a count runs nothing can be decided. *Names on your lists to look at* are editors you named of whom the bot
+   found no edit, or only edits deleted since; they count until you take them off the list that is told there.
+   *Decisions without a question now* still apply to every count, so clearing one may change the figures. The
+   questions are those of the last count. When it left none and you have changed the rules or the register since, the
+   page asks you to count again before it tells whom to decide on. A
+   decision that could not be saved is told on every tab and stands at the top of *Decisions* until you save it again
+   or drop it, and nothing is counted until you have looked at it. When the register has no activity of its year any
+   more, it can only be dropped, unless you put the activities back.
+
+   You can go on using a spreadsheet for the same file. If you save it there while the page is open, the page
+   writes nothing over it: it shows what the file says now beside what you typed, and *Save again* takes yours.
+   Comments, columns and rows of your own in this file are not kept once the page saves a decision; it warns you.
+   When no rule has [a second value to compare](#working-with-differencestsv) and no activity of the year asks for
+   [the sources that tagged edits added](#the-sources-that-tagged-edits-added), there is nothing to decide, and the
+   page shows a line for `rules.tsv` that sets such a value.
 
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
@@ -948,7 +968,8 @@ Some more things to know:
 ### Working with differences.tsv
 
 When a compared value is set, `local/differences.tsv` has a row for each account on which the two
-values disagree. It also has the rows of the rule `named`, on
+values disagree; for a `hashtag` row with `counts` `sources` the rule `tagged` is compared without a line in
+`rules.tsv`. It also has the rows of the rule `named`, on
 [people you named](#did-the-people-you-name-edit), which take no decision. To act on a row, write `count` or
 `leave-out` in `decision`, and why in `reason`, then run again and give the file with `--decisions report-2025/local/differences.tsv`. The bot writes
 the file again with what you wrote kept, also for rows that no longer differ.

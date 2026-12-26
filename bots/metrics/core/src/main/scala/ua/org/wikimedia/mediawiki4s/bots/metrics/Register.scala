@@ -69,6 +69,11 @@ object Reading:
     case Reading.Proofread(_) => true
     case _                    => false
 
+/** A list that names an activity's editors: `source` is the register's word for its kind and `name`
+  * that of the category or the page on `wiki`, or of a file, without its folder and with no wiki.
+  */
+final case class EditorList(source: String, name: String, wiki: String)
+
 /** One row's source: its line, its wiki (empty for a source that reads none) and what it reads. */
 final case class Source(line: Long, wiki: String, reading: Reading)
 
@@ -176,6 +181,17 @@ final case class Activity(
           case _                     => false
       )
     )
+
+  /** The lists that name its editors, in the order of its rows. */
+  private[metrics] def editorLists: Vector[EditorList] =
+    sources.filter(source => Reading.namesEditors(source.reading)).collect {
+      case Source(_, wiki, Reading.PeopleCategory(title, _)) =>
+        EditorList(Register.PeopleCategorySource, title, wiki)
+      case Source(_, wiki, Reading.PeoplePage(title, _)) =>
+        EditorList(Register.PeoplePageSource, title, wiki)
+      case Source(_, _, Reading.Accounts(file, _, _)) =>
+        EditorList(Register.AccountsSource, file.getFileName.toString, "")
+    }
 
   /** The wikis of the rows that ask which edits with their hashtag added a source. */
   private[metrics] def sourcesWikis: Vector[String] =
@@ -369,10 +385,10 @@ object Register:
 
   private val CategorySource = "category"
   private val TemplateSource = "template"
-  private val PeopleCategorySource = "people-category"
-  private val PeoplePageSource = "people-page"
+  private[metrics] val PeopleCategorySource: String = "people-category"
+  private[metrics] val PeoplePageSource: String = "people-page"
   private val HashtagSource = "hashtag"
-  private val AccountsSource = "accounts"
+  private[metrics] val AccountsSource: String = "accounts"
   private val TypedSource = "typed"
   private val WlxSource = "wlx"
   private val ProofreadSource = "proofread"

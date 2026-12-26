@@ -519,6 +519,7 @@ describe('A held report', () => {
   it('is read from the folder once the bot is found again without the page being looked at', async () => {
     const saved = { ...runHeld, held: null, written: true, ended: 'incomplete' }
     let reads = 0
+    let isFound = false
     bot.replies[save] = () => {
       bot.replies[current] = () => [200, saved]
       bot.replies['GET api/reports/2025'] = () => {
@@ -526,12 +527,18 @@ describe('A held report', () => {
         if (reads === 1) throw new TypeError('no connection')
         return [200, held.report]
       }
+      // How many decisions wait is asked anew too, and would find the bot again.
+      bot.replies['GET api/reports/2025/undecided'] = () => {
+        if (!isFound) throw new TypeError('no connection')
+        return [200, { undecided: null }]
+      }
       return [200, saved]
     }
     await opened('results', runHeld)
     await click(byRole('button', 'Save this report'))
     await click(inDialog('Replace the saved report'))
     expect(text(byRole('status'))).not.toBe('The report is saved.')
+    isFound = true
     // The request that finds it is of the first screen, which knows nothing of the report.
     const buttons = [...document.querySelectorAll<HTMLElement>('.check button')]
     await click(buttons.find((one) => text(one) === 'Check again')!)

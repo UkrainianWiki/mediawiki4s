@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 
 /** Who is new to an activity, by each value of the rule `new`, from what was collected of the
   * accounts.
@@ -34,24 +34,14 @@ private[metrics] final class Newcomers(collected: Collected):
         case NewRule.Global(days)        => registeredGlobally(name).map(isSince(_, days))
         case NewRule.NoEditsBefore(days) => editedBefore(name, days).map(!_)
 
-  /** The date by which `rule` finds the account new or not, in words. */
-  def reason(name: String, rule: NewRule): String = rule match
+  /** The date by which `rule` finds the account new or not. */
+  def reason(name: String, rule: NewRule): Finding = rule match
     case NewRule.Wiki(_) =>
       val dates = registrations(name)
-      // Either may be what decides, so both are said.
-      val unknown = Option.when(dates.isEmpty)(UnknownDate) ++
-        Option.when(dates.exists(_.isEmpty))(s"$UnknownDate, so long ago")
-      s"registered ${(dates.flatten.minOption.map(day) ++ unknown).mkString(", ")}"
-    case NewRule.Global(_) =>
-      s"unified account registered ${registeredGlobally(name).fold(UnknownDate)(day)}"
+      Finding.Registered(dates.flatten.minOption.map(day), dates.exists(_.isEmpty))
+    case NewRule.Global(_)           => Finding.Unified(registeredGlobally(name).map(day))
     case NewRule.NoEditsBefore(days) =>
-      val edited = editedBefore(name, days) match
-        case Some(true)  => "edited"
-        case Some(false) => "no edit"
-        case None        => "not known whether edited"
-      s"$edited before ${day(Period.daysBefore(activity, days, zone))}"
-
-  private val UnknownDate = "on an unknown date"
+      Finding.Edited(day(Period.daysBefore(activity, days, zone)), editedBefore(name, days))
 
   /** When each of the activity's wikis that knows the account registered it. */
   private def registrations(name: String): Vector[Option[Instant]] =
@@ -73,4 +63,4 @@ private[metrics] final class Newcomers(collected: Collected):
   private def isSince(at: Instant, days: Int): Boolean =
     !at.isBefore(Period.daysBefore(activity, days, zone))
 
-  private def day(at: Instant): String = at.atZone(zone).toLocalDate.toString
+  private def day(at: Instant): LocalDate = at.atZone(zone).toLocalDate

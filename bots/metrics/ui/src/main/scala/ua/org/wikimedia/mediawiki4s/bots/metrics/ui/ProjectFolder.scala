@@ -151,12 +151,13 @@ final class ProjectFolder(folder: Path, cache: Path):
       register.years(rules(register).getOrElse(RuleBook.BuiltIn))
     }
 
-  /** Whether a rule has a value to compare, also when the rules cannot be read, which a check
+  /** Whether a value is compared in `year`: by a row of the rules, or for an activity that asks for
+    * the sources of its edits with a hashtag; also when the rules cannot be read, which a check
     * tells.
     */
-  def compares: Boolean =
+  def compares(year: Int): Boolean =
     val register = ofRegister(Register.read(_).toOption).getOrElse(Register(Vector.empty))
-    rules(register).fold(_ => true, _.compares)
+    rules(register).fold(_ => true, book => book.comparesFor(register.of(year, book).activities))
 
   /** The rules, for the activities of `register`; the built-in ones without their file. */
   private def rules(register: Register): Checked[RuleBook] =
@@ -298,9 +299,10 @@ final class ProjectFolder(folder: Path, cache: Path):
   def decidedSince(year: Int): Boolean =
     dataOf(year).exists(inputsSince(year, _).contains(Fingerprint.DecisionsKey))
 
-  /** What the activity of an id is called and on which wikis a person who decides by a rule looks
-    * at an account: by the register, else by the year's report, which has the wikis of its accounts
-    * for every rule, else the id alone.
+  /** What the activity of an id is called, its programme and on which wikis a person who decides by
+    * a rule looks at an account: by the register, else by the year's report, which has the wikis of
+    * its accounts for every rule, else nothing is known of it. Only the register has the lists of
+    * its editors.
     */
   def about(year: Int): (String, RuleName) => AboutActivity =
     val registered = ofRegister(Register.read(_).toOption)
@@ -311,9 +313,16 @@ final class ProjectFolder(folder: Path, cache: Path):
     (id, rule) =>
       registered
         .get(id)
-        .map(activity => AboutActivity(activity.name, activity.wikisOn(rule)))
+        .map(activity =>
+          AboutActivity(
+            Some(activity.name),
+            activity.programme,
+            activity.wikisOn(rule),
+            if rule == RuleName.Named then activity.editorLists else Vector.empty
+          )
+        )
         .orElse(reported.get(id))
-        .getOrElse(AboutActivity(id, Vector.empty))
+        .getOrElse(AboutActivity(None, "", Vector.empty, Vector.empty))
 
   /** What a count of `year` is given: every file that is there, the year's own decisions among
     * them. With `targetsOf` it is compared with the targets of that year, not with its own. Or why
@@ -555,8 +564,12 @@ object ProjectFolder:
   private def namesIn(data: ReportData): Map[String, AboutActivity] =
     val others = (data.notCounted ++ data.notFollowed).map(of => of.id -> of.name) ++
       data.elsewhere.map(of => of.id -> of.name)
-    others.map((id, name) => id -> AboutActivity(name, Vector.empty)).toMap ++
-      data.activities.map(of => of.id -> AboutActivity(of.name, of.wikis))
+    others
+      .map((id, name) => id -> AboutActivity(Some(name), "", Vector.empty, Vector.empty))
+      .toMap ++
+      data.activities.map(of =>
+        of.id -> AboutActivity(Some(of.name), of.programme, of.wikis, Vector.empty)
+      )
 
   /** What `write` failed with, by the name of the error alone. */
   private def saved[A](write: => A): Either[NotSaved, A] =

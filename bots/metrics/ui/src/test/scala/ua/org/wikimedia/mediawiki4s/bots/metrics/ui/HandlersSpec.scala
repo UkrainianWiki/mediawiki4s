@@ -956,6 +956,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
 
   private val Differences = "report-2025/local/differences.tsv"
   private val Decisions = "api/reports/2025/decisions"
+  private val Undecided = "api/reports/2025/undecided"
   private val Restore = "api/reports/2025/decisions/restore"
   private val DifferencesHeader =
     "activity\trule\taccount\tvalue\tcompare\tby_value\tby_compare\tdetail\tdecision\treason"
@@ -1031,7 +1032,10 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       "compare" -> "global:0",
       "byValue" -> true,
       "byCompare" -> false,
-      "detail" -> "registered 2025-03-12"
+      "detail" -> "registered 2025-03-12",
+      "found" -> ujson.Arr(
+        ujson.Obj("kind" -> "registered", "date" -> "2025-03-12", "works" -> "", "more" -> 0)
+      )
     )
     (user("verdict"), user("reason").str, user("canDecide").bool) shouldBe (ujson.Null, "", true)
     val editor = card(view, "ExampleEditor")
@@ -1046,7 +1050,46 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     view("problems") shouldBe ujson.Arr()
   }
 
-  it should "tell of an activity by the register, else by the report, else by its id" in {
+  it should "tell what was found as data, each form of it, and nothing of another text" in {
+    val fixture = Fixture()
+    import fixture.*
+    def found(rule: String, compare: String, detail: String) =
+      file(
+        Differences,
+        DifferencesHeader,
+        s"contest\t$rule\tExampleUser\tvalue\t$compare\tyes\tno\t$detail\t\t"
+      )
+      val view = card(status(get(Decisions), 200), "ExampleUser")("compared")(0)
+      view("detail").str shouldBe detail
+      view("found").arr.toVector.map(of =>
+        (of("kind").str, of("date").strOpt.getOrElse(""), of("works").str, of("more").num.toInt)
+      )
+    def dated(kind: String, date: String) = (kind, date, "", 0)
+    val day = "2025-03-10"
+    found("new", "global:0", s"registered $day; unified account registered $day") shouldBe
+      Vector(dated("registered", day), dated("unified", day))
+    found("new", "global:0", "registered on an unknown date") shouldBe
+      Vector(dated("registered-unknown", ""))
+    found("new", "global:0", s"registered $day, on an unknown date, so long ago") shouldBe
+      Vector(dated("registered-long-ago", ""), dated("registered-elsewhere", day))
+    found("new", "global:0", "registered on an unknown date, so long ago") shouldBe
+      Vector(dated("registered-long-ago", ""))
+    found("new", "global:0", "unified account registered on an unknown date") shouldBe
+      Vector(dated("unified-unknown", ""))
+    found("new", "no-edits-before:0", s"edited before $day; no edit before $day") shouldBe
+      Vector(dated("edited", day), dated("not-edited", day))
+    found("new", "no-edits-before:0", s"not known whether edited before $day") shouldBe
+      Vector(dated("edited-unknown", day))
+    val files = Vector.tabulate(10)(at => s"File:$at.jpg").mkString("; ")
+    found("photo-person", "author", s"$files; and 3 more") shouldBe
+      Vector(("works", "", files, 3))
+    found("tagged", "source", "Example article; Another") shouldBe
+      Vector(("works", "", "Example article; Another", 0))
+    found("new", "global:0", "a note of an older bot") shouldBe empty
+    found("named", "any-edit", "no edit on xx.wikipedia") shouldBe empty
+  }
+
+  it should "tell of an activity by the register, else by the report, else that none has it" in {
     val fixture = Fixture()
     import fixture.*
     val named = "contest\tExample contest\tcontests\t2025-03-10\t2025-03-20\txx.wikipedia\t" +
@@ -1062,21 +1105,54 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       "gone\tnew\tExampleUser\twiki:0\tglobal:0\tyes\tno\t\t\t"
     )
     def told =
-      cards(status(get(Decisions), 200)).map(of => (of("activityName").str, strings(of("wikis"))))
+      cards(status(get(Decisions), 200)).map(of =>
+        (of("activityName").strOpt.getOrElse("no name"), strings(of("wikis")))
+      )
     val both = Vector("xx.wikipedia", "commons.wikimedia")
     told shouldBe Vector(
       "Example contest" -> both,
       "Example contest" -> Vector("commons.wikimedia"),
-      "gone" -> Vector.empty
+      "no name" -> Vector.empty
     )
     withClue("the report has the wikis of the accounts: ") {
       file("activities.tsv", "nothing")
       told shouldBe
-        Vector("Example contest" -> both, "Example contest" -> both, "gone" -> Vector.empty)
+        Vector("Example contest" -> both, "Example contest" -> both, "no name" -> Vector.empty)
     }
     Files.delete(dir.resolve("report-2025/report.json"))
     told shouldBe
-      Vector("contest" -> Vector.empty, "contest" -> Vector.empty, "gone" -> Vector.empty)
+      Vector("no name" -> Vector.empty, "no name" -> Vector.empty, "no name" -> Vector.empty)
+  }
+
+  it should "tell the programme of an activity as it tells its name" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    def programmes = cards(status(get(Decisions), 200)).map(_("programme").str).distinct
+    programmes shouldBe Vector("")
+    register(accounts("contest", "people.txt"))
+    file("people.txt", "ExampleUser")
+    programmes shouldBe Vector("contests", "")
+    count(keep = false, history = false)
+    file("activities.tsv", "nothing")
+    file(Differences, Table*)
+    withClue("by the report: ")(programmes shouldBe Vector("contests", ""))
+  }
+
+  it should "tell the lists that name an editor on a card of that rule alone" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    file("lists/people.txt", "ExampleSigner")
+    register(
+      "contest\tcontest\tcontests\t2025-03-10\t2025-03-20\txx.wikipedia\tpeople-page\t" +
+        "Project:Example\teditors\t\t",
+      "contest\t\t\t\t\t\taccounts\tlists/people.txt\teditors\t\t"
+    )
+    val view = status(get(Decisions), 200)
+    card(view, "ExampleSigner")("lists") shouldBe ujson.Arr(
+      ujson.Obj("source" -> "people-page", "name" -> "Project:Example", "wiki" -> "xx.wikipedia"),
+      ujson.Obj("source" -> "accounts", "name" -> "people.txt", "wiki" -> "")
+    )
+    card(view, "ExampleUser")("lists") shouldBe ujson.Arr()
   }
 
   it should "tell whether rules.tsv compares a value, and yes when it cannot be read" in {
@@ -1094,6 +1170,31 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     compares shouldBe true
     file("rules.tsv", "nothing")
     compares shouldBe true
+  }
+
+  it should "tell that the edits with a hashtag are compared where the year asks for sources" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    file("report-2024/notes.txt", "notes")
+    def tagged(year: Int, counts: String) =
+      s"week\tExample week\tcontent\t$year-03-10\t$year-03-20\txx.wikipedia\thashtag\t" +
+        s"#ExampleWeek\t$counts\t\t"
+    def compares(year: Int = 2025) =
+      status(get(s"api/reports/$year/decisions"), 200)("compares").bool
+    register(tagged(2025, ""))
+    compares() shouldBe false
+    register(tagged(2025, "sources"))
+    compares() shouldBe true
+    compares(2024) shouldBe false
+    file("rules.tsv", "rule\tscope\tvalue\tcompare", "tagged\tweek\tsource\t")
+    compares() shouldBe false
+    file(
+      "rules.tsv",
+      "rule\tscope\tvalue\tcompare",
+      "tagged\t\tsource\t",
+      "tagged\tweek\ttag\tsource"
+    )
+    compares() shouldBe true
   }
 
   it should "tell of what a save would not keep" in {
@@ -1147,6 +1248,24 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       status(guarded(handlers, s"api/reports/$year/decisions"), 404)
       status(put(s"api/reports/$year/decisions", asking("", "ExampleUser", None, "")), 404)
       status(post(s"api/reports/$year/decisions/restore", "{}"), 404)
+  }
+
+  "GET api/reports/{year}/undecided" should "tell how many wait as the decisions do, and nobody" in {
+    val fixture = withTable(Table*)
+    import fixture.*
+    def undecided = status(get(Undecided), 200)("undecided")
+    status(get(Undecided), 200) shouldBe ujson.Obj("undecided" -> 1)
+    val version = status(get(Decisions), 200)("version").str
+    status(put(Decisions, asking(version, "ExampleUser", Some("count"), "")), 200)
+    undecided shouldBe ujson.Num(0)
+    file(Differences, "nothing")
+    withClue("a table that does not read: ")(undecided shouldBe ujson.Null)
+    Files.delete(dir.resolve(Differences))
+    withClue("no table: ")(undecided shouldBe ujson.Null)
+    withClue("no report: ") {
+      status(get("api/reports/2024/undecided"), 200) shouldBe ujson.Obj("undecided" -> ujson.Null)
+    }
+    handlers.allowed(Undecided.split("/").toVector) shouldBe Vector(Method.Get)
   }
 
   "PUT api/reports/{year}/decisions" should "write one verdict on both rows of a card" in {
@@ -1617,6 +1736,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
       post("api/runs", """{"year": 2024, "keep": false, "history": false}"""),
       post("api/runs", """{"year": 2025, "keep": false, "history": false}"""),
       get("api/runs/current"),
+      get(Undecided),
       put(
         Decisions,
         asking("", "ExampleEditor", Some("count"), "came for it", activity = "photos")

@@ -8,6 +8,9 @@ import runIdle from '../api/samples/run-idle.json'
 type Answer = [status: number, view: object | string]
 export type Reply = Answer | Promise<Answer>
 
+/** The years that tests show, of each of which is asked how many decisions wait. */
+const years = [2023, 2024, 2025, 2026]
+
 /** A request as the bot got it: the method with the address, and the body. */
 interface Request {
   route: string
@@ -35,7 +38,13 @@ export class FakeBot {
     'POST api/check': () => [200, checkNone],
     'GET api/runs/current': () => [200, runIdle],
     'GET api/runs/current/live': () => [404, { why: 'there is no report of a count that runs' }],
-    'GET api/reports/2025': () => [404, { why: 'there is no report of this year' }]
+    'GET api/reports/2025': () => [404, { why: 'there is no report of this year' }],
+    ...Object.fromEntries(
+      years.map((year): [string, () => Reply] => [
+        `GET api/reports/${year}/undecided`,
+        () => [200, { undecided: null }]
+      ])
+    )
   }
 
   private readonly unanswered: string[] = []

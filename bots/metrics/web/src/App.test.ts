@@ -35,6 +35,17 @@ beforeEach(() => {
 afterEach(() => page.unmount())
 
 describe('The page', () => {
+  it('asks for no names on the first two tabs, only for how many wait', async () => {
+    bot.replies['GET api/reports/2025/undecided'] = () => [200, { undecided: 3 }]
+    await opened()
+    expect(page.text()).toContain('Decisions (3)')
+    location.hash = '#results'
+    window.dispatchEvent(new Event('hashchange'))
+    await flushPromises()
+    expect(chosen()).toBe('Results')
+    expect(bot.asked.map(({ route }) => route).filter((one) => one.includes('/decisions'))).toEqual([])
+  })
+
   it('has the project\'s name as its heading and its title', async () => {
     bot.replies['GET api/project'] = () => [200, { ...project, name: '<i>2025</i>' }]
     await opened()

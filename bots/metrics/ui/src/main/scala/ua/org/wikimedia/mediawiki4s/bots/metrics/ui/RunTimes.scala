@@ -34,7 +34,8 @@ final case class RunTimes(
   * nothing failed, and at least half of it was asked of the wikis), kept in the cache folder under
   * a name that shows nothing of the project. They only help to tell how long a count will take:
   * none of a report comes from them, and nothing fails without them. Those of counts that read the
-  * wikis' replicas are kept apart from the others', since these take much longer for the same work.
+  * wikis' replicas are kept apart from the others', since the wikis' API takes much longer for the
+  * same work.
   */
 object RunTimes:
 
