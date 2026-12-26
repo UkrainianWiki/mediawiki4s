@@ -57,7 +57,7 @@ private[published] object FundTable:
   val Commons: String = "commons"
 
   /** The projects as metrics name them. */
-  private val ProjectOf: Map[String, String] = Map(
+  private[published] val ProjectOf: Map[String, String] = Map(
     "wikipedia" -> "wikipedia",
     "wikimedia commons" -> Commons,
     "wikidata" -> "wikidata",

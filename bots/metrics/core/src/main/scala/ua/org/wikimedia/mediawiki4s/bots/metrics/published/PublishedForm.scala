@@ -78,7 +78,7 @@ enum FormProblem:
 
 object PublishedForm:
 
-  val All: Vector[PublishedForm] = Vector(FundReport)
+  val All: Vector[PublishedForm] = Vector(FundReport, ProgrammeSheet)
 
   /** The figures of `year`, by the one form that the document has. */
   def read(document: Document, year: Int): Either[FormProblem, Reading] = read(document, year, All)
