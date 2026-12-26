@@ -1,6 +1,7 @@
 // The warnings shown beside the cells of a page's rows. Run at each keystroke, so one pass over the
 // rows. Which fields, templates and forms are checked is the configuration's.
 import type { Kind, ListConfig } from '../config/lists.ts'
+import { partsFrom, type Part } from './parts.ts'
 import { valueProblem, type ValueProblem } from './wikitext/change.ts'
 import { templateNames } from './wikitext/page.ts'
 
@@ -40,10 +41,12 @@ export interface Known {
 }
 
 const comment = /<!--[\s\S]*?(?:-->|$)/g
+// Comments and nowiki, whichever opens first.
+const unread = /<!--[\s\S]*?(?:-->|$)|<nowiki\s*>[\s\S]*?<\/nowiki\s*>/gi
 const reference = /<ref(?=[\s/>])[^>]*?\/>|<ref(?=[\s/>])[^>]*>[\s\S]*?<\/ref\s*>/gi
 const innerTemplate = /\{\{[^{}]*\}\}/g
-// A call of a template and its first parameter, when that holds no other call.
-const call = /\{\{([^|{}]*)(?:\|([^|{}]*)(?=\||\}\}))?/g
+// The start of a call of a template: its name, up to its bar or its end.
+const call = /\{\{([^|{}]*)(?=\||\}\}|$)/g
 const decimal = /^-?\d+(?:\.\d+)?$/
 const filePrefix = /^file ?: ?/i
 
@@ -186,6 +189,19 @@ function missingFiles(rows: RowValues[], config: ListConfig, missing: Set<string
   )
 }
 
+/** Parameter 1 of a call, by its number or its place, the later of the two; '' when absent. */
+function firstParameter([, ...parameters]: Part[]): string {
+  let first = ''
+  let place = 0
+  for (const { text, equals } of parameters) {
+    if (equals === undefined) {
+      place += 1
+      if (place === 1) first = text
+    } else if (text.slice(0, equals).trim() === '1') first = text.slice(equals + 1)
+  }
+  return first
+}
+
 function unknownReferences(
   rows: RowValues[],
   config: ListConfig,
@@ -196,11 +212,15 @@ function unknownReferences(
   // The templates of the references are told by name as the list's own templates are.
   const names = references.map(({ template }) => template)
   const templateOf = templateNames({ row: names, header: [], prefixes: templates.prefixes })
-  const unknown = (value: string): boolean =>
-    [...value.replace(comment, '').matchAll(call)].some(
-      ([, name, first = '']) =>
-        templateOf(name!) !== undefined && !orders.has(first.replace(/^\s*1\s*=/, '').trim())
-    )
+  const unknown = (value: string): boolean => {
+    const read = value.replace(unread, '')
+    return [...read.matchAll(call)].some(found => {
+      if (templateOf(found[1]!) === undefined) return false
+      const first = firstParameter(partsFrom(read, found.index + found[0].length))
+      // One that holds a template or a parameter can't be read here.
+      return !first.includes('{{') && !orders.has(first.trim())
+    })
+  }
   return fieldsOfKind(config, 'reference').flatMap(field =>
     rows.flatMap(({ row, values }) =>
       unknown(values.get(field) ?? '') ? [warning(row, field, 'reference-unknown')] : []

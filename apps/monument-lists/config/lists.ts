@@ -151,8 +151,10 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   })
   const names = fields.map(field => field.name)
   refuse(id, 'unknown fields in the order', (order ?? []).filter(name => !names.includes(name)))
-  const unknownComplex = [more.complexField ?? []].flat().filter(name => !names.includes(name))
-  refuse(id, 'unknown complex field', unknownComplex)
+  const { complexField } = more
+  if (complexField !== undefined && !names.includes(complexField)) {
+    refuse(id, 'unknown complex field', [complexField])
+  }
   for (const { name, kind, choices = [] } of fields) {
     if (!kinds.includes(kind)) throw new Error(`${id}: ${name} is of an unknown kind, ${kind}`)
     const values = choices.map(choice => choice.value)

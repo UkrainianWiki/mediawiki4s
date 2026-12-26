@@ -211,6 +211,43 @@ describe('references', () => {
     }
   })
 
+  test('by the first parameter, wherever it stands', () => {
+    for (const known of [
+      '{{нмку2|стор=5|1=999-2000}}',
+      '{{нмку2|стор=5|999-2000}}',
+      '{{нмку2|[[a|b]]=c|999-2000}}',
+      '{{нмку2|999-2020|1=999-2000}}',
+      '{{x|{{нмку2|999-2000}}}}'
+    ]) {
+      expect(referenced(known), known).toEqual([])
+    }
+    for (const unknown of [
+      '{{нмку2|стор=5|1=999-2020}}',
+      '{{нмку2|стор=5|999-2020}}',
+      '{{нмку2|1=999-2000|999-2020}}',
+      '{{x|{{нмку2|999-2020}}}}'
+    ]) {
+      expect(referenced(unknown), unknown).toHaveLength(1)
+    }
+  })
+
+  test('not where the first parameter cannot be read', () => {
+    for (const written of ['{{нмку2|{{x}}}}', '{{нмку2|999-2000{{x|1}}}}', '{{нмку2|1={{{1}}}}}']) {
+      expect(referenced(written), written).toEqual([])
+    }
+  })
+
+  test('unknown with an empty or absent first parameter', () => {
+    for (const written of ['{{нмку2|}}', '{{нмку2|стор=5}}', '{{нмку2|1=}}', '{{нмку2']) {
+      expect(referenced(written), written).toHaveLength(1)
+    }
+  })
+
+  test('not within nowiki', () => {
+    expect(referenced('<nowiki>{{нмку2|999-2020}}</nowiki>')).toEqual([])
+    expect(referenced('<!-- <nowiki> -->{{нмку2|999-2020}}<nowiki></nowiki>')).toHaveLength(1)
+  })
+
   test('not of another template, a comment or a field of another kind', () => {
     expect(referenced('{{пкму1|999-2020}} <!-- {{нмку2|999-2020}} -->')).toEqual([])
     expect(found([{ назва: '{{нмку2|999-2020}}' }], { orders })).toEqual([])
@@ -265,18 +302,30 @@ describe('a page', () => {
     ])
   })
 
-  test('of many rows is checked in time', () => {
-    const page = rows(
-      ...Array.from({ length: 20_000 }, () => ({
-        ID: '99-999-0001',
-        'охоронний номер': '1',
-        'ref-name': '{{нмку2|999-2020}}'
-      }))
-    )
+  test('of many rows is checked in time that grows with their number', () => {
+    const page = (count: number) =>
+      rows(
+        ...Array.from({ length: count }, (_, i) => ({
+          ID: `99-${String(Math.floor(i / 10_000)).padStart(3, '0')}-${String(i % 10_000).padStart(4, '0')}`,
+          // Every hundredth repeats a number.
+          'охоронний номер': `${i % 100 === 0 ? 0 : i}`,
+          'ref-name': `{{нмку2|${i}-2020}}`
+        }))
+      )
     const known = { missingFiles: new Set<string>(), orders: new Set<string>() }
-    const started = performance.now()
-    expect(check(page, wlm, known)).toHaveLength(60_000)
-    // A comparison of every row with every other would take far longer.
-    expect(performance.now() - started).toBeLessThan(5_000)
-  })
+    /** The fastest of three runs, which a busy machine slows the least. */
+    const timed = (count: number): number => {
+      const given = page(count)
+      return Math.min(
+        ...[1, 2, 3].map(() => {
+          const started = performance.now()
+          expect(check(given, wlm, known)).toHaveLength(count + count / 100)
+          return performance.now() - started
+        })
+      )
+    }
+    const few = timed(5_000)
+    // Four times the rows: about four times the time, sixteen were every row compared with every other.
+    expect(timed(20_000)).toBeLessThan(11 * few)
+  }, 30_000)
 })

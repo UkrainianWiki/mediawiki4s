@@ -1,6 +1,7 @@
 // What is looked up about the values of rows: photos, orders, the uses of an id and the next free
 // one, places and Wikidata's values.
 import type { IdSeries, ListConfig } from '../../config/lists.ts'
+import { partsFrom, unlinked, type Part } from '../parts.ts'
 import { plainText, type Params, type WikiApi } from './api.ts'
 import { readRevision } from './pages.ts'
 
@@ -124,37 +125,11 @@ export async function missingFiles(apis: Apis, files: string[]): Promise<Set<str
 }
 
 const switchStart = /\{\{\s*#switch\s*:/i
-// A link is one token, so that its bar parts nothing; an unclosed one is text.
-const token = /\[\[[^[\]\n]*\]\]|\{\{\{|\{\{|\}\}\}|\}\}|[|=]|[^[{}|=]+|./gs
 
-/** The parts of the first `#switch` between its bars, each with where its own `=` stands. */
-function switchParts(wikitext: string): { text: string; equals?: number }[] {
+/** The parts of the first `#switch` between its bars, without what the switch is by. */
+function switchParts(wikitext: string): Part[] {
   const start = switchStart.exec(wikitext)
-  if (start === null) return []
-  const parts: { text: string; equals?: number }[] = [{ text: '' }]
-  /** The closings that are awaited, of the templates and parameters inside. */
-  const open: string[] = []
-  token.lastIndex = start.index + start[0].length
-  for (let found = token.exec(wikitext); found; found = token.exec(wikitext)) {
-    let [next] = found
-    if (next === '{{{') open.push('}}}')
-    else if (next === '{{') open.push('}}')
-    else if (next === '}}}' || next === '}}') {
-      const awaited = open.pop()
-      if (awaited === undefined) break
-      // Three braces may close a template and leave one.
-      next = next.slice(0, awaited.length)
-      token.lastIndex = found.index + next.length
-    } else if (open.length === 0 && next === '|') {
-      parts.push({ text: '' })
-      continue
-    }
-    const part = parts.at(-1)!
-    if (open.length === 0 && next === '=') part.equals ??= part.text.length
-    part.text += next
-  }
-  // The first is what the switch is by.
-  return parts.slice(1)
+  return start === null ? [] : partsFrom(wikitext, start.index + start[0].length).slice(1)
 }
 
 /** The keys of a `#switch` with their texts; a key without one has that of the next. */
@@ -179,8 +154,7 @@ function switchCases(wikitext: string): Order[] {
 /** Wikitext as plain text: links as their labels, no tags, no quotes of italics. */
 function titleOf(wikitext: string): string {
   return plainText(
-    wikitext
-      .replace(/\[\[(?:[^[\]|]*\|)?([^[\]]*)\]\]/g, '$1')
+    unlinked(wikitext)
       .replace(/\[(?:https?:)?\/\/[^\s\]]+ ?([^\]]*)\]/g, '$1')
       .replace(/'{2,}/g, '')
   )
@@ -219,22 +193,25 @@ async function search(api: WikiApi, srsearch: string, srnamespace: string, srlim
 }
 
 /**
- * Where an id is used: the lists, which are the pages of the list's wiki that have a row template,
- * how many files and categories of Commons have it, and the items of Wikidata. The search lags
- * behind the newest edits.
+ * Where an id is used: how many pages of the list's wiki have it, and which of them are lists, with
+ * a row template; how many files and categories of Commons; which items of Wikidata. A page that is
+ * no list may be an archived one, whose ids are former ids of monuments. The search lags behind the
+ * newest edits.
  */
 export async function idTaken(
   apis: Apis,
   config: ListConfig,
   id: string
-): Promise<{ lists: string[]; photos: number; items: string[] }> {
+): Promise<{ pages: number; lists: string[]; photos: number; items: string[] }> {
   const asked = cleanId(id)
-  if (asked === '') return { lists: [], photos: 0, items: [] }
+  if (asked === '') return { pages: 0, lists: [], photos: 0, items: [] }
   const { namespaces, templates, wikidataPrefix } = config
+  const inNamespaces = namespaces.join('|')
   // Bots' reports and talk of the project name ids too. The bar is the search's "or".
   const listed = `${phrase(asked)} hastemplate:"${templates.row.join('|')}"`
-  const [lists, commons, items] = await Promise.all([
-    search(apis.list, listed, namespaces.join('|'), titlesShown),
+  const [pages, lists, commons, items] = await Promise.all([
+    search(apis.list, phrase(asked), inNamespaces, 1),
+    search(apis.list, listed, inNamespaces, titlesShown),
     search(apis.commons, phrase(asked), fileAndCategory, 1),
     wikidataPrefix === undefined
       ? undefined
@@ -245,7 +222,12 @@ export async function idTaken(
           titlesShown
         )
   ])
-  return { lists: lists.titles, photos: commons.total, items: items?.titles ?? [] }
+  return {
+    pages: pages.total,
+    lists: lists.titles,
+    photos: commons.total,
+    items: items?.titles ?? []
+  }
 }
 
 interface Members {
@@ -305,8 +287,12 @@ export async function nextId(
     let more: Params | undefined = {}
     for (let part = 0; more && part < mostParts; part++) {
       const answer: Members = await apis.commons.get({ ...asked, ...more })
-      const numbers = numbersIn(answer.query.categorymembers.map(member => member.sortkeyprefix))
+      const keys = answer.query.categorymembers.map(member => member.sortkeyprefix)
+      const numbers = numbersIn(keys)
       if (numbers.length) return numbers
+      // With cmcontinue the wiki ignores the lower end: a key below it means that Commons has no
+      // id in the range. A file without a key sorts by its title, above all of them.
+      if (keys.some(key => key !== '' && key < asked.cmendsortkeyprefix)) return []
       more = answer.continue
     }
     if (more) throw new Error(`no free id of ${prefix}: no key of an id in ${mostParts} parts`)
@@ -317,8 +303,9 @@ export async function nextId(
     if (number > highest + mostInUse) {
       throw new Error(`no free id of ${prefix}: ${mostInUse} numbers in use`)
     }
-    const { lists, photos, items } = await idTaken(apis, config, idOf(number))
-    if (lists.length === 0 && photos === 0 && items.length === 0) return idOf(number)
+    // Any page, not the lists alone: an archived list's ids are not to be given again.
+    const { pages, photos, items } = await idTaken(apis, config, idOf(number))
+    if (pages === 0 && photos === 0 && items.length === 0) return idOf(number)
   }
   throw new Error(`no free id of ${prefix}: the series is full`)
 }

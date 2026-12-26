@@ -64,14 +64,17 @@ const found = (totalhits: number, ...titles: string[]) => ({
 })
 
 interface Use {
+  /** Pages with the id, those without a row template too; the lists unless given. */
+  pages?: number
   lists?: string[]
   photos?: number
   items?: string[]
 }
 
-/** The three searches for a use of an id. */
-function looked(id: string, { lists = [], photos = 0, items = [] }: Use = {}) {
+/** The four searches for a use of an id: two of the list's wiki, one of Commons and of Wikidata. */
+function looked(id: string, { lists = [], pages = lists.length, photos = 0, items = [] }: Use = {}) {
   return {
+    pages: get(search(`insource:"${id}"`, '0|4', 1), found(pages)),
     list: get(
       search(`insource:"${id}" hastemplate:"Row|Other row"`, '0|4', 50),
       found(lists.length, ...lists)
@@ -104,7 +107,7 @@ const highest = (from: string, to: string, ...keys: string[]) =>
 /** What nextId asks: the highest on Commons, then each candidate in turn. */
 function asking(commonsHighest: Expected, ...candidates: ReturnType<typeof looked>[]) {
   return apis({
-    list: candidates.map(c => c.list),
+    list: candidates.flatMap(c => [c.pages, c.list]),
     commons: [commonsHighest, ...candidates.map(c => c.commons)],
     wikidata: candidates.map(c => c.wikidata)
   })
@@ -159,7 +162,7 @@ describe('the next id', () => {
   test('asks further while no key of Commons is of an id', async () => {
     const step = looked('99-999-0016')
     const wiki = apis({
-      list: [step.list],
+      list: [step.pages, step.list],
       commons: [
         odd(1),
         get({ ...topAsked('0001', '4999'), ...more('1') }, members(' 99-999-0015')),
@@ -171,6 +174,19 @@ describe('the next id', () => {
     wiki.done()
   })
 
+  test('takes Commons to have none once a key sorts below the range', async () => {
+    // With cmcontinue the wiki ignores the lower end, and goes on into lower ids.
+    const below = { ...members('', ' 99-998-4999'), continue: more('2') }
+    const step = looked('99-999-0008')
+    const wiki = apis({
+      list: [step.pages, step.list],
+      commons: [odd(1), get({ ...topAsked('0001', '4999'), ...more('1') }, below), step.commons],
+      wikidata: [step.wikidata]
+    })
+    expect(await next(wiki, ['99-999-0007'])).toBe('99-999-0008')
+    wiki.done()
+  })
+
   test('is not given when five parts hold no key of an id and there are more', async () => {
     const wiki = apis({ commons: [1, 2, 3, 4, 5].map(odd) })
     await expect(next(wiki, ['99-999-0007'])).rejects.toThrow('no key of an id')
@@ -179,6 +195,7 @@ describe('the next id', () => {
 
   test.each<[string, Use]>([
     ['a list', { lists: ['List'] }],
+    ['a page without a row template, an archived list for one,', { pages: 1 }],
     ['a photo', { photos: 1 }],
     ['an item', { items: ['Q1'] }]
   ])('passes over a number that %s has', async (_, use) => {
@@ -209,7 +226,7 @@ describe('the next id', () => {
     last.done()
   })
 
-  test.each(['commons category', 'list search', 'commons search', 'wikidata search'])(
+  test.each(['commons category', 'page search', 'list search', 'commons search', 'wikidata search'])(
     'is not given when the %s fails',
     async failed => {
       const error = new Error('no answer')
@@ -217,7 +234,10 @@ describe('the next id', () => {
       const top = highest('0001', '4999')
       const step = looked('99-999-0001')
       const wiki = apis({
-        list: [failed === 'list search' ? fail(step.list) : step.list],
+        list: [
+          failed === 'page search' ? fail(step.pages) : step.pages,
+          failed === 'list search' ? fail(step.list) : step.list
+        ],
         commons:
           failed === 'commons category'
             ? [fail(top)]
@@ -245,24 +265,24 @@ describe('the next id', () => {
 
 describe('the uses of an id', () => {
   test('are lists, the files and categories of Commons, and items', async () => {
-    const use = { lists: ['List one', 'List two'], photos: 70, items: ['Q1'] }
+    const use = { pages: 5, lists: ['List one', 'List two'], photos: 70, items: ['Q1'] }
     const step = looked('99-999-0016', use)
-    const wiki = apis({ list: [step.list], commons: [step.commons], wikidata: [step.wikidata] })
+    const wiki = apis({ list: [step.pages, step.list], commons: [step.commons], wikidata: [step.wikidata] })
     expect(await idTaken(wiki, config, '99-999-0016')).toEqual(use)
     wiki.done()
   })
 
   test('are not looked for on Wikidata without a prefix there', async () => {
     const step = looked('99-999-0016')
-    const wiki = apis({ list: [step.list], commons: [step.commons] })
+    const wiki = apis({ list: [step.pages, step.list], commons: [step.commons] })
     const without = { ...config, wikidataPrefix: undefined }
-    expect(await idTaken(wiki, without, '99-999-0016')).toEqual({ lists: [], photos: 0, items: [] })
+    expect(await idTaken(wiki, without, '99-999-0016')).toEqual({ pages: 0, lists: [], photos: 0, items: [] })
     wiki.done()
   })
 
   test('are none of an empty id', async () => {
     const wiki = apis({})
-    expect(await idTaken(wiki, config, ' ')).toEqual({ lists: [], photos: 0, items: [] })
+    expect(await idTaken(wiki, config, ' ')).toEqual({ pages: 0, lists: [], photos: 0, items: [] })
     wiki.done()
   })
 })
@@ -414,6 +434,26 @@ describe('orders', () => {
       { key: '2-2001', title: 'Two {{x|a=b}}' },
       { key: '3-2001', title: 'Both' },
       { key: '4-2001', title: 'Both' }
+    ])
+  })
+
+  test('part nothing at a bar inside a link or nowiki', async () => {
+    const cases = [
+      '{{#switch:{{{1}}}',
+      '|1-2000=[[p|№ [1]]] end',
+      '|2-2000=[[File:x.jpg|thumb|[[y|z]] cap]]',
+      '|3-2000=<nowiki>a|b=c }} [[</nowiki> d',
+      '|4-2000=[[unclosed',
+      '|5-2000=B',
+      '}}'
+    ]
+    const wiki = apis({ list: [get(asked, page(cases.join('\n')))] })
+    expect(await orders(wiki, 'Template:Orders')).toEqual([
+      { key: '1-2000', title: '№ [1] end' },
+      { key: '2-2000', title: 'z cap' },
+      { key: '3-2000', title: 'a|b=c }} [[ d' },
+      { key: '4-2000', title: '[[unclosed' },
+      { key: '5-2000', title: 'B' }
     ])
   })
 
