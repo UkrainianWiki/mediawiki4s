@@ -1,5 +1,6 @@
-// The proposed summary of a save. It has no words of any language: rows by their ids, the names of
-// the fields as the wikitext has them, and signs for the rest.
+// The proposed summary of a save, in the wiki's language: what was done, in short. And what is
+// added to the person's summary at the save, within the wiki's limit.
+import type { Msg } from '../i18n/messages.ts'
 import { keyOf, type Entry, type Sheet } from './rows.ts'
 import { valuesOf, type RowView } from './views.ts'
 
@@ -12,10 +13,12 @@ export interface Edited {
   marks: Mark[]
 }
 
-const signs: Record<Mark, string> = { add: '+', delete: '−', move: '↕', mend: '✓' }
 const rowsNamed = 3
-/** MediaWiki counts a summary by code points. */
-const longest = 500
+/**
+ * The most that a summary keeps, counted in code points: the wiki cuts off what is beyond it
+ * (CommentStore::COMMENT_CHARACTER_LIMIT), and with it what stands at the end.
+ */
+export const longest = 500
 
 const comment = /<!--[\s\S]*?(?:-->|$)/g
 
@@ -57,18 +60,59 @@ export function editedRows(
   return [...edited.values()]
 }
 
-export function summaryOf(rows: Edited[], link?: string): string {
-  const named = rows.slice(0, rowsNamed).map(({ id, fields, marks }) => {
-    const what = [...fields, ...marks.map(mark => signs[mark])]
-    return `${id || '?'}: ${what.join(', ')}`
+/**
+ * «Фото: 3, адреса: 1; новий рядок 99-999-0010»: for each field the number of rows that it was
+ * changed in, then the rows added, removed and moved.
+ */
+export function summaryOf(
+  rows: Edited[],
+  msg: Msg,
+  label: (field: string) => string,
+  language: string
+): string {
+  const fields = new Map<string, number>()
+  for (const row of rows) {
+    for (const field of new Set(row.fields)) fields.set(field, (fields.get(field) ?? 0) + 1)
+  }
+  // Within the sentence a word starts small; an abbreviation stays as it is.
+  const inside = (word: string): string =>
+    /^\p{Lu}\p{Ll}/u.test(word) ? word[0]!.toLocaleLowerCase(language) + word.slice(1) : word
+  const counts = [...fields].map(([field, count], at) => {
+    const name = label(field)
+    return `${at === 0 ? name : inside(name)}: ${count}`
   })
-  if (rows.length > rowsNamed) named.push('…')
-  // A mend of the page's text alone touches no row, which is not to be told as none edited.
-  if (rows.length === 0) return ['✓', link].filter(Boolean).join(' ')
-  const end = [` (∑ ${rows.length})`, link].filter(Boolean).join(' ')
-  const list = [...named.join('; ')]
-  const room = longest - [...end].length
-  // The number and the link stay whole, and what names the rows is cut.
-  const shown = list.length > room ? [...list.slice(0, room - 1), '…'] : list
-  return shown.join('') + end
+  const marked = (mark: Mark): Edited[] => rows.filter(row => row.marks.includes(mark))
+  const ids = (of: Edited[]): string => {
+    const named = of.flatMap(row => row.id || []).slice(0, rowsNamed)
+    const more = of.length - named.length
+    if (named.length === 0) return of.length > 1 ? `(${of.length})` : ''
+    return named.join(', ') + (more ? ` (+${more})` : '')
+  }
+  const done = (['add', 'delete', 'move'] as const).flatMap(mark => {
+    const of = marked(mark)
+    return of.length ? [msg(`summary-${mark}`, of.length, ids(of)).trim()] : []
+  })
+  // A mend of the page's text alone touches no row.
+  if (marked('mend').length > 0 || rows.length === 0) done.push(msg('summary-mend'))
+  return [counts.join(', '), ...done].filter(Boolean).join('; ')
+}
+
+/** A hashtag as a whole, not the beginning of a longer one. */
+const whole = (tag: string): RegExp =>
+  new RegExp(`(?<![\\p{L}\\p{N}_])${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')
+
+/**
+ * The person's summary with the hashtag and the link to the tool at its end, each once. Where
+ * the whole is too long for the wiki, what was typed is cut.
+ */
+export function fullSummary(typed: string, tag?: string, link?: string): string {
+  let text = typed
+  if (tag) text = text.replace(whole(tag), ' ')
+  if (link) text = text.replaceAll(link, ' ')
+  text = text.replace(/\s+/g, ' ').trim()
+  const end = [tag, link].filter(Boolean).join(' ')
+  const letters = [...text]
+  const room = longest - (end ? [...end].length + 1 : 0)
+  if (letters.length > room) text = `${letters.slice(0, room - 1).join('')}…`
+  return [text, end].filter(Boolean).join(' ')
 }

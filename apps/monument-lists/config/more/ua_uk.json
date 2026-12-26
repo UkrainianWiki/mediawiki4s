@@ -1,4 +1,5 @@
 {
+  "summaryTag": "#monumentlists",
   "displayOptions": ["міні", "мініатюра", "рамка", "безрамки", "ліворуч", "праворуч", "центр"],
   "rows": ["WLM-рядок"],
   "aliases": { "row": ["WLM рядок"], "header": ["ВЛП-шапка"] },

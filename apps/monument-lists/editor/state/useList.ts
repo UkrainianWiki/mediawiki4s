@@ -4,6 +4,8 @@ import { computed, shallowRef } from 'vue'
 
 import { layoutOf, type ListConfig } from '../../config/lists.ts'
 import type { Known } from '../checks.ts'
+import { messagesIn } from '../i18n/messages.ts'
+import { labelIn } from '../ui/columns.ts'
 import { WikiError } from '../wiki/api.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import {
@@ -61,7 +63,7 @@ import {
   type Entry,
   type Sheet
 } from './rows.ts'
-import { editedRows, summaryOf } from './summary.ts'
+import { editedRows, fullSummary, summaryOf } from './summary.ts'
 import { rowViews, valuesOf, type RowView } from './views.ts'
 
 export type { Choice, ListConflict, ListFinding, Offer, Resolution, RowView }
@@ -143,8 +145,18 @@ export type SaveOutcome =
   | { kind: 'stopped' }
   | { kind: 'conflicts' }
   | { kind: 'busy' }
+  /** The page or the changes are not what the person was shown; nothing was sent. */
+  | { kind: 'changed' }
   /** The text to send did not hold what was meant; nothing was sent. */
   | { kind: 'unmeant'; places: Extract<Written, { refused: unknown }>['refused'] }
+
+/** What the person was shown before saving: only that is sent. */
+export interface Shown {
+  revision: number
+  text: string
+  /** The account that was shown, where the session told it. */
+  account?: string
+}
 
 export type Status = 'loading' | 'ready' | 'saving' | 'failed'
 
@@ -904,14 +916,21 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     return span ? page!.text.slice(span.start, span.end) : ''
   }
 
+  const wikiMsg = messagesIn(() => config.lang)
+
+  /** The proposed summary, without what a save adds to it. */
   function summary(): string {
     const sheet = base.value
     if (!sheet) return ''
     const edited = editedRows(sheet, rows.value, entries.value, config.idFields)
-    return summaryOf(edited, config.summaryLink)
+    const label = (name: string): string => {
+      const field = config.fields.find(one => one.name === name)
+      return field ? labelIn(field.label, config.lang, name) : name
+    }
+    return summaryOf(edited, wikiMsg, label, config.lang)
   }
 
-  async function attempt(summaryText: string): Promise<SaveOutcome> {
+  async function attempt(summaryText: string, shown?: Shown): Promise<SaveOutcome> {
     if (sent.value !== undefined) {
       const read = await load()
       if (read === undefined) return { kind: 'failed', code: failure.value?.code }
@@ -925,12 +944,17 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     const made = toSave(sheet)
     if (!('text' in made)) return { kind: 'unmeant', places: made.refused }
     const { text } = made
+    if (shown && (shown.revision !== sheet.revision.id || shown.text !== text)) {
+      return { kind: 'changed' }
+    }
     status.value = 'saving'
     // Kept before it is sent, so that a page closed meanwhile can still tell whether it arrived.
     persist(text)
     let result: Saved
     try {
-      result = await savePage(apis.list, sheet.revision, text, summaryText)
+      const full = fullSummary(summaryText, config.summaryTag, config.summaryLink)
+      const options = { account: shown?.account, tag: config.changeTag }
+      result = await savePage(apis.list, sheet.revision, text, full, options)
     } catch (error) {
       status.value = 'ready'
       const unanswered = error instanceof UnknownOutcome
@@ -953,12 +977,12 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
     return result
   }
 
-  async function save(summaryText: string): Promise<SaveOutcome> {
+  async function save(summaryText: string, shown?: Shown): Promise<SaveOutcome> {
     if (saving || status.value !== 'ready') return { kind: 'busy' }
     saving = true
     outcome.value = undefined
     try {
-      const result = await attempt(summaryText)
+      const result = await attempt(summaryText, shown)
       outcome.value = result
       return result
     } finally {

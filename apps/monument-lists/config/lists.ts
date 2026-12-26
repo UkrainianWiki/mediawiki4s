@@ -73,7 +73,12 @@ export interface ListConfig {
   commonsTrackerCategory?: string
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
+  /** Added to the summary of every save, so that the tool's edits can be told apart. */
+  summaryTag?: string
+  /** A link to the tool's page, added to the summary beside the hashtag. */
   summaryLink?: string
+  /** A change tag of the wiki to mark the edits with, where it has one for the tool. */
+  changeTag?: string
   /** The wiki's own words for how a file is shown, beside the English ones. */
   displayOptions?: string[]
   /** Other names of the list's templates, which old versions use; read by the finder alone. */
@@ -110,7 +115,9 @@ export interface MoreConfig
     | 'idSeparator'
     | 'idSeries'
     | 'wikidataPrefix'
+    | 'summaryTag'
     | 'summaryLink'
+    | 'changeTag'
     | 'filePrefixes'
     | 'displayOptions'
     | 'aliases'
@@ -172,7 +179,13 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   const { columns = [] } = rest
   refuse(id, 'unknown columns', columns.filter(name => !names.includes(name)))
   refuse(id, 'columns given twice', columns.filter((name, i) => columns.indexOf(name) !== i))
-  const { complexField } = more
+  const { complexField, summaryTag, changeTag } = more
+  if (summaryTag !== undefined && !/^#[^\s#]+$/.test(summaryTag)) {
+    throw new Error(`${id}: summaryTag is no hashtag: ${summaryTag}`)
+  }
+  if (changeTag !== undefined && !/^[^|]+$/.test(changeTag)) {
+    throw new Error(`${id}: changeTag is no name of a tag: ${changeTag}`)
+  }
   if (complexField !== undefined && !names.includes(complexField)) {
     refuse(id, 'unknown complex field', [complexField])
   }

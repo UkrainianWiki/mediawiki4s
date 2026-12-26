@@ -25,7 +25,7 @@ const config = listConfig(
       { source: 'gallery', dest: 'commonscat' }
     ]
   },
-  { fields: { town: { kind: 'place' } }, summaryLink: '([[Project:Editor]])' }
+  { fields: { town: { kind: 'place' } } }
 )
 
 const title = 'List of things'
@@ -388,14 +388,14 @@ describe('findings', () => {
 })
 
 describe('the summary', () => {
-  test('names the rows by id and the fields, then their number and the link', async () => {
+  test('tells in the wiki’s words what was done', async () => {
     const { list, keys } = await opened()
     list.set(keys[0]!, 'name', 'x')
     list.set(keys[0]!, 'town', 'y')
     list.set(keys[1]!, 'ID', '9')
     list.remove(keys[2]!)
     list.add(null, 0)
-    expect(list.summary()).toBe('1: name, town; 9: ID; 3: −; … (∑ 4) ([[Project:Editor]])')
+    expect(list.summary()).toBe('name: 1, town: 1, ID: 1; new row; removed 3')
   })
 })
 
@@ -1095,8 +1095,7 @@ describe('the person’s own wikitext of a row', () => {
     const { list, keys } = await opened(page)
     expect(list.rewrite(keys[1]!, own(1).replace('Name 2', 'Barn'))).toBe('done')
     expect(names(list.rows.value)).toEqual(['Name 1', 'Barn', 'Name 3', 'Name 4'])
-    expect(list.summary()).toContain('2: ✓')
-    expect(list.summary()).toContain('(∑ 1)')
+    expect(list.summary()).toBe('markup mended')
   })
 
   test('that would hide other rows is refused, with which they are', async () => {
@@ -1120,7 +1119,7 @@ describe('the person’s own wikitext of a row', () => {
   test('that removes the row is told in the summary', async () => {
     const { list, keys } = await opened(page)
     list.rewrite(keys[1]!, '', true)
-    expect(list.summary()).toBe('2: − (∑ 1) ([[Project:Editor]])')
+    expect(list.summary()).toBe('removed 2')
   })
 })
 
@@ -1207,4 +1206,41 @@ test('while the page is read again after a save, no change is counted', async ()
   await list.save('s')
   stop()
   expect(counted).toEqual([0])
+})
+
+describe('a save of what was shown', () => {
+  const sent = text.replace('Mill', 'x')
+  const changed = async (settings = config, ...more: Expected[]) => {
+    const opening = await openedWith(settings, text, ...more)
+    opening.list.set(opening.keys[0]!, 'name', 'x')
+    return opening
+  }
+
+  test('sends it, with the tag and the link in the summary and the account asserted', async () => {
+    const settings = { ...config, summaryTag: '#tag', summaryLink: '[[L]]', changeTag: 'lists' }
+    const params = {
+      ...editParams(1, sent),
+      summary: 's #tag [[L]]',
+      assertuser: 'ExampleUser',
+      tags: 'lists'
+    }
+    const { list, wiki } = await changed(
+      settings,
+      latest(1),
+      edit(params, { edit: { result: 'Success', oldrevid: 1, newrevid: 11 } }),
+      newest(11, sent)
+    )
+    const shown = { revision: 1, text: list.diff(), account: 'ExampleUser' }
+    expect(await list.save('s', shown)).toEqual({ kind: 'saved', revision: 11 })
+    wiki.done()
+  })
+
+  test.each([
+    ['text', { revision: 1, text: 'another' }],
+    ['revision', { revision: 2, text: sent }]
+  ])('sends nothing when the %s is another now', async (_, shown) => {
+    const { list, wiki } = await changed()
+    expect(await list.save('s', shown)).toEqual({ kind: 'changed' })
+    wiki.done()
+  })
 })

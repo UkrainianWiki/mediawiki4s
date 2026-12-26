@@ -240,5 +240,9 @@
 	"finding-id-known-items": "As finding-id-known-both, for an item alone.",
 	"row-why-remove": "Why a row cannot be removed, under the entry of its menu.",
 	"row-why-saving": "Why nothing can be done with rows, under each entry of a row's menu and on the buttons that add one.",
-	"row-why-uncertain": "As row-why-saving, after a save that got no answer."
+	"row-why-uncertain": "As row-why-saving, after a save that got no answer.",
+	"summary-add": "In the proposed edit summary, in the wiki's language. $1: the number of new rows; $2: their ids, or nothing.",
+	"summary-delete": "As summary-add, of rows removed. $2: their ids.",
+	"summary-move": "As summary-delete, of rows moved. $2: their ids.",
+	"summary-mend": "In the proposed edit summary: the wikitext was corrected."
 }

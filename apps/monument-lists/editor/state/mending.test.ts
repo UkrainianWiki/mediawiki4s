@@ -56,7 +56,7 @@ describe('a fix', () => {
     expect(list.rows.value[1]).toMatchObject({ mended: true })
     expect(list.rows.value[1]!.problem).toBeUndefined()
     expect(list.diff()).toBe(listOf(row('1', 'Church'), row('2', 'Mill'), row('3', 'School')))
-    expect(list.summary()).toContain('2: ✓')
+    expect(list.summary()).toBe('markup mended')
     list.undo()
     expect(list.count.value).toBe(0)
     expect(list.diff()).toBe(two)

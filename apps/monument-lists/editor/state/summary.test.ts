@@ -1,33 +1,63 @@
 import { expect, test } from 'vitest'
 
-import { summaryOf, type Edited } from './summary.ts'
+import { messagesIn } from '../i18n/messages.ts'
+import { fullSummary, summaryOf, type Edited } from './summary.ts'
 
 const set = (id: string, ...fields: string[]): Edited => ({ id, fields, marks: [] })
+const marked = (id: string, mark: Edited['marks'][number]): Edited => ({
+  id,
+  fields: [],
+  marks: [mark]
+})
 
-test('names the rows by id with their fields, then their number', () =>
-  expect(summaryOf([set('1', 'name', 'town'), set('2', 'name')])).toBe('1: name, town; 2: name (∑ 2)'))
+const labels: Record<string, string> = { photo: 'Фото', address: 'Адреса', id: 'ID' }
+const uk = (rows: Edited[]): string =>
+  summaryOf(rows, messagesIn(() => 'uk'), name => labels[name] ?? name, 'uk')
 
-test('tells added, deleted and moved rows without words, and a row without an id', () =>
+test('counts the rows of each changed field, and names the new ones', () =>
   expect(
-    summaryOf([
-      { id: '', fields: [], marks: ['add'] },
-      { id: '2', fields: [], marks: ['delete'] },
-      { id: '3', fields: ['name'], marks: ['move'] }
+    uk([
+      set('1', 'photo'),
+      set('2', 'photo'),
+      set('3', 'photo', 'address'),
+      marked('99-999-0010', 'add')
     ])
-  ).toBe('?: +; 2: −; 3: name, ↕ (∑ 3)'))
+  ).toBe('Фото: 3, адреса: 1; новий рядок 99-999-0010'))
 
-test('names three rows at most, and ends with the link', () =>
+test('tells the rows removed and moved, and the markup mended', () =>
   expect(
-    summaryOf(
-      ['1', '2', '3', '4'].map(id => set(id, 'a')),
-      '([[Project:Editor]])'
-    )
-  ).toBe('1: a; 2: a; 3: a; … (∑ 4) ([[Project:Editor]])'))
+    uk([marked('2', 'delete'), marked('3', 'delete'), marked('4', 'move'), marked('5', 'mend')])
+  ).toBe('вилучено 2, 3; переміщено 4; виправлено розмітку'))
 
-test('is at most 500 characters, keeping the number and the link', () => {
-  const long = summaryOf([set('1', 'ї'.repeat(600))], '[[L]]')
+test('names three rows at most, and counts the rest', () =>
+  expect(uk(['1', '2', '3', '4', '5'].map(id => marked(id, 'add')))).toBe(
+    'нові рядки 1, 2, 3 (+2)'
+  ))
+
+test('tells a new row that has no id', () =>
+  expect(uk([marked('', 'add')])).toBe('новий рядок'))
+
+test('leaves an abbreviation as it is written', () =>
+  expect(uk([set('1', 'photo', 'id')])).toBe('Фото: 1, ID: 1'))
+
+test('of a mend that touches no row is that of the markup', () =>
+  expect(uk([])).toBe('виправлено розмітку'))
+
+test('the tag and the link are added at the save', () =>
+  expect(fullSummary('Фото: 1', '#tag', '[[Page]]')).toBe('Фото: 1 #tag [[Page]]'))
+
+test('never twice, wherever the person has them', () => {
+  expect(fullSummary('#tag photos [[Page]]', '#tag', '[[Page]]')).toBe('photos #tag [[Page]]')
+  expect(fullSummary('#tags of #Tag', '#tag')).toBe('#tags of #tag')
+})
+
+test('an empty summary is the tag alone', () => expect(fullSummary('  ', '#tag')).toBe('#tag'))
+
+test('the typed part is cut to the wiki’s 500 characters, never the tag or the link', () => {
+  const long = fullSummary('ї'.repeat(600), '#tag', '[[Page]]')
   expect([...long]).toHaveLength(500)
-  expect(long.endsWith('… (∑ 1) [[L]]')).toBe(true)
+  expect(long.endsWith('… #tag [[Page]]')).toBe(true)
   // Counted as the wiki does, by characters and not by UTF-16 units.
-  expect([...summaryOf([set('1', '𐐀'.repeat(600))])]).toHaveLength(500)
+  expect([...fullSummary('𐐀'.repeat(600))]).toHaveLength(500)
+  expect(fullSummary('𐐀'.repeat(500))).toBe('𐐀'.repeat(500))
 })

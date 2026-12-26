@@ -323,3 +323,21 @@ test('the Ukrainian lists show the gallery right after the photo', () => {
     expect(columns![columns!.indexOf('фото') + 1], row).toBe('галерея')
   }
 })
+
+describe('the settings of a save', () => {
+  test.each(['tag', '#two words', '#'])('refuse %s as a hashtag', summaryTag => {
+    expect(() => listConfig(source, { summaryTag })).toThrow('summaryTag')
+  })
+
+  test.each(['', 'a|b'])('refuse “%s” as a change tag', changeTag => {
+    expect(() => listConfig(source, { changeTag })).toThrow('changeTag')
+  })
+
+  test('the lists of Ukraine have the hashtag', () => {
+    for (const template of ['ВЛП-рядок', 'ВЛЗ-рядок']) {
+      const config = configFor('uk.wikipedia.org', [template])
+      if (config) expect(config.summaryTag).toBe('#monumentlists')
+    }
+    expect(configFor('uk.wikipedia.org', ['ВЛП-рядок'])!.summaryTag).toBe('#monumentlists')
+  })
+})

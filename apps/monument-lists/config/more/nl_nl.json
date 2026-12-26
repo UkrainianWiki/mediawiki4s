@@ -1,4 +1,5 @@
 {
+  "summaryTag": "#monumentlists",
   "displayOptions": ["miniatuur", "links", "rechts", "gecentreerd"],
   "filePrefixes": ["Bestand", "Afbeelding"],
   "prefixes": [

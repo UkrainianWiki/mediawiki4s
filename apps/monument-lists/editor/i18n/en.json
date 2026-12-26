@@ -240,5 +240,9 @@
 	"finding-id-known-items": "Is in Wikidata.",
 	"row-why-remove": "Without it the page’s markup would break. Mend the markup beside it first.",
 	"row-why-saving": "The page is being read or saved.",
-	"row-why-uncertain": "It is not known whether the page was saved. Read it again first."
+	"row-why-uncertain": "It is not known whether the page was saved. Read it again first.",
+	"summary-add": "{{PLURAL:$1|1=new row|new rows}} $2",
+	"summary-delete": "removed $2",
+	"summary-move": "moved $2",
+	"summary-mend": "markup mended"
 }
