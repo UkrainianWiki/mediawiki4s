@@ -386,6 +386,17 @@ describe('A reading', () => {
   })
 })
 
+describe('A reading without an answer', () => {
+  it('shows what the bot has now, since it may have been done', async () => {
+    bot.replies[read] = () => Promise.reject(new TypeError('no connection'))
+    await opened()
+    has({ findings: [finding({ name: 'New' })] })
+    await click(byRole('button', 'Read again'))
+    expect(shown()).toContain('not known whether the report was read')
+    expect(cards()).toEqual(['New: Files'])
+  })
+})
+
 describe('A reading that asks', () => {
   beforeEach(() => {
     bot.replies[read] = () => [200, readAsks]
@@ -523,7 +534,7 @@ describe('A reading that asks', () => {
   it('tells of the pairs as of what a keeping would do', async () => {
     await asked()
     expect(shown()).toContain('If you keep what was read, you will have to say anew')
-    expect(shown()).not.toContain('stand under these names now, so')
+    expect(shown()).not.toContain('is gone, so say anew')
   })
 
   it.each([
@@ -623,6 +634,27 @@ describe('A finding', () => {
     ])
     expect(text(one)).toContain('This also shows in:')
     expect(text(one)).toContain('Whole year: Files: the report says 240, the bot counted 260')
+  })
+
+  it('of a total that leaves one row out and takes another away is one line that adds up', async () => {
+    has({
+      findings: [
+        total('rows-left-out', 'files', 1400, 3440, { A: 1520 }),
+        total('rows-taken-away', 'files', 1400, 3440, { B: 520 }),
+        total('rows-left-out', 'editors', 100, 136, { A: 20 }),
+        total('rows-taken-away', 'editors', 100, 136, { B: 8 })
+      ]
+    })
+    await opened()
+    expect(cards()).toEqual(['unnamed direction 1'])
+    const one = card('unnamed direction 1')
+    const table = [...one.querySelector('table')!.rows].map((row) => [...row.cells].map(text))
+    expect(table).toEqual([
+      ['Figure', 'In the report', 'A', 'B', 'With all rows added'],
+      ['Files', '1,400', '1,520', '520', '3,440'],
+      ['Editors', '100', '20', '2 × 8', '136']
+    ])
+    expect(text(one)).toContain('The total leaves out the row “A”. The total takes away the row “B”.')
   })
 
   it('stands in the group of what it is about, the small ones folded', async () => {
@@ -831,6 +863,26 @@ describe('Explaining', () => {
     expect(shown()).toContain('What you typed: “mine”')
     expect(shown()).not.toContain(others)
     expect(focused()).toContain('One: Files')
+  })
+
+  it('of a total that lacks rows in both ways is of all its findings', async () => {
+    const both = [
+      total('rows-left-out', 'files', 1400, 3440, { A: 1520 }),
+      total('rows-taken-away', 'files', 1400, 3440, { B: 520 })
+    ]
+    has({ findings: both, explained: [] })
+    const reason = 'one cause'
+    bot.replies[explained] = () => [
+      200,
+      { ...published, findings: [], explained: both.map((finding) => ({ finding, reason })) }
+    ]
+    await opened()
+    await explain('unnamed direction 1: Files', reason)
+    expect((bot.bodies(explained)[0] as ExplainRequest).findings.map(({ key }) => key)).toEqual(
+      both.map(({ key }) => key)
+    )
+    await click(byRole('button', 'Explained (1)'))
+    expect(cards()).toEqual(['unnamed direction 1: Files'])
   })
 
   it('without an answer is settled by what the bot has', async () => {

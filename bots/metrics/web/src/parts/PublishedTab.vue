@@ -10,7 +10,7 @@ import { botKey, provided } from '../state/bot'
 import { usePublished, type NotSaved } from '../state/usePublished'
 import type { Tree } from '../state/useTree'
 import FindingCardView from './FindingCard.vue'
-import { cardsOf, explainedCardsOf, type FindingCard } from './findingCards'
+import { cardsOf, draftKeyOf, explainedCardsOf, type FindingCard } from './findingCards'
 import { headingOf, notReadText, wordsFor } from './findingTexts'
 import GroupToggle from './GroupToggle.vue'
 import { placesOf } from './groups'
@@ -128,9 +128,8 @@ const isExplainedOpen = computed(() =>
   )
 )
 
-/** By what a card is found on the page, and what was typed on it. */
 function keyOf(kind: 'open' | 'explained', key: string): string {
-  return `${props.year} ${kind} ${key}`
+  return draftKeyOf(props.year, kind, key)
 }
 
 function rowOf({ findings: [first] }: FindingCard): ReturnType<typeof rowKeysOf> {

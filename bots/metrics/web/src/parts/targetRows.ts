@@ -46,7 +46,7 @@ export interface PublishedInCell {
   figures: { figure: Long; note?: string }[]
   /** Whether the year was not counted, so that the cell has nothing else. */
   isAlone: boolean
-  /** Whether the report has one figure and the count another. */
+  /** Whether the bot found that the report has one figure and the count, or the report too, another. */
   isOther: boolean
 }
 

@@ -902,8 +902,9 @@ alone may stay. A column "Comment" of the sheet is read either way.
 
 **Reading again.** *Read again* tells which figures are not as before. It asks first when you changed the
 table by hand, since a new reading replaces your corrections; when figures by programme were there and none
-came; and when the file of matched names has a mistake and would have to be changed too. Until you say *Keep
-what was read*, nothing in your folder changes. When there is nothing to ask, what was read is saved at once.
+came; and when the file of matched names would have to be changed too, but has a mistake or columns of your
+own. Until you say *Keep what was read*, nothing in your folder changes. When there is nothing to ask, what
+was read is saved at once.
 
 ### What the page shows
 
@@ -960,6 +961,10 @@ All are in your folder:
 The file that you chose for the spreadsheet is kept [in `project.json`](#the-settings-in-projectjson). The
 page saves no match or explanation into a file that has columns of your own, since they would be lost, or into
 one with a mistake; it tells you so. None of these files may be a link.
+
+Do not delete `published-{year}.tsv` to read the report anew: press *Read again*. Without the table the bot
+cannot tell whether the rows are the same, so it drops the matches of directions without a name in that year,
+and of programmes in them, and you match them anew.
 
 If the bot is killed while it saves a reading, each file is still whole, but they may not fit together:
 

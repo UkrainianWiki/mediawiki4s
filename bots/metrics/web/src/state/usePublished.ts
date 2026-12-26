@@ -121,8 +121,8 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     if (of === undefined || readings.get(of)?.isOn || readings.get(of)?.isKeeping) return
     readings.set(of, { isOn: true })
     const asked = await bot.ask(() => readPublished(of))
-    // A refused one too may have taken pairs away.
-    if (asked.answer?.state === 'saved' || asked.why !== undefined) await next(() => load(of))
+    // A refused one may have taken pairs away, and one without an answer may have been saved.
+    if (!asked.answer || asked.answer.state === 'saved') await next(() => load(of))
     readings.set(of, {
       isOn: false,
       ...(asked.answer ? { answer: asked.answer } : { failed: notDone(asked) })

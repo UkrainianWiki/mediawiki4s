@@ -15,7 +15,7 @@ import {
 } from '../api/types'
 import { decimalText, listText, numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
-import { tabOf, type FindingCard } from './findingCards'
+import { groupedBy, linesOf, rowsOf, tabOf, type FindingCard } from './findingCards'
 import { isAddress } from './links'
 import { metricText } from './reportTexts'
 
@@ -71,7 +71,8 @@ export function whoseText(
 export function headingOf({ findings }: FindingCard, words: PublishedWords): string {
   const [first] = findings
   const whose = ownerText(first!, words)
-  if (findings.length > 1 || first!.metric === null) return whose
+  const isOfOne = findings.every(({ metric }) => metric === first!.metric)
+  if (!isOfOne || first!.metric === null) return whose
   const measure = metricText(first!.metric)
   return msg(
     'finding-of',
@@ -89,7 +90,7 @@ export function ownerText(finding: PublishedFindingView, words: PublishedWords):
     : msg('finding-programmes', names.length, numberText(names.length))
 }
 
-/** Whether the figures of a card stand in a table: one line for each measure of the same rows. */
+/** Whether the figures of a card stand in a table: one line for each total that lacks its rows. */
 export function hasTable({ findings: [first, ...others] }: FindingCard): boolean {
   return others.length > 0 && first!.kind !== 'counted'
 }
@@ -97,7 +98,7 @@ export function hasTable({ findings: [first, ...others] }: FindingCard): boolean
 /** What a card says, one sentence or a few; nothing when its remarks or its line say all. */
 export function sentencesOf(card: FindingCard, words: PublishedWords): string[] {
   const [first, ...others] = card.findings
-  if (hasTable(card)) return rowsSentences(first!, words)
+  if (hasTable(card)) return rowsSentences(card.findings, words)
   if (!others.length) return sentencesOfOne(first!, words)
   return card.findings.map(({ metric, published, counted }) =>
     msg('finding-counted-of', metricText(metric ?? ''), numberOf(published), numberOf(counted))
@@ -115,7 +116,7 @@ function sentencesOfOne(finding: PublishedFindingView, words: PublishedWords): s
     case 'rows-taken-away':
     case 'target-sum':
     case 'sum-differs':
-      return [...rowsSentences(finding, words), msg('finding-sum', one, other)]
+      return [...rowsSentences([finding], words), msg('finding-sum', one, other)]
     case 'coefficient':
       return [msg('finding-coefficient', one, other)]
     case 'page-and-sheet':
@@ -147,32 +148,62 @@ function sentencesOfOne(finding: PublishedFindingView, words: PublishedWords): s
   }
 }
 
-/** Which rows a total leaves out and which it takes away. */
-function rowsSentences(finding: PublishedFindingView, words: PublishedWords): string[] {
-  const { kind, level, names, remarks } = finding
-  const isYear = level === 'year'
-  const told = remarks.filter((one) => one.kind === 'takes-away').flatMap((one) => one.names)
-  const isTaken = ({ name }: NamedFigure) => kind === 'rows-taken-away' || told.includes(name)
-  const say = (key: MessageKey, of: NamedFigure[]): string[] =>
-    of.length ? [msg(key, listText(of.map(quoted)), of.length)] : []
-  const quoted = ({ name }: NamedFigure) => msg('quoted', isYear ? words.direction(name) : name)
+/** Which rows the totals of `findings`, the same of each, leave out and which they take away. */
+function rowsSentences(findings: PublishedFindingView[], words: PublishedWords): string[] {
+  const isYear = findings[0]!.level === 'year'
+  const say = (key: MessageKey, of: NamedFigure[]): string[] => {
+    const names = [...new Set(of.map(({ name }) => name))]
+    return names.length ? [msg(key, quotedText(names, isYear, words), names.length)] : []
+  }
+  const rows = findings.map(rowsOf)
   return [
     ...say(
       isYear ? 'finding-left-out-year' : 'finding-left-out',
-      names.filter((one) => !isTaken(one))
+      rows.flatMap(({ left }) => left)
     ),
-    ...say(isYear ? 'finding-taken-away-year' : 'finding-taken-away', names.filter(isTaken))
+    ...say(
+      isYear ? 'finding-taken-away-year' : 'finding-taken-away',
+      rows.flatMap(({ taken }) => taken)
+    )
   ]
 }
 
-/** What is to be known beside the sentence; of some of the measures of a card, with their names. */
-export function remarksOf({ findings }: FindingCard): string[] {
-  const said = findings.map((one) => [...one.remarks.flatMap((of) => remarkText(of, one)), ...owners(one)])
-  return [...new Set(said.flat())].map((text) => {
-    const of = findings.filter((_, at) => said[at]!.includes(text))
-    if (of.length === findings.length) return text
-    return msg('remark-of', listText(of.map(({ metric }) => metricText(metric ?? ''))), text)
-  })
+function quotedText(names: string[], isYear: boolean, words: PublishedWords): string {
+  return listText(names.map((name) => msg('quoted', isYear ? words.direction(name) : name)))
+}
+
+/**
+ * What is to be known beside the sentence and the table; of some of the measures of a card with
+ * their names, and of some of its rows with theirs.
+ */
+export function remarksOf(card: FindingCard, words: PublishedWords): string[] {
+  const { findings } = card
+  const metrics = new Set(findings.map(({ metric }) => metric))
+  const only = (own: Set<string | null>, text: string): string =>
+    own.size === metrics.size
+      ? text
+      : msg('remark-of', listText([...own].map((metric) => metricText(metric ?? ''))), text)
+
+  const rowsText = ({ level, names }: PublishedFindingView): string =>
+    quotedText(names.map(({ name }) => name).sort(), level === 'year', words)
+  const isOfRows = hasTable(card) && new Set(findings.map(rowsText)).size > 1
+  const said = findings.flatMap((one) =>
+    [...one.remarks.flatMap((of) => remarkText(of, one)), ...owners(one)].map((text) => ({
+      metric: one.metric,
+      text: isOfRows ? msg('remark-of', rowsText(one), text) : text
+    }))
+  )
+  const lines = hasTable(card) ? linesOf(card) : []
+  const lacking = lines.filter(({ addsUp }) => !addsUp)
+  return [
+    ...[...groupedBy(said, ({ text }) => text)].map(([text, of]) =>
+      only(new Set(of.map(({ metric }) => metric)), text)
+    ),
+    ...(lines.some(({ rows }) => rows.some(({ times }) => times > 1)) ? [msg('remark-twice')] : []),
+    ...(lacking.length
+      ? [only(new Set(lacking.map(({ metric }) => metric)), msg('remark-rows-not-all'))]
+      : [])
+  ]
 }
 
 /** Nothing for one that the sentence has, or that the page does not know. */

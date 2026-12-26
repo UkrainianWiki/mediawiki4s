@@ -160,7 +160,9 @@ async function give(ids: string[] | null): Promise<void> {
   if (isSaving.value) return
   // The row may be gone when the answer comes, and another in its place, as after a change of tab.
   const of = key.value
-  matching.set(of, { basis: basis.value, ...state.value, isSaving: true, problem: undefined })
+  // What is dropped is gone with this, else it would be told in place of what comes of it.
+  const before = isDropped.value ? undefined : state.value
+  matching.set(of, { basis: basis.value, ...before, isSaving: true, problem: undefined })
   const problem = await props.save(ids)
   const now = matching.get(of)
   if (now && problem === undefined) matching.delete(of)

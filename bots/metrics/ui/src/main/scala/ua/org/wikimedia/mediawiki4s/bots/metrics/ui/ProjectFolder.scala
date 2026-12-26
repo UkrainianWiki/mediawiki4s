@@ -659,7 +659,11 @@ object ProjectFolder:
   private val Separators = "/\\"
 
   /** The table of what was published in a year. */
-  private val PublishedName = "published-([1-9][0-9]{3})\\.tsv".r
+  private[ui] val PublishedName = "published-([1-9][0-9]{3})\\.tsv".r
+
+  /** The name of that table, and of the file beside it that tells of its reading. */
+  private[ui] def publishedName(year: Int): String = s"published-${year.toString}.tsv"
+  private[ui] def readingName(year: Int): String = s"published-${year.toString}.json"
 
   /** With what the name of a file begins that a program keeps while a workbook is open. */
   private val OpenMark = "~$"

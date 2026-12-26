@@ -109,6 +109,8 @@ final class PublishedFiles private[ui] (
     val began = Doing.Reading(Thread.currentThread)
     for
       page <- page(year).left.map(CannotRead(_))
+      // The site is not asked for what could not be kept.
+      _ <- locked(replaceable(year))
       _ <- Either.cond(
         doing.compareAndSet(Doing.Nothing, began),
         (),
@@ -235,12 +237,18 @@ final class PublishedFiles private[ui] (
         case Left(problem) => Right(ReadAnswer.failed(problem))
         case Right(report) =>
           for
-            table <- opened(figuresFile(year), held.held(figuresFile(year)))
-            _ <- opened(readingFile(year), held.held(readingFile(year)))
+            table <- replaceable(year)
             version = versionOf(table)
             pending = Pending(newId(), year, now(), report, had.workbook, version)
             answer <- answered(pending)
           yield answer
+
+  /** The table of `year`, when it and the file of its reading can be opened, or are not there. */
+  private def replaceable(year: Int): Either[PublishedRefusal, HeldFile] =
+    for
+      table <- opened(figuresFile(year), held.held(figuresFile(year)))
+      _ <- opened(readingFile(year), held.held(readingFile(year)))
+    yield table
 
   private def answered(pending: Pending): Either[PublishedRefusal, ReadAnswer] =
     val state = this.state(pending.year)
@@ -475,14 +483,12 @@ object PublishedFiles:
 
   private val NoAffiliate = Affiliate(Vector.empty, Vector.empty, Vector.empty)
 
-  private def figuresFile(year: Int): String = s"published-${year.toString}.tsv"
-  private def readingFile(year: Int): String = s"published-${year.toString}.json"
+  private def figuresFile(year: Int): String = ProjectFolder.publishedName(year)
+  private def readingFile(year: Int): String = ProjectFolder.readingName(year)
 
   /** Whether `name` is that of a table of these, which a person may edit. */
   private[ui] def isTable(name: String): Boolean =
-    name == NamesFile || name == ExplainedFile || FiguresName.matches(name)
-
-  private val FiguresName = "published-[1-9][0-9]{3}\\.tsv".r
+    name == NamesFile || name == ExplainedFile || ProjectFolder.PublishedName.matches(name)
 
   /** The version of a file that is not [[HeldFile.NotOpened]]; empty for that one too. */
   private def versionOf(file: HeldFile): String = file.version.getOrElse("")

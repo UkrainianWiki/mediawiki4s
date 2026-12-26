@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { PublishedFigureView, PublishedFindingView } from '../api/types'
 import { figure, finding, remark, total } from '../testing/published'
-import { cardsOf, explainedCardsOf } from './findingCards'
+import { cardsOf, explainedCardsOf, linesOf } from './findingCards'
 
 /** The cards as the metrics that each tells and those that it has as seen elsewhere too. */
 function shape(findings: PublishedFindingView[], figures: PublishedFigureView[] = []): string[] {
@@ -71,10 +71,27 @@ describe('Rows that a total lacks', () => {
     expect(
       shape([
         total('rows-left-out', 'files', 10, 30, { A: 20 }),
-        total('rows-taken-away', 'files', 10, 30, { B: 5 }),
         total('rows-left-out', 'editors', 5, 8, { A: 3 }, { small: true })
       ])
-    ).toEqual(['rows-left-out rows files, rows-left-out rows editors', 'rows-taken-away rows files'])
+    ).toEqual(['rows-left-out rows files, rows-left-out rows editors'])
+  })
+
+  it('are one card for a total that leaves one out and takes another away', () => {
+    expect(
+      shape([
+        total('rows-left-out', 'files', 10, 35, { A: 20 }),
+        total('rows-taken-away', 'files', 10, 35, { B: 5 }),
+        total('rows-left-out', 'editors', 5, 8, { A: 3 }),
+        total('rows-left-out', 'participants', 7, 10, { A: 2 }),
+        total('rows-taken-away', 'participants', 7, 10, { B: 1 }),
+        total('rows-taken-away', 'organisers', 5, 6, { B: 1 })
+      ])
+    ).toEqual([
+      'rows-left-out rows files, rows-taken-away rows files, ' +
+        'rows-left-out rows participants, rows-taken-away rows participants',
+      'rows-left-out rows editors',
+      'rows-taken-away rows organisers'
+    ])
   })
 
   it('are cards of their own for other rows, another direction, sheet or part', () => {
@@ -110,6 +127,57 @@ describe('Rows that a total lacks', () => {
   })
 })
 
+describe('The lines of a card', () => {
+  /** Each line as its numbers, those of the rows as they are to be added. */
+  const lines = (findings: PublishedFindingView[]) =>
+    linesOf(cardsOf(findings, [])[0]!).map(({ metric, published, rows, counted, addsUp }) => {
+      const each = rows.map(({ name, figure, times }) => `${name} ${times}x${figure}`)
+      return `${metric}: ${published} + ${each.join(' + ')} ${addsUp ? '=' : '?'} ${counted}`
+    })
+
+  it('are one for a total, with all rows that it lacks', () => {
+    expect(
+      lines([
+        total('rows-left-out', 'files', 1400, 3440, { A: 1520 }),
+        total('rows-taken-away', 'files', 1400, 3440, { B: 520 }),
+        total('rows-left-out', 'editors', 5, 11, { A: 4 }),
+        total('rows-taken-away', 'editors', 5, 11, { B: 2 })
+      ])
+    ).toEqual(['files: 1400 + A 1x1520 + B 1x520 = 3440', 'editors: 5 + A 1x4 + B 1x2 = 11'])
+  })
+
+  it('have a row twice that the total takes away without having added it', () => {
+    expect(
+      lines([
+        total('rows-left-out', 'files', 100, 136, { A: 20 }),
+        total('rows-taken-away', 'files', 100, 136, { B: 8 })
+      ])
+    ).toEqual(['files: 100 + A 1x20 + B 2x8 = 136'])
+    expect(
+      lines([
+        total('target-sum', 'files', 100, 136, { A: 20, B: 8 }, {
+          remarks: [remark('takes-away', { names: ['B'] })]
+        })
+      ])
+    ).toEqual(['files: 100 + A 1x20 + B 2x8 = 136'])
+  })
+
+  it('add up with rows of only one of both', () => {
+    expect(lines([total('rows-left-out', 'files', 10, 30, { A: 20 })])).toEqual([
+      'files: 10 + A 1x20 = 30'
+    ])
+    expect(lines([total('rows-taken-away', 'files', 10, 30, { B: 10 })])).toEqual([
+      'files: 10 + B 2x10 = 30'
+    ])
+  })
+
+  it('tell when the rows do not make the difference, as with a coefficient', () => {
+    expect(lines([total('rows-left-out', 'files', 50, 60, { A: 20 })])).toEqual([
+      'files: 50 + A 1x20 ? 60'
+    ])
+  })
+})
+
 describe('What follows from rows that a total lacks', () => {
   const left = total('rows-left-out', 'files', 173, 193, { A: 20 })
   const direction = finding({ ...ofOne, published: 110, counted: 130 })
@@ -139,8 +207,7 @@ describe('What follows from rows that a total lacks', () => {
     const own = finding({ ...ofOne, published: 1000, counted: 1058 })
     const all = finding({ ...ofYear, published: 1000, counted: 1609 })
     expect(shape([...both, own, all])).toEqual([
-      'rows-left-out rows files > counted year files',
-      'rows-taken-away rows files',
+      'rows-left-out rows files, rows-taken-away rows files > counted year files',
       'counted direction files'
     ])
   })

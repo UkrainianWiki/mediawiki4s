@@ -381,6 +381,25 @@ describe('A choice for a direction that the report does not name', () => {
   })
 })
 
+describe('A dropped change of a match', () => {
+  it('that cannot be taken back tells why', async () => {
+    const pairedDirections = [{ name: 'direction 1', directions: ['contests'], otherYears: [] }]
+    const viewWith = (programme: string, figures: string) =>
+      viewOf({ pairedDirections, figures }, { [programme]: ['photos'] })
+    bot.replies[putDirection] = () => [422, { why: 'the file has a mistake' }]
+    await opened(viewWith('Example photos', 't1'))
+    await click(byRole('button', 'Matched names (1)'))
+    const name = 'unnamed direction 1'
+    await click(byRole('button', `${name}: Change`))
+    has(viewWith('Example talks', 't2'))
+    await comeBack()
+    expect(row(name)).toContain('has other rows here now')
+    await click(byRole('button', `${name}: Take back`))
+    expect(row(name)).toContain('the file has a mistake')
+    expect(row(name)).not.toContain('has other rows here now')
+  })
+})
+
 describe('Saving', () => {
   const both = viewOf({ programmes: ['Fairs', 'Walks'] })
   const one = viewOf(

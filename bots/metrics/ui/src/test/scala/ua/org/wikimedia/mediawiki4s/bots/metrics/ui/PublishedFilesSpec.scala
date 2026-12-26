@@ -763,6 +763,20 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     of.has(Figures) shouldBe false
   }
 
+  it should "be told before the site is asked, whichever of the two it is" in {
+    for name <- Vector(Figures, Reading) do
+      val of = fixture()
+      val isAsked = AtomicBoolean(false)
+      of.report.set { (_, _, _) =>
+        isAsked.set(true)
+        Right(report(Published))
+      }
+      val outside = Files.writeString(folder().resolve("other.txt"), "{}")
+      Files.createSymbolicLink(of.path(name), outside)
+      answer(of.post("read", Nothing), 422)("why").str should include(name)
+      withClue(name)(isAsked.get() shouldBe false)
+  }
+
   "A workbook" should "be chosen among those of the folder, and kept beside the settings" in {
     val of = fixture()
     val bytes = TestWorkbook("""<row r="1"><c r="A1"><v>5</v></c></row>""").bytes

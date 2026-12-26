@@ -81,11 +81,23 @@ const metrics = {
   sources_added: { name: 'metric-sources-added', hint: 'hint-sources-added' }
 } as const satisfies Record<string, Measure> & Record<PeopleCountAs, Measure>
 
+/** The projects by their ids in metrics, as a wiki's address or the published form has them. */
 const projects: Record<string, MessageKey> = {
   wikipedia: 'project-wikipedia',
   wikiquote: 'project-wikiquote',
   wikivoyage: 'project-wikivoyage',
-  wikisource: 'project-wikisource'
+  wikisource: 'project-wikisource',
+  commons: 'project-commons',
+  wikidata: 'project-wikidata',
+  wiktionary: 'project-wiktionary',
+  wikibooks: 'project-wikibooks',
+  wikinews: 'project-wikinews',
+  wikiversity: 'project-wikiversity',
+  species: 'project-wikispecies',
+  incubator: 'project-incubator',
+  wikifunctions: 'project-wikifunctions',
+  mediawiki: 'project-mediawiki',
+  translatewiki: 'project-translatewiki'
 }
 
 const rules: Record<string, MessageKey> = {

@@ -59,6 +59,19 @@ describe('The hint of a measure', () => {
     expect(measureHint('pages_created:elsewhere')).toBeDefined()
   })
 
+  it.each([
+    ['wikidata', 'Wikidata', 'Вікідані'],
+    ['commons', 'Wikimedia Commons', 'Вікісховище'],
+    ['wiktionary', 'Wiktionary', 'Вікісловник'],
+    ['species', 'Wikispecies', 'Віківиди'],
+    ['mediawiki', 'MediaWiki', 'MediaWiki'],
+    ['elsewhere', 'elsewhere', 'elsewhere']
+  ])('names the project as it is written: %s', (id, en, uk) => {
+    expect(metricText(`pages_improved:${id}`)).toBe(`Pages improved, ${en}`)
+    setLanguage('uk')
+    expect(metricText(`pages_improved:${id}`)).toBe(`Поліпшені сторінки, ${uk}`)
+  })
+
   it('is not there for a measure of the register’s own', () => {
     for (const own of ['course_completed', 'pages_created', 'pages', 'files:wikipedia', 'toString', '']) {
       expect(measureHint(own), own).toBeUndefined()

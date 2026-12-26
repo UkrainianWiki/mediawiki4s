@@ -301,13 +301,44 @@ const remarks: [ReturnType<typeof remark>, string, string][] = [
 
 describe('What is said beside', () => {
   const said = (findings: PublishedFindingView[]) =>
-    remarksOf(cardsOf(findings, [])[0]!)
+    remarksOf(cardsOf(findings, [])[0]!, wordsFor(view))
 
   it.each(remarks)('has words for $kind', (one, en, uk) => {
     const of = one.kind === 'taken-for' ? left({ A: 1 }) : finding()
     expect(said([{ ...of, remarks: [one] }])).toEqual(en ? [en] : [])
     setLanguage('uk')
     expect(said([{ ...of, remarks: [one] }])).toEqual(uk ? [uk] : [])
+  })
+
+  describe('of a total that leaves one row out and takes another away', () => {
+    const files = [
+      left({ A: 184 }, { remarks: [remark('taken-for', { names: ['editors'] })] }),
+      taken({ B: 8 }, { remarks: [remark('nowhere-else')] })
+    ]
+    const editors = files.map((one) => ({ ...one, metric: 'organisers', remarks: [] }))
+    const twice =
+      'A row marked “2 ×” is subtracted in the report, so adding it changes the total by twice its number.'
+
+    it('names the rows that it is about', () => {
+      expect(said(files)).toEqual([
+        '“A” — Totals of the same line that do add this row: Editors.',
+        '“B” — In the bot’s count nothing of it is under another programme too.',
+        twice
+      ])
+    })
+
+    it('names the measure too when it is not of all', () => {
+      expect(said([...files, ...editors])[0]).toBe(
+        'Files — “A” — Totals of the same line that do add this row: Editors.'
+      )
+    })
+  })
+
+  it('tells of a line of a table that its rows do not make', () => {
+    const lines = [left({ A: 200 }), { ...left({ A: 150 }), metric: 'editors' }]
+    expect(said(lines)).toEqual([
+      'Editors — These rows alone do not make up the difference: the report may also multiply or round the total.'
+    ])
   })
 
   it('has words for every kind', () => {
@@ -338,8 +369,8 @@ describe('What is said beside', () => {
   it('is told once for all measures, and with their names where it is not of all', () => {
     const own = remark('nowhere-else')
     const taken = remark('taken-for', { names: ['returning_editors'] })
-    const files = left({ A: 1 }, { remarks: [taken, own] })
-    const editors = left({ A: 1 }, { metric: 'editors', remarks: [taken] })
+    const files = left({ A: 200 }, { remarks: [taken, own] })
+    const editors = left({ A: 200 }, { metric: 'editors', remarks: [taken] })
     expect(said([files, editors])).toEqual([
       'Totals of the same line that do add this row: Returning editors.',
       'Files — In the bot’s count nothing of it is under another programme too.'

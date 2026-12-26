@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest'
 
 import published from '../api/samples/published.json'
 import ready from '../api/samples/report-ready.json'
-import type { PublishedFigureView, PublishedView, ReportData } from '../api/types'
+import type {
+  PublishedFigureView,
+  PublishedFindingView,
+  PublishedView,
+  ReportData
+} from '../api/types'
 import { figure, finding } from '../testing/published'
 import { wordsFor } from './findingTexts'
 import { groupsOf, keyOf, placesOf } from './groups'
 import { publishedRowsOf, rowKeysOf } from './publishedRows'
-import { programmeKey, treeRowsOf, type TargetCell } from './targetRows'
+import { programmeKey, treeRowsOf, type TargetCell, type TreeRows } from './targetRows'
 
 const ours = {
   programmes: [
@@ -110,8 +115,13 @@ describe('A report beside its count', () => {
   const base = { rows: treeRowsOf(report), places: placesOf(report.whole) }
   const [first] = base.rows.programmes
   const counted = first!.cells.find(({ figure }) => figure.value !== null)!
-  const of = (figures: PublishedFigureView[]) => {
-    const view = viewOf(figures)
+  const of = (
+    figures: PublishedFigureView[],
+    findings: PublishedFindingView[] = [],
+    explained: PublishedFindingView[] = []
+  ) => {
+    const said = explained.map((finding) => ({ finding, reason: 'told apart' }))
+    const view = { ...viewOf(figures), findings, explained: said }
     return publishedRowsOf(view, wordsFor(view), base).rows
   }
 
@@ -126,10 +136,13 @@ describe('A report beside its count', () => {
     expect(cells.filter(({ published }) => published)).toEqual([])
   })
 
-  it('has the published figure in the cell of the count, and tells whether it is another', () => {
+  it('has the published figure in the cell of the count, and tells whether the bot found another', () => {
     const { metric, value } = counted.figure
     const published = (figureThere: number) =>
-      of([figure({ ours: [first!.programme], metric, figure: figureThere })]).programmes[0]!.cells
+      of(
+        [figure({ id: 'one', ours: [first!.programme], metric, figure: figureThere })],
+        figureThere === Number(value) ? [] : [finding({ figures: ['one'] })]
+      ).programmes[0]!.cells
     const same = published(Number(value)).find((one) => one.figure.metric === metric)!
     expect(same.published).toEqual({
       figures: [{ figure: Number(value) }],
@@ -139,6 +152,55 @@ describe('A report beside its count', () => {
     const other = published(Number(value) + 1).find((one) => one.figure.metric === metric)!
     expect(other.published!.isOther).toBe(true)
     expect(other.figure.value).toBe(value)
+  })
+
+  describe('marks a figure as another only where the bot found so', () => {
+    const { metric, value } = counted.figure
+    const another = Number(value) + 1
+    const isOther = (rows: TreeRows, of = metric): boolean[] =>
+      [...rows.directions, ...rows.programmes]
+        .flatMap(({ cells }) => cells)
+        .filter(({ figure, published }) => figure.metric === of && published?.figures.length)
+        .map(({ published }) => published!.isOther)
+
+    it('not for the pages of a direction, which the count does not have', () => {
+      const pages = figure({
+        level: 'direction',
+        name: 'direction 1',
+        ours: [base.rows.directions[0]!.id],
+        metric: 'pages_created:wikipedia'
+      })
+      expect(isOther(of([pages]), pages.metric)).toEqual([false])
+    })
+
+    it('not for a number that the bound of the count allows, or that was not compared', () => {
+      const one = figure({ ours: [first!.programme], metric, figure: another })
+      const other = finding({ name: 'Example talks', figures: ['another'] })
+      expect(isOther(of([one], [other]))).toEqual([false])
+    })
+
+    it('not for the names of one programme, or the programmes of one name, that make its number', () => {
+      const second = base.rows.programmes[1]!.programme
+      const names = ['A', 'B'].map((name) => figure({ name, ours: [first!.programme], metric }))
+      expect(isOther(of(names))).toEqual([false])
+      const joint = figure({ ours: [first!.programme, second], metric, figure: another })
+      expect(isOther(of([joint]))).toEqual([false, false])
+    })
+
+    it.each(['counted', 'only-published', 'only-counted', 'page-and-sheet'] as const)(
+      'for one of a finding, explained or not: %s',
+      (kind) => {
+        const one = figure({ id: 'one', ours: [first!.programme], metric, figure: another })
+        const found = finding({ kind, figures: ['one'] })
+        expect(isOther(of([one], [found]))).toEqual([true])
+        expect(isOther(of([one], [], [found]))).toEqual([true])
+      }
+    )
+
+    it('not for one that only the sums of the report are about', () => {
+      const one = figure({ id: 'one', ours: [first!.programme], metric, figure: another })
+      expect(isOther(of([one], [finding({ kind: 'people-parts', figures: ['one'] })]))).toEqual([false])
+    })
   })
 
   it('has cells for what only one of the two has', () => {

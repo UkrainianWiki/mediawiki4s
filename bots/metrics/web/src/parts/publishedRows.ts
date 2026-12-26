@@ -1,4 +1,5 @@
 import type {
+  FindingKind,
   Long,
   ProgrammePlace,
   PublishedFigureView,
@@ -30,13 +31,21 @@ interface InRow {
   others: string[]
 }
 
+/** What tells that a published figure is not the only number that there is for it. */
+const ofTwoNumbers: readonly FindingKind[] = [
+  'counted',
+  'only-published',
+  'only-counted',
+  'page-and-sheet'
+]
+
 /**
  * The results of the published report in the rows of the count, `counted`, or in rows of their own
  * without one. What the report has under a name that is none of the project's has a row of its own
  * in its direction. Targets are not here: the findings tell of those.
  */
 export function publishedRowsOf(
-  view: Pick<PublishedView, 'figures' | 'names'>,
+  view: Pick<PublishedView, 'figures' | 'names' | 'findings' | 'explained'>,
   words: PublishedWords,
   counted?: PlacedRows
 ): PlacedRows {
@@ -83,7 +92,14 @@ export function publishedRowsOf(
   }
 
   const isAlone = counted === undefined
-  const cells = (key: string, own: TargetCell[] = []) => cellsOf(own, inRows.get(key), isAlone)
+  // Whether two numbers agree is the bot's to say: a direction has no pages, and a bound allows many.
+  const found = new Set(
+    [...view.findings, ...view.explained.map(({ finding }) => finding)]
+      .filter(({ kind }) => ofTwoNumbers.includes(kind))
+      .flatMap(({ figures }) => figures)
+  )
+  const cells = (key: string, own: TargetCell[] = []) =>
+    cellsOf(own, inRows.get(key), isAlone, found)
   const cellsThere = (of: object): TargetCell[] | undefined => (of as Partial<TargetRow>).cells
   const whole = counted?.rows.whole
   return {
@@ -149,21 +165,24 @@ function directionsOf(figures: PublishedFigureView[]): (name: string) => string 
   return (name) => paired.get(name) ?? keyOf('published', name)
 }
 
-/** The cells of a row: those counted and those published, without targets. */
-function cellsOf(counted: TargetCell[], published: InRow[] = [], isAlone: boolean): TargetCell[] {
+/** The cells of a row: those counted and those published, of which the bot `found` some to differ. */
+function cellsOf(
+  counted: TargetCell[],
+  published: InRow[] = [],
+  isAlone: boolean,
+  found: Set<string>
+): TargetCell[] {
   const metrics = new Set([
     ...counted.map(({ figure }) => figure.metric),
     ...published.map(({ of }) => of.metric)
   ])
   return [...metrics].map((metric) => {
     const cell = counted.find(({ figure }) => figure.metric === metric) ?? nothingOf(metric)
-    const there = noted(published.filter(({ of }) => of.metric === metric))
-    const { value } = cell.figure
+    const there = published.filter(({ of }) => of.metric === metric)
     const inCell: PublishedInCell = {
-      figures: there,
+      figures: noted(there),
       isAlone,
-      isOther:
-        !isAlone && there.length > 0 && there.some(({ figure }) => `${figure}` !== `${value}`)
+      isOther: !isAlone && there.some(({ of }) => found.has(of.id))
     }
     return {
       ...cell,

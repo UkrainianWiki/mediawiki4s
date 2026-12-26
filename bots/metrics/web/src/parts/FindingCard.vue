@@ -2,10 +2,11 @@
 import { CdxButton, CdxLabel, CdxTextInput } from '@wikimedia/codex'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 
-import type { PublishedFindingView, PublishedSourceView } from '../api/types'
+import type { PublishedSourceView } from '../api/types'
+import { numberText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import { usePublished, type NotSaved } from '../state/usePublished'
-import type { FindingCard } from './findingCards'
+import { draftKeyOf, linesOf, type FindingCard, type TotalLine } from './findingCards'
 import {
   commentsOf,
   hasTable,
@@ -56,10 +57,12 @@ const title = computed(() =>
   props.line ? targetLine(first.value, props.words) : heading.value
 )
 const isTable = computed(() => hasTable(props.card))
+const lines = computed(() => (isTable.value ? linesOf(props.card) : []))
 /** The rows that a table is about, each with a column. */
 const rows = computed(() => [
-  ...new Set(props.card.findings.flatMap(({ names }) => names.map(({ name }) => name)))
+  ...new Set(lines.value.flatMap(({ rows }) => rows.map(({ name }) => name)))
 ])
+const remarks = computed(() => remarksOf(props.card, props.words))
 const places = computed(() => {
   if (isTable.value) return []
   const found = props.card.findings.flatMap(({ place }) =>
@@ -68,12 +71,12 @@ const places = computed(() => {
   return found.filter(({ name }, at) => found.findIndex((one) => one.name === name) === at)
 })
 
-const draftKey = computed(
-  () => `${props.year} ${props.reason === undefined ? 'open' : 'explained'} ${props.card.key}`
+const draftKey = computed(() =>
+  draftKeyOf(props.year, props.reason === undefined ? 'open' : 'explained', props.card.key)
 )
 const draft = computed(() => drafts.get(draftKey.value))
 
-function linkOf({ place }: PublishedFindingView): { name: string; address?: string } | undefined {
+function linkOf({ place }: TotalLine): { name: string; address?: string } | undefined {
   return place === null ? undefined : placeLink(place, props.sources)
 }
 
@@ -82,9 +85,14 @@ function nameOf(text: string): string {
   return msg('finding-act', title.value, text)
 }
 
-function figureOf({ names }: PublishedFindingView, row: string): string {
-  const found = names.find(({ name }) => name === row)
-  return found ? numberOf(found.figure) : ''
+/** What is to be added for a row; two of one name in a sheet have one column. */
+function figureOf({ rows }: TotalLine, row: string): string {
+  return rows
+    .filter(({ name }) => name === row)
+    .map(({ figure, times }) =>
+      times === 1 ? numberOf(figure) : msg('figure-times', numberText(times), numberOf(figure))
+    )
+    .join(' + ')
 }
 
 async function open(): Promise<void> {
@@ -141,7 +149,7 @@ function submit(): void {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="one in card.findings" :key="one.key">
+        <tr v-for="one in lines" :key="one.key">
           <th scope="row">{{ metricText(one.metric ?? '') }}</th>
           <td class="finding__number">
             <a
@@ -159,7 +167,7 @@ function submit(): void {
         </tr>
       </tbody>
     </table-box>
-    <p v-for="text in remarksOf(card)" :key="text" class="finding__remark">{{ text }}</p>
+    <p v-for="text in remarks" :key="text" class="finding__remark">{{ text }}</p>
     <template v-if="commentsOf(card).length">
       <p class="finding__remark">{{ msg('comment-of-sheet') }}</p>
       <blockquote v-for="comment in commentsOf(card)" :key="comment" class="finding__comment">
