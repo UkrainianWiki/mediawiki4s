@@ -29,7 +29,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
 
   /** The fake wiki's period: one article in the list and one spare, a card of one row. */
   private def form(review: Path): Vector[(String, String)] = Vector(
-    "wiki" -> "xx.wiki",
+    "language" -> "xx.wiki",
     "period" -> "dates",
     "from" -> "2026-01-01",
     "to" -> "2026-02-01",
@@ -235,9 +235,11 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     val fixture = counted(FakeSources(suggested))
     decide(fixture, "1", "a duplicate", "").status shouldBe 200
     val short = text(decide(fixture, "2", "a list", ""))
-    element(short, "summary").getTextContent should include("list short by 1: raise spare")
+    element(short, "summary").getTextContent should include(
+      "list short by 1: raise Extra articles and count again"
+    )
     element(text(get(fixture.routes)), "summary").getTextContent should include(
-      "list short by 1: raise spare"
+      "list short by 1: raise Extra articles and count again"
     )
     element(text(decide(fixture, "2", "", "")), "summary").getTextContent should not include
       "list short"

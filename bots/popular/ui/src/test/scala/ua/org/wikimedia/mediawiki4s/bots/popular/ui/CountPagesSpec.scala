@@ -36,7 +36,7 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
   /** The fake wiki's period, the review table at a path that names nothing. */
   private def form(changes: (String, String)*): Vector[(String, String)] =
     val base = Vector(
-      "wiki" -> "xx.wiki",
+      "language" -> "xx.wiki",
       "period" -> "dates",
       "from" -> "2026-01-01",
       "to" -> "2026-02-01",
@@ -72,6 +72,21 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     element(page, "input-year").getAttribute("value") shouldBe "2025"
     element(page, "input-top").getAttribute("value") shouldBe "50"
     element(page, "input-spare").getAttribute("value") shouldBe "50"
+  }
+
+  it should "offer the languages by their code, their own name and the English one" in {
+    val page = text(get(handlers(FakeSources(suggested))))
+    element(page, "input-language").getAttribute("list") shouldBe "languages"
+    page should include("""<option value="uk">українська, Ukrainian</option>""")
+    page should include("""<option value="en">English</option>""")
+    element(page, "input-project").getTextContent should include("Wiktionary")
+  }
+
+  it should "explain a field in the popover its help button opens" in {
+    val page = text(get(handlers(FakeSources(suggested))))
+    for name <- Vector("spare", "review", "flag-below", "flag-above", "connections", "bar-width") do
+      element(page, s"help-button-$name").getAttribute("popovertarget") shouldBe s"help-$name"
+      element(page, s"help-$name").getTextContent should not be empty
   }
 
   "the progress fragment" should "poll only while a count runs" in {
@@ -150,12 +165,22 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "refuse an empty review path at its field" in {
-    val response = post(handlers(FakeSources(suggested)), form("review" -> ""), "count")
+  it should "ask for a language at its field" in {
+    val response = post(handlers(FakeSources(suggested)), form("language" -> ""), "count")
     response.status shouldBe 422
-    element(text(response), "field-review").getTextContent should include(
-      "give the review table's path"
+    element(text(response), "field-language").getTextContent should include(
+      "choose the wiki's language"
     )
+  }
+
+  it should "open the settings seldom changed when one of them is refused" in {
+    def more(change: (String, String)) =
+      element(
+        text(post(handlers(FakeSources(suggested)), form(change), "count")),
+        "more-settings"
+      ).hasAttribute("open")
+    more("connections" -> "9") shouldBe true
+    more("top" -> "0") shouldBe false
   }
 
   it should "refuse a review path that is not a path at its field" in {
@@ -248,10 +273,10 @@ class CountPagesSpec extends AnyFlatSpec with Matchers:
 
   "a posted form" should "give the same field for raw UTF-8 bytes and percent-encoded ones" in {
     val routes = handlers(FakeSources(suggested))
-    Vector("wiki=вікі", "wiki=%D0%B2%D1%96%D0%BA%D1%96").foreach { body =>
+    Vector("language=вікі", "language=%D0%B2%D1%96%D0%BA%D1%96").foreach { body =>
       val response = routes(Sent.post(body, Vector("count")))
       response.status shouldBe 422
-      element(text(response), "input-wiki").getAttribute("value") shouldBe "вікі"
+      element(text(response), "input-language").getAttribute("value") shouldBe "вікі"
     }
   }
 

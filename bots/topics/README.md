@@ -17,7 +17,6 @@ the rulebooks.
 
 ```bash
 sbt botsTopicsCli/assembly
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
 JAR=bots/topics/cli/target/mediawiki4s-topics.jar
 
 # Once for each run of the dumps: the category graph, and Wikidata's statements of today
@@ -33,8 +32,17 @@ java -jar "$JAR" list --wiki uk.wikipedia --topic Музика --out muzyka.tsv
 java -jar "$JAR" explain --wiki uk.wikipedia --topic Фізика --article "Майкл Фарадей"
 ```
 
-Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent; without one
-`prepare` does not start.
+Only `prepare` uses the network.
+Wikimedia asks every program for a contact in its
+[User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
+the place it writes to when a program causes trouble. The tool names this project's page. To give your own,
+which is better when you run it often or on a server, set it before the start:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+A User-Agent set without a contact is refused.
 
 ## The commands
 

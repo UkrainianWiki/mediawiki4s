@@ -89,7 +89,7 @@ class PublishPagesSpec extends AnyFlatSpec with Matchers:
       routes(Sent.post(fields.toVector, path))
 
     def count(): Response = post("count")(
-      "wiki" -> "xx.wiki",
+      "language" -> "xx.wiki",
       "period" -> "dates",
       "from" -> "2026-01-01",
       "to" -> "2026-02-01",

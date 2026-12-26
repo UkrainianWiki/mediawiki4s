@@ -39,7 +39,15 @@ class OfflineRunSpec extends AnyFlatSpec with Matchers:
     Folders.temporary { folder =>
       OfflineProxy.using(OfflineSites(Map.empty), folder) { proxy =>
         proxy.sites
-          .answer(Asked("GET", "example.org", "/nothing", Map.empty, Map.empty))
+          .answer(
+            Asked(
+              "GET",
+              "example.org",
+              "/nothing",
+              Map.empty,
+              Map("user-agent" -> OfflineSites.Named)
+            )
+          )
           .status shouldBe
           OfflineSites.Unanswered
         proxy.unanswered shouldBe Vector("GET example.org/nothing")
