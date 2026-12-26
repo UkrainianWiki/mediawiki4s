@@ -28,6 +28,31 @@ export const smallSize = 0.75
 export const shownValue = (kind: string, value: string, yes: string): string =>
   kind === 'flag' && value !== '' ? yes : value
 
+/**
+ * The lines of a text of a font size in rem, in a room of that many rem, as a browser wraps it:
+ * word by word, and a word longer than a line broken where the line ends.
+ */
+export function wrappedLines(text: string, room: number, size: number): number {
+  const space = textWidth(' ', size)
+  // A line holds a letter at least, however small the room.
+  const line = Math.max(room, size)
+  let lines = 1
+  let used = 0
+  for (const word of text.split(/\s+/).filter(part => part !== '')) {
+    const width = textWidth(word, size)
+    const after = used === 0 ? width : used + space + width
+    if (after <= line) {
+      used = after
+      continue
+    }
+    if (used > 0) lines += 1
+    const broken = Math.max(1, Math.ceil(width / line))
+    lines += broken - 1
+    used = width - (broken - 1) * line
+  }
+  return lines
+}
+
 /** The lines, at most `lines`, of a small text in a room of that many rem. Words leave ends unused. */
 export const linesIn = (text: string, room: number, lines = 4): number =>
   Math.max(1, Math.min(lines, Math.ceil((textWidth(text, smallSize) * 1.05) / Math.max(1, room))))

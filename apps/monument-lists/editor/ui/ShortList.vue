@@ -6,7 +6,16 @@
  */
 import { CdxIcon } from '@wikimedia/codex'
 import { cdxIconAlert, cdxIconError, cdxIconNext } from '@wikimedia/codex-icons'
-import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch
+} from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
@@ -17,7 +26,7 @@ import { useEditor } from './context.ts'
 import { belowOf } from './layout.ts'
 import { plain } from './links.ts'
 import type { RowNotes } from './notes.ts'
-import { linesIn, textWidth, valueSize } from './text.ts'
+import { smallSize, valueSize, wrappedLines } from './text.ts'
 import Thumb from './Thumb.vue'
 import { useInView } from './virtual.ts'
 
@@ -49,12 +58,34 @@ const fieldsOf = (kind: string): string[] =>
 const placeField = computed(() => fieldsOf('place')[0])
 const photoField = computed(() => fieldsOf('photo')[0])
 
-const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-
 const body = useTemplateRef<HTMLElement>('body')
 
-/** The room for a line of text in rem: the screen without the picture and the margins. */
-const room = shallowRef(window.innerWidth / rem - 5)
+/** The size of the text, and the width of the list in it: both change what an entry takes. */
+const rem = shallowRef(16)
+const width = shallowRef(0)
+function measure(): void {
+  rem.value = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  width.value = (body.value?.clientWidth || window.innerWidth) / rem.value
+}
+measure()
+let observed: ResizeObserver | undefined
+onMounted(() => {
+  measure()
+  window.addEventListener('resize', measure)
+  if (typeof ResizeObserver !== 'undefined') {
+    observed = new ResizeObserver(measure)
+    observed.observe(body.value!)
+  }
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measure)
+  observed?.disconnect()
+})
+
+/** The room for a line of an entry in rem: the list without the entry's padding. */
+const room = computed(() => Math.max(1, width.value - 2.5))
+/** Bold letters are wider than the plain ones that widths are reckoned for. */
+const bold = 1.08
 
 const shortOf = (row: RowView) => {
   const value = (name?: string): string => (name ? (row.values.get(name) ?? '') : '')
@@ -73,11 +104,20 @@ const shortOf = (row: RowView) => {
   }
 }
 
-/** The height of an entry in rem, reckoned as the table reckons its rows. */
-function heightOf(entry: ReturnType<typeof shortOf>): number {
-  const name = textWidth(entry.name, valueSize) > room.value ? 2 : 1
-  const wrong = entry.wrong.reduce((sum, note) => sum + linesIn(note.text, room.value, 3), 0)
-  return 2.25 + name * 1.25 + (entry.place ? 1.25 : 0) + wrong
+/** The height of an entry in rem, with every line that its texts wrap into at this width. */
+function heightOf(entry: ReturnType<typeof shortOf>, number: number): number {
+  // The number, the id and the tag, with the gaps between them.
+  const head = wrappedLines(`${number} ${entry.id} ${msg('changed')}`, room.value - 1, valueSize)
+  const picture = entry.photo ? 2 : 0
+  const beside = Math.max(1, room.value - picture) / bold
+  const name = Math.min(2, wrappedLines(entry.name, beside, valueSize))
+  const main = Math.max(entry.photo ? 1.5 : 0, (name + (entry.place ? 1 : 0)) * 1.25)
+  // Each warning stands beside its icon.
+  const wrong = entry.wrong.reduce(
+    (sum, note) => sum + wrappedLines(note.text, Math.max(1, room.value - 1), smallSize),
+    0
+  )
+  return 0.75 + head * 1.25 + main + wrong
 }
 
 type Item =
@@ -94,15 +134,20 @@ const items = computed<Item[]>(() =>
   props.tables.flatMap(({ heading }, table): Item[] => {
     const rows = props.rows.filter(row => row.table === table)
     if (props.filtering && rows.length === 0) return []
+    const title = unlinked(heading) || msg('table', table + 1)
     return [
       {
         id: `table ${table}`,
-        heading: unlinked(heading) || msg('table', table + 1),
-        height: Math.round(2.25 * rem)
+        heading: title,
+        height: Math.round(
+          Math.max(2.25, 1 + 1.25 * wrappedLines(title, (width.value - 1) / bold, valueSize)) *
+            rem.value
+        )
       },
       ...rows.map(row => {
         const entry = shortOf(row)
-        return { id: row.key, row, entry, height: Math.round(heightOf(entry) * rem) }
+        const height = Math.round(heightOf(entry, props.numberOf(row.key)) * rem.value)
+        return { id: row.key, row, entry, height }
       })
     ]
   })
@@ -185,21 +230,23 @@ defineExpose({ focusRow, refocus })
             <div v-if="item.entry.place" class="ml-short__place">{{ item.entry.place }}</div>
           </div>
         </div>
-        <p
-          v-for="(note, at) in item.entry.wrong"
-          :key="at"
-          class="ml-short__wrong"
-          :class="{ 'ml-short__wrong--stops': note.stops }"
-        >
-          <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
-          <span>{{ note.text }}</span>
-        </p>
+        <div :id="`${uid}-${item.row.key}-wrong`">
+          <p
+            v-for="(note, at) in item.entry.wrong"
+            :key="at"
+            class="ml-short__wrong"
+            :class="{ 'ml-short__wrong--stops': note.stops }"
+          >
+            <CdxIcon :icon="note.stops ? cdxIconError : cdxIconAlert" size="x-small" />
+            <span>{{ note.text }}</span>
+          </p>
+        </div>
         <!-- Laid over the whole entry: a tap anywhere opens the row, by one button. -->
         <button
           type="button"
           class="ml-short__open"
           :aria-label="msg('open-row', numberOf(item.row.key))"
-          :aria-describedby="`${uid}-${item.row.key}`"
+          :aria-describedby="`${uid}-${item.row.key} ${uid}-${item.row.key}-wrong`"
           @click="emit('open', item.row.key)"
         >
           <CdxIcon :icon="cdxIconNext" size="small" />
@@ -239,8 +286,10 @@ defineExpose({ focusRow, refocus })
 
 .ml-short__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
+  overflow-wrap: anywhere;
   flex: none;
 }
 

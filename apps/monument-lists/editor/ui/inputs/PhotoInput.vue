@@ -139,6 +139,13 @@ function pick(file: string): void {
   min-width: 0;
 }
 
+/* Large text makes the words wider than a phone. */
+.ml-photo > .ml-photo__search {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+
 .ml-photo__picture {
   max-width: 100%;
   max-height: 10rem;

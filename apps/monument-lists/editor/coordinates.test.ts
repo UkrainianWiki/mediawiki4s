@@ -16,7 +16,10 @@ describe('a pair of numbers', () => {
     ['  50.4501\t30.5234\n', '50.4501', '30.5234'],
     ['-33.860, −151.200', '-33.860', '-151.200'],
     ['–33.860 151.200', '-33.860', '151.200'],
-    ['50.123456789, 30.000000149', '50.123457', '30.000000']
+    ['50.123456789, 30.000000149', '50.123457', '30.000000'],
+    ['50.4321, 30.53', '50.4321', '30.53'],
+    ['50.4 30.5234', '50.4', '30.5234'],
+    ['50,4321; 30,5', '50.4321', '30.5']
   ])('%s', (text, lat, lon) => expect(parseCoordinates(text)).toEqual(at(lat, lon)))
 })
 
@@ -49,6 +52,15 @@ describe('an address of a map', () => {
     'https://www.google.com/maps/search/50.4501,+30.5234/@49.0,31.0,17z',
     '//www.google.com/maps/place/50.4501,30.5234/@49.0,31.0,17z'
   ])('names the point: %s', text => expect(parseCoordinates(text)).toEqual(at('50.4501', '30.5234')))
+
+  test.each([
+    'https://maps.google.com/?q=loc:50.4501,30.5234',
+    'https://maps.google.com/?q=50.4501,30.5234+(Mill)',
+    'https://www.google.com/maps?q=loc:50.4501,30.5234+(Old+mill)',
+    'https://www.openstreetmap.org/search?lat=50.4501&lon=30.5234#map=12/49.0000/31.0000'
+  ])('names it in a marked query: %s', text =>
+    expect(parseCoordinates(text)).toEqual(at('50.4501', '30.5234'))
+  )
 
   test('names it in degrees as a place', () => {
     const address =
@@ -87,7 +99,10 @@ describe('what is not a pair', () => {
     '44 123',
     '50,45 30',
     '12.05 14.30',
-    '50.4501, 30.52',
+    '45.5, 32.7',
+    '50.4501, 30',
+    '48° 25°',
+    '48°, 25°',
     '50.5°27′N 30°31′E',
     '50°27.5′30″N 30°31′E',
     '-50°27′S 30°31′E',

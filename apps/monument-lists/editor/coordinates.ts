@@ -41,7 +41,9 @@ function namedPoint(url: URL, path: string): Coordinates | null {
   const data = new RegExp(`!3d(${number})!4d(${number})`).exec(path)
   if (data) return pair(data[1]!, data[2]!)
   for (const name of ['q', 'query']) {
-    const found = fromNumbers(url.searchParams.get(name) ?? undefined)
+    // Google writes `loc:` before a point, and may give it a name in brackets after it.
+    const asked = url.searchParams.get(name)?.replace(/^loc:/, '').replace(/\s*\(.*\)$/, '')
+    const found = fromNumbers(asked)
     if (found) return found
   }
   // A plus stands for a space in a path too, as the maps write it.
@@ -50,8 +52,13 @@ function namedPoint(url: URL, path: string): Coordinates | null {
     const found = sought.includes('°') ? fromDegrees(sought) : fromNumbers(sought)
     if (found) return found
   }
-  const [lat, lon] = ['mlat', 'mlon'].map(name => url.searchParams.get(name))
-  return lat && lon ? fromNumbers(`${lat},${lon}`) : null
+  // OpenStreetMap's marker, and its search for what stands at a point.
+  const searched = openStreetMap.test(url.hostname) && /^\/search\/?$/.test(path)
+  for (const names of [['mlat', 'mlon'], ...(searched ? [['lat', 'lon']] : [])]) {
+    const [lat, lon] = names.map(name => url.searchParams.get(name))
+    if (lat && lon) return fromNumbers(`${lat},${lon}`)
+  }
+  return null
 }
 
 function centre(url: URL, path: string): Coordinates | null {
@@ -82,16 +89,19 @@ function fromAddress(address: string): Coordinates | null {
   return namedPoint(url, path) ?? centre(url, path)
 }
 
-// A comma between digits is a decimal one only where something else parts the two numbers. Every
-// point of the lists is written to three places at least: fewer is a house, a flat or a year.
+// A comma between digits is a decimal one only where something else parts the two numbers. Both
+// numbers have decimals, and one of them three at least, as a point of a map does: without that
+// they may be a house and a flat, or two sizes.
 function plainPair(text: string): Coordinates | null {
   const forms = [
-    /^(-?\d+\.\d{3,})(?:\s*[;,]\s*|\s+)(-?\d+\.\d{3,})$/,
-    /^(-?\d+,\d{3,})(?:\s*;\s*|,?\s+)(-?\d+,\d{3,})$/
+    /^(-?\d+\.\d+)(?:\s*[;,]\s*|\s+)(-?\d+\.\d+)$/,
+    /^(-?\d+,\d+)(?:\s*;\s*|,?\s+)(-?\d+,\d+)$/
   ]
   for (const form of forms) {
     const found = form.exec(text)
-    if (found) return pair(found[1]!.replace(',', '.'), found[2]!.replace(',', '.'))
+    if (!found) continue
+    const [lat, lon] = [found[1]!.replace(',', '.'), found[2]!.replace(',', '.')]
+    return Math.max(decimals(lat), decimals(lon)) < 3 ? null : pair(lat, lon)
   }
   return null
 }
@@ -129,6 +139,10 @@ function angleOf(found: RegExpExecArray): Angle | null {
   if ((decimals(d!) && m !== undefined) || (decimals(m ?? '') && s !== undefined)) return null
   // As do a minus and a side.
   if (minus && (before ?? after) !== undefined) return null
+  // Whole degrees alone, with no side told, are as likely to be no place.
+  if (!decimals(d!) && m === undefined && s === undefined && (before ?? after) === undefined) {
+    return null
+  }
   if (Number(m ?? 0) >= 60 || Number(s ?? 0) >= 60) return null
   const letter = (before ?? after)?.match(/^\p{L}+/u)?.[0]
   const named = letter === undefined ? undefined : sides[letter.length === 1 ? letter.toUpperCase() : letter.toLowerCase()]

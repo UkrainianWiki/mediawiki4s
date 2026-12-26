@@ -166,13 +166,17 @@ function tell(text: string): void {
 /**
  * A screen as narrow as a phone's shows the rows as short entries, or one form. It is narrow by
  * the size of the text too, and by the room the editor has where it is put.
+ *
+ * It is narrow under 40 rem and wide again only from 42: the table and the short list differ in
+ * height, so one brings the page a scrollbar and the other takes it away, and with one bound the
+ * two would change places without end.
  */
 const editor = useTemplateRef<HTMLElement>('editor')
-const narrowRoom = (): boolean =>
+const narrowRoom = (narrow: boolean): boolean =>
   (editor.value?.offsetWidth || window.innerWidth) <
-  40 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
-const phone = shallowRef(narrowRoom())
-const resized = (): void => void (phone.value = narrowRoom())
+  (narrow ? 42 : 40) * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+const phone = shallowRef(narrowRoom(false))
+const resized = (): void => void (phone.value = narrowRoom(phone.value))
 let observed: ResizeObserver | undefined
 onMounted(() => {
   resized()
@@ -434,6 +438,14 @@ async function dropStored(): Promise<void> {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* Large text makes the words of a button wider than a phone. */
+.ml-editor .ml-bar .cdx-button,
+.ml-editor .ml-bar .cdx-toggle-button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
 }
 
 .ml-editor .ml-bar__title {
