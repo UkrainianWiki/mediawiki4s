@@ -151,7 +151,8 @@ parser, Scribunto's Lua files of REL1_47 and Cobalt 0.9.10.
 | 163 | 1,112 | 193 | 145, 47 | 54 | 11, 43 |
 | 43 | 736 | 81 | 57, 24 | 31 | 9, 22 |
 
-So the aim of 1 s for the whole longest list is met. The aim of 100 ms after a change is **missed by a little** on that list (95 of 100 changes within 133 to 139 ms) and met on the others.
+So the aim of 1 s for the whole longest list is met. The aim of 100 ms after a change is **missed by a little** on that list (95 of 100 changes within 133 to 139 ms).
+A second run the same evening gave 577 and 127 ms for the longest list, 254 and 102 ms for that of 163 rows, and 188 and 56 ms for the smallest: the other work on the computer shows, most on the short lists.
 What is left there is phase 2 over the whole page, written without any care for speed.
 
 **Lua: Cobalt.**
