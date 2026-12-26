@@ -23,7 +23,8 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Record, Tsv}
   * edits were read from them, and `ofWikis` has, by id, the wikis whose edits an activity counted
   * was given by the wiki itself or the hashtag tool: all its wikis, or those without files.
   * `retention` has the cohorts, of this year's activities and of last year's, which are in none of
-  * the figures. `prefixesLeft` is what is not known of the names in the input files.
+  * the figures. `prefixesLeft` is what is not known of the names in the input files, and `source`
+  * where the wikis were read.
   */
 final case class Counted(
     year: Int,
@@ -42,7 +43,8 @@ final case class Counted(
     ofFiles: Set[String],
     ofWikis: Map[String, Vector[String]],
     retention: Cohorts,
-    prefixesLeft: PrefixesLeft
+    prefixesLeft: PrefixesLeft,
+    source: ReadSource
 ):
 
   /** Whether something was to be counted, or somebody followed, and could not be, so that a new
@@ -232,6 +234,7 @@ object Report:
       s"Counted on ${second(counted.countedOn)}."
     ) ++
       counted.oldestAnswer.map(at => s"The oldest answer used was read on ${second(at)}.") ++
+      Option.when(counted.source == ReadSource.Replicas)(FromReplicas) ++
       Option.when(counted.unknownDecisions > 0)(
         "Decisions for an activity that the register does not have: " +
           counted.unknownDecisions.toString
@@ -288,6 +291,11 @@ object Report:
 
   /** An account of an activity, and the metric it counts as. */
   private[metrics] final case class Person(activity: String, account: String, as: Metric)
+
+  private val FromReplicas =
+    "Accounts, categories, templates and who uploaded files are read from the wikis' replicas, " +
+      "which do not have an account that a block hides. The authors that file pages name are read " +
+      "from the wikis."
 
   private def second(at: Instant): String = at.truncatedTo(SECONDS).toString
 

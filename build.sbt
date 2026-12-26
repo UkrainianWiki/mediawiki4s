@@ -717,6 +717,7 @@ lazy val botsMetrics = project
     dumpsHistory % "compile->compile;test->test",
     extWikimedia,
     extWikisource,
+    replicas % "compile->compile;test->test",
     tablesCore,
     tablesCsv,
     wikitextSweble

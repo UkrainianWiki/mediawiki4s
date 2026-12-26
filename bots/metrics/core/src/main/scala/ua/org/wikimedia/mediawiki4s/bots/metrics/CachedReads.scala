@@ -166,7 +166,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
         period: Period
     ): Option[WorksEditors] = None
 
-  def timed[A](read: => A): (A, Option[Instant]) = under.timed(read)
+  export under.{ready, source, timed}
 
   def registeredGlobally(name: String): Option[Instant] =
     cached(None, "registeredGlobally", Seq(name))(under.registeredGlobally(name))
@@ -208,7 +208,7 @@ final class CachedReads(under: Wikis, folder: Path, now: () => Instant, keep: Bo
     answer.value
 
   private def pathOf(wiki: Option[String], method: String, args: Seq[String]): Path =
-    folder.resolve(fileName(wiki, method, args))
+    folder.resolve(fileName(source, wiki, method, args))
 
   /** The answer in `path` when it may be used at `time`. */
   private def usable[A: ReadWriter](path: Path, time: Instant): Option[Kept[A]] =
@@ -252,7 +252,18 @@ object CachedReads:
     Seq(period.from.toString, period.until.toString)
 
   /** The read written as JSON, so that no two reads give one text, then hashed. A read of no one
-    * wiki has a null for it.
+    * wiki has a null for it, and one of the replicas their name, so that a run never uses answers
+    * of both sources.
     */
-  private def fileName(wiki: Option[String], method: String, args: Seq[String]): String =
-    s"${KeptFile.digest(write((Format, wiki, method, args)))}$Extension"
+  private def fileName(
+      source: ReadSource,
+      wiki: Option[String],
+      method: String,
+      args: Seq[String]
+  ): String =
+    val read = source match
+      case ReadSource.Api      => write((Format, wiki, method, args))
+      case ReadSource.Replicas => write((Format, OfReplicas, wiki, method, args))
+    s"${KeptFile.digest(read)}$Extension"
+
+  private val OfReplicas = "replicas"

@@ -134,7 +134,8 @@ class RetentionRunSpec extends AnyFlatSpec with Matchers with InputFiles:
         )
       ),
       Labels.English,
-      HistoryChoice.Off
+      HistoryChoice.Off,
+      replicas = true
     )
 
     def run(of: Options = options): Outcome =

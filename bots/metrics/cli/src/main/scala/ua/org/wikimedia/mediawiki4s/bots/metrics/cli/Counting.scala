@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
+import java.nio.file.Path
 import java.time.Instant
 
 import scala.jdk.DurationConverters.*
@@ -13,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.replicas.{Access, Replicas}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** One count over Wikimedia's wikis, as the command line and the page both run it. It only reads
@@ -49,7 +51,8 @@ private[cli] object Counting:
     * wrong use ends it with a `UsageError` before the backend is made.
     *
     * @param env
-    *   the environment that the contact and the credentials are read from
+    *   the environment that the contact and the credentials are read from, and how the wikis'
+    *   replicas are reached, when the count may read them
     * @param source
     *   chooses by the environment where the history files are, when the count may use them; an
     *   `IllegalArgumentException` says what is wrong with it, and nothing is then counted
@@ -72,7 +75,16 @@ private[cli] object Counting:
       case Left(why) =>
         tell(RunEvent.NoHistory(why))
         Outcome.NoHistory(why)
-      case Right(dumps) => counted(options, env, dumps, backend, tell, warn)
+      case Right(dumps) =>
+        access(options, env) match
+          case Left(why) =>
+            tell(RunEvent.NoReplicas(why))
+            Outcome.NoReplicas(why)
+          case Right(replicas) => counted(options, env, dumps, replicas, backend, tell, warn)
+
+  private def access(options: Options, env: Map[String, String]): Either[String, Option[Access]] =
+    if options.replicas then ReplicaChoice.of(env, Path.of(sys.props("user.home")))
+    else Right(None)
 
   /** Where the history files are; a count without them asks nothing of the site it is given. */
   private def chosen(
@@ -89,6 +101,7 @@ private[cli] object Counting:
       options: Options,
       env: Map[String, String],
       dumps: DumpSource,
+      replicas: Option[Access],
       backend: () => Backend[Identity],
       tell: RunEvent => Unit,
       warn: String => Unit
@@ -107,14 +120,18 @@ private[cli] object Counting:
           Option.unless(options.keep)(CachedReads.MaxAge.toScala),
           () => Instant.now()
         )
-      val reads =
+      val live =
         LiveReads(
           opening(credentials, userAgent, answers.over(connected), warn),
           HashtagTool(http),
           Some(answers)
         )
+      val reads = replicas.fold[Wikis](live) { access =>
+        tell(RunEvent.ReplicasUsed(ReplicaChoice.line(access)))
+        ReplicaReads(live, Replicas(access), live.titles, () => Instant.now())
+      }
       try Engine(reads, history, tell, () => Instant.now()).run(options)
-      finally reads.close()
+      finally live.close()
     finally connected.close()
 
   /** Opens a wiki to read, logged in when there are credentials; it refuses, before anything is

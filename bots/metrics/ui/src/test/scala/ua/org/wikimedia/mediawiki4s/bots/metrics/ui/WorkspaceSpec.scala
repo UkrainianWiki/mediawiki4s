@@ -361,7 +361,9 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       RunEvent.OfEarlierRun(Vector("totals.tsv")),
       RunEvent.NotWritten("IOException"),
       RunEvent.NotPutBack("d.tsv"),
-      RunEvent.NoHistory("example")
+      RunEvent.NoHistory("example"),
+      RunEvent.ReplicasUsed("example"),
+      RunEvent.NoReplicas("example")
     )
     val others = Vector(
       Begun,
@@ -408,7 +410,8 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers with Eventually with Input
       Outcome.Done -> "done",
       Outcome.Incomplete -> "incomplete",
       Outcome.Refused(Vector.empty) -> "refused",
-      Outcome.NoHistory("example") -> "no-history"
+      Outcome.NoHistory("example") -> "no-history",
+      Outcome.NoReplicas("example") -> "no-replicas"
     )
     for (outcome, as) <- outcomes do
       val workspace = running(_ => outcome)

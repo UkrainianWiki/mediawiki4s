@@ -237,7 +237,8 @@ final class ProjectFolder(folder: Path, cache: Path):
         )
       ),
       usable.labels,
-      if history then HistoryChoice.Newest else HistoryChoice.Off
+      if history then HistoryChoice.Newest else HistoryChoice.Off,
+      replicas = true
     )
 
   /** The role of the file of one of the engine's problems; `None` for another file. */

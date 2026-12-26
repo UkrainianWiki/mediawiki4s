@@ -104,7 +104,10 @@ object CommandLine:
       Opts.flag("keep", "reuse kept answers however old they are").orFalse,
       affiliate,
       language,
-      history
+      history,
+      Opts
+        .flag("no-replicas", "ask the wikis' API alone, not their replicas on Toolforge")
+        .orTrue
     ).mapN(Options.apply)
 
   /** The affiliate's files, all that the year as a whole needs; none of them, or not a part. */

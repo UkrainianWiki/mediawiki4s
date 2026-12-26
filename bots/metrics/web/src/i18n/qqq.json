@@ -91,6 +91,7 @@
 	"run-not-written": "How a count ended. $1 is the year. The files of the report are replaced one by one, so a failure may leave new and old ones side by side, or only old ones.",
 	"run-refused": "How a count ended, shown in both tabs. $1 is the year. The words in quotation marks are the tab {{msg-mw|tab-check}}.",
 	"run-no-history": "How a count ended, shown in both tabs. $1 is the year. The words in quotation marks are the tab {{msg-mw|tab-check}} and {{msg-mw|use-history}}.",
+	"run-no-replicas": "How a count ended, shown in both tabs. $1 is the year. A replica is a copy of a wiki's database on Toolforge, which the bot reads in place of the wiki.",
 	"run-stopped": "How a count ended, after a person pressed {{msg-mw|stop}}. $1 is the year.",
 	"run-failed": "How a count ended. $1 is the year. {{msg-mw|bot-messages}} follows.",
 	"results-of": "A heading. $1 is the year.",
