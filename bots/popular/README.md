@@ -383,9 +383,10 @@ page views and redirect tables: the dumps in /public/dumps/public
 
 Elsewhere it is `page views and redirect tables: the dumps' site`. `MEDIAWIKI4S_DUMPS` names another folder
 laid out as the dumps' site is, on any computer; the desktop app reads the variable as well, when it is set
-before the app starts. A variable that names no folder ends the run with status 2 before anything is counted.
+before the app starts. `MEDIAWIKI4S_DUMPS=site` takes the site although the mounted folder is there, as when
+the folder is behind it. A variable that names no folder ends the run with status 2 before anything is counted.
 
-The folder is only read, and what it lacks is never downloaded instead:
+A folder is only read, and what it lacks is never downloaded instead:
 
 - without a file of page views the count ends with status 1 and names the file
   (`no such dump file or folder: …`), as it does for one it may not read (`a file could not be read or

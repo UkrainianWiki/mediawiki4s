@@ -311,7 +311,8 @@ versions.
   `DumpSource.folder(root)` are the usual ones. `DumpFolder` and `HistoryStore` stay as classes
   over the one layout; `DumpStore` is the library's own.
 - A chosen folder that is not there any more is a `NoFile` that names it. `MEDIAWIKI4S_DUMPS` naming no folder
-  is an error at once, and the site is not taken instead.
+  is an error at once, and the site is not taken instead. `MEDIAWIKI4S_DUMPS=site` takes the site where a
+  folder is mounted too (added on the owner's word after the first pull request).
 - A page view file in a folder has no ETag, so its size, time of change and inode number tell whether what
   was computed from it still holds. The files of the history and the page views have no checksums at the
   site, so `verify` changes nothing for them.
