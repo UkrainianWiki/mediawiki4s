@@ -48,8 +48,15 @@ private[wikitext] final class Surroundings(page: Document):
     Places("<".r.findAllMatchIn(page.source).map(spanOf).toVector)
 
   /** How many more brackets may be open at once anywhere in the page, at least. */
-  private lazy val room: Int =
-    TreeReader.MostOpen - deepest(page) - allTextsOf(page).map(openBrackets).sum
+  private lazy val room: Int = roomBeside(allTextsOf(page))
+
+  /** The same without what is not read, which opens nothing in a page without [[marks]]: such a
+    * page is read in one way only.
+    */
+  private lazy val roomWhereRead: Int = if marks.nonEmpty then room else roomBeside(textsOf(page))
+
+  private def roomBeside(texts: Iterator[String]): Int =
+    TreeReader.MostOpen - deepest(page) - texts.map(openBrackets).sum
 
   /** No more than [[room]], but found without reading the links of the page: every bracket has a
     * character of its own.
@@ -61,12 +68,14 @@ private[wikitext] final class Surroundings(page: Document):
   private lazy val marks: Places =
     Places(InclusionMark.findAllMatchIn(page.source).map(spanOf).toVector)
 
-  /** Why `argument` cannot be put at `at`, or `None` when it can. */
-  def conflict(argument: String, at: Int): Option[String] =
+  /** Why `argument` cannot be put at `at`, or `None` when it can. Its name and the comments in it
+    * may be the page's own; `added` is what is new.
+    */
+  def conflict(argument: String, added: String, at: Int): Option[String] =
     if mayOpenTag(argument, page.syntax) then
       Some("a tag in it is not closed, so it could take what follows the call")
     else if endsWhatIsOpen(argument, at) then Some("it ends a tag that is open before it")
-    else if hasNoRoomFor(argument) then Some("too many brackets are open")
+    else if openBrackets(added) > 0 && hasNoRoomFor(argument) then Some(TooManyOpen)
     else None
 
   /** Why the source in `span` cannot be taken away, or `None` when it can. */
@@ -84,6 +93,11 @@ private[wikitext] final class Surroundings(page: Document):
   /** Whether the call in `span` may be no call, or another one, where the page is transcluded. */
   def isCut(span: Span): Boolean =
     marks.nonEmpty && (marks.isIn(span) || endsWhatIsOpenBefore(span))
+
+  /** Whether a `|` that a call does not have yet may be text there: in the last bracket that may
+    * open it is. The `|` of an argument that is there has shown that it is none.
+    */
+  def mayTakePipeAsText: Boolean = leastRoom <= 0 && roomWhereRead <= 0
 
   private def hasNoRoomFor(argument: String): Boolean =
     val brackets = openBrackets(argument)
@@ -117,6 +131,9 @@ private[wikitext] final class Surroundings(page: Document):
     places.get(name).flatMap(_.lastBefore(at))
 
 private[wikitext] object Surroundings:
+
+  /** Why a change is refused where MediaWiki may read no further bracket or `|`. */
+  val TooManyOpen: String = "too many brackets are open"
 
   /** An opening or a closing tag, or a mark of a comment, from its first character to its last one,
     * or to the end of the text when it has no `>`.

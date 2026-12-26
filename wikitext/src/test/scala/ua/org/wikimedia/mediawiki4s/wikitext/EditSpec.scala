@@ -216,11 +216,58 @@ class EditSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse where MediaWiki would open no further bracket" in {
     refusal("{{b|" * 4998 + "{{t|a=1}}", "a", "{{c}}")
-    refusal("{{b|" * 4999 + "{{t}}", "a", "1")
+    refusal("{{b|" * 4999 + "{{t}}", "a", "{{c}}")
     refusal("[[a" * 5000 + "{{t|a=1}}", "a", "[[c]]")
     val many = "{{b|[[c]]}}" * 6000
     check(Row(s"$many{{t|a=1}}", "a", "[[c]]", s"$many{{t|a=[[c]]}}"))
   }
+
+  it should "refuse a new parameter whose | would be text in the last bracket that opens" in {
+    val open = "{{b|" * 4999
+    refusal(s"$open{{t}}", "a", "1") should include("too many brackets")
+    // Others see no comment here.
+    refusal(s"<noinclude><!--</noinclude>$open<noinclude>--></noinclude>{{t}}", "a", "1") should
+      include("too many brackets")
+    val fewer = "{{b|" * 4998
+    check(
+      Row(s"$fewer{{t}}", "a", "1", s"$fewer{{t|a=1}}"),
+      Row(s"$fewer{{t|a=1}}", "a", "2", s"$fewer{{t|a=2}}")
+    )
+  }
+
+  /** Pages with more brackets in text that is not read than MediaWiki opens. */
+  private val fullPages = Vector(
+    "a gallery" -> s"<gallery>\n${"File:A.jpg|[[b]]\n" * 5001}</gallery>",
+    "a comment" -> s"<!--${"{{b}}" * 5100}-->",
+    "a <nowiki>" -> s"<nowiki>${"[[b]]" * 5001}</nowiki>",
+    "a formula" -> s"<math>${"{{b}}" * 5001}</math>"
+  )
+
+  it should "set a value without brackets however many the page has" in fullPages.foreach:
+    (what, full) =>
+      withClue(s"$what: "):
+        check(
+          Row(s"$full{{t|a=1}}", "a", "2", s"$full{{t|a=2}}"),
+          Row(s"$full{{t|a=1}}", "b", "2", s"$full{{t|a=1|b=2}}"),
+          Row(s"$full{{t|x}}", "1", "y", s"$full{{t|y}}"),
+          Row(s"$full{{t|x}}", "1", "b=c", s"$full{{t|1=b=c}}"),
+          Row(s"$full{{t|a=1<!--[[c]]-->}}", "a", "2", s"$full{{t|a=2<!--[[c]]-->}}"),
+          Row(s"$full{{t|a=1}}", "a", "[2]", s"$full{{t|a=[2]}}")
+        )
+
+  it should "set a value without brackets beside as many that only others see" in {
+    val full = s"<includeonly>${"{{b}}" * 5001}</includeonly>"
+    check(Row(s"$full{{t|a=1}}", "a", "2", s"$full{{t|a=2}}"))
+    refusal(s"$full{{t|a=1}}", "a", "[[c]]") should include("too many brackets")
+  }
+
+  it should "refuse a value or a new name with brackets on such a page" in fullPages.foreach:
+    (what, full) =>
+      withClue(s"$what: "):
+        refusal(s"$full{{t|a=1}}", "a", "[[c]]") should include("too many brackets")
+        refusal(s"$full{{t|a=1}}", "b", "{{c}}") should include("too many brackets")
+        refusal(s"$full{{t|x}}", "1", "[[c]]") should include("too many brackets")
+        refusal(s"$full{{t|a=1}}", "{{c}}", "2") should include("too many brackets")
 
   behavior of "TemplateCall.remove"
 

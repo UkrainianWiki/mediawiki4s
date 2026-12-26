@@ -81,7 +81,10 @@ final class TemplateCall private[wikitext] (
     *   - in a call with such a mark in it, a new parameter and any value with markup;
     *   - a parameter without a name after this one that would lose its blanks with a name;
     *   - a call of a function or a variable, or of a name that no page can have;
-    *   - a page with nearly as many open brackets as MediaWiki reads.
+    *   - a value or a new name with a call, a parameter or a link, in a page that nests nearly as
+    *     many as MediaWiki opens; those that do not close count there, and those in a comment or a
+    *     tag that is not read. A new parameter without any is refused only where its `|` may be
+    *     text.
     */
   def set(name: String, value: String): Edit = ArgumentEdit(document, this, name, value).edit
 

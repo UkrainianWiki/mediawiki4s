@@ -49,7 +49,7 @@ private[wikitext] final class ArgumentEdit(
   private def changed(written: Part, old: Part): Edit.Change =
     val place = placeInNamed(old)
     val asWritten = page.text(written.span)
-    checkNamed(s"$asWritten=${around(old, place)}", old.span.start)
+    checkNamed(s"$asWritten=${around(old, place)}", value, old.span.start)
     checkLoss(place)
     Edit.Change(Span(written.span.start - 1, place.end), s"|$asWritten=${before(old, place)}$value")
 
@@ -62,12 +62,12 @@ private[wikitext] final class ArgumentEdit(
     val span = Span(old.span.start - 1, place.end)
     checkLoss(place)
     if readsAs(written, None, value) then
-      checkSurroundings(written, old.span.start)
+      checkSurroundings(written, value, old.span.start)
       Vector(Edit.Change(span, s"|${before(old, place)}$value"))
     else
       if call.isCut then
         refuse("it needs a name, and the call has a mark such as <noinclude> in it")
-      checkNamed(s"$name=$written", old.span.start)
+      checkNamed(s"$name=$written", value, old.span.start)
       Edit.Change(span, s"|$name=${before(old, place)}$value") +: namesAfter(n)
 
   /** Writes the numbers of the parameters without a name after the one at `n`. */
@@ -117,7 +117,8 @@ private[wikitext] final class ArgumentEdit(
     val at = call.plain.span.end - "}}".length
     val layout = call.lastNamed.fold(ArgumentLayout.Plain)(ArgumentLayout.of(page, _))
     val written = layout.argument(name, value)
-    checkNamed(written, at)
+    checkNamed(written, name + value, at)
+    if page.surroundings.mayTakePipeAsText then refuse(Surroundings.TooManyOpen)
     Edit.Change(Span(at, at), s"${lineBefore(layout)}|$written")
 
   /** What has to stand before the `|` of a new parameter so that it begins a line as the last one
@@ -149,13 +150,14 @@ private[wikitext] final class ArgumentEdit(
     if value.exists(Markup.contains(_)) then
       refuse("the call has a mark such as <noinclude> in it, and the value has markup")
 
-  private def checkNamed(argument: String, at: Int): Unit =
+  /** `added` is what the page does not have yet of the `argument`. */
+  private def checkNamed(argument: String, added: String, at: Int): Unit =
     if !readsAs(argument, Some(name), value) then
       refuse("the name or the value would not be read back as given")
-    checkSurroundings(argument, at)
+    checkSurroundings(argument, added, at)
 
-  private def checkSurroundings(argument: String, at: Int): Unit =
-    page.surroundings.conflict(argument, at).foreach(refuse)
+  private def checkSurroundings(argument: String, added: String, at: Int): Unit =
+    page.surroundings.conflict(argument, added, at).foreach(refuse)
 
 private object ArgumentEdit:
 
