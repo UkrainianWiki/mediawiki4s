@@ -4,7 +4,9 @@ import java.nio.file.{Files, Path}
 import java.time.Instant
 
 import scala.concurrent.duration.*
+import scala.util.{Failure, Try}
 
+import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Explain, Snippet, SnippetOptions}
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
@@ -13,10 +15,10 @@ import ua.org.wikimedia.mediawiki4s.cli.mwx.Mwx
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, TableFile}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpSource, Http, TableFile}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
-import ua.org.wikimedia.mediawiki4s.dumps.pages.PageFile
+import ua.org.wikimedia.mediawiki4s.dumps.pages.{PageDumps, PageFile}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
@@ -144,6 +146,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.TemplateParser
   val texts = pageFile.fold(2)(Vector.empty[String])((found, page) => found :+ page.text, _ ++ _)
   Files.delete(exported)
   require(texts == Vector("an example"), s"dumps-pages: $texts")
+
+  // the same module: the runs of a folder, which has none
+  val noDumps = PageDumps(Http(DefaultSyncBackend()), DumpSource.folder(Path.of("no-such-folder")))
+  val noRuns = Try(noDumps.runs("uk.wikipedia"))
+  require(noRuns == Failure(DumpError.NoFile("no-such-folder")), s"dumps-pages: $noRuns")
 
   // mediawiki4s-replicas: a tool's own database by its name, with nothing opened
   val toolEnv = Map("TOOL_TOOLSDB_USER" -> "s1", "TOOL_TOOLSDB_PASSWORD" -> "p1")

@@ -6,8 +6,6 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.util.control.NonFatal
 
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-
 /** What the `threads` make of each piece of `work`, in the order of the work, at most `most` begun
   * and not given yet. The work itself is taken on the caller's thread, one thread at a time.
   */
@@ -44,13 +42,16 @@ private[pages] final class WorkInOrder[A](
       readAhead()
 
   /** Gives the next work to the threads. A failure to take it stands in its place, after the
-    * results before it; an interrupt does not wait for them.
+    * results before it; an interrupt, also one just before the failure, does not wait for them.
     */
   private def begin(): Unit =
     try
-      if work.hasNext then begun += threads.submit(work.next())
-      else allBegun = true
+      Interruptible[Unit] {
+        if work.hasNext then begun += threads.submit(work.next())
+        else allBegun = true
+      }
     catch
-      case NonFatal(e) if !Http.interrupted(e) =>
+      // An InterruptedException is not one of these, so it goes out at once.
+      case NonFatal(e) =>
         allBegun = true
         begun += CompletableFuture.failedFuture(e)
