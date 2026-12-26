@@ -43,25 +43,24 @@ What 1 reads is saved as a table of the form of 2, so a year that no adapter kno
 A **published source** is an address in the project's settings: the report of a year, which `Links.reports` of the page's project has already; it is handed to the engine, and only a page of a Wikimedia wiki is read. Reading begins only when a person presses "Read the published report"; no count and no check does it.
 
 A page is read through the library's bindings (its wikitext, with its revision and time). A linked spreadsheet is fetched as one tab by the document's and the tab's id taken from the link, over https, without cookies or credentials, from the
-spreadsheet service's own hosts alone, redirects included. Limits: 10 MB, 30 s, a workbook's XML read without DTDs or outside entities. Nothing of the project is sent. A person sees the address before it is asked.
+spreadsheet service's own hosts alone, redirects included. Limits: 10 MB, 30 s, a workbook's XML read without DTDs or outside entities. Nothing of the project is sent, and the operator's own contact is not either: the User-Agent for the spreadsheet service names the project's page. A person sees the address before it is asked.
 
 **A workbook as a file.** The same spreadsheet downloaded as `.xlsx` holds the comments of its cells, which the public link leaves out, and they often explain a figure ("without the workshops, see the row below", "rounded"). So a person may put the file into the project's folder and choose it there (`published`
-in `project.json`, by year); it is then read in place of the sheet that the page links to. A comment is kept as its text alone, without who wrote it, and without what the program that saved it added; it is shown beside every finding on its cell, its row's name or its column's heading, and explains nothing by itself.
+in `project.json`, by year); it is then read in place of the sheet that the page links to. A comment is kept as its text alone, without who wrote it, with `…` in place of the whole name of a person whom the file lists, and without what the program that saved it added; it is shown beside every finding on its cell, its row's name or its column's heading, and explains nothing by itself.
 
-**An adapter** is a value with a name, a test whether a document is of its form, and a reading:
+**An adapter** is a value with a name and a reading, `None` for a document that is not of its form or not of the year:
 
 ```scala
 trait PublishedForm:
   def name: String
-  def reads(document: Document, year: Int): Boolean
-  def read(document: Document, year: Int): Reading
+  def read(document: Document, year: Int): Option[Reading]
 ```
 
 `Document` is a wiki page or a sheet (cells by row and column, each with its value, its formula if any). `Reading` has the figures, the links to follow (a sheet that the page names) and what was not read, each with its place. The forms are
-tried in their order in one list; the first that fits reads. None fits: "This report has a form that the bot does not know", with the forms it knows, and nothing is saved. A form that fits two ways or lacks a table that it must have does not fit.
+all tried, and the only one that fits reads. None fits: "This report has a form that the bot does not know", with the forms it knows, and nothing is saved. A form that fits two ways or lacks a table that it must have does not fit.
 
-First two forms: `FundReport` (the page above) and `ProgrammeSheet` (the sheet above). Both find tables, rows and columns by their headings and names, never by position, and take the year from the text ("Year 2" by the page's own title
-or the sheet's tab), refusing when it is not the year asked. Every link to a tab in the page's tables is followed once; a tab is the results' when its pages have columns for created and for improved, the plan's when they have one for both. If only one of the two is linked, the other's
+First two forms: `FundReport` (the page above) and `ProgrammeSheet` (the sheet above). Both find tables, rows and columns by their headings and names, never by position, and take the year from the page's own title
+or the sheet's tab, refusing when it is not the year asked; another year in a heading decides nothing, since a report is often copied from the year before, and is told. A page is refused when the title asked for or the title that came names another year. Every link to a tab in the page's tables is followed once; a tab is the results' or the plan's by its name, and where that says neither, the results' when its pages have columns for created and for improved, the plan's when they have one for both. Of several tabs for one part the linked one is read, else none; a linked one that gives no figure is not replaced by another. A direction without a heading is called "direction 1" and so on by its order, told once a sheet, and paired by a person. If only one of the two is linked, the other's
 checks say that it is missing. A number is digits with spaces or commas as separators; an empty cell, "N/A" and "-" are no figure and not 0; anything else is told as not read.
 
 ### What was read
@@ -77,7 +76,7 @@ checks say that it is missing. A number is digits with spaces or commas as separ
 | `metric` | the bot's id of a metric, or `pages:{project}` for created and improved together |
 | `figure` | the number |
 | `place` | where it was read: the table and row, or the cell |
-| `comment` | the comments of the cell, its row's name and its column's heading, joined |
+| `comment` | the comments of the cell, its row's name and its column's heading, and the row's cell in the sheet's own column "Comment", joined |
 | `sums` | for a total, the names of the rows that its formula takes, separated by `;`, `-` before one it takes away; empty when unknown. In a name, `;`, `\` and a `-` that begins it stand after a `\` |
 | `times` | the coefficient and rounding that the formula has, `0.9 to 10` |
 
@@ -85,13 +84,13 @@ Beside it `published-{year}.json`: the sources with revision or time of reading,
 
 **Names of programmes** differ between the report and the programmes of the project. `published-names.tsv` (`name`, `direction`, `programme`) pairs them: equal names, case and spaces aside, pair by themselves; for the others the page offers a choice once, with "none of ours" among the answers. Directions are paired in the same way, in rows of their own. Several names may go to one programme, and one name to several: their pages and files are then added before they are compared, their people are not compared, since one person may be in several. An unpaired name is told, and its figures are in no comparison by programme.
 
-In the file `programme` holds a programme's id, or `-` for none of ours; in the row of a direction it is `direction:{id}`, or `direction:-` for none of ours, so a programme and a direction of one name are paired apart. `direction` is the published direction in which a programme's name stands; empty, the row holds for any, and a row for the direction itself comes first. The header must have all three columns, so that a misspelt `direction` does not make its rows hold for any. An equal name does not pair by itself with a programme of another direction than the published one, where that is paired; nor in a direction that is none of ours or is paired with an id that the project has no more; nor where the name stands in two published directions and its own is not paired. Such a name is told among the unpaired, once for each direction.
+In the file `programme` holds a programme's id, or `-` for none of ours; in the row of a direction it is `direction:{id}`, or `direction:-` for none of ours, so a programme and a direction of one name are paired apart. `direction` is the published direction in which a programme's name stands; empty, the row holds for any, and a row for the direction itself comes first. The header must have all three columns, so that a misspelt `direction` does not make its rows hold for any. An equal name does not pair by itself with a programme of another direction than the published one, where that is paired; nor in a direction that is none of ours or is paired with an id that the project has no more; nor where the name stands in two published directions and its own is not paired; nor where two rows of one sheet have it in one direction. Such a name is told among the unpaired, once for each direction.
 
 Both files are read as a spreadsheet program saves them: a line that begins with `#` is a row and no comment, quotation marks around a cell are taken away, and a row with a filled cell beyond the header is told.
 
 ### The checks
 
-Pure, over the published figures, the pairs and `report.json` of the year (the saved one, complete or not). Each gives findings with a kind, a metric, the names involved, both figures and a weight.
+Pure, over the published figures, the pairs and `report.json` of the year (the saved one, complete or not). Each gives findings with a kind, a metric, the names involved, both figures and a weight. A check is silent where a row, a column or a direction that it needs was told as not read. What does not add up inside the report comes first, then the differences from the count and what is on one side only, then targets that differ, and last those that `targets.tsv` lacks, since a line missing in the project's own file is no fault of the report; by size within each. Findings with one cause are grouped on the page, not here.
 
 1. **A total and its rows.** The sum of a direction's rows against those rows; a direction's total against that sum with the coefficient and rounding of its formula; the year against the directions. When a formula is known, the finding names the rows that it leaves out or takes away, and whether the total
    of another metric of the same line takes them. When it is not, the finding names a row, or the only pair of rows, that makes exactly the difference; if several could, it says so and names none. A coefficient that is not the one of `directions.tsv` is a finding of its own.
@@ -105,7 +104,7 @@ Pure, over the published figures, the pairs and `report.json` of the year (the s
 
 A finding smaller than 1 % and than 10 is folded under "small differences", never left out. Rounding to tens by the affiliate's method is no difference.
 
-**Pages created and improved in one target** become a metric of the targets, `pages:{project}`: compared with created and improved together, in `targets.tsv`, the results' tree and `report.wiki`. Without it a plan that sets one number for both cannot be compared at all. It is a thing of targets alone: no register row can type it, and no case of `Metric` is added. Where a year has it beside a target of created or of improved pages, both are compared.
+**Pages created and improved in one target** become a metric of the targets, `pages:{project}`: compared with created and improved together, in `targets.tsv`, the results' tree and `report.wiki`. Without it a plan that sets one number for both cannot be compared at all. It is a thing of targets alone: no register row can type it, and no case of `Metric` is added. Where a year has it beside a target of created or of improved pages, both are compared. A target of created pages alone is no target of `pages:`.
 
 ### Explained
 

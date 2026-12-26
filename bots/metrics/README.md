@@ -860,6 +860,79 @@ of the part's own programme is compared with has the number, unless the part is 
 same programme that lacks it: the report says that too. What you type in is matched to no account or page.
 For the objects of a photo contest see [above](#the-objects-of-a-photo-contest).
 
+## The figures you published
+
+**Nothing uses this yet: no command and no screen reads a published report or shows what was found in one.**
+The bot's code can read a report and compare it, and the files below have their final form; the part of the
+page that works with them is still to come.
+
+The aim is to set a year's published figures beside the count and to tell what does not add up inside the
+report, what differs from the count, and what only one of the two has. The bot changes neither. What it cannot
+read for certain it tells as not read, and it never guesses a figure.
+
+`published-{year}.tsv` has a row for each published figure. It comes from reading the report, and you may
+correct it, or fill it in yourself for a report that the bot cannot read. This one is made up:
+
+```tsv published-2025.tsv
+part	level	name	direction	metric	figure	place	comment	sums	times
+result	year			editors	270	2025 Results!C2			
+result	direction	Example contests		editors	270	2025 Results!C7		Example photos; Example articles	0.9 to 10
+result	rows	Example contests		editors	300	2025 Results!C6		Example photos; Example articles	
+result	programme	Example photos	Example contests	editors	200	2025 Results!C4	with the workshops		
+result	programme	Example articles	Example contests	editors	100	2025 Results!C5			
+target	year			pages:wikipedia	900	2025 Plan!D2			
+```
+
+| column | |
+|---|---|
+| `part` | `result` or `target` |
+| `level` | `year`, `direction`, `programme`, or `rows`: the sum of a direction's rows before its coefficient |
+| `name` | the programme or direction as published; empty for the year |
+| `direction` | the published direction that a programme stands in; empty where it is not known, and for the year |
+| `metric` | a metric as in [`targets.tsv`](#programmes-directions-and-targets), `pages:{project}` too |
+| `figure` | a whole number |
+| `place` | where it was read: the table and its row, or the cell |
+| `comment` | what is written beside it |
+| `sums` | for a total, the rows that it adds, with `;` between them and `-` before one that it takes away; empty when not known. In a name, put `\` before a `;`, a `\` or a `-` that begins it |
+| `times` | the coefficient of that total and what it is rounded to, `0.9 to 10`, or one of the two |
+
+You may change any cell, but the header needs every column. A row that does not read, and a figure given twice,
+is told with its line.
+
+`published-names.tsv` says which published name is which of yours. Equal names need no row; capital letters,
+spaces and quotation marks make no difference.
+
+```tsv published-names.tsv
+name	direction	programme
+Example contests		direction:content
+Example trips		direction:-
+Example photos		contests
+Example articles	Example contests	marathons
+Example grants		-
+```
+
+`programme` is the id of a programme in `programmes.tsv`, or `-` for none of yours. For the name of a direction it
+is `direction:` and the id from `directions.tsv`, or `direction:-` for none of yours. A name that covers several of
+your programmes has a row for each: their pages and files are added, their people are not compared.
+`direction` is the published direction that the programme's name stands in, for a name that stands in two; empty,
+the row holds for any. The column itself must be there. Directions that a sheet gives no heading are called
+`direction 1`, `direction 2` and so on, in their order, and need a row each. A name that nothing tells apart is
+paired with nothing and told.
+
+What the bot can read, and what it cannot:
+
+- **Two forms:** the yearly report of a Community Fund grant on Meta, which has the year's totals, and a
+  spreadsheet with a row for each programme under its directions, with the totals named "Preliminary total",
+  "Total" and "Grand total". For any other report fill in the file.
+- **Only what is public:** a page of a Wikimedia wiki, and the Google sheets that it links to, had without
+  signing in. A sheet that is not public is told and left out. Google is sent the address of the sheet and the
+  bot's name with the project's page as the contact, never your own contact or anything of your files.
+- **No comments of cells:** Google's public link leaves them out. A column "Comment" of the sheet is read.
+- **One tab for the results and one for the targets.** When several tabs could be the year's, the one that the page
+  links to is read, else none, and that is told.
+- **Limits:** a sheet of at most 10 MB and 50,000 cells, 30 seconds for the page and for each sheet, 20 linked
+  tabs, and about three minutes for all. What is over a limit is told as not read.
+
 ## Who counts: rules, compared values and decisions
 
 - A **rule** says who counts. Without a rules file the built-in value is used.
