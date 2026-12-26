@@ -1,0 +1,102 @@
+# The budget beside the activities: design
+
+Status: approved by the owner on 2026-12-26. The sketch and the table of expenses as the source were approved on 2026-12-26. The owner, the same day: the program has internal and public access, internal access hides nothing, and what is public is planned later, apart from this design. The plan is `docs/superpowers/plans/2026-12-26-metrics-budget.md`.
+
+## Why
+
+An affiliate asks for a grant by budget lines, is granted a sum, spends it through the year, moves money between lines, and reports. Today these numbers are in an application, a public workbook, an accounting program and a report, and nobody sees during the year what is left of a line, nor beside a result what it cost. The metrics page knows the directions, programmes and activities already; it shows the money beside them.
+
+**Goals.** By budget line and year: requested, granted, moved, spent, left; reported for a year that is over; a way from a line to the activities it paid for and back; what does not add up between the sources, told.
+
+**Not goals.** No bookkeeping: the bot enters no expense and writes to no accounting program. No forecast. No division of an expense or of working time between programmes. No cost for one article or person.
+
+**What would make it a failure.** Anything of the budget leaving the person's computer unnoticed; two currencies or two grants added up unnoticed; an expense counted twice or left out in silence.
+
+## Approaches
+
+1. **A table of expenses** (chosen): a row an expense, exported from whatever program is in use. Works now, for any program; somebody exports it again to bring it up to date.
+2. **The accounting program's API** directly: always current, but for one program, not in use yet, on a paid plan. It can be added later as another way to get the same rows.
+3. **Totals typed by line and month**: least to build, most work for a person, errors unseen.
+
+## The files
+
+In `budget/` of the project's folder, TSV read as the other tables are, problems told by file and row.
+
+| file | a row is | columns |
+|---|---|---|
+| `funds.tsv` | a grant, or the affiliate's own money | `id`, `name`, `currency`, `first_day`, `last_day`, `by_year` (`yes` for one looked at by calendar year, the main grant) |
+| `lines.tsv` | a budget line | `fund`, `year` (empty when not `by_year`), `key`, `under`, `number`, `name`, `requested`, `granted`, `reported`, `programme`, `activity`, `note`, and where each came from: `name_from`, `requested_from`, `granted_from`, `reported_from` |
+| `sources.tsv` | where sums were read | `id`, `kind` (`address`, `file`, `typed`), `where`, `sheet`, `read_on` |
+| `expense-lines.tsv` | how the accounting names a line | `fund`, `year`, `written`, `key` |
+| `rates.tsv` | a rate | `currency`, `local`, `period` (`2026-03` or `2026`), `rate`: how much local money is one of `currency` (41.67) |
+| `moves.tsv` | money moved | `date`, `fund`, `year`, `from`, `to`, `amount`, `reason` |
+
+All sums of `lines.tsv` are in the fund's currency. Empty is not known, `0` is nothing; a zero with a note shows the note.
+
+**A line's place.** Real budgets use one number for two lines and misnumber some. So a line is known by its `key` (made by the bot, unique in a fund and year) and stands `under` another; `number` is only shown and used to find it. The tree is read from the workbook's own sums (what a line's formula adds up), and only without formulas from the numbers, compared part by part: `2.1` holds `2.1.3`, never `2.10`. One key is kept
+for every fund and year: `total`, the workbook's own total.
+
+## Access
+
+Internal access is on one's own computer first, and later on a hosted page behind a login. Nothing of a login is built now, but three things keep the way open: every request for the budget is under `api/budget/` and nothing of it is in any other answer, so that one gate on the server can close it; the page itself holds no figure before it asks; and the files are reached through `ProjectFolder` alone, which a hosted store can replace. Who may sign in is for the design of the hosted page. Without that login the budget is never served beyond the person's own computer.
+
+This design is of **internal** access alone: the page on one's own computer shows everything as the files have it, pay by role or person included, since who opens it has the files. The project's folder is internal as a whole and never published. **There is no copying of the budget as a table for a wiki, and nothing of `budget/` goes into `report.wiki`, `report.json` or any
+other file of a report**, for now; the screen says "Internal: not for publishing". The hosted page and its login are a design of their own.
+
+**Published or not.** Every name and sum keeps its source. One rule, the owner's, for the hosted page later: **what was read at a public address, a spreadsheet's too, is published and may be shown to anybody; everything else is shown only after signing in.** A sum that the bot makes is published when all its parts are. There are no other rules of hiding: nothing published is hidden, whatever it is about. An open line tells its source: "Published: the grant's budget, read on 26 December" or "From your file". This version
+hides nothing.
+
+## Reading a workbook
+
+The page offers the spreadsheets that the project's grant and report pages link to, found at a press of the button, each with its tabs; a person may give another public address or a file of the folder instead. The workbook reader of the published report is used, extended by whether a cell is a date. Three forms, found by their headings: a **plan** (item, unit, number of units, price, total, notes; revenues above expenses) and an **expense report** (budgeted, spent, balance, in the fund's currency and the local one), and the **template of the Wikimedia funds for conferences and small grants** (expense type, details, units, price, total; a tab for the application, which fills `requested`, or `granted`, and one for the final report, which fills `reported`; lines without numbers, under their expense type).
+
+- One sheet may hold several funds, one below another, each with its currency and rate in its heading: each is a fund of its own, matched or added by the person.
+- Columns in the fund's currency are read; the local ones are compared with them by the rate, and the rate goes to `rates.tsv` for the year when there is none.
+- A plan fills `granted`, or `requested`, as the person says. A grant over several years may be asked for twice, in the first proposal for all its years and again for the year: `requested` is the later one, and the earlier total stands in the note of `total`. An expense report fills `reported`; its budgeted column fills `granted` only where that is empty, else the two are compared.
+- An old year left in a title is a small note; the first cell may also hold remarks instead of a title. Colours are not read.
+- The preview shows what is new, changed and gone against the file. Lines are matched by name and the parent's name, never by number alone. `programme`, `activity`, moves and pairs stay with a matched line, and are taken over from the year before for a line of the same name. A line that is gone stays until the person agrees, and always while a move or pair names it. Nothing is written before the person presses "Keep".
+
+## Expenses
+
+One table or several, each named once with its sheet, its fund (or the column that tells it) and its columns: date, amount and line are needed; currency, an amount in the fund's currency and a budget year may be there. Kept in `project.json`. Other columns are not read. `.tsv`, `.csv`, `.xlsx`; read again when the file changes, never copied.
+
+- **Dates and numbers**: `2026-03-31`, `31.03.2026` and a workbook's dates are read; a column that could be read in two ways (`03/04/2026`, `1.234`) is asked about once, with an example.
+- **The year** is the budget year of the row, else that of the date.
+- **The line** is found by `expense-lines.tsv`, else by a number or name that only one line has. What fits two lines, or none, is asked about once for each way it is written.
+- **Money**: the row's own amount in the fund's currency; else by the month's rate; else the year's; else not converted.
+- **Not in `spent`, and told beside it**: how many rows and their sum, by reason: no line, no date or amount read, outside the fund's days, no rate. A minus is a refund.
+- **Twice**: a table named twice is refused. When two tables of a fund share days, the page tells how many rows are equal in date, sum and line, and counts them all until the person says that one table takes the place of the other.
+
+## What is computed
+
+`moved` = in − out. `available` = granted + moved. `left` = available − spent. A line's `requested`, `granted` and `reported` are its own when the workbook gives them, else the sum of those under it; when both are there and differ, a check says so. `spent` and `moved` are always its own rows and those of all lines under it. The year's total is `total` when given, else the sum. Money is a `BigDecimal`, rounded only when shown.
+
+A move is entered on the page between two lines of one fund and year; one that leaves less than nothing is warned of, not refused.
+
+**Checks**, told as the findings of the published report are, with the same explaining: a line against those under it; the total against its lines; budgeted in the two currencies; `reported` against `spent`; the fund's `reported` against the money table of the published report's page, which its form reads from then on; a line over what is available.
+
+Nothing is added over funds but one line, as affiliates report it: all that was **spent**, in local money, marked as of all funds.
+
+## The screen
+
+"Budget", after "Results"; without lines it begins with reading a workbook. The year; then a table for each fund, in its own currency.
+
+- **The table is the budget's own tree**, with its headings (a heading is a row of `lines.tsv` too, its `programme` a direction as `direction:{id}`, paired once) and lines, each line once, and `total` at the end. Columns: requested, granted, moved, spent, left for a running year; requested, granted, reported, and spent when known, for one that is over. Only columns that some line has. Over its budget: said in words and by an icon. Always beside spent: the last day it reaches.
+- **An open line**: the lines under it, months, moves with reasons, and its programmes or its activity with their results. A line without a `programme` has its parent's. A line of several programmes stands once and names them all.
+- **In Results**, a programme and an activity link to their lines; no money stands in the table of Results.
+
+## Where it lives in the code
+
+`metrics.budget` in the core, pure: tables, forms, lines, money, sums, checks. Files behind `ProjectFolder`; requests under `api/budget/`. Expenses come through a trait that gives rows, so that an API can be a second source.
+
+## Steps
+
+After "Compared with the report", whose workbook reader it uses. 1: funds, lines, requested, granted, reported, checks, the screen. 2: expenses, rates, moves, left. A pull request each.
+
+## Left to the builder
+
+The words by which headings are proposed; the cards at 400 px; the ids of the checks.
+
+## Known limits
+
+`requested` by line exists only where the year's application is there as a workbook, else only `total`. A table is as current as its export.
