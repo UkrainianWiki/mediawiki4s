@@ -37,6 +37,8 @@ export interface Page {
   text: string
   rows: Row[]
   tables: Table[]
+  /** What the page was read with, to read a changed text the same way. */
+  templates: Templates
 }
 
 /** The templates of a list, by name; prefixes are the template namespace's local names. */
@@ -81,7 +83,7 @@ type Mark =
 // Tags whose content the preprocessor does not read: the extension tags of the Ukrainian, Dutch
 // and German Wikipedias, Commons and Wikidata together (their siteinfo, 2026-12-26), and
 // includeonly, whose content a viewed page leaves out.
-const opaqueTags = [
+export const opaqueTags = [
   ...['abschnitt', 'article-guidance', 'categorytree', 'ce', 'charinsert', 'chem', 'gallery'],
   ...['graph', 'hiero', 'imagemap', 'indicator', 'inputbox', 'langconvert', 'languages'],
   ...['mapframe', 'maplink', 'math', 'nowiki', 'page-collection', 'phonos', 'poem', 'pre', 'ref'],
@@ -203,7 +205,7 @@ export function readPage(text: string, templates: Templates): Page {
   while (stack[stack.length - 1]?.bracket === '=') endHeading(text.length)
   if (openRow >= 0) unclosedRow(text.length)
 
-  return { text, ...tablesOf(marks) }
+  return { text, templates, ...tablesOf(marks) }
 }
 
 /** '' when absent; the last of a repeated name, as MediaWiki has it. */
@@ -412,7 +414,7 @@ function onOwnLine(text: string, pipe: number): boolean {
 }
 
 /** Rows in text order, each in the table of the last header or heading before it. */
-function tablesOf(marks: Mark[]): { rows: Row[]; tables: Table[] } {
+function tablesOf(marks: Mark[]): Pick<Page, 'rows' | 'tables'> {
   const rows: Row[] = []
   const tables: Table[] = []
   let heading = ''

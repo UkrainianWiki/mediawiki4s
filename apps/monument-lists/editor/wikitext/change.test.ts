@@ -1,0 +1,328 @@
+import { describe, expect, test } from 'vitest'
+
+import { applyChanges, valueProblem, type Change, type Source } from './change.ts'
+import { readPage, valueOf, type Page, type Param } from './page.ts'
+
+const T = { row: ['Row'], header: ['Head'] }
+const source: Source = { kind: 'person' }
+const page = (text: string): Page => readPage(text, T)
+
+type Build = (p: Page) => Change
+const set =
+  (row: number, field: string, to: string): Build =>
+  p => ({ kind: 'set', row, field, from: valueOf(p.rows[row]!, field), to, source })
+const del = (row: number): Build => () => ({ kind: 'delete', row, source })
+const move =
+  (row: number, after: number | null, table = 0): Build =>
+  () => ({ kind: 'move', row, after, table, source })
+const add =
+  (after: number | null, values: [string, string][], table = 0): Build =>
+  () => ({ kind: 'add', after, table, values, source })
+
+function apply(text: string, builds: Build[], order: string[] = []): string {
+  const p = page(text)
+  return applyChanges(p, builds.map(build => build(p)), { rowTemplate: 'Row', order })
+}
+
+test('only the value changes', () =>
+  expect(apply('{{Row\n| ID   = 1\n|name= a <!-- c -->\n}}', [set(0, 'ID', '2')])).toBe(
+    '{{Row\n| ID   = 2\n|name= a <!-- c -->\n}}'
+  ))
+
+test('an empty value keeps its line', () =>
+  expect(apply('{{Row\n| ID = 1\n| photo =\n| b = 2\n}}', [set(0, 'photo', 'x.jpg')])).toBe(
+    '{{Row\n| ID = 1\n| photo = x.jpg\n| b = 2\n}}'
+  ))
+
+test("a new parameter stands by the order, in the row's own layout", () => {
+  expect(apply('{{Row\n| ID = 1\n| b = 2\n}}', [set(0, 'name', 'n')], ['ID', 'name', 'b'])).toBe(
+    '{{Row\n| ID = 1\n| name = n\n| b = 2\n}}'
+  )
+  expect(apply('{{Row|ID=1|b=2}}', [set(0, 'name', 'n')], ['ID', 'name', 'b'])).toBe(
+    '{{Row|ID=1|name=n|b=2}}'
+  )
+})
+
+test('keeps CRLF and tabs', () =>
+  expect(apply('{{Row\r\n|\tID\t=\t1\r\n}}', [set(0, 'ID', '2')])).toBe('{{Row\r\n|\tID\t=\t2\r\n}}'))
+
+test('adds, deletes and moves whole rows with their line', () => {
+  const t = '{{Row\n| ID = 1\n}}\n{{Row\n| ID = 2\n}}\n{{End}}'
+  expect(apply(t, [del(0)])).toBe('{{Row\n| ID = 2\n}}\n{{End}}')
+  expect(apply(t, [move(0, 1)])).toBe('{{Row\n| ID = 2\n}}\n{{Row\n| ID = 1\n}}\n{{End}}')
+  expect(apply(t, [add(0, [['ID', '3']])])).toBe(
+    '{{Row\n| ID = 1\n}}\n{{Row\n| ID = 3\n}}\n{{Row\n| ID = 2\n}}\n{{End}}'
+  )
+})
+
+test('no change gives the same text', () => {
+  const text = '== A ==\r\n{{Head}}\n{{Row|a=1|b={{x|y}}}} t <!-- c -->\n{{Row|x}}\n{{Row|a=<ref>'
+  expect(apply(text, [])).toBe(text)
+  expect(apply(text, [set(0, 'a', '1'), set(0, 'z', '')])).toBe(text)
+})
+
+test('refuses a stale "from", a row with a problem and a value that would break the row', () => {
+  const p = page('{{Row|a=1}}')
+  const change: Change = { kind: 'set', row: 0, field: 'a', from: 'other', to: '2', source }
+  expect(() => applyChanges(p, [change], { rowTemplate: 'Row', order: [] })).toThrow(/changed/)
+  expect(() => apply('{{Row|x|a=1}}', [set(0, 'a', '2')])).toThrow(/wikitext/)
+  for (const v of ['a|b', '}}', '[[a', '<ref>'])
+    expect(() => apply('{{Row|name=n}}', [set(0, 'name', v)])).toThrow(/bracket|pipe/)
+})
+
+test('tells what is wrong with a value', () => {
+  for (const v of ['', 'a', 'a=b', '[[a|b]]', '{{x|y=z}}', '<ref name="a|b">c|d}}</ref>', '<ref/>', '<!-- | -->', 'a{b}'])
+    expect(valueProblem(v), v).toBeNull()
+  for (const v of ['a|b', 'a|x=1', '[[a]]|b']) expect(valueProblem(v), v).toBe('pipe')
+  for (const v of ['}}', '{{a', '[[a', '{{{a', '<ref>', 'a</ref>', '<!-- a', '<nowiki>']) 
+    expect(valueProblem(v), v).toBe('brackets')
+})
+
+test.each([
+  ['a line that starts with =', 'x\n== h =='],
+  ['a brace that joins the end of the row', 'x}'],
+  ['blanks around it, which are not part of a value', ' x ']
+])('refuses %s', (_, value) =>
+  expect(() => apply('{{Row|a=1}}', [set(0, 'a', value)])).toThrow(/wikitext/)
+)
+
+test.each(['', 'a|b', 'a=b', 'a}}', 'a{', ' a', 'a\nb'])('refuses the field name %j', field => {
+  expect(() => apply('{{Row|a=1}}', [set(0, field, '2')])).toThrow(/field name/)
+  expect(() => apply('{{Row|a=1}}', [add(0, [[field, '2']])])).toThrow(/field name/)
+})
+
+test('refuses a new row that names a field twice, or has a value that would break it', () => {
+  expect(() => apply('{{Row|a=1}}', [add(0, [['a', '1'], ['a', '2']])])).toThrow(/twice/)
+  expect(() => apply('{{Row|a=1}}', [add(0, [['a', 'x|y']])])).toThrow(/pipe/)
+})
+
+test('new parameters stand past comments and in a trailing-pipe layout', () => {
+  expect(apply('{{Row|<!-- c --> b=2}}', [set(0, 'a', '1')], ['a', 'b'])).toBe(
+    '{{Row|a=1|<!-- c --> b=2}}'
+  )
+  expect(apply('{{Row|\nID=1|\nname=a}}', [set(0, 'x', '2')], ['ID', 'x', 'name'])).toBe(
+    '{{Row|\nID=1|\nx=2|\nname=a}}'
+  )
+})
+
+test('refuses every kind of change of a row with a problem', () => {
+  for (const text of ['{{Row|x|a=1}}', '{{Row|a=1|a=2}}', '{{Row|a=1']) {
+    for (const change of [set(0, 'a', '3'), del(0), move(0, null)])
+      expect(() => apply(text, [change])).toThrow(/wikitext/)
+  }
+})
+
+test('refuses to add or move a row after an unclosed one', () => {
+  const text = '{{Row|a=1}}\n{{Row|a={{x\n}}\n{{Head}}\n'
+  expect(() => apply(text, [add(1, [['a', '2']])])).toThrow(/wikitext/)
+  expect(() => apply(text, [move(0, 1)])).toThrow(/wikitext/)
+  expect(() => apply(text, [add(null, [['a', '2']], 1)])).toThrow(/wikitext/)
+})
+
+test('changes the rows around an unclosed one', () => {
+  const text = '{{Row|a=1}}\n{{Row|a={{x\n}}\n{{Row|a=2}}\n{{Row|a=3}}\n'
+  expect(apply(text, [set(0, 'a', '4'), del(2)])).toBe('{{Row|a=4}}\n{{Row|a={{x\n}}\n{{Row|a=3}}\n')
+})
+
+test('a row may be added after a positional one', () =>
+  expect(apply('{{Row|x}}', [add(0, [['a', '1']])])).toBe('{{Row|x}}\n{{Row\n| a = 1\n}}'))
+
+test('refuses to change rows that stand one in another', () => {
+  const text = '{{Row|a={{Row|a=1}}}}'
+  for (const change of [set(1, 'a', '2'), del(0), del(1), add(1, [])])
+    expect(() => apply(text, [change])).toThrow(/wikitext/)
+})
+
+test('refuses a row or a table that the page lacks', () => {
+  expect(() => apply('{{Row|a=1}}', [del(5)])).toThrow(/no row/)
+  expect(() => apply('{{Row|a=1}}', [add(null, [], 3)])).toThrow(/no table/)
+  expect(() => apply('{{Row|a=1}}\n== B ==\n{{Row|a=2}}', [add(0, [], 1)])).toThrow(/table/)
+})
+
+test('adds at the end of a table', () => {
+  const t = '== A ==\n{{Head}}\n{{Row|a=1}}\n{{End}}\n== B ==\n{{Head}}\n{{End}}'
+  expect(apply(t, [add(null, [['a', '2']])])).toBe(
+    '== A ==\n{{Head}}\n{{Row|a=1}}\n{{Row|a=2}}\n{{End}}\n== B ==\n{{Head}}\n{{End}}'
+  )
+  expect(apply(t, [add(null, [['a', '2'], ['b', '']], 1)])).toBe(
+    '== A ==\n{{Head}}\n{{Row|a=1}}\n{{End}}\n== B ==\n{{Head}}\n{{Row\n| a = 2\n| b =\n}}\n{{End}}'
+  )
+  expect(apply(t, [move(0, null, 1)])).toBe(
+    '== A ==\n{{Head}}\n{{End}}\n== B ==\n{{Head}}\n{{Row|a=1}}\n{{End}}'
+  )
+})
+
+test('a new row takes the layout and spacing of the row it follows', () => {
+  expect(apply('{{Row\n|  ID   = 1\n|  name = a\n}}', [add(0, [['ID', '2'], ['name', 'b'], ['c', 'd']])])).toBe(
+    '{{Row\n|  ID   = 1\n|  name = a\n}}\n{{Row\n|  ID   = 2\n|  name = b\n|  c = d\n}}'
+  )
+  expect(apply('{{Row | ID = 1 }}', [add(0, [['ID', '2']])])).toBe('{{Row | ID = 1 }}\n{{Row | ID = 2 }}')
+  expect(apply('{{Row\n| ID = 1}}', [add(0, [['ID', '2']])])).toBe('{{Row\n| ID = 1}}\n{{Row\n| ID = 2}}')
+})
+
+test('a new row after one without parameters takes the spacing of the nearest', () =>
+  expect(apply('{{Row|a=1}}\n{{Row}}', [add(1, [['a', '2']])])).toBe('{{Row|a=1}}\n{{Row}}\n{{Row|a=2}}'))
+
+test('inserted lines end as those of the page', () => {
+  expect(apply('{{Row\r\n| a = 1\r\n}}\r\n', [add(0, [['a', '2']])])).toBe(
+    '{{Row\r\n| a = 1\r\n}}\r\n{{Row\r\n| a = 2\r\n}}\r\n'
+  )
+  expect(apply('x\r\n{{Row|a=1}}', [add(0, [['a', '2']])])).toBe('x\r\n{{Row|a=1}}\r\n{{Row|a=2}}')
+})
+
+test('a row that shares its line goes without it', () => {
+  expect(apply('{{Row|a=1}} text\n{{Row|a=2}}', [del(0)])).toBe(' text\n{{Row|a=2}}')
+  expect(apply('{{Row|a=1}}{{Row|a=2}}\n', [move(1, null), del(0)])).toBe('\n{{Row|a=2}}\n')
+})
+
+test('a row added after a removed one at the end of the text', () => {
+  expect(apply('{{Row|a=1}}', [del(0), add(0, [['a', '2']]), add(0, [['a', '3']])])).toBe(
+    '{{Row|a=2}}\n{{Row|a=3}}'
+  )
+  expect(apply('x {{Row|a=1}}', [del(0), add(0, [['a', '2']])])).toBe('x \n{{Row|a=2}}')
+})
+
+test('a row added after one with other text on its line', () => {
+  expect(apply('{{Row|a=1}} <!-- c -->\nx', [add(0, [['a', '2']])])).toBe(
+    '{{Row|a=1}} <!-- c -->\n{{Row|a=2}}\nx'
+  )
+  expect(apply('{{Row|a=1}} text', [add(0, [['a', '2']])])).toBe('{{Row|a=1}}\n{{Row|a=2}} text')
+})
+
+test('changes of one call speak of the rows as read', () => {
+  const t = '{{Row|a=1}}\n{{Row|a=2}}\n{{Row|a=3}}\n'
+  expect(apply(t, [set(0, 'a', '4'), move(0, 1), set(1, 'a', '5'), del(1)])).toBe(
+    '{{Row|a=4}}\n{{Row|a=3}}\n'
+  )
+  expect(apply(t, [del(0), add(0, [['a', '0']])])).toBe('{{Row|a=0}}\n{{Row|a=2}}\n{{Row|a=3}}\n')
+  expect(apply(t, [move(2, 0), add(2, [['a', '4']]), add(2, [['a', '5']])])).toBe(
+    '{{Row|a=1}}\n{{Row|a=3}}\n{{Row|a=2}}\n{{Row|a=4}}\n{{Row|a=5}}\n'
+  )
+  expect(apply(t, [move(1, 1)])).toBe(t)
+  expect(apply('{{Row|a=1}}\n{{Row|a=2}}', [del(1), add(1, [['a', '3']])])).toBe('{{Row|a=1}}\n{{Row|a=3}}')
+  expect(apply(t, [set(0, 'a', '6'), set(0, 'a', '7')])).toBe('{{Row|a=7}}\n{{Row|a=2}}\n{{Row|a=3}}\n')
+})
+
+describe('new parameters', () => {
+  const order = ['a', 'b', 'c', 'd']
+  test('several, by the order', () =>
+    expect(apply('{{Row|b=2}}', [set(0, 'd', '4'), set(0, 'a', '1'), set(0, 'c', '3'), set(0, 'z', '5')], order)).toBe(
+      '{{Row|a=1|b=2|c=3|d=4|z=5}}'
+    ))
+  test('after an empty value that is filled at once', () => {
+    expect(apply('{{Row\n| a =\n}}', [set(0, 'a', '1'), set(0, 'b', '2')], order)).toBe(
+      '{{Row\n| a = 1\n| b = 2\n}}'
+    )
+    expect(apply('{{Row\n| z = \n| c = 3\n}}', [set(0, 'z', '1'), set(0, 'b', '2')], order)).toBe(
+      '{{Row\n| z = 1\n| b = 2\n| c = 3\n}}'
+    )
+  })
+  test('in a row without any', () =>
+    expect(apply('{{Row}}', [set(0, 'a', '1')])).toBe('{{Row\n| a = 1\n}}'))
+  test('with = in the value', () =>
+    expect(apply('{{Row|a=1}}', [set(0, 'b', 'x=y')])).toBe('{{Row|a=1|b=x=y}}'))
+})
+
+test("setting '' keeps the parameter", () =>
+  expect(apply('{{Row\n| a = 1\n| b = 2\n}}', [set(0, 'a', '')])).toBe('{{Row\n| a = \n| b = 2\n}}'))
+
+/** mulberry32: the same numbers on every run. */
+function random(seed: number): (below: number) => number {
+  let state = seed
+  return below => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return (((t ^ (t >>> 14)) >>> 0) % below)
+  }
+}
+
+const values = ['x', 'Old mill', '[[Mill|old]]', '{{r|5=x|y}}', '<ref name="a|b">t=1</ref>', 'a <!-- |c= --> b', 'k=l', '']
+const between = ['', '<!-- {{Row|a=0}} -->\n', '{{Note|x|y=z}}\n', 'text<ref>a|b</ref>\n', '== H ==\n{{Head}}\n']
+const fields = ['ID', 'name', 'photo', 'ref']
+
+function madeUpPage(pick: (below: number) => number): string {
+  const oneOf = (from: string[]): string => from[pick(from.length)]!
+  const eol = pick(4) === 0 ? '\r\n' : '\n'
+  const rows = Array.from({ length: 1 + pick(5) }, () => {
+    const lines = pick(2) === 0
+    const space = pick(2) === 0 ? ' ' : ''
+    const params = fields
+      .slice(0, 1 + pick(fields.length))
+      .map(field => `|${space}${field}${space}=${space}${oneOf(values)}`)
+    return lines ? `{{Row${eol}${params.join(eol)}${eol}}}${eol}` : `{{Row${params.join('')}}}${eol}`
+  })
+  return rows.map(row => oneOf(between) + row).join('') + oneOf(between)
+}
+
+/** The text without the values of the given parameters. */
+function cut(p: Page, changed: Set<string>): string {
+  const spans = p.rows.flatMap(row =>
+    row.params.filter(param => changed.has(`${row.index} ${param.name}`)).map((param: Param) => param.valueSpan)
+  )
+  return spans.reduceRight((text, span) => text.slice(0, span.start) + text.slice(span.end), p.text)
+}
+
+test('500 made-up pages: only the values set change', () => {
+  const pick = random(2026)
+  for (let i = 0; i < 500; i += 1) {
+    const before = page(madeUpPage(pick))
+    const wanted = new Map<string, string>()
+    const changes = Array.from({ length: 1 + pick(5) }, (): Change => {
+      const row = before.rows[pick(before.rows.length)]!
+      const param = row.params[pick(row.params.length)]!
+      const to = values[pick(values.length)]!
+      wanted.set(`${row.index} ${param.name}`, to)
+      return { kind: 'set', row: row.index, field: param.name, from: param.value, to, source }
+    })
+    const after = page(applyChanges(before, changes, { rowTemplate: 'Row', order: fields }))
+    expect(after.rows).toHaveLength(before.rows.length)
+    for (const row of before.rows) {
+      const read = after.rows[row.index]!.params.map(p => [p.name, p.value])
+      expect(read).toEqual(row.params.map(p => [p.name, wanted.get(`${row.index} ${p.name}`) ?? p.value]))
+    }
+    const changed = new Set(wanted.keys())
+    expect(cut(after, changed)).toBe(cut(before, changed))
+  }
+})
+
+/** The text between the rows, without blanks. */
+function around(p: Page): string {
+  return p.rows
+    .reduceRight((text, row) => text.slice(0, row.span.start) + text.slice(row.span.end), p.text)
+    .replace(/\s/g, '')
+}
+
+test('500 made-up pages: rows added, deleted and moved', () => {
+  const pick = random(12)
+  for (let i = 0; i < 500; i += 1) {
+    const before = page(madeUpPage(pick))
+    const anyRow = (): number => pick(before.rows.length)
+    const gone = new Set<number>()
+    let added = 0
+    const builds = Array.from({ length: 1 + pick(4) }, (): Build => {
+      const row = anyRow()
+      const anchor = anyRow()
+      const table = before.tables.findIndex(t => t.rows.includes(anchor))
+      const kind = pick(3)
+      if (kind === 0) {
+        gone.add(row)
+        return del(row)
+      }
+      if (kind === 1) {
+        added += 1
+        return add(anchor, [['ID', 'new']], table)
+      }
+      return move(row, anchor, table)
+    })
+    const changes = builds.map(build => build(before))
+    const after = page(applyChanges(before, changes, { rowTemplate: 'Row', order: fields }))
+    expect(after.rows).toHaveLength(before.rows.length - gone.size + added)
+    expect(around(after)).toBe(around(before))
+  }
+})
+
+test('a row moved twice stands where the last move puts it', () => {
+  const t = '{{Row|a=1}}\n{{Row|a=2}}\n{{Row|a=3}}\n'
+  expect(apply(t, [move(0, 2), move(0, 1)])).toBe('{{Row|a=2}}\n{{Row|a=1}}\n{{Row|a=3}}\n')
+})
