@@ -177,6 +177,8 @@
 	"section-field": "Name of the choice of a section.",
 	"section-apply": "Button of the dialog.",
 	"finding-id-missing-next": "Warning at a new row without an id. $1 is the id proposed.",
+	"finding-id-missing-checked": "Warning at a new row without an id, after a search for it. $1 is the id proposed.",
+	"fix-next-id-checked": "Fix that writes a proposed id which was searched for. $1 is the id.",
 	"tick-keys": "How to tick rows with the keyboard and the mouse, and what a range is given; read by screen readers at the table.",
 	"ticked": "How many rows are ticked. $1 is the number.",
 	"ticked-unseen": "How many rows are ticked, and how many of them the search leaves out. $1, $2 are numbers.",

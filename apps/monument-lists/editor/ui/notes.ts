@@ -52,7 +52,8 @@ export function findingText(
     return finding.gone === undefined ? why : msg('delete-refused', finding.gone, why)
   }
   if (kind === 'id-missing' && finding.proposal !== undefined) {
-    return msg('finding-id-missing-next', finding.proposal)
+    const words = finding.checked ? 'finding-id-missing-checked' : 'finding-id-missing-next'
+    return msg(words, finding.proposal)
   }
   if (kind === 'id-twice' || kind === 'number-twice') {
     return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))

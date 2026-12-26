@@ -18,6 +18,8 @@ export interface ListFinding extends Omit<Finding, 'row' | 'kind'> {
   gone?: string
   /** Of a new row without an id, one that it may be given. */
   proposal?: string
+  /** Whether the proposal was searched for beyond the page. */
+  checked?: true
 }
 
 /**

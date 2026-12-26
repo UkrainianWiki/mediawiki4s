@@ -838,6 +838,11 @@ function follow(event: Event): void {
   overflow-anchor: none;
 }
 
+/* Room for the menu of a row on a page of few rows. */
+.ml-body:has(.ml-rowmenu [aria-expanded='true']) {
+  min-height: 24rem;
+}
+
 /* Room for the menu of a choice on a short page. */
 .ml-body--editing {
   min-height: 18rem;
@@ -919,6 +924,11 @@ function follow(event: Event): void {
     .ml-rowmenu:not(:has([aria-expanded='true'])) {
     opacity: 0;
   }
+}
+
+/* A removed row has no box: its button to bring it back takes that place. */
+.ml-grid .ml-row--removed .ml-cell--number .ml-rowmenu {
+  inset-inline-start: 0.25rem;
 }
 
 /* The open menu lies over the rows below, whose own numbers would else cover it. */

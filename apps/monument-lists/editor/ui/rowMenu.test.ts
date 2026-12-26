@@ -3,6 +3,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { listConfig } from '../../config/lists.ts'
+import { memoryWiki } from '../testing/memory.ts'
 import { agree, choose, dialog, settle, tick, count } from './bulk.testing.ts'
 import {
   changes,
@@ -12,7 +13,8 @@ import {
   openEditor,
   press,
   row,
-  rows
+  rows,
+  title
 } from './testing.ts'
 
 afterEach(() => {
@@ -91,7 +93,7 @@ describe('the menu of a row', () => {
   test('proposes the next id to a new row, and writes it only when taken', async () => {
     const { editor } = await open()
     await choice(editor, 0, 'Add a row below')
-    expect(editor.text()).toContain('Next free on this page: 01-003 (other pages may have it)')
+    expect(editor.text()).toContain('Free on this page: 01-003 (others not checked)')
     const value = () => rows(editor)[1]!.find('[data-col="1"] > .ml-cell__content .ml-cell__value')
     expect(value().text()).toBe('')
     const fix = rows(editor)[1]!.find('.ml-quickfix')
@@ -166,6 +168,44 @@ describe('the menu of a row', () => {
     expect(entry('Remove').text()).toContain('hidden inside this one')
     expect(entry('Duplicate').attributes('aria-disabled')).toBe('true')
     expect(entry('Add a row below').attributes('aria-disabled')).not.toBe('true')
+  })
+})
+
+describe('where the wiki can be asked for a free id', () => {
+  const asking = { ...settings, commonsTrackerCategory: 'Known ids' }
+
+  /** Commons knows of the id 01-007, which the page does not. */
+  async function openAsking(search: () => Promise<unknown>) {
+    const wiki = memoryWiki({ [title]: page })
+    const get = wiki.get.bind(wiki)
+    wiki.get = (async params => {
+      if (params.list === 'categorymembers') {
+        return { query: { categorymembers: [{ sortkeyprefix: ' 01-007' }] } }
+      }
+      return params.list === 'search' ? search() : get(params)
+    }) as typeof wiki.get
+    const opened = await openEditor('', { wiki, settings: asking })
+    await choice(opened.editor, 0, 'Add a row below')
+    await settle()
+    return opened
+  }
+
+  test('proposes the one above those found elsewhere, and says what was searched', async () => {
+    const { editor } = await openAsking(async () => ({
+      query: { searchinfo: { totalhits: 0 }, search: [] }
+    }))
+    expect(editor.text()).toContain('Free: 01-008 (searched on Commons, Wikidata and other pages)')
+    const fix = rows(editor)[1]!.find('.ml-quickfix')
+    await fix.find('button').trigger('click')
+    await settle()
+    expect(fix.findAll('.cdx-menu-item').map(one => one.text())).toContain('Take “01-008”')
+  })
+
+  test('keeps the page’s proposal, not checked, where the search fails', async () => {
+    const { editor } = await openAsking(async () => {
+      throw new Error('no search')
+    })
+    expect(editor.text()).toContain('Free on this page: 01-003 (others not checked)')
   })
 })
 

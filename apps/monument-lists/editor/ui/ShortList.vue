@@ -371,7 +371,6 @@ defineExpose({ focusRow, refocus })
   font-size: 0.875rem;
 }
 
-/* The box of an entry stands above the button that is laid over the whole of it. */
 .ml-short__entry--removed .ml-short__text,
 .ml-short__entry--removed .ml-short__id {
   color: var(--color-subtle, #54595d);
@@ -386,14 +385,17 @@ defineExpose({ focusRow, refocus })
   z-index: 2;
 }
 
+/* The entry is no higher than what it says: its open menu reaches out of it. */
 .ml-short__entry:has([aria-expanded='true']) {
   z-index: 3;
+  overflow: visible;
 }
 
 .ml-short__heading .ml-add {
   margin-inline-start: auto;
 }
 
+/* The box of an entry stands above the button that is laid over the whole of it. */
 .ml-short__entry > .ml-tick {
   position: absolute;
   top: 0.25rem;

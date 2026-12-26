@@ -73,14 +73,15 @@ export function asking({ findings, rows, config, msg, numberOf, offers, ...done 
   }
 
   /** The id proposed to a new row, which is written only when the person takes it. */
-  function proposedActions({ row, field, proposal }: ListFinding): Action[] {
+  function proposedActions({ row, field, proposal, checked }: ListFinding): Action[] {
     if (proposal === undefined) return []
     const run = (): void => {
       const now = findings().find(one => one.row === row && one.kind === 'id-missing')
       if (now?.proposal === proposal) done.commit(row!, field!, proposal)
       else done.apply([])
     }
-    return [{ label: msg('fix-next-id', proposal), safe: false, run }]
+    const label = msg(checked ? 'fix-next-id-checked' : 'fix-next-id', proposal)
+    return [{ label, safe: false, run }]
   }
 
   const actions = (finding: ListFinding): Action[] => {

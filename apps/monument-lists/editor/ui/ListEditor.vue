@@ -47,6 +47,7 @@ import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
 import { columnsOf, labelIn } from './columns.ts'
 import { contextKey } from './context.ts'
 import { useDrafts, type Draft } from './drafts.ts'
+import { useIdChecks } from './idChecks.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
@@ -94,7 +95,7 @@ const {
   rows,
   listed,
   tables,
-  findings,
+  findings: listFindings,
   conflicts,
   count,
   lost,
@@ -108,6 +109,12 @@ const {
   canUndo
 } = list
 
+const findings = useIdChecks(
+  props.apis,
+  props.config,
+  () => listFindings.value,
+  () => listed.value.flatMap(row => props.config.idFields.map(field => row.values.get(field) ?? ''))
+)
 const files = fileLookups(props.apis, list.known)
 provide(contextKey, { apis: props.apis, config: props.config, rows, files })
 void list.ready.then(() => lookUpOrders(props.apis, props.config, list.known))
