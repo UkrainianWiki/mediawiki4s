@@ -623,6 +623,9 @@ each of them untrue.
 - Whether a figure is behind its target, whether that is not known and whether it may still fall is compared by the page
   (`isBehind`, `isUnsure` and `mayStillFall` of `targetRows.ts`). The figures, marks and `certain` it goes by are the
   engine's, but the comparison may drift from `Reached`. To be moved into Scala.
+- Whether a count can be finished early is decided by the page (`isOpen`, and `leftOut`, `leavesLater` and `canFinish`
+  of `RunProgress.vue`) by a rule that `RunControl` has too. Follow-up: `RunView` tells how many units `finish` would
+  leave out.
 - A saved report does not tell the programme of an activity that was not counted or that counts in another year, so on
   the page these stand in a group of their own. To be added to `report.json`, optional, since the reports of today lack
   it.

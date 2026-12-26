@@ -164,7 +164,7 @@ object Findings:
   - `counted`: the year by `method`, never `exact`; at least 1,000 against 990 → a finding, against 1,100 → none; `waiting` or `incomplete` figure → none for it, and once `counted` told as not compared; a direction only for people, organisers and partnerships; a programme paired with two → pages added, people not compared; what the bot counts in `inAll` alone named so.
   - `the bot counts a page once`: created and improved in two programmes: the finding's `names` give the part explained by it.
   - `one side only`; `none of ours` in neither.
-  - `targets`: `pages:wikipedia` 8,000 published and none in `targets.tsv` → `target-differs` with other `None`; reached 6,000 + 2,500 of 8,000 is 106 %.
+  - `targets`: `pages:wikipedia` 1,000 published and none in `targets.tsv` → `target-differs` with other `None`; reached 600 + 500 of 1,000 is 110 %.
   - `small`: a difference of 9, or below 1 %, `isSmall`; 10 and 1 % not.
 - [ ] **Steps 2 to 4.** **Step 5:** two commits: `Metrics bot: a target of created and improved pages together`, `Metrics bot: what a published report does not add up to`.
 
