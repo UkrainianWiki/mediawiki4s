@@ -2,10 +2,10 @@
 import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import { computed, nextTick, ref, shallowRef, useId, useTemplateRef } from 'vue'
 
-import { getPeople } from '../api/client'
+import { getLivePeople, getPeople } from '../api/client'
 import type { ActivityData, PeopleView, ReportData } from '../api/types'
 import { numberText } from '../i18n/formats'
-import { msg } from '../i18n/messages'
+import { msg, type MessageKey } from '../i18n/messages'
 import { botKey, provided } from '../state/bot'
 import { useProject } from '../state/useProject'
 import NoteText from './NoteText.vue'
@@ -14,7 +14,14 @@ import TableBox from './TableBox.vue'
 import WithReason from './WithReason.vue'
 
 /** More about an activity. Whom it counted is held here alone, so that it goes when this is closed. */
-const props = defineProps<{ activity: ActivityData; report: ReportData }>()
+const props = defineProps<{
+  activity: ActivityData
+  report: ReportData
+  /** Why its people are nowhere to be read now, when they are not. */
+  noPeople?: MessageKey
+  /** Whether the report is that of the count that runs, which then has its people. */
+  live?: boolean
+}>()
 
 const notFound = 404
 
@@ -27,10 +34,9 @@ const people = shallowRef<PeopleView['people']>()
 const problem = ref<{ status?: number; why: string }>()
 let asking = false
 
-const programme = computed(
-  () =>
-    props.report.whole?.programmes.find((one) => one.id === props.activity.programme)?.name ??
-    props.activity.programme
+/** Whether the activity stands under its programme already. */
+const isPlaced = computed(() =>
+  props.report.whole?.programmes.some(({ id }) => id === props.activity.programme)
 )
 
 const whole = computed(() => {
@@ -53,7 +59,10 @@ async function showPeople(): Promise<void> {
   if (asking || of === undefined) return
   asking = true
   problem.value = undefined
-  const { answer, why, status } = await ask(() => getPeople(of, props.activity.id))
+  const { live, activity } = props
+  const { answer, why, status } = await ask(() =>
+    live ? getLivePeople(activity.id) : getPeople(of, activity.id)
+  )
   asking = false
   people.value = answer?.people
   if (why !== undefined) problem.value = { status, why }
@@ -66,7 +75,7 @@ async function showPeople(): Promise<void> {
 <template>
   <div class="details">
     <p v-if="whole !== null">{{ msg('part-of', whole) }}</p>
-    <p>{{ msg('programme-is', programme) }}</p>
+    <p v-if="!isPlaced">{{ msg('programme-is', activity.programme) }}</p>
     <template v-if="typed.length">
       <h4 :id="`${id}-typed`" class="details__heading">{{ msg('typed-in') }}</h4>
       <ul class="details__list" :aria-labelledby="`${id}-typed`">
@@ -81,7 +90,8 @@ async function showPeople(): Promise<void> {
         <li v-for="(note, index) in activity.notes" :key="index"><note-text :note="note" /></li>
       </ul>
     </template>
-    <div v-if="people" ref="peopleBox" class="details__people" tabindex="-1">
+    <p v-if="noPeople">{{ msg(noPeople) }}</p>
+    <div v-else-if="people" ref="peopleBox" class="details__people" tabindex="-1">
       <template v-if="people.length">
         <p>{{ msg('people-about') }}</p>
         <table-box :label="msg('people-of', activity.name)" low>
@@ -103,7 +113,7 @@ async function showPeople(): Promise<void> {
     </div>
     <cdx-button v-else @click="showPeople">{{ msg('show-people') }}</cdx-button>
     <cdx-message v-if="problem" type="error" class="details__problem">
-      <template v-if="problem.status === notFound">{{ msg('people-not-there') }}</template>
+      <template v-if="problem.status === notFound && !live">{{ msg('people-not-there') }}</template>
       <with-reason v-else message="people-not-opened" :why="problem.why" />
     </cdx-message>
   </div>
@@ -120,7 +130,7 @@ async function showPeople(): Promise<void> {
 
 .details__heading {
   margin: 0.5rem 0 0;
-  font-size: var(--font-size-medium, 1rem);
+  font-size: var(--font-size-medium);
 }
 
 .details__list {

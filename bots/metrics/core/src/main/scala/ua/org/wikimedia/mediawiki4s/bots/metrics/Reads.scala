@@ -31,6 +31,11 @@ final case class PageRef(ns: Namespace, title: PageTitle) derives ReadWriter
   */
 final case class CategoryRead(pages: Vector[PageRef], subcategories: Int) derives ReadWriter
 
+/** How many members a category has now, by the wiki's own count: all of them, its subcategories
+  * among them, and those that are files. The count may be a little off.
+  */
+final case class CategorySize(members: Int, files: Int) derives ReadWriter
+
 /** An existing page, its namespace and title as the wiki has them now, the title with the
   * namespace's prefix, and whether it is a redirect.
   */
@@ -188,6 +193,11 @@ trait WikiReads:
   /** The members of the category `title` now; none for a category the wiki does not have. */
   def category(title: String): CategoryRead
 
+  /** How large the categories `titles` are, each under the title it was asked by, many in one
+    * question; one of which the wiki does not tell it is left out.
+    */
+  def categorySizes(titles: Vector[String]): Map[String, CategorySize]
+
   /** The pages that transclude the template `title` now: those of the main namespace and of its
     * talk pages, redirects among them, and of no other namespace.
     */
@@ -315,6 +325,12 @@ enum ReadSource:
   /** Partly from their replicas, as [[ReplicaReads]] says. */
   case Replicas
 
+/** How old an answer is: it tells the wikis as they were `at` that time. One that `wasSaved` was
+  * kept from before, at least in part, so it took hardly any time; else it was asked for now, as
+  * one for which a replica was asked is.
+  */
+final case class AnswerAge(at: Instant, wasSaved: Boolean)
+
 /** What the bot reads from the wikis, and from the hashtag tool. */
 trait Wikis:
 
@@ -325,6 +341,10 @@ trait Wikis:
     * not, it throws what stops the run.
     */
   def ready(wikis: Vector[String]): Unit
+
+  /** The same wikis, telling `progress` how far their long reads are; by default they tell nothing.
+    */
+  def tellingTo(progress: ReadProgress): Wikis = this
 
   /** The reads of one wiki, by its id as the register writes it. It may be asked for the same wiki
     * again and again, and by several threads at once.
@@ -341,10 +361,11 @@ trait Wikis:
     */
   def editedAnywhereBefore(name: String, at: Instant): Option[Boolean]
 
-  /** What `read` gives of these wikis, and when the oldest of the wikis' own answers that it was
-    * given from an `AnswerCache` was asked for; `None` when it was given none.
+  /** What `read` gives of these wikis, and the age of the oldest answer that it was given and that
+    * may be older than the read: a wiki's own from an `AnswerCache`, or one of a replica that is
+    * behind its wiki. `None` when it was given none.
     */
-  def timed[A](read: => A): (A, Option[Instant])
+  def timed[A](read: => A): (A, Option[AnswerAge])
 
   /** What the hashtag tool has for `tag` on `wiki` in `period`, the day before and the day after,
     * since it goes by days of UTC. It misses edits, whole days of them too, so it tells only whose

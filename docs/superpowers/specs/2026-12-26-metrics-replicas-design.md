@@ -113,12 +113,16 @@ A `ReplicaError` names hosts and tables, never an account or a value, so its tex
 
 ## Inside
 
-- `ReplicaReads(under: Wikis, tables, titles, now)`, a `Wikis`: the reads above from `tables`, the
+- `ReplicaReads(under: Wikis, tables, titles, creations, now)`, a `Wikis`: the reads above from `tables`, the
   rest from `under`.
 - `WikiTables`, the port with the lookups the bot asks of one replica and its lag; `LiveTables` is
   `WikiReplica` behind it, and the specs have one in memory.
 - `Wikis.source` tells `Api` or `Replicas`, for the kept answers' key and `notes.txt`;
-  `Wikis.ready(wikis)` is the check before counting.
+  `Wikis.ready(wikis)` is the check before counting; `Wikis.timed` gives an answer's age and whether
+  it was saved before, which a replica's never is, however far that is behind, nor one for which a
+  replica was asked beside a saved answer of the wiki.
+- `ReplicaReads.tellingTo(progress)` tells how much of an activity's lists, files, beginnings, edits
+  and accounts is read, as `LiveReads` does; a page that the wiki is asked about is told by that.
 - `Counting` chooses by the environment and the option, before anything is sent.
 
 ## Tests
@@ -131,6 +135,28 @@ refusal and that it reaches the others. `Container` specs run `LiveTables` on th
 `--no-replicas`, each with a cache folder of its own, on Toolforge or through a tunnel that the
 owner opens. Every difference in `activity-figures.tsv` and `local/people.tsv` is explained, and what
 was found goes here, in counts only.
+
+### What the comparison found
+
+On 26 December 2026 (main at 44427454), seven past activities of 2025 on a Wikipedia, a Wikiquote and
+Commons were counted in four ways, each with a cache of its own, the replicas through a tunnel. They
+have categories, templates, a hashtag, files without a photo's author, and one group followed 1, 3, 6
+and 12 months later.
+
+| edits from | rest from | against the history files with the API | time |
+|---|---|---|---|
+| history files | API | | 205 s |
+| API (`--no-history`) | API | the hashtag campaign: 1 editor and 11 edits fewer | 497 s |
+| replicas (`--no-history`) | replicas | no difference | 128 s |
+| history files | replicas | no difference | 346 s |
+
+- "No difference" is every figure of `activity-figures.tsv` and `retention.tsv` and all 179 lines of
+  `local/people.tsv`.
+- The API's difference is the hashtag tool's: it did not have all the edits, as `notes.txt` said.
+- Each way was timed once, so the times are only a rough guide. In the last run, reading the history
+  files took over four of the nearly six minutes.
+- Not compared: a run on Toolforge itself, a Wikisource, a large wiki, a campaign with edits on pages
+  deleted since, and a whole year.
 
 ## Order of work
 

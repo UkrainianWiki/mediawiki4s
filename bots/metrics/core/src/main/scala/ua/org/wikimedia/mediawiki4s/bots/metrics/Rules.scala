@@ -53,6 +53,12 @@ final case class ActivityCount(
     case Metric.Edits => Some(taggedEdits.toLong)
     case _            => people.of(metric).orElse(typed.get(metric))
 
+  /** Whether the figures may still change: `wasOpen` tells that the activity was not over when it
+    * was counted, or when an answer used for it was read, and a contest's page may be older than
+    * its end.
+    */
+  def isNotFinal(wasOpen: Boolean): Boolean = wasOpen || pictured.isOfBeforeEnd
+
   /** How many editors were typed without how many of them are new. */
   def newUnknown: Long = if typed.contains(Metric.NewEditors) then 0 else typedOf(Metric.Editors)
 
