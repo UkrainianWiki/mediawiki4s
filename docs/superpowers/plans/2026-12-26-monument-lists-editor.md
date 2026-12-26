@@ -49,7 +49,7 @@ export interface Param { name: string; value: string; nameSpan: Span; valueSpan:
 export interface Row { index: number; span: Span; params: Param[]; layout: 'lines' | 'inline'; problem?: 'unclosed' | 'positional' | 'duplicate-param' }
 export interface Table { heading: string; header?: Span; rows: number[] }
 export interface Page { text: string; rows: Row[]; tables: Table[] }
-export interface Templates { row: string[]; header: string[] }
+export interface Templates { row: string[]; header: string[]; prefixes?: string[] }   // the template namespace's local names
 export function readPage(text: string, templates: Templates): Page
 export function valueOf(row: Row, field: string): string        // '' when absent; the last of a repeated name, as MediaWiki has it
 ```
@@ -88,7 +88,7 @@ test('marks a repeated and a positional parameter', () =>
 ```
 
 - [ ] **Step 2: Run them:** `npm test -- page` in `apps/monument-lists`. Expected: FAIL, `readPage` is not defined.
-- [ ] **Step 3: Implement `page.ts`.** One pass with a stack of `{{`, `{{{`, `[[`; skip comments, `nowiki`, `pre`, `ref` attributes and `math` whole. A row still open where a line begins with another row's `{{` is `unclosed`, ends there, and reading goes on from there. A local prefix of the template namespace (`Шаблон:`) counts as `Template:`; it is a third entry of `Templates`, `prefixes: string[]`, default `['Template']`.
+- [ ] **Step 3: Implement `page.ts`.** One pass with a stack of `{{`, `{{{`, `[[`; skip comments, `nowiki`, `pre`, `ref` attributes and `math` whole. A row still open where a line begins with another row's `{{` is `unclosed`, ends there, and reading goes on from there. A local prefix of the template namespace (`Шаблон:`) counts as `Template:`; `Template` itself always counts, whatever `prefixes` holds.
 - [ ] **Step 4: Run `npm test -- page` and `npm run check`.** Expected: PASS, no type errors.
 - [ ] **Step 5: Commit** `Monument lists: read a list page into spans`.
 
@@ -140,7 +140,7 @@ test('refuses a stale "from", a row with a problem and a value that would break 
 
 - [ ] **Step 2: Add a property test** in the same file: 500 pages built from a fixed seed (rows in both layouts, comments, refs, nested templates between and inside rows), each with 1 to 5 random `set`s; after `applyChanges`, reading the result gives the new values, every other parameter's value is unchanged, and the text with the changed value spans cut out equals the old text with its cut out.
 - [ ] **Step 3: Run `npm test -- change`.** Expected: FAIL, `applyChanges` is not defined.
-- [ ] **Step 4: Implement.** Changes become replacements of spans, applied from the end of the text. Spacing around `=` for a new parameter copies the row's nearest parameter; a value that is `|` inside `[[…]]` or `{{…}}` is balanced and allowed. `export function valueProblem(value: string): 'brackets' | 'pipe' | null` holds that rule, and task 5 uses it.
+- [ ] **Step 4: Implement.** Changes become replacements of spans, applied from the end of the text. Spacing around `=` for a new parameter copies the row's nearest parameter, and so does a value put where none stood; the changes of one call all speak of the rows as read: a moved row carries its own `set`s, a deleted one drops them, and an `add` or `move` after a row stands where that row stood; a value that is `|` inside `[[…]]` or `{{…}}` is balanced and allowed. `export function valueProblem(value: string): 'brackets' | 'pipe' | null` holds that rule, and task 5 uses it.
 - [ ] **Step 5: Run `npm test` and `npm run check`; commit** `Monument lists: change only the spans of the changed values`.
 
 ### Task 3: Conflicts, and the test against every list
@@ -157,7 +157,7 @@ export function reapply(old: Page, fresh: Page, changes: Change[], idFields: str
 
 - [ ] **Step 1: Write the failing tests:** a change follows its row when rows were added above it; another field of the same row changed by somebody else is no conflict; the same field changed to another value is `value` with `now`; the same field already at the wanted value drops the change; a row gone is `row-gone`; of two rows with one id the one whose other values agree is taken, and `which-row` when both agree equally; an `add` whose id now exists is `value` with that id.
 - [ ] **Step 2: Run** `npm test -- reapply`. Expected: FAIL. **Step 3: Implement**; rows are found by the values of `idFields`, then by the number of equal other values.
-- [ ] **Step 4: Write `tools/corpus.ts`,** run as `npm run corpus -- {folder} {config}`. It reads every `*.jsonl` of the folder (lines with `title` and `text`) and prints per file the pages, rows and `problem`s, and fails when `applyChanges(page, [])` differs from the text, or when setting each row's first non-id field to `ZZ` and back does not give the text again. With `--compare {file}` (lines `{title, rows: [[name, value]…][]}`) it also prints the pages whose rows or values differ from that reading.
+- [ ] **Step 4: Write `tools/corpus.ts`,** run as `npm run corpus -- {folder} {config}`, the second a JSON file `{ "templates": Templates, "idFields": string[] }`. It reads every `*.jsonl` of the folder (lines with `title` and `text`) and prints per file the pages, rows and `problem`s, and fails when `applyChanges(page, [])` differs from the text, or when setting each row's first filled non-id field to `ZZ` and back does not give the text again (rows with a `problem` are counted, not changed). With `--compare {file}` (lines `{title, rows: [[name, value]…][]}`) it also prints the pages whose rows or values differ from that reading.
 - [ ] **Step 5: Run it** over the cached lists of the measurement folder (`2026-12-26-monument-lists`, 1,650 pages) and the comparison made by MediaWiki's preprocessor there. Expected: no difference in the text; 116,189 WLM rows; every difference in values explained in the pull request. The pages of the other 104 sources are fetched again by the measurement folder's `countries.py`, changed to keep the texts, and read the same way.
 - [ ] **Step 6: Commit** `Monument lists: reapply changes to a newer revision, and check every list`.
 
@@ -173,8 +173,8 @@ export type Kind = 'text' | 'id' | 'number' | 'photo' | 'commonscat' | 'lat' | '
 export interface Field { name: string; label: Record<string, string>; kind: Kind; choices?: { value: string; label: Record<string, string> }[] }
 export interface ListConfig {
   id: string; wiki: string; namespaces: number[]; templates: Templates; fields: Field[]; order: string[]
-  idFields: string[]; idPattern?: string; idPrefix?: string       // the prefix's length in the id; 'UA-' on Wikidata is wikidataPrefix
-  wikidataPrefix?: string; bounds?: [number, number, number, number]
+  idFields: string[]; idPattern?: string; idPrefixLength?: number   // the part before the running number; 'UA-' on Wikidata is wikidataPrefix
+  wikidataPrefix?: string; summaryLink?: string; bounds?: [number, number, number, number]
   references?: { template: string; titlesFrom: string }[]
 }
 export function listConfig(source: ErfgoedSource, more?: MoreConfig): ListConfig
@@ -183,7 +183,7 @@ export function configFor(wiki: string, templatesOnPage: string[]): ListConfig |
 
 - [ ] **Step 1: Write the failing tests:** without a `more` file, `nl_nl` has the id field `objrijksnr`, `lat` and `lon` of their kinds, `image` a `photo`, `commonscat` a `commonscat`, `wd_item` a `wikidata`, every other field `text` with its name as label, `order` the source's; the same source field listed twice (`назва`) is one field; `ua_uk` has the values below; `configFor('uk.wikipedia.org', ['ВЛП-рядок'])` is WLM, with `ВЛЗ-рядок` WLE; an unknown template gives `undefined`.
 - [ ] **Step 2: Implement, with these values for Ukraine:**
-  - WLM `order`: `ID, wikidata, назва, назва-уточн, рік, комплекс, нас_пункт, тип-нп, адреса, сорт-адреса, широта, довгота, охоронний номер, тип, ref-type, галерея, фото, бали` (the order in 36,069 rows, with the two rarer fields beside their kin). `idPattern` `^\d\d-\d{3}-\d{4}$`, prefix length 6, `wikidataPrefix` `UA-`, bounds `44.0, 22.0, 52.5, 40.3`. `тип`: choices of a kind (`А І М Х НТ СП Л МБ`) and a degree (`нац місц щв`), several joined by `, `. `тип-нп`: `С М Т Щ`. `комплекс`: `1 begin 2 end begin3 3 begin4 4`. `виключений` a flag written `1`. `бали` hidden. `ref-type`, `ref-name`, `ref-number`, `ref-address`, `ref-place`, `ref-year` references, with `{ template: 'нмку2', titlesFrom: 'Шаблон:Нмку' }`.
+  - WLM `order`: `ID, wikidata, назва, назва-уточн, рік, комплекс, нас_пункт, тип-нп, адреса, сорт-адреса, широта, довгота, охоронний номер, тип, ref-type, галерея, фото, бали` (the order in 36,069 rows, with the two rarer fields beside their kin). `idPattern` `^\d\d-\d{3}-\d{4}$`, `idPrefixLength` 6, `wikidataPrefix` `UA-`, bounds `44.0, 22.0, 52.5, 40.3`. `тип`: choices of a kind (`А І М Х НТ СП Л МБ`) and a degree (`нац місц щв`), several joined by `, `. `тип-нп`: `С М Т Щ`. `комплекс`: `1 begin 2 end begin3 3 begin4 4`. `виключений` a flag written `1`. `бали` hidden. `ref-type`, `ref-name`, `ref-number`, `ref-address`, `ref-place`, `ref-year` references, with `{ template: 'нмку2', titlesFrom: 'Шаблон:Нмку' }`.
   - WLE: template `ВЛЗ-рядок`, header `ВЛЗ-шапка`, `order` `ID, wikidata, назва, постанова, розташування, користувач, площа, широта, довгота, тип, підтип, фото, галерея`, `скасовано` a flag, the same id form and bounds, no `wikidataPrefix` (its items carry no id).
 - [ ] **Step 3: Run `npm test -- lists`,** expected PASS; `npm run corpus` over WLM and WLE with these files prints the fields that no file names (expected: only misspelt ones, each in a few rows). **Step 4: Commit** `Monument lists: the countries' files, Ukraine's and one with rows on a line`.
 
@@ -234,7 +234,7 @@ export function wikidataValues(apis: Apis, items: string[]): Promise<Map<string,
 - Consumes: tasks 1 to 6.
 - Produces: `export function useList(apis: Apis, config: ListConfig, title: string, storage: Storage)` giving refs `rows`, `tables`, `changes`, `findings`, `conflicts`, `status` (`'loading' | 'ready' | 'saving' | 'failed'`), and `set(row, field, to)`, `setMany(rows, field, to)`, `paste(rows, field, values)`, `add(after, table)`, `duplicate(row)`, `remove(row)`, `move(row, after)`, `undo()`, `diff(): string` (the new text), `summary(): string`, `save(summary)`, `resolve(conflict, 'mine' | 'theirs')`, `drop()`.
 
-- [ ] **Step 1: Write the failing tests:** setting a value back to what was read removes the change; `undo` takes back a `setMany` whole; `duplicate` leaves `ID`, `wikidata`, `фото` and `галерея` empty (by kind, not by name); changes are in `storage` under the title and the revision, and come back after a reload; those of an older revision are reapplied; a `stale` save reapplies, shows conflicts and does not save by itself; after `refused` or a failure without an answer the changes stay; after a save the page is read again and the stored changes are gone; `save` with a stopping finding is refused before any request. The summary names up to three rows by id and the fields, then the number of rows, ends with the script's page, and is at most 500 characters.
+- [ ] **Step 1: Write the failing tests:** setting a value back to what was read removes the change; `undo` takes back a `setMany` whole; `duplicate` leaves `ID`, `wikidata`, `фото` and `галерея` empty (by kind, not by name); changes are in `storage` under the title and the revision, and come back after a reload; those of an older revision are reapplied; a `stale` save reapplies, shows conflicts and does not save by itself; after `refused` or a failure without an answer the changes stay; after a save the page is read again and the stored changes are gone; `save` with a stopping finding is refused before any request. The summary names up to three rows by id and the fields, then the number of rows, ends with the link given as `config.summaryLink` (optional, a field of `ListConfig`), and is at most 500 characters.
 - [ ] **Step 2: Implement, run `npm test -- useList`, commit** `Monument lists: the state of an edited page`.
 
 ### Task 8: The table and the row form
