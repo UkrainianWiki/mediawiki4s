@@ -1,6 +1,6 @@
 # From wikitext to HTML without MediaWiki
 
-Status: a draft for the owner, 2026-12-26. The owner asked for this design that day; building it needs their approval of it.
+Status: approved by the owner, 2026-12-26, with the classic HTML first. The trial (step 0) comes first, and the owner decides after it whether to go on.
 It builds on stage 1 of [the parser](2026-12-26-wikitext-parser-design.md). What it says of MediaWiki was read in the source of 1.47.
 
 ## Why
@@ -203,9 +203,7 @@ Parsoid's address for this (`/transform/wikitext/to/html`) belongs to Parsoid's 
 
 The names, the split into files, how kept results are found and dropped, and the form of `problems`.
 
-## For the owner
+## Decided and open
 
-1. **Is the classic HTML first still right?** Readers of the Ukrainian Wikipedia see Parsoid's now, and adding Parsoid's later means writing the second half again. This design says yes: it
-   is what `action=parse` gives, it is smaller, and MediaWiki's tests for it are there.
-2. **Is a trial first right**, with a decision after it? This design says yes, since the aims for speed are guesses.
-3. **Which tools is the API for?** It decides which parameters of `action=parse` come first, and is needed only for step 7.
+- The classic HTML comes first, and a trial before everything else (the owner, 2026-12-26).
+- **Open: which tools is the API for?** It decides which parameters of `action=parse` come first, and is needed only for step 7.
