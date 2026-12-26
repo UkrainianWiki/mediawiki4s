@@ -377,7 +377,7 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
       if page.id.value == 2 then
         reader.start()
         // Until it waits for this read to end, or has failed.
-        while !waits && found.get.isEmpty do Thread.onSpinWait()
+        spinUntil(waits || found.get.nonEmpty)
     } shouldBe 60
     reader.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds))
     found.get shouldBe Some(Right(1))
@@ -405,7 +405,7 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
           if page.id.value == 2 then
             streams.countDown()
             // Until it waits for this read to end, or has failed.
-            while !waits && answered.getCount > 0 do Thread.onSpinWait()
+            spinUntil(waits || answered.getCount == 0)
         } shouldBe 60
       before + part
     inTime(outer.fold(2)(0)(add, join)) shouldBe Right(1)
@@ -482,6 +482,32 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
         read(some.keptIn(root).run(XX, Newest)) shouldBe (lowIds, Right(lowIds.size.toLong))
       some.requests.count(_ == folder(December) + low.name) shouldBe 1
     }
+
+  it should "not be read by an older list that could not be replaced" in temporary { root =>
+    // Of the same size, with another byte: the file before the site made it again.
+    val older = low.copy(bytes = low.bytes.updated(low.bytes.length / 2, 0.toByte))
+    val day = ContentFolder("xxwiki", Newest)
+    val file = fileOf(low, 2, 30)
+    // A disk that is full: the list is written, but does not get its name.
+    val full = ContentStore(root, () => throw IOException("no space left"), () => ())
+    fill(root, older)
+    val some = site(older)
+    val before = some.keptIn(root).run(XX, Newest)
+    some.requests should have size 2
+
+    full.keepSums(day, sumsOf(older), Vector(fileOf(older, 2, 30)))
+    // A list that says the same of every file stays.
+    names(root) shouldBe Set("SHA256SUMS", low.name)
+
+    full.keepSums(day, sumsOf(low), Vector(file))
+    some.answer(folder(December) + low.name, low.bytes)
+    val store = ContentStore(root)
+    store.download(some.http, uri"${folder(December) + low.name}", day, file)
+    store.find(day, file).map(_.path) shouldBe Some(placeOf(root, December).resolve(low.name))
+    // The run that was opened before expects the older file, and does not take this one for it.
+    read(before) shouldBe (Vector.empty, Left(DumpError.Mismatch(low.name)))
+    names(root) shouldBe Set(low.name)
+  }
 
   it should "not be kept when they are not the ones listed" in temporary { root =>
     val other = low.bytes.updated(low.bytes.length / 2, 0.toByte)
@@ -714,6 +740,14 @@ class PageDumpsSpec extends AnyFlatSpec with Matchers:
     noFile(folderOf(root).latest("yy.wikipedia")) should
       (startWith(root.toString) and include("yy.wikipedia"))
   }
+
+  /** Until `done`, or it fails: a loop without an end would hang the spec, not fail it. */
+  private def spinUntil(done: => Boolean): Unit =
+    val begun = System.nanoTime
+    while !done do
+      if System.nanoTime - begun > TimeUnit.SECONDS.toNanos(TimeoutSeconds) then
+        throw IllegalStateException("the test waited too long")
+      Thread.onSpinWait()
 
   private def await(latch: CountDownLatch): Unit =
     if !latch.await(TimeoutSeconds, TimeUnit.SECONDS) then

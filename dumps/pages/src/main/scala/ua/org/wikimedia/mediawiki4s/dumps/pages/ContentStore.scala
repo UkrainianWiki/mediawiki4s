@@ -13,8 +13,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
   * and its checksum and only then renamed, so a file under its name is whole. The kept list tells
   * which file is there without reading it: before a list takes the place of an older one, or of
   * none, the files that the older one does not describe so are hashed, and removed when they are
-  * others. A list that cannot be written is left out without a failure; a file is then hashed each
-  * time it is read. Nothing else is ever removed.
+  * others. A list that cannot be written is left out without a failure, and the older one is
+  * removed when it describes a file otherwise, since a newer file may come beside it; a file is
+  * then hashed each time it is read. Nothing else is ever removed.
   *
   * Two programs may use one folder without a lock. Each looks again after its own renaming: the one
   * that keeps a list at the files, the one that downloads a file at the list. So whichever comes
@@ -22,7 +23,11 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
   * the file does not stay, and the download is a [[DumpError.Mismatch]]. What stays open is a
   * process killed, interrupted or failing to read between its renaming and that look, and a list
   * that gave another checksum already when the download began, which is not noticed: an older file
-  * of the same size can then lie under a newer list. One of another size is downloaded again.
+  * of the same size can then lie under a newer list. An older list that can neither be replaced nor
+  * removed stays open too: a newer file of that size can lie under it. One of another size is
+  * downloaded again. And between the look at a file and its removal another program may put its own
+  * in the place, which is then removed: that costs a download or a [[DumpError.NoFile]], never
+  * wrong pages.
   *
   * `placing` and `placed` are told of a download or a list just before and just after its renaming,
   * so that a spec can hold it there.
@@ -81,7 +86,8 @@ private[pages] final class ContentStore(root: Path, placing: () => Unit, placed:
 
   /** Keeps `sums`, the list of the run in `folder`, which has these `files`. Those that it
     * describes otherwise than the one kept before are looked at just before it is replaced, and
-    * once more after, since another program may have placed one meanwhile.
+    * once more after, since another program may have placed one meanwhile. When `sums` cannot be
+    * written, a kept list that describes one of them otherwise is removed.
     */
   def keepSums(folder: ContentFolder, sums: Array[Byte], files: Vector[ContentFile]): Unit =
     try
@@ -98,7 +104,14 @@ private[pages] final class ContentStore(root: Path, placing: () => Unit, placed:
         }
       placed()
       (changed ++ changedSince(replaced)).distinct.foreach(rightOrRemoved(folder, _, right))
-    catch case _: IOException => ()
+    catch case _: IOException => removeOtherSums(folder, files)
+
+  /** Removes the kept list when it gives another checksum for one of `files`. */
+  private def removeOtherSums(folder: ContentFolder, files: Vector[ContentFile]): Unit =
+    val kept = keptSums(folder)
+    if files.exists(file => kept.get(file.name).exists(_ != file.sha256)) then
+      try Files.deleteIfExists(SiteLayout.in(root, folder.sums)): Unit
+      catch case _: IOException => () // left as it is: see above, what stays open
 
   /** What lies in the place of `file` when it has its length and its checksum, which is not taken
     * again of one that was found `right` before; anything else there is removed.
