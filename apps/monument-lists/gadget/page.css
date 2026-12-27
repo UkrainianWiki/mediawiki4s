@@ -34,6 +34,7 @@ html.ml-open {
 :where(.ml-page) h2,
 :where(.ml-page) h3,
 :where(.ml-page) h4 {
+  display: block;
   margin: 0;
   padding: 0;
   border: 0;
@@ -42,6 +43,7 @@ html.ml-open {
   font-weight: 700;
   line-height: 1.375;
   overflow: visible;
+  word-break: normal;
 }
 
 :where(.ml-page) p {
@@ -53,4 +55,13 @@ html.ml-open {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+:where(.ml-page) li {
+  margin: 0;
+}
+
+/* Timeless names the type, which is stronger than a class of Codex's. */
+.ml-page input[type='search'] {
+  box-sizing: border-box;
 }

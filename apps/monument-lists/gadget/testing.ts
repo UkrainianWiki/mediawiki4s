@@ -32,6 +32,8 @@ export interface MadeUp {
   modules: string[]
   requests: Params[]
   told: string[]
+  /** Those of them that were closed by the script. */
+  closed: string[]
   /** What the constructors of the APIs were given. */
   apis: unknown[][]
 }
@@ -49,7 +51,7 @@ export function madeUpMw(
   } = {}
 ): MadeUp {
   const values: Record<string, unknown> = { ...listPage, ...page }
-  const made: Omit<MadeUp, 'mw'> = { modules: [], requests: [], told: [], apis: [] }
+  const made: Omit<MadeUp, 'mw'> = { modules: [], requests: [], told: [], closed: [], apis: [] }
   class Api {
     constructor(...given: unknown[]) {
       made.apis.push(given)
@@ -93,7 +95,10 @@ export function madeUpMw(
       }
     },
     msg: key => key,
-    notify: text => void made.told.push(text),
+    notify: text => {
+      made.told.push(text)
+      return Promise.resolve({ close: () => void made.closed.push(text) })
+    },
     Api,
     ForeignApi: Api,
     monumentLists: editor

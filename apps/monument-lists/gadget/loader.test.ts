@@ -213,6 +213,16 @@ describe('a click', () => {
     expect([made.told, loaded()]).toEqual([['It did not load.'], []])
   })
 
+  test('takes the address that the page gives rather than its own', async () => {
+    const from = 'https://example.org/w/index.php?title=Other/loader.js&action=raw'
+    await run(madeUpMw({ monumentListsFrom: from }), 'https://uk.wikipedia.org/w/load.php')
+    button()!.click()
+    await settle()
+    expect(document.head.querySelector('script')!.src).toContain('title=Other%2Fmonument-lists.js')
+    document.head.querySelectorAll('script, link').forEach(one => one.dispatchEvent(new Event('error')))
+    await settle()
+  })
+
   test('takes the editor of a gadget from ResourceLoader and fetches nothing', async () => {
     const { made: opening, asked } = editor()
     const name = 'ext.gadget.monument-lists-editor'
@@ -234,6 +244,15 @@ describe('a click', () => {
     await settle()
     expect(made.told).toEqual(['Loading…'])
     expect(button()!.title).toBe('Loading…')
+    expect(made.closed).toEqual([])
+  })
+
+  test('and takes that away once the editor is there, over which it would lie', async () => {
+    const open = () => new Promise<void>(() => {})
+    const made = await run(madeUpMw({ skin: 'minerva' }, { editor: { open } }))
+    button()!.click()
+    await settle()
+    expect([made.told, made.closed]).toEqual([['Loading…'], ['Loading…']])
   })
 })
 

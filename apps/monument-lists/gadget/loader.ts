@@ -113,7 +113,9 @@ async function editorOf(mw: Mw, own: string | undefined): Promise<Editor> {
   if (mw.loader.getState(gadget) !== null) {
     await mw.loader.using([gadget])
   } else {
-    const beside = siblings(own)
+    // Given beforehand where the loader is not a file of its own, or its files lie elsewhere.
+    const given = mw.config.get('monumentListsFrom') as string | null | undefined
+    const beside = siblings(given || own)
     if (!beside) throw new Error('the address of the loader is not known')
     await mw.loader.using(needs)
     const style = document.createElement('link')
@@ -136,6 +138,8 @@ async function editorOf(mw: Mw, own: string | undefined): Promise<Editor> {
   return mw.monumentLists
 }
 
+const minerva = (mw: Mw): boolean => mw.config.get('skin') === 'minerva'
+
 interface Button {
   link: HTMLElement
   say(text: string): void
@@ -150,7 +154,7 @@ function buttonIn(mw: Mw, text: string): Button | undefined {
   }
   const link = item && item.querySelector('a')
   if (link) {
-    if (mw.config.get('skin') === 'minerva') {
+    if (minerva(mw)) {
       // Minerva shows icons only there, and puts an empty one into the link.
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${cdxIconTable}</svg>`
       const image = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
@@ -220,9 +224,10 @@ export function start(
       if (busy) return
       busy = true
       button.say(text.loading)
-      if (mw.config.get('skin') === 'minerva') mw.notify(text.loading, { tag })
+      const notice = minerva(mw) && mw.notify(text.loading, { tag })
       try {
         const editor = await editorOf(mw, own)
+        if (notice) void notice.then(one => one.close())
         await editor.open({ templates, ...asked })
       } catch (error) {
         console.error('monument-lists:', error)

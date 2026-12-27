@@ -39,7 +39,7 @@ export interface Mw {
     addCSS(css: string): void
   }
   msg(key: string, ...values: unknown[]): string
-  notify(text: string, options?: NotifyOptions): void
+  notify(text: string, options?: NotifyOptions): PromiseLike<{ close(): void }>
   Api: new (options: object) => MwApi
   ForeignApi: new (url: string, options: object) => MwApi
   /** Put here by the editor's own file. */
