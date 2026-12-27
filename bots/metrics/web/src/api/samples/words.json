@@ -17,6 +17,7 @@
     "report",
     "names",
     "published",
+    "budget",
     "other"
   ],
   "runStates": [
@@ -288,5 +289,38 @@
     "other-year",
     "unknown-form",
     "several-forms"
+  ],
+  "budgetFills": [
+    "requested",
+    "granted",
+    "reported"
+  ],
+  "budgetSourceKinds": [
+    "address",
+    "file",
+    "typed"
+  ],
+  "budgetChecks": [
+    "parts-differ",
+    "total-differs",
+    "published-differs"
+  ],
+  "pageNotCompared": [
+    "no-fund",
+    "several-funds",
+    "nothing-reported",
+    "not-in-full"
+  ],
+  "linkedFrom": [
+    "grant",
+    "report"
+  ],
+  "budgetProblemReasons": [
+    "other-currency",
+    "other-year",
+    "several-sheets",
+    "no-such-sheet",
+    "no-such-fund",
+    "unknown-form"
   ]
 }

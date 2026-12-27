@@ -218,21 +218,12 @@ final class PublishedFiles private[ui] (
     val workbook = project.workbook(year)
     try
       val report = for
-        sheets <- workbook.fold(Right(None))(sheetsOf(_).map(Some(_)))
+        sheets <- workbook.fold(Right(None))(WorkbookFile.sheets(project, _).map(Some(_)))
         report <- readReport(page, year, sheets).left.map(ReadProblemView.of)
       yield report
       Right(Had(workbook, report))
     // Whatever the interrupt of [[end]] became is no failure to tell.
     catch case _: Throwable if isEnded => Left(Ending)
-
-  private def sheetsOf(workbook: String): Either[ReadProblemView, Vector[Sheet]] =
-    for
-      bytes <- project
-        .workbookBytes(workbook, MostBytes + 1)
-        .toRight(ReadProblemView.ofReason(ReadProblemView.Workbook, Reason.Gone))
-      _ <- Either.cond(bytes.length <= MostBytes, (), ReadProblemView.of(WorkbookError.TooBig))
-      sheets <- Workbook.read(bytes).left.map(ReadProblemView.of)
-    yield sheets
 
   /** Keeps what was had, or has it wait for a person. */
   private def taken(
@@ -349,43 +340,23 @@ final class PublishedFiles private[ui] (
       _ <- opened(reading, state.readingFile)
       pairs <- pairsAfter(pending, state)
       dropped = droppedBy(state, pairs)
-      writes = pairs.map(left => Write(NamesFile, state.names.was, Pairs.write(left))).toVector ++
+      writes = pairs
+        .map(left => HeldWrite(NamesFile, state.names.was, Pairs.write(left)))
+        .toVector ++
         Vector(
-          Write(table, state.figures.was, text),
-          Write(
+          HeldWrite(table, state.figures.was, text),
+          HeldWrite(
             reading,
             state.readingFile,
             ReadingFile.write(pending.kept(text))
           )
         )
-      _ <- writeAll(writes).left.map { failed =>
+      _ <- HeldWrite.all(held, writes).left.map { failed =>
+        val why = refusal(failed.file, failed.why)
         val lost = pairs.filter(_ => failed.left.exists(_.file == NamesFile))
-        lost.fold(failed.why)(after => PairsGone(failed.why, gone(state, after)))
+        lost.fold(why)(after => PairsGone(why, gone(state, after)))
       }
     yield dropped
-
-  /** Makes all the `writes` in their order. When one fails, those before it are undone, the last
-    * first, until one cannot be: that and those before it are `left`.
-    */
-  private def writeAll(writes: Vector[Write]): Either[Failed, Unit] =
-    val began: Either[Failed, List[Write]] = Right(Nil)
-    writes
-      .foldLeft(began) { (before, one) =>
-        before.flatMap(done =>
-          replace(one.file, versionOf(one.was), one.text)
-            .map(_ => one :: done)
-            .left
-            .map(why => Failed(why, done.dropWhile(isUndone)))
-        )
-      }
-      .map(_ => ())
-
-  /** Puts back what the file was; not over what somebody wrote since. */
-  private def isUndone(write: Write): Boolean =
-    val version = KeptFile.digest(write.text)
-    write.was match
-      case HeldFile.Read(bytes) => held.replaceHeld(write.file, version, bytes).isRight
-      case _                    => held.removeHeld(write.file, version).isRight
 
   /** Writes what `change` makes of the pairs, given the names of the report and of the pairs. It is
     * asked for against the `version` of their file and that of the table of `figures`: another
@@ -405,10 +376,11 @@ final class PublishedFiles private[ui] (
   }
 
   private def replace(file: String, version: String, text: String): Either[PublishedRefusal, Unit] =
-    held.replaceHeld(file, version, text.getBytes(UTF_8)).left.map {
-      case NotSaved.NotWritten(why) => NotWritten(s"$file cannot be written: $why")
-      case _                        => OtherVersion(file)
-    }
+    held.replaceHeld(file, version, text.getBytes(UTF_8)).left.map(refusal(file, _))
+
+  private def refusal(file: String, why: NotSaved): PublishedRefusal = why match
+    case NotSaved.NotWritten(why) => NotWritten(s"$file cannot be written: $why")
+    case _                        => OtherVersion(file)
 
   /** The findings of `asked`, those made the last time when they were of the same: a save and the
     * view after it have them made once.
@@ -496,9 +468,6 @@ object PublishedFiles:
   private[ui] val NamesFile = "published-names.tsv"
   private[ui] val ExplainedFile = "published-explained.tsv"
 
-  /** As much as is taken of a workbook that a site gives. */
-  private val MostBytes = 10_485_760
-
   private val NoAffiliate = Affiliate(Vector.empty, Vector.empty, Vector.empty)
 
   private def figuresFile(year: Int): String = ProjectFolder.publishedName(year)
@@ -513,12 +482,6 @@ object PublishedFiles:
 
   private def opened(name: String, file: HeldFile): Either[PublishedRefusal, HeldFile] =
     Either.cond(file.version.isDefined, file, PublishedRefusal.Unread(name))
-
-  /** A file that is to be given the `text` in place of what it `was`. */
-  private final case class Write(file: String, was: HeldFile, text: String)
-
-  /** Why not all was written, and what of it was `left` so. */
-  private final case class Failed(why: PublishedRefusal, left: List[Write])
 
   private def newId(): String = UUID.randomUUID.toString
 
@@ -545,7 +508,15 @@ object PublishedFiles:
       version: String
   ):
     def kept(table: String): ReadingFile =
-      ReadingFile(year, readAt, table, workbook, report.sources, Some(report.notRead))
+      ReadingFile(
+        year,
+        readAt,
+        table,
+        workbook,
+        report.sources,
+        Some(report.notRead),
+        report.money
+      )
 
   /** A file that a person may edit, as it was read once; `hasMore` tells of columns of their own.
     */

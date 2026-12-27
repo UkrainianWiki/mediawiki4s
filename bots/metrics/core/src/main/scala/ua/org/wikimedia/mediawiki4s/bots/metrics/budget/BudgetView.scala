@@ -29,7 +29,10 @@ final case class LineView(
     atLeast: Set[Fills],
     under: Vector[LineView],
     isOver: Boolean
-)
+):
+
+  /** Where its sum came from: its own source, or those of the lines under it that make it up. */
+  def sources(of: Fills): Vector[SourceId] = BudgetView.sources(Some(line), under, of)
 
 /** What was held against each other; `id` is its name in the data. */
 enum BudgetCheck(val id: String):
@@ -88,19 +91,23 @@ enum PageNotCompared(val id: String):
   case NotInFull extends PageNotCompared("not-in-full")
 
 /** The budget of one fund as it is shown in a year: of `year`, or `None` for one that is not looked
-  * at by year and is there whole. The `total` is the workbook's own where that is known, else that
-  * of the lines, and `atLeast` as of a [[LineView]]. `notCompared` tells why the page's total was
-  * not held against the fund's, `None` where it was or where there is none.
+  * at by year and is there whole. The `total` is the workbook's `own` where that is known, else
+  * that of the lines, and `atLeast` as of a [[LineView]]. `notCompared` tells why the page's total
+  * was not held against the fund's, `None` where it was or where there is none.
   */
 final case class FundView(
     fund: Fund,
     year: Option[Int],
     lines: Vector[LineView],
+    own: Option[Line],
     total: LineFigures,
     atLeast: Set[Fills],
     checks: Vector[BudgetFinding],
     notCompared: Option[PageNotCompared]
-)
+):
+
+  /** Where the total came from, as [[LineView.sources]]. */
+  def sources(of: Fills): Vector[SourceId] = BudgetView.sources(own, lines, of)
 
 /** Adds up a budget and tells what does not add up in it.
   *
@@ -137,7 +144,8 @@ object BudgetView:
   private def viewOf(budget: Budget, fund: Fund, year: Int): FundView =
     val own = Option.when(fund.byYear)(year)
     val lines = budget.tree(fund.id, own).map(lineOf)
-    val total = Summed(budget.total(fund.id, own), lines)
+    val ownTotal = budget.total(fund.id, own)
+    val total = Summed(ownTotal, lines)
     def findings(check: BudgetCheck, line: Option[LineKey], of: Summed) =
       of.differing.map((column, sum, other) =>
         BudgetFinding(check, fund.id, own, line, column, sum, other.sum, other.isAtLeast)
@@ -146,6 +154,7 @@ object BudgetView:
       fund,
       own,
       lines,
+      ownTotal,
       total.figures,
       total.atLeast,
       withUnder(lines).flatMap(view =>
@@ -157,6 +166,14 @@ object BudgetView:
       ) ++ findings(BudgetCheck.TotalDiffers, None, total),
       None
     )
+
+  private[budget] def sources(
+      own: Option[Line],
+      parts: Vector[LineView],
+      of: Fills
+  ): Vector[SourceId] =
+    if own.exists(_.sum(of).isDefined) then own.flatMap(_.source(of)).toVector
+    else parts.flatMap(_.sources(of)).distinct
 
   private def lineOf(node: LineNode): LineView =
     val under = node.under.map(lineOf)

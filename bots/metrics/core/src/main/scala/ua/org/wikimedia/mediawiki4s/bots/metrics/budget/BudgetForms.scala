@@ -33,10 +33,11 @@ final case class ReadFund(
     spent: Option[BigDecimal]
 )
 
-/** What a workbook gives as a budget: `notRead` what gave no sum or no line, and `notes` what else
-  * is to be known, in English.
+/** What a workbook gives as a budget: the name of the `sheet` that was read, `notRead` what gave no
+  * sum or no line, and `notes` what else is to be known, in English.
   */
 final case class BudgetRead(
+    sheet: String,
     form: BudgetForm,
     funds: Vector[ReadFund],
     notRead: Vector[NotRead],
@@ -79,7 +80,7 @@ object BudgetForms:
         ) ++ repeating.map(of =>
           s"${of.sheet.name}: it repeats the sums of ${of.whole}, and is not read"
         )
-        Right(BudgetRead(one.form, one.funds, large ++ one.notRead, left ++ one.notes))
+        Right(BudgetRead(one.name, one.form, one.funds, large ++ one.notRead, left ++ one.notes))
       case Vector() if large.nonEmpty => Left(FormProblem.TooLarge(large.map(_.place)))
       case Vector() => Left(FormProblem.Unknown(BudgetForm.values.toVector.map(_.text)))
       case several  => Left(FormProblem.Several(several.map(_.name)))

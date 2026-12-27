@@ -84,8 +84,8 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     merged
 
   private def unchanged(merged: Merged, kept: Vector[Line]) =
-    merged.copy(leavesGranted = false) shouldBe
-      Merged(kept, Vector.empty, Vector.empty, Vector.empty, Vector.empty, false)
+    merged.copy(leavesGranted = false, grantedDiffers = Vector.empty) shouldBe
+      Merged(kept, Vector.empty, Vector.empty, Vector.empty, Vector.empty, false, Vector.empty)
 
   /** So many that the random test takes a few seconds. */
   private val Rounds = 20000
@@ -300,6 +300,24 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     )
     merged.leavesGranted shouldBe true
     merged.lines.map(_.granted) shouldBe kept.map(_.granted)
+  }
+
+  it should "tell which of the budgeted sums that it leaves out are not those granted" in {
+    val report = Report.copy(
+      lines = Report.lines.map(line =>
+        if line.name == "Example postage (by weight)" then line.copy(budgeted = sum(101)) else line
+      ),
+      budgeted = sum(5000)
+    )
+    def told(of: ReadFund) =
+      val merged = merge(Planned, of, "report", Fills.Reported)
+      merged.leavesGranted shouldBe true
+      merged.grantedDiffers.map((line, sum) => (line.name, line.granted, sum))
+    told(report).filterNot(told(Report).contains) shouldBe Vector(
+      ("Example postage", sum(100), BigDecimal(101)),
+      (one(Planned, "total").name, sum(860), BigDecimal(5000))
+    )
+    merge(Vector.empty, report, "report", Fills.Reported).grantedDiffers shouldBe empty
   }
 
   it should "tell what was granted where nothing else does, until a later one does" in {

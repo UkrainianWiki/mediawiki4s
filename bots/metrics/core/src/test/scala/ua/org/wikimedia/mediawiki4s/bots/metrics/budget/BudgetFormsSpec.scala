@@ -215,6 +215,7 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
     val own = Plan.copy(name = "Budget 2026")
     val both = read(before, own)
     both.funds shouldBe read(own).funds
+    both.sheet shouldBe "Budget 2026"
     both.notes shouldBe Vector("Budget 2025: its name has another year, and it is not read")
     BudgetForms.read(Vector(own, Plan), Year) shouldBe
       Left(FormProblem.Several(Vector("Budget 2026", "Example budget")))

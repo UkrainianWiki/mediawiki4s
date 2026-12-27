@@ -11,7 +11,8 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
   * is the text of that table as the bot wrote it, by which one that a person changed is known and
   * held against what was read, and `workbook` the name of the file that a person gave for the
   * sheets. `notRead` is `None` when it cannot be told: an entry left out would let the checks speak
-  * where they must not.
+  * where they must not. `money` is what the page tells of what was spent; the file has it only
+  * where the page did, and one that does not read whole is `None`.
   */
 final case class ReadingFile(
     year: Int,
@@ -19,7 +20,8 @@ final case class ReadingFile(
     table: String,
     workbook: Option[String],
     sources: Vector[SourceRead],
-    notRead: Option[Vector[NotRead]]
+    notRead: Option[Vector[NotRead]],
+    money: Option[PublishedMoney]
 )
 
 object ReadingFile:
@@ -49,6 +51,12 @@ object ReadingFile:
   private val ReasonKey = "reason"
   private val ValuesKey = "values"
 
+  private val MoneyKey = "money"
+  private val CurrencyKey = "currency"
+  private val RowsKey = "rows"
+  private val SpentKey = "spent"
+  private val TotalKey = "total"
+
   def write(of: ReadingFile): String =
     val json = ujson.Obj(
       FormKey -> Form,
@@ -59,6 +67,7 @@ object ReadingFile:
       SourcesKey -> ujson.Arr.from(of.sources.map(source)),
       NotReadKey -> orNull(of.notRead)(all => ujson.Arr.from(all.map(notRead)))
     )
+    of.money.foreach(money => json(MoneyKey) = written(money))
     ujson.write(json, Indent) + "\n"
 
   /** `None` for a text of another form, or one that is broken. */
@@ -72,7 +81,8 @@ object ReadingFile:
           json(TableKey).str,
           unlessNull(json(WorkbookKey))(_.str),
           json(SourcesKey).arr.map(sourceOf).toVector,
-          notReadOf(json(NotReadKey))
+          notReadOf(json(NotReadKey)),
+          json.obj.get(MoneyKey).flatMap(moneyOf)
         )
       )
     catch case NonFatal(_) => None
@@ -122,6 +132,37 @@ object ReadingFile:
     ReasonKey -> of.reason.id,
     ValuesKey -> ujson.Arr.from(of.values.map(ujson.Str(_)))
   )
+
+  private def written(of: PublishedMoney): ujson.Value = ujson.Obj(
+    YearKey -> of.year,
+    CurrencyKey -> orNull(of.currency)(ujson.Str(_)),
+    RowsKey -> ujson.Arr.from(
+      of.rows.map(row => ujson.Obj(NameKey -> row.name, SpentKey -> orNull(row.spent)(sum)))
+    ),
+    TotalKey -> orNull(of.total)(sum),
+    NotReadKey -> ujson.Arr.from(of.notRead.map(notRead))
+  )
+
+  /** A sum as a text, since a number of JSON is not exact. */
+  private def sum(of: BigDecimal): ujson.Value = ujson.Str(of.bigDecimal.toPlainString)
+
+  private def sumOf(json: ujson.Value): Option[BigDecimal] =
+    unlessNull(json)(of => BigDecimal(of.str))
+
+  private def moneyOf(json: ujson.Value): Option[PublishedMoney] =
+    try
+      notReadOf(json(NotReadKey)).map(notRead =>
+        PublishedMoney(
+          json(YearKey).num.toInt,
+          unlessNull(json(CurrencyKey))(_.str),
+          json(RowsKey).arr.toVector.map(row =>
+            PublishedSpent(row(NameKey).str, sumOf(row(SpentKey)))
+          ),
+          sumOf(json(TotalKey)),
+          notRead
+        )
+      )
+    catch case NonFatal(_) => None
 
   /** All of them or none. */
   private def notReadOf(json: ujson.Value): Option[Vector[NotRead]] =

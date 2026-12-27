@@ -18,6 +18,14 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
+  FetchProblem,
+  PageAddress,
+  PublishedPage,
+  PublishedSource,
+  Sheet,
+  SheetAddress
+}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
@@ -41,7 +49,8 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
       options
     )
 
-  private final class Fixture(readPublished: ReadPublished):
+  private final class Fixture(readPublished: ReadPublished, source: PublishedSource):
+    def this(readPublished: ReadPublished) = this(readPublished, BudgetFixture.Nowhere)
     def this() = this((_, _, _) => fail("no published report is read"))
 
     val dir: Path = Files.createDirectory(folder().resolve("example-project"))
@@ -57,6 +66,9 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
         None,
         false,
         readPublished,
+        new AskPublished:
+          def apply[A](use: PublishedSource => A): A = use(source)
+        ,
         lines.add(_): Unit,
         opened.add(_): Unit
       )
@@ -91,6 +103,33 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
       val answer = page.get("")
       answer.statusCode should (be(200) or be(503))
       ujson.read(page.get("api/project").body)("name").str shouldBe "example-project"
+    }
+  }
+
+  it should "tell no line of a budget, nor a sum, also when a request of it fails" in {
+    val secret = "Example prizes 400.5"
+    val failing = new PublishedSource:
+      def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
+        throw IllegalStateException(secret)
+      def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
+        throw IllegalStateException(secret)
+    val fixture = Fixture((_, _, _) => fail("no published report is read"), failing)
+    import fixture.*
+    BudgetFixture.kept(dir, 2026)
+    serving(dir) { page =>
+      page.get("api/budget/2026").body should include("Example prizes")
+      val asked = ujson.Obj(
+        "address" -> BudgetFixture.Address,
+        "year" -> 2026,
+        "fund" -> "main",
+        "fills" -> "granted"
+      )
+      val answer = page.post("api/budget/read", ujson.write(asked))
+      answer.statusCode shouldBe 500
+      answer.body should not include secret
+      lines.asScala.toVector should have size 2
+      lines.asScala.mkString should (not include "Example prizes" and not include "123.45" and
+        not include "400.5")
     }
   }
 

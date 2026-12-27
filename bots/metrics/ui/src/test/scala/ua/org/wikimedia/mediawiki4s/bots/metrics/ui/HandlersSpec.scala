@@ -61,7 +61,8 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
         (_, _, _) => fail("no published report is read"),
         cannotCount,
         () => Now
-      )
+      ),
+      BudgetFixture.unasked(project)
     )
 
     def this() = this(None, (_, _, _) => Outcome.Done)
@@ -1515,6 +1516,31 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     after("notInFigures").bool shouldBe false
     (card(after, "ExampleUser")("verdict").str, card(after, "ExampleUser")("reason").str) shouldBe
       ("leave-out", "came before")
+  }
+
+  "A count" should "give the same report, byte for byte, whatever budget the project has" in {
+    def files(budget: Fixture => Unit) =
+      val fixture = Fixture()
+      import fixture.*
+      register(typed("photos", "2025-03-10", "2025-03-20"))
+      affiliate()
+      targets(2025 -> 10)
+      budget(fixture)
+      status(post("api/check", """{"year": 2025}"""), 200)("problems") shouldBe ujson.Arr()
+      count(keep = false, history = false)
+      changed shouldBe empty
+      val report = dir.resolve("report-2025")
+      Using.resource(Files.walk(report))(
+        _.iterator.asScala
+          .filter(Files.isRegularFile(_))
+          .map(file => report.relativize(file).toString -> Files.readString(file, UTF_8))
+          .toMap
+      )
+    val without = files(_ => ())
+    without.keySet should contain allOf ("report.json", "report.wiki", "totals.tsv")
+    files(of => BudgetFixture.kept(of.dir, 2025)) shouldBe without
+    // A table that does not read says nothing to a count either.
+    files(_.file("budget/lines.tsv", "Example prizes\t123.45"): Unit) shouldBe without
   }
 
   it should "be told as not in the figures also when the register is gone or no table" in {

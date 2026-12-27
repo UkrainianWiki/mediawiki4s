@@ -242,22 +242,10 @@ object FundReport extends PublishedForm:
       NotRead("Headings", Reason.OtherYears, Vector(named.mkString(", "), year.toString))
     )
 
-  /** An id is longer than the `e` of a sheet that is published in another way. */
-  private val SheetLink =
-    """https?://docs\.google\.com/spreadsheets/(?:u/[0-9]+/)?d/([\w-]{10,})([^\s\]|<>"]*)""".r
-  private val Tab = """[#?&]gid=([0-9]{1,18})(?![0-9])""".r.unanchored
-
   /** The sheets that the texts of a table's cells link to. */
   private def sheets(table: Headed): Vector[SheetAddress] =
     for
       row <- table.rows
       cell <- row.cells.filterNot(_.isRepeated)
-      address <- SheetLink.findAllMatchIn(cell.text).collect { case SheetLink(document, rest) =>
-        SheetAddress(document, tab(rest))
-      }
+      address <- SheetAddress.in(cell.text)
     yield address
-
-  /** The tab of an address: a browser opens that of the fragment, where there are two. */
-  private def tab(rest: String): Option[Long] =
-    val (query, fragment) = rest.span(_ != '#')
-    Vector(fragment, query).collectFirst { case Tab(id) => id.toLong }

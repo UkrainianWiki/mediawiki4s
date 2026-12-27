@@ -485,3 +485,116 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
       ReadProblem.Form(FormProblem.Unknown(Vector(FundReport.name, ProgrammeSheet.name)))
     )
   }
+
+  it should "carry what the page tells of the money" in {
+    val money =
+      """
+        |{| class="wikitable"
+        ||+ Budget overview
+        |! Category !! Amount spent (USD)
+        ||-
+        || Example rooms || 1,234.50
+        ||-
+        || Total || 1,234.50
+        ||}""".stripMargin
+    val page = pageOf()
+    read(Script(Right(page), Map.empty)).money shouldBe None
+    read(Script(Right(page.copy(text = page.text + money)), Map.empty)).money
+      .map(of => (of.year, of.currency, of.total)) shouldBe
+      Some((Year, Some("USD"), Some(BigDecimal("1234.50"))))
+  }
+
+  "SheetAddress.of" should "read the address of a spreadsheet, and of nothing else" in {
+    val at = s"https://docs.google.com/spreadsheets/d/$Document1"
+    SheetAddress.of(s" $at/edit?usp=sharing \n") shouldBe Some(SheetAddress(Document1, None))
+    SheetAddress.of(s"$at/edit?gid=12#gid=11") shouldBe Some(ResultsTab)
+    Vector(
+      "",
+      "https://example.org/budget.xlsx",
+      "https://docs.google.com/document/d/Example_Sheet-1/edit",
+      "https://docs.google.com/spreadsheets/d/e/2PACX/pubhtml",
+      s"see $at/edit",
+      s"$at/edit $at/edit"
+    ).flatMap(SheetAddress.of) shouldBe empty
+  }
+
+  private def link(document: String, rest: String): String =
+    s"https://docs.google.com/spreadsheets/d/$document/edit$rest"
+
+  /** Pages by their titles, each a text or why there is none, and spreadsheets by their ids. */
+  private def linking(
+      pages: Map[String, Either[FetchProblem, String]],
+      sheets: Map[String, Either[FetchProblem, Vector[Sheet]]]
+  ): PublishedSource = new PublishedSource:
+    def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
+      pages(address.title.value).map(text =>
+        PublishedPage(address.title, PageText(PageId(101), RevisionId(7001), Saved, text))
+      )
+    def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
+      address.tab shouldBe None
+      sheets(address.document)
+
+  private def place(title: String): PageAddress = PageAddress("meta.wikimedia", PageTitle(title))
+
+  "OfferedSheets.of" should "give each spreadsheet of the pages once, with its names and tabs" in {
+    val source = linking(
+      Map(
+        "Grant" -> Right(
+          s"The [${link("Example_Budget", "?gid=5#gid=5")} budget  of '''2025'''] and " +
+            s"${link("Example_Gone-1", "")} or {{x|${link("Example_Budget", "")}}}"
+        ),
+        "Report" -> Right(s"[${link("Example_Budget", "#gid=7")} what was spent]")
+      ),
+      Map(
+        "Example_Budget" -> Right(Vector(Plan, Results)),
+        "Example_Gone-1" -> Left(FetchProblem.NotPublic)
+      )
+    )
+    val pages = Vector(LinkedFrom.Grant -> place("Grant"), LinkedFrom.Report -> place("Report"))
+    OfferedSheets.of(source, pages) shouldBe OfferedSheets(
+      Vector(
+        OfferedSheet(
+          SheetAddress("Example_Budget", None),
+          Vector("budget of 2025", "what was spent"),
+          Vector(LinkedFrom.Grant, LinkedFrom.Report),
+          Right(Vector("2025 Plan", "2025 Results"))
+        ),
+        OfferedSheet(
+          SheetAddress("Example_Gone-1", None),
+          Vector.empty,
+          Vector(LinkedFrom.Grant),
+          Left(FetchProblem.NotPublic.reason)
+        )
+      ),
+      Vector.empty
+    )
+  }
+
+  it should "give those of one page when the other is not had, and tell why" in {
+    val source = linking(
+      Map("Grant" -> Left(FetchProblem.NotNow), "Report" -> Right(link("Example_Budget", ""))),
+      Map("Example_Budget" -> Right(Vector(Plan)))
+    )
+    val offered = OfferedSheets.of(
+      source,
+      Vector(LinkedFrom.Grant -> place("Grant"), LinkedFrom.Report -> place("Report"))
+    )
+    offered.sheets.map(_.address.document) shouldBe Vector("Example_Budget")
+    offered.notRead shouldBe Vector(NotRead("grant", FetchProblem.NotNow.reason))
+  }
+
+  it should "ask for so many and for so long only, and tell it" in {
+    val links = (10 to 40).map(at => link(s"Example_Sheet-${at.toString}", "")).mkString(" ")
+    val source = linking(
+      Map("Grant" -> Right(links)),
+      Map.empty.withDefaultValue(Right(Vector(Plan)))
+    )
+    val pages = Vector(LinkedFrom.Grant -> place("Grant"))
+    val offered = OfferedSheets.of(source, pages)
+    offered.sheets should have size 20
+    offered.notRead shouldBe
+      Vector(NotRead("Spreadsheet", Reason.TooManyTabs, Vector("31", "20")))
+    val times = Iterator(0.seconds) ++ Iterator.continually(1.hour)
+    OfferedSheets.of(source, pages, () => times.next()).sheets.map(_.tabs.isLeft).distinct shouldBe
+      Vector(true)
+  }

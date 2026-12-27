@@ -1,9 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import java.nio.file.Path
+import java.io.IOException
+import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, Register}
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** A grant, or the affiliate's own money. `byYear` is of one that is looked at by calendar year,
   * whose lines each have a year; the lines of another have none.
@@ -64,6 +66,12 @@ final case class Line(
     case Fills.Granted   => granted
     case Fills.Reported  => reported
 
+  /** Where that sum came from. */
+  def source(of: Fills): Option[SourceId] = of match
+    case Fills.Requested => from.requested
+    case Fills.Granted   => from.granted
+    case Fills.Reported  => from.reported
+
 /** A line with those that stand under it, in the order of the file. */
 final case class LineNode(line: Line, under: Vector[LineNode])
 
@@ -110,6 +118,16 @@ final case class Budget(funds: Vector[Fund], lines: Vector[Line], sources: Vecto
   private def linesOf(fund: String, year: Option[Int]): Vector[Line] =
     lines.filter(line => line.fund == fund && line.year == year)
 
+/** A file of a budget by its name, `columns` those that its header has. */
+enum BudgetFile(val fileName: String, val columns: Vector[String]):
+  case Funds extends BudgetFile("funds.tsv", KeptBudget.FundColumns)
+  case Lines extends BudgetFile("lines.tsv", KeptBudget.LineColumns)
+  case Sources extends BudgetFile("sources.tsv", KeptBudget.SourceColumns)
+
+  /** The problem of one that is there and cannot be read. */
+  def notRead: Vector[ReadError] =
+    Vector(ReadError(fileName, None, None, s"$fileName cannot be read"))
+
 /** The three files of a budget in the project's folder: `funds.tsv`, `lines.tsv` and `sources.tsv`,
   * TSV files that staff may edit. The header of each must have every column, so that a misspelt one
   * is not read as empty; other columns are not read.
@@ -122,7 +140,20 @@ object Budget:
     * them. A problem names its file without the folder, and quotes no cell.
     */
   def read(folder: Path, affiliate: Affiliate, register: Register): Checked[Budget] =
-    KeptBudget.read(folder, affiliate, register)
+    of(inFolder(folder, _), affiliate, register)
+
+  /** As [[read]], of the bytes that `held` gives of each file: `None` for one that is not there. */
+  def of(
+      held: BudgetFile => Checked[Option[Array[Byte]]],
+      affiliate: Affiliate,
+      register: Register
+  ): Checked[Budget] = KeptBudget.read(held, affiliate, register)
+
+  private def inFolder(folder: Path, file: BudgetFile): Checked[Option[Array[Byte]]] =
+    try Right(Some(Files.readAllBytes(folder.resolve(file.fileName))))
+    catch
+      case _: NoSuchFileException => Right(None)
+      case _: IOException         => Left(file.notRead)
 
   /** The text of `lines.tsv`. */
   def write(lines: Vector[Line]): String = KeptBudget.write(lines)

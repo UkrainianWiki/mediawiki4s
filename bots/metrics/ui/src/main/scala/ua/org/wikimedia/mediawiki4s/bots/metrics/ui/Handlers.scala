@@ -22,7 +22,8 @@ import Api.given
   * `api/reports/{year}/decisions` (`GET`, `PUT` and `POST …/restore`) name accounts, and a refusal
   * of theirs names none; how many decisions wait is told without them by
   * `GET api/reports/{year}/undecided`. The requests of `api/reports/{year}/published`, of any year
-  * of four digits, name programmes and never an account.
+  * of four digits, name programmes and never an account. The lines and sums of the budget are told
+  * by the requests under `api/budget` alone.
   *
   * @param cannotCount
   *   why no count can be started, when none can
@@ -32,6 +33,8 @@ import Api.given
   *   the time, for the current year
   * @param published
   *   the published reports
+  * @param budget
+  *   the budget
   */
 final class Handlers(
     project: ProjectFolder,
@@ -40,7 +43,8 @@ final class Handlers(
     fromFolder: Boolean,
     now: () => Instant,
     assets: Assets,
-    published: PublishedFiles
+    published: PublishedFiles,
+    budget: BudgetFiles
 ) extends Routes:
   import Handlers.*
 
@@ -68,7 +72,11 @@ final class Handlers(
     val file = Path.of(error.file)
     val bare = Option(file.getFileName).fold("")(_.toString)
     val inReport = file.toAbsolutePath.startsWith(out)
-    def inFolder = if inReport then ProblemView.Report else ProblemView.Other
+    val inBudget = Option(file.getParent).contains(project.inRoot(BudgetFiles.Folder))
+    def inFolder =
+      if inReport then ProblemView.Report
+      else if inBudget then ProblemView.Budget
+      else ProblemView.Other
     val (role, name) = project
       .roleOf(file)
       .map(role => role.id -> bare)
@@ -88,6 +96,7 @@ final class Handlers(
       .when(role == ProblemView.Report)(out.getParent.relativize(file.toAbsolutePath).getParent)
       .flatMap(Option(_))
       .map(_.iterator.asScala.mkString("/"))
+      .orElse(Option.when(role == ProblemView.Budget)(BudgetFiles.Folder))
     ProblemView(role, name, folder, error.line, error.column, message)
 
   private def route(path: Vector[String]): Option[Route] =
@@ -132,7 +141,8 @@ final class Handlers(
         Vector(Route(Method.Post, restore(year)))
       case Vector("api", "reports", FourDigits(year), "published", rest*) =>
         publishedRoute(year.toInt, rest.toVector).toVector
-      case _ => route(path).toVector
+      case Vector("api", "budget", rest*) => budgetRoute(rest.toVector).toVector
+      case _                              => route(path).toVector
 
   /** The route of an address under that of what was published in a year. */
   private def publishedRoute(year: Int, path: Vector[String]): Option[Route] =
@@ -172,6 +182,58 @@ final class Handlers(
         saving(Method.Put, Api.explainRequest)(published.explain(year, _))
       case Vector("workbook") => saving(Method.Put, Api.workbookAsked)(published.choose(year, _))
       case _                  => None
+
+  /** The route of an address under that of the budget. */
+  private def budgetRoute(path: Vector[String]): Option[Route] =
+    /** A request by which the files change, answered with the budget in the year that `act` gives.
+      * It waits for no count: while one runs it is refused.
+      */
+    def saving[A](method: Method, read: Vector[Byte] => Option[A])(
+        act: A => Either[BudgetRefusal, Int]
+    ): Option[Route] = Some(
+      Route(
+        method,
+        changing(_)(read)(asked =>
+          workspace
+            .saving(act(asked).fold(notDone, year => answered(Ok, budgetView(year))))
+            .getOrElse(refused(Conflict, Busy))
+        )
+      )
+    )
+    path match
+      case Vector(FourDigits(year)) =>
+        Some(Route(Method.Get, _ => answered(Ok, budgetView(year.toInt))))
+      case Vector("read") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.read)(budget.read(_).fold(notDone, answered(Ok, _)))
+          )
+        )
+      case Vector("offered") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.yearAsked)(budget.offered(_).fold(notDone, answered(Ok, _)))
+          )
+        )
+      case Vector("keep")             => saving(Method.Post, BudgetRequests.keep)(budget.keep)
+      case Vector("lines", fund, key) =>
+        saving(Method.Put, BudgetRequests.line)(asked =>
+          budget.setLine(fund, key, asked).map(_ => asked.year)
+        )
+      case Vector("funds") =>
+        saving(Method.Put, BudgetRequests.funds)(asked =>
+          budget.setFunds(asked).map(_ => asked.year)
+        )
+      case Vector("explained") =>
+        saving(Method.Put, BudgetRequests.explain)(asked =>
+          budget.explain(asked).map(_ => asked.year)
+        )
+      case _ => None
+
+  private def budgetView(year: Int): BudgetAnswer =
+    budget.view(year, problem(_, project.out(year)))
 
   private def publishedView(year: Int): PublishedView =
     published.view(year, problem(_, project.out(year)))
@@ -406,6 +468,7 @@ object Handlers:
   private val NoReport = "there is no report of this year"
   private val NoneHeld = "no report waits to be saved"
   private val Busy = "a count is running, or something is being saved"
+  private val ServerEnds = "the page's server ends"
 
   /** A route of the API: the one method it takes, and its answer. */
   private final case class Route(method: Method, answer: Request => Response)
@@ -463,19 +526,17 @@ object Handlers:
 
   private def told(why: PublishedRefusal): String = why match
     case PublishedRefusal.Busy            => "the published report is being read already"
-    case PublishedRefusal.Ending          => "the page's server ends"
+    case PublishedRefusal.Ending          => ServerEnds
     case PublishedRefusal.CannotRead(why) =>
       s"the published report cannot be read: ${cannotRead(why)}"
     case PublishedRefusal.NoReading          => "no such reading waits to be kept"
     case PublishedRefusal.OtherVersion(file) =>
       s"$file was changed since it was read, or is gone: nothing was saved"
-    case PublishedRefusal.Unread(file) =>
-      s"$file cannot be read, so nothing was saved: correct it first"
-    case PublishedRefusal.WouldLose(file) =>
-      s"$file has columns of its own, which would be lost: nothing was saved"
-    case PublishedRefusal.NoName    => "the published report has no such name"
-    case PublishedRefusal.NotOurs   => "the project has no such programme or direction"
-    case PublishedRefusal.NoFinding =>
+    case PublishedRefusal.Unread(file)    => unread(file)
+    case PublishedRefusal.WouldLose(file) => wouldLose(file)
+    case PublishedRefusal.NoName          => "the published report has no such name"
+    case PublishedRefusal.NotOurs         => "the project has no such programme or direction"
+    case PublishedRefusal.NoFinding       =>
       "nothing is found any more of this with these figures"
     case PublishedRefusal.NoWorkbook              => "the project's folder has no such .xlsx file"
     case PublishedRefusal.NotWritten(why)         => why
@@ -484,6 +545,41 @@ object Handlers:
       s"the reading was not kept (${told(first)}), but these pairs were taken from " +
         s"${PublishedFiles.NamesFile} before and could not be put back, so pair them again: " +
         gone.mkString(", ")
+
+  /** Why nothing of the budget was read or saved. */
+  private def notDone(why: BudgetRefusal): Response = refused(statusOf(why), told(why))
+
+  private def statusOf(why: BudgetRefusal): Int = why match
+    case BudgetRefusal.Busy | BudgetRefusal.Ending | BudgetRefusal.NoReading |
+        BudgetRefusal.NoFund | BudgetRefusal.NoLine | BudgetRefusal.NoFinding =>
+      Conflict
+    case BudgetRefusal.OtherVersion => PreconditionFailed
+    case BudgetRefusal.NoWorkbook   => NotFound
+    case _                          => Unprocessable
+
+  private def told(why: BudgetRefusal): String = why match
+    case BudgetRefusal.Busy         => "a workbook is being read already"
+    case BudgetRefusal.Ending       => ServerEnds
+    case BudgetRefusal.NoReading    => "no such reading waits to be kept: read the workbook again"
+    case BudgetRefusal.NoFund       => "the budget has no such fund any more"
+    case BudgetRefusal.NoLine       => "the budget has no such line any more in this year"
+    case BudgetRefusal.NoFinding    => "nothing is found any more of this with these sums"
+    case BudgetRefusal.OtherVersion =>
+      "the budget's files were changed since they were read: nothing was saved"
+    case BudgetRefusal.Unread(file)    => unread(file)
+    case BudgetRefusal.WouldLose(file) => wouldLose(file)
+    case BudgetRefusal.NoWorkbook => "the project's folder has no such .xlsx file, or it is a link"
+    case BudgetRefusal.Unfit(why) => why
+    case BudgetRefusal.NotWritten(file, why, left) =>
+      val rest = if left.isEmpty then "nothing was saved"
+      else s"these files were written before and could not be put back: ${left.mkString(", ")}"
+      s"$file cannot be written: $why; $rest"
+
+  private def unread(file: String): String =
+    s"$file cannot be read, so nothing was saved: correct it first"
+
+  private def wouldLose(file: String): String =
+    s"$file has columns of its own, which would be lost: nothing was saved"
 
   private def cannotRead(why: String): String = why match
     case PublishedView.NoAddress    => "the project's links have no address of it"

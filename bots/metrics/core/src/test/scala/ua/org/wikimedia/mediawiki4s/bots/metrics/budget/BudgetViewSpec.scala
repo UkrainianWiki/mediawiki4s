@@ -67,6 +67,30 @@ class BudgetViewSpec extends AnyFlatSpec with Matchers:
   private def told(of: FundView): Vector[(BudgetCheck, String, Fills, BigDecimal, BigDecimal)] =
     of.checks.map(one => (one.check, one.line.fold("")(_.value), one.column, one.sum, one.other))
 
+  "A sum" should "come from its own source, or from those of the parts that it is made of" in {
+    def from(path: String, sum: String, source: String) =
+      val of = granted(path, sum)
+      of.copy(from = of.from.copy(granted = Some(SourceId(source))))
+    val parts = Vector(
+      line("contests", "", "", ""),
+      from("contests/prizes", "300", "plan"),
+      from("contests/postage", "90", "public"),
+      line("contests/room", "", "", ""),
+      from("travel", "5", "plan")
+    )
+    val summed = view(parts*)
+    one(summed, "prizes").sources(Granted) shouldBe Vector(SourceId("plan"))
+    one(summed, "contests").sources(Granted) shouldBe
+      Vector(SourceId("plan"), SourceId("public"))
+    one(summed, "room").sources(Granted) shouldBe empty
+    summed.sources(Granted) shouldBe Vector(SourceId("plan"), SourceId("public"))
+    summed.own shouldBe None
+    val total = from("total", "395", "typed")
+    val whole = view((parts :+ total)*)
+    whole.sources(Granted) shouldBe Vector(SourceId("typed"))
+    whole.own shouldBe Some(total)
+  }
+
   "A line" should "show its own sum, which is held against its parts" in {
     val whole = view(
       line("contests", "500", "400", ""),

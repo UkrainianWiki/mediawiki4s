@@ -1,0 +1,127 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+
+import java.time.{LocalDate, Month}
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{FormProblem, PublishedText, Sheet}
+
+/** A workbook that was read and is not kept yet, against the budget of the `version`: `read` is the
+  * fund of its `sheet` that was chosen, and `into` the project's fund that it is for, `None` for a
+  * new one.
+  */
+private[ui] final case class BudgetReading(
+    id: String,
+    version: String,
+    year: Int,
+    of: SourceOf,
+    sheet: String,
+    read: ReadFund,
+    into: Option[Fund],
+    fills: Fills,
+    readOn: LocalDate
+):
+
+  /** The budget with this reading in its `fund`, and what changes by that. A source that no line
+    * names is not added.
+    */
+  def merged(budget: Budget, fund: Fund): (Budget, Merged) =
+    val source = Source(newId(budget.sources), of, Some(sheet), readOn, Some(fills))
+    val change = Merge.of(
+      budget.lines,
+      budget.sources,
+      read,
+      source,
+      fund,
+      Option.when(fund.byYear)(year),
+      fills,
+      Set.empty
+    )
+    val isNamed = change.lines.exists(line =>
+      line.from.name == source.id || Fills.values.exists(line.source(_).contains(source.id))
+    )
+    val funds = if budget.funds.contains(fund) then budget.funds else budget.funds :+ fund
+    val sources = if isNamed then budget.sources :+ source else budget.sources
+    Budget(funds, change.lines, sources) -> change
+
+  /** The sort of its sums and its day, with a number where there is such a source already. */
+  private def newId(sources: Vector[Source]): SourceId =
+    val bare = s"${FillsView.of(fills)}-${readOn.toString}"
+    SourceId(BudgetReading.free(bare, sources.map(_.id.value).toSet))
+
+private[ui] object BudgetReading:
+
+  /** The number of the second thing of one name. */
+  private val Second = 2
+
+  /** `name`, or with a number when it is one of those `taken`. */
+  private def free(name: String, taken: Set[String]): String =
+    (name +: LazyList.from(Second).map(number => s"$name-${number.toString}"))
+      .find(!taken(_))
+      .getOrElse(name)
+
+  /** The id of a new fund. */
+  def fundId(name: String, taken: Vector[Fund]): String =
+    free(LineKey.of(name, Set.empty).value, taken.map(_.id).toSet)
+
+  /** The budget of `sheets`, of the one named `sheet` where a person says one. */
+  def read(
+      sheets: Vector[Sheet],
+      sheet: Option[String],
+      year: Int
+  ): Either[BudgetProblemView, BudgetRead] =
+    def name(of: Sheet) = PublishedText.tab(of.name)
+    val asked = sheets.filter(of => sheet.forall(_ == name(of)))
+    if asked.isEmpty && sheet.isDefined then Left(BudgetProblemView.noSuchSheet(sheets.map(name)))
+    else
+      BudgetForms.read(asked, year).left.map {
+        case FormProblem.Unknown(known)  => BudgetProblemView.unknownForm(known)
+        case FormProblem.Several(names)  => BudgetProblemView.severalSheets(names)
+        case FormProblem.TooLarge(names) => BudgetProblemView.tooLarge(names)
+      }
+
+  /** The funds of a sheet by the names that tell them apart. */
+  final case class Funds(named: Vector[(String, ReadFund)]):
+
+    /** The one `asked` for by its name. Else the one for the project's `fund`: of its name, or the
+      * only one in its currency; and else the first.
+      */
+    def choose(
+        asked: Option[String],
+        fund: Option[Fund]
+    ): Either[BudgetProblemView, (String, ReadFund)] =
+      def key(name: String) = PublishedText.name(name)
+      val ofName = fund.flatMap(of => named.find((name, _) => key(name) == key(of.name)))
+      val ofCurrency = fund
+        .map(of => named.filter((_, read) => read.currency.contains(of.currency)))
+        .collect { case Vector(one) => one }
+      val found = asked.fold(ofName.orElse(ofCurrency).orElse(named.headOption))(name =>
+        named.find((other, _) => other == name)
+      )
+      found.toRight(BudgetProblemView.noSuchFund(names))
+
+    def names: Vector[String] = named.map((name, _) => name)
+
+  object Funds:
+    def of(read: BudgetRead): Funds =
+      Funds(read.funds.foldLeft(Vector.empty[(String, ReadFund)]) { (before, fund) =>
+        before :+ (free(fund.name, before.map((name, _) => name).toSet) -> fund)
+      })
+
+  /** The fund that a workbook of the `year` is of, for a person to correct; its currency is empty
+    * where the workbook does not tell it.
+    */
+  def proposed(read: ReadFund, year: Int, taken: Vector[Fund]): Fund = Fund(
+    fundId(read.name, taken),
+    read.name,
+    read.currency.getOrElse(""),
+    LocalDate.of(year, Month.JANUARY, 1),
+    LocalDate.of(year, Month.DECEMBER, Month.DECEMBER.maxLength),
+    byYear = true
+  )
+
+  /** Why what was read cannot be kept in the project's `fund`. */
+  def problem(read: ReadFund, fund: Fund, year: Int): Option[BudgetProblemView] =
+    read.currency
+      .filter(_ != fund.currency)
+      .map(BudgetProblemView.otherCurrency(_, fund.currency))
+      .orElse(Option.when(!fund.hasDayIn(year))(BudgetProblemView.otherYear(fund)))

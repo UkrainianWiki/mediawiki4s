@@ -20,7 +20,8 @@ enum Fills:
   * person has to look at them. It is empty where the reading leaves `lines` as they were.
   *
   * `leavesGranted` is whether a report's budgeted sums were left out, since the grant's workbook or
-  * a person gave what was granted.
+  * a person gave what was granted. `grantedDiffers` are the lines, the total too, of which such a
+  * sum is not the one that is kept as granted, each with the report's.
   */
 final case class Merged(
     lines: Vector[Line],
@@ -28,7 +29,8 @@ final case class Merged(
     changed: Vector[(Line, Line)],
     gone: Vector[Line],
     reworded: Vector[(Line, String)],
-    leavesGranted: Boolean
+    leavesGranted: Boolean,
+    grantedDiffers: Vector[(Line, BigDecimal)]
 )
 
 /** Puts what was read of a workbook into the lines kept.
@@ -77,11 +79,6 @@ object Merge:
   private final case class Given(sum: Option[BigDecimal], granted: Option[BigDecimal])
 
   extension (line: Line)
-
-    private def source(of: Fills): Option[SourceId] = of match
-      case Fills.Requested => line.from.requested
-      case Fills.Granted   => line.from.granted
-      case Fills.Reported  => line.from.reported
 
     private def withSum(of: Fills, sum: Option[BigDecimal], from: Option[SourceId]): Line =
       of match
@@ -136,6 +133,7 @@ private final class Merge(
 
   private val tellsGranted = fills == Fills.Reported && !hasOneColumn && hasBudgeted
   private val fillsGranted = tellsGranted && !isGranted
+  private val leavesGranted = tellsGranted && isGranted
 
   private val sums: Vector[Given] = read.lines.map(line => givenBy(line.budgeted, line.spent))
 
@@ -158,8 +156,15 @@ private final class Merge(
       changed = changed,
       gone = placed.gone,
       reworded = if lines == kept then Vector.empty else placed.reworded,
-      leavesGranted = tellsGranted && isGranted
+      leavesGranted = leavesGranted,
+      grantedDiffers =
+        if leavesGranted then
+          placed.budgeted.appendedAll(ownTotal.zip(read.budgeted)).filter(isOtherGranted)
+        else Vector.empty
     )
+
+  private def isOtherGranted(line: Line, budgeted: BigDecimal): Boolean =
+    line.granted.exists(sum => (sum - budgeted).abs >= BudgetRows.Tolerance)
 
   private def isSame(at: Int, of: Int): Boolean =
     val isNamed = ofRead(at).name.isOneWith(ofKept(of).name) ||
@@ -252,6 +257,14 @@ private final class Merge(
         of <- lineOf.get(at)
         if !ofRead(at).name.isOneWith(ofKept(of).name)
       yield own(of) -> KeptCell.line(read.lines(at).name)
+
+    /** The lines kept with the budgeted sums that the workbook has of them. */
+    def budgeted: Vector[(Line, BigDecimal)] =
+      for
+        at <- read.lines.indices.toVector
+        of <- lineOf.get(at)
+        sum <- read.lines(at).budgeted
+      yield own(of) -> sum
 
     def changesNothing: Boolean = lines == own
 

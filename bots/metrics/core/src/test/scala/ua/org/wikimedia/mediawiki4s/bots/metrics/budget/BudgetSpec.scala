@@ -136,6 +136,24 @@ class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     problems(read(alone)) shouldBe Vector(("funds.tsv", 0L, ""), ("sources.tsv", 0L, ""))
   }
 
+  it should "read the same of its files' bytes, and tell one that could not be opened" in {
+    val texts = Map(
+      BudgetFile.Funds -> Budget.writeFunds(Whole.funds),
+      BudgetFile.Lines -> Budget.write(Whole.lines),
+      BudgetFile.Sources -> Budget.writeSources(Whole.sources)
+    )
+    Budget.of(of => Right(Some(texts(of).getBytes(UTF_8))), Ours, Activities).value shouldBe Whole
+    Budget.of(_ => Right(None), Ours, Activities).value shouldBe Budget.Empty
+    val closed = Budget.of(
+      of => Either.cond(of != BudgetFile.Funds, Some(texts(of).getBytes(UTF_8)), of.notRead),
+      Ours,
+      Activities
+    )
+    problems(closed) shouldBe Vector(("funds.tsv", 0L, ""))
+    for of <- BudgetFile.values do
+      of.columns shouldBe texts(of).linesIterator.next().split('\t').toVector
+  }
+
   it should "have a tree for each fund and year, its total apart" in {
     Whole.tree("main", Some(2026)) shouldBe
       Vector(LineNode(Contests, Vector(LineNode(Prizes, Vector.empty))))

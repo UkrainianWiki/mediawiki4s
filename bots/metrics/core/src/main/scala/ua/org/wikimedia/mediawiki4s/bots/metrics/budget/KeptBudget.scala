@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import java.io.IOException
-import java.nio.file.{Files, NoSuchFileException, Path}
+import java.nio.file.Path
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -15,10 +14,6 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, 
 private[budget] object KeptBudget:
 
   import InputFile.{cell, filled, problem}
-
-  private val FundsFile = "funds.tsv"
-  private val LinesFile = "lines.tsv"
-  private val SourcesFile = "sources.tsv"
 
   private val IdColumn = "id"
   private val NameColumn = "name"
@@ -114,6 +109,10 @@ private[budget] object KeptBudget:
     optional(FillsColumn)(_.fills.map(sort))
   )
 
+  val FundColumns: Vector[String] = OfFunds.headers
+  val LineColumns: Vector[String] = OfLines.headers
+  val SourceColumns: Vector[String] = OfSources.headers
+
   def write(lines: Vector[Line]): String = Tsv.text(OfLines, lines)
   def writeFunds(funds: Vector[Fund]): String = Tsv.text(OfFunds, funds)
   def writeSources(sources: Vector[Source]): String = Tsv.text(OfSources, sources)
@@ -143,23 +142,42 @@ private[budget] object KeptBudget:
     */
   private type Rows = Checked[Option[InputFile.Kept]]
 
-  /** As [[Budget.read]]. */
-  def read(folder: Path, affiliate: Affiliate, register: Register): Checked[Budget] =
-    val lineRows = rows(folder, LinesFile, OfLines.headers)
+  /** As [[Budget.of]]. */
+  def read(
+      held: BudgetFile => Checked[Option[Array[Byte]]],
+      affiliate: Affiliate,
+      register: Register
+  ): Checked[Budget] =
+    def rows(file: BudgetFile): Rows = held(file).flatMap {
+      case None        => Right(None)
+      case Some(bytes) =>
+        InputFile
+          .kept(Path.of(file.fileName), bytes, file.columns, Vector.empty)
+          .map(Some(_))
+    }
+    val lineRows = rows(BudgetFile.Lines)
     // Without lines, a budget may lack the other files too.
     val hasLines = lineRows.fold(_ => false, _.exists(_.records.nonEmpty))
-    def needed(name: String, header: Vector[String]): Checked[InputFile.Kept] =
-      rows(folder, name, header).flatMap(
+    def needed(file: BudgetFile): Checked[InputFile.Kept] =
+      val name = file.fileName
+      rows(file).flatMap(
         _.fold(
           if hasLines then
             Left(
-              Vector(ReadError(name, None, None, s"$name is not there, and $LinesFile needs it"))
+              Vector(
+                ReadError(
+                  name,
+                  None,
+                  None,
+                  s"$name is not there, and ${BudgetFile.Lines.fileName} needs it"
+                )
+              )
             )
           else Right(NoRows)
         )(Right(_))
       )
-    val fundRows = needed(FundsFile, OfFunds.headers)
-    val sourceRows = needed(SourcesFile, OfSources.headers)
+    val fundRows = needed(BudgetFile.Funds)
+    val sourceRows = needed(BudgetFile.Sources)
     val funds = fundRows.flatMap(checked(_, fund, givenAgain(IdColumn, "the fund")))
     val sources = sourceRows.flatMap(checked(_, source, givenAgain(IdColumn, "the source")))
     val known = Known(
@@ -193,14 +211,6 @@ private[budget] object KeptBudget:
 
   private def ids(records: Vector[Record]): Set[String] =
     records.map(cell(_, IdColumn)).toSet
-
-  private def rows(folder: Path, name: String, header: Vector[String]): Rows =
-    try
-      val bytes = Files.readAllBytes(folder.resolve(name))
-      InputFile.kept(Path.of(name), bytes, header, Vector.empty).map(Some(_))
-    catch
-      case _: NoSuchFileException => Right(None)
-      case _: IOException => Left(Vector(ReadError(name, None, None, s"$name cannot be read")))
 
   /** What the rows of a file hold, or their problems and those found `across` them, where it is
     * given the rows with too many cells too: others may name them.
@@ -289,7 +299,7 @@ private[budget] object KeptBudget:
   private def line(record: Record, known: Known): Checked[Line] =
     val fund = filled(record, FundColumn).filterOrElse(
       id => known.funds.forall(_.contains(id)),
-      problem(record, FundColumn, s"fund is not a fund of $FundsFile")
+      problem(record, FundColumn, s"fund is not a fund of ${BudgetFile.Funds.fileName}")
     )
     val ownFund = fund.toOption.flatMap(known.byId.get)
     val currency = ownFund.map(_.currency)
@@ -414,7 +424,7 @@ private[budget] object KeptBudget:
     Either.cond(
       known.sources.forall(_.contains(id)),
       SourceId(id),
-      problem(record, column, s"$column is not a source of $SourcesFile")
+      problem(record, column, s"$column is not a source of ${BudgetFile.Sources.fileName}")
     )
 
   private def paysFor(record: Record, known: Known): Either[ReadError, LineOf] =
