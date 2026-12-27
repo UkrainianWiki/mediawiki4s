@@ -175,9 +175,17 @@ Single payments, 2026-12-28:
 
 - **The list takes the place of the budget** on the same screen, and is no tab or dialog: 1,500 payments need the room, and *Back to the budget* leads to the same button.
 - **In a form for many, what is left empty stays as each has it**, the line as well as the category, so that a category for many takes no line away. A divided payment is left out of it and told.
-- **A payee with several lines last time** gets them all told, and none is taken by a button: nobody knows which it is.
-- **What is ticked and hidden by a filter** stays ticked, and how many these are is told beside the number, with a button to untick them. How much the ticked make is not told: the page adds nothing up.
+- **A payee with several lines last time** gets them all told, and none is taken by a button in the list: nobody knows
+  which it is. In the form of the payment each of them is a choice.
+- **A line typed in full counts**: its number or its name is taken when the field is left. Other text is told at the
+  field, and nothing is saved while it stands there. The same holds for the lines of a move and of the names in a table.
+- **What a payment already has may stay**: a line or a category that is gone since keeps no other choice for that
+  payment, or for many at once, from being saved. An undo gives such a one back too, as long as the bot runs.
+- **A refusal names the payments** by their days and sums, five at most and how many more, never by whom they were paid to.
+- **What is ticked and hidden by a filter** stays ticked, and how many these are is told beside the number, with a button to untick them. What the ticked make is told
+  by currency beside what is left on the line; the bot adds it up (`POST api/budget/payments/sums`).
 - **Undo is of the last save alone**, and only while nobody changed these payments since.
+- **A payment without a currency, a sum or a day** says what is missing and where to write it, and takes no line until then.
 - **A payment on a line without a rate** is told in the list, since what is left on the line does not change by it.
 - **Escape** closes a form only while nothing was typed.
 - **A line that the next workbook lacks** is kept while payments are on it, and the preview says so.

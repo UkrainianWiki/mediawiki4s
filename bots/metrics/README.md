@@ -1235,11 +1235,12 @@ file and the headings of its columns. The table itself stays in your folder, as 
 2. The page says how many payments are on no line yet. Press **Put … payments on budget lines**. The list opens with
    those payments, the newest first, with whom you paid and for what.
 3. **Choose** beside a payment: write the number or a word of the budget line, take the line from the list, choose a
-   category when you want one, and save. The page then says what is left on that line.
+   category when you want one, and save. A whole number, such as `1.1.2`, is enough without the list. The page then says what is left on that line.
 4. **Several payments of one line?** Find them by a month or by words, such as a shop's name, press *Tick all*, then *Choose
    for the … ticked*. What you leave empty stays with each payment as it is.
+   The form says how much the ticked payments make, beside what is left on the line.
 5. **The same payee again?** The page suggests the line and the category of the last payments to them. A suggestion counts
-   only when you press *Take this*. For many at once, tick them and press *Take the suggestions of the ticked*: you
+   only when you press *Take this*. When the last payments were on several lines, press *Choose* and pick one of them. For many at once, tick them and press *Take the suggestions of the ticked*: you
    see what will be saved before it is.
 6. **One payment for two things?** Press *Divide this payment* and give each part its line and its sum. It can be
    saved once the parts make the whole payment.
@@ -1247,6 +1248,8 @@ file and the headings of its columns. The table itself stays in your folder, as 
 8. If the payments are in another currency than the fund, the page asks for a **rate** among the spending. Until then they
    are on their lines, but not counted.
 9. **Back to the budget** leads to the lines, with what was spent and what is left on each.
+
+A payment **without a currency, a sum or a day** says what is missing and where to write it. It can take a line after that.
 
 *Undo* takes back the last save, also one of many payments, until you go back to the budget. To change an older choice, choose *Chosen by hand* under *Show*. When the
 next statement comes, add it too: what you chose for a payment is known in it, and only the new ones wait.

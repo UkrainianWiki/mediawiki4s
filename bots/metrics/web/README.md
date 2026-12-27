@@ -82,7 +82,9 @@ program on this computer: stop it when you are done.
   changed meanwhile it goes out again by itself; else the page tells which were, and nothing is saved over. The parts are `PaymentList.vue`,
   `PaymentRow.vue`, `PaymentForm.vue` (for one and for many), `SuggestedPayments.vue`, `CategoriesForm.vue`, and, for the totals,
   `CategoryTotals.vue` and `YearCategories.vue`. Fifty rows are drawn at a time. The one sum of the page is the rest of a
-  payment that is being divided (`paymentSums.ts`, in whole numbers); the bot checks it again.
+  payment that is being divided (`paymentSums.ts`, in whole numbers); the bot checks it again. What the ticked payments make comes from the bot (`TickedSums.vue`, `payments/sums`).
+- `LineChoice.vue` takes a number or a name typed in full when it is left, and gives any other text as `loose`: a form
+  that has one sends nothing while `loose` is not empty.
 - A value that ends with a point ends its sentence too (`msg`): a day in Ukrainian does (`2026 р.`).
 - The published report is one state too, `src/state/usePublished.ts`: a reading goes on while another tab or year
   is shown, what was typed or chosen and not saved outlives both, and each save has the version of the last answer.
