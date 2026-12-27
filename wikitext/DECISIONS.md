@@ -60,8 +60,6 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 
 Until stage 2:
 
-- A character by its name (`&eacute;`) is not read, but for the marks of wikitext and the spaces (`&amp;`, `&nbsp;`). A link to `[[a&eacute;b]]` has no
-  known name, a category written so is not in `categories`, and `{{caf&eacute;}}` has no `title`, so `templates(name)` does not find it.
 - A link to the web in a file's caption is not read first (`[[File:a.jpg|[//example.org b]] ]]`), so its `]` may end the file.
 - `<meta itemprop="a" content="b">` and `<link itemprop="a" href="b">` in a link's target are text; MediaWiki keeps them as tags and makes no link.
 - A link in an HTML tag (`<span title="[[a]]">`) is given, though the page has none.

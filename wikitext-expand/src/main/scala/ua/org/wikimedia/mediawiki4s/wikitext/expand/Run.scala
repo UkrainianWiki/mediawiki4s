@@ -1,0 +1,121 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.time.Instant
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
+
+import Problem.Kind
+
+/** One expansion of one page: what it has counted, made and asked for so far. One thread uses it.
+  *
+  * @param page
+  *   the page that is expanded, by which `{{/x}}` and `{{PAGENAME}}` go in its templates too
+  */
+private[expand] final class Run(
+    val site: ExpansionSite,
+    val page: Title,
+    val titles: Titles,
+    val pages: Templates,
+    val limits: Limits,
+    at: Instant
+):
+  private val notices = Notices(site.messages)
+  val marks: Marks = Marks(notices.text(_, _))
+  private val problems = mutable.ArrayBuffer.empty[Problem]
+  private val pieces = mutable.ArrayBuffer.empty[Piece]
+  private var facts = Run.Facts(None, None)
+  private var call = Span(0, 0)
+  private var nodes = 0
+  private var depth = 0
+  private var templateBytes = 0L
+  private var argumentBytes = 0L
+  private var readsTime = false
+
+  def expansion(document: Document): Expansion =
+    val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
+    Expansion(
+      site.syntax,
+      marks,
+      marked,
+      problems.toVector,
+      pages.used(readsTime),
+      facts.defaultSort,
+      facts.displayTitle,
+      pieces.toVector
+    )
+
+  /** The time of the expansion. */
+  def now: Instant =
+    readsTime = true
+    at
+
+  /** Puts what `body` gives in `out` for `node`, an outermost call; when something it needs is not
+    * here, puts its source there and forgets what it has made. Tells whether all was here.
+    */
+  def outermost(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
+    val from = out.length
+    val (tags, before) = (marks.size, facts)
+    val known = problems.size
+    call = node.span
+    val isWhole =
+      try
+        body
+        true
+      catch
+        case unsupported: Unsupported =>
+          out.setLength(from)
+          marks.cutTo(tags)
+          facts = before
+          problems.takeInPlace(known)
+          note(unsupported.kind)
+          out ++= node.span.in(source)
+          false
+    pieces += Piece(node.span, Span(from, out.length))
+    isWhole
+
+  /** Tells `kind` of the outermost call, once. */
+  def note(kind: Kind): Unit =
+    val problem = Problem(kind, call)
+    if !problems.reverseIterator.takeWhile(_.call == call).contains(problem) then
+      problems += problem
+
+  /** The notice `key`, in English when the wiki's own is not known. */
+  def notice(key: String, values: String*): String =
+    if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
+    notices.text(key, values*)
+
+  /** One of MediaWiki's calls of `PPFrame::expand`: counted, and not done past a limit. */
+  def counted(expand: => String): String =
+    nodes += 1
+    if nodes > limits.nodes then
+      note(Kind.OverLimit("nodes"))
+      Marks.errorSpan("Node-count limit exceeded")
+    else if depth > limits.expandDepth then
+      note(Kind.OverLimit("expandDepth"))
+      Marks.errorSpan("Expansion depth limit exceeded")
+    else
+      depth += 1
+      try expand
+      finally depth -= 1
+
+  /** Whether calls may put in `text` too. */
+  def takesTemplate(text: String): Boolean =
+    val bytes = templateBytes + Escaping.bytes(text)
+    val fits = bytes <= limits.includeBytes
+    if fits then templateBytes = bytes else note(Kind.OverLimit("includeBytes"))
+    fits
+
+  /** Whether parameters may put in `text` too. */
+  def takesArgument(text: String): Boolean =
+    val bytes = argumentBytes + Escaping.bytes(text)
+    val fits = bytes <= limits.includeBytes
+    if fits then argumentBytes = bytes else note(Kind.OverLimit("includeBytes"))
+    fits
+
+private[expand] object Run:
+
+  /** What a page sets for itself. */
+  final case class Facts(defaultSort: Option[String], displayTitle: Option[String])

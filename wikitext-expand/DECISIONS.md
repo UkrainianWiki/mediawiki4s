@@ -1,0 +1,31 @@
+# Decisions and known gaps of `mediawiki4s-wikitext-expand`
+
+What the module does where MediaWiki leaves a choice, where it does otherwise than MediaWiki 1.47, and what it does not have. A new decision or gap goes
+here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser); how pages are read is in
+[the parser's list](../wikitext/DECISIONS.md).
+
+## A call that cannot be expanded
+
+- The whole **outermost** call (or parameter) of the page stays as it is written, not only the part that cannot be expanded: half a table with a call in it
+  would be a text that neither MediaWiki nor the page has. Its tags, sort key and title to show are taken back. What it has counted towards the limits is not.
+- Such a call is **not failed ahead of time**: `{{#if:x|a|{{#invoke:…}}}}` is `a`, since MediaWiki does not look at the other branch either.
+- **A page of another wiki** (`{{w:a}}`) is not asked for, though a wiki that allows it (`$wgEnableScaryTranscluding`) would show it.
+- **A special page** (`{{Special:Version}}`) is not expanded. MediaWiki puts in the few that may be, and writes a link for the others.
+- A redirect to another wiki counts as a page that is not there.
+
+## Notices and messages
+
+- MediaWiki's notice of an error is in the wiki's language if `ExpansionSite.messages` has its text, else in English, and a problem tells which text was
+  missing. A text with a call in it (`{{PLURAL:$1|…}}`) is not filled in: the English one stands for it.
+- A page `MediaWiki:Key` that is not there has the text of the message, from `messages` too; without it the call stays as it is written.
+
+## Marks
+
+- A template that is called again **without arguments** gives the same text, so its tags have the same marks, as in MediaWiki: `tags` has a tag once though
+  `marked` has its mark twice.
+- `text` has each tag written out as the page has it, with the calls in it as they are written: what they mean is for the extension of the tag.
+
+## The state of a page
+
+- A template may ask for the page of the wiki that it is on by `{{/a}}`: it goes by the page that is expanded, not by the template's own name, as in MediaWiki.
+- Whether a page has subpages is told by `NamespaceInfo.subpages`.

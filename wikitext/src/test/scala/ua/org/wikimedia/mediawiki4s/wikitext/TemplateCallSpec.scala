@@ -187,12 +187,16 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
     call("{{w:a}}").isCallable shouldBe true
   }
 
-  it should "be None for a name with a character by its name that is not read" in
-    Vector("{{caf&eacute;}}", "{{:caf&eacute;}}", "{{user:caf&eacute;}}").foreach: source =>
-      withClue(s"$source: "):
-        call(source).title shouldBe None
-        call(source).isCallable shouldBe true
-  call("{{a#caf&eacute;}}").title shouldBe Some(PageTitle("Шаблон:A"))
+  it should "read a character by its name" in {
+    call("{{caf&eacute;}}").title shouldBe Some(PageTitle("Шаблон:Café"))
+    call("{{a&NotEqualTilde;}}").title shouldBe Some(PageTitle("Шаблон:A\u2242\u0338"))
+    call("{{a#caf&eacute;}}").title shouldBe Some(PageTitle("Шаблон:A"))
+  }
+
+  it should "be None for a name that no character has" in {
+    call("{{caf&nosuch;}}").title shouldBe None
+    call("{{caf&nosuch;}}").isCallable shouldBe false
+  }
 
   it should "be None for a subpage name, which needs the page's own title" in
     Vector("{{/a}}", "{{../a}}", "{{../../}}").foreach: source =>
