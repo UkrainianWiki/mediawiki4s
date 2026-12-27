@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { CdxButton, CdxField, CdxMessage, CdxSelect } from '@wikimedia/codex'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 import type { PublishedSourceView, PublishedView } from '../api/types'
 import { instantText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import { useProject } from '../state/useProject'
-import { usePublished, type NotDone } from '../state/usePublished'
+import { usePublished } from '../state/usePublished'
 import type { PublishedWords } from './findingTexts'
 import { isAddress } from './links'
 import ReadingAnswer from './ReadingAnswer.vue'
@@ -25,17 +25,20 @@ const cannot = {
 /** The choice of no file. */
 const web = ''
 
-const { readings, read, keep, dropRead, takeFrom } = usePublished()
+const { readings, choosing, read, keep, dropRead, takeFrom } = usePublished()
 const { pick } = useProject()
 
 const button = useTemplateRef('button')
 const answer = useTemplateRef('answer')
-const notTaken = ref<NotDone>()
 
 const reading = computed(() => readings.get(props.view.year))
 const isOn = computed(() => reading.value?.isOn === true)
+/** The choice of a file that is being saved, or was not. */
+const choice = computed(() => choosing.get(props.view.year))
 /** Whether the button does nothing now. */
-const isBusy = computed(() => isOn.value || reading.value?.isKeeping === true)
+const isBusy = computed(
+  () => isOn.value || reading.value?.isKeeping === true || choice.value?.isSaving === true
+)
 const hasFigures = computed(() => props.view.figures.length > 0)
 /** Whether nothing was read yet. */
 const isNew = computed(() => !hasFigures.value && props.view.reading === null)
@@ -68,7 +71,7 @@ function focusButton(): void {
 }
 
 async function choose(file: string | number | null): Promise<void> {
-  notTaken.value = await takeFrom(file === web || file === null ? null : String(file))
+  await takeFrom(file === web || file === null ? null : String(file))
 }
 
 async function keepIt(): Promise<void> {
@@ -92,6 +95,7 @@ const said = computed(() => {
   if (now.isOn) return msg('published-reading')
   if (now.isDropped) return msg('reading-dropped-now')
   if (now.notKept === 'gone') return msg('reading-gone')
+  if (now.notKept === 'unknown' && !now.answer) return msg('reading-unknown-now')
   if (now.failed === 'no-answer') return msg('published-no-answer')
   if (now.failed) return msg('published-refused', now.failed.why)
   if (now.answer?.state === 'saved') return msg('reading-saved')
@@ -171,9 +175,13 @@ watch(
       <cdx-message v-if="isFileGone" type="warning" class="source__notice">
         {{ msg('published-file-gone', view.workbook!) }}
       </cdx-message>
-      <cdx-message v-if="notTaken !== undefined" type="error" class="source__notice">
-        <template v-if="notTaken === 'no-answer'">{{ msg('not-saved-no-answer') }}</template>
-        <with-reason v-else message="not-saved-why" :why="notTaken.why" />
+      <p v-if="choice?.isSaving" role="status">{{ msg('being-saved') }}</p>
+      <cdx-message v-if="choice?.problem !== undefined" type="error" class="source__notice">
+        <template v-if="choice.problem === 'no-answer'">{{ msg('not-saved-no-answer') }}</template>
+        <template v-else-if="choice.problem === 'unknown'">
+          {{ msg('published-file-unknown') }}
+        </template>
+        <with-reason v-else message="not-saved-why" :why="choice.problem.why" />
       </cdx-message>
       <!-- It stays a button that has the focus while the bot reads; a press then does nothing. -->
       <p>

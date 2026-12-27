@@ -8,6 +8,7 @@ import type {
 } from '../api/types'
 import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
+import { lineKey, nameKey } from '../state/publishedName'
 import { placeText, type PublishedWords } from './findingTexts'
 import { keyOf } from './groups'
 import {
@@ -132,27 +133,51 @@ export function publishedRowsOf(
 
 /** The key of the row that a finding is of, and that of the direction to open for it. */
 export function rowKeysOf(
-  { level, name, figures: ids }: PublishedFindingView,
-  { figures, names }: Pick<PublishedView, 'figures' | 'names'>,
+  finding: PublishedFindingView,
+  view: Pick<PublishedView, 'figures' | 'names'>,
   { rows, places }: PlacedRows
 ): { row: string; direction?: string } | undefined {
+  const { level, name } = finding
   if (level === 'year' || name === null) return undefined
   if (level !== 'programme') {
-    const id = directionsOf(figures)(name)
+    const id = directionsOf(view.figures)(name)
     return rows.directions.some((one) => one.id === id) ? { row: keyOf(id) } : undefined
   }
-  const figure = figures.find(({ id }) => id === ids[0])
-  const found = figure
-    ? programmesOf(figure)[0]
-    : names.ours.programmes.find((one) => one.name === name)?.id
+  const found = programmeOf(finding, view)
   if (!rows.programmes.some(({ programme }) => programme === found)) return undefined
   const place = places.find(({ id }) => id === found)
   return { row: programmeKey(found!), ...(place && { direction: keyOf(place.direction) }) }
 }
 
+/** The programme of a finding: by its figure, else by its name where that tells of one alone. */
+function programmeOf(
+  { name, direction, metric, figures: ids }: PublishedFindingView,
+  { figures, names }: Pick<PublishedView, 'figures' | 'names'>
+): string | undefined {
+  const own = figures.find(({ id }) => id === ids[0])
+  if (own) return programmesOf(own)[0]
+  const isNamed = (one: { name: string }): boolean => lineKey(one.name) === lineKey(name ?? '')
+  if (metric !== null) {
+    // The report has the programme, but no figure of this metric for it.
+    const isWithin = (one: PublishedFigureView): boolean =>
+      direction === null || nameKey(one.direction ?? '') === nameKey(direction)
+    const row = figures.filter((one) => one.level === 'programme' && isNamed(one) && isWithin(one))
+    const all = new Set(row.flatMap(programmesOf))
+    return all.size === 1 ? [...all][0] : undefined
+  }
+  // The report has nothing of the programme, so it is none that a figure is of.
+  const published = new Set(
+    figures
+      .filter(({ part, level }) => part === 'result' && level === 'programme')
+      .flatMap(programmesOf)
+  )
+  const all = names.ours.programmes.filter((one) => isNamed(one) && !published.has(one.id))
+  return all.length === 1 ? all[0]!.id : undefined
+}
+
 /** The project's programmes that a figure is of, else one that stands for its published name. */
 function programmesOf({ ours, name, direction }: PublishedFigureView): string[] {
-  return ours?.length ? ours : [keyOf('published', direction ?? '', name)]
+  return ours?.length ? ours : [keyOf('published', nameKey(direction ?? ''), lineKey(name))]
 }
 
 /** The id of a direction by its published name: of ours when it is paired. */
@@ -160,9 +185,9 @@ function directionsOf(figures: PublishedFigureView[]): (name: string) => string 
   const paired = new Map(
     figures
       .filter(({ level, ours }) => (level === 'direction' || level === 'rows') && ours?.length)
-      .map(({ name, ours }) => [name, ours![0]!])
+      .map(({ name, ours }) => [nameKey(name), ours![0]!])
   )
-  return (name) => paired.get(name) ?? keyOf('published', name)
+  return (name) => paired.get(nameKey(name)) ?? keyOf('published', nameKey(name))
 }
 
 /** The cells of a row: those counted and those published, of which the bot `found` some to differ. */

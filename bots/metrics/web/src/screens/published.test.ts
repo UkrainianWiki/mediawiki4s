@@ -475,19 +475,44 @@ describe('A reading that asks', () => {
     byRole('button', 'Keep what was read')
   })
 
-  it('that is kept without an answer is settled by what the bot has', async () => {
+  it('that is kept without an answer can be kept again while nothing else was', async () => {
     bot.replies[keep] = () => Promise.reject(new TypeError('no connection'))
     await asked()
     await click(byRole('button', 'Keep what was read'))
     expect(shown()).toContain('Not saved: the bot did not answer.')
-    const reading = { ...published.reading!, readAt: '2026-03-01T10:00:00Z' }
-    const figures = readAsks.changes.flatMap(({ id, now }) =>
-      now === null ? [] : [figure({ id, figure: now })]
-    )
-    has({ reading, figures })
+    byRole('button', 'Keep what was read')
+  })
+
+  it.each([['the same numbers', []], ['its numbers', readAsks.changes]])(
+    'that is kept without an answer is not known to be the one that is there now, with %s',
+    async (_, changes) => {
+      bot.replies[read] = () => [200, { ...readAsks, changes }]
+      bot.replies[keep] = () => Promise.reject(new TypeError('no connection'))
+      await asked()
+      const reading = { ...published.reading!, readAt: '2026-03-01T10:00:00Z' }
+      const figures = changes.flatMap(({ id, now }) =>
+        now === null ? [] : [figure({ id, figure: now })]
+      )
+      has({ reading, figures })
+      await click(byRole('button', 'Keep what was read'))
+      expect(shown()).toContain('not known whether what was just read is what the project has now')
+      expect(shown()).not.toContain('The report was read.')
+      expect(allByRole('button', 'Keep what was read')).toEqual([])
+      expect(focused()).toBe('Read again')
+      expect(status()).toContain('not known whether')
+    }
+  )
+
+  it('that the bot does not have when asked again may have been kept the first time', async () => {
+    bot.replies[keep] = () => Promise.reject(new TypeError('no connection'))
+    await asked()
+    bot.replies[get] = () => Promise.reject(new TypeError('no connection'))
     await click(byRole('button', 'Keep what was read'))
-    expect(shown()).toContain('The report was read.')
-    expect(focused()).toBe('Read again')
+    has({})
+    bot.replies[keep] = () => [404, { why: 'no such reading' }]
+    await click(byRole('button', 'Keep what was read'))
+    expect(shown()).toContain('not known whether what was just read is what the project has now')
+    expect(shown()).not.toContain('It was not kept')
   })
 
   it('that is kept without an answer to anything is told as not known', async () => {
@@ -560,6 +585,66 @@ describe('The file in place of the sheets', () => {
     expect(text(byRole('combobox', 'Where to take the spreadsheet'))).toBe('tables.xlsx')
   })
 
+  describe('while it is being chosen', () => {
+    const choose = async (): Promise<void> => {
+      await click(byRole('combobox', 'Where to take the spreadsheet'))
+      await click(byRole('option', 'tables.xlsx'))
+    }
+    const now = { workbooks: ['tables.xlsx'], workbook: 'tables.xlsx' }
+
+    beforeEach(() => has({ workbooks: ['tables.xlsx'] }))
+
+    it('lets no reading begin, which could take the file before', async () => {
+      const { reply, answer } = held()
+      bot.replies[workbook] = () => reply
+      bot.replies[read] = () => [200, saved]
+      await opened()
+      await choose()
+      const button = byRole('button', 'Read again')
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(status()).toContain('being saved')
+      await click(button)
+      expect(bot.count(read)).toBe(0)
+      has(now)
+      await answer({ ...published, ...now })
+      await click(byRole('button', 'Read again'))
+      expect(bot.count(read)).toBe(1)
+    })
+
+    it('is settled by what the bot has when no answer comes', async () => {
+      bot.replies[workbook] = () => {
+        has(now)
+        return Promise.reject(new TypeError('no connection'))
+      }
+      await opened()
+      await choose()
+      expect(text(byRole('combobox', 'Where to take the spreadsheet'))).toBe('tables.xlsx')
+      expect(shown()).not.toContain('did not answer')
+    })
+
+    it('is told as not saved, or as not known, when no answer comes', async () => {
+      bot.replies[workbook] = () => Promise.reject(new TypeError('no connection'))
+      await opened()
+      await choose()
+      expect(shown()).toContain('Not saved: the bot did not answer.')
+      bot.replies[get] = () => Promise.reject(new TypeError('no connection'))
+      await choose()
+      expect(shown()).toContain('not known whether this choice was saved')
+      expect(shown()).not.toContain('Not saved: the bot')
+    })
+
+    it('tells what came of it also when another tab was open', async () => {
+      const { reply, answer } = held()
+      bot.replies[workbook] = () => reply
+      await opened()
+      await choose()
+      await click(byRole('tab', 'People'))
+      await answer({ why: 'the disk is full' }, 422)
+      await click(byRole('tab', 'Compared with the report'))
+      expect(shown()).toContain('Not saved: the disk is full')
+    })
+  })
+
   it('is not offered when there is none', async () => {
     await opened()
     expect(allByRole('combobox', 'Where to take the spreadsheet')).toEqual([])
@@ -615,12 +700,21 @@ describe('A finding', () => {
   })
 
   it('of the same rows for several measures is one card with a table', async () => {
+    const direction = { level: 'direction', name: 'direction 1' } as const
+    const year = { level: 'year', direction: null } as const
+    const sum = { rows: ['Sum'], without: [], times: 0.65, roundedTo: 10 }
     has({
+      figures: [
+        figure({ id: 'rows', level: 'rows', name: 'direction 1', figure: 173 }),
+        figure({ id: 'direction', ...direction, figure: 110, sum }),
+        figure({ id: 'other', ...direction, name: 'direction 2', figure: 130 }),
+        figure({ id: 'year', ...year, name: '', place: 'Content: files', figure: 240 })
+      ],
       findings: [
-        total('rows-left-out', 'files', 173, 193, { 'Example walks': 20 }),
+        total('rows-left-out', 'files', 173, 193, { 'Example walks': 20 }, { figures: ['rows'] }),
         total('rows-left-out', 'editors', 1000, 1007, { 'Example walks': 7 }),
-        finding({ level: 'direction', name: 'direction 1', published: 110, counted: 130 }),
-        finding({ level: 'year', name: null, direction: null, published: 240, counted: 260 })
+        finding({ ...direction, published: 110, counted: 130, figures: ['direction'] }),
+        finding({ ...year, name: null, published: 240, counted: 260, figures: ['year'] })
       ]
     })
     await opened()
@@ -809,19 +903,36 @@ describe('Explaining', () => {
 
   describe('a card of several findings', () => {
     const rows = ['files', 'editors'].map((metric) =>
-      total('rows-left-out', metric, 1, 3, { A: 2 })
+      total('rows-left-out', metric, 1, 3, { A: 2 }, { figures: [metric] })
     )
-    const year = finding({ level: 'year', name: null, direction: null, published: 5, counted: 7 })
+    const year = finding({
+      level: 'year',
+      name: null,
+      direction: null,
+      published: 5,
+      counted: 7,
+      figures: ['year']
+    })
+    const figures = [
+      figure({ id: 'files', level: 'direction', name: 'direction 1', figure: 1 }),
+      figure({ id: 'other', level: 'direction', name: 'direction 2', figure: 4 }),
+      figure({ id: 'year', level: 'year', name: '', place: 'Content: files', figure: 5 })
+    ]
     const heading = 'unnamed direction 1'
     const reason = 'one cause'
 
-    beforeEach(() => has({ findings: [...rows, year], explained: [] }))
+    beforeEach(() => has({ figures, findings: [...rows, year], explained: [] }))
 
     it('is one request for all of them', async () => {
       const all = [...rows, year]
       bot.replies[explained] = () => [
         200,
-        { ...published, findings: [], explained: all.map((finding) => ({ finding, reason })) }
+        {
+          ...published,
+          figures,
+          findings: [],
+          explained: all.map((finding) => ({ finding, reason }))
+        }
       ]
       await opened()
       await explain(heading, reason)
@@ -923,6 +1034,37 @@ describe('Explaining', () => {
     await answer({ ...published, findings: [other], explained: [] })
     expect(cards()).toEqual(['Two: Files'])
     expect(document.activeElement).toBe(elsewhere)
+  })
+
+  describe('while another tab is open', () => {
+    async function answered(code: number): Promise<void> {
+      const { reply, answer } = held()
+      bot.replies[explained] = () => reply
+      await opened()
+      await explain('One: Files', 'mine')
+      await click(byRole('tab', 'People'))
+      await click(byRole('tab', 'Compared with the report'))
+      expect(byRole('textbox', 'Reason: One: Files')).toHaveProperty('disabled', true)
+      expect(text(card('One: Files'))).toContain('This is being saved.')
+      await click(byRole('tab', 'People'))
+      if (code === 404) has({ findings: [other], explained: [] })
+      await answer({ why: 'the disk is full' }, code)
+      await click(byRole('tab', 'Compared with the report'))
+    }
+
+    it('tells on its card why it was not saved', async () => {
+      await answered(422)
+      expect(text(card('One: Files'))).toContain('Not saved: the disk is full')
+      const field = byRole('textbox', 'Reason: One: Files') as HTMLInputElement
+      expect([field.disabled, field.value]).toEqual([false, 'mine'])
+    })
+
+    it('tells it above the others when the card is gone', async () => {
+      await answered(404)
+      expect(cards()).toEqual(['Two: Files'])
+      expect(shown()).toContain('the numbers have changed meanwhile')
+      expect(shown()).toContain('What you typed: “mine”')
+    })
   })
 
   it('in a folded list lets the list be closed, and keeps what was typed', async () => {

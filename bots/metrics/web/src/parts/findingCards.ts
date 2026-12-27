@@ -4,9 +4,9 @@ import type {
   Long,
   NamedFigure,
   PublishedFigureView,
-  PublishedFindingView,
-  PublishedSumView
+  PublishedFindingView
 } from '../api/types'
+import { sourceOf } from './findingSource'
 
 /** What a card is about: the report alone, the report beside the count, or a target to be added. */
 export type FindingGroup = 'report' | 'count' | 'targets'
@@ -53,8 +53,9 @@ const ofPeople = ['editors', 'participants']
 
 /**
  * `findings` as cards, in their order. Those of the rows that a total lacks are one card for all
- * totals that leave out the same rows and take away the same; what the count finds for the direction or the year goes with them when
- * it differs by the same number, and so do the editors with the participants of a programme. Nothing
+ * totals that leave out the same rows and take away the same; what the count finds for the direction
+ * or the year goes with them when its figure is seen to be made of such a total (`sourceOf`), and so
+ * do the editors with the participants of a programme when they differ by the same number. Nothing
  * else is joined, since then no figure shows that the cause is one.
  */
 export function cardsOf(
@@ -181,7 +182,7 @@ function cellOf(finding: PublishedFindingView): string {
   return JSON.stringify([part, level, name, direction, metric, place, `${published}`, `${counted}`])
 }
 
-function sumOf(rows: NamedFigure[]): number {
+export function sumOf(rows: NamedFigure[]): number {
   return rows.reduce((sum, { figure }) => sum + Number(figure), 0)
 }
 
@@ -210,60 +211,6 @@ function causeOf(
 }
 
 /** How much more the other figure has. */
-function differenceOf({ published, counted }: PublishedFindingView): number | undefined {
+export function differenceOf({ published, counted }: PublishedFindingView): number | undefined {
   return published === null || counted === null ? undefined : Number(counted) - Number(published)
-}
-
-/** The card of the rows from which `finding` follows: first by these rows alone, then by all. */
-function sourceOf(
-  finding: PublishedFindingView,
-  causes: FindingCard[],
-  figures: PublishedFigureView[]
-): FindingCard | undefined {
-  const { kind, level, name, part, metric } = finding
-  const difference = differenceOf(finding)
-  if (difference === undefined || !['counted', 'target-differs'].includes(kind)) return undefined
-  if (level !== 'direction' && level !== 'year') return undefined
-  const rows = causes.flatMap((card) =>
-    card.findings
-      .filter((one) => one.part === part && one.metric === metric)
-      .filter((one) => level === 'year' || one.name === name)
-      .map((of) => ({ card, of }))
-  )
-  // A total that takes a row away may lack twice as much as the row has.
-  const named = (of: PublishedFindingView) =>
-    rowsOf(of).taken.length ? undefined : sumOf(of.names)
-  return [named, differenceOf]
-    .flatMap((lacks) => rows.filter(({ of }) => shows(of, lacks(of), difference, figures)))
-    .at(0)?.card
-}
-
-/** Whether a total that `lacks` so many makes `difference`, as it is or as its direction has it. */
-function shows(
-  of: PublishedFindingView,
-  lacks: number | undefined,
-  difference: number,
-  figures: PublishedFigureView[]
-): boolean {
-  if (lacks === undefined) return false
-  if (lacks === difference) return true
-  const sum = figures.find(
-    ({ part, level, name, metric, sum }) =>
-      sum !== null &&
-      part === of.part &&
-      level === 'direction' &&
-      name === of.name &&
-      metric === of.metric
-  )?.sum
-  if (!sum) return false
-  const published = Number(of.published)
-  return scaled(published + lacks, sum) - scaled(published, sum) === difference
-}
-
-/** As the engine has it (`Year.times`): multiplied, and rounded half up. */
-function scaled(n: number, { times, roundedTo }: PublishedSumView): number {
-  const to = roundedTo ?? 1
-  // What a product of decimals lacks to its half must not round it down.
-  const tiny = 1e-9
-  return Math.round((n * (times ?? 1)) / to + tiny) * to
 }

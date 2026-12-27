@@ -67,7 +67,9 @@ program on this computer: stop it when you are done.
   puts the tab together: `PublishedSource.vue` and `ReadingAnswer.vue` (where it was read, and what a reading came
   to), `PairNames.vue` with `NameRow.vue` and `NameChoice.vue` (the names to match), and `FindingCard.vue`. The bot
   tells single findings; `findingCards.ts` joins into one card those whose figures show that they have one cause,
-  and a card is explained as a whole. `publishedRows.ts` puts the published figures into the rows of
+  and a card is explained as a whole. A difference of the count goes with the rows that a total lacks only when its
+  figure is seen to be made of that total (`findingSource.ts`), never by an equal number alone. Names are compared as
+  the bot compares them (`publishedName.ts`): `publishedName.cases.json` is read by the tests of both. `publishedRows.ts` puts the published figures into the rows of
   `ResultsTree.vue`, and `names.ts` finds the likely matches, which are only offered, never chosen. The sentences
   are in `findingTexts.ts`: a new kind of finding, remark or reason of the bot needs its text there. A sentence
   says only what is known: an empty cell is "no number found in the report", not that the report has none.

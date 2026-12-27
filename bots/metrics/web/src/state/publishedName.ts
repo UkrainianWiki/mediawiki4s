@@ -6,16 +6,29 @@ export interface PublishedName {
   direction: string | null
 }
 
-/** A name as the bot compares it: in any case and spaces, without marks around it or a colon. */
+/*
+ * A name as the bot compares it (`KeptCell.key`), so that both take the same names for one. Its
+ * blanks are fewer than those of `\s` here: `publishedName.cases.json` has them, for the tests of
+ * both.
+ */
+
+const quoted = /^[\0- ]*"([^]*)"[\0- ]*$/
+const blanks = /(?:[\0- \x7f\x85\xa0\u2009\u202f\u2028\u2029]|&nbsp;|<br[\t-\r ]*\/?>)+/g
+
+/** A name in any case and spaces, without marks around it or a colon after it. */
 export function nameKey(name: string): string {
-  const inside = /^\s*"(.*)"\s*$/s.exec(name)?.[1]
+  const inside = quoted.exec(name)?.[1]
   const isQuoted = inside !== undefined && !inside.replaceAll('""', '').includes('"')
-  return (isQuoted ? inside.replaceAll('""', '"') : name)
-    .replace(/\s+/g, ' ')
-    .trim()
+  return lineKey(isQuoted ? inside.replaceAll('""', '"') : name)
+}
+
+/** The same with the marks around it, by which alone two programmes of a sheet may differ. */
+export function lineKey(name: string): string {
+  return name
+    .replace(blanks, ' ')
+    .replace(/^ | $/g, '')
     .toLowerCase()
-    .replace(/:$/, '')
-    .trim()
+    .replace(/ ?:$/, '')
 }
 
 /** By what a name is told from the others of a year. */

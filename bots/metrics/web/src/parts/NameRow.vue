@@ -117,7 +117,7 @@ function nameOf(text: string): string {
 
 async function open(): Promise<void> {
   const now = props.matched?.length === 0 ? [noneOfOurs] : (props.matched ?? [])
-  matching.set(key.value, { ids: now, basis: basis.value })
+  matching.set(key.value, { title: title.value, ids: now, basis: basis.value })
   await nextTick()
   const inputs = [...(root.value?.querySelectorAll('input') ?? [])]
   const first = inputs.find(({ checked }) => checked) ?? inputs[0]
@@ -162,11 +162,14 @@ async function give(ids: string[] | null): Promise<void> {
   const of = key.value
   // What is dropped is gone with this, else it would be told in place of what comes of it.
   const before = isDropped.value ? undefined : state.value
-  matching.set(of, { basis: basis.value, ...before, isSaving: true, problem: undefined })
-  const problem = await props.save(ids)
-  const now = matching.get(of)
-  if (now && problem === undefined) matching.delete(of)
-  else if (now) matching.set(of, { ...now, isSaving: false, problem })
+  matching.set(of, {
+    title: title.value,
+    basis: basis.value,
+    ...before,
+    isSaving: true,
+    problem: undefined
+  })
+  await props.save(ids)
   await nextTick()
   // The focus is lost with what could not be used, unless a person went elsewhere.
   if (document.activeElement === document.body) {

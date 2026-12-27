@@ -69,6 +69,22 @@ describe('A report without a count', () => {
     ])
   })
 
+  it('has a direction once, however its name is written', () => {
+    const total = figure({ level: 'direction', name: 'Content:', direction: null, ours: ['contests'] })
+    const paired = alone([total, figure({ name: 'Walks', direction: ' content ' })])
+    expect(paired.rows.directions.map(({ id }) => id)).toEqual(['contests'])
+    expect(paired.places.map(({ direction }) => direction)).toEqual(['contests'])
+    const { rows } = alone([
+      { ...total, ours: null },
+      figure({ name: 'Walks', direction: 'content' }),
+      figure({ name: 'walks', direction: 'Content', place: 'Page' }),
+      figure({ name: '"Walks"', direction: 'Content' })
+    ])
+    expect(rows.directions.map(({ name }) => name)).toEqual(['Content:'])
+    // Two programmes of a sheet may differ by quotation marks alone.
+    expect(rows.programmes.map(({ name }) => name)).toEqual(['Walks', '"Walks"'])
+  })
+
   it('leaves out targets and the totals of rows', () => {
     const { rows } = alone([figure({ part: 'target' }), figure({ level: 'rows' })])
     expect(rows).toEqual({ whole: undefined, directions: [], programmes: [], loose: [] })
@@ -242,6 +258,38 @@ describe('The row of a finding', () => {
   it('is found by the name for what only the count has', () => {
     expect(keys({ kind: 'only-counted', figures: [] })!.row).toBe(programmeKey('photos'))
     expect(keys({ kind: 'only-counted', figures: [], name: 'Unknown' })).toBeUndefined()
+  })
+
+  it('is the one that the report lacks, of two programmes with one name', () => {
+    const twins = {
+      programmes: [
+        { id: 'photos', name: 'Example photos', direction: 'contests' },
+        { id: 'other', name: 'Example photos', direction: 'meetings' }
+      ],
+      directions: [
+        { id: 'contests', name: 'Example contests' },
+        { id: 'meetings', name: 'Example meetings' }
+      ]
+    }
+    const rowOf = (figures: PublishedFigureView[]) => {
+      const of = { ...view, figures, names: { ...view.names, ours: twins } }
+      const programmes = twins.programmes.map(({ id }) => ({ programme: id }))
+      const places = twins.programmes.map((one) => ({ ...one, section: null, directionName: '' }))
+      const found = finding({ kind: 'only-counted', metric: null, direction: null, figures: [] })
+      const rows = { directions: [], programmes, loose: [] } as unknown as TreeRows
+      return rowKeysOf(found, of, { rows, places })?.row
+    }
+    expect(rowOf([figure({ ours: ['photos'] })])).toBe(programmeKey('other'))
+    expect(rowOf([figure({ ours: ['other'] })])).toBe(programmeKey('photos'))
+    // Of both missing nothing tells which is meant.
+    expect(rowOf([])).toBeUndefined()
+  })
+
+  it('is that of the published name where only a figure of it is missing', () => {
+    const figures = [figure({ ours: ['talks'] }), figure({ name: 'Other', ours: ['photos'] })]
+    const of = viewOf(figures)
+    const found = finding({ kind: 'only-counted', metric: 'editors', figures: [] })
+    expect(rowKeysOf(found, of, publishedRowsOf(of, wordsFor(of)))!.row).toBe(programmeKey('talks'))
   })
 
   it('is that of a direction', () => {

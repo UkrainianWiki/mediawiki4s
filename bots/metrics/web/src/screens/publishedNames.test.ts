@@ -526,6 +526,20 @@ describe('Saving', () => {
     expect(byRole('button', 'Save').hasAttribute('disabled')).toBe(false)
   })
 
+  it('of a name that went while another tab is open is told above the others', async () => {
+    const { reply, answer } = held()
+    bot.replies[putName] = () => reply
+    await opened(both)
+    await chooseFor('Fairs', 'Spring fair')
+    await click(byRole('button', 'Save'))
+    await click(byRole('tab', 'People'))
+    has(viewOf({ programmes: ['Walks'] }))
+    await answer({ why: 'no such name' }, 404)
+    await click(byRole('tab', 'Compared with the report'))
+    expect(names()).toEqual(['Walks'])
+    expect(shown()).toMatch(/Fairs ?Not saved: the report has no such name any more\./)
+  })
+
   it('against a changed file loads it anew and keeps the choice', async () => {
     bot.replies[putName] = () => [412, { why: 'changed' }]
     await opened(both)

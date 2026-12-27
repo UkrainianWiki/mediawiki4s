@@ -55,6 +55,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <p v-else><with-reason message="published-refused" :why="reading.failed.why" /></p>
     </template>
     <p v-else-if="reading.notKept === 'gone'">{{ msg('reading-gone') }}</p>
+    <p v-else-if="reading.notKept === 'unknown' && !answer">{{ msg('reading-unknown-now') }}</p>
     <template v-else-if="answer?.problem">
       <p>
         {{

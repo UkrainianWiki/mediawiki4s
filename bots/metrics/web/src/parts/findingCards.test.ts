@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PublishedFigureView, PublishedFindingView } from '../api/types'
+import type { PublishedFigureView, PublishedFindingView, PublishedSumView } from '../api/types'
 import { figure, finding, remark, total } from '../testing/published'
 import { cardsOf, explainedCardsOf, linesOf } from './findingCards'
 
@@ -13,14 +13,46 @@ function shape(findings: PublishedFindingView[], figures: PublishedFigureView[] 
   )
 }
 
-/** The figure of the direction that is made of its total with a coefficient. */
-function ofDirection(metric: string, times: number | null, roundedTo: number | null) {
-  const sum = { rows: [], without: [], times, roundedTo }
-  return figure({ level: 'direction', name: 'direction 1', metric, sum })
+const sum = (of: Partial<PublishedSumView> = {}): PublishedSumView => ({
+  rows: ['Sum'],
+  without: [],
+  times: null,
+  roundedTo: null,
+  ...of
+})
+
+/** The published totals of files, by their ids: `rows` and `direction` of `direction 1`. */
+const totals = {
+  rows: (n: number, of: Partial<PublishedFigureView> = {}) =>
+    figure({ id: 'rows', level: 'rows', name: 'direction 1', place: '2025 Results!B9', figure: n, ...of }),
+  direction: (n: number, of: Partial<PublishedFigureView> = {}) =>
+    figure({
+      id: 'direction',
+      level: 'direction',
+      name: 'direction 1',
+      place: '2025 Results!B10',
+      figure: n,
+      sum: sum(),
+      ...of
+    }),
+  year: (n: number, of: Partial<PublishedFigureView> = {}) =>
+    figure({ id: 'year', level: 'year', name: '', place: 'Content: files', figure: n, ...of })
 }
 
-const ofYear = { level: 'year', name: null, direction: null, place: 'Content: files' } as const
-const ofOne = { level: 'direction', name: 'direction 1', place: '2025 Results!B10' } as const
+const ofRows = { figures: ['rows'] }
+const ofYear = {
+  level: 'year',
+  name: null,
+  direction: null,
+  place: 'Content: files',
+  figures: ['year']
+} satisfies Partial<PublishedFindingView>
+const ofOne = {
+  level: 'direction',
+  name: 'direction 1',
+  place: '2025 Results!B10',
+  figures: ['direction']
+} satisfies Partial<PublishedFindingView>
 
 describe('The findings of a report', () => {
   it('are in three groups, in the order in which they came', () => {
@@ -179,61 +211,115 @@ describe('The lines of a card', () => {
 })
 
 describe('What follows from rows that a total lacks', () => {
-  const left = total('rows-left-out', 'files', 173, 193, { A: 20 })
+  const left = total('rows-left-out', 'files', 173, 193, { A: 20 }, ofRows)
+  const scale = sum({ times: 0.65, roundedTo: 10 })
   const direction = finding({ ...ofOne, published: 110, counted: 130 })
   const year = finding({ ...ofYear, published: 240, counted: 260 })
+  const other = totals.direction(130, { id: 'other', name: 'direction 2', sum: null })
+  const sheet = [totals.rows(173), totals.direction(110, { sum: scale }), other]
+  const joined = 'rows-left-out rows files > counted direction files, counted year files'
+  const apart = 'counted year files'
 
-  it('stands on their card where the difference is the same', () => {
-    expect(shape([left, direction, year])).toEqual([
-      'rows-left-out rows files > counted direction files, counted year files'
+  it('stands on their card where the totals are made of the one that lacks them', () => {
+    expect(shape([left, direction, year], [...sheet, totals.year(240)])).toEqual([joined])
+  })
+
+  it('is on a card of its own where only the difference is the same', () => {
+    expect(shape([left, direction, year])).toHaveLength(3)
+    // The year is made of the other direction alone.
+    const alone = totals.year(240, { sum: sum({ rows: ['direction 2'] }) })
+    const second = { ...other, figure: 240 }
+    const figures = [totals.rows(173), totals.direction(110, { sum: scale }), second, alone]
+    expect(shape([left, direction, year], figures)).toEqual([
+      'rows-left-out rows files > counted direction files',
+      apart
     ])
+    // Neither does a number tell that is not what the directions make.
+    expect(shape([left, year], [...sheet, totals.year(241)])).toContain(apart)
+  })
+
+  it('is found by the formula of the year, or by that of the sheet for the number of the page', () => {
+    const third = totals.direction(5, { id: 'third', name: 'direction 3', sum: null })
+    const formula = sum({ rows: ['Direction 1', 'direction 2'] })
+    const own = [...sheet, third, totals.year(240, { sum: formula })]
+    expect(shape([left, direction, year], own)).toEqual([joined])
+    const inSheet = totals.year(240, { id: 'in sheet', place: '2025 Results!B20', sum: formula })
+    expect(shape([left, direction, year], [...sheet, third, totals.year(240), inSheet])).toEqual([joined])
+    expect(shape([left, year], [...sheet, third, totals.year(240)])).toContain(apart)
+    const twice = sum({ rows: ['direction 1', 'direction 2'], without: ['direction 1'] })
+    expect(shape([left, year], [...sheet, totals.year(130, { sum: twice })])).toContain(apart)
   })
 
   it('is found by the coefficient and the rounding of the direction', () => {
-    const rows = total('rows-left-out', 'files', 148, 178, { A: 30 })
+    const rows = total('rows-left-out', 'files', 148, 178, { A: 30 }, ofRows)
     const by = finding({ ...ofOne, published: 70, counted: 90 })
-    expect(shape([rows, by], [ofDirection('files', 0.5, 10)])).toEqual([
-      'rows-left-out rows files > counted direction files'
-    ])
-    expect(shape([rows, by], [ofDirection('files', 0.5, null)])).toHaveLength(2)
-    expect(shape([rows, by])).toHaveLength(2)
+    const joinedBy = (times: number | null, roundedTo: number | null) =>
+      shape([rows, by], [totals.rows(148), totals.direction(70, { sum: sum({ times, roundedTo }) })])
+    expect(joinedBy(0.5, 10)).toEqual(['rows-left-out rows files > counted direction files'])
+    expect(joinedBy(0.5, null)).toHaveLength(2)
+    expect(joinedBy(null, null)).toHaveLength(2)
+  })
+
+  it('is not found where the direction does take the rows', () => {
+    const own = finding({ ...ofOne, published: 173, counted: 193 })
+    const by = (rows: string[]) =>
+      shape([left, own], [totals.rows(173), totals.direction(173, { sum: sum({ rows }) })])
+    expect(by(['B'])).toHaveLength(1)
+    expect(by(['B', 'a'])).toHaveLength(2)
   })
 
   it('is found by all that a total lacks, when that is more than these rows', () => {
     const both = [
-      total('rows-left-out', 'files', 4094, 4703, { A: 551 }),
-      total('rows-taken-away', 'files', 4094, 4703, { B: 58 })
+      total('rows-left-out', 'files', 4094, 4703, { A: 551 }, ofRows),
+      total('rows-taken-away', 'files', 4094, 4703, { B: 58 }, ofRows)
     ]
-    const own = finding({ ...ofOne, published: 1000, counted: 1058 })
-    const all = finding({ ...ofYear, published: 1000, counted: 1609 })
-    expect(shape([...both, own, all])).toEqual([
+    const own = finding({ ...ofOne, published: 4094, counted: 4152 })
+    const all = finding({ ...ofYear, published: 4094, counted: 4703 })
+    const figures = [totals.rows(4094), totals.direction(4094), totals.year(4094)]
+    expect(shape([...both, own, all], figures)).toEqual([
       'rows-left-out rows files, rows-taken-away rows files > counted year files',
       'counted direction files'
     ])
   })
 
   it('is not found by a row that is taken away, which makes a total lack twice as much', () => {
-    const taken = total('rows-taken-away', 'files', 100, 116, { B: 8 })
-    const by = (counted: number) => finding({ ...ofOne, published: 50, counted })
-    expect(shape([taken, by(58)])).toHaveLength(2)
-    expect(shape([taken, by(66)])).toEqual(['rows-taken-away rows files > counted direction files'])
+    const taken = total('rows-taken-away', 'files', 100, 116, { B: 8 }, ofRows)
+    const by = (counted: number) =>
+      shape(
+        [taken, finding({ ...ofOne, published: 100, counted })],
+        [totals.rows(100), totals.direction(100)]
+      )
+    expect(by(108)).toHaveLength(2)
+    expect(by(116)).toEqual(['rows-taken-away rows files > counted direction files'])
+  })
+
+  it('is on a card of its own when two totals that lack rows are in its figure', () => {
+    const second = total('rows-left-out', 'files', 130, 150, { C: 20 }, {
+      name: 'direction 2',
+      figures: ['other']
+    })
+    expect(shape([left, second, year], [...sheet, totals.year(240)])).toEqual([
+      'rows-left-out rows files',
+      'rows-left-out rows files',
+      apart
+    ])
   })
 
   it.each([
     ['another number', { counted: 131 }],
     ['the other way', { published: 130, counted: 110 }],
     ['another measure', { metric: 'editors' }],
-    ['another direction', { name: 'direction 2' }],
+    ['another direction', { name: 'direction 2', figures: ['other'] }],
     ['a programme', { level: 'programme' }],
     ['no number of the count', { counted: null, kind: 'only-published' }],
     ['another part', { part: 'target', kind: 'target-differs' }]
   ] as [string, Partial<PublishedFindingView>][])('is not %s', (_, of) => {
-    expect(shape([left, { ...direction, ...of }])).toHaveLength(2)
+    expect(shape([left, { ...direction, ...of }], sheet)).toHaveLength(2)
   })
 
   it('makes no card small or large', () => {
-    const small = { ...left, small: true }
-    expect(cardsOf([small, year], [])[0]!.small).toBe(true)
+    const cards = cardsOf([{ ...left, small: true }, year], [...sheet, totals.year(240)])
+    expect(cards.map(({ small }) => small)).toEqual([true])
   })
 })
 

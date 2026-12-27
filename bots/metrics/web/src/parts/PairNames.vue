@@ -40,8 +40,6 @@ const lostWarning = useTemplateRef('lostWarning')
 const isOpen = ref(false)
 /** The names that waited since a person came to the page, in the order of the report. */
 const seen = ref<PublishedName[]>([])
-/** What was not saved of a name that is gone since. */
-const lost = ref<{ title: string; problem: NotSaved }>()
 
 const waiting = computed(() => waitingOf(props.view))
 const rows = computed(() => {
@@ -67,6 +65,18 @@ const made = computed(() => {
       otherYears
     }))
   ]
+})
+/** What was not saved of names whose row is not shown, as of those that are gone since. */
+const lost = computed(() => {
+  const own = (name: PublishedName, isMade: boolean): string => rowKey(props.view.year, name, isMade)
+  const there = new Set([
+    ...rows.value.map(({ name }) => own(name, false)),
+    ...(isOpen.value ? made.value.map(({ name }) => own(name, true)) : [])
+  ])
+  return [...matching]
+    .filter(([key, { problem }]) => problem !== undefined && !there.has(key))
+    .filter(([key]) => key.startsWith(`${props.view.year} `))
+    .map(([key, { title, problem }]) => ({ key, title, problem: problem! }))
 })
 const gone = computed(() => namesOf(props.view.names.gone).map(titleOf))
 /** Without the project's programmes and directions there is nothing to match a name with. */
@@ -110,13 +120,15 @@ async function save(
   from: string
 ): Promise<NotSaved | undefined> {
   const title = titleOf(name)
-  lost.value = undefined
+  for (const { key } of lost.value) matching.delete(key)
   const waited = rows.value.map((one) => rowKey(props.view.year, one.name, false))
   const own = [false, true].map((isMade) => rowKey(props.view.year, name, isMade))
   const problem = await match(name, ids)
+  const of = matching.get(from)
   if (problem === undefined) own.forEach((key) => matching.delete(key))
+  else if (of) matching.set(from, { ...of, isSaving: false, problem })
   await nextTick()
-  // Another tab is open, or was: what came of it is told by the row itself.
+  // Another tab is open, or was: what came of it is told once a person is back.
   if (!root.value) return problem
   const now = shownRows()
   const find = (key: string) => now.find((row) => row.dataset.name === key)
@@ -124,9 +136,6 @@ async function save(
   const isFree = focused === document.body || Boolean(find(from)?.contains(focused))
   if (problem !== undefined) {
     if (find(from)) return problem
-    lost.value = { title, problem }
-    matching.delete(from)
-    await nextTick()
     if (isFree) lostWarning.value?.focus()
     return problem
   }
@@ -146,7 +155,6 @@ watch(
   () => props.view.year,
   () => {
     seen.value = []
-    lost.value = undefined
     isOpen.value = false
   }
 )
@@ -162,21 +170,21 @@ usePageSeen(() => (seen.value = [...waiting.value]))
 </script>
 
 <template>
-  <section v-if="hasOurs && (rows.length || made.length || gone.length || lost)" ref="root">
+  <section v-if="hasOurs && (rows.length || made.length || gone.length || lost.length)" ref="root">
     <cdx-message v-if="gone.length" type="warning" class="names__notice">
       {{ msg('names-gone', listText(gone)) }}
     </cdx-message>
-    <template v-if="rows.length || lost">
+    <template v-if="rows.length || lost.length">
       <h3 :id="`${id}-names`" class="names__heading">{{ msg('names-heading') }}</h3>
       <p v-if="waiting.length">
         {{ msg('published-unpaired', waiting.length, numberText(waiting.length)) }}
         {{ cannotSave ?? msg('names-means') }}
       </p>
       <p v-else-if="rows.length">{{ msg('names-all-matched') }}</p>
-      <div v-if="lost" ref="lostWarning" tabindex="-1">
-        <cdx-message type="warning" class="names__notice">
-          <p><strong>{{ lost.title }}</strong></p>
-          <p><not-saved-text of="match" :problem="lost.problem" /></p>
+      <div v-if="lost.length" ref="lostWarning" tabindex="-1">
+        <cdx-message v-for="one in lost" :key="one.key" type="warning" class="names__notice">
+          <p><strong>{{ one.title }}</strong></p>
+          <p><not-saved-text of="match" :problem="one.problem" /></p>
         </cdx-message>
       </div>
       <ul v-if="rows.length" class="names__list" :aria-labelledby="`${id}-names`">

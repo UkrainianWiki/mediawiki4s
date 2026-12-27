@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxButton, CdxLabel, CdxTextInput } from '@wikimedia/codex'
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, useId, useTemplateRef } from 'vue'
 
 import type { PublishedSourceView } from '../api/types'
 import { numberText } from '../i18n/formats'
@@ -44,12 +44,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ show: [] }>()
 
-const { drafts } = usePublished()
+const { drafts, explaining } = usePublished()
 
 const id = useId()
 const root = useTemplateRef('root')
-const problem = ref<NotSaved>()
-const isSaving = ref(false)
 
 const first = computed(() => props.card.findings[0]!)
 const heading = computed(() => headingOf(props.card, props.words))
@@ -75,6 +73,8 @@ const draftKey = computed(() =>
   draftKeyOf(props.year, props.reason === undefined ? 'open' : 'explained', props.card.key)
 )
 const draft = computed(() => drafts.get(draftKey.value))
+const problem = computed(() => explaining.get(draftKey.value)?.problem)
+const isSaving = computed(() => explaining.get(draftKey.value)?.isSaving === true)
 
 function linkOf({ place }: TotalLine): { name: string; address?: string } | undefined {
   return place === null ? undefined : placeLink(place, props.sources)
@@ -104,18 +104,14 @@ async function open(): Promise<void> {
 async function close(): Promise<void> {
   if (isSaving.value) return
   drafts.delete(draftKey.value)
-  problem.value = undefined
+  explaining.delete(draftKey.value)
   await nextTick()
   root.value?.querySelector<HTMLElement>('[data-explain]')?.focus()
 }
 
 async function give(reason: string): Promise<void> {
   if (isSaving.value) return
-  isSaving.value = true
-  problem.value = undefined
   const found = await props.save(reason)
-  problem.value = found
-  isSaving.value = false
   await nextTick()
   // The focus is lost with the field that could not be used, unless a person went elsewhere.
   if (found !== undefined && document.activeElement === document.body) {

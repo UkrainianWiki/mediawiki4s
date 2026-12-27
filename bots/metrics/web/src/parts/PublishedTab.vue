@@ -40,7 +40,7 @@ const props = defineProps<{
 /** How many lines of what was not read are shown at once. */
 const fewLines = 5
 
-const { view, refused, drafts, again, explain } = usePublished()
+const { view, refused, drafts, explaining, again, explain } = usePublished()
 const { gone } = provided(botKey)
 
 const id = useId()
@@ -49,8 +49,6 @@ const lostWarning = useTemplateRef('lostWarning')
 const told = ref('')
 /** Whether a person left a list open or closed, by its name. */
 const opened = ref(new Map<string, boolean>())
-/** What was not saved of a card that is gone since: its heading, why, and what was typed. */
-const lost = ref<{ heading: string; problem: NotSaved; reason: string }>()
 
 const words = computed(() => wordsFor(view.value!))
 const cards = computed(() => cardsOf(view.value?.findings ?? [], view.value?.figures ?? []))
@@ -128,6 +126,25 @@ const isExplainedOpen = computed(() =>
   )
 )
 
+/** What was not saved of cards that are not shown, as those that are gone since. */
+const lost = computed(() => {
+  const open = groups.value.flatMap(({ name, large, small }) => [
+    ...large,
+    ...(isOpen(name, small) ? small : [])
+  ])
+  const own = isExplainedOpen.value ? explained.value.map(({ card }) => card) : []
+  const there = new Set([
+    ...[...open, ...(isOpen('targets', targets.value) ? targets.value : [])].map(({ key }) =>
+      keyOf('open', key)
+    ),
+    ...own.map(({ key }) => keyOf('explained', key))
+  ])
+  return [...explaining]
+    .filter(([key, { problem }]) => problem !== undefined && !there.has(key))
+    .filter(([key]) => key.startsWith(`${props.year} `))
+    .map(([key, { heading, problem, reason }]) => ({ key, heading, problem: problem!, reason }))
+})
+
 function keyOf(kind: 'open' | 'explained', key: string): string {
   return draftKeyOf(props.year, kind, key)
 }
@@ -164,14 +181,19 @@ async function save(
   place: string
 ): Promise<NotSaved | undefined> {
   const heading = headingOf(card, words.value)
-  lost.value = undefined
+  for (const { key } of lost.value) explaining.delete(key)
+  explaining.set(place, { heading, reason, isSaving: true })
+  const own = [keyOf('open', card.key), keyOf('explained', card.key)]
   const before = shownCards().map((one) => one.dataset.finding)
   const problem = await explain([...card.findings, ...card.also], reason)
-  if (problem === undefined) {
-    drafts.delete(keyOf('open', card.key))
-    drafts.delete(keyOf('explained', card.key))
+  if (problem !== undefined) explaining.set(place, { heading, reason, problem })
+  else {
+    explaining.delete(place)
+    for (const key of own) drafts.delete(key)
   }
   await nextTick()
+  // Another tab is open: what came of it is told here once a person is back.
+  if (!root.value) return problem
   const now = shownCards()
   const find = (key: string | undefined) => now.find((one) => one.dataset.finding === key)
   const at = before.indexOf(place)
@@ -179,8 +201,6 @@ async function save(
   const isFree = focused === document.body || find(place)?.contains(focused)
   if (problem !== undefined) {
     if (find(place)) return problem
-    lost.value = { heading, problem, reason }
-    await nextTick()
     if (isFree) lostWarning.value?.focus()
     return problem
   }
@@ -204,10 +224,6 @@ usePageSeen(() => void again())
 watch(
   () => [props.year, props.saved?.report?.countedOn],
   () => void again()
-)
-watch(
-  () => props.year,
-  () => (lost.value = undefined)
 )
 </script>
 
@@ -255,11 +271,16 @@ watch(
 
         <p v-if="!view.compared">{{ msg('findings-not-counted', year) }}</p>
         <p v-if="noFinding !== undefined">{{ msg(noFinding) }}</p>
-        <div v-if="lost !== undefined" ref="lostWarning" tabindex="-1">
-          <cdx-message type="warning" class="published__notice">
-            <p><strong>{{ lost.heading }}</strong></p>
-            <p><not-saved-text of="explain" :problem="lost.problem" /></p>
-            <p v-if="lost.reason">{{ msg('explain-typed', lost.reason) }}</p>
+        <div v-if="lost.length" ref="lostWarning" tabindex="-1">
+          <cdx-message
+            v-for="one in lost"
+            :key="one.key"
+            type="warning"
+            class="published__notice"
+          >
+            <p><strong>{{ one.heading }}</strong></p>
+            <p><not-saved-text of="explain" :problem="one.problem" /></p>
+            <p v-if="one.reason">{{ msg('explain-typed', one.reason) }}</p>
           </cdx-message>
         </div>
 
