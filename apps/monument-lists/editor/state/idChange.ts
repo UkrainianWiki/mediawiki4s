@@ -11,7 +11,7 @@ export interface IdChange {
   from: string
   /** None where the id went with its row, or with nothing in its place. */
   to?: string
-  /** More rows than one had the old id, or have one of the two now: which photo is whose is not known. */
+  /** Another row had or has one of the two: which photo is whose is not known. */
   shared?: true
 }
 
@@ -54,7 +54,7 @@ export function changedIds(
     if (from === to || !searchable(from)) return
     const still = has.includes(from)
     if (to !== '' && has.includes(to) && (shape?.test(to) ?? true)) {
-      const shared = still || count(had, from) > 1 || count(has, to) > 1
+      const shared = still || count(had, from) > 1 || had.includes(to) || count(has, to) > 1
       found.set(JSON.stringify([from, to]), { from, to, ...(shared && { shared: true as const }) })
     } else if (!still) found.set(JSON.stringify([from]), { from })
   })

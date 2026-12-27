@@ -70,7 +70,8 @@ export interface Doubt extends Sent {
 }
 
 export type Arrival =
-  | { kind: 'arrived'; revision: number }
+  /** `over` is the last revision of others before it, where there is one after that it was made on. */
+  | { kind: 'arrived'; revision: number; over?: number }
   | { kind: 'not-arrived' }
   | { kind: 'unknown' }
 
@@ -91,6 +92,17 @@ export async function arrivalOf(
 ): Promise<Arrival> {
   if (sameText(fresh.text, sent.text)) return { kind: 'arrived', revision: fresh.id }
   if (fresh.id === sent.revision) return { kind: 'not-arrived' }
+  return ownSave(api, title, config, sent, fresh)
+}
+
+/** Whether one of the revisions since is the save, by its account, its summary and what it left. */
+export async function ownSave(
+  api: WikiApi,
+  title: string,
+  config: ListConfig,
+  sent: Sent,
+  fresh: Revision
+): Promise<Arrival> {
   const { account, summary } = sent
   if (account === undefined) return { kind: 'unknown' }
   let since
@@ -110,7 +122,7 @@ export async function arrivalOf(
           plainSummary(one.comment) === plainSummary(summary)
       )
     : []
-  for (const { id } of sent.left ? named : []) {
+  for (const { id } of sent.left || sameText(fresh.text, sent.text) ? named : []) {
     let text
     try {
       text = (await readRevision(api, id)).text
@@ -118,8 +130,12 @@ export async function arrivalOf(
       if (error instanceof WikiError) continue
       throw error
     }
-    if (stands(sent.left!, readPage(text, config.templates), config)) {
-      return { kind: 'arrived', revision: id }
+    const isIt =
+      sameText(text, sent.text) ||
+      (sent.left && stands(sent.left, readPage(text, config.templates), config))
+    if (isIt) {
+      const over = since.revisions[since.revisions.findIndex(one => one.id === id) - 1]?.id
+      return { kind: 'arrived', revision: id, ...(over !== undefined && { over }) }
     }
   }
   const others = since.revisions.every(one => one.user !== undefined && one.user !== account)

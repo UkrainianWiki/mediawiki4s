@@ -26,6 +26,7 @@ import {
   arrivalOf,
   beyond,
   madeOf,
+  ownSave,
   readGroups,
   reapplyGroups,
   without,
@@ -141,7 +142,12 @@ export interface Write {
 }
 
 export type SaveOutcome =
-  | Exclude<Saved, { kind: 'stale' }>
+  | Exclude<Saved, { kind: 'stale' | 'unchanged' }>
+  /**
+   * There was nothing to save; with `already` the page had all of it by an edit that was not this
+   * save, somebody else's, or it cannot be told whose.
+   */
+  | { kind: 'unchanged'; already?: 'other' | 'unknown' }
   /** The page had moved on: the changes are reapplied to it and nothing is saved. */
   | { kind: 'stale' }
   /** The page is no longer the list that was opened, which `away` tells more of. */
@@ -719,6 +725,21 @@ export function useList(
       status.value = base.value ? 'ready' : 'failed'
       return undefined
     }
+  }
+
+  /**
+   * Who made the page as a save was to leave it, where the wiki said that this changed nothing: a
+   * browser sends a request anew by itself when its connection was cut, and then the first one was
+   * the save.
+   */
+  async function whose(sending: Sent): Promise<SaveOutcome> {
+    const fresh = base.value?.revision
+    const made = fresh && (await ownSave(apis.list, title, config, sending, fresh).catch(() => undefined))
+    if (made?.kind === 'arrived') {
+      const { revision, over } = made
+      return { kind: 'saved', revision, ...(over !== undefined && { over }) }
+    }
+    return { kind: 'unchanged', already: made?.kind === 'not-arrived' ? 'other' : 'unknown' }
   }
 
   function tellIds({ ids, account }: Sent): void {
@@ -1388,12 +1409,14 @@ export function useList(
       doubt.value = undefined
       afterSave.value = true
       history.value = []
+      // The list has the new ids, whoever saved them. They are told before the record that holds
+      // them is given up, so that a page closed at any moment does not lose them.
+      tellIds(sending)
       persist()
       await load(true)
       afterSave.value = false
-      // Where the page had it already, somebody else made the change.
-      if (result.kind === 'saved') tellIds(sending)
-      return result
+      const sentIt = text !== sheet.revision.text
+      return result.kind === 'unchanged' && sentIt ? whose(sending) : result
     }
     persist()
     if (result.kind === 'stale') return stale()

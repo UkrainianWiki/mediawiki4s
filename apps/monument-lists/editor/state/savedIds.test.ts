@@ -1,7 +1,7 @@
 // When the list tells that a save has changed ids: once the wiki has the save, and never before.
 import { describe, expect, test } from 'vitest'
 
-import { edit, scripted, type Expected } from '../testing/wiki.ts'
+import { edit, get, scripted, type Expected } from '../testing/wiki.ts'
 import type { IdChange } from './idChange.ts'
 import {
   between, byId, config, editParams, first, key, latest, listing, newest, saved, text, title
@@ -92,5 +92,77 @@ describe('the ids that a save changed are told', () => {
     await list.save('s')
     await list.reload()
     expect(told).toEqual([])
+  })
+
+  // The browser sends a request anew by itself where the connection was cut without a byte.
+  describe('where the page had the text already', () => {
+    const shown = { revision: 1, text: sent, account: 'ExampleUser' }
+    const unchanged = edit(
+      { ...editParams(1, sent), assertuser: 'ExampleUser' },
+      { edit: { result: 'Success', nochange: true } }
+    )
+    const since = (...revisions: object[]): Expected =>
+      get(
+        {
+          action: 'query', prop: 'revisions', titles: title, rvprop: 'ids|user|comment',
+          rvdir: 'newer', rvstartid: 1, rvendid: 3, rvlimit: 'max'
+        },
+        { query: { pages: [{ pageid: 101, title, revisions }] } }
+      )
+    const mine = { revid: 3, user: 'ExampleUser', comment: 's' }
+    const theirs = { revid: 2, user: 'ExampleOther', comment: 's' }
+
+    test('by this very save, as saved', async () => {
+      const { list, told, wiki, storage } = await changed(
+        latest(1), unchanged, newest(3, sent), since({ revid: 1 }, mine), byId(3, sent)
+      )
+      expect(await list.save('s', shown)).toEqual({ kind: 'saved', revision: 3 })
+      wiki.done()
+      expect(told).toEqual([[[change], 'ExampleUser']])
+      expect(storage.length).toBe(0)
+    })
+
+    test('by this save over another one, which is told', async () => {
+      const { list } = await changed(
+        latest(1), unchanged, newest(3, sent), since({ revid: 1 }, theirs, mine), byId(3, sent)
+      )
+      expect(await list.save('s', shown)).toEqual({ kind: 'saved', revision: 3, over: 2 })
+    })
+
+    test('by somebody else, whose save it is said to be', async () => {
+      const { list, told } = await changed(
+        latest(1), unchanged, newest(3, sent), since({ revid: 1 }, { ...mine, user: 'ExampleOther' })
+      )
+      expect(await list.save('s', shown)).toEqual({ kind: 'unchanged', already: 'other' })
+      expect(told).toEqual([[[change], 'ExampleUser']])
+    })
+
+    test('by whom cannot be told', async () => {
+      const failed = { ...since(), error: new Error('offline') }
+      const unread = { ...newest(3, sent), error: new Error('offline') }
+      for (const steps of [
+        [newest(3, sent), failed],
+        [newest(3, sent), since({ revid: 1 }, { ...mine, comment: 'x' })],
+        [unread]
+      ]) {
+        const { list, told, wiki } = await changed(latest(1), unchanged, ...steps)
+        expect(await list.save('s', shown)).toEqual({ kind: 'unchanged', already: 'unknown' })
+        wiki.done()
+        expect(told).toHaveLength(1)
+      }
+    })
+  })
+
+  test('before the list forgets its own record of them', async () => {
+    const storage = memory()
+    const wiki = scripted(first(1, old), latest(1), saved(1, sent), newest(11, sent))
+    const held: boolean[] = []
+    const list = useList({ list: wiki, commons: wiki, wikidata: wiki }, own, title, storage, {
+      onSaved: () => void held.push(storage.getItem(key) !== null)
+    })
+    await list.ready
+    list.set(list.rows.value[0]!.key, 'ID', '109')
+    await list.save('s')
+    expect(held).toEqual([true])
   })
 })

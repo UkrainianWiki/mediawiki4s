@@ -39,6 +39,11 @@ describe('the ids that a save changed', () => {
       { from: '01-001', to: '01-002', shared: true },
       { from: '01-002', to: '01-001', shared: true }
     ])
+    // The one row gives its id to another.
+    expect(saved([set(0, '01-002'), set(1, '01-009')])).toEqual([
+      { from: '01-001', to: '01-002', shared: true },
+      { from: '01-002', to: '01-009', shared: true }
+    ])
   })
 
   test('are not gone while another row has them', () => {
