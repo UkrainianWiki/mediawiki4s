@@ -1,0 +1,410 @@
+// The photos of the ids that a save has changed: what is offered, whose each photo may be, and the
+// edits that give them the new id, one page after another. Nothing here begins by itself: a person
+// chooses the pages, and after a stop or a reload says that it goes on.
+import { computed, shallowRef } from 'vue'
+
+import type { ListConfig } from '../../config/lists.ts'
+import { messagesIn } from '../i18n/messages.ts'
+import { onlyIdChanged } from '../photoGuard.ts'
+import { idsIn, replaceId } from '../photoId.ts'
+import { WikiError, type WikiApi } from '../wiki/api.ts'
+import { account, idTaken, type Apis } from '../wiki/lookups.ts'
+import { readNow, save, UnknownOutcome, type Now, type Saved } from '../wiki/pages.ts'
+import {
+  borderOf,
+  farFrom,
+  groupOf,
+  photoNames,
+  usesOf,
+  type Grouped,
+  type Sight,
+  type Use
+} from '../wiki/uses.ts'
+import type { IdChange } from './idChange.ts'
+import { hashOf, none, photosKey, photoStore, type PhotoRecord, type Task } from './photoRecord.ts'
+import { fullSummary } from './summary.ts'
+
+export type { IdChange, Task }
+
+/** Over so many pages none is edited here: it is work for a bot. */
+export const mostUses = 200
+/** The least time from one edit to the next. */
+const pauseBetween = 5000
+
+/** Why a page was passed over: it stays as it was, and the others go on. */
+export type Why = 'gone' | 'moved' | 'changed' | 'protected' | 'hidden' | 'unsure' | 'refused'
+
+export interface Passed {
+  task: Task
+  why: Why
+  /** The wiki's own words of a refusal. */
+  message?: string
+}
+
+export interface Done {
+  task: Task
+  /** The page had the new id when it was read: nothing was sent now. */
+  already?: true
+}
+
+/** Why the edits ended before all were made. */
+export type Halt =
+  | 'stopped'
+  /** Another tab is at such edits. */
+  | 'other-tab'
+  /** Nobody can say yet whether the last edit was made. */
+  | 'unknown'
+  | 'no-answer'
+  | 'blocked'
+  | 'too-often'
+  | 'busy'
+  | 'logged-out'
+
+export type Who =
+  | { name: string }
+  /** `none`: this place gives no way to edit there. */
+  | { name?: undefined; why: 'anonymous' | 'failed' | 'none' }
+
+export interface Found {
+  uses: { use: Use; group: Grouped; metres?: number }[]
+  /** More than are edited here. */
+  many: boolean
+  /** The other lists that have the old id. */
+  lists: string[]
+  /** The items of Wikidata with the old id. */
+  items: string[]
+  /** Whether the sight's border was known, or only its point. */
+  by: 'border' | 'point' | 'none'
+  /** Why nothing is ticked beforehand, though something speaks for it. */
+  untold?: 'shared' | 'lists' | 'no-row'
+}
+
+type Locks = Pick<LockManager, 'request'>
+
+const spaced = (name: string): string => name.replaceAll('_', ' ')
+const sameTask = (a: Task, b: Task): boolean =>
+  a.wiki === b.wiki && a.page === b.page && a.from === b.from
+
+/** What a refusal ends all with; nothing where it is of the one page. */
+function haltOf(code: string): Halt | undefined {
+  if (/^(?:auto)?blocked$|globalblock/i.test(code)) return 'blocked'
+  if (code === 'ratelimited') return 'too-often'
+  if (/^(?:readonly|maxlag)$|too-busy/.test(code)) return 'busy'
+  if (/^(?:assert\w*failed|notloggedin|badtoken)$/.test(code)) return 'logged-out'
+  return undefined
+}
+
+export function useIdChange({
+  apis,
+  config,
+  title,
+  storage,
+  page,
+  sights,
+  locks = globalThis.navigator?.locks,
+  pause = pauseBetween
+}: {
+  apis: Apis
+  config: ListConfig
+  title: string
+  storage: Storage
+  /** The number of the list's page, once it is known. */
+  page: () => number | undefined
+  /** The rows of the list as it is saved. */
+  sights: () => (Sight & { item?: string })[]
+  locks?: Locks
+  pause?: number
+}) {
+  const names = photoNames(config)
+  const record = shallowRef<PhotoRecord>(none)
+  const running = shallowRef<Task | 'waiting'>()
+  const done = shallowRef<Done[]>([])
+  const passed = shallowRef<Passed[]>([])
+  const halt = shallowRef<Halt>()
+  const storageFailed = shallowRef(false)
+  /** The account that saved the list, where this tab has seen it. */
+  let saver: string | undefined
+
+  let kept: { number: number; store: ReturnType<typeof photoStore> } | undefined
+  function store(): ReturnType<typeof photoStore> | undefined {
+    const number = page()
+    if (number === undefined || names.names.length === 0) return undefined
+    if (kept?.number !== number) {
+      kept = { number, store: photoStore(storage, photosKey(config.wiki, number)) }
+    }
+    return kept.store
+  }
+  /** Takes in what another tab may have changed. */
+  function refresh(): void {
+    record.value = store()?.now() ?? none
+  }
+  function update(make: (record: PhotoRecord) => PhotoRecord): void {
+    const own = store()
+    if (!own) return
+    record.value = own.update(make)
+    storageFailed.value = own.failed()
+  }
+
+  /** The list was saved with these ids changed: what may be done with their photos is offered. */
+  function offer(changes: readonly IdChange[], account?: string): void {
+    saver = account ?? saver
+    if (changes.length === 0) return
+    update(all => {
+      // An id changed twice is offered from what the photos have to what the list has.
+      const before = all.changes.filter(
+        one => !changes.some(({ from, to }) => one.from === from && one.to === to)
+      )
+      return { ...all, changes: [...before, ...changes] }
+    })
+  }
+  const dismiss = (change: IdChange): void =>
+    update(all => ({
+      ...all,
+      changes: all.changes.filter(({ from, to }) => from !== change.from || to !== change.to)
+    }))
+
+  const apiOf = (wiki: Task['wiki']): WikiApi | undefined =>
+    wiki === 'list' ? apis.list : apis.signed
+
+  async function whoOn(wiki: Task['wiki']): Promise<Who> {
+    const api = apiOf(wiki)
+    if (!api) return { why: 'none' }
+    try {
+      const { name } = await account({ list: api })
+      return name === undefined ? { why: 'anonymous' } : { name }
+    } catch (error) {
+      const out = error instanceof WikiError && haltOf(error.code) === 'logged-out'
+      return { why: out ? 'anonymous' : 'failed' }
+    }
+  }
+  /** Who the two wikis take the person for, and the account that the edits are to be made as. */
+  async function who(): Promise<Record<Task['wiki'], Who> & { as?: string }> {
+    const [list, commons] = await Promise.all([whoOn('list'), whoOn('commons')])
+    return { list, commons, as: saver ?? list.name }
+  }
+
+  /** The pages that carry the old id of a change, and whose each may be. */
+  async function look({ from, to, shared }: IdChange): Promise<Found> {
+    const [uses, taken] = await Promise.all([
+      usesOf(apis, config, from),
+      idTaken(apis, config, from)
+    ])
+    const lists = taken.lists.filter(name => spaced(name) !== spaced(title))
+    const rows = sights()
+    const own = rows.filter(row => row.id === to)
+    const row = own.length === 1 && to !== undefined ? own[0] : undefined
+    const held = shared || own.length > 1 || rows.some(one => one.id === from)
+    const untold = held ? 'shared' : lists.length > 0 ? 'lists' : row ? undefined : 'no-row'
+    const many = uses.length > mostUses
+    const border =
+      row?.item && apis.borders && !many && uses.some(use => use.point)
+        ? await borderOf(row.item, apis.borders)
+        : null
+    const none: Sight = { id: to ?? '', photos: [], categories: [] }
+    return {
+      uses: uses.map(use => {
+        const metres = row && farFrom(use, row, border)
+        const group = groupOf(use, row ?? none, row ? rows : [], border)
+        return { use, group, ...(metres !== undefined && { metres }) }
+      }),
+      many,
+      lists,
+      items: taken.items,
+      by: border ? 'border' : row?.point ? 'point' : 'none',
+      ...(untold && { untold })
+    }
+  }
+
+  const texts = { list: messagesIn(() => config.lang), commons: messagesIn(() => 'en') }
+  /** The list as a link from the wiki of the photo; without one where it is no Wikipedia. */
+  function linkFrom(wiki: Task['wiki']): string {
+    if (wiki === 'list') return `[[${title}]]`
+    const language = /^([\w-]+)\.wikipedia\.org$/.exec(config.wiki)?.[1]
+    return language ? `[[:w:${language}:${title}|${title}]]` : title
+  }
+  function summaryOf({ wiki, from, to }: Task, removes: boolean): string {
+    const words = texts[wiki](removes ? 'photo-summary-removed' : 'photo-summary', from, to, linkFrom(wiki))
+    return fullSummary(words, config.summaryTag)
+  }
+
+  let stopping = false
+  let wake: (() => void) | undefined
+  /** Ends the edits after the one on its way. */
+  function stop(): void {
+    stopping = true
+    wake?.()
+  }
+  async function rest(until: number): Promise<void> {
+    const left = Math.min(until - Date.now(), pause)
+    if (left <= 0 || stopping) return
+    await new Promise<void>(resolve => {
+      const timer = setTimeout(resolve, left)
+      wake = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+    wake = undefined
+  }
+
+  const without = (task: Task): void =>
+    update(all => ({ ...all, left: all.left.filter(one => !sameTask(one, task)) }))
+  function finish(task: Task, already = false): void {
+    without(task)
+    done.value = [...done.value, { task, ...(already && { already }) }]
+  }
+  function pass(task: Task, why: Why, message?: string): void {
+    without(task)
+    passed.value = [...passed.value, { task, why, ...(message && { message }) }]
+  }
+  const mark = (task: Task, change: (task: Task) => Task): void =>
+    update(all => ({ ...all, left: all.left.map(one => (sameTask(one, task) ? change(one) : one)) }))
+
+  /** Edits one page, or tells why not; what ends all is given back. */
+  async function edit(task: Task, as: string): Promise<Halt | undefined> {
+    const { from, to } = task
+    const api = apiOf(task.wiki)
+    if (!api) return 'logged-out'
+    let now: Now
+    try {
+      now = await readNow(api, task.title, task.page)
+    } catch (error) {
+      if (!(error instanceof WikiError)) return 'no-answer'
+      if (error.code === 'missingtitle') return void pass(task, 'gone')
+      if (error.code === 'texthidden') return void pass(task, 'hidden')
+      return haltOf(error.code) ?? 'no-answer'
+    }
+    const { revision, redirect, locked, remade } = now
+    if (remade) return void pass(task, 'gone')
+    if (revision.title !== task.title) return void pass(task, 'moved')
+    const { text } = revision
+    const ids = idsIn(text, names)
+    // Made by an edit whose answer was lost, in another tab, or by somebody else.
+    if (ids.includes(to) && !ids.includes(from)) return void finish(task, !task.sent)
+    if (redirect || hashOf(text) !== task.hash) return void pass(task, 'changed')
+    if (locked) return void pass(task, 'protected')
+    const made = replaceId(text, names, from, to)
+    if (made === null || !onlyIdChanged(text, made, names, from, to)) return void pass(task, 'unsure')
+    if (stopping) return 'stopped'
+
+    // Kept before it is sent, so that a page closed meanwhile can tell that it may have arrived.
+    mark(task, one => ({ ...one, sent: true }))
+    const settled = (): void => mark(task, ({ sent: _, ...one }) => one)
+    let result: Saved
+    try {
+      const tag = task.wiki === 'list' ? config.changeTag : undefined
+      result = await save(api, revision, made, summaryOf(task, ids.includes(to)), { account: as, tag })
+    } catch (error) {
+      if (error instanceof UnknownOutcome) return 'unknown'
+      // The look at the page before the edit failed: nothing was sent.
+      settled()
+      return (error instanceof WikiError && haltOf(error.code)) || 'no-answer'
+    }
+    if (result.kind === 'stale') return void pass(task, 'changed')
+    if (result.kind === 'refused') {
+      const { code, message } = result
+      const all = haltOf(code)
+      if (all) settled()
+      else pass(task, code === 'protectedpage' ? 'protected' : 'refused', message || code)
+      return all
+    }
+    update(all => ({
+      ...all,
+      last: Date.now(),
+      // The page may have another id to be changed: its text is known to be this one now.
+      left: all.left.map(one =>
+        one.wiki === task.wiki && one.page === task.page ? { ...one, hash: hashOf(made) } : one
+      )
+    }))
+    finish(task)
+    return undefined
+  }
+
+  async function work(chosen: readonly Task[]): Promise<Halt | undefined> {
+    refresh()
+    update(all => ({
+      ...all,
+      left: [...all.left, ...chosen.filter(one => !all.left.some(other => sameTask(one, other)))]
+    }))
+    const { as, ...on } = await who()
+    if (as === undefined) return on.list.name === undefined && on.list.why === 'failed' ? 'no-answer' : 'logged-out'
+    for (;;) {
+      if (stopping) return 'stopped'
+      // Read anew each time: another tab may have dropped them.
+      refresh()
+      const task = record.value.left[0]
+      if (!task) return undefined
+      if (on[task.wiki].name !== as) {
+        const { why } = on[task.wiki] as { why?: string }
+        return why === 'failed' ? 'no-answer' : 'logged-out'
+      }
+      running.value = 'waiting'
+      await rest(record.value.last + pause)
+      if (stopping) return 'stopped'
+      running.value = task
+      const ended = await edit(task, as)
+      if (ended) return ended
+    }
+  }
+
+  /**
+   * Edits the pages that are left and those chosen. One tab at a time: another is told so, and what
+   * was chosen there is not taken.
+   */
+  async function run(chosen: readonly Task[] = []): Promise<void> {
+    if (running.value || !store()) return
+    running.value = 'waiting'
+    stopping = false
+    halt.value = undefined
+    if (chosen.length > 0) done.value = passed.value = []
+    const own = async (): Promise<void> => void (halt.value = await work(chosen))
+    try {
+      if (!locks) await own()
+      else {
+        await locks.request('monument-lists-photos', { ifAvailable: true }, async lock => {
+          if (lock) await own()
+          else halt.value = 'other-tab'
+        })
+      }
+    } catch {
+      halt.value = 'no-answer'
+    } finally {
+      running.value = undefined
+      refresh()
+    }
+  }
+
+  /** The pages that are left are not to be edited. */
+  const forget = (): void => {
+    if (!running.value) update(all => ({ ...all, left: [] }))
+  }
+
+  return {
+    /** The changes that are offered, and the pages still to be edited. */
+    changes: computed(() => record.value.changes),
+    left: computed(() => record.value.left),
+    running,
+    done,
+    passed,
+    halt,
+    storageFailed,
+    offer,
+    dismiss,
+    refresh,
+    who,
+    look,
+    run,
+    stop,
+    forget
+  }
+}
+
+/** The edit that a person chose for a page. */
+export const taskOf = ({ wiki, page, title, text }: Use, from: string, to: string): Task => ({
+  wiki,
+  page,
+  title,
+  from,
+  to,
+  hash: hashOf(text)
+})

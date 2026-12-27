@@ -445,5 +445,7 @@
 	"script-failed": "Notice on the wiki page. The button stays.",
 	"script-old": "Notice on the wiki page after a click on the button, in a browser that the editor does not run in. The numbers are the oldest versions that it runs in.",
 	"script-editing": "Notice on the wiki page after a click on the button, while the page is open in VisualEditor or its wikitext mode.",
-	"script-lacks": "Notice on the wiki page. $1 is a list of names of components and their properties."
+	"script-lacks": "Notice on the wiki page. $1 is a list of names of components and their properties.",
+	"photo-summary": "Summary of the edit of a photo's page. $1 is the old id, $2 the new one, $3 a link to the list.",
+	"photo-summary-removed": "Summary of the edit of a photo's page that had both ids: the old one was taken out. $1 is the old id, $2 the new one, $3 a link to the list."
 }

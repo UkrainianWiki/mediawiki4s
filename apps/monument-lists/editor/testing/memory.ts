@@ -19,6 +19,8 @@ export interface MemoryWiki extends WikiApi {
   allow(title: string, edit: boolean): void
   /** How many revisions one answer lists at most. */
   listed: number
+  /** The account of the session; none where nobody is logged in. */
+  account: string | undefined
   /** The reads made, for a test to see what was asked. */
   asked: Params[]
 }
@@ -27,6 +29,8 @@ export interface MemoryWiki extends WikiApi {
 export interface Holdings {
   /** By name without the namespace: the address of a small picture, and what the file's page says. */
   files?: Record<string, { thumb: string; text?: string }>
+  /** What the pages of files and categories have beside their text, by title. */
+  about?: Record<string, { categories?: string[]; point?: [number, number]; thumb?: string }>
   /** The titles of articles. */
   articles?: string[]
   /** Items of Wikidata by id, with their claims as the wiki gives them; `redirect` is its target. */
@@ -48,7 +52,7 @@ interface Held {
 
 export function memoryWiki(
   pages: Record<string, string>,
-  { files = {}, articles = [], entities = {} }: Holdings = {}
+  { files = {}, about = {}, articles = [], entities = {} }: Holdings = {}
 ): MemoryWiki {
   let last = 0
   let numbered = 100
@@ -77,7 +81,14 @@ export function memoryWiki(
   /** A revision of the same text, as a wiki makes of a move and of a protection. */
   const noted = (title: string): void => change(title, text => text)
 
-  const reader = { userinfo: { id: 1, name: 'ExampleUser' } }
+  const reader = () => ({
+    userinfo:
+      wiki.account === undefined
+        ? { id: 0, name: '192.0.2.1', anon: true }
+        : { id: 1, name: wiki.account }
+  })
+  const namespaceOf = (title: string): number =>
+    ({ User: 2, File: 6, Category: 14 })[title.split(':')[0]!] ?? 0
 
   const answered = (title: string, list: Saved[], params: Params, more = false): unknown => {
     const { page, locked, list: all } = pageOf(title)
@@ -88,7 +99,7 @@ export function memoryWiki(
         pages: [
           {
             pageid: page,
-            ns: title.startsWith('User:') ? 2 : 0,
+            ns: namespaceOf(title),
             title,
             ...(String(params.prop).includes('info') && {
               lastrevid: all.at(-1)!.id,
@@ -106,7 +117,7 @@ export function memoryWiki(
             })
           }
         ],
-        ...(params.meta === 'userinfo' && reader)
+        ...(params.meta === 'userinfo' && reader())
       },
       ...(more && { continue: { rvcontinue: 'more', continue: '||' } })
     }
@@ -155,6 +166,46 @@ export function memoryWiki(
     return pages.length ? { query: { pages } } : {}
   }
 
+  /** The pages of files and categories whose text has what is sought, with all that is asked. */
+  function carriers(params: Params): unknown {
+    const sought = String(params.gsrsearch).replace(/^insource:"|"$/g, '')
+    const pages = [...held].flatMap(([title, { page, list }]) => {
+      const { id, text } = list.at(-1)!
+      if (![6, 14].includes(namespaceOf(title)) || !text.includes(sought)) return []
+      const { categories = [], point, thumb } = about[title] ?? {}
+      return [
+        {
+          pageid: page,
+          ns: namespaceOf(title),
+          title,
+          revisions: [{ revid: id, slots: { main: { content: text } } }],
+          categories: categories.map(name => ({ title: `Category:${name}` })),
+          ...(point && { coordinates: [{ lat: point[0], lon: point[1] }] }),
+          ...(thumb && { imageinfo: [{ thumburl: thumb }] })
+        }
+      ]
+    })
+    return pages.length ? { query: { pages } } : {}
+  }
+
+  /** How many pages have an id, and their titles; of lists where a template is asked for too. */
+  function hits(params: Params): unknown {
+    const sought = /insource:"([^"]*)"/.exec(String(params.srsearch))?.[1]
+    const spaces = String(params.srnamespace).split('|').map(Number)
+    const found = [...held].filter(
+      ([title, { list }]) =>
+        sought !== undefined &&
+        spaces.includes(namespaceOf(title)) &&
+        list.at(-1)!.text.includes(sought)
+    )
+    return {
+      query: {
+        searchinfo: { totalhits: found.length },
+        search: found.map(([title]) => ({ title }))
+      }
+    }
+  }
+
   function prefixed(params: Params): unknown {
     const start = String(params.pssearch).toLocaleLowerCase()
     const found = articles.filter(title => title.toLocaleLowerCase().startsWith(start))
@@ -179,12 +230,17 @@ export function memoryWiki(
   const wiki: MemoryWiki = {
     asked,
     listed: 500,
+    account: 'ExampleUser',
     async get(params) {
       asked.push(params)
       if (params.action === 'wbgetentities') return items(params)
       if (params.action === 'query') {
+        if (params.generator === 'search' && String(params.prop).includes('revisions')) {
+          return carriers(params)
+        }
+        if (params.list === 'search') return hits(params)
         if (/revisions|^info$/.test(String(params.prop))) return query(params)
-        if (params.meta === 'userinfo') return { query: reader }
+        if (params.meta === 'userinfo') return { query: reader() }
         if (params.generator === 'search') return search(params)
         if (params.prop === 'imageinfo') return fileInfo(params)
         if (params.list === 'prefixsearch') return prefixed(params)
@@ -203,13 +259,19 @@ export function memoryWiki(
       throw new WikiError('nosuchrevid', 'no such revision')
     },
     async edit(params) {
+      if (params.assert === 'user' && wiki.account === undefined) {
+        throw new WikiError('assertuserfailed', 'You are no longer logged in.')
+      }
+      if (params.assertuser !== undefined && params.assertuser !== wiki.account) {
+        throw new WikiError('assertnameduserfailed', 'You are logged in under another name.')
+      }
       const title = titleOf(params.pageid)
       if (title === undefined) throw new WikiError('nosuchpageid', 'no page with this number')
       const { list, locked } = pageOf(title)
       if (locked) throw new WikiError('protectedpage', 'This page has been protected.')
       const before = list.at(-1)!.id
       change(title, () => String(params.text), {
-        user: 'ExampleUser',
+        user: wiki.account,
         comment: String(params.summary ?? '')
       })
       return { edit: { result: 'Success', oldrevid: before, newrevid: last } }

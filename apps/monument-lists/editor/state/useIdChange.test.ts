@@ -1,0 +1,393 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { memoryWiki, type MemoryWiki } from '../testing/memory.ts'
+import { WikiError, type Params } from '../wiki/api.ts'
+import type { Sight } from '../wiki/uses.ts'
+import { config } from './requests.testing.ts'
+import { memory } from './testing.ts'
+import { taskOf, useIdChange, type Found, type Task } from './useIdChange.ts'
+
+const from = '01-001'
+const to = '01-009'
+const settings = { ...config, wiki: 'uk.wikipedia.org', photoTemplates: ['Monument'], summaryTag: '#Tag', changeTag: 'tag' }
+const title = 'List of things'
+const textOf = (id: string, more = ''): string => `About ${from}.\n{{Monument|${id}}}\n${more}`
+const change = { from, to }
+
+let commons: MemoryWiki
+let list: MemoryWiki
+let storage: Storage
+const pages = (count = 3): Record<string, string> =>
+  Object.fromEntries(Array.from({ length: count }, (_, at) => [`File:${at + 1}.jpg`, textOf(from)]))
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  commons = memoryWiki(pages(), { about: { 'File:1.jpg': { categories: ['Mill'] } } })
+  list = memoryWiki({ [title]: `{{Row|ID=${to}}}`, 'File:Local.jpg': textOf(from) })
+  storage = memory()
+})
+afterEach(() => void vi.useRealTimers())
+
+const row: Sight = { id: to, photos: ['2.jpg'], categories: ['Mill'] }
+/** One tab at a time, as the browser's locks give it. */
+function oneAtATime() {
+  let held = false
+  return {
+    async request(_: string, __: object, use: (lock: unknown) => Promise<void>) {
+      if (held) return use(null)
+      held = true
+      try {
+        await use({})
+      } finally {
+        held = false
+      }
+    }
+  } as unknown as LockManager
+}
+let locks = oneAtATime()
+beforeEach(() => (locks = oneAtATime()))
+
+const open = (more: object = {}, rows: Sight[] = [row]) =>
+  useIdChange({
+    apis: { list, commons, wikidata: list, signed: commons },
+    config: settings, title, storage, locks, page: () => 7, sights: () => rows, ...more
+  })
+type Tab = ReturnType<typeof open>
+const tasks = (found: Found): Task[] => found.uses.map(({ use }) => taskOf(use, from, to))
+/** All that is waited for is let through. */
+const through = async (work: Promise<unknown>): Promise<void> => {
+  await vi.runAllTimersAsync()
+  await work
+}
+const now = async (wiki: MemoryWiki, name: string): Promise<string> =>
+  (await wiki.get({ action: 'query', titles: name, prop: 'revisions', rvprop: 'content' })).query.pages[0].revisions[0].slots.main.content
+const edits = (wiki: MemoryWiki): Params[] => {
+  const made: Params[] = []
+  const edit = wiki.edit
+  wiki.edit = params => {
+    made.push({ ...params, at: Date.now() })
+    return edit(params)
+  }
+  return made
+}
+const titles = (all: { task: Task }[]): string[] => all.map(({ task }) => task.title)
+
+describe('what is offered', () => {
+  test('is the change that the save made, kept in the browser, until it is dismissed', () => {
+    const tab = open()
+    tab.offer([change], 'ExampleUser')
+    tab.offer([change], 'ExampleUser')
+    expect(tab.changes.value).toEqual([change])
+    const later = open()
+    expect(later.changes.value).toEqual([])
+    later.refresh()
+    expect(later.changes.value).toEqual([change])
+    expect(storage.getItem('monument-lists-photos:uk.wikipedia.org#7')).not.toContain('Example')
+    later.dismiss(change)
+    expect(storage.length).toBe(0)
+  })
+
+  test('is nothing for a list whose config names no template of photos', () => {
+    const tab = open({ config })
+    tab.offer([change])
+    expect([tab.changes.value, storage.length]).toEqual([[], 0])
+  })
+})
+
+describe('the photos', () => {
+  test('are found on both wikis, each with its group', async () => {
+    const { uses, many, lists, by, untold } = await open().look(change)
+    expect(uses.map(({ use, group }) => [use.title, group])).toEqual([
+      ['File:1.jpg', 'likely'], ['File:2.jpg', 'likely'], ['File:3.jpg', 'unknown'], ['File:Local.jpg', 'unknown']
+    ])
+    expect({ many, lists, by, untold }).toEqual({ many: false, lists: [], by: 'none', untold: undefined })
+  })
+
+  test('are not told to be of the row while another one has the old id', async () => {
+    const other: Sight = { id: from, photos: [], categories: [] }
+    expect((await open({}, [row, other]).look(change)).untold).toBe('shared')
+    expect((await open({}, [row, row]).look(change)).untold).toBe('shared')
+    expect((await open({}, []).look(change)).untold).toBe('no-row')
+    list = memoryWiki({ [title]: from, 'Other list': from })
+    expect(await open().look(change)).toMatchObject({ untold: 'lists', lists: ['Other list'] })
+  })
+
+  test('are too many over 200', async () => {
+    commons = memoryWiki(pages(200))
+    expect((await open().look(change)).many).toBe(true)
+    list = memoryWiki({})
+    expect((await open().look(change)).many).toBe(false)
+  })
+})
+
+describe('the edits', () => {
+  test('change the id alone, one by one with a pause, as the account that saved the list', async () => {
+    const [there, here] = [edits(commons), edits(list)]
+    const tab = open()
+    tab.offer([change], 'ExampleUser')
+    await run(tab)
+    expect(await now(commons, 'File:3.jpg')).toBe(textOf(to))
+    expect(titles(tab.done.value)).toEqual(['File:1.jpg', 'File:2.jpg', 'File:3.jpg', 'File:Local.jpg'])
+    expect([tab.left.value, tab.passed.value, tab.halt.value]).toEqual([[], [], undefined])
+    const times = [...there, ...here].map(one => Number(one.at))
+    times.slice(1).forEach((at, n) => expect(at - times[n]!).toBeGreaterThanOrEqual(5000))
+    expect(there[0]).toMatchObject({
+      action: 'edit', pageid: 101, baserevid: 1, nocreate: true, assert: 'user', assertuser: 'ExampleUser',
+      summary: `Monument ID ${from} → ${to}, as in the list [[:w:uk:${title}|${title}]] #Tag`
+    })
+    expect(Object.keys(there[0]!)).not.toEqual(expect.arrayContaining(['bot']))
+    expect(there[0]!.tags).toBeUndefined()
+    expect(here[0]).toMatchObject({ tags: 'tag', summary: expect.stringContaining(`[[${title}]]`) })
+  })
+
+  test('take the old call out where the new id is there already', async () => {
+    const both = `{{Monument|${from}}}\n{{Monument|${to}}}\nx`
+    commons = memoryWiki({ 'File:1.jpg': both })
+    const made = edits(commons)
+    await run(open(), 1)
+    expect(await now(commons, 'File:1.jpg')).toBe(`{{Monument|${to}}}\nx`)
+    expect(made[0]!.summary).toMatch(/^Monument ID 01-001 removed/)
+  })
+
+  test('pass over a page changed, protected, renamed or deleted meanwhile, and go on', async () => {
+    commons = memoryWiki(pages(6))
+    const tab = open()
+    const all = tasks(await tab.look(change))
+    commons.change('File:1.jpg', text => `${text}more`)
+    commons.allow('File:2.jpg', false)
+    commons.move('File:3.jpg', 'File:Moved.jpg')
+    commons.remove('File:4.jpg')
+    commons.change('File:5.jpg', text => text.replace(`|${from}`, `|${to}`))
+    await through(tab.run(all))
+    expect(tab.passed.value.map(({ task, why }) => [task.title, why])).toEqual([
+      ['File:1.jpg', 'changed'], ['File:2.jpg', 'protected'], ['File:3.jpg', 'moved'], ['File:4.jpg', 'gone']
+    ])
+    expect(tab.done.value.map(({ task, already }) => [task.title, already])).toEqual([
+      ['File:5.jpg', true], ['File:6.jpg', undefined], ['File:Local.jpg', undefined]
+    ])
+    expect(await now(commons, 'File:1.jpg')).toBe(`${textOf(from)}more`)
+  })
+
+  test('go on after one refusal, and tell the wiki’s words', async () => {
+    refuse(commons, 1, new WikiError('abusefilter-disallowed', 'Not this.'))
+    const tab = open()
+    await run(tab)
+    expect(tab.passed.value).toMatchObject([{ why: 'refused', message: 'Not this.' }])
+    expect(tab.done.value).toHaveLength(3)
+  })
+
+  test.each([
+    ['blocked', 'blocked'], ['globalblocking-ipblocked', 'blocked'], ['ratelimited', 'too-often'],
+    ['readonly', 'busy'], ['assertnameduserfailed', 'logged-out']
+  ])('end with %s, and the page stays to be edited', async (code, halt) => {
+    refuse(commons, 2, new WikiError(code, ''))
+    const tab = open()
+    await run(tab)
+    expect(tab.halt.value).toBe(halt)
+    expect(titles(tab.done.value)).toEqual(['File:1.jpg'])
+    expect(tab.left.value.map(one => [one.title, one.sent])).toEqual([
+      ['File:2.jpg', undefined], ['File:3.jpg', undefined], ['File:Local.jpg', undefined]
+    ])
+  })
+
+  test('of a page with two ids go one after the other', async () => {
+    commons = memoryWiki({ 'File:1.jpg': `{{Monument|${from}}}{{Monument|01-002}}` })
+    const tab = open()
+    const [{ use }] = (await tab.look(change)).uses as [Found['uses'][0]]
+    await through(tab.run([taskOf(use, from, to), taskOf(use, '01-002', '01-008')]))
+    expect(await now(commons, 'File:1.jpg')).toBe(`{{Monument|${to}}}{{Monument|01-008}}`)
+  })
+})
+
+/** The `nth` edit fails, before it is made or, with `made`, after. */
+function refuse(wiki: MemoryWiki, nth: number, error: Error, made = false): void {
+  const edit = wiki.edit
+  let count = 0
+  wiki.edit = async params => {
+    count += 1
+    if (count === nth && made) await edit(params)
+    if (count === nth) throw error
+    return edit(params)
+  }
+}
+async function run(tab: Tab, count = 9): Promise<void> {
+  const all = tasks(await tab.look(change)).slice(0, count)
+  await through(tab.run(all))
+}
+
+describe('after a lost answer', () => {
+  test.each([
+    ['of an edit that was made', true],
+    ['of one that was not', false]
+  ])('%s all ends, and the page is read before anything is sent', async (_, arrived) => {
+    refuse(commons, 2, new Error('timeout'), arrived)
+    const made = edits(commons)
+    const tab = open()
+    tab.offer([change], 'ExampleUser')
+    await run(tab)
+    expect(tab.halt.value).toBe('unknown')
+    expect(tab.left.value[0]).toMatchObject({ title: 'File:2.jpg', sent: true })
+
+    // The browser was closed, and nothing begins by itself.
+    const later = open()
+    later.refresh()
+    await vi.runAllTimersAsync()
+    expect(made).toHaveLength(2)
+    expect(later.left.value.map(one => one.title)).toEqual(['File:2.jpg', 'File:3.jpg', 'File:Local.jpg'])
+    await through(later.run())
+    expect(titles(later.done.value)).toEqual(['File:2.jpg', 'File:3.jpg', 'File:Local.jpg'])
+    expect(later.done.value.some(({ already }) => already)).toBe(false)
+    expect(made).toHaveLength(arrived ? 3 : 4)
+    expect(await now(commons, 'File:2.jpg')).toBe(textOf(to))
+  })
+
+  test('to a read nothing was sent, which is not told as unknown', async () => {
+    const tab = open()
+    const all = tasks(await tab.look(change))
+    const get = commons.get
+    commons.get = async params => {
+      if (params.pageids === 102 && params.prop === 'info') throw new Error('offline')
+      return get(params)
+    }
+    await through(tab.run(all))
+    expect(tab.halt.value).toBe('no-answer')
+    expect(tab.left.value[0]!.sent).toBeUndefined()
+  })
+})
+
+describe('a stop', () => {
+  test('ends the pause at once and leaves the others, for another day', async () => {
+    const tab = open()
+    const work = tab.run(tasks(await tab.look(change)))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(titles(tab.done.value)).toEqual(['File:1.jpg'])
+    tab.stop()
+    await vi.advanceTimersByTimeAsync(0)
+    await work
+    expect(tab.halt.value).toBe('stopped')
+    expect(tab.left.value).toHaveLength(3)
+    // The pause holds from the last edit, by another tab too.
+    const later = open()
+    const more = later.run()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(later.done.value).toEqual([])
+    await through(more)
+    expect(later.done.value).toHaveLength(3)
+    expect(storage.length).toBe(0)
+  })
+
+  test('while an edit is on its way waits for its end', async () => {
+    let answer = (): void => {}
+    const edit = commons.edit
+    commons.edit = async params => {
+      await new Promise<void>(resolve => (answer = resolve))
+      return edit(params)
+    }
+    const tab = open()
+    const work = tab.run(tasks(await tab.look(change)))
+    await vi.advanceTimersByTimeAsync(100)
+    tab.stop()
+    expect(tab.running.value).toMatchObject({ title: 'File:1.jpg' })
+    answer()
+    await through(work)
+    expect(titles(tab.done.value)).toEqual(['File:1.jpg'])
+    expect(tab.halt.value).toBe('stopped')
+  })
+
+  test('is not needed to forget what is left', async () => {
+    const tab = open()
+    refuse(commons, 1, new WikiError('blocked', ''))
+    await run(tab)
+    tab.forget()
+    expect([tab.left.value, storage.length]).toEqual([[], 0])
+  })
+})
+
+describe('two tabs', () => {
+  test('do not edit at once', async () => {
+    const made = edits(commons)
+    const [a, b] = [open(), open()]
+    const all = tasks(await a.look(change))
+    const work = a.run(all)
+    await vi.advanceTimersByTimeAsync(100)
+    await b.run(all)
+    expect(b.halt.value).toBe('other-tab')
+    await through(work)
+    expect(made).toHaveLength(3)
+    // What the first has made is found made.
+    await through(b.run(all))
+    expect(b.done.value.every(({ already }) => already)).toBe(true)
+    expect(made).toHaveLength(3)
+  })
+
+  test('without the browser’s locks each page is still read before its edit', async () => {
+    const made = edits(commons)
+    const [a, b] = [open({ locks: undefined }), open({ locks: undefined })]
+    const all = tasks(await a.look(change))
+    await through(Promise.all([a.run(all), b.run(all)]))
+    expect(await now(commons, 'File:2.jpg')).toBe(textOf(to))
+    expect(made.length).toBeLessThanOrEqual(6)
+    expect([...a.passed.value, ...b.passed.value]).toEqual([])
+  })
+})
+
+describe('who edits', () => {
+  test('is asked of both wikis', async () => {
+    commons.account = undefined
+    const tab = open()
+    expect(await tab.who()).toEqual({ list: { name: 'ExampleUser' }, commons: { why: 'anonymous' }, as: 'ExampleUser' })
+    expect((await open({ apis: { list, commons, wikidata: list } }).who()).commons).toEqual({ why: 'none' })
+  })
+
+  test.each([[undefined], ['ExampleOther']])('nothing goes to Commons as %s', async name => {
+    const made = edits(commons)
+    const tab = open()
+    tab.offer([change], 'ExampleUser')
+    const all = tasks(await tab.look(change))
+    commons.account = name
+    await through(tab.run(all))
+    expect([tab.halt.value, made, tab.left.value.length]).toEqual(['logged-out', [], 4])
+  })
+
+  test('nothing goes out as another than who saved the list', async () => {
+    const made = edits(commons)
+    const tab = open()
+    tab.offer([change], 'ExampleUser')
+    const all = tasks(await tab.look(change))
+    commons.account = list.account = 'ExampleOther'
+    await through(tab.run(all))
+    expect([tab.halt.value, made]).toEqual(['logged-out', []])
+  })
+
+  test('an account changed in the middle ends all', async () => {
+    const tab = open()
+    const all = tasks(await tab.look(change))
+    const work = tab.run(all)
+    await vi.advanceTimersByTimeAsync(100)
+    commons.account = undefined
+    await through(work)
+    expect(tab.halt.value).toBe('logged-out')
+    expect(await now(commons, 'File:2.jpg')).toBe(textOf(from))
+  })
+})
+
+test('a browser that keeps nothing does not hold up the edits', async () => {
+  const tab = open({ storage: memory({ broken: true }) })
+  await run(tab)
+  expect(tab.done.value).toHaveLength(4)
+  expect(tab.storageFailed.value).toBe(true)
+})
+
+test('a damaged record gives what is whole of it', () => {
+  const key = 'monument-lists-photos:uk.wikipedia.org#7'
+  const tab = open()
+  for (const text of ['{', '7', '{"version":2,"changes":[{"from":"1"}]}', '{"version":1}']) {
+    storage.setItem(key, text)
+    tab.refresh()
+    expect([tab.changes.value, tab.left.value]).toEqual([[], []])
+  }
+  const task = { wiki: 'commons', page: 1, title: 'File:A.jpg', from, to, hash: 'x' }
+  storage.setItem(key, JSON.stringify({ version: 1, changes: [change, { from: 1 }], left: [task, { ...task, page: 'x' }, { ...task, to: '' }] }))
+  tab.refresh()
+  expect([tab.changes.value, tab.left.value]).toEqual([[change], [task]])
+})

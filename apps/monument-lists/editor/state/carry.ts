@@ -16,6 +16,7 @@ import { carried, mendedText, occurrences, type Mend } from '../wikitext/mend.ts
 import { readPage, type Page } from '../wikitext/page.ts'
 import { reapply, type Conflict } from '../wikitext/reapply.ts'
 import { withChange, type ListConflict, type Pending } from './conflicts.ts'
+import type { IdChange } from './idChange.ts'
 import { itemsOf, stands, unlisted, type Item, type Left } from './left.ts'
 import { fits, type Group } from './record.ts'
 import { remapped } from './mending.ts'
@@ -56,6 +57,8 @@ export interface Sent {
   left?: Left
   /** Its changes of rows in words, to tell which of them the list has no more. */
   items?: Item[]
+  /** The ids that it changed: their photos are spoken of once it is known to have arrived. */
+  ids?: IdChange[]
 }
 
 /** A save that a reading did not find to have arrived: it had not, or that cannot be told. */

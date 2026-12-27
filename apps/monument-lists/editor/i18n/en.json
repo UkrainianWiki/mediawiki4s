@@ -445,5 +445,7 @@
 	"script-failed": "The editor of lists did not load. Try again.",
 	"script-old": "Your browser is too old for the editor of lists: Chrome or Edge 110, Firefox 115, Safari 16 or a newer version of them is needed.",
 	"script-editing": "This page is open for editing. Finish or close that first, then open the editor of lists.",
-	"script-lacks": "The editor of lists does not work on this wiki now. Its version of Vue or Codex lacks: $1"
+	"script-lacks": "The editor of lists does not work on this wiki now. Its version of Vue or Codex lacks: $1",
+	"photo-summary": "Monument ID $1 → $2, as in the list $3",
+	"photo-summary-removed": "Monument ID $1 removed, as the list $3 now has $2"
 }
