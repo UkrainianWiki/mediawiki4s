@@ -14,7 +14,7 @@ with it yet. Begin with one small correction (step 4), and look at the differenc
 
 ### 1. Get the three files
 
-Download `monument-lists.zip` from [the project's page](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-1) and unpack it. It
+Download `monument-lists.zip` from [the project's page](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-2) and unpack it. It
 holds `loader.js`, `monument-lists.js` and `monument-lists.css`. You need no other programs.
 
 A script on your account can do anything that you can. So take the files only from this project, or from somebody whom you would trust
@@ -66,10 +66,21 @@ mw.loader.using( 'mediawiki.util', function () {
 4. Press **"Зберегти"**.
 5. Look at the edit in the page's history once more, and at the list itself.
 
-The same monument may be in a regional list and in one of a special nomination. The editor changes only the page that is open.
+The same monument may be in a regional list and in one of a special nomination. A save changes only the list that is open.
 
 Please do not try the editor on copies of lists: the international monuments database reads every page whose name begins with
 `Вікіпедія:` and that has these rows, so the copies could get into it. In your own user space the button does not come.
+
+### When you change an ID
+
+Photos and categories, on Commons and in Wikipedia's own files, may still have the old ID. After such a save the editor offers to look for them: **"Фото з …"**.
+
+1. Look through what was found, and tick only the pages that are of this monument. Some may be ticked already: check these too.
+2. The button at the bottom tells how many pages will be edited. Nothing is edited before you press it. Each page is an edit of its own,
+   from your account, one every few seconds; you can stop at any time. For Commons you must be signed in there as well.
+3. The first time, change **one** photo and look at the edit in its history: this has been tried on a test wiki only, never on the real Commons.
+
+The search of Commons may not find pages edited in the last half hour. The offer stays until you dismiss it, so you can look again later.
 
 ### If something is wrong
 
@@ -99,7 +110,7 @@ Remove the lines of step 3 from `common.js` and reload past the browser's cache.
 
 ### 1. Отримайте три файли
 
-Завантажте `monument-lists.zip` зі [сторінки проєкту](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-1) і розпакуйте. У ньому
+Завантажте `monument-lists.zip` зі [сторінки проєкту](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-2) і розпакуйте. У ньому
 `loader.js`, `monument-lists.js` і `monument-lists.css`. Інші програми не потрібні.
 
 Скрипт у вашому обліковому записі може все, що можете ви. Тому беріть файли лише з цього проєкту або в людини, якій довірили б свій
@@ -152,10 +163,21 @@ mw.loader.using( 'mediawiki.util', function () {
 4. Натисніть **«Зберегти»**.
 5. Ще раз перегляньте це редагування в історії сторінки, а також сам список.
 
-Та сама пам’ятка може бути і в списку регіону, і в списку спеціальної номінації. Редактор змінює лише відкриту сторінку.
+Та сама пам’ятка може бути і в списку регіону, і в списку спеціальної номінації. Збереження змінює лише відкритий список.
 
 Будь ласка, не випробовуйте редактор на копіях списків: міжнародна база пам’яток читає всі сторінки з такими рядками, назва яких
 починається з `Вікіпедія:`, тож копії можуть потрапити до неї. На ваших власних підсторінках кнопка не з’явиться.
+
+### Коли ви змінюєте ID
+
+У фото й категоріях, на Вікісховищі та серед файлів самої Вікіпедії, може лишитися старий ID. Після такого збереження редактор пропонує їх знайти: **«Фото з …»**.
+
+1. Перегляньте знайдене й позначте лише сторінки, що стосуються цієї пам’ятки. Деякі можуть бути вже позначені: перевірте і їх.
+2. На кнопці внизу видно, скільки сторінок буде змінено. Доки ви її не натиснете, нічого не редагується. Кожна сторінка — окреме редагування
+   від вашого імені, одне раз на кілька секунд; зупинити можна будь-коли. Щоб змінювати на Вікісховищі, треба ввійти і там.
+3. Першого разу змініть **одне** фото й перегляньте це редагування в історії його сторінки: досі це випробувано лише на тестовій вікі, а на справжньому Вікісховищі — ні.
+
+Сторінок, редагованих за останні пів години, пошук Вікісховища може ще не знаходити. Пропозиція лишається, доки ви її не закриєте, тож можна пошукати пізніше.
 
 ### Якщо щось не так
 
