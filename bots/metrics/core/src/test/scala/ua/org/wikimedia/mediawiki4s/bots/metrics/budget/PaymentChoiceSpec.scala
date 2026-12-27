@@ -9,129 +9,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Made-up payments of a bank's statement, and where a person put them. */
-class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
+class PaymentChoiceSpec extends AnyFlatSpec with Matchers with PaymentTables:
 
   import UnusedReason.*
-
-  private val Today = LocalDate.of(2026, 10, 1)
-  private val Day = LocalDate.of(2026, 3, 31)
-
-  private val Main = Fund(
-    "main",
-    "Example grant",
-    "USD",
-    LocalDate.of(2025, 1, 1),
-    LocalDate.of(2026, 12, 31),
-    true
-  )
-  private val Camp =
-    Fund("camp", "Example camp", "EUR", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 30), false)
-
-  private def line(fund: String, year: Option[Int], key: String, number: String): Line = Line(
-    fund,
-    year,
-    keyOf(key),
-    None,
-    Some(number),
-    s"Example $key",
-    None,
-    None,
-    None,
-    LineOf.Nothing,
-    None,
-    None,
-    Origins(SourceId("s1"), None, None, None)
-  )
-
-  private def keyOf(text: String): LineKey = LineKey.read(text).getOrElse(fail(text))
-
-  private val Ours = Budget(
-    Vector(Main, Camp),
-    Vector(
-      line("main", Some(2026), "rent", "1"),
-      line("main", Some(2026), "post", "2"),
-      line("main", Some(2026), "fees", "3"),
-      line("main", Some(2025), "rent", "1"),
-      line("camp", None, "food", "1")
-    ),
-    Vector.empty
-  )
-
-  private val Rent = LineAt("main", Some(2026), keyOf("rent"))
-  private val Post = LineAt("main", Some(2026), keyOf("post"))
-  private val Fees = LineAt("main", Some(2026), keyOf("fees"))
-  private val Food = LineAt("camp", None, keyOf("food"))
-  private val Gone = LineAt("main", Some(2026), keyOf("no-more"))
-
-  private val AtRate = Rates(
-    Vector(
-      LocalRate("USD", "XYZ", RatePeriod.Year(2026), BigDecimal(40)),
-      LocalRate("EUR", "XYZ", RatePeriod.Year(2026), BigDecimal(50))
-    )
-  )
-
-  private def row(at: Int, amount: String): ExpenseRow = ExpenseRow(
-    at,
-    Some(Day),
-    Some(BigDecimal(amount)),
-    Told.NotChosen,
-    Told.NotChosen,
-    Told.NotChosen,
-    "",
-    LineCell.Text,
-    Told.NotChosen,
-    "",
-    PaymentWords.Nothing
-  )
-
-  extension (row: ExpenseRow)
-    private def to(payee: String, tax: String = ""): ExpenseRow =
-      row.copy(words = PaymentWords(payee, "Example purpose", tax))
-    private def on(day: LocalDate): ExpenseRow = row.copy(date = Some(day))
-
-  private def named(name: String, rows: ExpenseRow*): TableOfExpenses =
-    TableOfExpenses(
-      name,
-      Some("main"),
-      Some("XYZ"),
-      Set.empty,
-      isPlainText = true,
-      namesLines = false,
-      rows.toVector
-    )
-
-  private def table(rows: ExpenseRow*): TableOfExpenses = named("a.csv", rows*)
-
-  private def paid(amount: String, nth: Nth = Nth.Only, document: String = ""): NumberedPayment =
-    NumberedPayment(PaymentId.of(Day, Money(BigDecimal(amount), "XYZ"), document), nth)
-
-  /** The whole of a payment on one line, or of no grant. */
-  private def whole(of: NumberedPayment, line: Option[LineAt]): PaymentChoice =
-    PaymentChoice(of, Vector(PaymentPart(line, of.id.amount)))
-
-  private def put(amount: String, line: LineAt, nth: Nth = Nth.Only): PaymentChoice =
-    whole(paid(amount, nth), Some(line))
-
-  private def divided(amount: String, parts: (Option[LineAt], String)*): PaymentChoice =
-    PaymentChoice(
-      paid(amount),
-      parts.toVector.map((line, part) => PaymentPart(line, BigDecimal(part)))
-    )
-
-  private def placed(choices: PaymentChoice*)(tables: TableOfExpenses*): PlacedExpenses =
-    Expenses.placed(tables.toVector, Ours, Vector.empty, choices.toVector, AtRate, Today)
-
-  private def listed(choices: PaymentChoice*)(tables: TableOfExpenses*): Vector[Payment] =
-    val files = SpendingFiles(AtRate, Vector.empty, Vector.empty, choices.toVector)
-    Expenses.payments(tables.toVector, Ours, files, Today)
-
-  private def sums(of: PlacedExpenses): Map[LineAt, Vector[(Int, BigDecimal)]] =
-    of.spent.map((line, rows) => line -> rows.map(row => (row.at, row.amount)))
-
-  private def reasons(of: PlacedExpenses): Vector[(UnusedReason, Int)] =
-    of.unused.map(one => (one.reason, one.paid.rows + one.received.rows))
-
-  private def one(at: Int, sum: String): (Int, BigDecimal) = (at, BigDecimal(sum))
 
   "A payment without a line" should "be of the line on which a person put it, and else of none" in {
     val read = placed(put("400", Rent))(table(row(2, "400"), row(3, "80")))
@@ -319,7 +199,7 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be refused where its parts do not make it" in {
-    def problem(choice: PaymentChoice) = PaymentChoice.problem(choice, Ours)
+    def problem(choice: PaymentChoice) = PaymentChoice.problem(choice, Ours, Vector.empty)
     problem(divided("400", Some(Rent) -> "100", None -> "300")) shouldBe None
     problem(put("0", Rent)) shouldBe None
     for parts <- Vector(
@@ -347,9 +227,9 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
     )
     val text = PaymentChoice.write(choices)
     text.linesIterator.next() shouldBe
-      "day\tamount\tcurrency\tdocument\tnth\tfund\tyear\tkey\tpart"
-    text should include("2026-03-31\t400\tXYZ\t\t\tmain\t2026\trent\t\n")
-    text should include("\t2 of 3\tcamp\t\tfood\t\n")
+      "day\tamount\tcurrency\tdocument\tnth\tfund\tyear\tkey\tno_grant\tcategory\tpart"
+    text should include("2026-03-31\t400\tXYZ\t\t\tmain\t2026\trent\t\t\t\n")
+    text should include("\t2 of 3\tcamp\t\tfood\t\t\t\n")
     PaymentChoice.read(text.getBytes(UTF_8), Ours) shouldBe Right(choices)
     PaymentChoice.read(PaymentChoice.write(Vector.empty).getBytes(UTF_8), Ours) shouldBe
       Right(Vector.empty)
@@ -367,20 +247,20 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
         case Left(all) =>
           all.map(_.text).mkString should not include "Secret"
           all.map(of => (of.line, of.column))
-    val good = "2026-03-31|400|XYZ|1||main|2026|rent|"
+    val good = "2026-03-31|400|XYZ|1||main|2026|rent|||"
     problems(good) shouldBe empty
     problems(
       good,
-      "31.03.2026|400|XYZ|2||main|2026|rent|",
-      "2026-03-31|1,234|XYZ|3||main|2026|rent|",
-      "2026-03-31|400|Secret|4||main|2026|rent|",
-      "2026-03-31|400|XYZ|5|3 of 2|main|2026|rent|",
-      "2026-03-31|400|XYZ|6||Secret|2026|rent|",
-      "2026-03-31|400|XYZ|7||main||rent|",
-      "2026-03-31|400|XYZ|8||main|2026||",
-      "2026-03-31|400|XYZ|9||||rent|",
-      "2026-03-31|400|XYZ|10||main|2026|total|",
-      "2026-03-31|400|XYZ|11||main|2026|rent|Secret"
+      "31.03.2026|400|XYZ|2||main|2026|rent|||",
+      "2026-03-31|1,234|XYZ|3||main|2026|rent|||",
+      "2026-03-31|400|Secret|4||main|2026|rent|||",
+      "2026-03-31|400|XYZ|5|3 of 2|main|2026|rent|||",
+      "2026-03-31|400|XYZ|6||Secret|2026|rent|||",
+      "2026-03-31|400|XYZ|7||main||rent|||",
+      "2026-03-31|400|XYZ|8||main|2026||||",
+      "2026-03-31|400|XYZ|9||||rent|||",
+      "2026-03-31|400|XYZ|10||main|2026|total|||",
+      "2026-03-31|400|XYZ|11||main|2026|rent|||Secret"
     ) shouldBe Vector(
       (Some(3L), Some("day")),
       (Some(4L), Some("amount")),
@@ -393,12 +273,12 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
       (Some(11L), Some("key")),
       (Some(12L), Some("part"))
     )
-    val part = "2026-03-31|400|XYZ|1||main|2026|post|"
-    problems(good, part) shouldBe Vector((Some(3L), Some("part")))
-    problems(good + "100", part) shouldBe Vector((Some(3L), Some("part")))
-    problems(good + "100", part + "200") shouldBe Vector((Some(3L), Some("part")))
-    problems(good + "500", part + "-100") shouldBe Vector((Some(3L), Some("part")))
-    problems(good + "100", part + "300") shouldBe empty
+    val other = "2026-03-31|400|XYZ|1||main|2026|post|||"
+    problems(good, other) shouldBe Vector((Some(3L), Some("part")))
+    problems(good + "100", other) shouldBe Vector((Some(3L), Some("part")))
+    problems(good + "100", other + "200") shouldBe Vector((Some(3L), Some("part")))
+    problems(good + "500", other + "-100") shouldBe Vector((Some(3L), Some("part")))
+    problems(good + "100", other + "300") shouldBe empty
   }
 
   "Choices" should "take the place of those of the same payments, or be taken back" in {
@@ -450,7 +330,7 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
     // Not of what was divided, or of no grant.
     suggested(on(1, None))(rows(shop, shop)).flatten shouldBe empty
     val parts =
-      Vector(PaymentPart(Some(Rent), BigDecimal("0.5")), PaymentPart(None, BigDecimal("0.5")))
+      Vector(part(Some(Rent), BigDecimal("0.5")), part(None, BigDecimal("0.5")))
     suggested(on(1, None).copy(parts = parts))(rows(shop, shop)).flatten shouldBe empty
     // It counts nothing.
     placed(on(1, Some(Rent)))(same).spent.values.flatten should have size 1
@@ -519,13 +399,13 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
       )
       val all = listed()(table(rows*)).flatMap(_.paid)
       val choices = all.filter(_ => random.nextBoolean()).map { of =>
-        val part = PaymentPart(one(lines*), of.id.amount / 4)
+        val quarter = part(one(lines*), of.id.amount / 4)
         one(
           whole(of, one(lines*)),
-          PaymentChoice(of, Vector(part, PaymentPart(one(lines*), of.id.amount * 3 / 4)))
+          PaymentChoice(of, Vector(quarter, part(one(lines*), of.id.amount * 3 / 4)))
         )
       }
-      choices.flatMap(PaymentChoice.problem(_, Ours)).toSet should not contain
+      choices.flatMap(PaymentChoice.problem(_, Ours, Vector.empty)).toSet should not contain
         ChoiceProblem.NotWhole
       val read = placed(choices*)(table(rows*))
       def sumOf(money: Vector[Money]) =

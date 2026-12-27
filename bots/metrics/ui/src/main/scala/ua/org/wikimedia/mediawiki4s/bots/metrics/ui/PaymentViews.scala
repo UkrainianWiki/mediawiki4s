@@ -15,12 +15,15 @@ object LineAtView:
     LineAtView(line.fund, line.year, line.key.value)
 
 /** What a person chose for a payment, or for a `part` of it, as [[PaymentsRequest]] has it: without
-  * a `part` it is the whole payment, and without a `fund` and a `key` it is not from a grant.
+  * a `part` it is the whole payment. It has a line, or `noGrant`, or neither: then it is where its
+  * table has it.
   */
 final case class ChosenPartView(
     fund: Option[String],
     year: Option[Int],
     key: Option[String],
+    noGrant: Boolean,
+    category: Option[String],
     part: Option[BigDecimal]
 ) derives ReadWriter
 
@@ -31,15 +34,18 @@ object ChosenPartView:
         part.line.map(_.fund),
         part.line.flatMap(_.year),
         part.line.map(_.key.value),
+        part.on == PutOn.NoGrant,
+        part.category.map(_.value),
         Option.when(choice.parts.sizeIs > 1)(part.amount)
       )
     )
 
-/** Where a payment, or a part of one, stands now: on a `line`, or not from a grant, or not counted
-  * for a `reason`, the id of an [[UnusedReason]].
+/** Where a payment, or a part of one, with its `category`, stands now: on a `line`, or not from a
+  * grant, or not counted for a `reason`, the id of an [[UnusedReason]].
   */
 final case class PlacedPartView(
     amount: Option[BigDecimal],
+    category: Option[String],
     line: Option[LineAtView],
     noGrant: Boolean,
     reason: Option[String]
@@ -47,19 +53,27 @@ final case class PlacedPartView(
 
 object PlacedPartView:
   private[ui] def of(part: PlacedPart): PlacedPartView =
-    val amount = part.money.map(_.amount)
+    val none = PlacedPartView(
+      part.money.map(_.amount),
+      part.category.map(_.value),
+      None,
+      noGrant = false,
+      None
+    )
     part.place match
-      case PaymentPlace.On(line) =>
-        PlacedPartView(amount, Some(LineAtView.of(line)), noGrant = false, None)
-      case PaymentPlace.OfNoGrant       => PlacedPartView(amount, None, noGrant = true, None)
-      case PaymentPlace.NotCounted(why) =>
-        PlacedPartView(amount, None, noGrant = false, Some(why.id))
+      case PaymentPlace.On(line)        => none.copy(line = Some(LineAtView.of(line)))
+      case PaymentPlace.OfNoGrant       => none.copy(noGrant = true)
+      case PaymentPlace.NotCounted(why) => none.copy(reason = Some(why.id))
+
+/** A row of another table that is the same payment. */
+final case class PaymentRowView(table: String, row: Int, written: String) derives ReadWriter
 
 /** A payment with whom it was paid to and for what: the `row` of a `table`. The `day`, the
   * `amount`, the `currency`, the `document` and which it is, the `nth` `of` the equal ones, name it
   * in a [[PaymentsRequest]]; `nth` and `of` are `None` where its day or its money is not known, so
-  * that nobody can choose. `written` is how the table names its line. `choice` is what a person
-  * chose, and `suggested` are lines on which nothing counts until a person takes one.
+  * that nobody can choose. `written` is how the table names its line, and `others` are the rows of
+  * other tables that are the same payment, which is counted once. `choice` is what a person chose.
+  * `suggested` lines and `suggestedCategories` count nothing until a person takes one.
   */
 final case class PaymentView(
     table: String,
@@ -73,9 +87,11 @@ final case class PaymentView(
     payee: String,
     purpose: String,
     written: String,
+    others: Vector[PaymentRowView],
     parts: Vector[PlacedPartView],
     choice: Option[Vector[ChosenPartView]],
-    suggested: Vector[LineAtView]
+    suggested: Vector[LineAtView],
+    suggestedCategories: Vector[String]
 ) derives ReadWriter
 
 object PaymentView:
@@ -91,9 +107,11 @@ object PaymentView:
     payment.words.payee,
     payment.words.purpose,
     payment.written,
+    payment.others.map(of => PaymentRowView(of.table, of.at, of.written)),
     payment.parts.map(PlacedPartView.of),
     payment.choice.map(ChosenPartView.of),
-    payment.suggested.map(LineAtView.of)
+    payment.suggested.map(LineAtView.of),
+    payment.suggestedCategories.map(_.value)
   )
 
 /** A choice that counts nowhere, since its payment is in no table or has another number of equal

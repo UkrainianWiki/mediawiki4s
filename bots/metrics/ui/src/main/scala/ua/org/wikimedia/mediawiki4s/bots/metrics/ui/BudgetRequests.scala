@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{InputFile, Labels}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PlainNumber
 
@@ -117,18 +117,38 @@ final case class MoveRemoval(version: String, year: Int, at: Int, move: MoveAske
 /** A line of the budget as a person names it. */
 final case class LineAsked(fund: String, year: Option[Int], key: String)
 
-/** Puts a `part` of a payment on a `line`, or says for `None` that it is not from a grant. Without
-  * a `part` it is the whole payment.
+/** Puts a `part` of a payment on a `line`, or says that it is not from a grant (`isOfNoGrant`), or
+  * leaves it where its table has it, and says its `category`. Without a `part` it is the whole
+  * payment.
   */
-final case class PaymentPartAsked(line: Option[LineAsked], part: Option[BigDecimal])
+final case class PaymentPartAsked(
+    line: Option[LineAsked],
+    isOfNoGrant: Boolean,
+    category: Option[CategoryKey],
+    part: Option[BigDecimal]
+)
 
 /** What a person chose for each of these payments, in place of what was chosen before; no part
-  * takes that back. The other choices stay. `version` is that of the file of the choices.
+  * takes that back. The other choices stay. `version` is that of the file of the choices. Where the
+  * project has no categories and one is chosen, the list offered in the language `offered` becomes
+  * the project's.
   */
 final case class PaymentsRequest(
     version: String,
     year: Int,
+    offered: Option[String],
     payments: Vector[(NumberedPayment, Vector[PaymentPartAsked])]
+)
+
+/** Puts `categories` in place of the project's, each with its key, or without one when it is new.
+  * One that goes stands among those `removed` with the number of its payments, where it has any.
+  * `version` is that of the file of the categories.
+  */
+final case class CategoriesRequest(
+    version: String,
+    year: Int,
+    categories: Vector[(Option[CategoryKey], String)],
+    removed: Vector[(CategoryKey, Int)]
 )
 
 /** The bodies of the budget's requests; `None` for one that is not what is asked. */
@@ -142,6 +162,8 @@ private[ui] object BudgetRequests:
   private val FundKey = "fund"
   private val ProgrammesKey = "programmes"
   private val DirectionKey = "direction"
+  private val KeyKey = "key"
+  private val PaymentsKey = "payments"
 
   def read(body: Vector[Byte]): Option[BudgetReadRequest] = parsed(body) { json =>
     val from = (text(json, FileKey), text(json, AddressKey)) match
@@ -247,9 +269,36 @@ private[ui] object BudgetRequests:
     * of a person comes here from a page that reads the statement by itself.
     */
   def payments(body: Vector[Byte]): Option[PaymentsRequest] = parsed(body) { json =>
-    exactly(json, VersionKey, YearKey, "payments")
-    PaymentsRequest(json(VersionKey).str, year(json), json("payments").arr.toVector.map(paymentOf))
+    exactly(json, VersionKey, YearKey, "offered", PaymentsKey)
+    PaymentsRequest(
+      json(VersionKey).str,
+      year(json),
+      unlessNull(json("offered"))(languageOf),
+      json(PaymentsKey).arr.toVector.map(paymentOf)
+    )
   }.filter(_.payments.nonEmpty)
+
+  def categories(body: Vector[Byte]): Option[CategoriesRequest] = parsed(body) { json =>
+    exactly(json, VersionKey, YearKey, "categories", "removed")
+    CategoriesRequest(
+      json(VersionKey).str,
+      year(json),
+      json("categories").arr.toVector.map { one =>
+        exactly(one, KeyKey, "name")
+        unlessNull(one(KeyKey))(categoryOf) -> one("name").str
+      },
+      json("removed").arr.toVector.map { one =>
+        exactly(one, KeyKey, PaymentsKey)
+        categoryOf(one(KeyKey)) -> whole(one(PaymentsKey))
+      }
+    )
+  }
+
+  private def languageOf(json: ujson.Value): String =
+    Some(json.str).filter(Labels.Languages.contains).getOrElse(refused("no such language"))
+
+  private def categoryOf(json: ujson.Value): CategoryKey =
+    CategoryKey.read(json.str).getOrElse(refused("a category is a key"))
 
   private def paymentOf(json: ujson.Value): (NumberedPayment, Vector[PaymentPartAsked]) =
     exactly(json, "day", "amount", "currency", "document", "nth", "of", "parts")
@@ -265,13 +314,20 @@ private[ui] object BudgetRequests:
     NumberedPayment(id, nth) -> json("parts").arr.toVector.map(partOf)
 
   private def partOf(json: ujson.Value): PaymentPartAsked =
-    exactly(json, FundKey, YearKey, "key", "part")
+    exactly(json, FundKey, YearKey, KeyKey, "noGrant", "category", "part")
     val year = unlessNull(json(YearKey))(_ => this.year(json))
-    val line = (unlessNull(json(FundKey))(_.str), year, unlessNull(json("key"))(_.str)) match
+    val line = (unlessNull(json(FundKey))(_.str), year, unlessNull(json(KeyKey))(_.str)) match
       case (Some(fund), _, Some(key)) => Some(LineAsked(fund, year, key))
       case (None, None, None)         => None
       case _                          => refused("a line has a fund and a key")
-    PaymentPartAsked(line, unlessNull(json("part"))(sum))
+    val isOfNoGrant = json("noGrant").bool
+    if isOfNoGrant && line.isDefined then refused("a payment not from a grant has no line")
+    PaymentPartAsked(
+      line,
+      isOfNoGrant,
+      unlessNull(json("category"))(categoryOf),
+      unlessNull(json("part"))(sum)
+    )
 
   /** Refuses an object with other fields than `keys`. */
   private def exactly(json: ujson.Value, keys: String*): Unit =

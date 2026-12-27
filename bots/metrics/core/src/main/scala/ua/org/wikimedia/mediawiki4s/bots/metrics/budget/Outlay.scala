@@ -2,16 +2,35 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.time.{LocalDate, YearMonth}
 
+/** What was spent of one `category`, or `None` for all that a person gave none. */
+final case class CategorySum(category: Option[CategoryKey], sum: BigDecimal)
+
+object CategorySum:
+
+  /** Those of one category together, by their keys, the payments without one last. */
+  private[budget] def added(all: Vector[CategorySum]): Vector[CategorySum] =
+    all
+      .groupMapReduce(_.category)(_.sum)(_ + _)
+      .toVector
+      .sortBy((category, _) => (category.isEmpty, category.fold("")(_.value)))
+      .map(CategorySum(_, _))
+
+  /** Of these rows. */
+  private[budget] def of(spent: Vector[Spent]): Vector[CategorySum] =
+    added(spent.map(row => CategorySum(row.category, row.amount)))
+
 /** What was moved and spent of a line, or of a whole fund, with all that stands under it. `change`
   * is what the moves make, 0 without any, and `None` where they are not known; it is shown as
-  * `moved` where the fund has moves. `moves` are the line's own.
+  * `moved` where the fund has moves. `moves` are the line's own. The `categories` make what was
+  * spent.
   */
 private[budget] final case class OfLine(
     change: Option[BigDecimal],
     moved: Option[BigDecimal],
     spent: Option[BigDecimal],
     months: Vector[(YearMonth, BigDecimal)],
-    moves: Vector[Move]
+    moves: Vector[Move],
+    categories: Vector[CategorySum]
 ):
 
   /** What is left of what was `granted`, where all that it is made of is known. */
@@ -23,7 +42,7 @@ private[budget] final case class OfLine(
     yield had + more - used
 
 private[budget] object OfLine:
-  val Nothing: OfLine = OfLine(None, None, None, Vector.empty, Vector.empty)
+  val Nothing: OfLine = OfLine(None, None, None, Vector.empty, Vector.empty, Vector.empty)
 
 /** The money moved and spent of one fund, or of one of its years: the `moves` and the `rows` by
   * line, each `None` where it is not known. The others are as [[FundView]] has them.
@@ -65,7 +84,8 @@ private[budget] final case class Outlay(
         .groupMapReduce((month, _) => month)((_, sum) => sum)(_ + _)
         .toVector
         .sortBy((month, _) => month),
-      own
+      own,
+      CategorySum.added(CategorySum.of(spent) ++ under.flatMap(_.categories))
     )
 
 private[budget] object Outlay:

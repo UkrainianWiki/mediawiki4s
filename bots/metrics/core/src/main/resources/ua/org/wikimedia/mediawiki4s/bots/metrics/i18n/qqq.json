@@ -181,5 +181,14 @@
 	"metrics-date-history": "A line of the last section, shown when edits were read from the files that Wikimedia makes each month with the history of all edits. $1 is the files' version, the last month they have, such as 2026-11.",
 	"metrics-date-history-wikis": "A line of the last section, after {{msg-mw|metrics-date-history}}. $1 is a list of activities' names in quotation marks.",
 	"metrics-date-history-partly": "A line of the last section, after {{msg-mw|metrics-date-history}}. $1 is a list of activities' names in quotation marks.",
-	"metrics-date-changing": "The last line of the report."
+	"metrics-date-changing": "The last line of the report.",
+	"metrics-category-prizes": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-souvenirs": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-travel": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-accommodation": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-food": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-printing": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-postage": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-services": "The name of a category of payments, in the list that a project without its own is offered. A person may change it.",
+	"metrics-category-bank-fees": "The name of a category of payments, in the list that a project without its own is offered. A person may change it."
 }

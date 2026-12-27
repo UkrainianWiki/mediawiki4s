@@ -262,6 +262,10 @@ final class Handlers(
         saving(Method.Put, BudgetRequests.payments)(asked =>
           budget.setPayments(asked).map(_ => asked.year)
         )
+      case Vector("categories") =>
+        saving(Method.Put, BudgetRequests.categories)(asked =>
+          budget.setCategories(asked).map(_ => asked.year)
+        )
       case Vector("moves") =>
         saving(Method.Post, BudgetRequests.move)(asked =>
           budget.addMove(asked).map(_ => asked.year)
@@ -590,7 +594,8 @@ object Handlers:
   private def statusOf(why: BudgetRefusal): Int = why match
     case BudgetRefusal.Busy | BudgetRefusal.Ending | BudgetRefusal.NoReading |
         BudgetRefusal.NoFund | BudgetRefusal.NoLine | BudgetRefusal.NoFinding |
-        BudgetRefusal.NoMove | BudgetRefusal.NoPayment =>
+        BudgetRefusal.NoMove | BudgetRefusal.NoPayment | BudgetRefusal.NoCategory |
+        BudgetRefusal.CategoryInUse(_) =>
       Conflict
     case BudgetRefusal.OtherVersion | BudgetRefusal.OtherTables => PreconditionFailed
     case BudgetRefusal.NoWorkbook | BudgetRefusal.NoTable       => NotFound
@@ -609,6 +614,9 @@ object Handlers:
     case BudgetRefusal.NoPayment =>
       "a payment is in no table of expenses any more, or there are more or fewer like it: " +
         "nothing was saved"
+    case BudgetRefusal.NoCategory              => "the project has no such category any more"
+    case BudgetRefusal.CategoryInUse(payments) =>
+      s"a category that is to go has payments ($payments), which was not said: nothing was saved"
     case BudgetRefusal.OtherTables =>
       "the tables of expenses were chosen otherwise since they were read: nothing was saved"
     case BudgetRefusal.NoTable =>

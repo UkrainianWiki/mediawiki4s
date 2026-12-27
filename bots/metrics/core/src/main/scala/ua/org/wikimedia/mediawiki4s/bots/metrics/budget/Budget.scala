@@ -146,6 +146,9 @@ enum BudgetFile(val fileName: String, val columns: Vector[String]):
   /** The [[PaymentChoice]]s. */
   case Payments extends BudgetFile(PaymentChoice.FileName, PaymentChoice.Header)
 
+  /** The [[Category]] list. */
+  case Categories extends BudgetFile(Category.FileName, Category.Header)
+
   /** The problem of one that is there and cannot be read. */
   def notRead: Vector[ReadError] =
     Vector(ReadError(fileName, None, None, s"$fileName cannot be read"))

@@ -24,15 +24,16 @@ final case class TableOfExpenses(
 final case class LineAt(fund: String, year: Option[Int], key: LineKey)
 
 /** An expense of a line, by its table and its row there. The `amount` is in the fund's currency, a
-  * refund negative; `own` is the row's money as it was paid, `None` where only the amount in the
-  * fund's currency is known.
+  * refund negative; its `category` is by a person's word, and `own` is the row's money as it was
+  * paid, `None` where only the amount in the fund's currency is known.
   */
 final case class Spent(
     table: String,
     at: Int,
     date: LocalDate,
     amount: BigDecimal,
-    own: Option[Money]
+    own: Option[Money],
+    category: Option[CategoryKey]
 ) extends Unshown
 
 /** Why a row is not counted, the first of these that holds; `id` is its name in the data. */
@@ -66,6 +67,9 @@ enum UnusedReason(val id: String):
     * Or a person put the payment on such a line.
     */
   case LineGone extends UnusedReason("line-gone")
+
+  /** Its tables name different lines, and nobody chose one. */
+  case LinesDiffer extends UnusedReason("lines-differ")
 
   /** It has no amount, or one that could not be read. */
   case NoAmount extends UnusedReason("no-amount")
@@ -183,6 +187,9 @@ final case class Repeated(
     rows: Int
 )
 
+/** How many `payments` stand in both of two tables for certain, and are counted once. */
+final case class Joined(table: String, other: String, payments: Int)
+
 /** The payments of a `year`, by their days, that a person said were not paid from a grant. */
 final case class OfNoGrant(year: Int, paid: Tally, received: Tally)
 
@@ -223,6 +230,7 @@ final case class PlacedExpenses(
     uncounted: Set[Uncounted],
     withoutRate: Map[Int, Vector[Money]],
     repeated: Vector[Repeated],
+    joined: Vector[Joined],
     gone: Vector[LinePair],
     replaced: Vector[String],
     zeroInFund: Map[String, Int],
@@ -263,4 +271,5 @@ object Expenses:
       files: SpendingFiles,
       today: LocalDate
   ): Vector[Payment] =
-    ExpensePlacing(tables, budget, files.pairs, files.choices, files.rates, today).payments
+    ExpensePlacing(tables, budget, files.pairs, files.choices, files.rates, today)
+      .payments(files.categories.getOrElse(Vector.empty))

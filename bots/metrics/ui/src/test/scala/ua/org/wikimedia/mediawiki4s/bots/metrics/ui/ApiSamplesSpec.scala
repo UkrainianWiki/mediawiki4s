@@ -8,6 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
+  CategoryKey,
   BudgetCheck,
   Fills,
   LineOf,
@@ -1256,9 +1257,16 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     keepPlan(of)
     of.write(
       "statement.csv",
-      "Day;Sum;To whom;What for;Document\n" +
-        "2026-01-10;400;Example shop;Prizes;11\n2026-01-12;90;Example courier;Parcels;12\n" +
-        "2026-01-20;60;Example courier;Parcels;13\n2026-01-21;5;Example bank;Fee;14\n"
+      "Day;Sum;To whom;What for;Document;Account;Payee account\n" +
+        "2026-01-10;400;Example shop;Prizes;11;XX00EXAMPLE1;XX00EXAMPLE2\n" +
+        "2026-01-12;90;Example courier;Parcels;12;XX00EXAMPLE1;XX00EXAMPLE3\n" +
+        "2026-01-20;60;Example courier;Parcels;13;XX00EXAMPLE1;XX00EXAMPLE3\n" +
+        "2026-01-21;5;Example bank;Fee;14;XX00EXAMPLE1;XX00EXAMPLE4\n"
+    )
+    of.write(
+      "later.csv",
+      "Day;Sum;To whom;What for;Document;Account;Payee account\n" +
+        "2026-01-20;60;Example courier;Parcels;13;XX00EXAMPLE1;XX00EXAMPLE3\n"
     )
     val columns = BudgetFixture.Columns.copy(
       date = "Day",
@@ -1266,24 +1274,34 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       payments = Some("positive"),
       payee = Some("To whom"),
       purpose = Some("What for"),
-      document = Some("Document")
+      document = Some("Document"),
+      ownAccount = Some("Account"),
+      otherAccount = Some("Payee account")
     )
-    val table =
-      ExpenseTableAsked("statement.csv", None, Some("main"), Some("USD"), Vector.empty, columns)
-    made(of.budget.setTables(ExpenseTablesRequest("", 2026, Vector(table))))
+    val tables = Vector("statement.csv", "later.csv").map(
+      ExpenseTableAsked(_, None, Some("main"), Some("USD"), Vector.empty, columns)
+    )
+    made(of.budget.setTables(ExpenseTablesRequest("", 2026, tables)))
     def paid(day: String, amount: Int, document: String) = NumberedPayment(
       PaymentId.of(LocalDate.parse(day), Money(amount, "USD"), document),
       Nth.Only
     )
-    def on(key: String, part: Option[BigDecimal]) =
-      PaymentPartAsked(Some(LineAsked("main", Some(2026), key)), part)
+    def on(key: String, category: Option[String], part: Option[BigDecimal]) = PaymentPartAsked(
+      Some(LineAsked("main", Some(2026), key)),
+      isOfNoGrant = false,
+      category.flatMap(CategoryKey.read),
+      part
+    )
     val payments = Vector(
       paid("2026-01-10", 400, "11") ->
-        Vector(on("example-prizes", Some(350)), on("example-postage", Some(50))),
-      paid("2026-01-12", 90, "12") -> Vector(on("example-postage", None)),
-      paid("2026-01-21", 5, "14") -> Vector(PaymentPartAsked(None, None))
+        Vector(
+          on("example-prizes", Some("prizes"), Some(350)),
+          on("example-postage", None, Some(50))
+        ),
+      paid("2026-01-12", 90, "12") -> Vector(on("example-postage", Some("postage"), None)),
+      paid("2026-01-21", 5, "14") -> Vector(PaymentPartAsked(None, isOfNoGrant = true, None, None))
     )
-    made(of.budget.setPayments(PaymentsRequest("", 2026, payments)))
+    made(of.budget.setPayments(PaymentsRequest("", 2026, Some("en"), payments)))
     use(of)
   }
 

@@ -162,7 +162,9 @@ object ExpenseHeadingView:
       "payee",
       "purpose",
       "taxNumber",
-      "document"
+      "document",
+      "ownAccount",
+      "otherAccount"
     )
 
   private[ui] def of(heading: ExpenseHeading): ExpenseHeadingView = ExpenseHeadingView(
@@ -337,7 +339,9 @@ object WrittenWayView:
     way.likely.map(_.map(_.value))
   )
 
-/** How many `rows` of a fund stand in two tables, or again in one, whose name is then both. */
+/** How many `rows` of a fund may stand in two tables, which is not known, so that all are counted,
+  * or again in one, whose name is then both.
+  */
 final case class RepeatedView(
     fund: String,
     table: String,
@@ -354,6 +358,13 @@ object RepeatedView:
     repeated.areCounted,
     repeated.rows
   )
+
+/** So many `payments` stand in both tables for certain, and are counted once. */
+final case class JoinedView(table: String, other: String, payments: Int) derives ReadWriter
+
+object JoinedView:
+  private[ui] def of(joined: Joined): JoinedView =
+    JoinedView(joined.table, joined.other, joined.payments)
 
 /** What was spent of all funds in the year, in the local money that was paid; `others` are the rows
   * that are not in the `sum`, which is `None` where no row is in it, as without a `currency`.
@@ -475,5 +486,5 @@ object LeftView:
 private val Cents = 2
 
 /** A sum that a rate made has many digits, of which none after the cents says anything. */
-private def inCents(sum: BigDecimal): BigDecimal =
+private[ui] def inCents(sum: BigDecimal): BigDecimal =
   if sum.scale > Cents then sum.setScale(Cents, RoundingMode.HALF_UP) else sum

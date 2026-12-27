@@ -197,6 +197,7 @@ private[budget] object ExpenseProposals:
     case Year                                   => Some(ExpenseLook.Year)
     case Line | Fund                            => None
     case Payee | Purpose | TaxNumber | Document => None
+    case OwnAccount | OtherAccount              => None
 
   /** Only of a column that is proposed or harmless, and of one that looks like something only the
     * cells that do: another may hold a name.

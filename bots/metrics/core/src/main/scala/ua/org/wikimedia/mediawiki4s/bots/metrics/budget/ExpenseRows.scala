@@ -8,7 +8,9 @@ private[budget] final case class DescribedPlaces(
     payee: Option[ChosenColumn],
     purpose: Option[ChosenColumn],
     taxNumber: Option[ChosenColumn],
-    document: Option[ChosenColumn]
+    document: Option[ChosenColumn],
+    ownAccount: Option[ChosenColumn],
+    otherAccount: Option[ChosenColumn]
 )
 
 /** The columns that a person chose, found in a table; `otherFunds` are those that have the fund by
@@ -52,6 +54,8 @@ private[budget] object ExpensePlaces:
       purpose <- optional(columns.described.purpose)
       taxNumber <- optional(columns.described.taxNumber)
       document <- optional(columns.described.document)
+      ownAccount <- optional(columns.described.ownAccount)
+      otherAccount <- optional(columns.described.otherAccount)
       otherFunds = head.columns
         .filter(of => ExpenseWords.column(of.heading).contains(ExpenseColumn.Fund))
         .map(of => ChosenColumn(of.name, of.at))
@@ -65,12 +69,15 @@ private[budget] object ExpensePlaces:
       inFund,
       fund,
       year,
-      DescribedPlaces(payee, purpose, taxNumber, document),
+      DescribedPlaces(payee, purpose, taxNumber, document, ownAccount, otherAccount),
       otherFunds
     )
 
 /** Reads the rows of a table by its chosen columns alone. */
 private[budget] object ExpenseRows:
+
+  /** Those of a workbook's number that are certain. */
+  private val ExactDigits = 15
 
   def read(
       file: String,
@@ -112,7 +119,8 @@ private[budget] object ExpenseRows:
     val described = columns.described
     Vector(columns.date, columns.amount) ++ columns.line ++ received(columns) ++
       columns.currency ++ columns.inFund ++ columns.fund ++ columns.year ++ described.payee ++
-      described.purpose ++ described.taxNumber ++ described.document
+      described.purpose ++ described.taxNumber ++ described.document ++
+      described.ownAccount ++ described.otherAccount
 
 /** Which sign stands for a payment in a column of its own, and for money `received` in another. */
 private[budget] final case class ColumnSigns(paid: Int, received: Int)
@@ -263,6 +271,10 @@ private[budget] final class ExpenseRows(
         as = ExpenseLineCell.of(written),
         year = told(line, places.year)(cell => ExpenseYear.of(cell.text)),
         document = text(line, places.described.document),
+        accounts = PaymentAccounts(
+          account(line, places.described.ownAccount),
+          account(line, places.described.otherAccount)
+        ),
         words = PaymentWords(
           text(line, places.described.payee),
           text(line, places.described.purpose),
@@ -283,6 +295,12 @@ private[budget] final class ExpenseRows(
       .map(of => line.cell(of.at))
       .filterNot(cell => cell.isBlank || cell.isUnclear)
       .fold("")(cell => cell.date.fold(cell.text)(_.toString))
+
+  /** A spreadsheet keeps fewer digits of a number than a long account has. */
+  private def account(line: ExpenseLine, column: Option[ChosenColumn]): String =
+    val cell = column.map(of => line.cell(of.at)).filterNot(_.isUnclear)
+    val isCut = cell.flatMap(_.number).exists(_.precision > ExpenseRows.ExactDigits)
+    if isCut then "" else cell.fold("")(of => PaymentAccounts.account(of.text))
 
   private def told[A](line: ExpenseLine, column: Option[ChosenColumn])(
       read: ExpenseCell => Option[A]

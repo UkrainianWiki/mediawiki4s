@@ -25,6 +25,17 @@ final case class AllSpent(
     isAtLeast: Boolean
 ) extends Unshown
 
+/** What was spent of all funds of one `currency` in a year, by category; the `funds` are the ids of
+  * those that have a payment there. Where it `isAtLeast` this, so is what some fund of the currency
+  * spent.
+  */
+final case class CategoryTotals(
+    currency: String,
+    funds: Vector[String],
+    sums: Vector[CategorySum],
+    isAtLeast: Boolean
+)
+
 /** The days that a table covers: from that of its first row to that of its last, of whatever fund
   * these are, days after today left out. The `fund` is `None` where a column tells it. A table that
   * `isStatement` names no lines: a person may put its payments on any fund, but it covers the days
@@ -112,9 +123,7 @@ final case class Spending(
     */
   def all(year: Int, budget: Budget): Option[AllSpent] =
     val currencies = budget.funds.map(fund => fund.id -> fund.currency).toMap
-    val rows = placed.spent.toVector.flatMap((at, rows) =>
-      rows.filter(row => at.year.getOrElse(row.date.getYear) == year).map(at.fund -> _)
-    )
+    val rows = spentIn(year)
     val inFund = rows.collect {
       case (fund, row) if row.own.isEmpty =>
         currencies.get(fund).map(Money(row.amount, _))
@@ -132,13 +141,41 @@ final case class Spending(
       )
     )
 
+  /** What was spent in a `year`, as in [[all]], by category: each currency of the funds for itself.
+    */
+  def categories(year: Int, budget: Budget): Vector[CategoryTotals] =
+    val rows = spentIn(year).groupMap((fund, _) => fund)((_, row) => row)
+    val funds = budget.funds.filter(of => rows.contains(of.id))
+    funds.map(_.currency).distinct.map { currency =>
+      val same = funds.filter(_.currency == currency)
+      CategoryTotals(
+        currency,
+        same.map(_.id),
+        CategorySum.of(same.flatMap(of => rows.getOrElse(of.id, Vector.empty))),
+        budget.funds.exists(of => of.currency == currency && isAtLeast(of, year))
+      )
+    }
+
+  /** The rows of a `year`, each with its fund. */
+  private def spentIn(year: Int): Vector[(String, Spent)] =
+    placed.spent.toVector.flatMap((at, rows) =>
+      rows.filter(row => at.year.getOrElse(row.date.getYear) == year).map(at.fund -> _)
+    )
+
+  /** Whether more may have been spent of a `fund` in a `year` than the tables tell. */
+  private def isAtLeast(fund: Fund, year: Int): Boolean =
+    val own = Option.when(fund.byYear)(year)
+    fund.hasDayIn(year) && (lacksTable(fund.id, own) || lacksBeginning(fund, year) ||
+      placed.uncounted.exists(of => of.mayBeOf(fund, own) && of.mayBeIn(year)))
+
   /** Whether the tables of some fund begin after its first month in the `year`, also where they
     * have nothing of it there.
     */
   private def lacksBeginning(year: Int, budget: Budget): Boolean =
-    budget.funds.filter(_.hasDayIn(year)).exists { fund =>
-      coveredFrom(fund, Some(year)).exists(isLate(_, Spending.firstDay(fund, Some(year))))
-    }
+    budget.funds.exists(fund => fund.hasDayIn(year) && lacksBeginning(fund, year))
+
+  private def lacksBeginning(fund: Fund, year: Int): Boolean =
+    coveredFrom(fund, Some(year)).exists(isLate(_, Spending.firstDay(fund, Some(year))))
 
 object Spending:
 

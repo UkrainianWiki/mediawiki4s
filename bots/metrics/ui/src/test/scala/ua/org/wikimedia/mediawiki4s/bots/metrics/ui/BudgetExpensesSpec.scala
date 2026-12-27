@@ -70,7 +70,9 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     "payee" -> Null,
     "purpose" -> Null,
     "taxNumber" -> Null,
-    "document" -> Null
+    "document" -> Null,
+    "ownAccount" -> Null,
+    "otherAccount" -> Null
   )
 
   private def having(of: ujson.Obj, change: (String, ujson.Value)*): ujson.Obj =

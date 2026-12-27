@@ -9,8 +9,8 @@ import upickle.default.ReadWriter
   * headings, [[ColumnsView.NoHead]] where the table has none and `None` where the bot finds them by
   * their words, and `received` the column of the money received where the payments have a column of
   * their own. The words of the others are constants of [[ColumnsView$ ColumnsView]]. Without a
-  * `line` a person puts the payments on lines. The last four are the headings of the columns by
-  * which a person knows a payment.
+  * `line` a person puts the payments on lines. The last six are the headings of the columns by
+  * which a payment is known; what the accounts' columns have is only compared, and in no answer.
   */
 final case class ColumnsView(
     head: Option[Int],
@@ -30,7 +30,9 @@ final case class ColumnsView(
     payee: Option[String],
     purpose: Option[String],
     taxNumber: Option[String],
-    document: Option[String]
+    document: Option[String],
+    ownAccount: Option[String],
+    otherAccount: Option[String]
 ) derives ReadWriter:
 
   /** The columns, or `None` where one of the words is not known. */
@@ -58,13 +60,14 @@ final case class ColumnsView(
       order,
       right,
       point,
-      PaymentColumns(payee, purpose, taxNumber, document)
+      PaymentColumns(payee, purpose, taxNumber, document, ownAccount, otherAccount)
     )
 
 object ColumnsView:
 
   /** The columns that tables chosen by an earlier version lack. */
-  private[ui] val Later: Vector[String] = Vector("payee", "purpose", "taxNumber", "document")
+  private[ui] val Later: Vector[String] =
+    Vector("payee", "purpose", "taxNumber", "document", "ownAccount", "otherAccount")
 
   /** In the place of the row of the headings. */
   val NoHead: Int = 0

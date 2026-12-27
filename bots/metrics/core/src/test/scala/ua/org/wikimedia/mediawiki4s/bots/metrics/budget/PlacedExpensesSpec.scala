@@ -89,6 +89,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       LineCell.Text,
       NotChosen,
       "",
+      PaymentAccounts.Nothing,
       PaymentWords.Nothing
     )
 
@@ -579,6 +580,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         one(LineCell.Text, LineCell.Text, LineCell.Number, LineCell.Day(Day)),
         one(NotChosen, NotChosen, Empty, Is(2025), Is(2030), Unknown("y")),
         "",
+        PaymentAccounts.Nothing,
         PaymentWords.Nothing
       )
     def anyTable(name: String): TableOfExpenses =
@@ -640,7 +642,8 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       }
       .flatten
       .toSet
-    seen shouldBe UnusedReason.values.toSet
+    // That needs rows that are known to be one payment.
+    seen shouldBe UnusedReason.values.toSet - LinesDiffer
   }
 
   "Ten thousand rows" should "find their lines among two hundred within a second" in {

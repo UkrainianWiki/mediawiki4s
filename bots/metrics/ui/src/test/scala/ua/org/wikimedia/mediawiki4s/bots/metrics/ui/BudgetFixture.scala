@@ -163,7 +163,9 @@ private object BudgetFixture:
     payee = None,
     purpose = None,
     taxNumber = None,
-    document = None
+    document = None,
+    ownAccount = None,
+    otherAccount = None
   )
 
   private def kept(dir: Path, year: Int, names: String*): Unit =

@@ -60,6 +60,7 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     LineCell.Text,
     Told.NotChosen,
     "",
+    PaymentAccounts.Nothing,
     PaymentWords.Nothing
   )
 
@@ -387,7 +388,7 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       choices = put.toVector.map((payment, line) =>
         PaymentChoice(
           NumberedPayment(payment, Nth.Only),
-          Vector(PaymentPart(Some(line), payment.amount))
+          Vector(PaymentPart(PutOn.Line(line), None, payment.amount))
         )
       )
     )
@@ -474,7 +475,9 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
             PaymentId.of(LocalDate.parse(day), Money(BigDecimal(10), "USD"), ""),
             Nth.Only
           ),
-          Vector(PaymentPart(Some(LineAt(club.id, Some(Year), room.key)), BigDecimal(10)))
+          Vector(
+            PaymentPart(PutOn.Line(LineAt(club.id, Some(Year), room.key)), None, BigDecimal(10))
+          )
         )
       )
     )
@@ -722,20 +725,31 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     val of = budget(granted("prizes", "400"), granted("room", "1"))
     val pair = LinePair("main", Some(Year), "Example fees", key("post"))
     val rates = Rates(Vector(LocalRate("USD", "XXX", RatePeriod.Year(2025), BigDecimal("12.5"))))
+    val prizes = Category(CategoryKey.of("Prizes", Set.empty), "Example prizes")
     val chosen = PaymentChoice(
       NumberedPayment(PaymentId.of(Today, Money(BigDecimal(-5), "XXX"), "12"), Nth(2, 3)),
       Vector(
-        PaymentPart(Some(LineAt("main", Some(Year), key("gifts"))), BigDecimal(-3)),
-        PaymentPart(None, BigDecimal(-2))
+        PaymentPart(
+          PutOn.Line(LineAt("main", Some(Year), key("gifts"))),
+          Some(prizes.key),
+          BigDecimal(-3)
+        ),
+        PaymentPart(PutOn.NoGrant, None, BigDecimal(-2))
       )
     )
-    val files =
-      SpendingFiles(rates, Vector(pair), Vector(move("prizes", "room", "5")), Vector(chosen))
+    val files = SpendingFiles(
+      rates,
+      Vector(pair),
+      Vector(move("prizes", "room", "5")),
+      Vector(chosen),
+      Some(Vector(prizes))
+    )
     val texts = Map(
       BudgetFile.LocalRates -> Rates.write(files.rates),
       BudgetFile.LinePairs -> LinePair.write(files.pairs),
       BudgetFile.Moves -> Move.write(files.moves),
-      BudgetFile.Payments -> PaymentChoice.write(files.choices)
+      BudgetFile.Payments -> PaymentChoice.write(files.choices),
+      BudgetFile.Categories -> "key\tname\nprizes\tExample prizes\n"
     )
     def read(change: String => String) =
       SpendingFiles.of(file => Right(texts.get(file).map(change(_).getBytes(UTF_8))), of)
@@ -743,8 +757,9 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     files.named("main", Some(Year)) shouldBe Set("post", "prizes", "room", "gifts").map(key)
     files.named("main", None) shouldBe empty
     SpendingFiles.of(_ => Right(None), of) shouldBe Right(SpendingFiles.Empty)
-    read(_.replace("main", "gone").replace("12.5", "0")).left.map(_.map(_.file)) shouldBe
-      Left(Vector("rates.tsv", "expense-lines.tsv", "moves.tsv", "payments.tsv"))
+    read(_.replace("main", "gone").replace("12.5", "0").replace("prizes\tEx", "\tEx")).left
+      .map(_.map(_.file)) shouldBe
+      Left(Vector("rates.tsv", "expense-lines.tsv", "moves.tsv", "payments.tsv", "categories.tsv"))
   }
 
   "Rates that a person typed" should "be read by the rules of the file" in {

@@ -199,8 +199,19 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case OfWikis extends Label("metrics-date-history-wikis", Text)
   case PartlyOfWikis extends Label("metrics-date-history-partly", Text)
   case Changing extends Label("metrics-date-changing")
+  case CategoryPrizes extends Label("metrics-category-prizes")
+  case CategorySouvenirs extends Label("metrics-category-souvenirs")
+  case CategoryTravel extends Label("metrics-category-travel")
+  case CategoryAccommodation extends Label("metrics-category-accommodation")
+  case CategoryFood extends Label("metrics-category-food")
+  case CategoryPrinting extends Label("metrics-category-printing")
+  case CategoryPostage extends Label("metrics-category-postage")
+  case CategoryServices extends Label("metrics-category-services")
+  case CategoryBankFees extends Label("metrics-category-bank-fees")
 
-/** The texts of `report.wiki`, in the languages that have a file. */
+/** The texts of `report.wiki` and the names of the categories that a budget is offered, in the
+  * languages that have a file.
+  */
 object Labels:
 
   /** The languages that have a file, `i18n/{language}.json` in the bot's resources. */

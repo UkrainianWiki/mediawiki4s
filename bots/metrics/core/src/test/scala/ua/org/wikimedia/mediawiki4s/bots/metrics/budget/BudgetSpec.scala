@@ -149,7 +149,8 @@ class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
       BudgetFile.LocalRates -> Rates.write(Rates.Empty),
       BudgetFile.LinePairs -> LinePair.write(Vector.empty),
       BudgetFile.Moves -> Move.write(Vector.empty),
-      BudgetFile.Payments -> PaymentChoice.write(Vector.empty)
+      BudgetFile.Payments -> PaymentChoice.write(Vector.empty),
+      BudgetFile.Categories -> Category.write(Vector.empty)
     )
     Budget.of(of => Right(Some(texts(of).getBytes(UTF_8))), Ours, Activities).value shouldBe Whole
     Budget.of(_ => Right(None), Ours, Activities).value shouldBe Budget.Empty
