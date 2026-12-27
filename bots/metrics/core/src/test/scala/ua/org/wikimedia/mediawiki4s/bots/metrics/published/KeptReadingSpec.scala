@@ -159,7 +159,7 @@ class KeptReadingSpec extends AnyFlatSpec with Matchers with EitherValues with I
         val report = read(results(name))
         val tabs = report.sources.collect { case SourceRead.Tab(tab, _, _) => tab }
         tabs should have size 1
-        report.figures.flatMap(PublishedTable.cellOf).map(_.tab).distinct shouldBe tabs
+        report.figures.flatMap(_.cell).map(_.tab).distinct shouldBe tabs
         report.notRead.filter(_.reason == Reason.NotWhole).map(_.place) should
           contain(s"${tabs.mkString}!B4")
         report.notRead.filter(_.reason == Reason.ByOrder).map(_.place) shouldBe tabs

@@ -14,7 +14,7 @@ private[published] final case class PairedRows(
 
   val ids: Set[String] = byRow.values.flatten.toSet
 
-  private val rows: Vector[PublishedLine] = figures.map(PublishedLine.of).distinct
+  private val rows: Vector[PublishedLine] = figures.map(_.line).distinct
 
   /** The one programme that has one name. People are only compared then: one of them may be in
     * several.
@@ -27,14 +27,14 @@ private[published] final case class PairedRows(
     * one, and no other name of them may have one.
     */
   def isWhole(metric: String): Boolean =
-    of(metric).map(PublishedLine.of).toSet.flatMap(byRow) == ids && !mayLack(metric)
+    of(metric).map(_.line).toSet.flatMap(byRow) == ids && !mayLack(metric)
 
   /** Whether a name of the programmes may have a figure of the metric that was not read: one with
     * other figures, or one without any where the document has a row that may be its.
     */
   def mayLack(metric: String): Boolean =
-    val having = of(metric).map(PublishedLine.of).toSet
-    val others = figures.filterNot(of => having(PublishedLine.of(of)))
+    val having = of(metric).map(_.line).toSet
+    val others = figures.filterNot(of => having(of.line))
     others.exists(of => parts.exists(_.isUnread(of, metric))) ||
     unseen.exists(ids) && parts.exists(_.hasUnreadRow(metric))
 
@@ -52,7 +52,7 @@ private[published] final case class PairedRows(
   def name: String = names(figures)
 
   private def names(of: Vector[PublishedFigure]): String =
-    of.map(_.name).distinctBy(KeptCell.key).mkString("; ")
+    of.distinctBy(_.key).map(_.name).mkString("; ")
 
 private[published] object PairedRows:
 
@@ -65,7 +65,7 @@ private[published] object PairedRows:
     val each = for
       figure <- programmes
       ids <- pairing.of(figure).collect { case PairedWith.Programmes(ids) => ids.toSet }
-    yield PairedRows(Map(PublishedLine.of(figure) -> ids), Vector(figure), parts, unseen)
+    yield PairedRows(Map(figure.line -> ids), Vector(figure), parts, unseen)
     each.foldLeft(Vector.empty[PairedRows]) { (before, one) =>
       val (same, others) = before.partition(_.ids.exists(one.ids))
       val all = same :+ one

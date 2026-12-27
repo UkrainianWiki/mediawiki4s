@@ -17,19 +17,17 @@ private[published] final case class PublishedPart(
     hasUnknownColumn: Boolean,
     ownFormulas: Set[CellRef]
 ):
-  import KeptCell.key
-
   private val byLine: Map[PublishedLine, Vector[PublishedFigure]] =
-    figures.groupBy(PublishedLine.of)
+    figures.groupBy(_.line)
 
   private val cells: Map[PublishedFigure, CellRef] =
-    figures.flatMap(of => PublishedTable.cellOf(of).map(cell => of -> cell.at)).toMap
+    figures.flatMap(of => of.cell.map(cell => of -> cell.at)).toMap
 
   private val firstColumn = cells.values.map(_.column).minOption
 
   /** Each published direction, by its name as compared. */
   val directions: Vector[String] = figures
-    .flatMap(of => if of.level == Level.Year then None else of.direction.map(key))
+    .flatMap(of => if of.level == Level.Year then None else of.directionKey)
     .distinct
 
   /** The figures of a total of the direction. */
@@ -41,9 +39,14 @@ private[published] final case class PublishedPart(
 
   val programmes: Vector[PublishedFigure] = figures.filter(_.level == Level.Programme)
 
+  private val byDirection: Map[String, Vector[PublishedFigure]] =
+    programmes
+      .flatMap(of => of.directionKey.map(_ -> of))
+      .groupMap((direction, _) => direction)((_, figure) => figure)
+
   /** All figures of the programmes of the direction. */
   def rowsOf(direction: String): Vector[PublishedFigure] =
-    programmes.filter(_.direction.exists(key(_) == direction))
+    byDirection.getOrElse(direction, Vector.empty)
 
   /** The figures of each line: of a programme, a direction, its sum of rows or the year. */
   def lines: Vector[Vector[PublishedFigure]] = byLine.values.toVector
@@ -73,7 +76,7 @@ private[published] final case class PublishedPart(
     * figures here: something was not read, or a person added what the sheet does not have there.
     */
   def isUnsure(direction: String, metric: String): Boolean =
-    isTold(direction, metric) || added(metric).exists(_.direction.forall(key(_) == direction))
+    isTold(direction, metric) || added(metric).exists(_.directionKey.forall(_ == direction))
 
   /** The same for the year. */
   def isUnsure(metric: String): Boolean = isTold(metric) || added(metric).nonEmpty
@@ -110,8 +113,6 @@ private[published] final case class PublishedPart(
   private def isName(cell: CellRef): Boolean = firstColumn.exists(cell.column < _)
 
 private[published] object PublishedPart:
-
-  import KeptCell.key
 
   /** The parts of each document, the page first: it is the report itself. A figure of a programme
     * or direction that stands in no cell, since a person added it, goes with those of the sheet.
@@ -173,7 +174,7 @@ private[published] object PublishedPart:
       added: Vector[PublishedFigure],
       own: Vector[PublishedFigure]
   ): Vector[PublishedFigure] =
-    val rows = own.distinctBy(PublishedLine.of)
+    val rows = own.distinctBy(_.line)
     added
       .map(of =>
         rows.filter(isSameRow(_, of)) match
@@ -184,11 +185,11 @@ private[published] object PublishedPart:
 
   /** Whether `added` may be of the row of `one`. */
   private def isSameRow(one: PublishedFigure, added: PublishedFigure): Boolean =
-    one.level == added.level && key(one.name) == key(added.name) &&
-      (added.direction.isEmpty || one.direction.map(key) == added.direction.map(key))
+    one.level == added.level && one.key == added.key &&
+      (added.direction.isEmpty || one.directionKey == added.directionKey)
 
   private def tabOf(figure: PublishedFigure): Option[String] =
-    PublishedTable.cellOf(figure).map(_.tab)
+    figure.cell.map(_.tab)
 
   /** Whether the bot counts the metric so that a published figure of it can be compared. The others
     * are never added up, or no form reads them.

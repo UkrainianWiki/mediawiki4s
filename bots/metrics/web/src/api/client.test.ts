@@ -11,11 +11,18 @@ import {
   getNames,
   getPeople,
   getProject,
+  getPublished,
   getReport,
   getReportFile,
   getRun,
+  keepPublished,
   putDecision,
+  putDirectionPair,
+  putExplained,
+  putPair,
   putSettings,
+  putWorkbook,
+  readPublished,
   restoreDecisions,
   saveHeldReport,
   startRun,
@@ -181,6 +188,29 @@ describe('The client', () => {
     expect(fetched.mock.calls[0]![0]).toBe(
       `api/names/${encodeURIComponent('списки')}%2Fa%20b%23%3F.txt`
     )
+  })
+
+  it('asks for a published report, reads it and saves what a person says', async () => {
+    const pair = { version: 'ab12', figures: 'cd34', name: 'Example walks', direction: null, programmes: [] }
+    const direction = { version: 'ab12', figures: 'cd34', name: 'direction 1', directions: null }
+    const explained = { version: '', findings: [{ key: 'k', published: 1, counted: null }], reason: 'why' }
+    for (const [call, method, path, body] of [
+      [() => getPublished(2025), 'GET', '', undefined],
+      [() => readPublished(2025), 'POST', '/read', {}],
+      [() => keepPublished(2025, 'id'), 'POST', '/keep', { read: 'id' }],
+      [() => putPair(2025, pair), 'PUT', '/names', pair],
+      [() => putDirectionPair(2025, direction), 'PUT', '/directions', direction],
+      [() => putExplained(2025, explained), 'PUT', '/explained', explained],
+      [() => putWorkbook(2025, null), 'PUT', '/workbook', { file: null }]
+    ] as const) {
+      answers(200, '{}')
+      fetched.mockClear()
+      await call()
+      const [address, request] = fetched.mock.calls[0]!
+      expect(address).toBe(`api/reports/2025/published${path}`)
+      expect(request?.method).toBe(method)
+      expect(request?.body).toBe(body && JSON.stringify(body))
+    }
   })
 
   it('sends the id of an activity as one segment', async () => {

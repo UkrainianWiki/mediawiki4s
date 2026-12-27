@@ -25,6 +25,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import sttp.capabilities.Effect
+import sttp.client4.testing.SyncBackendStub
 import sttp.client4.{Backend, GenericRequest, Response}
 import sttp.model.HeaderNames
 import sttp.monad.{IdentityMonad, MonadError}
@@ -336,6 +337,43 @@ class MainSpec extends AnyFlatSpec with Matchers with Eventually:
       Vector(Counting.agent(Map.empty).value)
     page.exit()
     page.status shouldBe None
+  }
+
+  /** Gives the project of the page an address of the report of 2025. */
+  private def published(page: Page): Unit =
+    page.address
+    Files.writeString(
+      page.dir.resolve("project.json"),
+      """{"zone": "UTC", "language": "en",
+        |"links": {"reports": {"2025": "https://meta.wikimedia.org/wiki/Report_2025"}}}""".stripMargin,
+      UTF_8
+    ): Unit
+
+  it should "read a published report from its wiki" in {
+    val backend = SyncBackendStub.whenAnyRequest.thenRespondAdjust(
+      """{"batchcomplete":true,"query":{"pages":[{"ns":0,"title":"Report 2025","missing":true}]}}"""
+    )
+    val page = Page(Contact, browser = true, ended, () => backend)
+    published(page)
+    val read = page.post("api/reports/2025/published/read", "{}")
+    read("state").str shouldBe "failed"
+    read("problem")("reason").str shouldBe "gone"
+    page.exit()
+  }
+
+  it should "end such a reading with the page, its backend closed and nothing told" in {
+    val waiting = Waiting()
+    val page = Page(Contact, browser = true, ended, () => waiting)
+    published(page)
+    val asking =
+      CompletableFuture.supplyAsync(() => page.post("api/reports/2025/published/read", "{}"))
+    waiting.asked.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+    page.exit()
+    waiting.closed.await(WaitSeconds, TimeUnit.SECONDS) shouldBe true
+    waiting.agents.asScala.toVector shouldBe Contact.values.toVector
+    page.status shouldBe None
+    asking.exceptionally(_ => ujson.Null).get(WaitSeconds, TimeUnit.SECONDS): Unit
+    page.told should have size 1
   }
 
   it should "keep a User-Agent that the person set" in {

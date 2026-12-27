@@ -131,10 +131,25 @@ private[metrics] object InputFile:
       required: Vector[String],
       optional: Vector[String],
       unread: String
+  ): Checked[Kept] = keptOf(file, lines(file, TheFile, unread), required, optional)
+
+  /** As the other [[kept]], of the `bytes` that `file` held when they were read. */
+  def kept(
+      file: Path,
+      bytes: Array[Byte],
+      required: Vector[String],
+      optional: Vector[String]
+  ): Checked[Kept] = keptOf(file, lines(bytes, TheFile), required, optional)
+
+  private def keptOf(
+      file: Path,
+      lines: Either[String, Vector[String]],
+      required: Vector[String],
+      optional: Vector[String]
   ): Checked[Kept] =
     val name = file.toString
     val columns = required.map(Field.optionalText(_).requireColumn)
-    lines(file, TheFile, unread).left
+    lines.left
       .map(ReadError(name, None, None, _))
       .flatMap { read =>
         val cells = withoutMark(read).map(split(_).map(unquoted))
@@ -152,6 +167,19 @@ private[metrics] object InputFile:
       }
       .left
       .map(error => Vector(withoutName(error, required ++ optional)))
+
+  /** Whether a table's `bytes`, which [[kept]] reads, have a column that is not one of `known`, or
+    * cells in one without a heading: who writes the table again would lose them.
+    */
+  def hasMore(bytes: Array[Byte], known: Vector[String]): Boolean =
+    val rows = lines(bytes, TheFile)
+      .getOrElse(Vector.empty)
+      .map(line => split(unmarked(line)).map(unquoted(_).trim))
+      .filter(_.exists(_.nonEmpty))
+    rows.headOption.exists { header =>
+      val kept = header.indices.filter(at => known.contains(header(at))).toSet
+      rows.exists(_.zipWithIndex.exists((cell, at) => cell.nonEmpty && !kept(at)))
+    }
 
   private val TooWide = "the row has more cells than the header has columns"
 

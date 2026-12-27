@@ -65,7 +65,7 @@ private[published] final class CountFindings(
     yield id -> figure
     each
       .groupMap((id, _) => id)((_, figure) => figure)
-      .filter((_, own) => own.map(of => KeptCell.key(of.name)).distinct.size == 1)
+      .filter((_, own) => own.map(_.key).distinct.size == 1)
 
   private def ofDirections: Vector[Compared] = for
     direction <- whole.directions
@@ -108,8 +108,10 @@ private[published] final class CountFindings(
     counted <- wholly(row, metric).orElse(sum(metric, row.ids))
   yield compare(figure, counted, 0) match
     case Compared.Differs(_) if isAlone(row, figure) => Compared.Same
-    case Compared.Differs(finding) => Compared.Differs(underOthers(row, figure, finding))
-    case other                     => other
+    case Compared.Differs(finding)                   =>
+      val told = underOthers(row, figure, finding)
+      Compared.Differs(told.copy(figures = row.of(metric)))
+    case other => other
 
   /** Whether the figure is what the count has of the programme and of no other. */
   private def isAlone(row: PairedRows, figure: PublishedFigure): Boolean =
@@ -201,8 +203,8 @@ private[published] object CountFindings:
     Vector.empty,
     None,
     Vector.empty,
-    false,
-    Vector(Remark.NotCompared(figures))
+    Vector(Remark.NotCompared(figures)),
+    Vector.empty
   )
 
   extension (whole: YearData)

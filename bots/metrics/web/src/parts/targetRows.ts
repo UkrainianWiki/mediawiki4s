@@ -36,6 +36,18 @@ export interface TargetCell {
   isReached?: boolean
   /** Whether it is only what is counted so far, in such a report. */
   isSoFar?: boolean
+  /** There where the published report stands beside the count. */
+  published?: PublishedInCell
+}
+
+/** What the published report has for a cell. */
+export interface PublishedInCell {
+  /** One figure, several where the report has it by several names or in two places, or none. */
+  figures: { figure: Long; note?: string }[]
+  /** Whether the year was not counted, so that the cell has nothing else. */
+  isAlone: boolean
+  /** Whether the bot found that the report has one figure and the count, or the report too, another. */
+  isOther: boolean
 }
 
 /** A programme's figure of all that it has, or only of what counts under it in the year's totals. */
@@ -174,12 +186,16 @@ export function columnsOf({ whole, directions, programmes, loose }: TreeRows): C
     .filter((group) => group.metrics.length)
 }
 
-/** Whether a programme has nothing to show: no activity, no target, and no figure but 0. */
+/** Whether a programme has nothing to show: no activity, no target, no published figure, and none but 0. */
 export function hasNothing({ cells, activities }: TargetRow): boolean {
   return (
     !activities.length &&
     cells.every(
-      ({ figure, target }) => target === null && !Number(figure.value) && !figure.marks.length
+      ({ figure, target, published }) =>
+        target === null &&
+        !Number(figure.value) &&
+        !figure.marks.length &&
+        !published?.figures.length
     )
   )
 }

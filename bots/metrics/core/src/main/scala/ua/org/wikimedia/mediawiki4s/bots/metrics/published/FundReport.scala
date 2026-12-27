@@ -116,15 +116,9 @@ object FundReport extends PublishedForm:
           )
         )
 
-  /** A name's text, a long one cut with `…`, by which it is no name that the form has. */
-  private def named(cell: PageCell): String = PublishedText.shortLine(cell.text)
-
-  private def isBlank(cell: PageCell): Boolean =
-    PublishedText.isBlank(PublishedText.short(cell.text))
-
   /** A row's name as rows are told apart by it, `None` for a row without one. */
   private def rowName(table: Headed, row: PageTableRow): Option[String] =
-    row.cells.lift(table.names).filterNot(isBlank).map(cell => PublishedText.name(named(cell)))
+    row.cells.lift(table.names).filterNot(_.isBlank).map(_.key)
 
   private def readRow(
       table: Headed,
@@ -133,14 +127,14 @@ object FundReport extends PublishedForm:
       isOnly: Boolean
   ): Partly[PublishedFigure] =
     val name = row.cells.lift(table.names)
-    val title = name.filterNot(isBlank).map(named)
+    val title = name.filterNot(_.isBlank).map(_.name)
     val place = title.fold(table.kind.place)(of => s"${table.kind.place}: $of")
     // A name that goes on over the other columns heads the rows below it.
-    def saysMore(cell: PageCell): Boolean = !isBlank(cell) &&
+    def saysMore(cell: PageCell): Boolean = !cell.isBlank &&
       !name.exists(of => of.isMerged && cell.isRepeated && cell.text == of.text)
     val isWhole = row.cells.size == table.header.size
     val figures = columns.flatMap(of => row.cells.lift(of.at).filter(saysMore).map(of -> _))
-    if !isWhole && !row.cells.filterNot(_.isRepeated).forall(isBlank) then
+    if !isWhole && !row.cells.filterNot(_.isRepeated).forall(_.isBlank) then
       Partly.told(place, Reason.ShortRow)
     else if figures.isEmpty then Partly.Nothing
     else if title.isEmpty then Partly.told(place, Reason.Nameless)
@@ -163,7 +157,7 @@ object FundReport extends PublishedForm:
       comment: Option[String],
       of: Counted
   ): Partly[PublishedFigure] =
-    val cellPlace = s"$place, ${named(table.header(of.under.at))}"
+    val cellPlace = s"$place, ${table.header(of.under.at).name}"
     PublishedText.figure(of.cell.text) match
       case _ if of.cell.isMerged    => Partly.told(cellPlace, Reason.Merged)
       case CellFigure.Nothing       => Partly.Nothing
@@ -186,7 +180,7 @@ object FundReport extends PublishedForm:
     table.headings.zipWithIndex.collect {
       case (heading, at) if Comments.matches(heading) => at
     } match
-      case Vector(at) => row.cells.lift(at).filterNot(isBlank).map(of => KeptCell.line(of.text))
+      case Vector(at) => row.cells.lift(at).filterNot(_.isBlank).map(of => KeptCell.line(of.text))
       case _          => None
 
   private val Comments = """comments?\b.*""".r

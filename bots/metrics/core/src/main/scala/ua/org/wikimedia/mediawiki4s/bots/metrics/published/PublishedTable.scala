@@ -8,6 +8,19 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, 
 /** A cell of a sheet, by the name of its tab. */
 private[published] final case class TabCell(tab: String, at: CellRef)
 
+/** A figure, by its [[PublishedTable.id]], that one of two readings lacks or that is another. */
+final case class FigureChange(
+    id: String,
+    before: Option[PublishedFigure],
+    now: Option[PublishedFigure]
+)
+
+/** What two readings differ in: `others` counts the figures that are the same and stand elsewhere,
+  * or have another comment or formula.
+  */
+final case class PublishedChanges(figures: Vector[FigureChange], others: Int):
+  def isEmpty: Boolean = figures.isEmpty && others == 0
+
 /** The TSV file of a year's published figures, `published-{year}.tsv`, a row for each. A person may
   * edit it, or fill it in for a report that no form reads. Its header must have every column, so
   * that a misspelt one is not read as empty.
@@ -27,11 +40,11 @@ object PublishedTable:
   private val SumsColumn = "sums"
   private val TimesColumn = "times"
 
-  private[published] def word(part: Part): String = part match
+  private[metrics] def word(part: Part): String = part match
     case Part.Result => "result"
     case Part.Target => "target"
 
-  private[published] def word(level: Level): String = level match
+  private[metrics] def word(level: Level): String = level match
     case Level.Year      => "year"
     case Level.Direction => "direction"
     case Level.Programme => "programme"
@@ -56,21 +69,60 @@ object PublishedTable:
     text(TimesColumn)(_.sum.fold("")(SumText.scale))
   )
 
+  /** The columns of the file. */
+  val Header: Vector[String] = Written.headers
+
   /** The file's text. A comment stands on one line, a tab or a line break in it a space. */
   def write(figures: Vector[PublishedFigure]): String = Tsv.text(Written, figures)
 
   /** The figures of `file` in its order, or every problem of it. The messages quote no cell. */
   def read(file: Path): Checked[Vector[PublishedFigure]] =
-    InputFile
-      .kept(file, Written.headers, Vector.empty, "the published figures cannot be read")
-      .flatMap { kept =>
-        val rows = kept.records.map(record => record -> figure(record))
-        val figures = rows.flatMap((record, read) => read.toOption.map(record -> _))
-        val problems =
-          kept.problems ++ rows.flatMap((_, read) => read.left.getOrElse(Vector.empty)) ++
-            givenAgain(figures)
-        Either.cond(problems.isEmpty, figures.map((_, figure) => figure), problems.sortBy(_.line))
-      }
+    of(InputFile.kept(file, Header, Vector.empty, "the published figures cannot be read"))
+
+  /** As the other, of the `bytes` that `file` held when they were read. */
+  def read(file: Path, bytes: Array[Byte]): Checked[Vector[PublishedFigure]] =
+    of(InputFile.kept(file, bytes, Header, Vector.empty))
+
+  private def of(kept: Checked[InputFile.Kept]): Checked[Vector[PublishedFigure]] =
+    kept.flatMap { kept =>
+      val rows = kept.records.map(record => record -> figure(record))
+      val figures = rows.flatMap((record, read) => read.toOption.map(record -> _))
+      val problems =
+        kept.problems ++ rows.flatMap((_, read) => read.left.getOrElse(Vector.empty)) ++
+          givenAgain(figures)
+      Either.cond(problems.isEmpty, figures.map((_, figure) => figure), problems.sortBy(_.line))
+    }
+
+  /** What tells the figure from every other of its table, the same in each reading of the report
+    * where it stands in the same tab.
+    */
+  def id(figure: PublishedFigure): String =
+    val of = key(figure)
+    Vector(
+      word(of.part),
+      word(of.level),
+      of.name,
+      of.direction.getOrElse(""),
+      of.metric,
+      of.source
+    ).map(_.replace("\\", "\\\\").replace("|", "\\|")).mkString("|")
+
+  /** What a later reading has otherwise than an earlier one: the figures `now` that are new or
+    * another, in their order, then those that are gone.
+    */
+  def changes(before: Vector[PublishedFigure], now: Vector[PublishedFigure]): PublishedChanges =
+    val earlier = before.map(figure => id(figure) -> figure).toMap
+    val later = now.map(id).toSet
+    val (same, others) = now
+      .map(figure => FigureChange(id(figure), earlier.get(id(figure)), Some(figure)))
+      .partition(change => change.before.map(_.figure) == change.now.map(_.figure))
+    val gone = before
+      .filterNot(figure => later(id(figure)))
+      .map(figure => FigureChange(id(figure), Some(figure), None))
+    PublishedChanges(
+      others ++ gone,
+      same.count(change => write(change.before.toVector) != write(change.now.toVector))
+    )
 
   private def figure(record: Record): Checked[PublishedFigure] =
     val part = oneOf(record, PartColumn, Parts)
@@ -191,14 +243,11 @@ object PublishedTable:
     * name may stand in two directions.
     */
   private def source(figure: PublishedFigure): String =
-    cellOf(figure).fold("")(cell =>
+    figure.cell.fold("")(cell =>
       if figure.level == Level.Programme && figure.direction.isEmpty then
         s"${cell.tab}!${cell.at.text}"
       else cell.tab
     )
-
-  /** The cell that a figure was read in; `None` where its place is no cell. */
-  private[published] def cellOf(figure: PublishedFigure): Option[TabCell] = cellAt(figure.place)
 
   /** The cell that a place names, `None` for any other place. */
   private[published] def cellAt(place: String): Option[TabCell] =
