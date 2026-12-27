@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
-import java.lang.Double as JDouble
+import java.lang.{Double as JDouble, Long as JLong}
 import java.math.{BigDecimal as JBigDecimal, MathContext, RoundingMode}
 import java.nio.charset.StandardCharsets.ISO_8859_1
 
@@ -88,6 +88,25 @@ private[mediawiki4s] object NumberText:
         else if Option(infinite).isDefined then Double.PositiveInfinity
         else Num.PositiveNaN
       Some(if sign == "-" then negated(value) else value)
+    case _ => None
+
+  private val Whole = s"$Space([+-]?)(0[xX](?=[0-9a-fA-F]))?([0-9a-zA-Z]+)$Space".r
+  private val Hexadecimal = 16
+  private val MostUnsigned = BigInt(2).pow(JLong.SIZE) - 1
+
+  /** The whole number that is the whole of `text` with the base `base`, by `strtoul`: with 64 bits
+    * and no sign, so that `-1` is the largest.
+    */
+  def readWhole(text: LuaString, base: Int): Option[Double] = Raw.cString(text.raw) match
+    case Whole(sign, prefix, digits)
+        if (Option(prefix).isEmpty || base == Hexadecimal) &&
+          digits.forall(Character.digit(_, base) >= 0) =>
+      val value = BigInt(digits, base)
+      val kept =
+        if value > MostUnsigned then MostUnsigned
+        else if sign == "-" then (MostUnsigned + 1 - value) & MostUnsigned
+        else value
+      Some(kept.toDouble)
     case _ => None
 
   /** With the sign of a NaN turned too, which Java does not promise. */

@@ -3,6 +3,517 @@
 {"id":"NaN","lua":"local z = 0 local h = math.huge return z/z, -(z/z), h-h, h*z, z/z + 1, -(z/z) + 1, z % z, h % 2, math.sqrt(-1), math.log(-1), math.fmod(1, 0), h, -h, math.acos(2), h-h == h-h, tonumber('nan'), tonumber('-nan'), (-1)^0.5, 5 % h, -5 % h","results":["number:-nan","number:nan","number:-nan","number:-nan","number:-nan","number:nan","number:-nan","number:-nan","number:-nan","number:-nan","number:-nan","number:inf","number:-inf","number:nan","boolean:false","number:nan","number:-nan","number:-nan","number:-nan","number:-nan"]}
 {"id":"numbers read","lua":"local r = {} for _, s in ipairs{'0x10', '0x1p4', ' 10 ', '1e2', '.5', '5.', '.', '', ' ', '0x', '1e', '1e+', 'inf', '-inf', 'infinity', 'infinit', 'nan(12)', 'nan(', '1_0', '1,5', '- 1', '+1', '--1', '0x.8', '0x1.8p1', '-0x10', '1e400', '1e-400', '\\t\\n\\v\\f\\r1\\t\\n\\v\\f\\r', '10\\0 20', '\\0', '1d', '1f', '0b1', '١', '0x1p', '0xg', '1 2', '-0', '9007199254740993', '0x1fffffffffffffffff', '1e99999999999'} do r[#r+1] = tostring(tonumber(s)) end return table.concat(r, ' ')","results":["string:16 16 10 100 0.5 5 nil nil nil nil nil nil inf -inf inf nil nan nil nil nil nil 1 nil 0.5 3 -16 inf 0 1 10 nil nil nil nil nil nil nil nil -0 9.007199254741e+15 5.9029581035871e+20 inf"]}
 {"id":"numbers written","lua":"return 1/3, 1e14, 1e15, 100, 0.1, 123456789012345, 99999999999999, 1e100, 2^53, 1e-5, 0.0001, 1e-310, 5e-324, 1.5, 100000.5, 0.1 + 0.2, 1e300 * 1e10, 12345678901234.5, 2^63, -1e14, -1/3, 3.14159265358979","results":["number:0.33333333333333","number:1e+14","number:1e+15","number:100","number:0.1","number:1.2345678901234e+14","number:99999999999999","number:1e+100","number:9.007199254741e+15","number:1e-05","number:0.0001","number:1e-310","number:4.9406564584125e-324","number:1.5","number:100000.5","number:0.3","number:inf","number:12345678901234","number:9.2233720368548e+18","number:-1e+14","number:-0.33333333333333","number:3.1415926535898"]}
+{"id":"run error 1","lua":"local t = {}\nlocal x = t\n  .y\n  .z\n  + 1","error":"string:case:5: attempt to index field 'y' (a nil value)"}
+{"id":"run error 2","lua":"local t = {}\nreturn t.a\n +\n 1","error":"string:case:4: attempt to perform arithmetic on field 'a' (a nil value)"}
+{"id":"run error 3","lua":"local t = {}\nreturn 1 +\n t.a","error":"string:case:3: attempt to perform arithmetic on field 'a' (a nil value)"}
+{"id":"run error 4","lua":"local t = {}\nreturn t\n.a\n.b\n.c","error":"string:case:4: attempt to index field 'a' (a nil value)"}
+{"id":"run error 5","lua":"local t = {}\nt.a.b\n = 1","error":"string:case:3: attempt to index field 'a' (a nil value)"}
+{"id":"run error 6","lua":"local t = {}\nt.a\n .b = \n 1","error":"string:case:4: attempt to index field 'a' (a nil value)"}
+{"id":"run error 7","lua":"local t\nf(1,\n t.x,\n 2)","error":"string:case:3: attempt to index local 't' (a nil value)"}
+{"id":"run error 8","lua":"local t = {}\nreturn t.a(\n1,\n2\n)","error":"string:case:2: attempt to call field 'a' (a nil value)"}
+{"id":"run error 9","lua":"local t = {}\nreturn t\n.a\n(1)","error":"string:case:4: ambiguous syntax (function call x new statement) near '('"}
+{"id":"run error 10","lua":"local t = {}\nreturn (t\n.a\n)\n.b","error":"string:case:5: attempt to index field 'a' (a nil value)"}
+{"id":"run error 11","lua":"local t = {}\nreturn t:x(\n)","error":"string:case:2: attempt to call method 'x' (a nil value)"}
+{"id":"run error 12","lua":"local t = {}\nreturn t.a:x()","error":"string:case:2: attempt to index field 'a' (a nil value)"}
+{"id":"run error 13","lua":"local t = {}\nreturn t.a\n:\nx()","error":"string:case:4: attempt to index field 'a' (a nil value)"}
+{"id":"run error 14","lua":"for i = 1,\n 'x'\n do end","error":"string:case:3: 'for' limit must be a number"}
+{"id":"run error 15","lua":"for k in\n nil do end","error":"string:case:2: attempt to call a nil value"}
+{"id":"run error 16","lua":"for k in\n pairs()\n do end","error":"string:case:2: bad argument #1 to 'pairs' (table expected, got no value)"}
+{"id":"run error 17","lua":"for i = 1, 2, {}\n do end","error":"string:case:2: 'for' step must be a number"}
+{"id":"run error 18","lua":"local t = {} t[1][2] = 3","error":"string:case:1: attempt to index field '?' (a nil value)"}
+{"id":"run error 19","lua":"local t = {} local i = 1 return t[i].x","error":"string:case:1: attempt to index field '?' (a nil value)"}
+{"id":"run error 20","lua":"local t = {} return t['a'].x","error":"string:case:1: attempt to index field 'a' (a nil value)"}
+{"id":"run error 21","lua":"local a return (a or b)()","error":"string:case:1: attempt to call a nil value"}
+{"id":"run error 22","lua":"return (a or b)()","error":"string:case:1: attempt to call a nil value"}
+{"id":"run error 23","lua":"return (a and b)()","error":"string:case:1: attempt to call a nil value"}
+{"id":"run error 24","lua":"return (nil or b)()","error":"string:case:1: attempt to call global 'b' (a nil value)"}
+{"id":"run error 25","lua":"return (true and b)()","error":"string:case:1: attempt to call global 'b' (a nil value)"}
+{"id":"run error 26","lua":"local t = {} return (t.x or t.y).z","error":"string:case:1: attempt to index a nil value"}
+{"id":"run error 27","lua":"local t = {} return (t.x and t.y or t.z).w","error":"string:case:1: attempt to index field 'z' (a nil value)"}
+{"id":"run error 28","lua":"local a return a..'x'","error":"string:case:1: attempt to concatenate local 'a' (a nil value)"}
+{"id":"run error 29","lua":"return 'x'..a..'y'","error":"string:case:1: attempt to concatenate global 'a' (a nil value)"}
+{"id":"run error 30","lua":"local t = {} return 'x'..t.b","error":"string:case:1: attempt to concatenate field 'b' (a nil value)"}
+{"id":"run error 31","lua":"local a = {} return a..a","error":"string:case:1: attempt to concatenate local 'a' (a table value)"}
+{"id":"run error 32","lua":"return 1 ..{}","error":"string:case:1: attempt to concatenate a table value"}
+{"id":"run error 33","lua":"local a = {} return function() return a.b.c end","results":["function"]}
+{"id":"run error 34","lua":"local a local function f() return a.b end f()","error":"string:case:1: attempt to index upvalue 'a' (a nil value)"}
+{"id":"run error 35","lua":"local a local function f() a() end f()","error":"string:case:1: attempt to call upvalue 'a' (a nil value)"}
+{"id":"run error 36","lua":"local a local function f() a.x = 1 end f()","error":"string:case:1: attempt to index upvalue 'a' (a nil value)"}
+{"id":"run error 37","lua":"local a = {} return -a","error":"string:case:1: attempt to perform arithmetic on local 'a' (a table value)"}
+{"id":"run error 38","lua":"local a = {} return -a.b","error":"string:case:1: attempt to perform arithmetic on field 'b' (a nil value)"}
+{"id":"run error 39","lua":"return -b","error":"string:case:1: attempt to perform arithmetic on global 'b' (a nil value)"}
+{"id":"run error 40","lua":"return #b","error":"string:case:1: attempt to get length of global 'b' (a nil value)"}
+{"id":"run error 41","lua":"local s = 'x' return s + 1","error":"string:case:1: attempt to perform arithmetic on local 's' (a string value)"}
+{"id":"run error 42","lua":"return 'x' + 1","error":"string:case:1: attempt to perform arithmetic on a string value"}
+{"id":"run error 43","lua":"return 1 + 'x'","error":"string:case:1: attempt to perform arithmetic on a string value"}
+{"id":"run error 44","lua":"local a = 1 return a + b","error":"string:case:1: attempt to perform arithmetic on global 'b' (a nil value)"}
+{"id":"run error 45","lua":"local a = 1 local b return a * b","error":"string:case:1: attempt to perform arithmetic on local 'b' (a nil value)"}
+{"id":"run error 46","lua":"return b < 1","error":"string:case:1: attempt to compare nil with number"}
+{"id":"run error 47","lua":"return {} < {}","error":"string:case:1: attempt to compare two table values"}
+{"id":"run error 48","lua":"return {} <= 1","error":"string:case:1: attempt to compare table with number"}
+{"id":"run error 49","lua":"return nil > 1","error":"string:case:1: attempt to compare number with nil"}
+{"id":"run error 50","lua":"return 'a' >= 1","error":"string:case:1: attempt to compare number with string"}
+{"id":"run error 51","lua":"return true < false","error":"string:case:1: attempt to compare two boolean values"}
+{"id":"run error 52","lua":"return print","results":["nil:nil"]}
+{"id":"run error 53","lua":"return x.y.z","error":"string:case:1: attempt to index global 'x' (a nil value)"}
+{"id":"run error 54","lua":"x.y = 1","error":"string:case:1: attempt to index global 'x' (a nil value)"}
+{"id":"run error 55","lua":"x()","error":"string:case:1: attempt to call global 'x' (a nil value)"}
+{"id":"run error 56","lua":"x.y()","error":"string:case:1: attempt to index global 'x' (a nil value)"}
+{"id":"library: run error 57","lua":"local s = 'a' s.x.y = 1","error":"string:case:1: attempt to index field 'x' (a nil value)"}
+{"id":"run error 58","lua":"local s = 'a' s.x = 1","error":"string:case:1: attempt to index local 's' (a string value)"}
+{"id":"library: run error 59","lua":"return ('a').x.y","error":"string:case:1: attempt to index field 'x' (a nil value)"}
+{"id":"run error 60","lua":"local n = 5 return n.x","error":"string:case:1: attempt to index local 'n' (a number value)"}
+{"id":"run error 61","lua":"local n = 5 n.x = 1","error":"string:case:1: attempt to index local 'n' (a number value)"}
+{"id":"run error 62","lua":"return (5)()","error":"string:case:1: attempt to call a number value"}
+{"id":"run error 63","lua":"local f = 5 f()","error":"string:case:1: attempt to call local 'f' (a number value)"}
+{"id":"run error 64","lua":"local f = {} f.g.h()","error":"string:case:1: attempt to index field 'g' (a nil value)"}
+{"id":"library: run error 65","lua":"local t = setmetatable({}, {__index = function(t, k) return k.x.y end}) return t.a","error":"string:case:1: attempt to index field 'x' (a nil value)"}
+{"id":"run error 66","lua":"local t = setmetatable({}, {__index = function(t, k) error('no ' .. k, 2) end})\nlocal b\nb = t.a","error":"string:case:3: no a"}
+{"id":"run error 67","lua":"error('x', 1)","error":"string:case:1: x"}
+{"id":"run error 68","lua":"error('x', 2)","error":"string:x"}
+{"id":"run error 70","lua":"local function f() error('x', 2) end\nf()","error":"string:case:2: x"}
+{"id":"run error 71","lua":"local function f() error('x', 2) end\nreturn f()","error":"string:x"}
+{"id":"run error 72","lua":"local function f() error('x', 3) end\nlocal function g()\nf() end\ng()","error":"string:case:4: x"}
+{"id":"run error 73","lua":"error({})","error":"table"}
+{"id":"run error 74","lua":"error(nil)","error":"nil:nil"}
+{"id":"run error 75","lua":"error(5)","error":"string:case:1: 5"}
+{"id":"run error 76","lua":"error(true)","error":"boolean:true"}
+{"id":"run error 77","lua":"error()","error":"nil:nil"}
+{"id":"run error 78","lua":"error('')","error":"string:case:1: "}
+{"id":"library: string.rep()","lua":"string.rep()","error":"string:case:1: bad argument #1 to 'rep' (string expected, got no value)"}
+{"id":"library: local r = string.rep r()","lua":"local r = string.rep r()","error":"string:case:1: bad argument #1 to 'r' (string expected, got no value)"}
+{"id":"library: ('x'):rep()","lua":"('x'):rep()","error":"string:case:1: bad argument #1 to 'rep' (number expected, got no value)"}
+{"id":"library: ('x').rep()","lua":"('x').rep()","error":"string:case:1: bad argument #1 to 'rep' (string expected, got no value)"}
+{"id":"library: local t = {f = string.rep} t.f()","lua":"local t = {f = string.rep} t.f()","error":"string:case:1: bad argument #1 to 'f' (string expected, got no value)"}
+{"id":"library: local t = {f = string.rep} t:f()","lua":"local t = {f = string.rep} t:f()","error":"string:case:1: calling 'f' on bad self (string expected, got table)"}
+{"id":"library: local t = {f = string.rep} t:f(1)","lua":"local t = {f = string.rep} t:f(1)","error":"string:case:1: calling 'f' on bad self (string expected, got table)"}
+{"id":"library: string.rep('x', {})","lua":"string.rep('x', {})","error":"string:case:1: bad argument #2 to 'rep' (number expected, got table)"}
+{"id":"library: string.rep('x', 'y')","lua":"string.rep('x', 'y')","error":"string:case:1: bad argument #2 to 'rep' (number expected, got string)"}
+{"id":"library: return string.rep()","lua":"return string.rep()","error":"string:case:1: bad argument #1 to 'rep' (string expected, got no value)"}
+{"id":"library: local x = string.rep local function f() x() end f(","lua":"local x = string.rep\nlocal function f() x() end f()","error":"string:case:2: bad argument #1 to 'x' (string expected, got no value)"}
+{"id":"library: local t = setmetatable({}, {__index = string.rep})","lua":"local t = setmetatable({}, {__index = string.rep}) return t.x","error":"string:case:1: bad argument #1 to '?' (string expected, got table)"}
+{"id":"library: local t = setmetatable({}, {__call = string.rep}) ","lua":"local t = setmetatable({}, {__call = string.rep}) return t(1)","error":"string:case:1: bad argument #1 to 't' (string expected, got table)"}
+{"id":"library: local t = setmetatable({}, {__add = string.rep}) r","lua":"local t = setmetatable({}, {__add = string.rep}) return t + 1","error":"string:case:1: bad argument #1 to '?' (string expected, got table)"}
+{"id":"run error 93","lua":"setmetatable(1, {})","error":"string:case:1: bad argument #1 to 'setmetatable' (table expected, got number)"}
+{"id":"run error 94","lua":"setmetatable({})","error":"string:case:1: bad argument #2 to 'setmetatable' (nil or table expected)"}
+{"id":"run error 95","lua":"setmetatable({}, 1)","error":"string:case:1: bad argument #2 to 'setmetatable' (nil or table expected)"}
+{"id":"run error 96","lua":"local t = setmetatable({}, {}) getmetatable(t).__index = t return t.x","error":"string:case:1: loop in gettable"}
+{"id":"run error 97","lua":"local t = setmetatable({}, {}) getmetatable(t).__newindex = t t.x = 1","error":"string:case:1: loop in settable"}
+{"id":"run error 98","lua":"local t = setmetatable({}, {__index = 5}) return t.x","error":"string:case:1: attempt to index a number value"}
+{"id":"run error 99","lua":"local t = setmetatable({}, {__newindex = 5}) t.x = 1","error":"string:case:1: attempt to index a number value"}
+{"id":"run error 100","lua":"local t = setmetatable({}, {__call = 5}) return t()","error":"string:case:1: attempt to call local 't' (a table value)"}
+{"id":"run error 101","lua":"return #5","error":"string:case:1: attempt to get length of a number value"}
+{"id":"run error 102","lua":"return #{} + #'абв'","results":["number:6"]}
+{"id":"run error 103","lua":"next({}, 1)","error":"string:invalid key to 'next'"}
+{"id":"run error 104","lua":"for k in next, {}, 5 do end","error":"string:invalid key to 'next'"}
+{"id":"run error 105","lua":"return tostring()","error":"string:case:1: bad argument #1 to 'tostring' (value expected)"}
+{"id":"run error 106","lua":"local t = {} t[nil] = 1","error":"string:case:1: table index is nil"}
+{"id":"run error 107","lua":"local t = {} t[0/0] = 1","error":"string:case:1: table index is NaN"}
+{"id":"run error 108","lua":"local t = setmetatable({}, {__newindex = function() end}) t[nil] = 1","error":"string:case:1: table index is nil"}
+{"id":"run error 109","lua":"local a, b, c = (function() return 1, 2, 3 end)() return a, b, c, (function() return 1, 2 end)(), (function() return 1, 2 end)()","results":["number:1","number:2","number:3","number:1","number:1","number:2"]}
+{"id":"run error 110","lua":"return ((function() return 1, 2 end)())","results":["number:1"]}
+{"id":"run error 111","lua":"goto = 1","results":[]}
+{"id":"run 1","lua":"local x = 1 local function f() x = 5 return 1 end return x + f(), x","results":["number:6","number:5"]}
+{"id":"run 2","lua":"local x = 1 local function f() x = 5 return 1 end return x .. f()","results":["string:11"]}
+{"id":"run 3","lua":"local x = 1 local function f() x = 5 return 3 end return x < f(), x == f()","results":["boolean:false","boolean:false"]}
+{"id":"run 4","lua":"local t, u = {1}, {2} local function f() t = u return 1 end return t[f()]","results":["number:2"]}
+{"id":"run 5","lua":"local t, u = {}, {} local a = t local function f() t = u return 1 end t.x = f() return a.x, u.x","results":["nil:nil","number:1"]}
+{"id":"run 6","lua":"local t, u = {}, {} local a = t local function f() t = u return 1, 2 end t.x, t.y = f() return a.x, u.x, a.y, u.y","results":["nil:nil","number:1","nil:nil","number:2"]}
+{"id":"run 7","lua":"local i, a = 1, {} i, a[i] = i + 1, 20 return i, a[1], a[2]","results":["number:2","number:20","nil:nil"]}
+{"id":"run 8","lua":"local a = {} local i = 3 i, a[i], i = 4, 5, 6 return i, a[3], a[4], a[6]","results":["number:4","number:5","nil:nil","nil:nil"]}
+{"id":"run 9","lua":"local x, y = 1 return x, y","results":["number:1","nil:nil"]}
+{"id":"run 10","lua":"local x, y, z = (function() return 1, 2, 3 end)() return x, y, z","results":["number:1","number:2","number:3"]}
+{"id":"run 11","lua":"local x = 5 local x = x + 1 return x","results":["number:6"]}
+{"id":"run 12","lua":"local function f(...) return arg.n, arg[1], #arg end return f(1, nil, 3)","results":["number:3","number:1","number:3"]}
+{"id":"run 13","lua":"local function f(...) local a = arg return a, ... end return f(1)","results":["nil:nil","number:1"]}
+{"id":"run 14","lua":"local function f(...) return select('#', ...), (...) end return f(nil, nil)","results":["number:2","nil:nil"]}
+{"id":"run 15","lua":"local function f(a, ...) return a, ... end return f(1), f(1, 2), f(), (f(1, 2))","results":["number:1","number:1","nil:nil","number:1"]}
+{"id":"run 16","lua":"return #{...}, select('#', ...)","results":["number:0","number:0"]}
+{"id":"run 17","lua":"local r = {} for i = 1, 3 do r[i] = function() i = i + 1 return i end end return r[1](), r[1](), r[2](), r[3]()","results":["number:2","number:3","number:3","number:4"]}
+{"id":"run 18","lua":"local r = {} for _, v in ipairs{1, 2} do r[#r + 1] = function() return v end end return r[1](), r[2]()","results":["number:1","number:2"]}
+{"id":"run 19","lua":"local r = {} local i = 0 repeat local j = i r[#r + 1] = function() return j end i = i + 1 until j == 2 return r[1](), r[2](), r[3]()","results":["number:0","number:1","number:2"]}
+{"id":"run 20","lua":"local r = {} local i = 0 while i < 3 do local j = i r[#r + 1] = function() j = j + 1 return j end i = i + 1 end return r[1](), r[1](), r[2]()","results":["number:1","number:2","number:2"]}
+{"id":"run 21","lua":"local n = 0 for i = 10, 1, -3 do n = n * 10 + i end return n","results":["number:10741"]}
+{"id":"run 22","lua":"local n = 0 for i = 1, 0 do n = 1 end for i = 1, 3 do if i == 2 then break end n = i end return n","results":["number:1"]}
+{"id":"run 23","lua":"local r = {} for i = 0.1, 1, 0.1 do r[#r + 1] = i end return #r, r[#r], r[3]","results":["number:10","number:1","number:0.3"]}
+{"id":"run 24","lua":"local r = {} for i = 1e15, 1e15 + 1, 0.3 do r[#r + 1] = i end return #r","results":["number:5"]}
+{"id":"run 25","lua":"for i = '1', '3', '1' do return i, type(i) end","results":["number:1","string:number"]}
+{"id":"run 26","lua":"for i = 1, 3 do local i = i * 2 if i == 4 then return i end end","results":["number:4"]}
+{"id":"run 27","lua":"return 2 ^ 3 ^ 2, -2 ^ 2, not nil == true, 1 .. 2 == '12', 2 * 3 % 4, 'a' .. 'b' .. 'c' == 'abc' and 1 or 2","results":["number:512","number:-4","boolean:true","boolean:true","number:2","number:1"]}
+{"id":"run 28","lua":"return 1 and 2, nil and 1, false or nil, nil or false, 1 or error('x'), not 0, not not nil","results":["number:2","nil:nil","nil:nil","boolean:false","number:1","boolean:false","boolean:false"]}
+{"id":"library: return 7 % 3, -7 % 3, 7 % -3, -7 % -3, 5.5 % 2, 1e","lua":"return 7 % 3, -7 % 3, 7 % -3, -7 % -3, 5.5 % 2, 1e300 % 7, 5 % 0 ~= 5 % 0, -1 % math.huge, 1 % -math.huge","results":["number:1","number:2","number:-2","number:-1","number:1.5","number:0","boolean:true","number:-nan","number:-nan"]}
+{"id":"library: return 1 ^ math.huge, (-1) ^ math.huge, 1 ^ (0/0),","lua":"return 1 ^ math.huge, (-1) ^ math.huge, 1 ^ (0/0), (0/0) ^ 0, (-8) ^ (1/3), 0 ^ -1, 2 ^ 0.5, 10 ^ 2, 10 ^ -2","results":["number:1","number:1","number:1","number:1","number:-nan","number:inf","number:1.4142135623731","number:100","number:0.01"]}
+{"id":"run 31","lua":"return '10' + 5, '0x10' * 2, '3' .. 4, 10 .. '', -'2', '2' ^ '3', ' 5 ' - 1, 10 == '10', '1e1' / 1","results":["number:15","number:32","string:34","string:10","number:-2","number:8","number:4","boolean:false","number:10"]}
+{"id":"run 32","lua":"return 'a' < 'b', 'a' < 'B', '' < 'a', 'a\\0b' < 'a\\0c', 'a' < 'a\\0', 'я' < 'а', 'Z' < 'a', 'a' <= 'a', 'b' >= 'a'","results":["boolean:true","boolean:false","boolean:true","boolean:true","boolean:true","boolean:false","boolean:true","boolean:true","boolean:true"]}
+{"id":"run 33","lua":"local t = {f = 1, 2, 3, [2] = 'x', [10] = 5, n = nil} return t.f, t[1], t[2], t[10], #t","results":["number:1","number:2","number:3","number:5","number:2"]}
+{"id":"run 34","lua":"local t = {[1] = 'a', 'b'} return t[1]","results":["string:b"]}
+{"id":"library: local s = 'return {' .. ('1,'):rep(3) .. '}' retur","lua":"local s = 'return {' .. ('1,'):rep(3) .. '}' return #s","results":["number:15"]}
+{"id":"run 36","lua":"local t = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,[1]='r'} return t[1], #t","results":["string:r","number:50"]}
+{"id":"run 37","lua":"local t = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,[1]='r'} return t[1], #t","results":["string:r","number:51"]}
+{"id":"run 38","lua":"local function f() return 1, 2, 3 end return #{f()}, #{f(), f()}, #{(f())}, #{f(), nil}, #{nil, f()}, #{f(), x = 1}","results":["number:3","number:4","number:1","number:1","number:4","number:1"]}
+{"id":"run 39","lua":"local function f() return 1, nil, 3, nil end local t = {f()} return #t, t[3], #{0, f()}","results":["number:1","number:3","number:2"]}
+{"id":"run 40","lua":"local function f() return nil end local t = {f(), f(), 1, f()} return #t","results":["number:0"]}
+{"id":"library: local r = {} for k in pairs({f = 1, 2, g = 3, 4, [","lua":"local r = {} for k in pairs({f = 1, 2, g = 3, 4, [7] = 1, [3] = 2, [100] = 1}) do r[#r + 1] = tostring(k) end return table.concat(r, ' ')","results":["string:1 2 7 3 100 g f"]}
+{"id":"library: local r = {} for k in pairs({(function() return 1,","lua":"local r = {} for k in pairs({(function() return 1, 2, 3, 4, 5 end)()}) do r[#r + 1] = tostring(k) end return table.concat(r, ' ')","results":["string:1 2 3 4 5"]}
+{"id":"library: local t = setmetatable({}, {__newindex = function(","lua":"local t = setmetatable({}, {__newindex = function(t, k, v) rawset(t, k .. '!', v) end}) t.a = 1 t.b = 2 t.c = 3 local r = {} for k in pairs(t) do r[#r + 1] = k end return table.concat(r, ' ')","results":["string:c! b! a!"]}
+{"id":"library: local log = {} local function l(x) log[#log + 1] =","lua":"local log = {} local function l(x) log[#log + 1] = x return x end local t = {} t[l('a')], t[l('b')] = l('c'), l('d') return table.concat(log)","results":["string:abcd"]}
+{"id":"library: local log = {} local mt = {__newindex = function(t","lua":"local log = {} local mt = {__newindex = function(t, k) log[#log + 1] = k end} local t = setmetatable({}, mt) t.a, t.b, t.c = 1, 2, 3 return table.concat(log)","results":["string:cba"]}
+{"id":"run 46","lua":"local mt = {} for _, n in ipairs{'add', 'sub', 'mul', 'div', 'mod', 'pow', 'unm', 'concat'} do mt['__' .. n] = function(a, b) return n .. type(a) .. type(b) end end local t = setmetatable({}, mt) return t + 1, 1 - t, t * t, t / 'x', 2 % t, t ^ 2, -t, t .. 'x', 1 .. t, 'a' .. 'b' .. t, t .. 'a' .. 'b'","results":["string:addtablenumber","string:subnumbertable","string:multabletable","string:divtablestring","string:modnumbertable","string:powtablenumber","string:unmtabletable","string:concattablestring","string:concatnumbertable","string:aconcatstringtable","string:concattablestring"]}
+{"id":"run 47","lua":"local mt = {__eq = function() return 1 end, __lt = function() return nil end} local a, b = setmetatable({}, mt), setmetatable({}, mt) return a == b, a ~= b, a < b, a <= b, a > b, a >= b, a == 1, rawequal(a, b)","results":["boolean:true","boolean:false","boolean:false","boolean:true","boolean:false","boolean:true","boolean:false","boolean:false"]}
+{"id":"run 48","lua":"local mt = {__le = function() return true end} local a, b = setmetatable({}, mt), setmetatable({}, mt) return a <= b, a >= b, pcall(function() return a < b end)","results":["boolean:true","boolean:true","boolean:false","string:case:1: attempt to compare two table values"]}
+{"id":"run 49","lua":"local a, b = setmetatable({}, {__lt = function() return true end}), setmetatable({}, {__lt = function() return true end}) return pcall(function() return a < b end)","results":["boolean:false","string:case:1: attempt to compare two table values"]}
+{"id":"run 50","lua":"local t = setmetatable({}, {__index = {a = 1}}) local u = setmetatable({}, {__index = t}) return u.a, u.b, rawget(u, 'a')","results":["number:1","nil:nil","nil:nil"]}
+{"id":"run 51","lua":"local t = setmetatable({}, {__call = function(self, ...) return self, select('#', ...), ... end}) local a, b, c = t(5, 6) return a == t, b, c","results":["boolean:true","number:2","number:5"]}
+{"id":"run 52","lua":"local t = setmetatable({}, {__index = function(t, k) return k, 2 end}) return t.x, t[1], (t.y)","results":["string:x","number:1","string:y"]}
+{"id":"run 53","lua":"local t = {} function t.a.b() end","error":"string:case:1: attempt to index field 'a' (a nil value)"}
+{"id":"run 54","lua":"local t = {a = {}} function t.a.b(x) return x end function t.a:c(x) return self == t.a, x end return t.a.b(5), t.a:c(6)","results":["number:5","boolean:true","number:6"]}
+{"id":"run 55","lua":"local function f(n) if n == 0 then return 'end' end return f(n - 1) end return f(50000)","results":["string:end"]}
+{"id":"run 56","lua":"local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end return f(10000)","results":["number:10000"]}
+{"id":"run 57","lua":"local n = 0 local function f() n = n + 1 return 1 + f() end local ok, e = pcall(f) return ok, e, n > 10000, n < 20000","results":["boolean:false","string:case:1: stack overflow","boolean:true","boolean:true"]}
+{"id":"run 58","lua":"local n = 0 local function f() n = n + 1 return pcall(f) end f() return n > 150, n < 200","results":["boolean:true","boolean:true"]}
+{"id":"run 59","lua":"local t = setmetatable({}, {}) getmetatable(t).__index = function(t, k) return t[k .. 'x'] end return pcall(function() return t.a end)","results":["boolean:false","string:case:1: C stack overflow"]}
+{"id":"run 60","lua":"local a <const> = 1","error":"string:case:1: unexpected symbol near '<'"}
+{"id":"library: return ('x'):rep(3), #('абв'), ('%d'):format(3)","lua":"return ('x'):rep(3), #('абв'), ('%d'):format(3)","results":["string:xxx","number:6","string:3"]}
+{"id":"run 62","lua":"do local a = 1 end return a","results":["nil:nil"]}
+{"id":"run 63","lua":"local a = 0 return 1 / -0, -0","results":["number:inf","number:0"]}
+{"id":"run 64","lua":"local a = -0 return 1 / 0, 0","results":["number:-inf","number:-0"]}
+{"id":"run 65","lua":"return 0, -0, 0 * -1","results":["number:0","number:0","number:0"]}
+{"id":"run 66","lua":"return -0, 0","results":["number:-0","number:-0"]}
+{"id":"run 67","lua":"setfenv(1, {}) return x, tostring","results":["nil:nil","nil:nil"]}
+{"id":"run 68","lua":"local function f() return y end y = 1 setfenv(f, {y = 2}) return f(), y","results":["number:2","number:1"]}
+{"id":"run 69","lua":"local e = {} local f = setfenv(function() z = 5 return function() return z end end, e) return f()(), z, e.z","results":["number:5","nil:nil","number:5"]}
+{"id":"run 70","lua":"return (function(...) return ... end)(1, nil, nil)","results":["number:1","nil:nil","nil:nil"]}
+{"id":"run 71","lua":"local a = {} a.b = {} a.b.c = function(self, x) return x end return a.b:c(1), a.b.c(1, 2)","results":["number:1","number:2"]}
+{"id":"run 72","lua":"local s = '' for i = 1, 3 do for j = 1, 3 do if j == 2 then break end s = s .. i .. j end end return s","results":["string:112131"]}
+{"id":"run 73","lua":"return\n;","results":[]}
+{"id":"run 74","lua":"return;","results":[]}
+{"id":"run 75","lua":"local x = 1; ; return x","error":"string:case:1: unexpected symbol near ';'"}
+{"id":"run 76","lua":";","error":"string:case:1: unexpected symbol near ';'"}
+{"id":"run 77","lua":"return 1,","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"run 78","lua":"break","error":"string:case:1: no loop to break near '<eof>'"}
+{"id":"run 79","lua":"do break end","error":"string:case:1: no loop to break near 'end'"}
+{"id":"run 80","lua":"while true do break end return 1","results":["number:1"]}
+{"id":"run 81","lua":"for i = 1, 2 do local f = function() break end end","error":"string:case:1: no loop to break near 'end'"}
+{"id":"run 82","lua":"x = 1 y = 2 return x, y","results":["number:1","number:2"]}
+{"id":"run 83","lua":"local f = function() return 1 end return f\n()","error":"string:case:2: ambiguous syntax (function call x new statement) near '('"}
+{"id":"run 84","lua":"local a\n(b)()","error":"string:case:2: attempt to call global 'b' (a nil value)"}
+{"id":"run 85","lua":"f\n(1)","error":"string:case:2: ambiguous syntax (function call x new statement) near '('"}
+{"id":"run 86","lua":"return 'a' 'b'","error":"string:case:1: '<eof>' expected near ''b''"}
+{"id":"library: local s = string.format '%s' return s","lua":"local s = string.format '%s' return s","error":"string:case:1: bad argument #2 to 'format' (no value)"}
+{"id":"run 88","lua":"return type{} , type'x'","results":["string:table","string:string"]}
+{"id":"syntax 1","lua":"x =","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 2","lua":"x = = 1","error":"string:case:1: unexpected symbol near '='"}
+{"id":"syntax 3","lua":"x = 1 1","error":"string:case:1: unexpected symbol near '1'"}
+{"id":"syntax 4","lua":"local 1","error":"string:case:1: '<name>' expected near '1'"}
+{"id":"syntax 5","lua":"local x = ","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 6","lua":"local function","error":"string:case:1: '<name>' expected near '<eof>'"}
+{"id":"syntax 7","lua":"local function f","error":"string:case:1: '(' expected near '<eof>'"}
+{"id":"syntax 8","lua":"local function f(","error":"string:case:1: <name> or '...' expected near '<eof>'"}
+{"id":"syntax 9","lua":"local function f(a","error":"string:case:1: ')' expected near '<eof>'"}
+{"id":"syntax 10","lua":"local function f(a,","error":"string:case:1: <name> or '...' expected near '<eof>'"}
+{"id":"syntax 11","lua":"local function f(..., a)","error":"string:case:1: ')' expected near ','"}
+{"id":"syntax 12","lua":"local function f(a b)","error":"string:case:1: ')' expected near 'b'"}
+{"id":"syntax 13","lua":"function f.1()","error":"string:case:1: '(' expected near '.1'"}
+{"id":"syntax 14","lua":"function f:a.b()","error":"string:case:1: '(' expected near '.'"}
+{"id":"syntax 15","lua":"function f() ","error":"string:case:1: 'end' expected near '<eof>'"}
+{"id":"syntax 16","lua":"function f()\n\n","error":"string:case:3: 'end' expected (to close 'function' at line 1) near '<eof>'"}
+{"id":"syntax 17","lua":"if x","error":"string:case:1: 'then' expected near '<eof>'"}
+{"id":"syntax 18","lua":"if x then","error":"string:case:1: 'end' expected near '<eof>'"}
+{"id":"syntax 19","lua":"if x then else","error":"string:case:1: 'end' expected near '<eof>'"}
+{"id":"syntax 20","lua":"if x then\n\nelse x = 1\n","error":"string:case:4: 'end' expected (to close 'if' at line 1) near '<eof>'"}
+{"id":"syntax 21","lua":"if x then elseif","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 22","lua":"for","error":"string:case:1: '<name>' expected near '<eof>'"}
+{"id":"syntax 23","lua":"for x","error":"string:case:1: '=' or 'in' expected near '<eof>'"}
+{"id":"syntax 24","lua":"for x =","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 25","lua":"for x = 1","error":"string:case:1: ',' expected near '<eof>'"}
+{"id":"syntax 26","lua":"for x = 1 do","error":"string:case:1: ',' expected near 'do'"}
+{"id":"syntax 27","lua":"for x = 1, 2","error":"string:case:1: 'do' expected near '<eof>'"}
+{"id":"syntax 28","lua":"for x, y = 1, 2 do end","error":"string:case:1: 'in' expected near '='"}
+{"id":"syntax 29","lua":"for x in","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 30","lua":"for x.y in z do end","error":"string:case:1: '=' or 'in' expected near '.'"}
+{"id":"syntax 31","lua":"for 1","error":"string:case:1: '<name>' expected near '1'"}
+{"id":"syntax 32","lua":"while","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 33","lua":"while x","error":"string:case:1: 'do' expected near '<eof>'"}
+{"id":"syntax 34","lua":"while x do","error":"string:case:1: 'end' expected near '<eof>'"}
+{"id":"syntax 35","lua":"repeat","error":"string:case:1: 'until' expected near '<eof>'"}
+{"id":"syntax 36","lua":"repeat x = 1","error":"string:case:1: 'until' expected near '<eof>'"}
+{"id":"syntax 37","lua":"do","error":"string:case:1: 'end' expected near '<eof>'"}
+{"id":"syntax 38","lua":"end","error":"string:case:1: '<eof>' expected near 'end'"}
+{"id":"syntax 39","lua":"return return","error":"string:case:1: unexpected symbol near 'return'"}
+{"id":"syntax 40","lua":"return 1 x = 1","error":"string:case:1: '<eof>' expected near 'x'"}
+{"id":"syntax 41","lua":"local t = {","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 42","lua":"local t = {1","error":"string:case:1: '}' expected near '<eof>'"}
+{"id":"syntax 43","lua":"local t = {1 2}","error":"string:case:1: '}' expected near '2'"}
+{"id":"syntax 44","lua":"local t = {\n1,\n2","error":"string:case:3: '}' expected (to close '{' at line 1) near '<eof>'"}
+{"id":"syntax 45","lua":"local t = {[1]}","error":"string:case:1: '=' expected near '}'"}
+{"id":"syntax 46","lua":"local t = {[1] 2}","error":"string:case:1: '=' expected near '2'"}
+{"id":"syntax 47","lua":"local t = {a = }","error":"string:case:1: unexpected symbol near '}'"}
+{"id":"syntax 48","lua":"f(","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 49","lua":"f(1","error":"string:case:1: ')' expected near '<eof>'"}
+{"id":"syntax 50","lua":"f(1,","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 51","lua":"f(1\n","error":"string:case:2: ')' expected (to close '(' at line 1) near '<eof>'"}
+{"id":"syntax 52","lua":"f(1 2)","error":"string:case:1: ')' expected near '2'"}
+{"id":"syntax 53","lua":"f:","error":"string:case:1: '<name>' expected near '<eof>'"}
+{"id":"syntax 54","lua":"f:a","error":"string:case:1: function arguments expected near '<eof>'"}
+{"id":"syntax 55","lua":"f:a.b()","error":"string:case:1: function arguments expected near '.'"}
+{"id":"syntax 56","lua":"a.","error":"string:case:1: '<name>' expected near '<eof>'"}
+{"id":"syntax 57","lua":"a.1","error":"string:case:1: '=' expected near '.1'"}
+{"id":"syntax 58","lua":"a[","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 59","lua":"a[1","error":"string:case:1: ']' expected near '<eof>'"}
+{"id":"syntax 60","lua":"a[1]","error":"string:case:1: '=' expected near '<eof>'"}
+{"id":"syntax 61","lua":"a","error":"string:case:1: '=' expected near '<eof>'"}
+{"id":"syntax 62","lua":"a.b","error":"string:case:1: '=' expected near '<eof>'"}
+{"id":"syntax 63","lua":"a,b","error":"string:case:1: '=' expected near '<eof>'"}
+{"id":"syntax 64","lua":"a,b=","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 65","lua":"(a) = 1","error":"string:case:1: syntax error near '='"}
+{"id":"syntax 66","lua":"(a)","error":"string:case:1: syntax error near '<eof>'"}
+{"id":"syntax 67","lua":"a() = 1","error":"string:case:1: unexpected symbol near '='"}
+{"id":"syntax 68","lua":"a().b","error":"string:case:1: '=' expected near '<eof>'"}
+{"id":"syntax 69","lua":"f() g","error":"string:case:1: '=' expected near '<eof>'"}
+{"id":"syntax 70","lua":"...","error":"string:case:1: unexpected symbol near '...'"}
+{"id":"syntax 71","lua":"x = ... ","results":[]}
+{"id":"syntax 72","lua":"function f() return ... end","error":"string:case:1: cannot use '...' outside a vararg function near '...'"}
+{"id":"syntax 73","lua":"x = }","error":"string:case:1: unexpected symbol near '}'"}
+{"id":"syntax 74","lua":"x = @","error":"string:case:1: unexpected symbol near '@'"}
+{"id":"syntax 75","lua":"x = $a","error":"string:case:1: unexpected symbol near '$'"}
+{"id":"syntax 76","lua":"x = a ! b","error":"string:case:1: unexpected symbol near '!'"}
+{"id":"syntax 77","lua":"x = a != b","error":"string:case:1: unexpected symbol near '!'"}
+{"id":"syntax 78","lua":"x = \\","error":"string:case:1: unexpected symbol near '\\'"}
+{"id":"syntax 79","lua":"x = й","error":"bytes:636173653a313a20756e65787065637465642073796d626f6c206e6561722027d027"}
+{"id":"syntax 80","lua":"й = 1","error":"bytes:636173653a313a20756e65787065637465642073796d626f6c206e6561722027d027"}
+{"id":"syntax 81","lua":"x = 1й","error":"bytes:636173653a313a20756e65787065637465642073796d626f6c206e6561722027d027"}
+{"id":"syntax 82","lua":"x = \u0001","error":"string:case:1: unexpected symbol near 'char(1)'"}
+{"id":"syntax 83","lua":"x = ~","error":"string:case:1: unexpected symbol near '~'"}
+{"id":"syntax 84","lua":"x = a ~ b","error":"string:case:1: unexpected symbol near '~'"}
+{"id":"syntax 85","lua":"x = 'abc","error":"string:case:1: unfinished string near '<eof>'"}
+{"id":"syntax 86","lua":"x = 'abc\ndef'","error":"string:case:1: unfinished string near ''abc'"}
+{"id":"syntax 87","lua":"x = \"abc\\","error":"string:case:1: unfinished string near '<eof>'"}
+{"id":"syntax 88","lua":"x = 'a\\300'","error":"string:case:1: escape sequence too large near ''a'"}
+{"id":"syntax 89","lua":"x = 'a\\30x'","results":[]}
+{"id":"syntax 90","lua":"x = '\\q\\a\\065\\\nb' return x","results":["string:q\u0007A\nb"]}
+{"id":"syntax 91","lua":"x = [[abc","error":"string:case:1: unfinished long string near '<eof>'"}
+{"id":"syntax 92","lua":"x = [==[abc]=]","error":"string:case:1: unfinished long string near '<eof>'"}
+{"id":"syntax 93","lua":"x = [=abc","error":"string:case:1: invalid long string delimiter near '[='"}
+{"id":"syntax 94","lua":"x = [[a[[b]]","error":"string:case:1: nesting of [[...]] is deprecated near '['"}
+{"id":"syntax 95","lua":"x = [=[a[[b]=] return x","results":["string:a[[b"]}
+{"id":"syntax 96","lua":"x = [[\n\na]] return x","results":["string:\na"]}
+{"id":"syntax 97","lua":"x = [[\r\na\r\nb\n\rc]] return x","results":["string:a\nb\nc"]}
+{"id":"syntax 98","lua":"--[[ abc","error":"string:case:1: unfinished long comment near '<eof>'"}
+{"id":"syntax 99","lua":"--[==[ a ]] ]==] return 1","results":["number:1"]}
+{"id":"syntax 100","lua":"--[ a\nreturn 2","results":["number:2"]}
+{"id":"syntax 101","lua":"-- a","results":[]}
+{"id":"syntax 102","lua":"--","results":[]}
+{"id":"syntax 103","lua":"x = 1..2","error":"string:case:1: malformed number near '1..2'"}
+{"id":"syntax 104","lua":"x = 1...2","error":"string:case:1: malformed number near '1...2'"}
+{"id":"syntax 105","lua":"x = 0x","error":"string:case:1: malformed number near '0x'"}
+{"id":"syntax 106","lua":"x = 1e","error":"string:case:1: malformed number near '1e'"}
+{"id":"syntax 107","lua":"x = 1e+","error":"string:case:1: malformed number near '1e+'"}
+{"id":"syntax 108","lua":"x = 12abc","error":"string:case:1: malformed number near '12abc'"}
+{"id":"syntax 109","lua":"x = 1.2.3","error":"string:case:1: malformed number near '1.2.3'"}
+{"id":"syntax 110","lua":"x = 3 .. 4 return x","results":["string:34"]}
+{"id":"syntax 111","lua":"x = 0xep1 return x","results":["number:28"]}
+{"id":"syntax 112","lua":"x = .5 return x","results":["number:0.5"]}
+{"id":"syntax 113","lua":"x = 1_000","error":"string:case:1: malformed number near '1_000'"}
+{"id":"syntax 114","lua":"x = 'a\\0b' return #x","results":["number:3"]}
+{"id":"syntax 115","lua":"x = 'a\\0b' 'c","error":"string:case:1: unfinished string near '<eof>'"}
+{"id":"syntax 116","lua":"goto a","error":"string:case:1: '=' expected near 'a'"}
+{"id":"syntax 117","lua":"::a::","error":"string:case:1: unexpected symbol near ':'"}
+{"id":"syntax 118","lua":"x = a // b","error":"string:case:1: unexpected symbol near '/'"}
+{"id":"syntax 119","lua":"x = a & b","error":"string:case:1: unexpected symbol near '&'"}
+{"id":"syntax 120","lua":"x += 1","error":"string:case:1: '=' expected near '+'"}
+{"id":"syntax 121","lua":"x++","error":"string:case:1: '=' expected near '+'"}
+{"id":"syntax 122","lua":"x = not","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 123","lua":"x = #","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 124","lua":"x = -","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 125","lua":"x = - - 2 return x","results":["number:2"]}
+{"id":"syntax 126","lua":"x = --2\n 3 return x","results":["number:3"]}
+{"id":"syntax 127","lua":"x = a and","error":"string:case:1: unexpected symbol near '<eof>'"}
+{"id":"syntax 128","lua":"x = a or or b","error":"string:case:1: unexpected symbol near 'or'"}
+{"id":"syntax 129","lua":"x = function","error":"string:case:1: '(' expected near '<eof>'"}
+{"id":"syntax 130","lua":"x = function()","error":"string:case:1: 'end' expected near '<eof>'"}
+{"id":"syntax 131","lua":"x = function() end end","error":"string:case:1: '<eof>' expected near 'end'"}
+{"id":"syntax 132","lua":"x = function(a) return a end return x(1)","results":["number:1"]}
+{"id":"syntax 133","lua":"x = {a, b; c = 1, [2] = 3,} return #x","results":["number:0"]}
+{"id":"syntax 134","lua":"x = {,}","error":"string:case:1: unexpected symbol near ','"}
+{"id":"syntax 135","lua":"x = {;}","error":"string:case:1: unexpected symbol near ';'"}
+{"id":"syntax 136","lua":"x = {1,,2}","error":"string:case:1: unexpected symbol near ','"}
+{"id":"syntax 137","lua":"return function() end, {}, nil","results":["function","table","nil:nil"]}
+{"id":"syntax 138","lua":"local a, b, = 1","error":"string:case:1: '<name>' expected near '='"}
+{"id":"syntax 139","lua":"local a.b = 1","error":"string:case:1: unexpected symbol near '.'"}
+{"id":"syntax 140","lua":"local a = 1, 2, 3 return a","results":["number:1"]}
+{"id":"syntax 141","lua":"nil = 1","error":"string:case:1: unexpected symbol near 'nil'"}
+{"id":"syntax 142","lua":"true()","error":"string:case:1: unexpected symbol near 'true'"}
+{"id":"syntax 143","lua":"'x'()","error":"string:case:1: unexpected symbol near ''x''"}
+{"id":"syntax 144","lua":"('x')()","error":"string:case:1: attempt to call a string value"}
+{"id":"syntax 145","lua":"{}.a = 1","error":"string:case:1: unexpected symbol near '{'"}
+{"id":"syntax 146","lua":"5 = 1","error":"string:case:1: unexpected symbol near '5'"}
+{"id":"syntax 147","lua":"return a.end","error":"string:case:1: '<name>' expected near 'end'"}
+{"id":"syntax 148","lua":"return {end = 1}","error":"string:case:1: unexpected symbol near 'end'"}
+{"id":"syntax 149","lua":"local end = 1","error":"string:case:1: '<name>' expected near 'end'"}
+{"id":"syntax 150","lua":"and","error":"string:case:1: unexpected symbol near 'and'"}
+{"id":"syntax 151","lua":"until","error":"string:case:1: '<eof>' expected near 'until'"}
+{"id":"syntax 152","lua":"then","error":"string:case:1: unexpected symbol near 'then'"}
+{"id":"syntax 153","lua":"elseif","error":"string:case:1: '<eof>' expected near 'elseif'"}
+{"id":"syntax 154","lua":"else","error":"string:case:1: '<eof>' expected near 'else'"}
+{"id":"syntax 155","lua":"in","error":"string:case:1: unexpected symbol near 'in'"}
+{"id":"syntax 156","lua":"return ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))","error":"string:case:1: chunk has too many syntax levels"}
+{"id":"syntax 157","lua":"return ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))","results":["number:1"]}
+{"id":"syntax 158","lua":"return - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -1","error":"string:case:1: chunk has too many syntax levels"}
+{"id":"syntax 159","lua":"return {{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}","error":"string:case:1: chunk has too many syntax levels"}
+{"id":"syntax 160","lua":"return 'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'","error":"string:case:1: chunk has too many syntax levels"}
+{"id":"syntax 161","lua":"return 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1","results":["number:1001"]}
+{"id":"syntax 162","lua":"do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end ","error":"string:case:1: chunk has too many syntax levels"}
+{"id":"syntax 163","lua":"return function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() ","error":"string:case:1: '<name>' expected near '('"}
+{"id":"syntax 164","lua":"local a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200","error":"string:case:1: main function has more than 200 local variables"}
+{"id":"syntax 165","lua":"local a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199 return 1","results":["number:1"]}
+{"id":"syntax 166","lua":"local x = function() local a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200 end","error":"string:case:1: function at line 1 has more than 200 local variables"}
+{"id":"syntax 167","lua":"local a0 = 0\nlocal a1 = 1\nlocal a2 = 2\nlocal a3 = 3\nlocal a4 = 4\nlocal a5 = 5\nlocal a6 = 6\nlocal a7 = 7\nlocal a8 = 8\nlocal a9 = 9\nlocal a10 = 10\nlocal a11 = 11\nlocal a12 = 12\nlocal a13 = 13\nlocal a14 = 14\nlocal a15 = 15\nlocal a16 = 16\nlocal a17 = 17\nlocal a18 = 18\nlocal a19 = 19\nlocal a20 = 20\nlocal a21 = 21\nlocal a22 = 22\nlocal a23 = 23\nlocal a24 = 24\nlocal a25 = 25\nlocal a26 = 26\nlocal a27 = 27\nlocal a28 = 28\nlocal a29 = 29\nlocal a30 = 30\nlocal a31 = 31\nlocal a32 = 32\nlocal a33 = 33\nlocal a34 = 34\nlocal a35 = 35\nlocal a36 = 36\nlocal a37 = 37\nlocal a38 = 38\nlocal a39 = 39\nlocal a40 = 40\nlocal a41 = 41\nlocal a42 = 42\nlocal a43 = 43\nlocal a44 = 44\nlocal a45 = 45\nlocal a46 = 46\nlocal a47 = 47\nlocal a48 = 48\nlocal a49 = 49\nlocal a50 = 50\nlocal a51 = 51\nlocal a52 = 52\nlocal a53 = 53\nlocal a54 = 54\nlocal a55 = 55\nlocal a56 = 56\nlocal a57 = 57\nlocal a58 = 58\nlocal a59 = 59\nlocal a60 = 60 return function() return a0+a1+a2+a3+a4+a5+a6+a7+a8+a9+a10+a11+a12+a13+a14+a15+a16+a17+a18+a19+a20+a21+a22+a23+a24+a25+a26+a27+a28+a29+a30+a31+a32+a33+a34+a35+a36+a37+a38+a39+a40+a41+a42+a43+a44+a45+a46+a47+a48+a49+a50+a51+a52+a53+a54+a55+a56+a57+a58+a59+a60 end","error":"string:case:61: function at line 61 has more than 60 upvalues"}
+{"id":"syntax 168","lua":"local a0 = 0\nlocal a1 = 1\nlocal a2 = 2\nlocal a3 = 3\nlocal a4 = 4\nlocal a5 = 5\nlocal a6 = 6\nlocal a7 = 7\nlocal a8 = 8\nlocal a9 = 9\nlocal a10 = 10\nlocal a11 = 11\nlocal a12 = 12\nlocal a13 = 13\nlocal a14 = 14\nlocal a15 = 15\nlocal a16 = 16\nlocal a17 = 17\nlocal a18 = 18\nlocal a19 = 19\nlocal a20 = 20\nlocal a21 = 21\nlocal a22 = 22\nlocal a23 = 23\nlocal a24 = 24\nlocal a25 = 25\nlocal a26 = 26\nlocal a27 = 27\nlocal a28 = 28\nlocal a29 = 29\nlocal a30 = 30\nlocal a31 = 31\nlocal a32 = 32\nlocal a33 = 33\nlocal a34 = 34\nlocal a35 = 35\nlocal a36 = 36\nlocal a37 = 37\nlocal a38 = 38\nlocal a39 = 39\nlocal a40 = 40\nlocal a41 = 41\nlocal a42 = 42\nlocal a43 = 43\nlocal a44 = 44\nlocal a45 = 45\nlocal a46 = 46\nlocal a47 = 47\nlocal a48 = 48\nlocal a49 = 49\nlocal a50 = 50\nlocal a51 = 51\nlocal a52 = 52\nlocal a53 = 53\nlocal a54 = 54\nlocal a55 = 55\nlocal a56 = 56\nlocal a57 = 57\nlocal a58 = 58\nlocal a59 = 59 return (function() return a0+a1+a2+a3+a4+a5+a6+a7+a8+a9+a10+a11+a12+a13+a14+a15+a16+a17+a18+a19+a20+a21+a22+a23+a24+a25+a26+a27+a28+a29+a30+a31+a32+a33+a34+a35+a36+a37+a38+a39+a40+a41+a42+a43+a44+a45+a46+a47+a48+a49+a50+a51+a52+a53+a54+a55+a56+a57+a58+a59 end)()","results":["number:1770"]}
+{"id":"syntax 169","lua":"return function(a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200) end","error":"string:case:1: function at line 1 has more than 200 local variables"}
+{"id":"syntax 170","lua":"a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200,a201,a202,a203,a204,a205,a206,a207,a208,a209,a210,a211,a212,a213,a214,a215,a216,a217,a218,a219,a220,a221,a222,a223,a224,a225,a226,a227,a228,a229,a230,a231,a232,a233,a234,a235,a236,a237,a238,a239,a240,a241,a242,a243,a244,a245,a246,a247,a248,a249 = 1","error":"string:case:1: main function has more than 198 variables in assignment"}
+{"id":"syntax 171","lua":"x = 'дуже довгий рядок, який не закінчується","error":"string:case:1: unfinished string near '<eof>'"}
+{"id":"syntax 172","lua":"x = {a = 1, b\n= 2, c d}","error":"string:case:2: '}' expected (to close '{' at line 1) near 'd'"}
+{"id":"syntax 173","lua":"#!/bin/lua\nreturn 1","error":"string:case:1: unexpected symbol near '#'"}
+{"id":"syntax 174","lua":"﻿return 1","error":"bytes:636173653a313a20756e65787065637465642073796d626f6c206e6561722027ef27"}
+{"id":"syntax 175","lua":"","results":[]}
+{"id":"syntax 176","lua":" ","results":[]}
+{"id":"syntax 177","lua":"return 1","error":"bytes:636173653a313a20756e65787065637465642073796d626f6c206e6561722027c227"}
+{"id":"syntax 178","lua":"a.b:c = 1","error":"string:case:1: function arguments expected near '='"}
+{"id":"syntax 179","lua":"a.b['c'] = 1","error":"string:case:1: attempt to index global 'a' (a nil value)"}
+{"id":"syntax 180","lua":"f{}.x = 1","error":"string:case:1: attempt to call global 'f' (a nil value)"}
+{"id":"syntax 181","lua":"f'x':y{} return 1","error":"string:case:1: attempt to call global 'f' (a nil value)"}
+{"id":"library: setfenv(1, _G) return 1","lua":"setfenv(1, _G) return 1","results":["number:1"]}
+{"id":"library: return tostring(setfenv), tostring(getfenv) ~= nil","lua":"return tostring(setfenv), tostring(getfenv) ~= nil","results":["string:function","boolean:true"]}
+{"id":"library: local function f() return x end setfenv(f,{x=7}) r","lua":"local function f() return x end setfenv(f,{x=7}) return f()","results":["number:7"]}
+{"id":"library: return unpack({1,2,3})","lua":"return unpack({1,2,3})","results":["number:1","number:2","number:3"]}
+{"id":"library: return unpack({1,2,3}, nil, nil)","lua":"return unpack({1,2,3}, nil, nil)","results":["number:1","number:2","number:3"]}
+{"id":"library: return string.gfind ~= nil, table.getn and table.g","lua":"return string.gfind ~= nil, table.getn and table.getn({1,2}), table.maxn and table.maxn({1,2,[9]=1})","results":["boolean:true","number:2","number:9"]}
+{"id":"library: return loadstring(\"return 5\")()","lua":"return loadstring(\"return 5\")()","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return load ~= nil, table.unpack ~= nil, table.pac","lua":"return load ~= nil, table.unpack ~= nil, table.pack ~= nil, bit32 ~= nil, utf8 ~= nil, math.mod ~= nil, math.log10 ~= nil, math.fmod ~= nil, math.pow ~= nil","results":["boolean:false","boolean:false","boolean:false","boolean:false","boolean:false","boolean:true","boolean:true","boolean:true","boolean:true"]}
+{"id":"library: return #arg","lua":"return #arg","error":"string:case:1: attempt to get length of global 'arg' (a nil value)"}
+{"id":"library: local function f(...) return arg ~= nil, select('#","lua":"local function f(...) return arg ~= nil, select('#', ...) end return f(1,nil)","results":["boolean:false","number:2"]}
+{"id":"library: return tostring(1e15), tostring(1e14), tostring(12","lua":"return tostring(1e15), tostring(1e14), tostring(123456789012345678), tostring(0.1), tostring(1/3), tostring(1e100), tostring(-0.0), tostring(1/0), tostring(-1/0), tostring(0/0)","results":["string:1e+15","string:1e+14","string:1.2345678901235e+17","string:0.1","string:0.33333333333333","string:1e+100","string:-0","string:-inf","string:inf","string:-nan"]}
+{"id":"library: return 2^53, 10/2, 7 % -3, -7 % 3, 5.5 % 2, 1e308*","lua":"return 2^53, 10/2, 7 % -3, -7 % 3, 5.5 % 2, 1e308*10","results":["number:9.007199254741e+15","number:5","number:-2","number:2","number:1.5","number:inf"]}
+{"id":"library: return string.format(\"%d %5.2f %s %q %x %g %i\", 3.","lua":"return string.format(\"%d %5.2f %s %q %x %g %i\", 3.0, 2.345, \"a\", 'b\"\\n', 255, 1e20, 4)","results":["string:3  2.35 a \"b\\\"\\\n\" ff 1e+20 4"]}
+{"id":"library: return pcall(string.format, \"%d\", 3.5)","lua":"return pcall(string.format, \"%d\", 3.5)","results":["boolean:true","string:3"]}
+{"id":"library: return string.format(\"%s\", nil)","lua":"return string.format(\"%s\", nil)","error":"string:case:1: bad argument #2 to 'format' (string expected, got nil)"}
+{"id":"library: return pcall(string.format, \"%s\")","lua":"return pcall(string.format, \"%s\")","results":["boolean:false","string:bad argument #2 to '?' (no value)"]}
+{"id":"library: return tonumber(\"0x10\"), tonumber(\"  5  \"), tonumb","lua":"return tonumber(\"0x10\"), tonumber(\"  5  \"), tonumber(\"5a\"), tonumber(\"1e2\"), tonumber(\"z\",36), tonumber(\"0x1p4\"), tonumber(\"\"), tonumber(\"nan\"), tonumber(\"inf\")","results":["number:16","number:5","nil:nil","number:100","number:35","number:16","nil:nil","number:nan","number:inf"]}
+{"id":"library: return \"10\"+5, \"3\" * \"4\", 10 .. 20","lua":"return \"10\"+5, \"3\" * \"4\", 10 .. 20","results":["number:15","number:12","string:1020"]}
+{"id":"library: return pcall(function() return {} .. \"a\" end)","lua":"return pcall(function() return {} .. \"a\" end)","results":["boolean:false","string:case:1: attempt to concatenate a table value"]}
+{"id":"library: return pcall(function() return nil + 1 end)","lua":"return pcall(function() return nil + 1 end)","results":["boolean:false","string:case:1: attempt to perform arithmetic on a nil value"]}
+{"id":"library: return pcall(function() local t t.x = 1 end)","lua":"return pcall(function() local t t.x = 1 end)","results":["boolean:false","string:case:1: attempt to index local 't' (a nil value)"]}
+{"id":"library: return pcall(function() local t = {} t.x.y = 1 end","lua":"return pcall(function() local t = {} t.x.y = 1 end)","results":["boolean:false","string:case:1: attempt to index field 'x' (a nil value)"]}
+{"id":"library: return pcall(function() return foo.bar end)","lua":"return pcall(function() return foo.bar end)","results":["boolean:false","string:case:1: attempt to index global 'foo' (a nil value)"]}
+{"id":"library: return pcall(function() return foo() end)","lua":"return pcall(function() return foo() end)","results":["boolean:false","string:case:1: attempt to call global 'foo' (a nil value)"]}
+{"id":"library: return pcall(function() local a = {} return a < a ","lua":"return pcall(function() local a = {} return a < a end)","results":["boolean:false","string:case:1: attempt to compare two table values"]}
+{"id":"library: return pcall(function() return 1 < \"2\" end)","lua":"return pcall(function() return 1 < \"2\" end)","results":["boolean:false","string:case:1: attempt to compare number with string"]}
+{"id":"library: return pcall(error, {code=1})","lua":"return pcall(error, {code=1})","results":["boolean:false","table"]}
+{"id":"library: return pcall(error, \"x\", 0)","lua":"return pcall(error, \"x\", 0)","results":["boolean:false","string:x"]}
+{"id":"library: return pcall(function() error(\"x\") end)","lua":"return pcall(function() error(\"x\") end)","results":["boolean:false","string:case:1: x"]}
+{"id":"library: return pcall(function() error(\"x\", 2) end)","lua":"return pcall(function() error(\"x\", 2) end)","results":["boolean:false","string:x"]}
+{"id":"library: return pcall(function() error() end)","lua":"return pcall(function() error() end)","results":["boolean:false","nil:nil"]}
+{"id":"library: return string.find(\"abc\", \"b\", 1, true), string.fi","lua":"return string.find(\"abc\", \"b\", 1, true), string.find(\"abc\", \"(b)(c)\"), string.find(\"\", \"\"), string.find(\"a.b\", \".\", 1, true)","results":["number:2","number:2","number:1","number:2","number:2"]}
+{"id":"library: return string.gsub(\"hello world\", \"o\", \"0\", 1), st","lua":"return string.gsub(\"hello world\", \"o\", \"0\", 1), string.gsub(\"abc\", \"%w\", \"%0%0\"), string.gsub(\"abc\", \"\", \"-\")","results":["string:hell0 world","string:aabbcc","string:-a-b-c-","number:4"]}
+{"id":"library: return pcall(string.gsub, \"abc\", \"b\", \"%2\")","lua":"return pcall(string.gsub, \"abc\", \"b\", \"%2\")","results":["boolean:false","string:invalid capture index"]}
+{"id":"library: return pcall(string.gsub, \"abc\", \"b\", \"%x\")","lua":"return pcall(string.gsub, \"abc\", \"b\", \"%x\")","results":["boolean:true","string:axc","number:1"]}
+{"id":"library: return pcall(string.find, \"a\", \"[a\")","lua":"return pcall(string.find, \"a\", \"[a\")","results":["boolean:false","string:malformed pattern (missing ']')"]}
+{"id":"library: return pcall(string.find, \"a\", \"%\")","lua":"return pcall(string.find, \"a\", \"%\")","results":["boolean:false","string:malformed pattern (ends with '%')"]}
+{"id":"library: return string.gsub(\"THE (quick) fox\", \"%f[%a]%a+\",","lua":"return string.gsub(\"THE (quick) fox\", \"%f[%a]%a+\", \"X\")","results":["string:X (X) X","number:3"]}
+{"id":"library: return string.find(\"a\\0b\", \"%z\"), string.find(\"a\\0","lua":"return string.find(\"a\\0b\", \"%z\"), string.find(\"a\\0b\", \"\\0\"), #\"a\\0b\"","results":["number:2","number:2","number:3"]}
+{"id":"library: return string.match(\"2020-01\", \"(%d+)-(%d+)\"), str","lua":"return string.match(\"2020-01\", \"(%d+)-(%d+)\"), string.match(\"abc\", \"()b()\")","results":["string:2020","number:2","number:3"]}
+{"id":"library: return string.rep(\"ab\", 3), pcall(string.rep, \"ab\"","lua":"return string.rep(\"ab\", 3), pcall(string.rep, \"ab\", 3, \",\")","results":["string:ababab","boolean:true","string:ababab"]}
+{"id":"library: return (\"x\"):rep(0), (\"x\"):rep(-1), (\"abc\"):sub(-2","lua":"return (\"x\"):rep(0), (\"x\"):rep(-1), (\"abc\"):sub(-2), (\"abc\"):sub(0), (\"abc\"):sub(2, 10), (\"abc\"):byte(1,-1)","results":["string:","string:","string:bc","string:abc","string:bc","number:97","number:98","number:99"]}
+{"id":"library: return table.concat({1,2,3}, \",\"), pcall(table.con","lua":"return table.concat({1,2,3}, \",\"), pcall(table.concat, {1,{},3}), table.concat({}, \"x\")","results":["string:1,2,3","boolean:false","string:"]}
+{"id":"library: local t={3,1,2} table.sort(t) return t[1],t[2],t[3","lua":"local t={3,1,2} table.sort(t) return t[1],t[2],t[3]","results":["number:1","number:2","number:3"]}
+{"id":"library: local t={3,1,2} table.sort(t, function(a,b) return","lua":"local t={3,1,2} table.sort(t, function(a,b) return a>b end) return t[1],t[2],t[3]","results":["number:3","number:2","number:1"]}
+{"id":"library: return pcall(table.sort, {3,1,\"x\"})","lua":"return pcall(table.sort, {3,1,\"x\"})","results":["boolean:false","string:attempt to compare string with number"]}
+{"id":"library: return pcall(function() local t={} for i=1,100 do ","lua":"return pcall(function() local t={} for i=1,100 do t[i]=i%7 end table.sort(t, function() return true end) end)","results":["boolean:false","string:case:1: invalid order function for sorting"]}
+{"id":"library: local t={1,2,3} table.insert(t,2,9) return table.r","lua":"local t={1,2,3} table.insert(t,2,9) return table.remove(t), table.remove(t,1), #t, table.remove({})","results":["number:3","number:1","number:2"]}
+{"id":"library: return pcall(table.insert, {1,2,3}, 6, \"x\")","lua":"return pcall(table.insert, {1,2,3}, 6, \"x\")","results":["boolean:true"]}
+{"id":"library: return pcall(table.insert, {1,2,3}, 1, 2, 3)","lua":"return pcall(table.insert, {1,2,3}, 1, 2, 3)","results":["boolean:false","string:wrong number of arguments to 'insert'"]}
+{"id":"library: return #{1,2,nil,4}, #{nil,nil,3}, #{n=1}, #{1,nil","lua":"return #{1,2,nil,4}, #{nil,nil,3}, #{n=1}, #{1,nil}","results":["number:4","number:3","number:0","number:1"]}
+{"id":"library: local t={} t[1]=1 t[2]=2 t[4]=4 return #t","lua":"local t={} t[1]=1 t[2]=2 t[4]=4 return #t","results":["number:4"]}
+{"id":"library: local t={10,20,30,x=1,y=2} local r={} for k,v in p","lua":"local t={10,20,30,x=1,y=2} local r={} for k,v in pairs(t) do r[#r+1]=tostring(k) end return table.concat(r,\" \")","results":["string:1 2 3 y x"]}
+{"id":"library: local t={} for _,k in ipairs{\"name\",\"date\",\"url\",\"","lua":"local t={} for _,k in ipairs{\"name\",\"date\",\"url\",\"title\",\"author\",\"year\",\"a\",\"b\",\"c\"} do t[k]=1 end local r={} for k in pairs(t) do r[#r+1]=k end return table.concat(r,\" \")","results":["string:a c b date author name url year title"]}
+{"id":"library: local t={} for i=20,1,-1 do t[i]=i end local r={} ","lua":"local t={} for i=20,1,-1 do t[i]=i end local r={} for k in pairs(t) do r[#r+1]=k end return table.concat(r,\" \")","results":["string:1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"]}
+{"id":"library: local t=setmetatable({}, {__len=function() return ","lua":"local t=setmetatable({}, {__len=function() return 5 end}) return #t","results":["number:0"]}
+{"id":"library: local t=setmetatable({}, {__pairs=function() retur","lua":"local t=setmetatable({}, {__pairs=function() return next, {a=1} end}) local n=0 for k in pairs(t) do n=n+1 end return n","results":["number:1"]}
+{"id":"library: local t=setmetatable({}, {__ipairs=function() retu","lua":"local t=setmetatable({}, {__ipairs=function() return ipairs{1,2} end}) local n=0 for k in ipairs(t) do n=n+1 end return n","results":["number:2"]}
+{"id":"library: local t=setmetatable({}, {__index=function(t,k) if","lua":"local t=setmetatable({}, {__index=function(t,k) if k<4 then return k end end}) local n=0 for i,v in ipairs(t) do n=n+1 end return n","results":["number:0"]}
+{"id":"library: local t=setmetatable({}, {__metatable=\"locked\"}) r","lua":"local t=setmetatable({}, {__metatable=\"locked\"}) return getmetatable(t), pcall(setmetatable, t, {})","results":["string:locked","boolean:false","string:cannot change a protected metatable"]}
+{"id":"library: local a=setmetatable({}, {__eq=function() return t","lua":"local a=setmetatable({}, {__eq=function() return true end}) local b=setmetatable({}, {__eq=function() return true end}) return a==b","results":["boolean:false"]}
+{"id":"library: local mt={__lt=function() return true end} local a","lua":"local mt={__lt=function() return true end} local a,b=setmetatable({},mt),setmetatable({},mt) return a<b, pcall(function() return a<=b end)","results":["boolean:true","boolean:true","boolean:false"]}
+{"id":"library: local t=setmetatable({}, {__tostring=function() re","lua":"local t=setmetatable({}, {__tostring=function() return \"T\" end}) return tostring(t), string.format(\"%s\", t)","error":"string:case:1: bad argument #2 to 'format' (string expected, got table)"}
+{"id":"library: goto = 5 return goto","lua":"goto = 5 return goto","results":["number:5"]}
+{"id":"library: return pcall(loadstring, \"goto x ::x::\")","lua":"return pcall(loadstring, \"goto x ::x::\")","results":["boolean:false","string:attempt to call a nil value"]}
+{"id":"library: return loadstring(\"goto x ::x::\") == nil","lua":"return loadstring(\"goto x ::x::\") == nil","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"return 5 // 2\") == nil, loadstr","lua":"return loadstring(\"return 5 // 2\") == nil, loadstring(\"return 5 & 2\") == nil, loadstring(\"return 1 ~ 2\") == nil","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"local x <const> = 1\") == nil, l","lua":"return loadstring(\"local x <const> = 1\") == nil, loadstring(\"return '\\\\x41'\") and loadstring(\"return '\\\\x41'\")(), loadstring(\"return '\\\\z  a'\") and loadstring(\"return '\\\\z  a'\")(), loadstring(\"return '\\\\u{41}'\") and pcall(loadstring(\"return '\\\\u{41}'\"))","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"x = = 1\")","lua":"return loadstring(\"x = = 1\")","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"for i = 1 do end\")","lua":"return loadstring(\"for i = 1 do end\")","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"return 'abc\")","lua":"return loadstring(\"return 'abc\")","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"f(\\n)\"), loadstring(\"local a = ","lua":"return loadstring(\"f(\\n)\"), loadstring(\"local a = {} a\\n(1)\")","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"break\")","lua":"return loadstring(\"break\")","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: return loadstring(\"return return\")","lua":"return loadstring(\"return return\")","error":"string:case:1: attempt to call global 'loadstring' (a nil value)"}
+{"id":"library: local t = {} t[1.0]=1 return t[1], next(t)","lua":"local t = {} t[1.0]=1 return t[1], next(t)","results":["number:1","number:1","number:1"]}
+{"id":"library: return math.floor(-3.5), math.ceil(3.2), math.abs(","lua":"return math.floor(-3.5), math.ceil(3.2), math.abs(-2), math.max(1,2), math.min(1,2), pcall(math.max), math.huge, math.pi","results":["number:-4","number:4","number:2","number:2","number:1","boolean:false","number:inf","number:3.1415926535898"]}
+{"id":"library: math.randomseed(1) local a = math.random(100) math","lua":"math.randomseed(1) local a = math.random(100) math.randomseed(1) return a == math.random(100), a","results":["boolean:true","number:23"]}
+{"id":"library: return math.random(100), math.random(100)","lua":"return math.random(100), math.random(100)","results":["number:1","number:80"]}
+{"id":"library: return pcall(math.random, 0), pcall(math.random, 2","lua":"return pcall(math.random, 0), pcall(math.random, 2, 1)","results":["boolean:false","boolean:false","string:bad argument #2 to '?' (interval is empty)"]}
+{"id":"library: return select(-1, 1, 2, 3), pcall(select, 0), sele","lua":"return select(-1, 1, 2, 3), pcall(select, 0), select('#')","results":["number:3","boolean:false","number:0"]}
+{"id":"library: return tostring(nil), tostring(true), type(tostrin","lua":"return tostring(nil), tostring(true), type(tostring(print)), pcall(tostring)","results":["string:nil","string:true","string:string","boolean:false","string:bad argument #1 to '?' (value expected)"]}
+{"id":"library: return next({}), type(next), rawequal({}, {}), raw","lua":"return next({}), type(next), rawequal({}, {}), rawlen ~= nil, rawget({5},1)","results":["nil:nil","string:function","boolean:false","boolean:false","number:5"]}
+{"id":"library: return xpcall(function() error(\"a\") end, function(","lua":"return xpcall(function() error(\"a\") end, function(m) return \"h:\" .. m end)","results":["boolean:false","string:h:case:1: a"]}
+{"id":"library: return xpcall(function(...) return select('#', ...","lua":"return xpcall(function(...) return select('#', ...) end, print, 1, 2)","results":["boolean:true","number:0"]}
+{"id":"library: local co = coroutine.create(function(a) local b = ","lua":"local co = coroutine.create(function(a) local b = coroutine.yield(a+1) return b*2 end) return coroutine.resume(co, 1), coroutine.resume(co, 5), coroutine.status(co)","error":"string:case:1: attempt to index global 'coroutine' (a nil value)"}
+{"id":"library: return coroutine ~= nil, coroutine.running ~= nil,","lua":"return coroutine ~= nil, coroutine.running ~= nil, coroutine.wrap ~= nil, coroutine.isyieldable ~= nil","error":"string:case:1: attempt to index global 'coroutine' (a nil value)"}
+{"id":"library: return pcall(function() local function f() return ","lua":"return pcall(function() local function f() return f() + 1 end return f() end)","results":["boolean:false","string:case:1: stack overflow"]}
+{"id":"library: return pcall(string.rep, \"x\", 1e10)","lua":"return pcall(string.rep, \"x\", 1e10)","stopped":"not enough memory"}
+{"id":"library: return (\"\"):format(), pcall((\"%\"):format)","lua":"return (\"\"):format(), pcall((\"%\"):format)","error":"string:case:1: function arguments expected near ')'"}
+{"id":"library: return string.format(\"%5s|%-5s|%05d|%+d|%.3s|%c|%e","lua":"return string.format(\"%5s|%-5s|%05d|%+d|%.3s|%c|%e|%G|%o|%X|%%\", \"a\",\"b\",42,5,\"abcdef\",65,12345.678,0.00001,8,255)","results":["string:    a|b    |00042|+5|abc|A|1.234568e+04|1E-05|10|FF|%"]}
+{"id":"library: return string.format(\"%.14g\", 0.1), string.format(","lua":"return string.format(\"%.14g\", 0.1), string.format(\"%.20f\", 0.1), string.format(\"%.0f\", 0.5), string.format(\"%.0f\", 1.5), string.format(\"%10.4f\", math.pi)","results":["string:0.1","string:0.10000000000000000555","string:0","string:2","string:    3.1416"]}
+{"id":"library: return (\"%d\"):format(\"10\"), pcall(string.format, \"","lua":"return (\"%d\"):format(\"10\"), pcall(string.format, \"%d\", \"x\")","results":["string:10","boolean:false","string:bad argument #2 to '?' (number expected, got string)"]}
+{"id":"library: return (\"abc\"):upper(), (\"ABC\"):lower(), (\"абв\"):u","lua":"return (\"abc\"):upper(), (\"ABC\"):lower(), (\"абв\"):upper(), #(\"абв\"), (\"abc\"):reverse(), (\"abc\"):len()","results":["string:ABC","string:abc","string:абв","number:6","string:cba","number:3"]}
+{"id":"library: return string.find(\"абв\", \"%a\"), string.find(\"é\", ","lua":"return string.find(\"абв\", \"%a\"), string.find(\"é\", \"%w\"), string.match(\" \\194\\160x\", \"%s*(.*)\") ","results":["nil:nil","nil:nil","string: x"]}
+{"id":"library: return string.char(72,105), pcall(string.char, 256","lua":"return string.char(72,105), pcall(string.char, 256), pcall(string.char, -1)","results":["string:Hi","boolean:false","boolean:false","string:bad argument #1 to '?' (invalid value)"]}
+{"id":"library: return string.dump ~= nil, os.exit ~= nil, io ~= n","lua":"return string.dump ~= nil, os.exit ~= nil, io ~= nil, dofile ~= nil, loadfile ~= nil, package ~= nil, require ~= nil, debug ~= nil, collectgarbage ~= nil, newproxy ~= nil, print ~= nil, module ~= nil, gcinfo ~= nil, os.getenv ~= nil, os.rename ~= nil","results":["boolean:false","boolean:false","boolean:false","boolean:false","boolean:false","boolean:false","boolean:false","boolean:true","boolean:false","boolean:false","boolean:false","boolean:false","boolean:false","boolean:false","boolean:false"]}
+{"id":"library: return debug and debug.traceback ~= nil, debug and","lua":"return debug and debug.traceback ~= nil, debug and debug.getinfo ~= nil, os.date ~= nil, os.time ~= nil, os.clock ~= nil, os.difftime ~= nil","results":["boolean:true","boolean:false","boolean:true","boolean:true","boolean:true","boolean:true"]}
+{"id":"library: return os.time{year=2020,month=1,day=1,hour=12}, o","lua":"return os.time{year=2020,month=1,day=1,hour=12}, os.time{year=2020,month=14,day=35,hour=0}","results":["number:1577880000","number:1615075200"]}
+{"id":"library: return os.date(\"!%Y-%m-%d %H:%M:%S\", 0), os.date(\"","lua":"return os.date(\"!%Y-%m-%d %H:%M:%S\", 0), os.date(\"!*t\", 86400).day, pcall(os.date, \"!%Ez\", 0)","results":["string:1970-01-01 00:00:00","number:2","boolean:true","string:%Ez"]}
+{"id":"library: return _VERSION","lua":"return _VERSION","results":["string:Lua 5.1"]}
+{"id":"library: local a <close> = 1","lua":"local a <close> = 1","error":"string:case:1: unexpected symbol near '<'"}
+{"id":"library: return 0x10, 1e2, .5, 3., 0xA.8","lua":"return 0x10, 1e2, .5, 3., 0xA.8","error":"string:case:1: '<eof>' expected near '.8'"}
+{"id":"library: return (\"x\"):bad()","lua":"return (\"x\"):bad()","error":"string:case:1: attempt to call method 'bad' (a nil value)"}
+{"id":"library: return (nil)()","lua":"return (nil)()","error":"string:case:1: attempt to call a nil value"}
+{"id":"library: return #5","lua":"return #5","error":"string:case:1: attempt to get length of a number value"}
+{"id":"library: return -{}","lua":"return -{}","error":"string:case:1: attempt to perform arithmetic on a table value"}
+{"id":"library: return {} + 1","lua":"return {} + 1","error":"string:case:1: attempt to perform arithmetic on a table value"}
+{"id":"library: local t = {} t[nil] = 1","lua":"local t = {} t[nil] = 1","error":"string:case:1: table index is nil"}
+{"id":"library: local t = {} t[0/0] = 1","lua":"local t = {} t[0/0] = 1","error":"string:case:1: table index is NaN"}
+{"id":"library: for i = 1, 10, 0 do return i end return \"none\"","lua":"for i = 1, 10, 0 do return i end return \"none\"","results":["string:none"]}
+{"id":"library: for i = \"a\", 2 do end","lua":"for i = \"a\", 2 do end","error":"string:case:1: 'for' initial value must be a number"}
+{"id":"library: local s = 0 for i = 1, 0.5 do s = s + 1 end for i ","lua":"local s = 0 for i = 1, 0.5 do s = s + 1 end for i = 0.1, 1, 0.1 do s = s + 1 end return s","results":["number:10"]}
+{"id":"library: return \"a\" < \"b\", \"a\" < \"B\", \"\" < \"a\", \"a\\0b\" < \"a","lua":"return \"a\" < \"b\", \"a\" < \"B\", \"\" < \"a\", \"a\\0b\" < \"a\\0c\", \"я\" < \"а\"","results":["boolean:true","boolean:false","boolean:true","boolean:true","boolean:false"]}
+{"id":"run calls of C: pcall","lua":"local n=0 local function f() n=n+1 pcall(f) end f() return n","results":["number:197"]}
+{"id":"run calls of C: return pcall","lua":"local n=0 local function f() n=n+1 return pcall(f) end f() return n","results":["number:197"]}
+{"id":"run calls of C: pcall, the error","lua":"local n=0 local e local function f() n=n+1 local ok,m=pcall(f) if not ok then e=m end end f() return n,e","results":["number:197","string:C stack overflow"]}
+{"id":"run calls of C: __index","lua":"local n=0 local t t=setmetatable({},{__index=function(_,k) n=n+1 return t[k] end}) local ok,e=pcall(function() return t.x end) return n,ok,e","results":["number:195","boolean:false","string:case:1: C stack overflow"]}
+{"id":"run calls of C: __add","lua":"local n=0 local t t=setmetatable({},{__add=function(a,b) n=n+1 return a+b end}) local ok,e=pcall(function() return t+t end) return n,ok,e","results":["number:195","boolean:false","string:case:1: C stack overflow"]}
+{"id":"run calls of C: xpcall","lua":"local n,h=0,0 local e local function f() n=n+1 local ok,m=xpcall(f,function(m) h=h+1 return m end) if not ok then e=m end end f() return n,h,e","results":["number:197","number:1","string:C stack overflow"]}
+{"id":"run calls of C: xpcall, a handler that calls","lua":"local n,h=0,0 local e local function f() n=n+1 local ok,m=xpcall(f,function(m) h=h+1 return pcall(f) end) if not ok then e=m end end f() return n,h,e","stopped":"error in error handling"}
+{"id":"run calls of C: xpcall, each fails","lua":"local n,h=0,0 local function f() n=n+1 xpcall(f,function(m) h=h+1 return m end) error('x') end return pcall(f),n,h","results":["boolean:false","number:196","number:196"]}
+{"id":"run calls of C: for","lua":"local n=0 local e local function f() n=n+1 for k in function() local ok,m=pcall(f) if not ok then e=m end end do end end f() return n,e","results":["number:99","string:case:1: C stack overflow"]}
+{"id":"run calls of C: __pairs","lua":"local n=0 local t t=setmetatable({},{__pairs=function() n=n+1 return pairs(t) end}) local ok,e=pcall(pairs,t) return n,ok,e","results":["number:195","boolean:false","string:C stack overflow"]}
+{"id":"run calls of C: __tostring","lua":"local n=0 local t t=setmetatable({},{__tostring=function() n=n+1 return tostring(t) end}) local ok,e=pcall(tostring,t) return n,ok,e","results":["number:195","boolean:false","string:C stack overflow"]}
+{"id":"run calls of C: __call","lua":"local n=0 local t t=setmetatable({},{__call=function() n=n+1 return pcall(t) end}) t() return n","results":["number:197"]}
+{"id":"run calls of C: __eq","lua":"local n=0 local m={} m.__eq=function(a,b) n=n+1 return a==b end local a,b=setmetatable({},m),setmetatable({},m) local ok,e=pcall(function() return a==b end) return n,ok,e","results":["number:195","boolean:false","string:case:1: C stack overflow"]}
+{"id":"run fatal: a handler that fails","lua":"return pcall(xpcall, function() error('x') end, 5)","stopped":"attempt to call a number value"}
+{"id":"run fatal: a handler that throws a table","lua":"return xpcall(function() error('x') end, function() error({}) end)","stopped":"unknown error"}
+{"id":"run calls of C: pairs","lua":"local all='' local function f(n) local ok,e=pcall(function() local s='' for k in pairs({1}) do s=s..k end end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all","results":["string:195:C stack overflow;196:C stack overflow;"]}
+{"id":"run calls of C: next in a for","lua":"local all='' local function f(n) local ok,e=pcall(function() local s='' for k in next,{1} do s=s..k end end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all","results":["string:195:case:1: C stack overflow;196:C stack overflow;"]}
+{"id":"run calls of C: __index at the end","lua":"local all='' local function f(n) local ok,e=pcall(function() local s='' s=s..setmetatable({},{__index=function() return 'i' end}).x end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all","results":["string:195:case:1: C stack overflow;196:C stack overflow;"]}
+{"id":"run calls of C: rawget as __index","lua":"local all='' local function f(n) local ok,e=pcall(function() local s='' s=s..tostring(setmetatable({},{__index=rawget}).x) end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all","results":["string:195:case:1: C stack overflow;196:C stack overflow;"]}
 {"id":"random 1","lua":"local t={} t[\"рік\"]=1 t[1000]=1 t[\"k8\"]=1 t[4]=1 t[\"year\"]=1 t[7]=1 t[23]=nil t[\"c\"]=1 t[\"k17\"]=nil t[\"k35\"]=1 t[\"work\"]=1 local r={} for k in pairs(t) do r[#r+1]=tostring(k) end return #t, table.concat(r,\" \")","results":["number:0","string:k35 1000 c рік 4 year work 7 k8"]}
 {"id":"random 2","lua":"return tonumber(\"-2.8881970987004276E108\")","results":["number:-2.8881970987004e+108"]}
 {"id":"random 3","lua":"local t={} t[\"access\"]=1 t[65536]=1 t[43]=1 t[false]=1 t[28]=1 t[44]=1 t[\"k15\"]=nil t[\"b\"]=1 t[\"pages\"]=nil t[46]=1 t[\"year\"]=1 t[30]=nil t[\"last\"]=1 t[\"довга назва параметра, більша за 32 байти\"]=1 t[\"k42\"]=1 t[false]=1 t[\"k41\"]=1 t[\"k16\"]=nil t[\"x1\"]=1 t[46]=1 t[34]=1 t[\"k7\"]=1 local r={} for k in pairs(t) do r[#r+1]=tostring(k) end return #t, table.concat(r,\" \")","results":["number:0","string:false last access b 65536 28 43 k41 x1 34 year довга назва параметра, більша за 32 байти k42 k7 44 46"]}

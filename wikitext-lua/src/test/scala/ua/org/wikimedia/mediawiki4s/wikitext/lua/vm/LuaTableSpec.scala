@@ -13,7 +13,7 @@ class LuaTableSpec extends AnyFlatSpec with Matchers:
   "A table" should "give back what was set, whatever the kind of the key" in {
     val built = table
     val inner = table
-    val function = new LuaFunction(1) {}
+    val function = LuaFunction.host(Machine(Meter()))(_.values)
     val keys = Vector(text("a"), Num(1), Num(2.5), Num(-3), Num(1e10), Bool.True, inner, function)
     keys.zipWithIndex.foreach((key, n) => built.set(key, Num(n)))
     keys.map(built.get(_)).collect { case n: Num => n.value } shouldBe keys.indices.map(_.toDouble)

@@ -3,21 +3,8 @@
 // again with "results", each `{type}:{text}` (a text that is not UTF-8 is `bytes:{hexadecimal}`),
 // or "error", the value that was thrown, or "stopped" for what no pcall can catch.
 $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
-$show = <<<'LUA'
-local function text(v)
-  local kind = type(v)
-  if kind == 'table' or kind == 'function' then return kind end
-  if kind == 'string' then return 'string:' .. v end
-  return kind .. ':' .. tostring(v)
-end
-local type, tostring, select, pcall = type, tostring, select, pcall
-local function pack(...)
-  local all = {}
-  for i = 1, select('#', ...) do all[i] = text((select(i, ...))) end
-  return all
-end
-return pack(pcall((...)))
-LUA;
+// It gives each value of a chunk as a text; the specs run it in the module's own Lua too.
+$show = file_get_contents( __DIR__ . '/show.lua' );
 $readable = static fn ( $text ) => mb_check_encoding( $text, 'UTF-8' ) ? $text
 	: 'bytes:' . bin2hex( preg_replace( '/^string:/', '', $text ) );
 while ( ( $line = fgets( STDIN ) ) !== false ) {

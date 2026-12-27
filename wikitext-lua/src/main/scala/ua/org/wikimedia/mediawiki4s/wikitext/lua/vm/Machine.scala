@@ -1,0 +1,381 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
+
+import scala.annotation.tailrec
+
+import Machine.*
+
+/** Runs Lua for one page: its calls, the metamethods and the errors, as `lvm.c`, `ldo.c` and
+  * `ldebug.c`. For one thread.
+  */
+private[mediawiki4s] final class Machine(val meter: Meter):
+
+  // scalafix:off DisableSyntax.var
+  /** The global variables of chunks and of functions of the host. */
+  var globals: LuaTable = LuaTable(meter, 0, 0)
+
+  /** The metatable that all texts share. */
+  private[vm] var texts: Option[LuaTable] = None
+
+  /** What `next` is, which a loop then need not call. */
+  private[vm] var walker: Option[LuaFunction] = None
+
+  /** Whether a loop with `function` can do without the call, for which there must be room. */
+  private[vm] def walks(function: LuaFunction): Boolean =
+    walker.exists(_ eq function) && hostCalls < MostHostCalls - 1
+
+  private var frames = new Array[Frame](FirstFrames)
+  private var depth = 0
+  private var mostFrames = MostFrames
+
+  /** Calls in one another by way of C: metamethods, `pcall`, functions of the library. */
+  private var hostCalls = 0
+
+  /** What an `xpcall` runs at an error. */
+  private var handler: Option[Value] = None
+  // scalafix:on DisableSyntax.var
+
+  /** The function that a chunk is. */
+  def load(chunk: Chunk, environment: LuaTable): LuaFunction =
+    Closure(chunk.code, Array.empty, this, environment)
+
+  /** Calls `function` from outside Lua. Throws a [[LuaError]] that no program has caught, or
+    * [[Meter.Stopped]].
+    */
+  def call(function: Value, arguments: Array[Value]): Array[Value] =
+    try
+      restoring:
+        // PHP calls Lua by a function of its own
+        hostCalls += 1
+        invoke(function, arguments)
+    catch case _: StackOverflowError => throw Meter.Stopped(Meter.Limit.Depth)
+
+  // Calls
+
+  private[vm] def enter(frame: Frame): Unit =
+    meter.step()
+    if depth >= frames.length then frames = Array.copyOf(frames, frames.length << 1)
+    if depth >= mostFrames then
+      if mostFrames > MostFrames then throw LuaError.InHandler(InHandler)
+      // The room for a handler of this error
+      mostFrames = MostFrames << 1
+      fail("stack overflow")
+    frames(depth) = frame
+    depth += 1
+
+  private[vm] def leave(): Unit = depth -= 1
+
+  /** Puts `frame` in the place of the last call. */
+  private[vm] def replace(frame: Frame): Unit =
+    meter.step()
+    frames(depth - 1) = frame
+
+  /** Counts one more call by way of C, for which there may be no room. */
+  private def descend(): Unit =
+    hostCalls += 1
+    if hostCalls >= MostHostCalls then
+      if hostCalls == MostHostCalls then fail("C stack overflow")
+      else if hostCalls >= MostHostCalls + ForHandlers then throw LuaError.InHandler(InHandler)
+
+  /** Fails where a function of LuaSandbox would when it calls the one of Lua. */
+  private[vm] def needRoom(): Unit =
+    descend()
+    hostCalls -= 1
+
+  /** Calls `function`, by its `__call` if it is none, from a function of the host or for a
+    * metamethod.
+    */
+  private[vm] def invoke(function: Value, arguments: Array[Value]): Array[Value] =
+    descend()
+    val results = function match
+      case ready: LuaFunction => ready.call(arguments)
+      case other              => callOther(other, arguments, Site.Nowhere)
+    hostCalls -= 1
+    results
+
+  /** Calls what is no function by its `__call`. `site` is where. */
+  private[vm] def callOther(value: Value, arguments: Array[Value], site: Site): Array[Value] =
+    metafield(value, Events.Call) match
+      case function: LuaFunction => function.call(value +: arguments)
+      case _                     => failOf("call", value, site.called)
+
+  private[vm] def first(values: Array[Value]): Value = if values.length == 0 then Nil else values(0)
+
+  /** Runs `run`; after an error the calls that were inside of it are gone. */
+  private def restoring[A](run: => A): A =
+    val (frameCount, hostCount, outer) = (depth, hostCalls, handler)
+    try run
+    finally
+      depth = frameCount
+      hostCalls = hostCount
+      handler = outer
+      if depth < MostFrames then mostFrames = MostFrames
+
+  /** Runs `run`, and `caught` at each error in it before the calls inside are gone, for the value
+    * that it then ends with.
+    */
+  private[vm] def guarded(caught: Option[Value])(
+      run: => Array[Value]
+  ): Either[Value, Array[Value]] =
+    restoring:
+      handler = caught
+      try Right(run)
+      catch case error: LuaError => Left(error.value)
+
+  // Errors
+
+  /** Throws `value` as it is. */
+  private[vm] def raise(value: Value): Nothing =
+    throw LuaError(handler.fold(value)(function => first(invoke(function, Array(value)))))
+
+  /** Throws what no program can catch, unless there is no room for one more call: that is an error
+    * of its own, which the program can catch.
+    */
+  private[vm] def stop(message: String): Nothing =
+    if handler.isDefined then
+      hostCalls += 1
+      if hostCalls == MostHostCalls then fail("C stack overflow")
+    throw LuaError.InHandler(message)
+
+  /** An error with the place where the program is, when it is in Lua now. */
+  private[vm] def fail(message: String): Nothing =
+    raise(LuaString.ofRaw(place(0) + message))
+
+  /** `attempt to {what} local 'x' (a nil value)`. */
+  private[vm] def failOf(what: String, value: Value, term: Term): Nothing =
+    failOf(what, value, Name.of(term))
+
+  private def failOf(what: String, value: Value, name: Option[Name]): Nothing =
+    val shown = name match
+      case Some(name) => s"${name.kind} '${name.text}' (a ${value.kind} value)"
+      case None       => s"a ${value.kind} value"
+    fail(s"attempt to $what $shown")
+
+  /** The call `level` calls up from the running one, 0. */
+  private[vm] def frame(level: Int): Machine.Level =
+    @tailrec def up(index: Int, left: Int): Machine.Level =
+      if index < 0 then Level.None
+      else if left == 0 then Level.Running(frames(index))
+      else
+        // The calls that this one has replaced count, but nothing is known of them
+        val after = left - 1 - frames(index).replaced
+        if after < 0 then Level.Gone else up(index - 1, after)
+    up(depth - 1, level)
+
+  /** The place of the call at `level`, or nothing. */
+  private[vm] def place(level: Int): String = frame(level) match
+    case Level.Running(running) => running.place
+    case _                      => ""
+
+  /** What the running function of the host was called as. */
+  private[vm] def calledAs: Option[Name] =
+    val caller = depth - 1 - 1
+    if caller < 0 || frames(caller).isHost then None else frames(caller).at.called
+
+  /** The place after `key` in a walk over `table`, or -1. */
+  private[vm] def placeAfter(table: LuaTable, key: Value): Int =
+    val place = table.place(key)
+    // Only a function of the host asks in C, so no place of the program is told
+    if place == LuaTable.Nowhere then raise(LuaString.of("invalid key to 'next'"))
+    table.after(place)
+
+  // Metamethods
+
+  private[vm] def metatable(value: Value): Option[LuaTable] = value match
+    case table: LuaTable => table.metatable
+    case _: LuaString    => texts
+    case _               => None
+
+  private[vm] def metafield(value: Value, event: LuaString): Value = metatable(value) match
+    case Some(table) => table.get(event)
+    case None        => Nil
+
+  private def metafield(one: Value, other: Value, event: LuaString): Value =
+    metafield(one, event) match
+      case Nil   => metafield(other, event)
+      case found => found
+
+  /** `base[key]`; `term` is what `base` is in the program. */
+  private[vm] def index(base: Value, key: Value, term: Term): Value =
+    index(base, key, term, MostLoops)
+
+  @tailrec private def index(base: Value, key: Value, term: Term, left: Int): Value =
+    if left == 0 then fail("loop in gettable")
+    val found = base match
+      case table: LuaTable => table.get(key)
+      case _               => Nil
+    if found ne Nil then found
+    else
+      metafield(base, Events.Index) match
+        case Nil =>
+          if base.isInstanceOf[LuaTable] then Nil else failOf("index", base, term)
+        case function: LuaFunction => first(invoke(function, Array(base, key)))
+        case next                  => index(next, key, Nameless, left - 1)
+
+  /** `base[key] = value`. */
+  private[vm] def setIndex(base: Value, key: Value, value: Value, term: Term): Unit =
+    base match
+      case table: LuaTable if table.metatable.isEmpty => put(table, key, value)
+      case _                                          => setIndex(base, key, value, term, MostLoops)
+
+  @tailrec
+  private def setIndex(base: Value, key: Value, value: Value, term: Term, left: Int): Unit =
+    if left == 0 then fail("loop in settable")
+    val handler = metafield(base, Events.NewIndex)
+    val isSet = base match
+      case table: LuaTable =>
+        val isPlain = (handler eq Nil) || (table.get(key) ne Nil)
+        // C makes the place for the key before it looks for the handler
+        put(table, key, if isPlain then value else Nil)
+        isPlain
+      case _ => false
+    if !isSet then
+      handler match
+        case Nil                   => failOf("index", base, term)
+        case function: LuaFunction => invoke(function, Array(base, key, value)): Unit
+        case next                  => setIndex(next, key, value, Nameless, left - 1)
+
+  /** Without metamethods. */
+  private[vm] def put(table: LuaTable, key: Value, value: Value): Unit =
+    key match
+      case Nil                               => fail("table index is nil")
+      case number: Num if number.value.isNaN => fail("table index is NaN")
+      case _                                 => table.set(key, value)
+
+  /** A calculation with what is not two numbers. */
+  private[vm] def calculate(
+      operator: Operator,
+      one: Value,
+      other: Value,
+      left: Term,
+      right: Term
+  ): Value =
+    val number = Arithmetic.number(one)
+    val result =
+      for
+        first <- number
+        second <- Arithmetic.number(other)
+      yield Num(operator(first, second))
+    result.getOrElse:
+      metafield(one, other, operator.event) match
+        case Nil =>
+          if number.isEmpty then failOf("perform arithmetic on", one, left)
+          else failOf("perform arithmetic on", other, right)
+        case function => first(invoke(function, Array(one, other)))
+
+  private[vm] def negate(value: Value, term: Term): Value = Arithmetic.number(value) match
+    case Some(number) => Num(NumberText.negated(number))
+    case None         =>
+      metafield(value, Events.Negative) match
+        case Nil      => failOf("perform arithmetic on", value, term)
+        case function => first(invoke(function, Array(value, value)))
+
+  // scalafix:off DisableSyntax.var
+  /** `values` joined from the last on, as many at once as are texts or numbers. `values` is
+    * changed.
+    */
+  private[vm] def concat(values: Array[Value], terms: Array[Term]): Value =
+    var last = values.length - 1
+    while last > 0 do
+      val texts = Iterator
+        .iterate(last)(_ - 1)
+        .takeWhile(_ >= 0)
+        .map(n => Arithmetic.text(values(n)))
+        .takeWhile(_.isDefined)
+        .flatten
+        .toVector
+      if texts.length > 1 then
+        last -= texts.length - 1
+        values(last) = Machine.joined(meter, texts.reverse)
+      else
+        val (one, other) = (values(last - 1), values(last))
+        values(last - 1) = metafield(one, other, Events.Concat) match
+          case Nil =>
+            if Arithmetic.text(one).isEmpty then failOf("concatenate", one, terms(last - 1))
+            else failOf("concatenate", other, terms(last))
+          case function => first(invoke(function, Array(one, other)))
+        last -= 1
+    values(0)
+  // scalafix:on DisableSyntax.var
+
+  private[vm] def isEqual(one: Value, other: Value): Boolean =
+    Arithmetic.isSame(one, other) || ((one, other) match
+      case (left: LuaTable, right: LuaTable) =>
+        val handler = metafield(left, Events.Equal)
+        (handler ne Nil) && Arithmetic.isSame(handler, metafield(right, Events.Equal)) &&
+        first(invoke(handler, Array(left, right))).isTrue
+      case _ => false)
+
+  private[vm] def isLess(one: Value, other: Value): Boolean = (one, other) match
+    case (left: Num, right: Num)             => left.value < right.value
+    case (left: LuaString, right: LuaString) => Arithmetic.compare(left, right) < 0
+    case _ => ordered(one, other, Events.Less).getOrElse(failOrder(one, other))
+
+  private[vm] def isAtMost(one: Value, other: Value): Boolean = (one, other) match
+    case (left: Num, right: Num)             => left.value <= right.value
+    case (left: LuaString, right: LuaString) => Arithmetic.compare(left, right) <= 0
+    case _                                   =>
+      ordered(one, other, Events.AtMost)
+        .orElse(ordered(other, one, Events.Less).map(!_))
+        .getOrElse(failOrder(one, other))
+
+  /** By a metamethod that both have. */
+  private def ordered(one: Value, other: Value, event: LuaString): Option[Boolean] =
+    val handler = metafield(one, event)
+    Option.when(
+      one.kind == other.kind && (handler ne Nil) &&
+        Arithmetic.isSame(handler, metafield(other, event))
+    )(first(invoke(handler, Array(one, other))).isTrue)
+
+  private def failOrder(one: Value, other: Value): Nothing =
+    if one.kind == other.kind then fail(s"attempt to compare two ${one.kind} values")
+    else fail(s"attempt to compare ${one.kind} with ${other.kind}")
+
+private[mediawiki4s] object Machine:
+
+  /** What a level of the calls is. */
+  private[vm] enum Level:
+    case Running(frame: Frame)
+
+    /** A call that ended with the call after it. */
+    case Gone
+    case None
+
+  private val FirstFrames = 64
+
+  /** Lua doubles its room for calls while it is at most 20,000. */
+  private val MostFrames = (1 << 14) - 1
+  private val MostHostCalls = 200
+
+  /** So many more are there for what runs at the error. */
+  private val ForHandlers = 25
+  private val MostLoops = 100
+  private val InHandler = "error in error handling"
+
+  /** A value that no message can name. */
+  private val Nameless = Term.Constant(Nil)
+
+  // scalafix:off DisableSyntax.var
+  private[vm] def joined(meter: Meter, texts: Vector[LuaString]): LuaString =
+    val bytes = new Array[Byte](texts.iterator.map(_.length).sum)
+    var at = 0
+    texts.foreach: text =>
+      System.arraycopy(text.bytes, 0, bytes, at, text.length)
+      at += text.length
+    meter.take(bytes.length)
+    LuaString(bytes)
+  // scalafix:on DisableSyntax.var
+
+/** The names of the metamethods. */
+private[lua] object Events:
+  val Index: LuaString = LuaString.of("__index")
+  val NewIndex: LuaString = LuaString.of("__newindex")
+  val Call: LuaString = LuaString.of("__call")
+  val Concat: LuaString = LuaString.of("__concat")
+  val Negative: LuaString = LuaString.of("__unm")
+  val Equal: LuaString = LuaString.of("__eq")
+  val Less: LuaString = LuaString.of("__lt")
+  val AtMost: LuaString = LuaString.of("__le")
+  val Metatable: LuaString = LuaString.of("__metatable")
+  val Text: LuaString = LuaString.of("__tostring")
+  val Pairs: LuaString = LuaString.of("__pairs")
+  val Ipairs: LuaString = LuaString.of("__ipairs")

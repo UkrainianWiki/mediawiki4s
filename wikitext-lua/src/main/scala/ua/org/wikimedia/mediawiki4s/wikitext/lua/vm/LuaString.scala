@@ -36,11 +36,16 @@ private[mediawiki4s] final class LuaString(val bytes: Array[Byte]) extends Value
   /** The text, with U+FFFD for what is not UTF-8. */
   def utf8: String = String(bytes, UTF_8)
 
+  /** A character for each byte, see [[Raw]]. */
+  def raw: String = Raw.of(bytes)
+
 private[mediawiki4s] object LuaString:
 
   val Empty: LuaString = LuaString(Array.emptyByteArray)
 
   def of(text: String): LuaString = LuaString(text.getBytes(UTF_8))
+
+  def ofRaw(raw: String): LuaString = LuaString(Raw.bytes(raw))
 
   private val StepShift = 5
   private val Left = 5

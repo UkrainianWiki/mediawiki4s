@@ -217,6 +217,9 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
       if oldValues(node) ne Nil then set(oldKeys(node), oldValues(node))
       node -= 1
 
+  /** Gives the array at least `size` places, as `{…}` does for its list. */
+  def reserve(size: Int): Unit = if size > array.length then resize(size, keys.length)
+
   private def growArray(size: Int): Unit =
     val had = array.length
     meter.take(ValueBytes * (size - had))

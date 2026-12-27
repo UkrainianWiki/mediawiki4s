@@ -39,3 +39,33 @@ object CompareLua:
     require(chunk.lua == saved.lua, s"${saved.id} is of another seed")
     val ours = SavedChunk.Answer.Results(chunk.ours())
     Option.when(ours != saved.answer)(s"${saved.lua}\n  ours: $ours\n  Lua's: ${saved.answer}")
+
+/** `WritePrograms {seed} {count} {file}`: random programs, for the same script. */
+object WritePrograms:
+
+  def main(args: Array[String]): Unit = args.toVector match
+    case Vector(seed, count, file) =>
+      val programs = RandomPrograms(Random(seed.toLong))
+      val lines = Vector.tabulate(count.toInt)(n =>
+        ujson.write(ujson.Obj("id" -> s"program ${n + 1}", "lua" -> programs.next()))
+      )
+      Files.write(Path.of(file), lines.asJava): Unit
+    case _ => sys.error("usage: WritePrograms {seed} {count} {file}")
+
+/** `ComparePrograms {file} {differences}`: runs the chunks of the script's answers. */
+object ComparePrograms:
+
+  def main(args: Array[String]): Unit = args.toVector match
+    case Vector(file, differences) =>
+      val saved = Files.readAllLines(Path.of(file)).asScala.toVector.map(SavedChunk.read)
+      val different = saved.flatMap: chunk =>
+        val ours = RunLua(chunk.lua)
+        Option.when(ours != chunk.answer)(
+          s"---- ${chunk.id}\n${chunk.lua}\n  ours: $ours\n  Lua's: ${chunk.answer}"
+        )
+      Files.write(Path.of(differences), different.asJava): Unit
+      Console.out.println( // scalafix:ok DisableSyntax.println
+        s"${saved.size} compared, ${different.size} differ"
+      )
+      if different.nonEmpty then sys.exit(1)
+    case _ => sys.error("usage: ComparePrograms {file} {differences}")
