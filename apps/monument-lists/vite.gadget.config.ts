@@ -9,7 +9,7 @@ import { countries } from './config/lists.ts'
 import en from './editor/i18n/en.json' with { type: 'json' }
 import uk from './editor/i18n/uk.json' with { type: 'json' }
 import { headOf } from './gadget/bundle/head.ts'
-import { propsUsed } from './gadget/bundle/needs.ts'
+import { codexUsed } from './gadget/bundle/needs.ts'
 import { stable } from './gadget/bundle/stable.ts'
 
 const lists = countries.map(({ wiki, namespaces, templates }) => ({
@@ -24,7 +24,7 @@ const buttonTexts = (texts: typeof en) => ({
   old: texts['script-old']
 })
 
-/** Puts the names that the modules take of Vue, and the properties given to Codex, into the file. */
+/** Puts the names that the modules take of Vue, and what is asked of Codex, into the file. */
 function needs(): Plugin {
   const names = new Set<string>()
   return {
@@ -38,7 +38,7 @@ function needs(): Plugin {
     },
     renderChunk(code) {
       const files = globSync('editor/**/*.vue').map(file => readFileSync(file, 'utf8'))
-      const found = { vue: [...names].sort(), codex: propsUsed(files, codex) }
+      const found = { vue: [...names].sort(), codex: codexUsed(files, codex) }
       return { code: code.replace('__NEEDS__', JSON.stringify(found)), map: null }
     }
   }

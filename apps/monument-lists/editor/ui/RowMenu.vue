@@ -8,7 +8,7 @@ import { cdxIconEllipsis, cdxIconUndo } from '@wikimedia/codex-icons'
 import { inject, ref, shallowRef, useTemplateRef } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
-import { markFirst, useOpenMark } from './menus.ts'
+import { markFirst, useOpening, useOpenMark } from './menus.ts'
 import { rowsKey, type RowAction } from './rowMenu.ts'
 
 const props = defineProps<{
@@ -25,15 +25,16 @@ const rows = inject(rowsKey)
 
 // Asked for as the menu opens: each action is tried on the page.
 const items = shallowRef<MenuButtonItemData[]>([])
+const root = useTemplateRef<HTMLElement>('root')
 const mark = useOpenMark(
-  useTemplateRef<HTMLElement>('root'),
+  root,
   'row',
   '.ml-rowmenu, .ml-cell--number, .ml-body, .ml-short__entry'
 )
-const expanded = (open: boolean): void => {
+const pressed = useOpening(root, open => {
   mark(open)
   if (open) items.value = rows!.items(props.row)
-}
+})
 
 const selected = ref<string | null>(null)
 function choose(value: unknown): void {
@@ -44,7 +45,14 @@ function choose(value: unknown): void {
 
 <template>
   <!-- A click here is not a click on the cell around it. -->
-  <span ref="root" class="ml-rowmenu" @click.stop @keydown.down.capture="markFirst">
+  <span
+    ref="root"
+    class="ml-rowmenu"
+    @click.stop
+    @click.capture="pressed"
+    @keydown.capture="pressed"
+    @keydown.down.capture="markFirst"
+  >
     <CdxButton
       v-if="removed"
       weight="quiet"
@@ -65,7 +73,6 @@ function choose(value: unknown): void {
       :title="msg('row-menu', number)"
       :tabindex="skipped ? -1 : 0"
       @update:selected="choose"
-      @update:expanded="expanded"
     >
       <CdxIcon :icon="cdxIconEllipsis" size="small" />
     </CdxMenuButton>

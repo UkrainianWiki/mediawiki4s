@@ -237,6 +237,14 @@ describe('what the wiki lacks', () => {
     expect(lacking(vue, {}, needs)).toEqual(['CdxButton', 'CdxSelect'])
   })
 
+  test('is named: an event that a component does not send, in either form of its list', () => {
+    const asked: Needs = { vue: [], codex: { CdxDialog: ['@update:open', '@update:newValue'] } }
+    const sends = (emits: unknown) => lacking(vue, { CdxDialog: { props: {}, emits } }, asked)
+    expect(sends(['update:open', 'update:new-value'])).toEqual([])
+    expect(sends({ 'update:open': null })).toEqual(['CdxDialog.@update:newValue'])
+    expect(sends(undefined)).toEqual(['CdxDialog.@update:open', 'CdxDialog.@update:newValue'])
+  })
+
   test('is told, and the editor does not open', async () => {
     const { told, ended } = pageOf({}, {}, { vue: ['fromTomorrow'], codex: {} })
     await settle()

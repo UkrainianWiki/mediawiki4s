@@ -12,7 +12,7 @@ import { useMessages } from '../i18n/messages.ts'
 import type { Fix } from '../signs.ts'
 import type { Action } from './actions.ts'
 import { whenIdle } from './idle.ts'
-import { markFirst, useOpenMark } from './menus.ts'
+import { markFirst, useOpening, useOpenMark } from './menus.ts'
 
 const props = withDefaults(
   defineProps<{
@@ -97,7 +97,7 @@ function choose(value: unknown): void {
 const root = useTemplateRef<HTMLElement>('root')
 const mark = useOpenMark(root, 'fix', '.ml-cell, .ml-below, .ml-short__entry')
 
-function expanded(open: boolean): void {
+const pressed = useOpening(root, open => {
   mark(open)
   if (open) {
     // At each opening: the page may be another than the last time.
@@ -108,7 +108,7 @@ function expanded(open: boolean): void {
   look(undefined)
   held.value = undefined
   if (due) later()
-}
+})
 
 // The menu tells what is chosen but not what is looked at: its highlighted entry is read off it.
 let looked: Fix | undefined
@@ -138,6 +138,8 @@ onBeforeUnmount(() => observer?.disconnect())
     class="ml-quickfix"
     :class="{ 'ml-quickfix--icon': icon }"
     @click.stop
+    @click.capture="pressed"
+    @keydown.capture="pressed"
     @keydown.down.capture="markFirst"
   >
     <CdxButton
@@ -161,7 +163,6 @@ onBeforeUnmount(() => observer?.disconnect())
       :title="icon ? msg('fix') : undefined"
       :tabindex="tabbable ? 0 : -1"
       @update:selected="choose"
-      @update:expanded="expanded"
     >
       <CdxIcon v-if="icon" :icon="icon" size="x-small" />
       <template v-else>{{ msg('fix') }}</template>

@@ -1,7 +1,7 @@
 // A Codex menu keeps its highlight through typing, and Enter would take that entry over what is
 // typed. Codex 2.9.0 gives its ComboBox no way to drop it but its menu's own
 // `handleMenuItemChange`, which is not part of its public interface: see to it at each upgrade.
-import { onBeforeUnmount, useTemplateRef } from 'vue'
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 export function useUnhighlight(name: string): () => void {
   const combobox = useTemplateRef(name)
@@ -51,4 +51,45 @@ export function useOpenMark(
   }
   onBeforeUnmount(() => mark(false))
   return mark
+}
+
+const button = '[aria-haspopup="menu"]'
+/** The keys by which some version of Codex opens a menu. */
+const openers = new Set(['Enter', ' ', 'ArrowDown', 'ArrowUp'])
+
+/**
+ * Tells that the menu of the button within an element is being opened, before the button hears of
+ * it, so that its entries are there in time, and that it was closed. Codex sends an event of both
+ * only since 2.8.0, and MediaWiki 1.47 has 2.7.0: what is told here is read off the element, which
+ * is the same in each. The listener is for `click.capture` and `keydown.capture` on the element.
+ */
+export function useOpening(
+  root: Readonly<{ value: HTMLElement | null }>,
+  told: (open: boolean) => void
+): (event: Event) => void {
+  let open = false
+  const shown = (): boolean =>
+    root.value?.querySelector(`${button}[aria-expanded="true"]`) != null
+  const look = (): void => {
+    if (open === shown()) return
+    open = !open
+    told(open)
+  }
+  const observer = new MutationObserver(look)
+  onMounted(() =>
+    observer.observe(root.value!, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['aria-expanded']
+    })
+  )
+  onBeforeUnmount(() => observer.disconnect())
+  return event => {
+    if (open || !(event.target as Element).closest(button)) return
+    if (event instanceof KeyboardEvent && !openers.has(event.key)) return
+    open = true
+    told(true)
+    // Not every such key opens the menu in every version; then the click that follows does.
+    setTimeout(look)
+  }
 }

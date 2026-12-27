@@ -8,28 +8,29 @@ import { messagesIn } from '../editor/i18n/messages.ts'
 import ListEditor from '../editor/ui/ListEditor.vue'
 import { apisOf } from './api.ts'
 import { framed, tag, toldKey, type Asked, type Mw } from './mw.ts'
+import { namesOf, type Component } from './names.ts'
 import { placesOf } from './places.ts'
 
 /** What the editor uses of the wiki's modules, found as it is built. */
 export interface Needs {
   vue: string[]
-  /** The properties of each component. */
+  /** The properties of each component, and its events as `names.ts` marks them. */
   codex: Record<string, string[]>
 }
 
 /**
- * What the wiki's modules lack of it, by name. A component that is missing would draw nothing, and
- * a property that is missing would be passed over, both without a word.
+ * What the wiki's modules lack of it, by name. A component that is missing would draw nothing, a
+ * property that is missing would be passed over, and an event would never come, all without a word.
  */
 export function lacking(ofVue: object, ofCodex: object, needs: Needs): string[] {
-  const components = ofCodex as Record<string, { props?: object } | undefined>
+  const components = ofCodex as Record<string, Component | undefined>
   return [
     ...needs.vue.filter(name => !(name in ofVue)),
-    ...Object.entries(needs.codex).flatMap(([name, props]) => {
+    ...Object.entries(needs.codex).flatMap(([name, asked]) => {
       const component = components[name]
       if (!component) return [name]
-      const known = component.props ?? {}
-      return props.filter(prop => !(prop in known)).map(prop => `${name}.${prop}`)
+      const known = namesOf(component)
+      return asked.filter(one => !known.has(one)).map(one => `${name}.${one}`)
     })
   ]
 }
