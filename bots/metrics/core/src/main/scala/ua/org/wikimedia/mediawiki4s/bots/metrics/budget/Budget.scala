@@ -64,8 +64,16 @@ enum SourceOf:
   case File(name: String)
   case Typed
 
-/** Where names and sums were read, and on which day. */
-final case class Source(id: SourceId, of: SourceOf, sheet: Option[String], readOn: LocalDate):
+/** Where names and sums were read, and on which day. `fills` is the sums that a workbook gives, and
+  * `None` for what was typed.
+  */
+final case class Source(
+    id: SourceId,
+    of: SourceOf,
+    sheet: Option[String],
+    readOn: LocalDate,
+    fills: Option[Fills]
+):
 
   /** Whether anybody may see what was read there: at a public address, and nowhere else. */
   def isPublished: Boolean = of match

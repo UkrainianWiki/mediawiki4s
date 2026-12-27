@@ -12,45 +12,63 @@ enum Fills:
   * to be written when the person agrees, those of other funds and years as they were.
   *
   * `added` are new, and `changed` as they were and as they are. `gone` are those that the workbook
-  * has no more and no other gave a sum of: `lines` has them only where a move or a pair names them,
-  * or one that stands under them.
+  * has no more and no other has: `lines` has them only where a move or a pair names them, or one
+  * that stands under them.
+  *
+  * `reworded` are those of `changed` that were found under another name, by their number and sum:
+  * each as it was, with its name in the workbook. A person has to look at them.
+  *
+  * `leavesGranted` is whether a report's budgeted sums were left out, since the grant's workbook or
+  * a person gave what was granted.
   */
 final case class Merged(
     lines: Vector[Line],
     added: Vector[Line],
     changed: Vector[(Line, Line)],
-    gone: Vector[Line]
+    gone: Vector[Line],
+    reworded: Vector[(Line, String)],
+    leavesGranted: Boolean
 )
 
 /** Puts what was read of a workbook into the lines kept.
   *
-  *   - A line is found by its name and its parent's, as [[LineMatcher]] does; one that is not found
-  *     for certain is added.
-  *   - Only the sums that the workbook `fills` are changed; one that it does not know is left. A
-  *     report's budgeted sums fill `granted` where that is empty. A report without a column of what
-  *     was spent has it as its budgeted sums.
-  *   - A line kept that the workbook lacks loses these sums and stays while it has others.
+  *   - A workbook that changes nothing is found first, as [[KnownReading]] does. Else a line is
+  *     found by its name and its parent's, or by its number and sum where it was reworded, as
+  *     [[LineMatcher]] does; one that is not found for certain is added.
+  *   - Only the sums that the workbook `fills` are changed; one that it does not know is left.
+  *   - What was granted is of one sort of source in a fund and year: a report's budgeted sums fill
+  *     it only where no workbook of the grant and no person gave any, and make way for those of
+  *     such a workbook. A report without a column of what was spent has it as its budgeted sums.
+  *   - A line kept that the workbook lacks loses the sums that one of its sort gave, and stays
+  *     while it has others or came from another sort.
   *   - A name keeps its spelling, unless it came from a workbook that filled the same sums. A
   *     number does so too, and a note is only put where there is none.
   *   - The revenues are not kept: the lines are of expenses.
   */
 object Merge:
 
-  /** The lines `kept` of the whole file with the `read` fund, which is the project's `fund`, in its
-    * currency, and of `year` where it is looked at by year. `source` is where it was read, and
-    * `named` are the keys that a move or a pair has.
+  /** The lines `kept` of the whole file, whose `sources` tell the sort of each workbook, with the
+    * `read` fund, which is the project's `fund`, in its currency, and of `year` where it is looked
+    * at by year. `source` is where it was read, and `named` are the keys that a move or a pair has.
     */
   def of(
       kept: Vector[Line],
+      sources: Vector[Source],
       read: ReadFund,
       source: Source,
       fund: Fund,
       year: Option[Int],
       fills: Fills,
       named: Set[LineKey]
-  ): Merged = Merge(kept, read, source.id, fund.id, year, fills, named).merged
+  ): Merged =
+    val sorts = sources.flatMap(of => of.fills.map(of.id -> _)).toMap + (source.id -> fills)
+    Merge(kept, sorts, read, source.id, fund.id, year, fills, named).merged
 
   private val TotalName = "Total"
+
+  /** Before what was asked for earlier, in the note of the total. */
+  private val Before = "requested before: "
+  private val BetweenNotes = "; "
 
   /** The sums that a line of a workbook gives: of the column that it fills, and those granted by a
     * report.
@@ -78,19 +96,19 @@ object Merge:
 
     private def hasSum: Boolean = Fills.values.exists(line.sum(_).isDefined)
 
-  private def named(lines: Vector[ReadLine]): Vector[Named] =
-    lines.map(line => Named(LineName.of(line.name), line.under))
-
   private def namedKept(lines: Vector[Line]): Vector[Named] =
     val positions = lines.zipWithIndex.map((line, at) => line.key -> at).toMap
-    lines.map(line => Named(LineName.of(line.name), line.under.flatMap(positions.get)))
+    lines.map(line => Named(LineName.of(line.name), line.under.flatMap(positions.get), line.number))
 
   /** A text of a workbook as the file gives it back, or `None` for a blank one. */
   private def written(text: Option[String]): Option[String] =
     text.map(KeptCell.line).filter(_.nonEmpty)
 
+  private def isNothing(sum: Option[BigDecimal]): Boolean = sum.forall(_.signum == 0)
+
 private final class Merge(
     kept: Vector[Line],
+    sorts: Map[SourceId, Fills],
     read: ReadFund,
     source: SourceId,
     fund: String,
@@ -101,120 +119,165 @@ private final class Merge(
 
   import Merge.*
 
-  private val (ownTotal, own) =
-    kept.filter(isOwn).partition(_.isTotal)
+  private val (ownTotal, own) = kept.filter(isOwn).partition(_.isTotal)
 
-  /** The sources that gave sums of this column: of the workbooks of this sort that were read. */
-  private val ofColumn: Set[SourceId] = own.flatMap(_.source(fills)).toSet
+  private val positions: Map[LineKey, Int] = own.map(_.key).zipWithIndex.toMap
+
+  private val ofRead: Vector[Named] =
+    read.lines.map(line => Named(LineName.of(line.name), line.under, written(line.number)))
+
+  private val ofKept: Vector[Named] = namedKept(own)
 
   /** Whether a report tells what was spent only as its budgeted sums. */
   private val hasOneColumn =
     read.spent.isEmpty && (read.lines ++ read.revenues).forall(_.spent.isEmpty)
 
+  private val hasBudgeted = read.budgeted.isDefined || read.lines.exists(_.budgeted.isDefined)
+
+  /** Whether the grant's workbook or a person gave what was granted, of any line. */
+  private val isGranted =
+    kept.filter(isOwn).flatMap(_.from.granted).exists(!isOf(_, Fills.Reported))
+
+  private val tellsGranted = fills == Fills.Reported && !hasOneColumn && hasBudgeted
+  private val fillsGranted = tellsGranted && !isGranted
+
   private val sums: Vector[Given] = read.lines.map(line => givenBy(line.budgeted, line.spent))
 
-  private val lineOf: Map[Int, Int] =
-    LineMatcher(
-      Merge.named(read.lines),
-      namedKept(own),
-      likeness,
-      isTwin,
-      (at, of) => written(read.lines(at).number).exists(own(of).number.contains),
-      (at, of) => sums(at).sum.exists(own(of).sum(fills).contains)
-    ).matches
+  private def isOf(from: SourceId, sort: Fills): Boolean = sorts.get(from).contains(sort)
 
-  /** By how many signs the line read `at` this position is `of` the one kept, `None` when it would
-    * change it.
-    */
-  private def likeness(at: Int, of: Int): Option[Int] =
-    Option.when(filled(at, own(of)) == own(of))(signs(at, of).count(identity))
-
-  private def isTwin(at: Int, of: Int): Boolean = signs(at, of).forall(identity)
-
-  /** Whether the spelling, the number and the sum of the two are the same, and whether the one kept
-    * has the sums of this workbook alone.
-    */
-  private def signs(at: Int, of: Int): Vector[Boolean] =
-    val (line, there) = (read.lines(at), own(of))
-    val without = Fills.values.foldLeft(there)((of, sort) => of.withSum(sort, None, None))
-    val alone = withGiven(without, sums(at))
-    Vector(
-      KeptCell.line(line.name) == there.name,
-      written(line.number) == there.number,
-      sums(at).sum == there.sum(fills),
-      Fills.values.forall(sort => alone.sum(sort) == there.sum(sort))
+  def merged: Merged =
+    val known =
+      KnownReading(ofRead.map(_.under), ofKept.map(_.under), isSame, mayLack).ways.iterator
+        .map(Placed(_))
+        .find(_.changesNothing)
+    val placed = known.getOrElse(
+      Placed(LineMatcher(ofRead, ofKept, Vector(sameSum, sameBudgeted), isReworded).matches)
+    )
+    val total = totalLine
+    val changed = (placed.changed ++ ownTotal.zip(total)).filter((before, line) => before != line)
+    Merged(
+      lines = among(placed.lines ++ total),
+      added = placed.added ++ total.filter(_ => ownTotal.isEmpty),
+      changed = changed,
+      gone = placed.gone,
+      reworded = placed.reworded.filter((line, _) => changed.exists((before, _) => before == line)),
+      leavesGranted = tellsGranted && isGranted
     )
 
-  private val readOf: Map[Int, Int] = lineOf.map((at, of) => of -> at)
+  private def isSame(at: Int, of: Int): Boolean =
+    val isNamed = ofRead(at).name.isOneWith(ofKept(of).name) ||
+      ofRead(at).number.isDefined && ofRead(at).number == ofKept(of).number && isReworded(at, of)
+    isNamed && filled(at, own(of)) == own(of)
 
-  /** The key of each line read, by its position. */
-  private val keys: Vector[LineKey] =
-    val taken = own.map(_.key).toSet
-    read.lines.indices.toVector
-      .foldLeft((Vector.empty[LineKey], taken)) { case ((before, all), at) =>
-        val key = lineOf
-          .get(at)
-          .fold(LineKey.of(read.lines(at).name, all))(own(_).key)
-        (before :+ key, all + key)
-      } match
-      case (all, _) => all
+  /** Whether a line may stay as it is without the workbook having it. */
+  private def mayLack(of: Int): Boolean =
+    keptByName(of) || aboveOthers(of) && cleared(own(of)) == own(of)
 
-  private val positions: Map[LineKey, Int] = own.map(_.key).zipWithIndex.toMap
+  private def sameSum(at: Int, of: Int): Boolean =
+    val sum = sums(at).sum
+    !isNothing(sum) && sum == own(of).sum(fills)
 
-  /** The lines that the workbook lacks, by what each stands under. */
-  private val lackedUnder: Map[Option[LineKey], Vector[Int]] =
-    own.indices.toVector.filterNot(readOf.contains).groupBy(own(_).under)
+  private def sameBudgeted(at: Int, of: Int): Boolean =
+    val sum = read.lines(at).budgeted
+    !isNothing(sum) && (sum == own(of).requested || sum == own(of).granted)
 
-  /** Which lines kept, but lacked by the workbook, another source still has. */
-  private val others: Set[Int] = lackedAnd(at =>
-    val line = own(at)
-    val isOfThisSort = line.sum(fills).isDefined || ofColumn(line.from.name)
-    !isOfThisSort || cleared(line).hasSum
-  )
-
-  /** Which lines stay though the workbook, and every other source, lacks them. */
-  private val goneButNamed: Set[Int] = lackedAnd(at => named(own(at).key))
-
-  /** The lines that the workbook lacks for which `holds`, and those that such a one stands under.
+  /** Whether two lines of one place and number are one, of another name: their budgeted sums are
+    * the same, or both have none and the names are alike.
     */
-  private def lackedAnd(holds: Int => Boolean): Set[Int] =
-    @tailrec def withAbove(found: Set[Int], last: Set[Int]): Set[Int] =
+  private def isReworded(at: Int, of: Int): Boolean =
+    val haveNone = isNothing(read.lines(at).budgeted) && isNothing(own(of).requested) &&
+      isNothing(own(of).granted)
+    sameBudgeted(at, of) || haveNone && ofRead(at).name.isLike(ofKept(of).name)
+
+  /** The lines that a move or a pair names, and those that they stand under. */
+  private val keptByName: Set[Int] =
+    withAbove(own.indices.filter(at => named(own(at).key)).toSet, _ => false)
+
+  /** The lines that another source has, and those that they stand under. */
+  private val aboveOthers: Set[Int] = withAbove(own.indices.filter(isOfOthers).toSet, _ => false)
+
+  /** These lines and all above them, up to one that `ends` the way. */
+  private def withAbove(lines: Set[Int], ends: Int => Boolean): Set[Int] =
+    @tailrec def extended(found: Set[Int], last: Set[Int]): Set[Int] =
       val above = last
         .flatMap(own(_).under)
         .flatMap(positions.get)
-        .filterNot(at => readOf.contains(at) || found(at))
-      if above.isEmpty then found else withAbove(found ++ above, above)
-    val first = lackedUnder.values.flatten.filter(holds).toSet
-    withAbove(first, first)
+        .filterNot(at => ends(at) || found(at))
+      if above.isEmpty then found else extended(found ++ above, above)
+    extended(lines, lines)
 
-  def merged: Merged =
-    val now = own.indices.toVector.map(at =>
-      readOf.get(at) match
-        case Some(of)           => Some(filled(of, own(at)).copy(under = placed(of, at)))
-        case None if others(at) => Some(cleared(own(at)))
-        case None               => Option.when(goneButNamed(at))(own(at))
-    )
-    val news = read.lines.indices.filterNot(lineOf.contains).map(at => at -> added(at)).toMap
-    val total = totalLine
-    val changes = own.zip(now).collect { case (before, Some(line)) => before -> line } ++
-      ownTotal.zip(total)
-    Merged(
-      lines = among(inOrder(now, news) ++ total),
-      added = read.lines.indices.toVector.flatMap(news.get) ++ total.filter(_ => ownTotal.isEmpty),
-      changed = changes.filter((before, line) => before != line),
-      gone = own.indices.toVector.filterNot(at => readOf.contains(at) || others(at)).map(own)
+  /** The lines after this reading, where `lineOf` is the line kept of each line read. */
+  private final class Placed(lineOf: Map[Int, Int]):
+
+    private val readOf: Map[Int, Int] = lineOf.map((at, of) => of -> at)
+
+    /** The key of each line read, by its position. */
+    private val keys: Vector[LineKey] =
+      read.lines.indices.toVector
+        .foldLeft((Vector.empty[LineKey], positions.keySet)) { case ((before, taken), at) =>
+          val key = lineOf.get(at).fold(LineKey.of(read.lines(at).name, taken))(own(_).key)
+          (before :+ key, taken + key)
+        } match
+        case (all, _) => all
+
+    private val lacked: Vector[Int] = own.indices.toVector.filterNot(readOf.contains)
+
+    /** The lines that the workbook lacks and another source has, with those above them. */
+    private val others: Set[Int] = withAbove(lacked.filter(isOfOthers).toSet, readOf.contains)
+
+    private val now: Vector[Option[Line]] = own.indices.toVector.map(of =>
+      readOf.get(of) match
+        case Some(at)           => Some(filled(at, own(of)).copy(under = under(at, of)))
+        case None if others(of) => Some(cleared(own(of)))
+        case None               => Option.when(keptByName(of))(own(of))
     )
 
-  /** The lines in the order of the workbook, so that lines of one name are told apart by it the
-    * next time; one that the workbook lacks stays after the line that was before it.
-    */
-  private def inOrder(now: Vector[Option[Line]], news: Map[Int, Line]): Vector[Line] =
-    val before = own.indices.scanLeft(Option.empty[Int])((last, at) => readOf.get(at).orElse(last))
-    val lacked = own.indices.toVector.filterNot(readOf.contains).groupBy(before)
-    def after(at: Option[Int]): Vector[Line] = lacked.getOrElse(at, Vector.empty).flatMap(now)
-    after(None) ++ read.lines.indices.flatMap(at =>
-      lineOf.get(at).flatMap(now).orElse(news.get(at)) ++ after(Some(at))
-    )
+    private val news: Map[Int, Line] =
+      read.lines.indices.filterNot(lineOf.contains).map(at => at -> newLine(at, keys)).toMap
+
+    def added: Vector[Line] = read.lines.indices.toVector.flatMap(news.get)
+
+    def changed: Vector[(Line, Line)] =
+      own.zip(now).collect { case (before, Some(line)) => before -> line }
+
+    def gone: Vector[Line] = lacked.filterNot(others).map(own)
+
+    def reworded: Vector[(Line, String)] =
+      for
+        at <- read.lines.indices.toVector
+        of <- lineOf.get(at)
+        if !ofRead(at).name.isOneWith(ofKept(of).name)
+      yield own(of) -> KeptCell.line(read.lines(at).name)
+
+    def changesNothing: Boolean = lines == own
+
+    /** The lines in the order of the workbook, by which it is found again the next time; one that
+      * the workbook lacks stays after the line that was before it.
+      */
+    def lines: Vector[Line] =
+      val before =
+        own.indices.scanLeft(Option.empty[Int])((last, of) => readOf.get(of).orElse(last))
+      val lackedAfter = lacked.groupBy(before)
+      def after(at: Option[Int]): Vector[Line] =
+        lackedAfter.getOrElse(at, Vector.empty).flatMap(now)
+      after(None) ++ read.lines.indices.flatMap(at =>
+        lineOf.get(at).flatMap(now).orElse(news.get(at)) ++ after(Some(at))
+      )
+
+    /** What the line read `at` this position, kept as `of`, stands under: as before, where only
+      * headings that the workbook lacks are between it and its parent there.
+      */
+    private def under(at: Int, of: Int): Option[LineKey] =
+      val parent = read.lines(at).under.map(keys)
+      @tailrec def isUnder(above: Option[LineKey]): Boolean =
+        above.flatMap(positions.get) match
+          case Some(one) if !readOf.contains(one) => others(one) && isUnder(own(one).under)
+          case _                                  => above == parent
+      if isUnder(own(of).under) then own(of).under else parent
+
+  /** Whether a line that the workbook lacks is still another's. */
+  private def isOfOthers(of: Int): Boolean =
+    cleared(own(of)).hasSum || !isOf(own(of).from.name, fills)
 
   private def isOwn(line: Line): Boolean = line.fund == fund && line.year == year
 
@@ -225,49 +288,44 @@ private final class Merge(
 
   private def givenBy(budgeted: Option[BigDecimal], spent: Option[BigDecimal]): Given =
     if fills != Fills.Reported || hasOneColumn then Given(budgeted, None)
-    else Given(spent, budgeted)
+    else Given(spent, budgeted.filter(_ => fillsGranted))
 
   /** `line` with the sums that the workbook knows, each with its source where it is another. */
   private def withGiven(line: Line, by: Given): Line =
-    val own = by.sum.filterNot(line.sum(fills).contains)
-    val filled = own.fold(line)(sum => line.withSum(fills, Some(sum), Some(source)))
-    by.granted
-      .filter(_ => filled.granted.isEmpty)
-      .fold(filled)(sum => filled.withSum(Fills.Granted, Some(sum), Some(source)))
+    val bare = if fills == Fills.Granted then withoutReports(line) else line
+    val known = by.sum
+      .filterNot(bare.sum(fills).contains)
+      .fold(bare)(sum => bare.withSum(fills, Some(sum), Some(source)))
+    if !fillsGranted || by.granted == known.granted then known
+    else known.withSum(Fills.Granted, by.granted, by.granted.map(_ => source))
+
+  /** `line` without a granted sum that a report gave. */
+  private def withoutReports(line: Line): Line =
+    if line.from.granted.exists(isOf(_, Fills.Reported)) then
+      line.withSum(Fills.Granted, None, None)
+    else line
 
   /** A line kept with what the line read `at` this position tells of it. */
   private def filled(at: Int, line: Line): Line =
-    val of = read.lines(at)
-    val number = written(of.number)
+    val by = read.lines(at)
+    val number = ofRead(at).number
     val spelt =
-      if !ofColumn(line.from.name) then line.copy(number = line.number.orElse(number))
+      if !isOf(line.from.name, fills) then line.copy(number = line.number.orElse(number))
       else
-        val name = KeptCell.line(of.name)
+        val name = KeptCell.line(by.name)
         val from = if name == line.name then line.from.name else source
         line.copy(
           name = name,
           number = number.orElse(line.number),
           from = line.from.copy(name = from)
         )
-    withGiven(spelt.copy(note = line.note.orElse(written(of.note))), sums(at))
+    withGiven(spelt.copy(note = line.note.orElse(written(by.note))), sums(at))
 
   /** A line that the workbook lacks, without the sums that one of its sort gave. */
   private def cleared(line: Line): Line =
-    val isOfReport = fills == Fills.Reported && line.from.reported.isDefined &&
-      line.from.granted == line.from.reported
-    val bare = line.withSum(fills, None, None)
-    if isOfReport then bare.withSum(Fills.Granted, None, None) else bare
-
-  /** What the line kept `of` stands under: as before, where only headings that the workbook lacks
-    * are between it and its parent there.
-    */
-  private def placed(at: Int, of: Int): Option[LineKey] =
-    @tailrec def isUnder(parent: Option[LineKey], above: Option[LineKey]): Boolean =
-      above.flatMap(positions.get) match
-        case Some(one) if !readOf.contains(one) => others(one) && isUnder(parent, own(one).under)
-        case _                                  => above == parent
-    val parent = read.lines(at).under.map(keys)
-    if isUnder(parent, own(of).under) then own(of).under else parent
+    val bare =
+      if line.source(fills).exists(isOf(_, fills)) then line.withSum(fills, None, None) else line
+    if fills == Fills.Requested then bare else withoutReports(bare)
 
   /** The lines of the year before by those of this workbook, by names and order alone: a number may
     * be another line's by now.
@@ -276,70 +334,65 @@ private final class Merge(
     val before = kept.filter(line =>
       line.fund == fund && year.exists(now => line.year.contains(now - 1)) && !line.isTotal
     )
-    def never(at: Int, of: Int) = false
+    def unnumbered(lines: Vector[Named]) = lines.map(_.copy(number = None))
     LineMatcher(
-      Merge.named(read.lines),
-      namedKept(before),
-      (_, _) => None,
-      isTwin = never,
-      sameNumber = never,
-      sameSum = never
+      unnumbered(ofRead),
+      unnumbered(namedKept(before)),
+      sameSums = Vector.empty,
+      isReworded = (_, _) => false
     ).matches.map((at, of) => at -> before(of))
 
-  private def added(at: Int): Line =
-    val of = read.lines(at)
+  /** The line read `at` this position as a new one, where `keys` are those of all lines read. */
+  private def newLine(at: Int, keys: Vector[LineKey]): Line =
+    val by = read.lines(at)
     val before = yearBefore.get(at)
     withGiven(
-      Line(
-        fund = fund,
-        year = year,
-        key = keys(at),
-        under = of.under.map(keys),
-        number = written(of.number),
-        name = KeptCell.line(of.name),
-        requested = None,
-        granted = None,
-        reported = None,
+      blank(keys(at), KeptCell.line(by.name)).copy(
+        under = by.under.map(keys),
+        number = ofRead(at).number,
         of = before.fold(LineOf.Nothing)(_.of),
         activity = before.flatMap(_.activity),
-        note = written(of.note),
-        from = Origins(source, None, None, None)
+        note = written(by.note)
       ),
       sums(at)
     )
 
-  /** The workbook's own total, as it is where the workbook tells none. */
+  private def blank(key: LineKey, name: String): Line = Line(
+    fund = fund,
+    year = year,
+    key = key,
+    under = None,
+    number = None,
+    name = name,
+    requested = None,
+    granted = None,
+    reported = None,
+    of = LineOf.Nothing,
+    activity = None,
+    note = None,
+    from = Origins(source, None, None, None)
+  )
+
+  /** The workbook's own total; one kept stays where the workbook tells none. */
   private def totalLine: Option[Line] =
     val by = givenBy(read.budgeted, read.spent)
     ownTotal.headOption match
-      case Some(line) => Some(withEarlier(line, withGiven(line, by)))
-      case None       =>
+      case Some(line) =>
+        val granted = by.granted.orElse(line.granted)
+        Some(withEarlier(line, withGiven(line, by.copy(granted = granted))))
+      case None =>
         Option.when(by.sum.isDefined || by.granted.isDefined)(
-          withGiven(
-            Line(
-              fund = fund,
-              year = year,
-              key = LineKey.Total,
-              under = None,
-              number = None,
-              name = TotalName,
-              requested = None,
-              granted = None,
-              reported = None,
-              of = LineOf.Nothing,
-              activity = None,
-              note = None,
-              from = Origins(source, None, None, None)
-            ),
-            by
-          )
+          withGiven(blank(LineKey.Total, TotalName), by)
         )
 
   /** A grant may be asked for twice, for all its years and again for one: the note of the total
-    * keeps what was asked for before.
+    * keeps what was asked for before, each sum once.
     */
   private def withEarlier(before: Line, now: Line): Line =
-    before.requested.filterNot(now.requested.contains).fold(now) { sum =>
-      val earlier = s"requested before: ${sum.bigDecimal.toPlainString}"
-      now.copy(note = Some(now.note.fold(earlier)(note => s"$note; $earlier")))
-    }
+    if before.requested.forall(now.requested.contains) then now
+    else
+      val notes = now.note.fold(Vector.empty)(_.split(BetweenNotes).toVector)
+      val asked = before.requested.map(sum => Before + sum.bigDecimal.toPlainString)
+      val present = now.requested.map(sum => Before + sum.bigDecimal.toPlainString)
+      val all = (notes ++ asked).distinct.filterNot(present.contains)
+      now.copy(note = Option.when(all.nonEmpty)(all.mkString(BetweenNotes)))

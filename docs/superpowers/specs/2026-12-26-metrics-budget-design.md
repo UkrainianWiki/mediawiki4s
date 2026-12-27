@@ -26,7 +26,7 @@ In `budget/` of the project's folder, TSV read as the other tables are, problems
 |---|---|---|
 | `funds.tsv` | a grant, or the affiliate's own money | `id`, `name`, `currency`, `first_day`, `last_day`, `by_year` (`yes` for one looked at by calendar year, the main grant) |
 | `lines.tsv` | a budget line | `fund`, `year` (empty when not `by_year`), `key`, `under`, `number`, `name`, `requested`, `granted`, `reported`, `programme`, `activity`, `note`, and where each came from: `name_from`, `requested_from`, `granted_from`, `reported_from` |
-| `sources.tsv` | where sums were read | `id`, `kind` (`address`, `file`, `typed`), `where`, `sheet`, `read_on` |
+| `sources.tsv` | where sums were read | `id`, `kind` (`address`, `file`, `typed`), `where`, `sheet`, `read_on`, `fills` (`requested`, `granted` or `reported`; empty for what was typed) |
 | `expense-lines.tsv` | how the accounting names a line | `fund`, `year`, `written`, `key` |
 | `rates.tsv` | a rate | `currency`, `local`, `period` (`2026-03` or `2026`), `rate`: how much local money is one of `currency` (12.5) |
 | `moves.tsv` | money moved | `date`, `fund`, `year`, `from`, `to`, `amount`, `reason` |
@@ -52,9 +52,9 @@ The page offers the spreadsheets that the project's grant and report pages link 
 
 - One sheet may hold several funds, one below another, each with its currency and rate in its heading: each is a fund of its own, matched or added by the person.
 - Columns in the fund's currency are read; the local ones are compared with them by the rate, and the rate goes to `rates.tsv` for the year when there is none.
-- A plan fills `granted`, or `requested`, as the person says. A grant over several years may be asked for twice, in the first proposal for all its years and again for the year: `requested` is the later one, and the earlier total stands in the note of `total`. An expense report fills `reported`; its budgeted column fills `granted` only where that is empty, else the two are compared.
+- A plan fills `granted`, or `requested`, as the person says. A grant over several years may be asked for twice, in the first proposal for all its years and again for the year: `requested` is the later one, and the earlier total stands in the note of `total`. An expense report fills `reported`; its budgeted column fills `granted` only in a fund and year where no workbook of the grant and no person gave any, so that the column is always of one source; else it is left out, and the two are compared.
 - An old year left in a title is a small note; the first cell may also hold remarks instead of a title. Colours are not read.
-- The preview shows what is new, changed and gone against the file. Lines are matched by name and the parent's name, never by number alone. `programme`, `activity`, moves and pairs stay with a matched line, and are taken over from the year before for a line of the same name. A line that is gone stays until the person agrees, and always while a move or pair names it. Nothing is written before the person presses "Keep".
+- The preview shows what is new, changed and gone against the file. Lines are matched by name and the parent's name, never by number alone. A line of the same year whose name was reworded is matched when it is the only one left in its place with its number, and the budgeted sums are the same, or both are nothing and the names alike; the preview shows such lines apart. `programme`, `activity`, moves and pairs stay with a matched line, and are taken over from the year before for a line of the same name. A line that is gone stays until the person agrees, and always while a move or pair names it. Nothing is written before the person presses "Keep".
 
 ## Expenses
 

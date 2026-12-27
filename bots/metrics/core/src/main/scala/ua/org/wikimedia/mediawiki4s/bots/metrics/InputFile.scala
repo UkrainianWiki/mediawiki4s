@@ -119,8 +119,15 @@ private[metrics] object InputFile:
     if error.column.forall(known.contains) then error
     else ReadError(error.file, error.line, None, "the header has two columns of one name")
 
-  /** The rows of a table with those that hold more than the header has columns for, as problems. */
-  final case class Kept(records: Vector[Record], problems: Vector[ReadError])
+  /** The rows of a table with those that hold more than the header has columns for, as `problems`
+    * and, for who looks up what another row names, as `wide` rows.
+    */
+  final case class Kept(
+      records: Vector[Record],
+      problems: Vector[ReadError],
+      wide: Vector[Record]
+  ):
+    def all: Vector[Record] = records ++ wide
 
   /** As [[records]], of a table that a spreadsheet program may have saved. A line that starts with
     * `#` is a row, since such a program takes away the quotation marks that would tell a name from
@@ -162,7 +169,11 @@ private[metrics] object InputFile:
           .records(cells.iterator.map(_.mkString(Tab)), name, columns, ReadOptions(None, true))
           .map { records =>
             val (wide, fitting) = records.toVector.partition(isTooWide)
-            Kept(fitting, wide.map(record => ReadError(name, Some(record.line), None, TooWide)))
+            Kept(
+              fitting,
+              wide.map(record => ReadError(name, Some(record.line), None, TooWide)),
+              wide
+            )
           }
       }
       .left

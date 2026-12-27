@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.time.LocalDate
 
+import scala.collection.mutable
 import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -13,8 +14,11 @@ class MergeSpec extends AnyFlatSpec with Matchers:
   private val Main =
     Fund("main", "Example grant", "USD", LocalDate.of(2025, 1, 1), LocalDate.of(2027, 1, 1), true)
 
-  private def source(id: String): Source =
-    Source(SourceId(id), SourceOf.File(s"$id.xlsx"), None, LocalDate.of(2026, 3, 1))
+  private def source(id: String, fills: Fills): Source =
+    Source(SourceId(id), SourceOf.File(s"$id.xlsx"), None, LocalDate.of(2026, 3, 1), Some(fills))
+
+  /** What was read in a test by now, as `sources.tsv` would have it. */
+  private val sources = mutable.Map.empty[String, Source]
 
   private def sum(of: Int): Option[BigDecimal] = Some(BigDecimal(of))
 
@@ -68,7 +72,10 @@ class MergeSpec extends AnyFlatSpec with Matchers:
       named: String*
   ): Merged =
     val keys = named.flatMap(LineKey.read).toSet
-    val merged = Merge.of(kept, read, source(from), Main, Some(year), fills, keys)
+    val before = sources.values.toVector.filter(_.id.value != from)
+    val now = source(from, fills)
+    sources.update(from, now)
+    val merged = Merge.of(kept, before, read, now, Main, Some(year), fills, keys)
     // Whatever is read, the keys of a year are its own, and each line has its parent there.
     merged.lines.groupBy(line => (line.fund, line.year)).values.foreach { lines =>
       lines.map(_.key).distinct should have size lines.size.toLong
@@ -77,7 +84,11 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     merged
 
   private def unchanged(merged: Merged, kept: Vector[Line]) =
-    merged shouldBe Merged(kept, Vector.empty, Vector.empty, Vector.empty)
+    merged.copy(leavesGranted = false) shouldBe
+      Merged(kept, Vector.empty, Vector.empty, Vector.empty, Vector.empty, false)
+
+  /** So many that the random test takes a few seconds. */
+  private val Rounds = 20000
 
   private def names(lines: Vector[Line]): Vector[String] = lines.map(_.name)
 
@@ -147,27 +158,23 @@ class MergeSpec extends AnyFlatSpec with Matchers:
   it should "find its lines of one name, however they stand" in {
     val random = Random(1)
     def one(of: String*): String = of(random.nextInt(of.size))
-    def line(name: String, depth: Int): Row =
-      spent(depth, one("", "1.1", "1.2", "1.X"), name, random.nextInt(50), random.nextInt(50))
-    def leaves(most: Int, depth: Int): Vector[Row] = Vector.fill(random.nextInt(most))(
-      line(one("Prizes", "Prizes (more)", "prizes", "Reserve", "Travel"), depth)
-    )
-    // Programmes and headings have names of their own, and their lines may have the same ones.
-    def workbook(most: Int): ReadFund = fund(
-      random
-        .shuffle(Vector("Contests", "Lessons", "Camps"))
-        .take(1 + random.nextInt(3))
-        .flatMap(programme =>
-          (line(programme, 0) +: leaves(most, 1)) ++
-            random
-              .shuffle(Vector("Gaps", "Reach"))
-              .take(random.nextInt(3))
-              .flatMap(inner => (line(inner, 1) +: leaves(most, 2)) ++ leaves(2, 1))
-        )*
-    )
-    (1 to 3000).foreach { round =>
-      val rows = 1 + round % 5
-      val books = Vector.fill(2)(workbook(rows) -> Fills.fromOrdinal(random.nextInt(3)))
+    def line(name: String, depth: Int, most: Int): Row =
+      def sum = Option.when(random.nextInt(5) > 0)(BigDecimal(random.nextInt(most)))
+      Row(depth, one("", "1.1", "1.2", "1.X"), name, sum, sum)
+    // Programmes, headings and lines may all have the same names.
+    val names = Vector("Reserve", "Travel", "Prizes", "Prizes (more)", "prizes", "Prize")
+    def rows(count: Int, sums: Int): Vector[Row] =
+      Vector
+        .fill(count)((one(names*), random.nextInt(4)))
+        .scanLeft(line("Contests", 0, sums)) { case (before, (name, depth)) =>
+          line(name, depth.min(before.depth + 1), sums)
+        }
+    (1 to Rounds).foreach { round =>
+      val sums = if round % 2 == 0 then 3 else 50
+      val books = Vector.fill(3)(
+        fund(rows(round % 11, sums)*).copy(budgeted = sum(random.nextInt(sums))) ->
+          Fills.fromOrdinal(random.nextInt(3))
+      )
       books.zipWithIndex.foldLeft(Vector.empty[Line]) { case (kept, ((read, fills), at)) =>
         val now = merge(kept, read, s"book-${at.toString}", fills).lines
         withClue(
@@ -258,18 +265,87 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     under(merged.lines, "wider-reach") shouldBe Some("example-contests")
   }
 
-  it should "fill what was granted only where that is empty" in {
+  it should "leave what was granted to the grant's workbook in all lines, added ones too" in {
+    val more = Report.copy(lines =
+      Report.lines :+ ReadLine(9, Some(5), Some("2.3"), "Example snacks", sum(7), sum(6), None)
+    )
     val kept = Planned.map(line =>
       if line.key.value == "example-postage" then
         line.copy(granted = None, from = line.from.copy(granted = None))
       else line
     )
-    val lines = merge(kept, Report, "report", Fills.Reported).lines
-    val postage = one(lines, "example-postage")
-    (postage.granted, postage.reported) shouldBe (sum(100), sum(0))
-    postage.from.granted shouldBe Some(SourceId("report"))
-    val room = one(lines, "example-room")
-    (room.granted, room.from.granted) shouldBe (sum(50), Some(SourceId("plan")))
+    val merged = merge(kept, more, "report", Fills.Reported)
+    merged.leavesGranted shouldBe true
+    merged.lines.flatMap(_.from.granted).distinct shouldBe Vector(SourceId("plan"))
+    merged.added.map(line => (line.name, line.granted, line.reported)) shouldBe
+      Vector(("Example snacks", None, sum(6)))
+    one(merged.lines, "example-postage").granted shouldBe None
+  }
+
+  it should "leave it to a person's typed sums too" in {
+    val typed = Source(SourceId("me"), SourceOf.Typed, None, LocalDate.of(2026, 3, 1), None)
+    val kept = Planned.map(line =>
+      if line.granted.isEmpty then line
+      else line.copy(from = line.from.copy(granted = Some(typed.id)))
+    )
+    val merged = Merge.of(
+      kept,
+      Vector(source("plan", Fills.Granted), typed),
+      Report,
+      source("report", Fills.Reported),
+      Main,
+      Some(2026),
+      Fills.Reported,
+      Set.empty
+    )
+    merged.leavesGranted shouldBe true
+    merged.lines.map(_.granted) shouldBe kept.map(_.granted)
+  }
+
+  it should "tell what was granted where nothing else does, until a later one does" in {
+    val first = merge(Vector.empty, Report, "report", Fills.Reported)
+    first.leavesGranted shouldBe false
+    one(first.lines, "example-room").granted shouldBe sum(55)
+    val corrected = fund(
+      heading(0, "1", "Example contests"),
+      spent(1, "1.1", "Example prizes", 420, 390),
+      Row(1, "1.2", "Example postage", None, sum(0))
+    )
+    val second = merge(first.lines, corrected, "corrected", Fills.Reported).lines
+    val prizes = one(second, "example-prizes")
+    (prizes.granted, prizes.from.granted) shouldBe (sum(420), Some(SourceId("corrected")))
+    one(first.lines, "example-postage-by-weight").granted shouldBe sum(100)
+    one(second, "example-postage-by-weight").granted shouldBe None
+    // The grant's workbook is the only source of the column from now on.
+    val planned = merge(first.lines, Plan, "plan", Fills.Granted).lines
+    planned.flatMap(_.from.granted).distinct shouldBe Vector(SourceId("plan"))
+    one(planned, "example-room").granted shouldBe sum(50)
+  }
+
+  it should "find lines of one name by its budgeted sums, and double nothing" in {
+    val plan = fund(
+      heading(0, "1", "Example contests"),
+      heading(1, "", "Bridging gaps"),
+      row(2, "1.1", "Example prizes", 10),
+      row(2, "1.X", "Other", 1),
+      heading(1, "", "Wider reach"),
+      row(2, "1.2", "Example prizes", 20),
+      row(2, "1.X", "Other", 2)
+    )
+    val report = fund(
+      heading(0, "1", "Example contests"),
+      spent(1, "1.2", "Example prizes", 20, 19),
+      spent(1, "1.1", "Example prizes", 10, 9),
+      spent(1, "1.X", "Other", 2, 5),
+      spent(1, "1.X", "Other", 1, 4)
+    )
+    val kept = merge(Vector.empty, plan, "plan", Fills.Granted).lines
+    val merged = merge(kept, report, "report", Fills.Reported)
+    (merged.added, merged.gone) shouldBe (Vector.empty, Vector.empty)
+    merged.lines.filter(_.granted.isDefined).map(line => line.granted -> line.reported) should
+      contain theSameElementsAs Vector(10 -> 9, 1 -> 4, 20 -> 19, 2 -> 5).map((a, b) =>
+        sum(a) -> sum(b)
+      )
   }
 
   it should "have reported its only column of sums, and grant nothing by it" in {
@@ -279,14 +355,38 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     one(lines, "total").reported shouldBe sum(860)
   }
 
-  "Lines of one name under one parent" should "be told apart by their order" in {
+  "Lines of one name under one parent" should "be told apart by order where nothing else does" in {
     def two(first: Int, second: Int) =
       fund(row(0, "1", "Travel", first), row(0, "1", "Travel", second))
     val kept = merge(Vector.empty, two(10, 20), "one", Fills.Requested).lines
     kept.map(_.key.value) shouldBe Vector("travel", "travel-2")
-    val merged = merge(kept, two(20, 30), "two", Fills.Granted)
+    val merged = merge(kept, two(30, 40), "two", Fills.Granted)
     merged.added shouldBe empty
-    merged.lines.map(_.granted) shouldBe Vector(sum(20), sum(30))
+    merged.lines.map(_.granted) shouldBe Vector(sum(30), sum(40))
+    // A sum tells more than the order.
+    val bySum = merge(kept, two(20, 30), "two", Fills.Granted).lines
+    bySum.map(line => line.key.value -> line.granted).toMap shouldBe
+      Map("travel" -> sum(30), "travel-2" -> sum(20))
+  }
+
+  it should "be told apart by their numbers, and never by order against them" in {
+    val kept = merge(
+      Vector.empty,
+      fund(row(0, "1", "Travel", 10), row(0, "2", "Travel", 20)),
+      "plan",
+      Fills.Granted
+    ).lines
+    def reported(rows: Row*) =
+      val merged = merge(kept, fund(rows*), "report", Fills.Reported)
+      merged.lines.map(line => line.number.getOrElse("") -> line.reported).toMap ->
+        merged.added.map(_.number)
+    reported(spent(0, "2", "Travel", 20, 19), spent(0, "1", "Travel", 10, 9)) shouldBe
+      Map("1" -> sum(9), "2" -> sum(19)) -> Vector.empty
+    reported(spent(0, "2", "Travel", 20, 19), spent(0, "3", "Travel", 7, 6)) shouldBe
+      Map("1" -> None, "2" -> sum(19), "3" -> sum(6)) -> Vector(Some("3"))
+    // The sums contradict the numbers of the one, and agree with none.
+    reported(spent(0, "2", "Travel", 10, 19), spent(0, "1", "Travel", 20, 9)) shouldBe
+      Map("1" -> sum(9), "2" -> sum(19)) -> Vector.empty
   }
 
   it should "be told apart by their numbers where one side has more of them" in {
@@ -357,6 +457,89 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "A line that was reworded" should "be found by its number and sum, and its lines by names" in {
+    val inner = Vector("Room", "Postage", "Prizes", "Snacks")
+    def book(name: String, depth: Int)(line: (Int, String, String, Int) => Row): Vector[Row] =
+      line(depth, "1.3", name, 100) +: inner.zipWithIndex.map((of, at) =>
+        line(depth + 1, s"1.3.${(at + 1).toString}", of, 25)
+      )
+    val plan = fund(
+      Vector(
+        heading(0, "1", "Example programme"),
+        row(1, "1.1", "Example contest [EC]", 40),
+        row(1, "1.2", "Events for undrepresented groups", 30),
+        row(1, "1.4", "Community survey", 0),
+        row(1, "1.5", "Other expenses (IT, translation, legal)", 12),
+        row(1, "1.6", "Content campaigns", 13)
+      ) ++ book("Raising motivation", 1)(row(_, _, _, _))*
+    )
+    val changed = Vector(
+      spent(1, "1.1", "Example contest", 40, 39),
+      spent(1, "1.2", "Events for underrepresented groups", 30, 29),
+      spent(1, "1.4", "Community surveys", 0, 0),
+      spent(1, "1.5", "Other expenses (IT, subscriptions, translation)", 12, 11),
+      spent(1, "1.6", "Events, presentations", 13, 14)
+    )
+    val report = fund(
+      (heading(0, "1", "Example programme") +: changed) ++
+        book("Raising motivation & resilience", 1)((depth, number, name, sum) =>
+          spent(depth, number, name, sum, sum - 1)
+        )*
+    )
+    Vector(Fills.Requested, Fills.Granted).foreach { fills =>
+      val kept = merge(Vector.empty, plan, "plan", fills).lines
+      val merged = merge(kept, report, "report", Fills.Reported)
+      (merged.added, merged.gone) shouldBe (Vector.empty, Vector.empty)
+      names(merged.lines) shouldBe names(kept)
+      merged.lines.flatMap(_.reported) should have size 10
+      merged.reworded shouldBe Vector(
+        "Example contest [EC]" -> "Example contest",
+        "Events for undrepresented groups" -> "Events for underrepresented groups",
+        "Community survey" -> "Community surveys",
+        "Other expenses (IT, translation, legal)" ->
+          "Other expenses (IT, subscriptions, translation)",
+        "Content campaigns" -> "Events, presentations",
+        "Raising motivation" -> "Raising motivation & resilience"
+      ).map((name, now) => kept.find(_.name == name).getOrElse(fail(name)) -> now)
+      unchanged(merge(merged.lines, report, "again", Fills.Reported), merged.lines)
+    }
+  }
+
+  it should "be added where the number, the sum or the words do not tell it" in {
+    val kept = merge(
+      Vector.empty,
+      fund(
+        heading(0, "1", "Example programme"),
+        row(1, "1.1", "Example contest", 40),
+        row(1, "1.2", "Room and snacks", 0),
+        row(1, "1.3", "Postage", 5),
+        row(1, "1.3", "Postcards", 5),
+        row(1, "", "Example lessons", 7)
+      ),
+      "plan",
+      Fills.Granted
+    ).lines
+    def added(line: Row): Boolean =
+      val report = fund(heading(0, "1", "Example programme"), line)
+      merge(kept, report, "report", Fills.Reported).added.nonEmpty
+    // The number alone, the sum alone, zeros beside other words, one of two, and no number.
+    added(spent(1, "1.1", "Example contests of ours", 41, 40)) shouldBe true
+    added(spent(1, "1.9", "Example contests of ours", 40, 40)) shouldBe true
+    added(spent(1, "1.2", "Room and tickets", 0, 3)) shouldBe false
+    added(spent(1, "1.2", "Prizes and tickets", 0, 3)) shouldBe true
+    added(spent(1, "1.3", "Letters", 5, 5)) shouldBe true
+    added(spent(1, "", "Example courses", 7, 7)) shouldBe true
+    added(spent(0, "1.1", "Contest of ours", 40, 40)) shouldBe true
+  }
+
+  it should "be no line of another year" in {
+    val paired = Planned.map(_.copy(of = LineOf.Programmes(Vector("photos"))))
+    val next = fund(heading(0, "1", "Example contests"), row(1, "1.X", "Example buffer", 10))
+    val merged = mergeIn(2027, paired, next, "next", Fills.Granted)
+    merged.added.map(_.of) shouldBe Vector(LineOf.Programmes(Vector("photos")), LineOf.Nothing)
+    merged.reworded shouldBe empty
+  }
+
   "A changed sum" should "have the source it was read in, and the others keep theirs" in {
     val later = fund(
       heading(0, "1", "Example contests"),
@@ -395,6 +578,27 @@ class MergeSpec extends AnyFlatSpec with Matchers:
       Vector("Example contests", "Bridging gaps", "Example prizes", "Example reserve", "Total")
     one(merged.lines, "example-prizes") shouldBe one(Planned, "example-prizes")
     merged.changed shouldBe empty
+  }
+
+  it should "be told whatever its sums' sources became" in {
+    val old = fund(heading(0, "9", "Old heading"), row(1, "9.1", "Old line", 5))
+    val both = Plan.copy(lines =
+      Plan.lines ++ old.lines.map(line => line.copy(under = line.under.map(_ + Plan.lines.size)))
+    )
+    val raised =
+      both.copy(lines = both.lines.map(line => line.copy(budgeted = line.budgeted.map(_ + 1))))
+    val first = merge(Vector.empty, both, "first", Fills.Granted).lines
+    val second = merge(first, raised, "second", Fills.Granted).lines
+    val third = merge(second, Plan, "third", Fills.Granted)
+    names(third.gone) shouldBe Vector("Old heading", "Old line")
+    names(third.lines) shouldBe names(Planned)
+
+    val report = fund(spent(0, "1", "Travel", 10, 9), spent(0, "2", "Room", 5, 5))
+    val later = fund(spent(0, "1", "Travel", 10, 8), spent(0, "2", "Room", 5, 5))
+    val last = fund(spent(0, "2", "Room", 5, 5))
+    val before = merge(Vector.empty, report, "first", Fills.Reported).lines
+    val corrected = merge(before, later, "second", Fills.Reported).lines
+    names(merge(corrected, last, "third", Fills.Reported).gone) shouldBe Vector("Travel")
   }
 
   it should "stay without this workbook's sum while another gave one" in {
@@ -452,6 +656,18 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     val total = one(lines, "total")
     (total.requested, total.note) shouldBe (sum(500), Some("requested before: 860"))
     unchanged(merge(lines, year, "year", Fills.Requested), lines)
+    // Each earlier sum once, and never the one there is.
+    def after(sums: Int*) = sums.zipWithIndex.foldLeft(Vector.empty[Line]) {
+      case (kept, (asked, at)) =>
+        val book = Plan.copy(budgeted = sum(asked))
+        merge(kept, book, s"book-${at.toString}", Fills.Requested).lines
+    }
+    one(after(860, 500, 860), "total").note shouldBe Some("requested before: 500")
+    one(after(860, 500, 860, 400), "total").note shouldBe
+      Some("requested before: 500; requested before: 860")
+    val noted = after(860).map(_.copy(note = Some("By hand")))
+    one(merge(noted, year, "year", Fills.Requested).lines, "total").note shouldBe
+      Some("By hand; requested before: 860")
   }
 
   "A person's note, and what a line pays for" should "stay when the workbook is read again" in {
@@ -471,7 +687,16 @@ class MergeSpec extends AnyFlatSpec with Matchers:
 
   "A fund that is not looked at by year" should "have lines without one, others left alone" in {
     val small = Main.copy(id = "small", byYear = false)
-    val merged = Merge.of(Planned, Plan, source("s"), small, None, Fills.Granted, Set.empty)
+    val merged = Merge.of(
+      Planned,
+      Vector.empty,
+      Plan,
+      source("s", Fills.Granted),
+      small,
+      None,
+      Fills.Granted,
+      Set.empty
+    )
     merged.lines.take(Planned.size) shouldBe Planned
     merged.added.map(line => line.fund -> line.year).distinct shouldBe Vector("small" -> None)
     merged.added should have size Planned.size.toLong

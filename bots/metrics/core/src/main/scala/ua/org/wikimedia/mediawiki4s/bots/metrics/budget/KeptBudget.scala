@@ -45,6 +45,7 @@ private[budget] object KeptBudget:
   private val WhereColumn = "where"
   private val SheetColumn = "sheet"
   private val ReadOnColumn = "read_on"
+  private val FillsColumn = "fills"
 
   private val OfDirection = "direction:"
 
@@ -54,6 +55,17 @@ private[budget] object KeptBudget:
   private val AddressKind = "address"
   private val FileKind = "file"
   private val TypedKind = "typed"
+
+  private val Sorts: Map[String, Fills] = Map(
+    RequestedColumn -> Fills.Requested,
+    GrantedColumn -> Fills.Granted,
+    ReportedColumn -> Fills.Reported
+  )
+
+  private val Dollar = '$'
+
+  /** The signs of one currency alone. */
+  private val Signs = Map('€' -> "EUR", '£' -> "GBP", '₴' -> "UAH")
 
   private val FourDigits = "[1-9][0-9]{3}".r
   private val Currency = "[A-Z]{3}".r
@@ -98,7 +110,8 @@ private[budget] object KeptBudget:
     text(KindColumn)(source => kind(source.of)),
     text(WhereColumn)(source => where(source.of)),
     optional(SheetColumn)(_.sheet),
-    text(ReadOnColumn)(_.readOn.toString)
+    text(ReadOnColumn)(_.readOn.toString),
+    optional(FillsColumn)(_.fills.map(sort))
   )
 
   def write(lines: Vector[Line]): String = Tsv.text(OfLines, lines)
@@ -109,6 +122,11 @@ private[budget] object KeptBudget:
     case LineOf.Programmes(ids) => ids.mkString(s"$Between ")
     case LineOf.Direction(id)   => OfDirection + id
     case LineOf.Nothing         => ""
+
+  private def sort(of: Fills): String = of match
+    case Fills.Requested => RequestedColumn
+    case Fills.Granted   => GrantedColumn
+    case Fills.Reported  => ReportedColumn
 
   private def kind(of: SourceOf): String = of match
     case SourceOf.Address(_) => AddressKind
@@ -145,10 +163,10 @@ private[budget] object KeptBudget:
     val funds = fundRows.flatMap(checked(_, fund, givenAgain(IdColumn, "the fund")))
     val sources = sourceRows.flatMap(checked(_, source, givenAgain(IdColumn, "the source")))
     val known = Known(
-      fundRows.toOption.map(kept => ids(kept.records)),
+      fundRows.toOption.map(kept => ids(kept.all)),
       // The years of a fund are looked at also where another row of its file does not read.
-      fundRows.fold(_ => Map.empty, _.records.flatMap(fund(_).toOption).map(f => f.id -> f).toMap),
-      sourceRows.toOption.map(kept => ids(kept.records)),
+      fundRows.fold(_ => Map.empty, _.all.flatMap(fund(_).toOption).map(f => f.id -> f).toMap),
+      sourceRows.toOption.map(kept => ids(kept.all)),
       affiliate.programmes.map(_.id).toSet,
       affiliate.directions.map(_.id).toSet,
       register.activities.map(_.id).toSet
@@ -159,7 +177,7 @@ private[budget] object KeptBudget:
       case (Right(of), Right(all), Right(from)) => Right(Budget(of, all, from))
       case _ => Left(Vector(funds, lines, sources).flatMap(_.left.getOrElse(Vector.empty)))
 
-  private val NoRows = InputFile.Kept(Vector.empty, Vector.empty)
+  private val NoRows = InputFile.Kept(Vector.empty, Vector.empty, Vector.empty)
 
   /** What the rows of `lines.tsv` may name; the funds and the sources are `None` where their file
     * does not read, and `byId` has the funds whose rows do.
@@ -184,18 +202,23 @@ private[budget] object KeptBudget:
       case _: NoSuchFileException => Right(None)
       case _: IOException => Left(Vector(ReadError(name, None, None, s"$name cannot be read")))
 
-  /** What the rows of a file hold, or their problems and those found `across` them. */
+  /** What the rows of a file hold, or their problems and those found `across` them, where it is
+    * given the rows with too many cells too: others may name them.
+    */
   private def checked[A](
       kept: InputFile.Kept,
       one: Record => Checked[A],
-      across: Vector[Record] => Vector[ReadError]
+      across: InputFile.Kept => Vector[ReadError]
   ): Checked[Vector[A]] =
     val read = kept.records.map(one)
     val problems = kept.problems ++ read.flatMap(_.left.getOrElse(Vector.empty)) ++
-      across(kept.records)
+      across(kept)
     Either.cond(problems.isEmpty, read.flatMap(_.toOption), problems.sortBy(_.line))
 
-  private def givenAgain(column: String, what: String)(rows: Vector[Record]): Vector[ReadError] =
+  private def givenAgain(column: String, what: String)(kept: InputFile.Kept): Vector[ReadError] =
+    againIn(column, what, kept.records)
+
+  private def againIn(column: String, what: String, rows: Vector[Record]): Vector[ReadError] =
     for
       same <- rows.filter(cell(_, column).nonEmpty).groupBy(cell(_, column)).values.toVector
       later <- same.drop(1)
@@ -245,25 +268,40 @@ private[budget] object KeptBudget:
         val words = s"$AddressKind, $FileKind or $TypedKind"
         Left(problem(record, KindColumn, s"$KindColumn is $words"))
     val readOn = date(record, ReadOnColumn)
-    (id, of, readOn) match
-      case (Right(name), Right(what), Right(day)) =>
-        Right(Source(SourceId(name), what, some(record, SheetColumn), day))
-      case _ => Left(Vector(id, of, readOn).flatMap(_.left.toOption))
+    val fills = sortOf(record)
+    (id, of, readOn, fills) match
+      case (Right(name), Right(what), Right(day), Right(sort)) =>
+        Right(Source(SourceId(name), what, some(record, SheetColumn), day, sort))
+      case _ => Left(Vector(id, of, readOn, fills).flatMap(_.left.toOption))
+
+  /** The sums that a workbook fills; what was typed is of no workbook. */
+  private def sortOf(record: Record): Either[ReadError, Option[Fills]] =
+    val sort = Sorts.get(cell(record, FillsColumn))
+    val isEmpty = cell(record, FillsColumn).isEmpty
+    def refused(message: String) = Left(problem(record, FillsColumn, message))
+    cell(record, KindColumn) match
+      case TypedKind =>
+        if isEmpty then Right(None) else refused("what is typed is no workbook: leave fills empty")
+      case AddressKind | FileKind if sort.isEmpty =>
+        refused(s"$FillsColumn is $RequestedColumn, $GrantedColumn or $ReportedColumn")
+      case _ => Right(sort)
 
   private def line(record: Record, known: Known): Checked[Line] =
     val fund = filled(record, FundColumn).filterOrElse(
       id => known.funds.forall(_.contains(id)),
       problem(record, FundColumn, s"fund is not a fund of $FundsFile")
     )
-    val year = yearOf(record, fund.toOption.flatMap(known.byId.get))
+    val ownFund = fund.toOption.flatMap(known.byId.get)
+    val currency = ownFund.map(_.currency)
+    val year = yearOf(record, ownFund)
     val key = filled(record, KeyColumn).flatMap(keyOf(record, KeyColumn, _))
     val under = some(record, UnderColumn) match
       case None       => Right(None)
       case Some(text) => keyOf(record, UnderColumn, text).map(Some(_))
     val name = filled(record, NameColumn)
-    val requested = sum(record, RequestedColumn, RequestedFromColumn, known)
-    val granted = sum(record, GrantedColumn, GrantedFromColumn, known)
-    val reported = sum(record, ReportedColumn, ReportedFromColumn, known)
+    val requested = sum(record, RequestedColumn, RequestedFromColumn, currency, known)
+    val granted = sum(record, GrantedColumn, GrantedFromColumn, currency, known)
+    val reported = sum(record, ReportedColumn, ReportedFromColumn, currency, known)
     val of = paysFor(record, known)
     val activity = some(record, ActivityColumn) match
       case Some(id) if !known.activities(id) =>
@@ -335,20 +373,23 @@ private[budget] object KeptBudget:
   /** A sum with its source, neither where it is not known. */
   private final case class Amount(amount: Option[BigDecimal], from: Option[SourceId])
 
-  /** A sum, whose decimals may stand after a comma. Its source must be told, since by it the sum is
-    * shown to anybody or not.
+  /** A sum, whose decimals may stand after a comma, with no sign or code but of the fund's
+    * `currency`. Its source must be told, since by it the sum is shown to anybody or not.
     */
   private def sum(
       record: Record,
       column: String,
       fromColumn: String,
+      currency: Option[String],
       known: Known
   ): Either[ReadError, Amount] = some(record, column) match
-    case None       => Right(Amount(None, None))
+    case None                                              => Right(Amount(None, None))
+    case Some(text) if currency.exists(isInOther(text, _)) =>
+      Left(problem(record, column, s"$column is in another currency than its fund"))
     case Some(text) =>
       for
         amount <- CellAmount
-          .read(text, None)
+          .read(text, currency)
           .toRight(
             problem(
               record,
@@ -359,6 +400,11 @@ private[budget] object KeptBudget:
           )
         source <- filled(record, fromColumn).flatMap(from(record, fromColumn, _, known))
       yield Amount(Some(amount), Some(source))
+
+  /** Whether a sum has a sign that is not of this `currency`; a dollar is of many. */
+  private def isInOther(text: String, currency: String): Boolean =
+    Signs.exists((sign, of) => text.contains(sign) && of != currency) ||
+      text.contains(Dollar) && Signs.values.exists(_ == currency)
 
   private def from(
       record: Record,
@@ -385,15 +431,17 @@ private[budget] object KeptBudget:
     else Right(if ids.isEmpty then LineOf.Nothing else LineOf.Programmes(ids))
 
   /** The lines of one fund and year that cannot stand as they do. */
-  private def acrossLines(rows: Vector[Record]): Vector[ReadError] =
-    rows
-      .groupBy(row => (cell(row, FundColumn), cell(row, YearColumn)))
-      .values
+  private def acrossLines(kept: InputFile.Kept): Vector[ReadError] =
+    def place(row: Record) = (cell(row, FundColumn), cell(row, YearColumn))
+    val all = kept.all.groupBy(place)
+    kept.records
+      .groupBy(place)
       .toVector
-      .flatMap(same => givenAgain(KeyColumn, "the key")(same) ++ misplaced(same))
+      .flatMap((of, same) => againIn(KeyColumn, "the key", same) ++ misplaced(same, all(of)))
 
-  private def misplaced(rows: Vector[Record]): Vector[ReadError] =
-    val under = rows.map(row => cell(row, KeyColumn) -> cell(row, UnderColumn)).toMap
+  /** The problems of `rows`, which may stand under any of `all`. */
+  private def misplaced(rows: Vector[Record], all: Vector[Record]): Vector[ReadError] =
+    val under = all.map(row => cell(row, KeyColumn) -> cell(row, UnderColumn)).toMap
     @tailrec def isAbove(key: String, at: String, seen: Set[String]): Boolean =
       at == key || !seen(at) && under.contains(at) && isAbove(key, under(at), seen + at)
     def why(key: String, above: String): Option[String] =

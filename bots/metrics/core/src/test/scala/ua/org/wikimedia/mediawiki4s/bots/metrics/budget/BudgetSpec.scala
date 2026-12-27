@@ -45,10 +45,12 @@ class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
       SourceId("s1"),
       SourceOf.Address("https://example.org/budget?a=1#b"),
       Some("Budget 2026"),
-      Day
+      Day,
+      Some(Fills.Granted)
     )
-  private val Mine = Source(SourceId("s2"), SourceOf.File("application.xlsx"), None, Day)
-  private val Typed = Source(SourceId("s3"), SourceOf.Typed, None, Day)
+  private val Mine =
+    Source(SourceId("s2"), SourceOf.File("application.xlsx"), None, Day, Some(Fills.Requested))
+  private val Typed = Source(SourceId("s3"), SourceOf.Typed, None, Day, None)
 
   private def key(text: String): LineKey = LineKey.read(text).getOrElse(fail(text))
 
@@ -213,15 +215,45 @@ class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     read.lines.map(_.granted) shouldBe Vector(Some(BigDecimal("12.5")), Some(BigDecimal("1234.5")))
   }
 
+  it should "be refused with the sign of another currency than its fund's" in {
+    def sum(text: String, more: (String, String)*) =
+      row("a", Vector("granted" -> text, "granted_from" -> "s1") ++ more*)
+    def small(text: String) = sum(text, "fund" -> "small", "year" -> "")
+    Vector(sum("$5"), sum("5 USD"), small("5 €"), small("EUR 5")).foreach(row =>
+      readLines(row).value.lines.map(_.granted) shouldBe Vector(Some(BigDecimal(5)))
+    )
+    Vector(sum("€5"), sum("5 ₴"), sum("5 EUR"), small("$5"), small("£5")).foreach(row =>
+      problems(readLines(row)) shouldBe Vector(("lines.tsv", 2L, "granted"))
+    )
+  }
+
+  "A row with too many cells" should "be one problem, and none of the rows that name it" in {
+    def wide(text: String, of: String): String =
+      text.linesIterator
+        .map(line => if line.startsWith(of) then s"$line\tmore" else line)
+        .mkString("", "\n", "\n")
+    val (funds, sources) = (Budget.writeFunds(Whole.funds), Budget.writeSources(Whole.sources))
+    val lines = Budget.write(Whole.lines)
+    problems(read(kept(wide(funds, "main"), lines, sources))) shouldBe
+      Vector(("funds.tsv", 2L, ""))
+    problems(read(kept(funds, lines, wide(sources, "s1")))) shouldBe
+      Vector(("sources.tsv", 2L, ""))
+    problems(read(kept(funds, wide(lines, "main\t2026\tcontests"), sources))) shouldBe
+      Vector(("lines.tsv", 2L, ""))
+  }
+
   "Funds and sources" should "be told of with their rows beside the lines" in {
     val funds = "id\tname\tcurrency\tfirst_day\tlast_day\tby_year\n" +
       "main\t\tdollars\t2026-01-01\t2025-01-01\tmaybe\n" +
       "main\tExample\tUSD\tsoon\t2026-01-01\t\n"
-    val sources = "id\tkind\twhere\tsheet\tread_on\n" +
-      "s1\taddress\tbudget.xlsx\t\t2026-01-01\n" +
-      "s2\tfile\t\t\t\n" +
-      "s3\ttyped\tsomewhere\t\t2026-01-01\n" +
-      "s4\tmail\t\t\t2026-01-01\n"
+    val sources = "id\tkind\twhere\tsheet\tread_on\tfills\n" +
+      "s1\taddress\tbudget.xlsx\t\t2026-01-01\tgranted\n" +
+      "s2\tfile\t\t\t\treported\n" +
+      "s3\ttyped\tsomewhere\t\t2026-01-01\t\n" +
+      "s4\tmail\t\t\t2026-01-01\t\n" +
+      "s5\ttyped\t\t\t2026-01-01\tgranted\n" +
+      "s6\tfile\ta.xlsx\t\t2026-01-01\t\n" +
+      "s7\tfile\ta.xlsx\t\t2026-01-01\tspent\n"
     val broken = Budget.write(Vector(Contests.copy(of = LineOf.Direction("lost"))))
     problems(read(kept(funds, broken, sources))) shouldBe Vector(
       ("funds.tsv", 2L, "name"),
@@ -235,7 +267,10 @@ class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
       ("sources.tsv", 3L, "where"),
       ("sources.tsv", 3L, "read_on"),
       ("sources.tsv", 4L, "where"),
-      ("sources.tsv", 5L, "kind")
+      ("sources.tsv", 5L, "kind"),
+      ("sources.tsv", 6L, "fills"),
+      ("sources.tsv", 7L, "fills"),
+      ("sources.tsv", 8L, "fills")
     )
   }
 
