@@ -14,6 +14,7 @@ import { botKey, newBot } from './state/bot'
 import { checkKey, newCheck } from './state/useCheck'
 import { decisionsKey, newDecisions } from './state/useDecisions'
 import { newProject, projectKey } from './state/useProject'
+import { newPublished, publishedKey } from './state/usePublished'
 import { isGoing, newRun, runKey } from './state/useRun'
 import { focusTab, useTabFocus } from './state/useTabFocus'
 import { useShownTab, useTabPanels } from './state/useTabPanels'
@@ -34,6 +35,7 @@ provide(botKey, bot)
 provide(projectKey, projectState)
 provide(runKey, runState)
 provide(checkKey, newCheck(bot, projectState.year))
+provide(publishedKey, newPublished(bot, projectState.reportYear))
 const decisions = newDecisions(bot, {
   year: projectState.reportYear,
   run: runState.run,

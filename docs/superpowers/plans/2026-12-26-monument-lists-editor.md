@@ -266,6 +266,11 @@ export function wikidataValues(apis: Apis, items: string[]): Promise<Map<string,
 - [ ] **Step 1: Write the failing tests:** the review lists each change by the row's id and name, the field's label, old and new; the wikitext difference is asked of the wiki (`action=compare`, `totext-main`) only on a click; the summary can be changed; saving is off with a stopping finding and names it; warnings do not stop it; a conflict shows both values and saves nothing until each is settled, then shows the review again; a refusal shows the wiki's message as text, never as HTML; the Wikidata panel shows the values that differ side by side, "use this value" makes a `Change` with the source `Wikidata`, and nothing is sent to Wikidata.
 - [ ] **Step 2: Implement, run `npm test`, commit** `Monument lists: review, save and conflicts`.
 
+> **Done otherwise than written (tasks 7 to 9).** `commonFields(config)` became `rowRules(config)`. Added on the owner's word or by findings: signs of broken markup,
+> their fixes and the guard before a save (`editor/{signs,fixes,damage}.ts`), candidates for a row that is not found, the photo search in the cell, the gallery as a column,
+> the wikitext difference shown at first with a switch, the hashtag in the summary, and the rule for a save without an answer. The design and
+> [DECISIONS.md](../../../apps/monument-lists/DECISIONS.md) have them as built.
+
 ### Task 10: The script for the wiki
 
 **Files:** Create `gadget/main.ts`, `gadget/api.ts`, `vite.gadget.config.ts`, `apps/monument-lists/README.md`; tests `gadget/main.test.ts`, `gadget/bundle.test.ts`.

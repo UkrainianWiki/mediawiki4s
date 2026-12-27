@@ -10,6 +10,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.ReadReport
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ReadPublished
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
@@ -85,6 +87,15 @@ private[cli] object Counting:
             Outcome.NoReplicas(why)
           case Right(replicas) =>
             counted(options, env, dumps, replicas, backend, tell, warn, control)
+
+  /** Reads a published report, each time with a backend of its own, closed however that ends. No
+    * credentials are used. Without a contact in `env` it must not be asked for ([[cannotCount]]).
+    */
+  def readPublished(env: Map[String, String], backend: () => Backend[Identity]): ReadPublished =
+    (page, year, workbook) =>
+      val connected = backend()
+      try ReadReport.of(PublishedFetch(connected, agent(env)), page, year, workbook)
+      finally connected.close()
 
   private def access(options: Options, env: Map[String, String]): Either[String, Option[Access]] =
     if options.replicas then ReplicaChoice.of(env, Path.of(sys.props("user.home")))

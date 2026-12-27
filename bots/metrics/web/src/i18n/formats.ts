@@ -19,15 +19,26 @@ export function percentText(value: Long): string {
 /**
  * A decimal that is not negative, as the API writes it, such as `0.8`, with every digit. The older
  * browsers that the page is built for would round it: they format numbers only, with 20 digits
- * after the point at most.
+ * after the point at most. One with an exponent, as `1e-7` is written, is taken too.
  */
 export function decimalText(value: string): string {
   const format = new Intl.NumberFormat(language.value)
-  const [whole = '', fraction] = value.split('.')
+  const [whole = '', fraction] = plain(value).split('.')
   const text = format.format(BigInt(whole))
   if (fraction === undefined) return text
   const point = format.formatToParts(0.5).find(({ type }) => type === 'decimal')?.value ?? '.'
   return text + point + fraction
+}
+
+/** `value` without an exponent. */
+function plain(value: string): string {
+  const [, whole = '', fraction = '', exponent] = /^(\d+)(?:\.(\d+))?e([+-]?\d+)$/i.exec(value) ?? []
+  if (exponent === undefined) return value
+  const point = whole.length + Number(exponent)
+  const digits = (whole + fraction).padStart(whole.length + fraction.length + Math.max(0, 1 - point), '0')
+  const at = Math.max(1, point)
+  const rest = digits.slice(at)
+  return digits.slice(0, at).padEnd(at, '0') + (rest && `.${rest}`)
 }
 
 /** Two days as `2025-01-31`, or one when they are the same. */

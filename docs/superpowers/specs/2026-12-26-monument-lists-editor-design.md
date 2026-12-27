@@ -191,8 +191,13 @@ banana-i18n, with the interface in English and Ukrainian first.
   32-103-0003   [img]   Post station            Shevchenka, 164    ⚠ used in 32-103-0044         ✓      ✓
 ```
 
-- **Two ways to edit:** a click on a cell edits it in place, and a click on the row opens a form with every
-  field. On a narrow screen only the form is used, with the rows as a list.
+- **Two ways to edit:** a click on a cell edits it in place, and a button of the row opens a form with every
+  field, in the order in which the lists' wikitext has them. On a narrow screen only the form is used, with the rows as a list.
+- **What people edit** was counted in 43,635 edits of the WLM lists by 764 editors (each editor weighing the same, a share of their edits):
+  the photo 52%, the name 27%, the address 15%, coordinates 10%, the settlement 8%, the gallery and the year 7% each, the protection
+  number 2%, the kind 1%. By edits alone the gallery is in 22%, and 75% of the edits of one row change one field. So a photo is
+  searched for in its cell and the gallery is a column. For that column the one of Wikidata's items is past the edge of a 1280 px screen
+  on 133 more of 1,560 lists.
 - **Fields know their kind:** a photo is picked from the Commons files that carry the id; coordinates are typed,
   pasted in the usual forms or set on a small map; a type is chosen from a list; a settlement suggests
   articles; a reference is picked by the document's number and becomes the template the lists use
@@ -201,7 +206,11 @@ banana-i18n, with the interface in English and Ukrainian first.
   typed, with a warning, since its reference would come out empty. A field of unknown kind is a plain text field
   and shows its wikitext.
 - **Many rows at once:** rows are ticked and one field set in all of them; a column can be pasted from a
-  spreadsheet, and the pairs of row and value are shown before they are taken.
+  spreadsheet, and the pairs of row and value are shown before they are taken. Ticks are carried over a save by an id that stands once.
+- **Broken markup** is named with the very piece that is wrong, marked in the row's wikitext, and "Fix…" offers the fixes that hold when
+  the whole page is read again, each with what it would lose. A broken row can otherwise be changed only as wikitext. The signs are in
+  [the app's README](../../../apps/monument-lists/README.md#finding-broken-rows); how lists break and are mended today is in
+  [the note on their markup](../../research/2026-12-26-monument-list-markup.md).
 - **Rows:** add, duplicate, move within a page and delete. A new row goes after the selected one, or at the end
   of the table in view when none is selected **(my call)**; a page's tables and headings are shown, so that it is
   clear where that is.
@@ -250,9 +259,16 @@ banana-i18n, with the interface in English and Ukrainian first.
   country, a file that does not exist, a value that would break the row. All are warnings, since legitimate
   duplicates exist, but for the last, which stops the save **(my call)**: unbalanced brackets, a bare `|`, a line that
   would be read as a heading, or a row's or a header's template inside a value.
-- **Before saving** the changes are listed by row and field, old and new, with the wikitext difference behind a
-  click and a proposed edit summary. Only then is the page saved, as one edit **(my call)**.
-- **Unsaved changes** are kept in the browser per page until saved or dropped.
+- **Before saving** the changes are listed by row and field, old and new, with a proposed edit summary, and below them the wikitext
+  difference as the wiki draws it, shown unless the person switches it off (the browser remembers). Only then is the page saved, as one edit **(my call)**.
+- **The text to save is compared with what was meant** by code that shares nothing with the code that makes the changes; at any
+  other difference the save is refused and the place named.
+- **Its edits are recognisable:** each summary ends with a hashtag and, once the tool has a page, a link to it, apart from the
+  text that the person may change; a change tag, where the wiki has one, never stops a save. The hashtag proposed is `#monumentlists`, for the owner to confirm.
+- **A save whose answer is lost** is looked for on the page. It counts as arrived only when everything that was sent stands there;
+  else the person is told that it is not known, nothing is dropped, and saving again takes a tick. A doubled row is worse than one more click.
+- **Unsaved changes** are kept in the browser per page until saved or dropped, unfinished wikitext too. What the browser holds and this
+  version cannot read is left there and offered as text. Of one page in two tabs the later writes; the changes of the other are set apart and told.
 
 ### Changing the wikitext
 
@@ -277,8 +293,10 @@ The first two run on demand over pages in a cache folder, and a small made-up se
 
 Just before a save the editor asks for the page's newest revision. If it is not the one that was read, even
 when the later edit is the person's own from another tab, the page is read again and each change is carried to its
-row there, when the old value is still what the person saw. What cannot be carried so is shown, with both values
-where there are two, to choose from. The changes are then shown for review once more.
+row there, when the old value is still what the person saw. What cannot be carried so is shown one at a time: the person's
+value, the page's now and the one that was read, with nothing chosen beforehand; several can be answered together only where the page has the same value in
+all. Where the row is not certain, those it may be stand side by side with what differs marked, "none of these" among the answers. The
+changes are then shown for review once more. While such questions wait, a broken row can be mended only so that the other rows stay where they are.
 
 A row is found by its id and confirmed by its other values, since ids are corrected, exchanged, shared (`S/N` on many
 rows) and used again. A doubtful pairing is a question to the person and never taken: no other value is shared; at
@@ -483,6 +501,10 @@ qualifiers and references left alone; nothing is deleted. A row without an item 
 for an existing one, since duplicates are a known trouble. Statements say in their reference that they come from
 the wiki list or the document.
 
+In stage 1 the row's menu and form open a comparison of the id, the image, the category, the coordinates (told apart from 50 m on, with the
+distance) and the address; the place and the designation, which are items, come with saving. "Use this value" changes the list alone. When the
+item has another monument's id, that is said and none of its values is offered.
+
 The gadget saves there through `mediawiki.ForeignApi`, the site with its token. The list and the item are two
 saves, and the result of each is told.
 
@@ -494,11 +516,17 @@ Each stage has a plan and pull requests of its own, and is useful without the ne
    No server and no consumer needed.
 2. **The site:** the same editor, search over all lists, ids and duplicates checked against all of them at once,
    moves between pages.
+   It also gives **the contest's list of broken rows**, so that finding them needs nobody to open the page or run the script: the finder reads the
+   lists on a schedule and writes one page, by a bot account that the owner chooses and the community allows. What a template can
+   notice itself, such as an unknown field, may come sooner by a tracking category.
 3. **Add data, reconcile, apply:** the matching, then its sources in turn: orders, the register with its panel,
    renamed streets.
 4. **Saving to Wikidata,** in both, in bulk by the same three steps. Showing the differences comes with stage 1, since it only reads.
 
 The first plan is for stage 1 only.
+
+What was decided while building, with what it costs, and the known gaps are in
+[the app's DECISIONS.md](../../../apps/monument-lists/DECISIONS.md).
 
 ## Success
 

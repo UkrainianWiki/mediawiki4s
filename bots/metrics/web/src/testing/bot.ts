@@ -1,7 +1,9 @@
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, vi } from 'vitest'
 
 import checkNone from '../api/samples/check-none.json'
 import project from '../api/samples/project.json'
+import publishedNone from '../api/samples/published-none.json'
 import runIdle from '../api/samples/run-idle.json'
 
 /** An answer of the API: its status and what it holds, a file of a report being its text. */
@@ -44,6 +46,12 @@ export class FakeBot {
         `GET api/reports/${year}/undecided`,
         () => [200, { undecided: null }]
       ])
+    ),
+    ...Object.fromEntries(
+      years.map((year): [string, () => Reply] => [
+        `GET api/reports/${year}/published`,
+        () => [200, { ...publishedNone, year }]
+      ])
     )
   }
 
@@ -82,5 +90,18 @@ export class FakeBot {
     const [status, view] = await reply(body)
     if (typeof view === 'object') return new Response(JSON.stringify(view), { status })
     return new Response(view, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+  }
+}
+
+/** A reply that comes only once the test gives it with `answer`. */
+export function held(): { reply: Reply; answer(view: object, status?: number): Promise<void> } {
+  let resolve!: (answer: [number, object]) => void
+  const reply = new Promise<[number, object]>((done) => (resolve = done))
+  return {
+    reply,
+    answer: async (view, status = 200) => {
+      resolve([status, view])
+      await flushPromises()
+    }
   }
 }

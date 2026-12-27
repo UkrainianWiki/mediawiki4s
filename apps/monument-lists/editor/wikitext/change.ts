@@ -3,6 +3,7 @@
 import {
   opaqueTags,
   readPage,
+  templateNames,
   valueOf,
   type Page,
   type Param,
@@ -33,14 +34,22 @@ export type ValueProblem = 'brackets' | 'pipe' | 'heading' | 'template'
 
 /** A refusal of the changes, with the change at fault where one is. */
 export class ChangeError extends Error {
-  readonly reason: 'value' | 'stale' | 'wikitext' | 'name' | 'place'
+  readonly reason: 'value' | 'stale' | 'wikitext' | 'name' | 'place' | 'held'
   readonly change?: Change
+  /** Where the rows start that the change would drop or carry off, of the reason 'held'. */
+  readonly held?: number[]
 
-  constructor(reason: ChangeError['reason'], message: string, change?: Change) {
+  constructor(
+    reason: ChangeError['reason'],
+    message: string,
+    change?: Change,
+    held?: number[]
+  ) {
     super(message)
     this.name = 'ChangeError'
     this.reason = reason
     this.change = change
+    this.held = held
   }
 }
 
@@ -262,6 +271,69 @@ function staying(
   return found
 }
 
+/**
+ * The rows that stand inside a row and are none of the page's to change: in a value, a comment or a
+ * tag that no end closes where it was meant to.
+ */
+export interface Lock {
+  at: number[]
+  /** The fields that may not be set; none where the whole row may not be changed. */
+  fields?: ReadonlySet<string>
+}
+
+const rowOpening = /\{\{(?!\{)((?:<!--[\s\S]*?-->|[^|{}[\]<>])*)/g
+const comments = /<!--[\s\S]*?(?:-->|$)/g
+const startsOfPage = new WeakMap<Page, number[]>()
+
+/** Where the rows start that are written in a text, read as rows or not. */
+function written(page: Page): number[] {
+  let starts = startsOfPage.get(page)
+  if (!starts) {
+    const templateOf = templateNames(page.templates)
+    starts = [...page.text.matchAll(rowOpening)].flatMap(({ index, 1: name }) =>
+      templateOf(name!) === 'row' ? [index] : []
+    )
+    startsOfPage.set(page, starts)
+  }
+  return starts
+}
+
+export function lockOf(page: Page, row: Row): Lock | undefined {
+  const { start, end } = row.span
+  const all = written(page)
+  let low = 0
+  let high = all.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (all[middle]! <= start) low = middle + 1
+    else high = middle
+  }
+  const at: number[] = []
+  for (let i = low; i < all.length && all[i]! < end; i += 1) at.push(all[i]!)
+  if (at.length === 0) return undefined
+  const hidden = [...page.text.slice(start, end).matchAll(comments)].map(found => ({
+    start: start + found.index,
+    end: start + found.index + found[0].length
+  }))
+  const within = (place: number, spans: Span[]): boolean =>
+    spans.some(span => span.start <= place && place < span.end)
+  // Rows in comments were put away: only the value that holds them is theirs.
+  if (!at.every(place => within(place, hidden))) return { at }
+  const holding = row.params.filter(param => at.some(place => within(place, [param.valueSpan])))
+  return { at, fields: new Set(holding.map(param => param.name)) }
+}
+
+/** Refuses a change that would drop rows held inside the row, or carry them off. */
+function keepsHeld(page: Page, row: Row, change: Exclude<Change, Add>): void {
+  const lock = lockOf(page, row)
+  if (!lock) return
+  if (change.kind === 'set' && lock.fields && !lock.fields.has(change.field)) return
+  // A value set to what it was drops nothing.
+  if (change.kind === 'set' && trimmed(change.to) === valueOf(row, change.field)) return
+  const found = `Row ${row.index} holds ${lock.at.length} more rows inside: it can only be changed as wikitext`
+  throw new ChangeError('held', found, change, lock.at)
+}
+
 function changeableRow(page: Page, change: Exclude<Change, Add>): Row {
   const row = page.rows[change.row]
   if (row === undefined) {
@@ -271,6 +343,8 @@ function changeableRow(page: Page, change: Exclude<Change, Add>): Row {
   if (page.rows.some(other => other !== row && (holds(other, row) || holds(row, other)))) {
     refuse(`Row ${row.index} stands in a row or holds one`, change)
   }
+  // Rows written inside and read as no row.
+  keepsHeld(page, row, change)
   return row
 }
 

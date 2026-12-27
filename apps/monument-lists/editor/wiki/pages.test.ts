@@ -260,3 +260,62 @@ describe('saving', () => {
     api.done()
   })
 })
+
+describe('a save with a tag and as an account', () => {
+  const base = { title: 'List', id: 7001, text: 'old' }
+  const newest = { action: 'query', prop: 'revisions', titles: 'List', rvprop: 'ids' }
+  const asked = get(newest, { query: { pages: [{ title: 'List', revisions: [{ revid: 7001 }] }] } })
+  const sent = {
+    action: 'edit',
+    title: 'List',
+    text: 'new',
+    summary: 's',
+    baserevid: 7001,
+    nocreate: true,
+    assert: 'user'
+  }
+  const ok = { edit: { result: 'Success', newrevid: 7002 } }
+  const options = { account: 'ExampleUser', tag: 'lists' }
+  const tagged = { ...sent, assertuser: 'ExampleUser', tags: 'lists' }
+  const failing = (code: string, params: object = tagged) => ({
+    ...edit(params as never, {}),
+    error: new WikiError(code, 'no')
+  })
+
+  test('names both', async () => {
+    const api = scripted(asked, edit(tagged, ok))
+    expect(await save(api, base, 'new', 's', options)).toEqual({ kind: 'saved', revision: 7002 })
+    api.done()
+  })
+
+  test.each(['badtags', 'tags-apply-not-allowed-one', 'tags-apply-no-permission'])(
+    'is sent again once without a tag that is refused: %s',
+    async code => {
+      const without = { ...sent, assertuser: 'ExampleUser' }
+      const api = scripted(asked, failing(code), edit(without, ok))
+      expect(await save(api, base, 'new', 's', options)).toEqual({
+        kind: 'saved',
+        revision: 7002,
+        untagged: true
+      })
+      api.done()
+    }
+  )
+
+  test('is not sent again for another refusal', async () => {
+    const api = scripted(asked, failing('assertnameduserfailed'))
+    expect(await save(api, base, 'new', 's', options)).toEqual({
+      kind: 'refused',
+      code: 'assertnameduserfailed',
+      message: 'no'
+    })
+    api.done()
+  })
+
+  test('is sent no third time', async () => {
+    const without = { ...sent, assertuser: 'ExampleUser' }
+    const api = scripted(asked, failing('badtags'), failing('badtags', without))
+    expect(await save(api, base, 'new', 's', options)).toMatchObject({ code: 'badtags' })
+    api.done()
+  })
+})

@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { configFor, listConfig } from '../config/lists.ts'
 import { check, type Finding, type RowValues } from './checks.ts'
 import { valueProblem } from './wikitext/change.ts'
+import { readPage } from './wikitext/page.ts'
 
 const wlm = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
 
@@ -22,6 +23,10 @@ const found = (values: Values[], known: { missing?: string[]; orders?: string[] 
     missingFiles: new Set(known.missing),
     orders: known.orders && new Set(known.orders)
   })
+
+/** Findings without what a sign tells of its place. */
+const bare = (findings: Finding[]) =>
+  findings.map(({ at: _a, inValue: _i, text: _t, values: _v, sign: _s, ...finding }) => finding)
 
 const kinds = (...values: Values[]) => found(values).map(f => [f.row, f.kind, f.field])
 
@@ -184,7 +189,9 @@ describe('photos', () => {
       ''
     ]
     const findings = found(written.map(value => ({ фото: value })), { missing })
-    expect(findings.map(f => [f.row, f.kind, f.field])).toEqual([
+    // The third is also told as a name in a wrong form.
+    const others = findings.filter(f => f.kind !== 'photo-form')
+    expect(others.map(f => [f.row, f.kind, f.field])).toEqual([
       [0, 'file-missing', 'фото'],
       [1, 'file-missing', 'фото'],
       [2, 'file-missing', 'фото']
@@ -285,7 +292,7 @@ describe('values that cannot be written', () => {
     const problems = unsafe.map(value => valueProblem(value, wlm.templates))
     expect(new Set(problems)).toEqual(new Set(['brackets', 'pipe', 'heading', 'template']))
     unsafe.forEach((value, i) => {
-      expect(changed(value)).toEqual([
+      expect(bare(changed(value))).toEqual([
         { row: 0, field: 'назва', kind: 'value-unsafe', problem: problems[i], stops: true }
       ])
     })
@@ -295,6 +302,46 @@ describe('values that cannot be written', () => {
     expect(changed('a|b', ['рік'])).toEqual([])
     expect(found([{ назва: 'a|b' }])).toEqual([])
     expect(changed('[[a|b]]')).toEqual([])
+  })
+})
+
+describe('signs of broken markup', () => {
+  test('of a value as it stands, without the page', () => {
+    const value = { назва: 'a\n адреса = b [[c', фото: 'File:x.jpg', 'назва-учтон': 'a', zzz: 'b' }
+    expect(bare(found([value]))).toEqual([
+      { row: 0, field: 'назва', kind: 'lost-bar', name: 'адреса', stops: false },
+      { row: 0, field: 'назва', kind: 'unbalanced', stops: false },
+      { row: 0, field: 'фото', kind: 'photo-form', stops: false },
+      { row: 0, field: 'назва-учтон', kind: 'unknown-field', near: 'назва-уточн', stops: false }
+    ])
+  })
+
+  test('are not told beside what says the same', () => {
+    const given = rows({ фото: 'x.jpg|thumb', назва: 'a [[b' }, { фото: 'File:x.jpg' })
+    given[0]!.changed = new Set(['фото', 'назва'])
+    const known = { missingFiles: new Set(['File:x.jpg']) }
+    expect(check(given, wlm, known).map(f => [f.row, f.kind, f.field])).toEqual([
+      [0, 'value-unsafe', 'назва'],
+      [0, 'value-unsafe', 'фото'],
+      [1, 'photo-form', 'фото'],
+      [1, 'file-missing', 'фото']
+    ])
+  })
+
+  test('that only the page tells, when it is given', () => {
+    const row = (id: string, body = ''): string => `{{ВЛП-рядок\n|ID = 99-999-${id}${body}\n}}`
+    const hidden = `<!--\n${row('0009')}\n-->`
+    const page = readPage(`${row('0000', '\n| stray')}}\n${row('0001')}\n${hidden}`, wlm.templates)
+    const given = rows({}, {})
+    const known = { missingFiles: new Set<string>() }
+    expect(check(given, wlm, known)).toEqual([])
+    expect(bare(check(given, wlm, known, page))).toEqual([
+      { row: 0, field: 'ID', kind: 'positional', stops: false },
+      { row: 0, kind: 'stray-close', stops: false },
+      { row: 0, kind: 'no-header', stops: false }
+    ])
+    // A row that is not checked has nothing told of it.
+    expect(check(given.slice(1), wlm, known, page)).toEqual([])
   })
 })
 

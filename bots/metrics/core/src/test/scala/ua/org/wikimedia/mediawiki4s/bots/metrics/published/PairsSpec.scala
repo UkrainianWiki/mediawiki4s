@@ -330,3 +330,122 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
       (Some(8L), s"line 6 $other")
     )
   }
+
+  private def row(part: Part, name: String, in: String): PublishedFigure =
+    figure(Level.Programme, name, Some(in)).copy(part = part)
+
+  /** The programmes of a reading, each in the direction of this number. */
+  private def reading(rows: (Int, String)*): Vector[PublishedFigure] =
+    rows.toVector.map((at, name) => row(Part.Result, name, s"direction ${at.toString}"))
+
+  private val ByOrder = NoneYet
+    .paired(2025, "direction 1", Some(Some("contests")))
+    .paired(2025, ProgrammeName("Talks", Some("direction 1")), Some(Vector("photos")))
+
+  "A person's pair" should "take the place of one of the same name as compared, and be taken back" in {
+    val named = NoneYet.paired(2025, anywhere("Example talks"), Some(Vector("photos", "articles")))
+    named shouldBe ofProgrammes(anywhere("Example talks") -> Vector("photos", "articles"))
+    val none = named.paired(2025, anywhere("\"example  TALKS\""), Some(Vector.empty))
+    none shouldBe ofProgrammes(anywhere("\"example  TALKS\"") -> Vector.empty)
+    none.paired(2025, anywhere("Example talks"), None) shouldBe NoneYet
+    // The pair of another direction is another pair.
+    val within = named.paired(2025, ProgrammeName("Example talks", Some("Fairs")), Some(Vector()))
+    within.programmes should have size 2
+
+    val direction = NoneYet.paired(2025, "Fairs", Some(Some("people")))
+    direction shouldBe ofDirections("Fairs" -> Some("people"))
+    direction.paired(2025, "FAIRS:", Some(None)) shouldBe ofDirections("FAIRS:" -> None)
+    direction.paired(2025, "fairs", None) shouldBe NoneYet
+  }
+
+  it should "hold for a direction called by its order only in the year it was made for" in {
+    Pairs.write(ByOrder) shouldBe
+      "name\tdirection\tprogramme\ndirection 1 (2025)\t\tdirection:contests\n" +
+      "Talks\tdirection 1 (2025)\tphotos\n"
+    Pairs.read(file(Pairs.write(ByOrder))).value shouldBe ByOrder
+    ByOrder.of(2024) shouldBe NoneYet
+    val held = ByOrder.of(2025)
+    of(held, figure(Level.Direction, "direction 1", None)) shouldBe
+      Some(PairedWith.Direction("contests"))
+    ofProgramme(held, "Talks", Some("direction 1")) shouldBe programmes("photos")
+  }
+
+  it should "come before one that a person typed for the direction in any year" in {
+    val typed = ofDirections("Direction 1" -> Some("people"))
+    typed.of(2024) shouldBe typed
+    val both = typed.paired(2025, "direction 1", Some(Some("contests")))
+    both.of(2024) shouldBe typed
+    of(both.of(2025), figure(Level.Rows, "direction 1", None)) shouldBe
+      Some(PairedWith.Direction("contests"))
+    both.paired(2025, "direction 1", None) shouldBe NoneYet
+  }
+
+  it should "hold after a new reading while its direction by order has the same rows" in {
+    val before = reading(1 -> "Talks", 1 -> "Walks", 2 -> "Quizzes")
+    ByOrder.reread(2025, before, before) shouldBe ByOrder
+    ByOrder.reread(2025, before, reading(1 -> "WALKS", 1 -> "Talks", 2 -> "Fairs")) shouldBe ByOrder
+    // Nothing of the pairs of another year is changed.
+    ByOrder.reread(2024, before, reading(1 -> "Quizzes")) shouldBe ByOrder
+  }
+
+  it should "be dropped when other rows stand under a name by order, and then told as unpaired" in {
+    val before = reading(1 -> "Talks", 1 -> "Walks", 2 -> "Quizzes")
+    val now = reading(1 -> "Quizzes", 2 -> "Talks", 2 -> "Walks")
+    ByOrder.reread(2025, before, now) shouldBe NoneYet
+    ByOrder.reread(2025, Vector.empty, before) shouldBe NoneYet
+    // What was typed for any year before a first reading was made for no other rows.
+    val typed = ofDirections("direction 1" -> Some("people"))
+    typed.reread(2025, Vector.empty, now) shouldBe typed
+    typed.reread(2025, before, now) shouldBe NoneYet
+    ByOrder.without(NoneYet) shouldBe ByOrder
+    val headed = NoneYet.paired(2025, "Fairs", Some(Some("people")))
+    headed.reread(2025, before, now) shouldBe headed
+    val direction = figure(Level.Direction, "direction 1", Some("direction 1"))
+    NoneYet.pairing(now :+ direction, Ours).unpaired.directions shouldBe Vector("direction 1")
+  }
+
+  it should "be dropped when one of two rows that differ by quotation marks alone is gone" in {
+    val both = reading(1 -> "Talks", 1 -> "\"Talks\"")
+    ByOrder.reread(2025, both, both.reverse) shouldBe ByOrder
+    for left <- both do ByOrder.reread(2025, both, Vector(left)).directions shouldBe empty
+    ByOrder.reread(2025, both.take(1), both).directions shouldBe empty
+    // The marks of one row alone make no other row of it.
+    ByOrder.reread(2025, both.take(1), both.drop(1)) shouldBe ByOrder
+  }
+
+  it should "stay with a programme that stands in the one direction whose other rows changed" in {
+    val before = reading(1 -> "Talks", 1 -> "Walks")
+    val of = ByOrder.reread(2025, before, reading(1 -> "Talks", 1 -> "Walks", 1 -> "Fairs"))
+    of.directions shouldBe empty
+    of.programmes shouldBe ByOrder.programmes
+    ByOrder
+      .reread(2025, before, reading(1 -> "Talks", 2 -> "Talks"))
+      .programmes shouldBe empty
+  }
+
+  it should "be compared by results and targets each, and by what was there for a part that is new" in {
+    val results = reading(1 -> "Talks", 2 -> "Quizzes")
+    def plan(first: String) = results :+ row(Part.Target, first, "direction 1")
+    ByOrder.reread(2025, results, plan("talks")) shouldBe ByOrder
+    ByOrder.reread(2025, plan("Talks"), results) shouldBe ByOrder
+    ByOrder.reread(2025, results, plan("Quizzes")).directions shouldBe empty
+  }
+
+  it should "hold for a direction with a total alone while that is the same" in {
+    val total = figure(Level.Direction, "direction 1", Some("direction 1"))
+    ByOrder.reread(2025, Vector(total), Vector(total)) shouldBe ByOrder
+    ByOrder.reread(2025, Vector(total), Vector(total.copy(figure = 9))) shouldBe NoneYet
+  }
+
+  "The names of a report" should "be found as they are compared" in {
+    val names = PublishedNames.of(
+      reading(1 -> "Talks", 1 -> "talks") :+ figure(Level.Rows, "Fairs", Some("Fairs"))
+    )
+    names shouldBe
+      PublishedNames(Vector(ProgrammeName("Talks", Some("direction 1"))), Vector("Fairs"))
+    names.has(ProgrammeName("TALKS", Some("Direction 1"))) shouldBe true
+    names.has(anywhere("talks")) shouldBe true
+    names.has(ProgrammeName("Talks", Some("direction 2"))) shouldBe false
+    names.hasDirection("fairs:") shouldBe true
+    names.hasDirection("Talks") shouldBe false
+  }
