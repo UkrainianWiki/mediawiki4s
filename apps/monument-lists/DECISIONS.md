@@ -74,7 +74,7 @@ These are the only edits beyond the list, so what is not certain is left alone a
   seen are names written with a leading `:`, with `msg:`, `raw:` or `safesubst:`, with `#`, with a code such as `&nbsp;`, or by another template.
 - **Two looks at each change** that share no code: the one that makes it, and a guard that knows only plain forms of a call. The guard finds by itself that the id is
   what the wiki takes for the first parameter: not a second one, nor one that a later `1=` overrides, nor in a call without an end or after an `<includeonly>` without
-  one; a call with a tag in it is refused. What the guard does not know is passed over, to be changed by hand. Of 9,000 made-up pages, many of them broken, 3,605 had the old id as MediaWiki 1.47.1 reads
+  one; a call with a tag in it, or with calls and links more than 40 deep, is refused. What the guard does not know is passed over, to be changed by hand. Of 9,000 made-up pages, many of them broken, 3,605 had the old id as MediaWiki 1.47.1 reads
   them: 2,884 were changed, and none of these read otherwise than meant. 242 had both ids and the old call could not be taken out for certain, the guard refused 66, and in 413 the id was not seen, as where
   a template or a parameter within the call gives it.
 - **A page with both ids** loses the call of the old one, with its line where nothing else is on it; a call that has other parameters too is left for a person.
@@ -82,15 +82,19 @@ These are the only edits beyond the list, so what is not certain is left alone a
   may also join what stood on its two sides: `[{{Monument|OLD}}[x]]` becomes the link `[[x]]`.
 - **Whose a photo is** is told by the row's photo and category, the border of the row's item, and the distance. The row's own photo that lies
   too far away speaks against. A category or a photo that another row names too tells nothing between the two, neither for nor against: with no other sign for it the
-  photo is not known. Without the map server's answer the row's point is used, and the window says so.
+  photo is not known. A file name in a row means the file that the list shows: where the list's wiki has a file of its own by that name, the name tells nothing of the one
+  on Commons, which needs another sign. An area that is not over zero counts as unknown. Without the map server's answer the row's point is used, and the window says so.
 - **Nothing is ticked beforehand** when another row or list has or had one of the two ids (as when one save gives A the id B and B the id C), when the new one is of no
   row or of several, or when the search did not say whether other lists have the old one. The rows are those of the saved list, without the changes not saved yet.
 - **Another id** given to a photo is only held against the pattern of ids: it may be of a monument of another list.
 - **The account** is the one that saved the list. Commons is asked by `mw.ForeignApi` who the person is there, and each edit has `assertuser`, so none goes
   out without an account or under another. After a reload the saver is not known, since no name is kept, and the account of the list's wiki is taken.
 - **At least five seconds** lie between two edits, those of other tabs and lists and those refused or left without an answer included: the time of the last is kept by itself
-  in the browser, for one wiki whose pages are open, as its storage is. One tab at a time edits, by a lock of the browser; where it has none, the
-  reading of each page before its edit is what keeps two tabs from editing one twice.
+  in the browser, for one wiki whose pages are open, as its storage is. One tab at a time edits, by a lock of the browser (Web Locks, which all
+  browsers of the floor have on https); where there is none, no photo is edited, which the window says.
+- **The list saved again in another tab meanwhile:** right before each edit the page's task is read anew. One whose goal that save has changed is neither sent
+  with the old goal nor dropped: it goes on to the id that the list has now, without another question, and where its edit was on its way already, from the id just
+  written. Pages chosen for an id that the list has no more by then are not begun with.
 - **A block, a limit, a lost session or a lost answer ends all**; a page that is protected, deleted, renamed or edited since it was shown is passed over,
   and so is one that a block of some pages alone is of (`blockpartial` in the wiki's answer). A failure within the wiki (`internal_api_error_…`) may come after the
   edit was made, so it counts as a lost answer. After a lost answer the page is read before anything is sent to it. One at which
@@ -104,6 +108,8 @@ These are the only edits beyond the list, so what is not certain is left alone a
   second revision of the same edit. A joined text is one that the guard has not seen.
 - **Closing the window or the editor stops the edits** after the one on its way. What is left is kept in the browser under the number of the list's page, and goes on only when the person says so.
 - **A page passed over is told only until the window is opened again**; it still has the old id, so looking for the photos finds it once more.
+  Not so one passed over because the wiki failed at it twice: that edit may have been made, and then the page is not found again. Its history tells, so look there before
+  closing the window.
 - **The summary** on Commons is in English, on the list's wiki in its language. The change tag is only put on the latter, since it is one of that wiki.
 - **Over 200 pages** are given as a list, for a bot.
 
