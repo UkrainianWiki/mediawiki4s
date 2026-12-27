@@ -1,6 +1,6 @@
 # The budget beside the activities: design
 
-Status: approved by the owner on 2026-12-26. The sketch and the table of expenses as the source were approved on 2026-12-26. The owner, the same day: the program has internal and public access, internal access hides nothing, and what is public is planned later, apart from this design. The plan is `docs/superpowers/plans/2026-12-26-metrics-budget.md`. Steps 1 and 2 are built, but for the screen on which single payments are put on lines; where something was decided otherwise than approved, the text says what is built, and [the last section](#decided-while-building) lists it.
+Status: approved by the owner on 2026-12-26. The sketch and the table of expenses as the source were approved on 2026-12-26. The owner, the same day: the program has internal and public access, internal access hides nothing, and what is public is planned later, apart from this design. The plan is `docs/superpowers/plans/2026-12-26-metrics-budget.md`. Steps 1 and 2 are built; where something was decided otherwise than approved, the text says what is built, and [the last section](#decided-while-building) lists it.
 
 ## Why
 
@@ -124,6 +124,7 @@ Nothing is added over funds but one line, as affiliates report it: all that was 
 
 - **The table is the budget's own tree**, with its headings (a heading is a row of `lines.tsv` too, its `programme` a direction as `direction:{id}`, paired once) and lines, each line once, and `total` at the end. Columns: requested, granted, moved, spent, left for a running year; requested, granted, reported, and spent when known, for one that is over. Only columns that some line has. Over its budget: said in words and by an icon. Always beside spent: the last day it reaches.
 - **An open line**: the lines under it, months, moves with reasons, and its programmes or its activity with their results. A line without a `programme` has its parent's. A line of several programmes stands once and names them all.
+- **The list of payments** stands in the place of the budget while it is open: how many payments and what sum are on no line, then the payments, the newest first, each with its line, its category and a suggestion. One, or all that are ticked, get a line and a category with one save.
 - **In Results**, a programme and an activity link to their lines; no money stands in the table of Results.
 
 ## Where it lives in the code
@@ -140,7 +141,7 @@ The words by which headings are proposed; the cards at 400 px; the ids of the ch
 
 ## Known limits
 
-`requested` by line exists only where the year's application is there as a workbook, else only `total`. A table is as current as its export. The headings of a workbook are known by English words alone. A timesheet is no budget. A fund cannot be removed on the page. A month without payments is not told, between two tables or within one. Choices of single payments that count nowhere are in the answer and on no screen yet.
+`requested` by line exists only where the year's application is there as a workbook, else only `total`. A table is as current as its export. The headings of a workbook are known by English words alone. A timesheet is no budget. A fund cannot be removed on the page. A month without payments is not told, between two tables or within one. The choices that count nowhere are listed for the year shown, and of other years only their number is told.
 
 ## Decided while building
 
@@ -169,3 +170,14 @@ Step 2, the screen, 2026-12-27:
 - **Examples of a column with an unknown heading** are given only where all its values are plain numbers of at most seven digits before the point: enough to see a code such as 311, too short for a tax number, a phone or an account. None is given under a heading that tells of a person.
 - **A table that is added already**, chosen again, opens as the change of its columns, with its settings.
 - **A year that is over** shows what was reported; what the payments make is shown by a switch.
+
+Single payments, 2026-12-28:
+
+- **The list takes the place of the budget** on the same screen, and is no tab or dialog: 1,500 payments need the room, and *Back to the budget* leads to the same button.
+- **In a form for many, what is left empty stays as each has it**, the line as well as the category, so that a category for many takes no line away. A divided payment is left out of it and told.
+- **A payee with several lines last time** gets them all told, and none is taken by a button: nobody knows which it is.
+- **What is ticked and hidden by a filter** stays ticked, and how many these are is told beside the number, with a button to untick them. How much the ticked make is not told: the page adds nothing up.
+- **Undo is of the last save alone**, and only while nobody changed these payments since.
+- **A payment on a line without a rate** is told in the list, since what is left on the line does not change by it.
+- **Escape** closes a form only while nothing was typed.
+- **A line that the next workbook lacks** is kept while payments are on it, and the preview says so.

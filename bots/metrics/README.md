@@ -1123,7 +1123,8 @@ in, and Google is sent the address of the spreadsheet, never your contact or you
   rate that does not fit the two currencies. The bot tells what is not certain and does not guess.
 - **Lines with another name.** The bot took them for lines that you have, by their number, their sum or like
   words. Look at each pair. If two are not one line, press *Do not keep* and do what the page says there.
-- **Lines that go**: your budget has them and the spreadsheet does not, with what you said of them.
+- **Lines that go**: your budget has them and the spreadsheet does not, with what you said of them. A line that payments, moves or
+  names in your tables are put on stays all the same, and the page says why.
 - **Sums that change**, from what to what; the new lines; and what else changes.
 - **Left out**: income, since the budget here is of spending alone, and other funds of the same sheet. Read
   each of those by itself.
@@ -1190,13 +1191,14 @@ program will do: a bank's statement, or a report of the accounting program.
 | the day of the payment | yes |
 | the sum | yes |
 | the currency | yes, or say that all are in one |
-| the budget line: its number, such as `1.3.2`, or its name | without it a payment is on no line |
+| the budget line: its number, such as `1.3.2`, or its name | no; without it you choose the lines on the page |
 | money received, the sum in the fund's currency, the fund, the year of the budget | when the table has them |
 | who was paid and for what, the tax number, the number of the document | no; these are for you, to know a payment again |
 | the account that paid and the account that was paid | no; with the number of the document they tell the bot that a payment stands in two tables |
 
-**No column for the budget line**, as in a bank's statement? Add one, **format it as text**, and type the line's
-number beside each payment. As a number, `2.10` loses its zero and becomes `2.1`, and `1.3.2` may become a day.
+**No column for the budget line**, as in a bank's statement? None is needed: [choose the line of each payment on
+the page](#a-banks-statement-from-the-file-to-what-is-left). A table that you keep yourself may have the column. **Format it as
+text**: as a number, `2.10` loses its zero and becomes `2.1`, and `1.3.2` may become a day.
 Where that may have happened, the page says so. Payments that no grant pays for stay empty.
 
 Then the page may ask, and nothing is counted by a guess:
@@ -1224,6 +1226,40 @@ own there. In a year with a report the page says that a line is over *by the pay
 **What stays private.** The bot reads the table where it lies, changes nothing in it and sends it nowhere. Who
 was paid, for what, tax numbers and accounts are written into no file, and the accounts are never shown either. In `project.json` the bot keeps the name of the
 file and the headings of its columns. The table itself stays in your folder, as private as the folder is.
+
+### A bank's statement, from the file to what is left
+
+1. **Save the statement** from your bank as `.xlsx` or `.csv` into your project's folder, and add it as [above](#what-was-spent-during-the-year).
+   Choose the columns: the day, the sum, who was paid, for what, and the number of the document. With both accounts too,
+   a payment that stands in two statements is counted once.
+2. The page says how many payments are on no line yet. Press **Put … payments on budget lines**. The list opens with
+   those payments, the newest first, with whom you paid and for what.
+3. **Choose** beside a payment: write the number or a word of the budget line, take the line from the list, choose a
+   category when you want one, and save. The page then says what is left on that line.
+4. **Several payments of one line?** Find them by a month or by words, such as a shop's name, press *Tick all*, then *Choose
+   for the … ticked*. What you leave empty stays with each payment as it is.
+5. **The same payee again?** The page suggests the line and the category of the last payments to them. A suggestion counts
+   only when you press *Take this*. For many at once, tick them and press *Take the suggestions of the ticked*: you
+   see what will be saved before it is.
+6. **One payment for two things?** Press *Divide this payment* and give each part its line and its sum. It can be
+   saved once the parts make the whole payment.
+7. A payment that no grant pays for: tick **Not from a grant**. It is then in no line, and is not asked about any more.
+8. If the payments are in another currency than the fund, the page asks for a **rate** among the spending. Until then they
+   are on their lines, but not counted.
+9. **Back to the budget** leads to the lines, with what was spent and what is left on each.
+
+*Undo* takes back the last save, also one of many payments, until you go back to the budget. To change an older choice, choose *Chosen by hand* under *Show*. When the
+next statement comes, add it too: what you chose for a payment is known in it, and only the new ones wait.
+
+**Categories** tell what was paid for, such as prizes or postage, whatever line it is on. *Categories* above the list
+opens yours: rename them, add, remove, or change their order. The names are your project's own; name nobody in them. What was spent by
+category stands in *Details* of a line, and for the whole year below the funds.
+
+**Choices that count nowhere** stand below the list: their payment is in no table any more, or another number of equal payments is
+there now. Add the table again, choose anew, or take the choice back.
+
+Whom you paid and for what is shown in this list alone, and the page forgets it when you go back to the budget. In `payments.tsv` the bot
+keeps the day, the sum, the number of the document and your choice.
 
 ### The files of the budget
 
@@ -1269,7 +1305,6 @@ names is taken out of your files, the page tells the line; correct it there.
 
 ### What the budget does not do yet
 
-- **Putting single payments on lines or in categories** is not on the page yet. The bot reads such choices from `payments.tsv`.
 - The payments are known as far as your tables go: the page tells the first and the last day, but not that a
   table lacks a month between them.
 - A line's sum in the local currency is compared only while a spreadsheet is read, and not kept.

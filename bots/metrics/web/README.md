@@ -72,9 +72,17 @@ program on this computer: stop it when you are done.
 - The money spent during a year is a part of that state, `src/state/spending.ts` (`budget.spending`): the form for a
   table of payments, the moves, the rates and the lines chosen for names, each kept by its own id until it is saved. Its
   parts are `SpendingPart.vue` above the funds, `LineSpending.vue` in an open line and `AllSpent.vue` below. No sum, check
-  or reason is made here: what a move would leave is asked of the bot too (`tryMove`). The page never asks for
-  `payments/{year}`, which names who was paid. What is told of payments in two tables is in `RepeatedPayments.vue` alone:
+  or reason is made here: what a move would leave is asked of the bot too (`tryMove`). What is told of payments in two tables is in `RepeatedPayments.vue` alone:
   those joined, which count once, and those that may be the same and count twice.
+- Single payments are `src/state/payments.ts` (`budget.payments`), a list for each year in which it is open.
+  `payments/{year}` names who was paid, so it is asked for only when a person opens the list, and goes from the memory
+  when the list is closed: nothing of it is in an address, a title, the browser's storage or the text that tells
+  of a save. The list stands in the place of the budget, which is only hidden, so that a person comes back to where they were.
+  Each save has what the payment had when it was ticked or its form was opened. When only other payments were
+  changed meanwhile it goes out again by itself; else the page tells which were, and nothing is saved over. The parts are `PaymentList.vue`,
+  `PaymentRow.vue`, `PaymentForm.vue` (for one and for many), `SuggestedPayments.vue`, `CategoriesForm.vue`, and, for the totals,
+  `CategoryTotals.vue` and `YearCategories.vue`. Fifty rows are drawn at a time. The one sum of the page is the rest of a
+  payment that is being divided (`paymentSums.ts`, in whole numbers); the bot checks it again.
 - A value that ends with a point ends its sentence too (`msg`): a day in Ukrainian does (`2026 р.`).
 - The published report is one state too, `src/state/usePublished.ts`: a reading goes on while another tab or year
   is shown, what was typed or chosen and not saved outlives both, and each save has the version of the last answer.
