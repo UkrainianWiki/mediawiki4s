@@ -4,7 +4,7 @@ An editor of the monument lists as tables. Run everything from this folder, with
 (`npm ci --ignore-scripts`, `npm test`, `npm run check`).
 
 `npm run dev` shows it in a browser on made-up lists; its bar has pages with conflicts, broken rows and items that differ from their
-Wikidata items, and how a save ends. It reaches no wiki. The editor is not on any wiki yet; how it is put on one is below.
+Wikidata items, and how a save ends. It reaches no wiki. The editor is not on any public wiki yet; how it is put on one is below.
 
 What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
 
@@ -14,8 +14,8 @@ What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
 
 | File | What it is | Size (gzip) |
 | --- | --- | --- |
-| `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 7 KB (3 KB) |
-| `monument-lists.js` | the editor, loaded by a click | 454 KB (134 KB) |
+| `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 7 KB (4 KB) |
+| `monument-lists.js` | the editor, loaded by a click | 471 KB (139 KB) |
 | `monument-lists.css` | its styles | 30 KB (6 KB) |
 
 The button is there for a signed-in reader (not a temporary account) who views the current text of
@@ -23,7 +23,8 @@ a wikitext page that they can probably edit, in a namespace of the lists of `con
 one of their row templates. The last is one request to the wiki; on any other page nothing is asked.
 Vue and Codex are the wiki's own (`vue` and `@wikimedia/codex`). The editor lies over the page, whose
 place, focus and scroll come back when it is closed; after a save, or one that no answer came to,
-the page is read anew. In a frame of another page there is neither the button nor the editor.
+the page is read anew. While the wiki's own editing of the page is open, a click only says to finish
+that first. In a frame of another page there is neither the button nor the editor.
 `{page}#monument-lists` opens the editor at once, `#monument-lists={id}` at the first row with that
 id; when the address comes to name another id, the open editor goes there.
 
@@ -44,20 +45,32 @@ ends in `.js` or `.css` can be edited by its owner and the interface administrat
 - `User:{name}/monument-lists/monument-lists.js`
 - `User:{name}/monument-lists/monument-lists.css`
 
-and one line in `User:{name}/common.js`:
+and these lines in `User:{name}/common.js`, as they are, since the wiki puts the name in, whatever
+signs it has:
 
 ```js
-mw.loader.load( '/w/index.php?title=User:{name}/monument-lists/loader.js&action=raw&ctype=text/javascript' );
+mw.loader.using( 'mediawiki.util', function () {
+	mw.loader.load( mw.util.getUrl( 'User:' + mw.config.get( 'wgUserName' ) + '/monument-lists/loader.js',
+		{ action: 'raw', ctype: 'text/javascript' } ) );
+} );
 ```
 
-Afterwards, signed in, a page with a list has "Edit the list" among its actions, before "View
-history" (in Minerva an icon, in Vector 2022 on a narrow window an entry of the menu "More"); a click
-puts the editor over the page. Other pages look as before. Where it is missing, reload the page past
+Afterwards, signed in, a page with a list has "Edit the list" among its actions, and a click puts the
+editor over the page. Where the button stands is the skin's affair:
+
+- Before "View history" in the older Vector, MonoBook, Timeless and a wide window of Vector 2022.
+- In Vector 2022 in a window of about 1120 to 1400 px, as many laptops have, in the tools at the side
+  ("Tools", "Actions"), where the skin itself moves what its bar has no room for; under 720 px in
+  the menu "More".
+- In Minerva an icon among the others, the last of them; in a wide window with its text.
+
+Other pages look as before. Where it is missing, reload the page past
 the browser's cache; a click that fails says so, and the browser's console has why after
 `monument-lists:`.
 
-To take it out, remove the line from `common.js`: nothing of it runs any more. The three pages may
-then be blanked or deleted. Changes not saved stay in the browser, under names that begin with
+To take it out, remove those lines from `common.js`: nothing of it runs any more. A page seen before
+may still show the button until it is reloaded past the browser's cache. The three pages may then be
+blanked or deleted. Changes not saved stay in the browser, under names that begin with
 `monument-lists:`, until its data of the wiki are cleared.
 
 The names of the three files must stay as they are, since the loader finds the others beside itself.
@@ -76,7 +89,15 @@ files so long. The loader and the editor do not compare their versions: change t
 `loader.js` becomes `MediaWiki:Gadget-monument-lists-loader.js`. The second gadget must keep its name,
 by which the loader finds it.
 
-**On a wiki for trials**, before the loader:
+Only interface administrators can save these pages. MediaWiki 1.47 asks them for the password again
+when they signed in over an hour ago, in a window of its own, which a browser may block; a bot gets
+the error `reauthenticate`. Whoever wants the gadget then switches it on in the preferences, under
+"Gadgets".
+
+**What the wiki must have:** its own `vue` and `@wikimedia/codex`. It was tried with MediaWiki 1.47.1 and
+Codex 2.7.0, which that brings, and 2.9.0. Where they lack something that the editor uses, a click says so.
+
+**On a wiki for trials**, in `common.js` before the lines above:
 
 ```js
 mw.config.set( 'monumentListsPlaces', {
@@ -85,6 +106,10 @@ mw.config.set( 'monumentListsPlaces', {
   wikidata: '{address of an api.php}'
 } );
 ```
+
+The namespace of templates must have the name that the country's file in `config/` knows: a Dutch list
+does not open on a wiki in Ukrainian. For the gadget `common.js` is early enough too, but not with
+`?debug=1` or `2` in the address: then the gadget runs first, and there is no button.
 
 ## Finding broken rows
 

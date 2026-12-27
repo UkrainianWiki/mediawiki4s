@@ -35,7 +35,13 @@ What was decided while building it, where the choice was open, and what it does 
   since the wiki rewrites `[[A (b)|]]` when it saves.
 - **After reopening** a change that had waited over a mended row may be listed as made, when nothing speaks against it. It is in the list before the save.
 - **A row moved to the start of a section** whose heading somebody removed meanwhile may go, unasked, to the start of the section that took one of its rows.
-- **Two tabs:** a change undone in one tab while the other still holds it can come back or be gone.
+- **Two tabs:** a change undone in one tab while the other still holds it can come back or be gone. What another tab has saved is offered no more once the person
+  comes back to this one, or it reads the page.
+- **A page is known by its number, not by its title.** Moved meanwhile, it is told as moved and nothing goes to the old title, where a redirect may stand: the changes
+  are copied to the new title and stay under the old one too. Where the new title has changes of its own, those copied are shown there as text. What was kept
+  for a page that was moved while the editor was closed is not found, as it lies under the old title.
+- **Who saved meanwhile is named**, up to three of them, from the page's history, with the difference; the names are never kept. A name that the wiki hides is told as hidden.
+- **A page protected meanwhile** is told so before the edit is sent, with the changes as text to copy: such a page has no button afterwards.
 
 ## Wikidata
 
@@ -51,7 +57,7 @@ What was decided while building it, where the choice was open, and what it does 
   them; for those the editor's code would have to be written in an older way throughout.
 - **Three things that Firefox 115 or Safari 16.0 lack are not used**, though most browsers have them: a lookbehind in an expression, `:has()` in the styles (a
   menu marks what holds it, `useOpenMark`), and `Intl.Segmenter` without another way. Without the last, in Firefox before 125, a summary that is too long
-  may be cut within a joined emoji, never within a character.
+  may be cut within a joined emoji, never within a letter or its accent.
 - **A row of the types' `lib`** (`ES2023`) holds the language's own functions, and the list of `gadget/bundle/floor.ts`, kept by hand, those of browsers and styles.
 
 ## The texts
@@ -83,7 +89,7 @@ What wikis have, looked up on 2026-12-27:
 
 - MediaWiki 1.47.1 has Vue 3.5.13 and Codex 2.7.0; the Ukrainian Wikipedia (1.48.0-wmf.9) Vue 3.5.45 and Codex 2.9.0
   ([its list of libraries](https://raw.githubusercontent.com/wikimedia/mediawiki/wmf/1.48.0-wmf.9/resources/lib/foreign-resources.yaml)).
-  Both have every function, component and property that the editor uses. `@wikimedia/codex` is offered whole there, with its styles.
+  Both have every function, component, property and event that the editor uses. `@wikimedia/codex` is offered whole there, with its styles.
 - ResourceLoader parses the scripts of gadgets and of wiki pages as ES2019 and puts an error in the place of a newer one
   ([Module.php](https://github.com/wikimedia/mediawiki/blob/wmf/1.48.0-wmf.9/includes/ResourceLoader/Module.php), `validateScriptFile`),
   so that is what the build writes. 1.47's own parser and minifier take the files.
@@ -95,7 +101,7 @@ What was decided:
 - **The editor takes the whole page** and hides the rest, rather than lying in a layer that scrolls by itself: the table's sticky parts and its
   drawing of only the rows in sight go by the window. Notices of the wiki stay in sight.
 - **It does not open when the wiki's Vue or Codex lacks something it uses**, and names that. The build finds what is used in the templates, so nobody keeps
-  a list. A property whose meaning changed, an event or a slot that is gone is not seen by this.
+  a list. The same is done for events. A property whose meaning changed or a slot that is gone is not seen by this.
 - **Temporary accounts have no button**, as those who are not signed in.
 - **Commons and Wikidata are read without the account**, since nothing there is private or written.
 - **Nothing in a frame**: the wiki lets its articles be shown within another site's page, where unseen clicks could be led to a save. The loader puts
@@ -104,6 +110,8 @@ What was decided:
   apart would no longer be one (one of a library's was so). What would change is written by its number, and the build stops where that would not mean the same.
 - **An open menu of fixes stays as it was opened**, though a lookup answers meanwhile. The entries of a settlement's or an order's input still follow what is
   typed, and the wiki's articles come below the page's own a moment later; what is picked there is seen in the input.
+- **While VisualEditor or the wiki's own wikitext editor in place is open, a click says to finish that first**, and the editor does not open over what is typed there.
+- **Links to the wiki's own pages have the address that the wiki itself gives**, so that they are right on a wiki for trials too.
 - **The address leads an open editor to another row**, once a window over the list is closed.
 - **The browser's Back**, while the editor is open: when it was opened by a link to `#monument-lists` on the page, the address changes and the editor stays (it goes to
   the row that the earlier address names, if any); when by the button, the wiki's page is left as at any other time. The changes are kept in the browser.
@@ -114,11 +122,11 @@ What was decided:
 What it does not do:
 
 - The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
-- `monument-lists.js` is 454 KB (134 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- `monument-lists.js` is 471 KB (139 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
 - An address with an id finds the first of several rows with it.
 
 ## Not tried
 
-- No real save and no real wiki: the script was tried on a static page with the frames and styles of the Ukrainian Wikipedia's five skins and a made-up `mw`.
-  No regular editor has used it.
+- Wikipedia itself: the script was tried with real saves on a MediaWiki 1.47.1 of our own, in its five skins, with made-up lists and templates. It has no Wikidata, no
+  sign-in across wikis and no replicas that lag. No regular editor has used it.
 - Firefox, Safari and screen readers.
