@@ -6,7 +6,7 @@ import * as vue from 'vue'
 import { configFor } from '../config/lists.ts'
 import { memoryWiki } from '../editor/testing/memory.ts'
 import { apisOf } from './api.ts'
-import { lacking, open, type Needs } from './main.ts'
+import { goTo, lacking, open, type Needs } from './main.ts'
 import type { Mw } from './mw.ts'
 import { listPage, madeUpMw } from './testing.ts'
 
@@ -34,7 +34,9 @@ function pageOf(page = {}, asked: { id?: string } = {}, needs = nothing) {
   // jQuery's promise settles with two arguments where it fails.
   const answering = (answer: Promise<unknown>) => ({
     then: (done: (value: unknown) => void, fail: (code: unknown, data?: unknown) => void) =>
-      answer.then(done, error => fail(error.code ?? 'http', { errors: [{ code: error.code, html: '' }] }))
+      answer.then(done, ({ code }) =>
+        code ? fail(code, { errors: [{ code, html: '' }] }) : fail('http', { textStatus: 'error' })
+      )
   })
   made.mw.Api = class {
     get = (params: object) => answering(wiki.get(params as never))
@@ -102,6 +104,24 @@ describe('the editor over the page', () => {
     pageOf({}, { id: '99-999-0002' })
     await settle()
     expect(document.activeElement!.closest('[data-key]')!.textContent).toContain('0002')
+  })
+
+  test('goes to another row while it is open, and to the same one again', async () => {
+    pageOf({}, { id: '99-999-0002' })
+    await settle()
+    const line = () => document.activeElement!.closest('[data-key]')?.textContent
+    for (const id of ['99-999-0001', '99-999-0002', '99-999-0002']) {
+      label('Close').focus()
+      goTo(id)
+      await settle()
+      expect(line()).toContain(id)
+    }
+    goTo('99-999-0003')
+    await settle()
+    expect(editor()!.textContent).toContain('No row has the id 99-999-0003.')
+    label('Close').click()
+    await settle()
+    expect(() => goTo('99-999-0001')).not.toThrow()
   })
 
   test('is in the language of the reader, or in English', async () => {
@@ -177,6 +197,30 @@ test('changes made after a save are told once the page is there again', async ()
   await settle()
   expect([reload.mock.calls.length, told]).toEqual([1, []])
   expect(sessionStorage.getItem('monument-lists-told')).toBe('The changes are kept in this browser.')
+})
+
+test('a save whose answer was lost has the page read anew too', async () => {
+  const { reload, wiki } = pageOf()
+  await settle()
+  await change()
+  await pressed('Review')
+  wiki.edit = () => Promise.reject(new Error('timeout'))
+  await pressed('Save')
+  expect(reload).not.toHaveBeenCalled()
+  await pressed('Cancel')
+  if (editor()) label('Close').click()
+  await settle()
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
+test('within a frame of another site the editor does not open, whoever loaded it', async () => {
+  vi.stubGlobal('self', {})
+  const { mw } = madeUpMw({ wgServerName: 'uk.wikipedia.org' })
+  const over = open(mw, { templates }, nothing)
+  vi.unstubAllGlobals()
+  await expect(over).rejects.toThrow(/frame/)
+  await settle()
+  expect(document.querySelector('.ml-page')).toBeNull()
 })
 
 describe('what the wiki lacks', () => {

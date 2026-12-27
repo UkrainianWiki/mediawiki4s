@@ -77,7 +77,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** The editor is to be closed; with what the person should be told where it was. */
   close: [told?: string]
-  /** The page is saved: what the wiki shows of it is old. */
+  /** The page is saved, or may be, no answer having come: what the wiki shows of it is old. */
   saved: []
   /** The person turns to a row's wikitext, at a piece of the page where one is known. */
   mend: [key: number, span?: Span]
@@ -628,15 +628,37 @@ async function goTo(key: number): Promise<void> {
   await goOn(key, 'row')
 }
 
-void list.ready.then(async () => {
-  if (!props.openAt || !revision.value) return
-  const found = rows.value.find(row => idText(row) === props.openAt)
+/** The id that an address asks for, until the person can be taken to its row. */
+let wantedId: string | undefined
+/** A window is open over the list: what is chosen or typed in it is not to be lost. */
+const busy = computed(
+  () =>
+    reviewing.value ||
+    settling.value ||
+    setting.value ||
+    askingClose.value ||
+    [pasting, moving, comparing, asked].some(one => one.value !== undefined)
+)
+async function goToWanted(): Promise<void> {
+  const id = wantedId
+  wantedId = undefined
+  if (!id || !revision.value) return
+  tell('')
   await nextTick()
+  const found = rows.value.find(row => idText(row) === id)
   if (found) await goTo(found.key)
-  else tell(msg('open-not-found', props.openAt))
-})
+  else tell(msg('open-not-found', id))
+}
+async function goToId(id: string): Promise<void> {
+  wantedId = id
+  await list.ready
+  if (!busy.value) await goToWanted()
+}
+if (props.openAt) void goToId(props.openAt)
+defineExpose({ goToId })
+
 watch(list.outcome, outcome => {
-  if (outcome?.kind === 'saved') emit('saved')
+  if (outcome?.kind === 'saved' || outcome?.kind === 'unknown') emit('saved')
 })
 
 // Closing loses nothing where the browser keeps the changes: it is told, not asked. Where it
@@ -732,6 +754,9 @@ async function closed(): Promise<void> {
 }
 /** The person's text that waits to be agreed to. */
 const asked = shallowRef<{ key: number; text: string; done: () => void; count: number }>()
+watch(busy, is => {
+  if (!is) void goToWanted()
+})
 
 function rewrite(key: number, text: string, done: () => void, agreed = false): void {
   asked.value = undefined

@@ -3,7 +3,7 @@
 // be, and loads the editor only when that is wanted. Nothing here may break the wiki's page.
 import { cdxIconTable } from '@wikimedia/codex-icons'
 
-import { agent, tag, toldKey, type Asked, type Editor, type Mw } from './mw.ts'
+import { agent, framed, tag, toldKey, type Asked, type Editor, type Mw } from './mw.ts'
 import { placesOf } from './places.ts'
 
 /** What the loader knows of a country's lists. */
@@ -34,6 +34,7 @@ const needs = ['vue', '@wikimedia/codex', 'mediawiki.api', 'mediawiki.ForeignApi
 function listsHere(mw: Mw, lists: Lists[]): Lists[] {
   const the = (name: string): unknown => mw.config.get(name)
   const fits =
+    !framed() &&
     the('wgUserName') &&
     !the('wgUserIsTemp') &&
     the('wgAction') === 'view' &&
@@ -162,7 +163,6 @@ function buttonIn(mw: Mw, text: string): Button | undefined {
         `#${buttonId} .minerva-icon{-webkit-mask-image:${image};mask-image:${image}}`
       )
     }
-    link.setAttribute('role', 'button')
     return {
       link,
       say: words => {
@@ -220,8 +220,11 @@ export function start(
     if (!button) return
 
     let busy = false
-    const open = async (asked: Pick<Asked, 'id'>): Promise<void> => {
+    /** What the editor is opened with: while it loads, the address may come to name another row. */
+    let asked: Pick<Asked, 'id'> = {}
+    const open = async (now: Pick<Asked, 'id'>): Promise<void> => {
       if (busy) return
+      asked = now
       busy = true
       button.say(text.loading)
       const notice = minerva(mw) && mw.notify(text.loading, { tag })
@@ -241,8 +244,13 @@ export function start(
       void open({})
     })
     atHash = () => {
-      const asked = askedBy(location.hash)
-      if (asked) void open(asked)
+      const now = askedBy(location.hash)
+      if (!now) return
+      if (!busy) void open(now)
+      else if (now.id) {
+        asked = now
+        if (mw.monumentLists) mw.monumentLists.goTo(now.id)
+      }
     }
     window.addEventListener('hashchange', atHash)
     atHash()

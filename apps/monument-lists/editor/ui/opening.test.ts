@@ -1,9 +1,21 @@
 // What the shell around the editor gives it and hears of it: the row to open at, and a save.
-import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, test } from 'vitest'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { inputOf, openForm } from './inputs/testing.ts'
 import { opened, press } from './review.testing.ts'
-import { closeEditors, focused, listOf, openEditor, roomOf, row, rows } from './testing.ts'
+import {
+  cell,
+  changes,
+  closeEditors,
+  focused,
+  listOf,
+  openEditor,
+  roomOf,
+  row,
+  rows,
+  type
+} from './testing.ts'
 
 afterEach(closeEditors)
 
@@ -45,6 +57,61 @@ describe('opened at an id', () => {
     await settle()
     expect(editor.find('.ml-told').exists()).toBe(false)
   })
+})
+
+const go = (editor: VueWrapper, id: string): Promise<void> =>
+  (editor.vm as unknown as { goToId: (id: string) => Promise<void> }).goToId(id)
+
+describe('sent to another id while it is open', () => {
+  test('it waits for the window that is open, and what is typed is kept', async () => {
+    roomOf(1200)
+    const { editor } = await openEditor(wikitext)
+    await editor.find('[data-key] .ml-tick input').setValue(true)
+    const set = editor.findAll('.ml-ticked button').find(one => one.text().startsWith('Set'))!
+    await set.trigger('click')
+    await settle()
+    const window = () => document.querySelector('.ml-bulk')
+    expect(window()).not.toBeNull()
+    void go(editor, 'S/N')
+    await settle()
+    expect(window()).not.toBeNull()
+    ;[...window()!.querySelectorAll('button')].find(one => one.textContent!.trim() === 'Cancel')!.click()
+    await settle()
+    await vi.waitFor(() => expect(lineOfFocus()).toContain('No id'))
+  })
+
+  test('the last of several is where it goes, and a value being typed is taken', async () => {
+    roomOf(1200)
+    const { editor } = await openEditor(wikitext)
+    await cell(editor, 0, 'Name').trigger('click')
+    await type('Une')
+    void go(editor, '99-002')
+    void go(editor, 'S/N')
+    await settle()
+    await vi.waitFor(() => expect(lineOfFocus()).toContain('No id'))
+    expect(changes(editor)).toBe('1 change')
+  })
+})
+
+test('a value typed in the form is taken as another row is gone to', async () => {
+  const { editor } = await openEditor(wikitext)
+  await openForm(editor)
+  const input = inputOf(editor, 'Name')
+  input.focus()
+  await type('Une')
+  void go(editor, 'S/N')
+  await settle()
+  await vi.waitFor(() => expect(inputOf(editor, 'ID').value).toBe('S/N'))
+  expect(changes(editor)).toBe('1 change')
+})
+
+test('a save whose answer was lost may have changed the page, which the shell is told', async () => {
+  const { editor, wiki, change, review } = await opened()
+  await change()
+  await review()
+  wiki.edit = () => Promise.reject(new Error('timeout'))
+  await press('Save')
+  expect(editor.emitted('saved')).toEqual([[]])
 })
 
 test('a save is told to the shell, and nothing before it', async () => {

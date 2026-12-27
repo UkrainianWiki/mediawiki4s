@@ -82,6 +82,23 @@ describe('the button', () => {
     expect([made.modules, made.requests, made.told]).toEqual([[], [], []])
   })
 
+  // Somebody else's site could lead the reader's clicks to an edit that they do not see.
+  test('is not there, and nothing is asked, within a frame, whatever the address', async () => {
+    vi.stubGlobal('self', {})
+    history.replaceState(null, '', '/wiki/List#monument-lists')
+    const open = vi.fn(() => Promise.resolve())
+    const made = await run(madeUpMw({}, { editor: { open, goTo: () => {} } }))
+    vi.unstubAllGlobals()
+    expect(button()).toBeNull()
+    expect([made.modules, made.requests, open.mock.calls]).toEqual([[], [], []])
+  })
+
+  test('is a link, as its neighbours are, since Space does not press one', async () => {
+    await run(madeUpMw())
+    expect(button()!.tagName).toBe('A')
+    expect(button()!.hasAttribute('role')).toBe(false)
+  })
+
   test('is not there on a page without the templates, and nothing is told', async () => {
     const answer = () => Promise.resolve({ query: { pages: [{ pageid: 7 }] } })
     const made = await run(madeUpMw({}, { answer }))
@@ -128,6 +145,7 @@ describe('a click', () => {
     const asked: Asked[] = []
     let close = (): void => {}
     const made: Editor = {
+      goTo: () => {},
       open: one => {
         asked.push(one)
         return new Promise(resolve => (close = resolve))
@@ -249,7 +267,7 @@ describe('a click', () => {
 
   test('and takes that away once the editor is there, over which it would lie', async () => {
     const open = () => new Promise<void>(() => {})
-    const made = await run(madeUpMw({ skin: 'minerva' }, { editor: { open } }))
+    const made = await run(madeUpMw({ skin: 'minerva' }, { editor: { open, goTo: () => {} } }))
     button()!.click()
     await settle()
     expect([made.told, made.closed]).toEqual([['Loading…'], ['Loading…']])
@@ -260,8 +278,9 @@ describe('the address', () => {
   const opened = async (hash: string, page = {}) => {
     history.replaceState(null, '', `/wiki/List${hash}`)
     const open = vi.fn(() => Promise.resolve())
-    const made = await run(madeUpMw(page, { editor: { open } }))
-    return { open, made }
+    const goTo = vi.fn()
+    const made = await run(madeUpMw(page, { editor: { open, goTo } }))
+    return { open, goTo, made }
   }
   const templates = ['Template:Example row']
 
@@ -293,6 +312,38 @@ describe('the address', () => {
     const { open } = await opened('')
     history.replaceState(null, '', '/wiki/List#monument-lists=99-999-0002')
     window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await settle()
+    expect(open.mock.calls).toEqual([[{ templates, id: '99-999-0002' }]])
+  })
+})
+
+describe('another address while the editor is there', () => {
+  const templates = ['Template:Example row']
+  const goesTo = async (hash: string) => {
+    history.replaceState(null, '', `/wiki/List${hash}`)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await settle()
+  }
+
+  test('takes the open editor to its row', async () => {
+    const open = vi.fn(() => new Promise<void>(() => {}))
+    const goTo = vi.fn()
+    await run(madeUpMw({}, { editor: { open, goTo } }))
+    await goesTo('#monument-lists=99-999-0001')
+    await goesTo('#monument-lists=99-999-0002')
+    await goesTo('#monument-lists')
+    await goesTo('#History')
+    expect(open.mock.calls).toEqual([[{ templates, id: '99-999-0001' }]])
+    expect(goTo.mock.calls).toEqual([['99-999-0002']])
+  })
+
+  test('is the one that an editor still loading opens at', async () => {
+    const open = vi.fn(() => Promise.resolve())
+    const made = await run(madeUpMw())
+    await goesTo('#monument-lists=99-999-0001')
+    await goesTo('#monument-lists=99-999-0002')
+    made.mw.monumentLists = { open, goTo: () => {} }
+    arrive('load')
     await settle()
     expect(open.mock.calls).toEqual([[{ templates, id: '99-999-0002' }]])
   })

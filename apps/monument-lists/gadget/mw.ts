@@ -12,7 +12,15 @@ export interface Asked {
 export interface Editor {
   /** Settles when the editor is closed. */
   open(asked: Asked): Promise<void>
+  /** Takes the open editor to the row with an id. */
+  goTo(id: string): void
 }
+
+/**
+ * Whether the page is shown within another one. A site could lay it unseen over its own buttons, and
+ * lead the reader's clicks to an edit; the wiki lets its articles be framed, but not its editing.
+ */
+export const framed = (): boolean => window.top !== window.self
 
 export interface NotifyOptions {
   type?: 'error' | 'warn'

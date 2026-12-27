@@ -7,7 +7,7 @@ import { configFor } from '../config/lists.ts'
 import { messagesIn } from '../editor/i18n/messages.ts'
 import ListEditor from '../editor/ui/ListEditor.vue'
 import { apisOf } from './api.ts'
-import { tag, toldKey, type Asked, type Mw } from './mw.ts'
+import { framed, tag, toldKey, type Asked, type Mw } from './mw.ts'
 import { placesOf } from './places.ts'
 
 /** What the editor uses of the wiki's modules, found as it is built. */
@@ -43,6 +43,11 @@ function keepTold(told: string): void {
   }
 }
 
+let goToId: ((id: string) => void) | undefined
+
+/** Takes the open editor to the row with an id; without an open one it does nothing. */
+export const goTo = (id: string): void => goToId?.(id)
+
 /** Opens the editor of the page's list; settled when it is closed. */
 export async function open(
   mw: Mw,
@@ -50,6 +55,8 @@ export async function open(
   needs: Needs,
   reload = (): void => location.reload()
 ): Promise<void> {
+  // A gadget may load this file without the loader, which asks the same.
+  if (framed()) throw new Error('the page is shown in a frame')
   const language = String(mw.config.get('wgUserLanguage') ?? 'en')
   const missing = lacking(vue, codex, needs)
   if (missing.length) {
@@ -74,6 +81,7 @@ export async function open(
   let app: vue.App | undefined
   const { classList } = document.documentElement
   const restore = (): void => {
+    goToId = undefined
     app?.unmount()
     root.remove()
     classList.remove('ml-open')
@@ -112,7 +120,8 @@ export async function open(
       window.scrollTo(0, 0)
       root.focus({ preventScroll: true })
       try {
-        app.mount(place)
+        const { goToId: go } = app.mount(place) as InstanceType<typeof ListEditor>
+        goToId = id => void go(id)
       } catch (error) {
         reject(error)
       }
