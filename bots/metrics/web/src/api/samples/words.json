@@ -17,6 +17,7 @@
     "report",
     "names",
     "published",
+    "budget",
     "other"
   ],
   "runStates": [
@@ -216,6 +217,7 @@
     "other-host",
     "too-late",
     "too-many-tabs",
+    "too-many-spreadsheets",
     "no-tab",
     "no-year-in-name",
     "several-results",
@@ -248,10 +250,12 @@
     "short-row",
     "nameless",
     "several-rows",
+    "no-total-row",
     "row-not-counted",
     "row-unknown",
     "merged",
     "not-whole",
+    "not-amount",
     "no-value",
     "own-formula",
     "by-order",
@@ -286,5 +290,38 @@
     "other-year",
     "unknown-form",
     "several-forms"
+  ],
+  "budgetFills": [
+    "requested",
+    "granted",
+    "reported"
+  ],
+  "budgetSourceKinds": [
+    "address",
+    "file",
+    "typed"
+  ],
+  "budgetChecks": [
+    "parts-differ",
+    "total-differs",
+    "published-differs"
+  ],
+  "pageNotCompared": [
+    "no-fund",
+    "several-funds",
+    "nothing-reported",
+    "not-in-full"
+  ],
+  "linkedFrom": [
+    "grant",
+    "report"
+  ],
+  "budgetProblemReasons": [
+    "other-currency",
+    "other-year",
+    "several-sheets",
+    "no-such-sheet",
+    "no-such-fund",
+    "unknown-form"
   ]
 }

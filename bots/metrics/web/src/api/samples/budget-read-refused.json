@@ -1,0 +1,31 @@
+{
+  "read": null,
+  "problem": {
+    "reason": "several-sheets",
+    "values": [
+      "Budget 2026",
+      "Budget 2026 (2)"
+    ],
+    "text": "several sheets have a budget: say which one"
+  },
+  "form": null,
+  "sheet": null,
+  "newFund": false,
+  "fund": null,
+  "fundInSheet": null,
+  "otherFunds": [],
+  "currency": null,
+  "local": null,
+  "rate": null,
+  "totals": [],
+  "added": [],
+  "changed": [],
+  "sourcesOnly": 0,
+  "gone": [],
+  "reworded": [],
+  "leavesGranted": false,
+  "grantedDiffers": [],
+  "revenues": 0,
+  "notRead": [],
+  "notes": []
+}

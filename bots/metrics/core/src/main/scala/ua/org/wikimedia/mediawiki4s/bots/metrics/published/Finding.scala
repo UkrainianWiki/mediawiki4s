@@ -145,7 +145,7 @@ final case class Finding(
     val called = name.map(if isProgramme then PublishedText.name else KeptCell.key)
     val parts = Vector(kind.id, PublishedTable.word(part), PublishedTable.word(level)) ++
       Vector(called, within.map(KeptCell.key), metric, source).map(_.getOrElse(""))
-    parts.map(Finding.escaped).mkString(Finding.Separator)
+    Finding.key(parts)
 
   def difference: Long = (published, other) match
     case (Some(one), Some(two)) => (one - two).abs
@@ -173,10 +173,13 @@ final case class Finding(
     val largest = Vector(published, other).flatten.map(_.abs).maxOption.filter(_ > 0)
     largest.fold(BigDecimal(0))(BigDecimal(difference) / _)
 
-private[published] object Finding:
+private[metrics] object Finding:
 
   private val Separator = "|"
   private val Escape = "\\"
+
+  /** The key that these parts make. */
+  def key(parts: Vector[String]): String = parts.map(escaped).mkString(Separator)
 
   /** A part of a key, so that no `|` of a name is taken for the end of one. */
   private def escaped(part: String): String =

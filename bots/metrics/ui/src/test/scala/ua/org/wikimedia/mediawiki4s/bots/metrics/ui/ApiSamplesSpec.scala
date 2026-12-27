@@ -7,15 +7,25 @@ import java.time.{Instant, LocalDate}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
+  BudgetCheck,
+  Fills,
+  LineOf,
+  PageNotCompared
+}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
   FetchProblem,
   FindingKind,
   Level,
+  LinkedFrom,
+  NotRead,
   NamesAre,
   Part,
   ProgrammeName,
+  PublishedMoney,
   PublishedTable,
   ReadProblem,
+  ReadingFile,
   Reason,
   Remark,
   Finding as PublishedFinding
@@ -56,7 +66,13 @@ private final case class Words(
     readStates: Vector[String],
     readAsks: Vector[String],
     readDocuments: Vector[String],
-    readReasons: Vector[String]
+    readReasons: Vector[String],
+    budgetFills: Vector[String],
+    budgetSourceKinds: Vector[String],
+    budgetChecks: Vector[String],
+    pageNotCompared: Vector[String],
+    linkedFrom: Vector[String],
+    budgetProblemReasons: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -1085,6 +1101,160 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     }
   )
 
+  /** A project with the workbooks of a budget, of which nothing is kept yet. */
+  private def ofBudget[A](act: BudgetFixture => A): A =
+    val dir = Files.createTempDirectory("metrics").resolve("example-project")
+    Files.createDirectory(dir)
+    val of = BudgetFixture(dir, None)
+    of.book("plan.xlsx", BudgetFixture.Plan)
+    of.book("report.xlsx", BudgetFixture.Report)
+    act(of)
+
+  private def made[A](answer: Either[BudgetRefusal, A]): A =
+    answer.fold(why => throw IllegalStateException(why.toString), identity)
+
+  private def budgetOf(of: BudgetFixture): BudgetAnswer =
+    of.budget.view(2026, of.handlers.problem(_, of.project.out(2026)))
+
+  private def readBudget(
+      of: BudgetFixture,
+      file: String,
+      fund: Option[String],
+      fills: Fills
+  ): BudgetPreviewAnswer =
+    made(of.budget.read(BudgetReadRequest(BudgetFrom.File(file), None, 2026, fund, None, fills)))
+
+  private def keepPlan(of: BudgetFixture): Unit =
+    val read = readBudget(of, "plan.xlsx", None, Fills.Granted).read.getOrElse("")
+    val fund = FundAsked(
+      "Main",
+      "USD",
+      LocalDate.parse("2026-01-01"),
+      LocalDate.parse("2027-12-31"),
+      byYear = true
+    )
+    made(of.budget.keep(BudgetKeepRequest(read, Some(fund)))): Unit
+
+  sample(
+    "budget",
+    ofBudget { of =>
+      keepPlan(of)
+      val read = readBudget(of, "report.xlsx", Some("main"), Fills.Reported).read.getOrElse("")
+      made(of.budget.keep(BudgetKeepRequest(read, None))): Unit
+      val line = BudgetLineRequest(
+        budgetOf(of).version,
+        2026,
+        LineOf.Programmes(Vector("photos")),
+        Some("week"),
+        Some("Paid in two parts")
+      )
+      made(of.budget.setLine("main", "example-contests", line))
+      // Sums that somebody typed: the parts of a line, and the total, are others now.
+      of.write(
+        "budget/lines.tsv",
+        of.text("budget/lines.tsv").replace("350.25", "340.25").replace("\t300\t", "\t410\t")
+      )
+      val rooms = NotRead("Budget overview: Example rooms", Reason.NotAmount)
+      val money =
+        PublishedMoney(2026, Some("USD"), Vector.empty, Some(BigDecimal("812.30")), Vector(rooms))
+      of.write(
+        "published-2026.json",
+        ReadingFile.write(
+          ReadingFile(
+            2026,
+            BudgetFixture.Now,
+            "",
+            None,
+            Vector.empty,
+            Some(Vector.empty),
+            Some(money)
+          )
+        )
+      )
+      val before = budgetOf(of)
+      val parts = before.shown.flatMap(_.findings).filter(_.line.isDefined)
+      made(
+        of.budget.explain(
+          BudgetExplainRequest(
+            before.explainedVersion,
+            2026,
+            parts.map(one => BudgetFindingRef(one.key, one.sum, one.other)),
+            "A prize was returned"
+          )
+        )
+      )
+      budgetOf(of)
+    }
+  )
+
+  sample(
+    "budget-problems",
+    ofBudget { of =>
+      keepPlan(of)
+      of.write("budget/lines.tsv", of.text("budget/lines.tsv").replace("400.5", "much"))
+      budgetOf(of)
+    }
+  )
+
+  sample(
+    "budget-read",
+    ofBudget { of =>
+      keepPlan(of)
+      val line = BudgetLineRequest(
+        budgetOf(of).version,
+        2026,
+        LineOf.Programmes(Vector("photos")),
+        Some("week"),
+        None
+      )
+      made(of.budget.setLine("main", "example-contests", line))
+      readBudget(of, "report.xlsx", Some("main"), Fills.Reported)
+        .copy(read = Some("00000000-0000-0000-0000-000000000001"))
+    }
+  )
+
+  sample(
+    "budget-read-new",
+    ofBudget(
+      readBudget(_, "plan.xlsx", None, Fills.Granted)
+        .copy(read = Some("00000000-0000-0000-0000-000000000001"))
+    )
+  )
+
+  sample(
+    "budget-read-refused",
+    ofBudget { of =>
+      val several = Vector(BudgetFixture.Plan, BudgetFixture.Plan.copy(name = "Budget 2026 (2)"))
+      of.book("plan.xlsx", several*)
+      readBudget(of, "plan.xlsx", None, Fills.Granted)
+    }
+  )
+
+  sample(
+    "budget-offered",
+    BudgetOfferedAnswer(
+      Vector(
+        OfferedSheetView(
+          "https://docs.google.com/spreadsheets/d/Example_Sheet-1/edit",
+          Some("Example 2026 budget"),
+          Vector("the budget"),
+          Vector(LinkedFrom.Grant.id, LinkedFrom.Report.id),
+          Vector("Budget 2026", "Report 2026"),
+          None
+        ),
+        OfferedSheetView(
+          "https://docs.google.com/spreadsheets/d/Example_Sheet-2/edit",
+          None,
+          Vector.empty,
+          Vector(LinkedFrom.Grant.id),
+          Vector.empty,
+          Some(BudgetProblemView.of(FetchProblem.NotPublic.reason))
+        )
+      ),
+      Vector(NotReadView.of(NotRead(LinkedFrom.Report.id, Reason.OtherHost)))
+    )
+  )
+
   // Both sides take the same addresses.
   sample("addresses", Map("taken" -> LinksSpec.Taken, "refused" -> LinksSpec.Refused))
 
@@ -1096,6 +1266,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ProblemView.Report,
         ProblemView.Names,
         ProblemView.Published,
+        ProblemView.Budget,
         ProblemView.Other
       )),
       runStates = Vector(
@@ -1161,6 +1332,12 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       readStates = ReadAnswer.States,
       readAsks = ReadAnswer.AsksFor,
       readDocuments = ReadProblemView.Documents,
-      readReasons = ReadProblemView.Reasons
+      readReasons = ReadProblemView.Reasons,
+      budgetFills = FillsView.All,
+      budgetSourceKinds = BudgetSourceView.Kinds,
+      budgetChecks = BudgetCheck.values.toVector.map(_.id),
+      pageNotCompared = PageNotCompared.values.toVector.map(_.id),
+      linkedFrom = LinkedFrom.values.toVector.map(_.id),
+      budgetProblemReasons = BudgetProblemView.Reasons
     )
   )

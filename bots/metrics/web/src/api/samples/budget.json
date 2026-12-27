@@ -1,0 +1,293 @@
+{
+  "year": 2026,
+  "version": "53b18d86e68eb1dd26059d9b7c0da920cfaef9dd42754ed7482d52295ad8b3e9",
+  "canSave": true,
+  "funds": [
+    {
+      "id": "main",
+      "name": "Main",
+      "currency": "USD",
+      "first": "2026-01-01",
+      "last": "2027-12-31",
+      "byYear": true
+    }
+  ],
+  "shown": [
+    {
+      "fund": "main",
+      "year": 2026,
+      "lines": [
+        {
+          "key": "example-contests",
+          "number": "1",
+          "name": "Example contests",
+          "nameFrom": "granted-2026-02-03",
+          "namePublished": false,
+          "requested": null,
+          "granted": {
+            "amount": "600",
+            "sources": [
+              "granted-2026-02-03"
+            ],
+            "published": false,
+            "atLeast": false
+          },
+          "moved": null,
+          "spent": null,
+          "left": null,
+          "reported": {
+            "amount": "500",
+            "sources": [
+              "reported-2026-02-03"
+            ],
+            "published": false,
+            "atLeast": false
+          },
+          "over": false,
+          "pays": {
+            "programmes": [
+              "photos"
+            ],
+            "direction": null,
+            "inherited": false
+          },
+          "activity": "week",
+          "note": "Paid in two parts",
+          "under": [
+            {
+              "key": "example-prizes",
+              "number": "1.1",
+              "name": "Example prizes",
+              "nameFrom": "granted-2026-02-03",
+              "namePublished": false,
+              "requested": null,
+              "granted": {
+                "amount": "400.5",
+                "sources": [
+                  "granted-2026-02-03"
+                ],
+                "published": false,
+                "atLeast": false
+              },
+              "moved": null,
+              "spent": null,
+              "left": null,
+              "reported": {
+                "amount": "340.25",
+                "sources": [
+                  "reported-2026-02-03"
+                ],
+                "published": false,
+                "atLeast": false
+              },
+              "over": false,
+              "pays": {
+                "programmes": [
+                  "photos"
+                ],
+                "direction": null,
+                "inherited": true
+              },
+              "activity": null,
+              "note": null,
+              "under": []
+            },
+            {
+              "key": "example-postage",
+              "number": "1.2",
+              "name": "Example postage",
+              "nameFrom": "granted-2026-02-03",
+              "namePublished": false,
+              "requested": null,
+              "granted": {
+                "amount": "199.5",
+                "sources": [
+                  "granted-2026-02-03"
+                ],
+                "published": false,
+                "atLeast": false
+              },
+              "moved": null,
+              "spent": null,
+              "left": null,
+              "reported": {
+                "amount": "149.75",
+                "sources": [
+                  "reported-2026-02-03"
+                ],
+                "published": false,
+                "atLeast": false
+              },
+              "over": false,
+              "pays": {
+                "programmes": [
+                  "photos"
+                ],
+                "direction": null,
+                "inherited": true
+              },
+              "activity": null,
+              "note": "By weight",
+              "under": []
+            }
+          ]
+        },
+        {
+          "key": "example-lessons",
+          "number": "2",
+          "name": "Example lessons",
+          "nameFrom": "granted-2026-02-03",
+          "namePublished": false,
+          "requested": null,
+          "granted": {
+            "amount": "400",
+            "sources": [
+              "granted-2026-02-03"
+            ],
+            "published": false,
+            "atLeast": false
+          },
+          "moved": null,
+          "spent": null,
+          "left": null,
+          "reported": {
+            "amount": "410",
+            "sources": [
+              "reported-2026-02-03"
+            ],
+            "published": false,
+            "atLeast": false
+          },
+          "over": false,
+          "pays": null,
+          "activity": null,
+          "note": null,
+          "under": []
+        }
+      ],
+      "total": {
+        "own": true,
+        "requested": null,
+        "granted": {
+          "amount": "1000",
+          "sources": [
+            "granted-2026-02-03"
+          ],
+          "published": false,
+          "atLeast": false
+        },
+        "moved": null,
+        "spent": null,
+        "left": null,
+        "reported": {
+          "amount": "800",
+          "sources": [
+            "reported-2026-02-03"
+          ],
+          "published": false,
+          "atLeast": false
+        },
+        "note": null
+      },
+      "findings": [
+        {
+          "key": "total-differs|main|2026||reported",
+          "check": "total-differs",
+          "line": null,
+          "column": "reported",
+          "sum": "800",
+          "other": "910",
+          "atLeast": false
+        },
+        {
+          "key": "published-differs|main|2026||reported",
+          "check": "published-differs",
+          "line": null,
+          "column": "reported",
+          "sum": "800",
+          "other": "812.30",
+          "atLeast": false
+        }
+      ],
+      "explained": [
+        {
+          "finding": {
+            "key": "parts-differ|main|2026|example-contests|reported",
+            "check": "parts-differ",
+            "line": "example-contests",
+            "column": "reported",
+            "sum": "500",
+            "other": "490.00",
+            "atLeast": false
+          },
+          "reason": "A prize was returned"
+        }
+      ],
+      "notCompared": null
+    }
+  ],
+  "sources": [
+    {
+      "id": "granted-2026-02-03",
+      "kind": "file",
+      "where": "plan.xlsx",
+      "sheet": "Budget 2026",
+      "readOn": "2026-02-03",
+      "fills": "granted",
+      "published": false
+    },
+    {
+      "id": "reported-2026-02-03",
+      "kind": "file",
+      "where": "report.xlsx",
+      "sheet": "Report 2026",
+      "readOn": "2026-02-03",
+      "fills": "reported",
+      "published": false
+    }
+  ],
+  "explainedVersion": "5dbf112165baa72b5b68c552b8f4f8123f04ccfc1d379b1e92ef6497e3e1838c",
+  "page": {
+    "currency": "USD",
+    "total": "812.30",
+    "notRead": [
+      {
+        "place": "Budget overview: Example rooms",
+        "reason": "not-amount",
+        "values": [],
+        "text": "it cannot be told what sum this is"
+      }
+    ]
+  },
+  "ours": {
+    "programmes": [
+      {
+        "id": "photos",
+        "name": "Example photos",
+        "direction": "contests"
+      },
+      {
+        "id": "talks",
+        "name": "Example talks",
+        "direction": "contests"
+      }
+    ],
+    "directions": [
+      {
+        "id": "contests",
+        "name": "Example contests"
+      }
+    ]
+  },
+  "activities": [
+    {
+      "id": "week",
+      "name": "Example week"
+    }
+  ],
+  "files": [
+    "plan.xlsx",
+    "report.xlsx"
+  ],
+  "problems": []
+}

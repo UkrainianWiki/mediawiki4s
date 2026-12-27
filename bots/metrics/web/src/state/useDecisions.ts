@@ -13,6 +13,7 @@ import {
 
 import { getDecisions, getUndecided, putDecision, restoreDecisions } from '../api/client'
 import type { CardView, DecisionsView, RunView, Verdict } from '../api/types'
+import { askBeforeLeaving } from './askBeforeLeaving'
 import { inTurn, provided, type Bot } from './bot'
 import { shared } from './shared'
 import { usePageSeen } from './usePageSeen'
@@ -390,11 +391,6 @@ export function newDecisions(
     if (!going.value) void again()
   })
 
-  /** Lets the browser ask before what is not saved is lost. */
-  function askFirst(event: BeforeUnloadEvent): void {
-    event.preventDefault()
-  }
-
   let moment: ReturnType<typeof setTimeout> | undefined
   watch(
     () => waiting.value > 0,
@@ -413,19 +409,8 @@ export function newDecisions(
       .sort((one, other) => one - other)
   })
 
-  const hasUnsaved = computed(() => drafts.size > 0)
-  watch(
-    hasUnsaved,
-    (has) => {
-      if (has) window.addEventListener('beforeunload', askFirst)
-      else window.removeEventListener('beforeunload', askFirst)
-    },
-    { flush: 'sync' }
-  )
-  onScopeDispose(() => {
-    clearTimeout(moment)
-    window.removeEventListener('beforeunload', askFirst)
-  })
+  askBeforeLeaving(computed(() => drafts.size > 0))
+  onScopeDispose(() => clearTimeout(moment))
 
   return {
     view,

@@ -64,16 +64,38 @@ final case class SheetAddress(document: String, tab: Option[Long]):
     val at = tab.fold("")(id => s"?gid=${id.toString}#gid=${id.toString}")
     s"https://docs.google.com/spreadsheets/d/$document/edit$at"
 
+object SheetAddress:
+
+  /** An id is longer than the `e` of a sheet that is published in another way. */
+  private val Link =
+    """https?://docs\.google\.com/spreadsheets/(?:u/[0-9]+/)?d/([\w-]{10,})([^\s\]|<>"]*)""".r
+  private val Tab = """[#?&]gid=([0-9]{1,18})(?![0-9])""".r.unanchored
+
+  /** The spreadsheet that a browser shows at `address`, `None` where this is none of Google's. */
+  def of(address: String): Option[SheetAddress] = address.trim match
+    case Link(document, rest) => Some(SheetAddress(document, tab(rest)))
+    case _                    => None
+
+  /** Those that a text has the addresses of, in its order. */
+  private[published] def in(text: String): Vector[SheetAddress] =
+    Link.findAllIn(text).flatMap(of).toVector
+
+  /** The tab of an address: a browser opens that of the fragment, where there are two. */
+  private def tab(rest: String): Option[Long] =
+    val (query, fragment) = rest.span(_ != '#')
+    Vector(fragment, query).collectFirst { case Tab(id) => id.toLong }
+
 /** What a form reads in a document: the figures, the sheets that it links to, each once, and what
   * was not read. `part` is that of a document which has one alone, known also where it gives no
-  * figure.
+  * figure, and `money` what a page tells of what was spent, `None` where it has no such table.
   */
 final case class Reading(
     form: String,
     figures: Vector[PublishedFigure],
     sheets: Vector[SheetAddress],
     notRead: Vector[NotRead],
-    part: Option[Part]
+    part: Option[Part],
+    money: Option[PublishedMoney]
 )
 
 /** A form in which figures are published. It finds tables, rows and columns by their names, never
@@ -92,8 +114,11 @@ enum FormProblem:
   /** None of the forms that the bot knows. */
   case Unknown(known: Vector[String])
 
-  /** All of these. */
+  /** All of these; of a budget, all of these sheets. */
   case Several(names: Vector[String])
+
+  /** These sheets are too large to be read, and nothing else has a budget. */
+  case TooLarge(names: Vector[String])
 
 object PublishedForm:
 
