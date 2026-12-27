@@ -79,11 +79,13 @@ private[expand] final class Frame private (
   /** An argument with its name. */
   def expand(argument: Argument): String = expand(items(argument))
 
+  private def walk(nodes: Iterator[Item], out: StringBuilder): Unit = walk(nodes, out, _ ++= _)
+
   /** Puts the text of `nodes` in `out`, that of calls by `add`. */
   private def walk(
       nodes: Iterator[Item],
       out: StringBuilder,
-      add: (StringBuilder, String) => Unit = _ ++= _
+      add: (StringBuilder, String) => Unit
   ): Unit =
     val waiting = mutable.Stack(nodes)
     def put(replacement: Replacement): Unit = replacement match

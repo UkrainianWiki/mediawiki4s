@@ -130,6 +130,7 @@ private final class Substitution(call: Node.Template, frame: Frame):
         reached.page.foreach(frame.called(_, page, call))
         Marks.errorSpan(run.notice("parser-template-loop-warning", name.value))
       else
+        if reached.page.isEmpty then run.missing(name)
         reached.page.fold(link(name.value)): document =>
           val opened = frame.called(document, page, call)
           if isPlain then run.counted(document.source) else opened.whole(document, name)

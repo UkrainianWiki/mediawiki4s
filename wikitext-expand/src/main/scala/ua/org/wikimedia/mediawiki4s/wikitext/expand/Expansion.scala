@@ -71,7 +71,9 @@ final class Expansion private[expand] (
     /** The calls whose text is not MediaWiki's, in the order of the page. */
     val problems: Vector[Problem],
     val used: Used,
-    /** The key by which categories sort the page, `{{DEFAULTSORT:…}}`. */
+    /** The key by which categories sort the page, `{{DEFAULTSORT:…}}`. As in MediaWiki it has a
+      * mark, as [[marked]] has, where the page gave a tag in it.
+      */
     val defaultSort: Option[String],
     /** The title that the page shows for its own, `{{DISPLAYTITLE:…}}`. */
     val displayTitle: Option[String],

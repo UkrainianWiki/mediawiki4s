@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.text.Normalizer
+
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleCodec, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
@@ -12,6 +14,10 @@ private[expand] final class Titles(codec: TitleCodec):
   /** The title that `text` names, in `namespace` when it has none and no `:` before it. */
   def read(text: String, namespace: Namespace): Option[Title] =
     val name = LinkTarget.decoded(text)
+    // MediaWiki composes a name only when it had codes in it.
+    named(if name == text then name else Normalizer.normalize(name, Normalizer.Form.NFC), namespace)
+
+  private def named(name: String, namespace: Namespace): Option[Title] =
     if name.contains(Escapes.Unreadable) then None
     else if namespace == Namespace.Main && isSection(name) then
       val section = name.substring(name.indexOf('#') + 1).replace('_', ' ').stripTrailing
@@ -23,7 +29,11 @@ private[expand] final class Titles(codec: TitleCodec):
           else titled(s"${prefix(namespace)}$name")
 
   /** The title that `name` is, in which `&#97;` is no letter. */
-  def readPlain(name: String): Option[Title] = titled(name)
+  def readPlain(name: String): Option[Title] =
+    Option.unless(name.contains(NoCharacter))(name).flatMap(named(_, Namespace.Main))
+
+  /** Stands for bytes that are no character. */
+  private val NoCharacter = '\ufffd'
 
   private def titled(name: String): Option[Title] =
     LinkTarget.titleOf(name, codec).map(withAddress).orElse(ofAddress(name))

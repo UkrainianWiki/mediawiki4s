@@ -4,7 +4,7 @@ import java.time.Instant
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
 
 import Problem.Kind
@@ -30,6 +30,9 @@ private[expand] final class Run(
       note(Kind.OverLimit(limit))
       Marks.errorSpan(notice(key, number.toString))
   )
+
+  /** The protocols of the wiki's addresses. */
+  lazy val protocols: Protocols = Protocols(site.syntax.words.protocols)
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
@@ -67,7 +70,15 @@ private[expand] final class Run(
     if title.interwiki.isDefined || title.text.value.isEmpty then false
     else if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
     else if title.ns == Namespace.Media then mayAsk() && pages.askForFile(title)
-    else pages.known(title).getOrElse((isOfPage(title) || mayAsk()) && pages.ask(title))
+    else
+      val isThere =
+        pages.known(title).orElse(Option.when(isOfPage(title) || mayAsk())(pages.ask(title)))
+      if isThere.contains(false) then missing(titles.pageTitle(title))
+      isThere.contains(true)
+
+  /** Tells that `title` is taken for missing, where the wiki would look further. */
+  def missing(title: PageTitle): Unit =
+    if Languages.hasVariants(site.general.lang) then note(Kind.Variants(title))
 
   /** Whether `title` is the page itself, which the wiki knows without a question. */
   private def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
@@ -134,7 +145,7 @@ private[expand] final class Run(
     notices.text(key, values*)
 
   /** `text` so that a page shows it as it is. */
-  def escaped(text: String): String = Escaping.wikitext(text, site.syntax.words.protocols)
+  def escaped(text: String): String = Escaping.wikitext(text, protocols)
 
   /** One of MediaWiki's calls of `PPFrame::expand`: counted, and not done past a limit. */
   def counted(expand: => String): String =

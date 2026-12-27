@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import java.util.regex.Pattern
+import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
@@ -20,13 +20,9 @@ private[expand] object Anchors:
 
   /** `{{anchorencode:}}`: the place in a page of a heading that is written as `text`. */
   def inAttribute(text: String, run: Run): String =
-    val protocols = run.site.syntax.words.protocols
-    val stripped = Blanks.replaceAllIn(plain(Marks.removed(text), protocols), " ")
+    val stripped = Blanks.replaceAllIn(plain(Marks.removed(text), run.protocols), " ")
     val attribute = InAttribute.in(Escaping.htmlWithApostrophe(id(read(Php.trimmed(stripped)))))
-    anyOf(protocols).r.replaceAllIn(attribute, _.matched.replace(":", "&#58;"))
-
-  private def anyOf(protocols: Vector[String]): String =
-    s"(?i:${protocols.map(Pattern.quote).mkString("|")})"
+    run.protocols.withCodes(attribute)
 
   private val Blanks = "[ _]++".r
 
@@ -53,12 +49,22 @@ private[expand] object Anchors:
   )
 
   /** `text` without its links, its bold and italic, and its tags (`Parser::stripSectionName`). */
-  private def plain(text: String, protocols: Vector[String]): String =
+  private def plain(text: String, protocols: Protocols): String =
     val withoutLinks = Link.replaceAllIn(Piped.replaceAllIn(text, "$2"), "$1")
-    val outside =
-      s"\\[${anyOf(protocols)}([^ ]+?) ([^\\[]+)\\]".r
-    Tag.replaceAllIn(Quotes.asTags(outside.replaceAllIn(withoutLinks, "$2")), "")
+    withoutTags(Quotes.asTags(protocols.withoutLinks(withoutLinks)))
 
   private val Piped = """\[\[:?([^\[|]+)\|([^\[]+)\]\]""".r
   private val Link = """\[\[:?([^\[]+)\|?\]\]""".r
-  private val Tag = "(?s)<.*?>".r
+
+  /** `text` without what stands from each `<` to the next `>`. */
+  private def withoutTags(text: String): String =
+    val out = StringBuilder()
+    @tailrec def from(at: Int): Unit =
+      val open = text.indexOf('<', at)
+      val close = if open < 0 then -1 else text.indexOf('>', open)
+      if close < 0 then out ++= text.substring(at): Unit
+      else
+        out ++= text.substring(at, open)
+        from(close + 1)
+    from(0)
+    out.toString

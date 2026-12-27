@@ -19,7 +19,7 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
   private def limitsOf(expansion: Expansion): Set[String] =
     expansion.problems.map(_.kind).collect { case Kind.OverLimit(limit) => limit }.toSet
 
-  /** How much the heap has at most while `body` runs, beyond what it has before, in megabytes. */
+  /** How much more the heap holds after `body` than before it, in megabytes. */
   private def heapFor(body: => Unit): Long =
     val memory = ManagementFactory.getMemoryMXBean
     System.gc()
@@ -87,6 +87,29 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     soon("{{#expr:" + "(" * 100_000 + "}}").text should include("error")
     soon("{{#expr:" + "1+" * 100_000 + "1}}").text shouldBe "100001"
     soon("{{#expr:9^9^9^9^9 mod 7}}").text should not be empty
+  }
+
+  "A length far below nothing" should "pad nothing" in {
+    soon("{{padleft:x|-3000000000}}{{padright:x|-2147483649|ab}}").text shouldBe "xx"
+  }
+
+  "Openings that nothing closes" should "be read once" in {
+    val openings = Vector("<", "<a", "[http://", "[http://a ", "[http://a", "[[a|", "[//a b")
+    for opening <- openings do
+      withClue(opening):
+        soon(s"{{anchorencode:${opening * 60_000}}}").text should not be empty
+  }
+
+  "A long name like an address" should "be read once" in {
+    val name = s"User:::${":" * 60_000}g"
+    soon(s"{{PAGENAME:$name}}{{fullurl:$name}}{{#ifexist:$name|y|n}}{{$name}}").text should
+      startWith(s"{{fullurl:$name}}n")
+  }
+
+  "Many short calls" should "not prepare the same patterns again" in {
+    val expansion = Soon.within(2.seconds)(expand("{{anchorencode:a}}{{FULLPAGENAME}}" * 20_000))
+    expansion.problems shouldBe empty
+    expansion.text should startWith("aExampleWiki:Зразок")
   }
 
   "What an expander keeps" should "be small" in {

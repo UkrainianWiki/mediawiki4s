@@ -5,6 +5,7 @@ object ExpandingWikitext:
 
   def categories(): Unit =
     import java.time.{Instant, ZoneOffset}
+    import scala.collection.concurrent.TrieMap
     import ua.org.wikimedia.mediawiki4s.Wiki
     import ua.org.wikimedia.mediawiki4s.query.PageResult
     import ua.org.wikimedia.mediawiki4s.title.PageTitle
@@ -13,12 +14,14 @@ object ExpandingWikitext:
 
     val wiki = Wiki("commons.wikimedia.org")
     val templates = new PageSource:
+      private val kept = TrieMap.empty[PageTitle, PageAnswer]
+      private def ask(title: PageTitle): PageAnswer =
+        wiki.pages.texts(Vector(title)).all.headOption match
+          case Some(PageResult.Found(_, _, _, page, _)) =>
+            PageAnswer.Found(page.content, Some(page.revId))
+          case _ => PageAnswer.Missing
       def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
-        val found =
-          wiki.pages.texts(titles).all.collect { case PageResult.Found(_, _, title, page, _) =>
-            title -> PageAnswer.Found(page.content, Some(page.revId))
-          }
-        titles.map(_ -> PageAnswer.Missing).toMap ++ found
+        titles.map(title => title -> kept.getOrElseUpdate(title, ask(title))).toMap
       def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = wiki.pages.exists(titles)
 
     val syntax = WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)

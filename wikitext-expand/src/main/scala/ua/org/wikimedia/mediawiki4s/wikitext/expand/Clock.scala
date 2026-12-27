@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.ZoneOffset.UTC
-import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.IsoFields
+import java.time.{Instant, ZonedDateTime}
 import java.util.Locale
 
 /** The variables of the time, for the languages that write it with the digits 0 to 9. */
@@ -39,9 +39,15 @@ private[expand] object Clock:
 
   private def variable(name: String, form: String, text: Run => String): Run => String =
     run =>
-      if isOtherwise(form, run.site.general.lang) then
+      if isOtherwise(form, run.site.general.lang) || !hasFourDigits(run.now) then
         throw Unsupported(Problem.Kind.NoVariable(name))
       else text(run)
+
+  /** Whether the year of `time` is written with four digits, in any time zone. */
+  private def hasFourDigits(time: Instant): Boolean = time.isAfter(First) && time.isBefore(Last)
+
+  private val First = Instant.parse("0001-01-02T00:00:00Z")
+  private val Last = Instant.parse("9999-12-31T00:00:00Z")
 
   /** Whether `language` writes `form` in its own way. */
   private def isOtherwise(form: String, language: String): Boolean =

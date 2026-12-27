@@ -82,11 +82,8 @@ private[expand] object Escaping:
   /** `text` so that a page shows it as it is, whatever stands around it (`wfEscapeWikiText`).
     * MediaWiki does more on a wiki that makes links of `ISBN 1` and its like, which none does
     * unless it is told to.
-    *
-    * @param protocols
-    *   the wiki's, as `mailto:` and `https://`
     */
-  def wikitext(text: String, protocols: Vector[String]): String =
+  def wikitext(text: String, protocols: Protocols): String =
     if text.isEmpty then ""
     else
       val inside = Everywhere.in(s"\n$text").substring(1)
@@ -94,23 +91,7 @@ private[expand] object Escaping:
       val whole =
         if inside.length == 1 then AtEnd.in(first)
         else first + inside.substring(1, inside.length - 1) + AtEnd.in(inside.takeRight(1))
-      withoutProtocols(whole, protocols)
-
-  /** `text` in which none of `protocols` that ends with a `:` begins an address. */
-  def withoutProtocols(text: String, protocols: Vector[String]): String =
-    protocols
-      .filter(_.endsWith(":"))
-      .foldLeft(text)((escaped, protocol) => withoutProtocol(escaped, protocol.dropRight(1)))
-
-  private def withoutProtocol(text: String, name: String): String =
-    val at = text.indexOf(':')
-    if at < 0 then text
-    else
-      s"(?i)\\b(${Pattern.quote(name)}):".r
-        .replaceAllIn(
-          text,
-          found => Matcher.quoteReplacement(s"${found.group(1)}&#58;")
-        )
+      protocols.removed(whole)
 
   /** How many bytes `text` has in UTF-8. */
   def bytes(text: String): Long = text.getBytes(UTF_8).length.toLong

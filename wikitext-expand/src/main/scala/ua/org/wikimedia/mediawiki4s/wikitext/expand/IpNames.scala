@@ -7,7 +7,12 @@ import java.util.Locale
   */
 private[expand] object IpNames:
 
-  def written(name: String): String = name match
+  def written(name: String): String = if name.length > Longest then name else ofAddress(name)
+
+  /** No address is longer, with its zeros and its range written out. */
+  private val Longest = 64
+
+  private def ofAddress(name: String): String = name match
     case Four(address, range) => LeadingZeros.replaceAllIn(address, "") + orNone(range)
     case Six(address, range) if name != ":" =>
       words(address).fold(name)(_.map(short).mkString(":") + orNone(range))

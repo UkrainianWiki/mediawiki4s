@@ -260,10 +260,11 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 
 ## Expanding templates
 
-`mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from your `PageSource`. That is a map of texts (`PageSource.of`), a dump, a database or, as here, the wiki itself. An `Expander` keeps every template that it has read, so use one for all pages of a wiki. This finds the categories of a page with those that its templates add:
+`mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from your `PageSource`. That is a map of texts (`PageSource.of`), a dump, a database or, as here, the wiki itself. The source is asked for each template at every page, one after another, so let it keep its answers, as this one does; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
 
 ```scala
 import java.time.{Instant, ZoneOffset}
+import scala.collection.concurrent.TrieMap
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
@@ -272,12 +273,14 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 
 val wiki = Wiki("commons.wikimedia.org")
 val templates = new PageSource:
+  private val kept = TrieMap.empty[PageTitle, PageAnswer]
+  private def ask(title: PageTitle): PageAnswer =
+    wiki.pages.texts(Vector(title)).all.headOption match
+      case Some(PageResult.Found(_, _, _, page, _)) =>
+        PageAnswer.Found(page.content, Some(page.revId))
+      case _ => PageAnswer.Missing
   def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
-    val found =
-      wiki.pages.texts(titles).all.collect { case PageResult.Found(_, _, title, page, _) =>
-        title -> PageAnswer.Found(page.content, Some(page.revId))
-      }
-    titles.map(_ -> PageAnswer.Missing).toMap ++ found
+    titles.map(title => title -> kept.getOrElseUpdate(title, ask(title))).toMap
   def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = wiki.pages.exists(titles)
 
 val syntax = WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)

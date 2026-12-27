@@ -56,7 +56,7 @@ final case class Compared(answer: Answer, ours: Expansion):
   private val showsMarks =
     (Vector(answer.expanded) ++ answer.defaultSort).exists(ShownMark.findFirstIn(_).isDefined)
 
-  private def ShownMark = "\u007f&[^`\u007f]*`UNIQ-[^`]*-QINU`[^`\u007f]*\u007f".r
+  private def ShownMark = "(?i)\u007f&[^`\u007f]*`UNIQ-[^`]*-QINU`[^`\u007f]*\u007f".r
 
   private def readable(text: String): String =
     if showsMarks then

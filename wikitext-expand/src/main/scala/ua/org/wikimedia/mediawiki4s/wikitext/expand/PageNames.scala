@@ -70,4 +70,11 @@ private[expand] object PageNames:
       Some(
         Option.when(number.isValidInt)(Namespace(number.toInt)).flatMap(titles.nameOf).getOrElse("")
       )
-    else titles.namespace(call.first).map(titles.nameOf(_).getOrElse(""))
+    else
+      Option
+        .unless(NotInName.findFirstIn(call.first).isDefined)(call.first)
+        .flatMap(titles.namespace)
+        .map(titles.nameOf(_).getOrElse(""))
+
+  /** Blanks that no name of a namespace has: MediaWiki does not take them away here. */
+  private val NotInName = "^[ _]|[ _]{2}|[ _]$".r
