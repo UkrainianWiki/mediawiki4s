@@ -1711,6 +1711,9 @@ export interface AllSpentView {
   rows: number
   /** Those that are not in the sum. */
   others: TallyView
+  /** The ids of the funds that have a line in the year and of whose spending no table tells. */
+  missingFunds: string[]
+  /** Also with a missing fund. */
   atLeast: boolean
 }
 

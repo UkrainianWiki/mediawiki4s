@@ -14,15 +14,17 @@ final case class ChosenTable(table: TableOfExpenses, isRead: Boolean, hasFunds: 
   * those that lack only a rate are in it too. It is `None` where there is no such row. `others` are
   * the rows paid in another currency, or known in the fund's alone. The `currency` is `None` where
   * neither the rates nor the tables tell which money is the local one, and then every row is among
-  * the others. `isAtLeast` where other rows are not counted, a table did not read, or the tables
-  * that tell of a fund begin after its first month in the year, or end before its last one there
-  * once that is over.
+  * the others. `missing` are the ids of the funds that have a line in the year, with a sum
+  * requested or granted, and of which no table tells anything. `isAtLeast` where there is such a
+  * fund, other rows are not counted, a table did not read, or the tables that tell of a fund begin
+  * after its first month in the year, or end before its last one there once that is over.
   */
 final case class AllSpent(
     currency: Option[String],
     sum: Option[BigDecimal],
     rows: Int,
     others: Tally,
+    missing: Vector[String],
     isAtLeast: Boolean
 ) extends Unshown
 
@@ -39,30 +41,41 @@ final case class CategoryTotals(
 
 /** What is known `today` of the money spent. `local` is the local currency, and `read` and
   * `notRead` have the fund of each table that was read and of each that was not, `None` for one
-  * that may be of any.
+  * that may be of any. `byColumn` are the names of the tables in which a column tells the fund.
   *
-  * From which day to which the spending of a fund is known, in a year where it is looked at by
-  * year, the tables tell that have a payment of it: its own, whose rows are of the fund by what
-  * they or their table tell, and a table of other funds only by evidence, which is a payment that a
-  * person put from it on a line of that fund and year, and only where no table of the fund's own
-  * that has a payment of that year has a day in it. By these alone it is known [[since]] a day and
+  * A table tells of a fund and year only by a payment of them: the budget year for a fund that is
+  * looked at by year, and else that of the day. The fund's own tables do, whose rows are of it by
+  * what they or their table tell, and a table of other funds by evidence, which is a payment that a
+  * person put from it on a line of the fund, where no table of the fund's own that tells of the
+  * year has a day in it. The tables with a column for the fund are one accounting: where one has a
+  * row of the fund all are its own, and where one tells of a year all do, since one without a
+  * payment says that nothing was spent in its days. Where no table tells of the year, the fund's
+  * own tables tell that it is missing. By these alone the fund is known [[since]] a day and
   * [[until]] one, and what was spent is only the least where they begin after the first month; in
-  * the sum of all funds also where they end before the last one of a year that is over.
+  * the sums of all funds also where they end before the last one of a year that is over, and for a
+  * fund that has a line in the year and no table at all.
   */
 final case class Spending(
     placed: PlacedExpenses,
     local: Option[String],
     read: Vector[Option[String]],
     notRead: Vector[Option[String]],
+    byColumn: Set[String],
     today: LocalDate
 ) extends Unshown:
 
-  /** The last day of a payment of a fund and year in the tables that tell of it, `None` where they
-    * have nothing of it: then what was spent is not known, and not nothing.
+  /** The last day of a payment of a fund and year in the tables that tell of it: in one that begins
+    * after the year's last day only where no other has one. `None` where they have nothing of it:
+    * then what was spent is not known, and not nothing.
     */
   def until(fund: Fund, year: Option[Int]): Option[LocalDate] =
-    val at = Spending.at(fund, year)
-    telling(fund, year).flatMap(of => of.own.get(at) ++ of.put.get(at)).maxOption
+    val (later, inTime) =
+      telling(fund, year).partition(_.first.isAfter(Spending.lastDay(fund, year)))
+    def paid(tables: Vector[Covered]) = tables
+      .flatMap(of => of.own.toVector ++ of.put)
+      .collect { case (at, day) if isOf(fund, year)(at) => day }
+      .maxOption
+    paid(inTime).orElse(paid(later))
 
   /** The first day of a fund, in its `year` where it is looked at by year, that the tables cover
     * which tell of it: that of the fund's own beginning there where one has rows from before it,
@@ -78,19 +91,32 @@ final case class Spending(
   def beginLate(fund: Fund, year: Option[Int]): Boolean =
     since(fund, year).exists(isMonthAfter(_, Spending.firstDay(fund, year)))
 
-  /** The tables that tell of the days of a fund, in the `year` where one is given: its own, and
-    * those from which a person put a payment on a line of it, where none of its own that has a
-    * payment of that year has a day there.
+  /** Whether the tables that tell of a fund and begin by its last day, in the `year` where one is
+    * given, end before its last month there.
     */
+  def endEarly(fund: Fund, year: Option[Int]): Boolean =
+    val last = Spending.lastDay(fund, year)
+    telling(fund, year)
+      .filterNot(_.first.isAfter(last))
+      .map(_.last)
+      .maxOption
+      .exists(isMonthAfter(last, _))
+
+  /** Whether a payment is of the fund, and of the `year` where one is given. */
+  private def isOf(fund: Fund, year: Option[Int])(at: PaidIn): Boolean =
+    at.fund == fund.id && year.forall(_ == at.year)
+
+  /** The tables that tell of a fund, in the `year` where one is given, as [[Spending]] says. */
   private def telling(fund: Fund, year: Option[Int]): Vector[Covered] =
-    val at = Spending.at(fund, year)
     val (first, last) = (Spending.firstDay(fund, year), Spending.lastDay(fund, year))
-    val hasOwn = placed.covered.exists(of =>
-      of.own.contains(at) && !of.last.isBefore(first) && !of.first.isAfter(last)
-    )
-    placed.covered.filter(of =>
-      of.own.keys.exists(_.fund == fund.id) || !hasOwn && of.put.contains(at)
-    )
+    val accounting = placed.covered.filter(of => byColumn(of.table)).flatMap(_.own.keys)
+    // What a table has of its own; one of the accounting has all that the accounting has.
+    def paid(of: Covered) = if byColumn(of.table) then accounting else of.own.keys.toVector
+    val (ofYear, others) = placed.covered.partition(paid(_).exists(isOf(fund, year)))
+    val hasOwn = ofYear.exists(of => !of.last.isBefore(first) && !of.first.isAfter(last))
+    val told =
+      if hasOwn then ofYear else ofYear ++ others.filter(_.put.keys.exists(isOf(fund, year)))
+    if told.nonEmpty then told else others.filter(paid(_).exists(_.fund == fund.id))
 
   private def from(fund: Fund, year: Option[Int]): Option[LocalDate] =
     val first = Spending.firstDay(fund, year)
@@ -132,13 +158,16 @@ final case class Spending(
     }
     val paid = rows.flatMap((_, row) => row.own) ++ placed.withoutRate.getOrElse(year, Vector.empty)
     val (ofLocal, others) = paid.partition(of => local.contains(of.currency))
+    val missing = budget.funds.filter(isMissing(_, year, budget)).map(_.id)
     Option.when(placed.years(year))(
       AllSpent(
         local,
         Option.when(ofLocal.nonEmpty)(ofLocal.map(_.amount).sum),
         ofLocal.size,
         Tally.of(others.map(Some(_)) ++ inFund),
-        notRead.nonEmpty || budget.funds.exists(of => of.hasDayIn(year) && lacksDays(of, year)) ||
+        missing,
+        missing.nonEmpty || notRead.nonEmpty ||
+          budget.funds.exists(of => of.hasDayIn(year) && lacksDays(of, year)) ||
           placed.uncounted.exists(of => of.reason != UnusedReason.NoRate && of.mayBeIn(year))
       )
     )
@@ -154,7 +183,9 @@ final case class Spending(
         currency,
         same.map(_.id),
         CategorySum.of(same.flatMap(of => rows.getOrElse(of.id, Vector.empty))),
-        budget.funds.exists(of => of.currency == currency && isAtLeast(of, year))
+        budget.funds.exists(of =>
+          of.currency == currency && (isAtLeast(of, year) || isMissing(of, year, budget))
+        )
       )
     }
 
@@ -175,15 +206,20 @@ final case class Spending(
     */
   private def lacksDays(fund: Fund, year: Int): Boolean =
     val (first, last) = (Spending.firstDay(fund, Some(year)), Spending.lastDay(fund, Some(year)))
-    val ended = telling(fund, Some(year)).filterNot(_.first.isAfter(last)).map(_.last).maxOption
     from(fund, Some(year)).exists(isMonthAfter(_, first)) ||
-    last.isBefore(today) && ended.exists(isMonthAfter(last, _))
+    last.isBefore(today) && endEarly(fund, Some(year))
+
+  /** Whether a fund has a line in the `year`, with a sum requested or granted, and no table tells
+    * anything of it.
+    */
+  private def isMissing(fund: Fund, year: Int, budget: Budget): Boolean =
+    val own = Option.when(fund.byYear)(year)
+    fund.hasDayIn(year) && telling(fund, Some(year)).isEmpty && budget.lines.exists(line =>
+      line.fund == fund.id && line.year == own &&
+        (line.requested.isDefined || line.granted.isDefined)
+    )
 
 object Spending:
-
-  /** A fund with the budget `year`, which is none for one that is not looked at by year. */
-  private def at(fund: Fund, year: Option[Int]): FundAt =
-    FundAt(fund.id, year.filter(_ => fund.byYear))
 
   /** The fund's first day, in the `year` where one is given. */
   private def firstDay(fund: Fund, year: Option[Int]): LocalDate =
@@ -214,7 +250,14 @@ object Spending:
       tables.filterNot(of => placed.replaced.contains(of.table.name)).partition(_.isRead)
     def fundOf(of: ChosenTable) =
       of.table.fund.filterNot(_ => of.hasFunds).filter(_ => of.table.namesLines)
-    Spending(placed, localOf(files.rates, tables), read.map(fundOf), notRead.map(fundOf), today)
+    Spending(
+      placed,
+      localOf(files.rates, tables),
+      read.map(fundOf),
+      notRead.map(fundOf),
+      tables.filter(_.hasFunds).map(_.table.name).toSet,
+      today
+    )
 
   /** The one local money of the rates, or else the one currency of the tables. */
   private def localOf(rates: Rates, tables: Vector[ChosenTable]): Option[String] =

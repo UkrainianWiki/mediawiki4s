@@ -410,6 +410,7 @@
       "sums": [],
       "unsummed": 0
     },
+    "missingFunds": [],
     "atLeast": true
   },
   "rates": [],

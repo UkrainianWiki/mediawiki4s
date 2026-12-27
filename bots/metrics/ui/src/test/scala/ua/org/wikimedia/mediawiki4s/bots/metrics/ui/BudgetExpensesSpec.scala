@@ -161,6 +161,7 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     (table("name").str, table("rows").num, table("problem")) shouldBe (Table, 2, Null)
     table("asked") shouldBe Chosen
     (after("allSpent")("currency").str, after("allSpent")("sum").str) shouldBe ("USD", "107.5")
+    after("allSpent")("missingFunds") shouldBe ujson.Arr()
     ujson.read(of.text(Settings))("expenses") shouldBe ujson.Arr(Chosen)
     of.text(Settings) should not include "100.5"
     after("version") shouldBe before("version")

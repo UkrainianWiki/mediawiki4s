@@ -1309,6 +1309,23 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample("budget-payments", stated(_.budget.payments(2026, of => fail(of.message))))
 
+  /** A second fund with the lines of the plan, of whose spending no table tells anything. */
+  sample(
+    "budget-missing",
+    stated { of =>
+      val read = readBudget(of, "plan.xlsx", None, Fills.Granted).read.getOrElse("")
+      val camp = FundAsked(
+        "Camp",
+        "USD",
+        LocalDate.parse("2026-01-01"),
+        LocalDate.parse("2026-12-31"),
+        byYear = true
+      )
+      made(of.budget.keep(BudgetKeepRequest(read, Some(camp)))): Unit
+      budgetOf(of)
+    }
+  )
+
   private def headings(file: String, sheet: Option[String]): ExpenseHeadingsAnswer =
     ofBudget { of =>
       of.write(

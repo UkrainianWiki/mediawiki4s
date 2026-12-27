@@ -380,5 +380,5 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
     val a = named("a.csv", full(2, "400").on(far))
     val b = named("b.csv", full(5, "400").on(far)).copy(fund = Some("camp"))
     placed()(a, b).covered.map(_.own) shouldBe
-      Vector(Map(FundAt("main", Some(2026)) -> far), Map(FundAt("camp", None) -> far))
+      Vector(Map(PaidIn("main", 2026) -> far), Map(PaidIn("camp", 2026) -> far))
   }

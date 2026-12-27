@@ -129,8 +129,9 @@ private[budget] object Outlay:
       spending.until(fund, year) match
         case None                                      => Some(SpentNotCompared.NoRows)
         case Some(_) if spending.beginLate(fund, year) => Some(SpentNotCompared.NotFromTheStart)
-        // Nobody pays on the last day for certain, but in the last month something is paid.
+        // Nobody pays on the last day for certain, but in the last month something is paid: by a
+        // payment of the year that was made after it, the tables need not reach that month.
         case Some(day) =>
-          Option.when(YearMonth.from(day).isBefore(YearMonth.from(last)))(
-            SpentNotCompared.NotToTheEnd
-          )
+          Option.when(
+            YearMonth.from(day).isBefore(YearMonth.from(last)) || spending.endEarly(fund, year)
+          )(SpentNotCompared.NotToTheEnd)

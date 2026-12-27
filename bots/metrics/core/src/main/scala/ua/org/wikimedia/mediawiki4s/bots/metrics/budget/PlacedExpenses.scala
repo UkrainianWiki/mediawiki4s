@@ -117,17 +117,23 @@ object Unused:
 /** A fund with one of its budget years, `None` for a fund that is not looked at by year. */
 final case class FundAt(fund: String, year: Option[Int])
 
-/** The days of one table: from that of its `first` row to that of its `last`, of whatever fund
-  * these are and counted or not, days after today left out. With them the last day, by fund and
-  * budget year, of its payments: `own` of those that are of the fund by what the row or its table
-  * tells, and `put` of those that a person put on a line of another fund than that. A row whose
-  * budget year is not known tells of no fund.
+/** A fund with the year of one of its payments: the budget year for a fund that is looked at by
+  * year, and else that of the payment's day.
+  */
+final case class PaidIn(fund: String, year: Int)
+
+/** The days of one `table`, by its name: from that of its `first` row to that of its `last`, of
+  * whatever fund these are and counted or not, days after today left out. With them the last day,
+  * by fund and year, of its payments: `own` of those that are of the fund by what the row or its
+  * table tells, and `put` of those that a person put on a line of another fund than that. A row
+  * whose budget year is not known tells of no fund that is looked at by year.
   */
 final case class Covered(
+    table: String,
     first: LocalDate,
     last: LocalDate,
-    own: Map[FundAt, LocalDate],
-    put: Map[FundAt, LocalDate]
+    own: Map[PaidIn, LocalDate],
+    put: Map[PaidIn, LocalDate]
 )
 
 /** What is known of a payment that is not counted, without its money. The `fund`, the budget `year`

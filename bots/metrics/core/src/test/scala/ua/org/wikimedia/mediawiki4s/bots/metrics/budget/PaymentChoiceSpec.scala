@@ -35,10 +35,11 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers with PaymentTables:
     // What a person put on another fund's line is no row of that fund's own.
     read.covered shouldBe Vector(
       Covered(
+        "a.csv",
         Day,
         Day,
-        Map(FundAt("main", Some(2026)) -> Day, FundAt("main", Some(2025)) -> Day),
-        Map(FundAt("camp", None) -> Day)
+        Map(PaidIn("main", 2026) -> Day, PaidIn("main", 2025) -> Day),
+        Map(PaidIn("camp", 2026) -> Day)
       )
     )
     // A statement of the whole organisation has no fund of its own.
@@ -94,7 +95,7 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers with PaymentTables:
     )
     // The table is still known until its day.
     placed(whole(paid("400"), None))(table(row(2, "400"))).covered.map(_.own) shouldBe
-      Vector(Map(FundAt("main", Some(2026)) -> Day))
+      Vector(Map(PaidIn("main", 2026) -> Day))
   }
 
   "A choice" should "stay with its payment in newer and overlapping statements" in {

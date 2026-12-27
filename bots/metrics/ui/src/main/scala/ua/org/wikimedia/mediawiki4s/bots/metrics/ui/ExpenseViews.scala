@@ -368,18 +368,27 @@ object JoinedView:
 
 /** What was spent of all funds in the year, in the local money that was paid; `others` are the rows
   * that are not in the `sum`, which is `None` where no row is in it, as without a `currency`.
+  * `missingFunds` are the ids of the funds that have a line in the year and of whose spending no
+  * table tells anything: with one of them the sum is `atLeast` what is given.
   */
 final case class AllSpentView(
     currency: Option[String],
     sum: Option[BigDecimal],
     rows: Int,
     others: TallyView,
+    missingFunds: Vector[String],
     atLeast: Boolean
 ) derives ReadWriter
 
 object AllSpentView:
-  private[ui] def of(all: AllSpent): AllSpentView =
-    AllSpentView(all.currency, all.sum, all.rows, TallyView.of(all.others), all.isAtLeast)
+  private[ui] def of(all: AllSpent): AllSpentView = AllSpentView(
+    all.currency,
+    all.sum,
+    all.rows,
+    TallyView.of(all.others),
+    all.missing,
+    all.isAtLeast
+  )
 
 /** One of a `currency` is `rate` of the `local` one in a `period`, `2026-03` or `2026`. */
 final case class RateView(currency: String, local: String, period: String, rate: BigDecimal)

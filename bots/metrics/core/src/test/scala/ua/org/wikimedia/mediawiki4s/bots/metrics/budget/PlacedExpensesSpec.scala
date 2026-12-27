@@ -109,7 +109,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
   private def paired(pairs: LinePair*)(tables: TableOfExpenses*): PlacedExpenses =
     Expenses.placed(tables.toVector, Ours, pairs.toVector, Vector.empty, AtRate, Today)
 
-  private val OfMain = FundAt("main", Some(2026))
+  private val OfMain = PaidIn("main", 2026)
 
   private def at(key: String): LineAt = LineAt("main", Some(2026), keyOf(key))
 
@@ -372,9 +372,10 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     )
     read.covered shouldBe Vector(
       Covered(
+        "a.tsv",
         Day.minusDays(1),
         Day.plusDays(3),
-        Map(OfMain -> Day.plusDays(3), FundAt("camp", None) -> Day.minusDays(1)),
+        Map(OfMain -> Day.plusDays(3), PaidIn("camp", 2026) -> Day.minusDays(1)),
         Map.empty
       )
     )
@@ -394,7 +395,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       row("1.1", "5").copy(date = Some(Day.plusDays(1)), year = Unknown("soon"))
     )
     val read = placed(table(rows*))
-    read.covered.map(_.own) shouldBe Vector(Map(OfMain -> Day, FundAt("main", Some(2025)) -> Day))
+    read.covered.map(_.own) shouldBe Vector(Map(OfMain -> Day, PaidIn("main", 2025) -> Day))
     read.years shouldBe Set(2025, 2026)
   }
 

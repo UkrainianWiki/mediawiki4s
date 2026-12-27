@@ -573,21 +573,21 @@ private[budget] final class ExpensePlacing(
       case _          => false)
     part.isAsWritten && !payment.rows.exists(tellsFund)
 
-  /** A row whose budget year is not known tells nothing of any fund. A payment is of each table
-    * that has it, and one that a person put on a line is, in a table whose row is of that line's
-    * fund, that fund's own.
+  /** A row whose budget year is not known tells nothing of a fund that is looked at by year. A
+    * payment is of each table that has it, and one that a person put on a line is, in a table whose
+    * row is of that line's fund, that fund's own.
     */
   private def covered(rows: Vector[Looked]): Vector[Covered] =
-    val told = for
+    val paid = for
       payment <- rows.filter(isPast)
       day <- payment.row.date.toVector
       row <- payment.rows
-      (of, year) <- (row.fund -> row.year) +:
+      (of, told) <- (row.fund -> row.year) +:
         payment.parts.filterNot(_.isAsWritten).map(part => part.fund -> part.year)
       fund <- of
-      if year.isDefined || !fund.byYear
-    yield (row.tableAt, row.fund.contains(fund), FundAt(fund.id, year), day)
-    def latest(tableAt: Int, own: Boolean): Map[FundAt, LocalDate] = told
+      year <- if fund.byYear then told else Some(day.getYear)
+    yield (row.tableAt, row.fund.contains(fund), PaidIn(fund.id, year), day)
+    def latest(tableAt: Int, own: Boolean): Map[PaidIn, LocalDate] = paid
       .collect { case (`tableAt`, `own`, of, day) => of -> day }
       .groupMapReduce((of, _) => of)((_, day) => day)(Ordering[LocalDate].max)
     read.zipWithIndex.flatMap { (table, tableAt) =>
@@ -595,7 +595,13 @@ private[budget] final class ExpensePlacing(
       days.minOption
         .zip(days.maxOption)
         .map((first, last) =>
-          Covered(first, last, latest(tableAt, own = true), latest(tableAt, own = false))
+          Covered(
+            table.name,
+            first,
+            last,
+            latest(tableAt, own = true),
+            latest(tableAt, own = false)
+          )
         )
     }
 

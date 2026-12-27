@@ -495,7 +495,9 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     // Where no statement tells of the year, its own table still tells that it lacks the year.
     val ofOther = ofMain(row("2025-05-04", "prizes", "10"), row("2025-12-04", "prizes", "11"))
     spending(ofOther, later).all(Year, of).map(_.isAtLeast) shouldBe Some(true)
-    spending(ofOther).all(Year, of).map(_.isAtLeast) shouldBe Some(false)
+    // Without any table the fund, which has a line in the year, is named as missing in the sum.
+    spending(ofOther).all(Year, of).map(all => (all.missing, all.isAtLeast)) shouldBe
+      Some((Vector(club.id), true))
     // Nor is the year whole by a statement that has nothing of the fund: both of its own tables,
     // one with a payment of that budget year and one without, tell that its months are missing.
     val ofYear = row("2026-01-20", "room", "5").copy(year = Told.Is(Year))
@@ -723,18 +725,21 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
         sum("420.5"),
         2,
         Tally(2, Map("USD" -> BigDecimal(35)), 0),
+        Vector.empty,
         isAtLeast = false
       )
     )
     spent.all(2026, of).map(all => (all.sum, all.isAtLeast)) shouldBe Some((sum("8"), true))
-    // Without rates the one currency of the tables is the local one.
+    // Without rates the one currency of the tables is the local one. Of the camp, which has a
+    // line, no table tells anything now.
     spending(of, main).all(2025, of) shouldBe Some(
       AllSpent(
         Some("USD"),
         sum("30"),
         1,
         Tally(2, Map("USD" -> BigDecimal(5), "XXX" -> BigDecimal(400)), 0),
-        isAtLeast = false
+        Vector("camp"),
+        isAtLeast = true
       )
     )
     spending(of, notRead("a.tsv", None)).all(2025, of) shouldBe None
