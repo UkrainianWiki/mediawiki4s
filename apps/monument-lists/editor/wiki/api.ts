@@ -62,6 +62,9 @@ interface Reported {
 }
 
 function failure(code: unknown, data: unknown): Error {
+  // mw.Api gives the status of an answer that was not of the API beside its 'http'.
+  const status = (data as { xhr?: { status?: number } } | undefined)?.xhr?.status
+  if (code === 'http' && status === 429) return new WikiError('ratelimited', '')
   const answer = data as { errors?: Reported[]; error?: Reported } | undefined
   const reported = answer?.errors?.[0] ?? answer?.error
   if (reported === undefined) return new Error(`no answer from the wiki: ${String(code)}`)

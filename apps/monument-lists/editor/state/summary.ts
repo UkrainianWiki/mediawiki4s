@@ -97,22 +97,46 @@ export function summaryOf(
   return [counts.join(', '), ...done].filter(Boolean).join('; ')
 }
 
-/** A hashtag as a whole, not the beginning of a longer one. */
-const whole = (tag: string): RegExp =>
-  new RegExp(`(?<![\\p{L}\\p{N}_])${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')
+/** A hashtag, whatever it is glued to before; a longer one is another. */
+const tagged = (tag: string): RegExp =>
+  new RegExp(`${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')
+
+const graphemes = new Intl.Segmenter()
+
+/** As much of the beginning as `room` code points take, no character of it parted. */
+function cut(text: string, room: number): string {
+  let kept = ''
+  let size = 0
+  for (const { segment } of graphemes.segment(text)) {
+    size += [...segment].length
+    if (size > room) break
+    kept += segment
+  }
+  return kept
+}
 
 /**
  * The person's summary with the hashtag and the link to the tool at its end, each once. Where
  * the whole is too long for the wiki, what was typed is cut.
  */
 export function fullSummary(typed: string, tag?: string, link?: string): string {
+  return summaryToSend(typed, tag, link).sent
+}
+
+/** The summary as it is sent, and whether anything typed was cut off it. */
+export function summaryToSend(
+  typed: string,
+  tag?: string,
+  link?: string
+): { sent: string; cut: boolean } {
   let text = typed
-  if (tag) text = text.replace(whole(tag), ' ')
+  // The link first: it may hold the hashtag.
   if (link) text = text.replaceAll(link, ' ')
+  if (tag) text = text.replace(tagged(tag), ' ')
   text = text.replace(/\s+/g, ' ').trim()
   const end = [tag, link].filter(Boolean).join(' ')
-  const letters = [...text]
   const room = longest - (end ? [...end].length + 1 : 0)
-  if (letters.length > room) text = `${letters.slice(0, room - 1).join('')}…`
-  return [text, end].filter(Boolean).join(' ')
+  const over = [...text].length > room
+  if (over) text = `${cut(text, room - 1)}…`
+  return { sent: [text, end].filter(Boolean).join(' '), cut: over }
 }

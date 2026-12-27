@@ -39,6 +39,9 @@ const content = { prop: 'revisions', rvprop: 'ids|content', rvslots: 'main' }
 
 interface Answered {
   revid: number
+  /** Absent when hidden from the reader, as `comment` is. */
+  user?: string
+  comment?: string
   /** Without content when the text is hidden from the reader. */
   slots?: { main: { content?: string } }
 }
@@ -124,6 +127,39 @@ export async function revisionsBetween(
   }
   if (ids.some(id => !texts.has(id))) return null
   return ids.map(id => ({ title, id, text: texts.get(id)! }))
+}
+
+/** A revision by who made it and with what summary; neither where it is hidden from the reader. */
+export interface Signed {
+  id: number
+  user?: string
+  comment?: string
+}
+
+/**
+ * The revisions of a page after one up to another, oldest first, with their users and summaries.
+ * `all` is false where the wiki did not list them all at once.
+ */
+export async function savesSince(
+  api: WikiApi,
+  title: string,
+  after: number,
+  until: number
+): Promise<{ revisions: Signed[]; all: boolean }> {
+  const answer: PageAnswer = await api.get({
+    action: 'query',
+    prop: 'revisions',
+    titles: title,
+    rvprop: 'ids|user|comment',
+    rvdir: 'newer',
+    rvstartid: after,
+    rvendid: until,
+    rvlimit: 'max'
+  })
+  const revisions = pageOf(answer)
+    .revisions.filter(({ revid }) => revid !== after)
+    .map(({ revid: id, user, comment }) => ({ id, user, comment }))
+  return { revisions, all: answer.continue === undefined }
 }
 
 interface Edited {

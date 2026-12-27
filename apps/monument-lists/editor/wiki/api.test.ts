@@ -69,3 +69,8 @@ test('plainText drops markup and joins spaces', () => {
   expect(plainText('<i>a</i>&nbsp;b<br/>c\n &lt;d&gt;')).toBe('a b c <d>')
   expect(plainText('<p>One</p><ul><li>two</li><li>th<b>re</b>e</li></ul>')).toBe('One two three')
 })
+
+test('a wiki that answers 429 is told as too busy', async () => {
+  const { api } = answering({ failure: ['http', { xhr: { status: 429 }, textStatus: 'error' }] })
+  await expect(api.get({})).rejects.toMatchObject({ name: 'WikiError', code: 'ratelimited' })
+})

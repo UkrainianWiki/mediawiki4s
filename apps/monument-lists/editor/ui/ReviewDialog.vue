@@ -6,6 +6,7 @@
  */
 import {
   CdxButton,
+  CdxCheckbox,
   CdxDialog,
   CdxMessage,
   CdxProgressBar,
@@ -17,12 +18,13 @@ import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import { namesOf, reviewOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
-import { fullSummary, longest } from '../state/summary.ts'
+import { longest, summaryToSend } from '../state/summary.ts'
 import type { ListFinding } from '../state/findings.ts'
 import type { SaveOutcome, useList } from '../state/useList.ts'
 import { account, compare, type Apis, type DiffLine } from '../wiki/lookups.ts'
 import type { Unmeant } from '../damage.ts'
-import { labelIn } from './columns.ts'
+import ArrivalNote from './ArrivalNote.vue'
+import { choicesIn, labelIn } from './columns.ts'
 import type { Draft } from './drafts.ts'
 import { findingText } from './notes.ts'
 
@@ -69,20 +71,30 @@ const summary = computed(() => typed.value ?? (props.open ? props.list.summary()
 const added = computed(() =>
   [props.config.summaryTag, props.config.summaryLink].filter(Boolean).join(' ')
 )
-const sentSummary = computed(() =>
-  fullSummary(summary.value, props.config.summaryTag, props.config.summaryLink)
+const cut = computed(
+  () => summaryToSend(summary.value, props.config.summaryTag, props.config.summaryLink).cut
 )
-const cut = computed(() => sentSummary.value.includes('…') && [...sentSummary.value].length === longest)
 
 type Account = 'asking' | { name?: string; anonymous?: boolean }
 const who = shallowRef<Account>('asking')
 let asks = 0
+/** How long the account is waited for before the save goes without its name. */
+const accountWait = 8000
 async function askAccount(): Promise<void> {
   const ask = ++asks
   who.value = 'asking'
   // Where the wiki does not tell, the save asserts only that somebody is logged in.
+  const waiting = setTimeout(() => {
+    if (ask === asks) who.value = {}
+  }, accountWait)
   const found: Account = await account(props.apis).catch(() => ({}))
-  if (ask === asks) who.value = found
+  clearTimeout(waiting)
+  if (ask !== asks) return
+  who.value = found
+  const made = result.value
+  if (found.name !== undefined && made?.kind === 'refused' && loggedOut.has(made.code)) {
+    result.value = undefined
+  }
 }
 const name = computed(() => (who.value === 'asking' ? undefined : who.value.name))
 const anonymous = computed(() => who.value !== 'asking' && who.value.anonymous === true)
@@ -116,6 +128,12 @@ const text = computed(() => (props.open ? props.list.diff() : ''))
 
 const result = shallowRef<SaveOutcome>()
 const saving = ref(false)
+const arrival = computed(() => props.list.arrival.value)
+/** Whether an edit was sent to the wiki since the window was opened. */
+const sentAway = ref(false)
+/** Whether the person has said that they looked at the page, where that is asked. */
+const looked = ref(false)
+const mustLook = computed(() => arrival.value === 'unknown' || arrival.value === 'late')
 /** Whether what is shown is not what was shown before. */
 const anew = ref(false)
 /** What the person has on the screen; only this is sent. */
@@ -137,22 +155,22 @@ watch(
   open => {
     if (!open) return
     result.value = saved.value = undefined
-    anew.value = false
+    anew.value = sentAway.value = looked.value = false
     shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
     void askAccount()
   },
   { immediate: true }
 )
 
+// What was said of the page holds for that reading of it.
+watch([revision, arrival], () => (looked.value = false))
+
 // A save whose answer was lost is found to have arrived when the page is read again.
-watch(
-  () => props.list.outcome.value,
-  outcome => {
-    if (result.value?.kind !== 'unknown' || outcome?.kind !== 'saved') return
-    result.value = outcome
-    typed.value = undefined
-  }
-)
+watch(arrival, now => {
+  if (now !== 'arrived') return
+  result.value = props.list.outcome.value
+  typed.value = undefined
+})
 
 type Diff = 'waiting' | 'failed' | DiffLine[]
 const difference = shallowRef<Diff>('waiting')
@@ -192,13 +210,18 @@ const off = computed(
     stopping.value.length > 0 ||
     conflicts.value.length > 0 ||
     props.list.count.value === 0 ||
+    (mustLook.value && !looked.value) ||
     who.value === 'asking' ||
     anonymous.value
 )
 
 async function save(): Promise<void> {
   if (off.value || !shown) return
-  const sent = { ...shown, ...(name.value !== undefined && { account: name.value }) }
+  const sent = {
+    ...shown,
+    ...(name.value !== undefined && { account: name.value }),
+    ...(looked.value && { looked: true })
+  }
   const what = items.value
   anew.value = false
   result.value = undefined
@@ -207,6 +230,7 @@ async function save(): Promise<void> {
   const outcome = await props.list.save(summary.value, sent)
   saving.value = false
   result.value = outcome
+  sentAway.value ||= ['saved', 'unknown', 'refused', 'stale'].includes(outcome.kind)
   if (outcome.kind === 'saved') typed.value = undefined
   else if (outcome.kind !== 'unknown') saved.value = undefined
   if (outcome.kind === 'changed') anew.value = true
@@ -214,21 +238,27 @@ async function save(): Promise<void> {
   shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
 }
 
+/** Not where the one who saved meanwhile was the person, which the note of the arrival tells. */
+const stale = computed(() => result.value?.kind === 'stale' && arrival.value !== 'late')
+const staleWords = computed(() =>
+  msg(props.list.failure.value ? 'review-stale-unread' : 'review-stale')
+)
+
 /** What is said aloud of the save; an error says itself. */
 const announced = computed(() => {
   if (saving.value) return msg('review-saving')
-  if (props.list.uncertain.value) return msg('review-unknown')
+  if (props.list.uncertain.value) return msg('outcome-unknown')
   const kind = result.value?.kind
   if (kind === 'saved') return msg('review-saved')
   if (kind === 'unchanged') return msg('review-unchanged')
-  return kind === 'stale' ? msg('review-stale') : ''
+  return stale.value ? staleWords.value : ''
 })
 
 // The button that was pressed may go with its outcome, and the focus would be nowhere.
 const outcomes = useTemplateRef<HTMLElement>('outcomes')
 watch(
-  [result, () => props.list.uncertain.value],
-  () => result.value && outcomes.value?.focus(),
+  [result, arrival],
+  () => !saving.value && result.value && outcomes.value?.focus(),
   { flush: 'post' }
 )
 
@@ -247,28 +277,43 @@ const ofAccount = computed(() => {
 const refusal = computed(() => {
   const made = result.value
   if (made?.kind !== 'refused') return ''
-  if (loggedOut.has(made.code)) return msg('review-logged-out', made.message)
-  if (blocked.has(made.code)) return msg('review-blocked', made.message)
-  return msg('review-refused', made.message)
+  if (made.code === 'captcha') return msg('review-captcha')
+  // Some refusals come without words: the code is what there is to tell.
+  const words = made.message || made.code
+  if (loggedOut.has(made.code)) return msg('review-logged-out', words)
+  if (blocked.has(made.code)) return msg('review-blocked', words)
+  return msg('review-refused', words)
 })
 
 const host = computed(() => `https://${props.config.wiki}`)
 const diffLink = computed(() =>
   result.value?.kind === 'saved' ? `${host.value}/wiki/Special:Diff/${result.value.revision}` : ''
 )
-const historyLink = computed(
-  () => `${host.value}/w/index.php?title=${encodeURIComponent(props.title)}&action=history`
-)
 
 function fieldLabel(name: string): string {
   const field = props.config.fields.find(one => one.name === name)
   return field ? labelIn(field.label, props.language, name) : name
 }
-const value = (text: string): string => (text === '' ? msg('review-empty') : text)
+/** A value as it is told; a choice by its label, with the code that the wikitext gets. */
+function value(text: string, field: string): string {
+  if (text === '') return msg('review-empty')
+  const known = props.config.fields.find(one => one.name === field)
+  const choices = known ? choicesIn(known, text, props.language) : []
+  const all = known?.several === undefined ? 1 : text.split(known.several.trim()).length
+  return choices.length === all
+    ? choices.map(({ code, label }) => `${label} (${code})`).join(known?.several ?? '')
+    : text
+}
 const rowName = (row: Named): string =>
   [row.id, row.name].filter(Boolean).join(' · ') || msg('review-unnamed')
-const changedLine = (change: FieldChange): string =>
-  `${value(change.from)} → ${value(change.to)}`
+const changedLine = ({ field, from, to }: FieldChange): string =>
+  `${value(from, field)} → ${value(to, field)}`
+/** A row whose text is not applied, as the others are told, else by its number. */
+function unfinishedName(key: number): string {
+  const row = props.list.listed.value.find(one => one.key === key)
+  const { id, name } = row ? namesOf(row.values, props.config) : { id: '', name: '' }
+  return [id, name].filter(Boolean).join(' · ') || msg('row-ref', props.numberOf(key))
+}
 function place(one: Unmeant): string {
   const number = (one.row ?? 0) + 1
   if (one.what === 'held') return msg('review-unmeant-held', one.count ?? 1)
@@ -353,8 +398,8 @@ const secondary = computed(() => ({
           <li v-for="(one, at) in result.places" :key="at">{{ place(one) }}</li>
         </ul>
       </CdxMessage>
-      <CdxMessage v-if="result?.kind === 'stale'" type="warning" class="ml-review__outcome">
-        {{ msg('review-stale') }}
+      <CdxMessage v-if="stale" type="warning" class="ml-review__outcome">
+        {{ staleWords }}
       </CdxMessage>
       <CdxMessage v-if="refusal" type="error" class="ml-review__outcome">
         <p>{{ refusal }}</p>
@@ -362,25 +407,31 @@ const secondary = computed(() => ({
           {{ msg('review-check-again') }}
         </CdxButton>
       </CdxMessage>
-      <CdxMessage v-if="list.uncertain.value" type="warning" class="ml-review__outcome">
-        <p>{{ msg('review-unknown') }}</p>
-        <p>
-          <a :href="historyLink" target="_blank" rel="noopener">{{ msg('review-history') }}</a>
-        </p>
-        <CdxButton @click="list.reload">{{ msg('read-again') }}</CdxButton>
-      </CdxMessage>
-      <CdxMessage
-        v-if="result?.kind === 'unknown' && !list.uncertain.value"
-        type="warning"
+      <ArrivalNote
+        v-if="result?.kind !== 'saved'"
         class="ml-review__outcome"
-      >
-        {{ msg('review-not-arrived') }}
-      </CdxMessage>
+        :arrival="arrival"
+        :wiki="config.wiki"
+        :title="title"
+        @read="list.reload"
+      />
+      <template v-if="!saving">
+        <template v-if="list.status.value === 'loading'">
+          <CdxProgressBar :aria-label="msg('loading')" />
+          <p>{{ msg('loading') }}</p>
+        </template>
+        <CdxMessage v-else-if="list.failure.value" type="error" class="ml-review__unread">
+          <p>{{ msg('load-failed', list.failure.value.code ?? msg('no-answer')) }}</p>
+          <CdxButton v-if="!list.uncertain.value" @click="list.reload">
+            {{ msg('try-again') }}
+          </CdxButton>
+        </CdxMessage>
+      </template>
       <CdxMessage v-if="result?.kind === 'failed'" type="error" class="ml-review__outcome">
         {{ msg('review-failed', result.code ?? msg('no-answer')) }}
       </CdxMessage>
       <CdxMessage v-if="anew" type="warning" class="ml-review__anew">
-        {{ msg('review-anew') }}
+        {{ msg(sentAway || arrival ? 'review-changed' : 'review-anew') }}
       </CdxMessage>
     </div>
 
@@ -425,7 +476,7 @@ const secondary = computed(() => ({
         <p>{{ msg('review-unfinished', unfinished.length + lostTexts) }}</p>
         <ul>
           <li v-for="[key] in unfinished" :key="key">
-            {{ msg('row-ref', numberOf(key)) }}
+            {{ unfinishedName(key) }}
             <CdxButton weight="quiet" action="progressive" @click="emit('go', key)">
               {{ msg('review-go') }}
             </CdxButton>
@@ -454,18 +505,18 @@ const secondary = computed(() => ({
             <template v-for="change in item.fields" :key="change.field">
               <dt>{{ fieldLabel(change.field) }}</dt>
               <dd :lang="config.lang">
-                {{ item.how === 'new' ? change.to : changedLine(change) }}
+                {{ item.how === 'new' ? value(change.to, change.field) : changedLine(change) }}
               </dd>
             </template>
           </dl>
         </template>
         <details v-else-if="item.kind === 'group'" @toggle="unfold(at, $event)">
           <summary>
-            <b>{{ msg('review-group', fieldLabel(item.field), value(item.to), item.rows.length) }}</b>
+            <b>{{ msg('review-group', fieldLabel(item.field), value(item.to, item.field), item.rows.length) }}</b>
           </summary>
           <ul v-if="unfolded.has(at)">
             <li v-for="row in item.rows" :key="row.key">
-              {{ rowName(row) }}: <span :lang="config.lang">{{ value(row.from) }}</span>
+              {{ rowName(row) }}: <span :lang="config.lang">{{ value(row.from, item.field) }}</span>
             </li>
           </ul>
         </details>
@@ -530,6 +581,10 @@ const secondary = computed(() => ({
       <p v-if="added" class="ml-review__added-to">{{ msg('review-summary-adds', added) }}</p>
       <p v-if="cut" class="ml-review__cut">{{ msg('review-summary-cut', longest) }}</p>
       <p v-if="name" class="ml-review__as">{{ msg('review-as', name) }}</p>
+      <p v-if="who === 'asking'" class="ml-review__as">{{ msg('review-asking-account') }}</p>
+      <CdxCheckbox v-if="mustLook" v-model="looked" class="ml-review__looked">
+        {{ msg(arrival === 'late' ? 'review-looked-late' : 'review-looked-unknown') }}
+      </CdxCheckbox>
     </template>
   </CdxDialog>
 </template>
@@ -664,6 +719,11 @@ const secondary = computed(() => ({
   margin: 0.25rem 0 0;
   color: var(--color-subtle, #54595d);
   font-size: 0.875rem;
+}
+
+.ml-review .ml-review__looked {
+  margin-top: 0.75rem;
+  font-weight: 700;
 }
 
 .ml-review .ml-review__switch {

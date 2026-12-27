@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest'
 
 import { layoutOf, listConfig } from '../../config/lists.ts'
-import { scripted } from '../testing/wiki.ts'
+import { get, scripted } from '../testing/wiki.ts'
+import { WikiError } from '../wiki/api.ts'
 import { readPage } from '../wikitext/page.ts'
-import { readGroups, reapplyGroups, sameText } from './carry.ts'
+import { arrivalOf, readGroups, reapplyGroups, sameText, without } from './carry.ts'
 
 const config = listConfig({
   country: 'xx',
@@ -59,4 +60,47 @@ test('of two sets of a field the one of the later group stays', () => {
     () => key++
   )
   expect(entries.map(entry => entry.change)).toEqual([setName('c')])
+})
+
+const sent = { text: 'mine', revision: 1, account: 'ExampleUser', summary: 'Name: 1' }
+const since = {
+  action: 'query',
+  prop: 'revisions',
+  titles: 'T',
+  rvprop: 'ids|user|comment',
+  rvdir: 'newer',
+  rvstartid: 1,
+  rvendid: 2,
+  rvlimit: 'max'
+}
+const listed = (...revisions: object[]) =>
+  get(since, { query: { pages: [{ title: 'T', revisions }] } })
+
+test.each([
+  ['its summary, composed by the wiki', 'ExampleUser', ' Name: 1 ', 'arrived'],
+  ['its summary hidden', 'ExampleUser', undefined, 'unknown'],
+  ['its summary under another name', 'ExampleOther', 'Name: 1', 'not-arrived']
+])('a newer revision with %s', async (_, user, comment, kind) => {
+  const wiki = scripted(listed({ revid: 1 }, { revid: 2, user, comment }))
+  expect((await arrivalOf(wiki, 'T', sent, fresh)).kind).toBe(kind)
+  wiki.done()
+})
+
+test('an empty summary tells no save from another', async () => {
+  const wiki = scripted(listed({ revid: 2, user: 'ExampleUser', comment: '' }))
+  expect((await arrivalOf(wiki, 'T', { ...sent, summary: '' }, fresh)).kind).toBe('unknown')
+})
+
+test('where the revision that was saved over is gone, nothing is told', async () => {
+  const gone = { ...listed(), error: new WikiError('nosuchrevid', 'gone') }
+  expect((await arrivalOf(scripted(gone), 'T', sent, fresh)).kind).toBe('unknown')
+})
+
+test('what a save held is taken off once each', () => {
+  const change = setName('b')
+  const group = { revision: 1, old: page, changes: [change, change], between: [] }
+  const made = [JSON.stringify(change)]
+  expect(without([group], made)[0]!.changes).toEqual([change])
+  expect(without([group], [...made, ...made])).toEqual([])
+  expect(without([group], undefined)).toEqual([group])
 })

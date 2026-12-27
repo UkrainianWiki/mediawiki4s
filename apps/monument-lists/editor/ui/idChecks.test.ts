@@ -153,4 +153,17 @@ describe('with many rows to check', () => {
     expect(findings.value).toEqual([])
     expect(asked.length).toBe(4 + 20 * 4)
   })
+
+  test('a single new row whose search was too busy can be tried again', async () => {
+    let busy = true
+    const wiki = { fail: () => (busy ? new WikiError('cirrussearch-too-busy-error', 'x') : undefined) }
+    const { unchecked, again, findings } = checking(wiki, [view(99, '', true)], () => [missing(99)])
+    await settle()
+    expect(unchecked.value).toBe(1)
+    busy = false
+    again()
+    await settle()
+    expect(unchecked.value).toBe(0)
+    expect(findings.value[0]).toMatchObject({ search: 'found' })
+  })
 })

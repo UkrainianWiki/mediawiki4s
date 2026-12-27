@@ -4,8 +4,14 @@ import { WikiError, type Params, type WikiApi } from '../wiki/api.ts'
 import { differenceTable } from './difference.ts'
 
 export interface MemoryWiki extends WikiApi {
-  /** A new revision of a page, as somebody else would save it. */
-  change(title: string, make: (text: string) => string): void
+  /** A new revision of a page, as somebody else would save it; no user for one that is hidden. */
+  change(
+    title: string,
+    make: (text: string) => string,
+    by?: { user?: string; comment?: string }
+  ): void
+  /** How many revisions one answer lists at most. */
+  listed: number
   /** The reads made, for a test to see what was asked. */
   asked: Params[]
 }
@@ -21,6 +27,8 @@ export interface Holdings {
 interface Saved {
   id: number
   text: string
+  user?: string
+  comment?: string
 }
 
 export function memoryWiki(
@@ -38,42 +46,50 @@ export function memoryWiki(
     return found
   }
 
-  function change(title: string, make: (text: string) => string): void {
+  function change(
+    title: string,
+    make: (text: string) => string,
+    by: { user?: string; comment?: string } = { user: 'ExampleOther', comment: '' }
+  ): void {
     const list = pageOf(title)
-    list.push({ id: ++last, text: make(list.at(-1)!.text) })
+    list.push({ id: ++last, text: make(list.at(-1)!.text), ...by })
   }
 
-  const answered = (title: string, list: Saved[], content: boolean): unknown => ({
+  const answered = (title: string, list: Saved[], params: Params, more = false): unknown => ({
     query: {
       pages: [
         {
           title,
-          revisions: list.map(({ id, text }) => ({
+          revisions: list.map(({ id, text, user, comment }) => ({
             revid: id,
-            ...(content && { slots: { main: { content: text } } })
+            ...(String(params.rvprop).includes('user') &&
+              (user === undefined ? { userhidden: true } : { user })),
+            ...(String(params.rvprop).includes('comment') && { comment: comment ?? '' }),
+            ...(String(params.rvprop).includes('content') && { slots: { main: { content: text } } })
           }))
         }
       ]
-    }
+    },
+    ...(more && { continue: { rvcontinue: 'more', continue: '||' } })
   })
 
   function query(params: Params): unknown {
-    const content = String(params.rvprop).includes('content')
     if (params.revids !== undefined) {
       const ids = String(params.revids).split('|').map(Number)
       for (const [title, list] of revisions) {
         const found = list.filter(revision => ids.includes(revision.id))
-        if (found.length) return answered(title, found, content)
+        if (found.length) return answered(title, found, params)
       }
       return { query: { badrevids: {} } }
     }
     const title = String(params.titles)
     const list = pageOf(title)
-    if (params.rvdir !== 'newer') return answered(title, list.slice(-1), content)
+    if (params.rvdir !== 'newer') return answered(title, list.slice(-1), params)
     const between = list.filter(
       ({ id }) => id >= Number(params.rvstartid) && id <= Number(params.rvendid)
     )
-    return answered(title, between, content)
+    const most = Math.min(wiki.listed, Number(params.rvlimit) || wiki.listed)
+    return answered(title, between.slice(0, most), params, between.length > most)
   }
 
   const imageinfo = (name: string) => [{ thumburl: files[name]!.thumb }]
@@ -107,8 +123,9 @@ export function memoryWiki(
 
   const asked: Params[] = []
 
-  return {
+  const wiki: MemoryWiki = {
     asked,
+    listed: 500,
     async get(params) {
       asked.push(params)
       if (params.action === 'query') {
@@ -134,9 +151,13 @@ export function memoryWiki(
     async edit(params) {
       const title = String(params.title)
       const before = pageOf(title).at(-1)!.id
-      change(title, () => String(params.text))
+      change(title, () => String(params.text), {
+        user: 'ExampleUser',
+        comment: String(params.summary ?? '')
+      })
       return { edit: { result: 'Success', oldrevid: before, newrevid: last } }
     },
     change
   }
+  return wiki
 }

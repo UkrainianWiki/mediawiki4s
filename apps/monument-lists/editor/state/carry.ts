@@ -4,7 +4,7 @@
 import type { ListConfig } from '../../config/lists.ts'
 import { rowRules } from '../../config/lists.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
-import { readRevision, revisionsBetween, type Revision } from '../wiki/pages.ts'
+import { readRevision, revisionsBetween, savesSince, type Revision } from '../wiki/pages.ts'
 import type { Change, Layout } from '../wikitext/change.ts'
 import { carried, mendedText, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page } from '../wikitext/page.ts'
@@ -35,6 +35,88 @@ export interface Carried {
 export const sameText = (a: string, b: string): boolean =>
   a.normalize('NFC').trimEnd() === b.normalize('NFC').trimEnd()
 
+/** A save that was sent and whose answer never came. */
+export interface Sent {
+  text: string
+  /** The revision that it was to be made over. */
+  revision: number
+  /** As sent, and the account that was shown; without them it is not known by who made it. */
+  summary?: string
+  account?: string
+  /** The changes that it held, while the changes held still speak of that revision. */
+  made?: string[]
+}
+
+/** A save that a reading did not find to have arrived: it had not, or that cannot be told. */
+export interface Doubt extends Sent {
+  /** 'late': it arrived after all, beside changes that it did not hold as they are now. */
+  verdict: 'not-arrived' | 'unknown' | 'late'
+}
+
+export type Arrival =
+  | { kind: 'arrived'; revision: number }
+  | { kind: 'not-arrived' }
+  | { kind: 'unknown' }
+
+const plainSummary = (summary: string): string => summary.normalize('NFC').trim()
+
+/**
+ * Whether a save is on the page that was read anew. The wiki writes out signatures and the like,
+ * and merges, so beside its text a save is known by who made it and its summary. That it had not
+ * arrived is said only where nobody can have made it.
+ */
+export async function arrivalOf(
+  api: WikiApi,
+  title: string,
+  sent: Sent,
+  fresh: Revision
+): Promise<Arrival> {
+  if (sameText(fresh.text, sent.text)) return { kind: 'arrived', revision: fresh.id }
+  if (fresh.id === sent.revision) return { kind: 'not-arrived' }
+  const { account, summary } = sent
+  if (account === undefined) return { kind: 'unknown' }
+  let since
+  try {
+    since = await savesSince(api, title, sent.revision, fresh.id)
+  } catch (error) {
+    // The revision it was based on may be gone.
+    if (error instanceof WikiError) return { kind: 'unknown' }
+    throw error
+  }
+  // An empty summary tells no save from another.
+  const own = summary
+    ? since.revisions.find(
+        one =>
+          one.user === account &&
+          one.comment !== undefined &&
+          plainSummary(one.comment) === plainSummary(summary)
+      )
+    : undefined
+  if (own) return { kind: 'arrived', revision: own.id }
+  const others = since.revisions.every(one => one.user !== undefined && one.user !== account)
+  return { kind: since.all && others ? 'not-arrived' : 'unknown' }
+}
+
+/** The changes as they are held beside what was sent. */
+export const madeOf = (changes: readonly Change[], mends: readonly Mend[]): string[] =>
+  [...changes, ...mends].map(one => JSON.stringify(one))
+
+/** The groups without what a save held; all of them where that is not known. */
+export function without(read: Carried[], made: readonly string[] | undefined): Carried[] {
+  if (!made) return read
+  const held = [...made]
+  const left = (one: Change | Mend): boolean => {
+    const at = held.indexOf(JSON.stringify(one))
+    if (at >= 0) held.splice(at, 1)
+    return at < 0
+  }
+  return read.flatMap(group => {
+    const changes = group.changes.filter(left)
+    const mends = group.mends?.filter(left) ?? []
+    return changes.length + mends.length > 0 ? [{ ...group, changes, mends }] : []
+  })
+}
+
 const unreadable = ['texthidden', 'nosuchrevid']
 
 /** The revision that stored changes were made on cannot be read, so they cannot be carried. */
@@ -50,8 +132,8 @@ export class StoredUnreadable extends WikiError {
 
 /**
  * Reads what carrying these changes to `fresh` takes. `arrived` says that the text of an unanswered
- * save is that of `fresh` or of a version before it; `unchecked`, that it may have been that of a
- * version that could not be had; `dropped`, that a group named rows that its revision does not have.
+ * save is that of `fresh` or of a version before it; `dropped`, that a group named rows that its
+ * revision does not have.
  *
  * Throws StoredUnreadable with every change of the groups, since dropping them drops all.
  */
@@ -63,7 +145,7 @@ export async function readGroups(
   page: Page,
   groups: Held[],
   sent?: string
-): Promise<{ read: Carried[]; arrived: boolean; unchecked: boolean; dropped: boolean }> {
+): Promise<{ read: Carried[]; arrived: boolean; dropped: boolean }> {
   const pageOf = (text: string): Page => readPage(text, config.templates)
   const read: Carried[] = []
   let arrived = sent !== undefined && sameText(fresh.text, sent)
@@ -95,8 +177,7 @@ export async function readGroups(
     const between = versions?.map(version => pageOf(version.text)) ?? null
     read.push({ revision, old, mends, changes, between })
   }
-  const unchecked = sent !== undefined && !arrived && read.some(group => group.between === null)
-  return { read, arrived, unchecked, dropped }
+  return { read, arrived, dropped }
 }
 
 /** A conflict with the values that its change was made over. */

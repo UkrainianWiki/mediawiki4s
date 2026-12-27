@@ -49,6 +49,7 @@ import { contextKey } from './context.ts'
 import { useDrafts, type Draft } from './drafts.ts'
 import { useIdChecks } from './idChecks.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
+import ArrivalNote from './ArrivalNote.vue'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
 import PasteDialog, { type Pasted } from './PasteDialog.vue'
@@ -102,7 +103,7 @@ const {
   revision,
   failure,
   uncertain,
-  arrivalUnknown,
+  arrival,
   storageFailed,
   versionsUnused,
   canUndo
@@ -779,10 +780,12 @@ async function dropStored(): Promise<void> {
       <p>{{ msg('load-failed', failed) }}</p>
       <CdxButton @click="list.reload">{{ msg('try-again') }}</CdxButton>
     </CdxMessage>
-    <CdxMessage v-if="uncertain" type="warning">
-      <p>{{ msg('outcome-unknown') }}</p>
-      <CdxButton @click="list.reload">{{ msg('read-again') }}</CdxButton>
-    </CdxMessage>
+    <ArrivalNote
+      :arrival="arrival"
+      :wiki="config.wiki"
+      :title="title"
+      @read="list.reload"
+    />
     <CdxMessage v-if="conflicts.length" type="warning">
       {{ msg('conflicts', conflicts.length) }}
     </CdxMessage>
@@ -828,7 +831,6 @@ async function dropStored(): Promise<void> {
       <p>{{ msg('ids-unchecked', unchecked) }}</p>
       <CdxButton @click="checkAgain">{{ msg('try-again') }}</CdxButton>
     </CdxMessage>
-    <CdxMessage v-if="arrivalUnknown" type="warning">{{ msg('arrival-unknown') }}</CdxMessage>
     <CdxMessage v-if="versionsUnused" type="warning">{{ msg('versions-unused') }}</CdxMessage>
     <CdxMessage v-if="storageFailed" type="warning">{{ msg('storage-failed') }}</CdxMessage>
     <CdxMessage v-for="(finding, at) in pageFindings" :key="at" type="error">

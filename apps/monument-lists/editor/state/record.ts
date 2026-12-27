@@ -3,6 +3,7 @@
 import type { Change } from '../wikitext/change.ts'
 import type { Mend } from '../wikitext/mend.ts'
 import type { Page } from '../wikitext/page.ts'
+import type { Doubt, Sent } from './carry.ts'
 
 /** Changes with the revision whose rows and tables they speak of. */
 export interface Group {
@@ -15,8 +16,11 @@ export interface Group {
 export interface Stored extends Group {
   /** The changes in conflict, which still speak of the revisions they were made on. */
   held: Group[]
-  /** The text of a save that no answer has told the end of. */
+  /** The text of a save that no answer has told the end of, and what else it is known by. */
   sent?: string
+  about?: Omit<Sent, 'text'>
+  /** A save that a reading has not found to have arrived. */
+  doubt?: Doubt
   /** Mends that found no place in a newer page, until the person has seen to them. */
   lost?: Mend[]
   /** Wikitexts begun and not applied. A record without them has none. */
@@ -151,12 +155,24 @@ function isGroup(value: unknown): boolean {
   )
 }
 
+const isAbout = (value: unknown): boolean =>
+  isObject(value) &&
+  isIndex(value.revision) &&
+  [value.summary, value.account].every(one => one === undefined || isText(one)) &&
+  (value.made === undefined || isList(value.made, isText))
+
+const verdicts: unknown[] = ['not-arrived', 'unknown', 'late']
+const isDoubt = (value: unknown): boolean =>
+  isAbout(value) && isText((value as Fields).text) && verdicts.includes((value as Fields).verdict)
+
 function isStored(value: Fields): value is Fields & Stored {
-  const { held, sent, lost } = value
+  const { held, sent, about, doubt, lost } = value
   return (
     isGroup(value) &&
     isList(held, isGroup) &&
     (sent === undefined || isText(sent)) &&
+    (about === undefined || isAbout(about)) &&
+    (doubt === undefined || isDoubt(doubt)) &&
     (lost === undefined || isList(lost, isMend))
   )
 }

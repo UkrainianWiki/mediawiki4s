@@ -734,16 +734,17 @@ describe('saving', () => {
   })
 
   test.each([
-    ['the same revision', [newest(1, text)]],
-    ['a newer one', [newest(2, `${text}x`), listing(1, 2, [1, 2])]]
-  ])('and settled by a reload is no longer the outcome: %s', async (_, reading) => {
+    ['the same revision', [newest(1, text)], 'not-arrived'],
+    // Without an account it is not known whose the newer revision is.
+    ['a newer one', [newest(2, `${text}x`), listing(1, 2, [1, 2])], 'unknown']
+  ])('and settled by a reload is no longer the outcome: %s', async (_, reading, known) => {
     const { list, storage, wiki } = await changed(latest(1), lost, ...reading)
     await list.save('s')
     await list.reload()
     wiki.done()
     expect(list.outcome.value).toBeUndefined()
     expect(list.uncertain.value).toBe(false)
-    expect(list.arrivalUnknown.value).toBe(false)
+    expect(list.arrival.value).toBe(known)
     expect(JSON.parse(storage.getItem(key)!)).not.toHaveProperty('sent')
   })
 
@@ -761,10 +762,28 @@ describe('saving', () => {
     await list.save('s')
     expect(await list.save('s')).toEqual({ kind: 'stale' })
     expect(list.uncertain.value).toBe(false)
-    expect(list.arrivalUnknown.value).toBe(true)
-    await list.save('s')
-    expect(list.arrivalUnknown.value).toBe(false)
+    expect(list.arrival.value).toBe('unknown')
+    const looked = { revision: 2, text: list.diff(), looked: true }
+    await list.save('s', looked)
+    expect(list.arrival.value).toBeUndefined()
     wiki.done()
+  })
+
+  test('and left in doubt is still so after the page is closed and opened', async () => {
+    const newer = `${text}x`
+    const { list, storage } = await changed(
+      latest(1),
+      lost,
+      newest(2, newer),
+      listing(1, 2, [1, 2])
+    )
+    await list.save('s')
+    await list.reload()
+    const again = scripted(newest(2, newer))
+    const reopened = start(again, storage)
+    await reopened.ready
+    again.done()
+    expect(reopened.arrival.value).toBe('unknown')
   })
 
   test('and had not arrived is sent when the person saves again', async () => {

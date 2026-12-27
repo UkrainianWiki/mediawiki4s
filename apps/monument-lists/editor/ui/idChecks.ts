@@ -196,10 +196,16 @@ export function useIdChecks(
     inTurn(checking, { run, skip })
   }
 
-  /** The ids of rows that could not be checked for the wiki being too busy. */
-  const unchecked = computed(() =>
-    busy.value ? touched.value.filter(({ id }) => uses.value.get(id) === 'failed').length : 0
-  )
+  /** How many rows have an id that could not be checked, or not searched for, the wiki busy. */
+  const unchecked = computed(() => {
+    if (!busy.value) return 0
+    const unsearched = findings().filter(
+      ({ proposal }) =>
+        can && proposal !== undefined && searchOf(seriesOf(proposal).key).failed !== undefined
+    )
+    return touched.value.filter(({ id }) => uses.value.get(id) === 'failed').length +
+      unsearched.length
+  })
 
   /** Asks again all that a busy wiki left unasked. */
   function again(): void {

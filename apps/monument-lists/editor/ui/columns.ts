@@ -152,3 +152,18 @@ export function sizeColumns(
   }
   return widths
 }
+
+/** The choices that a value holds, by their codes; a part that is none of them is left out. */
+export function choicesIn(
+  field: ListConfig['fields'][number],
+  value: string,
+  language: string
+): { code: string; label: string }[] {
+  const { choices = [], several } = field
+  const parts = several === undefined ? [value] : value.split(several.trim() || several)
+  return parts.flatMap(part => {
+    const code = part.trim()
+    const choice = choices.find(one => one.value === code)
+    return choice ? [{ code, label: labelIn(choice.label, language) }] : []
+  })
+}

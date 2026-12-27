@@ -61,3 +61,21 @@ test('the typed part is cut to the wiki’s 500 characters, never the tag or the
   expect([...fullSummary('𐐀'.repeat(600))]).toHaveLength(500)
   expect(fullSummary('𐐀'.repeat(500))).toBe('𐐀'.repeat(500))
 })
+
+test('a tag glued to a word or to itself is not added a second time', () => {
+  expect(fullSummary('photos#tag', '#tag')).toBe('photos #tag')
+  expect(fullSummary('#tag#tag photos', '#tag')).toBe('photos #tag')
+  expect(fullSummary('photos #tags', '#tag')).toBe('photos #tags #tag')
+})
+
+test('a link that holds the tag is taken away whole', () => {
+  const link = 'https://example.org/#tag'
+  expect(fullSummary(`see ${link} ok`, '#tag', link)).toBe(`see ok #tag ${link}`)
+})
+
+test('the cut never falls inside a character as it is read', () => {
+  const family = '👨\u200d👩\u200d👧'
+  const long = fullSummary(family.repeat(200), '#tag')
+  expect([...long].length).toBeLessThanOrEqual(500)
+  expect(long.endsWith(`${family}… #tag`)).toBe(true)
+})

@@ -1,59 +1,27 @@
-import { flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { useList } from '../state/useList.ts'
-import { memoryWiki, type MemoryWiki } from '../testing/memory.ts'
+import { memoryWiki } from '../testing/memory.ts'
 import { WikiError, type Params } from '../wiki/api.ts'
-import { closeEditors, config, listOf, openEditor, row, rows, title } from './testing.ts'
+import { closeEditors, config, listOf, row, rows, title } from './testing.ts'
+import {
+  asked, button, dialog, opened, press, reviewButton, settle, shownText, text
+} from './review.testing.ts'
 
 afterEach(closeEditors)
-// jsdom has no scrolling, which Codex's dialog asks of what it focuses.
-Element.prototype.scrollIntoView = () => {}
-
-const text = listOf(row('01-001', 'Mill'), row('01-002', 'Church'))
-
-const settle = async () => {
-  for (let i = 0; i < 6; i++) {
-    await new Promise(resolve => setTimeout(resolve))
-    await flushPromises()
-  }
-}
-
-const dialog = (): HTMLElement | null => document.querySelector('.ml-review')
-const shownText = (): string => dialog()?.textContent?.replace(/\s+/g, ' ') ?? ''
-const buttons = (): HTMLButtonElement[] => [...dialog()!.querySelectorAll('button')]
-const button = (label: string): HTMLButtonElement =>
-  buttons().find(one => one.textContent!.trim() === label)!
-const press = async (label: string) => {
-  button(label).click()
-  await settle()
-}
-const reviewButton = (editor: VueWrapper): DOMWrapper<HTMLButtonElement> =>
-  editor.findAll('.ml-bar button').find(one => one.text() === 'Review') as DOMWrapper<HTMLButtonElement>
-
-async function opened(wikitext = text, wiki?: MemoryWiki, settings = config) {
-  const all = await openEditor(wikitext, {
-    ...(wiki && { wiki }),
-    settings,
-    language: 'en'
-  })
-  const { list } = all.editor.vm as unknown as { list: ReturnType<typeof useList> }
-  const change = async (name = 'Water mill') => {
-    list.set(list.rows.value[0]!.key, 'name', name)
-    await nextTick()
-  }
-  const review = async () => {
-    await reviewButton(all.editor).trigger('click')
-    await settle()
-  }
-  return { ...all, list, change, review }
-}
-
-const asked = (wiki: MemoryWiki, action: string): Params[] =>
-  wiki.asked.filter(one => one.action === action)
 
 describe('the window of the changes', () => {
+  test('tells that a long summary is cut, though a character was not parted to fill it', async () => {
+    const { change, review } = await opened(text, undefined, { ...config, summaryTag: '#tag' })
+    await change()
+    await review()
+    const input = dialog()!.querySelector<HTMLTextAreaElement>('.ml-review__summary textarea')!
+    input.value = '👨\u200d👩\u200d👧'.repeat(200)
+    input.dispatchEvent(new Event('input'))
+    await settle()
+    expect(dialog()!.querySelector('.ml-review__cut')).not.toBeNull()
+  })
+
   test('is offered once there is a change, and lists it', async () => {
     const { editor, change, review } = await opened()
     expect(reviewButton(editor).attributes('disabled')).toBeDefined()
@@ -245,7 +213,7 @@ describe('the window of the changes', () => {
     await change()
     await review()
     await press('Save')
-    expect(shownText()).toContain('not known whether the page was saved')
+    expect(shownText()).toContain('No answer told whether the page was saved')
     expect(button('Save')).toBeUndefined()
     expect(sent).toHaveLength(1)
     wiki.change(title, () => String(sent[0]!.text))

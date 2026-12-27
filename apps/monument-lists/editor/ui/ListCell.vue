@@ -15,7 +15,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import type { Action } from './actions.ts'
-import { labelIn, type Column } from './columns.ts'
+import { choicesIn, type Column } from './columns.ts'
 import { chooses, settled } from './drafting.ts'
 import FieldInput from './FieldInput.vue'
 import { linked } from './links.ts'
@@ -102,15 +102,11 @@ watch(
   { immediate: true }
 )
 
-const choiceLabels = computed(() => {
-  const { choices, several } = props.column.field
-  if (!choices) return ''
-  const parts = several === undefined ? [props.value] : props.value.split(several.trim() || several)
-  return parts
-    .map(part => choices.find(choice => choice.value === part.trim()))
-    .flatMap(choice => (choice ? [labelIn(choice.label, props.language)] : []))
+const choiceLabels = computed(() =>
+  choicesIn(props.column.field, props.value, props.language)
+    .map(choice => choice.label)
     .join('; ')
-})
+)
 const stops = computed(() => props.notes?.some(note => note.stops) === true)
 const fixes = computed(() => props.notes?.some(note => note.fix) === true)
 const told = computed(() => props.notes?.map(note => note.text).join(' '))
