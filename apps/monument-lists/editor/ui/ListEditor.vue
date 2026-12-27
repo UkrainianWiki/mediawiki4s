@@ -691,6 +691,11 @@ const leaving = (event: BeforeUnloadEvent): void => {
 onMounted(() => window.addEventListener('beforeunload', leaving))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', leaving))
 
+// Back from another tab of the list, which may have saved what is told here of it.
+const back = (): void => void list.lookAgain()
+onMounted(() => window.addEventListener('focus', back))
+onBeforeUnmount(() => window.removeEventListener('focus', back))
+
 /** Why the last fix, or the person's wikitext, was not made, or what of many was left. */
 const refused = shallowRef<Exclude<Rewritten | Partly, 'done'>>()
 

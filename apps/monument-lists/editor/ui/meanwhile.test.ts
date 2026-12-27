@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { WikiError } from '../wiki/api.ts'
 import { asked, button, dialog, opened, press, settle, shownText, text } from './review.testing.ts'
-import { closeEditors, openEditor, shut, title } from './testing.ts'
+import { closeEditors, listOf, openEditor, row, shut, title } from './testing.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -199,4 +199,19 @@ describe('others who saved the page', () => {
     expect(shownText()).toContain('The page was changed meanwhile: ExampleOther.')
     expect(shownText()).toContain('the wiki merged the changes')
   })
+})
+
+test('what another tab has saved since is not offered once the person comes back', async () => {
+  // With more than a name in its row, so that the row is known again.
+  const full = listOf(row('01-001', 'Mill', { note: 'By the river' }), row('01-002', 'Church'))
+  const one = await opened(full)
+  const two = await opened('', one.wiki)
+  one.list.set(one.list.rows.value[0]!.key, 'name', 'Water mill')
+  two.list.set(two.list.rows.value[1]!.key, 'name', 'Cathedral')
+  await settle()
+  expect(bar(two.editor)).toContain('This list is open in another tab too')
+  one.wiki.change(title, all => all.replace('Mill', 'Water mill'))
+  window.dispatchEvent(new Event('focus'))
+  await settle()
+  expect(bar(two.editor)).not.toContain('This list is open in another tab too')
 })

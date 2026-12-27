@@ -272,4 +272,29 @@ describe('the changes of another tab', () => {
     await b.save('s')
     expect(b.unapplied.value).toMatchObject([{ what: { other: true } }])
   })
+
+  test('are looked for again when the person comes back to the tab', async () => {
+    const { wiki, storage, b } = await tabs(
+      newest(1, text),
+      newest(2, sent),
+      listing(1, 2, [1, 2])
+    )
+    await b.lookAgain()
+    expect(b.unapplied.value).toMatchObject([{ what: { other: true } }])
+    await b.lookAgain()
+    expect(b.unapplied.value).toEqual([])
+    // Its own change is as it was, on the page as this tab has read it.
+    expect(b.count.value).toBe(1)
+    expect(b.revision.value?.id).toBe(1)
+    expect(storage.getItem(key)).not.toContain('"other"')
+    // With nothing told of another tab the wiki is not asked.
+    await b.lookAgain()
+    wiki.done()
+  })
+
+  test('stay told where the wiki does not answer', async () => {
+    const { b } = await tabs()
+    await b.lookAgain()
+    expect(b.unapplied.value).toMatchObject([{ what: { other: true } }])
+  })
 })

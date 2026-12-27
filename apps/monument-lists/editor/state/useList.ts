@@ -430,6 +430,30 @@ export function useList(
     }
   }
 
+  /**
+   * Another tab may have saved the changes of its that are told here: asked when the person comes
+   * back to this one. Nothing else of the list changes, and what cannot be read stays told.
+   */
+  async function lookAgain(): Promise<void> {
+    const others = apart.value.filter(one => one.other)
+    const current = base.value
+    const idle = (): boolean => !saving && status.value === 'ready' && !away.value
+    if (!others.length || !current || !idle()) return
+    const run = reads
+    try {
+      const { revision: fresh } = await readNow(apis.list, title, current.revision.page ?? opened)
+      const page = readPage(fresh.text, config.templates)
+      const unsaved = await Promise.all(others.map(one => isUnsaved(one, apis.list, fresh, page)))
+      if (run !== reads || !idle()) return
+      const done = others.filter((_, at) => !unsaved[at])
+      if (done.length === 0) return
+      apart.value = apart.value.filter(one => !done.includes(one))
+      persist()
+    } catch {
+      // The next save reads the page in any case.
+    }
+  }
+
   /** Reads the newest revision and carries the changes to it. `anew` takes it in any case. */
   async function load(anew = false): Promise<Read | undefined> {
     const run = ++reads
@@ -1305,6 +1329,7 @@ export function useList(
     beyond: more,
     unapplied,
     dropUnapplied,
+    lookAgain,
     /** What is known of a save with no answer; none where there was no such save. */
     arrival,
     /** The storage threw when it was last used; the editor goes on without it. */
