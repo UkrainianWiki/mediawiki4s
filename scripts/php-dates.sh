@@ -47,7 +47,8 @@ trap 'rm -rf "$WORK" ${STAGED:+"$STAGED"}' EXIT
 # asked {in} {out}: PHP's answers to the dates of {in}, one for each, which come to {out} whole.
 asked() {
   php < "$1" > "$WORK/out"
-  if [ "$(wc -l < "$1")" -ne "$(wc -l < "$WORK/out")" ]; then
+  # Counted by awk, since the last line may have no end.
+  if [ "$(awk 'END { print NR }' "$1")" -ne "$(wc -l < "$WORK/out")" ]; then
     echo "php-dates: PHP did not answer to every date" >&2
     exit 1
   fi
