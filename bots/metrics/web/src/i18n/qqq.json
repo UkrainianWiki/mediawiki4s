@@ -797,6 +797,7 @@
 	"not-read-row-unknown": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
 	"not-read-merged": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
 	"not-read-not-whole": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
+	"not-read-not-amount": "Why something of a budget was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
 	"not-read-no-value": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
 	"not-read-own-formula": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
 	"not-read-by-order": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}. $1 is a list of names such as “direction 1”.",

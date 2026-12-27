@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import java.time.LocalDate
+
 /** A cell: its value as text, a number without the zeros that say nothing (`16`, not `16.0`), an
   * error as it is shown (`#REF!`); its formula without the `=`; and its comments, without the names
   * of the persons whom the file lists.
@@ -7,8 +9,22 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
   * No formula does not mean that somebody typed the value: it is `None` too for a formula that the
   * file shares in a way that cannot be told for certain, for a data table's, and for the other
   * cells of an array's.
+  *
+  * A cell that is shown as a date has that `date` beside its value, the number of a day; the time
+  * of the day is left out, and a cell that shows a time alone has none.
   */
-final case class SheetCell(value: String, formula: Option[String], comment: Option[String])
+final case class SheetCell(
+    value: String,
+    formula: Option[String],
+    comment: Option[String],
+    date: Option[LocalDate]
+)
+
+object SheetCell:
+
+  /** That is not shown as a date. */
+  def apply(value: String, formula: Option[String], comment: Option[String]): SheetCell =
+    SheetCell(value, formula, comment, None)
 
 /** A sheet of a workbook. A cell that has nothing but its look is not among the `cells`. Of the
   * cells of a `merged` range only the first is shown.
@@ -16,7 +32,7 @@ final case class SheetCell(value: String, formula: Option[String], comment: Opti
 final case class Sheet(
     name: String,
     cells: Map[CellRef, SheetCell],
-    private[published] val merged: Vector[CellRange]
+    private[metrics] val merged: Vector[CellRange]
 )
 
 object Sheet:
@@ -51,18 +67,22 @@ object Workbook:
       .find(_.kind == "officeDocument")
       .getOrElse(throw Refusal(WorkbookError.NotWorkbook))
       .part
-    val named = PartXml.read(parts.take(workbook), "workbook", WorkbookError.NotWorkbook)(
-      names(_, parts.things)
+    val head = PartXml.read(parts.take(workbook), "workbook", WorkbookError.NotWorkbook)(
+      headOf(_, parts.things)
     )
     val all = parts.links(workbook)
     val links = all.map(link => link.id -> link).toMap
     val strings = all
       .filter(_.kind == "sharedStrings")
       .flatMap(link => PartXml.read(parts.take(link.part), "sst")(texts(_, parts.things)))
-    val read = named.flatMap { sheet =>
+    val styles = all
+      .filter(_.kind == "styles")
+      .flatMap(link => PartXml.read(parts.take(link.part), "styleSheet")(SheetDates.styles))
+    val dates = SheetDates(styles.toSet, head.isFrom1904)
+    val read = head.sheets.flatMap { sheet =>
       val link = links.getOrElse(sheet.link, throw Refusal(WorkbookError.Damaged))
       Option.when(link.kind == "worksheet") {
-        val values = SheetCells.read(parts, link.part, strings)
+        val values = SheetCells.read(parts, link.part, strings, dates)
         Commented(
           Sheet(sheet.name, values.cells, values.merged),
           SheetComments.read(parts, link.part)
@@ -95,15 +115,22 @@ object Workbook:
   /** A sheet's name and the id of its link among the workbook's. */
   private final case class SheetName(name: String, link: String)
 
-  private def names(xml: PartXml, things: Allowance): Vector[SheetName] =
-    xml.children(Vector.empty[SheetName]) {
+  /** The sheets of a workbook, and whether its days are counted from 1904, as old programs did. */
+  private final case class WorkbookHead(sheets: Vector[SheetName], isFrom1904: Boolean)
+
+  private def headOf(xml: PartXml, things: Allowance): WorkbookHead =
+    xml.children(WorkbookHead(Vector.empty, isFrom1904 = false)) {
       case (before, "sheets") =>
-        xml.children(before) { (sheets, _) =>
+        before.copy(sheets = xml.children(before.sheets) { (sheets, _) =>
           things.take(1)
           val sheet = SheetName(xml.required("name"), xml.required("id"))
           xml.skip()
           sheets :+ sheet
-        }
+        })
+      case (before, "workbookPr") =>
+        val from1904 = xml.attribute("date1904").exists(Set("1", "true"))
+        xml.skip()
+        before.copy(isFrom1904 = from1904)
       case (before, _) =>
         xml.skip()
         before

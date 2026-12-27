@@ -111,6 +111,9 @@ enum Reason(val id: String, val text: String):
   case RowUnknown extends Reason("row-unknown", "a row that the bot does not know")
   case Merged extends Reason("merged", "the cell is merged with others")
   case NotWhole extends Reason("not-whole", "not a whole number")
+
+  /** Of a sum of money. */
+  case NotAmount extends Reason("not-amount", "it cannot be told what sum this is")
   case NoValue extends Reason("no-value", "a formula without its value")
 
   /** The figure is read all the same. */

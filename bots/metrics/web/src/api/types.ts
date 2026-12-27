@@ -843,6 +843,7 @@ export const notReadReasons = [
   'row-unknown',
   'merged',
   'not-whole',
+  'not-amount',
   'no-value',
   'own-formula',
   'by-order',

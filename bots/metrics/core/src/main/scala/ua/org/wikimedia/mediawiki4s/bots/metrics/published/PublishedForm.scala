@@ -92,7 +92,7 @@ enum FormProblem:
   /** None of the forms that the bot knows. */
   case Unknown(known: Vector[String])
 
-  /** All of these. */
+  /** All of these; of a budget, all of these sheets. */
   case Several(names: Vector[String])
 
 object PublishedForm:

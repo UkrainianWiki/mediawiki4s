@@ -797,6 +797,7 @@
 	"not-read-row-unknown": "the bot does not know this row",
 	"not-read-merged": "the cell is merged with others",
 	"not-read-not-whole": "it is not a whole number",
+	"not-read-not-amount": "it is not clear what sum this is",
 	"not-read-no-value": "a formula without a result",
 	"not-read-own-formula": "the bot cannot follow its formula, so the number was read but not checked",
 	"not-read-by-order": "these directions have no name of their own, so they are called by their order: $1",
