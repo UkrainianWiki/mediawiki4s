@@ -6,6 +6,8 @@ export type Params = Record<string, string | number | boolean>
 export interface WikiApi {
   /** A read, answered in the form of formatversion 2. */
   get(params: Params): Promise<any>
+  /** A read that sends more than an address can hold. */
+  post(params: Params): Promise<any>
   /** A change: the csrf token is added. */
   edit(params: Params): Promise<any>
 }
@@ -48,6 +50,7 @@ interface Answering {
 /** The part of mw.Api and mw.ForeignApi that is used. */
 export interface MwApi {
   get(params: Params): Answering
+  post(params: Params): Answering
   /** Adds the token, and tries once more with a new one when it was bad. */
   postWithToken(type: 'csrf', params: Params): Answering
 }
@@ -59,6 +62,9 @@ interface Reported {
 }
 
 function failure(code: unknown, data: unknown): Error {
+  // mw.Api gives the status of an answer that was not of the API beside its 'http'.
+  const status = (data as { xhr?: { status?: number } } | undefined)?.xhr?.status
+  if (code === 'http' && status === 429) return new WikiError('ratelimited', '')
   const answer = data as { errors?: Reported[]; error?: Reported } | undefined
   const reported = answer?.errors?.[0] ?? answer?.error
   if (reported === undefined) return new Error(`no answer from the wiki: ${String(code)}`)
@@ -80,6 +86,7 @@ export function mwApi(api: MwApi): WikiApi {
     })
   return {
     get: params => settled(api.get(fixed(params))),
+    post: params => settled(api.post(fixed(params))),
     edit: params => settled(api.postWithToken('csrf', fixed(params)))
   }
 }

@@ -400,20 +400,22 @@ watch(
           </template>
         </ul>
       </template>
-      <results-tabs
-        :year="year!"
-        :report="report"
-        :report-key="reportKey"
-        :estimated="view.estimated"
-        :files="view.files"
-        :tree="tree"
-        :so-far="soFar"
-        :of="targetsOf"
-        :no-people="noPeople"
-        :live="showsLive"
-        :zone="zone"
-      />
     </template>
+    <results-tabs
+      v-if="year !== undefined && (view || missing || refused !== undefined)"
+      :year="year"
+      :report="report"
+      :report-key="reportKey"
+      :estimated="view?.estimated ?? {}"
+      :saved="saved"
+      :files="view?.files ?? []"
+      :tree="tree"
+      :so-far="soFar"
+      :of="targetsOf"
+      :no-people="noPeople"
+      :live="showsLive"
+      :zone="zone"
+    />
     <drop-held-dialog
       v-if="asksToDrop"
       :year="run?.year ?? ''"

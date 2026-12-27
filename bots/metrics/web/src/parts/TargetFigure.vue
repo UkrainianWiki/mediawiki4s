@@ -34,10 +34,21 @@ const share = computed(() => {
   const share = bound.value ? `${msg(markTexts[bound.value].word)} ${percent}` : percent
   return props.cell.isSoFar ? msg('share-so-far', share) : share
 })
+
+/** What the published report has, each figure with the name that it has there. */
+const publishedTexts = computed(() => {
+  const { figures = [], isAlone } = props.cell.published ?? {}
+  const texts = figures.map(({ figure, note }) =>
+    note === undefined ? numberText(figure) : msg('cell-of', numberText(figure), note)
+  )
+  if (isAlone) return texts
+  // The report may have one that was not read, or that stands under a name without a pair.
+  return texts.length ? texts.map((one) => msg('cell-in-report', one)) : [msg('cell-not-found')]
+})
 </script>
 
 <template>
-  <span class="target">
+  <span v-if="!cell.published?.isAlone" class="target">
     <template v-if="cell.figure.value === null">
       <template v-if="nothing !== undefined">{{ nothing }}</template>
       <mark-words v-else :marks="['not-known', ...marks]" />
@@ -66,6 +77,13 @@ const share = computed(() => {
     />
   </span>
   {{ ' ' }}
+  <template v-if="cell.published">
+    <span
+      v-for="(one, at) in publishedTexts"
+      :key="at"
+      :class="cell.published.isAlone ? 'target__alone' : 'target__more target__published'"
+    ><strong v-if="cell.published.isOther">{{ one }}</strong><template v-else>{{ one }}</template></span>
+  </template>
   <template v-if="cell.figure.value === null">
     <span v-if="cell.target !== null" class="target__more">
       {{ msg('target', numberText(cell.target)) }}
@@ -92,6 +110,14 @@ const share = computed(() => {
 }
 
 .target__more {
+  display: block;
+}
+
+.target__published {
+  color: var(--color-subtle);
+}
+
+.target__alone {
   display: block;
 }
 

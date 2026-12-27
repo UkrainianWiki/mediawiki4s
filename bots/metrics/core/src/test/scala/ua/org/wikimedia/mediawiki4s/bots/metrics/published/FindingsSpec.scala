@@ -1164,6 +1164,25 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       Vector((Some("files"), Some(100L), Some(120L)))
   }
 
+  it should "have the figures that its number was added up of" in {
+    val pairs = Pairs(
+      Map(
+        ProgrammeName("One", None) -> Vector("photos"),
+        ProgrammeName("Two", None) -> Vector("photos")
+      ),
+      Map.empty
+    )
+    val parts = Vector(row("Two", Wikipedia, 10, "H5"), row("Two", Improved, 5, "I5")).map(aimed)
+    // That of the one name is not used, since the other's was not read.
+    val figures = aimed(row("One", "pages:wikipedia", 100, "G4")) +: parts
+    val told = Vector(NotRead(s"$Tab!G5", Reason.NoValue))
+    val ours = Vector(target(OfPages, Some("photos"), 20))
+    Findings
+      .of(2025, figures, Some(told), pairs, Ours, None, ours)
+      .map(of => (of.metric, of.published, of.other, of.figures)) shouldBe
+      Vector((Some("pages:wikipedia"), Some(15L), Some(20L), parts))
+  }
+
   it should "be told once for all programmes that have none in the file" in {
     val figures = Vector(
       row(Photos, "files", 50, "K4"),
@@ -1403,13 +1422,74 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     levels(half, 500, 500, 900)(250, 250, 400) should contain(Level.Direction)
   }
 
-  "A finding" should "be small below 10, or below 1 % of what it is compared with" in {
+  "A finding of the count" should "be small below 10 % of the larger figure" in {
+    def isSmall(published: Long, counted: Long) =
+      val year = NoYear.copy(content = Vector(known("files", counted)))
+      compared(year, NoPairs)(ofYear("files", published)).map(_.isSmall)
+    isSmall(101, 109) shouldBe Vector(true)
+    isSmall(109, 101) shouldBe Vector(true)
+    isSmall(9001, 10000) shouldBe Vector(true)
+    isSmall(1, 9) shouldBe Vector(false)
+    isSmall(3, 4) shouldBe Vector(false)
+    isSmall(90, 100) shouldBe Vector(false)
+  }
+
+  "A finding of a target" should "be small below 10 % too, but not when it has no other" in {
+    def isSmall(published: Long, target: Target) =
+      against(target)(ofYear("files", published)).map(_.isSmall)
+    isSmall(101, target(OfFiles, None, 109)) shouldBe Vector(true)
+    isSmall(1, target(OfFiles, None, 9)) shouldBe Vector(false)
+    isSmall(5, target(OfPages, None, 9)) shouldBe Vector(false)
+    val two = Vector(row(Photos, "files", 4, "K4"), row(Articles, "files", 5, "K5"))
+    against(target(OfPages, None, 9))(two*).map(of => (of.names.size, of.isSmall)) shouldBe
+      Vector((2, false))
+  }
+
+  "What only one side has" should "never be small" in {
+    val year = NoYear.copy(content = Vector(known("files", 5)))
+    compared(year, NoPairs)(ofYear("organisers", 3)).map(of => (of.kind, of.isSmall)) should
+      contain theSameElementsAs
+      Vector((FindingKind.OnlyPublished, false), (FindingKind.OnlyCounted, false))
+    val programme = compared(NoYear, NoPairs)(row(Photos, "files", 5, "K4"))
+    programme.map(of => (of.kind, of.published, of.isSmall)) shouldBe
+      Vector((FindingKind.OnlyPublished, None, false))
+  }
+
+  it should "be small when it is 0" in {
+    val none = Finding.of(
+      FindingKind.OnlyPublished,
+      ofYear("files", 0),
+      None,
+      Vector.empty,
+      Vector.empty
+    )
+    none.isSmall shouldBe true
+  }
+
+  "A finding in the report itself" should "be small below 1 % of the larger figure" in {
     def isSmall(page: Long, sheet: Long) =
       found(ofYear("files", page), cell(Level.Year, "", "files", sheet, "K2", None)).map(_.isSmall)
-    isSmall(109, 100) shouldBe Vector(true)
-    isSmall(110, 100) shouldBe Vector(false)
-    isSmall(1010, 1000) shouldBe Vector(false)
     isSmall(10099, 10000) shouldBe Vector(true)
+    isSmall(9901, 10000) shouldBe Vector(true)
+    isSmall(9900, 10000) shouldBe Vector(false)
+    isSmall(101, 109) shouldBe Vector(false)
+    isSmall(1, 2) shouldBe Vector(false)
+  }
+
+  it should "be measured by the whole difference of a total that lacks rows in both ways" in {
+    def lacking(left: Long, taken: Long) =
+      val rows = Vector(
+        row(Photos, Wikipedia, 100000, "G4"),
+        row(Articles, Wikipedia, left, "G5"),
+        row(Libraries, Wikipedia, taken, "G6")
+      )
+      val made = sum(Photos, Libraries).map(_.copy(without = Vector(Libraries)))
+      found(rows :+ rowsTotal(Wikipedia, 100000, "G7", made)*)
+        .map(of => (of.kind, of.isSmall))
+    lacking(900, 5) shouldBe
+      Vector((FindingKind.RowsLeftOut, true), (FindingKind.RowsTakenAway, true))
+    lacking(5000, 5) shouldBe
+      Vector((FindingKind.RowsLeftOut, false), (FindingKind.RowsTakenAway, false))
   }
 
   it should "have a key without its figures, of its own for each part and direction" in {
@@ -1460,7 +1540,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     )
     val told = all.filterNot(_.kind == FindingKind.OnlyPublished)
     told.map(of => (of.kind, of.metric, of.isSmall)) shouldBe Vector(
-      (FindingKind.PageAndSheet, Some("files"), true),
+      (FindingKind.PageAndSheet, Some("files"), false),
       (FindingKind.SumDiffers, Some(Wikipedia), true),
       (FindingKind.Counted, Some("files"), false),
       (FindingKind.Counted, Some("organisers"), true),
@@ -1478,4 +1558,62 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       ofYear(Wikipedia, 20),
       ofYear("organisers", 1000)
     ).map(_.metric) shouldBe Vector(Some(Wikipedia), Some("files"), Some("organisers"))
+  }
+
+  "A finding" should "tell what its names are, and the figures that it is of" in {
+    val total = rowsTotal(Wikipedia, 300, "G7", sum(Photos, Articles))
+    val rows = Three :+ total
+    val left = found(rows*).filter(_.kind == FindingKind.RowsLeftOut)
+    left.map(_.kind.namesAre) shouldBe Vector(NamesAre.Published)
+    left.flatMap(_.figures) shouldBe Vector(total)
+    // The page's and the sheet's figure of a year.
+    val both = Vector(
+      ofYear(Wikipedia, 500),
+      cell(Level.Year, "", Wikipedia, 600, "G9", None),
+      cell(Level.Year, "", "files", 600, "H9", None)
+    )
+    val differs = found(both*).filter(_.kind == FindingKind.PageAndSheet)
+    differs.flatMap(_.figures) shouldBe both.take(2)
+    FindingKind.PeopleParts.namesAre shouldBe NamesAre.Metrics
+    FindingKind.Counted.namesAre shouldBe NamesAre.Ours
+  }
+
+  it should "be of the figures of every name that was added up" in {
+    val rows = Vector(row(Photos, "files", 10, "F4"), row("Photo; walks", "files", 20, "F5"))
+    val both = Pairs(
+      Map(ProgrammeName("Photo; walks", None) -> Vector("photos")),
+      Map.empty
+    )
+    val others = Vector(row(Articles, "files", 1, "F6"), row(Photos, Wikipedia, 3, "G4"))
+    val year = NoYear.copy(programmes = Vector(ofProgramme("photos", known("files", 5))))
+    ofKind(compared(year, both)(rows ++ others*), FindingKind.Counted)
+      .filter(_.metric.contains("files"))
+      .map(_.figures) shouldBe Vector(rows)
+    // Pages created and improved, which the report has apart, are held against one target.
+    val pages = Vector(row(Photos, Wikipedia, 10, "G4"), row(Photos, Improved, 5, "H4")).map(aimed)
+    val aims = target(OfPages, Some("photos"), 20)
+    against(aims)(pages ++ rows.map(aimed)*)
+      .filter(_.other.contains(20))
+      .map(_.figures) shouldBe Vector(pages)
+  }
+
+  "People on a page" should "not be held against each other when the directions are not known" in {
+    val figures = Vector(ofYear("editors", 100), ofYear("new_editors", 900))
+    def told(of: Affiliate) =
+      Findings.of(2025, figures, Some(Vector.empty), NoPairs, of, None, Vector.empty).map(_.kind)
+    told(Ours) shouldBe Vector(FindingKind.PeopleParts)
+    told(Affiliate(Vector.empty, Vector.empty, Vector.empty)) shouldBe empty
+  }
+
+  "The findings of a large report" should "take as much more work as it has more figures" in {
+    def work(rows: Int) =
+      val figures = LargeTable.figures(rows)
+      val affiliate = LargeTable.affiliate(rows)
+      def all =
+        Findings.of(2025, figures, Some(Vector.empty), NoPairs, affiliate, None, Vector.empty)
+      LargeTable.allocated(all)
+    // The first time has the classes loaded too.
+    val _ = work(24)
+    // 1,000 and 4,000 figures.
+    work(99) should be < work(24) * 6
   }

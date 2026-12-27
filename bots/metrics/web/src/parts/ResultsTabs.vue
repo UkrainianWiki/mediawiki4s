@@ -12,6 +12,7 @@ import type { Tree } from '../state/useTree'
 import { placesOf } from './groups'
 import HowCounted from './HowCounted.vue'
 import OtherRules from './OtherRules.vue'
+import PublishedTab from './PublishedTab.vue'
 import ReportFiles from './ReportFiles.vue'
 import { groupText, isDifferent } from './reportTexts'
 import ResultsTree from './ResultsTree.vue'
@@ -28,7 +29,8 @@ import {
 /**
  * What a report has, one part at a time: its figures in a tree with all columns or with those of one
  * kind, and what else there is to know of them. The tab is the second part of the address, and is
- * there only when it has something to show.
+ * there only when it has something to show; that of the published report always is, also for a year
+ * without a count.
  */
 const props = defineProps<{
   year: number
@@ -39,6 +41,8 @@ const props = defineProps<{
   files: ReportFile[]
   /** Which figures of the programmes are estimates. */
   estimated: ReportView['estimated']
+  /** The saved report of the year, with which the published one is compared. */
+  saved?: ReportView
   tree: Tree
   /** Beside a report that lacks activities. */
   soFar?: SoFar
@@ -49,7 +53,7 @@ const props = defineProps<{
   zone: string
 }>()
 
-type Name = 'everything' | 'people' | 'pages' | 'rules' | 'counted' | 'files'
+type Name = 'everything' | 'people' | 'pages' | 'published' | 'rules' | 'counted' | 'files'
 
 interface ResultsTab {
   name: Name
@@ -83,6 +87,7 @@ const tabs = computed<ResultsTab[]>(() => {
       ? [{ name: 'people' as const, label: labelOf(people), columns: people }]
       : []),
     ...(pages.length ? [{ name: 'pages' as const, label: labelOf(pages), columns: pages }] : []),
+    { name: 'published', label: msg('tab-published') },
     ...(report?.comparisons.length
       ? [
           {
@@ -98,8 +103,13 @@ const tabs = computed<ResultsTab[]>(() => {
   ]
 })
 
-/** The tab that the address names, else the first. */
-const tab = computed(() => tabs.value.find(({ name }) => name === parts.value[1]) ?? tabs.value[0])
+/** The tab that the address names, else the first of the count, where there is one. */
+const tab = computed(
+  () =>
+    tabs.value.find(({ name }) => name === parts.value[1]) ??
+    tabs.value.find(({ name }) => name !== 'published') ??
+    tabs.value[0]
+)
 
 /** The first other tab that shows a target which may be behind, one with fewer columns before all. */
 const behindIn = computed(() => {
@@ -187,6 +197,14 @@ useTabFocus(() => tab.value?.name ?? '', tabList)
           :wide="one.name === 'everything'"
           :behind-in="behindIn"
           @open="open"
+        />
+        <published-tab
+          v-else-if="one.name === 'published'"
+          :year="year"
+          :saved="saved"
+          :is-other="report !== undefined && report !== saved?.report"
+          :tree="tree"
+          :zone="zone"
         />
         <other-rules v-else-if="one.name === 'rules' && report" :report="report" />
         <how-counted

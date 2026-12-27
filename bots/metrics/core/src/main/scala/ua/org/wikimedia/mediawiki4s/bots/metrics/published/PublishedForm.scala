@@ -25,7 +25,11 @@ final case class PublishedSum(
     without: Vector[String],
     times: Option[BigDecimal],
     roundedTo: Option[Int]
-)
+):
+
+  /** The names of `rows` and of `without` as compared, each read once. */
+  private[published] lazy val rowKeys: Vector[String] = rows.map(KeptCell.key)
+  private[published] lazy val withoutKeys: Vector[String] = without.map(KeptCell.key)
 
 /** A published figure. The `name` is that of its programme or direction as published, empty for the
   * year; `metric` is the bot's id; `place` is where it was read, the table and the row or the cell;
@@ -42,10 +46,23 @@ final case class PublishedFigure(
     place: String,
     comment: Option[String],
     sum: Option[PublishedSum]
-)
+):
+
+  /** The name and the direction as compared, and the line and the cell of the figure. Each is read
+    * once, since a figure is held against all others.
+    */
+  private[published] lazy val key: String = KeptCell.key(name)
+  private[published] lazy val directionKey: Option[String] = direction.map(KeptCell.key)
+  private[published] lazy val line: PublishedLine = PublishedLine.of(this)
+  private[published] lazy val cell: Option[TabCell] = PublishedTable.cellAt(place)
 
 /** A tab of a spreadsheet, by the ids of its address; without a `tab` all of its tabs. */
-final case class SheetAddress(document: String, tab: Option[Long])
+final case class SheetAddress(document: String, tab: Option[Long]):
+
+  /** The address that a browser shows the tab at. */
+  def url: String =
+    val at = tab.fold("")(id => s"?gid=${id.toString}#gid=${id.toString}")
+    s"https://docs.google.com/spreadsheets/d/$document/edit$at"
 
 /** What a form reads in a document: the figures, the sheets that it links to, each once, and what
   * was not read. `part` is that of a document which has one alone, known also where it gives no

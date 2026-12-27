@@ -386,3 +386,32 @@ class PublishedTableSpec extends AnyFlatSpec with Matchers with EitherValues wit
     told should have size 5
     told.map(_.message).filter(_.contains("Mark")) shouldBe empty
   }
+
+  "A figure" should "be known by the same id once it was written and read" in {
+    val named = Photos.copy(name = "Example | photos", direction = Some("Example\\contests"))
+    val all = Vector(OfYear, Photos, Total, named, Photos.copy(part = Part.Result))
+    again(all*).map(PublishedTable.id) shouldBe all.map(PublishedTable.id)
+    all.map(PublishedTable.id).distinct should have size all.size.toLong
+    PublishedTable.id(
+      Photos.copy(name = "example  PHOTOS", figure = 7, place = "2025 Plan!E9")
+    ) shouldBe
+      PublishedTable.id(Photos)
+    PublishedTable.id(Photos.copy(place = "2025 Plan B!E5")) should not be PublishedTable.id(Photos)
+  }
+
+  "Two readings" should "differ by the figures that are new, gone or another" in {
+    val more = Photos.copy(figure = 301)
+    val files = Photos.copy(metric = "files")
+    val moved = Total.copy(place = "2025 Results!C10", comment = Some("rounded"))
+    PublishedTable.changes(Vector(OfYear, Photos, Total), Vector(files, more, moved)) shouldBe
+      PublishedChanges(
+        Vector(
+          FigureChange(PublishedTable.id(files), None, Some(files)),
+          FigureChange(PublishedTable.id(more), Some(Photos), Some(more)),
+          FigureChange(PublishedTable.id(OfYear), Some(OfYear), None)
+        ),
+        1
+      )
+    val same = Vector(OfYear, Photos, Total)
+    PublishedTable.changes(same, again(same*)) shouldBe PublishedChanges(Vector.empty, 0)
+  }

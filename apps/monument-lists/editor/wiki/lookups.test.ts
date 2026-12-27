@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'vitest'
 
 import { listConfig, type ListConfig } from '../../config/lists.ts'
-import { get, scripted, type Expected, type ScriptedWiki } from '../testing/wiki.ts'
+import { get, post, scripted, type Expected, type ScriptedWiki } from '../testing/wiki.ts'
 import type { Params } from './api.ts'
 import {
+  account,
+  compare,
   idTaken,
-  missingFiles,
+  idsOnLists,
+  lookUpFiles,
   nextId,
   orders,
   photosFor,
@@ -16,6 +19,7 @@ import {
 
 const config: ListConfig = {
   ...listConfig({ country: 'xx', lang: 'en', project: 'wikipedia', rowTemplate: 'Row' }),
+  idFields: ['ID'],
   namespaces: [0, 4],
   templates: { row: ['Row', 'Other row'], header: [] },
   idPrefixLength: 6,
@@ -210,11 +214,24 @@ describe('the next id', () => {
 
   const number = (n: number) => `99-999-${String(n).padStart(4, '0')}`
 
-  test('is not given after 50 numbers in use', async () => {
-    const used = Array.from({ length: 50 }, (_, i) => looked(number(i + 1), { photos: 1 }))
+  test('is given up after three numbers in use, each told', async () => {
+    const used = [1, 2, 3].map(n => looked(number(n), { photos: 1 }))
     const wiki = asking(highest('0001', '4999'), ...used)
-    await expect(next(wiki, [])).rejects.toThrow('50 numbers in use')
+    const taken: string[] = []
+    await expect(
+      nextId(wiki, config, '99-999', [], ordinary, id => taken.push(id))
+    ).rejects.toThrow('3 numbers in use')
+    expect(taken).toEqual([1, 2, 3].map(number))
     wiki.done()
+  })
+
+  test('tells the highest of Commons, though the search then fails', async () => {
+    const wiki = asking(highest('0001', '4999', ' 99-999-0015'))
+    const taken: string[] = []
+    await expect(
+      nextId(wiki, config, '99-999', [], ordinary, id => taken.push(id))
+    ).rejects.toThrow()
+    expect(taken).toEqual(['99-999-0015'])
   })
 
   test('is not given when the series is full', async () => {
@@ -323,11 +340,16 @@ describe('the photos of an id', () => {
   })
 })
 
-describe('missing files', () => {
+describe('files looked up', () => {
   const titles = (names: string[]): Params => ({
     action: 'query',
-    titles: names.map(name => `File:${name}`).join('|')
+    titles: names.map(name => `File:${name}`).join('|'),
+    prop: 'imageinfo',
+    iiprop: 'url',
+    iiurlwidth: 120
   })
+  const missingFiles = async (wiki: Apis, files: string[]): Promise<Set<string>> =>
+    (await lookUpFiles(wiki, files)).missing
 
   test('are those the wiki neither has nor knows, named as given', async () => {
     const answer = {
@@ -351,6 +373,32 @@ describe('missing files', () => {
     expect(await missingFiles(wiki, names)).toEqual(
       new Set(['gone_one.jpg', 'a[b.jpg', 'gone_one.jpg<!-- old -->', 'a|b.jpg'])
     )
+    wiki.done()
+  })
+
+  test('come with a small picture where the wiki has one, also a file of Commons', async () => {
+    const answer = {
+      query: {
+        pages: [
+          { title: 'File:Here.jpg', imageinfo: [{ thumburl: 'https://example.org/120.jpg' }] },
+          {
+            title: 'File:There.jpg',
+            missing: true,
+            known: true,
+            imageinfo: [{ thumburl: 'https://example.org/there.jpg' }]
+          },
+          { title: 'File:Sound.ogg', imageinfo: [{}] }
+        ]
+      }
+    }
+    const asked = ['Here.jpg', 'There.jpg', 'Sound.ogg']
+    const wiki = apis({ list: [get(titles(asked), answer)] })
+    const { thumbs, missing } = await lookUpFiles(wiki, asked)
+    expect(missing).toEqual(new Set())
+    expect([...thumbs]).toEqual([
+      ['Here.jpg', 'https://example.org/120.jpg'],
+      ['There.jpg', 'https://example.org/there.jpg']
+    ])
     wiki.done()
   })
 
@@ -537,5 +585,161 @@ describe('Wikidata values', () => {
     const wiki = apis({ wikidata: groups.map(group => get(asked(group), { entities: {} })) })
     expect(await wikidataValues(wiki, items)).toEqual(new Map())
     wiki.done()
+  })
+})
+
+describe('the ids that the lists have', () => {
+  const asked: Params = {
+    action: 'query',
+    generator: 'search',
+    gsrsearch: 'insource:"99-999" hastemplate:"Row|Other row"',
+    gsrnamespace: '0|4',
+    gsrlimit: 50,
+    gsrinfo: 'totalhits',
+    gsrprop: '',
+    prop: 'revisions',
+    rvprop: 'content',
+    rvslots: 'main'
+  }
+  const list = (...ids: string[]) => ({
+    revisions: [
+      { slots: { main: { content: ids.map(id => `{{Row\n| ID = ${id}\n}}\n`).join('') } } }
+    ]
+  })
+  const answer = (total: number, pages: object[], more?: Params) => ({
+    query: { searchinfo: { totalhits: total }, pages },
+    ...(more && { continue: more })
+  })
+
+  test('are read from the pages that one search finds, comments aside', async () => {
+    const wiki = apis({
+      list: [
+        get(asked, answer(2, [list('99-999-0007<!-- a -->', '99-998-0001'), list('99-999-0009', '')]))
+      ]
+    })
+    expect(await idsOnLists(wiki, config, '99-999')).toEqual({
+      ids: ['99-999-0007', '99-999-0009'],
+      complete: true
+    })
+    wiki.done()
+  })
+
+  test('are read on where the text does not come at once', async () => {
+    const more = { rvcontinue: '2', continue: '||' }
+    const wiki = apis({
+      list: [
+        get(asked, answer(2, [list('99-999-0001'), {}], more)),
+        get({ ...asked, ...more }, answer(2, [{}, list('99-999-0002')]))
+      ]
+    })
+    expect(await idsOnLists(wiki, config, '99-999')).toEqual({
+      ids: ['99-999-0001', '99-999-0002'],
+      complete: true
+    })
+    wiki.done()
+  })
+
+  test('are told to be not all where there are more pages than are read', async () => {
+    const wiki = apis({
+      list: [get(asked, answer(80, [list('99-999-0001')], { gsroffset: 50, continue: 'gsroffset||' }))]
+    })
+    expect(await idsOnLists(wiki, config, '99-999')).toEqual({
+      ids: ['99-999-0001'],
+      complete: false
+    })
+    wiki.done()
+  })
+})
+
+test('a list that the search names and whose text never comes is told as not read', async () => {
+  const wiki: any = {
+    get: async () => ({
+      query: {
+        pages: [
+          { title: 'One', revisions: [{ slots: { main: { content: '{{Row\n| ID = 99-999-0001\n}}' } } }] },
+          { title: 'Two' }
+        ]
+      }
+    })
+  }
+  const { complete, ids } = await idsOnLists(
+    { list: wiki, commons: wiki, wikidata: wiki },
+    config,
+    '99-999'
+  )
+  expect(ids).toEqual(['99-999-0001'])
+  expect(complete).toBe(false)
+})
+
+describe('the account the wiki sees', () => {
+  const asked = { action: 'query', meta: 'userinfo' }
+  const answering = async (userinfo: object) => {
+    const api = scripted(get(asked, { query: { userinfo } }))
+    const found = await account({ list: api, commons: api, wikidata: api })
+    api.done()
+    return found
+  }
+
+  test('is told by name', async () => {
+    expect(await answering({ id: 7, name: 'ExampleUser' })).toEqual({ name: 'ExampleUser' })
+  })
+
+  test('is none for who is not logged in', async () => {
+    expect(await answering({ id: 0, name: '192.0.2.1', anon: true })).toEqual({ anonymous: true })
+  })
+})
+
+describe('the difference a save would make', () => {
+  const sent = {
+    action: 'compare',
+    fromrev: 7,
+    toslots: 'main',
+    'totext-main': 'new',
+    topst: true,
+    prop: 'diff',
+    uselang: 'uk'
+  }
+  const differs = async (body: string) => {
+    const api = scripted(post(sent, { compare: { body } }))
+    const found = await compare({ list: api, commons: api, wikidata: api }, 7, 'new', 'uk')
+    api.done()
+    return found
+  }
+  const cell = (kind: string, text: string) => `<td class="diff-${kind}"><div>${text}</div></td>`
+  const marker = '<td class="diff-marker"></td>'
+  const lineno =
+    '<tr><td colspan="2" class="diff-lineno">Рядок 3:</td>' +
+    '<td colspan="2" class="diff-lineno">Рядок 3:</td></tr>'
+
+  test('is read from the wiki’s table into lines with their changed parts', async () => {
+    const context = cell('context', '| name = Mill')
+    const body =
+      lineno +
+      `<tr>${marker}${context}${marker}${context}</tr>` +
+      `<tr>${marker}${cell('deletedline', '| a = <del class="diffchange">old</del> x')}` +
+      `${marker}${cell('addedline', '| a = <ins class="diffchange">new</ins> x')}</tr>` +
+      `<tr><td colspan="2" class="diff-empty"></td>${marker}${cell('addedline', 'more')}</tr>`
+    expect(await differs(body)).toEqual([
+      { kind: 'place', text: 'Рядок 3:' },
+      { kind: 'context', parts: [{ text: '| name = Mill' }] },
+      { kind: 'removed', parts: [{ text: '| a = ' }, { text: 'old', changed: true }, { text: ' x' }] },
+      { kind: 'added', parts: [{ text: '| a = ' }, { text: 'new', changed: true }, { text: ' x' }] },
+      { kind: 'added', parts: [{ text: 'more' }] }
+    ])
+  })
+
+  test('keeps markup of the page as text, and nothing of what the answer adds to it', async () => {
+    const body = `<tr>${cell('addedline', '&lt;script&gt;x&lt;/script&gt;<img src=x onerror=a><a href="x">y</a>')}</tr>`
+    expect(await differs(body)).toEqual([
+      { kind: 'added', parts: [{ text: '<script>x</script>' }, { text: 'y' }] }
+    ])
+  })
+
+  test('is nothing for equal texts', async () => {
+    expect(await differs('')).toEqual([])
+  })
+
+  test('is not told from an answer that is no table of lines', async () => {
+    await expect(differs('<p>something else</p>')).rejects.toThrow()
   })
 })

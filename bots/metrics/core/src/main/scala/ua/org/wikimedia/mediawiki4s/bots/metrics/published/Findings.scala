@@ -48,22 +48,37 @@ object Findings:
         against(_, results, notRead.getOrElse(Vector.empty), isWhole, pairing, affiliate)
       ) ++
       TargetFindings(targets.filter(_.year == year), aimed.year, aimed.rows).all
-    all
-      .distinctBy(same)
-      .sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
+    ordered(all.distinctBy(same))
+
+  /** The findings of a table that a person edited after the bot wrote it. What was not read is
+    * known only of the table as it was `read`, so that of the findings that the table gives `now`
+    * with that those hold which it gave then too, with the same figures and names. Beside them hold
+    * those that are `sure`, given without knowing what was not read.
+    */
+  def ofEdited(
+      now: Vector[Finding],
+      read: Vector[Finding],
+      sure: Vector[Finding]
+  ): Vector[Finding] =
+    def told(of: Finding) = (of.key, of.published, of.other, of.names)
+    val before = read.map(told).toSet
+    val held = now.filter(of => before(told(of)))
+    val both = held.map(told).toSet
+    ordered(held ++ sure.filterNot(of => both(told(of))))
+
+  private def ordered(all: Vector[Finding]): Vector[Finding] =
+    all.sortBy(of => (of.group.ordinal, of.isSmall, -of.share, -of.difference, of.key))
 
   /** Those that lean on nothing that may not have been read: none in a cell, nor what a person
     * added to a sheet that has such.
     */
   private def sure(figures: Vector[PublishedFigure]): Vector[PublishedFigure] =
-    val isOfSheet = figures.exists(PublishedTable.cellOf(_).isDefined)
-    figures.filter(of =>
-      PublishedTable.cellOf(of).isEmpty && (of.level == Level.Year || !isOfSheet)
-    )
+    val isOfSheet = figures.exists(_.cell.isDefined)
+    figures.filter(of => of.cell.isEmpty && (of.level == Level.Year || !isOfSheet))
 
   /** Whether a form read the figure, and no person typed it. */
   private def isOfForm(figure: PublishedFigure): Boolean =
-    PublishedTable.cellOf(figure).isDefined ||
+    figure.cell.isDefined ||
       FundTable.values.exists(table => figure.place.startsWith(table.place))
 
   /** The finding as another is the same: what the page and a sheet both have of the year, with the
@@ -71,7 +86,12 @@ object Findings:
     */
   private def same(of: Finding): Finding =
     if of.level == Level.Year then
-      of.copy(place = None, comments = Vector.empty, remarks = Vector.empty)
+      of.copy(
+        place = None,
+        comments = Vector.empty,
+        remarks = Vector.empty,
+        figures = Vector.empty
+      )
     else of
 
   /** A report with the figures of its whole year. */
@@ -101,7 +121,7 @@ object Findings:
         level: Level,
         pairing: Pairing
     ): Vector[PublishedFigure] =
-      def named(of: PublishedFigure) = (KeptCell.key(of.name), of.metric, pairing.of(of))
+      def named(of: PublishedFigure) = (of.key, of.metric, pairing.of(of))
       parts.foldLeft(Vector.empty[PublishedFigure]) { (before, part) =>
         val known = before.map(named).toSet
         before ++ part.figures.filter(of => of.level == level && !known(named(of)))
@@ -140,7 +160,11 @@ object Findings:
       comments = (published.comment ++ other.comment).toVector.distinct
     yield Finding
       .of(FindingKind.PageAndSheet, published, Some(other.figure), Vector.empty, Vector.empty)
-      .copy(place = Some(other.place), comments = comments)
+      .copy(
+        place = Some(other.place),
+        comments = comments,
+        figures = Vector(published, other)
+      )
 
   /** What the count knows of a programme's figure that a total takes away: that nothing else counts
     * it, or how much of the programme does count under others.

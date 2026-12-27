@@ -1,9 +1,11 @@
 // The warnings shown beside the cells of a page's rows. Run at each keystroke, so one pass over the
-// rows. Which fields, templates and forms are checked is the configuration's.
+// rows; what is told of the page as read is told once for it. Which fields, templates and forms are
+// checked is the configuration's.
 import type { Kind, ListConfig } from '../config/lists.ts'
 import { partsFrom, type Part } from './parts.ts'
+import { signsOf, valueSigns, type Doubled, type Sign } from './signs.ts'
 import { valueProblem, type ValueProblem } from './wikitext/change.ts'
-import { templateNames } from './wikitext/page.ts'
+import { templateNames, type Page, type Span } from './wikitext/page.ts'
 
 export interface RowValues {
   row: number
@@ -26,9 +28,24 @@ export interface Finding {
     | 'file-missing'
     | 'reference-unknown'
     | 'value-unsafe'
+    /** Signs of broken markup; rows in a comment are often there on purpose. */
+    | Exclude<Sign['kind'], 'commented-out'>
+  /** For a lost bar, the field whose line stands in the value; for a row name, what follows it. */
+  name?: string
+  /** For swallowed rows, how many the row holds. */
+  count?: number
+  /** For an unknown field, the known one that it is likely a misspelling of. */
+  near?: string
+  /** Of a sign: its places in the page's text, where it is the page's, and in the value. */
+  at?: Span[]
+  inValue?: Span[]
+  text?: string
+  values?: Doubled
   problem?: ValueProblem
   /** Whether the page cannot be saved with it. */
   stops: boolean
+  /** Of a sign of broken markup, the sign itself, whose fixes can be asked. */
+  sign?: Sign
   /** The row it points at: for the `-twice` kinds the first other one of the same. */
   other?: number
 }
@@ -50,9 +67,22 @@ const call = /\{\{([^|{}]*)(?=\||\}\}|$)/g
 const decimal = /^-?\d+(?:\.\d+)?$/
 const filePrefix = /^file ?: ?/i
 
-export function check(rows: RowValues[], config: ListConfig, known: Known): Finding[] {
+/**
+ * With the page, whose rows the given ones are by their numbers, also what only it tells of broken
+ * markup.
+ */
+export function check(
+  rows: RowValues[],
+  config: ListConfig,
+  known: Known,
+  page?: Page
+): Finding[] {
+  const unsafe = unsafeValues(rows, config)
+  const signs = valueFindings(rows, config, unsafe, page)
   const found: Finding[] = [
-    ...unsafeValues(rows, config),
+    ...unsafe,
+    ...signs,
+    ...(page === undefined ? [] : pageFindings(rows, config, page)),
     ...ids(rows, config),
     ...numbers(rows, config),
     ...coordinates(rows, config),
@@ -66,9 +96,101 @@ export function check(rows: RowValues[], config: ListConfig, known: Known): Find
   return found.sort((a, b) => a.row - b.row || rank(a) - rank(b))
 }
 
-/** A value as the wiki shows it, without its comments. */
-function shown(values: Map<string, string>, field: string): string {
-  return (values.get(field) ?? '').replace(comment, '').trim()
+const cell = ({ row, field }: Finding): string => `${row}\n${field}`
+
+/** The sign as a finding of the row. */
+function told(whole: Sign, row: number): Finding[] {
+  const { kind, row: _, count, ...sign } = whole
+  if (kind === 'commented-out') return []
+  // An unknown field like no known one is most often meant.
+  if (kind === 'unknown-field' && sign.near === undefined) return []
+  return [{ ...sign, kind, row, sign: whole, ...(count !== undefined && { count }), stops: false }]
+}
+
+// The kinds that the value of a cell tells.
+const ofValues: Sign['kind'][] = ['photo-form', 'lost-bar', 'unbalanced', 'unknown-field']
+
+const rowsOfSigns = new WeakMap<Sign[], Map<number, Sign[]>>()
+
+function byRow(signs: Sign[]): Map<number, Sign[]> {
+  let rows = rowsOfSigns.get(signs)
+  if (!rows) {
+    rows = new Map()
+    for (const sign of signs) {
+      if (sign.row === undefined) continue
+      const of = rows.get(sign.row)
+      if (of) of.push(sign)
+      else rows.set(sign.row, [sign])
+    }
+    rowsOfSigns.set(signs, rows)
+  }
+  return rows
+}
+
+/** The signs of a cell as it stands: the page's, where its value is still the page's. */
+function cellSigns(
+  row: number,
+  name: string,
+  value: string,
+  config: ListConfig,
+  page: Page | undefined
+): Sign[] {
+  const signs = valueSigns(name, value, config)
+  // Most cells have none, and the page's are those of its values.
+  if (signs.length === 0 || page === undefined) return signs
+  const param = page.rows[row]?.params.findLast(p => p.name === name)
+  if (param?.value !== value) return signs
+  return (byRow(signsOf(page, config)).get(row) ?? []).filter(
+    sign =>
+      sign.field === name &&
+      ofValues.includes(sign.kind) &&
+      sign.at.every(a => param.nameSpan.start <= a.start && a.end <= param.valueSpan.end)
+  )
+}
+
+// Run at each keystroke over every cell, nearly all of which have no sign: nothing is made for one.
+function valueFindings(
+  rows: RowValues[],
+  config: ListConfig,
+  unsafe: Finding[],
+  page: Page | undefined
+): Finding[] {
+  // Why a value cannot be saved says more than how it reads.
+  const refused = new Map(unsafe.map(finding => [cell(finding), finding]))
+  const found: Finding[] = []
+  for (const { row, values } of rows) {
+    for (const [name, value] of values) {
+      const signs = cellSigns(row, name, value, config, page)
+      if (signs.length === 0) continue
+      for (const sign of signs) {
+        for (const finding of told(sign, row)) {
+          const said = finding.kind === 'photo-form' || finding.kind === 'unbalanced'
+          const why = said ? refused.get(cell(finding)) : undefined
+          // Not told twice, but its fixes are still offered.
+          if (why) why.sign = sign
+          else found.push(finding)
+        }
+      }
+    }
+  }
+  return found
+}
+
+function pageFindings(rows: RowValues[], config: ListConfig, page: Page): Finding[] {
+  const checked = new Set(rows.map(({ row }) => row))
+  return signsOf(page, config).flatMap(sign => {
+    const { row, field } = sign
+    if (row === undefined || !checked.has(row)) return []
+    // Those of a cell are told with it; a comment left open outside the rows has none.
+    return ofValues.includes(sign.kind) && field !== undefined ? [] : told(sign, row)
+  })
+}
+
+/** A value as a reader of the page has it: without its comments and the space around. */
+export const shownText = (value: string): string => value.replace(comment, '').trim()
+
+function shown(values: ReadonlyMap<string, string>, field: string): string {
+  return shownText(values.get(field) ?? '')
 }
 
 function fieldsOfKind(config: ListConfig, kind: Kind): string[] {

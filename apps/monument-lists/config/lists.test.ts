@@ -165,7 +165,11 @@ describe('the configuration of a page', () => {
   test('of the monuments of Ukraine', () => {
     expect(wlm).toMatchObject({
       namespaces: [4],
-      templates: { row: ['ВЛП-рядок'], header: ['WLM-шапка'], prefixes: ['Шаблон', 'Template'] },
+      templates: {
+        row: ['ВЛП-рядок', 'WLM-рядок'],
+        header: ['WLM-шапка'],
+        prefixes: ['Шаблон', 'Template']
+      },
       idFields: ['ID'],
       idPattern: '^\\d\\d-\\d{3}-\\d{4}$',
       idPrefixLength: 6,
@@ -275,5 +279,65 @@ test('the rules that reapply tells rows by', () => {
     idFields: ['id'],
     idPattern: '^x$',
     commonFields: ['place', 'choice', 'flag', 'reference', 'hidden'].map(kind => `${kind} field`)
+  })
+})
+
+test('what a wiki calls its files is told by its own file', () => {
+  expect(configFor('uk.wikipedia.org', ['ВЛП-рядок'])!.filePrefixes).toContain('Файл')
+  expect(listConfig(nl).filePrefixes).toBeUndefined()
+})
+
+test('the language of a wiki’s own text is the source’s', () => {
+  expect(listConfig(nl).lang).toBe('nl')
+})
+
+describe('the columns shown first', () => {
+  test('are those the country names, in its order', () => {
+    expect(listConfig(source, { columns: ['note', 'No'] }).columns).toEqual(['note', 'No'])
+    expect(listConfig(source).columns).toBeUndefined()
+  })
+
+  test.each([
+    [['No', 'nothing'], 'unknown columns: nothing'],
+    [['No', 'No'], 'columns given twice: No']
+  ])('are refused when %s', (columns, message) => {
+    expect(() => listConfig(source, { columns })).toThrow(message)
+  })
+
+  test('of the Ukrainian lists begin with the id and end with the Wikidata item', () => {
+    for (const template of ['ВЛП-рядок', 'ВЛЗ-рядок']) {
+      const found = configFor('uk.wikipedia.org', [template])!
+      expect(found, template).toBeDefined()
+      expect(found.columns?.[0]).toBe(found.idFields[0])
+      expect(fieldOf(found, found.columns!.at(-1)!)?.kind).toBe('wikidata')
+    }
+  })
+})
+
+test('the Ukrainian lists show the gallery right after the photo', () => {
+  for (const [wiki, row] of [
+    ['uk.wikipedia.org', 'ВЛП-рядок'],
+    ['uk.wikipedia.org', 'ВЛЗ-рядок']
+  ] as const) {
+    const { columns } = configFor(wiki, [row])!
+    expect(columns![columns!.indexOf('фото') + 1], row).toBe('галерея')
+  }
+})
+
+describe('the settings of a save', () => {
+  test.each(['tag', '#two words', '#'])('refuse %s as a hashtag', summaryTag => {
+    expect(() => listConfig(source, { summaryTag })).toThrow('summaryTag')
+  })
+
+  test.each(['', 'a|b'])('refuse “%s” as a change tag', changeTag => {
+    expect(() => listConfig(source, { changeTag })).toThrow('changeTag')
+  })
+
+  test('the lists of Ukraine have the hashtag', () => {
+    for (const template of ['ВЛП-рядок', 'ВЛЗ-рядок']) {
+      const config = configFor('uk.wikipedia.org', [template])
+      if (config) expect(config.summaryTag).toBe('#monumentlists')
+    }
+    expect(configFor('uk.wikipedia.org', ['ВЛП-рядок'])!.summaryTag).toBe('#monumentlists')
   })
 })

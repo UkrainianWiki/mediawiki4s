@@ -42,6 +42,24 @@ enum FindingKind(val id: String):
   /** A total of targets that is not what its rows make. */
   case TargetSum extends FindingKind("target-sum")
 
+  /** What the names of such a finding are. */
+  def namesAre: NamesAre = this match
+    case PeopleParts | OnlyPublished | OnlyCounted => NamesAre.Metrics
+    case Counted                                   => NamesAre.Ours
+    case _                                         => NamesAre.Published
+
+/** What the names that explain a finding are; `id` is its name in the data. */
+enum NamesAre(val id: String):
+
+  /** Those of rows or directions, as published. */
+  case Published extends NamesAre("published")
+
+  /** The ids of metrics. */
+  case Metrics extends NamesAre("metrics")
+
+  /** Those of the project's programmes. */
+  case Ours extends NamesAre("ours")
+
 /** What findings are about, in the order in which they are told: the report itself, the count, the
   * targets of the project's file, and those that the file lacks.
   */
@@ -95,7 +113,9 @@ enum Remark:
 /** Something in a published report that a person should look at. `name` is that of the programme or
   * direction, as published where it is there, and `direction` the published one that a programme
   * stands in; `other` is what `published` is compared with. The `names` explain the finding, each
-  * with its figure, and `comments` are those of the cells involved.
+  * with its figure, and `comments` are those of the cells involved. `figures` are the published
+  * ones that it is of, all of them where several were added up, and none for one of what only the
+  * count has.
   */
 final case class Finding(
     kind: FindingKind,
@@ -109,15 +129,15 @@ final case class Finding(
     names: Vector[(String, Long)],
     place: Option[String],
     comments: Vector[String],
-    isSmall: Boolean,
-    remarks: Vector[Remark]
+    remarks: Vector[Remark],
+    figures: Vector[PublishedFigure]
 ):
 
   /** The finding without its figures, by which an explained one is known again. It has the tab too,
     * since the page and a sheet may both have it; and of a programme in no known direction the
     * cell, since one name may stand in two. Two programmes may differ by quotation marks alone.
     */
-  def key: String =
+  lazy val key: String =
     val isProgramme = level == Level.Programme
     val within = direction.filter(_ => isProgramme)
     val cell = place.filter(_ => isProgramme && direction.isEmpty)
@@ -138,6 +158,16 @@ final case class Finding(
     case FindingKind.TargetDiffers                  => FindingGroup.Targets
     case _                                          => FindingGroup.Report
 
+  /** Whether the difference is too small a part of the larger figure to be shown among the others.
+    * What only one side has is never small, unless it is 0, and neither is a finding without
+    * figures.
+    */
+  def isSmall: Boolean =
+    val limit = group match
+      case FindingGroup.Report => Finding.SmallInReport
+      case FindingGroup.Count | FindingGroup.Targets | FindingGroup.NoTarget => Finding.SmallBeside
+    published.orElse(other).isDefined && share < limit
+
   /** The difference as a part of the larger figure. */
   private[published] def share: BigDecimal =
     val largest = Vector(published, other).flatten.map(_.abs).maxOption.filter(_ > 0)
@@ -152,14 +182,17 @@ private[published] object Finding:
   private def escaped(part: String): String =
     part.replace(Escape, Escape + Escape).replace(Separator, Escape + Separator)
 
-  private val SmallNumber = 10
-  private val Percents = 100
+  /** Below this share a published figure is close to the counted one, or a target to the file's.
+    * The page names both limits (`smallBelow` of `findingCards.ts`).
+    */
+  private val SmallBeside = BigDecimal("0.1")
 
-  /** Less than 10, or less than 1 % of the figure `of`. */
-  def isSmall(difference: Long, of: Long): Boolean =
-    difference.abs < SmallNumber || BigDecimal(difference.abs) * Percents < BigDecimal(of.abs)
+  /** The same of figures of the report itself, which ought to fit each other exactly. */
+  private val SmallInReport = BigDecimal("0.01")
 
-  /** A finding on a published figure, which is compared with `other`. */
+  /** A finding on a published figure, which is compared with `other`. Where `figure` is made of
+    * several, the caller gives the finding those.
+    */
   def of(
       kind: FindingKind,
       figure: PublishedFigure,
@@ -178,6 +211,6 @@ private[published] object Finding:
     names,
     Some(figure.place).filter(_.nonEmpty),
     figure.comment.toVector,
-    isSmall(other.fold(figure.figure)(figure.figure - _), other.getOrElse(figure.figure)),
-    remarks
+    remarks,
+    Vector(figure)
   )

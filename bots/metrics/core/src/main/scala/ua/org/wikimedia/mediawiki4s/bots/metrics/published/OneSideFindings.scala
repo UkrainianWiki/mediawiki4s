@@ -86,7 +86,7 @@ private[published] final class OneSideFindings(
     Vector.empty,
     None,
     Vector.empty,
-    Finding.isSmall(value, value),
+    Vector.empty,
     Vector.empty
   )
 
@@ -101,6 +101,7 @@ private[published] final class OneSideFindings(
           filled.map(of => of.metric -> of.figure)
         )
         .map(programme(FindingKind.OnlyPublished, row.name, filled.head.direction, _))
+        .map(_.copy(figures = filled))
         .toVector
     else
       val toldOfYear = onlyPublishedOfYear.flatMap(_.metric).toSet
@@ -110,7 +111,7 @@ private[published] final class OneSideFindings(
         if !toldOfYear(metric) && row.ids.forall(isAllCounted)
         if programmesOf(row).forall(of => isNowhere(metric, figureOf(of, _)))
         figure <- row.together(metric)
-      yield onlyPublished(figure)
+      yield onlyPublished(figure).copy(figures = row.of(metric))
 
   /** Whether every activity that may be a programme's is told with it: one that was not counted may
     * lack its programme, and one that counts in another year does.
@@ -160,7 +161,6 @@ private[published] final class OneSideFindings(
       direction: Option[String],
       figures: Vector[(String, Long)]
   ): Finding =
-    val largest = figures.map((_, figure) => figure).max
     Finding(
       kind,
       Part.Result,
@@ -173,7 +173,7 @@ private[published] final class OneSideFindings(
       figures,
       None,
       Vector.empty,
-      Finding.isSmall(largest, largest),
+      Vector.empty,
       Vector.empty
     )
 
@@ -181,13 +181,15 @@ private[published] final class OneSideFindings(
     * of it.
     */
   private def onlyCountedOf(row: PairedRows): Vector[Finding] =
-    val direction = row.figures.headOption.flatMap(_.direction)
-    val tabs = row.figures.flatMap(PublishedTable.cellOf).map(_.tab).toSet
+    val first = row.figures.headOption
+    val direction = first.flatMap(_.direction)
+    val within = first.flatMap(_.directionKey)
+    val tabs = row.figures.flatMap(_.cell).map(_.tab).toSet
     val own = sheets.filter(_.tab.exists(tabs))
     def isRead(metric: String) =
       val having = own.filter(_.figures.exists(_.metric == metric))
       having.nonEmpty && !own.exists(_.hasUnknownColumn) && !having.exists(of =>
-        direction.fold(of.isTold(metric))(in => of.isTold(KeptCell.key(in), metric))
+        within.fold(of.isTold(metric))(of.isTold(_, metric))
       )
     for
       programme <- row.only.toVector.flatMap(id => whole.programmes.filter(_.id == id))

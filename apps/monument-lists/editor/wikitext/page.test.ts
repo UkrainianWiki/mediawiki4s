@@ -297,3 +297,24 @@ test.each<[string, string, number]>([
   expect(readPage(text, T).rows).toHaveLength(rows)
   expect(performance.now() - started).toBeLessThan(3_000)
 })
+
+// `-{` is language conversion markup, and MediaWiki pairs it with `}-` only.
+describe('conversion markup', () => {
+  const two = (value: string): Page => readPage(`{{Row|a=${value}}}\n{{Row|a=2}}\n`, T)
+
+  test.each(['-{x}-', '-{zh-hans:a|zh-hant:b}-', '-{a}}b}-', 'x--{y}-', '-{{{p|d}}}', '-{{t}}', 'a-}b'])(
+    'leaves the row whole around %s',
+    value => {
+      const p = two(value)
+      expect(p.rows.map(r => r.problem)).toEqual([undefined, undefined])
+      expect(valueOf(p.rows[0]!, 'a')).toBe(value)
+    }
+  )
+
+  test.each(['-{', '-{x}', '-{{{p}}'])('left open by %s, it keeps the row from ending', value => {
+    const p = two(value)
+    expect(p.rows[0]!.problem).toBe('unclosed')
+    expect(p.rows).toHaveLength(2)
+    expect(valueOf(p.rows[1]!, 'a')).toBe('2')
+  })
+})

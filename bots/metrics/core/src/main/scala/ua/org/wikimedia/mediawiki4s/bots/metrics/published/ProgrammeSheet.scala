@@ -105,11 +105,6 @@ object ProgrammeSheet extends PublishedForm:
       known: Known
   )
 
-  private val ByOrder = "direction"
-
-  /** A heading that would be taken for a name that the bot gives. */
-  private val LikeByOrder = s"$ByOrder [0-9]+".r
-
   private final class Tab(sheet: SheetView, head: SheetHead, part: Part):
 
     private val formulas = SheetFormulas(sheet)
@@ -160,10 +155,10 @@ object ProgrammeSheet extends PublishedForm:
         val own = direction.heading
           .filter(line =>
             times(line.key) == 1 && !direction.rows.exists(_.key == line.key) &&
-              !LikeByOrder.matches(line.key)
+              !ByOrder.isLike(line.key)
           )
           .map(_.name.stripSuffix(":").trim)
-        val byOrder = Option.when(isCounted)(s"$ByOrder ${(at + 1).toString}")
+        val byOrder = Option.when(isCounted)(ByOrder.name(at))
         Called(direction, own.orElse(byOrder).filter(_ => direction.unsure.isEmpty), own.isEmpty)
       }
 

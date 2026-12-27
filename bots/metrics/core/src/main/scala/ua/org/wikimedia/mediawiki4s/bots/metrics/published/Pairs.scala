@@ -12,10 +12,37 @@ enum PairedWith:
   case NoneOfOurs
 
 /** The published name of a programme, in the direction of this published name, or in any. */
-final case class ProgrammeName(name: String, direction: Option[String])
+final case class ProgrammeName(name: String, direction: Option[String]):
+
+  /** The name as it is compared, read once. */
+  private[published] lazy val key: ProgrammeName =
+    ProgrammeName(KeptCell.key(name), direction.map(KeptCell.key))
 
 /** Published names of programmes and of directions. */
-final case class PublishedNames(programmes: Vector[ProgrammeName], directions: Vector[String])
+final case class PublishedNames(programmes: Vector[ProgrammeName], directions: Vector[String]):
+
+  /** Whether `name` is there as it is compared; one of any direction also when it stands in one. */
+  def has(name: ProgrammeName): Boolean =
+    val own = name.key
+    programmes.exists(of => of.key == own || own.direction.isEmpty && of.key.name == own.name)
+
+  def hasDirection(name: String): Boolean = directionKeys(KeptCell.key(name))
+
+  private lazy val directionKeys: Set[String] = directions.map(KeptCell.key).toSet
+
+object PublishedNames:
+
+  /** All names of a year's `figures`, each once. */
+  def of(figures: Vector[PublishedFigure]): PublishedNames = PublishedNames(
+    figures
+      .filter(_.level == Level.Programme)
+      .map(of => ProgrammeName(of.name, of.direction))
+      .distinctBy(_.key),
+    figures
+      .filter(of => of.level == Level.Direction || of.level == Level.Rows)
+      .distinctBy(_.key)
+      .map(_.name)
+  )
 
 /** The published names that a person paired: `programmes` with the ids of the project's, several
   * where one name is of several, and `directions` with the id of one. No id is none of the
@@ -29,6 +56,87 @@ final case class Pairs(
   /** What the names of a year's `figures` are, all of them, since a name may stand in two. */
   def pairing(figures: Vector[PublishedFigure], affiliate: Affiliate): Pairing =
     Pairing(this, figures, affiliate)
+
+  /** The pairs as they hold for the report of `year`: those of a direction that is called by its
+    * order are of one year, unless a person typed them for any.
+    */
+  def of(year: Int): Pairs =
+    val ofProgrammes = programmes.toVector.flatMap { (of, ids) =>
+      of.direction match
+        case None     => Some((of, ids, false))
+        case Some(in) =>
+          ByOrder.held(in, year).map(as => (of.copy(direction = Some(as.name)), ids, as.isOwn))
+    }
+    val ofDirections = directions.toVector.flatMap((name, id) =>
+      ByOrder.held(name, year).map(as => (as.name, id, as.isOwn))
+    )
+    val ownNames = ofProgrammes.collect { case (of, _, true) => of.key }.toSet
+    val ownDirections = ofDirections.collect { case (name, _, true) => KeptCell.key(name) }.toSet
+    Pairs(
+      ofProgrammes.collect {
+        case (of, ids, isOwn) if isOwn || !ownNames(of.key) => of -> ids
+      }.toMap,
+      ofDirections.collect {
+        case (name, id, isOwn) if isOwn || !ownDirections(KeptCell.key(name)) => name -> id
+      }.toMap
+    )
+
+  /** The pairs with the name of a programme in the report of `year` paired with the programmes of
+    * these `ids`, with none of the project's without any, or not paired for `None`.
+    */
+  def paired(year: Int, name: ProgrammeName, ids: Option[Vector[String]]): Pairs =
+    val own = name.copy(direction = name.direction.map(ByOrder.written(_, year)))
+    // What is taken back must not hold by a row for any year.
+    val replaced = own.key +: Option.when(ids.isEmpty)(name.key).toVector
+    copy(programmes =
+      programmes.filterNot((of, _) => replaced.contains(of.key)) ++ ids.map(own -> _)
+    )
+
+  /** The same for the name of a direction. */
+  def paired(year: Int, direction: String, id: Option[Option[String]]): Pairs =
+    val own = ByOrder.written(direction, year)
+    val replaced =
+      (own +: Option.when(id.isEmpty)(direction).toVector).map(KeptCell.key)
+    copy(directions =
+      directions.filterNot((name, _) => replaced.contains(KeptCell.key(name))) ++ id.map(own -> _)
+    )
+
+  /** The pairs that `now` lacks. */
+  def without(now: Pairs): Pairs =
+    Pairs(programmes -- now.programmes.keys, directions -- now.directions.keys)
+
+  /** The names that are paired. */
+  def names: PublishedNames = PublishedNames(
+    programmes.keys.toVector.sortBy(of => (of.name, of.direction)),
+    directions.keys.toVector.sorted
+  )
+
+  /** The pairs that still hold when the report of `year` has the figures `now` in place of those
+    * `before`, none where these are not known: then what a person typed for any year stays. A pair
+    * of a direction that is called by its order was made for its rows: with others under that name
+    * it is dropped. That of a programme in it stays only where the name stands in that direction
+    * alone, then and now.
+    */
+  def reread(year: Int, before: Vector[PublishedFigure], now: Vector[PublishedFigure]): Pairs =
+    val moved = ByOrder.moved(before, now)
+    def movedName(direction: String): Option[String] =
+      ByOrder
+        .held(direction, year)
+        .filter(held => held.isOwn || before.nonEmpty)
+        .map(held => KeptCell.key(held.name))
+        .filter(moved)
+    def isAlone(name: String, direction: String): Boolean = Vector(before, now).forall { figures =>
+      figures
+        .filter(of => of.level == Level.Programme && of.key == name)
+        .map(_.directionKey)
+        .distinct == Vector(Some(direction))
+    }
+    Pairs(
+      programmes.filterNot((of, _) =>
+        of.direction.flatMap(movedName).exists(direction => !isAlone(of.key.name, direction))
+      ),
+      directions.filterNot((name, _) => movedName(name).isDefined)
+    )
 
   /** The names paired with an id that the project has no more. Nothing pairs by them. */
   def gone(affiliate: Affiliate): PublishedNames = PublishedNames(
@@ -62,8 +170,13 @@ final class Pairing private[published] (
   /** A row with figures of the programme `name`, as compared. */
   private final case class SheetRow(name: ProgrammeName, part: Part, tab: String, row: Int)
 
-  private val ofProgrammes = pairs.programmes.map((name, ids) => key(name) -> ids)
+  private val ofProgrammes = pairs.programmes.map((name, ids) => name.key -> ids)
   private val ofDirections = pairs.directions.map((name, id) => KeptCell.key(name) -> id)
+
+  /** The project's own by their names as compared. */
+  private val programmesByName = affiliate.programmes.groupBy(of => KeptCell.key(of.name))
+  private val directionsByName = affiliate.directions.groupBy(of => KeptCell.key(of.name))
+  private val programmeIds = affiliate.programmes.map(_.id).toSet
 
   private val programmeFigures = figures.filter(_.level == Level.Programme)
 
@@ -73,8 +186,8 @@ final class Pairing private[published] (
   private val onSeveralRows: Set[ProgrammeName] =
     val rows = for
       figure <- programmeFigures
-      cell <- PublishedTable.cellOf(figure)
-    yield SheetRow(key(nameOf(figure)), figure.part, cell.tab, cell.at.row)
+      cell <- figure.cell
+    yield SheetRow(nameOf(figure), figure.part, cell.tab, cell.at.row)
     rows.distinct
       .groupBy(of => (of.name, of.part, of.tab))
       .collect { case ((name, _, _), several) if several.sizeIs > 1 => name }
@@ -84,7 +197,6 @@ final class Pairing private[published] (
   private val inSeveral: Set[String] =
     val byDirection = programmeFigures
       .map(nameOf)
-      .map(key)
       .distinct
       .groupMapReduce(_.name)(_ => 1)(_ + _)
       .collect { case (name, times) if times > 1 => name }
@@ -103,50 +215,40 @@ final class Pairing private[published] (
   def of(figure: PublishedFigure): Option[PairedWith] = figure.level match
     case Level.Year                   => None
     case Level.Programme              => programmes(nameOf(figure))
-    case Level.Direction | Level.Rows => directionOf(figure.name)
+    case Level.Direction | Level.Rows => directionOf(figure.key)
 
   /** The names that pair with nothing, each once, a programme's once for each direction. */
-  val unpaired: PublishedNames =
-    val names = figures.filter(of(_).isEmpty)
-    PublishedNames(
-      names.filter(_.level == Level.Programme).map(nameOf).distinctBy(key),
-      names
-        .filter(figure => figure.level == Level.Direction || figure.level == Level.Rows)
-        .map(_.name)
-        .distinctBy(KeptCell.key)
-    )
+  val unpaired: PublishedNames = PublishedNames.of(figures.filter(of(_).isEmpty))
 
   /** The project's programmes that have a name, paired or their own, of which `rows` have no
     * figure.
     */
   def unseen(rows: Vector[PublishedFigure]): Set[String] =
-    val seen = rows.map(of => key(nameOf(of))).distinct
+    val seen = rows.map(nameOf).distinct
     def isSeen(name: ProgrammeName) = seen.exists(of =>
       of.name == name.name && name.direction.forall(in => of.direction.forall(_ == in))
     )
-    (ofProgrammes.keySet ++ affiliate.programmes.map(of => key(ProgrammeName(of.name, None))))
+    (ofProgrammes.keySet ++ affiliate.programmes.map(of => ProgrammeName(of.name, None).key))
       .filterNot(isSeen)
-      .flatMap(programmes)
+      .flatMap(of => programmes(of.key))
       .collect { case PairedWith.Programmes(ids) => ids }
       .flatten
 
+  /** The name of a figure's row, as it is compared. */
   private def nameOf(figure: PublishedFigure): ProgrammeName =
-    ProgrammeName(figure.name, figure.direction)
+    ProgrammeName(figure.key, figure.directionKey)
 
-  private def key(name: ProgrammeName): ProgrammeName =
-    ProgrammeName(KeptCell.key(name.name), name.direction.map(KeptCell.key))
-
-  private def programmes(name: ProgrammeName): Option[PairedWith] =
-    val own = key(name)
+  /** What a name is of, given as it is compared. */
+  private def programmes(own: ProgrammeName): Option[PairedWith] =
     ofProgrammes.get(own).orElse(ofProgrammes.get(own.copy(direction = None))) match
       case Some(Vector()) => Some(PairedWith.NoneOfOurs)
       case Some(ids)      =>
-        Option.when(ids.forall(id => affiliate.programmes.exists(_.id == id)))(
+        Option.when(ids.forall(programmeIds))(
           PairedWith.Programmes(ids)
         )
       case None =>
-        val equal = affiliate.programmes.filter(of => KeptCell.key(of.name) == own.name)
-        val candidates = name.direction.fold(Within.Any)(within) match
+        val equal = programmesByName.getOrElse(own.name, Vector.empty)
+        val candidates = own.direction.fold(Within.Any)(within) match
           case _ if onSeveralRows(own) => Vector.empty
           case Within.Ours(id)         => equal.filter(_.direction == id)
           case Within.Any              => if inSeveral(own.name) then Vector.empty else equal
@@ -154,23 +256,24 @@ final class Pairing private[published] (
         Option(candidates).collect { case Vector(one) => PairedWith.Programmes(Vector(one.id)) }
 
   private def within(direction: String): Within = directionOf(direction) match
-    case Some(PairedWith.Direction(id))                          => Within.Ours(id)
-    case None if !ofDirections.contains(KeptCell.key(direction)) => Within.Any
-    case _                                                       => Within.NotOurs
+    case Some(PairedWith.Direction(id))            => Within.Ours(id)
+    case None if !ofDirections.contains(direction) => Within.Any
+    case _                                         => Within.NotOurs
 
-  private def directionOf(name: String): Option[PairedWith] =
-    ofDirections.get(KeptCell.key(name)) match
+  private def directionOf(own: String): Option[PairedWith] =
+    ofDirections.get(own) match
       case Some(None)     => Some(PairedWith.NoneOfOurs)
       case Some(Some(id)) =>
         Option.when(affiliate.directions.exists(_.id == id))(PairedWith.Direction(id))
       case None =>
-        val equal = affiliate.directions.filter(of => KeptCell.key(of.name) == KeptCell.key(name))
+        val equal = directionsByName.getOrElse(own, Vector.empty)
         Option(equal).collect { case Vector(one) => PairedWith.Direction(one.id) }
 
 /** The TSV file of the pairs, `published-names.tsv`: a row for each name, or one for each programme
   * where a name has several. The column `direction` is the published direction that a programme's
   * name stands in, empty for any. In the column `programme` is a programme's id, or `-` for none of
-  * ours; for the name of a direction, `direction:{id}` or `direction:-`.
+  * ours; for the name of a direction, `direction:{id}` or `direction:-`. A direction that is called
+  * by its order stands there with the year of its report, `direction 1 (2025)`.
   */
 object Pairs:
 
@@ -188,6 +291,17 @@ object Pairs:
     Column.text(DirectionColumn)(row => KeptCell.written(row.direction.getOrElse(""))),
     Column.text(ProgrammeColumn)(row => KeptCell.written(row.programme))
   )
+
+  /** The columns of the file. */
+  val Header: Vector[String] = Written.headers
+
+  val Empty: Pairs = Pairs(Map.empty, Map.empty)
+
+  /** Whether other rows stand under a name by order `now` than `before`, so that [[Pairs.reread]]
+    * may drop pairs.
+    */
+  def mayDrop(before: Vector[PublishedFigure], now: Vector[PublishedFigure]): Boolean =
+    ByOrder.moved(before, now).nonEmpty
 
   /** The file's text, the directions first, each kind by its names. */
   def write(pairs: Pairs): String =
@@ -209,7 +323,7 @@ object Pairs:
     /** As rows are told apart by it. */
     def key: Subject = this match
       case Programme(of) =>
-        Programme(ProgrammeName(KeptCell.key(of.name), of.direction.map(KeptCell.key)))
+        Programme(of.key)
       case Direction(name) => Direction(KeptCell.key(name))
 
   /** A row that reads; without an `id` for none of ours. */
@@ -219,20 +333,19 @@ object Pairs:
     * project has not is no problem here: [[Pairs.gone]] tells it.
     */
   def read(file: Path): Checked[Pairs] =
-    InputFile
-      .kept(
-        file,
-        Written.headers,
-        Vector.empty,
-        "the published names cannot be read"
-      )
-      .flatMap { kept =>
-        val rows = kept.records.map(pair)
-        val bySubject = rows.flatMap(_.toOption).groupBy(_.subject.key).values.toVector
-        val problems = kept.problems ++ rows.flatMap(_.left.getOrElse(Vector.empty)) ++
-          bySubject.flatMap(against)
-        Either.cond(problems.isEmpty, joined(bySubject), problems.sortBy(_.line))
-      }
+    of(InputFile.kept(file, Header, Vector.empty, "the published names cannot be read"))
+
+  /** As the other, of the `bytes` that `file` held when they were read. */
+  def read(file: Path, bytes: Array[Byte]): Checked[Pairs] =
+    of(InputFile.kept(file, bytes, Header, Vector.empty))
+
+  private def of(kept: Checked[InputFile.Kept]): Checked[Pairs] = kept.flatMap { kept =>
+    val rows = kept.records.map(pair)
+    val bySubject = rows.flatMap(_.toOption).groupBy(_.subject.key).values.toVector
+    val problems = kept.problems ++ rows.flatMap(_.left.getOrElse(Vector.empty)) ++
+      bySubject.flatMap(against)
+    Either.cond(problems.isEmpty, joined(bySubject), problems.sortBy(_.line))
+  }
 
   private def pair(record: Record): Checked[Pair] =
     val name = InputFile.filled(record, NameColumn)
