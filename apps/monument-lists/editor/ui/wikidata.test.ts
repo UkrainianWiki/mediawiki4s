@@ -8,7 +8,7 @@ import type { useList } from '../state/useList.ts'
 import { memoryWiki, type Holdings } from '../testing/memory.ts'
 import { WikiError } from '../wiki/api.ts'
 import { settle } from './review.testing.ts'
-import { closeEditors, listOf, openEditor, row, title } from './testing.ts'
+import { closeEditors, listOf, openEditor, roomOf, row, title } from './testing.ts'
 
 afterEach(closeEditors)
 
@@ -179,4 +179,22 @@ test('the menu of a row opens it too, and closing changes nothing', async () => 
   await settle()
   expect(panel()).toBeNull()
   expect(list.changes.value).toEqual([])
+})
+
+test('closed, the row that an address has named meanwhile has the focus, not the one compared', async () => {
+  roomOf(1200)
+  const { editor } = await opened({ Q1: entity }, listOf(mill, row('99-999-0002', 'Church')))
+  await editor.find('[data-key] .ml-rowmenu button').trigger('click')
+  await settle()
+  const items = editor.find('[data-key]').findAll('.ml-rowmenu .cdx-menu-item')
+  await items.find(one => one.text().startsWith('Compare'))!.trigger('click')
+  await settle()
+  await settle()
+  expect(panel()).not.toBeNull()
+  void (editor.vm as unknown as { goToId: (id: string) => Promise<void> }).goToId('99-999-0002')
+  await settle()
+  document.querySelector<HTMLButtonElement>('.cdx-dialog__header__close-button')!.click()
+  await settle()
+  await new Promise(resolve => setTimeout(resolve, 400))
+  expect(document.activeElement!.closest('[data-key]')?.textContent).toContain('Church')
 })

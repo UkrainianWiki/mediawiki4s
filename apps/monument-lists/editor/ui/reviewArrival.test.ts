@@ -201,7 +201,7 @@ describe('a save that arrives after the page was read again', () => {
     await press('Save')
     expect(shownText()).toContain('Your earlier save is on the page after all')
     // The somebody who saved it was the person.
-    expect(shownText()).not.toContain('Somebody saved')
+    expect(shownText()).not.toContain('changed meanwhile')
     expect(list.count.value).toBe(1)
     expect(save().disabled).toBe(true)
     await tick()

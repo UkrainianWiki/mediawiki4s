@@ -38,7 +38,7 @@ const emit = defineEmits<{
 }>()
 
 const msg = useMessages()
-const { config } = useEditor()
+const { address, config } = useEditor()
 
 const drafts = {
   lat: useDraft(() => props.lat.value),
@@ -114,7 +114,7 @@ const point = computed(() => {
 const map = computed(() => {
   const at = point.value
   if (!at || Math.abs(at.lat) > 90 || Math.abs(at.lon) > 180) return undefined
-  return `https://${config.wiki}/wiki/Special:Map/16/${props.lat.value.trim()}/${props.lon.value.trim()}`
+  return address(`Special:Map/16/${props.lat.value.trim()}/${props.lon.value.trim()}`)
 })
 
 const swapped = computed(() => {

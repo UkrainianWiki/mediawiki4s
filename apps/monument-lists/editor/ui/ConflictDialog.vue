@@ -8,10 +8,11 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import { namesOf } from '../state/review.ts'
+import { titleOf } from '../state/review.ts'
 import type { Choice, ListConflict, Resolution, useList } from '../state/useList.ts'
 import type { Change } from '../wikitext/change.ts'
-import { columnsOf, monumentOf } from './columns.ts'
+import { columnsOf, monumentOf } from '../fields.ts'
+import SaversLine from './SaversLine.vue'
 import RowsCompare, { type ComparedRow } from './RowsCompare.vue'
 
 const props = defineProps<{
@@ -122,10 +123,8 @@ const fields = computed(() => {
 const labelOf = (name: string): string =>
   fields.value.find(field => field.name === name)?.label ?? name
 
-const nameOf = (conflict: ListConflict): string => {
-  const { id, name } = namesOf(conflict.was, props.config)
-  return [id, name].filter(Boolean).join(' · ') || msg('review-unnamed')
-}
+const nameOf = (conflict: ListConflict): string =>
+  titleOf(conflict.was, props.config) || msg('review-unnamed')
 const did = computed(() => {
   const conflict = current.value!
   const { change } = conflict
@@ -213,10 +212,7 @@ const values = computed((): [string, string][] => {
   ] as [string, string][]
 })
 
-const namedAs = (values: ReadonlyMap<string, string>): string => {
-  const { id, name } = namesOf(values, props.config)
-  return [id, name].filter(Boolean).join(' · ')
-}
+const namedAs = (values: ReadonlyMap<string, string>): string => titleOf(values, props.config)
 const rowAsRead = (): ComparedRow => ({ title: msg('conflicts-read'), values: current.value!.was })
 function rowOfPage(row: number, pick?: string): ComparedRow {
   const broken = viewOf(row)?.problem !== undefined
@@ -415,7 +411,7 @@ function toOther(change: Change): void {
     :lang="language"
     @update:open="emit('close')"
   >
-    <div class="ml-conflicts__settled">
+    <div class="ml-conflicts__settled" :class="{ 'ml-conflicts__settled--told': settled }">
       <span role="status">{{ settled }}</span>
       <CdxButton v-if="settled && list.canUndo.value" weight="quiet" @click="takeBack">
         {{ msg('undo') }}
@@ -446,6 +442,7 @@ function toOther(change: Change): void {
       <p class="ml-conflicts__did">
         <b>{{ did }}</b>
       </p>
+      <SaversLine v-if="list.meanwhile.value" :meanwhile="list.meanwhile.value" />
       <p class="ml-conflicts__why">{{ why }}</p>
       <div v-if="brokenBeside !== undefined" class="ml-conflicts__beside">
         <p>{{ msg('conflicts-beside-broken', numberOfRow(brokenBeside)) }}</p>
@@ -565,7 +562,7 @@ function toOther(change: Change): void {
   gap: 0.5rem;
 }
 
-.ml-conflicts__settled:has(span:not(:empty)) {
+.ml-conflicts__settled--told {
   margin-bottom: 0.5rem;
 }
 

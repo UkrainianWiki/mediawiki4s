@@ -56,6 +56,12 @@ export function row(id: string, name: string, more: Record<string, string> = {})
 
 export const listOf = (...rows: string[]): string => `== North ==\n{{Head}}\n${rows.join('')}`
 
+/** The addresses of a made-up wiki. */
+export function address(page: string, params: Record<string, string> = {}): string {
+  const asked = new URLSearchParams(params).toString()
+  return `/made-up/${page}${asked && `?${asked}`}`
+}
+
 export interface Opened {
   editor: VueWrapper
   wiki: MemoryWiki
@@ -76,7 +82,7 @@ export async function openEditor(
 ): Promise<Opened> {
   const apis = { list: wiki, commons: wiki, wikidata: wiki }
   const editor = mount(ListEditor, {
-    props: { apis, config: settings, title, language, ...given },
+    props: { apis, config: settings, title, language, address, ...given },
     global,
     attachTo: document.body
   })

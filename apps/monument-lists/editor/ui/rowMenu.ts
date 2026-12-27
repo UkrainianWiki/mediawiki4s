@@ -16,6 +16,8 @@ export interface Rows {
   addAtEnd: (table: number) => void
   /** Why no row can be changed now, in words; nothing where they can. */
   closed: () => string | undefined
+  /** Whether the page has another title now, so that nothing written here would be found. */
+  moved?: () => boolean
 }
 
 export const rowsKey: InjectionKey<Rows> = Symbol('rows')

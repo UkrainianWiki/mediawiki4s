@@ -7,7 +7,7 @@ import { CdxIcon } from '@wikimedia/codex'
 import { computed } from 'vue'
 
 import type { Action } from './actions.ts'
-import type { Note } from './notes.ts'
+import { noteKeys, type Note } from './notes.ts'
 import NoteText from './NoteText.vue'
 import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
@@ -21,13 +21,14 @@ const props = defineProps<{
 const emit = defineEmits<{ go: [key: number] }>()
 
 const mending = computed(() => (props.ask ? (props.notes?.findIndex(note => note.fix) ?? -1) : -1))
+const keys = computed(() => noteKeys(props.notes ?? []))
 const icon = (note: Note) => noteIcon([note])
 </script>
 
 <template>
   <p
     v-for="(note, at) in notes"
-    :key="at"
+    :key="keys[at]"
     class="ml-note"
     :class="{ 'ml-note--stops': note.stops }"
   >

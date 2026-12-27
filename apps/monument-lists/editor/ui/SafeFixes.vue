@@ -11,7 +11,7 @@ import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { fixLabel } from './broken.ts'
-import { labelIn } from './columns.ts'
+import { labelIn } from '../fields.ts'
 import { whenIdle } from './idle.ts'
 
 const props = defineProps<{

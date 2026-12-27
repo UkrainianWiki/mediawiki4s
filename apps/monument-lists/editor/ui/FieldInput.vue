@@ -8,7 +8,7 @@ import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import { labelIn } from './columns.ts'
+import { labelIn } from '../fields.ts'
 import PhotoInput from './inputs/PhotoInput.vue'
 import PlaceInput from './inputs/PlaceInput.vue'
 import { useUnhighlight } from './menus.ts'
@@ -44,6 +44,8 @@ const emit = defineEmits<{
   chosen: []
   /** What was done to a pasted value. */
   told: [text: string]
+  /** Whether photos are listed under it. */
+  found: [any: boolean]
 }>()
 
 const msg = useMessages()
@@ -176,6 +178,7 @@ onMounted(() => {
       @update:model-value="set"
       @chosen="emit('chosen')"
       @told="(text: string) => emit('told', text)"
+      @found="(any: boolean) => emit('found', any)"
     />
     <PlaceInput
       v-else-if="field.kind === 'place'"

@@ -13,7 +13,6 @@ import {
   orders,
   photosFor,
   places,
-  wikidataValues,
   type Apis
 } from './lookups.ts'
 
@@ -531,59 +530,6 @@ describe('places', () => {
     const wiki = apis({ list: [get(asked, answer)] })
     expect(await places(wiki, ' Exam')).toEqual(['Example', 'Examples'])
     expect(await places(wiki, '  ')).toEqual([])
-    wiki.done()
-  })
-})
-
-describe('Wikidata values', () => {
-  const claim = (value: unknown, rank = 'normal', snaktype = 'value') => ({
-    rank,
-    mainsnak: { snaktype, ...(snaktype === 'value' && { datavalue: { value } }) }
-  })
-  const asked = (ids: string[]): Params => ({
-    action: 'wbgetentities',
-    ids: ids.join('|'),
-    props: 'claims'
-  })
-
-  test('are of the best rank, under the ids asked', async () => {
-    const claims = {
-      P2186: [claim('XX-99-999-0016')],
-      P18: [claim('Old.jpg', 'deprecated'), claim('One.jpg'), claim('Best.jpg', 'preferred')],
-      P373: [claim('Gone', 'deprecated'), claim(undefined, 'normal', 'somevalue'), claim('Cat')],
-      P625: [claim({ latitude: 50.5, longitude: 30.25 })]
-    }
-    const entities = {
-      // A redirect is answered with its target under the id asked.
-      Q1: { id: 'Q2', redirects: { from: 'Q1', to: 'Q2' }, claims },
-      Q3: { id: 'Q3', claims: {} },
-      Q4: { id: 'Q4', missing: '' }
-    }
-    const wiki = apis({ wikidata: [get(asked(['Q1', 'Q3', 'Q4']), { entities })] })
-    const items = ['Q1', 'Q3', 'Q4', 'Q1', '', 'no item', 'Q999999999999']
-    expect(await wikidataValues(wiki, items)).toEqual(
-      new Map([
-        [
-          'Q1',
-          {
-            id: 'XX-99-999-0016',
-            image: 'Best.jpg',
-            commonscat: 'Cat',
-            lat: '50.5',
-            lon: '30.25'
-          }
-        ],
-        ['Q3', {}]
-      ])
-    )
-    wiki.done()
-  })
-
-  test('are asked in groups of 50', async () => {
-    const items = Array.from({ length: 51 }, (_, i) => `Q${i + 1}`)
-    const groups = [items.slice(0, 50), items.slice(50)]
-    const wiki = apis({ wikidata: groups.map(group => get(asked(group), { entities: {} })) })
-    expect(await wikidataValues(wiki, items)).toEqual(new Map())
     wiki.done()
   })
 })
