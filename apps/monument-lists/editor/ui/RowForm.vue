@@ -18,7 +18,7 @@ import type { Span } from '../wikitext/page.ts'
 import { asking } from './asking.ts'
 import type { brokenRow } from './broken.ts'
 import BrokenRow from './BrokenRow.vue'
-import { labelIn, monumentOf } from '../fields.ts'
+import { isLocked as lockedIn, labelIn, monumentOf } from '../fields.ts'
 import { useEditor } from './context.ts'
 import { outdated, type Draft } from './drafts.ts'
 import FieldNotes from './FieldNotes.vue'
@@ -93,10 +93,7 @@ const notes = computed(() => {
   )
   return made.get(props.view.key)
 })
-const isLocked = (name: string): boolean => {
-  const locked = props.view.locked
-  return locked !== undefined && (locked.fields === undefined || locked.fields.has(name))
-}
+const isLocked = (field: string): boolean => lockedIn(props.view, field)
 /** What tells of the rows held stands beside each field it closes, else over them all. */
 const rowNoted = computed(() =>
   (notes.value?.row ?? []).filter(note => !note.holds || note.holds.length === 0)

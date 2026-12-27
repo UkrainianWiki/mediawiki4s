@@ -8,7 +8,7 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import { namesOf } from '../state/review.ts'
+import { titleOf } from '../state/review.ts'
 import type { Choice, ListConflict, Resolution, useList } from '../state/useList.ts'
 import type { Change } from '../wikitext/change.ts'
 import { columnsOf, monumentOf } from '../fields.ts'
@@ -122,10 +122,8 @@ const fields = computed(() => {
 const labelOf = (name: string): string =>
   fields.value.find(field => field.name === name)?.label ?? name
 
-const nameOf = (conflict: ListConflict): string => {
-  const { id, name } = namesOf(conflict.was, props.config)
-  return [id, name].filter(Boolean).join(' · ') || msg('review-unnamed')
-}
+const nameOf = (conflict: ListConflict): string =>
+  titleOf(conflict.was, props.config) || msg('review-unnamed')
 const did = computed(() => {
   const conflict = current.value!
   const { change } = conflict
@@ -213,10 +211,7 @@ const values = computed((): [string, string][] => {
   ] as [string, string][]
 })
 
-const namedAs = (values: ReadonlyMap<string, string>): string => {
-  const { id, name } = namesOf(values, props.config)
-  return [id, name].filter(Boolean).join(' · ')
-}
+const namedAs = (values: ReadonlyMap<string, string>): string => titleOf(values, props.config)
 const rowAsRead = (): ComparedRow => ({ title: msg('conflicts-read'), values: current.value!.was })
 function rowOfPage(row: number, pick?: string): ComparedRow {
   const broken = viewOf(row)?.problem !== undefined

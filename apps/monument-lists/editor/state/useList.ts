@@ -5,7 +5,7 @@ import { computed, shallowRef } from 'vue'
 import { layoutOf, type ListConfig } from '../../config/lists.ts'
 import type { Known } from '../checks.ts'
 import { messagesIn } from '../i18n/messages.ts'
-import { labelIn } from '../fields.ts'
+import { isLocked, labelOf } from '../fields.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import {
@@ -612,7 +612,7 @@ export function useList(
     const stale = writes.some(({ key, field, from }) => {
       const view = views.get(key)
       if (!view || view.problem || (view.values.get(field) ?? '') !== from) return true
-      return view.locked !== undefined && (view.locked.fields?.has(field) ?? true)
+      return isLocked(view, field)
     })
     if (stale) return 'gone'
     edit((sheet, list) =>
@@ -1011,8 +1011,7 @@ export function useList(
     const value = sign.field === undefined ? undefined : view.values.get(sign.field)
     const made = offersOf(sheet.page, config, view.key, sign, value, safeOnly)
     // A value of a field that may not be set is no fix.
-    const { locked } = view
-    if (!locked || (locked.fields && !locked.fields.has(sign.field ?? ''))) return made
+    if (!isLocked(view, sign.field ?? '')) return made
     return made.filter(offer => offer.fix.value === undefined || view.problem !== undefined)
   }
 
@@ -1101,10 +1100,7 @@ export function useList(
     // With nothing but conflicts there is nothing done to tell of.
     if (!sheet || entries.value.length + mends.value.length === 0) return ''
     const edited = editedRows(sheet, rows.value, entries.value, config.idFields)
-    const label = (name: string): string => {
-      const field = config.fields.find(one => one.name === name)
-      return field ? labelIn(field.label, config.lang, name) : name
-    }
+    const label = (name: string): string => labelOf(config, name, config.lang)
     return summaryOf(edited, wikiMsg, label, config.lang)
   }
 

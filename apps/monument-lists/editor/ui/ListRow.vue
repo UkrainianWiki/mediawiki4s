@@ -13,7 +13,7 @@ import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
 import BrokenRow from './BrokenRow.vue'
 import type { Draft } from './drafts.ts'
-import type { Column } from '../fields.ts'
+import { isLocked as lockedIn, type Column } from '../fields.ts'
 import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
 import { noteKeys, type RowNotes } from './notes.ts'
@@ -92,10 +92,7 @@ const below = computed(() =>
 const keys = computed(() => noteKeys(below.value))
 
 /** Whether the rows held inside the row keep this field from being set. */
-const isLocked = (field: string): boolean => {
-  const locked = props.view.locked
-  return locked !== undefined && (locked.fields === undefined || locked.fields.has(field))
-}
+const isLocked = (field: string): boolean => lockedIn(props.view, field)
 
 /** By hand is in the cell of the field, where it has one, which a row shown as text has not. */
 function manualOf(field?: string): (() => void) | undefined {

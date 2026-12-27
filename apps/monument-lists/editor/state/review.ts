@@ -122,6 +122,14 @@ export function namesOf(
   }
 }
 
+/** A row in one line; '' where it has neither an id nor a name. */
+export const inLine = ({ id, name }: { id: string; name: string }): string =>
+  [id, name].filter(Boolean).join(' · ')
+
+/** A row in one line, by its values. */
+export const titleOf = (values: ReadonlyMap<string, string>, config: ListConfig): string =>
+  inLine(namesOf(values, config))
+
 export function reviewOf(list: Reviewed, config: ListConfig): ReviewItem[] {
   const written = list.written()
   if (!written) return []

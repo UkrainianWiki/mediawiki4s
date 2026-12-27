@@ -30,7 +30,7 @@ import { asking } from './asking.ts'
 import { brokenHeight, brokenRow, signLines, signsByRow } from './broken.ts'
 import { outdated, type Draft } from './drafts.ts'
 import { sizeColumns } from './columns.ts'
-import { columnsOf, monumentOf } from '../fields.ts'
+import { columnsOf, isLocked, monumentOf } from '../fields.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
@@ -489,9 +489,8 @@ async function edit(key: number, col: number): Promise<void> {
   // A row shown as text has no cell to type in, and nothing would end the editing begun.
   if (row && asText(row)) return
   if (row?.removed) return void focusOn({ key, col })
-  const locked = row?.locked
   const field = columns.value[col - 1]?.field.name
-  if (locked && field !== undefined && (locked.fields === undefined || locked.fields.has(field))) {
+  if (row && field !== undefined && isLocked(row, field)) {
     await focusOn({ key, col })
     return
   }

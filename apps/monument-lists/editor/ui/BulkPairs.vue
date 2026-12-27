@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import type { Pair } from './bulk.ts'
-import { labelIn } from '../fields.ts'
+import { labelOf } from '../fields.ts'
 
 const props = defineProps<{
   pairs: Pair[]
@@ -18,10 +18,6 @@ const msg = useMessages()
 
 /** Where the values are of one field, its name need not stand beside each. */
 const several = computed(() => new Set(props.pairs.map(pair => pair.field)).size > 1)
-const labelOf = (name: string): string => {
-  const field = props.config.fields.find(one => one.name === name)
-  return field ? labelIn(field.label, props.language, name) : name
-}
 </script>
 
 <template>
@@ -47,7 +43,9 @@ const labelOf = (name: string): string => {
           {{ pair.from }}
         </td>
         <td class="ml-pairs__then" :data-label="msg('bulk-then')">
-          <span v-if="several" class="ml-pairs__field">{{ labelOf(pair.field) }}: </span>
+          <span v-if="several" class="ml-pairs__field"
+            >{{ labelOf(config, pair.field, language) }}:
+          </span>
           <span :lang="config.lang">{{ pair.to }}</span>
           <span v-if="pair.from !== ''" class="ml-pairs__replaces">{{ msg('bulk-replaces') }}</span>
         </td>

@@ -17,7 +17,7 @@ import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import { namesOf, reviewOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
+import { inLine, reviewOf, titleOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
 import { longest, summaryToSend } from '../state/summary.ts'
 import type { ListFinding } from '../state/findings.ts'
 import type { SaveOutcome, useList } from '../state/useList.ts'
@@ -25,7 +25,7 @@ import { account, compare, type Apis, type DiffLine } from '../wiki/lookups.ts'
 import type { Unmeant } from '../damage.ts'
 import ArrivalNote from './ArrivalNote.vue'
 import { choicesIn } from './columns.ts'
-import { labelIn } from '../fields.ts'
+import { labelOf } from '../fields.ts'
 import type { Draft } from './drafts.ts'
 import { findingText } from './notes.ts'
 
@@ -296,10 +296,7 @@ const diffLink = computed(() =>
   result.value?.kind === 'saved' ? `${host.value}/wiki/Special:Diff/${result.value.revision}` : ''
 )
 
-function fieldLabel(name: string): string {
-  const field = props.config.fields.find(one => one.name === name)
-  return field ? labelIn(field.label, props.language, name) : name
-}
+const fieldLabel = (name: string): string => labelOf(props.config, name, props.language)
 /** A value as it is told; a choice by its label, with the code that the wikitext gets. */
 function value(text: string, field: string): string {
   if (text === '') return msg('review-empty')
@@ -310,15 +307,13 @@ function value(text: string, field: string): string {
     ? choices.map(({ code, label }) => `${label} (${code})`).join(known?.several ?? '')
     : text
 }
-const rowName = (row: Named): string =>
-  [row.id, row.name].filter(Boolean).join(' · ') || msg('review-unnamed')
+const rowName = (row: Named): string => inLine(row) || msg('review-unnamed')
 const changedLine = ({ field, from, to }: FieldChange): string =>
   `${value(from, field)} → ${value(to, field)}`
 /** A row whose text is not applied, as the others are told, else by its number. */
 function unfinishedName(key: number): string {
   const row = props.list.listed.value.find(one => one.key === key)
-  const { id, name } = row ? namesOf(row.values, props.config) : { id: '', name: '' }
-  return [id, name].filter(Boolean).join(' · ') || msg('row-ref', props.numberOf(key))
+  return (row && titleOf(row.values, props.config)) || msg('row-ref', props.numberOf(key))
 }
 function place(one: Unmeant): string {
   const number = (one.row ?? 0) + 1
@@ -344,10 +339,8 @@ function conflictRow(at: number): Named | undefined {
   const view = props.list.listed.value.find(one => one.row === row && row !== undefined)
   return view && { key: view.key, id: '', name: '' }
 }
-const wasName = (at: number): string => {
-  const { id, name } = namesOf(conflicts.value[at]!.was, props.config)
-  return [id, name].filter(Boolean).join(' · ') || msg('review-unnamed')
-}
+const wasName = (at: number): string =>
+  titleOf(conflicts.value[at]!.was, props.config) || msg('review-unnamed')
 
 const primary = computed(() => {
   if (result.value?.kind === 'saved' || props.list.uncertain.value) return undefined

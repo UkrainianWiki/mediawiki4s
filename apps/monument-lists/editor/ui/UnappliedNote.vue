@@ -7,7 +7,7 @@ import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import type { Unapplied } from '../state/useList.ts'
 import type { Change } from '../wikitext/change.ts'
-import { labelIn } from '../fields.ts'
+import { labelOf } from '../fields.ts'
 
 const props = defineProps<{
   unapplied: Unapplied
@@ -20,10 +20,7 @@ defineEmits<{ drop: [] }>()
 
 const msg = useMessages()
 
-function label(name: string): string {
-  const field = props.config.fields.find(one => one.name === name)
-  return field ? labelIn(field.label, props.language, name) : name
-}
+const label = (name: string): string => labelOf(props.config, name, props.language)
 
 function placeOf({ after, table }: Extract<Change, { kind: 'add' | 'move' }>): string {
   if (typeof after === 'number') return msg('stored-after', after + 1)

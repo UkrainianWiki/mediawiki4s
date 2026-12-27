@@ -17,6 +17,17 @@ export function labelIn(labels: Record<string, string>, language: string, other 
   return labels[language] ?? labels.en ?? Object.values(labels)[0] ?? other
 }
 
+/** What a reader is told of a field: its label, or its own name where the list does not know it. */
+export function labelOf({ fields }: Pick<ListConfig, 'fields'>, name: string, language: string): string {
+  return labelIn(fields.find(field => field.name === name)?.label ?? {}, language, name)
+}
+
+/** Whether a field of a row may not be set: one of those named, or any where none is named. */
+export const isLocked = (
+  { locked }: { locked?: { fields?: ReadonlySet<string> } },
+  field: string
+): boolean => locked !== undefined && (locked.fields?.has(field) ?? true)
+
 /**
  * The fields to show, the id first; a hidden one has no column. At first those the list names as its
  * columns, else those of its order; `all` adds every other field.

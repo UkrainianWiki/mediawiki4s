@@ -1,5 +1,6 @@
 // The proposed summary of a save, in the wiki's language: what was done, in short. And what is
 // added to the person's summary at the save, within the wiki's limit.
+import { shownText } from '../checks.ts'
 import type { Msg } from '../i18n/messages.ts'
 import { keyOf, type Entry, type Sheet } from './rows.ts'
 import { valuesOf, type RowView } from './views.ts'
@@ -20,8 +21,6 @@ const rowsNamed = 3
  */
 export const longest = 500
 
-const comment = /<!--[\s\S]*?(?:-->|$)/g
-
 /** The changed rows in the order of the changes, each with what was done to it. */
 export function editedRows(
   sheet: Sheet,
@@ -30,7 +29,7 @@ export function editedRows(
   idFields: string[]
 ): Edited[] {
   const idOf = (values: ReadonlyMap<string, string>): string => {
-    const parts = idFields.map(f => (values.get(f) ?? '').replace(comment, '').trim())
+    const parts = idFields.map(f => shownText(values.get(f) ?? ''))
     return parts.some(part => part !== '') ? parts.join('-') : ''
   }
   const views = new Map(rows.map(view => [view.key, view]))

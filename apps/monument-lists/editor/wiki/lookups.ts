@@ -1,6 +1,7 @@
 // What is looked up about the values of rows: photos, orders, the uses of an id and the next free
 // one, places and Wikidata's values.
 import type { IdSeries, ListConfig } from '../../config/lists.ts'
+import { shownText } from '../checks.ts'
 import { partsFrom, unlinked, type Part } from '../parts.ts'
 import { readPage, valueOf } from '../wikitext/page.ts'
 import { plainText, type Params, type WikiApi } from './api.ts'
@@ -310,7 +311,7 @@ export async function idsOnLists(
       if (content === undefined) continue
       read.add(page.title)
       for (const row of readPage(content, templates).rows) {
-        const id = valueOf(row, idFields[0]!).replace(comment, '').trim()
+        const id = shownText(valueOf(row, idFields[0]!))
         if (id.startsWith(start)) ids.push(id)
       }
     }
@@ -349,7 +350,7 @@ export async function nextId(
   /** The running numbers of the series among the values that have the form of an id. */
   const numbersIn = (values: string[]): number[] =>
     values.flatMap(value => {
-      const id = value.replace(comment, '').trim()
+      const id = shownText(value)
       const digits = id.slice(start.length)
       if (!id.startsWith(start) || digits.length !== width || !/^\d+$/.test(digits)) return []
       const number = Number(digits)

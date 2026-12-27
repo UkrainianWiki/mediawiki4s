@@ -44,7 +44,7 @@ import type { Span } from '../wikitext/page.ts'
 import { asking } from './asking.ts'
 import type { Given } from './bulk.ts'
 import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
-import { columnsOf, labelIn } from '../fields.ts'
+import { columnsOf, labelOf } from '../fields.ts'
 import { contextKey } from './context.ts'
 import { useDrafts, type Draft } from './drafts.ts'
 import { useIdChecks } from './idChecks.ts'
@@ -696,8 +696,7 @@ const refusal = computed((): string => {
       const number = numbers.get(key) ?? 0
       const what = fixLabel(msg, sign, fix)
       if (field === undefined) return msg('fix-safe-row', number, what)
-      const found = props.config.fields.find(one => one.name === field)
-      return msg('fix-safe-item', number, found ? labelIn(found.label, props.language, field) : field, what)
+      return msg('fix-safe-item', number, labelOf(props.config, field, props.language), what)
     })
     return msg('fix-left', places.join('; '))
   }
