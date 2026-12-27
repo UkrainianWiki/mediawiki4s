@@ -36,7 +36,8 @@ test('the shared code knows no country’s fields or templates', () => {
     .filter(country => country.id.startsWith('ua'))
     .flatMap(country => country.fields.map(field => field.name))
     .filter(name => /(?![\x00-\x7f])\p{L}/u.test(name))
-  const templates = countries.flatMap(({ templates, aliases, references = [] }) => [
+  const templates = countries.flatMap(({ templates, aliases, references = [], photoTemplates = [] }) => [
+    ...photoTemplates,
     ...templates.row,
     ...templates.header,
     ...(aliases?.row ?? []),

@@ -7,6 +7,8 @@ export interface Places {
   wiki: string
   commons: string
   wikidata: string
+  /** The map server that knows the borders of Wikidata's items. */
+  borders: string
 }
 
 export function placesOf(mw: Mw): Places {
@@ -14,6 +16,7 @@ export function placesOf(mw: Mw): Places {
     wiki: String(mw.config.get('wgServerName')),
     commons: 'https://commons.wikimedia.org/w/api.php',
     wikidata: 'https://www.wikidata.org/w/api.php',
+    borders: 'https://maps.wikimedia.org/geoshape',
     ...(mw.config.get('monumentListsPlaces') as Partial<Places> | null)
   }
 }

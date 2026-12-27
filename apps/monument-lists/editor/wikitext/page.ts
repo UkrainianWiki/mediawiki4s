@@ -22,6 +22,8 @@ export interface Row {
   index: number
   span: Span
   params: Param[]
+  /** The parts without a name, each whole between its bars; absent where every part has one. */
+  unnamed?: Span[]
   layout: 'lines' | 'inline'
   /** An unclosed row may run to the end of the text: it must not be edited, moved or deleted. */
   problem?: 'unclosed' | 'positional' | 'duplicate-param'
@@ -368,6 +370,7 @@ function readRow(
   // Long names, which may hold nested rows, are compared and kept out of the Set: measured, a Set
   // of them takes memory by all their lengths together.
   const longNames: string[] = []
+  const unnamed: Span[] = []
   let positional = false
   let repeated = false
   open.parts.forEach((part, i) => {
@@ -375,6 +378,7 @@ function readRow(
     if (part.equals === undefined) {
       // A part of blanks and comments alone, as before `}}`, is nothing to keep a row from editing.
       positional ||= part.filled === true
+      unnamed.push({ start: part.pipe + 1, end: partEnd })
       return
     }
     const nameSpan = trimmedName(text, comments, part.pipe + 1, part.equals)
@@ -395,6 +399,7 @@ function readRow(
   return {
     span: { start: open.start, end },
     params,
+    ...(unnamed.length > 0 && { unnamed }),
     layout: open.parts.some(part => onOwnLine(text, part.pipe)) ? 'lines' : 'inline',
     ...(found && { problem: found })
   }
