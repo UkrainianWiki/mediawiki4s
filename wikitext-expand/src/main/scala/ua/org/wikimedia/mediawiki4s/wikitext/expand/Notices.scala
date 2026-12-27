@@ -26,6 +26,9 @@ private[expand] object Notices:
       .Replacements(values.zipWithIndex.map((value, n) => s"$$${n + 1}" -> value)*)
       .in(text)
 
+  /** The messages that have a text here. */
+  def Keys: Vector[String] = English.keys.toVector
+
   private val English: Map[String, String] = Map(
     "parser-template-loop-warning" -> "Template loop detected: [[:$1]]",
     "parser-template-recursion-depth-warning" -> "Template recursion depth limit exceeded ($1)",
@@ -51,6 +54,11 @@ private[expand] object Notices:
     "pfunc_expr_invalid_argument_ln" -> "Invalid argument for ln: less than or equal to 0.",
     "pfunc_expr_not_a_number" -> "In $1: Result is not a number.",
     "formatnum-nan" -> "Not a Number",
+    "pfunc_time_error" -> "Error: Invalid time.",
+    "pfunc_time_too_long" -> "Error: Too many #time calls.",
+    "pfunc_time_too_big" -> "Error: #time only supports years up to 9999.",
+    "pfunc_time_too_small" -> "Error: #time only supports years from 0.",
+    "pfunc_timef_bad_format" -> "Error: invalid format for #timef",
     "unstrip-depth-warning" -> "Unstrip depth limit exceeded ($1)",
     "unstrip-size-warning" -> "Unstrip size limit exceeded ($1)"
   )

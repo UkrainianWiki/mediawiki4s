@@ -141,7 +141,8 @@ object WikiSyntax:
       |SCRIPTPATH SERVER SERVERNAME STYLEPATH wbreponame"""
 
   /** Of the other magic words those that decide how a call reads. */
-  private val CaseSensitiveOthers = "rawsuffix=R"
+  private val CaseSensitiveOthers =
+    "rawsuffix=R timef-time=time timef-date=date timef-both=both timef-pretty=pretty"
 
   private val AnyCaseOthers =
     """default=#default defaultsort_noerror=noerror defaultsort_noreplace=noreplace

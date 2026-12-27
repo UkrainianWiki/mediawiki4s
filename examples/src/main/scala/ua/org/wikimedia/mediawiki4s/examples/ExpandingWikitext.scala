@@ -4,9 +4,10 @@ package ua.org.wikimedia.mediawiki4s.examples
 object ExpandingWikitext:
 
   def categories(): Unit =
-    import java.time.{Instant, ZoneOffset}
+    import java.time.{Instant, ZoneId}
     import scala.collection.concurrent.TrieMap
     import ua.org.wikimedia.mediawiki4s.Wiki
+    import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
     import ua.org.wikimedia.mediawiki4s.query.PageResult
     import ua.org.wikimedia.mediawiki4s.title.PageTitle
     import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
@@ -25,7 +26,17 @@ object ExpandingWikitext:
       def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = wiki.pages.exists(titles)
 
     val syntax = WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)
-    val site = ExpansionSite(wiki.site.info.general, syntax, Map.empty, ZoneOffset.UTC)
+    val messages = ExpansionSite.MessageKeys
+      .grouped(50)
+      .flatMap: keys =>
+        val asked = QueryParams().meta("allmessages").toParams ++
+          AllMessagesParams().messages(keys*).toParams
+        val answer = wiki.request(QueryParams.meta.request(asked)).body
+        for
+          message <- answer("query")("allmessages").arr
+          text <- message.obj.get("content")
+        yield message("name").str -> text.str
+    val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneId.of("UTC"))
     val expander = Expander(site, templates)
 
     val title = PageTitle("File:Example.jpg")

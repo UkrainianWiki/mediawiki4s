@@ -13,10 +13,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   its namespaces and its words, with those of its own language (`WikiSyntax.of`)
   * @param messages
   *   texts of its interface by their keys, with `$1` still in them, as `meta=allmessages` gives
-  *   them: those that a page asks for by `{{int:…}}`, and those of errors. One of an error that is
-  *   not here is written in English, and a [[Problem]] tells so.
+  *   them: those that a page asks for by `{{int:…}}`, and the [[ExpansionSite.MessageKeys]]. Of the
+  *   latter one that is not here is written as MediaWiki has it for the language, a notice of an
+  *   error in English, and a [[Problem]] tells so.
   * @param zone
-  *   its time zone, for `{{LOCALTIME}}` and its like
+  *   its time zone (`$wgLocaltimezone`), for `{{LOCALTIME}}`, `{{#timel:}}` and their like
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
@@ -24,3 +25,10 @@ final case class ExpansionSite(
     messages: Map[String, String],
     zone: ZoneId
 )
+
+object ExpansionSite:
+
+  /** The messages that an expansion asks for by itself: notices of errors, and the names of months
+    * and days.
+    */
+  val MessageKeys: Vector[String] = (Notices.Keys ++ Times.Keys).sorted
