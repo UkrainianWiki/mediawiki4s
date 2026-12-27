@@ -69,9 +69,9 @@ These are the only edits beyond the list, so what is not certain is left alone a
   [`Ukrainian monument`](https://commons.wikimedia.org/wiki/Template:Ukrainian_monument) holds the number of another register. A new redirect is to be added by hand.
 - **Not seen:** a call within `<ref>` or `<gallery>`, an id that another template or a parameter gives, and a page that the search does not know yet.
 - **Two looks at each change** that share no code: the one that makes it, and a guard that knows only plain forms of a call. What the guard does not
-  know is passed over, to be changed by hand. Of 6,900 made-up pages, many of them broken, 2,735 had the old id as MediaWiki 1.47.1 reads them:
-  2,206 were changed, and none of these read otherwise than meant; 172 had two calls of which the old one could not be taken out for certain, the guard refused 41, and 316 gave the id
-  by a template or a parameter within the call.
+  know is passed over, to be changed by hand. Of 9,000 made-up pages, many of them broken, 3,605 had the old id as MediaWiki 1.47.1 reads
+  them: 2,897 were changed, and none of these read otherwise than meant. 242 had both ids and the old call could not be taken out for certain, the guard refused 53, and in 413 the id was not seen, as where
+  a template or a parameter within the call gives it.
 - **A page with both ids** loses the call of the old one, with its line where nothing else is on it; a call that has other parameters too is left for a person.
 - **Whose a photo is** is told by the row's photo and category, the border of the row's item, and the distance. The row's own photo that lies
   too far away speaks against. Without the map server's answer the row's point is used, and the window says so.
