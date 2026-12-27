@@ -7,19 +7,20 @@
 For an editor of the lists of Ukrainian Wikipedia who wants to try the editor from their own account. Nobody else will see the button.
 The details, and the gadget for everybody, are in the [README](README.md#on-a-wiki).
 
-**The editor is new.** It has been tried on a test wiki, not on Wikipedia yet. Begin with a trial page (step 4), and look at
-the difference before every save. Your edits are made from your account, and you answer for them.
+**The editor is new.** It has been tried on a test wiki, and on real lists without saving; nobody has saved a page of Wikipedia
+with it yet. Begin with one small correction (step 4), and look at the difference before every save. Your edits are made from your account, and you answer for them.
 
 **You need** an account, a computer, and Chrome or Edge 110, Firefox 115, Safari 16 or newer.
 
 ### 1. Get the three files
 
-`loader.js`, `monument-lists.js` and `monument-lists.css`.
+Download `monument-lists.zip` from [the project's page](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-1) and unpack it. It
+holds `loader.js`, `monument-lists.js` and `monument-lists.css`. You need no other programs.
 
-A script on your account can do anything that you can. So build the files yourself, or take them from somebody whom you would trust
-with your account. Never load them from another person's page: whoever owns it could change them later.
+A script on your account can do anything that you can. So take the files only from this project, or from somebody whom you would trust
+with your account, and never load them from another person's page: whoever owns it could change them later.
 
-To build them, with git and Node 26:
+<details><summary>Or build the files yourself, with git and Node 26</summary>
 
 ```bash
 git clone https://github.com/UkrainianWiki/mediawiki4s.git
@@ -29,6 +30,8 @@ npm run build:gadget
 ```
 
 The files are then in `dist/gadget/`.
+
+</details>
 
 ### 2. Put them on the wiki
 
@@ -53,19 +56,20 @@ mw.loader.using( 'mediawiki.util', function () {
 } );
 ```
 
-### 4. Try it on a trial page
+### 4. Make one real correction
 
-1. Agree with the other editors on a page for trials whose name begins with `Вікіпедія:`, such as a subpage of the contest's pages.
-   In your own user space the button does not come.
-2. Copy into it the heading and a few rows of a real list, with the templates at its start and end, and save.
-3. Open the page. Among its actions, beside "Переглянути історію", is **"Редагувати список"**. In a narrower window it is under
-   "Інструменти" or "Ще".
-4. Change something and press **"Переглянути зміни"**. Read the difference of the wikitext, then press **"Зберегти"**.
-5. Look at the edit in the page's history: only what you changed may differ.
-6. **When you have finished, blank the page the same day.** The international monuments database reads every page with
-   these templates whose name begins with `Вікіпедія:`, so copied rows could get into it.
+1. Open a small list in which you know of a mistake: one of the regional lists, or of a special nomination.
+2. Among the page's actions, beside "Переглянути історію", is **"Редагувати список"**. In a narrower window it is under
+   "Інструменти" or "Ще". Press it.
+3. Correct the mistake and press **"Переглянути зміни"**. Read the difference of the wikitext: only what you changed may
+   differ. If anything else does, close the editor without saving and tell us.
+4. Press **"Зберегти"**.
+5. Look at the edit in the page's history once more, and at the list itself.
 
-After that, begin on a real list with a small change.
+The same monument may be in a regional list and in one of a special nomination. The editor changes only the page that is open.
+
+Please do not try the editor on copies of lists: the international monuments database reads every page whose name begins with
+`Вікіпедія:` and that has these rows, so the copies could get into it. In your own user space the button does not come.
 
 ### If something is wrong
 
@@ -88,19 +92,20 @@ Remove the lines of step 3 from `common.js` and reload past the browser's cache.
 Для редакторів списків української Вікіпедії, які хочуть спробувати редактор зі свого облікового запису. Кнопку бачитимете лише ви.
 Докладніше, зокрема про ґаджет для всіх, — у [README](README.md#on-a-wiki) (англійською).
 
-**Редактор новий.** Його випробувано на тестовій вікі, але ще не у Вікіпедії. Почніть із пробної сторінки (крок 4) і перед кожним
-збереженням переглядайте різницю. Редагування робляться від вашого імені, і відповідаєте за них ви.
+**Редактор новий.** Його випробувано на тестовій вікі та на справжніх списках без збереження; у Вікіпедії ним ще ніхто не зберігав
+сторінок. Почніть з одного невеликого виправлення (крок 4) і перед кожним збереженням переглядайте різницю. Редагування робляться від вашого імені, і відповідаєте за них ви.
 
 **Потрібні** обліковий запис, комп’ютер і браузер: Chrome чи Edge 110, Firefox 115, Safari 16 або новіша їхня версія.
 
 ### 1. Отримайте три файли
 
-`loader.js`, `monument-lists.js` і `monument-lists.css`.
+Завантажте `monument-lists.zip` зі [сторінки проєкту](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-1) і розпакуйте. У ньому
+`loader.js`, `monument-lists.js` і `monument-lists.css`. Інші програми не потрібні.
 
-Скрипт у вашому обліковому записі може все, що можете ви. Тому зберіть файли самі або візьміть їх у людини, якій довірили б свій
-обліковий запис. Ніколи не завантажуйте їх зі сторінки іншого користувача: її власник зможе згодом їх змінити.
+Скрипт у вашому обліковому записі може все, що можете ви. Тому беріть файли лише з цього проєкту або в людини, якій довірили б свій
+обліковий запис, і ніколи не підключайте їх зі сторінки іншого користувача: її власник зможе згодом їх змінити.
 
-Щоб зібрати файли, потрібні git і Node 26:
+<details><summary>Або зберіть файли самі: потрібні git і Node 26</summary>
 
 ```bash
 git clone https://github.com/UkrainianWiki/mediawiki4s.git
@@ -110,6 +115,8 @@ npm run build:gadget
 ```
 
 Файли з’являться в теці `dist/gadget/`.
+
+</details>
 
 ### 2. Розмістіть їх у вікі
 
@@ -135,19 +142,20 @@ mw.loader.using( 'mediawiki.util', function () {
 } );
 ```
 
-### 4. Спробуйте на пробній сторінці
+### 4. Зробіть одне справжнє виправлення
 
-1. Домовтеся з іншими редакторами про сторінку для проб, назва якої починається з `Вікіпедія:`, наприклад підсторінку сторінок
-   конкурсу. На ваших власних підсторінках кнопка не з’явиться.
-2. Скопіюйте на неї шапку й кілька рядків справжнього списку разом із шаблонами на його початку та в кінці й збережіть.
-3. Відкрийте сторінку. Серед її дій, біля «Переглянути історію», буде **«Редагувати список»**. У вужчому вікні шукайте цю дію в меню
-   «Інструменти» або «Ще».
-4. Змініть щось і натисніть **«Переглянути зміни»**. Прочитайте різницю вікітексту й натисніть **«Зберегти»**.
-5. Перегляньте це редагування в історії сторінки: відрізнятися має лише те, що змінили ви.
-6. **Закінчивши, того ж дня очистьте сторінку.** Міжнародна база пам’яток читає всі сторінки з цими шаблонами, назва яких
-   починається з `Вікіпедія:`, тож скопійовані рядки можуть потрапити до неї.
+1. Відкрийте невеликий список, у якому знаєте про помилку: список регіону або спеціальної номінації.
+2. Серед дій сторінки, біля «Переглянути історію», буде **«Редагувати список»**. У вужчому вікні шукайте цю дію в меню
+   «Інструменти» або «Ще». Натисніть її.
+3. Виправте помилку й натисніть **«Переглянути зміни»**. Прочитайте різницю вікітексту: відрізнятися має лише те, що змінили ви.
+   Якщо змінилося щось іще, закрийте редактор без збереження й повідомте нас.
+4. Натисніть **«Зберегти»**.
+5. Ще раз перегляньте це редагування в історії сторінки, а також сам список.
 
-Після цього почніть зі справжнього списку й невеликої зміни.
+Та сама пам’ятка може бути і в списку регіону, і в списку спеціальної номінації. Редактор змінює лише відкриту сторінку.
+
+Будь ласка, не випробовуйте редактор на копіях списків: міжнародна база пам’яток читає всі сторінки з такими рядками, назва яких
+починається з `Вікіпедія:`, тож копії можуть потрапити до неї. На ваших власних підсторінках кнопка не з’явиться.
 
 ### Якщо щось не так
 
