@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { CdxButton } from '@wikimedia/codex'
 import { computed, nextTick, useId, useTemplateRef } from 'vue'
 
 import type { BudgetAnswer, BudgetFindingView, FundInYearView } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { allLines, explainedId } from '../state/useBudget'
+import { allFindingsId, allLines, explainedId, shownFindings } from '../state/useBudget'
 import type { Tree } from '../state/useTree'
 import BudgetFinding from './BudgetFinding.vue'
 import { lineText } from './budgetTexts'
@@ -18,6 +19,14 @@ const id = useId()
 const heading = useTemplateRef('heading')
 const explainedKey = computed(() => explainedId(props.view.year, props.shown.fund))
 const explainedOpen = computed(() => props.tree.isOpen(explainedKey.value))
+
+const allKey = computed(() => allFindingsId(props.view.year, props.shown.fund))
+/** The first ones, until a person asks for all: the budget itself stands below them. */
+const findings = computed(() =>
+  props.tree.isOpen(allKey.value)
+    ? props.shown.findings
+    : props.shown.findings.slice(0, shownFindings)
+)
 
 const lines = computed(() => allLines(props.shown.lines))
 const hasReported = computed(() =>
@@ -40,11 +49,24 @@ const why = computed(() => {
   const { total, notRead } = props.view.page
   return total === null && !notRead.length ? msg('budget-page-no-total') : undefined
 })
+/** Why it was not compared with the single payments, where the project has tables of them. */
+const whyNotSpent = computed(() => {
+  const { spentNotCompared } = props.shown
+  if (!hasReported.value || !props.view.tables.chosen.length) return undefined
+  if (spentNotCompared === null || spentNotCompared === 'year-not-over') return undefined
+  return msg(`spent-not-${spentNotCompared}`)
+})
 const notRead = computed(() => (hasReported.value ? (props.view.page?.notRead ?? []) : []))
 
 function lineOf({ line }: BudgetFindingView): string {
   const found = lines.value.find(({ key }) => key === line)
   return found ? lineText(found) : (line ?? '')
+}
+
+/** The button is gone then, so the focus goes to the heading. */
+async function showAll(): Promise<void> {
+  props.tree.toggle(allKey.value)
+  await moved()
 }
 
 /** The card went to another place, and the focus with it, unless a person went elsewhere. */
@@ -62,7 +84,7 @@ async function moved(): Promise<void> {
       </h4>
       <ul class="checks__list" :aria-labelledby="`${id}-open`">
         <budget-finding
-          v-for="finding in shown.findings"
+          v-for="finding in findings"
           :key="finding.key"
           :finding="finding"
           :year="view.year"
@@ -70,9 +92,17 @@ async function moved(): Promise<void> {
           :saved="moved"
         />
       </ul>
+      <cdx-button
+        v-if="findings.length < shown.findings.length"
+        weight="quiet"
+        @click="showAll"
+      >
+        {{ msg('budget-added-all', numberText(shown.findings.length)) }}
+      </cdx-button>
     </template>
     <p v-else ref="heading" tabindex="-1">{{ allWell }}</p>
     <p v-if="why !== undefined">{{ why }}</p>
+    <p v-if="whyNotSpent !== undefined">{{ whyNotSpent }}</p>
     <template v-if="notRead.length">
       <p :id="`${id}-not-read`">{{ msg('budget-page-not-read') }}</p>
       <ul :aria-labelledby="`${id}-not-read`">

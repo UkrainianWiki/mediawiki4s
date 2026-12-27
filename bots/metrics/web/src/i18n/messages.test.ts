@@ -144,6 +144,14 @@ describe('The first language', () => {
   })
 })
 
+describe('A value that ends with a point', () => {
+  it('ends the sentence too, as a day in Ukrainian does', () => {
+    setLanguage('uk')
+    expect(msg('spent-until', '20 грудня 2026 р.')).toMatch(/2026 р\.$/)
+    expect(msg('spent-until', '20 грудня')).toMatch(/грудня\.$/)
+  })
+})
+
 describe('A choice', () => {
   it('is kept for a year for every port of the bot, and for no other site', () => {
     const kept = vi.spyOn(document, 'cookie', 'set')

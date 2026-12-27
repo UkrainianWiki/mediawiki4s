@@ -116,10 +116,14 @@ describe('The files', () => {
     expect(files[3]).toBe('Targets targets.tsv is not there')
   })
 
-  it('without a register say which to make, and where its columns are told', async () => {
+  it('without a register ask first whether the folder is the right one, then say what to make', async () => {
     bot.replies['GET api/project'] = () => [200, { ...projectEmpty, settingsProblem: null }]
     await opened()
-    expect(shown()).toContain('save it as activities.tsv in the folder example-project')
+    const words = shown()
+    expect(words).toContain('Is “example-project” the folder of your project?')
+    expect(words).toContain('with the right folder: java -jar mediawiki4s-metrics.jar ui {folder}')
+    expect(words).toContain('save it there as activities.tsv')
+    expect(words.indexOf('the right folder')).toBeLessThan(words.indexOf('save it there'))
     expect(byRole('link', 'Which columns the register has').getAttribute('href')).toMatch(
       /README\.md#the-register$/
     )

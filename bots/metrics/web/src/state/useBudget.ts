@@ -34,6 +34,7 @@ import type {
 } from '../api/types'
 import { askBeforeLeaving } from './askBeforeLeaving'
 import { inTurn, provided, type Asked, type Bot } from './bot'
+import { newSpending, type Spending } from './spending'
 import type { NotDone, NotSaved, Saving } from './usePublished'
 import { isGoing } from './useRun'
 
@@ -145,6 +146,8 @@ export interface Budget {
   reasons: Map<string, Change<string>>
   /** The funds that a person is changing, by their ids. */
   funds: Map<string, Change<FundSaid>>
+  /** What a person says of the money that was spent. */
+  spending: Spending
   /** The line whose link in the results was followed, until it is shown. */
   wanted: Ref<WantedLine | undefined>
   /** The form for reading of a year, as a person left it. */
@@ -220,6 +223,14 @@ export function reasonId(year: number, reason: string | undefined, key: string):
 /** Whether the explained ones of a fund are open, in the tree. */
 export function explainedId(year: number, fund: string): string {
   return `explained ${JSON.stringify([year, fund])}`
+}
+
+/** How many differences of a fund are shown first. */
+export const shownFindings = 10
+
+/** Whether all differences of a fund are shown, in the tree. */
+export function allFindingsId(year: number, fund: string): string {
+  return `all findings ${JSON.stringify([year, fund])}`
 }
 
 /** Whether the details of a line are open, in the tree. */
@@ -473,8 +484,11 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
     )
   }
 
+  const spending = newSpending(bot, view, save)
+
   const isTyped = computed(
     () =>
+      spending.isTyped.value ||
       [...lines.values(), ...funds.values()].some(({ said, basis }) => !isSame(said, basis)) ||
       [...reasons.values()].some(({ said, basis }) => isReasonTyped(said, basis))
   )
@@ -509,6 +523,7 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
     lines,
     reasons,
     funds,
+    spending,
     wanted,
     draftOf,
     again,

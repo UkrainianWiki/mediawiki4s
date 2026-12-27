@@ -4,12 +4,14 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import type { BudgetReadRequest, ProjectView } from '../api/types'
 import { msg } from '../i18n/messages'
+import AllSpent from '../parts/AllSpent.vue'
 import BudgetFund from '../parts/BudgetFund.vue'
 import BudgetLost from '../parts/BudgetLost.vue'
 import BudgetPreview from '../parts/BudgetPreview.vue'
 import BudgetReadForm from '../parts/BudgetReadForm.vue'
 import ConfirmDialog from '../parts/ConfirmDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
+import SpendingPart from '../parts/SpendingPart.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useAddress } from '../state/address'
@@ -37,6 +39,7 @@ const heading = useTemplateRef('heading')
 const form = useTemplateRef('form')
 const preview = useTemplateRef('preview')
 const funds = useTemplateRef('funds')
+const spending = useTemplateRef('spending')
 const opener = useTemplateRef<{ $el: HTMLElement }>('opener')
 
 /** What a person wants to read in place of what waits, and was not asked about yet. */
@@ -289,6 +292,7 @@ usePageSeen(() => {
           </cdx-button>
         </budget-read-form>
         <template v-if="hasLines || view.funds.length">
+          <spending-part ref="spending" :key="year" :view="view" :tree="tree" />
           <budget-fund
             v-for="one in shown"
             :key="one.shown.fund"
@@ -299,7 +303,9 @@ usePageSeen(() => {
             :report="report"
             :no-report="noReport"
             :tree="tree"
+            @why="spending?.showWhy()"
           />
+          <all-spent v-if="view.allSpent" :spent="view.allSpent" :year="view.year" />
         </template>
       </template>
       <confirm-dialog

@@ -23,6 +23,8 @@ const props = defineProps<{
   noReport: boolean
   tree: Tree
 }>()
+/** To where it is told why payments are not counted. */
+const emit = defineEmits<{ why: [] }>()
 
 const { funds, setFund } = useBudget()
 const root = useTemplateRef('root')
@@ -160,6 +162,7 @@ defineExpose({
         :report="report"
         :no-report="noReport"
         :tree="tree"
+        @why="emit('why')"
       />
     </template>
   </section>
