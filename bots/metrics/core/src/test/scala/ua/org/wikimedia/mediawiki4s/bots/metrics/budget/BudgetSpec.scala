@@ -102,7 +102,12 @@ class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     )
     in
 
-  private def read(in: Path): Checked[Budget] = Budget.read(in, Ours, Activities)
+  private def read(in: Path): Checked[Budget] =
+    def held(file: BudgetFile): Checked[Option[Array[Byte]]] =
+      val at = in.resolve(file.fileName)
+      if Files.isDirectory(at) then Left(file.notRead)
+      else Right(Option.when(Files.exists(at))(Files.readAllBytes(at)))
+    Budget.of(held, Ours, Activities)
 
   /** With these rows in `lines.tsv`, each of its cells by column. */
   private def readLines(rows: Map[String, String]*): Checked[Budget] =

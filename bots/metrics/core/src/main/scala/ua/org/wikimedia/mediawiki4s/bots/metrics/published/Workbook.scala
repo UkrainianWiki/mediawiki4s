@@ -79,9 +79,7 @@ object Workbook:
     val strings = all
       .filter(_.kind == "sharedStrings")
       .flatMap(link => PartXml.read(parts.take(link.part), "sst")(texts(_, parts.things)))
-    val styles = all
-      .filter(_.kind == "styles")
-      .flatMap(link => PartXml.read(parts.take(link.part), "styleSheet")(SheetDates.styles))
+    val styles = all.filter(_.kind == "styles").flatMap(link => stylesOf(parts, link))
     val dates = SheetDates(styles.toSet, head.isFrom1904)
     val read = head.sheets.flatMap { sheet =>
       val link = links.getOrElse(sheet.link, throw Refusal(WorkbookError.Damaged))
@@ -101,6 +99,11 @@ object Workbook:
     // An author of one sheet's comments may be named in those of another.
     val people = ListedPeople(persons ++ read.flatMap(_.comments.names))
     read.map(_.told(people))
+
+  /** None where they do not read, since they tell no more than which numbers are dates. */
+  private def stylesOf(parts: WorkbookParts, link: PartLink): Set[Int] =
+    try PartXml.read(parts.take(link.part), "styleSheet")(SheetDates.styles)
+    catch case refusal: Refusal if refusal.error == WorkbookError.Damaged => Set.empty
 
   /** A sheet without its comments yet, and these as the file has them. */
   private final case class Commented(sheet: Sheet, comments: SheetComments):

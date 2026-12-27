@@ -30,8 +30,6 @@ object Explained:
   private val CountedColumn = "counted"
   private val ReasonColumn = "reason"
 
-  private val FourDigits = "[1-9][0-9]{3}".r
-
   private def text(name: String)(of: Explained => String): Column[Explained] =
     Column.text(name)(row => KeptCell.written(of(row)))
 
@@ -76,7 +74,7 @@ object Explained:
 
   private def explained(record: Record): Checked[Explained] =
     val year = Some(InputFile.cell(record, YearColumn))
-      .filter(FourDigits.matches)
+      .filter(InputFile.FourDigits.matches)
       .map(_.toInt)
       .toRight(InputFile.problem(record, YearColumn, "year is a year of four digits, as in 2025"))
     val finding = InputFile.filled(record, FindingColumn)

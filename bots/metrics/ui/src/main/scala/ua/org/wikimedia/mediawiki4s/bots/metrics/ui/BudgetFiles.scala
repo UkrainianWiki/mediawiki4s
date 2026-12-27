@@ -108,7 +108,7 @@ final class BudgetFiles private[ui] (
       // Nothing is asked for that could not be kept.
       _ <- locked(fundOf(asked.fund))
       source <- sourceOf(asked.from)
-      sheets <- reading(sheetsOf(source))
+      sheets <- reading(sheetsOf(asked.from))
       preview <- changing(previewOf(asked, source, sheets))
     yield preview
 
@@ -170,7 +170,8 @@ final class BudgetFiles private[ui] (
       at = budget.lines.indexWhere(line =>
         line.fund == fund && line.year == year && line.key.value == key
       )
-      _ <- Either.cond(at >= 0, (), NoLine)
+      isTotal = key == LineKey.Total.value
+      _ <- Either.cond(at >= 0, (), if isTotal then Unfit(NoTotal) else NoLine)
       line = budget.lines(at)
       isBare = asked.of == LineOf.Nothing && asked.activity.isEmpty
       _ <- Either.cond(isBare || !line.isTotal, (), Unfit(OfTotal))
@@ -251,20 +252,19 @@ final class BudgetFiles private[ui] (
     case BudgetFrom.Address(url) =>
       SheetAddress.of(url).map(of => SourceOf.Address(of.url)).toRight(Unfit(NoSpreadsheet))
 
-  private def sheetsOf(source: SourceOf): Either[BudgetProblemView, Vector[Sheet]] = source match
-    case SourceOf.File(name) =>
+  private def sheetsOf(from: BudgetFrom): Either[BudgetProblemView, Vector[Sheet]] = from match
+    case BudgetFrom.File(name) =>
       WorkbookFile
         .sheets(project, name)
         .left
         .map(of => BudgetProblemView(of.reason, of.values, of.text))
-    case SourceOf.Address(url) =>
+    case BudgetFrom.Address(url) =>
       SheetAddress
         .of(url)
         .toRight(FetchProblem.OtherHost)
         .flatMap(address => ask(_.sheet(address)))
         .left
         .map(of => BudgetProblemView.of(of.reason))
-    case SourceOf.Typed => Left(BudgetProblemView.of(Reason.NotWorkbook))
 
   /** What the `sheets` would change, which then wait to be kept unless there is a problem. */
   private def previewOf(
@@ -357,7 +357,7 @@ final class BudgetFiles private[ui] (
     for
       _ <- Either.cond(name.nonEmpty, (), Unfit("a fund needs a name"))
       _ <- Either.cond(
-        Currency.matches(asked.currency),
+        Fund.Currency.matches(asked.currency),
         (),
         Unfit("a currency is a code of three capital letters, as in USD")
       )
@@ -437,7 +437,7 @@ final class BudgetFiles private[ui] (
     State(
       BudgetFile.values.map(file => file -> held.held(nameOf(file.fileName))).toMap,
       held.held(ExplainedFile),
-      if missing.isEmpty then project.affiliate else Right(NoAffiliate),
+      if missing.isEmpty then project.affiliate else Right(Affiliate.Nothing),
       missing.map(role => project.inRoot(role.file)),
       project.register,
       year => held.held(ProjectFolder.readingName(year))
@@ -460,7 +460,7 @@ final class BudgetFiles private[ui] (
       budget.sources.map(BudgetSourceView.of),
       versionOf(state.explained),
       money.map(PageMoneyView.of),
-      OursView.of(state.affiliate.getOrElse(NoAffiliate)),
+      OursView.of(state.affiliate.getOrElse(Affiliate.Nothing)),
       OurActivity.of(state.register),
       project.ownWorkbooks,
       state.problems.map(of => problem(inFolder(of)))
@@ -484,16 +484,14 @@ private[ui] object BudgetFiles:
 
   private val ExplainedFile = nameOf(BudgetExplained.FileName)
 
-  private val NoAffiliate = Affiliate(Vector.empty, Vector.empty, Vector.empty)
-
-  private val Currency = "[A-Z]{3}".r
-
   private val NoLinks =
     "the project's links have no address of the grant request, nor of this year's report"
   private val NameNotKept =
     "the file's name begins or ends with a space, or has a tab or another character that the " +
       "budget's files do not keep: rename it"
   private val OfTotal = "the total takes a note alone: say what the lines pay for"
+  private val NoTotal =
+    "the spreadsheet gave no total of its own, so that of the lines takes no note"
   private val NoSpreadsheet =
     "the address is not that of a Google spreadsheet; save the workbook in the project's folder"
 
@@ -597,7 +595,7 @@ private[ui] object BudgetFiles:
 
     /** Whether the project has what a line is said to be of. */
     def ours(asked: BudgetLineRequest): Either[BudgetRefusal, Unit] =
-      val known = affiliate.getOrElse(NoAffiliate)
+      val known = affiliate.getOrElse(Affiliate.Nothing)
       val isOurs = asked.of match
         case LineOf.Programmes(ids) => ids.forall(known.programmes.map(_.id).contains)
         case LineOf.Direction(id)   => known.directions.exists(_.id == id)

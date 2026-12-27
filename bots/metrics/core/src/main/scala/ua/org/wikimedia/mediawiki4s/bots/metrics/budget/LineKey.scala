@@ -36,9 +36,13 @@ object LineKey:
     val bare = Dashes.replaceAllIn(Others.replaceAllIn(lower, "-"), "")
     val short = Dashes.replaceAllIn(cut(bare), "")
     val key = if short.isEmpty then Nameless else short
-    (key +: LazyList.from(Second).map(number => s"$key-${number.toString}"))
-      .find(of => of != Total && !taken(of))
-      .getOrElse(key)
+    free(key, of => of == Total || taken(of))
+
+  /** `name`, or with a number, `name-2`, when it is one of those `taken`. */
+  private[metrics] def free(name: String, taken: String => Boolean): String =
+    (name +: LazyList.from(Second).map(number => s"$name-${number.toString}"))
+      .find(!taken(_))
+      .getOrElse(name)
 
   /** At most [[MostLetters]], and no half of a letter that takes two. */
   private def cut(text: String): String =

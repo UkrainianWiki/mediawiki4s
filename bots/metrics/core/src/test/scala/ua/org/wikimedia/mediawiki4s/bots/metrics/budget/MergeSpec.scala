@@ -680,7 +680,7 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     merged.changed.map((_, now) => now) should contain(prizes)
   }
 
-  "The year after" should "take over what lines pay for by names, never by number" in {
+  "The year after" should "take over what lines pay for by names, and no activity" in {
     val paired = Planned.map(line =>
       line.key.value match
         case "example-prizes" =>
@@ -702,15 +702,15 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     val merged = mergeIn(2027, paired, next, "next", Fills.Granted)
     merged.lines.take(paired.size) shouldBe paired
     merged.added.map(line => (line.year, line.of, line.activity)) shouldBe Vector(
-      LineOf.Nothing -> None,
-      LineOf.Nothing -> None,
-      LineOf.Nothing -> None,
-      LineOf.Programmes(Vector("photos")) -> Some("week"),
-      LineOf.Programmes(Vector("reserve")) -> None,
-      LineOf.Nothing -> None,
-      LineOf.Nothing -> None,
-      LineOf.Nothing -> None
-    ).map((of, activity) => (Some(2027), of, activity))
+      LineOf.Nothing,
+      LineOf.Nothing,
+      LineOf.Nothing,
+      LineOf.Programmes(Vector("photos")),
+      LineOf.Programmes(Vector("reserve")),
+      LineOf.Nothing,
+      LineOf.Nothing,
+      LineOf.Nothing
+    ).map(of => (Some(2027), of, None))
     merged.added.map(_.requested) shouldBe Vector.fill(8)(None)
     // What a person pairs or unpairs in the year is not taken over again.
     val unpaired = merged.lines.map(line => line.copy(of = LineOf.Nothing, activity = None))

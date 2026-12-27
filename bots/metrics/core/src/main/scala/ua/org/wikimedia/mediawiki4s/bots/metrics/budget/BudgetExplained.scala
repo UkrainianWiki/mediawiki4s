@@ -38,8 +38,6 @@ object BudgetExplained:
   private val OtherColumn = "other"
   private val ReasonColumn = "reason"
 
-  private val FourDigits = "[1-9][0-9]{3}".r
-
   private def text(name: String)(of: BudgetExplained => String): Column[BudgetExplained] =
     Column.text(name)(row => KeptCell.written(of(row)))
 
@@ -83,9 +81,9 @@ object BudgetExplained:
 
   private def explained(record: Record): Checked[BudgetExplained] =
     val year = InputFile.cell(record, YearColumn) match
-      case ""                  => Right(None)
-      case text @ FourDigits() => Right(Some(text.toInt))
-      case _                   =>
+      case ""                         => Right(None)
+      case InputFile.FourDigits(text) => Right(Some(text.toInt))
+      case _                          =>
         Left(
           InputFile.problem(
             record,

@@ -833,6 +833,56 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     shown(ok(of.put("lines/main/total", asked)))("total")("note").str shouldBe "In two parts"
   }
 
+  it should "take no note of a total that is made of the lines, and say why" in {
+    val of = fixture()
+    val last = Plan.cells.keys.map(_.row).max
+    val withoutTotal = Plan.copy(cells = Plan.cells.filterNot((at, _) => at.row == last))
+    of.book("plan.xlsx", withoutTotal)
+    val view = keep(of, ok(of.post("read", asking("plan.xlsx", Null, "granted"))), Main)
+    shown(view)("total")("own").bool shouldBe false
+    val before = files(of)
+    val asked = lineAsked(of, "programmes" -> ujson.Arr(), "note" -> "By hand")
+    refused(of, of.put("lines/main/total", asked), 422) should include("gave no total")
+    refused(of, of.put("lines/main/nowhere", asked), 409): Unit
+    files(of) shouldBe before
+  }
+
+  "A remark in a file of the budget" should "be told with its line, and nothing be written" in {
+    val of = reported()
+    for file <- Vector(Lines, Funds, Sources) do
+      val whole = of.text(file)
+      of.write(file, whole + "# a remark\n")
+      val view = ok(of.get(2026))
+      withClue(file) {
+        view("problems").arr.map(_("line").num.toInt).toSet shouldBe Set(
+          whole.linesIterator.size + 1
+        )
+        of.put("lines/main/example-prizes", lineAsked(of, "programmes" -> ujson.Arr()))
+          .status should
+          not be 200
+        of.text(file) shouldBe whole + "# a remark\n"
+      }
+      of.write(file, whole)
+  }
+
+  "An empty line in a file of the budget" should "be read over, and left out by a save" in {
+    val of = reported()
+    val whole = of.text(Lines)
+    of.write(Lines, whole.replaceFirst("\n", "\n\n") + "\n")
+    val view = ok(of.get(2026))
+    view("problems").arr shouldBe empty
+    def note(text: String) =
+      ok(
+        of.put(
+          "lines/main/example-postage",
+          lineAsked(of, "programmes" -> ujson.Arr(), "note" -> text)
+        )
+      )
+    note("Another"): Unit
+    note("By weight"): Unit
+    of.text(Lines) shouldBe whole
+  }
+
   "A budget whose lines are paired" should "tell which of the two files is missing" in {
     for (name, role) <- Vector("programmes.tsv" -> "programmes", "directions.tsv" -> "directions")
     do

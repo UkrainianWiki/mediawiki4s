@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
+import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.tables.{Field, ReadError, ReadOptions, Record, Tsv}
 
@@ -23,6 +24,9 @@ private[metrics] object InputFile:
 
   /** The file that a problem is told of, in its message. */
   val TheFile: String = "the file"
+
+  /** A year in a cell. */
+  val FourDigits: Regex = "([1-9][0-9]{3})".r
 
   private val Comment = '#'
   private val Tab = "\t"

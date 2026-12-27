@@ -46,12 +46,11 @@ private[ui] final case class BudgetReading(
   /** The sort of its sums and its day, with a number where there is such a source already. */
   private def newId(sources: Vector[Source]): SourceId =
     val bare = s"${FillsView.of(fills)}-${readOn.toString}"
-    SourceId(BudgetReading.free(bare, sources.map(_.id.value).toSet))
+    SourceId(LineKey.free(bare, sources.map(_.id.value).toSet))
 
 private[ui] object BudgetReading:
 
   /** The number of the second thing of one name. */
-  private val Second = 2
 
   /** The year or the years at the beginning of a sheet's title. */
   private val YearBefore = """^20\d\d(?:\s*[-–—/]\s*(?:20)?\d\d)?(?![\p{L}\p{N}])[\s:.,–—-]*""".r
@@ -68,15 +67,9 @@ private[ui] object BudgetReading:
     val bare = YearBefore.replaceFirstIn(CurrencyAfter.replaceFirstIn(title, ""), "").trim
     if bare.isEmpty then title else bare
 
-  /** `name`, or with a number when it is one of those `taken`. */
-  private def free(name: String, taken: Set[String]): String =
-    (name +: LazyList.from(Second).map(number => s"$name-${number.toString}"))
-      .find(!taken(_))
-      .getOrElse(name)
-
   /** The id of a new fund. */
   def fundId(name: String, taken: Vector[Fund]): String =
-    free(LineKey.of(name, Set.empty).value, taken.map(_.id).toSet)
+    LineKey.free(LineKey.of(name, Set.empty).value, taken.map(_.id).toSet)
 
   /** The budget of `sheets`, of the one named `sheet` where a person says one. */
   def read(
@@ -136,7 +129,7 @@ private[ui] object BudgetReading:
   object Funds:
     def of(read: BudgetRead): Funds =
       Funds(read.funds.foldLeft(Vector.empty[(String, ReadFund)]) { (before, fund) =>
-        before :+ (free(fund.name, before.map((name, _) => name).toSet) -> fund)
+        before :+ (LineKey.free(fund.name, before.map((name, _) => name).toSet) -> fund)
       })
 
   /** The fund that a workbook of the `year` is of, for a person to correct; its currency is empty

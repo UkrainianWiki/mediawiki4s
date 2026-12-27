@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.LocalDate
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{Fills, LineOf}
 
 /** Where a workbook is to be read. */
@@ -146,7 +147,7 @@ private[ui] object BudgetRequests:
   /** One of four digits, as in an address. */
   private def year(json: ujson.Value): Int =
     val year = Api.year(json, YearKey)
-    if Api.FourDigits.matches(year.toString) then year else refused("a year has four digits")
+    if InputFile.FourDigits.matches(year.toString) then year else refused("a year has four digits")
 
   /** What stands under a key that may be left out. */
   private def under(json: ujson.Value, key: String): Option[ujson.Value] =

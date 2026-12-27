@@ -398,13 +398,12 @@ private final class Merge(
   /** The line read `at` this position as a new one, where `keys` are those of all lines read. */
   private def newLine(at: Int, keys: Vector[LineKey]): Line =
     val by = read.lines(at)
-    val before = yearBefore.get(at)
     withGiven(
       blank(keys(at), KeptCell.line(by.name)).copy(
         under = by.under.map(keys),
         number = ofRead(at).number,
-        of = before.fold(LineOf.Nothing)(_.of),
-        activity = before.flatMap(_.activity),
+        // Its programmes go on in the next year; an activity is of one year.
+        of = yearBefore.get(at).fold(LineOf.Nothing)(_.of),
         note = written(by.note)
       ),
       sums(at)

@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, 
 /** The tables of the files of a [[Budget]]. */
 private[budget] object KeptBudget:
 
-  import InputFile.{cell, filled, problem}
+  import InputFile.{FourDigits, cell, filled, problem}
 
   private val IdColumn = "id"
   private val NameColumn = "name"
@@ -62,8 +62,6 @@ private[budget] object KeptBudget:
   /** The signs of one currency alone. */
   private val Signs = Map('€' -> "EUR", '£' -> "GBP", '₴' -> "UAH")
 
-  private val FourDigits = "[1-9][0-9]{3}".r
-  private val Currency = "[A-Z]{3}".r
   private val WebAddress = """https?://\S+""".r
 
   private def text[R](name: String)(of: R => String): Column[R] =
@@ -238,7 +236,7 @@ private[budget] object KeptBudget:
     val id = filled(record, IdColumn)
     val name = filled(record, NameColumn)
     val currency = filled(record, CurrencyColumn).filterOrElse(
-      Currency.matches,
+      Fund.Currency.matches,
       problem(record, CurrencyColumn, "currency is a code of three capital letters, as in USD")
     )
     val first = date(record, FirstColumn)

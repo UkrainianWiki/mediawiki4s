@@ -331,7 +331,7 @@ final class PublishedFiles private[ui] (
       pairs <- state.names.writable(NamesFile, version)
       _ <- Either.cond(figures == state.figures.version, (), OtherVersion(figuresFile(year)))
       names = Vector(PublishedNames.of(state.published), pairs.of(year).names)
-      changed <- change(names, pairs, state.affiliate.getOrElse(NoAffiliate))
+      changed <- change(names, pairs, state.affiliate.getOrElse(Affiliate.Nothing))
       _ <- replace(NamesFile, version, Pairs.write(changed))
     yield ()
   }
@@ -360,7 +360,7 @@ final class PublishedFiles private[ui] (
       held.held(readingFile(year)),
       table(NamesFile, Pairs.Empty, Pairs.Header)(Pairs.read(_, _)),
       table(ExplainedFile, Vector.empty, Explained.Header)(Explained.read(_, _)),
-      if hasBoth then project.affiliate else Right(NoAffiliate),
+      if hasBoth then project.affiliate else Right(Affiliate.Nothing),
       if hasBoth then project.targets(year) else Right(Vector.empty),
       if hasBoth then project.reportData(year) else None,
       findings
@@ -385,14 +385,14 @@ final class PublishedFiles private[ui] (
   private def viewOf(state: State, problem: ReadError => ProblemView): PublishedView =
     val year = state.year
     val pairs = state.pairs.of(year)
-    val affiliate = state.affiliate.getOrElse(NoAffiliate)
+    val affiliate = state.affiliate.getOrElse(Affiliate.Nothing)
     val pairing = pairs.pairing(state.published, affiliate)
     val (explained, open) = state.findings
       .map(finding => finding -> state.said.find(isSaid(_, finding)))
       .partition((_, said) => said.isDefined)
     val elsewhere = if state.names.isThere then namesElsewhere(year) else Vector.empty
     def shown(finding: Finding) = PublishedFindingView.of(finding)
-    val isOurs = affiliate != NoAffiliate
+    val isOurs = affiliate != Affiliate.Nothing
     PublishedView(
       year,
       addressOf(year),
@@ -428,8 +428,6 @@ object PublishedFiles:
 
   private[ui] val NamesFile = "published-names.tsv"
   private[ui] val ExplainedFile = "published-explained.tsv"
-
-  private val NoAffiliate = Affiliate(Vector.empty, Vector.empty, Vector.empty)
 
   private def figuresFile(year: Int): String = ProjectFolder.publishedName(year)
   private def readingFile(year: Int): String = ProjectFolder.readingName(year)

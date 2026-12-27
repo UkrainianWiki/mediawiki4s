@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.LocalDate
+
+import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, Register}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
@@ -22,6 +22,11 @@ final case class Fund(
 
   /** Whether one of its days is in the `year`. */
   def hasDayIn(year: Int): Boolean = first.getYear <= year && year <= last.getYear
+
+object Fund:
+
+  /** The code of a currency. */
+  private[metrics] val Currency: Regex = "[A-Z]{3}".r
 
 /** What a line pays for: programmes, all of a direction, or nothing that is said. The programmes
   * and the direction are by their ids.
@@ -137,24 +142,15 @@ object Budget:
 
   val Empty: Budget = Budget(Vector.empty, Vector.empty, Vector.empty)
 
-  /** The budget in `folder`, [[Empty]] where it has none of the files, or every problem of all of
-    * them. A problem names its file without the folder, and quotes no cell.
+  /** The budget of the bytes that `held` gives of each file, `None` for one that is not there:
+    * [[Empty]] where there is none of them, or every problem of all. A problem names its file
+    * without the folder, and quotes no cell.
     */
-  def read(folder: Path, affiliate: Affiliate, register: Register): Checked[Budget] =
-    of(inFolder(folder, _), affiliate, register)
-
-  /** As [[read]], of the bytes that `held` gives of each file: `None` for one that is not there. */
   def of(
       held: BudgetFile => Checked[Option[Array[Byte]]],
       affiliate: Affiliate,
       register: Register
   ): Checked[Budget] = KeptBudget.read(held, affiliate, register)
-
-  private def inFolder(folder: Path, file: BudgetFile): Checked[Option[Array[Byte]]] =
-    try Right(Some(Files.readAllBytes(folder.resolve(file.fileName))))
-    catch
-      case _: NoSuchFileException => Right(None)
-      case _: IOException         => Left(file.notRead)
 
   /** Whether `sources.tsv` gives the place of a workbook back as it is: the name of a file may have
     * what no cell keeps.
@@ -164,7 +160,7 @@ object Budget:
     val text = writeSources(Vector(source)).getBytes(UTF_8)
     def held(file: BudgetFile) = Right(Option.when(file == BudgetFile.Sources)(text))
     Budget
-      .of(held, Affiliate(Vector.empty, Vector.empty, Vector.empty), Register(Vector.empty))
+      .of(held, Affiliate.Nothing, Register(Vector.empty))
       .exists(_.sources == Vector(source))
 
   /** Whether a problem is of what a line pays for. */

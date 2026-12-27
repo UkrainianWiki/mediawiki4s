@@ -6,7 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, Labels, Options, Report}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, InputFile, Labels, Options, Report}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import upickle.default.Writer
@@ -139,7 +139,7 @@ final class Handlers(
         Vector(Route(Method.Get, _ => decisions(year)), Route(Method.Put, decide(year)))
       case Vector("api", "reports", year, "decisions", "restore") =>
         Vector(Route(Method.Post, restore(year)))
-      case Vector("api", "reports", Api.FourDigits(year), "published", rest*) =>
+      case Vector("api", "reports", InputFile.FourDigits(year), "published", rest*) =>
         publishedRoute(year.toInt, rest.toVector).toVector
       case Vector("api", "budget", rest*) => budgetRoute(rest.toVector).toVector
       case _                              => route(path).toVector
@@ -201,7 +201,7 @@ final class Handlers(
       )
     )
     path match
-      case Vector(Api.FourDigits(year)) =>
+      case Vector(InputFile.FourDigits(year)) =>
         Some(Route(Method.Get, _ => answered(Ok, budgetView(year.toInt))))
       case Vector("read") =>
         Some(

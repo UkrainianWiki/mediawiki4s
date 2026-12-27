@@ -189,6 +189,26 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     cellsOf(workbook)("B1").value shouldBe "46112.75"
   }
 
+  it should "be none where the styles do not read, and the workbook be read all the same" in {
+    val rows = """<row><c s="1"><v>46112</v></c><c><v>7</v></c></row>"""
+    val whole = styled("""<cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs>""", rows)
+    datesOf(whole).keySet shouldBe Set("A1")
+    val linked = links(
+      link("rId3", "worksheet", "worksheets/sheet1.xml"),
+      link("s", "styles", "nowhere.xml")
+    )
+    for (what, workbook) <- Vector(
+        "a link to nothing" -> whole.having(WorkbookLinks, linked),
+        "another element" -> whole.having("xl/styles.xml", "<other/>"),
+        "no XML" -> whole.having("xl/styles.xml", "<styleSheet><cellXfs>")
+      )
+    do
+      withClue(s"$what: ") {
+        cellsOf(workbook).view.mapValues(_.value).toMap shouldBe Map("A1" -> "46112", "B1" -> "7")
+        datesOf(workbook) shouldBe empty
+      }
+  }
+
   it should "be none for a text, an error or a number that is no day" in {
     datesOf(
       styled(
