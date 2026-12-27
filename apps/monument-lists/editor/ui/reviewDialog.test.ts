@@ -209,6 +209,18 @@ describe('the window of the changes', () => {
     expect(rows(editor)[0]!.element.contains(document.activeElement)).toBe(true)
   })
 
+  test('names the row of a conflict as the list of changes does', async () => {
+    const linked = listOf(row('01-001', '[[Mill]]<ref>note</ref>'), row('01-002', 'Church'))
+    const { wiki, change, review, list } = await opened(linked)
+    await change()
+    wiki.change(title, old => old.replace('[[Mill]]', '[[Windmill]]'))
+    await list.reload()
+    await review()
+    const named = dialog()!.querySelector('.ml-review__conflicts li')!.textContent
+    expect(named).toContain('01-001 · Mill')
+    expect(named).not.toContain('[[')
+  })
+
   test.each([
     ['assertnameduserfailed', 'You are logged out'],
     ['blocked', 'Your account is blocked'],
@@ -237,6 +249,8 @@ describe('the window of the changes', () => {
     wiki.change(title, () => String(sent[0]!.text))
     await press('Read the page again')
     expect(shownText()).toContain('The page is saved.')
+    // What was saved stays listed.
+    expect(shownText()).toContain('Mill → Water mill')
     expect(sent).toHaveLength(1)
   })
 

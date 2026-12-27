@@ -108,21 +108,26 @@ function lines(hunks: Hunk[], read: string, now: string): Hunk[] {
   return wide
 }
 
+/** The id and name by which a row is told: its first column of text, without footnote and links. */
+export function namesOf(
+  values: ReadonlyMap<string, string>,
+  config: ListConfig
+): { id: string; name: string } {
+  const columns = columnsOf(config, config.lang, true)
+  const field = columns.find(one => !one.id && one.field.kind === 'text')?.field.name
+  const written = (values.get(field ?? '') ?? '').replace(footnote, '')
+  return {
+    id: monumentOf(values, config),
+    name: plain(written, config.filePrefixes).split('\n')[0]!
+  }
+}
+
 export function reviewOf(list: Reviewed, config: ListConfig): ReviewItem[] {
   const written = list.written()
   if (!written) return []
   const { read, page, mends } = written
   const rows = list.listed.value
-  const columns = columnsOf(config, config.lang, true)
-  const nameField = columns.find(one => !one.id && one.field.kind === 'text')?.field.name
-  const named = (row: RowView): Named => ({
-    key: row.key,
-    id: monumentOf(row.values, config),
-    name: plain(
-      (row.values.get(nameField ?? '') ?? '').replace(footnote, ''),
-      config.filePrefixes
-    ).split('\n')[0]!
-  })
+  const named = (row: RowView): Named => ({ key: row.key, ...namesOf(row.values, config) })
   const order = config.fields.map(field => field.name)
   const rank = (field: string): number => order.indexOf(field)
   const byRank = (a: FieldChange, b: FieldChange): number => rank(a.field) - rank(b.field)

@@ -16,7 +16,7 @@ import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import { reviewOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
+import { namesOf, reviewOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
 import { fullSummary, longest } from '../state/summary.ts'
 import type { ListFinding } from '../state/findings.ts'
 import type { SaveOutcome, useList } from '../state/useList.ts'
@@ -90,7 +90,9 @@ const anonymous = computed(() => who.value !== 'asking' && who.value.anonymous =
 const items = computed(() => (props.open ? reviewOf(props.list, props.config) : []))
 /** What was listed when the save was pressed: after it the changes are on the page. */
 const saved = shallowRef<ReviewItem[]>()
-const listed = computed(() => saved.value ?? items.value)
+const listed = computed(() =>
+  saving.value || items.value.length === 0 ? (saved.value ?? items.value) : items.value
+)
 
 const stopping = computed(() => props.findings.filter(finding => finding.stops))
 /** A finding in words, with the value it speaks of, as at its cell. */
@@ -146,7 +148,9 @@ watch(
 watch(
   () => props.list.outcome.value,
   outcome => {
-    if (result.value?.kind === 'unknown' && outcome?.kind === 'saved') result.value = outcome
+    if (result.value?.kind !== 'unknown' || outcome?.kind !== 'saved') return
+    result.value = outcome
+    typed.value = undefined
   }
 )
 
@@ -204,7 +208,7 @@ async function save(): Promise<void> {
   saving.value = false
   result.value = outcome
   if (outcome.kind === 'saved') typed.value = undefined
-  else saved.value = undefined
+  else if (outcome.kind !== 'unknown') saved.value = undefined
   if (outcome.kind === 'changed') anew.value = true
   // What the next save would send is what is on the screen now.
   shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
@@ -284,9 +288,10 @@ function conflictRow(at: number): Named | undefined {
   const view = props.list.listed.value.find(one => one.row === row && row !== undefined)
   return view && { key: view.key, id: '', name: '' }
 }
-const wasName = (at: number): string =>
-  [...conflicts.value[at]!.was.values()].filter(Boolean).slice(0, 2).join(' · ') ||
-  msg('review-unnamed')
+const wasName = (at: number): string => {
+  const { id, name } = namesOf(conflicts.value[at]!.was, props.config)
+  return [id, name].filter(Boolean).join(' · ') || msg('review-unnamed')
+}
 
 const primary = computed(() => {
   if (result.value?.kind === 'saved' || props.list.uncertain.value) return undefined
