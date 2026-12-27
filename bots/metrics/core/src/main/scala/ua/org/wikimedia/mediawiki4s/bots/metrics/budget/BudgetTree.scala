@@ -399,15 +399,12 @@ private[budget] object BudgetTree:
 
   /** What a sum and that of its lines are told by, `None` where rounding explains it. */
   def differing(sort: String, sum: BigDecimal, lines: BigDecimal): Option[String] =
-    Option.when((sum - lines).abs >= Whole)(
+    Option.when((sum - lines).abs >= BudgetRows.Tolerance)(
       s"${shown(sum)} $sort, while its lines add up to ${shown(lines)}"
     )
 
   private def shown(sum: BigDecimal): String =
     sum.bigDecimal.stripTrailingZeros.toPlainString
-
-  /** One of any currency. */
-  private val Whole = BigDecimal(1)
 
   /** What is budgeted or what is spent, as a note calls it. */
   private final case class Sort(name: String, ofRow: BudgetRow => CellAmount)

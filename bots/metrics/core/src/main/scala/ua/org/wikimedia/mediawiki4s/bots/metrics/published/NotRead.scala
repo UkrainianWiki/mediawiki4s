@@ -107,6 +107,7 @@ enum Reason(val id: String, val text: String):
       extends Reason("short-row", "the row has not as many cells as the table has columns")
   case Nameless extends Reason("nameless", "a row without a name")
   case SeveralRows extends Reason("several-rows", "several rows have this name")
+  case NoTotalRow extends Reason("no-total-row", "the table has no row of its total")
   case RowNotCounted extends Reason("row-not-counted", "the bot does not count this")
   case RowUnknown extends Reason("row-unknown", "a row that the bot does not know")
   case Merged extends Reason("merged", "the cell is merged with others")

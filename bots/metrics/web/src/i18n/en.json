@@ -795,6 +795,7 @@
 	"not-read-short-row": "the row has fewer cells than the table has columns",
 	"not-read-nameless": "a row without a name",
 	"not-read-several-rows": "several rows have this name",
+	"not-read-no-total-row": "the table has no row of its total",
 	"not-read-row-not-counted": "the bot does not count this",
 	"not-read-row-unknown": "the bot does not know this row",
 	"not-read-merged": "the cell is merged with others",

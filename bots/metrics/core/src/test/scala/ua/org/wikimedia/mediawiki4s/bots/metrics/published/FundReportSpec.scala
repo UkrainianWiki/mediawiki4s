@@ -538,12 +538,63 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
       Some(BigDecimal(12346)),
       Vector.empty
     )
-    for name <- Vector("Total", "TOTAL:", "Total spent", "Total amount spent", "Grand total") do
+    for name <- Vector("Total", "TOTAL:", "Total spent", "Total amount spent", "Grand total") ++
+        Vector("Total amount", "Total for Year 2", "Total amount (USD) in 2025")
+    do
       withClue(name)(
         money(Money.replace("Total", name)).total shouldBe Some(BigDecimal(20746))
       )
     for name <- Vector("Total revenue", "Total remaining") do
       withClue(name)(money(Money.replace("Total", name)).total shouldBe None)
+  }
+
+  it should "not take a column of numbers for the names" in {
+    def numbered(heading: String, total: String) =
+      s"""{|
+         |! $heading !! Category !! Amount spent (USD)
+         ||-
+         || 1 || Example staff || 5
+         ||-
+         || 2. || Example travel || 6
+         ||-
+         |$total || 11
+         ||}
+         |""".stripMargin
+    val rows = Vector(
+      PublishedSpent("Example staff", Some(BigDecimal(5))),
+      PublishedSpent("Example travel", Some(BigDecimal(6)))
+    )
+    for
+      heading <- Vector("#", "No.", "No", "Nr.", "№", "Number", "")
+      total <- Vector("| || Total", "| Total || ", "| colspan=2 | Total")
+    do
+      withClue(s"$heading $total") {
+        val read = money(numbered(heading, total))
+        (read.rows, read.total, read.notRead) shouldBe
+          (rows, Some(BigDecimal(11)), Vector.empty)
+      }
+    // Names under a blank heading are names.
+    val blank = money(Money.replace("! Category", "! "))
+    (blank.rows.map(_.name), blank.total) shouldBe
+      (money(Money).rows.map(_.name), Some(BigDecimal(20746)))
+  }
+
+  it should "read US$ as USD, and tell a $ alone" in {
+    for heading <- Vector("(US$)", "(US $, Year 2)", "in US$", "(US$, USD)") do
+      withClue(heading) {
+        val read = money(
+          Money.replace("spent (USD)", s"spent $heading").replace("12,345", "US$12,345")
+        )
+        read.currency shouldBe Some("USD")
+        read.rows.headOption.flatMap(_.spent) shouldBe Some(BigDecimal(12345))
+        read.notRead shouldBe empty
+      }
+    for heading <- Vector("($)", "in $", "(AUS$)") do
+      withClue(heading) {
+        val table = Money.replace("spent (USD)", s"spent $heading")
+        money(table).currency shouldBe None
+        toldOf(table) shouldBe Vector(s"$InMoney, Amount spent" -> "not-amount")
+      }
   }
 
   it should "tell what is not certain, and guess no sum" in {
@@ -556,7 +607,7 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
       }
     val none = Money.replace("Total", "Example rest")
     money(none).total shouldBe None
-    toldOf(none) shouldBe Vector(total -> "not-amount")
+    toldOf(none) shouldBe Vector(total -> "no-total-row")
     toldOf(Money.replace("Other revenue", "Total")) shouldBe Vector(total -> "several-rows")
     toldOf(Money.replace("12,345", "12.345")) shouldBe
       Vector(s"$InMoney: Example staff" -> "not-amount")

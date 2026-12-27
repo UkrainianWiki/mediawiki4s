@@ -27,15 +27,23 @@ private[published] object FundMoney:
 
   private val Caption = """.*\bbudget overview\b.*""".r
   private val AnySpent = """amount spent\b.*""".r
-  private val Spent = """amount spent(?:,? (?:in )?[a-z]{3})?""".r
+  private val Spent = """amount spent(?:,? (?:in )?(?:[a-z]{3}|(?:us ?)?\$))?""".r
   private val AnyAmount = """amount\b.*""".r
   private val Total =
-    ("""(?:grand |overall )?total(?: (?:amount )?spent|""" +
-      """ (?:expenses?|expenditures?|costs?|spending))?""").r
+    ("""(?:grand |overall )?total(?: amount)?""" +
+      """(?: (?:spent|expenses?|expenditures?|costs?|spending))?(?: (?:for|in|of))?""").r
+
+  /** The heading of a column of numbers, and such a number. */
+  private val Numbering = """#|№|n[or]\.?|numbers?""".r
+  private val RowNumber = """[0-9]{1,4}(?:\.[0-9]{1,4}){0,4}\.?""".r
 
   /** What a heading has in parentheses, also where the year's end took the last one away. */
   private val Beside = """\s*[(\[].*""".r
-  private val Code = """(?<!\p{L})([A-Z]{3})(?!\p{L})""".r
+  private val Code = """(?<!\p{L})([A-Z]{3})(?![\p{L}$])""".r
+
+  /** The sign that tells whose dollars it means. */
+  private val UsSign = """(?<!\p{L})US ?\$""".r
+  private val Usd = "USD"
 
   private val Sign = """^[$€£] ?| ?[$€£]$""".r
 
@@ -76,20 +84,31 @@ private[published] object FundMoney:
     Some(table.rows.indexWhere(_.cells.exists(cell => !cell.isRepeated && isSpent(cell))))
       .filter(_ >= 0)
 
-  private def isSpent(cell: PageCell): Boolean = AnySpent.matches(heading(cell))
+  private def isSpent(cell: PageCell): Boolean = AnySpent.matches(cell.heading)
 
-  private def heading(cell: PageCell): String = PublishedText.heading(cell.name)
-
-  /** Where the names and the sums spent stand below the row `head`, and what the sums are in. */
+  /** Where the names and the sums spent stand below the row `head`, and what the sums are in. The
+    * columns of numbers before the names, `passed`, may have the name of the total.
+    */
   private final case class MoneyColumns(
       head: Int,
       width: Int,
       names: Int,
+      passed: Vector[Int],
       spent: Int,
       currency: Option[String]
-  )
+  ):
 
-  /** The names stand in the first column that is of no amount. */
+    def nameOf(row: PageTableRow): Option[PageCell] =
+      row.cells
+        .lift(names)
+        .filterNot(_.isBlank)
+        .orElse(
+          passed
+            .flatMap(row.cells.lift(_))
+            .find(cell => !cell.isBlank && !RowNumber.matches(cell.name))
+        )
+
+  /** The names stand in the first column that is of no amount and no numbers. */
   private def columnsOf(table: PageTable): Option[MoneyColumns] =
     for
       head <- headAt(table)
@@ -97,12 +116,25 @@ private[published] object FundMoney:
       spent <- cells.indices.filter(at => isSpent(cells(at))) match
         case Seq(one) => Some(one)
         case _        => None
-      if Spent.matches(Beside.replaceAllIn(heading(cells(spent)), ""))
-      names <- cells.indices.find(at => !AnyAmount.matches(heading(cells(at))))
-    yield MoneyColumns(head, cells.size, names, spent, currency(cells(spent).name))
+      if Spent.matches(Beside.replaceAllIn(cells(spent).heading, ""))
+      others = cells.indices.toVector.filterNot(at => AnyAmount.matches(cells(at).heading))
+      (passed, rest) = others.span(isOfNumbers(table.rows.drop(head), _))
+      names <- rest.headOption
+    yield MoneyColumns(head, cells.size, names, passed, spent, currency(cells(spent).name))
+
+  /** Whether the heading of a column, the first of its `rows`, says that it has numbers; or, where
+    * it says nothing, whether they are all that stands below it.
+    */
+  private def isOfNumbers(rows: Vector[PageTableRow], at: Int): Boolean =
+    val cells = rows.flatMap(_.cells.lift(at))
+    val below = cells.drop(1).filterNot(cell => cell.isBlank || isTotal(cell))
+    cells.headOption.exists(head =>
+      Numbering.matches(head.heading) ||
+        head.isBlank && below.nonEmpty && below.forall(cell => RowNumber.matches(cell.name))
+    )
 
   private def currency(heading: String): Option[String] =
-    Code.findAllMatchIn(heading).map(_.group(1)).toVector.distinct match
+    Code.findAllMatchIn(UsSign.replaceAllIn(heading, Usd)).map(_.group(1)).toVector.distinct match
       case Vector(one) => Some(one)
       case _           => None
 
@@ -113,7 +145,7 @@ private[published] object FundMoney:
       notes: Vector[NotRead]
   ): PublishedMoney =
     val all = table.rows.drop(columns.head + 1)
-    val totals = all.indices.filter(at => all(at).cells.lift(columns.names).exists(isTotal))
+    val totals = all.indices.filter(at => columns.nameOf(all(at)).exists(isTotal))
     val rows = Partly.all(all.take(totals.headOption.getOrElse(all.size)).map(rowOf(columns, _)))
     val totalPlace = s"$Place: $TotalRow"
     val total = totals match
@@ -122,7 +154,7 @@ private[published] object FundMoney:
         if read.found.flatMap(_.spent).isEmpty && read.notRead.isEmpty then
           Partly.told(totalPlace, Reason.NotAmount)
         else read
-      case Seq() => Partly.told(totalPlace, Reason.NotAmount)
+      case Seq() => Partly.told(totalPlace, Reason.NoTotalRow)
       case _     => Partly.told(totalPlace, Reason.SeveralRows)
     val loose = Option.when(table.hasLooseText)(NotRead(Place, Reason.LooseText))
     val unnamed = Option.when(columns.currency.isEmpty)(
@@ -137,11 +169,11 @@ private[published] object FundMoney:
     )
 
   private def isTotal(cell: PageCell): Boolean =
-    Total.matches(Beside.replaceAllIn(heading(cell), ""))
+    Total.matches(Beside.replaceAllIn(cell.heading, ""))
 
   /** A row with its sum; none for one that is blank, or a name over the whole width. */
   private def rowOf(columns: MoneyColumns, row: PageTableRow): Partly[PublishedSpent] =
-    val name = row.cells.lift(columns.names).filterNot(_.isBlank)
+    val name = columns.nameOf(row)
     val place = name.fold(Place)(of => s"$Place: ${of.name}")
     def told(reason: Reason) =
       Partly(
@@ -165,7 +197,8 @@ private[published] object FundMoney:
   /** The sum of a cell, `None` for an empty one or one that says that there is none. */
   private def amount(text: String, currency: Option[String]): Either[Reason, Option[BigDecimal]] =
     val line = PublishedText.line(PublishedText.short(text))
-    val bare = currency.fold(line)(code => line.stripPrefix(code).stripSuffix(code).trim)
+    val named = if currency.contains(Usd) then UsSign.replaceAllIn(line, Usd) else line
+    val bare = currency.fold(named)(code => named.stripPrefix(code).stripSuffix(code).trim)
     val (whole, cents) = Sign.replaceAllIn(bare, "") match
       case WithCents(before, after)  => (before, after)
       case CommaCents(before, after) => (before, after)

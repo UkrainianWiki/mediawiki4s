@@ -140,6 +140,26 @@ class BudgetViewSpec extends AnyFlatSpec with Matchers:
     over.checks.map(_.isAtLeast) shouldBe Vector(true)
   }
 
+  it should "be held both ways against parts beside an empty heading, which may have nothing" in {
+    def contests(prizes: String, more: Line*) = view(
+      (Vector(granted("contests", "400"), granted("contests/prizes", prizes)) ++ more)*
+    )
+    val heading = granted("contests/others", "")
+    val within = granted("contests/others/more", "")
+    for more <- Vector(Vector(heading), Vector(heading, within)) do
+      for sum <- Vector("390", "410") do
+        val found = contests(sum, more*)
+        told(found) shouldBe Vector((PartsDiffer, "contests", Granted, 400, BigDecimal(sum)))
+        found.checks.map(_.isAtLeast) shouldBe Vector(true)
+      contests("400", more*).checks shouldBe empty
+    // One that only the plan has may be the rest, beside an empty heading or under it.
+    val planned = line("contests/room", "10", "", "")
+    contests("390", heading, planned).checks shouldBe empty
+    contests("390", heading, line("contests/others/room", "10", "", "")).checks shouldBe empty
+    contests("390", line("contests/others", "10", "", ""), within).checks shouldBe empty
+    told(contests("410", heading, planned)) should have size 1
+  }
+
   it should "be held against its lines through the headings between them" in {
     val whole = view(
       reported("contests", "100"),
@@ -169,11 +189,11 @@ class BudgetViewSpec extends AnyFlatSpec with Matchers:
     whole.total.granted shouldBe sum("42")
   }
 
-  it should "differ by half of the currency before it is told, as workbooks round" in {
+  it should "differ by one of the currency before it is told, as workbooks round" in {
     def prizes(sum: String) = view(granted("contests", "100"), granted("contests/prizes", sum))
-    for sum <- Vector("99.51", "100.49", "100.00") do
+    for sum <- Vector("99.01", "100.99", "100.00") do
       withClue(sum)(prizes(sum).checks shouldBe empty)
-    for sum <- Vector("99.5", "100.5") do
+    for sum <- Vector("99", "101") do
       withClue(sum)(
         told(prizes(sum)).map((check, _, _, _, _) => check) shouldBe Vector(PartsDiffer)
       )
@@ -189,6 +209,17 @@ class BudgetViewSpec extends AnyFlatSpec with Matchers:
     all(whole.lines).map(_.line.key.value) should not contain "total"
     whole.total.granted shouldBe sum("161")
     told(whole) shouldBe Vector((TotalDiffers, "", Granted, 161, 160))
+  }
+
+  it should "be held against the lines beside an empty heading" in {
+    val whole = view(
+      granted("contests", "100"),
+      granted("lessons", "60"),
+      granted("others", ""),
+      granted("total", "161")
+    )
+    told(whole) shouldBe Vector((TotalDiffers, "", Granted, 161, 160))
+    whole.checks.map(_.isAtLeast) shouldBe Vector(true)
   }
 
   it should "be of the lines for a sum that the workbook has not" in {
@@ -260,6 +291,32 @@ class BudgetViewSpec extends AnyFlatSpec with Matchers:
     beside(money("5"), Vector(Main, whole), ofCamp) shouldBe empty
     val second = Main.copy(id = "second")
     beside(money("5"), Vector(Main, second), reported("total", "1000")) shouldBe empty
+  }
+
+  it should "tell why it was not compared" in {
+    import PageNotCompared.*
+    def why(money: PublishedMoney, funds: Vector[Fund], lines: Line*) = BudgetView
+      .of(Budget(funds, lines.toVector, Vector.empty), Year, Some(money))
+      .map(_.notCompared)
+    val total = reported("total", "1000")
+    val second = Main.copy(id = "second")
+    why(money("1000"), Vector(Main, Camp), total) shouldBe Vector(None, None)
+    why(money("5"), Vector(Main), total) shouldBe Vector(None)
+    why(money("5"), Vector(Camp), total) shouldBe Vector(Some(NoFund))
+    why(money("5").copy(currency = None), Vector(Main, Camp), total) shouldBe
+      Vector(Some(NoFund), Some(NoFund))
+    why(money("5"), Vector(Main, Camp, second), total) shouldBe
+      Vector(Some(SeveralFunds), None, Some(SeveralFunds))
+    why(money("5"), Vector(Main, Camp), granted("total", "1000")) shouldBe
+      Vector(Some(NothingReported), None)
+    why(money("5"), Vector(Main), reported("prizes", "10"), reported("room", "")) shouldBe
+      Vector(Some(NotInFull))
+    // Without a page of the year that has a total there is nothing to compare.
+    why(money(""), Vector(Main), granted("total", "1000")) shouldBe Vector(None)
+    why(money("5").copy(year = 2025), Vector(Camp), total) shouldBe Vector(None)
+    views(Vector(Main), total).map(_.notCompared) shouldBe Vector(None)
+    PageNotCompared.values.map(_.id) shouldBe
+      Array("no-fund", "several-funds", "nothing-reported", "not-in-full")
   }
 
   "A plan of many lines with its report of fewer" should "have nothing to be told" in {

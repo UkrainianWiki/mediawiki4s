@@ -839,6 +839,7 @@ export const notReadReasons = [
   'short-row',
   'nameless',
   'several-rows',
+  'no-total-row',
   'row-not-counted',
   'row-unknown',
   'merged',

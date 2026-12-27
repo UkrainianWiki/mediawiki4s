@@ -196,8 +196,8 @@ private[budget] final class BudgetRows(
 
 private[budget] object BudgetRows:
 
-  /** Below it two sums differ by the rounding of a workbook alone. */
-  val Tolerance: BigDecimal = BigDecimal("0.5")
+  /** Below one of the currency two sums differ by rounding alone, a workbook's or a page's. */
+  val Tolerance: BigDecimal = BigDecimal(1)
 
   private val Copy = """\+?\$?[A-Za-z]{1,3}\$?[0-9]{1,7}""".r
 

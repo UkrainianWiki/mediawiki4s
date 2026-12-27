@@ -70,9 +70,27 @@ final case class BudgetFinding(
     )
   )
 
+/** Why the total spent on the published report's page, which is of the year, was held against
+  * nothing; `id` is its name in the data.
+  */
+enum PageNotCompared(val id: String):
+
+  /** No fund that is looked at by year has the page's currency, which may not be known. */
+  case NoFund extends PageNotCompared("no-fund")
+
+  /** More than one such fund, and the page does not say which it is of. */
+  case SeveralFunds extends PageNotCompared("several-funds")
+
+  /** Nothing is known yet of what the fund reported. */
+  case NothingReported extends PageNotCompared("nothing-reported")
+
+  /** What the fund reported is not known of all its lines, nor in all. */
+  case NotInFull extends PageNotCompared("not-in-full")
+
 /** The budget of one fund as it is shown in a year: of `year`, or `None` for one that is not looked
   * at by year and is there whole. The `total` is the workbook's own where that is known, else that
-  * of the lines, and `atLeast` as of a [[LineView]].
+  * of the lines, and `atLeast` as of a [[LineView]]. `notCompared` tells why the page's total was
+  * not held against the fund's, `None` where it was or where there is none.
   */
 final case class FundView(
     fund: Fund,
@@ -80,15 +98,17 @@ final case class FundView(
     lines: Vector[LineView],
     total: LineFigures,
     atLeast: Set[Fills],
-    checks: Vector[BudgetFinding]
+    checks: Vector[BudgetFinding],
+    notCompared: Option[PageNotCompared]
 )
 
 /** Adds up a budget and tells what does not add up in it.
   *
   *   - A line's own sum is held against that of the lines under it, and the workbook's own total
   *     against the lines under none. Below [[BudgetRows.Tolerance]] a difference is of rounding.
-  *   - Where the sum of a line under it is not known, as that of one that only the plan has, it may
-  *     be what is missing: then only lines that make more already are told.
+  *   - Where the sum of a line under it is not known, though another of its sums is, as of one that
+  *     only the plan has, it may be what is missing: then only lines that make more already are
+  *     told. A line of which no sum is known, as an empty heading, keeps nothing from being told.
   *   - The total that was reported is held against the published report's page. That page is of the
   *     grant that is looked at by year, so nothing is compared where not exactly one such fund has
   *     the page's currency.
@@ -98,18 +118,21 @@ object BudgetView:
   /** The funds that have a day in the `year`, in the order of their file. */
   def of(budget: Budget, year: Int, published: Option[PublishedMoney]): Vector[FundView] =
     val views = budget.funds.filter(_.hasDayIn(year)).map(viewOf(budget, _, year))
-    val findings = for
-      money <- published.toVector.filter(_.year == year)
-      finding <- views.filter(view =>
-        view.fund.byYear && money.currency.contains(view.fund.currency)
-      ) match
-        case Vector(one) => againstPage(one, money)
-        case _           => None
-    yield finding
-    views.map(view => view.copy(checks = view.checks ++ findings.filter(_.fund == view.fund.id)))
-
-  /** The page rounds its sums to whole units. */
-  private val PageTolerance = BigDecimal(1)
+    published.filter(_.year == year).flatMap(_.total) match
+      case None        => views
+      case Some(spent) =>
+        def isOfPage(fund: Fund) =
+          fund.byYear && published.flatMap(_.currency).contains(fund.currency)
+        views.count(view => isOfPage(view.fund)) match
+          case 0 => views.map(_.copy(notCompared = Some(PageNotCompared.NoFund)))
+          case 1 =>
+            views.map(view => if isOfPage(view.fund) then withPage(view, spent) else view)
+          case _ =>
+            views.map(view =>
+              if isOfPage(view.fund) then
+                view.copy(notCompared = Some(PageNotCompared.SeveralFunds))
+              else view
+            )
 
   private def viewOf(budget: Budget, fund: Fund, year: Int): FundView =
     val own = Option.when(fund.byYear)(year)
@@ -131,7 +154,8 @@ object BudgetView:
           Some(view.line.key),
           Summed(Some(view.line), view.under)
         )
-      ) ++ findings(BudgetCheck.TotalDiffers, None, total)
+      ) ++ findings(BudgetCheck.TotalDiffers, None, total),
+      None
     )
 
   private def lineOf(node: LineNode): LineView =
@@ -142,8 +166,16 @@ object BudgetView:
   private def withUnder(lines: Vector[LineView]): Vector[LineView] =
     lines.flatMap(line => line +: withUnder(line.under))
 
-  /** What was added up, only the least that it can be where a part is not known. */
-  private final case class Added(sum: BigDecimal, isAtLeast: Boolean)
+  /** What was added up, only the least that it can be where a part is not known. It `lacksKnown`
+    * where such a part has another sum, so that it is a line of money and may be the rest.
+    */
+  private final case class Added(sum: BigDecimal, isAtLeast: Boolean, lacksKnown: Boolean)
+
+  /** Whether the sum `of` this sort is not known of the line, or of one under it, while another is.
+    */
+  private def lacksKnown(view: LineView, of: Fills): Boolean =
+    view.line.sum(of).isEmpty && (view.under.exists(lacksKnown(_, of)) ||
+      view.figures.sum(of).isEmpty && Fills.values.exists(view.line.sum(_).isDefined))
 
   /** The sums of `own`, a line or the total, over its `parts`. */
   private final case class Summed(own: Option[Line], parts: Vector[LineView]):
@@ -169,7 +201,7 @@ object BudgetView:
         sum <- ownSum(column)
         other <- added(column)
         more = other.sum - sum
-        if (if other.isAtLeast then more else more.abs) >= BudgetRows.Tolerance
+        if (if other.lacksKnown then more else more.abs) >= BudgetRows.Tolerance
       yield (column, sum, other)
 
     private def ownSum(of: Fills): Option[BigDecimal] = own.flatMap(_.sum(of))
@@ -178,22 +210,30 @@ object BudgetView:
     private def added(of: Fills): Option[Added] =
       val known = parts.flatMap(_.figures.sum(of))
       Option.when(known.nonEmpty)(
-        Added(known.sum, known.size < parts.size || parts.exists(_.atLeast(of)))
+        Added(
+          known.sum,
+          isAtLeast = known.size < parts.size || parts.exists(_.atLeast(of)),
+          lacksKnown = parts.exists(BudgetView.lacksKnown(_, of))
+        )
       )
 
-  private def againstPage(view: FundView, money: PublishedMoney): Option[BudgetFinding] =
-    for
-      sum <- view.total.reported
-      if !view.atLeast(Fills.Reported)
-      other <- money.total
-      if (sum - other).abs >= PageTolerance
-    yield BudgetFinding(
-      BudgetCheck.PublishedDiffers,
-      view.fund.id,
-      view.year,
-      None,
-      Fills.Reported,
-      sum,
-      other,
-      isAtLeast = false
-    )
+  /** The fund's view with its total held against what the page says was `spent`. */
+  private def withPage(view: FundView, spent: BigDecimal): FundView =
+    view.total.reported match
+      case None => view.copy(notCompared = Some(PageNotCompared.NothingReported))
+      case Some(_) if view.atLeast(Fills.Reported) =>
+        view.copy(notCompared = Some(PageNotCompared.NotInFull))
+      case Some(sum) if (sum - spent).abs < BudgetRows.Tolerance => view
+      case Some(sum)                                             =>
+        view.copy(checks =
+          view.checks :+ BudgetFinding(
+            BudgetCheck.PublishedDiffers,
+            view.fund.id,
+            view.year,
+            None,
+            Fills.Reported,
+            sum,
+            spent,
+            isAtLeast = false
+          )
+        )

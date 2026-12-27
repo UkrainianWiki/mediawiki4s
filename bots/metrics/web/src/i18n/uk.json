@@ -795,6 +795,7 @@
 	"not-read-short-row": "у рядку менше клітинок, ніж у таблиці стовпців",
 	"not-read-nameless": "рядок без назви",
 	"not-read-several-rows": "таку назву мають кілька рядків",
+	"not-read-no-total-row": "у таблиці немає рядка з її підсумком",
 	"not-read-row-not-counted": "бот цього не рахує",
 	"not-read-row-unknown": "бот не знає цього рядка",
 	"not-read-merged": "клітинку об’єднано з іншими",
