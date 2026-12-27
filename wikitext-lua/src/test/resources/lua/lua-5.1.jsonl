@@ -514,6 +514,339 @@
 {"id":"run calls of C: next in a for","lua":"local all='' local function f(n) local ok,e=pcall(function() local s='' for k in next,{1} do s=s..k end end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all","results":["string:195:case:1: C stack overflow;196:C stack overflow;"]}
 {"id":"run calls of C: __index at the end","lua":"local all='' local function f(n) local ok,e=pcall(function() local s='' s=s..setmetatable({},{__index=function() return 'i' end}).x end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all","results":["string:195:case:1: C stack overflow;196:C stack overflow;"]}
 {"id":"run calls of C: rawget as __index","lua":"local all='' local function f(n) local ok,e=pcall(function() local s='' s=s..tostring(setmetatable({},{__index=rawget}).x) end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all","results":["string:195:case:1: C stack overflow;196:C stack overflow;"]}
+{"id":"library format 1","lua":"return string.format('%5d|%-5d|%05d|%+d|% d',1,2,3,4,5), string.format('%.3d|%8.3d|%-8.3d|%08.3d|',5,5,5,5), string.format('%.0d|%5.0d|',0,0), string.format('%+.0d|',0), string.format('%#x %#X %#o %#o',255,255,8,0), string.format('%x',-1), string.format('%u',-1), string.format('%o',2^63)","results":["string:    1|2    |00003|+4| 5","string:005|     005|005     |     005|","string:|     |","string:+|","string:0xff 0XFF 010 0","string:ffffffffffffffff","string:18446744073709551615","string:1000000000000000000000"]}
+{"id":"library format 2","lua":"return string.format('%x',2^64), string.format('%x',0/0), string.format('%d',0/0), string.format('%d',1e300), string.format('%d',-1e300), string.format('%d',3.99), string.format('%d',-3.99), string.format('%i',7)","results":["string:0","string:8000000000000000","string:-9223372036854775808","string:-9223372036854775808","string:-9223372036854775808","string:3","string:-3","string:7"]}
+{"id":"library format 3","lua":"return string.format('%d','0x10'), string.format('%x',1e19), string.format('%#.3x|%#8x|%-#8x|%#08x',5,5,5,5), string.format('%# x|%+x|% o',5,5,5), string.format('%f',0.5), string.format('%.0f %.0f %.0f',0.5,1.5,2.5), string.format('%#.0f',3), string.format('%.20f',0.1)","results":["string:16","string:8ac7230489e80000","string:0x005|     0x5|0x5     |0x000005","string:0x5|5|5","string:0.500000","string:0 2 2","string:3.","string:0.10000000000000000555"]}
+{"id":"library format 4","lua":"return string.format('%.99f',1/3), string.format('%99.99f',-1e308), string.format('%f',1e308), string.format('%e',12345.678), string.format('%.0e',15), string.format('%.0e',25), string.format('%#.0e',25), string.format('%E',1e-10)","results":["string:0.333333333333333314829616256247390992939472198486328125000000000000000000000000000000000000000000000","string:-100000000000000001097906362944045541740492309677311846336810682903157585404911491537163328978494688899061249669721172515611590283743140088328307009198146046031271664502933027185697489699588559043338384466165001178426897626212945177628091195786707458122783970171784415105291802893207873272974885715430223118336.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","string:100000000000000001097906362944045541740492309677311846336810682903157585404911491537163328978494688899061249669721172515611590283743140088328307009198146046031271664502933027185697489699588559043338384466165001178426897626212945177628091195786707458122783970171784415105291802893207873272974885715430223118336.000000","string:1.234568e+04","string:2e+01","string:2e+01","string:2.e+01","string:1.000000E-10"]}
+{"id":"library format 5","lua":"return string.format('%.3e',0), string.format('%e',-0), string.format('%e',1e100), string.format('%g',100000), string.format('%g',1e6), string.format('%g',1e-4), string.format('%g',1e-5), string.format('%#g',1)","results":["string:0.000e+00","string:0.000000e+00","string:1.000000e+100","string:100000","string:1e+06","string:0.0001","string:1e-05","string:1.00000"]}
+{"id":"library format 6","lua":"return string.format('%#.3g',100), string.format('%.0g',123), string.format('%.3g',0.00012345), string.format('%G',1e-10), string.format('%g',0), string.format('%#g',0), string.format('%+g',1), string.format('% g',1)","results":["string:100.","string:1e+02","string:0.000123","string:1E-10","string:0","string:0.00000","string:+1","string: 1"]}
+{"id":"library format 7","lua":"return string.format('%010g',-1.5), string.format('%-10g|',1.5), string.format('%.10g',0.1), string.format('%.17g',0.1), string.format('%.30g',0.1), string.format('%g',2^53), string.format('%.14g',2^63), string.format('%f',1/0)","results":["string:-0000001.5","string:1.5       |","string:0.1","string:0.10000000000000001","string:0.100000000000000005551115123126","string:9.0072e+15","string:9.2233720368548e+18","string:inf"]}
+{"id":"library format 8","lua":"return string.format('%5.1f|',1/0), string.format('%05f|',-1/0), string.format('%+f',1/0), string.format('%F',1), string.format('%g',0/0), string.format('%+g',-(0/0)), string.format('%-8g|',0/0), string.format('%G',1/0)","error":"string:case:1: invalid option '%F' to 'format'"}
+{"id":"library format 9","lua":"return string.format('%E',0/0), string.format('% e',1/0), string.format('%08.2f',-3.14159), string.format('%+.2f',3.14159), string.format('%f',1e15), string.format('%.1f',0.25), string.format('%.1f',0.35), string.format('%.2f',1.005)","results":["string:-NAN","string: inf","string:-0003.14","string:+3.14","string:1000000000000000.000000","string:0.2","string:0.3","string:1.00"]}
+{"id":"library format 10","lua":"return string.format('%5.3f',2/3), string.format('%f',5e-324), string.format('%.3e',5e-324), string.format('%g',1.7976931348623157e308), string.format('%f','1e2'), string.format('%c%c%c',65,66,67), string.format('%5c|',65), string.format('%-5c|',65)","results":["string:0.667","string:0.000000","string:4.941e-324","string:1.79769e+308","string:100.000000","string:ABC","string:    A|","string:A    |"]}
+{"id":"library format 11","lua":"return string.format('%05c|',65), string.format('%.0c|',65), string.format('%c|',0), string.format('%5c|',0), string.format('%-5c|',0), string.format('%c',256+65), string.format('%c',-1), string.format('%c',2^32+65)","results":["string:    A|","string:A|","string:|","string:    |","string:|","string:A","bytes:ff","string:"]}
+{"id":"library format 12","lua":"return string.format('%c',65.9), string.format('%c',1e300), string.format('%s|%s|%s','a',1,1.5), string.format('%5s|%-5s|%05s','ab','ab','ab'), string.format('%.2s|%5.1s|%.s','abc','abc','abc'), string.format('%s','a\\0b'), string.format('%q','a\\0b\\n\"\\\\\\r'), string.format('%5q','x')","results":["string:A","string:","string:a|1|1.5","string:   ab|ab   |   ab","string:ab|    a|","string:a","string:\"a\\000b\\\n\\\"\\\\\\r\"","string:\"x\""]}
+{"id":"library format 13","lua":"return string.format('%q',12), string.format('%s',('x'):rep(120)..'\\0y'), string.format('%130s','a'), string.format('%99s','a'), string.format('%.99s',('x'):rep(120)), string.format('%.5s',('x'):rep(120)), string.format('%5s|',('x'):rep(100)), string.format('%s',('x'):rep(99)..'\\0y')","error":"string:case:1: invalid format (width or precision too long)"}
+{"id":"library format 14","lua":"return string.format('%+s|%#s|% s','a','b','c'), string.format('%.3s','їжак'), string.format('%%'), string.format('%5%',1), string.format('100%'), string.format('a\\0b%d',1), string.format(''), string.format('%d%%',50)","error":"string:case:1: invalid option '%%' to 'format'"}
+{"id":"library format 15","lua":"return string.format(123)","results":["string:123"]}
+{"id":"library format 16","lua":"return string.format('%')","error":"string:case:1: bad argument #2 to 'format' (no value)"}
+{"id":"library format 17","lua":"return string.format('%y',1)","error":"string:case:1: invalid option '%y' to 'format'"}
+{"id":"library format 18","lua":"return string.format('%',1)","error":"string:case:1: invalid option '%' to 'format'"}
+{"id":"library format 19","lua":"return string.format('%123d',1)","error":"string:case:1: invalid format (width or precision too long)"}
+{"id":"library format 20","lua":"return string.format('%.123d',1)","error":"string:case:1: invalid format (width or precision too long)"}
+{"id":"library format 21","lua":"return string.format('%-----d',1)","results":["string:1"]}
+{"id":"library format 22","lua":"return string.format('%------d',1)","error":"string:case:1: invalid format (repeated flags)"}
+{"id":"library format 23","lua":"return string.format('%+-+-+-d',1)","error":"string:case:1: invalid format (repeated flags)"}
+{"id":"library format 24","lua":"return string.format('%ld',1)","error":"string:case:1: invalid option '%l' to 'format'"}
+{"id":"library format 25","lua":"return string.format('%a',1)","error":"string:case:1: invalid option '%a' to 'format'"}
+{"id":"library format 26","lua":"return string.format('%p',1)","error":"string:case:1: invalid option '%p' to 'format'"}
+{"id":"library format 27","lua":"return string.format('%n',1)","error":"string:case:1: invalid option '%n' to 'format'"}
+{"id":"library format 28","lua":"return string.format('%d')","error":"string:case:1: bad argument #2 to 'format' (no value)"}
+{"id":"library format 29","lua":"return string.format('%d',nil)","error":"string:case:1: bad argument #2 to 'format' (number expected, got nil)"}
+{"id":"library format 30","lua":"return string.format('%d','x')","error":"string:case:1: bad argument #2 to 'format' (number expected, got string)"}
+{"id":"library format 31","lua":"return string.format('%s')","error":"string:case:1: bad argument #2 to 'format' (no value)"}
+{"id":"library format 32","lua":"return string.format('%s',nil)","error":"string:case:1: bad argument #2 to 'format' (string expected, got nil)"}
+{"id":"library format 33","lua":"return string.format('%s',true)","error":"string:case:1: bad argument #2 to 'format' (string expected, got boolean)"}
+{"id":"library format 34","lua":"return string.format('%s',{})","error":"string:case:1: bad argument #2 to 'format' (string expected, got table)"}
+{"id":"library format 35","lua":"return string.format('%q',nil)","error":"string:case:1: bad argument #2 to 'format' (string expected, got nil)"}
+{"id":"library format 36","lua":"return string.format('%5','a')","error":"string:case:1: invalid option '%' to 'format'"}
+{"id":"library format 37","lua":"return string.format('%é',1)","error":"bytes:636173653a313a20696e76616c6964206f7074696f6e202725c32720746f2027666f726d617427"}
+{"id":"library format 38","lua":"return string.format('%\\0',1)","error":"string:case:1: invalid option '%' to 'format'"}
+{"id":"library format 39","lua":"return string.format()","error":"string:case:1: bad argument #1 to 'format' (string expected, got no value)"}
+{"id":"library format 40","lua":"return string.format(nil)","error":"string:case:1: bad argument #1 to 'format' (string expected, got nil)"}
+{"id":"library format 41","lua":"return string.format({})","error":"string:case:1: bad argument #1 to 'format' (string expected, got table)"}
+{"id":"library format 42","lua":"return string.format('%c','a')","error":"string:case:1: bad argument #2 to 'format' (number expected, got string)"}
+{"id":"library format 43","lua":"return string.format('% 5 d',1)","error":"string:case:1: invalid option '% ' to 'format'"}
+{"id":"library format 44","lua":"return string.format('%-+ #0d',1)","results":["string:+1"]}
+{"id":"library format 45","lua":"return string.format('%0-+ #0d',1)","error":"string:case:1: invalid format (repeated flags)"}
+{"id":"library format 46","lua":"return ('%d'):format('x')","error":"string:case:1: bad argument #1 to 'format' (number expected, got string)"}
+{"id":"library format 47","lua":"return ('%d').format()","error":"string:case:1: bad argument #1 to 'format' (string expected, got no value)"}
+{"id":"library string 1","lua":"return ('abc'):sub(2), ('abc'):sub(-2), ('abc'):sub(0), ('abc'):sub(2,-2), ('abc'):sub(-100,100), ('abc'):sub(3,2), ('abc'):sub(2^40), ('abc'):sub(-2^40,2^40)","results":["string:bc","string:bc","string:abc","string:b","string:abc","string:","string:","string:abc"]}
+{"id":"library string 2","lua":"return ('abc'):sub(1.9,2.9), ('abc'):sub('2'), ('abc'):sub(0/0), ('abc'):sub(1/0), ('abc'):sub(-1/0), ('x'):rep(0), ('x'):rep(-1), ('ab'):rep(3)","results":["string:ab","string:bc","string:abc","string:abc","string:abc","string:","string:","string:ababab"]}
+{"id":"library string 3","lua":"return ('ab'):rep(2.9), (''):rep(1e8), ('abc'):reverse(), (''):reverse(), ('AbЇ'):lower(), ('abї'):upper(), ('abc'):len(), #'a\\0b'","results":["string:abab","string:","string:cba","string:","string:abЇ","string:ABї","number:3","number:3"]}
+{"id":"library string 4","lua":"return string.len(12), string.char(), string.char(72,105), string.char('72'), string.char(0,255):byte(1,-1), ('abc'):byte(), ('abc'):byte(2), ('abc'):byte(-1)","results":["number:2","string:","string:Hi","string:H","number:0","number:97","number:98","number:99"]}
+{"id":"library string 5","lua":"return ('abc'):byte(1,-1), ('abc'):byte(10), ('abc'):byte(0), ('abc'):byte(3,1), ('abc'):byte(-10,2), string.byte(12)","results":["number:97","nil:nil","nil:nil","nil:nil","number:97","number:49"]}
+{"id":"library string 6","lua":"return string.char(256)","error":"string:case:1: bad argument #1 to 'char' (invalid value)"}
+{"id":"library string 7","lua":"return string.char(-1)","error":"string:case:1: bad argument #1 to 'char' (invalid value)"}
+{"id":"library string 8","lua":"return string.char('a')","error":"string:case:1: bad argument #1 to 'char' (number expected, got string)"}
+{"id":"library string 9","lua":"return string.char(2^32+65)","results":["string:A"]}
+{"id":"library string 10","lua":"return string.char(1,2,300)","error":"string:case:1: bad argument #3 to 'char' (invalid value)"}
+{"id":"library string 11","lua":"return ('x'):rep()","error":"string:case:1: bad argument #1 to 'rep' (number expected, got no value)"}
+{"id":"library string 12","lua":"return ('x'):rep('a')","error":"string:case:1: bad argument #1 to 'rep' (number expected, got string)"}
+{"id":"library string 13","lua":"return string.sub()","error":"string:case:1: bad argument #1 to 'sub' (string expected, got no value)"}
+{"id":"library string 14","lua":"return string.sub('a')","error":"string:case:1: bad argument #2 to 'sub' (number expected, got no value)"}
+{"id":"library string 15","lua":"return string.upper()","error":"string:case:1: bad argument #1 to 'upper' (string expected, got no value)"}
+{"id":"library string 16","lua":"return string.rep(nil,1)","error":"string:case:1: bad argument #1 to 'rep' (string expected, got nil)"}
+{"id":"library string 17","lua":"return string.dump","results":["nil:nil"]}
+{"id":"library string 18","lua":"return string.gfind == string.gmatch","results":["boolean:true"]}
+{"id":"library string 19","lua":"return math.mod == math.fmod","results":["boolean:true"]}
+{"id":"library string 20","lua":"return ('x'):foo()","error":"string:case:1: attempt to call method 'foo' (a nil value)"}
+{"id":"library string 21","lua":"return ('x').y","results":["nil:nil"]}
+{"id":"library string 22","lua":"return #string.rep('x',8000)","results":["number:8000"]}
+{"id":"library string 23","lua":"return (('x'):rep(7998):byte(1,-1))","error":"string:case:1: stack overflow (string slice too long)"}
+{"id":"library string 24","lua":"return (('x'):rep(7997):byte(1,-1))","results":["number:120"]}
+{"id":"library string 25","lua":"return (('x'):rep(7996):byte(1,-1))","results":["number:120"]}
+{"id":"library string 26","lua":"return select('#',('x'):rep(7990):byte(1,-1))","results":["number:7990"]}
+{"id":"library string 27","lua":"return getmetatable('').__index == string","results":["boolean:true"]}
+{"id":"library string 28","lua":"return getmetatable('').__name","results":["nil:nil"]}
+{"id":"library string 29","lua":"return string.byte({})","error":"string:case:1: bad argument #1 to 'byte' (string expected, got table)"}
+{"id":"library string 30","lua":"return string.reverse(true)","error":"string:case:1: bad argument #1 to 'reverse' (string expected, got boolean)"}
+{"id":"library string 31","lua":"return string.lower(12)","results":["string:12"]}
+{"id":"library pattern 1","lua":"return ('hello world'):find('wor'), ('hello'):find('l+'), ('hello'):find(''), ('hello'):find('',10), ('hello'):find('',6), ('hello'):find('h',-100), ('a.b'):find('.',1,true), ('a.b'):find('%.')","results":["number:7","number:3","number:1","number:6","number:6","number:1","number:2","number:2","number:2"]}
+{"id":"library pattern 2","lua":"return ('a+b'):find('+',1,true), ('a+b'):find('a+b'), ('abc'):find('b',3), ('abc'):find('(b)(c)'), ('abc'):find('()b()'), ('abc'):match('()b()'), ('abc'):match('b'), ('abc'):match('(a)(b)(c)')","results":["number:2","nil:nil","nil:nil","number:2","number:2","number:2","string:b","string:a","string:b","string:c"]}
+{"id":"library pattern 3","lua":"return ('abc'):match('^b'), ('abc'):match('^b',2), ('abc'):match('c$'), ('a$c'):match('$c'), ('abc'):match('b$'), ('aaa'):match('a-'), ('aaab'):match('a-b'), ('aaa'):match('a?a?a?a?')","results":["nil:nil","string:b","string:c","string:$c","nil:nil","string:","string:aaab","string:aaa"]}
+{"id":"library pattern 4","lua":"return ('  x  '):match('^%s*(.-)%s*$'), ('f(a(b)c)d'):match('%b()'), ('f(a(b'):match('%b()'), ('THE (quick) fox'):find('%((%a+)%)'), ('THE (quick) fox'):gsub('%f[%a]%a+','X'), ('abcabc'):match('(abc)%1'), ('abcabd'):match('(abc)%1'), ('\"a\\'b\"'):match('([\"\\'])(.-)%1')","results":["string:x","string:(a(b)c)","nil:nil","number:5","string:X (X) X","string:abc","nil:nil","string:\"","string:a'b"]}
+{"id":"library pattern 5","lua":"return ('a\\0b'):find('%z'), ('a\\0b'):find('\\0b'), ('a\\0b'):match('a.b'), ('a\\0b'):find('b'), ('x\\0%'):find('\\0%'), ('[]'):match('[]]'), ('a-b'):match('[a-]+'), ('a-b'):match('[-a]+')","results":["number:2","number:2","string:a\u0000b","number:3","number:2","string:]","string:a-","string:a-"]}
+{"id":"library pattern 6","lua":"return ('a^b'):match('[b^]+'), ('abc'):match('[^a]+'), ('abc'):match('[^%a]'), ('a]b'):match('[^]]+'), ('a%b'):match('[%%]'), ('ABC'):match('%u+'), ('abc'):match('%U+'), ('x9_'):match('%w+')","results":["string:^b","string:bc","nil:nil","string:a","string:%","string:ABC","string:abc","string:x9"]}
+{"id":"library pattern 7","lua":"return ('x9_'):match('%W+'), ('a,b'):match('%p'), ('ї'):match('%a'), ('ї'):match('%A'), ('ff'):match('%x+'), ('a\\tb'):match('%c'), ('a\\11b'):find('%s'), ('\\127'):find('%c')","results":["string:_","string:,","nil:nil","bytes:d1","string:ff","string:\t","number:2","number:1","number:1"]}
+{"id":"library pattern 8","lua":"return ('aXb'):match('%X'), ('é'):find('.'), ('abc'):match('[a-c]+'), ('abc'):match('[c-a]+'), ('a%z'):match('[%z%%]'), ('ab'):match('[%a-z]+'), ('a-z'):match('[%a-z]+'), ('abc'):match('.-$')","results":["string:X","number:1","string:abc","nil:nil","string:%","string:ab","string:a-z","string:abc"]}
+{"id":"library pattern 9","lua":"return ('key = value'):match('^(%w+)%s*=%s*(%w+)$'), ('abc'):find('b',nil,true), ('abc'):find('b',-1), ('a.b.c'):gsub('%.','/'), ('a.b.c'):gsub('%.','/',1), ('a.b.c'):gsub('%.','/',0), ('a.b.c'):gsub('%.','/',-1), ('abc'):gsub('','-')","results":["string:key","number:2","nil:nil","string:a/b/c","string:a/b.c","string:a.b.c","string:a.b.c","string:-a-b-c-","number:4"]}
+{"id":"library pattern 10","lua":"return ('abc'):gsub('.','%0%0'), ('abc'):gsub('(a)(b)','%2%1'), ('abc'):gsub('%w','%%'), ('abc'):gsub('b','%'), ('abc'):gsub('b','%x'), ('abc'):gsub('b',{b='X'}), ('abc'):gsub('b',{b=false}), ('abc'):gsub('b',{b=1})","results":["string:aabbcc","string:bac","string:%%%","string:a\u0000c","string:axc","string:aXc","string:abc","string:a1c","number:1"]}
+{"id":"library pattern 11","lua":"return ('abc'):gsub('%w',function(c) if c=='b' then return 'X' end end), ('abc'):gsub('()b',function(n) return n end), ('abc'):gsub('()b','%1'), ('abc'):gsub('^a','x'), ('aaa'):gsub('^a','x'), ('hello'):gsub('l*','x'), ('abc'):gsub('b',12), ('abc'):gsub('b*','.')","results":["string:aXc","string:a2c","string:a2c","string:xbc","string:xaa","string:xhxexxox","string:a12c","string:.a..c.","number:4"]}
+{"id":"library pattern 12","lua":"return ('$name$'):gsub('%$(%w+)%$',{name='v'}), ('abc'):gsub('(b)()',{b='q'}), ('abc'):gsub('b',setmetatable({},{__index=function(t,k) return k..k end})), ('aaaa'):gsub('a','b',2.9), ('abc'):match('((a)(b))'), ('ab'):gsub('a%z*','x'), ('0x1F'):match('^0[xX](%x+)$'), ('abc'):match('%f[%w]%w+')","results":["string:v","string:aqc","string:abbc","string:bbaa","string:ab","string:xb","string:1F","string:abc"]}
+{"id":"library pattern 13","lua":"return ('abc'):find('%f[%z]'), ('a b'):find('%f[%s]'), ('äö'):gsub('[ä]','x')","results":["number:4","number:2","bytes:787878b6","number:3"]}
+{"id":"library pattern 14","lua":"return ('abc'):match('(')","error":"string:case:1: unfinished capture"}
+{"id":"library pattern 15","lua":"return ('abc'):match(')')","error":"string:case:1: invalid pattern capture"}
+{"id":"library pattern 16","lua":"return ('abc'):match('(b')","error":"string:case:1: unfinished capture"}
+{"id":"library pattern 17","lua":"return ('abc'):find('%')","error":"string:case:1: malformed pattern (ends with '%')"}
+{"id":"library pattern 18","lua":"return ('abc'):find('[a')","error":"string:case:1: malformed pattern (missing ']')"}
+{"id":"library pattern 19","lua":"return ('abc'):find('[a%')","error":"string:case:1: malformed pattern (missing ']')"}
+{"id":"library pattern 20","lua":"return ('abc'):find('[]')","error":"string:case:1: malformed pattern (missing ']')"}
+{"id":"library pattern 21","lua":"return ('abc'):find('[^]')","error":"string:case:1: malformed pattern (missing ']')"}
+{"id":"library pattern 22","lua":"return ('abc'):find('%b')","error":"string:case:1: unbalanced pattern"}
+{"id":"library pattern 23","lua":"return ('abc'):find('%bx')","error":"string:case:1: unbalanced pattern"}
+{"id":"library pattern 24","lua":"return ('abc'):find('%f')","error":"string:case:1: missing '[' after '%f' in pattern"}
+{"id":"library pattern 25","lua":"return ('abc'):find('%fa')","error":"string:case:1: missing '[' after '%f' in pattern"}
+{"id":"library pattern 26","lua":"return ('abc'):find('%1')","error":"string:case:1: invalid capture index"}
+{"id":"library pattern 27","lua":"return ('abc'):find('%0')","error":"string:case:1: invalid capture index"}
+{"id":"library pattern 28","lua":"return ('abc'):find('(%1)')","error":"string:case:1: invalid capture index"}
+{"id":"library pattern 29","lua":"return ('abc'):gsub('b','%1')","results":["string:abc","number:1"]}
+{"id":"library pattern 30","lua":"return ('abc'):gsub('b','%2')","error":"string:case:1: invalid capture index"}
+{"id":"library pattern 31","lua":"return ('abc'):gsub('b','%9')","error":"string:case:1: invalid capture index"}
+{"id":"library pattern 32","lua":"return ('abc'):gsub('(b)','%2')","error":"string:case:1: invalid capture index"}
+{"id":"library pattern 33","lua":"return ('abc'):gsub('b')","error":"string:case:1: bad argument #2 to 'gsub' (string/function/table expected)"}
+{"id":"library pattern 34","lua":"return ('abc'):gsub('b',nil)","error":"string:case:1: bad argument #2 to 'gsub' (string/function/table expected)"}
+{"id":"library pattern 35","lua":"return ('abc'):gsub('b',true)","error":"string:case:1: bad argument #2 to 'gsub' (string/function/table expected)"}
+{"id":"library pattern 36","lua":"return ('abc'):gsub('b',{b={}})","error":"string:case:1: invalid replacement value (a table)"}
+{"id":"library pattern 37","lua":"return ('abc'):gsub('b',function() return {} end)","error":"string:case:1: invalid replacement value (a table)"}
+{"id":"library pattern 38","lua":"return ('abc'):gsub('b',function() return true end)","error":"string:case:1: invalid replacement value (a boolean)"}
+{"id":"library pattern 39","lua":"return ('abc'):gsub('b',function() error('x') end)","error":"string:case:1: x"}
+{"id":"library pattern 40","lua":"return ('abc'):gsub('(b','x')","results":["string:axc","number:1"]}
+{"id":"library pattern 41","lua":"return ('abc'):gsub()","error":"string:case:1: bad argument #1 to 'gsub' (string expected, got no value)"}
+{"id":"library pattern 42","lua":"return ('abc'):find()","error":"string:case:1: bad argument #1 to 'find' (string expected, got no value)"}
+{"id":"library pattern 43","lua":"return ('abc'):find(nil)","error":"string:case:1: bad argument #1 to 'find' (string expected, got nil)"}
+{"id":"library pattern 44","lua":"return ('abc'):find({})","error":"string:case:1: bad argument #1 to 'find' (string expected, got table)"}
+{"id":"library pattern 45","lua":"return ('a'):rep(300000):match('.-b')","stopped":"The maximum execution time for this script was exceeded"}
+{"id":"library pattern 46","lua":"return ('a'):rep(19999):match(('a?'):rep(1)..'.-b')","results":["nil:nil"]}
+{"id":"library pattern 47","lua":"return #('a'):rep(25000):match('(.-)$')","results":["number:25000"]}
+{"id":"library pattern 48","lua":"return pcall(string.match,('a'):rep(3),('(a?)'):rep(33))","results":["boolean:false","string:too many captures"]}
+{"id":"library pattern 49","lua":"return ('a'):rep(40):match(('(a)'):rep(32))","results":["string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a","string:a"]}
+{"id":"library pattern 50","lua":"return pcall(string.find,('x'):rep(21000),('x?'):rep(21000))","results":["boolean:false","string:recursion depth limit exceeded"]}
+{"id":"library pattern 51","lua":"return (pcall(string.find,('x'):rep(19990),('x?'):rep(19990)))","results":["boolean:true"]}
+{"id":"library pattern 52","lua":"return select('#',('x'):rep(40):find(('(x)'):rep(32)))","results":["number:34"]}
+{"id":"library pattern 53","lua":"return string.gmatch('abc')","error":"string:case:1: bad argument #2 to 'gmatch' (string expected, got no value)"}
+{"id":"library pattern 54","lua":"return string.gmatch()","error":"string:case:1: bad argument #1 to 'gmatch' (string expected, got no value)"}
+{"id":"library pattern 55","lua":"return ('abc'):match('b',{})","error":"string:case:1: bad argument #2 to 'match' (number expected, got table)"}
+{"id":"library pattern 56","lua":"return ('abc'):gsub('b','x','y')","error":"string:case:1: bad argument #3 to 'gsub' (number expected, got string)"}
+{"id":"library pattern 57","lua":"local r='' for w in ('one two  three'):gmatch('%a+') do r=r..w..'|' end return r","results":["string:one|two|three|"]}
+{"id":"library pattern 58","lua":"local r='' for k,v in ('a=1, b=2'):gmatch('(%w+)=(%w+)') do r=r..k..v end return r","results":["string:a1b2"]}
+{"id":"library pattern 59","lua":"local r=0 for w in ('abc'):gmatch('') do r=r+1 end return r","results":["number:4"]}
+{"id":"library pattern 60","lua":"local r='' for p in ('abc'):gmatch('()') do r=r..p end return r","results":["string:1234"]}
+{"id":"library pattern 61","lua":"local r='' for w in ('^a^a'):gmatch('^a') do r=r..w end return r","results":["string:^a^a"]}
+{"id":"library pattern 62","lua":"local f=('abc'):gmatch('.') return f(),f(),f(),f(),f()","results":["string:a","string:b","string:c","nil:nil"]}
+{"id":"library pattern 63","lua":"local f=('abc'):gmatch('%') return f()","error":"string:case:1: malformed pattern (ends with '%')"}
+{"id":"library pattern 64","lua":"for a in ('abc'):gmatch('(') do end","error":"string:case:1: unfinished capture"}
+{"id":"library pattern 65","lua":"local f=string.gmatch(123,2) return f()","results":["string:2"]}
+{"id":"library pattern 66","lua":"local r='' for a,b in ('a1b2'):gmatch('(%a)(%d)') do r=r..b..a end return r","results":["string:1a2b"]}
+{"id":"library table 1","lua":"local t={1,2,3} table.insert(t,4) return table.concat(t,',')","results":["string:1,2,3,4"]}
+{"id":"library table 2","lua":"local t={1,2,3} table.insert(t,1,0) return table.concat(t,',')","results":["string:0,1,2,3"]}
+{"id":"library table 3","lua":"local t={1,2,3} table.insert(t,4,9) return table.concat(t,',')","results":["string:1,2,3,9"]}
+{"id":"library table 4","lua":"local t={1,2,3} table.insert(t,6,9) return table.concat(t,',')","results":["string:1,2,3"]}
+{"id":"library table 5","lua":"local t={1,2,3} table.insert(t,0,9) return table.concat(t,',')","error":"string:case:1: invalid value (nil) at index 1 in table for 'concat'"}
+{"id":"library table 6","lua":"local t={1,2,3} table.insert(t,-1,9) return table.concat(t,',')","error":"string:case:1: invalid value (nil) at index 1 in table for 'concat'"}
+{"id":"library table 7","lua":"local t={1,2,3} table.insert(t,'2',9) return table.concat(t,',')","results":["string:1,9,2,3"]}
+{"id":"library table 8","lua":"local t={1,2,3} table.insert(t,2.9,9) return table.concat(t,',')","results":["string:1,9,2,3"]}
+{"id":"library table 9","lua":"local t={1,2,3} table.insert(t) return table.concat(t,',')","error":"string:case:1: wrong number of arguments to 'insert'"}
+{"id":"library table 10","lua":"local t={1,2,3} table.insert(t,1,2,3) return table.concat(t,',')","error":"string:case:1: wrong number of arguments to 'insert'"}
+{"id":"library table 11","lua":"local t={1,2,3} table.insert(t,nil) return table.concat(t,',')","results":["string:1,2,3"]}
+{"id":"library table 12","lua":"local t={1,2,3} table.insert(t,nil,1) return table.concat(t,',')","error":"string:case:1: bad argument #2 to 'insert' (number expected, got nil)"}
+{"id":"library table 13","lua":"local t={1,2,3} table.remove(t) return table.concat(t,',')","results":["string:1,2"]}
+{"id":"library table 14","lua":"local t={1,2,3} table.remove(t,1) return table.concat(t,',')","results":["string:2,3"]}
+{"id":"library table 15","lua":"local t={1,2,3} table.remove(t,4) return table.concat(t,',')","results":["string:1,2,3"]}
+{"id":"library table 16","lua":"local t={1,2,3} table.remove(t,0) return table.concat(t,',')","results":["string:1,2,3"]}
+{"id":"library table 17","lua":"local t={} table.remove(t) return table.concat(t,',')","results":["string:"]}
+{"id":"library table 18","lua":"local t={1,2,3} table.remove(t,'x') return table.concat(t,',')","error":"string:case:1: bad argument #2 to 'remove' (number expected, got string)"}
+{"id":"library table 19","lua":"local t={3,1,2} table.sort(t) return table.concat(t,',')","results":["string:1,2,3"]}
+{"id":"library table 20","lua":"local t={'b','a','c'} table.sort(t) return table.concat(t,',')","results":["string:a,b,c"]}
+{"id":"library table 21","lua":"local t={3,1,2} table.sort(t,function(a,b) return a>b end) return table.concat(t,',')","results":["string:3,2,1"]}
+{"id":"library table 22","lua":"local t={3,'a',2} table.sort(t) return table.concat(t,',')","error":"string:attempt to compare string with number"}
+{"id":"library table 23","lua":"local t={{},{}} table.sort(t) return table.concat(t,',')","error":"string:attempt to compare two table values"}
+{"id":"library table 24","lua":"local t={3,1,2} table.sort(t,5) return table.concat(t,',')","error":"string:case:1: bad argument #2 to 'sort' (function expected, got number)"}
+{"id":"library table 25","lua":"local t={3,1,2} table.sort(t,nil) return table.concat(t,',')","results":["string:1,2,3"]}
+{"id":"library table 26","lua":"local t={5,3,1,4,2,6,8,7} table.sort(t,function(a,b) return true end) return table.concat(t,',')","error":"string:case:1: invalid order function for sorting"}
+{"id":"library table 27","lua":"local t={5,3,1,4,2,6,8,7} table.sort(t,function(a,b) return false end) return table.concat(t,',')","results":["string:5,2,6,8,4,3,1,7"]}
+{"id":"library table 28","lua":"local t={1,1,1,1,1,1} table.sort(t,function(a,b) return a<=b end) return table.concat(t,',')","error":"string:case:1: attempt to compare nil with number"}
+{"id":"library table 29","lua":"local t={1,1,1} table.sort(t,function(a,b) return a<=b end) return table.concat(t,',')","results":["string:1,1,1"]}
+{"id":"library table 30","lua":"local t={true,false} table.sort(t) return table.concat(t,',')","error":"string:attempt to compare two boolean values"}
+{"id":"library table 31","lua":"local t={5,3,1,4,2} table.sort(t,function(a,b) if a==4 then error('x') end return a<b end) return table.concat(t,',')","results":["string:1,2,3,4,5"]}
+{"id":"library table 32","lua":"local t={3,1,2} table.setn(t,2) return table.concat(t,',')","error":"string:case:1: 'setn' is obsolete"}
+{"id":"library table 33","lua":"return table.concat({1,2,3})","results":["string:123"]}
+{"id":"library table 34","lua":"return table.concat({1,2,3},', ')","results":["string:1, 2, 3"]}
+{"id":"library table 35","lua":"return table.concat({1,2,3},', ',2)","results":["string:2, 3"]}
+{"id":"library table 36","lua":"return table.concat({1,2,3},', ',2,3)","results":["string:2, 3"]}
+{"id":"library table 37","lua":"return table.concat({1,2,3},', ',3,2)","results":["string:"]}
+{"id":"library table 38","lua":"return table.concat({1,2,3},', ',1,4)","error":"string:case:1: invalid value (nil) at index 4 in table for 'concat'"}
+{"id":"library table 39","lua":"return table.concat({1,{},3})","error":"string:case:1: invalid value (table) at index 2 in table for 'concat'"}
+{"id":"library table 40","lua":"return table.concat({1,nil,3})","error":"string:case:1: invalid value (nil) at index 2 in table for 'concat'"}
+{"id":"library table 41","lua":"return table.concat({},'x')","results":["string:"]}
+{"id":"library table 42","lua":"return table.concat({},'x',1,1)","error":"string:case:1: invalid value (nil) at index 1 in table for 'concat'"}
+{"id":"library table 43","lua":"return table.concat({'a',1.5,-0})","results":["string:a1.5-0"]}
+{"id":"library table 44","lua":"return table.concat()","error":"string:case:1: bad argument #1 to 'concat' (table expected, got no value)"}
+{"id":"library table 45","lua":"return table.concat('x')","error":"string:case:1: bad argument #1 to 'concat' (table expected, got string)"}
+{"id":"library table 46","lua":"return table.concat({1},{})","error":"string:case:1: bad argument #2 to 'concat' (string expected, got table)"}
+{"id":"library table 47","lua":"return table.concat({1},'',nil,nil)","results":["string:1"]}
+{"id":"library table 48","lua":"return table.concat({true})","error":"string:case:1: invalid value (boolean) at index 1 in table for 'concat'"}
+{"id":"library table 49","lua":"return table.concat({[0]='z','a'},'-',0)","results":["string:z-a"]}
+{"id":"library table 50","lua":"return table.getn({1,2,3})","results":["number:3"]}
+{"id":"library table 51","lua":"return table.getn()","error":"string:case:1: bad argument #1 to 'getn' (table expected, got no value)"}
+{"id":"library table 52","lua":"return table.getn({n=5})","results":["number:0"]}
+{"id":"library table 53","lua":"return table.maxn({1,2,[10]=1})","results":["number:10"]}
+{"id":"library table 54","lua":"return table.maxn({[1.5]=1})","results":["number:1.5"]}
+{"id":"library table 55","lua":"return table.maxn({[-1]=1})","results":["number:0"]}
+{"id":"library table 56","lua":"return table.maxn({})","results":["number:0"]}
+{"id":"library table 57","lua":"return table.maxn('x')","error":"string:case:1: bad argument #1 to 'maxn' (table expected, got string)"}
+{"id":"library table 58","lua":"return table.foreachi({1,2,3},function(i,v) if v==2 then return i*10 end end)","results":["number:20"]}
+{"id":"library table 59","lua":"return table.foreachi({1,2,3},function() end)","results":[]}
+{"id":"library table 60","lua":"return table.foreach({a=1},function(k,v) return k..v end)","results":["string:a1"]}
+{"id":"library table 61","lua":"return table.foreach({1},print)","error":"string:case:1: bad argument #2 to 'foreach' (function expected, got nil)"}
+{"id":"library table 62","lua":"return table.foreach({1})","error":"string:case:1: bad argument #2 to 'foreach' (function expected, got no value)"}
+{"id":"library table 63","lua":"return table.foreachi(1,2)","error":"string:case:1: bad argument #1 to 'foreachi' (table expected, got number)"}
+{"id":"library table 64","lua":"return table.insert(1,2)","error":"string:case:1: bad argument #1 to 'insert' (table expected, got number)"}
+{"id":"library table 65","lua":"return table.insert()","error":"string:case:1: bad argument #1 to 'insert' (table expected, got no value)"}
+{"id":"library table 66","lua":"return table.remove()","error":"string:case:1: bad argument #1 to 'remove' (table expected, got no value)"}
+{"id":"library table 67","lua":"return table.sort()","error":"string:case:1: bad argument #1 to 'sort' (table expected, got no value)"}
+{"id":"library table 68","lua":"return table.unpack","results":["nil:nil"]}
+{"id":"library table 69","lua":"return table.pack","results":["nil:nil"]}
+{"id":"library table 70","lua":"return table.setn()","error":"string:case:1: bad argument #1 to 'setn' (table expected, got no value)"}
+{"id":"library math 1","lua":"return math.abs(-3), math.ceil(1.2), math.ceil(-1.2), math.ceil(-0.5), math.floor(1.7), math.floor(-1.2), math.floor(-0), math.sqrt(16)","results":["number:3","number:2","number:-1","number:-0","number:1","number:-2","number:-0","number:4"]}
+{"id":"library math 2","lua":"return math.sqrt(-1), math.pow(2,10), math.pow(-8,1/3), math.pow(0,0), math.fmod(7,3), math.fmod(-7,3), math.fmod(7,-3), math.fmod(1,0)","results":["number:-nan","number:1024","number:-nan","number:1","number:1","number:-1","number:1","number:-nan"]}
+{"id":"library math 3","lua":"return math.fmod(1/0,1), math.fmod(1,1/0), math.mod(7,3), math.log(1), math.log(0), math.log(-1), math.log10(1000), math.exp(0)","results":["number:-nan","number:1","number:1","number:0","number:-inf","number:-nan","number:3","number:1"]}
+{"id":"library math 4","lua":"return math.exp(1), math.exp(1000), math.sin(0), math.sin(1), math.cos(1), math.tan(1), math.sin(1/0), math.asin(2)","results":["number:2.718281828459","number:inf","number:0","number:0.8414709848079","number:0.54030230586814","number:1.5574077246549","number:-nan","number:nan"]}
+{"id":"library math 5","lua":"return math.acos(2), math.asin(1), math.acos(0), math.atan(1), math.atan2(1,-1), math.atan2(0,-1), math.atan2(-0,-1), math.sinh(1)","results":["number:nan","number:1.5707963267949","number:1.5707963267949","number:0.78539816339745","number:2.3561944901923","number:3.1415926535898","number:3.1415926535898","number:1.1752011936438"]}
+{"id":"library math 6","lua":"return math.cosh(1), math.tanh(1), math.deg(math.pi), math.rad(180), math.pi, math.huge, -math.huge, math.modf(3.7)","results":["number:1.5430806348152","number:0.76159415595576","number:180","number:3.1415926535898","number:3.1415926535898","number:inf","number:-inf","number:3","number:0.7"]}
+{"id":"library math 7","lua":"return math.modf(-3.7), math.modf(-3), math.modf(1/0), math.modf(-1/0), math.modf(0/0), math.frexp(8), math.frexp(0), math.frexp(-0.1)","results":["number:-3","number:-3","number:inf","number:-inf","number:-nan","number:0.5","number:0","number:-0.8","number:-3"]}
+{"id":"library math 8","lua":"return math.frexp(1/0), math.frexp(0/0), math.frexp(5e-324), math.ldexp(1,10), math.ldexp(1,2000), math.ldexp(1,-1074), math.ldexp(0.7,-1074), math.ldexp(3,1.9)","results":["number:inf","number:-nan","number:0.5","number:1024","number:inf","number:4.9406564584125e-324","number:4.9406564584125e-324","number:6"]}
+{"id":"library math 9","lua":"return math.max(1,3,2), math.min(1,3,2), math.max(0/0,1), math.max(1,0/0), math.min(0/0,1), math.max(-0,0), math.min(0,-0), math.max('10',9)","results":["number:3","number:1","number:-nan","number:1","number:-nan","number:0","number:0","number:10"]}
+{"id":"library math 10","lua":"return math.abs('-5'), math.log(10), math.log10(2), math.exp(-1), math.sin(1e10), math.floor(2^53+0.5), math.abs(0/0), math.abs(-(0/0))","results":["number:5","number:2.302585092994","number:0.30102999566398","number:0.36787944117144","number:-0.48750602508751","number:9.007199254741e+15","number:nan","number:nan"]}
+{"id":"library math 11","lua":"return math.ceil(0/0), math.sqrt(2)","results":["number:-nan","number:1.4142135623731"]}
+{"id":"library math 12","lua":"return math.max()","error":"string:case:1: bad argument #1 to 'max' (number expected, got no value)"}
+{"id":"library math 13","lua":"return math.min()","error":"string:case:1: bad argument #1 to 'min' (number expected, got no value)"}
+{"id":"library math 14","lua":"return math.floor()","error":"string:case:1: bad argument #1 to 'floor' (number expected, got no value)"}
+{"id":"library math 15","lua":"return math.floor('x')","error":"string:case:1: bad argument #1 to 'floor' (number expected, got string)"}
+{"id":"library math 16","lua":"return math.floor({})","error":"string:case:1: bad argument #1 to 'floor' (number expected, got table)"}
+{"id":"library math 17","lua":"return math.pow(2)","error":"string:case:1: bad argument #2 to 'pow' (number expected, got no value)"}
+{"id":"library math 18","lua":"return math.random(0)","error":"string:case:1: bad argument #1 to 'random' (interval is empty)"}
+{"id":"library math 19","lua":"return math.random(2,1)","error":"string:case:1: bad argument #2 to 'random' (interval is empty)"}
+{"id":"library math 20","lua":"return math.random(1,2,3)","error":"string:case:1: wrong number of arguments"}
+{"id":"library math 21","lua":"return math.random('x')","error":"string:case:1: bad argument #1 to 'random' (number expected, got string)"}
+{"id":"library math 22","lua":"return math.randomseed()","error":"string:case:1: bad argument #1 to 'randomseed' (number expected, got no value)"}
+{"id":"library math 23","lua":"return math.random(100),math.random(100),math.random()","results":["number:1","number:80","number:0.83460895476612"]}
+{"id":"library math 24","lua":"return math.round","results":["nil:nil"]}
+{"id":"library math 25","lua":"return math.cot","results":["nil:nil"]}
+{"id":"library math 26","lua":"return math.randomseed(5)","results":[]}
+{"id":"library math 27","lua":"return math.atan2(1)","error":"string:case:1: bad argument #2 to 'atan2' (number expected, got no value)"}
+{"id":"library math 28","lua":"return math.ldexp(1)","error":"string:case:1: bad argument #2 to 'ldexp' (number expected, got no value)"}
+{"id":"library math 29","lua":"math.randomseed(1) return math.random(100),math.random(100),math.random()","results":["number:23","number:56","number:0.23547164547978"]}
+{"id":"library math 30","lua":"math.randomseed(-5) return math.random(-10,10),math.random(5,5),math.random(1,2^31-1)","results":["number:8","number:5","number:1780949881"]}
+{"id":"library math 31","lua":"math.randomseed(42.7) return math.random(),math.random(),math.random()","results":["number:0.31720443317536","number:0.43238833799604","number:0.67865209359613"]}
+{"id":"library math 32","lua":"math.randomseed(1) local s=0 for i=1,1000 do s=s+math.random(6) end return s","results":["number:3489"]}
+{"id":"library math 33","lua":"math.randomseed(3) return math.random(-2^31,2^31-1),math.random(2^31-1),math.random(-2^31,0)","results":["number:-2147483648","number:125974965","number:-2228412232"]}
+{"id":"library math 34","lua":"math.randomseed(2^32+1) return math.random(100)","results":["number:23"]}
+{"id":"library os 1","lua":"return os.date('[%a]',1577934245), os.date('[%b]',1577934245), os.date('[%c]',1577934245), os.date('[%d]',1577934245), os.date('[%e]',1577934245), os.date('[%f]',1577934245)","results":["string:[Thu]","string:[Jan]","string:[Thu Jan  2 03:04:05 2020]","string:[02]","string:[ 2]","string:[%f]"]}
+{"id":"library os 2","lua":"return os.date('[%g]',1577934245), os.date('[%h]',1577934245), os.date('[%i]',1577934245), os.date('[%j]',1577934245), os.date('[%k]',1577934245), os.date('[%l]',1577934245)","results":["string:[20]","string:[Jan]","string:[%i]","string:[002]","string:[ 3]","string:[ 3]"]}
+{"id":"library os 3","lua":"return os.date('[%m]',1577934245), os.date('[%n]',1577934245), os.date('[%o]',1577934245), os.date('[%p]',1577934245), os.date('[%q]',1577934245), os.date('[%r]',1577934245)","results":["string:[01]","string:[\n]","string:[%o]","string:[AM]","string:[%q]","string:[03:04:05 AM]"]}
+{"id":"library os 4","lua":"return os.date('[%s]',1577934245), os.date('[%t]',1577934245), os.date('[%u]',1577934245), os.date('[%v]',1577934245), os.date('[%w]',1577934245), os.date('[%x]',1577934245)","results":["string:[1577934245]","string:[\t]","string:[4]","string:[%v]","string:[4]","string:[01/02/20]"]}
+{"id":"library os 5","lua":"return os.date('[%y]',1577934245), os.date('[%z]',1577934245), os.date('[%A]',1577934245), os.date('[%B]',1577934245), os.date('[%C]',1577934245), os.date('[%D]',1577934245)","results":["string:[20]","string:[+0000]","string:[Thursday]","string:[January]","string:[20]","string:[01/02/20]"]}
+{"id":"library os 6","lua":"return os.date('[%E]',1577934245), os.date('[%F]',1577934245), os.date('[%G]',1577934245), os.date('[%H]',1577934245), os.date('[%I]',1577934245), os.date('[%J]',1577934245)","results":["string:[%E]","string:[2020-01-02]","string:[2020]","string:[03]","string:[03]","string:[%J]"]}
+{"id":"library os 7","lua":"return os.date('[%K]',1577934245), os.date('[%L]',1577934245), os.date('[%M]',1577934245), os.date('[%N]',1577934245), os.date('[%O]',1577934245), os.date('[%P]',1577934245)","results":["string:[%K]","string:[%L]","string:[04]","string:[%N]","string:[%O]","string:[am]"]}
+{"id":"library os 8","lua":"return os.date('[%Q]',1577934245), os.date('[%R]',1577934245), os.date('[%S]',1577934245), os.date('[%T]',1577934245), os.date('[%U]',1577934245), os.date('[%V]',1577934245)","results":["string:[%Q]","string:[03:04]","string:[05]","string:[03:04:05]","string:[00]","string:[01]"]}
+{"id":"library os 9","lua":"return os.date('[%W]',1577934245), os.date('[%X]',1577934245), os.date('[%Y]',1577934245), os.date('[%Z]',1577934245), os.date('[%%]',1577934245), os.date('[%+]',1577934245)","results":["string:[00]","string:[03:04:05]","string:[2020]","string:[UTC]","string:[%]","string:[%+]"]}
+{"id":"library os 10","lua":"return os.date('[%-]',1577934245), os.date('[%_]',1577934245), os.date('[%0]',1577934245), os.date('[%^]',1577934245), os.date('[%#]',1577934245), os.date('[%5]',1577934245)","results":["string:[%-]","string:[%_]","string:[%0]","string:[%^]","string:[%#]","string:[   %5]"]}
+{"id":"library os 11","lua":"return os.date('[% ]',1577934245), os.date('[%.]',1577934245), os.date('[%!]',1577934245), os.date('[%é]',1577934245)","results":["string:[% ]","string:[%.]","string:[%!]","string:[%é]"]}
+{"id":"library os 12","lua":"return os.date('!%Z %z %s',1577934245)","results":["string:GMT +0000 1577934245"]}
+{"id":"library os 13","lua":"return os.date('!%c',0), os.date('%c',-1), os.date('!%c',1e12)","results":["string:Thu Jan  1 00:00:00 1970","string:Wed Dec 31 23:59:59 1969","string:Fri Sep 27 01:46:40 33658"]}
+{"id":"library os 14","lua":"return os.date('%Y-%m-%d',0), os.date('%d.%m.%Y %H:%M',1577934245), os.date('!%H',1577934245), os.date('100%',0), os.date('',0), os.date('a\\0b',0), os.date('%Y',1e11), os.date('%Y',1e13)","results":["string:1970-01-01","string:02.01.2020 03:04","string:03","string:100%","string:","string:a","string:5138","string:318857"]}
+{"id":"library os 15","lua":"return os.date('%Y',1e17), os.date('%Y',1e18), os.date('%Y',-1e11), os.date('%C %y',-7e10), os.date('%F',-62167219201), os.date('%C|%y|%G|%Y',-1e13), os.date('%j',1577934245), os.date('%U %W %V %G %g',1609459199)","results":["nil:nil","nil:nil","string:-1199","string:-3 51","string:-1-12-31","string:-3150|82|-314918|-314918","string:002","string:52 52 53 2020 20"]}
+{"id":"library os 16","lua":"return os.date('%U %W %V %G %g',1609459200), os.date('%V %G',1483228800), os.date('%I %p %l',43200), os.date('%I %p %l',0), os.date('%Y','0'), os.date('%Y',1.9), os.date('%Y',0/0), os.date('%Ey %Od',0)","results":["string:00 00 53 2020 20","string:52 2016","string:12 PM 12","string:12 AM 12","string:1970","string:1970","nil:nil","string:%Ey %Od"]}
+{"id":"library os 17","lua":"return os.date('%10Y',0), os.date('%%Y',0)","results":["string:%10Y","string:%Y"]}
+{"id":"library os 18","lua":"local d=os.date('*t',1577934245) return d.year,d.month,d.day,d.hour,d.min,d.sec,d.wday,d.yday,d.isdst","results":["number:2020","number:1","number:2","number:3","number:4","number:5","number:5","number:2","boolean:false"]}
+{"id":"library os 19","lua":"local d=os.date('!*t',0) return d.year,d.month,d.day,d.wday,d.yday,d.isdst","results":["number:1970","number:1","number:1","number:5","number:1","boolean:false"]}
+{"id":"library os 20","lua":"local d=os.date('*tx',0) return d","results":["string:*tx"]}
+{"id":"library os 21","lua":"return os.date('*t',1e300)","results":["nil:nil"]}
+{"id":"library os 22","lua":"return os.time({year=2020,month=1,day=2}), os.time({year=2020,month=1,day=2,hour=0}), os.time({year=2020,month=1,day=2,hour=3,min=4,sec=5}), os.time({year=2020,month=13,day=32}), os.time({year=2020,month=0,day=0}), os.time({year=2020,month=-10,day=-10}), os.time({year='2020',month='1',day='2'}), os.time({year=2020.9,month=1.9,day=2.9})","results":["number:1577966400","number:1577923200","number:1577934245","number:1612180800","number:1575115200","number:1548072000","number:1577966400","number:1577966400"]}
+{"id":"library os 23","lua":"return os.time({year=1970,month=1,day=1,hour=0}), os.time({year=1969,month=12,day=31,hour=23,min=59,sec=59}), os.time({year=1969,month=12,day=31,hour=23,min=59,sec=58}), os.time({year=2020,month=7,day=1,isdst=true}), os.time({year=2020,month=7,day=1,isdst=false}), os.time({year=2020,month=2,day=30}), os.time({year=1900,month=2,day=29}), os.time({year=0,month=1,day=1})","results":["number:0","nil:nil","number:-2","number:1593601200","number:1593604800","number:1583064000","number:-2203848000","number:-62167176000"]}
+{"id":"library os 24","lua":"return os.time({year=-1,month=1,day=1}), os.time({year=99999,month=1,day=1}), os.time({year=2^31,month=1,day=1}), os.time({year=2147483647,month=12,day=31}), os.time({year=2020,month=1,day=1e6}), os.time({year=2020,month=1,day=1,sec=1e9}), os.time({year=2020,month=1,day=1,hour=-1e6})","results":["number:-62198712000","number:3093496488000","number:6.7767976233576e+16","number:6.776797623349e+16","number:87977793600","number:2577880000","number:-2022163200"]}
+{"id":"library os 25","lua":"return os.time({})","error":"string:case:1: field 'day' missing in date table"}
+{"id":"library os 26","lua":"return os.time({year=2020})","error":"string:case:1: field 'day' missing in date table"}
+{"id":"library os 27","lua":"return os.time({year=2020,month=1})","error":"string:case:1: field 'day' missing in date table"}
+{"id":"library os 28","lua":"return os.time({year=2020,day=1})","error":"string:case:1: field 'month' missing in date table"}
+{"id":"library os 29","lua":"return os.time({year={},month=1,day=1})","error":"string:case:1: field 'year' missing in date table"}
+{"id":"library os 30","lua":"return os.time('x')","error":"string:case:1: bad argument #1 to 'time' (table expected, got string)"}
+{"id":"library os 31","lua":"return os.time(5)","error":"string:case:1: bad argument #1 to 'time' (table expected, got number)"}
+{"id":"library os 32","lua":"return os.time({year=2020,month='x',day=1})","error":"string:case:1: field 'month' missing in date table"}
+{"id":"library os 33","lua":"return os.time({year=2020,month=1,day=1,hour='x'})","results":["number:1577880000"]}
+{"id":"library os 34","lua":"return os.time(setmetatable({},{__index=function(_,k) return 1 end}))","results":["number:-62135596739"]}
+{"id":"library os 35","lua":"return type(os.time())","results":["string:number"]}
+{"id":"library os 36","lua":"return type(os.clock())","results":["string:number"]}
+{"id":"library os 37","lua":"return os.difftime(5,3)","results":["number:2"]}
+{"id":"library os 38","lua":"return os.difftime(5)","results":["number:5"]}
+{"id":"library os 39","lua":"return os.difftime()","error":"string:case:1: bad argument #1 to 'difftime' (number expected, got no value)"}
+{"id":"library os 40","lua":"return os.difftime(5.9,3.1)","results":["number:2"]}
+{"id":"library os 41","lua":"return os.getenv","results":["nil:nil"]}
+{"id":"library os 42","lua":"return os.date({})","error":"string:case:1: bad argument #1 to 'date' (string expected, got table)"}
+{"id":"library os 43","lua":"return os.date('%Y',{})","error":"string:case:1: bad argument #2 to 'date' (number expected, got table)"}
+{"id":"library os 44","lua":"return os.date(5,0)","results":["string:5"]}
+{"id":"library global 1","lua":"local r={} for k in pairs(_G) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')","results":["string:_G _VERSION assert debug error getfenv getmetatable ipairs math next os pairs pcall rawequal rawget rawset select setfenv setmetatable string table tonumber tostring type unpack xpcall"]}
+{"id":"library global 2","lua":"local r={} for k in pairs(string) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')","results":["string:byte char find format gfind gmatch gsub len lower match rep reverse sub upper"]}
+{"id":"library global 3","lua":"local r={} for k in pairs(table) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')","results":["string:concat foreach foreachi getn insert maxn remove setn sort"]}
+{"id":"library global 4","lua":"local r={} for k in pairs(math) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')","results":["string:abs acos asin atan atan2 ceil cos cosh deg exp floor fmod frexp huge ldexp log log10 max min mod modf pi pow rad random randomseed sin sinh sqrt tan tanh"]}
+{"id":"library global 5","lua":"local r={} for k in pairs(os) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')","results":["string:clock date difftime time"]}
+{"id":"library global 6","lua":"local r={} for k in pairs(debug) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')","results":["string:traceback"]}
+{"id":"library debug 1","lua":"return debug.traceback()","results":["string:stack traceback:\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 2","lua":"return debug.traceback('m')","results":["string:m\nstack traceback:\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 3","lua":"return debug.traceback('m',0)","results":["string:m\nstack traceback:\n\t[C]: in function 'traceback'\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 4","lua":"return debug.traceback('m',1)","results":["string:m\nstack traceback:\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 5","lua":"return debug.traceback('m',2)","results":["string:m\nstack traceback:\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 6","lua":"return debug.traceback('m',9)","results":["string:m\nstack traceback:"]}
+{"id":"library debug 7","lua":"return debug.traceback(nil)","results":["nil:nil"]}
+{"id":"library debug 8","lua":"return debug.traceback({})","results":["table"]}
+{"id":"library debug 9","lua":"return debug.traceback(5)","results":["string:5\nstack traceback:\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 10","lua":"return debug.traceback({},'x')","results":["string:x"]}
+{"id":"library debug 11","lua":"return debug.traceback(nil,1)","results":["nil:nil"]}
+{"id":"library debug 12","lua":"return debug.traceback('a','b')","results":["string:ab\nstack traceback:\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 13","lua":"return debug.traceback('a','2')","results":["string:a\nstack traceback:\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 14","lua":"local function f() local s=debug.traceback() return s end\nlocal s=f()\nreturn s","results":["string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:2: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 15","lua":"function g() local s=debug.traceback() return s end\nlocal s=g()\nreturn s","results":["string:stack traceback:\n\tcase:1: in function 'g'\n\tcase:2: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 16","lua":"local function f() return debug.traceback() end\nlocal s=f()\nreturn s","results":["string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:2: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 17","lua":"local t={f=function() local s=debug.traceback() return s end}\nlocal s=t.f()\nlocal u=t:f()\nreturn s,u","results":["string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:2: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?","string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:3: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 18","lua":"local s\ntable.foreach({1},function() s=debug.traceback() end)\nreturn s","results":["string:stack traceback:\n\tcase:2: in function <case:2>\n\t[C]: in function 'foreach'\n\tcase:2: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 19","lua":"local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(8) return s","results":["string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:3: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 20","lua":"local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(30) return s","results":["string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\t...\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:3: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 21","lua":"local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(18) return s","results":["string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\t...\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:3: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 22","lua":"local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(19) return s","results":["string:stack traceback:\n\tcase:1: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\t...\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:2: in function 'f'\n\tcase:3: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 23","lua":"local s\nxpcall(function() error('x') end,function(m) s=debug.traceback(m) end)\nreturn s","results":["string:case:2: x\nstack traceback:\n\tcase:2: in function <case:2>\n\t[C]: ?\n\t[C]: in function 'error'\n\tcase:2: in function <case:2>\n\t[C]: in function 'xpcall'\n\tcase:2: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 24","lua":"local s\nxpcall(function() local x=nil; x.y=1 end,function(m) s=debug.traceback(m,2) end)\nreturn s","results":["string:case:2: attempt to index local 'x' (a nil value)\nstack traceback:\n\t[C]: ?\n\tcase:2: in function <case:2>\n\t[C]: in function 'xpcall'\n\tcase:2: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 25","lua":"local s for i in function() s=debug.traceback() end do end return s","results":["string:stack traceback:\n\tcase:1: in function '(for generator)'\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library debug 26","lua":"local s=setmetatable({},{__index=function() local s=debug.traceback() return s end}).x return s","results":["string:stack traceback:\n\tcase:1: in function <case:1>\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"run folded 1","lua":"local function f() return 1,2,3 end local a,b=3 and f() return a,b,select('#',nil or f()),(select('#',f()))","results":["number:1","nil:nil","number:1","number:3"]}
+{"id":"run folded 2","lua":"local function f(...) return 1 and ... end return select('#',f(1,2)),select('#',f())","results":["number:1","number:1"]}
+{"id":"run folded 3","lua":"local function f(...) return nil or ... end local t={f(1,2)} return #t","results":["number:1"]}
+{"id":"run folded 4","lua":"local function f() return 1,2 end local t={true and f()} local u={false or f(),f()} return #t,#u","results":["number:1","number:3"]}
+{"id":"run folded 5","lua":"local s local function g() s=debug.traceback() return 1 end local function f() return nil or g() end f() return s","results":["string:stack traceback:\n\tcase:1: in function 'g'\n\tcase:1: in function 'f'\n\tcase:1: in main chunk\n\t[C]: in function 'pcall'\n\tshow:13: in main chunk\n\t[C]: ?"]}
+{"id":"library found 1","lua":"return tonumber('-0x1155g0',35), tonumber('0x6d',36), tonumber('0x6d',33), tonumber('0x6d',16), tonumber('0x',36)","results":["number:1.8446744012993e+19","number:42997","nil:nil","number:109","number:33"]}
+{"id":"library found 2","lua":"return math.fmod(32,-(0/0)), math.fmod(-(0/0),32), math.fmod(0/0,-(0/0)), math.fmod(-(0/0),0/0)","results":["number:nan","number:nan","number:nan","number:nan"]}
+{"id":"library found 3","lua":"return os.date('!%C|%Y|%F',-33727019745)","results":["string:9|901|901-03-26"]}
+{"id":"library found 4","lua":"local p,m=-(0/0),0/0 local r={} for _,f in ipairs{'atan2','pow','fmod'} do for _,a in ipairs{{p,m},{m,p},{p,1},{1,p},{m,2},{2,m},{p,p},{m,m}} do r[#r+1]=f..a[1]..a[2]..'='..tostring(math[f](a[1],a[2])) end end return table.concat(r,' ')","results":["string:atan2nan-nan=-nan atan2-nannan=nan atan2nan1=nan atan21nan=nan atan2-nan2=-nan atan22-nan=-nan atan2nannan=nan atan2-nan-nan=-nan pownan-nan=nan pow-nannan=-nan pownan1=nan pow1nan=1 pow-nan2=-nan pow2-nan=-nan pownannan=nan pow-nan-nan=-nan fmodnan-nan=nan fmod-nannan=nan fmodnan1=nan fmod1nan=nan fmod-nan2=-nan fmod2-nan=-nan fmodnannan=nan fmod-nan-nan=-nan"]}
 {"id":"random 1","lua":"local t={} t[\"рік\"]=1 t[1000]=1 t[\"k8\"]=1 t[4]=1 t[\"year\"]=1 t[7]=1 t[23]=nil t[\"c\"]=1 t[\"k17\"]=nil t[\"k35\"]=1 t[\"work\"]=1 local r={} for k in pairs(t) do r[#r+1]=tostring(k) end return #t, table.concat(r,\" \")","results":["number:0","string:k35 1000 c рік 4 year work 7 k8"]}
 {"id":"random 2","lua":"return tonumber(\"-2.8881970987004276E108\")","results":["number:-2.8881970987004e+108"]}
 {"id":"random 3","lua":"local t={} t[\"access\"]=1 t[65536]=1 t[43]=1 t[false]=1 t[28]=1 t[44]=1 t[\"k15\"]=nil t[\"b\"]=1 t[\"pages\"]=nil t[46]=1 t[\"year\"]=1 t[30]=nil t[\"last\"]=1 t[\"довга назва параметра, більша за 32 байти\"]=1 t[\"k42\"]=1 t[false]=1 t[\"k41\"]=1 t[\"k16\"]=nil t[\"x1\"]=1 t[46]=1 t[34]=1 t[\"k7\"]=1 local r={} for k in pairs(t) do r[#r+1]=tostring(k) end return #t, table.concat(r,\" \")","results":["number:0","string:false last access b 65536 28 43 k41 x1 34 year довга назва параметра, більша за 32 байти k42 k7 44 46"]}

@@ -139,16 +139,14 @@ private[lua] object BaseLibrary:
     table.metatable = metatable
     Array(table)
 
-  /** LuaSandbox's stack has room for so many values. */
-  private val MostValues = 8000
-
   private def unpack(arguments: Arguments): Array[Value] =
     val table = arguments.table(1)
     val from = arguments.int(2, 1)
     val to = if arguments.isNilOrNone(3) then table.length else arguments.int(3)
     val count = to.toLong - from + 1
     if count <= 0 then none
-    else if count + arguments.length > MostValues then arguments.fail("too many results to unpack")
+    else if count + arguments.length > Machine.MostValues then
+      arguments.fail("too many results to unpack")
     else Array.tabulate(count.toInt)(offset => table.get(from + offset))
 
   private def select(arguments: Arguments): Array[Value] = arguments(1) match
@@ -170,7 +168,7 @@ private[lua] object BaseLibrary:
       case Nil =>
         value match
           case bool: Bool => LuaString.of(bool.value.toString)
-          case other      => Arithmetic.text(other).getOrElse(LuaString.of(other.kind))
+          case other      => arguments.machine.text(other).getOrElse(LuaString.of(other.kind))
       case function => arguments.machine.first(arguments.machine.invoke(function, Array(value)))
 
   private val Decimal = 10
@@ -191,9 +189,9 @@ private[lua] object BaseLibrary:
   private def atLevel(arguments: Arguments, level: Int): Option[Closure] =
     if level < 0 then arguments.fail(1, "level must be non-negative")
     arguments.machine.frame(level) match
-      case Machine.Level.Running(frame) => Option.when(!frame.isHost)(frame.running)
-      case Machine.Level.None           => arguments.fail(1, "invalid level")
-      case Machine.Level.Gone           =>
+      case Machine.Level.Running(frame, _) => Option.when(!frame.isHost)(frame.running)
+      case Machine.Level.None              => arguments.fail(1, "invalid level")
+      case Machine.Level.Gone              =>
         arguments.fail(s"no function environment for tail call at level $level")
 
   private def getEnvironment(arguments: Arguments): Array[Value] =

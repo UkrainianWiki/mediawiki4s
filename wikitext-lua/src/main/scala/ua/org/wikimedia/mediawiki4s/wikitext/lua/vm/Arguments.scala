@@ -30,8 +30,12 @@ private[mediawiki4s] final class Arguments(val machine: Machine, val values: Arr
   def int(number: Int): Int = Arithmetic.toInt(this.number(number))
   def int(number: Int, otherwise: Int): Int = if isNilOrNone(number) then otherwise else int(number)
 
+  def long(number: Int): Long = Arithmetic.toLong(this.number(number))
+  def long(number: Int, otherwise: Long): Long =
+    if isNilOrNone(number) then otherwise else long(number)
+
   def text(number: Int): LuaString =
-    Arithmetic.text(apply(number)).getOrElse(failType(number, "string"))
+    machine.text(apply(number)).getOrElse(failType(number, "string"))
 
   // Errors
 

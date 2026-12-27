@@ -120,7 +120,8 @@ private[vm] object RandomLua:
     values.zipWithIndex.foreach((value, index) => built.set(index + 1, value))
     built
 
-  private def empty(inArray: Int, inHash: Int): LuaTable = LuaTable(Meter(), inArray, inHash)
+  private def empty(inArray: Int, inHash: Int): LuaTable =
+    LuaTable(Meter(Long.MaxValue), inArray, inHash)
 
   private val Starts = Vector(
     Start("{}", () => empty(0, 0)),

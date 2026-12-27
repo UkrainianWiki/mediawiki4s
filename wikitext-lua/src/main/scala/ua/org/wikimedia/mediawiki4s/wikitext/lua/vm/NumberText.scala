@@ -98,16 +98,19 @@ private[mediawiki4s] object NumberText:
     * and no sign, so that `-1` is the largest.
     */
   def readWhole(text: LuaString, base: Int): Option[Double] = Raw.cString(text.raw) match
-    case Whole(sign, prefix, digits)
-        if (Option(prefix).isEmpty || base == Hexadecimal) &&
-          digits.forall(Character.digit(_, base) >= 0) =>
-      val value = BigInt(digits, base)
-      val kept =
-        if value > MostUnsigned then MostUnsigned
-        else if sign == "-" then (MostUnsigned + 1 - value) & MostUnsigned
-        else value
-      Some(kept.toDouble)
+    case Whole(sign, prefix, rest) =>
+      // A larger base may have `x` as a digit
+      val digits = if base == Hexadecimal then rest else Option(prefix).getOrElse("") + rest
+      Option.when(digits.forall(Character.digit(_, base) >= 0))(unsigned(sign, digits, base))
     case _ => None
+
+  private def unsigned(sign: String, digits: String, base: Int): Double =
+    val value = BigInt(digits, base)
+    val kept =
+      if value > MostUnsigned then MostUnsigned
+      else if sign == "-" then (MostUnsigned + 1 - value) & MostUnsigned
+      else value
+    kept.toDouble
 
   /** With the sign of a NaN turned too, which Java does not promise. */
   def negated(value: Double): Double =

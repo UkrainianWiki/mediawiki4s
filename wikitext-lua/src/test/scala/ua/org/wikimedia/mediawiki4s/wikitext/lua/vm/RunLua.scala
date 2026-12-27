@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
+import java.time.Instant
 import java.util.HexFormat
 import java.util.concurrent.atomic.AtomicReference
 
@@ -13,6 +14,9 @@ private[vm] object RunLua:
 
   /** Lua's 16,000 calls in calls need more stack than a thread has of itself. */
   private val StackBytes = 1L << 30
+
+  /** What takes LuaSandbox some seconds. */
+  private val MostWork = 1_000_000_000L
 
   def onDeepStack[A](run: => A): A =
     val answer = AtomicReference[Option[Either[Throwable, A]]](None)
@@ -36,12 +40,8 @@ private[vm] object RunLua:
       case Right(read) => run(read)
 
   private def run(chunk: Chunk): Answer =
-    val machine = Machine(Meter())
-    BaseLibrary.open(machine)
-    // Until there is a library of texts
-    val ofTexts = LuaTable(Meter(), 0, 1)
-    ofTexts.set(Events.Index, LuaTable(Meter(), 0, 0))
-    machine.texts = Some(ofTexts)
+    val machine = Machine(Meter(MostWork))
+    Libraries.open(machine, () => Instant.now())
     val show = SyntaxReader.read(LuaString.of(Show), "=show").fold(throw _, identity)
     try
       val shown = machine.call(
@@ -55,8 +55,12 @@ private[vm] object RunLua:
           else Answer.Error(values(1))
         case other => sys.error(other.kind)
     catch
-      case stopped: Meter.Stopped     => Answer.Stopped(stopped.limit.toString)
+      case stopped: Meter.Stopped     => Answer.Stopped(told(stopped.limit))
       case failed: LuaError.InHandler => Answer.Stopped(failed.getMessage)
+
+  private def told(limit: Meter.Limit): String = limit match
+    case Meter.Limit.Work => "The maximum execution time for this script was exceeded"
+    case other            => other.toString
 
   private def shown(value: Value): Value = value match
     case name: LuaString => LuaString("string:".getBytes(UTF_8) ++ name.bytes)

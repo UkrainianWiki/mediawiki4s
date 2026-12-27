@@ -125,11 +125,11 @@ private final class SyntaxReader(source: LuaString, chunk: ChunkName):
       case Infix.And(_, right) =>
         val before = if isConstant(left, _.isTrue) then left else value(left)
         val after = settled(expression(right))
-        if isConstant(before, _.isTrue) then after else Term.And(before, after)
+        if isConstant(before, _.isTrue) then only(after) else Term.And(before, after)
       case Infix.Or(_, right) =>
         val before = if isConstant(left, !_.isTrue) then left else value(left)
         val after = settled(expression(right))
-        if isConstant(before, !_.isTrue) then after else Term.Or(before, after)
+        if isConstant(before, !_.isTrue) then only(after) else Term.Or(before, after)
       case Infix.Concat(_, right) =>
         val before = value(left)
         settled(expression(right)) match
@@ -142,6 +142,9 @@ private final class SyntaxReader(source: LuaString, chunk: ChunkName):
         val before = operand(left)
         val after = operand(expression(right))
         Term.Comparison(relation, before, after, tokens.lastLine)
+
+  /** One value of `term`, also where the constant before it is left out. */
+  private def only(term: Term): Term = if term.isMultiple then Term.Single(term) else term
 
   private def isConstant(term: Term, holds: Value => Boolean): Boolean = term match
     case Term.Constant(value) => holds(value)

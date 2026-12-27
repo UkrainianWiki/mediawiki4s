@@ -8,12 +8,12 @@ import org.scalatest.matchers.should.Matchers
 class LuaTableSpec extends AnyFlatSpec with Matchers:
 
   private def text(value: String) = LuaString.of(value)
-  private def table = LuaTable(Meter(), 0, 0)
+  private def table = LuaTable(Meter(Long.MaxValue), 0, 0)
 
   "A table" should "give back what was set, whatever the kind of the key" in {
     val built = table
     val inner = table
-    val function = LuaFunction.host(Machine(Meter()))(_.values)
+    val function = LuaFunction.host(Machine(Meter(Long.MaxValue)))(_.values)
     val keys = Vector(text("a"), Num(1), Num(2.5), Num(-3), Num(1e10), Bool.True, inner, function)
     keys.zipWithIndex.foreach((key, n) => built.set(key, Num(n)))
     keys.map(built.get(_)).collect { case n: Num => n.value } shouldBe keys.indices.map(_.toDouble)
@@ -56,7 +56,7 @@ class LuaTableSpec extends AnyFlatSpec with Matchers:
 
   it should "count its bytes as C does" in {
     table.bytes shouldBe 64
-    LuaTable(Meter(), 3, 3).bytes shouldBe 64 + 3 * 16 + 4 * 40
+    LuaTable(Meter(Long.MaxValue), 3, 3).bytes shouldBe 64 + 3 * 16 + 4 * 40
   }
 
   "A key given nil" should "still take a slot, as in C" in {

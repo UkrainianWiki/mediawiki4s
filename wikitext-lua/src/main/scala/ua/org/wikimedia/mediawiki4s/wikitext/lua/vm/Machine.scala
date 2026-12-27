@@ -46,6 +46,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       restoring:
         // PHP calls Lua by a function of its own
         hostCalls += 1
+        enter(Frame.Host)
         invoke(function, arguments)
     catch case _: StackOverflowError => throw Meter.Stopped(Meter.Limit.Depth)
 
@@ -154,7 +155,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   private[vm] def frame(level: Int): Machine.Level =
     @tailrec def up(index: Int, left: Int): Machine.Level =
       if index < 0 then Level.None
-      else if left == 0 then Level.Running(frames(index))
+      else if left == 0 then Level.Running(frames(index), calledAs(index))
       else
         // The calls that this one has replaced count, but nothing is known of them
         val after = left - 1 - frames(index).replaced
@@ -163,13 +164,21 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   /** The place of the call at `level`, or nothing. */
   private[vm] def place(level: Int): String = frame(level) match
-    case Level.Running(running) => running.place
-    case _                      => ""
+    case Level.Running(running, _) => running.place
+    case _                         => ""
 
   /** What the running function of the host was called as. */
-  private[vm] def calledAs: Option[Name] =
-    val caller = depth - 1 - 1
-    if caller < 0 || frames(caller).isHost then None else frames(caller).at.called
+  private[vm] def calledAs: Option[Name] = calledAs(depth - 1)
+
+  private def calledAs(index: Int): Option[Name] =
+    if index < 1 || frames(index).replaced > 0 || frames(index - 1).isHost then None
+    else frames(index - 1).at.called
+
+  /** A text that a function has made. */
+  private[vm] def made(bytes: Array[Byte]): LuaString =
+    meter.take(bytes.length)
+    meter.steps(bytes.length / Meter.BytesOfStep)
+    if bytes.length == 0 then LuaString.Empty else LuaString(bytes)
 
   /** The place after `key` in a walk over `table`, or -1. */
   private[vm] def placeAfter(table: LuaTable, key: Value): Int =
@@ -193,6 +202,9 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     metafield(one, event) match
       case Nil   => metafield(other, event)
       case found => found
+
+  /** `base[key]` for a library, whose `base` has no name in the program. */
+  private[vm] def index(base: Value, key: Value): Value = index(base, key, Nameless)
 
   /** `base[key]`; `term` is what `base` is in the program. */
   private[vm] def index(base: Value, key: Value, term: Term): Value =
@@ -279,7 +291,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       val texts = Iterator
         .iterate(last)(_ - 1)
         .takeWhile(_ >= 0)
-        .map(n => Arithmetic.text(values(n)))
+        .map(n => text(values(n)))
         .takeWhile(_.isDefined)
         .flatten
         .toVector
@@ -296,6 +308,11 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         last -= 1
     values(0)
   // scalafix:on DisableSyntax.var
+
+  /** `value` as `..` and the libraries take it. To write a number is much work. */
+  private[vm] def text(value: Value): Option[LuaString] =
+    if value.isInstanceOf[Num] then meter.steps(Meter.StepsOfNumber)
+    Arithmetic.text(value)
 
   private[vm] def isEqual(one: Value, other: Value): Boolean =
     Arithmetic.isSame(one, other) || ((one, other) match
@@ -334,7 +351,8 @@ private[mediawiki4s] object Machine:
 
   /** What a level of the calls is. */
   private[vm] enum Level:
-    case Running(frame: Frame)
+    /** `called` is what the function was called as. */
+    case Running(frame: Frame, called: Option[Name])
 
     /** A call that ended with the call after it. */
     case Gone
@@ -343,7 +361,10 @@ private[mediawiki4s] object Machine:
   private val FirstFrames = 64
 
   /** Lua doubles its room for calls while it is at most 20,000. */
-  private val MostFrames = (1 << 14) - 1
+  private val MostFrames = 1 << 14
+
+  /** The stack of C has room for so many values. */
+  private[vm] val MostValues = 8000
   private val MostHostCalls = 200
 
   /** So many more are there for what runs at the error. */
@@ -356,12 +377,14 @@ private[mediawiki4s] object Machine:
 
   // scalafix:off DisableSyntax.var
   private[vm] def joined(meter: Meter, texts: Vector[LuaString]): LuaString =
-    val bytes = new Array[Byte](texts.iterator.map(_.length).sum)
+    val length = texts.iterator.map(_.length.toLong).sum
+    meter.take(length)
+    meter.steps(length / Meter.BytesOfStep)
+    val bytes = new Array[Byte](Math.toIntExact(length))
     var at = 0
     texts.foreach: text =>
       System.arraycopy(text.bytes, 0, bytes, at, text.length)
       at += text.length
-    meter.take(bytes.length)
     LuaString(bytes)
   // scalafix:on DisableSyntax.var
 

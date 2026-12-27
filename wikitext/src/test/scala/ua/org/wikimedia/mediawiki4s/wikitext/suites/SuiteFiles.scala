@@ -15,29 +15,41 @@ import scala.util.Using
 
 import org.apache.commons.compress.archivers.tar.{TarArchiveEntry, TarArchiveInputStream}
 
-/** The test files of other parsers. They are downloaded once, at a pinned commit, into the cache
-  * folder and never copied into the repository, since they hold whole pages that name accounts.
+/** The test files of other parsers and of Lua. They are downloaded once, at a pinned commit, into
+  * the cache folder and never copied into the repository, since they hold whole pages that name
+  * accounts.
   */
 object SuiteFiles:
 
-  /** The files of `folder` in a GitHub `repository` at `commit`. `sha256` is the [[hash]] they must
-    * have: that of the files and not of the archive, which GitHub may pack anew.
+  /** The files below `root` in the packed folder at `archive`, which is `version` of it. `sha256`
+    * is the [[hash]] they must have: that of the files and not of the archive, which a site may
+    * pack anew.
     */
   final case class Suite(
       name: String,
-      repository: String,
-      commit: String,
-      folder: String,
+      version: String,
+      archive: URI,
+      root: String,
       sha256: String
-  ):
+  )
 
-    private[SuiteFiles] def archive: URI =
-      URI(s"https://codeload.github.com/$repository/tar.gz/$commit")
+  object Suite:
+    /** The files of `folder` in a GitHub `repository` at `commit`. */
+    def gitHub(
+        name: String,
+        repository: String,
+        commit: String,
+        folder: String,
+        sha256: String
+    ): Suite = Suite(
+      name,
+      commit,
+      URI(s"https://codeload.github.com/$repository/tar.gz/$commit"),
+      s"${repository.split('/').last}-$commit/$folder/",
+      sha256
+    )
 
-    /** What the paths of the files begin with in the archive. */
-    private[SuiteFiles] def root: String = s"${repository.split('/').last}-$commit/$folder/"
-
-  val MwParserFromHell: Suite = Suite(
+  val MwParserFromHell: Suite = Suite.gitHub(
     name = "mwparserfromhell",
     repository = "earwig/mwparserfromhell",
     commit = "83758238bd392847816d269652e60eddc1561949",
@@ -45,12 +57,21 @@ object SuiteFiles:
     sha256 = "f59ebb9236eee5f591cd4ca3fcbcb36dba1f5b31a96404fe36e91df764fa122e"
   )
 
-  val Sweble: Suite = Suite(
+  val Sweble: Suite = Suite.gitHub(
     name = "sweble-wikitext",
     repository = "rzo1/sweble-wikitext",
     commit = "8d0bb4aac52ce2a79687231b3a3c7052712aad3c",
     folder = "sweble-wikitext-components-parent/swc-parser-lazy/src/test/resources",
     sha256 = "5e10d5f9e0493cef24bc147dabe69db93a92accd3064166c462273cd8dc05484"
+  )
+
+  /** The tests of Lua itself. */
+  val Lua: Suite = Suite(
+    name = "lua",
+    version = "5.1",
+    archive = URI("https://www.lua.org/tests/lua5.1-tests.tar.gz"),
+    root = "lua5.1-tests/",
+    sha256 = "953c31930500b4fc811b9f42b35352e70db6e3bf494be04784ca2692ef44f13f"
   )
 
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
@@ -61,14 +82,14 @@ object SuiteFiles:
 
   /** The same from the folder `cache`, or, when they are not there as pinned, from `fetch`. */
   def load(suite: Suite, cache: Path, fetch: URI => Array[Byte]): Map[String, Array[Byte]] =
-    val folder = cache.resolve(s"${suite.name}-${suite.commit}")
+    val folder = cache.resolve(s"${suite.name}-${suite.version}")
     kept(folder)
       .filter(isPinned(suite, _))
       .getOrElse:
         val files = unpacked(suite, fetched(suite, fetch))
         if !isPinned(suite, files) then
           throw IllegalStateException(
-            s"${suite.archive} holds ${files.size} files of ${suite.folder}, but not the files " +
+            s"${suite.archive} holds ${files.size} files of ${suite.root}, but not the files " +
               s"that are pinned: their hash is ${hash(files)}"
           )
         keep(files, folder)

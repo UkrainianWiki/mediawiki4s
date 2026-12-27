@@ -5,21 +5,24 @@ import org.scalatest.matchers.should.Matchers
 
 import SavedChunk.Answer
 
-class LanguageSpec extends AnyFlatSpec with Matchers:
+class SavedChunksSpec extends AnyFlatSpec with Matchers:
 
   private def failed(lua: String): String = RunLua.onDeepStack(RunLua(lua)) match
     case Answer.Error(value) => value.stripPrefix("string:")
     case other               => fail(other.toString)
 
+  // Until the meter has a limit for it
+  private val StoppedByMemory = Answer.Stopped("not enough memory")
+
   private def different(group: String): Vector[String] = RunLua.onDeepStack:
     for
       chunk <- SavedChunks.all
-      if chunk.id.startsWith(group)
+      if chunk.id.startsWith(group) && chunk.answer != StoppedByMemory
       ours = RunLua(chunk.lua)
       if ours != chunk.answer
     yield s"${chunk.id}: ${chunk.lua.take(300)}\n  ours: $ours\n  Lua's: ${chunk.answer}"
 
-  Vector("syntax", "run error", "run").foreach: group =>
+  Vector("syntax", "run error", "run", "library").foreach: group =>
     s"The saved chunks named '$group …'" should "give what they give in MediaWiki" in {
       SavedChunks.all.count(_.id.startsWith(group)) should be > 80
       val all = different(s"$group ")

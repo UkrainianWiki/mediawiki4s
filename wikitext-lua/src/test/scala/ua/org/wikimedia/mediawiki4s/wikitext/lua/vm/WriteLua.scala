@@ -69,3 +69,16 @@ object ComparePrograms:
       )
       if different.nonEmpty then sys.exit(1)
     case _ => sys.error("usage: ComparePrograms {file} {differences}")
+
+/** `WriteCalls {seed} {count} {file}`: `count` programs of ten calls, for the same script. */
+object WriteCalls:
+  private val Calls = 10
+
+  def main(args: Array[String]): Unit = args.toVector match
+    case Vector(seed, count, file) =>
+      val calls = RandomCalls(Random(seed.toLong))
+      val lines = Vector.tabulate(count.toInt)(n =>
+        ujson.write(ujson.Obj("id" -> s"calls ${n + 1}", "lua" -> calls.next(Calls)))
+      )
+      Files.write(Path.of(file), lines.asJava): Unit
+    case _ => sys.error("usage: WriteCalls {seed} {count} {file}")

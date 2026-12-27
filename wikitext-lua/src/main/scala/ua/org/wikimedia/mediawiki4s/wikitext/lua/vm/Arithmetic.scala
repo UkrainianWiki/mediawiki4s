@@ -43,6 +43,11 @@ private[lua] object Arithmetic:
     val whole = number.toLong
     if number.isNaN || whole == Long.MaxValue then 0 else whole.toInt
 
+  /** What `(long)` of C makes of a number: too large ones and a NaN are the least. */
+  def toLong(number: Double): Long =
+    val whole = number.toLong
+    if number.isNaN || whole == Long.MaxValue then Long.MinValue else whole
+
   /** `value` as a calculation takes it: a text may be a number too. */
   def number(value: Value): Option[Double] = value match
     case number: Num     => Some(number.value)
