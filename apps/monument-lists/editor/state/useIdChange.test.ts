@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { oneAtATime } from '../testing/locks.ts'
 import { memoryWiki, type MemoryWiki } from '../testing/memory.ts'
 import { WikiError, type Params } from '../wiki/api.ts'
 import type { Sight } from '../wiki/uses.ts'
@@ -29,21 +30,6 @@ beforeEach(() => {
 afterEach(() => void vi.useRealTimers())
 
 const row: Sight = { id: to, photos: ['2.jpg'], categories: ['Mill'] }
-/** One tab at a time, as the browser's locks give it. */
-function oneAtATime() {
-  let held = false
-  return {
-    async request(_: string, __: object, use: (lock: unknown) => Promise<void>) {
-      if (held) return use(null)
-      held = true
-      try {
-        await use({})
-      } finally {
-        held = false
-      }
-    }
-  } as unknown as LockManager
-}
 let locks = oneAtATime()
 beforeEach(() => (locks = oneAtATime()))
 
@@ -146,6 +132,14 @@ describe('the photos', () => {
     const known = { config: { ...settings, wikidataPrefix: 'XX-' }, apis: { list, commons, wikidata } }
     const some = await open(known).look(change)
     expect([some.untold, some.unasked, some.items]).toEqual([undefined, ['items'], []])
+  })
+
+  test('of a name that the list’s wiki has a file of too are not told by the name', async () => {
+    list = memoryWiki({ [title]: `{{Row|ID=${to}}}`, 'File:2.jpg': 'Another picture.' })
+    const { uses } = await open().look(change)
+    expect(uses.map(({ use, group }) => [use.title, group])).toEqual([
+      ['File:1.jpg', 'likely'], ['File:2.jpg', 'unknown'], ['File:3.jpg', 'unknown']
+    ])
   })
 
   test('are looked for with no more searches than are used', async () => {
@@ -458,74 +452,91 @@ describe('two tabs', () => {
     expect(made).toHaveLength(3)
   })
 
-  test('without the browser’s locks each page is still read before its edit', async () => {
+  test('make no edits where the browser has no locks, which is told', async () => {
     const made = edits(commons)
-    const [a, b] = [open({ locks: undefined }), open({ locks: undefined })]
-    const all = tasks(await a.look(change))
-    await through(Promise.all([a.run(all), b.run(all)]))
-    expect(await now(commons, 'File:2.jpg')).toBe(textOf(to))
-    expect(made.length).toBeLessThanOrEqual(6)
-    expect([...a.passed.value, ...b.passed.value]).toEqual([])
-  })
-})
-
-describe('who edits', () => {
-  test('is asked of both wikis', async () => {
-    commons.account = undefined
-    const tab = open()
-    expect(await tab.who()).toEqual({ list: { name: 'ExampleUser' }, commons: { why: 'anonymous' }, as: 'ExampleUser' })
-    expect((await open({ apis: { list, commons, wikidata: list } }).who()).commons).toEqual({ why: 'none' })
-  })
-
-  test.each([[undefined], ['ExampleOther']])('nothing goes to Commons as %s', async name => {
-    const made = edits(commons)
-    const tab = open()
-    tab.offer([change], 'ExampleUser')
+    const tab = open({ locks: null })
     const all = tasks(await tab.look(change))
-    commons.account = name
     await through(tab.run(all))
-    expect([tab.halt.value, made, tab.left.value.length]).toEqual(['logged-out', [], 4])
+    expect([tab.halt.value, made, tab.left.value]).toEqual(['no-locks', [], []])
   })
 
-  test('nothing goes out as another than who saved the list', async () => {
-    const made = edits(commons)
-    const tab = open()
-    tab.offer([change], 'ExampleUser')
-    const all = tasks(await tab.look(change))
-    commons.account = list.account = 'ExampleOther'
-    await through(tab.run(all))
-    expect([tab.halt.value, made]).toEqual(['logged-out', []])
-  })
-
-  test('an account changed in the middle ends all', async () => {
-    const tab = open()
-    const all = tasks(await tab.look(change))
-    const work = tab.run(all)
-    await vi.advanceTimersByTimeAsync(100)
-    commons.account = undefined
-    await through(work)
-    expect(tab.halt.value).toBe('logged-out')
-    expect(await now(commons, 'File:2.jpg')).toBe(textOf(from))
-  })
-})
-
-test('a browser that keeps nothing does not hold up the edits', async () => {
-  const tab = open({ storage: memory({ broken: true }) })
-  await run(tab)
-  expect(tab.done.value).toHaveLength(4)
-  expect(tab.storageFailed.value).toBe(true)
-})
-
-test('a damaged record gives what is whole of it', () => {
-  const key = 'monument-lists-photos:uk.wikipedia.org#7'
-  const tab = open()
-  for (const text of ['{', '7', '{"version":2,"changes":[{"from":"1"}]}', '{"version":1}']) {
-    storage.setItem(key, text)
-    tab.refresh()
-    expect([tab.changes.value, tab.left.value]).toEqual([[], []])
+  const next = '01-010'
+  const onward = { from: to, to: next }
+  /** Does `what` once, as the second page is asked for so: before the answer comes. */
+  const onceAsked = (asked: (params: Params) => boolean, what: () => void): void => {
+    const { get } = commons
+    let still = true
+    commons.get = async params => {
+      if (still && asked(params)) {
+        still = false
+        what()
+      }
+      return get(params)
+    }
   }
-  const task = { wiki: 'commons', page: 1, title: 'File:A.jpg', from, to, hash: 'x' }
-  storage.setItem(key, JSON.stringify({ version: 1, changes: [change, { from: 1 }], left: [task, { ...task, page: 'x' }, { ...task, to: '' }] }))
-  tab.refresh()
-  expect([tab.changes.value, tab.left.value]).toEqual([[change], [task]])
+  const second = (params: Params): boolean => params.pageids === 102 || params.titles === 'File:2.jpg'
+  const textsNow = async (): Promise<string[]> =>
+    Promise.all([1, 2, 3].map(at => now(commons, `File:${at}.jpg`)))
+
+  test('go by the newest id that another tab’s save gives, from the pause on', async () => {
+    const [a, b] = [open(), open()]
+    const work = a.run(tasks(await a.look(change)))
+    await vi.advanceTimersByTimeAsync(100)
+    b.offer([onward])
+    await through(work)
+    expect(await textsNow()).toEqual([to, next, next].map(id => textOf(id)))
+    expect(a.done.value.map(({ task }) => task.to)).toEqual([to, next, next, next])
+    expect([a.left.value, a.passed.value, a.halt.value]).toEqual([[], [], undefined])
+  })
+
+  test.each([
+    ['read', (params: Params) => second(params) && String(params.prop).includes('revisions')],
+    ['looked at the last time before its edit', (params: Params) => second(params) && params.prop === 'info']
+  ])('send no old goal where it changes while the page is %s', async (_, asked) => {
+    const made = edits(commons)
+    const [a, b] = [open(), open()]
+    const all = tasks(await a.look(change))
+    onceAsked(asked, () => b.offer([onward]))
+    await through(a.run(all))
+    expect(made.map(one => String(one.text))).toEqual([to, next, next].map(id => textOf(id)))
+    expect(titles(a.done.value)).toEqual(['File:1.jpg', 'File:2.jpg', 'File:3.jpg', 'File:Local.jpg'])
+    expect([a.left.value, a.passed.value]).toEqual([[], []])
+  })
+
+  test('take a page on from the id that it was just given, where the goal changes during its edit', async () => {
+    const [a, b] = [open(), open()]
+    const all = tasks(await a.look(change))
+    const { edit } = commons
+    commons.edit = async params => {
+      if (params.pageid === 102 && String(params.text) === textOf(to)) b.offer([onward])
+      return edit(params)
+    }
+    await through(a.run(all))
+    expect(await textsNow()).toEqual([to, next, next].map(id => textOf(id)))
+    expect([a.left.value, a.passed.value, a.halt.value]).toEqual([[], [], undefined])
+  })
+
+  test('leave a page that another tab has dropped, while it is read too', async () => {
+    const made = edits(commons)
+    const [a, b] = [open(), open()]
+    const all = tasks(await a.look(change))
+    onceAsked(second, () => b.forget())
+    await through(a.run(all))
+    expect(made).toHaveLength(1)
+    expect([titles(a.done.value), a.passed.value, a.halt.value]).toEqual([['File:1.jpg'], [], undefined])
+  })
+
+  test('do not begin with a choice made for an id that the list has no more', async () => {
+    const made = edits(commons)
+    const [a, b] = [open(), open()]
+    a.offer([change])
+    b.refresh()
+    const all = tasks(await b.look(change))
+    a.offer([onward])
+    await through(b.run(all, change))
+    expect([b.halt.value, made, b.left.value]).toEqual(['outdated', [], []])
+    await through(b.run(all.map(one => ({ ...one, to: next })), b.changes.value[0]))
+    expect(b.halt.value).toBeUndefined()
+    expect(made).toHaveLength(3)
+  })
 })

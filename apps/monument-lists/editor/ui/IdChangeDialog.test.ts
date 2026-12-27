@@ -1,8 +1,9 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, expect, describe, test } from 'vitest'
+import { afterEach, beforeEach, expect, describe, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { useList } from '../state/useList.ts'
+import { oneAtATime } from '../testing/locks.ts'
 import { memoryWiki, type MemoryWiki } from '../testing/memory.ts'
 import { WikiError, type Params } from '../wiki/api.ts'
 import { reviewButton, settle } from './review.testing.ts'
@@ -22,6 +23,7 @@ beforeEach(() => {
     { about: { 'File:A.jpg': { categories: ['Mill', 'Mills'], thumb: 'data:,a' } } }
   )
   list = memoryWiki({ [title]: text })
+  Object.defineProperty(navigator, 'locks', { value: oneAtATime(), configurable: true })
 })
 afterEach(closeEditors)
 
@@ -328,6 +330,88 @@ describe('the window', () => {
     expect(find('Go on')!.disabled).toBe(false)
     await press('Leave these as they are')
     expect(page()).not.toContain('still to be changed')
+  })
+
+  /** All three pages are chosen, and the first edit ends with a block. */
+  async function blocked(given = {}) {
+    const all = await looked(given)
+    await click(document.querySelector<HTMLInputElement>('[data-group="unknown"] h3 input')!)
+    const { edit } = commons
+    commons.edit = () => Promise.reject(new WikiError('blocked', ''))
+    await press('Change on 3 pages')
+    commons.edit = edit
+    return all
+  }
+
+  test('closes where what was left is dropped and no change was opened', async () => {
+    const { editor } = await blocked()
+    shut(editor)
+    await open()
+    await settle()
+    await press('Show what is left…')
+    await press('Leave these as they are')
+    expect(page()).not.toContain('Looking for the photos')
+    expect(document.querySelector('.ml-photos')).toBeNull()
+    // The offer itself stays.
+    expect(find(`Photos with ${from}…`)).toBeDefined()
+  })
+
+  test('looks for the photos once another tab has dropped what was left', async () => {
+    await blocked()
+    await press('Close')
+    await press(`Photos with ${from}…`)
+    expect(find('Go on')).toBeDefined()
+    const key = Object.keys(localStorage).find(one => one.startsWith('monument-lists-photos:'))!
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), left: [] }))
+    window.dispatchEvent(new Event('storage'))
+    await settle()
+    expect(boxes()).toHaveLength(3)
+  })
+
+  test('does not take an offer for done whose pages were not looked at', async () => {
+    const all = await open()
+    const [one, two] = all.list.rows.value
+    all.list.set(one!.key, 'ID', to)
+    all.list.set(two!.key, 'ID', '01-008')
+    await nextTick()
+    await save(all.editor)
+    await press('Close')
+    await press(`Photos with ${from}…`)
+    for (const input of boxes()) if (!input.checked) await click(input)
+    const { edit } = commons
+    commons.edit = () => Promise.reject(new WikiError('blocked', ''))
+    await press('Change on 3 pages')
+    commons.edit = edit
+    await press('Close')
+    await press('Photos with 01-002…')
+    vi.useFakeTimers()
+    try {
+      find('Go on')!.click()
+      await vi.runAllTimersAsync()
+    } finally {
+      vi.useRealTimers()
+    }
+    await settle()
+    expect(page()).toContain('Changed on 3 pages.')
+    await press('Close')
+    expect(find('Photos with 01-002…')).toBeDefined()
+  })
+
+  test('changes nothing in a browser without locks, and says so', async () => {
+    Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
+    await looked()
+    await click(box('File:A.jpg'))
+    await press('Change on 1 page')
+    expect(page()).toContain('This browser cannot keep two tabs from changing photos at once')
+    expect(await now(commons, 'File:B.jpg')).toBe(photo(from))
+  })
+
+  test('that the browser does not keep is told so', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    await changed()
+    expect(document.querySelector('.ml-photo-offers')!.textContent).toContain('This browser cannot keep')
   })
 
   test('lets nobody edit who is not logged in on Commons, and tells it first', async () => {

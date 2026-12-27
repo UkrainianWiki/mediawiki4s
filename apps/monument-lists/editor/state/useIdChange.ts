@@ -9,11 +9,12 @@ import { onlyIdChanged } from '../photoGuard.ts'
 import { idsIn, replaceId } from '../photoId.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
 import { account, itemsWith, listsWith, type Apis } from '../wiki/lookups.ts'
-import { readNow, save, UnknownOutcome, type Now, type Saved } from '../wiki/pages.ts'
+import { readNow, save, UnknownOutcome, Withdrawn, type Now, type Saved } from '../wiki/pages.ts'
 import {
   borderOf,
   farFrom,
   groupOf,
+  markHidden,
   photoNames,
   usesOf,
   type Grouped,
@@ -61,6 +62,10 @@ export type Halt =
   | 'too-often'
   | 'busy'
   | 'logged-out'
+  /** The browser cannot keep two tabs from editing at once. */
+  | 'no-locks'
+  /** The list was saved again since the pages were chosen, with another id. */
+  | 'outdated'
 
 export type Who =
   | { name: string }
@@ -86,6 +91,7 @@ export interface Found {
 type Locks = Pick<LockManager, 'request'>
 
 const spaced = (name: string): string => name.replaceAll('_', ' ')
+/** Of the same id on the same page, whatever it is to become. */
 const sameTask = (a: Task, b: Task): boolean =>
   a.wiki === b.wiki && a.page === b.page && a.from === b.from
 
@@ -208,7 +214,7 @@ export function useIdChange({
         unasked.push(what)
         return []
       })
-    const [uses, listed, items] = await Promise.all([
+    const [found, listed, items] = await Promise.all([
       usesOf(apis, config, from),
       asking('lists', listsWith(apis, config, from)),
       asking('items', itemsWith(apis, config, from))
@@ -220,7 +226,9 @@ export function useIdChange({
     const held = shared || own.length > 1 || rows.some(one => one.id === from)
     const silent = unasked.includes('lists') ? 'unasked' : undefined
     const untold = held ? 'shared' : lists.length > 0 ? 'lists' : row ? silent : 'no-row'
-    const many = uses.length > mostUses
+    const many = found.length > mostUses
+    // Without this answer the names would tell of files that they may not mean: all is asked again.
+    const uses = many || !row ? found : await markHidden(apis.list, found, rows)
     const border =
       row?.item && apis.borders && !many && uses.some(use => use.point)
         ? await borderOf(row.item, apis.borders)
@@ -273,13 +281,18 @@ export function useIdChange({
     wake = undefined
   }
 
+  const isTask = (task: Task) => (one: Task): boolean => sameTask(one, task) && one.to === task.to
+  /** Another tab may have dropped a task, or given it another id by a save of the list. */
+  const stands = (task: Task): boolean => (store()?.now() ?? none).left.some(isTask(task))
   const without = (task: Task): void =>
-    update(all => ({ ...all, left: all.left.filter(one => !sameTask(one, task)) }))
+    update(all => ({ ...all, left: all.left.filter(one => !isTask(task)(one)) }))
   function finish(task: Task, already = false): void {
     without(task)
     done.value = [...done.value, { task, ...(already && { already }) }]
   }
   function pass(task: Task, why: Why, message?: string): void {
+    // With another goal the page has its turn again.
+    if (!stands(task)) return
     without(task)
     passed.value = [...passed.value, { task, why, ...(message && { message }) }]
   }
@@ -304,6 +317,7 @@ export function useIdChange({
     if (remade) return void pass(task, 'gone')
     if (revision.title !== task.title) return void pass(task, 'moved')
     const { text } = revision
+    if (!stands(task)) return undefined
     const own = names[task.wiki]
     const ids = idsIn(text, own)
     // Made by an edit whose answer was lost, in another tab, or by somebody else.
@@ -321,7 +335,7 @@ export function useIdChange({
     last.now()
     try {
       const tag = task.wiki === 'list' ? config.changeTag : undefined
-      result = await save(api, revision, made, summaryOf(task, ids.includes(to)), { account: as, tag })
+      result = await save(api, revision, made, summaryOf(task, ids.includes(to)), { account: as, tag, still: () => stands(task) })
     } catch (error) {
       if (error instanceof UnknownOutcome) {
         // It may have been made just now.
@@ -334,6 +348,7 @@ export function useIdChange({
       }
       // The look at the page before the edit failed: nothing was sent.
       settled()
+      if (error instanceof Withdrawn) return undefined
       return (error instanceof WikiError && haltOf(error.code)) || 'no-answer'
     }
     // One that was refused counts for the pause as well.
@@ -349,17 +364,24 @@ export function useIdChange({
     }
     update(all => ({
       ...all,
-      // The page may have another id to be changed: its text is known to be this one now.
-      left: all.left.map(one =>
-        one.wiki === task.wiki && one.page === task.page ? { ...one, hash: hashOf(made) } : one
-      )
+      left: all.left.map(one => {
+        // The page may have another id to be changed: its text is known to be this one now.
+        if (one.wiki !== task.wiki || one.page !== task.page) return one
+        const known = { ...one, hash: hashOf(made) }
+        if (one.from !== from || one.to === to) return known
+        // Given another goal while the edit was on its way, it goes on from the id just written.
+        const { sent: _, ...rest } = known
+        return { ...rest, from: to }
+      })
     }))
     finish(task)
     return undefined
   }
 
-  async function work(chosen: readonly Task[]): Promise<Halt | undefined> {
+  async function work(chosen: readonly Task[], change?: IdChange): Promise<Halt | undefined> {
     refresh()
+    const offered = ({ from, to }: IdChange): boolean => from === change?.from && to === change.to
+    if (change && !record.value.changes.some(offered)) return 'outdated'
     update(all => ({
       ...all,
       left: [...all.left, ...chosen.filter(one => !all.left.some(other => sameTask(one, other)))]
@@ -368,7 +390,12 @@ export function useIdChange({
     if (as === undefined) return on.list.name === undefined && on.list.why === 'failed' ? 'no-answer' : 'logged-out'
     for (;;) {
       if (stopping) return 'stopped'
-      // Read anew each time: another tab may have dropped them.
+      refresh()
+      if (record.value.left.length === 0) return undefined
+      running.value = 'waiting'
+      await rest(last.at() + pause)
+      if (stopping) return 'stopped'
+      // Read after the pause: another tab may have dropped it meanwhile, or changed its goal.
       refresh()
       const task = record.value.left[0]
       if (!task) return undefined
@@ -376,9 +403,6 @@ export function useIdChange({
         const { why } = on[task.wiki] as { why?: string }
         return why === 'failed' ? 'no-answer' : 'logged-out'
       }
-      running.value = 'waiting'
-      await rest(last.at() + pause)
-      if (stopping) return 'stopped'
       running.value = task
       const ended = await edit(task, as)
       if (ended) return ended
@@ -387,23 +411,19 @@ export function useIdChange({
 
   /**
    * Edits the pages that are left and those chosen. One tab at a time: another is told so, and what
-   * was chosen there is not taken.
+   * was chosen there is not taken. `change` is the offer that the pages were chosen for.
    */
-  async function run(chosen: readonly Task[] = []): Promise<void> {
+  async function run(chosen: readonly Task[] = [], change?: IdChange): Promise<void> {
     if (running.value || !store()) return
     running.value = 'waiting'
     stopping = false
     halt.value = undefined
     if (chosen.length > 0) done.value = passed.value = []
-    const own = async (): Promise<void> => void (halt.value = await work(chosen))
     try {
-      if (!locks) await own()
-      else {
-        await locks.request('monument-lists-photos', { ifAvailable: true }, async lock => {
-          if (lock) await own()
-          else halt.value = 'other-tab'
-        })
-      }
+      if (!locks) halt.value = 'no-locks'
+      await locks?.request('monument-lists-photos', { ifAvailable: true }, async lock => {
+        halt.value = lock ? await work(chosen, change) : 'other-tab'
+      })
     } catch {
       halt.value = 'no-answer'
     } finally {

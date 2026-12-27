@@ -322,7 +322,12 @@ export interface SaveOptions {
   account?: string
   /** A change tag to mark the edit with. */
   tag?: string
+  /** Asked right before anything is sent: where it says no, `save` rejects with Withdrawn. */
+  still?: () => boolean
 }
+
+/** The edit was not wanted any more, and was not sent. */
+export class Withdrawn extends Error {}
 
 /** What the wiki says of an edit where the page is not the one read any more. */
 const outdated = new Set(['editconflict', 'nosuchpageid', 'missingtitle', 'pagedeleted'])
@@ -346,7 +351,7 @@ export async function save(
   base: Revision,
   text: string,
   summary: string,
-  { account, tag }: SaveOptions = {}
+  { account, tag, still = () => true }: SaveOptions = {}
 ): Promise<Saved> {
   if (!(await isNewest(api, base))) return { kind: 'stale' }
   if (text === base.text) return { kind: 'unchanged' }
@@ -360,17 +365,22 @@ export async function save(
     assert: 'user',
     ...(account !== undefined && { assertuser: account })
   }
+  const send = (all: Params): Promise<Edited> => {
+    if (!still()) throw new Withdrawn('withdrawn')
+    return api.edit(all)
+  }
   let answer: Edited
   let untagged = false
   try {
     try {
-      answer = await api.edit(tag === undefined ? params : { ...params, tags: tag })
+      answer = await send(tag === undefined ? params : { ...params, tags: tag })
     } catch (error) {
       if (tag === undefined || !tagRefused(error)) throw error
       untagged = true
-      answer = await api.edit(params)
+      answer = await send(params)
     }
   } catch (error) {
+    if (error instanceof Withdrawn) throw error
     if (error instanceof WikiError && !failedWithin(error)) {
       return outdated.has(error.code) ? { kind: 'stale' } : refused(error)
     }

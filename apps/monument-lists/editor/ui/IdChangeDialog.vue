@@ -60,14 +60,23 @@ async function ask(): Promise<void> {
 }
 
 let looks = 0
-async function look(): Promise<void> {
-  const { change } = props
-  const run = ++looks
+/** Whether the photos were looked for since the window was opened or what was left was dropped. */
+let looked = false
+/** What was found belongs to one opening: the next may be of another change. */
+function reset(): void {
+  looks++
+  looked = false
   found.value = failure.value = undefined
   ticked.value = new Set()
   others.value = new Map()
   byTyping.clear()
+}
+async function look(): Promise<void> {
+  const { change } = props
+  reset()
   if (!change) return
+  looked = true
+  const run = looks
   try {
     const answer = await props.photos.look(change)
     if (run !== looks) return
@@ -92,7 +101,7 @@ const stopping = ref(false)
 watch(
   () => props.open,
   open => {
-    looks++
+    reset()
     if (!open) return
     props.photos.clear()
     stopping.value = false
@@ -102,6 +111,12 @@ watch(
   },
   { immediate: true }
 )
+// What was left may be dropped here or in another tab.
+watch(working, on => {
+  if (on || !props.open || looked) return
+  if (props.change) void look()
+  else close()
+})
 
 const oldId = computed(() => props.change?.from ?? '')
 const newId = computed(() => props.change?.to)
@@ -242,15 +257,16 @@ const now = computed(() => {
   return at === undefined || at === 'waiting' ? msg('photos-waiting') : msg('photos-now', at.title)
 })
 
-async function run(tasks: Task[] = []): Promise<void> {
+async function run(tasks: Task[] = [], change?: IdChange): Promise<void> {
   stopping.value = false
-  await props.photos.run(tasks)
+  await props.photos.run(tasks, change)
   stopping.value = false
   void ask()
   await nextTick()
   outcomes.value?.focus()
 }
-const start = (): Promise<void> => run(chosen.value.map(use => taskOf(use, oldId.value, idFor(use)!)))
+const start = (): Promise<void> =>
+  run(chosen.value.map(use => taskOf(use, oldId.value, idFor(use)!)), props.change)
 function stop(): void {
   stopping.value = true
   props.photos.stop()
@@ -258,7 +274,7 @@ function stop(): void {
 function forget(): void {
   props.photos.forget()
   outcomes.value?.focus()
-  if (done.value.length + passed.value.length === 0) void look()
+  if (done.value.length + passed.value.length === 0) looked = false
 }
 
 /** Closing ends the edits too: what is left is kept, and offered in the editor. */
@@ -267,8 +283,9 @@ function close(): void {
   // Nothing more is to be offered of an id that no page has.
   const { change } = props
   const uses = found.value?.uses.length
+  // A page may be done twice, where its new id was changed again meanwhile.
   const over = working.value
-    ? uses === done.value.length
+    ? uses === new Set(done.value.map(({ task }) => keyOf(task))).size
     : uses === 0 && found.value!.items.length === 0 && !found.value!.unasked.includes('items')
   if (change && over && left.value.length === 0) props.photos.dismiss(change)
   emit('close')
