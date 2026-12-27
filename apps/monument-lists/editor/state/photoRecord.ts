@@ -19,6 +19,8 @@ export interface Task {
 export interface PhotoRecord {
   changes: IdChange[]
   left: Task[]
+  /** How many pages were taken out of `left`, as the list has another id now, until the person is told. */
+  withdrawn?: number
 }
 
 const version = 1
@@ -46,7 +48,8 @@ export const isIdChange = (value: unknown): value is IdChange =>
   isObject(value) &&
   isText(value.from) &&
   (value.to === undefined || isText(value.to)) &&
-  (value.shared === undefined || value.shared === true)
+  (value.shared === undefined || value.shared === true) &&
+  (value.row === undefined || (Array.isArray(value.row) && value.row.length === 2 && value.row.every(isText)))
 
 const isTask = (value: unknown): value is Task =>
   isObject(value) &&
@@ -64,10 +67,11 @@ function read(text: string | null): PhotoRecord {
     return none
   }
   if (!isObject(value) || value.version !== version) return none
-  const { changes, left } = value
+  const { changes, left, withdrawn } = value
   return {
     changes: Array.isArray(changes) ? changes.filter(isIdChange) : [],
-    left: Array.isArray(left) ? left.filter(isTask) : []
+    left: Array.isArray(left) ? left.filter(isTask) : [],
+    ...(Number.isInteger(withdrawn) && { withdrawn: withdrawn as number })
   }
 }
 

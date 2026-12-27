@@ -38,7 +38,7 @@ import {
   type Write
 } from '../state/useList.ts'
 import { sightsOf } from '../state/idChange.ts'
-import { useIdChange, type IdChange } from '../state/useIdChange.ts'
+import { pagesIn, useIdChange, type IdChange } from '../state/useIdChange.ts'
 import { valuesOf } from '../state/views.ts'
 import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
@@ -925,7 +925,7 @@ const found = computed(() => {
     <PageNote :list="list" />
     <PhotoOffers
       :changes="idChanges"
-      :left="photosLeft.length"
+      :left="pagesIn(photosLeft)"
       :unkept="photosUnkept"
       @open="openPhotos"
       @dismiss="photos.dismiss"

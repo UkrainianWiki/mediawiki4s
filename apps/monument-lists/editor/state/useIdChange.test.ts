@@ -4,7 +4,12 @@ import { oneAtATime } from '../testing/locks.ts'
 import { memoryWiki, type MemoryWiki } from '../testing/memory.ts'
 import { WikiError, type Params } from '../wiki/api.ts'
 import type { Sight } from '../wiki/uses.ts'
-import { config } from './requests.testing.ts'
+import { layoutOf } from '../../config/lists.ts'
+import { applyChanges, type Change } from '../wikitext/change.ts'
+import { readPage } from '../wikitext/page.ts'
+import { changedIds } from './idChange.ts'
+import { hashOf } from './photoRecord.ts'
+import { config, listOf, row } from './requests.testing.ts'
 import { memory } from './testing.ts'
 import { taskOf, useIdChange, type Found, type Task } from './useIdChange.ts'
 
@@ -29,11 +34,11 @@ beforeEach(() => {
 })
 afterEach(() => void vi.useRealTimers())
 
-const row: Sight = { id: to, photos: ['2.jpg'], categories: ['Mill'] }
+const mill: Sight = { id: to, photos: ['2.jpg'], categories: ['Mill'] }
 let locks = oneAtATime()
 beforeEach(() => (locks = oneAtATime()))
 
-const open = (more: object = {}, rows: Sight[] = [row]) =>
+const open = (more: object = {}, rows: Sight[] = [mill]) =>
   useIdChange({
     apis: { list, commons, wikidata: list, signed: commons },
     config: settings, title, storage, locks, page: () => 7, sights: () => rows, ...more
@@ -84,14 +89,32 @@ describe('what is offered', () => {
     expect(tab.changes.value).toEqual([{ from: to }, { from: '01-010' }, { from }])
   })
 
-  test('takes the pages still to be edited to the newest id too', async () => {
+  test('takes out the pages still to be edited to an id that is changed, and says how many', async () => {
     const tab = open()
+    tab.offer([change])
     refuse(commons, 2, new WikiError('blocked', ''))
     await run(tab)
+    tab.offer([{ from: '01-005', to: '01-006' }])
+    expect([tab.left.value.length, tab.withdrawn.value]).toEqual([3, 0])
     tab.offer([{ from: to, to: '01-010' }])
-    expect(tab.left.value.map(one => one.to)).toEqual(['01-010', '01-010', '01-010'])
-    tab.offer([{ from: '01-010', to: from }])
-    expect(tab.left.value).toEqual([])
+    expect([tab.left.value, tab.withdrawn.value]).toEqual([[], 3])
+    expect(tab.changes.value).toContainEqual({ from, to: '01-010' })
+    const later = open()
+    later.refresh()
+    expect(later.withdrawn.value).toBe(3)
+    later.told()
+    tab.refresh()
+    expect(tab.withdrawn.value).toBe(0)
+  })
+
+  test('comes back for a page that is taken out after its offer was dismissed', async () => {
+    const tab = open()
+    tab.offer([change])
+    refuse(commons, 1, new WikiError('blocked', ''))
+    await run(tab)
+    tab.dismiss(change)
+    tab.offer([{ from: to, to: '01-010' }])
+    expect(tab.changes.value).toEqual([{ from, to: '01-010', shared: true }, { from: to, to: '01-010' }])
   })
 
   test('is nothing for a list whose config names no template of photos', () => {
@@ -112,8 +135,8 @@ describe('the photos', () => {
 
   test('are not told to be of the row while another one has the old id', async () => {
     const other: Sight = { id: from, photos: [], categories: [] }
-    expect((await open({}, [row, other]).look(change)).untold).toBe('shared')
-    expect((await open({}, [row, row]).look(change)).untold).toBe('shared')
+    expect((await open({}, [mill, other]).look(change)).untold).toBe('shared')
+    expect((await open({}, [mill, mill]).look(change)).untold).toBe('shared')
     expect((await open({}, []).look(change)).untold).toBe('no-row')
     list = memoryWiki({ [title]: from, 'Other list': from })
     expect(await open().look(change)).toMatchObject({ untold: 'lists', lists: ['Other list'] })
@@ -478,42 +501,71 @@ describe('two tabs', () => {
   const textsNow = async (): Promise<string[]> =>
     Promise.all([1, 2, 3].map(at => now(commons, `File:${at}.jpg`)))
 
-  test('go by the newest id that another tab’s save gives, from the pause on', async () => {
+  const twin = { ...onward, shared: true as const, row: ['Church', 'Church'] as const }
+  const own = { ...change, shared: true as const, row: ['Mill', 'Mill'] as const }
+
+  test.each(['the same tab', 'a second tab'])('edit no page unasked once the other row with the id is mended in %s', async where => {
+    const a = open()
+    const b = where === 'the same tab' ? a : open()
+    a.offer([own])
+    const work = a.run(tasks(await a.look(own)), own)
+    await vi.advanceTimersByTimeAsync(100)
+    b.offer([twin])
+    await through(work)
+    expect(await textsNow()).toEqual([to, from, from].map(id => textOf(id)))
+    expect([a.left.value, a.passed.value, a.halt.value, a.withdrawn.value]).toEqual([[], [], undefined, 3])
+    // The row still has the id that its photos were offered.
+    expect(a.changes.value).toEqual([own, twin])
+    await through(a.run(tasks(await a.look(own)), own))
+    expect(await textsNow()).toEqual([to, to, to].map(id => textOf(id)))
+  })
+
+  test('edit no page unasked where the row itself gets a third id', async () => {
     const [a, b] = [open(), open()]
-    const work = a.run(tasks(await a.look(change)))
+    a.offer([change])
+    const work = a.run(tasks(await a.look(change)), change)
     await vi.advanceTimersByTimeAsync(100)
     b.offer([onward])
     await through(work)
-    expect(await textsNow()).toEqual([to, next, next].map(id => textOf(id)))
-    expect(a.done.value.map(({ task }) => task.to)).toEqual([to, next, next, next])
-    expect([a.left.value, a.passed.value, a.halt.value]).toEqual([[], [], undefined])
+    expect(await textsNow()).toEqual([to, from, from].map(id => textOf(id)))
+    expect([a.left.value, a.passed.value, a.halt.value, a.withdrawn.value]).toEqual([[], [], undefined, 3])
+    expect(a.changes.value).toEqual([{ from, to: next }, onward])
   })
 
   test.each([
     ['read', (params: Params) => second(params) && String(params.prop).includes('revisions')],
     ['looked at the last time before its edit', (params: Params) => second(params) && params.prop === 'info']
-  ])('send no old goal where it changes while the page is %s', async (_, asked) => {
+  ])('send nothing for an id changed while the page is %s', async (_, asked) => {
     const made = edits(commons)
     const [a, b] = [open(), open()]
     const all = tasks(await a.look(change))
     onceAsked(asked, () => b.offer([onward]))
     await through(a.run(all))
-    expect(made.map(one => String(one.text))).toEqual([to, next, next].map(id => textOf(id)))
-    expect(titles(a.done.value)).toEqual(['File:1.jpg', 'File:2.jpg', 'File:3.jpg', 'File:Local.jpg'])
-    expect([a.left.value, a.passed.value]).toEqual([[], []])
+    expect(made.map(one => String(one.text))).toEqual([textOf(to)])
+    expect([titles(a.done.value), a.left.value, a.passed.value]).toEqual([['File:1.jpg'], [], []])
   })
 
-  test('take a page on from the id that it was just given, where the goal changes during its edit', async () => {
+  test.each([
+    ['answered', undefined],
+    ['lost', new Error('timeout')],
+    ['failed', new WikiError('internal_api_error_X', 'x')]
+  ])('offer a page whose edit was on its way, by the id that it has now: %s', async (_, error) => {
     const [a, b] = [open(), open()]
+    a.offer([change])
     const all = tasks(await a.look(change))
     const { edit } = commons
     commons.edit = async params => {
-      if (params.pageid === 102 && String(params.text) === textOf(to)) b.offer([onward])
-      return edit(params)
+      const answer = await edit(params)
+      if (params.pageid !== 102) return answer
+      b.offer([onward])
+      if (error) throw error
+      return answer
     }
-    await through(a.run(all))
-    expect(await textsNow()).toEqual([to, next, next].map(id => textOf(id)))
-    expect([a.left.value, a.passed.value, a.halt.value]).toEqual([[], [], undefined])
+    await through(a.run(all, change))
+    await through(a.run())
+    expect(await textsNow()).toEqual([to, to, from].map(id => textOf(id)))
+    expect([a.left.value, a.passed.value]).toEqual([[], []])
+    expect(a.changes.value).toEqual([{ from, to: next }, onward])
   })
 
   test('leave a page that another tab has dropped, while it is read too', async () => {
@@ -540,3 +592,108 @@ describe('two tabs', () => {
     expect(made).toHaveLength(3)
   })
 })
+
+test('whatever is saved meanwhile, each page gets only an id approved for it, and all come to be right', async () => {
+  let seed = 11
+  const next = (below: number): number => (seed = (seed * 48271) % 2147483647) % below
+  const names = ['Mill', 'Church', 'House', 'Bridge']
+  const ids = ['01-001', '01-002', '01-003', '01-004', '01-005', '01-006']
+  let [taken, sent] = [0, 0]
+  const unasked: string[] = []
+  for (let round = 0; round < 150; round++) {
+    locks = oneAtATime()
+    storage = memory()
+    let rows = names.map((_, at) => ids[at]!)
+    // Two photos of each row, which the person knows.
+    const files = names.flatMap((_, at) => [0, 1].map(n => ({ title: `File:${at}${n}.jpg`, row: at })))
+    commons = memoryWiki(Object.fromEntries(files.map(({ title, row }) => [title, `{{Monument|${rows[row]}}}`])))
+    const [a, b] = [open(), open()]
+    const idOn = async (name: string): Promise<string> => /\|([^}]+)/.exec(await now(commons, name))![1]!
+    const approved = new Set<string>()
+
+    const saveList = (): void => {
+      const to = [...rows]
+      const [one, two] = [next(4), next(4)]
+      const kind = next(4)
+      if (kind === 0) [to[one], to[two]] = [to[two]!, to[one]!]
+      else if (kind === 1) to.push(to.shift()!)
+      else to[one] = ids[next(ids.length)]!
+      const page = readPage(listOf(...rows.map((id, at) => row(id, names[at]!))), settings.templates)
+      const changes = to.flatMap((id, at): Change[] =>
+        id === rows[at] ? [] : [{ kind: 'set', row: at, field: 'ID', from: rows[at]!, to: id, source: { kind: 'person' } }]
+      )
+      const text = applyChanges(page, changes, layoutOf(settings))
+      for (const key of approved) {
+        if (changes.some(one => one.kind === 'set' && key.endsWith(` ${one.from}`))) approved.delete(key)
+      }
+      const tab = next(2) ? a : b
+      tab.offer(changedIds(page, { page, first: 1 }, changes, text, settings))
+      rows = to
+    }
+    const { get, edit } = commons
+    let [saves, running] = [0, false]
+    const maybe = (): void => {
+      if (running && saves > 0 && next(12) === 0) {
+        saves -= 1
+        saveList()
+      }
+    }
+    commons.edit = async params => {
+      const { title } = (await get({ action: 'query', pageids: params.pageid!, prop: 'info' })).query.pages[0]
+      const id = /\|([^}]+)/.exec(String(params.text))![1]!
+      if (!approved.has(`${title} ${id}`)) unasked.push(`round ${round}: ${title} was given ${id}`)
+      sent += 1
+      maybe()
+      const answer = await edit(params)
+      maybe()
+      if (running && saves >= 0 && next(8) === 0) throw next(2) ? new Error('timeout') : new WikiError('internal_api_error_X', 'x')
+      return answer
+    }
+    commons.get = async params => {
+      maybe()
+      const answer = await get(params)
+      maybe()
+      return answer
+    }
+
+    /** Every photo with another id than its row has is offered that one. */
+    const choose = async (tab: Tab): Promise<Task[]> => {
+      const chosen: Task[] = []
+      for (const { title, row } of files) {
+        const { pageid, revisions } = (await get({ action: 'query', titles: title, prop: 'revisions', rvprop: 'content' })).query.pages[0]
+        const text = revisions[0].slots.main.content
+        const [has, should] = [await idOn(title), rows[row]!]
+        if (has === should) continue
+        const said = `round ${round}: ${title} has ${has}, its row ${should}`
+        expect(tab.changes.value.map(one => `${one.from} ${one.to}`), said).toContain(`${has} ${should}`)
+        chosen.push({ wiki: 'commons', page: pageid, title, from: has, to: should, hash: hashOf(text) })
+      }
+      return chosen
+    }
+    const truly = (tab: Tab): void => {
+      for (const one of tab.changes.value) expect(rows, `round ${round}`).toContain(one.to)
+    }
+    saveList()
+    for (let turn = 0; turn < 8; turn++) {
+      const tab = next(2) ? a : b
+      tab.refresh()
+      truly(tab)
+      const chosen = await choose(tab)
+      saves = turn < 4 ? 2 : -1
+      // Pages left are gone on with as they were approved; new ones are approved now.
+      const left = tab.left.value
+      const fresh = chosen.filter(one => !left.some(other => other.page === one.page))
+      for (const one of fresh) approved.add(`${one.title} ${one.to}`)
+      running = true
+      await through(tab.run(fresh))
+      running = false
+      taken += tab.withdrawn.value
+      tab.told()
+    }
+    a.refresh()
+    expect([a.left.value, await choose(a)], `round ${round}`).toEqual([[], []])
+  }
+  expect(unasked).toEqual([])
+  expect(taken).toBeGreaterThan(100)
+  expect(sent).toBeGreaterThan(1000)
+}, 60_000)

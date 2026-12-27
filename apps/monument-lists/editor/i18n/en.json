@@ -536,6 +536,7 @@
 	"photos-halt-logged-out": "You are not logged in there, or under another name.",
 	"photos-halt-no-locks": "This browser cannot keep two tabs from changing photos at once, so none is changed from here. Use a newer browser.",
 	"photos-halt-outdated": "The list was saved again since these pages were looked for, or another tab is done with them. Nothing was changed from here. Close this window and, if the photos are still offered, look for them again.",
+	"photos-withdrawn": "$1 {{PLURAL:$1|page was|pages were}} taken out: the new ID chosen for {{PLURAL:$1|it|them}} was changed in the list since. If the photos are still offered, look at them again.",
 	"photos-kept": "What is left stays in this browser, and you can go on another time.",
 	"photos-not-kept": "This browser cannot keep what is left: once the page is closed, it is forgotten.",
 	"photos-go-on": "Go on",

@@ -536,6 +536,7 @@
 	"photos-halt-logged-out": "Why the edits ended.",
 	"photos-halt-no-locks": "Why the edits did not begin.",
 	"photos-halt-outdated": "Why the edits did not begin.",
+	"photos-withdrawn": "In the window, after the list was saved again: the pages that were still to get an ID which that save changed are not edited. $1 is their number.",
 	"photos-kept": "Under the list of pages not changed yet.",
 	"photos-not-kept": "In the place of photos-kept.",
 	"photos-go-on": "Button that goes on with the edits.",

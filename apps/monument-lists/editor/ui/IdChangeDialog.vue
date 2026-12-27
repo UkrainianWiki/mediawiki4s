@@ -14,8 +14,9 @@ import {
 import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 
 import { shownText } from '../checks.ts'
+import { nameFieldOf } from '../fields.ts'
 import { useMessages, type MessageKey } from '../i18n/messages.ts'
-import { taskOf, type Found, type IdChange, type Task, type useIdChange } from '../state/useIdChange.ts'
+import { pagesIn, taskOf, type Found, type IdChange, type Task, type useIdChange } from '../state/useIdChange.ts'
 import { WikiError } from '../wiki/api.ts'
 import { plainTitle, type Grouped, type Use } from '../wiki/uses.ts'
 import { useEditor } from './context.ts'
@@ -33,7 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 const msg = useMessages()
 const { address, config } = useEditor()
-const { left, running, done, passed, halt, storageFailed } = props.photos
+const { changes, left, withdrawn, running, done, passed, halt, storageFailed } = props.photos
 
 const commonsPage = (title: string): string =>
   `https://commons.wikimedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`
@@ -44,6 +45,8 @@ const keyOf = ({ wiki, page }: Pick<Use, 'wiki' | 'page'>): string => `${wiki} $
 
 const found = shallowRef<Found>()
 const failure = ref<string>()
+/** The list was saved again since the window was opened, with another id for these photos. */
+const outdated = ref(false)
 const ticked = ref(new Set<string>())
 /** The ids given in place of the row's, by page, as typed; a field stands for each. */
 const others = ref(new Map<string, string>())
@@ -76,6 +79,8 @@ async function look(): Promise<void> {
   reset()
   if (!change) return
   looked = true
+  outdated.value = !changes.value.some(({ from, to }) => from === change.from && to === change.to)
+  if (outdated.value) return
   const run = looks
   try {
     const answer = await props.photos.look(change)
@@ -118,6 +123,16 @@ watch(working, on => {
   else close()
 })
 
+/** How many pages were taken out, told until the window is closed, though another tab has told it too. */
+const taken = ref(0)
+watch(
+  [() => props.open, withdrawn],
+  ([open, count], [was]) => {
+    if (open) taken.value = was ? Math.max(taken.value, count) : count
+  },
+  { immediate: true }
+)
+
 const oldId = computed(() => props.change?.from ?? '')
 const newId = computed(() => props.change?.to)
 const editable = computed(() => newId.value !== undefined && found.value?.many === false)
@@ -144,9 +159,10 @@ function tick(uses: readonly Use[], on: boolean): void {
 /** The ids of the list's rows, to choose from. */
 const known = computed(() => {
   const [field] = config.idFields
+  const named = nameFieldOf(config)
   const all = props.rows.map(({ values }) => ({
     id: shownText(values.get(field!) ?? ''),
-    name: config.nameField === undefined ? '' : shownText(values.get(config.nameField) ?? '')
+    name: named === undefined ? '' : shownText(values.get(named) ?? '')
   }))
   return all.filter(({ id }) => id !== '' && id !== oldId.value)
 })
@@ -203,15 +219,15 @@ const chosen = computed(() =>
 )
 const unfit = computed(() => chosen.value.some(use => idFor(use) === undefined))
 const counted = computed(() => {
-  const all: readonly Pick<Use, 'wiki'>[] = working.value ? left.value : chosen.value
-  const on = (wiki: Task['wiki']): number => all.filter(one => one.wiki === wiki).length
+  const all: readonly Pick<Use, 'wiki' | 'page'>[] = working.value ? left.value : chosen.value
+  const on = (wiki: Task['wiki']): number => pagesIn(all.filter(one => one.wiki === wiki))
   const [commons, list] = [on('commons'), on('list')]
   const parts = [
     commons ? msg('photos-on-commons', commons) : '',
     list ? msg('photos-on-list', list, config.wiki) : ''
   ]
   return all.length
-    ? msg('photos-count', all.length, parts.filter(Boolean).join(', '))
+    ? msg('photos-count', pagesIn(all), parts.filter(Boolean).join(', '))
     : msg('photos-count-none')
 })
 
@@ -282,12 +298,14 @@ function close(): void {
   if (running.value) stop()
   // Nothing more is to be offered of an id that no page has.
   const { change } = props
-  const uses = found.value?.uses.length
-  // A page may be done twice, where its new id was changed again meanwhile.
-  const over = working.value
-    ? uses === new Set(done.value.map(({ task }) => keyOf(task))).size
-    : uses === 0 && found.value!.items.length === 0 && !found.value!.unasked.includes('items')
-  if (change && over && left.value.length === 0) props.photos.dismiss(change)
+  if (change && found.value && left.value.length === 0) {
+    const { uses, items, unasked } = found.value
+    const isDone = ({ use }: Found['uses'][number]): boolean =>
+      done.value.some(({ task }) => task.from === change.from && keyOf(task) === keyOf(use))
+    const over = uses.length > 0 ? uses.every(isDone) : items.length === 0 && !unasked.includes('items')
+    if (over) props.photos.dismiss(change)
+  }
+  props.photos.told()
   emit('close')
 }
 
@@ -325,6 +343,7 @@ const copy = (text: string): void => void navigator.clipboard?.writeText(text).c
     @default="act"
     @update:open="close"
   >
+    <CdxMessage v-if="taken" class="ml-photos__taken" type="warning">{{ msg('photos-withdrawn', taken) }}</CdxMessage>
     <template v-if="working">
       <div v-if="running" class="ml-photos__running">
         <p role="status">{{ msg('photos-progress', settled, total) }}</p>
@@ -336,7 +355,7 @@ const copy = (text: string): void => void navigator.clipboard?.writeText(text).c
           {{ msg(`photos-halt-${halt}`) }}
         </CdxMessage>
         <details v-if="done.length" class="ml-photos__done">
-          <summary>{{ msg('photos-done', done.length) }}</summary>
+          <summary>{{ msg('photos-done', pagesIn(done.map(({ task }) => task))) }}</summary>
           <ul>
             <li v-for="{ task, already } in done" :key="`${keyOf(task)} ${task.from}`">
               <a :href="linkOf(task)" target="_blank" rel="noopener">{{ task.title }}</a>
@@ -369,15 +388,17 @@ const copy = (text: string): void => void navigator.clipboard?.writeText(text).c
     </template>
 
     <template v-else>
-      <CdxMessage v-if="halt" type="warning">{{ msg(`photos-halt-${halt}`) }}</CdxMessage>
-      <p v-if="newId !== undefined" class="ml-photos__about">
+      <CdxMessage v-if="halt || outdated" type="warning">
+        {{ msg(`photos-halt-${halt ?? 'outdated'}`) }}
+      </CdxMessage>
+      <p v-if="newId !== undefined && !outdated" class="ml-photos__about">
         {{ msg('photos-about', oldId, newId) }}
       </p>
       <CdxMessage v-if="failure" type="error">
         <p>{{ msg('photos-failed', failure) }}</p>
         <CdxButton @click="look">{{ msg('try-again') }}</CdxButton>
       </CdxMessage>
-      <div v-else-if="!found" role="status">
+      <div v-else-if="!found && !outdated" role="status">
         <CdxProgressBar :aria-label="msg('photos-looking')" />
         <p>{{ msg('photos-looking') }}</p>
       </div>

@@ -12,7 +12,7 @@ import { useList } from './useList.ts'
 const own = { ...config, photoTemplates: ['Monument'] }
 const old = text.replace('ID = 1', 'ID = 101')
 const sent = old.replace('ID = 101', 'ID = 109')
-const change = { from: '101', to: '109' }
+const change = { from: '101', to: '109', row: ['Mill', 'Mill'] }
 
 async function opened(steps: Expected[], storage = memory(), revision = 1, wikitext = old) {
   const told: [readonly IdChange[], string?][] = []

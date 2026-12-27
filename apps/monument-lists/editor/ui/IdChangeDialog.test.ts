@@ -2,6 +2,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, describe, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { hashOf } from '../state/photoRecord.ts'
 import type { useList } from '../state/useList.ts'
 import { oneAtATime } from '../testing/locks.ts'
 import { memoryWiki, type MemoryWiki } from '../testing/memory.ts'
@@ -395,6 +396,64 @@ describe('the window', () => {
     expect(page()).toContain('Changed on 3 pages.')
     await press('Close')
     expect(find('Photos with 01-002…')).toBeDefined()
+  })
+
+  /** Another tab saves the list with `record` as what it keeps of the photos then. */
+  async function meanwhile(record: (now: { changes: object[]; left: object[] }) => object) {
+    const key = Object.keys(localStorage).find(one => one.startsWith('monument-lists-photos:'))!
+    localStorage.setItem(key, JSON.stringify({ version: 1, ...record(JSON.parse(localStorage.getItem(key)!)) }))
+    window.dispatchEvent(new Event('storage'))
+    await settle()
+  }
+
+  test('says that pages were taken out as the list has another ID, until it is closed', async () => {
+    const { editor, list: state } = await blocked()
+    await press('Close')
+    state.set(state.rows.value[0]!.key, 'ID', '01-008')
+    await nextTick()
+    await save(editor)
+    await press('Close')
+    expect(find('Show what is left…')).toBeUndefined()
+    await press(`Photos with ${from}…`)
+    expect(page()).toContain('3 pages were taken out')
+    await meanwhile(({ changes, left }) => ({ changes, left }))
+    expect(page()).toContain('3 pages were taken out')
+    await press('Close')
+    await press(`Photos with ${from}…`)
+    expect(page()).not.toContain('taken out')
+  })
+
+  test('does not look for the photos by an offer that is no more', async () => {
+    await blocked()
+    await press('Close')
+    await press(`Photos with ${from}…`)
+    await meanwhile(() => ({ changes: [{ from, to: '01-008' }, { from: to, to: '01-008' }], left: [], withdrawn: 3 }))
+    expect(page()).toContain('3 pages were taken out')
+    expect(page()).toContain('The list was saved again since')
+    expect(boxes()).toEqual([])
+    expect(page()).not.toContain('Looking for the photos')
+  })
+
+  test('counts pages, and dismisses an offer only once its own pages are done', async () => {
+    commons = memoryWiki({ 'File:A.jpg': photo(from), 'File:X.jpg': `${photo('01-005')}${photo('01-006')}` })
+    await looked()
+    const { pageid } = (await commons.get({ action: 'query', titles: 'File:X.jpg', prop: 'info' })).query.pages[0]
+    const text = `${photo('01-005')}${photo('01-006')}`
+    const task = { wiki: 'commons', page: pageid, title: 'File:X.jpg', hash: hashOf(text) }
+    await meanwhile(({ changes }) => ({ changes, left: [
+      { ...task, from: '01-005', to: '01-105' }, { ...task, from: '01-006', to: '01-106' }
+    ] }))
+    vi.useFakeTimers()
+    try {
+      find('Go on')!.click()
+      await vi.runAllTimersAsync()
+    } finally {
+      vi.useRealTimers()
+    }
+    await settle()
+    expect(page()).toContain('Changed on 1 page.')
+    await press('Close')
+    expect(find(`Photos with ${from}…`)).toBeDefined()
   })
 
   test('changes nothing in a browser without locks, and says so', async () => {

@@ -63,6 +63,9 @@ These are the only edits beyond the list, so what is not certain is left alone a
 
 - **Offered only for what a save changed:** the ids of the saved text against those of the text it was made on, not what was typed. Of a row
   removed with its id the pages are only shown. An id changed twice is offered from what the photos have to what the list has now.
+- **Two rows with the same id**, one of which gets another: each offer goes on with the row that it was made for, told by its name, so it never names an id that its row
+  does not have. Where the name does not tell (two rows of the same name and id, a name changed by a save in between, a list without names), an offer stays as it was, and the
+  offer for the photos that have the shared id already stands beside it. Nothing is ticked by itself in either.
 - **A page counts by its own text**, not by the search: a call of a template of `photoTemplates` whose first parameter is the id, as MediaWiki
   reads it (`1=` too, of two the later; comments left out). The names were looked up on 2026-12-27: `Monument Ukraine` and its redirect
   `Пам'ятка України` on [Commons](https://commons.wikimedia.org/wiki/Template:Monument_Ukraine) and on the Ukrainian Wikipedia,
@@ -92,9 +95,9 @@ These are the only edits beyond the list, so what is not certain is left alone a
 - **At least five seconds** lie between two edits, those of other tabs and lists and those refused or left without an answer included: the time of the last is kept by itself
   in the browser, for one wiki whose pages are open, as its storage is. One tab at a time edits, by a lock of the browser (Web Locks, which all
   browsers of the floor have on https); where there is none, no photo is edited, which the window says.
-- **The list saved again in another tab meanwhile:** right before each edit the page's task is read anew. One whose goal that save has changed is neither sent
-  with the old goal nor dropped: it goes on to the id that the list has now, without another question, and where its edit was on its way already, from the id just
-  written. Pages chosen for an id that the list has no more by then are not begun with.
+- **An approval is for one page and one new id.** Once a save of the list, in this tab or another, changes that id, the pages still to get it are taken out and not edited: neither
+  with the id that was chosen nor, unasked, with the one that came in its place, which may be that of another row with the same id. This is looked at anew right before each edit. The window tells how many were taken out;
+  their photos stay offered, by the old id or, where the edit was on its way already, by the one it has given. Pages chosen for an id that the list has no more by then are not begun with.
 - **A block, a limit, a lost session or a lost answer ends all**; a page that is protected, deleted, renamed or edited since it was shown is passed over,
   and so is one that a block of some pages alone is of (`blockpartial` in the wiki's answer). A failure within the wiki (`internal_api_error_…`) may come after the
   edit was made, so it counts as a lost answer. After a lost answer the page is read before anything is sent to it. One at which

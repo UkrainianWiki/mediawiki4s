@@ -2,6 +2,7 @@
 // rows of the list say of their monuments, to tell whose a photo is.
 import type { Kind, ListConfig } from '../../config/lists.ts'
 import { shownText } from '../checks.ts'
+import { nameFieldOf } from '../fields.ts'
 import type { Change } from '../wikitext/change.ts'
 import { readPage, valueOf, type Page, type Row } from '../wikitext/page.ts'
 import type { Sight } from '../wiki/uses.ts'
@@ -13,6 +14,8 @@ export interface IdChange {
   to?: string
   /** Another row had or has one of the two: which photo is whose is not known. */
   shared?: true
+  /** The name of the row as it was and as it is: tells it from another with the same id, and is left out where it does not. */
+  row?: readonly [string, string]
 }
 
 /** An id of a field alone; an id of several fields is on no photo. */
@@ -31,21 +34,30 @@ export function changedIds(
   sheet: Sheet,
   changes: readonly Change[],
   text: string,
-  config: Pick<ListConfig, 'idFields' | 'idPattern' | 'templates' | 'photoTemplates'>
+  config: ListConfig
 ): IdChange[] {
   const field = idField(config)
   if (field === undefined || !config.photoTemplates?.length) return []
   const shape = config.idPattern === undefined ? undefined : new RegExp(config.idPattern)
+  const nameField = nameFieldOf(config)
+  const nameOf = (row: Row): string => (nameField === undefined ? '' : shownText(valueOf(row, nameField)))
   const idOf = (row: Row): string => shownText(valueOf(row, field))
+  const after = readPage(text, config.templates).rows
   const had = read.rows.map(idOf)
-  const has = readPage(text, config.templates).rows.map(idOf)
+  const has = after.map(idOf)
+  /** Whether the name tells a row from the others with its id. */
+  const tells = (rows: readonly Row[], id: string, name: string): boolean =>
+    name !== '' && rows.filter(row => idOf(row) === id && nameOf(row) === name).length === 1
   const count = (ids: string[], id: string): number => ids.filter(one => one === id).length
 
   const now = new Map(sheet.page.rows.map((row, at) => [keyOf(sheet, at), idOf(row)]))
+  const named = new Map(sheet.page.rows.map((row, at) => [keyOf(sheet, at), nameOf(row)]))
   for (const change of changes) {
     if (change.kind === 'delete') now.delete(keyOf(sheet, change.row))
     else if (change.kind === 'set' && change.field === field) {
       now.set(keyOf(sheet, change.row), shownText(change.to))
+    } else if (change.kind === 'set' && change.field === nameField) {
+      named.set(keyOf(sheet, change.row), shownText(change.to))
     }
   }
   const found = new Map<string, IdChange>()
@@ -55,12 +67,38 @@ export function changedIds(
     const still = has.includes(from)
     if (to !== '' && has.includes(to) && (shape?.test(to) ?? true)) {
       const shared = still || count(had, from) > 1 || had.includes(to) || count(has, to) > 1
-      found.set(JSON.stringify([from, to]), { from, to, ...(shared && { shared: true as const }) })
+      const [was, is] = [nameOf(read.rows[at]!), named.get(sheet.first + at) ?? '']
+      const told = tells(read.rows, from, was) && tells(after, to, is)
+      const change = { from, to, ...(shared && { shared: true as const }), ...(told && { row: [was, is] as const }) }
+      found.set(JSON.stringify([from, to, change.row]), change)
     } else if (!still) found.set(JSON.stringify([from]), { from })
   })
   // An id that one of its rows had changed is not gone too.
   const all = [...found.values()]
   return all.filter(one => one.to !== undefined || !all.some(other => other.to && other.from === one.from))
+}
+
+/**
+ * The offers after one more save: each goes on with the row that it was made for, so that it names
+ * the id which that row has now. Two rows may have had the same id: the name tells them apart, and
+ * where it does not, an offer stays as it is.
+ */
+export function offersAfter(offers: readonly IdChange[], changes: readonly IdChange[]): IdChange[] {
+  const onward = (one: IdChange): IdChange[] => {
+    const nexts = one.to === undefined ? [] : changes.filter(({ from }) => from === one.to)
+    const next = nexts.find(({ row }) => row && row[0] === one.row?.[1]) ?? nexts.find(({ shared }) => !shared)
+    if (!next) return [one]
+    // The row has its old id again.
+    if (next.to === one.from) return []
+    return [{ ...next, from: one.from, ...(one.shared && { shared: true }) }]
+  }
+  const all = new Map<string, IdChange>()
+  for (const one of [...offers.flatMap(onward), ...changes]) {
+    all.set(JSON.stringify([one.from, one.to, one.row?.[1]]), one)
+  }
+  const made = [...all.values()]
+  // What another row has made of the id says more than that it is gone.
+  return made.filter(one => one.to !== undefined || !made.some(other => other.to && other.from === one.from))
 }
 
 /** What each row says of its monument. */

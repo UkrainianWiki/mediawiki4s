@@ -21,7 +21,7 @@ import {
   type Sight,
   type Use
 } from '../wiki/uses.ts'
-import type { IdChange } from './idChange.ts'
+import { offersAfter, type IdChange } from './idChange.ts'
 import { hashOf, lastEdit, none, photosKey, photoStore, type PhotoRecord, type Task } from './photoRecord.ts'
 import { fullSummary } from './summary.ts'
 
@@ -91,9 +91,13 @@ export interface Found {
 type Locks = Pick<LockManager, 'request'>
 
 const spaced = (name: string): string => name.replaceAll('_', ' ')
+type OfPage = Pick<Task, 'wiki' | 'page'>
+const isOnPage = (a: OfPage) => (b: OfPage): boolean => a.wiki === b.wiki && a.page === b.page
 /** Of the same id on the same page, whatever it is to become. */
-const sameTask = (a: Task, b: Task): boolean =>
-  a.wiki === b.wiki && a.page === b.page && a.from === b.from
+const sameTask = (a: Task, b: Task): boolean => isOnPage(a)(b) && a.from === b.from
+/** How many pages these are: one may have two ids to be changed. */
+export const pagesIn = (all: readonly OfPage[]): number =>
+  new Set(all.map(({ wiki, page }) => `${wiki} ${page}`)).size
 
 /** What a refusal ends all with; nothing where it is of the one page. */
 function haltOf(code: string, partial?: true): Halt | undefined {
@@ -163,21 +167,22 @@ export function useIdChange({
     saver = account ?? saver
     if (changes.length === 0) return
     update(all => {
-      // Photos go from what they have to what the list has now, though the id was changed between.
-      const onward = <T extends IdChange>(one: T): T[] => {
-        const next = one.to !== undefined && changes.find(({ from }) => from === one.to)
-        if (!next) return [one]
-        const { to: _, ...rest } = one
-        const { to, shared } = next
-        if (to === one.from) return []
-        return [{ ...rest, ...(to !== undefined && { to }), ...(shared && { shared }) } as T]
+      // A page was approved for one id: with another one it is offered anew, and never edited unasked.
+      const isTouched = ({ to }: Task): boolean => changes.some(({ from }) => from === to)
+      const touched = all.left.filter(isTouched)
+      // The offer may have been dismissed since.
+      const lost = touched.filter(task => !all.changes.some(({ from }) => from === task.from))
+      const again = lost.map(({ from, to }): IdChange => ({ from, to, shared: true }))
+      return {
+        changes: offersAfter([...all.changes, ...again], changes),
+        left: all.left.filter(task => !isTouched(task)),
+        withdrawn: (all.withdrawn ?? 0) + touched.length
       }
-      const known = all.changes.filter(one => !changes.some(({ from }) => from === one.from))
-      const left = all.left.flatMap(({ from, to, ...task }) =>
-        onward({ from, to }).flatMap(one => (one.to ? [{ ...task, from, to: one.to }] : []))
-      )
-      return { ...all, changes: [...known.flatMap(onward), ...changes], left }
     })
+  }
+  /** The person has seen how many pages were taken out. */
+  const told = (): void => {
+    if (record.value.withdrawn) update(({ withdrawn: _, ...all }) => all)
   }
   const dismiss = (change: IdChange): void =>
     update(all => ({
@@ -282,7 +287,7 @@ export function useIdChange({
   }
 
   const isTask = (task: Task) => (one: Task): boolean => sameTask(one, task) && one.to === task.to
-  /** Another tab may have dropped a task, or given it another id by a save of the list. */
+  /** Another tab may have dropped a task, or saved the list with another id in place of the new one. */
   const stands = (task: Task): boolean => (store()?.now() ?? none).left.some(isTask(task))
   const without = (task: Task): void =>
     update(all => ({ ...all, left: all.left.filter(one => !isTask(task)(one)) }))
@@ -291,13 +296,13 @@ export function useIdChange({
     done.value = [...done.value, { task, ...(already && { already }) }]
   }
   function pass(task: Task, why: Why, message?: string): void {
-    // With another goal the page has its turn again.
+    // Taken out meanwhile, which is told by itself.
     if (!stands(task)) return
     without(task)
     passed.value = [...passed.value, { task, why, ...(message && { message }) }]
   }
   const mark = (task: Task, change: (task: Task) => Task): void =>
-    update(all => ({ ...all, left: all.left.map(one => (sameTask(one, task) ? change(one) : one)) }))
+    update(all => ({ ...all, left: all.left.map(one => (isTask(task)(one) ? change(one) : one)) }))
 
   /** Edits one page, or tells why not; what ends all is given back. */
   async function edit(task: Task, as: string): Promise<Halt | undefined> {
@@ -364,15 +369,8 @@ export function useIdChange({
     }
     update(all => ({
       ...all,
-      left: all.left.map(one => {
-        // The page may have another id to be changed: its text is known to be this one now.
-        if (one.wiki !== task.wiki || one.page !== task.page) return one
-        const known = { ...one, hash: hashOf(made) }
-        if (one.from !== from || one.to === to) return known
-        // Given another goal while the edit was on its way, it goes on from the id just written.
-        const { sent: _, ...rest } = known
-        return { ...rest, from: to }
-      })
+      // The page may have another id to be changed: its text is known to be this one now.
+      left: all.left.map(one => (isOnPage(task)(one) ? { ...one, hash: hashOf(made) } : one))
     }))
     finish(task)
     return undefined
@@ -395,7 +393,7 @@ export function useIdChange({
       running.value = 'waiting'
       await rest(last.at() + pause)
       if (stopping) return 'stopped'
-      // Read after the pause: another tab may have dropped it meanwhile, or changed its goal.
+      // Read after the pause: another tab may have dropped it meanwhile.
       refresh()
       const task = record.value.left[0]
       if (!task) return undefined
@@ -446,14 +444,20 @@ export function useIdChange({
 
   return {
     /** The changes that are offered, and the pages still to be edited. */
-    changes: computed(() => record.value.changes),
+    changes: computed(() => {
+      // Two rows may have had the same two ids.
+      const all = record.value.changes.map(one => [`${one.from} ${one.to}`, one] as const)
+      return [...new Map(all).values()]
+    }),
     left: computed(() => record.value.left),
+    withdrawn: computed(() => record.value.withdrawn ?? 0),
     running,
     done,
     passed,
     halt,
     storageFailed,
     offer,
+    told,
     dismiss,
     refresh,
     who,
