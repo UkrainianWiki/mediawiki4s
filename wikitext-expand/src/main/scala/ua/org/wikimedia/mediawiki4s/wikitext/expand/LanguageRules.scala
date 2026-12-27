@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 
+import LanguageRules.{Whole, WordRule}
+
 /** What a language decides about numbers, words and dates in MediaWiki 1.47.
   *
   * @param code
@@ -12,21 +14,109 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
   *   what stands between the thousands
   * @param leastGrouped
   *   how many digits before the fraction a number has at least that is written in groups
+  * @param plural
+  *   which of its forms, from 0, a word has after a whole number
+  * @param fractionForm
+  *   which it has after any other number
+  * @param cases
+  *   the rules by which the names of projects and languages change, by the name of the case
   */
 private[expand] final case class LanguageRules(
     code: String,
     decimal: String,
     group: String,
-    leastGrouped: Int
-)
+    leastGrouped: Int,
+    plural: Long => Int,
+    fractionForm: Int,
+    cases: Map[String, Vector[WordRule]]
+):
+
+  /** Which form a word has after `number`, as PHP writes it. */
+  def pluralForm(number: String): Int = number match
+    case Whole(digits) => plural(digits.toLong)
+    case _             => fractionForm
+
+  /** `word` in the case `name`, by the first of its rules that is for such a word. */
+  def inCase(word: String, name: String): String =
+    val rules = cases.getOrElse(name, Vector.empty)
+    rules.iterator.flatMap(_.changed(word)).nextOption().getOrElse(word)
 
 private[expand] object LanguageRules:
 
-  private val Ukrainian =
-    LanguageRules(code = "uk", decimal = ",", group = "\u00a0", leastGrouped = 5)
+  /** A word that ends with `ending` has `to` there, and `before` at its beginning. With `isPart`
+    * the ending has to have something before it. Of a text with several lines the last is the word.
+    */
+  final case class WordRule(ending: String, to: String, before: String, isPart: Boolean):
 
-  /** Every number goes through the formatter, short ones too. */
-  private val English = LanguageRules(code = "en", decimal = ".", group = ",", leastGrouped = 0)
+    def changed(text: String): Option[String] =
+      val end = if text.endsWith("\n") then text.length - 1 else text.length
+      val start = text.lastIndexOf('\n', end - 1) + 1
+      val line = text.substring(start, end)
+      val least = ending.length + (if isPart then 1 else 0)
+      Option.when(line.endsWith(ending) && line.length >= least):
+        s"${text.substring(0, start)}$before${line.dropRight(ending.length)}$to${text.substring(end)}"
+
+  private val Whole = "-?([0-9]+)".r
+
+  /** One for the words that go on before `ending`. */
+  private def after(ending: String, to: String) = WordRule(ending, to, "", isPart = true)
+
+  /** One for `word`, alone or at the end of another. */
+  private def word(word: String, to: String) = WordRule(word, to, "", isPart = false)
+
+  /** One for all other words, which get `text` before them. */
+  private def before(text: String) = WordRule("", "", text, isPart = true)
+
+  private val Tens = 10
+  private val Hundreds = 100
+  private val Few = 2L to 4L
+
+  private def pluralInUkrainian(number: Long): Int =
+    val last = number % Tens
+    val isTeen = number % Hundreds / Tens == 1
+    if last == 1 && !isTeen then 0
+    else if Few.contains(last) && !isTeen then 1
+    else 2
+
+  /** `languages/data/grammarTransformations/uk.json`. */
+  private val UkrainianCases = Map(
+    "genitive" -> Vector(
+      after("ія", "ії"),
+      after("ти", "т"),
+      after("ди", "дів"),
+      after("ник", "ника")
+    ),
+    "accusative" -> Vector(after("ія", "ію")),
+    "locative" -> Vector(before("у ")),
+    "languagegen" -> Vector(after("ка", "кої"), word("іврит", "івриту"), word("їдиш", "їдишу")),
+    "languageadverb" -> Vector(
+      after("ка", "кою"),
+      word("іврит", "івритом"),
+      word("їдиш", "їдишом"),
+      before("мовою ")
+    )
+  )
+
+  private val Ukrainian = LanguageRules(
+    code = "uk",
+    decimal = ",",
+    group = "\u00a0",
+    leastGrouped = 5,
+    plural = pluralInUkrainian,
+    fractionForm = 3,
+    cases = UkrainianCases
+  )
+
+  private val English = LanguageRules(
+    code = "en",
+    decimal = ".",
+    group = ",",
+    // Every number goes through the formatter, short ones too.
+    leastGrouped = 0,
+    plural = number => if number == 1 then 0 else 1,
+    fractionForm = 1,
+    cases = Map.empty
+  )
 
   private val ByCode: Map[String, LanguageRules] =
     Vector(Ukrainian, English).map(rules => rules.code -> rules).toMap

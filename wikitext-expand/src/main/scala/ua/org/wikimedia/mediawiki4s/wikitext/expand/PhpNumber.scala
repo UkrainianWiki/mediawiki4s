@@ -108,6 +108,10 @@ private[expand] object PhpNumber:
     else if one.isWhole && other.isTooLong || other.isWhole && one.isTooLong then false
     else one.value == other.value && !one.value.isInfinite
 
+  /** `(float)`: the number that `text` begins with, 0 without one. */
+  def number(text: String): Double =
+    Number.findPrefixMatchOf(text).fold(0.0)(found => read(found).value)
+
   /** `(int)`: the whole number that `text` begins with, 0 without one and for one without an end.
     */
   def whole(text: String): Long =

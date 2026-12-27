@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expanding.expand
 
 class NumbersSpec extends AnyFlatSpec with Matchers:
@@ -36,4 +37,14 @@ class NumbersSpec extends AnyFlatSpec with Matchers:
       .expand(Expanding.Page, "a {{formatnum:12345}}", Answers.saved.at)
     page.text shouldBe "a {{formatnum:12345}}"
     page.problems.map(_.kind.toString) shouldBe Vector("NoLanguage(pl)")
+  }
+
+  "A text of the interface" should "have the numbers of the language in its name" in {
+    def on(page: String) =
+      Expander(Expanding.site, Expanding.templates())
+        .expand(PageTitle(page), "{{formatnum:12345}}", Answers.saved.at)
+    on("MediaWiki:Sunday/en").text shouldBe "12,345"
+    on("MediaWiki:Sunday").text shouldBe "12\u00a0345"
+    on("MediaWiki:Sunday/pl").problems.map(_.kind.toString) shouldBe Vector("NoLanguage(pl)")
+    on("Example/en").text shouldBe "12\u00a0345"
   }

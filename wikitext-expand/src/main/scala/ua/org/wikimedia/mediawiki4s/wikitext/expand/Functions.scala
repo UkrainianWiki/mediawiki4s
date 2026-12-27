@@ -79,6 +79,7 @@ private[expand] object Functions:
         PageNames.ById,
         Texts.ById,
         Urls.ById,
+        Words.ById,
         PageFacts.ById
       )
         .reduce(_ ++ _)

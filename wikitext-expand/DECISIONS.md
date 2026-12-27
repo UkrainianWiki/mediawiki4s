@@ -38,6 +38,18 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `sin`, `exp`, `^` and their like come from Java's `Math`, whose last digit may be another than that of the C library: the 14 digits hide it but for a
   number that is nearly a half of the last one.
 
+## The language
+
+- `formatnum`, `plural` and `grammar` have the rules of **Ukrainian and English**. On a wiki in another language, and in a text of the interface for one
+  (`MediaWiki:Sunday/pl`), they are the problem `NoLanguage`.
+- They were compared with MediaWiki on 60,000 random numbers and 30,000 random calls of `plural` and `grammar` in each of the two languages, with no
+  difference. What looks like a mistake is MediaWiki's: `{{formatnum:1e20}}` stays `1e20` in Ukrainian, and `{{formatnum:12345678901234567890}}` ends with
+  three zeros.
+- `{{plural:}}` knows a form for one number (`0=none`) but no names of forms: `few=b` is a plain form with that text.
+- `{{gender:Name|a|b|c}}` is a problem for a name that an account may have, since only the wiki knows what the account has told of itself. For an address, a
+  name that no account may have or no name it is the form of somebody who has told nothing. With one form or none it is that form.
+- `{{grammar:@metadata|…}}` is a problem: MediaWiki takes the names of the authors of its rules for a rule.
+
 ## The start of a line
 
 - A call whose text begins with `{|`, `:`, `;`, `#` or `*` gets a new line before it, unless it stands first in a line. A template that is called at the

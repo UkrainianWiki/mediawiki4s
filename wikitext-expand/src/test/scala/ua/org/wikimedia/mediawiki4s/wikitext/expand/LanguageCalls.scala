@@ -25,6 +25,25 @@ private[expand] final class LanguageCalls(random: Random):
     case 1 => oneOf("<ref>12345</ref>", "<nowiki>12345</nowiki>", " ", "\n", "<!-- 1 -->")
     case _ => anyNumber
 
+  private def some(most: Int)(make: => String): String =
+    Vector.fill(random.nextInt(most + 1))(make).mkString
+
+  /** `{{plural:…}}` or `{{grammar:…}}`. */
+  def words: String =
+    if random.nextInt(3) == 0 then grammar else plural
+
+  private def plural: String =
+    val count = if random.nextInt(3) == 0 then anyNumber else digits(3)
+    val form = oneOf("a", "b", "", "c d", "few", "one=x", "<b>x</b>", "<ref>x</ref>", "x=1=y")
+    def numbered = s"${oneOf(count, digits(1), "0", "1.5", "x3", "03")}=${oneOf("z", "", "z=1")}"
+    s"{{plural:$count${some(5)(s"|${if random.nextInt(4) == 0 then numbered else form}")}}}"
+
+  private def grammar: String =
+    val name =
+      oneOf("genitive", "accusative", "locative", "languagegen", "languageadverb", "dative")
+    val end = oneOf("ія", "ти", "ди", "ник", "ка", "іврит", "їдиш", "", "а", "ія\n", "ка<ref/>")
+    s"{{grammar:$name|${some(3)(oneOf("а", "Б", "ія", "\n", " ", "$1", "\\", "<ref>ка</ref>"))}$end}}"
+
   /** `{{formatnum:…}}`. */
   def number: String =
     val text = Vector.fill(oneOf("1", "1", "1", "2", "3").toInt)(piece).mkString

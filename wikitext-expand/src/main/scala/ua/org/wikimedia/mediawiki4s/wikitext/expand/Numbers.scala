@@ -68,9 +68,11 @@ private[expand] final class Numbers(rules: LanguageRules, notANumber: => String)
       number match
         case Numbers.Plain(whole, fraction) =>
           val places = Option(fraction).fold(0)(_.length - 1)
-          val rounded = decimal.setScale(places, RoundingMode.HALF_EVEN)
+          // Zeros are added to the text: a page may ask for a million of them.
+          val known = places.min(decimal.scale.max(0))
+          val rounded = decimal.setScale(known, RoundingMode.HALF_EVEN)
           val point = if fraction == null then "" else rules.decimal
-          sign + joined(rounded, whole.length, point)
+          sign + joined(rounded, whole.length, point) + "0" * (places - known)
         case _ =>
           val rounded = decimal.setScale(Numbers.MostPlaces, RoundingMode.HALF_EVEN)
           val short = rounded.stripTrailingZeros
