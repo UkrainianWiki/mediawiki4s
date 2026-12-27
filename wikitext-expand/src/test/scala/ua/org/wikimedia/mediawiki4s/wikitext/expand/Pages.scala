@@ -22,6 +22,21 @@ object Pages:
     val maker = Maker(Random(seed))
     cases(s"expr-$seed", count)(s"{{#expr:${maker.expression(Deepest)}}}" -> Map.empty)
 
+  /** Pages of one `formatnum` each. */
+  def numbers(seed: Long, count: Int): Vector[PageCase] =
+    val maker = LanguageCalls(Random(seed))
+    cases(s"numbers-$seed", count)(maker.number -> Map.empty)
+
+  /** Pages of one `plural` or `grammar` each. */
+  def words(seed: Long, count: Int): Vector[PageCase] =
+    val maker = LanguageCalls(Random(seed))
+    cases(s"words-$seed", count)(maker.words -> Map.empty)
+
+  /** Pages of one `#time` or one of its kin each. */
+  def times(seed: Long, count: Int): Vector[PageCase] =
+    val maker = LanguageCalls(Random(seed))
+    cases(s"times-$seed", count)(maker.time -> Map.empty)
+
   private def cases(id: String, count: Int)(page: => (String, Map[String, String])) =
     Vector.tabulate(count): n =>
       val (text, pages) = page
@@ -70,7 +85,7 @@ object Pages:
       if depth <= 0 then leaf
       else
         def in = inside(depth)
-        random.nextInt(22) match
+        random.nextInt(24) match
           case 0 | 1 | 2 | 3 => call(depth)
           case 4 | 5         => parameter(depth)
           case 6             => s"{{${hashed("if")}:$in|$in${some(0, 1)(s"|$in")}}}"
@@ -85,6 +100,8 @@ object Pages:
           case 15            => name(depth)
           case 16            => pathOrAddress(depth)
           case 17            => oneOf("{{DEFAULTSORT:", "{{СТАНДАРТНЕ_СОРТУВАННЯ:") + in + "}}"
+          case 18            => s"{{${oneOf("formatnum", "FORMATNUM", "lc")}:$in}}"
+          case 19            => s"{{plural:$in|$in|$in${some(0, 2)(s"|$in")}}}"
           case _             => leaf
 
     private def inside(depth: Int): String = some(0, 2)(node(depth - 1 - random.nextInt(2)))

@@ -31,7 +31,7 @@ export const isLocked = (
 ): boolean => locked !== undefined && (locked.fields?.has(field) ?? true)
 
 /** The field of a monument's name: the list's, else the first of text in the order of its columns. */
-function nameFieldOf({ nameField, fields, columns = [], order, idFields }: ListConfig): string | undefined {
+export function nameFieldOf({ nameField, fields, columns = [], order, idFields }: ListConfig): string | undefined {
   if (nameField !== undefined) return nameField
   const texts = fields.filter(({ name, kind }) => kind === 'text' && !idFields.includes(name))
   const names = texts.map(field => field.name)

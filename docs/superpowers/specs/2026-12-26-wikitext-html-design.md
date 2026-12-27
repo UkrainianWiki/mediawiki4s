@@ -115,20 +115,28 @@ module, is not supported either, up to the outermost call. That call is shown as
 a pinned commit: its licence, GPL 2 or later with parts under MIT, goes with ours, GPL 3 or later. Its PHP half, the functions that these files call, is
 written again in Scala.
 
-| Lua on the JVM | For | Against |
-| --- | --- | --- |
-| [Cobalt](https://codeberg.org/cc-tweaked/Cobalt) 0.9.10 (November 2026) | active; can stop a running program at any point; MIT | Lua 5.2 with parts of later ones, so differences from 5.1 have to be looked for; "no guarantee of API stability"; only in its authors' Maven repository, not on Maven Central, so our published module cannot simply depend on it |
-| [LuaJ](https://central.sonatype.com/artifact/org.luaj/luaj-jse) 3.0.1 (2015) | on Maven Central; ran Scribunto's modules in the offline reader XOWA | no release for 11 years |
-| Lua itself, as a program beside the JVM | what MediaWiki does | a program for each system; not one jar |
+**Lua itself is our own: Lua 5.1 in Scala** (the owner, 2026-12-27). Step 0 had chosen Cobalt, by four lists. Before step 3 it was compared with the Lua inside MediaWiki 1.47
+(PHP's LuaSandbox), and a throw-away Lua of about 620 dense lines was written and timed beside it:
 
-**Step 0 chose Cobalt** ([why](#what-the-trial-found)); Lua's own tests, memory and how a module that never
-ends is stopped are for step 3. Cobalt is put into our jar under a package of ours, which its licence allows. The rest of the code sees Lua only through a port of
-our own, so the choice can be changed.
+| | Cobalt 0.9.10 | Our own, thrown away | C Lua 5.1 through JNI (luajava 4.2.0) |
+| --- | --- | --- | --- |
+| The order of `pairs`, and `#`, on 3,000 random tables | 2,664 differ | none differs | not run |
+| `1/3` as text (MediaWiki: `0.33333333333333`) | `0.33333333333333331` | the same | not run |
+| Endless programs that hide behind `pcall` | go on | stopped | not run |
+| A limit of memory | none of its own | not tried | not tried |
+| The longest list, warm | 527 ms | 174 ms | 1,165 ms, with Scribunto's own copying of the globals in Lua; ours needs 881 ms with that |
+| What a caller needs | 22,700 lines of Java kept by us, since it is not on Maven Central | nothing | a library for each system; a fault in it ends the whole program |
+
+Each gave exactly the wiki's text of every list that it ran. Measured on JDK 21.0.13 with other work on the computer, Cobalt and ours side by side.
+GraalVM's compiler (CE 21.0.2) made ours no faster (173 ms). The order matters: of the 1,964 Lua modules of the Ukrainian Wikipedia (2026-12-01) 436 name `pairs`. LuaJ was left out
+in step 0.
+
+MediaWiki's own Lua stays the judge: the tests ask it, in the throw-away container.
 
 **Modules are other people's programs.** They get no files, no network, no system functions and no Java classes. Each `#invoke`
-starts with fresh globals and the same random numbers, as in Scribunto. A page has a limit of time and of memory for its modules, 10 s and 50 MB unless the caller says
-otherwise (Scribunto's own are 7 s and 50 MB; [Wikimedia sets](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/CommonSettings.php) 10 s). Where the Lua library
-lets us, work is counted instead of time, so that a slow computer gives the same page. MediaWiki's other limits hold too: the depth, the size of the expanded text, the number of
+starts with fresh globals and the same random numbers, as in Scribunto. A page has a limit of work and of memory for its modules, about 10 s and 50 MB unless the caller says
+otherwise (Scribunto's own are 7 s and 50 MB; [Wikimedia sets](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/CommonSettings.php) 10 s). Work is
+counted instead of time, so that a slow computer gives the same page. MediaWiki's other limits hold too: the depth, the size of the expanded text, the number of
 nodes and of expensive functions. A page over a limit gets a problem, never an endless run or a full memory.
 
 ## What the trial found
@@ -157,7 +165,7 @@ So the aim of 1 s for the whole longest list is met. The aim of 100 ms after a c
 A second run the same evening gave 577 and 127 ms for the longest list, 254 and 102 ms for that of 163 rows, and 188 and 56 ms for the smallest: the other work on the computer shows, most on the short lists.
 What is left there is phase 2 over the whole page, written without any care for speed.
 
-**Lua: Cobalt.**
+**Lua: Cobalt,** which [our own](#lua) has replaced since.
 
 - Most of the time goes into Scribunto's fresh copy of the globals for each `#invoke`, over 3,500 times on the longest list. With Scribunto's own copying in Lua a warm expansion took about 5 s on Cobalt and 2.1 s
   on LuaJ; with the copy made in Scala 0.47 s on Cobalt, the globals still fresh each time. Without any copy it would be 0.17 s, but one call could then change the next.
@@ -245,4 +253,5 @@ The names, the split into files, how kept results are found and dropped, and the
 ## Decided and open
 
 - The classic HTML comes first, and a trial before everything else (the owner, 2026-12-26).
+- Lua 5.1 of our own in Scala, in the place of Cobalt (the owner, 2026-12-27).
 - **Open: which tools is the API for?** It decides which parameters of `action=parse` come first, and is needed only for step 7.

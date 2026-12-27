@@ -33,6 +33,19 @@ private[expand] final class Run(
 
   /** The protocols of the wiki's addresses. */
   lazy val protocols: Protocols = Protocols(site.syntax.words.protocols)
+
+  /** The rules of the language that the page is written in. */
+  lazy val language: LanguageRules =
+    val code = LanguageRules.codeOf(page, site.general.lang)
+    LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code)))
+
+  /** The numbers of that language. */
+  lazy val numbers: Numbers =
+    Numbers(language, notices.own("formatnum-nan"), notice("formatnum-nan"))
+
+  /** The times that the page has written. */
+  lazy val times: Times = Times(this)
+
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
@@ -147,6 +160,13 @@ private[expand] final class Run(
   def notice(key: String, values: String*): String =
     if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
     notices.text(key, values*)
+
+  /** The wiki's own word for `key`, `other` when it is not known. */
+  def word(key: String, other: String): String =
+    if notices.isKnown(key) then notices.text(key)
+    else
+      note(Kind.MessageNotKnown(key))
+      other
 
   /** `text` so that a page shows it as it is. */
   def escaped(text: String): String = Escaping.wikitext(text, protocols)

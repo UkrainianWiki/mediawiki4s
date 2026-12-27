@@ -18,15 +18,18 @@
 #   save-transcluded {seed} {out.jsonl} [{more.jsonl}]
 #                                 the same for transcluded texts: 1,000 of Generated's texts full of
 #                                 <noinclude> and its kin, as many as fit in 1 MB
-#   expand {in.jsonl} {out.jsonl} from lines {"id","title","text","pages"}, a page and the texts of
+#   expand {in.jsonl} {out.jsonl} [en]
+#                                 from lines {"id","title","text","pages"}, a page and the texts of
 #                                 the wiki's other pages by their titles, to the same lines with
 #                                 "expanded", "defaultSort" and "displayTitle": the page with its
-#                                 templates expanded, in an Ukrainian wiki with ParserFunctions; the
-#                                 first line tells what the wiki tells of itself
-#   save-expansions {seed} {out.jsonl}
+#                                 templates expanded, in an Ukrainian wiki with ParserFunctions, or
+#                                 with `en` in an English one; the first line tells what the wiki
+#                                 tells of itself
+#   save-expansions {seed} {out.jsonl} [en]
 #                                 writes the file of SavedExpansionsSpec: the wiki's line, the cases
 #                                 of cases.jsonl beside it and as many of 1,000 random pages of
-#                                 Pages (through sbt) as fit in 1 MB
+#                                 Pages (through sbt) as fit in 1 MB; with `en` the cases of
+#                                 cases-en.jsonl alone, in an English wiki
 # The texts are shared among 4 processes of the one container.
 # Exit status: 0 done; 2 a usage error; 3 refused before anything was started (an input that cannot
 # be read, no folder for the output, no docker); 1 any other failure. The output is written only
@@ -41,9 +44,10 @@ PARTS=4
 NOT_STARTED=3
 
 usage() {
-  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|expand {in.jsonl} {out.jsonl}" >&2
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links {in.jsonl} {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh expand {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
-  echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   exit 2
 }
 
@@ -64,7 +68,15 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk
+case "$COMMAND" in
+  expand | save-expansions)
+    if [ "$#" -eq 4 ] && [ "$4" = en ]; then
+      WIKI=en
+      set -- "$1" "$2" "$3"
+    fi
+    ;;
+esac
 case "$COMMAND" in
   trees | transcluded | links | expand)
     if [ "$#" -ne 3 ]; then usage; fi
@@ -87,7 +99,9 @@ case "$COMMAND" in
     SEED="$2"
     if ! [[ "$SEED" =~ ^(0|[1-9][0-9]{0,17})$ ]]; then usage; fi
     OUT="$(absolute "$3")"
-    MORE="$PWD/wikitext-expand/src/test/resources/expansions/cases.jsonl"
+    SUFFIX=""
+    if [ "$WIKI" = en ]; then SUFFIX=-en; fi
+    MORE="$PWD/wikitext-expand/src/test/resources/expansions/cases$SUFFIX.jsonl"
     readable "$MORE"
     ;;
   *) usage ;;
@@ -113,7 +127,7 @@ start() {
   docker run -d --rm --name "$NAME" --network none "$IMAGE" sleep infinity > /dev/null ||
     fail "the container could not be started"
   docker exec "$NAME" bash -c 'mkdir -p /tmp/db && cd /var/www/html &&
-    php maintenance/run.php install --dbtype sqlite --dbpath /tmp/db --lang uk \
+    php maintenance/run.php install --dbtype sqlite --dbpath /tmp/db --lang '"$WIKI"' \
       --pass "$(head -c 18 /dev/urandom | base64)" --server http://localhost Zz Admin > /dev/null &&
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
@@ -138,11 +152,21 @@ $wgLocaltimezone = 'Europe/Kyiv';
 $wgNamespacesWithSubpages = array_fill(0, 16, true);
 END
     fail "the wiki could not be set up"
+  # What asks PHP for the time gets that at which Truth.php expands, 20260102030405.
+  docker cp -q docker/wikitext/clock.c "$NAME:/tmp/clock.c" &&
+    docker exec "$NAME" gcc -shared -fPIC -o /tmp/clock.so /tmp/clock.c ||
+    fail "the clock could not be made"
+  CLOCK="LD_PRELOAD=/tmp/clock.so"
+  # Two accounts that have told their gender, for {{gender:}}.
+  docker exec -i -w /var/www/html "$NAME" php maintenance/run.php eval > /dev/null << 'END' ||
+foreach ( [ 'ExampleWoman' => 'female', 'Example man' => 'male' ] as $name => $gender ) { $user = MediaWiki\User\User::createNew( $name ); MediaWiki\MediaWikiServices::getInstance()->getUserOptionsManager()->setOption( $user, 'gender', $gender ); $user->saveSettings(); }
+END
+    fail "the accounts could not be made"
 }
 
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
-  docker exec -i -e "MODE=$1" -e "PART=$2" -e "OF=$3" -w /var/www/html "$NAME" \
+  docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" -w /var/www/html "$NAME" \
     php -d memory_limit=4G -d display_errors=stderr maintenance/run.php /tmp/Truth.php
 }
 
@@ -218,10 +242,13 @@ save() {
 
 save_expansions() {
   local main=ua.org.wikimedia.mediawiki4s.wikitext.expand.WritePages
-  sbt -batch "wikitextExpand/Test/runMain $main $SEED 1000 $WORK/random" > "$WORK/sbt.log" 2>&1 || {
-    cat "$WORK/sbt.log" >&2
-    fail "the pages could not be made"
-  }
+  : > "$WORK/random"
+  if [ "$WIKI" = uk ]; then
+    sbt -batch "wikitextExpand/Test/runMain $main $SEED 1000 $WORK/random" > "$WORK/sbt.log" 2>&1 || {
+      cat "$WORK/sbt.log" >&2
+      fail "the pages could not be made"
+    }
+  fi
   cat "$MORE" "$WORK/random" > "$WORK/in" || fail "the pages could not be put together"
   start
   truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"

@@ -4,6 +4,7 @@ import type { Change } from '../wikitext/change.ts'
 import type { Mend } from '../wikitext/mend.ts'
 import { valueOf, type Page } from '../wikitext/page.ts'
 import type { Doubt, Sent } from './carry.ts'
+import { isIdChange } from './photoRecord.ts'
 
 /** Changes with the revision whose rows and tables they speak of. */
 export interface Group {
@@ -272,7 +273,8 @@ const isAbout = (value: unknown): value is Omit<Sent, 'text'> =>
   [value.summary, value.account].every(one => one === undefined || isText(one)) &&
   (value.made === undefined || isList(value.made, isText)) &&
   (value.left === undefined || isLeft(value.left)) &&
-  (value.items === undefined || isList(value.items, isItem))
+  (value.items === undefined || isList(value.items, isItem)) &&
+  (value.ids === undefined || isList(value.ids, isIdChange))
 
 const verdicts: unknown[] = ['not-arrived', 'unknown', 'late']
 const isDoubt = (value: unknown): value is Doubt =>

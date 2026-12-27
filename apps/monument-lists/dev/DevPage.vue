@@ -5,7 +5,7 @@ import { configFor } from '../config/lists.ts'
 import { memoryWiki } from '../editor/testing/memory.ts'
 import ListEditor from '../editor/ui/ListEditor.vue'
 import { clash } from './clashes.ts'
-import { holdings, ordersPage } from './holdings.ts'
+import { holdings, ordersPage, herePhoto, photoPages } from './holdings.ts'
 import { answering, mistaken, outcomes, type Outcome } from './outcomes.ts'
 import { pages } from './pages.ts'
 
@@ -19,9 +19,14 @@ const config = {
 }
 const shown = pages[props.page] ?? pages.small!
 const wiki = memoryWiki(
-  Object.fromEntries([...Object.values(pages), ordersPage].map(p => [p.title, p.text])),
+  Object.fromEntries([...Object.values(pages), ordersPage]
+      .map(p => [p.title, p.text])
+      .concat([[herePhoto, photoPages['File:Будинок 8.jpg']!]])
+  ),
   holdings
 )
+/** Commons has pages of its own; the files that the lists name are there and here. */
+const commons = memoryWiki(photoPages, holdings)
 const answers = answering(wiki, props.save, shown.title)
 if (props.page === 'clashes' || props.page === 'lost' || props.page === 'beside') {
   clash(wiki, props.page)
@@ -34,7 +39,7 @@ const wikidata = {
 }
 const address = (page: string, params: Record<string, string> = {}): string =>
   `https://${config.wiki}/w/index.php?${new URLSearchParams({ title: page, ...params })}`
-const apis = { list: answers, commons: wiki, wikidata }
+const apis = { list: answers, commons, wikidata, signed: commons }
 /** What the editor told as it was closed. */
 const told = ref<string>()
 

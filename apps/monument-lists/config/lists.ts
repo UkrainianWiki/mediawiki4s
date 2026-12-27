@@ -94,6 +94,13 @@ export interface ListConfig {
   complexField?: string
   /** The field of the street address, held against Wikidata's. */
   addressField?: string
+  /** The field of a site's area, in hectares. */
+  areaField?: string
+  /**
+   * The templates that hold a monument's id as their first parameter on the pages of files and
+   * categories, on Commons and on the list's wiki, by all their names.
+   */
+  photoTemplates?: string[]
 }
 
 /** What is read of a configuration of the monuments database. */
@@ -132,6 +139,8 @@ export interface MoreConfig
     | 'references'
     | 'complexField'
     | 'addressField'
+    | 'areaField'
+    | 'photoTemplates'
     | 'nameField'
   > {
   /** The local names of the template namespace. */
@@ -188,7 +197,7 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   const { columns = [] } = rest
   refuse(id, 'unknown columns', columns.filter(name => !names.includes(name)))
   refuse(id, 'columns given twice', columns.filter((name, i) => columns.indexOf(name) !== i))
-  const { complexField, addressField, nameField, summaryTag, changeTag } = more
+  const { complexField, addressField, areaField, nameField, summaryTag, changeTag } = more
   if (summaryTag !== undefined && !/^#[^\s#]+$/.test(summaryTag)) {
     throw new Error(`${id}: summaryTag is no hashtag: ${summaryTag}`)
   }
@@ -200,6 +209,9 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   }
   if (addressField !== undefined && !names.includes(addressField)) {
     refuse(id, 'unknown address field', [addressField])
+  }
+  if (areaField !== undefined && !names.includes(areaField)) {
+    refuse(id, 'unknown area field', [areaField])
   }
   if (nameField !== undefined && !names.includes(nameField)) {
     refuse(id, 'unknown name field', [nameField])

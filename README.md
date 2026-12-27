@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty-four artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-five artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -29,6 +29,7 @@ Twenty-four artifacts, all under the organization `ua.org.wikimedia` and all at 
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
 | `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
+| `mediawiki4s-wikitext-lua` | in work: the Lua modules of a page run without a wiki; so far only Lua itself, with nothing to call yet |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -263,9 +264,10 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 `mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from your `PageSource`. That is a map of texts (`PageSource.of`), a dump, a database or, as here, the wiki itself. The source is asked for each template at every page, one after another, so let it keep its answers, as this one does; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
 
 ```scala
-import java.time.{Instant, ZoneOffset}
+import java.time.{Instant, ZoneId}
 import scala.collection.concurrent.TrieMap
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
@@ -284,7 +286,17 @@ val templates = new PageSource:
   def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = wiki.pages.exists(titles)
 
 val syntax = WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)
-val site = ExpansionSite(wiki.site.info.general, syntax, Map.empty, ZoneOffset.UTC)
+val messages = ExpansionSite.MessageKeys
+  .grouped(50)
+  .flatMap: keys =>
+    val asked = QueryParams().meta("allmessages").toParams ++
+      AllMessagesParams().messages(keys*).toParams
+    val answer = wiki.request(QueryParams.meta.request(asked)).body
+    for
+      message <- answer("query")("allmessages").arr
+      text <- message.obj.get("content")
+    yield message("name").str -> text.str
+val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneId.of("UTC"))
 val expander = Expander(site, templates)
 
 val title = PageTitle("File:Example.jpg")
@@ -294,7 +306,7 @@ println(page.categories.map(_.name)) // those that templates add too
 println(page.problems.map(_.kind)) // what could not be expanded, as NoFunction(invoke)
 ```
 
-No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), and the functions that go by the language (`plural`, `grammar`, `formatnum`, `#time`). Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes the texts of the wiki's interface that `{{int:…}}` and MediaWiki's notices of errors show; without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext-expand/DECISIONS.md).
+No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, as here, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext-expand/DECISIONS.md).
 
 ## Page views
 

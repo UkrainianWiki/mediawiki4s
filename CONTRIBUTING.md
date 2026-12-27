@@ -710,15 +710,52 @@ throw-away wiki knows are listed in `docker/wikitext/Truth.php`; they are those 
 `mediawiki4s-wikitext-expand` is compared in the same way, by the text of whole pages with their templates expanded. Its
 decisions and gaps are in [wikitext-expand/DECISIONS.md](wikitext-expand/DECISIONS.md). A new case goes into
 `wikitext-expand/src/test/resources/expansions/cases.jsonl` (made-up texts only), and MediaWiki's answers beside it are
-written again, never by hand:
+written again, never by hand. What goes by the language of the wiki has cases for an English one too, in `cases-en.jsonl`
+and `mediawiki-1.47-en.jsonl`, for which the script takes a last word `en`:
 
 ```bash
 E=ua.org.wikimedia.mediawiki4s.wikitext.expand
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext-expand/src/test/resources/expansions/mediawiki-1.47.jsonl
+scripts/wikitext-truth.sh save-expansions 20261227 wikitext-expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
 ```
+
+`WritePages` takes `expr`, `numbers`, `words` or `times` as a last word, for pages of nothing but `#expr`, `formatnum`,
+`plural` and `grammar`, or `#time`.
+
+How PHP reads a date is asked of PHP itself, in a container whose clock stands still, so that `now` and `next monday` have
+one answer. A new case goes into `wikitext-expand/src/test/resources/dates/cases.jsonl`:
+
+```bash
+scripts/php-dates.sh save 20261227                             # PHP's answers for PhpDateSpec
+sbt "wikitextExpand/Test/runMain $E.WriteDates {seed} 300000 $PWD/target/dates.jsonl"   # random dates; take a new seed
+scripts/php-dates.sh read target/dates.jsonl target/php.jsonl
+sbt "wikitextExpand/Test/runMain $E.CompareDates $PWD/target/php.jsonl $PWD/target/differences.txt"
+scripts/php-dates.sh zones                                     # writes the short names of zones that PHP knows to zones.tsv, which PhpZones reads
+```
+
+`mediawiki4s-wikitext-lua` is compared with the Lua of MediaWiki, its LuaSandbox, by what small chunks give. Its decisions and
+gaps are in [wikitext-lua/DECISIONS.md](wikitext-lua/DECISIONS.md). A new case goes into
+`wikitext-lua/src/test/resources/lua/cases.jsonl`, and the answers beside it are written again, never by hand:
+
+```bash
+L=ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
+scripts/lua-truth.sh save 20261227                             # LuaSandbox's answers for SavedChunksSpec
+sbt "wikitextLua/Test/runMain $L.WritePrograms {seed} 3000 $PWD/target/lua.jsonl"      # random programs; take a new seed
+sbt "wikitextLua/Test/runMain $L.WriteCalls {seed} 60000 $PWD/target/lua.jsonl"        # or random calls of the library
+scripts/lua-truth.sh run target/lua.jsonl target/lua-c.jsonl
+sbt "wikitextLua/Test/runMain $L.ComparePrograms $PWD/target/lua-c.jsonl $PWD/target/differences.txt"   # expects 0 differ
+```
+
+A change to what counts as work is tried with `HostileLua {number}`, which runs one of the programs that never end or fill the
+memory with a page's whole limits, in a JVM of its own (`-Xmx512m`): each must end within 20 s. `LuaCosts {file}` prints, for chunks that
+return the seconds they took, those of LuaSandbox, those counted and those that Java takes.
+
+`LuaSuiteSpec` runs the tests of Lua 5.1 itself, downloaded once from lua.org and kept as the two suites below are. What they ask of
+functions that LuaSandbox does not give is left out, each place with a line in `wikitext-lua/src/test/resources/suites/lua-5.1.tsv`, and a
+line that is not needed fails.
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each

@@ -8,6 +8,9 @@ Wikidata items, and how a save ends. It reaches no wiki. The editor is not on an
 
 What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
 
+When a saved change gave a monument another ID, the editor offers to change it on the pages of its photos too, on Wikimedia
+Commons and on the list's wiki. The person ticks the pages, and each is an edit of their own account.
+
 ## On a wiki
 
 `npm run build:gadget` writes `dist/gadget/`:
@@ -15,8 +18,8 @@ What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
 | File | What it is | Size (gzip) |
 | --- | --- | --- |
 | `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 7 KB (4 KB) |
-| `monument-lists.js` | the editor, loaded by a click | 475 KB (140 KB) |
-| `monument-lists.css` | its styles | 30 KB (6 KB) |
+| `monument-lists.js` | the editor, loaded by a click | 538 KB (158 KB) |
+| `monument-lists.css` | its styles | 32 KB (6 KB) |
 
 The button is there for a signed-in reader (not a temporary account) who views the current text of
 a wikitext page that they can probably edit, in a namespace of the lists of `config/`, when it uses
@@ -31,6 +34,8 @@ id; when the address comes to name another id, the open editor goes there.
 **Browsers.** The editor runs in Chrome and Edge 110, Firefox 115, Safari 16 (on iOS too) and newer. In
 an older one the button is there and a click says so; the loader itself runs wherever MediaWiki 1.47
 runs scripts. `gadget/bundle/floor.ts` names what is newer, and a test looks for it in the built files.
+
+**Step by step,** for an editor of the lists of Ukrainian Wikipedia, in English and Ukrainian: [INSTALL.md](INSTALL.md).
 
 **As a script of one account.** A line in `common.js` that loads a page of somebody else gives that
 person the use of one's account: whatever they write there runs with all its rights, now and after
@@ -70,8 +75,9 @@ the browser's cache; a click that fails says so, and the browser's console has w
 
 To take it out, remove those lines from `common.js`: nothing of it runs any more. A page seen before
 may still show the button until it is reloaded past the browser's cache. The three pages may then be
-blanked or deleted. Changes not saved stay in the browser, under names that begin with
-`monument-lists:`, until its data of the wiki are cleared.
+blanked or deleted. Changes not saved, and photos whose id is still to be changed, stay in the browser,
+under names that begin with `monument-lists:` and `monument-lists-photos:`, until its data of the wiki are cleared;
+`monument-lists-photos-last` is the time of the last edit of a photo.
 
 The names of the three files must stay as they are, since the loader finds the others beside itself.
 Where it cannot tell its own address, `mw.config.set( 'monumentListsFrom', '{address of loader.js}' )`
@@ -103,7 +109,8 @@ Codex 2.7.0, which that brings, and 2.9.0. Where they lack something that the ed
 mw.config.set( 'monumentListsPlaces', {
   wiki: 'uk.wikipedia.org', // whose lists the wiki has, by the name in config/
   commons: '{address of an api.php}',
-  wikidata: '{address of an api.php}'
+  wikidata: '{address of an api.php}',
+  borders: '{address that answers as maps.wikimedia.org/geoshape}'
 } );
 ```
 
@@ -129,6 +136,8 @@ them. Its name below is `{country}_{lang}`.
      the source's `dest` does not tell them;
    - `nameField`, the monument's name, else the first column of text; `columns`, `order`;
    - `bounds`, without which a latitude or longitude is only held against the globe's;
+   - `photoTemplates`, by all their names, the templates that hold the id on the pages of photos and categories, and `areaField`,
+     the field with a sight's area in hectares; without the first no photos are offered after an id was changed;
    - `idPattern`, `wikidataPrefix`, `summaryTag` and the rest, each only where the country has such.
 3. **`config/lists.ts`:** import both files and add `listConfig(…)` of them to `countries`. Where two
    lists of one wiki share a row template, the first is taken.

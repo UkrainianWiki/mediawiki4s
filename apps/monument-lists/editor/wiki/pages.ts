@@ -24,8 +24,8 @@ export interface Now {
 
 /**
  * How a save ended. `over` is there when the page was not edited straight over the revision read:
- * it is the revision that was edited, saved by somebody between the question and the save and
- * merged by the wiki, or the account's own, which the wiki lets it replace without a conflict.
+ * it is the revision that was edited, saved by somebody, maybe the same account, between the
+ * question and the save and merged by the wiki.
  * Either way the stored text may differ from the one sent, so the page is read again before the
  * next save.
  */
@@ -33,17 +33,23 @@ export type Saved =
   | { kind: 'saved'; revision: number; over?: number; untagged?: true }
   | { kind: 'unchanged' }
   | { kind: 'stale' }
-  | { kind: 'refused'; code: string; message: string }
+  /** `partial`: by a block of some pages alone. */
+  | { kind: 'refused'; code: string; message: string; partial?: true }
 
 /**
  * A save that may have been made or not: the edit was asked for and no answer told how it ended.
+ * So is one that the wiki answered with a failure of its own, which may come after the edit was made.
  * A failed fetch of the token, before the edit was sent, is reported as this too, since mw.Api
  * does not tell the two apart.
  */
 export class UnknownOutcome extends Error {
+  /** The wiki did answer, and its answer does not tell. */
+  readonly answered: boolean
+
   constructor(why: string, cause?: unknown) {
     super(`the outcome of the save is unknown: ${why}`, { cause })
     this.name = 'UnknownOutcome'
+    this.answered = cause === undefined || cause instanceof WikiError
   }
 }
 
@@ -307,8 +313,8 @@ interface Edited {
   }
 }
 
-function refused({ code, message }: WikiError): Saved {
-  return { kind: 'refused', code, message }
+function refused({ code, message, partial }: WikiError): Saved {
+  return { kind: 'refused', code, message, ...(partial && { partial }) }
 }
 
 export interface SaveOptions {
@@ -316,10 +322,19 @@ export interface SaveOptions {
   account?: string
   /** A change tag to mark the edit with. */
   tag?: string
+  /** Asked right before anything is sent: where it says no, `save` rejects with Withdrawn. */
+  still?: () => boolean
 }
+
+/** The edit was not wanted any more, and was not sent. */
+export class Withdrawn extends Error {}
 
 /** What the wiki says of an edit where the page is not the one read any more. */
 const outdated = new Set(['editconflict', 'nosuchpageid', 'missingtitle', 'pagedeleted'])
+
+/** The wiki failed within the edit, before it was made or after. */
+const failedWithin = (error: unknown): boolean =>
+  error instanceof WikiError && /^(internal_api_error|unknownerror)/.test(error.code)
 
 /** Refusals of the tag alone, made before anything is saved. */
 const tagRefused = (error: unknown): boolean =>
@@ -336,7 +351,7 @@ export async function save(
   base: Revision,
   text: string,
   summary: string,
-  { account, tag }: SaveOptions = {}
+  { account, tag, still = () => true }: SaveOptions = {}
 ): Promise<Saved> {
   if (!(await isNewest(api, base))) return { kind: 'stale' }
   if (text === base.text) return { kind: 'unchanged' }
@@ -350,18 +365,23 @@ export async function save(
     assert: 'user',
     ...(account !== undefined && { assertuser: account })
   }
+  const send = (all: Params): Promise<Edited> => {
+    if (!still()) throw new Withdrawn('withdrawn')
+    return api.edit(all)
+  }
   let answer: Edited
   let untagged = false
   try {
     try {
-      answer = await api.edit(tag === undefined ? params : { ...params, tags: tag })
+      answer = await send(tag === undefined ? params : { ...params, tags: tag })
     } catch (error) {
       if (tag === undefined || !tagRefused(error)) throw error
       untagged = true
-      answer = await api.edit(params)
+      answer = await send(params)
     }
   } catch (error) {
-    if (error instanceof WikiError) {
+    if (error instanceof Withdrawn) throw error
+    if (error instanceof WikiError && !failedWithin(error)) {
       return outdated.has(error.code) ? { kind: 'stale' } : refused(error)
     }
     const why = error instanceof Error ? error.message : String(error)

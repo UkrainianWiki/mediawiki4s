@@ -38,6 +38,45 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `sin`, `exp`, `^` and their like come from Java's `Math`, whose last digit may be another than that of the C library: the 14 digits hide it but for a
   number that is nearly a half of the last one.
 
+## The language
+
+- `formatnum`, `plural` and `grammar` have the rules of **Ukrainian and English**. On a wiki in another language, and in a text of the interface for one
+  (`MediaWiki:Sunday/pl`), they are the problem `NoLanguage`.
+- They were compared with MediaWiki in each of the two languages on 60,000 random numbers and 30,000 random calls of `plural` and `grammar`, with no
+  difference. What looks like a mistake is MediaWiki's: `{{formatnum:1e20}}` stays `1e20` in Ukrainian, and `{{formatnum:12345678901234567890}}` ends with
+  three zeros.
+- `{{plural:}}` knows a form for one number (`0=none`) but no names of forms: `few=b` is a plain form with that text. So it is
+  while `$wgUseLeximorph` is off, as it is by default in 1.47.
+- `{{gender:Name|a|b|c}}` is a problem for a name that an account may have, since only the wiki knows what the account has told of itself. For an address, a
+  name that no account may have or no name it is the form of somebody who has told nothing. With one form or none it is that form. The names that
+  MediaWiki takes for accounts though they look like an address with an empty part (`1:2:3:4:5:6:7:`) are taken for addresses.
+- `{{formatnum:abc}}` puts a page into the wiki's category for numbers that cannot be read. `Expansion.categories` does not have it.
+- `{{grammar:@metadata|…}}` is a problem: MediaWiki takes the names of the authors of its rules for a rule.
+
+## Dates and times
+
+- `{{#time:}}` reads a date as PHP does, so a **month's name only in English**: `1 січня 2020` is an error in MediaWiki too, while `1 January 2020` is
+  not. It writes the names in the wiki's language, or in the one that the call names. The reader was compared with PHP 8.3 on 1.2 million random dates
+  and the functions with MediaWiki on 90,000 random calls in each of the two languages, with no difference.
+- Four digits alone are a year (`{{#time:Y|2020}}`), as MediaWiki has it; for PHP they are an hour and minutes.
+- The parts of **other calendars** (`xj`, `xi`, `xm`, `xk`, `xo`, `xt` with a letter, and `xh`) are the problem `NoFunction("time")`.
+- A third argument of `#time` that is a language MediaWiki does not know (`123`) gives the page's language there. Here it is the problem `NoLanguage`, as for
+  any language but Ukrainian and English: which ones a wiki knows depends on its extensions.
+- The rules of the zones are those of the **Java that runs the module**, which has them from the same database as PHP, but maybe from another year. So they
+  differ where a country has changed its clocks lately: Java's of 2026f and PHP's of 2026.1 for Morocco, much of Canada and Cuba, from the end of 2026 on. Before
+  1970 some zones differ, which Java's data has merged.
+- `I`, whether it is summer time, differs without a problem being told for Ireland, for Namibia from 1990 on and for Morocco from 2018 on.
+- At the ends of what a number holds (`@9223372036854775807`) the notice may be the one for a year too large where MediaWiki has that for one too small, or
+  the other way round.
+- For a time of the expansion outside the years 1 to 9999 whatever goes by it is a problem.
+- `T`, the short name of the zone, is a problem where Java and PHP may call it otherwise: before the zones had their present names, in Ukraine
+  before July 1990. For the zones of Morocco, Türkiye, Belarus, Guam, Namibia, Palestine and a few islands and stations, and for `CET`, `EET`, `MET` and `WET`
+  as names of zones, Java's name may differ from PHP's without a problem being told.
+- The names of months and days are the wiki's own messages (`march-gen`, `may_long`) in its own language. For one that the site does not give the usual
+  name is taken, and `MessageNotKnown` tells so.
+- A page's times are counted as in MediaWiki, whose formats may have 6,000 bytes together. A date of more than 1,000 characters is not remembered, so the
+  same call written twice counts twice then.
+
 ## The start of a line
 
 - A call whose text begins with `{|`, `:`, `;`, `#` or `*` gets a new line before it, unless it stands first in a line. A template that is called at the

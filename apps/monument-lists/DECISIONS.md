@@ -37,6 +37,7 @@ What was decided while building it, where the choice was open, and what it does 
   without an end; settling the questions first, or giving up the change that asks about that row, frees it.
 - **After a save without an answer** the changes are called saved only when each stands on the page. Of such saves that had arrived, 6.6% were told as "not known" in a trial, mostly
   since the wiki rewrites `[[A (b)|]]` when it saves.
+  A page whose whole text is the one sent is taken for the person's own save, without a look at whose it is.
 - **After reopening** a change that had waited over a mended row may be listed as made, when nothing speaks against it. It is in the list before the save.
 - **A row moved to the start of a section** whose heading somebody removed meanwhile may go, unasked, to the start of the section that took one of its rows.
 - **Two tabs:** a change undone in one tab while the other still holds it can come back or be gone. What another tab has saved is offered no more once the person
@@ -51,6 +52,77 @@ What was decided while building it, where the choice was open, and what it does 
 - **Moved to a namespace without the editor**, a page is told so, and the changes are offered as text.
 - **Who saved meanwhile is named**, up to three of them, from the page's history, with the difference; the names are never kept. A name that the wiki hides is told as hidden.
 - **A page protected meanwhile** is told so before the edit is sent, with the changes as text to copy: such a page has no button afterwards.
+
+- **An old tab** may write a change that another tab has saved back into what the browser keeps, when the person types on in it before coming
+  back to the page. That change is then offered once more after a reopening, and is seen to be on the page already, or is asked about. To tell it apart
+  while typing, each keystroke would have to read the page anew.
+
+## Photos of a changed ID
+
+These are the only edits beyond the list, so what is not certain is left alone and told.
+
+- **Offered only for what a save changed:** the ids of the saved text against those of the text it was made on, not what was typed. Of a row
+  removed with its id the pages are only shown. An id changed twice is offered from what the photos have to what the list has now.
+- **Two rows with the same id**, one of which gets another: each offer goes on with the row that it was made for, told by its name, so it never names an id that its row
+  does not have. Where the name does not tell (two rows of the same name and id, a name changed by a save in between, a list without names), an offer stays as it was, and the
+  offer for the photos that have the shared id already stands beside it. Nothing is ticked by itself in either.
+- **A page counts by its own text**, not by the search: a call of a template of `photoTemplates` whose first parameter is the id, as MediaWiki
+  reads it (`1=` too, of two the later; comments left out). The names were looked up on 2026-12-27: `Monument Ukraine` and its redirect
+  `Пам'ятка України` on [Commons](https://commons.wikimedia.org/wiki/Template:Monument_Ukraine) and on the Ukrainian Wikipedia,
+  [`UkrainianNaturalHeritageSite`](https://commons.wikimedia.org/wiki/Template:UkrainianNaturalHeritageSite) on Commons for nature.
+  [`Ukrainian monument`](https://commons.wikimedia.org/wiki/Template:Ukrainian_monument) holds the number of another register. A new redirect is to be added by hand.
+- **Not seen:** a call within `<ref>` or `<gallery>`, an id that another template or a parameter gives, and a page that the search does not know yet.
+- **How the template's name is compared:** by the names of its namespace on the wiki of the page, so `Шаблон:` counts on the Ukrainian Wikipedia and not on Commons.
+  Tried on MediaWiki 1.47.1, two calls are taken for one though the wiki shows none: in a branch of `{{#if:}}` that is not taken, and a name with a tab in it. Not
+  seen are names written with a leading `:`, with `msg:`, `raw:` or `safesubst:`, with `#`, with a code such as `&nbsp;`, or by another template.
+- **Two looks at each change** that share no code: the one that makes it, and a guard that knows only plain forms of a call. The guard finds by itself that the id is
+  what the wiki takes for the first parameter: not a second one, nor one that a later `1=` overrides, nor in a call without an end or after an `<includeonly>` without
+  one; a call with a tag in it, or with calls and links more than 40 deep, is refused. What the guard does not know is passed over, to be changed by hand. Of 9,000 made-up pages, many of them broken, 3,605 had the old id as MediaWiki 1.47.1 reads
+  them: 2,884 were changed, and none of these read otherwise than meant. 242 had both ids and the old call could not be taken out for certain, the guard refused 66, and in 413 the id was not seen, as where
+  a template or a parameter within the call gives it.
+- **A page with both ids** loses the call of the old one, with its line where nothing else is on it; a call that has other parameters too is left for a person.
+  Where the call with the new id is one that the wiki does not show, as in `{{#if:|{{Monument|NEW}}}}{{Monument|OLD}}`, the only one shown is taken out. Taking a call out
+  may also join what stood on its two sides: `[{{Monument|OLD}}[x]]` becomes the link `[[x]]`.
+- **Whose a photo is** is told by the row's photo and category, the border of the row's item, and the distance. The row's own photo that lies
+  too far away speaks against. A category or a photo that another row names too tells nothing between the two, neither for nor against: with no other sign for it the
+  photo is not known. A file name in a row means the file that the list shows: where the list's wiki has a file of its own by that name, the name tells nothing of the one
+  on Commons, which needs another sign. An area that is not over zero counts as unknown. Without the map server's answer the row's point is used, and the window says so.
+- **Nothing is ticked beforehand** when another row or list has or had one of the two ids (as when one save gives A the id B and B the id C), when the new one is of no
+  row or of several, or when the search did not say whether other lists have the old one. The rows are those of the saved list, without the changes not saved yet.
+- **Another id** given to a photo is only held against the pattern of ids: it may be of a monument of another list.
+- **The account** is the one that saved the list. Commons is asked by `mw.ForeignApi` who the person is there, and each edit has `assertuser`, so none goes
+  out without an account or under another. After a reload the saver is not known, since no name is kept, and the account of the list's wiki is taken.
+- **At least five seconds** lie between two edits, those of other tabs and lists and those refused or left without an answer included: the time of the last is kept by itself
+  in the browser, for one wiki whose pages are open, as its storage is. One tab at a time edits, by a lock of the browser (Web Locks, which all
+  browsers of the floor have on https); where there is none, no photo is edited, which the window says.
+- **The editor dismisses no offer by itself**, only the person does. The search is behind the wiki: on 2026-12-27 none of 50 pages of
+  [Commons](https://commons.wikimedia.org/wiki/Special:RecentChanges) edited 1 to 3 minutes before was found by its new text, and all but one of 50 edited 20 minutes before were. So photos just given an id
+  that is then changed again are not found at once, and finding none, or changing all that were found, does not tell that none is left. The window says so.
+- **While an edit is on its way**, its token asked for included, a save in another tab no longer holds it back: the page gets the id it was approved for, and is offered again by
+  the change that took that id's place. If such an edit is then refused or fails, the number of pages taken out does not count it.
+- **A browser that keeps nothing** (its storage is full, which the editor says): each tab goes by its own record of the photos. A tab does not see then what another one took
+  out, may edit such a page with the id it was approved for, and may write its older record over the newer one once there is room again. The pause between the edits of two tabs is not kept then either.
+- **A row that loses its id** (emptied, removed, or given one that does not fit the pattern) while another row keeps the same one changes no offer and takes no waiting page out.
+- **An approval is for one page and one new id.** Once a save of the list, in this tab or another, changes that id, the pages still to get it are taken out and not edited: neither
+  with the id that was chosen nor, unasked, with the one that came in its place, which may be that of another row with the same id. This is looked at anew right before each edit. The window tells how many were taken out;
+  their photos stay offered, by the old id or, where the edit was on its way already, by the one it has given. Pages chosen for an id that the list has no more by then are not begun with.
+- **A block, a limit, a lost session or a lost answer ends all**; a page that is protected, deleted, renamed or edited since it was shown is passed over,
+  and so is one that a block of some pages alone is of (`blockpartial` in the wiki's answer). A failure within the wiki (`internal_api_error_…`) may come after the
+  edit was made, so it counts as a lost answer. After a lost answer the page is read before anything is sent to it. One at which
+  the wiki fails so again is passed over, and the others go on. One at which the server gives an HTTP error (5xx) each time
+  stops them each time, since that is mostly the whole site; a person can then only drop what is left.
+- **A save that the browser sent twice:** where a connection is cut without a byte of an answer, Chromium sends the request again by itself, and the wiki answers that nothing
+  was changed. The editor then looks in the history: its own save is told as saved, somebody else's same change as theirs. The photos are offered in either case, since the list has the new ids.
+- **An edit of the same account from elsewhere**, a lost one that arrives late among them, may come between the last look at a photo's page and the edit. That gap is
+  the way of one request: 5 to 50 ms on a wiki on the same computer, some tenths of a second to be expected on a real one. Nothing is overwritten in it, since the edit names
+  the revision it was made on: MediaWiki 1.47.1 joined the two where they were in different lines, refused the second as a conflict where they were in the same one, and made no
+  second revision of the same edit. A joined text is one that the guard has not seen.
+- **Closing the window or the editor stops the edits** after the one on its way. What is left is kept in the browser under the number of the list's page, and goes on only when the person says so.
+- **A page passed over is told only until the window is opened again**; it still has the old id, so looking for the photos finds it once more.
+  Not so one passed over because the wiki failed at it twice: that edit may have been made, and then the page is not found again. Its history tells, so look there before
+  closing the window.
+- **The summary** on Commons is in English, on the list's wiki in its language. The change tag is only put on the latter, since it is one of that wiki.
+- **Over 200 pages** are given as a list, for a bot.
 
 ## Wikidata
 
@@ -112,7 +184,7 @@ What was decided:
 - **It does not open when the wiki's Vue or Codex lacks something it uses**, and names that. The build finds what is used in the templates, so nobody keeps
   a list. The same is done for events. A property whose meaning changed or a slot that is gone is not seen by this.
 - **Temporary accounts have no button**, as those who are not signed in.
-- **Commons and Wikidata are read without the account**, since nothing there is private or written.
+- **Commons and Wikidata are read without the account**, since nothing there is private. Commons is reached with it only for the photos of a changed id.
 - **Nothing in a frame**: the wiki lets its articles be shown within another site's page, where unseen clicks could be led to a save. The loader puts
   no button there, and the editor's file refuses too.
 - **The script is written so that saving does not change it**: MediaWiki turns every saved text into Unicode's NFC, by which an expression with a sign that this takes
@@ -131,7 +203,7 @@ What was decided:
 What it does not do:
 
 - The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
-- `monument-lists.js` is 475 KB (140 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- `monument-lists.js` is 530 KB (156 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
 - An address with an id finds the first of several rows with it.
 
 ## Not tried
