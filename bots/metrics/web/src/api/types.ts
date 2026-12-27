@@ -1281,8 +1281,13 @@ export const expenseNotes = [
   'aside',
   /** Rows on line 2.1 of a file that cannot tell whether 2.10 was typed, which is a line too. */
   'maybe-lost-zero',
-  /** The file has its headings alone. */
-  'no-payments'
+  /** Nothing of a payment stands in the chosen columns: headings alone, or others are to be chosen. */
+  'no-payments',
+  /**
+   * The column that tells the fund by its heading has several, and while it is not chosen all rows
+   * count on the table's one fund.
+   */
+  'several-funds'
 ] as const
 export type ExpenseNote = (typeof expenseNotes)[number]
 
@@ -1535,6 +1540,8 @@ export interface ExpenseNoteView {
   first: number[]
   /** Marks of money. */
   marks: string[]
+  /** How many funds the column has, by `several-funds` alone; else 0. */
+  values: number
 }
 
 export interface ExpenseHeadingView {
@@ -1551,6 +1558,8 @@ export interface ExpenseHeadingsAnswer {
   head: number | null
   separator: Separator | null
   columns: ExpenseHeadingView[]
+  /** `several-funds` alone, also of a column proposed as the fund: for when a person leaves it out. */
+  notes: ExpenseNoteView[]
 }
 
 export interface ExpenseTableView {

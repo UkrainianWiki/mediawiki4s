@@ -191,9 +191,32 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
         "heading" -> "Item",
         "rows" -> 2,
         "first" -> ujson.Arr(2, 4),
-        "marks" -> ujson.Arr()
+        "marks" -> ujson.Arr(),
+        "values" -> 0
       )
     )
+  }
+
+  it should "tell of several funds in a column that is not chosen, by their number alone" in {
+    val of = planned()
+    of.write(
+      Table,
+      "Date\tSum\tItem\tGrant\n2026-01-10\t5\tExample prizes\tExample_2025\n" +
+        "2026-01-11\t6\tExample prizes\tExample_2026\n"
+    )
+    val notes = ujson.Arr(
+      ujson.Obj(
+        "note" -> "several-funds",
+        "heading" -> "Grant",
+        "rows" -> 0,
+        "first" -> ujson.Arr(),
+        "marks" -> ujson.Arr(),
+        "values" -> 2
+      )
+    )
+    val asked = ujson.Obj("file" -> Table, "sheet" -> Null, "head" -> Null, "separator" -> Null)
+    ok(of.post("expenses/headings", asked))("notes") shouldBe notes
+    ok(choose(of, Chosen))("tables")("chosen")(0)("notes") shouldBe notes
   }
 
   it should "have its columns proposed, without a row" in {

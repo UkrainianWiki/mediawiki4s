@@ -82,12 +82,15 @@ final case class ExpenseHeading(
 
 /** The columns of a table. Without a `head` no row was known for the headings: the columns are
   * called by their letters, and a person has to tell which row it is. `separator` is the one by
-  * which a `.csv` file was parted, `None` for any other.
+  * which a `.csv` file was parted, `None` for any other. The `notes` have the
+  * [[ExpenseNote.SeveralFunds]] of a column that is proposed as the fund too, since a person may
+  * leave it out.
   */
 final case class ExpenseHeadings(
     head: Option[HeadRow],
     separator: Option[Separator],
-    columns: Vector[ExpenseHeading]
+    columns: Vector[ExpenseHeading],
+    notes: Vector[ExpenseNote]
 )
 
 /** Tables of expenses that some accounting program, or a bank, saved as `.tsv`, `.csv` or `.xlsx`,

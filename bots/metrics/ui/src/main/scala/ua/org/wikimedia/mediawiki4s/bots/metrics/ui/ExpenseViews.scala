@@ -86,15 +86,17 @@ object ExpenseProblemView:
     ExpenseProblemView(id, values, problem.text, questions)
 
 /** What a person should know of a table that was read, by the id of the `note`: the `heading` of
-  * the column, how many `rows` it is of with the numbers of the `first` of them, and the `marks` of
-  * money. No cell is told.
+  * the column, how many `rows` it is of with the numbers of the `first` of them, the `marks` of
+  * money, and how many different `values` the column has, 0 where the note is not of them. No cell
+  * is told.
   */
 final case class ExpenseNoteView(
     note: String,
     heading: Option[String],
     rows: Int,
     first: Vector[Int],
-    marks: Vector[String]
+    marks: Vector[String],
+    values: Int
 ) derives ReadWriter
 
 object ExpenseNoteView:
@@ -112,7 +114,8 @@ object ExpenseNoteView:
     "marks-in-fund",
     "aside",
     "maybe-lost-zero",
-    "no-payments"
+    "no-payments",
+    "several-funds"
   )
 
   private[ui] def of(note: ExpenseNote): ExpenseNoteView =
@@ -127,7 +130,11 @@ object ExpenseNoteView:
       case ExpenseNote.MarksInFund(heading, marks)  => (Some(heading), Vector.empty, marks)
       case ExpenseNote.Aside(rows)                  => (None, rows, Vector.empty)
       case ExpenseNote.MaybeLostZero(heading, rows) => (Some(heading), rows, Vector.empty)
-    ExpenseNoteView(Notes(note.ordinal), heading, rows.size, rows.take(MostRows), marks)
+      case ExpenseNote.SeveralFunds(heading, _)     => (Some(heading), Vector.empty, Vector.empty)
+    val values = note match
+      case ExpenseNote.SeveralFunds(_, funds) => funds
+      case _                                  => 0
+    ExpenseNoteView(Notes(note.ordinal), heading, rows.size, rows.take(MostRows), marks, values)
 
 /** A column to choose from, as [[ExpenseHeading]] has it; the `proposal` is one of
   * [[ExpenseHeadingView.Columns]].
@@ -154,26 +161,35 @@ object ExpenseHeadingView:
 
 /** The columns of a file, or the `problem` for which they are not known. `head` and `separator` are
   * those by which the file was read, which go into the [[ColumnsView]]; `head` is `None` where a
-  * person has to tell the row of the headings.
+  * person has to tell the row of the headings. The `notes` tell of a column with several funds,
+  * also where it is proposed as the fund: it matters once a person leaves it out.
   */
 final case class ExpenseHeadingsAnswer(
     problem: Option[ExpenseProblemView],
     head: Option[Int],
     separator: Option[String],
-    columns: Vector[ExpenseHeadingView]
+    columns: Vector[ExpenseHeadingView],
+    notes: Vector[ExpenseNoteView]
 ) derives ReadWriter
 
 object ExpenseHeadingsAnswer:
   private[ui] def of(read: Either[ExpenseProblem, ExpenseHeadings]): ExpenseHeadingsAnswer =
     read match
       case Left(why) =>
-        ExpenseHeadingsAnswer(Some(ExpenseProblemView.of(why)), None, None, Vector.empty)
+        ExpenseHeadingsAnswer(
+          Some(ExpenseProblemView.of(why)),
+          None,
+          None,
+          Vector.empty,
+          Vector.empty
+        )
       case Right(found) =>
         ExpenseHeadingsAnswer(
           None,
           ColumnsView.rowOf(found.head),
           found.separator.flatMap(ColumnsView.wordOf),
-          found.columns.map(ExpenseHeadingView.of)
+          found.columns.map(ExpenseHeadingView.of),
+          found.notes.map(ExpenseNoteView.of)
         )
 
 /** A table that was chosen, by the `name` that `replaces` of another has, with how many `rows` it

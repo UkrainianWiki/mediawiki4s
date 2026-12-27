@@ -396,7 +396,8 @@
     "marks-in-fund",
     "aside",
     "maybe-lost-zero",
-    "no-payments"
+    "no-payments",
+    "several-funds"
   ],
   "expenseFilesProblems": [
     "register-not-read"

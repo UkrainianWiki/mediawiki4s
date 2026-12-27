@@ -32,12 +32,21 @@ private[budget] object ExpenseWords:
   private val KindOfCost = """(?U)(?:.* )?(?:category|категорія)\b.*|стаття витрат""".r
 
   /** What may tell of people or accounts, whatever its values look like: they, their numbers,
-    * addresses and days of birth, in a bank's words too. `ФВ` and `ФО` are those who really paid
-    * and received, and `СПП` is of their taxes.
+    * addresses and days of birth, in a bank's words and those of an accounting program too. Such a
+    * word counts anywhere in a heading, before any other: the `Дебет рахунок` is no money paid.
+    * `ФВ` and `ФО` are those who really paid and received, and `СПП` is of their taxes.
     */
-  private val Private = ("""(?U)(?:account|description|project|purpose|details|payee)|""" +
-    """.*\b(?:birth|народження).*|.*_(?:фв|фо)|спп.*|(?:мфо|єдрпоу|рахунок|кореспондент|""" +
-    """найменування|опис|про[єе]кт|призначення|контрагент|отримувач|платник)\b.*""").r
+  private val Private: Regex =
+    val anywhere = """account(?!ing)|card|payee|birth|born|iban|passport|(?<!роз)рахун|""" +
+      """народж|народив|народил|паспорт|єдрпоу|рнокпп|кореспонд|контрагент|отримувач|""" +
+      """одержувач|платник|найменуван|призначен|картк|карток"""
+    val atStart = "description|project|purpose|details|опис|про[єе]кт"
+    val whole = """acct?|dob|рах|нар|мфо|іпн|спп[0-9]*|фв|фо|[др]\. ?н"""
+    s"$anywhere|(?<!\\p{L})(?:$atStart|(?:$whole)(?!\\p{L}))".r
+
+  /** Tells which money a sum is in, not whose account it is. */
+  private val OfCurrency =
+    "валют[аиуі] рахунку|account(?:'s)? currency|currency of (?:the )?account".r
 
   private val Total =
     """(?iU)\b(?:(?:sub-?)?totals?|разом|всього|усього|підсумок)\b""".r
@@ -46,20 +55,31 @@ private[budget] object ExpenseWords:
     ("""(?iU)\b(?:balance|turnovers?|залишок|залишки|залишку|сальдо|""" +
       """оборот|обороти|оборотів)\b""").r
 
-  private val Cyrillic = """(?U)\w*\p{IsCyrillic}\w*""".r
-  private val Latin = "aceiopxy"
-  private val SameInCyrillic = "асеіорху"
+  private val Latin = "abcehikmoptxy"
+  private val SameInCyrillic = "авсенікмортху"
 
-  /** A heading as it is compared: a Latin letter in a Cyrillic word is the one that looks so. */
+  private val Cyrillic = """\p{IsCyrillic}""".r
+
+  /** A word with a Cyrillic letter, or with nothing but Latin ones that look so. */
+  private val MaybeCyrillic = s"(?U)\\w*\\p{IsCyrillic}\\w*|\\b[$Latin]+\\b".r
+
+  private def plainName(heading: String): String =
+    PublishedText.name(PublishedText.shortLine(heading))
+
+  /** A heading as it is compared: in one with Cyrillic letters a Latin one is that which looks so.
+    */
   private def nameOf(heading: String): String =
-    Cyrillic.replaceAllIn(
-      PublishedText.name(PublishedText.shortLine(heading)),
-      word =>
-        word.matched.map { letter =>
-          val at = Latin.indexOf(letter.toInt)
-          if at < 0 then letter else SameInCyrillic.charAt(at)
-        }
-    )
+    val name = plainName(heading)
+    if Cyrillic.findFirstIn(name).isEmpty then name
+    else
+      MaybeCyrillic.replaceAllIn(
+        name,
+        word =>
+          word.matched.map { letter =>
+            val at = Latin.indexOf(letter.toInt)
+            if at < 0 then letter else SameInCyrillic.charAt(at)
+          }
+      )
 
   /** What a column is by its heading. */
   def column(heading: String): Option[ExpenseColumn] =
@@ -69,9 +89,12 @@ private[budget] object ExpenseWords:
   def isKindOfCost(heading: String): Boolean =
     KindOfCost.matches(nameOf(heading))
 
-  /** Whether nothing of a column may be shown. */
+  /** Whether nothing of a column may be shown, nor the column proposed. */
   def isPrivate(heading: String): Boolean =
-    Private.matches(nameOf(heading))
+    // An English word such as `payee` may have only letters that look Cyrillic.
+    Vector(plainName(heading), nameOf(heading)).exists(name =>
+      Private.findFirstIn(OfCurrency.replaceAllIn(name, "")).isDefined
+    )
 
   /** Whether a text tells what an account had, or what went through it. */
   def hasBalance(text: String): Boolean = Balance.findFirstIn(text).isDefined

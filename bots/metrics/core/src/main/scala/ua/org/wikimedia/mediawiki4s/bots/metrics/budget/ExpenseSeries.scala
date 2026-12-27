@@ -50,6 +50,10 @@ private[budget] final class AmountSeries(
     written.map(cell => ExpenseAmounts.sign(cell.reading))
 
   def cell(at: Int): ExpenseCell = cells(at)
+
+  /** Whether an amount other than zero stands there. */
+  def hasMoney(at: Int): Boolean = signs(at).exists(_ != 0)
+
   def marks(at: Int): Vector[String] = written(at).marks
   def allMarks: Vector[String] = written.flatMap(_.marks).distinct
 

@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 /** A chosen column: its name and where it stands. */
 private[budget] final case class ChosenColumn(name: String, at: Int)
 
-/** The columns that a person chose, found in a table. */
+/** The columns that a person chose, found in a table; `otherFunds` are those that have the fund by
+  * their headings and are not chosen for it.
+  */
 private[budget] final case class ExpensePlaces(
     date: ChosenColumn,
     amount: ChosenColumn,
@@ -12,7 +14,8 @@ private[budget] final case class ExpensePlaces(
     currency: Option[ChosenColumn],
     inFund: Option[ChosenColumn],
     fund: Option[ChosenColumn],
-    year: Option[ChosenColumn]
+    year: Option[ChosenColumn],
+    otherFunds: Vector[ChosenColumn]
 ):
 
   val money: Vector[ChosenColumn] = amount +: (received ++ inFund).toVector
@@ -36,7 +39,11 @@ private[budget] object ExpensePlaces:
       inFund <- optional(columns.inFund)
       fund <- optional(columns.fund)
       year <- optional(columns.year)
-    yield ExpensePlaces(date, amount, line, received, currency, inFund, fund, year)
+      otherFunds = head.columns
+        .filter(of => ExpenseWords.column(of.heading).contains(ExpenseColumn.Fund))
+        .map(of => ChosenColumn(of.name, of.at))
+        .filterNot(fund.contains)
+    yield ExpensePlaces(date, amount, line, received, currency, inFund, fund, year, otherFunds)
 
 /** Reads the rows of a table by its chosen columns alone. */
 private[budget] object ExpenseRows:
@@ -306,7 +313,15 @@ private[budget] final class ExpenseRows(
       inFund
         .filter(_.allMarks.nonEmpty)
         .map(column => ExpenseNote.MarksInFund(column.heading, column.allMarks)) ++
-      Option.when(apart.nonEmpty)(ExpenseNote.Aside(apart))
+      Option.when(apart.nonEmpty)(ExpenseNote.Aside(apart)) ++
+      severalFunds(found.places)
+
+  private def severalFunds(kept: Vector[Int]): Vector[ExpenseNote] =
+    val money = amounts +: (received ++ inFund).toVector
+    val rows = kept.filter(at => money.exists(_.hasMoney(at)))
+    places.otherFunds.flatMap(column =>
+      ExpenseFunds.several(column.name, rows.map(lines(_).cell(column.at)))
+    )
 
   private def isUnknown(told: Told[?]): Boolean = told match
     case Told.Unknown(_) => true

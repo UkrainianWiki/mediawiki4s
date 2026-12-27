@@ -128,8 +128,15 @@ enum ExpenseNote:
     */
   case MaybeLostZero(heading: String, rows: Vector[Int])
 
-  /** The table has its headings and no payment yet. */
+  /** Nothing of a payment stands in the chosen columns: the table has its headings alone, or others
+    * should have been chosen.
+    */
   case NoPayments
+
+  /** A column that by its heading has the fund names this many different ones in the rows with
+    * money. While it is not chosen, they all count on the one fund of the table.
+    */
+  case SeveralFunds(heading: String, funds: Int)
 
 /** Why a table of expenses gives no rows. `text` names the file and the headings, never a cell. */
 enum ExpenseProblem(val text: String):

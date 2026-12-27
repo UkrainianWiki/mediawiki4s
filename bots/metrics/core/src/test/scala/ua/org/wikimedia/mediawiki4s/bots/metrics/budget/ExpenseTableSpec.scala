@@ -1062,7 +1062,8 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
         ExpenseHeading("A", Some(Role.Date), Vector("31.03.2026", "01.04.2026"), Vector.empty),
         ExpenseHeading("B", Some(Role.Amount), Vector("5", "6"), Vector.empty),
         ExpenseHeading("C", None, Vector.empty, Vector.empty)
-      )
+      ),
+      Vector.empty
     )
     val letters = Chosen.copy(date = "A", amount = "B", line = "C")
     refused(table, letters) shouldBe WhichRow("expenses.csv")
@@ -1169,6 +1170,93 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(Some(Role.Date), None, None, None, None, None, Some(Role.Amount))
   }
 
+  it should "show nothing of an account wherever the word stands, and propose the sum beside it" in {
+    for (paid, received, sum) <- Vector(
+        ("Дебет рахунок", "Кредит рахунок", "Сума"),
+        ("Дебет рах.", "Кредит рах.", "Сума"),
+        ("Дебетовий рахунок", "Кредит (кор. рахунок)", "Сума"),
+        ("Дебет_рахунку", "PAXУHOK кредиту", "Сума"),
+        ("Debit account", "Credit account", "Amount"),
+        ("DebitAccount", "Credit acct.", "Amount"),
+        ("Credit card", "Received by payee", "Amount")
+      )
+    do
+      val found = headings(tsv(s"$paid|$received|$sum", "1234567|7654321|5", "1234567|7654321|-6"))
+      withClue(paid) {
+        found.map(of => (of.proposal, of.examples, of.asked.size)) shouldBe Vector(
+          (None, Vector.empty, 0),
+          (None, Vector.empty, 0),
+          (Some(Role.Amount), Vector("5", "-6"), 1)
+        )
+      }
+  }
+
+  it should "take no day or year of birth for one of a payment, however it is written" in {
+    for heading <- Vector(
+        "Дата народж.",
+        "Народився",
+        "Народилася",
+        "Рік нар.",
+        "Дата (р. н.)",
+        "НАPOДЖЕHHЯ ДАТА",
+        "Рік HAP.",
+        "Дата  HAPOДЖ.",
+        "ДАTА HАРОДЖЕННЯ",
+        "Payee's date of birth",
+        "Birthday",
+        "Year born",
+        "DOB"
+      )
+    do
+      for value <- Vector("01.02.1980", "03/04/1980", "1980", "2001") do
+        val found = headings(tsv(s"$heading|Сума|Стаття", s"$value|5|Rent"))
+        withClue(s"$heading, $value") {
+          found.map(of => (of.proposal, of.examples, of.asked.size)) shouldBe Vector(
+            (None, Vector.empty, 0),
+            (Some(Role.Amount), Vector("5"), 0),
+            (Some(Role.Line), Vector("Rent"), 0)
+          )
+        }
+    headings(tsv("Дата народж.|Дата|Сума", "01.02.1980|31.03.2026|5")).map(_.proposal) shouldBe
+      Vector(None, Some(Role.Date), Some(Role.Amount))
+  }
+
+  it should "take no other word for one of an account or a birth" in {
+    val found = headings(
+      tsv(
+        "Accounting date|Сума розрахунку|Стаття|Міжнародний фонд|Фонд|Валюта рахунку",
+        "2026-03-31|5|Rent|x|Main|UAH"
+      )
+    )
+    found.map(_.proposal) shouldBe Vector(
+      Some(Role.Date),
+      Some(Role.Amount),
+      Some(Role.Line),
+      None,
+      Some(Role.Fund),
+      Some(Role.Currency)
+    )
+    headings(tsv("Date|Sum|Amount in account currency", "2026-03-31|5|6")).map(
+      _.examples.size
+    ) shouldBe Vector(1, 1, 1)
+    headings(tsv("Date|Валюта рахунку кореспондента", "2026-03-31|UAH")).map(
+      _.examples.size
+    ) shouldBe Vector(1, 0)
+  }
+
+  it should "propose no empty column where another with the word has values, read or not" in {
+    headings(tsv("Дата|Дата валютування|Стаття", "скоро||Rent")).map(_.proposal) shouldBe
+      Vector(None, None, Some(Role.Line))
+    headings(tsv("Дата|Сума|Сума платежу|Стаття", "31.03.2026|5 грн прибл||Rent"))
+      .map(_.proposal) shouldBe Vector(Some(Role.Date), None, None, Some(Role.Line))
+    headings(tsv("Date|Fund|Grant|Budget line|Grant item", "2026-03-31||Main||Rent"))
+      .map(_.proposal) shouldBe
+      Vector(Some(Role.Date), None, Some(Role.Fund), None, Some(Role.Line))
+    // Of no expense yet; a kind of cost is another word than the line, which a person has to fill.
+    headings(tsv("Date|Sum|Category|Budget line", "2026-03-31||Post|")).map(_.proposal) shouldBe
+      Vector(Some(Role.Date), Some(Role.Amount), None, Some(Role.Line))
+  }
+
   it should "be proposed by the values alone where no word is known, and by no word alone" in {
     headingsAt(tsv("When|How much|What", "2026-03-31|5,50|Rent"), Some(HeadRow.At(1))).columns
       .map(_.proposal) shouldBe Vector(Some(Role.Date), Some(Role.Amount), None)
@@ -1237,6 +1325,32 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       ExpenseQuestion.Thousands("Sum", "-1.234"),
       ExpenseQuestion.Negative("Sum", "-1.234")
     )
+  }
+
+  "Several funds" should "be told of a column that is not chosen, by their number" in {
+    def table(funds: String*): Path = tsv(
+      "Date|Sum|Line|Grant" +: funds.map(fund => s"2026-03-31|5|Rent|$fund")*
+    )
+    val two = Vector(ExpenseNote.SeveralFunds("Grant", 2))
+    val several = table("Example_2025", "Example_2026", "", "example_2026", "-")
+    headingsAt(several, None).notes shouldBe two
+    read(several).notes shouldBe two
+    read(several, Chosen.copy(fund = Some("Grant"))).notes shouldBe empty
+    val one = table("Example_2026", "", " example_2026")
+    headingsAt(one, None).notes shouldBe empty
+    read(one).notes shouldBe empty
+  }
+
+  it should "be those of the rows with money alone" in {
+    val table = tsv(
+      "Date|Sum|Line|Grant",
+      "2026-03-31|5|Rent|Example_2026",
+      "2026-03-31||Rent|Example_2025",
+      "2026-03-31|0,00|Rent|Example_2024",
+      "|5||Total"
+    )
+    headingsAt(table, None).notes shouldBe empty
+    read(table).notes shouldBe empty
   }
 
   "What stands in the other columns" should "be in no result and no message" in {

@@ -38,23 +38,41 @@ private[budget] object ExpenseProposals:
   ): Either[ExpenseProblem, ExpenseHeadings] =
     head match
       case Some(told) =>
-        ExpenseHead
-          .told(file, grid, told)
-          .map(of => ExpenseHeadings(head, grid.separator, headings(grid, of)))
+        ExpenseHead.told(file, grid, told).map(offered(head, grid, _))
       case None =>
         val known = ExpenseHead.known(grid)
-        Right(
-          ExpenseHeadings(
-            known.flatMap(_.row).map(HeadRow.At(_)),
-            grid.separator,
-            headings(grid, known.getOrElse(ExpenseHead.lettered(grid)))
-          )
-        )
+        val row = known.flatMap(_.row).map(HeadRow.At(_))
+        Right(offered(row, grid, known.getOrElse(ExpenseHead.lettered(grid))))
 
-  private def headings(grid: ExpenseGrid, head: ExpenseHead): Vector[ExpenseHeading] =
+  private def offered(
+      row: Option[HeadRow],
+      grid: ExpenseGrid,
+      head: ExpenseHead
+  ): ExpenseHeadings =
     val lines = grid.lines.filter(head.hasBelow)
     val columns = head.columns.map(of => Column(of, lines.map(_.cell(of.at))))
     val proposed = proposals(columns)
+    ExpenseHeadings(row, grid.separator, headings(columns, proposed), notes(columns, proposed))
+
+  /** Of every column with a word for the fund, whether or not it is proposed. */
+  private def notes(
+      columns: Vector[Column],
+      proposed: Map[Int, ExpenseColumn]
+  ): Vector[ExpenseNote] =
+    val money = columns
+      .filter(column => (column.word ++ proposed.get(column.of.at)).exists(isMoney))
+      .map(column => AmountSeries(column.of.name, column.cells, None))
+    columns.filter(_.word.contains(Fund)).flatMap { column =>
+      val cells = column.cells.zipWithIndex.collect {
+        case (cell, at) if money.exists(_.hasMoney(at)) => cell
+      }
+      ExpenseFunds.several(column.of.name, cells)
+    }
+
+  private def headings(
+      columns: Vector[Column],
+      proposed: Map[Int, ExpenseColumn]
+  ): Vector[ExpenseHeading] =
     // One column alone has the payments: where it is known, nothing is asked of another.
     val paid = proposed.collectFirst { case (at, Amount) => at }
     def mayBePaid(at: Int): Boolean = paid.fold(!proposed.contains(at))(_ == at)
@@ -79,18 +97,22 @@ private[budget] object ExpenseProposals:
 
   /** By a column's place: the first that has the word and the values for it, a kind of cost for the
     * line only where nothing else is; a day or an amount without a word where one column alone
-    * looks like it. Of several with a word for amounts none is proposed: a bank tells one in the
-    * currency of the payment, and one in that of the account.
+    * looks like it. An empty column is proposed only where all with its word are empty. Of several
+    * with a word for amounts none is proposed: a bank tells one in the currency of the payment, and
+    * one in that of the account.
     */
   private def proposals(columns: Vector[Column]): Map[Int, ExpenseColumn] =
     def withWord(role: ExpenseColumn): Vector[Column] =
       val named = columns.filter(_.word.contains(role))
-      val alike = named.filter(column => lookFor(role).forall(column.look.contains))
+      val own = named.filterNot(of => role == Line && ExpenseWords.isKindOfCost(of.of.heading))
+      val same = if own.isEmpty then named else own
+      val filled = same.filterNot(_.isBlank)
       // Nothing may have been paid yet, or received.
-      if alike.isEmpty then named.filter(_.isBlank) else alike
+      if filled.isEmpty then same
+      else filled.filter(column => lookFor(role).forall(column.look.contains))
     val byWord = ExpenseColumn.values.toVector
       .flatMap(role =>
-        firstOf(role, withWord(role))
+        withWord(role).headOption
           .filterNot(_ => role == Amount && withWord(role).sizeIs > 1)
           .map(_.of.at -> role)
       )
@@ -105,10 +127,8 @@ private[budget] object ExpenseProposals:
       )
     byWord ++ byLook
 
-  private def firstOf(role: ExpenseColumn, columns: Vector[Column]): Option[Column] =
-    columns
-      .find(column => role == Line && !ExpenseWords.isKindOfCost(column.of.heading))
-      .orElse(columns.headOption)
+  private def isMoney(role: ExpenseColumn): Boolean =
+    lookFor(role).contains(ExpenseLook.Amount)
 
   private def lookFor(role: ExpenseColumn): Option[ExpenseLook] = role match
     case Date                       => Some(ExpenseLook.Date)
