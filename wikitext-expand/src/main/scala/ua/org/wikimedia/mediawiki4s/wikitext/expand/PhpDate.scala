@@ -15,7 +15,7 @@ private[expand] object PhpDate:
   /** The seconds since 1970 of the date `text`, in UTC unless it names a zone, `None` for one that
     * PHP does not read. What it leaves open is as at `now`.
     */
-  def read(text: String, now: Instant): Option[Long] =
+  def read(text: String, now: => Instant): Option[Long] =
     val trimmed = text.dropWhile(isBlank).reverse.dropWhile(isBlank).reverse
     val reading = DateReading()
     @tailrec

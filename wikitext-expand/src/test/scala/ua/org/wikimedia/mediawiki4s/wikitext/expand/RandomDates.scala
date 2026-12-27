@@ -35,7 +35,8 @@ private[expand] final class RandomDates(random: Random):
   private def gap: String = oneOf(" ", " ", " ", "", "-", ".", "/", ", ", "\t", "  ", "\u00a0")
   private def suffix: String = oneOf("", "", "", "", "st", "nd", "rd", "th")
 
-  private def date: String = random.nextInt(16) match
+  /** A date alone, most often one that is there. */
+  def date: String = random.nextInt(16) match
     case 0 | 1 | 2 => s"$year-${two(12)}-${two(31)}"
     case 3         => s"$year-${number(13)}-${number(32)}"
     case 4         => s"${number(32)}.${number(13)}.$year"

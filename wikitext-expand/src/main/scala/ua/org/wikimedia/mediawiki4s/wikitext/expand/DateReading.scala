@@ -339,13 +339,12 @@ private[expand] final class DateReading:
   /** The seconds since 1970 of what was read. What it leaves open is as at `now`, in microseconds
     * since 1970, and in UTC, whatever zone was read.
     */
-  def seconds(now: Long): Long =
+  def seconds(now: => Long): Long =
     val zone = place.getOrElse(DateZone.Offset(0))
-    val nowSeconds = Math.floorDiv(now, MicrosOfSecond)
-    val today = Civil.of(nowSeconds)
+    lazy val today = Civil.of(Math.floorDiv(now, MicrosOfSecond))
     val isOpen = Vector(year, month, day, hour, minute, second).forall(_.isEmpty)
     val isWholeDay = hasDate && times == 0
-    def part(read: Option[Long], other: Long) = if isWholeDay then 0L else read.getOrElse(other)
+    def part(read: Option[Long], other: => Long) = if isWholeDay then 0L else read.getOrElse(other)
     val start = Civil(
       year.getOrElse(today.year),
       month.getOrElse(today.month),

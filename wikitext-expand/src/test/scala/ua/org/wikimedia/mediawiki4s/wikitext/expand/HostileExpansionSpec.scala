@@ -153,6 +153,20 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     soon(s"{{grammar:genitive|${"\n" * 900_000}а}}").text should endWith("а")
   }
 
+  "Many times and long ones" should "be read once" in {
+    val pieces = Vector(" ", "1", "+", "-", "1 day ", "may ", "\u00a0", "now ", ". ")
+    for piece <- pieces do
+      withClue(piece):
+        val date = piece * (1_000_000 / piece.length)
+        soon(s"{{#time:Y|2020$date|en}}").text should not be empty
+        soon(s"{{#time:Y|2020$date?}}").text should include("error")
+    soon("{{#time:Y|+999999999999999999 years}}").text should include("error")
+    soon("{{#time:Y|2020-1-1}}" * 100_000).text shouldBe "2020" * 100_000
+    soon("{{#time:Y|+{{{1|1}}} foo?}}" * 100_000).text should include("error")
+    soon(s"{{#time:${"\"" * 1_000_000}|2020}}").text should include("error")
+    soon(s"{{#time:${"Y" * 6000}|2020}}").text shouldBe "2020" * 6000
+  }
+
   "What an expander keeps" should "be small" in {
     heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
   }
