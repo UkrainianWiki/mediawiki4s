@@ -32,6 +32,8 @@ class PhpDateSpec extends AnyFlatSpec with Matchers with TimeLimits:
   }
 
   it should "read the saved dates as PHP does" in {
+    ReadDate.saved.map(_.text).take(ReadDate.cases.size) shouldBe ReadDate.cases
+    ReadDate.saved should have size (ReadDate.cases.size + ReadDate.Random)
     val different = ReadDate.saved.flatMap(_.difference)
     withClue(different.take(20).mkString("\n", "\n", "\n"))(different.size shouldBe 0)
   }

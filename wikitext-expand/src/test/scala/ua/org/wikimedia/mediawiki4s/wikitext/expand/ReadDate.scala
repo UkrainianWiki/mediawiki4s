@@ -28,8 +28,16 @@ object ReadDate:
     val seconds = line.substring(line.lastIndexOf(':') + 1).stripSuffix("}").toLongOption
     ReadDate(json("text").str, seconds)
 
-  def saved: Vector[ReadDate] =
-    Source.fromResource("dates/php-8.3.jsonl")(using Codec.UTF8).getLines().map(of).toVector
+  /** The random dates among the saved ones. */
+  val Random = 2000
+
+  /** The dates that were chosen by hand, which are saved first. */
+  def cases: Vector[String] = lines("cases.jsonl").map(ujson.read(_).str)
+
+  def saved: Vector[ReadDate] = lines("php-8.3.jsonl").map(of)
+
+  private def lines(file: String): Vector[String] =
+    Source.fromResource(s"dates/$file")(using Codec.UTF8).getLines().toVector
 
 /** `CompareDates {read.jsonl} {differences}`: compares our reading of dates with PHP's, which
   * `scripts/php-dates.sh read` wrote.

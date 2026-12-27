@@ -16,7 +16,10 @@ private[expand] final class Times(run: Run):
 
   import Times.*
 
-  private val known = mutable.HashMap.empty[Request, String]
+  /** The seconds of what was written before. Its text is made anew, so that a message that is
+    * missing is told for each call.
+    */
+  private val known = mutable.HashMap.empty[Request, Long]
   private var bytes = 0L // scalafix:ok DisableSyntax.var
 
   private def now: Instant = if Clock.hasFourDigits(run.now) then run.now else throw NotHere
@@ -25,18 +28,20 @@ private[expand] final class Times(run: Run):
   def written(request: Request): String =
     val asked =
       if request.date.isEmpty then request.copy(date = now.atZone(Utc).format(Stamp)) else request
-    known.getOrElse(
-      asked,
-      seconds(request.date) match
-        case None        => error("pfunc_time_error")
-        case Some(found) =>
-          bytes += Escaping.bytes(request.format)
-          if bytes > MostBytes then error("pfunc_time_too_long")
-          else
-            val text = inZone(request, found)
-            if text.isRight && isKept(asked) then known(asked) = text.merge
-            text.merge
-    )
+    known.get(asked) match
+      case Some(found) => inZone(request, found).merge
+      case None        => writtenFirst(request, asked)
+
+  private def writtenFirst(request: Request, asked: Request): String =
+    seconds(request.date) match
+      case None        => error("pfunc_time_error")
+      case Some(found) =>
+        bytes += Escaping.bytes(request.format)
+        if bytes > MostBytes then error("pfunc_time_too_long")
+        else
+          val text = inZone(request, found)
+          if text.isRight && isKept(asked) then known(asked) = found
+          text.merge
 
   /** The seconds since 1970 of `date`. */
   private def seconds(date: String): Option[Long] =

@@ -733,7 +733,7 @@ scripts/php-dates.sh save 20261227                             # PHP's answers f
 sbt "wikitextExpand/Test/runMain $E.WriteDates {seed} 300000 $PWD/target/dates.jsonl"   # random dates; take a new seed
 scripts/php-dates.sh read target/dates.jsonl target/php.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareDates $PWD/target/php.jsonl $PWD/target/differences.txt"
-scripts/php-dates.sh zones                                     # the short names of zones that PHP knows
+scripts/php-dates.sh zones                                     # writes the short names of zones that PHP knows to zones.tsv, which PhpZones reads
 ```
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their

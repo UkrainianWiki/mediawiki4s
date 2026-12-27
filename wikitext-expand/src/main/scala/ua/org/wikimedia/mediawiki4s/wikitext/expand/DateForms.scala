@@ -3,7 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import Shape.*
 
 /** The forms in which PHP reads dates, after the grammar of its library timelib
-  * (https://github.com/derickr/timelib/blob/2022.14/parse_date.re), whose names they have.
+  * (https://github.com/php/php-src/blob/php-8.3.0/ext/date/lib/parse_date.re), whose names they
+  * have.
   */
 private[expand] object DateForms:
 

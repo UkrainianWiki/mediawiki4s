@@ -33,6 +33,16 @@ class TimesSpec extends AnyFlatSpec with Matchers:
     zoneOf(ZoneId.of("America/New_York")) shouldBe "America/New_York EDT -0400 -04:00"
   }
 
+  it should "tell of a missing name again after a call that was left alone" in {
+    val march = "{{#time:xg|2020-3-1}}"
+    val leftAlone = s"{{#if:$march|{{#time:xjY|2020-3-1}}}}"
+    val expansion = Expander(site.copy(messages = Map.empty), templates())
+      .expand(Page, s"$leftAlone $march", Answers.saved.at)
+    expansion.text shouldBe s"$leftAlone березня"
+    expansion.problems.map(_.kind) shouldBe
+      Vector(Kind.NoFunction("time"), Kind.MessageNotKnown("march-gen"))
+  }
+
   it should "leave alone what goes by a time that is out of all years" in {
     val far = Vector(Instant.MAX, Instant.MIN, Instant.ofEpochSecond(18446744073709L))
     val calls = Vector(

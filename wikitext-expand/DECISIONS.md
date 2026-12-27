@@ -60,6 +60,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   and the functions with MediaWiki on 90,000 random calls in each of the two languages, with no difference.
 - Four digits alone are a year (`{{#time:Y|2020}}`), as MediaWiki has it; for PHP they are an hour and minutes.
 - The parts of **other calendars** (`xj`, `xi`, `xm`, `xk`, `xo`, `xt` with a letter, and `xh`) are the problem `NoFunction("time")`.
+- A third argument of `#time` that is a language MediaWiki does not know (`123`) gives the page's language there. Here it is the problem `NoLanguage`, as for
+  any language but Ukrainian and English: which ones a wiki knows depends on its extensions.
 - The rules of the zones are those of the **Java that runs the module**, which has them from the same database as PHP, but maybe from another year. So they
   differ where a country has changed its clocks lately: Java's of 2026f and PHP's of 2026.1 for Morocco, much of Canada and Cuba, from the end of 2026 on. Before
   1970 some zones differ, which Java's data has merged.

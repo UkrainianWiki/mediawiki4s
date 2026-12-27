@@ -41,15 +41,33 @@ php() {
 }
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+STAGED=""
+trap 'rm -rf "$WORK" ${STAGED:+"$STAGED"}' EXIT
+
+# asked {in} {out}: PHP's answers to the dates of {in}, one for each, which come to {out} whole.
+asked() {
+  php < "$1" > "$WORK/out"
+  if [ "$(wc -l < "$1")" -ne "$(wc -l < "$WORK/out")" ]; then
+    echo "php-dates: PHP did not answer to every date" >&2
+    exit 1
+  fi
+  publish "$2"
+}
+
+# publish {file}: a copy that is cut leaves what was there.
+publish() {
+  STAGED="$(mktemp "$1.XXXXXX")"
+  cp "$WORK/out" "$STAGED"
+  # mktemp makes a file that only its owner can read.
+  chmod "$(printf '%o' $((0666 & ~$(umask))))" "$STAGED"
+  mv -f "$STAGED" "$1"
+  STAGED=""
+}
 
 case "${1:-}" in
   read)
     if [ "$#" -ne 3 ]; then usage; fi
-    IN="$(absolute "$2")"
-    OUT="$(absolute "$3")"
-    php < "$IN" > "$WORK/out"
-    cp "$WORK/out" "$OUT"
+    asked "$(absolute "$2")" "$(absolute "$3")"
     ;;
   save)
     if [ "$#" -ne 2 ] || ! [[ "$2" =~ ^[0-9]{1,18}$ ]]; then usage; fi
@@ -58,14 +76,14 @@ case "${1:-}" in
       cat "$WORK/sbt.log" >&2
       exit 1
     }
-    cat "$DATES/cases.jsonl" "$WORK/random" | php > "$WORK/out"
-    cp "$WORK/out" "$DATES/php-8.3.jsonl"
+    cat "$DATES/cases.jsonl" "$WORK/random" > "$WORK/in"
+    asked "$WORK/in" "$DATES/php-8.3.jsonl"
     ;;
   zones)
     if [ "$#" -ne 1 ]; then usage; fi
     php --zones < /dev/null > "$WORK/out"
     mkdir -p "$(dirname "$ZONES")"
-    cp "$WORK/out" "$ZONES"
+    publish "$ZONES"
     ;;
   *) usage ;;
 esac
