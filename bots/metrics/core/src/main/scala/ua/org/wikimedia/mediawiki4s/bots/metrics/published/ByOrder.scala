@@ -54,8 +54,10 @@ private[published] object ByOrder:
         hasSameRows || isSame
       )
 
-  /** The names of the programmes of each direction, in the results and in the targets. */
-  private def rows(of: Vector[PublishedFigure]): Map[String, Map[Part, Set[String]]] =
+  /** How many rows each direction has of a programme's name, in the results and in the targets: two
+    * programmes may differ by quotation marks alone.
+    */
+  private def rows(of: Vector[PublishedFigure]): Map[String, Map[Part, Map[String, Int]]] =
     val named = for
       figure <- of
       if figure.level == Level.Programme
@@ -65,6 +67,9 @@ private[published] object ByOrder:
       .groupMap((direction, _) => direction)((_, figure) => figure)
       .view
       .mapValues { figures =>
-        figures.groupMap(_.part)(_.key).view.mapValues(_.toSet).toMap
+        figures.groupBy(_.part).view.mapValues(counted).toMap
       }
       .toMap
+
+  private def counted(of: Vector[PublishedFigure]): Map[String, Int] =
+    of.distinctBy(_.line.name).groupMapReduce(_.key)(_ => 1)(_ + _)

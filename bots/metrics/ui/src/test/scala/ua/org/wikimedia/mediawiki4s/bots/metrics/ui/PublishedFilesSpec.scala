@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, FutureTask, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -307,13 +307,14 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
       go.await(30, TimeUnit.SECONDS)
       Right(report(Published))
     }
-    val first = Thread.ofVirtual().start(() => read(of): Unit)
+    val first = FutureTask(() => of.post("read", Nothing))
+    Thread.ofVirtual().start(first): Unit
     asked.await(30, TimeUnit.SECONDS) shouldBe true
     answer(of.post("read", Nothing), 409): Unit
     // What does not read the report is answered meanwhile.
     ok(of.get())("reading") shouldBe ujson.Null
     go.countDown()
-    first.join()
+    ok(first.get(30, TimeUnit.SECONDS))("state").str shouldBe "saved"
     of.gives(Published*)
     read(of)("state").str shouldBe "saved"
     // It is no save of the count's.
@@ -791,6 +792,58 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
       Files.createSymbolicLink(of.path(name), outside)
       answer(of.post("read", Nothing), 422)("why").str should include(name)
       withClue(name)(isAsked.get() shouldBe false)
+  }
+
+  "The server's end" should "let nothing be changed any more" in {
+    val of = fixture()
+    Files.write(of.path("example.xlsx"), Array[Byte](1))
+    read(of): Unit
+    val view = ok(of.get())
+    val before = files(of)
+    of.published.end()
+    val finding = view("findings")(0)
+    val changes = Vector(
+      of.put("explained", explaining(view("explainedVersion"), Vector(finding), "why")),
+      pair(of, "Example walks", ujson.Null, ujson.Arr("talks")),
+      pairDirection(of, Fairs, ujson.Arr("contests")),
+      of.put("workbook", ujson.Obj("file" -> "example.xlsx"))
+    )
+    changes.map(_.status) shouldBe changes.map(_ => 409)
+    files(of) shouldBe before
+  }
+
+  it should "let no reading that waits be kept" in {
+    val of = fixture()
+    read(of): Unit
+    of.write(Figures, of.text(Figures).replace("\t200\t", "\t201\t"))
+    val asked = read(of)
+    asked("state").str shouldBe "asks"
+    val before = files(of)
+    of.published.end()
+    answer(of.post("keep", ujson.Obj("read" -> asked("read"))), 409): Unit
+    files(of) shouldBe before
+  }
+
+  it should "wait for the choice of a workbook, as for every change" in {
+    val of = fixture()
+    Files.write(of.path("example.xlsx"), Array[Byte](1))
+    read(of): Unit
+    val (writing, go) = (CountDownLatch(1), CountDownLatch(1))
+    of.failing { (_, _) =>
+      writing.countDown()
+      !go.await(30, TimeUnit.SECONDS)
+    }
+    val paired = FutureTask(() => pairDirection(of, Fairs, ujson.Arr("contests")))
+    Thread.ofVirtual().start(paired): Unit
+    writing.await(30, TimeUnit.SECONDS) shouldBe true
+    val chosen = FutureTask(() => of.put("workbook", ujson.Obj("file" -> "example.xlsx")))
+    val choosing = Thread.ofVirtual().start(chosen)
+    // It stands behind the change under way, at the lock for which the end waits too.
+    eventually(choosing.getState should (be(Thread.State.WAITING) or be(Thread.State.TERMINATED)))
+    of.text("project.json") should not include "example.xlsx"
+    go.countDown()
+    ok(paired.get(30, TimeUnit.SECONDS)): Unit
+    ok(chosen.get(30, TimeUnit.SECONDS))("workbook").str shouldBe "example.xlsx"
   }
 
   "A workbook" should "be chosen among those of the folder, and kept beside the settings" in {

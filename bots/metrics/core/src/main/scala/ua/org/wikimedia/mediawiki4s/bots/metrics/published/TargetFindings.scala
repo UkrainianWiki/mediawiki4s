@@ -44,24 +44,14 @@ private[published] final class TargetFindings(
       .map(of => of.metric -> of.target)
       .toMap
     for
-      figure <- joined(figures, ours.keySet)
+      (figure, of) <- figures.map(of => of -> Set(of.metric)) ++ joined(figures, ours.keySet)
       metric <- TargetMetric.of(figure.metric).toOption.toVector
       other = known(metric, ours)
       if figure.figure > 0 && !other.contains(figure.figure) && !isApart(metric, ours)
       remarks = if other.isEmpty then alone(metric, ours) else Vector.empty
     yield Finding
       .of(FindingKind.TargetDiffers, figure, other, Vector.empty, remarks)
-      .copy(figures = madeOf(figure.metric, metric, each))
-
-  /** Those of the metric, or where the report has it as its parts alone, those of the parts. */
-  private def madeOf(
-      name: String,
-      metric: TargetMetric,
-      each: Vector[PublishedFigure]
-  ): Vector[PublishedFigure] =
-    val own = each.filter(_.metric == name)
-    val parts = metric.metrics.map(_.id).toSet
-    if own.nonEmpty then own else each.filter(of => parts(of.metric))
+      .copy(figures = each.filter(one => of(one.metric)))
 
   /** The file's targets for a part of `metric`, which are none for the whole of it. */
   private def alone(metric: TargetMetric, ours: Map[TargetMetric, Long]): Vector[Remark] =
@@ -82,21 +72,21 @@ private[published] final class TargetFindings(
   private def isApart(metric: TargetMetric, ours: Map[TargetMetric, Long]): Boolean =
     !ours.contains(metric) && TargetFindings.togetherOf(metric).exists(ours.contains)
 
-  /** The published figures, and as one those of pages created and improved, where the file has one
-    * target for both and the report has not.
+  /** Those of pages created and improved as one, with the metrics that it is made of, where the
+    * file has one target for both and the report has not.
     */
   private def joined(
       figures: Vector[PublishedFigure],
       ours: Set[TargetMetric]
-  ): Vector[PublishedFigure] =
-    val both = for
+  ): Vector[(PublishedFigure, Set[String])] =
+    for
       pages <- ours.toVector.collect { case pages: TargetMetric.Pages => pages }
       if !figures.exists(_.metric == pages.id)
       parts = figures.filter(of => pages.metrics.exists(_.id == of.metric))
       if parts.size == pages.metrics.size
       first <- parts.headOption
-    yield first.copy(metric = pages.id, figure = parts.map(_.figure).sum)
-    figures ++ both
+      both = first.copy(metric = pages.id, figure = parts.map(_.figure).sum)
+    yield both -> parts.map(_.metric).toSet
 
   /** One finding for the programmes that have no target of a metric in the file. */
   private def together(missing: Vector[Finding]): Finding =
