@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, Ready, ScriptFrame, ScriptPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.ScriptFrame.Template
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, Ready, ScriptFrame, ScriptPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.PhpArray.Key
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.LuaString
 
