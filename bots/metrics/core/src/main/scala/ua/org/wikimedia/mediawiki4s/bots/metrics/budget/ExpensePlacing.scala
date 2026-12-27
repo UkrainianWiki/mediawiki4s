@@ -52,7 +52,12 @@ private[budget] final class ExpensePlacing(
         choices.count(one => !numbers.contains(one.payment.id)),
         choices.count(one => numbers.get(one.payment.id).exists(!_(one.payment.nth.of))),
         choices.count(_.parts.flatMap(_.line).exists(!lineKeys(_)))
-      )
+      ),
+      missed = choices
+        .filterNot(one => numbers.get(one.payment.id).exists(_(one.payment.nth.of)))
+        .flatMap(_.parts.flatMap(_.line))
+        .map(line => FundAt(line.fund, line.year))
+        .toSet
     )
 
   /** Every row of the tables as a person sees it who puts it on a line. */
@@ -69,7 +74,7 @@ private[budget] final class ExpensePlacing(
         row.paid.fold(row.row.document)(_.id.document),
         row.row.words,
         row.row.written,
-        row.parts.map(part => PlacedPart(part.place, part.money)),
+        row.parts.map(part => PlacedPart(part.place, part.money, part.fund.map(_.id), part.year)),
         row.choice,
         if isOpen then suggested.of(row.row).flatMap(inYearOf(row.row, _)).distinct
         else Vector.empty
@@ -101,6 +106,9 @@ private[budget] final class ExpensePlacing(
     direct.map((name, of) => name -> all(of))
 
   private lazy val (replaced, read) = tables.partition(isReplaced)
+
+  /** The names of the tables that have no column for the line. */
+  private val withoutLines: Set[String] = tables.filterNot(_.namesLines).map(_.name).toSet
 
   private val lineKeys: Set[LineAt] = budget.linesAt
 
@@ -390,11 +398,12 @@ private[budget] final class ExpensePlacing(
     }
 
   /** A row that has a fund, a day and money, as it is compared with others; a divided one is one
-    * row, of the fund of its first part, and one that is of no grant is counted nowhere.
+    * row, of the fund of its first part, and one that is of no grant is of the fund that it or its
+    * table tells.
     */
   private def comparable(row: Looked): Option[Comparable] =
     for
-      fund <- row.parts.flatMap(_.fund).headOption
+      fund <- row.parts.flatMap(_.fund).headOption.orElse(row.fund)
       day <- row.row.date
       money <- row.money
       line = Either.cond(
@@ -416,9 +425,20 @@ private[budget] final class ExpensePlacing(
     budgetYear(row, part).orElse(row.row.date.map(_.getYear))
 
   private def uncounted(row: Looked, part: Part): Option[Uncounted] =
+    val fund = part.fund.filterNot(_ => mayBeOfAny(row))
+    val year = if fund.isEmpty then yearOf(row.row) else part.year
     part.reason
       .filterNot(_ => row.isReceived)
-      .map(Uncounted(part.fund.map(_.id), budgetYear(row, part), row.row.date, _))
+      .map(Uncounted(fund.map(_.id), year, row.row.date, _))
+
+  /** Whether nobody chose for a row that tells neither its line nor, by itself, its fund: a person
+    * may put it on a line of another fund than its table's.
+    */
+  private def mayBeOfAny(row: Looked): Boolean =
+    val tellsFund = row.row.fund match
+      case Told.Is(_) => true
+      case _          => false
+    row.choice.isEmpty && withoutLines(row.table) && !tellsFund
 
   /** A row whose budget year is not known tells nothing of any. One for which a person chose tells
     * of what its table has too: that this is known until its day.
@@ -508,7 +528,8 @@ private[budget] object ExpensePlacing:
       choice: Option[PaymentChoice],
       parts: Vector[Part]
   ):
-    def isCounted: Boolean = parts.forall(_.spent.isDefined)
+    /** Whether any part of it is. */
+    def isCounted: Boolean = parts.exists(_.spent.isDefined)
 
     def isReceived: Boolean = row.amount
       .filter(_.signum != 0)

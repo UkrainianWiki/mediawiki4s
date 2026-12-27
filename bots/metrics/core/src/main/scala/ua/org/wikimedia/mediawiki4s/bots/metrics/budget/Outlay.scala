@@ -83,7 +83,7 @@ private[budget] object Outlay:
       .map(_.placed.spent.collect { case (LineAt(fund.id, `own`, key), same) => key -> same })
     val beginLate = spending.exists(_.beginLate(fund, own))
     val isAtLeast =
-      beginLate || spending.exists(of => of.lacksTable(fund.id) || of.lacksRows(fund, own))
+      beginLate || spending.exists(of => of.lacksTable(fund.id, own) || of.lacksRows(fund, own))
     Outlay(
       moves.map(_.filter(move => move.fund == fund.id && move.year == own)),
       rows,
@@ -92,7 +92,7 @@ private[budget] object Outlay:
       beginLate,
       isAtLeast,
       spending
-        .filter(_.hasTable(fund.id))
+        .filter(_.hasTable(fund.id, own))
         .flatMap(notCompared(_, fund, own, lastDay(fund, own)))
     )
 
@@ -110,7 +110,7 @@ private[budget] object Outlay:
       last: LocalDate
   ): Option[SpentNotCompared] =
     if !last.isBefore(spending.today) then Some(SpentNotCompared.YearNotOver)
-    else if spending.lacksTable(fund.id) then Some(SpentNotCompared.NotRead)
+    else if spending.lacksTable(fund.id, year) then Some(SpentNotCompared.NotRead)
     else if spending.lacksRows(fund, year) then Some(SpentNotCompared.Unused)
     else
       spending.until(fund.id, year) match

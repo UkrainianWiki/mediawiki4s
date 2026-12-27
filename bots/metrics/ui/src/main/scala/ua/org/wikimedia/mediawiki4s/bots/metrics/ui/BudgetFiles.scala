@@ -278,6 +278,13 @@ final class BudgetFiles private[ui] (
           "columns: a table needs the columns of the date and the amount, and a line has a name"
         )
       )
+    else if columns.columns.exists(_.showsPeople) then
+      Some(
+        Unfit(
+          "columns: the payee, the purpose and the tax number tell of people, so that the column " +
+            "of one of them cannot be another one too"
+        )
+      )
     else
       Option.unless(asked.replaces.forall(of => of != asked.name && names.contains(of)))(
         Unfit("replaces: a table takes the place of another one that is chosen")
@@ -326,7 +333,7 @@ final class BudgetFiles private[ui] (
         PaymentTableView(gave.asked.name, why.map(ExpenseProblemView.of))
       ),
       all
-        .filter(_.isIn(year))
+        .filter(of => whole.exists(all => of.isIn(year, all.budget)))
         .sortBy(_.day.fold(Long.MaxValue)(-_.toEpochDay))
         .map(PaymentView.of),
       whole
@@ -356,12 +363,15 @@ final class BudgetFiles private[ui] (
           .filter((_, parts) => parts.nonEmpty)
           .map((payment, parts) => whole.choiceOf(payment, parts))
       )
-      there = placedOf(spendingOf(state), whole).payments
+      spent = spendingOf(state)
+      there = placedOf(spent, whole).payments
       isThere = (of: NumberedPayment) => there.get(of.id).exists(_(of.nth.of))
       _ <- Either.cond(chosen.forall(one => isThere(one.payment)), (), NoPayment)
       before = whole.files.choices
-      // Nobody needs what was said of two equal payments once it is said of the three there are.
-      ids = chosen.map(_.payment.id).toSet
+      // Nobody needs what was said of two equal payments once it is said of the three there are,
+      // but a table that did not read may have the two.
+      areAllRead = spent.tables.forall(_.gave.isRight)
+      ids = if areAllRead then chosen.map(_.payment.id).toSet else Set.empty
       old = before.map(_.payment).filter(of => ids(of.id) && !isThere(of))
       takenBack = named.toSet -- chosen.map(_.payment) ++ old
       choices = PaymentChoice.having(before, chosen, takenBack)
@@ -736,12 +746,6 @@ final class BudgetFiles private[ui] (
     val placed = spent.spending.map(_.placed)
     val shown = views.map(view => view.fund.id -> view.year).toMap
     def isShown(fund: String, of: Option[Int]) = shown.get(fund).contains(of)
-    /* Of a row that was not counted the year may not be known, or be none of the fund's. */
-    def isToldOf(unused: Unused) = unused.fund.forall(fund =>
-      shown.contains(fund) && unused.year.forall(of =>
-        of == year || !budget.funds.exists(one => one.id == fund && one.hasDayIn(of))
-      )
-    )
     BudgetAnswer(
       year,
       state.version,
@@ -763,7 +767,7 @@ final class BudgetFiles private[ui] (
         spent.tables.map(ExpenseTableView.of(_, placed)),
         state.expenses.tables.left.toOption
       ),
-      placed.fold(Vector.empty)(_.unused.filter(isToldOf).map(UnusedView.of)),
+      placed.fold(Vector.empty)(_.unused.filter(_.isToldIn(year, budget)).map(UnusedView.of)),
       placed.fold(Vector.empty)(
         _.ways.filter(way => isShown(way.fund, way.year)).map(WrittenWayView.of)
       ),

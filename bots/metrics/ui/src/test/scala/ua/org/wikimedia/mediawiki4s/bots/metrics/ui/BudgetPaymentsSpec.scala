@@ -339,6 +339,28 @@ class BudgetPaymentsSpec extends AnyFlatSpec with Matchers with InputFiles:
     why(save(of, put(first, on("example-prizes"))), 409) should include("payment")
   }
 
+  it should "drop what was said of equal payments only when every table was read" in {
+    val of = stated("2026-01-10;100;", "2026-01-10;100;")
+    val other = "other.csv"
+    of.write(other, "Day;Sum;Document\n2026-01-10;100;\n")
+    val bare = having(Columns, "payee" -> Null, "purpose" -> Null, "taxNumber" -> Null)
+    ok(choose(of, Chosen, having(Chosen, "file" -> other, "columns" -> bare))): Unit
+    val all = payments(of)
+    val (alone, two) = all.partition(_("of").num == 1)
+    (alone.size, two.size) shouldBe (1, 2)
+    ok(save(of, two.map(put(_, on("example-prizes")))*)): Unit
+    val whole = of.text(Statement)
+    // The bank's program is still writing it.
+    of.write(Statement, "Day\n")
+    val after = ok(save(of, put(alone(0), on("example-postage"))))
+    (spent(after, "example-postage"), told(after)) shouldBe ("100", (0, 2, 0))
+    of.text(Choices).linesIterator.toVector.drop(1).map(_.split('\t')(4)) should
+      contain theSameElementsAs Vector("1 of 2", "2 of 2", "")
+    of.write(Statement, whole)
+    val again = view(of)
+    (spent(again, "example-prizes"), told(again)) shouldBe ("200", (0, 0, 0))
+  }
+
   it should "suggest the line of the payee's latest payments, which counts nothing" in {
     val of = planned()
     stateTo(
@@ -487,6 +509,76 @@ class BudgetPaymentsSpec extends AnyFlatSpec with Matchers with InputFiles:
     of.put("payments", Null).status shouldBe 400
     of.put("payments/2026", Null).status shouldBe 405
     of.request(Method.Get, "api/budget/payments", Null).status shouldBe 405
+  }
+
+  "The list of a year" should "have every payment that the year's numbers tell" in {
+    val of = planned()
+    of.write(Statement, "Day;Sum;Of\n2026-01-30;7;2027\n2026-01-31;8;2026\n2026-01-31;9;?\n")
+    val columns = having(
+      Columns,
+      "year" -> "Of",
+      "payee" -> Null,
+      "purpose" -> Null,
+      "taxNumber" -> Null,
+      "document" -> Null
+    )
+    ok(choose(of, having(Chosen, "columns" -> columns))): Unit
+    def rows(year: Int) = single(of, year)("payments").arr.map(_("amount").str).toSet
+    def numbers(year: Int) = notPlaced(ok(of.get(year))).toMap
+    (numbers(2026), rows(2026)) shouldBe
+      (Map("no-line" -> 1.0, "no-year" -> 1.0), Set("7", "8", "9"))
+    (numbers(2027), rows(2027)) shouldBe (Map("no-line" -> 1.0, "no-year" -> 1.0), Set("7", "9"))
+  }
+
+  "A statement" should "leave no fund certain on which its payments may be put" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;50;8")
+    val seen = view(of)
+    val camp = ujson.Obj(
+      "id" -> Null,
+      "name" -> "Camp",
+      "currency" -> "USD",
+      "first" -> "2026-01-01",
+      "last" -> "2026-06-30",
+      "byYear" -> false
+    )
+    val funds = ujson.Obj(
+      "version" -> seen("version"),
+      "year" -> 2026,
+      "funds" -> ujson.Arr(seen("funds")(0), camp)
+    )
+    ok(of.put("funds", funds)): Unit
+    ok(choose(of, having(Chosen, "fund" -> "camp"))): Unit
+    def spentOfMain(view: ujson.Value) = line(view, "example-prizes")("spent")
+    val open = ok(save(of, put(paid(of, "7"), on("example-prizes"))))
+    spentOfMain(open) shouldBe ujson.Obj("amount" -> "100", "atLeast" -> true)
+    val all = ok(save(of, put(paid(of, "8"), ofNoGrant())))
+    spentOfMain(all) shouldBe ujson.Obj("amount" -> "100", "atLeast" -> false)
+  }
+
+  "A column that tells of people" should "be no other column too, and not be named" in {
+    val of = planned()
+    state(of, "2026-01-10;100;7")
+    def refused(change: (String, ujson.Value)*) =
+      withClue(change) {
+        val said = why(choose(of, having(Chosen, "columns" -> having(Columns, change*))), 422)
+        said should startWith("columns: ")
+        for (_, heading) <- change do said should not include heading.str
+      }
+    val others = Vector("document", "line", "fund", "currency", "year", "inFund", "date", "amount")
+    for
+      other <- others
+      heading <- Vector("To whom", "What for", "Tax")
+    do refused(other -> heading)
+    // Known by its heading, though nobody chose it as the payee's.
+    for
+      other <- others
+      heading <- Vector("Payee", "Payee (2)", "Purpose of payment", "Код ЄДРПОУ отримувача")
+    do refused(other -> heading)
+    refused("document" -> "Account")
+    val received = having(Columns, "payments" -> "own-column", "received" -> "Tax")
+    why(choose(of, having(Chosen, "columns" -> received)), 422) should startWith("columns: ")
+    view(of)("tables")("chosen") shouldBe ujson.Arr()
+    ok(choose(of, Chosen)): Unit
   }
 
   "Whom somebody paid" should "be in no other answer, refusal or file" in {

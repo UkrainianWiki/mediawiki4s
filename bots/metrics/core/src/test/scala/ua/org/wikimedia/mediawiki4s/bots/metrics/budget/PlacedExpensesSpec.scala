@@ -99,6 +99,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       Some("USD"),
       Set.empty,
       isPlainText = false,
+      namesLines = true,
       rows.toVector
     )
 
@@ -587,6 +588,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         one(Some("USD"), Some("EUR"), None),
         one(Set.empty, Set.empty, Set("a"), Set("b")),
         one(true, false),
+        namesLines = true,
         Vector.tabulate(random.nextInt(40))(anyRow)
       )
     val currencies = Map("main" -> "USD", "camp" -> "EUR")

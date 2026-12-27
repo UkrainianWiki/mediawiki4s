@@ -96,6 +96,7 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
       Some("XYZ"),
       Set.empty,
       isPlainText = true,
+      namesLines = false,
       rows.toVector
     )
 
@@ -292,8 +293,29 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
         table(row(2, "-400"))
       )
     ) shouldBe Map(Rent -> Vector(one(2, "-2.5")), Post -> Vector(one(2, "-7.5")))
-    val twice = placed(choice)(named("a.csv", row(2, "400")), named("b.csv", row(2, "400")))
-    twice.repeated.map(_.rows) shouldBe Vector(1)
+  }
+
+  it should "be told as standing twice by what is counted of it" in {
+    def twice(choice: PaymentChoice, more: ExpenseRow => ExpenseRow = identity) =
+      placed(choice)(named("a.csv", more(row(2, "400"))), named("b.csv", more(row(2, "400"))))
+    def told(areCounted: Boolean) = Vector(Repeated("main", "a.csv", "b.csv", areCounted, 1))
+    val onTwo = divided("400", Some(Rent) -> "300", Some(Post) -> "100")
+    val inPart = divided("400", Some(Rent) -> "300", None -> "100")
+    sums(twice(inPart)) shouldBe Map(Rent -> Vector(one(2, "7.5"), one(2, "7.5")))
+    for choice <- Vector(onTwo, inPart, divided("400", None -> "100", Some(Rent) -> "300")) do
+      twice(choice).repeated shouldBe told(true)
+    twice(divided("400", Some(Gone) -> "300", Some(Rent) -> "100")).repeated shouldBe told(true)
+    twice(put("400", Gone)).repeated shouldBe told(false)
+    // Of no grant it is twice in that sum, and was told before somebody chose too.
+    val apart = twice(whole(paid("400"), None))
+    apart.ofNoGrant.map(_.paid.rows) shouldBe Vector(2)
+    apart.repeated shouldBe told(false)
+    placed()(named("a.csv", row(2, "400")), named("b.csv", row(2, "400"))).repeated shouldBe
+      told(false)
+    // A 0 in the fund's currency is told by the same rows.
+    val zero = (row: ExpenseRow) => row.copy(inFund = Told.Is(BigDecimal(0)))
+    twice(inPart, zero).zeroInFund shouldBe Map("a.csv" -> 1, "b.csv" -> 1)
+    twice(whole(paid("400"), None), zero).zeroInFund shouldBe empty
   }
 
   it should "be refused where its parts do not make it" in {
@@ -414,6 +436,12 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
     suggested(on(1, Some(Fees)), on(2, Some(Rent)), on(3, Some(Post)), on(4, Some(Rent)))(
       rows(shop, shop, shop, shop, shop)
     ).lastOption shouldBe Some(Vector(Rent, Post))
+    // Payments are looked at, and not the rows of overlapping statements.
+    val three = rows(shop, shop, shop, shop)
+    listed(on(1, Some(Rent)), on(2, Some(Post)), on(3, Some(Post)))(
+      three,
+      three.copy(name = "b.csv", rows = three.rows.slice(2, 3))
+    ).filter(_.at == 4).map(_.suggested) shouldBe Vector(Vector(Post, Rent))
     // The number is of one payee, whatever the name; many have the number of nobody.
     suggested(on(1, Some(Rent)))(rows(("A", "1234567"), ("B", "1234567"), ("A", ""))) shouldBe
       Vector(Vector.empty, Vector(Rent), Vector.empty)
@@ -453,10 +481,28 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers:
     )
     list.map(_.choice) shouldBe Vector(Some(choice), Some(put("7", Gone)), None, None)
     list.headOption.map(_.words) shouldBe Some(PaymentWords("Shop", "Example purpose", ""))
-    list.map(_.isIn(2026)) shouldBe Vector(true, true, true, true)
-    list.map(_.isIn(2025)) shouldBe Vector(false, false, false, true)
+    list.map(_.isIn(2026, Ours)) shouldBe Vector(true, true, true, true)
+    list.map(_.isIn(2025, Ours)) shouldBe Vector(false, false, false, true)
     list.toString should not include "Shop"
     list.map(_.words).toString should not include "Shop"
+  }
+
+  it should "be of each year whose numbers tell the payment, and of its own" in {
+    val before = LocalDate.of(2025, 12, 30)
+    def years(row: ExpenseRow, line: Option[LineAt] = None, fund: Option[String] = Some("main")) =
+      val id = PaymentId.of(before, Money(BigDecimal(400), "XYZ"), "")
+      val choices = line.map(of => whole(NumberedPayment(id, Nth.Only), Some(of))).toVector
+      listed(choices*)(table(row.on(before)).copy(fund = fund))
+        .flatMap(of => Vector(2025, 2026).filter(of.isIn(_, Ours)))
+    val open = row(2, "400")
+    years(open) shouldBe Vector(2025)
+    years(open.copy(year = Told.Is(2026))) shouldBe Vector(2025, 2026)
+    years(open, Some(Rent)) shouldBe Vector(2025, 2026)
+    years(open, Some(Gone)) shouldBe Vector(2025, 2026)
+    // Whose fund or year nobody knows is told in every year, and of a fund without years in each.
+    years(open.copy(year = Told.Unknown("x"))) shouldBe Vector(2025, 2026)
+    years(open, None, None) shouldBe Vector(2025, 2026)
+    years(open, None, Some("camp")) shouldBe Vector(2025, 2026)
   }
 
   "Every payment" should "be in one place with its sum, whatever a person chose" in {

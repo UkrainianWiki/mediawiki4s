@@ -129,8 +129,9 @@ object UnusedChoiceView:
 final case class PaymentTableView(name: String, problem: Option[ExpenseProblemView])
     derives ReadWriter
 
-/** The single payments with a day in a year, or on a line of it, the newest first and those without
-  * a day last. This is the one answer that tells whom somebody paid, and for what.
+/** The single payments with a day in a year, on a line of it, or among those that its numbers tell
+  * as not counted, the newest first and those without a day last. This is the one answer that tells
+  * whom somebody paid, and for what.
   *
   * @param version
   *   that of the file of the choices, empty without one, which a save gives back

@@ -65,7 +65,15 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
 
   private def table(name: String, fund: Option[String], rows: ExpenseRow*): ChosenTable =
     ChosenTable(
-      TableOfExpenses(name, fund, Some("USD"), Set.empty, isPlainText = false, rows.toVector),
+      TableOfExpenses(
+        name,
+        fund,
+        Some("USD"),
+        Set.empty,
+        isPlainText = false,
+        namesLines = true,
+        rows.toVector
+      ),
       isRead = true,
       hasFunds = false
     )
@@ -354,6 +362,90 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     why("2025-12-04", "50", _.copy(year = Told.Is(2026))) shouldBe (false, None)
     why("2024-12-04", "50", identity) shouldBe (false, None)
     why("2025-05-04", "-50", identity) shouldBe (false, None)
+  }
+
+  /** A bank's statement, chosen for the main fund. */
+  private def statement(rows: ExpenseRow*): ChosenTable =
+    val of = table("bank.csv", Some("main"), rows*)
+    of.copy(table = of.table.copy(namesLines = false))
+
+  private def inEuro(day: String, line: String, amount: String): ExpenseRow =
+    row(day, line, amount).copy(currency = Told.Is("EUR"))
+
+  private def paid(day: String, amount: String): PaymentId =
+    PaymentId.of(LocalDate.parse(day), Money(BigDecimal(amount), "EUR"), "")
+
+  /** What is told of both funds in 2025, the camp's first, with payments of the statement put on
+    * the lines of these funds.
+    */
+  private def both(put: (PaymentId, LineAt)*)(tables: ChosenTable*): Vector[FundView] =
+    val of = budget(
+      granted("prizes", "400"),
+      line("tents", "90", "80").copy(fund = "camp", year = None)
+    )
+    val files = SpendingFiles.Empty.copy(
+      choices = put.toVector.map((payment, line) =>
+        PaymentChoice(
+          NumberedPayment(payment, Nth.Only),
+          Vector(PaymentPart(Some(line), payment.amount))
+        )
+      )
+    )
+    BudgetView
+      .of(of, Year, None, Some(Vector.empty), Some(Spending.of(tables.toVector, of, files, Today)))
+      .sortBy(_.fund.id)
+
+  private val Tents = LineAt("camp", None, key("tents"))
+  private val Prizes = LineAt("main", Some(Year), key("prizes"))
+  private val OfCamp = table("camp.tsv", Some("camp"), inEuro("2025-01-02", "tents", "5"))
+
+  private def spentOf(views: Vector[FundView]): Vector[(Option[BigDecimal], Boolean)] =
+    views.map(view => (view.total.spent, view.isSpentAtLeast))
+
+  "A bank's statement" should "make every fund uncertain on which its payments may be" in {
+    val put = paid("2025-01-10", "10") -> Tents
+    val placed = inEuro("2025-01-10", "", "10")
+    spentOf(both(put)(statement(placed), OfCamp)) shouldBe
+      Vector((sum("15"), false), (sum("0"), false))
+    // Its other payments may be of the camp too, on whose line nobody has put them.
+    val open = inEuro("2025-03-10", "", "7")
+    val seen = both(put)(statement(placed, open), OfCamp)
+    spentOf(seen) shouldBe Vector((sum("15"), true), (sum("0"), true))
+    seen.map(_.since) shouldBe Vector(
+      Some(LocalDate.of(2025, 1, 2)),
+      Some(LocalDate.of(2025, 1, 10))
+    )
+    // One that did not read may have payments of any fund.
+    val lost = statement().copy(isRead = false)
+    spentOf(both(put)(lost, OfCamp)) shouldBe Vector((sum("5"), true), (None, true))
+  }
+
+  it should "leave alone a fund that none of its payments can be of" in {
+    def camp(open: ExpenseRow) = both()(statement(open), OfCamp).map(_.isSpentAtLeast)
+    camp(inEuro("2024-12-30", "", "7")) shouldBe Vector(false, false)
+    camp(inEuro("2025-01-10", "", "-7")) shouldBe Vector(false, false)
+    // The row itself tells its fund.
+    camp(inEuro("2025-01-10", "", "7").copy(fund = Told.Is("main"))) shouldBe Vector(false, true)
+    // An empty cell of a table that names lines is of the table's fund.
+    both()(table("a.tsv", Some("main"), inEuro("2025-01-10", "", "7")), OfCamp)
+      .map(_.isSpentAtLeast) shouldBe Vector(false, true)
+  }
+
+  "A choice without its payment" should "make its fund uncertain while a table did not read" in {
+    val put = paid("2025-01-10", "10") -> Tents
+    val lost = notRead("a.tsv", Some("main"))
+    spentOf(both(put)(lost, OfCamp)) shouldBe Vector((sum("5"), true), (None, true))
+    // Of another fund, or with all tables read, it tells nothing of this one.
+    spentOf(both(paid("2025-01-10", "10") -> Prizes)(lost, OfCamp)) shouldBe
+      Vector((sum("5"), false), (None, true))
+    spentOf(both(put)(OfCamp)) shouldBe Vector((sum("5"), false), (None, false))
+  }
+
+  "A fund with a payment in another's table alone" should "not be compared before it is over" in {
+    val put = paid("2025-01-10", "10") -> Tents
+    val read = table("a.tsv", Some("main"), inEuro("2025-01-10", "", "10"))
+    for other <- Vector(read, notRead("a.tsv", Some("main"))) do
+      both(put)(other).map(_.spentNotCompared) shouldBe Vector(Some(YearNotOver), None)
   }
 
   "What was reported" should "be held against what was spent once the year is over" in {

@@ -858,6 +858,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
           Some("USD"),
           Set.empty,
           ExpenseTable.isPlainText("a.xlsx"),
+          namesLines = true,
           read(table).rows
         )
       ),

@@ -68,6 +68,18 @@ final case class Columns(
   def withoutPeople: Columns =
     copy(described = PaymentColumns(None, None, None, described.document))
 
+  /** Whether a column that tells of people is chosen as another one too, whose values are kept or
+    * shown: the payee's, the purpose's or the tax number's, by this choice or by its heading. The
+    * document's is not to have any heading that may tell of people.
+    */
+  def showsPeople: Boolean =
+    val ofPeople = Vector(described.payee, described.purpose, described.taxNumber).flatten.toSet
+    val received = payments.collect { case Payments.OwnColumn(of) => of }.flatten
+    val others = Vector(date, amount) ++
+      Vector(line, currency, inFund, fund, year, received, described.document).flatten
+    others.exists(name => ofPeople(name) || ExpenseWords.isOfPeople(name)) ||
+    described.document.exists(ExpenseWords.isPrivate)
+
 /** The columns by which a person knows a payment, none of which has to be there; `taxNumber` is the
   * payee's, and `document` the number of the payment's document.
   */

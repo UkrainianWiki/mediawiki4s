@@ -109,6 +109,13 @@ private[budget] object ExpenseWords:
     val name = nameOf(heading)
     Describing.collectFirst { case (column, words) if words.matches(name) => column }
 
+  /** The place of a column among those of the same heading, in its name. */
+  private val Place = """ \([0-9]+\)$""".r
+
+  /** Whether the column of this `name` is the payee's, the purpose's or the tax number's. */
+  def isOfPeople(name: String): Boolean =
+    describing(Place.replaceFirstIn(name.trim, "")).exists(_ != Document)
+
   /** Whether a column has the debits, beside which a table has its credits. */
   def isDebit(heading: String): Boolean = Debit.findFirstIn(nameOf(heading)).isDefined
 

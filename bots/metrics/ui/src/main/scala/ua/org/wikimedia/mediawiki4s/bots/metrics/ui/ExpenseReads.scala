@@ -19,6 +19,7 @@ private[ui] final case class TableGave(
         asked.currency,
         asked.replaces.toSet,
         ExpenseTable.isPlainText(asked.file),
+        asked.columns.line.isDefined,
         gave.fold(_ => Vector.empty, _.rows)
       ),
       gave.isRight,

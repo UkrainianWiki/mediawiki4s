@@ -1815,7 +1815,10 @@ export interface PaymentsAnswer {
   problems: ProblemView[]
   /** A table with a problem may have its payments all the same, without whom they were paid to. */
   tables: { name: string; problem: ExpenseProblemView | null }[]
-  /** The newest first, those without a day last. */
+  /**
+   * Those of the year's days and lines, and all that its `unused` counts, which may be of another
+   * year's days. The newest first, those without a day last.
+   */
   payments: PaymentView[]
   /** The choices of the year that count nowhere; they can only be taken back. */
   unused: (PaymentName & { choice: ChosenPart[] })[]

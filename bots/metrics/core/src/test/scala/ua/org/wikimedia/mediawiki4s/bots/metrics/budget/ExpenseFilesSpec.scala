@@ -93,7 +93,15 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   private def placed(rows: ExpensesRead): PlacedExpenses = Expenses.placed(
     Vector(
-      TableOfExpenses("a.csv", Some("main"), Some("UAH"), Set.empty, isPlainText = true, rows.rows)
+      TableOfExpenses(
+        "a.csv",
+        Some("main"),
+        Some("UAH"),
+        Set.empty,
+        isPlainText = true,
+        namesLines = true,
+        rows.rows
+      )
     ),
     Ours,
     Vector.empty,

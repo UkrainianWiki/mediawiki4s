@@ -6,7 +6,9 @@ import java.time.LocalDate
   *
   * `fund` is the id of its fund, and `currency` its own, each for the rows that do not tell
   * another. `replaces` are the names of the tables in whose place it stands. One that `isPlainText`
-  * is of a file that cannot tell a number from a text, as [[ExpenseTable.isPlainText]] says.
+  * is of a file that cannot tell a number from a text, as [[ExpenseTable.isPlainText]] says. One
+  * that `namesLines` has a column for the budget line; of one without it, as a bank's statement, a
+  * person may put a payment on a line of any fund.
   */
 final case class TableOfExpenses(
     name: String,
@@ -14,6 +16,7 @@ final case class TableOfExpenses(
     currency: Option[String],
     replaces: Set[String],
     isPlainText: Boolean,
+    namesLines: Boolean,
     rows: Vector[ExpenseRow]
 ) extends Unshown
 
@@ -81,7 +84,28 @@ final case class Unused(
     reason: UnusedReason,
     paid: Tally,
     received: Tally
-)
+):
+
+  /** Whether the numbers of a `year` have it. */
+  def isToldIn(year: Int, budget: Budget): Boolean =
+    Unused.isToldIn(year, budget, fund, this.year)
+
+object Unused:
+
+  /** Whether the numbers of a `year` tell a row of this `fund` and budget year `of`: also one of
+    * which either is not known, or whose year is none of the fund's.
+    */
+  private[budget] def isToldIn(
+      year: Int,
+      budget: Budget,
+      fund: Option[String],
+      of: Option[Int]
+  ): Boolean =
+    fund.forall(id =>
+      budget.funds
+        .find(_.id == id)
+        .exists(own => own.hasDayIn(year) && of.forall(one => one == year || !own.hasDayIn(one)))
+    )
 
 /** A fund with one of its budget years, `None` for a fund that is not looked at by year. */
 final case class FundAt(fund: String, year: Option[Int])
@@ -147,8 +171,9 @@ final case class WrittenWay(
 ) extends Unshown
 
 /** How many `rows` of a fund are equal in date, money and line in two tables, or stand again in one
-  * table, where both names are the same. All of those that are counted are so each time; the others
-  * are equal in what is written for the line, also in nothing.
+  * table, where both names are the same. All of those that are counted are so each time, a divided
+  * payment also where only a part of it is on a line; the others are equal in what is written for
+  * the line, also in nothing, or are not from a grant.
   */
 final case class Repeated(
     fund: String,
@@ -185,8 +210,8 @@ object ChoicesTold:
   *
   * `payments` has how each payment of the tables is known again, with how many equal ones there are
   * in one table; where two tables have another number of them, both. `ofNoGrant` are in no other
-  * sum here, and `choices` tells of those that count nowhere. The parts of a divided payment count
-  * each as a row.
+  * sum here, and `choices` tells of those that count nowhere, `missed` being the funds and years of
+  * their lines where no table has the payment. The parts of a divided payment count each as a row.
   */
 final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
@@ -203,7 +228,8 @@ final case class PlacedExpenses(
     maybeLostZero: Map[String, Vector[Int]],
     payments: Map[PaymentId, Set[Int]],
     ofNoGrant: Vector[OfNoGrant],
-    choices: ChoicesTold
+    choices: ChoicesTold,
+    missed: Set[FundAt]
 ) extends Unshown
 
 object Expenses:

@@ -3,7 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 import java.time.{LocalDate, Month, YearMonth}
 
 /** A table that a person chose, with no rows where it was not `isRead`. It `hasFunds` where a
-  * column of it tells the fund, so that its rows may be of any.
+  * column of it tells the fund, so that its rows may be of any; so may those of a table that names
+  * no lines.
   */
 final case class ChosenTable(table: TableOfExpenses, isRead: Boolean, hasFunds: Boolean)
     extends Unshown
@@ -70,11 +71,19 @@ final case class Spending(
   private def isLate(since: LocalDate, first: LocalDate): Boolean =
     YearMonth.from(since).isAfter(YearMonth.from(first))
 
-  /** Whether a table, read or not, may have expenses of the fund. */
-  def hasTable(fund: String): Boolean = (read ++ notRead).exists(_.forall(_ == fund))
+  /** Whether a table, read or not, may have expenses of a fund and year, or a person put some of
+    * them there.
+    */
+  def hasTable(fund: String, year: Option[Int]): Boolean =
+    (read ++ notRead).exists(_.forall(_ == fund)) ||
+      until(fund, year).isDefined || placed.missed(FundAt(fund, year))
 
-  /** Whether a table that did not read may have expenses of the fund. */
-  def lacksTable(fund: String): Boolean = notRead.exists(_.forall(_ == fund))
+  /** Whether a table that did not read may have expenses of a fund and year: also one of another
+    * fund, while no table has a payment that a person put there.
+    */
+  def lacksTable(fund: String, year: Option[Int]): Boolean =
+    notRead.exists(_.forall(_ == fund)) ||
+      notRead.nonEmpty && placed.missed(FundAt(fund, year))
 
   /** Whether payments that may be of a fund and year are not counted. What was received is none. */
   def lacksRows(fund: Fund, year: Option[Int]): Boolean =
@@ -136,7 +145,8 @@ object Spending:
       Expenses.placed(tables.map(_.table), budget, files.pairs, files.choices, files.rates, today)
     val (read, notRead) =
       tables.filterNot(of => placed.replaced.contains(of.table.name)).partition(_.isRead)
-    def fundOf(of: ChosenTable) = of.table.fund.filterNot(_ => of.hasFunds)
+    def fundOf(of: ChosenTable) =
+      of.table.fund.filterNot(_ => of.hasFunds || !of.table.namesLines)
     Spending(
       placed,
       localOf(files.rates, tables),
