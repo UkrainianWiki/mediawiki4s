@@ -25,14 +25,24 @@ private[lua] final class TextFunctions(page: ScriptPage, exchange: Exchange):
     "jsonDecode" -> decode
   )
 
-  def options: LuaTable = exchange.table(
-    "comma" -> message("comma-separator"),
-    "and" -> text(page.message("and") + page.message("word-separator")),
-    "ellipsis" -> message("ellipsis"),
-    "nowiki_protocols" -> protocols
-  )
+  /** The messages are asked for when they are used, so that a page without `mw.text.listToText`
+    * needs none.
+    */
+  def options: LuaTable =
+    val table = exchange.table("nowiki_protocols" -> protocols)
+    table.metatable = Some(
+      exchange.library("__index" -> (call => Array(option(call(Second)))))
+    )
+    table
 
-  private def message(key: String): LuaString = text(page.message(key))
+  private def option(name: Value): Value = name match
+    case name: LuaString =>
+      name.raw match
+        case "comma"    => text(page.message("comma-separator"))
+        case "and"      => text(page.message("and") + page.message("word-separator"))
+        case "ellipsis" => text(page.message("ellipsis"))
+        case _          => Nil
+    case _ => Nil
 
   /** Patterns for the protocols that a link can begin with, such as `mailto:`. */
   private def protocols: LuaTable =

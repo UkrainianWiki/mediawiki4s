@@ -62,7 +62,7 @@ private[lua] final class Host(
       "isSubsting" -> (_ => Array(Bool.False)),
       "getFrameTitle" -> (call => Array(text(frames.titleOf(string(call, 1))))),
       "setTTL" -> (_ => none),
-      "addWarning" -> (_ => none),
+      "addWarning" -> addWarning,
       "loadJsonData" -> (call => Array(loadJsonData(string(call, 1))))
     )
     val mw = runFile(LuaFiles.Mw) match
@@ -163,6 +163,12 @@ private[lua] final class Host(
       case text: LuaString => Some(Utf8.repaired(text))
       case _               => None
     Array(text(frames.child(string(call, 1), title, entries(call, Third))))
+
+  /** A preview alone shows the warning. */
+  private def addWarning(call: Arguments): Array[Value] =
+    if call(1).kind != "string" then
+      fail("bad argument #1 to 'addWarning' (string expected)")
+    none
 
   private def countExpensive(@unused call: Arguments): Array[Value] =
     askExpensive()
