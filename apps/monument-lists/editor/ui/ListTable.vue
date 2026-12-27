@@ -1217,7 +1217,7 @@ function follow(event: Event): void {
 }
 
 /* A photo's input with its search lies over the rows below, as a menu does. */
-.ml-grid .ml-cell__input.ml-photo--search {
+.ml-grid .ml-cell--photo .ml-cell__input--search {
   top: 0;
   inset-inline-start: 0;
   box-sizing: border-box;
@@ -1227,11 +1227,11 @@ function follow(event: Event): void {
   box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.06));
 }
 
-.ml-grid .ml-cell__input.ml-photo--found {
+.ml-grid .ml-cell--photo .ml-cell__input--found {
   width: max(100%, 24rem);
 }
 
-.ml-grid--narrow .ml-cell__input.ml-photo--search {
+.ml-grid--narrow .ml-cell--photo .ml-cell__input--search {
   max-width: calc(100cqw - var(--ml-ids));
 }
 

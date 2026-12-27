@@ -44,6 +44,8 @@ const emit = defineEmits<{
   chosen: []
   /** What was done to a pasted value. */
   told: [text: string]
+  /** Whether photos are listed under it. */
+  found: [any: boolean]
 }>()
 
 const msg = useMessages()
@@ -176,6 +178,7 @@ onMounted(() => {
       @update:model-value="set"
       @chosen="emit('chosen')"
       @told="(text: string) => emit('told', text)"
+      @found="(any: boolean) => emit('found', any)"
     />
     <PlaceInput
       v-else-if="field.kind === 'place'"

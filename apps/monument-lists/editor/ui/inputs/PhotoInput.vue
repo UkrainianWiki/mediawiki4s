@@ -36,6 +36,8 @@ const emit = defineEmits<{
   /** A file was picked: the value is complete. */
   chosen: []
   told: [text: string]
+  /** Whether files are listed under it, which take more room. */
+  found: [any: boolean]
 }>()
 
 const msg = useMessages()
@@ -72,6 +74,7 @@ const found = ref<Found | 'searching' | 'failed'>()
 const listed = computed(() =>
   Array.isArray(found.value) && !props.disabled ? found.value : []
 )
+watch(() => listed.value.length > 0, any => emit('found', any))
 const said = computed(() => {
   if (found.value === 'searching') return msg('photo-searching')
   if (found.value === 'failed') return msg('photo-search-failed')
@@ -115,11 +118,7 @@ function pick(file: string): void {
 </script>
 
 <template>
-  <div
-    class="ml-photo"
-    :class="{ 'ml-photo--search': full || finds, 'ml-photo--found': listed.length }"
-    @paste="paste"
-  >
+  <div class="ml-photo" @paste="paste">
     <img
       v-if="full && files.picture(committed ?? '')"
       :key="files.picture(committed ?? '')"
