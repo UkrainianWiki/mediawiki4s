@@ -62,8 +62,9 @@ program on this computer: stop it when you are done.
   the bot found comes as data (`found`), so a new rule, value or kind of finding needs its text there.
   An account's name goes only into the page and into the link to its contributions.
 - The budget is one state too, `src/state/useBudget.ts`, held in memory alone. It is asked for only while the tab
-  "Budget" or "Results" is open, and nothing of it but the numbers and keys of lines stands outside its own screen:
-  the results are shown to others. Its sums are texts of digits (`moneyText`), never numbers of JavaScript.
+  "Budget" or "Results" is open, and nothing of it but the numbers of lines stands outside its own screen, nor
+  in an address: the results are shown to others. A link there leads to `#budget`, and which line is meant stays in
+  the state (`wanted`). Its sums are texts of digits (`moneyText`), never numbers of JavaScript.
   What was typed and not saved outlives another tab or year. Each form remembers what the budget had when it was opened
   (`basis`): when that changed, it says so and saves only after a choice, and what was typed for a line that is gone
   stays in `BudgetLost.vue`. A reading that waits to be kept is replaced only once a person agreed and the next one was read.

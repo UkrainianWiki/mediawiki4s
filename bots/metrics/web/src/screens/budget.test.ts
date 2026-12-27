@@ -238,6 +238,34 @@ describe('Reading a spreadsheet', () => {
     expect(shown()).toContain('a site that the bot does not open')
   })
 
+  it('reads nothing while it looks for them, and says why', async () => {
+    const { reply, answer } = held()
+    bot.replies[offer] = () => reply
+    await opened()
+    await press('Look for spreadsheets')
+    await choosePlan()
+    expect(isReady('Read the spreadsheet')).toBe(false)
+    expect(shown()).toContain('You can read one when the bot has finished looking for spreadsheets.')
+    await answer(offeredSample)
+    expect(isReady('Read the spreadsheet')).toBe(true)
+    expect(shown()).not.toContain('has finished looking')
+  })
+
+  it('reads nothing in place of what waits while it looks for them', async () => {
+    const { reply, answer } = held()
+    has({})
+    await readPlan({ ...previewNew, otherFunds: ['Another grant'] })
+    await chooseYear(2025)
+    bot.replies[offer] = () => reply
+    await press('Look for spreadsheets')
+    await press('Go to 2026')
+    expect(isReady('Read “Another grant”')).toBe(false)
+    expect(isReady('Keep')).toBe(true)
+    expect(shown()).toContain('has finished looking')
+    await answer(offeredSample)
+    expect(isReady('Read “Another grant”')).toBe(true)
+  })
+
   it('says where to give the addresses when the project has none', async () => {
     bot.replies['GET api/project'] = () => [200, { ...project, years: [2026], reports: [2026], settings: { ...project.settings, links: { grant: null, reports: {} } } }]
     await opened()
@@ -574,12 +602,6 @@ describe('The tree of a fund', () => {
     expect(shown()).toContain('There is no report of 2026 yet')
   })
 
-  it('opens at the line that the address names', async () => {
-    history.replaceState(null, '', '#budget/example-prizes')
-    await opened()
-    expect(focused()).toContain('Example prizes')
-    expect(rows()[1]![0]).toBe('1.1 Example prizes')
-  })
 })
 
 describe('Saying what a line pays for', () => {
@@ -671,6 +693,14 @@ describe('Saying what a line pays for', () => {
       activity: null,
       note: 'By hand'
     })
+  })
+
+  it('takes no note of a total that is made of the lines, and says why', async () => {
+    hasFund({ total: { ...main.total, own: false } })
+    await opened()
+    await press('Total of the lines: Details')
+    expect(allByRole('button', /Write a note$/)).toEqual([])
+    expect(shown()).toContain('The spreadsheet gave no total')
   })
 
   it('closes with Escape, back on its button', async () => {
@@ -775,13 +805,45 @@ describe('The results', () => {
     bot.replies['GET api/reports/2026'] = () => [200, report]
   })
 
-  it('link a programme to its lines by their keys alone, without a name or a sum', async () => {
+  const [prizes, postage] = contests.under as [BudgetLineView, BudgetLineView]
+  const own = { programmes: ['photos'], direction: null, inherited: false }
+
+  it('link a programme to its lines, with no name, key or sum of one anywhere', async () => {
+    hasFund({ lines: [{ ...contests, under: [{ ...prizes, pays: own }, postage] }, lessons] })
     await opened()
     await press('Open all')
     const link = byRole('link', /In the budget, line 1$/)
-    expect(link.getAttribute('href')).toBe('#budget/example-contests')
+    expect(link.getAttribute('href')).toBe('#budget')
     expect(shown()).not.toContain('600')
-    expect(shown()).not.toContain('Example prizes')
+    for (const { name, key } of [contests, prizes]) {
+      expect(document.body.innerHTML).not.toContain(name)
+      expect(document.body.innerHTML).not.toContain(key)
+    }
+  })
+
+  it('lead to the line, of which the address tells nothing', async () => {
+    hasFund({ lines: [{ ...contests, under: [{ ...prizes, pays: own }, postage] }, lessons] })
+    await opened()
+    await press('Open all')
+    await follow(/In the budget, line 1.1$/)
+    expect(location.hash).toBe('#budget')
+    expect(focused()).toContain('Example prizes')
+    expect(rows()[1]![0]).toBe('1.1 Example prizes')
+    // Later a person is at something else.
+    const other = byRole('button', 'Read a spreadsheet')
+    other.focus()
+    await comeBack()
+    expect(document.activeElement).toBe(other)
+  })
+
+  it('leave this page as it is when a link is opened in another', async () => {
+    await opened()
+    await press('Open all')
+    const link = byRole('link', /In the budget, line 1$/)
+    link.addEventListener('click', (event) => event.preventDefault())
+    await new DOMWrapper(link).trigger('click', { ctrlKey: true })
+    await toTab('Budget')
+    expect(focused()).not.toContain('Example contests')
   })
 
   it('have no link when the budget has no such line', async () => {
@@ -805,7 +867,7 @@ async function chooseYear(year: number): Promise<void> {
   await click(allByRole('option', String(year))[0]!)
 }
 
-async function follow(name: string): Promise<void> {
+async function follow(name: string | RegExp): Promise<void> {
   const changed = new Promise((done) => window.addEventListener('hashchange', done, { once: true }))
   await click(byRole('link', name))
   await changed
@@ -1333,17 +1395,6 @@ describe('Small things of the budget', () => {
     const reported = rows().map((row) => row[2])
     expect(reported[1]).toBe('not broken down')
     expect(reported.slice(3, 7)).toEqual(['not known', 'not known', 'at least 5.00', 'not known'])
-  })
-
-  it('tells that a line of the address is not there, and tries it once', async () => {
-    history.replaceState(null, '', '#budget/no-such-line')
-    await opened()
-    expect(shown()).toContain('The budget of 2026 does not have the line of this link any more')
-    const other = byRole('button', 'Read a spreadsheet')
-    other.focus()
-    hasFund({ lines: [contests, lessons, { ...lessons, key: 'no-such-line' }] })
-    await comeBack()
-    expect(document.activeElement).toBe(other)
   })
 
   it('keeps the form of a fund when Escape closes a calendar', async () => {

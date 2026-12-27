@@ -417,6 +417,7 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
                     @save="save(row)"
                     @close="close(row)"
                   />
+                  <p v-else-if="!row.line && !shown.total.own">{{ msg('budget-total-no-note') }}</p>
                   <p v-else>
                     <cdx-button
                       data-change

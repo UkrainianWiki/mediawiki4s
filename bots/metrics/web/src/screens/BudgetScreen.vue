@@ -27,7 +27,8 @@ defineProps<{ project: ProjectView }>()
 
 const { reportYear: year, pick } = useProject()
 const budget = useBudget()
-const { view, refused, asking, reading, isWaiting: hasWaiting, isNews, wantedFund } = budget
+const { view, refused, asking, reading, isWaiting: hasWaiting, isNews } = budget
+const { isLooking, wanted } = budget
 const { view: report, missing: noReport, again: readReport } = useReport(year)
 const { parts } = useAddress()
 const tree = useTree()
@@ -40,8 +41,6 @@ const opener = useTemplateRef<{ $el: HTMLElement }>('opener')
 
 /** What a person wants to read in place of what waits, and was not asked about yet. */
 const instead = ref<BudgetReadRequest>()
-/** The year and the key of a line that the address names and the budget does not have. */
-const missing = ref<{ year: number; line: string }>()
 
 /** Whether the form was opened in the year that is shown. */
 const formAsked = computed({
@@ -190,43 +189,18 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
-/** The line that the address names was shown; it is again once the address changed. */
-let isShown = false
-
+/** Shows the line whose link was followed, once: later a person is at something else. */
 watch(
-  [parts, view],
-  async ([[tab, line], there], [before]) => {
-    if (before?.[0] !== tab || before?.[1] !== line) {
-      isShown = false
-      missing.value = undefined
-    }
-    if (tab !== 'budget' || !line || !there || isShown) return
+  [wanted, parts, view],
+  async () => {
+    const line = wanted.value
+    if (!line || !isHere() || !view.value) return
+    wanted.value = undefined
     await nextTick()
-    const own = funds.value ?? []
-    const first = shown.value.findIndex(({ fund }) => fund.id === wantedFund.value)
-    // The fund whose link was followed comes first, as another may have a line of that key.
-    const inOrder = first < 0 ? own : [own[first], ...own.filter((_, at) => at !== first)]
-    // It is looked for once: later a person is at something else.
-    isShown = true
-    let isThere = false
-    for (const fund of inOrder) {
-      isThere = (await fund?.show(decoded(line))) ?? false
-      if (isThere) break
-    }
-    missing.value = isThere ? undefined : { year: there.year, line }
-    wantedFund.value = undefined
+    await funds.value?.find((one) => one?.isOf(line.fund))?.show(line.key)
   },
   { immediate: true, flush: 'post' }
 )
-
-/** A person may have typed the address, so that it does not decode. */
-function decoded(part: string): string {
-  try {
-    return decodeURIComponent(part)
-  } catch {
-    return part
-  }
-}
 
 // The files are those of a folder, where others change them too.
 usePageSeen(() => {
@@ -262,9 +236,6 @@ usePageSeen(() => {
         <p>{{ msg('decisions-mend') }}</p>
       </template>
       <template v-else-if="view">
-        <cdx-message v-if="missing?.year === year" type="warning" class="budget__notice">
-          {{ msg('budget-line-missing', year) }}
-        </cdx-message>
         <cdx-message v-if="elsewhere" type="notice" class="budget__notice">
           <p>{{ msg(elsewhere.message, elsewhere.year) }}</p>
           <cdx-button @click="goTo(elsewhere.year)">
@@ -276,7 +247,8 @@ usePageSeen(() => {
         <p role="status" :class="{ page__unseen: !told }">{{ told }}</p>
         <cdx-message v-if="lost !== undefined" type="error" class="budget__notice">
           <p>{{ lost }}</p>
-          <cdx-button :disabled="asking?.isOn" @click="read(now!.asked)">
+          <p v-if="isLooking">{{ msg('budget-read-waits') }}</p>
+          <cdx-button :disabled="asking?.isOn || isLooking" @click="read(now!.asked)">
             {{ msg('budget-read-again') }}
           </cdx-button>
         </cdx-message>

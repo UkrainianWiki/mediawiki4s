@@ -116,6 +116,12 @@ export interface ReadDraft {
   fund?: string
 }
 
+/** A line by its fund and its key, which another fund may have too. */
+export interface WantedLine {
+  fund: string
+  key: string
+}
+
 export type FundSaid = NonNullable<BudgetKeepRequest['fund']>
 
 export interface Budget {
@@ -125,6 +131,8 @@ export interface Budget {
   refused: Readonly<Ref<string | undefined>>
   /** The searches for spreadsheets by their years. */
   offers: ReadonlyMap<number, Offer>
+  /** Whether one goes on, for any year, during which the bot reads no spreadsheet. */
+  isLooking: Readonly<Ref<boolean>>
   asking: Readonly<Ref<BudgetAsking | undefined>>
   reading: Readonly<Ref<BudgetReading | undefined>>
   /** Whether a reading waits whose loss a person has to agree to. */
@@ -137,8 +145,8 @@ export interface Budget {
   reasons: Map<string, Change<string>>
   /** The funds that a person is changing, by their ids. */
   funds: Map<string, Change<FundSaid>>
-  /** The fund whose line was asked for by a link in the results: two may have one key. */
-  wantedFund: Ref<string | undefined>
+  /** The line whose link in the results was followed, until it is shown. */
+  wanted: Ref<WantedLine | undefined>
   /** The form for reading of a year, as a person left it. */
   draftOf(year: number): ReadDraft
   again(): Promise<void>
@@ -230,8 +238,11 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
   const lines = reactive(new Map<string, Change<LineSaid>>())
   const reasons = reactive(new Map<string, Change<string>>())
   const funds = reactive(new Map<string, Change<FundSaid>>())
-  const wantedFund = ref<string>()
-  // A search and a reading are not in turn with the others: these go on while they do.
+  const wanted = shallowRef<WantedLine>()
+  /** The bot opens the pages of one year at a time. */
+  const isLooking = computed(() => [...offers.values()].some(({ isOn }) => isOn))
+  // A search or a reading is not in turn with the others: these go on while it does. The bot does
+  // one of the two at a time.
   const next = inTurn()
 
   function show(answer: BudgetAnswer): void {
@@ -261,7 +272,7 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
 
   async function look(): Promise<void> {
     const of = year.value
-    if (of === undefined || [...offers.values()].some(({ isOn }) => isOn)) return
+    if (of === undefined || isLooking.value || asking.value?.isOn) return
     offers.set(of, { year: of, isOn: true })
     const asked = await bot.ask(() => getOfferedSheets(of))
     const came = asked.answer ? { answer: asked.answer } : { failed: notDone(asked) }
@@ -279,7 +290,7 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
   }
 
   async function read(asked: BudgetReadRequest): Promise<void> {
-    if (asking.value?.isOn || reading.value?.isKeeping) return
+    if (asking.value?.isOn || isLooking.value || reading.value?.isKeeping) return
     const from = year.value ?? asked.year
     asking.value = { asked, from, isOn: true }
     const { answer, ...came } = await bot.ask(() => readBudget(asked))
@@ -490,6 +501,7 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
     view,
     refused: readonly(refused),
     offers,
+    isLooking,
     asking,
     reading,
     isWaiting,
@@ -497,7 +509,7 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
     lines,
     reasons,
     funds,
-    wantedFund,
+    wanted,
     draftOf,
     again,
     look,

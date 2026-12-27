@@ -30,7 +30,7 @@ const newFund = ''
 
 const emit = defineEmits<{ read: [asked: BudgetReadRequest] }>()
 
-const { offers, asking, reading, look, draftOf } = useBudget()
+const { offers, isLooking, asking, reading, look, draftOf } = useBudget()
 const id = useId()
 const root = useTemplateRef('root')
 
@@ -46,8 +46,6 @@ const yearChosen = toRef(draft, 'year')
 const fundChosen = toRef(draft, 'fund')
 
 const offer = computed(() => offers.get(props.year))
-/** The bot opens the pages of one year at a time. */
-const isLooking = computed(() => [...offers.values()].some(({ isOn }) => isOn))
 const pages = computed(() => linksOf(props.project.settings, props.year))
 const isBusy = computed(() => asking.value?.isOn === true || reading.value?.isKeeping === true)
 const chosen = computed(() =>
@@ -141,7 +139,7 @@ async function lookNow(): Promise<void> {
 }
 
 function submit(): void {
-  if (isBusy.value || !from.value || !fills.value || fund.value === null) return
+  if (isBusy.value || isLooking.value || !from.value || !fills.value || fund.value === null) return
   emit('read', {
     ...from.value,
     sheet: sheet.value === anySheet ? null : String(sheet.value),
@@ -276,12 +274,13 @@ defineExpose({ focus, has: (one: Element | null) => root.value?.contains(one) ??
       </cdx-field>
     </div>
 
+    <p v-if="isLooking">{{ msg('budget-read-waits') }}</p>
     <p class="read__buttons">
       <cdx-button
         type="submit"
         action="progressive"
         weight="primary"
-        :disabled="isBusy || !isReady"
+        :disabled="isBusy || isLooking || !isReady"
       >
         {{ msg('budget-read') }}
       </cdx-button>

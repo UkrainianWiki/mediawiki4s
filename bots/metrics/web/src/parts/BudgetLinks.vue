@@ -2,11 +2,12 @@
 import { computed, inject } from 'vue'
 
 import { msg } from '../i18n/messages'
-import { allLines, budgetKey } from '../state/useBudget'
+import { allLines, budgetKey, type WantedLine } from '../state/useBudget'
 
 /**
  * Links from a programme or an activity to its lines of the budget. The results are shown to
- * others, so nothing of the budget stands here but the numbers of its lines.
+ * others, so nothing of the budget stands here but the numbers of its lines, and none of it in the
+ * address, which the browser keeps in its history.
  */
 const props = defineProps<{
   programme?: string
@@ -38,6 +39,11 @@ function nameOf(number: string | null): string {
     ? msg('budget-link-bare', props.whose)
     : msg('budget-link-line', props.whose, number)
 }
+
+/** The line is told to the tab "Budget" of this page; the link opened in another shows them all. */
+function follow(event: MouseEvent, line: WantedLine): void {
+  if (!event.ctrlKey && !event.metaKey && !event.shiftKey) budget!.wanted.value = line
+}
 </script>
 
 <template>
@@ -46,9 +52,9 @@ function nameOf(number: string | null): string {
     <template v-for="({ fund, key, number }, at) in lines" :key="`${fund} ${key}`">
       <a
         class="page__link"
-        :href="`#budget/${encodeURIComponent(key)}`"
+        href="#budget"
         :aria-label="nameOf(number)"
-        @click="budget!.wantedFund.value = fund"
+        @click="follow($event, { fund, key })"
         >{{ lines.length > 1 ? (number ?? at + 1) : msg('budget-link') }}</a
       >{{ ' ' }}
     </template>

@@ -94,7 +94,10 @@ async function save(): Promise<void> {
     ?.focus()
 }
 
-defineExpose({ show: async (line: string) => (await lines.value?.show(line)) ?? false })
+defineExpose({
+  isOf: (fund: string) => props.fund.id === fund,
+  show: async (line: string) => (await lines.value?.show(line)) ?? false
+})
 </script>
 
 <template>

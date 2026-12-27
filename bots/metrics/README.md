@@ -1082,8 +1082,8 @@ Open *Budget* and choose the year. Without a budget the page begins with these q
 
 1. **Where is the budget?**
    - *In a spreadsheet that the grant request or the report links to.* The bot looks for them when you press
-     *Look for spreadsheets*. It needs the addresses of the grant request and of the year's report from [the
-     settings](#the-settings-in-projectjson); one of them is enough.
+     *Look for spreadsheets*, and reads none until it has finished. It needs the addresses of the grant request
+     and of the year's report from [the settings](#the-settings-in-projectjson); one of them is enough.
    - *At another public address*: a Google spreadsheet that anybody may open by its link. Save any other as a
      file.
    - *In a file of the project's folder*: an `.xlsx` file.
@@ -1127,13 +1127,17 @@ in, and Google is sent the address of the spreadsheet, never your contact or you
 - **Left out**: income, since the budget here is of spending alone, and other funds of the same sheet. Read
   each of those by itself.
 
+A spreadsheet that is older than what you keep puts its sums over the newer ones: the bot goes by what you read
+last. Look at *Sums that change* before you keep it.
+
 When several sheets have a budget, the page asks which one is meant. *Keep* takes all that was read, *Do not
 keep* none of it. The bot holds only the last spreadsheet that it read, until you say one or the other, and
 loses it when it ends. While a count runs nothing can be saved: what you read or typed waits on the page, and
 you press *Keep* or *Save* again once the count has ended.
 
 Reading the same spreadsheet again doubles nothing, and what you said of a line stays with it. A line of the
-same name in the next year starts with what you said of it the year before.
+same name in the next year starts with the programmes or the direction of the year before, and without an
+activity, since an activity belongs to one year.
 
 ### The table
 
@@ -1148,7 +1152,7 @@ under it.
   you say otherwise. The page offers a programme of the same name, but chooses none by itself. *Details* then
   has the results of the year beside the money, and in *Results* the programme or activity has a link *In the
   budget*. A line that pays for several programmes stands once with its whole sum: the bot divides no money.
-- **A note** can stand at any line and at the total.
+- **A note** can stand at any line, and at the total when the spreadsheet gave one.
 - **Where the sums are from.** *Published* is what was read at a public address, whoever read it. *From your
   file* and *Typed by hand* are not known to be public, though the same sum may be published elsewhere: read
   it at its public address, and the page marks it so.
@@ -1197,8 +1201,9 @@ shows no budget until it is corrected.
 **To type a sum yourself**, add a row to `sources.tsv` with an `id` of your own, the `kind` `typed` and the
 day, write the sum into `lines.tsv`, and that `id` into the column beside it, such as `granted_from`.
 
-A header needs every column. The page saves nothing into a file that has columns of your own, since they would
-be lost, and opens none that is a link. When you save a file elsewhere while the page is open, the page writes
+These tables take no remarks: a line that begins with `#` is read as a row, and the page tells it as a mistake.
+Empty lines are read over, and a save leaves them out. A header needs every column. The page saves nothing into
+a file that has columns of your own, since they would be lost, and opens none that is a link. When you save a file elsewhere while the page is open, the page writes
 nothing over it: it tells you, and you save again. When a programme, a direction or an activity that a line
 names is taken out of your files, the page tells the line; correct it there.
 
@@ -1208,6 +1213,8 @@ names is taken out of your files, the page tells the line; correct it there.
   is what the report of the year says.
 - A line's sum in the local currency is compared only while a spreadsheet is read, and not kept.
 - A fund cannot be removed on the page. Without its lines it can be taken out of `funds.tsv`.
+- When you change both the name of a line and what was granted for it in `lines.tsv`, the next reading of a report
+  does not know the line again: the preview shows a new line beside yours. Join the two in `lines.tsv`.
 - What stands under *Good to know* is in English, also when the page is in Ukrainian.
 - What you typed and did not save, and a spreadsheet that you read and did not keep, are not in your files.
   The browser asks before you close or reload the page, and they are lost when you go on.

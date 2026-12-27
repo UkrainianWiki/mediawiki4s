@@ -34,7 +34,7 @@ const emit = defineEmits<{ keep: []; drop: []; read: [asked: BudgetReadRequest] 
 /** So many rows are seen at a glance; more are behind their heading. */
 const few = 12
 
-const { offers, asking, sayFund } = useBudget()
+const { offers, isLooking, asking, sayFund } = useBudget()
 const id = useId()
 const heading = useTemplateRef('heading')
 
@@ -226,6 +226,11 @@ function toggle(name: string): void {
   if (!turned.value.delete(name)) turned.value.add(name)
 }
 
+/** Whether a person can say which sheet or fund is meant. */
+const hasChoice = computed(() =>
+  ['several-sheets', 'no-such-sheet', 'no-such-fund'].includes(props.answer.problem?.reason ?? '')
+)
+
 function goneText({ pays, activity }: PreviewLineView): string {
   const text = allPaysText({ pays, activity }, props.view)
   return text === undefined ? '' : msg('budget-gone-pays', text)
@@ -258,14 +263,12 @@ defineExpose({ focus: () => heading.value?.focus() })
 
     <cdx-message v-if="answer.problem" type="warning" class="preview__notice">
       <p>{{ problemText(answer.problem) }}</p>
-      <p
-        v-if="['several-sheets', 'no-such-sheet', 'no-such-fund'].includes(answer.problem.reason)"
-        class="preview__buttons"
-      >
+      <p v-if="hasChoice && isLooking">{{ msg('budget-read-waits') }}</p>
+      <p v-if="hasChoice" class="preview__buttons">
         <cdx-button
           v-for="value in answer.problem.values"
           :key="value"
-          :disabled="isBusy"
+          :disabled="isBusy || isLooking"
           @click="
             emit(
               'read',
@@ -439,11 +442,12 @@ defineExpose({ focus: () => heading.value?.focus() })
         <p v-if="answer.revenues">{{ msg('budget-revenues', answer.revenues) }}</p>
         <template v-if="answer.otherFunds.length">
           <p>{{ msg('budget-other-funds') }}</p>
+          <p v-if="isLooking">{{ msg('budget-read-waits') }}</p>
           <p class="preview__buttons">
             <cdx-button
               v-for="value in answer.otherFunds"
               :key="value"
-              :disabled="isBusy"
+              :disabled="isBusy || isLooking"
               @click="emit('read', { ...reading.asked, fundInSheet: value })"
             >
               {{ msg('budget-read-this', value) }}
