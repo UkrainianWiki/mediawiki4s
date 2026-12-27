@@ -5,6 +5,7 @@ import App from '../App.vue'
 import paymentsSample from '../api/samples/budget-payments.json'
 import statementSample from '../api/samples/budget-statement.json'
 import project from '../api/samples/project.json'
+import ready from '../api/samples/report-ready.json'
 import counting from '../api/samples/run-counting.json'
 import type {
   BudgetAnswer,
@@ -12,7 +13,8 @@ import type {
   ChosenPart,
   PaymentsAnswer,
   PaymentsRequest,
-  PaymentView
+  PaymentView,
+  ReportView
 } from '../api/types'
 import { setLanguage } from '../i18n/messages'
 import { FakeBot, held } from '../testing/bot'
@@ -22,6 +24,7 @@ const budget = 'GET api/budget/2026'
 const list = 'GET api/budget/payments/2026'
 const put = 'PUT api/budget/payments'
 const categories = 'PUT api/budget/categories'
+const sums = 'POST api/budget/payments/sums'
 
 const statement = statementSample as unknown as BudgetAnswer
 const sample = paymentsSample as unknown as PaymentsAnswer
@@ -55,6 +58,7 @@ beforeEach(() => {
   bot = new FakeBot()
   bot.replies['GET api/project'] = () => [200, { ...project, years: [2025, 2026], reports: [] }]
   bot.replies['GET api/reports/2026'] = () => [404, { why: 'none' }]
+  bot.replies[sums] = () => [200, { paid: tallied(2, '150.00'), received: tallied(0) }]
   has()
   vi.stubGlobal(
     'ResizeObserver',
@@ -67,6 +71,10 @@ beforeEach(() => {
   Element.prototype.scrollBy = () => undefined
   Element.prototype.scrollIntoView = () => undefined
 })
+
+function tallied(rows: number, amount?: string) {
+  return { rows, sums: amount === undefined ? [] : [{ currency: 'USD', amount }], unsummed: 0 }
+}
 
 /** What the bot has from now on. */
 function has(of: Partial<PaymentsAnswer> = {}, view: Partial<BudgetAnswer> = {}): BudgetAnswer {
@@ -175,6 +183,17 @@ async function chooseLine(name: string | RegExp, words: string): Promise<void> {
   await click(own.querySelector<HTMLElement>('[role=option]')!)
 }
 
+/** Types in a field of lines, chooses nothing in its list, and leaves it. */
+async function typeLine(name: string | RegExp, words: string): Promise<void> {
+  const box = byRole('combobox', name)
+  box.focus()
+  await flushPromises()
+  await new DOMWrapper(box).setValue(words)
+  await flushPromises()
+  box.blur()
+  await flushPromises()
+}
+
 async function show(which: string): Promise<void> {
   await select('Show', which)
 }
@@ -266,6 +285,17 @@ describe('The way to the list', () => {
     expect(screen()).toContain('No payment waits for a line.')
   })
 
+  it('leads to all payments where only money received waits for a line', async () => {
+    const paid = tallied(0)
+    const unused = [
+      { fund: null, year: null, reason: 'no-line' as const, paid, received: tallied(1, '20.00') }
+    ]
+    has({}, { unused })
+    await opened()
+    await press(/^(Look at the payments|Put \d+ payments? on budget lines)$/)
+    expect(names()).toHaveLength(4)
+  })
+
   it('has nothing of a payment in the address, the title or the storage, nor after it is closed', async () => {
     await openedList()
     const words = /courier|parcels/i
@@ -285,7 +315,6 @@ describe('A payment', () => {
     await openedList()
     expect(row(parcelName)).toContain('Parcels')
     expect(row(parcelName)).toContain('In “statement.csv” and “later.csv”')
-    expect(row(parcelName)).toContain('Not on a line yet')
     await show('Everything')
     expect(names()).toHaveLength(4)
     expect(row(beforeName)).toContain('1.2 Example postage')
@@ -377,15 +406,44 @@ describe('A payment', () => {
     expect(said()!.payments[0]!.parts).toEqual([])
   })
 
+  it('has what was chosen taken back when a person empties all of it', async () => {
+    saves()
+    await openedList()
+    await show('Chosen by hand')
+    await press(`${beforeName}: Change`)
+    await typeLine('Budget line', '')
+    await select('Category', 'No category')
+    await press('Save')
+    expect(said()!.payments[0]!.parts).toEqual([])
+  })
+
+  it('has a line and a category back that are gone since', async () => {
+    const old = [{ ...postage, key: 'example-old', category: 'old-gifts' }]
+    has({ payments: [parcel, chosen(before, old)] })
+    saves()
+    await openedList()
+    await show('Everything')
+    await press(`${beforeName}: Change`)
+    await typeLine('Budget line', '1.1')
+    await press('Save')
+    // Nobody can tell from this refusal of the bot that something is gone, since the payment had it.
+    bot.replies[put] = () => [409, { why: 'the reason' }]
+    await press('Undo')
+    expect(said()!.payments[0]!.parts).toEqual(old)
+    expect(alerts()).toContain('the reason')
+    // What was saved is told no more, so the button says what it undoes.
+    expect(allByRole('button', 'Undo the last save')).toHaveLength(1)
+  })
+
   it('of which the day or the sum is not known can only be mended in its file', async () => {
     const parts = [{ amount: null, category: null, line: null, noGrant: false, reason: 'no-amount' }]
     const bare = { ...parcel, amount: null, currency: null, nth: null, of: null, parts, suggested: [] }
-    has({ payments: [bare as unknown as PaymentView] })
+    has({ payments: [{ ...bare, lacks: ['amount'] } as unknown as PaymentView] })
     await openedList()
     await show('Everything')
     const [name] = names()
-    expect(row(name!)).toContain('the sum is missing or cannot be read')
-    expect(row(name!)).toContain('Mend it in the file')
+    expect(row(name!)).toContain('Its sum is missing or cannot be read. Write it in the file “statement.csv”')
+    expect(row(name!)).not.toContain('Not counted')
     expect(allByRole('checkbox', name!)).toHaveLength(0)
   })
 
@@ -398,6 +456,115 @@ describe('A payment', () => {
     await show('Everything')
     expect(row(parcelName)).toContain('1.2 Example postage')
     expect(row(parcelName)).toContain('Not counted: there is no rate for its currency yet')
+  })
+})
+
+describe('A line whose number is typed', () => {
+  const unfit = 'Choose a line from the list, or empty the field.'
+
+  it('is taken when the field is left', async () => {
+    saves()
+    await openedList()
+    await press(`${parcelName}: Choose`)
+    await typeLine('Budget line', '1.1')
+    await select('Category', 'Prizes')
+    expect(byRole('combobox', 'Budget line')).toHaveProperty('value', '1.1 Example prizes')
+    await press('Save')
+    expect(said()!.payments[0]!.parts).toEqual([
+      { ...postage, key: 'example-prizes', category: 'prizes' }
+    ])
+  })
+
+  it('is taken in place of the line that the payment had', async () => {
+    saves()
+    await openedList()
+    await show('Everything')
+    await press(`${beforeName}: Change`)
+    await typeLine('Budget line', '1.1')
+    await press('Save')
+    expect(said()!.payments[0]!.parts).toEqual([{ ...postage, key: 'example-prizes' }])
+  })
+
+  it('is taken for many, and for a part', async () => {
+    bot.replies[put] = () => [200, statement]
+    await openedList()
+    await show('Everything')
+    await tick(parcelName)
+    await tick(beforeName)
+    await press('Choose for the 2 ticked')
+    await typeLine('Budget line', '1.1')
+    await select('Category', 'Travel')
+    await press('Save for 2 payments')
+    expect(said()!.payments.map(({ parts }) => parts[0]!.key)).toEqual([
+      'example-prizes',
+      'example-prizes'
+    ])
+    await press(`${parcelName}: Choose`)
+    await press('Divide this payment')
+    await typeLine('Part 1: Budget line', '1.1')
+    await type('Part 1: How much, in USD?', '40')
+    await typeLine('Part 2: Budget line', '1.2')
+    await type('Part 2: How much, in USD?', '20')
+    await press('Save')
+    expect(said()!.payments[0]!.parts.map(({ key }) => key)).toEqual([
+      'example-prizes',
+      'example-postage'
+    ])
+  })
+
+  it.each([
+    ['one', async () => press(`${parcelName}: Choose`), 'Save', 'Budget line'],
+    [
+      'many',
+      async () => {
+        await tick(parcelName)
+        await press('Choose for the ticked one')
+      },
+      'Save for 1 payment',
+      'Budget line'
+    ],
+    [
+      'a part',
+      async () => {
+        await press(`${parcelName}: Choose`)
+        await press('Divide this payment')
+        await type('Part 1: How much, in USD?', '40')
+        await type('Part 2: How much, in USD?', '20')
+        await tick('Part 2: Not from a grant')
+      },
+      'Save',
+      'Part 1: Budget line'
+    ]
+  ])('that is no line keeps the save of %s from going out', async (_, open, save, name) => {
+    saves()
+    await openedList()
+    await open()
+    await typeLine(name, 'posters')
+    await select(/Category$/, 'Prizes').catch(() => select('Part 1: Category', 'Prizes'))
+    expect(screen()).toContain(unfit)
+    await press(new RegExp(`^(Save|${save})$`))
+    expect(bot.count(put)).toBe(0)
+    expect(document.activeElement).toBe(byRole('combobox', name))
+    expect(byRole('combobox', name)).toHaveProperty('value', 'posters')
+    // What is typed is not lost unseen either.
+    await press('Back to the budget')
+    expect(allByRole('dialog')).toHaveLength(1)
+    await press('Stay here')
+    await typeLine(name, '1.1')
+    await press(new RegExp(`^(Save|${save})$`))
+    expect(said()!.payments[0]!.parts[0]!.key).toBe('example-prizes')
+  })
+
+  it('and emptied takes the payment off its line', async () => {
+    saves()
+    await openedList()
+    await show('Everything')
+    await press(`${beforeName}: Change`)
+    await typeLine('Budget line', '')
+    await press('Save')
+    expect(said()!.payments[0]!.parts).toEqual([
+      { fund: null, year: null, key: null, noGrant: false, category: 'postage', part: null }
+    ])
   })
 })
 
@@ -427,6 +594,12 @@ describe('A payment that is divided', () => {
       { ...postage, key: 'example-prizes', category: null, part: '40.5' },
       { fund: null, year: null, key: null, noGrant: true, category: null, part: '19.50' }
     ])
+  })
+
+  it('has the focus in the new part when one is added', async () => {
+    await divide()
+    await press('Add a part')
+    expect(document.activeElement).toBe(byRole('combobox', 'Part 3: Budget line'))
   })
 
   it('is one again when its other parts are taken away', async () => {
@@ -476,6 +649,34 @@ describe('Suggestions', () => {
     await openedList()
     expect(row(parcelName)).toContain('1.2 Example postage or 1.1 Example prizes')
     expect(allByRole('button', /Take this/)).toHaveLength(0)
+  })
+})
+
+describe('Several likely lines or categories', () => {
+  const lines = [...parcel.suggested, { fund: 'main', year: 2026, key: 'example-prizes' }]
+
+  it.each([
+    ['lines', { suggested: lines, suggestedCategories: ['postage'] }],
+    ['categories', { suggested: parcel.suggested, suggestedCategories: ['postage', 'prizes'] }]
+  ])('of %s have no button, nor a part in the suggestions of the ticked', async (_, of) => {
+    has({ payments: [{ ...parcel, ...of }] })
+    await openedList()
+    expect(row(parcelName)).toContain(' or ')
+    expect(allByRole('button', /Take this/)).toHaveLength(0)
+    await tick(parcelName)
+    expect(allByRole('button', /Take the suggestions/)).toHaveLength(0)
+  })
+
+  it('are each a choice in the form', async () => {
+    saves()
+    has({ payments: [{ ...parcel, suggested: lines, suggestedCategories: ['postage', 'prizes'] }] })
+    await openedList()
+    await press(`${parcelName}: Choose`)
+    await press('Budget line: 1.1 Example prizes')
+    await press('Category: Postage')
+    expect(byRole('combobox', 'Budget line')).toHaveProperty('value', '1.1 Example prizes')
+    await press('Save')
+    expect(said()!.payments[0]!.parts).toEqual([{ ...postage, key: 'example-prizes' }])
   })
 })
 
@@ -538,6 +739,81 @@ describe('Many payments', () => {
   })
 })
 
+describe('The form for the ticked', () => {
+  it('tells what they come to, as the bot reckons it', async () => {
+    await openedList()
+    await show('Everything')
+    await tick(parcelName)
+    await tick(beforeName)
+    await press('Choose for the 2 ticked')
+    await chooseLine('Budget line', '1.1')
+    await vi.waitFor(() => expect(screen()).toContain('Ticked: 2 payments (150.00 USD).'))
+    expect(screen()).toContain('Left on this line now: at most 50.50 USD.')
+    expect(bot.bodies(sums).at(-1)).toEqual({
+      payments: [
+        { day: '2026-01-20', amount: '60', currency: 'USD', document: '13', nth: 1, of: 1 },
+        { day: '2026-01-12', amount: '90', currency: 'USD', document: '12', nth: 1, of: 1 }
+      ]
+    })
+  })
+
+  it('goes with the last tick, as with the button that takes all of them off', async () => {
+    await openedList()
+    await tick(parcelName)
+    await press('Choose for the ticked one')
+    await select('Category', 'Travel')
+    await tick(parcelName, false)
+    expect(allByRole('combobox', 'Category')).toHaveLength(0)
+  })
+
+  it('tells of a payment that its table puts on another line', async () => {
+    const line = { fund: 'main', year: 2026, key: 'example-postage' }
+    const parts = [{ ...parcel.parts[0]!, line, reason: null }]
+    has({ payments: [{ ...parcel, parts, suggested: [], suggestedCategories: [] }] })
+    await opened()
+    await press('Put 1 payment on budget lines')
+    await show('Everything')
+    await tick(parcelName)
+    await press('Choose for the ticked one')
+    await chooseLine('Budget line', '1.1')
+    expect(screen()).toContain('One of them has another line now: it is put on this one.')
+  })
+})
+
+describe('What the list tells where it matters', () => {
+  it('leaves out what its filter says already', async () => {
+    await openedList()
+    expect(row(parcelName)).not.toContain('Not on a line yet')
+    await show('Everything')
+    expect(row(parcelName)).toContain('Not on a line yet')
+  })
+
+  it.each([
+    ['currency', 'Its currency is not known. Choose the currency of the table', 'Mend it'],
+    ['day', 'Its day is missing or cannot be read. Write it in the file', 'currency'],
+    ['amount', 'Its sum is missing or cannot be read. Write it in the file', 'currency']
+  ] as const)('says at a payment without its %s how to go on', async (lack, words, not) => {
+    const bare = { ...parcel, amount: null, currency: null, nth: null, of: null, suggested: [] }
+    has({ payments: [{ ...bare, lacks: [lack] } as unknown as PaymentView] })
+    await openedList()
+    const [name] = names()
+    expect(row(name!)).toContain(words)
+    expect(row(name!)).toContain('until then no line can be chosen')
+    expect(row(name!)).not.toContain(not)
+  })
+
+  it('keeps an open form in sight, however many the next filter shows', async () => {
+    const all = many(120)
+    has({ payments: all })
+    await openedList()
+    await press('Show 50 more')
+    await press(/^.*Example payee 90: Choose$/)
+    await select('Category', 'Travel')
+    await select('Month', 'January 2026')
+    expect(allByRole('combobox', 'Category')).toHaveLength(1)
+  })
+})
+
 describe('After a save', () => {
   it('it is undone for all of them, back to what each had', async () => {
     saves()
@@ -552,6 +828,55 @@ describe('After a save', () => {
     expect(said()!.payments.map((one) => one.parts)).toEqual([[], [postage]])
     expect(status()).toContain('Undone for 2 payments.')
     expect(allByRole('button', 'Undo')).toHaveLength(0)
+  })
+
+  it('that puts a line over its budget says so in words', async () => {
+    const shown = structuredClone(statement.shown)
+    const [fund] = shown
+    const line = fund!.lines[0]!.under.find(({ key }) => key === 'example-prizes')!
+    line.left = { amount: '-843.34', atMost: true }
+    await openedList()
+    await press(`${parcelName}: Choose`)
+    await chooseLine('Budget line', '1.1')
+    bot.replies[put] = () => [200, has({}, { shown })]
+    await press('Save')
+    expect(status()).toContain('“1.1 Example prizes” is over its budget by at least 843.34 USD.')
+    expect(status()).not.toContain('-843.34')
+  })
+
+  it('of a payment that keeps a category or a line that is gone goes out with the others', async () => {
+    const old = [{ ...postage, category: 'old-gifts' }]
+    has({ payments: [parcel, chosen(before, old)] })
+    await openedList()
+    await show('Everything')
+    await tick(parcelName)
+    await tick(beforeName)
+    await press('Choose for the 2 ticked')
+    await chooseLine('Budget line', '1.1')
+    bot.replies[put] = () => [409, { why: 'refused: January 12' }]
+    await press('Save for 2 payments')
+    // The old category is no reason: nothing of these is gone.
+    expect(alerts()).toContain('refused: January 12')
+    expect(alerts()).not.toContain('is not there any more')
+  })
+
+  it('that is refused since a line is gone tells of which payments, by day and sum', async () => {
+    await openedList()
+    await show('Everything')
+    await tick(parcelName)
+    await tick(beforeName)
+    await press('Choose for the 2 ticked')
+    await chooseLine('Budget line', '1.1')
+    bot.replies[put] = () => {
+      const shown = statement.shown.map((one) => ({ ...one, lines: [] }))
+      has({}, { shown })
+      return [409, { why: 'the budget has no such line' }]
+    }
+    await press('Save for 2 payments')
+    expect(alerts()).toContain('is not there any more')
+    expect(alerts()).toContain('January 20, 2026, 60.00 USD')
+    expect(alerts()).toContain('January 12, 2026, 90.00 USD')
+    expect(alerts()).not.toMatch(/courier/)
   })
 
   it('that comes too late for a payment, what was typed stays and the change is told', async () => {
@@ -645,9 +970,40 @@ describe('After a save', () => {
     }
     await press('Save')
     expect(alerts()).toContain('is in no table any more')
+    expect(alerts()).toContain('“January 20, 2026, 60.00 USD, number 13” is in no table')
     expect(alerts()).toContain('1.1 Example prizes')
+    expect(alerts()).not.toMatch(/courier/)
     await press('Dismiss')
     expect(alerts()).toBe('')
+  })
+})
+
+describe('A link to a line of the budget', () => {
+  it('does not close a list with something ticked, and says so', async () => {
+    const report = structuredClone(ready) as unknown as ReportView
+    report.report!.year = 2026
+    report.report!.whole!.programmes[0]!.id = 'photos'
+    bot.replies['GET api/reports/2026'] = () => [200, report]
+    const shown = structuredClone(statement.shown)
+    const line = shown[0]!.lines[0]!.under.find(({ key }) => key === 'example-prizes')!
+    line.pays = { programmes: ['photos'], direction: null, inherited: false }
+    has({}, { shown })
+    await openedList()
+    await tick(parcelName)
+    await click(byRole('tab', 'Results'))
+    await press('Open all')
+    const changed = new Promise((done) =>
+      window.addEventListener('hashchange', done, { once: true })
+    )
+    await click(byRole('link', /In the budget, line 1.1$/))
+    await changed
+    await flushPromises()
+    expect(lists()).toHaveLength(1)
+    expect(alerts()).toContain('You followed a link to “1.1 Example prizes”')
+    await press('Back to the budget')
+    await press('Close without saving')
+    expect(lists()).toHaveLength(0)
+    expect(focused()).toContain('Example prizes')
   })
 })
 
@@ -683,6 +1039,12 @@ describe('Choices that count nowhere', () => {
     expect(screen()).toContain('January 12, 2026, 90.00 USD, number 12: 1.2 Example postage, Postage')
     bot.replies[put] = () => [200, has({ payments: [parcel], unused: [] })]
     await press('January 12, 2026, 90.00 USD, number 12: Take back')
+    expect(bot.count(put)).toBe(0)
+    expect(text(byRole('dialog'))).toContain('It cannot be undone')
+    await press('Leave it')
+    expect(bot.count(put)).toBe(0)
+    await press('January 12, 2026, 90.00 USD, number 12: Take back')
+    await click(allByRole('button', 'Take back').at(-1)!)
     expect(said()!.payments[0]).toMatchObject({ document: '12', parts: [] })
     expect(screen()).not.toContain('number 12')
   })
@@ -725,6 +1087,30 @@ describe('The categories', () => {
     expect(asked.categories.at(-1)).toEqual({ key: null, name: 'Insurance' })
     expect(asked.removed).toEqual([{ key: 'prizes', payments: 1 }])
     expect(status()).toContain('The categories are saved.')
+  })
+
+  it('have the cursor in the new one, and in the one that takes the place of the last', async () => {
+    await openedList()
+    await press('Categories')
+    await press('Add a category')
+    expect(document.activeElement).toBe(byRole('textbox', 'Name of category 10'))
+    expect(screen()).toContain('Every category needs a name')
+    expect(byRole('button', 'Save the categories')).toHaveProperty('disabled', true)
+    await press('Remove “the new category”')
+    expect(document.activeElement).toBe(byRole('textbox', 'Name of category 9'))
+  })
+
+  it('saved after payments leave no button that would undo the payments', async () => {
+    saves()
+    await openedList()
+    await press(`${parcelName}: Take this`)
+    expect(allByRole('button', 'Undo')).toHaveLength(1)
+    await press('Categories')
+    await type('Name of category 2', 'Gifts')
+    bot.replies[categories] = () => [200, statement]
+    await press('Save the categories')
+    expect(status()).toContain('The categories are saved.')
+    expect(allByRole('button', 'Undo')).toHaveLength(0)
   })
 
   it('are offered in the language of the page before the project has any', async () => {

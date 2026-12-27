@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxButton } from '@wikimedia/codex'
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue'
 
 import type { BudgetAnswer, BudgetLineView, WrittenWayView } from '../api/types'
 import { daysText, numberText, orText } from '../i18n/formats'
@@ -45,6 +45,8 @@ const ready = computed(() =>
   })
 )
 
+/** What is typed for a way and is no line. */
+const loose = reactive(new Map<string, string>())
 const saving = ref<string>()
 const problem = ref<{ written: string; why: BudgetNotSaved }>()
 
@@ -144,8 +146,10 @@ async function focus(): Promise<void> {
                 :lines="linesOf(way.fund)"
                 :likely="way.likely ?? []"
                 :model-value="chosen.get(idOf(way))?.said ?? null"
+                :loose="loose.get(idOf(way)) ?? ''"
                 :disabled="chosen.get(idOf(way))?.isSaving"
                 @update:model-value="choose(way, $event)"
+                @update:loose="loose.set(idOf(way), $event)"
               />
               <p class="ways__about">{{ aboutText(way) }}</p>
               <cdx-button

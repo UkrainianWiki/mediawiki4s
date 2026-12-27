@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { CdxButton, CdxCheckbox, CdxField, CdxSelect, CdxTextInput } from '@wikimedia/codex'
-import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 
 import type { BudgetAnswer } from '../api/types'
 import { msg } from '../i18n/messages'
 import {
+  hasWords,
   knownCategories,
   lineAtId,
   lineAtOf,
@@ -19,7 +20,7 @@ import { type BudgetNotSaved, isSame } from '../state/useBudget'
 import { moneyOf } from './expenseTexts'
 import LineChoice from './LineChoice.vue'
 import NotSavedText from './NotSavedText.vue'
-import { categoryText, leftOnLine, linesToChoose } from './paymentTexts'
+import { categoryText, leftOnLine, lineAtText, linesToChoose } from './paymentTexts'
 
 /**
  * On which line a payment is, and of which category, also in parts. Without a `payment` it is said
@@ -39,6 +40,12 @@ const said = defineModel<PartSaid[]>({ required: true })
 const emit = defineEmits<{ save: []; close: []; takeBack: [] }>()
 
 const root = useTemplateRef<HTMLFormElement>('root')
+
+/** What was given last: the form has it back only later, and one step may change it twice. */
+let latest = said.value
+watch(said, (now) => (latest = now), { flush: 'sync' })
+/** What was there when the form was opened: what was typed since goes by a button alone. */
+const first = said.value
 
 const lines = computed(() => linesToChoose(props.view))
 /** The likely lines first, as other payments to the same payee had them. */
@@ -61,6 +68,22 @@ const currency = computed(() => props.payment?.currency ?? '')
 const sums = computed(() =>
   divided(props.payment?.amount ?? '0', said.value.map(({ amount }) => amount))
 )
+/** What is suggested where there are several of it, each to be chosen by itself. */
+const offers = computed(() => {
+  const { suggested = [], suggestedCategories = [] } = props.payment ?? {}
+  if (isDivided.value) return []
+  const lines = suggested.map((line) => ({
+    label: msg('expense-line'),
+    text: lineAtText(line, props.view),
+    change: { line: lineAtId(line), noGrant: false, words: '' }
+  }))
+  const keys = suggestedCategories.map((category) => ({
+    label: msg('payment-category'),
+    text: categoryText(category, props.view),
+    change: { category }
+  }))
+  return [lines, keys].filter(({ length }) => length > 1)
+})
 /** What the parts come to, as it is typed. */
 const told = computed(() => {
   const { rest, over, isWhole } = sums.value
@@ -87,22 +110,31 @@ function labelOf(at: number, label: string): string {
 }
 
 function leftOf({ line }: PartSaid): string | undefined {
-  return line === null ? undefined : leftOnLine(lineAtOf(line), props.view)
+  const left = line === null ? undefined : leftOnLine(lineAtOf(line), props.view)
+  if (!left) return undefined
+  return msg(left.over ? `payment-line-now-${left.over}` : 'payment-line-now-left', left.text)
+}
+
+function give(now: PartSaid[]): void {
+  latest = now
+  said.value = now
 }
 
 function set(at: number, change: Partial<PartSaid>): void {
-  said.value = said.value.map((part, place) => (place === at ? { ...part, ...change } : part))
+  give(latest.map((part, place) => (place === at ? { ...part, ...change } : part)))
 }
 
 async function add(): Promise<void> {
-  said.value = [...said.value, nothingSaid]
-  await focus(isDivided.value && said.value.length > 2 ? said.value.length - 1 : 0)
+  // The first of two parts is what was said of the whole.
+  const at = latest.length > 1 ? latest.length : 0
+  give([...latest, nothingSaid])
+  await focus(at)
 }
 
 async function remove(at: number): Promise<void> {
-  const left = said.value.filter((_, place) => place !== at)
+  const left = latest.filter((_, place) => place !== at)
   // The only part is the whole payment.
-  said.value = left.length === 1 ? [{ ...left[0]!, amount: '' }] : left
+  give(left.length === 1 ? [{ ...left[0]!, amount: '' }] : left)
   await focus(Math.min(at, left.length - 1))
 }
 
@@ -120,14 +152,16 @@ async function focus(at: number): Promise<void> {
   root.value?.querySelectorAll('[data-part]')[at]?.querySelector('input')?.focus()
 }
 
-function submit(): void {
-  if (!props.isSaving && props.canSave) emit('save')
+async function submit(): Promise<void> {
+  // A number typed in full is taken for its line as the field is left, a moment before.
+  await nextTick()
+  if (props.isSaving) return
+  const at = said.value.findIndex(hasWords)
+  if (at >= 0) await focus(at)
+  else if (props.canSave) emit('save')
 }
 
 /** Escape closes the form, but not from an open list, where it closes that. */
-/** What was there when the form was opened: what was typed since goes by a button alone. */
-const first = said.value
-
 function escape({ target }: KeyboardEvent): void {
   const isListOpen = (target as HTMLElement).getAttribute('aria-expanded') === 'true'
   if (!isListOpen && isSame(said.value, first)) emit('close')
@@ -155,19 +189,22 @@ onMounted(() => void focus(0))
             :likely="likely"
             :model-value="part.line"
             :disabled="isSaving || part.noGrant"
+            :loose="part.words"
             @update:model-value="set(at, { line: $event })"
+            @update:loose="set(at, { words: $event })"
           />
           <p v-if="part.noGrant" />
-          <p v-else-if="leftOf(part) !== undefined">{{ msg('payment-line-now-left', leftOf(part)!) }}</p>
+          <p v-else-if="leftOf(part) !== undefined">{{ leftOf(part) }}</p>
           <p v-else-if="!payment">{{ msg('payment-line-as-it-is') }}</p>
           <p v-else-if="payment.written && !isDivided">
             {{ msg('payment-line-as-written', payment.written) }}
           </p>
+          <slot name="line" />
           <cdx-checkbox
             :model-value="part.noGrant"
             class="payment-form__grant"
             :disabled="isSaving"
-            @update:model-value="set(at, { noGrant: Boolean($event), line: null })"
+            @update:model-value="set(at, { noGrant: Boolean($event), line: null, words: '' })"
           >
             <span v-if="isDivided" class="page__unseen">{{ msg('payment-part', at + 1) }}:{{ ' ' }}</span>
             {{ msg('payment-no-grant') }}
@@ -217,12 +254,25 @@ onMounted(() => void focus(0))
       </cdx-button>
     </p>
     <slot />
+    <p v-for="(some, of) in offers" :key="of" class="payment-form__offers">
+      {{ some[0]!.label }}:
+      <cdx-button
+        v-for="{ label, text, change } in some"
+        :key="text"
+        type="button"
+        :disabled="isSaving"
+        :aria-label="msg('finding-act', label, text)"
+        @click="set(0, change)"
+      >
+        {{ text }}
+      </cdx-button>
+    </p>
     <p class="payment-form__buttons">
       <cdx-button
         type="submit"
         action="progressive"
         weight="primary"
-        :disabled="isSaving || !canSave"
+        :disabled="isSaving || !(canSave || said.some(hasWords))"
       >
         {{ saveLabel }}
       </cdx-button>
@@ -283,6 +333,19 @@ onMounted(() => void focus(0))
 
 .payment-form__grant {
   margin-top: 0.5rem;
+}
+
+.payment-form .payment-form__offers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.payment-form__offers :deep(.cdx-button) {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
 }
 
 .payment-form .payment-form__buttons {

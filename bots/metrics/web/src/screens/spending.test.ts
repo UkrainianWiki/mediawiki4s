@@ -162,6 +162,13 @@ async function chooseLine(name: string | RegExp, words: string): Promise<void> {
   await click(first!)
 }
 
+/** Types a line, chooses nothing in the list, and leaves the field. */
+async function typeLine(name: string | RegExp, words: string): Promise<void> {
+  await search(name, words)
+  ;(document.activeElement as HTMLElement).blur()
+  await flushPromises()
+}
+
 /** Waits for what is asked a moment after a person stopped typing. */
 async function settled(): Promise<void> {
   await new Promise((done) => setTimeout(done, 350))
@@ -918,6 +925,23 @@ describe('Names of lines that the budget does not have', () => {
     expect(focused()).toBe('Line names that the budget does not have (1)')
   })
 
+  it('take a number that is typed in full, and tell of other text at the field', async () => {
+    bot.replies[pair] = () => [200, spent]
+    await opened()
+    await press(/^Line names/)
+    await typeLine(ofPrice, 'posters')
+    expect(shown()).toContain('Choose a line from the list, or empty the field.')
+    // The open list lies over the message of the field, so it tells it too.
+    expect(text(document.querySelector('.cdx-menu__no-results')!)).toContain(
+      'Choose a line from the list, or empty the field.'
+    )
+    expect(allByRole('button', 'Example price: Save')).toHaveLength(0)
+    await typeLine(ofPrice, '1.1')
+    expect(shown()).not.toContain('Choose a line from the list, or empty the field.')
+    await press('Example price: Save')
+    expect((bot.bodies(pair) as LinePairsRequest[])[0]!.pairs[0]!.key).toBe('example-prizes')
+  })
+
   it('are saved together', async () => {
     bot.replies[pair] = () => [200, { ...spent, ways: [] }]
     await opened()
@@ -1465,6 +1489,22 @@ describe('An open line', () => {
     await openLine('Example lessons')
     await press('Example lessons: Move money from this line')
   }
+
+  it('goes to a line whose number is typed, and not out while other text stands there', async () => {
+    bot.replies[move] = () => [200, spent]
+    await opened()
+    await openMove()
+    await fillMove()
+    await typeLine('To which line?', 'posters')
+    expect(shown()).toContain('Choose a line from the list, or empty the field.')
+    await press('Move')
+    expect(bot.count(move)).toBe(0)
+    expect(document.activeElement).toBe(byRole('combobox', 'To which line?'))
+    await typeLine('To which line?', '1.1')
+    await press('Move')
+    expect(bot.bodies(move)).toHaveLength(1)
+    expect((bot.bodies(move)[0] as { to: string }).to).toBe('example-prizes')
+  })
 
   async function fillMove(amount = '50'): Promise<void> {
     await chooseLine('To which line?', 'prizes')

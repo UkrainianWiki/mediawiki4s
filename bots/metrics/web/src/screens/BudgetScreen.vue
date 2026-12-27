@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxButton, CdxInfoChip, CdxMessage } from '@wikimedia/codex'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { BudgetReadRequest, ProjectView } from '../api/types'
 import { msg } from '../i18n/messages'
@@ -11,6 +11,7 @@ import BudgetPreview from '../parts/BudgetPreview.vue'
 import BudgetReadForm from '../parts/BudgetReadForm.vue'
 import ConfirmDialog from '../parts/ConfirmDialog.vue'
 import PaymentList from '../parts/PaymentList.vue'
+import { lineAtText } from '../parts/paymentTexts'
 import ProblemTable from '../parts/ProblemTable.vue'
 import SpendingPart from '../parts/SpendingPart.vue'
 import WithReason from '../parts/WithReason.vue'
@@ -18,7 +19,7 @@ import YearCategories from '../parts/YearCategories.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useAddress } from '../state/address'
 import { isTypedIn, lineless } from '../state/payments'
-import { newDraft, useBudget } from '../state/useBudget'
+import { newDraft, useBudget, type WantedLine } from '../state/useBudget'
 import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
 import { useReport } from '../state/useReport'
@@ -104,12 +105,20 @@ const lost = computed(() => {
 function openList(): void {
   const now = document.activeElement
   cameFrom = now instanceof HTMLElement ? now : undefined
-  const isWaiting = view.value?.unused.some(({ reason }) => lineless.includes(reason))
+  const isWaiting = view.value?.unused.some(
+    ({ reason, paid }) => lineless.includes(reason) && paid.rows > 0
+  )
   payments.open(year.value!, isWaiting ? 'no-line' : 'all')
 }
 
 async function closeList(): Promise<void> {
   payments.close(year.value!)
+  const line = held.value
+  held.value = undefined
+  if (line) {
+    wanted.value = line
+    return
+  }
   await nextTick()
   const button = document.querySelector<HTMLElement>('[data-payments]')
   ;(cameFrom?.isConnected ? cameFrom : (button ?? heading.value))?.focus()
@@ -215,6 +224,18 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
+/** The line whose link was followed while the list had something that is not saved. */
+const held = shallowRef<WantedLine>()
+const heldText = computed(() => {
+  if (!held.value || !view.value) return undefined
+  const { fund, key } = held.value
+  return msg(
+    'payments-link-waits',
+    lineAtText({ fund, year: view.value.year, key }, view.value),
+    msg('payments-back')
+  )
+})
+
 /** Shows the line whose link was followed, once: later a person is at something else. */
 watch(
   [wanted, parts, view, list],
@@ -222,7 +243,10 @@ watch(
     const line = wanted.value
     if (!line || !isHere() || !view.value) return
     // What is not saved in the list of payments is not dropped for it.
-    if (list.value && isTypedIn(list.value)) return
+    if (list.value && isTypedIn(list.value)) {
+      ;[held.value, wanted.value] = [line, undefined]
+      return
+    }
     if (list.value) payments.close(view.value.year)
     wanted.value = undefined
     await nextTick()
@@ -264,6 +288,9 @@ usePageSeen(() => {
         />
         <p>{{ msg('decisions-mend') }}</p>
       </template>
+      <cdx-message v-if="list && heldText !== undefined" type="notice" role="alert" class="budget__notice">
+        {{ heldText }}
+      </cdx-message>
       <payment-list
         v-if="view?.canSave && list"
         :key="view.year"

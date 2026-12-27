@@ -55,6 +55,12 @@ export function bareName({ day, amount, currency }: Partial<PaymentName> | Payme
   )
 }
 
+/** The same with the number of its document, by which it is found in its file. */
+export function numberedName(payment: Partial<PaymentName> | PaymentView): string {
+  const name = bareName(payment)
+  return payment.document ? msg('payment-name-number', name, payment.document) : name
+}
+
 export function paymentText(payment: PaymentView): string {
   const { day, amount, currency, payee } = payment
   const name = payee.trim()
@@ -72,14 +78,14 @@ export function paymentText(payment: PaymentView): string {
 
 /** A line with a category, or that the money was not from a grant; none where nothing is said. */
 export function saidText(
-  { line, noGrant, category }: PartSaid,
+  { line, noGrant, words, category }: PartSaid,
   view: BudgetAnswer
 ): string | undefined {
   const isOf = category !== noCategory && category !== sameCategory
   const where = noGrant
     ? msg('payment-no-grant')
     : line === null
-      ? undefined
+      ? words.trim() ? msg('quoted', words.trim()) : undefined
       : lineAtText(lineAtOf(line), view)
   if (where === undefined) {
     return isOf ? msg('payment-suggested-category', categoryText(category, view)) : undefined
@@ -110,12 +116,17 @@ export function allSaidText(said: PartSaid[], currency: string, view: BudgetAnsw
   return texts.length ? listText(texts) : msg('payment-lost-nothing')
 }
 
-/** What is left of a line now, of whichever fund it is. */
-export function leftOnLine(line: LineAt, { shown, funds }: BudgetAnswer): string | undefined {
+/** What is left of a line now, of whichever fund it is, or by how much it is `over` its budget. */
+export function leftOnLine(
+  line: LineAt,
+  { shown, funds }: BudgetAnswer
+): { text: string; over?: 'over' | 'over-least' } | undefined {
   const fund = shown.find((one) => one.fund === line.fund && one.year === line.year)
   const left = allLines(fund?.lines ?? []).find(({ key }) => key === line.key)?.left
   const currency = funds.find(({ id }) => id === line.fund)?.currency
   if (!left || currency === undefined) return undefined
-  const sum = msg('tally-sum', amountText(left.amount), currency)
-  return left.atMost ? msg('budget-at-most', sum) : sum
+  const isOver = left.amount.startsWith('-')
+  const sum = msg('tally-sum', amountText(left.amount.replace(/^-/, '')), currency)
+  if (isOver) return { text: sum, over: left.atMost ? 'over-least' : 'over' }
+  return { text: left.atMost ? msg('budget-at-most', sum) : sum }
 }

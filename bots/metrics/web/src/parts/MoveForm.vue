@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxButton, CdxField, CdxMessage, CdxTextInput } from '@wikimedia/codex'
-import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { BudgetFundView, BudgetLineView, LineAfterView, MoveTriedView } from '../api/types'
 import { moneyText } from '../i18n/formats'
@@ -33,13 +33,16 @@ const root = useTemplateRef('root')
 const pause = 250
 const after = shallowRef<MoveTriedView>()
 const isUnfit = shallowRef(false)
+/** What is typed for the line and is none. */
+const loose = shallowRef('')
 let timer: ReturnType<typeof setTimeout> | undefined
 let latest = 0
 
 const target = computed(() => props.targets.find(({ key }) => key === said.value.to))
 const isGiven = computed(() => {
   const { amount, date, reason } = said.value
-  return target.value !== undefined && Boolean(amount.trim() && date && reason.trim())
+  const isNamed = target.value !== undefined || loose.value !== ''
+  return isNamed && Boolean(amount.trim() && date && reason.trim())
 })
 const sides = computed(() => {
   if (!after.value || !target.value) return []
@@ -88,8 +91,16 @@ onUnmounted(() => {
   latest += 1
 })
 
-function submit(): void {
-  if (!props.isSaving && isGiven.value && !isUnfit.value) emit('save')
+async function submit(): Promise<void> {
+  // A number typed in full is taken for its line as the field is left, a moment before.
+  await nextTick()
+  if (props.isSaving || !isGiven.value || isUnfit.value) return
+  if (target.value) emit('save')
+  else focus()
+}
+
+function focus(): void {
+  root.value?.querySelector<HTMLElement>('input')?.focus()
 }
 
 /** Escape closes the form, but not from a day or a list, where it closes that. */
@@ -98,12 +109,13 @@ function escape({ target }: KeyboardEvent): void {
   if (from.type !== 'date' && from.getAttribute('aria-expanded') !== 'true') emit('close')
 }
 
-onMounted(() => root.value?.querySelector<HTMLElement>('input')?.focus())
+onMounted(focus)
 </script>
 
 <template>
   <form ref="root" class="move" @submit.prevent="submit" @keydown.esc="escape">
     <line-choice
+      v-model:loose="loose"
       :label="msg('move-which')"
       :lines="targets"
       :model-value="said.to"

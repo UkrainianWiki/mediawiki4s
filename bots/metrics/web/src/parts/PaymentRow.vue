@@ -16,6 +16,8 @@ const props = defineProps<{
   ticked: boolean
   isOpen: boolean
   disabled: boolean
+  /** Whether only payments without a line are shown, so that it goes without saying. */
+  isLineless: boolean
 }>()
 const emit = defineEmits<{ tick: [on: boolean]; open: []; take: [] }>()
 
@@ -56,9 +58,12 @@ function whereOf({ line, noGrant, category, reason }: PlacedPartView, at: number
   const withCategory = (where: string): string =>
     msg('payment-with-category', where, categoryText(category, props.view))
   if (noGrant) return category === null ? msg('payment-no-grant') : withCategory(msg('payment-no-grant'))
-  const why =
-    reason === null || reason === 'no-line' ? [] : [msg('payment-not-counted', msg(`payment-reason-${reason}`))]
+  // What it lacks is told by itself, with the way on.
+  const isTold = reason === null || reason === 'no-line' || props.payment.lacks.length > 0
+  const why = isTold ? [] : [msg('payment-not-counted', msg(`payment-reason-${reason}`))]
   if (isOn) return [msg('payment-on-line', withCategory(lineAtText(isOn, props.view))), ...why].join('. ')
+  if (props.payment.lacks.length) return ''
+  if (props.isLineless && category === null && !why.length && parts.length === 1) return ''
   const waits = category === null ? msg('payment-waits') : withCategory(msg('payment-waits'))
   return why.length ? why.join(' ') : waits
 }
@@ -85,8 +90,10 @@ function whereOf({ line, noGrant, category, reason }: PlacedPartView, at: number
       <ul v-if="places.length > 1" class="payment__places">
         <li v-for="(place, at) in places" :key="at">{{ place }}</li>
       </ul>
-      <p v-else-if="places.length" class="payment__place">{{ places[0] }}</p>
-      <p v-if="!isPayable(payment)">{{ msg('payment-mend', payment.table, payment.row) }}</p>
+      <p v-else-if="places[0]" class="payment__place">{{ places[0] }}</p>
+      <p v-for="lack in payment.lacks" :key="lack">
+        {{ msg(`payment-lacks-${lack}`, payment.table, payment.row) }}
+      </p>
       <p v-if="isSuggested && !isOpen" class="payment__suggested">
         {{ msg('payment-suggested', suggestedText(payment, view)) }}
         <cdx-button

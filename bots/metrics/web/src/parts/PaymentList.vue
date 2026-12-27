@@ -7,11 +7,13 @@ import { msg, type MessageKey } from '../i18n/messages'
 import {
   categoryRows,
   chosenParts,
+  hasWords,
   isDivided,
   isOfWhich,
   isPayable,
   isSameChoice,
   isTypedIn,
+  lineAtId,
   lineless,
   nothingSaidOfMany,
   type PartSaid,
@@ -32,8 +34,17 @@ import { moneyOf, periodText, tallyText } from './expenseTexts'
 import NotSavedText from './NotSavedText.vue'
 import PaymentForm from './PaymentForm.vue'
 import PaymentRow from './PaymentRow.vue'
-import { allSaidText, bareName, leftOnLine, lineAtText, paymentText, suggestedText } from './paymentTexts'
+import {
+  allSaidText,
+  bareName,
+  leftOnLine,
+  lineAtText,
+  numberedName,
+  paymentText,
+  suggestedText
+} from './paymentTexts'
 import SuggestedPayments from './SuggestedPayments.vue'
+import TickedSums from './TickedSums.vue'
 import WithReason from './WithReason.vue'
 
 /**
@@ -45,7 +56,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { payments: state } = useBudget()
 const { filter, ticked, forms } = props.list
-const { answer, refused, bulk, lost, categories, news, undo, isSaving, ticksLost, changed } = props.list
+const { answer, refused, bulk, lost, categories, news, undo, isSaving, ticksLost, changed, gone: goneOnes } = props.list
 
 /** How many are drawn at a time. */
 const atOnce = 50
@@ -61,6 +72,8 @@ const isTaking = ref(false)
 /** Why something without a form of its own was not saved, and at what it was asked for. */
 const refusal = ref<{ at: string; problem: BudgetNotSaved }>()
 const notUndone = ref<BudgetNotSaved>()
+/** The choice without a payment that a person is asked about before it is taken back. */
+const askedBack = ref<(typeof unusedChoices.value)[number]>()
 
 const all = computed(() => answer.value?.payments ?? [])
 const payable = computed(
@@ -129,7 +142,10 @@ const found = computed(() => {
     )
   })
 })
-const shown = computed(() => found.value.slice(0, most.value))
+/** The first of them, and each that is being changed. */
+const shown = computed(() =>
+  found.value.filter((payment, at) => at < most.value || formOf(payment) !== undefined)
+)
 const more = computed(() => Math.min(found.value.length - shown.value.length, atOnce))
 const toTick = computed(() => found.value.filter(isPayable))
 const gone = computed(() => all.value.filter((payment) => isOfWhich(payment, 'line-gone')).length)
@@ -152,9 +168,13 @@ const replaced = computed(() => {
   const { line, noGrant } = bulkSaid.value
   if (line === null && !noGrant) return 0
   return tickedOnes.value.filter((payment) => {
-    const [now] = partsSaid(payment.choice)
-    const isChosen = now!.line !== null || now!.noGrant
-    return !isDivided(payment) && isChosen && (now!.line !== line || now!.noGrant !== noGrant)
+    if (isDivided(payment)) return false
+    const [now] = partsSaid(payment.choice) as [PartSaid]
+    if (now.noGrant) return !noGrant
+    // Where nobody chose, its table may have put it on a line.
+    const own = payment.parts[0]?.line
+    const on = now.line ?? (own ? lineAtId(own) : null)
+    return on !== null && on !== line
   }).length
 })
 
@@ -165,9 +185,9 @@ const told = computed(() => {
   if (of === 'categories') return msg('categories-saved')
   const saved = msg(of === 'undone' ? 'payments-undone' : 'payments-saved', count)
   const left = line && of === 'saved' ? leftOnLine(line, props.view) : undefined
-  return left === undefined
-    ? saved
-    : `${saved} ${msg('payments-line-left', lineAtText(line!, props.view), left)}`
+  if (left === undefined) return saved
+  const key = left.over ? (`payments-line-${left.over}` as const) : 'payments-line-left'
+  return `${saved} ${msg(key, lineAtText(line!, props.view), left.text)}`
 })
 
 watch(filter, () => (most.value = atOnce))
@@ -181,7 +201,7 @@ watch(suggested, ({ length }) => {
 function tick(payment: PaymentView, on: boolean): void {
   if (!isPayable(payment)) return
   if (on) ticked.set(paymentId(payment), payment.choice)
-  else ticked.delete(paymentId(payment))
+  else void untick([paymentId(payment)])
 }
 
 function tickAll(): void {
@@ -196,7 +216,7 @@ async function untick(which: string[]): Promise<void> {
 
 function openForm(payment: Payable): void {
   const said = partsSaid(payment.choice)
-  forms.set(paymentId(payment), { said, basis: said, title: paymentText(payment), isSaving: false })
+  forms.set(paymentId(payment), { said, basis: said, title: numberedName(payment), isSaving: false })
 }
 
 async function closeForm(payment: Payable): Promise<void> {
@@ -308,6 +328,7 @@ function seen<Of extends { payment: PaymentName }>(puts: Of[]) {
 }
 
 async function takeBack(choice: (typeof unusedChoices.value)[number]): Promise<void> {
+  askedBack.value = undefined
   if (isSaving.value) return
   const { choice: basis, ...payment } = choice
   const problem = await state.put(props.list, [{ payment, parts: [], basis }])
@@ -331,6 +352,12 @@ const changedOnes = computed(() => {
     : []
 })
 
+/** Of which payments of many something is not there any more. */
+const goneOfMany = computed(() => {
+  const problem = bulk.value?.problem ?? (refusal.value?.at === 'ticked' && refusal.value.problem)
+  return problem === 'gone' ? goneOnes.value.map(numberedName) : []
+})
+
 const unusedChoices = computed(() => answer.value?.unused ?? [])
 /** Of those that count nowhere, how many are of other years. */
 const otherYears = computed(() => {
@@ -338,12 +365,8 @@ const otherYears = computed(() => {
   return Math.max(0, withoutPayment + otherNumber - unusedChoices.value.length)
 })
 
-function choiceText({ choice, currency, document, ...of }: (typeof unusedChoices.value)[number]) {
-  const name = bareName({ ...of, currency })
-  return {
-    name: document ? msg('payment-name-number', name, document) : name,
-    said: allSaidText(partsSaid(choice), currency, props.view)
-  }
+function choiceText(of: (typeof unusedChoices.value)[number]) {
+  return { name: numberedName(of), said: allSaidText(partsSaid(of.choice), of.currency, props.view) }
 }
 
 function lostText({ title, said }: (typeof lost.value)[number]): string {
@@ -392,9 +415,10 @@ async function dismiss(): Promise<void> {
 }
 
 async function showMore(): Promise<void> {
-  const first = shown.value.length
+  const before = new Set(shown.value)
   most.value += atOnce
   await nextTick()
+  const first = shown.value.findIndex((payment) => !before.has(payment))
   focusIn(rows.value?.children[first])
 }
 
@@ -562,7 +586,9 @@ onMounted(() => heading.value?.focus())
       </div>
       <div class="payments__news">
         <p role="status">{{ isSaving ? msg('being-saved') : told }}</p>
-        <cdx-button v-if="undo && !isSaving" @click="takeUndo">{{ msg('payments-undo') }}</cdx-button>
+        <cdx-button v-if="undo && !isSaving" @click="takeUndo">
+          {{ msg(told ? 'payments-undo' : 'payments-undo-last') }}
+        </cdx-button>
         <p v-if="notUndone !== undefined" class="payments__problem" role="alert">
           <template v-if="notUndone === 'changed' || notUndone === 'gone'">
             {{ msg('payments-not-undone') }}
@@ -577,6 +603,12 @@ onMounted(() => heading.value?.focus())
       <ul v-if="changedOnes.length">
         <li v-for="(one, at) in changedOnes" :key="at">{{ one }}</li>
       </ul>
+      <div v-if="goneOfMany.length" role="alert">
+        <p>{{ msg('payments-gone-of') }}</p>
+        <ul>
+          <li v-for="(one, at) in goneOfMany" :key="at">{{ one }}</li>
+        </ul>
+      </div>
       <div v-if="bulk || isTaking" data-bulk class="payments__bulk">
         <suggested-payments
           v-if="isTaking"
@@ -602,7 +634,8 @@ onMounted(() => heading.value?.focus())
             @save="saveBulk"
             @close="closeBulk"
           >
-            <template v-if="isBulkSaid">
+            <template #line><ticked-sums :payments="tickedOnes" /></template>
+            <template v-if="isBulkSaid && !hasWords(bulkSaid)">
               <p v-if="dividedOnes">{{ msg('payments-divided-stay', dividedOnes) }}</p>
               <p v-if="replaced">{{ msg('payments-line-replaced', replaced) }}</p>
               <p v-if="!bulkPuts.length && !dividedOnes">{{ msg('payments-nothing-changes') }}</p>
@@ -622,6 +655,7 @@ onMounted(() => heading.value?.focus())
           :ticked="isPayable(payment) && ticked.has(paymentId(payment))"
           :is-open="formOf(payment) !== undefined"
           :disabled="isSaving"
+          :is-lineless="filter.which === 'no-line'"
           @tick="tick(payment, $event)"
           @open="openForm(payment as Payable)"
           @take="take(payment as Payable)"
@@ -669,7 +703,7 @@ onMounted(() => heading.value?.focus())
               <cdx-button
                 :disabled="isSaving"
                 :aria-label="msg('finding-act', choiceText(one).name, msg('choices-take-back'))"
-                @click="takeBack(one)"
+                @click="askedBack = one"
               >
                 {{ msg('choices-take-back') }}
               </cdx-button>
@@ -683,6 +717,17 @@ onMounted(() => heading.value?.focus())
       </div>
     </template>
 
+    <confirm-dialog
+      v-if="askedBack"
+      :title="msg('choices-ask')"
+      :action="msg('choices-take-back')"
+      :cancel="msg('choices-keep')"
+      destructive
+      @confirm="takeBack(askedBack)"
+      @close="askedBack = undefined"
+    >
+      {{ msg('choices-ask-means', choiceText(askedBack).name, choiceText(askedBack).said) }}
+    </confirm-dialog>
     <confirm-dialog
       v-if="isLeaving"
       :title="msg('payments-close-title')"

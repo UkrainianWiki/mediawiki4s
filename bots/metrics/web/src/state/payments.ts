@@ -8,12 +8,13 @@ import {
   type Ref
 } from 'vue'
 
-import { getPayments, putCategories, putPayments } from '../api/client'
+import { getPayments, putCategories, putPayments, sumPayments } from '../api/client'
 import type {
   BudgetAnswer,
   CategoriesView,
   ChosenPart,
   LineAt,
+  PaidSumsView,
   PaymentName,
   PaymentsAnswer,
   PaymentsRequest,
@@ -42,6 +43,8 @@ export interface PartSaid {
   /** By `lineAtId`; `null` for the line that the table names, or for leaving each where it is. */
   line: string | null
   noGrant: boolean
+  /** What is typed for the line and is none: nothing is saved while it stands there. */
+  words: string
   /** A key, or one of the two above. */
   category: string
   /** As it is typed, without a sign; empty for the whole payment. */
@@ -115,6 +118,8 @@ export interface PaymentsList {
   isSaving: Ref<boolean>
   /** The payments that others changed before a save that came too late, by `paymentId`. */
   changed: Ref<string[]>
+  /** The payments of the last save of which something is not there any more. */
+  gone: Ref<PaymentName[]>
 }
 
 export interface Payments {
@@ -129,6 +134,8 @@ export interface Payments {
   put(list: PaymentsList, puts: Put[]): Promise<BudgetNotSaved | undefined>
   undo(list: PaymentsList): Promise<BudgetNotSaved | undefined>
   setCategories(list: PaymentsList): Promise<void>
+  /** What these payments come to, which the bot adds up. */
+  sumsOf(payments: Payable[]): Promise<{ answer?: PaidSumsView }>
   /** Whether something in a list would be lost with it. */
   isTyped: Readonly<Ref<boolean>>
 }
@@ -206,6 +213,7 @@ export function isOfWhich(payment: PaymentView, which: Which): boolean {
 export const nothingSaid: PartSaid = {
   line: null,
   noGrant: false,
+  words: '',
   category: noCategory,
   amount: ''
 }
@@ -220,6 +228,7 @@ export function partsSaid(choice: ChosenPart[] | null): PartSaid[] {
     return {
       line: line ? lineAtId(line) : null,
       noGrant: part.noGrant,
+      words: '',
       category: part.category ?? noCategory,
       amount: part.part === null ? '' : plainAmount(part.part)
     }
@@ -238,6 +247,11 @@ function partOf({ line, noGrant, category }: PartSaid, part: string | null): Cho
   }
 }
 
+/** Whether something is typed for its line that is none. */
+export function hasWords({ words }: PartSaid): boolean {
+  return words !== ''
+}
+
 /** Whether nothing is said by it. */
 function isEmpty({ fund, noGrant, category }: ChosenPart): boolean {
   return fund === null && !noGrant && category === null
@@ -248,6 +262,7 @@ function isEmpty({ fund, noGrant, category }: ChosenPart): boolean {
  * No part takes back what was chosen.
  */
 export function chosenParts(payment: Payable, said: PartSaid[]): ChosenPart[] | undefined {
+  if (said.some(hasWords)) return undefined
   if (said.length > 1) {
     const { isWhole, amounts } = divided(payment.amount, said.map(({ amount }) => amount))
     const parts = said.map((part, at) => partOf(part, amounts[at] ?? null))
@@ -284,6 +299,7 @@ export function isSameChoice(one: ChosenPart[] | null, other: ChosenPart[] | nul
  * stays as it is, as does one that has all of it already.
  */
 export function putsOfMany(payments: Payable[], said: PartSaid): Put[] {
+  if (hasWords(said)) return []
   return payments
     .filter((payment) => !isDivided(payment))
     .flatMap((payment) => {
@@ -292,6 +308,7 @@ export function putsOfMany(payments: Payable[], said: PartSaid): Put[] {
       const next: PartSaid = {
         line: isPut ? said.line : now.line,
         noGrant: isPut ? said.noGrant : now.noGrant,
+        words: '',
         category: said.category === sameCategory ? now.category : said.category,
         amount: ''
       }
@@ -302,19 +319,23 @@ export function putsOfMany(payments: Payable[], said: PartSaid): Put[] {
     })
 }
 
-/** What a payment to the same payee had: none where there are several and nobody can tell which. */
+/**
+ * What a payment to the same payee had: none where there are several lines or categories, since then
+ * a person has to choose.
+ */
 export function suggestionOf(payment: Payable): PartSaid | undefined {
   const { suggested, suggestedCategories, choice } = payment
   if (isDivided(payment)) return undefined
   const [now] = partsSaid(choice) as [PartSaid]
   const [line, ...lines] = suggested
   const [category, ...categories] = suggestedCategories
-  const isLine = line !== undefined && !lines.length
-  const isCategory = category !== undefined && !categories.length
-  if (!isLine && !isCategory) return undefined
+  const isLine = line !== undefined
+  const isCategory = category !== undefined
+  if (lines.length || categories.length || !(isLine || isCategory)) return undefined
   return {
     line: isLine ? lineAtId(line) : now.line,
     noGrant: isLine ? false : now.noGrant,
+    words: '',
     category: isCategory ? category : now.category,
     amount: ''
   }
@@ -388,7 +409,8 @@ export function newPayments(
       news: ref(),
       undo: shallowRef(),
       isSaving: ref(false),
-      changed: ref([])
+      changed: ref([]),
+      gone: shallowRef([])
     }
     lists.set(of, list)
     void load(list)
@@ -452,6 +474,7 @@ export function newPayments(
   async function send(
     list: PaymentsList,
     puts: Put[],
+    of: PaymentsNews['of'],
     isAgain = false
   ): Promise<BudgetNotSaved | undefined> {
     // What was asked for before is looked at first.
@@ -459,7 +482,9 @@ export function newPayments(
     const answer = list.answer.value
     if (!answer || year.value !== list.year) return 'other-year'
     const now = puts.map(({ payment }) => choiceIn(list, paymentId(payment)))
-    if (now.some((choice) => choice === undefined)) return 'gone'
+    const goneOf = (is: (put: Put, at: number) => boolean) =>
+      (list.gone.value = puts.filter(is).map(({ payment }) => payment))
+    if (goneOf((_, at) => now[at] === undefined).length) return 'gone'
     list.changed.value = changedIn(list, puts)
     if (list.changed.value.length) return 'changed'
     const { version } = answer
@@ -482,11 +507,12 @@ export function newPayments(
       },
       () => false,
       (found) => found.payments.version !== version,
-      (found) => parts.every((part) => isThere(part, found))
+      // An undo gives back what the payments had, also where it is gone since.
+      (found) => of === 'undone' || !goneOf((put) => !isAllThere(put, found)).length
     )
     await next(async () => undefined)
     // The file has something else now, but of other payments: nothing of these is saved over.
-    if (problem === 'changed' && !isAgain) return send(list, puts, true)
+    if (problem === 'changed' && !isAgain) return send(list, puts, of, true)
     if (problem === 'changed' || problem === 'counting' || problem === 'other-year') return problem
     if (isAnswered) return undefined
     const found = puts.map(({ payment }) => choiceIn(list, paymentId(payment)))
@@ -495,7 +521,8 @@ export function newPayments(
       const isIt = puts.every(({ parts }, at) => isSameChoice(found[at] ?? null, parts))
       return isIt && !list.refused.value ? undefined : 'unknown'
     }
-    return found.some((choice) => choice === undefined) ? 'gone' : problem
+    if (problem === 'gone') return problem
+    return goneOf((_, at) => found[at] === undefined).length ? 'gone' : problem
   }
 
   async function put(
@@ -506,7 +533,7 @@ export function newPayments(
     if (list.isSaving.value || !puts.length) return undefined
     list.isSaving.value = true
     list.news.value = undefined
-    const problem = await send(list, puts)
+    const problem = await send(list, puts, of)
     list.isSaving.value = false
     if (problem !== undefined) return problem
     const there = puts.filter(({ payment }) => choiceIn(list, paymentId(payment)) !== undefined)
@@ -554,6 +581,8 @@ export function newPayments(
     }
     if (problem === undefined) {
       list.categories.value = undefined
+      // It would undo a save of payments, beside the news of another.
+      list.undo.value = undefined
       list.news.value = { of: 'categories', count: 0 }
     } else {
       const there = now ? categoryRows(now.categories) : basis
@@ -570,13 +599,30 @@ export function newPayments(
 
   const isTyped = computed(() => [...lists.values()].some(isTypedIn))
 
-  return { lists, open, close, reload: load, put, undo, setCategories, isTyped }
+  function sumsOf(payments: Payable[]): Promise<{ answer?: PaidSumsView }> {
+    return bot.ask(() => sumPayments(payments.map(nameOf)))
+  }
+
+  return { lists, open, close, reload: load, put, undo, setCategories, sumsOf, isTyped }
 }
 
 /** Whether something in the list was ticked or typed, and not saved. */
 export function isTypedIn({ ticked, forms, categories }: PaymentsList): boolean {
   const all = [...forms.values(), ...(categories.value ? [categories.value] : [])]
   return ticked.size > 0 || all.some(({ said, basis }) => !isSame<unknown>(said, basis))
+}
+
+/** Whether the budget has all that is chosen for a payment, but for what the payment has already. */
+function isAllThere({ parts, basis }: Put, view: BudgetAnswer): boolean {
+  const had = basis ?? []
+  const isKept = (line: LineAt) => had.some((one) => isSame(lineOfPart(one), line))
+  return parts.every((part) => {
+    const line = lineOfPart(part)
+    const isLineKept = line !== undefined && isKept(line)
+    const category = had.some((one) => one.category === part.category) ? null : part.category
+    const rest = isLineKept ? { ...part, fund: null, year: null, key: null } : part
+    return isThere({ ...rest, category }, view)
+  })
 }
 
 /** Whether the budget has the line and the category of a part. */

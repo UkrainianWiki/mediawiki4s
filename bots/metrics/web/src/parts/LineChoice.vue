@@ -10,7 +10,9 @@ type Line = Pick<BudgetLineView, 'key' | 'number' | 'name'>
 
 /**
  * One of the lines of a fund, looked for by its number or its name. The likely ones stand first, and
- * nothing is chosen but by a person.
+ * nothing is chosen but by a person: from the list, or by a number or a name typed in full, which is
+ * taken when the field is left. Other text is told there, and given as `loose`, so that nothing is
+ * saved as if the field were empty.
  */
 const props = defineProps<{
   label: string
@@ -24,10 +26,14 @@ const props = defineProps<{
 }>()
 /** The key of the line. */
 const chosen = defineModel<string | null>({ required: true })
+/** What is typed and is no line; empty for a field that is. */
+const loose = defineModel<string>('loose', { default: '' })
 
 /** The list is made only once a person comes to the field: sixty of them may be there. */
 const isUsed = ref(false)
-const words = ref(textOf(chosen.value))
+const words = ref(textOf(chosen.value) || loose.value)
+/** Whether the field was left with text that is no line. */
+const isLeft = ref(loose.value !== '')
 /** What the list goes by: a line that is chosen hides no other. */
 const search = ref('')
 
@@ -63,22 +69,64 @@ function textOf(key: string | null): string {
 
 function typed(now: string | number): void {
   // The list tells of a choice in the same way as of typing.
-  search.value = String(now) === textOf(chosen.value) ? '' : String(now)
+  const text = String(now)
+  const isChosen = text === textOf(chosen.value)
+  search.value = isChosen ? '' : text
+  loose.value = isChosen || !text.trim() ? '' : text
+  isLeft.value = false
+}
+
+function plain(text: string): string {
+  return text.trim().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').toLocaleLowerCase()
+}
+
+/** The one line that `text` names in full. */
+function namedBy(text: string): string | undefined {
+  const typed = plain(text)
+  const found = props.lines.filter((line) =>
+    [line.number ?? '', line.name, lineText(line)].some((one) => one !== '' && plain(one) === typed)
+  )
+  return typed && found.length === 1 ? found[0]!.key : undefined
+}
+
+/** Has what was typed stand for its line, once a person is done with it. */
+function settle(): void {
+  if (chosen.value !== null) return
+  const key = namedBy(words.value)
+  if (key !== undefined) choose(key)
+  else if (words.value.trim()) isLeft.value = true
+  else words.value = ''
+}
+
+/** Enter takes the line that is marked in the list, where there is one. */
+function enter({ target }: KeyboardEvent): void {
+  if (!(target as HTMLElement).getAttribute('aria-activedescendant')) settle()
 }
 
 function choose(key: string | number | null): void {
   chosen.value = key === null ? null : String(key)
-  if (key !== null) search.value = ''
+  if (key === null) return
+  ;[search.value, loose.value, isLeft.value] = ['', '', false]
 }
 
 watch(chosen, (key) => {
   // What is typed leaves nothing chosen, and stays; what is taken away from outside goes with its name.
   if (key !== null || !search.value) words.value = textOf(key)
+  if (key !== null) isLeft.value = false
+})
+watch(loose, (now) => {
+  if (now || chosen.value !== null || !words.value.trim()) return
+  // Taken away from outside.
+  ;[words.value, search.value, isLeft.value] = ['', '', false]
 })
 </script>
 
 <template>
-  <cdx-field :disabled="disabled">
+  <cdx-field
+    :disabled="disabled"
+    :status="isLeft ? 'error' : 'default'"
+    :messages="{ error: msg('line-choice-unfit') }"
+  >
     <template #label>{{ label }}</template>
     <cdx-lookup
       v-model:input-value="words"
@@ -90,8 +138,14 @@ watch(chosen, (key) => {
       @update:selected="choose"
       @input="typed"
       @focus="isUsed = true"
+      @blur="settle"
+      @keydown.enter="enter"
     >
-      <template #no-results>{{ msg('line-choice-none') }}</template>
+      <template #no-results>
+        {{ msg('line-choice-none') }}
+        <!-- The open list covers the message of the field. -->
+        <template v-if="isLeft">{{ msg('line-choice-unfit') }}</template>
+      </template>
     </cdx-lookup>
   </cdx-field>
 </template>

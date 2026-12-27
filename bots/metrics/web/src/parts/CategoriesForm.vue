@@ -60,8 +60,10 @@ async function move(at: number, by: 1 | -1): Promise<void> {
 }
 
 async function add(row: CategoryRow): Promise<void> {
+  // The list has its new length only once the one around has given it back.
+  const at = said.value.length
   said.value = [...said.value, row]
-  await focus(said.value.length - 1, 'input')
+  await focus(at, 'input')
 }
 
 function askRemove(at: number): void {
@@ -71,8 +73,9 @@ function askRemove(at: number): void {
 
 async function remove(at: number): Promise<void> {
   asked.value = undefined
+  const last = said.value.length - 1
   said.value = said.value.filter((_, place) => place !== at)
-  await focus(Math.min(at, said.value.length - 1), 'input')
+  await focus(Math.min(at, last - 1), 'input')
 }
 
 async function focus(at: number, what: string): Promise<void> {
@@ -155,6 +158,7 @@ onMounted(() => heading.value?.focus())
         {{ msg('category-put-back', key) }}
       </cdx-button>
     </p>
+    <p role="status">{{ names.every(Boolean) ? '' : msg('category-nameless') }}</p>
     <p class="categories-form__buttons">
       <cdx-button type="button" :disabled="form.isSaving" @click="add({ key: null, name: '' })">
         {{ msg('category-add') }}
@@ -202,6 +206,10 @@ onMounted(() => heading.value?.focus())
 
 .categories-form p {
   margin: 0.5rem 0;
+}
+
+.categories-form p:empty {
+  margin: 0;
 }
 
 .categories-form__rows {
