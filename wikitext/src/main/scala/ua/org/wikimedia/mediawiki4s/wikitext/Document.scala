@@ -64,17 +64,24 @@ final class Document private[wikitext] (
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
+  /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
+    * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
+    * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is
+    * written.
+    */
+  def target(link: Node.Link): String =
+    CharacterReferences.decodedInTarget(kept(link.target))
+
   /** The links that put the page in a category, at any depth and in the order of the text; a
     * category that is named twice is given twice. A link to a category's page,
     * `[[:Category:Example files]]`, is none of them.
     *
     * These are the ones that the page's own text has. A template that the page calls may add
     * others, and one in a parameter counts only if the template shows it. Left out is a link whose
-    * name cannot be told without the wiki: one with a call or a parameter in the name, or with a
-    * character written as `&eacute;`, by a name that is neither a mark of wikitext nor a space. Not
-    * found is one in a tag whose content is no wikitext here, such as a caption of `<gallery>`. The
-    * target of a redirect, `#REDIRECT [[Category:Example files]]`, is given though MediaWiki does
-    * not put the page there: the parser does not know the wiki's words for a redirect.
+    * name cannot be told without the wiki: one with a call or a parameter in the name. Not found is
+    * one in a tag whose content is no wikitext here, such as a caption of `<gallery>`. The target
+    * of a redirect, `#REDIRECT [[Category:Example files]]`, is given though MediaWiki does not put
+    * the page there: [[Wikitext.redirect]] tells whether a text is one.
     */
   def categories: Vector[CategoryLink] =
     for

@@ -299,12 +299,12 @@ object CachedReads:
     * The first kinds begin at 8, which was the one number of them all, so the files kept until then
     * are found; a later one begins at 1. A file's author is told since 9 by what the wiki that the
     * link leads to calls its user pages, since 10 by the Sweble parser, and since 12 by the
-    * library's own, which reads a page as MediaWiki does; 9 and 10 were numbers of all the kinds in
-    * another line of the program, so `files` went on from 8 to 11. So did `works`, since a wiki is
-    * asked whether it has ProofreadPage: before, one whose namespaces have other canonical names
-    * was taken for one without. Since 9 and 2 the edits of `tagged` and `allTagged` have ids of
-    * their own. What [[Citations]] takes for a source is a part of what the answers of
-    * `sourceChanges` mean.
+    * library's own, which reads a page as MediaWiki does, and since 13 with the codes in names and
+    * links decoded; 9 and 10 were numbers of all the kinds in another line of the program, so
+    * `files` went on from 8 to 11. So did `works`, since a wiki is asked whether it has
+    * ProofreadPage: before, one whose namespaces have other canonical names was taken for one
+    * without. Since 9 and 2 the edits of `tagged` and `allTagged` have ids of their own. What
+    * [[Citations]] takes for a source is a part of what the answers of `sourceChanges` mean.
     */
   private[metrics] val Versions: Map[String, Int] = Map(
     "userPages" -> 1,
@@ -319,7 +319,7 @@ object CachedReads:
     "begun" -> 8,
     "creators" -> 8,
     "edits" -> 8,
-    "files" -> 12,
+    "files" -> 13,
     "accounts" -> 8,
     "accountsById" -> 8,
     "editedIn" -> 8,

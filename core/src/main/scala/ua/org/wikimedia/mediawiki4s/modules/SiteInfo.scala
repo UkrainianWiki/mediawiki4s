@@ -67,7 +67,7 @@ object SiteInfo:
       readMarkupWords(response.body.obj.get("query").fold(ujson.Obj())(q => ujson.Obj(q.obj)))
     }
 
-  private def readMarkupWords(query: ujson.Obj): MarkupWords =
+  private[mediawiki4s] def readMarkupWords(query: ujson.Obj): MarkupWords =
     def strings(name: String): Vector[String] =
       query.value.get(name).fold(Vector.empty)(_.arr.toVector.map(_.str))
     val magicWords = arraySection(query, "magicwords") { (i, w) =>
@@ -76,12 +76,15 @@ object SiteInfo:
         w("name").str -> w("aliases").arr.toVector.map(a => MarkupWords.Word(a.str, caseSensitive))
       }
     }.toMap
+    val functions = strings("functionhooks")
+    val variables = strings("variables")
     MarkupWords(
       extensionTags = strings("extensiontags")
         .map(_.stripPrefix("<").stripSuffix(">").toLowerCase(Locale.ROOT))
         .toSet,
-      functions = strings("functionhooks").flatMap(functionWords(magicWords, _)).toSet,
-      variables = strings("variables").flatMap(wordsOf(magicWords, _)).toSet,
+      functions = functions.map(name => name -> functionWords(magicWords, name).toSet).toMap,
+      variables = variables.map(name => name -> wordsOf(magicWords, name).toSet).toMap,
+      others = (magicWords -- functions -- variables).view.mapValues(_.toSet).toMap,
       protocols = strings("protocols")
     )
 

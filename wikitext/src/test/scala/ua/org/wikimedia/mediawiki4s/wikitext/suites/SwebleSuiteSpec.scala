@@ -27,8 +27,9 @@ class SwebleSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
     ),
     MarkupWords(
       extensionTags = Set("ref", "pre", "nowiki", "gallery"),
-      functions = Set.empty,
-      variables = Set.empty,
+      functions = Map.empty,
+      variables = Map.empty,
+      others = Map.empty,
       protocols = Vector("http://", "https://", "mail:")
     )
   )

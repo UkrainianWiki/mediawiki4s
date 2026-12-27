@@ -1,7 +1,7 @@
 package smoke
 
 import java.nio.file.{Files, Path}
-import java.time.Instant
+import java.time.{Instant, ZoneOffset}
 
 import scala.concurrent.duration.*
 import scala.util.{Failure, Try}
@@ -25,12 +25,13 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{PageTitle, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, PageSource}
 
 /** A consumer's view of the published artifacts: public API only. */
 @main def smoke(): Unit =
@@ -179,6 +180,27 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
     .parse("{{Box|{{Example_name|a=1}}}}", WikiSyntax.wikimedia(TitleCodec(Vector.empty)))
     .templates("Example name")
   require(calls.flatMap(_.value("a")) == Vector("1"), s"wikitext: $calls")
+
+  // mediawiki4s-wikitext-expand: a template filled in
+  val example = SiteInfo.General(
+    sitename = "Example",
+    mainpage = PageTitle("Main Page"),
+    base = "https://example.org/wiki/Main_Page",
+    generator = "MediaWiki 1.47.0",
+    caseRule = NamespaceInfo.Case.FirstLetter,
+    lang = "en",
+    server = "https://example.org",
+    articlepath = "/wiki/$1",
+    scriptpath = "/w",
+    wikiid = "example",
+    maxuploadsize = None,
+    minuploadchunksize = 1024
+  )
+  val words = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+  val expanded =
+    Expander(ExpansionSite(example, words, Map.empty, ZoneOffset.UTC), PageSource.of(Map.empty))
+      .expand(PageTitle("Example page"), "{{#if:a|{{SITENAME}}}}", Instant.EPOCH)
+  require(expanded.text == "Example", s"wikitext-expand: ${expanded.problems}")
 
   // the effect adapters compile against the published artifacts
   locally:

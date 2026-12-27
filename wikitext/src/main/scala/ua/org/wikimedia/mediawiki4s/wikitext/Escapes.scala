@@ -2,9 +2,11 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 
+import scala.io.Source
+import scala.util.Using
 import scala.util.matching.Regex
 
-/** Characters that the target of a link writes as codes. */
+/** Characters that a text writes as codes. */
 private[wikitext] object Escapes:
 
   /** Stands for a code that is no character. */
@@ -26,11 +28,10 @@ private[wikitext] object Escapes:
       String(decoded.getBytes(ISO_8859_1), UTF_8)
 
   private val Reference =
-    "&(?:#(?<decimal>[0-9]++)|#[xX](?<hexadecimal>[0-9A-Fa-f]++)|(?<name>[A-Za-z0-9]++));".r
+    ("&(?:#(?<decimal>[0-9]++)|#[xX](?<hexadecimal>[0-9A-Fa-f]++)|" +
+      "(?<name>[A-Za-z0-9\\x{80}-\\x{10ffff}]++));").r
 
-  /** `&#58;`, `&#x3A;` and `&colon;` as `:`. A name that is not in [[Names]] is taken for that of a
-    * character that no rule of a title is about, so [[Siblings.Unknown]] stands for it.
-    */
+  /** `&#58;`, `&#x3A;` and `&colon;` as `:`. What no character is called stays as it is written. */
   def referencesDecoded(name: String): String =
     if !name.contains('&') then name
     else Reference.replaceAllIn(name, reference => Regex.quoteReplacement(characterOf(reference)))
@@ -41,7 +42,7 @@ private[wikitext] object Escapes:
       .map(character(_, Decimal))
       .orElse(group("hexadecimal").map(character(_, Hexadecimal)))
       .orElse(group("name").flatMap(Names.get))
-      .getOrElse(Siblings.Unknown.toString)
+      .getOrElse(reference.matched)
 
   /** The character of a number, or the one that stands for what cannot be read. */
   private def character(digits: String, radix: Int): String =
@@ -57,26 +58,19 @@ private[wikitext] object Escapes:
     Character.isValidCodePoint(code) && Character.getType(code) != Character.SURROGATE &&
       (!Character.isISOControl(code) || code == '\t' || code == '\n')
 
-  /** The names of the characters that decide whether a text is a title, and of which namespace. */
-  private val Names: Map[String, String] = Map(
-    "&" -> "amp AMP",
-    ":" -> "colon",
-    "#" -> "num",
-    "/" -> "sol",
-    "." -> "period",
-    "%" -> "percnt",
-    "_" -> "lowbar UnderBar",
-    "<" -> "lt LT",
-    ">" -> "gt GT",
-    "[" -> "lbrack lsqb",
-    "]" -> "rbrack rsqb",
-    "{" -> "lbrace lcub",
-    "}" -> "rbrace rcub",
-    "|" -> "vert verbar VerticalLine",
-    "\n" -> "NewLine",
-    "\t" -> "Tab",
-    "\u200e" -> "lrm",
-    "\u200f" -> "rlm",
-    "\u00a0" -> ("nbsp NonBreakingSpace ensp emsp emsp13 emsp14 numsp puncsp thinsp ThinSpace " +
-      "hairsp VeryThinSpace MediumSpace ThickSpace")
-  ).flatMap((character, names) => names.split(' ').toVector.map(_ -> character))
+  /** The characters that HTML has names for, by them: the table of MediaWiki 1.47
+    * (`HTMLData::NAMED_ENTITY_TRANSLATION`), each character by its number.
+    */
+  private lazy val Names: Map[String, String] =
+    Using.resource(getClass.getResourceAsStream("named-characters.tsv")): in =>
+      Source
+        .fromInputStream(in, UTF_8.name)
+        .getLines()
+        .map: line =>
+          val at = line.indexOf('\t')
+          val codes = line.substring(at + 1).split(' ').map(Integer.parseInt(_, Hexadecimal))
+          line.substring(0, at) -> codes.map(Character.toString).mkString
+        .toMap ++ MarkNames
+
+  /** The names that MediaWiki alone has, for the mark U+200F. */
+  private val MarkNames = Vector("רלמ", "رلم").map(_ -> "\u200f")

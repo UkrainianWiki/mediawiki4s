@@ -1,0 +1,223 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.time.Instant
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
+
+import Problem.Kind
+import Run.Facts
+
+/** One expansion of one page: what it has counted, made and asked for so far. One thread uses it.
+  *
+  * @param page
+  *   the page that is expanded, by which `{{/x}}` and `{{PAGENAME}}` go in its templates too
+  */
+private[expand] final class Run(
+    val site: ExpansionSite,
+    val page: Title,
+    val titles: Titles,
+    val pages: Templates,
+    val limits: Limits,
+    at: Instant
+):
+  private val notices = Notices(site.messages)
+  val marks: Marks = Marks(
+    limits,
+    (key, number, limit) =>
+      note(Kind.OverLimit(limit))
+      Marks.errorSpan(notice(key, number.toString))
+  )
+
+  /** The protocols of the wiki's addresses. */
+  lazy val protocols: Protocols = Protocols(site.syntax.words.protocols)
+  private val names = mutable.HashMap.empty[(String, Boolean), Called]
+  private val problems = mutable.ArrayBuffer.empty[Problem]
+  private val pieces = mutable.ArrayBuffer.empty[Piece]
+  // One thread runs one expansion.
+  // scalafix:off DisableSyntax.var
+  /** What the page has set for itself so far. */
+  var facts: Facts = Facts(None, None)
+  private var call = Span(0, 0)
+  private var nodes = 0
+  private var depth = 0
+  private var templateBytes = 0L
+  private var argumentBytes = 0L
+  private var expensive = 0
+  private var readsTime = false
+  private var isInCall = false
+  // scalafix:on DisableSyntax.var
+
+  def expansion(document: Document): Expansion =
+    call = Span(0, document.source.length)
+    val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
+    call = Span(0, document.source.length)
+    val text = marks.writtenOut(marked)
+    Expansion(
+      site.syntax,
+      marks.tags,
+      marked,
+      text,
+      problems.toVector,
+      pages.used(readsTime),
+      facts.defaultSort,
+      facts.displayTitle,
+      pieces.toVector
+    )
+
+  /** Whether `title` is a page, for `#ifexist`. */
+  def isThere(title: Title): Boolean =
+    if title.interwiki.isDefined || title.text.value.isEmpty then false
+    else if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
+    else if title.ns == Namespace.Media then mayAsk() && pages.askForFile(title)
+    else
+      val isThere =
+        pages.known(title).orElse(Option.when(isOfPage(title) || mayAsk())(pages.ask(title)))
+      if isThere.contains(false) then missing(titles.pageTitle(title))
+      isThere.contains(true)
+
+  /** Tells that `title` is taken for missing, where the wiki would look further. */
+  def missing(title: PageTitle): Unit =
+    if Languages.hasVariants(site.general.lang) then note(Kind.Variants(title))
+
+  /** Whether `title` is the page itself, which the wiki knows without a question. */
+  private def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
+
+  /** Counts a question of `#ifexist`, and tells whether it may be asked. */
+  private def mayAsk(): Boolean =
+    expensive += 1
+    val isWithin = expensive <= limits.expensive
+    if !isWithin then note(Kind.OverLimit("expensive"))
+    isWithin
+
+  /** What the name `whole` of a call is; a page calls most of its names many times. */
+  def called(whole: String, hasArguments: Boolean): Called =
+    val key = (whole, hasArguments)
+    names.getOrElse(
+      key, {
+        val called = Called.read(whole, hasArguments, this)
+        if whole.length <= Run.LongestKept && names.size < Run.MostKept then names(key) = called
+        called
+      }
+    )
+
+  /** The time of the expansion. */
+  def now: Instant =
+    readsTime = true
+    at
+
+  /** Puts what `body` gives in `out` for `node`, an outermost call; when something it needs is not
+    * here, puts its source there and forgets what it has made. Tells whether all was here.
+    */
+  def outermost(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
+    val from = out.length
+    val (tags, before) = (marks.size, facts)
+    val known = problems.size
+    call = node.span
+    isInCall = true
+    val isWhole =
+      try
+        body
+        true
+      catch
+        case unsupported: Unsupported =>
+          out.setLength(from)
+          marks.cutTo(tags)
+          facts = before
+          problems.takeInPlace(known)
+          note(unsupported.kind)
+          out ++= node.span.in(source)
+          false
+      finally isInCall = false
+    pieces += Piece(node.span, Span(from, out.length))
+    isWhole
+
+  /** Tells that what follows stands in `node` of the page, which is no call. */
+  def outside(node: Node): Unit = call = node.span
+
+  /** Tells `kind` of the outermost call, once. */
+  def note(kind: Kind): Unit =
+    val problem = Problem(kind, call)
+    if !problems.reverseIterator.takeWhile(_.call == call).contains(problem) then
+      problems += problem
+
+  /** The notice `key`, in English when the wiki's own is not known. */
+  def notice(key: String, values: String*): String =
+    if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
+    notices.text(key, values*)
+
+  /** `text` so that a page shows it as it is. */
+  def escaped(text: String): String = Escaping.wikitext(text, protocols)
+
+  /** One of MediaWiki's calls of `PPFrame::expand`: counted, and not done past a limit. */
+  def counted(expand: => String): String =
+    nodes += 1
+    if nodes > limits.nodes then
+      note(Kind.OverLimit("nodes"))
+      Marks.errorSpan("Node-count limit exceeded")
+    else if depth > limits.expandDepth then
+      note(Kind.OverLimit("expandDepth"))
+      Marks.errorSpan("Expansion depth limit exceeded")
+    else
+      depth += 1
+      try expand
+      finally depth -= 1
+
+  /** Tells that a tag of `length` characters is to be held. A page's own are held anyway; those
+    * that its calls make are not without a bound.
+    */
+  def hold(length: Long): Unit =
+    if isInCall && !marks.mayHold(length) then throw Unsupported.TooLong
+
+  /** Whether calls may put in `before`, which is ASCII, and `text` too. */
+  def takesTemplate(before: String, text: String): Boolean =
+    val bytes = withText(templateBytes + before.length, text)
+    bytes.foreach(templateBytes = _)
+    bytes.isDefined
+
+  /** Whether parameters may put in `text` too. */
+  def takesArgument(text: String): Boolean =
+    val bytes = withText(argumentBytes, text)
+    bytes.foreach(argumentBytes = _)
+    bytes.isDefined
+
+  /** `bytes` and those of `text`, `None` when they are too many. */
+  private def withText(bytes: Long, text: String): Option[Long] =
+    // A text has a byte for each of its characters at least.
+    val whole =
+      Option
+        .when(bytes + text.length <= limits.includeBytes)(bytes + bytesOf(text))
+        .filter(_ <= limits.includeBytes)
+    if whole.isEmpty then note(Kind.OverLimit("includeBytes"))
+    whole
+
+  /** The bytes of the last long texts that were counted: a template may be given one of them many
+    * times.
+    */
+  private val longTexts = mutable.Queue.empty[(String, Long)]
+
+  private def bytesOf(text: String): Long =
+    if text.length < Run.LongText then Escaping.bytes(text)
+    else
+      longTexts
+        .collectFirst { case (known, bytes) if known eq text => bytes }
+        .getOrElse:
+          val bytes = Escaping.bytes(text)
+          if longTexts.size == Run.LongKept then longTexts.dequeue(): Unit
+          longTexts += text -> bytes
+          bytes
+
+private[expand] object Run:
+
+  /** Texts from this length are worth keeping the number of their bytes, for so many of them. */
+  private val LongText = 10_000
+  private val LongKept = 8
+
+  /** The names that are kept: no page's is longer, and so many are enough for any page. */
+  private val LongestKept = 255
+  private val MostKept = 10_000
+
+  /** What a page sets for itself. */
+  final case class Facts(defaultSort: Option[String], displayTitle: Option[String])

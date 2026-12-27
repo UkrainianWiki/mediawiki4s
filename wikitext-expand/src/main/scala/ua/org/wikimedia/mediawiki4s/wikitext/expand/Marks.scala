@@ -1,0 +1,151 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.util.regex.Matcher
+
+import scala.collection.mutable
+import scala.util.matching.Regex
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.*
+
+/** The tags of one expansion, which stand in its texts as marks, as MediaWiki's do. A page cannot
+  * write a mark, so what looks at a text, such as `{{lc:…}}`, never sees or changes a tag.
+  *
+  * @param passed
+  *   gives the notice for a limit that was passed: the message, its number and the limit's name
+  */
+private[expand] final class Marks(limits: Limits, passed: (String, Long, String) => String):
+
+  private val made = mutable.ArrayBuffer.empty[Tag]
+
+  // scalafix:off DisableSyntax.var
+  /** How much has been written out. */
+  private var bytes = 0L
+
+  /** How many characters the tags have. */
+  private var held = 0L
+
+  /** How many templates were left out. */
+  private var leftOut = 0
+  // scalafix:on DisableSyntax.var
+
+  def tags: Vector[Tag] = made.toVector
+
+  def size: Int = made.size
+
+  /** Forgets the tags after the first `size`. */
+  def cutTo(size: Int): Unit =
+    held -= made.iterator.drop(size).map(lengthOf).sum
+    made.takeInPlace(size)
+
+  /** Whether `length` characters more may be held in tags. */
+  def mayHold(length: Long): Boolean = held + length <= limits.mostText
+
+  private def lengthOf(tag: Tag): Long =
+    tag.attributeText.length.toLong + tag.content.fold(0)(_.length) +
+      tag.attributes.iterator.map((name, value) => name.length.toLong + value.length).sum
+
+  /** Keeps `tag`, with those in its attributes written out, and gives its mark. */
+  def add(tag: Tag): String =
+    val whole =
+      tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
+    held += lengthOf(whole)
+    made += whole
+    f"$Prefix-${tag.name}-${made.size - 1}%08X$Suffix"
+
+  /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. Its
+    * number goes on from those of the tags, as MediaWiki's: its length counts where the text is put
+    * in.
+    */
+  def omitted(): String =
+    leftOut += 1
+    s"$Prefix-item-${made.size + leftOut - 1}-$Suffix"
+
+  /** `text` with the tags written out in place of their marks. Like MediaWiki it stops at tags that
+    * are too deep in one another or too much text together, which `#tag` can make: each tag may
+    * stand in the next one twice.
+    */
+  def writtenOut(text: String): String = writtenOut(text, 0)
+
+  private def writtenOut(text: String, depth: Int): String =
+    if !text.contains(Prefix) then text
+    else
+      Mark.replaceAllIn(
+        text,
+        mark =>
+          val written = tagOf(mark) match
+            case None                                    => OmittedNotice
+            case Some(_) if depth >= limits.unstripDepth =>
+              passed("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
+            // What is over the limit once stays so: no tag after that is put together.
+            case Some(_) if bytes > limits.unstripBytes => tooLong
+            case Some(tag)                              =>
+              val inside = source(tag)
+              bytes += Escaping.bytes(inside)
+              if bytes > limits.unstripBytes then tooLong else writtenOut(inside, depth + 1)
+          Matcher.quoteReplacement(written)
+      )
+
+  private def tooLong: String =
+    passed("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
+
+  /** The tag that `mark` stands for, `None` when it stands for [[Marks.OmittedNotice]]. */
+  private def tagOf(mark: Regex.Match): Option[Tag] =
+    Option(mark.group("index")).map(index => made(Integer.parseInt(index, Hexadecimal)))
+
+  /** `text` with what stands in each `<nowiki>` in place of its mark; `None` when that is too much.
+    */
+  def withoutNowiki(text: String): Option[String] =
+    val length = Mark.findAllMatchIn(text).flatMap(nowiki).map(_.length.toLong).sum
+    Option.when(length <= limits.mostText):
+      Mark.replaceAllIn(
+        text,
+        mark => Matcher.quoteReplacement(nowiki(mark).getOrElse(mark.matched))
+      )
+
+  /** What stands in the `<nowiki>` of `mark`. */
+  private def nowiki(mark: Regex.Match): Option[String] =
+    tagOf(mark).filter(_.name.equalsIgnoreCase("nowiki")).map(_.content.getOrElse(""))
+
+  private def source(tag: Tag): String =
+    val attributes = tag.attributes.map(attribute(_, _))
+    val opening = s"<${tag.name}${tag.attributeText}${attributes.mkString}"
+    tag.content.fold(s"$opening/>")(content => s"$opening>$content${tag.close}")
+
+private[expand] object Marks:
+
+  private val Prefix = "\u007f'\"`UNIQ-"
+  private val Suffix = "-QINU`\"'\u007f"
+
+  private val OmittedNotice =
+    "<!-- WARNING: template omitted, post-expand include size too large -->"
+
+  private val Mark =
+    s"$Prefix-(?:item-[0-9]+-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
+
+  private val Hexadecimal = 16
+
+  /** `text` without its marks. */
+  def removed(text: String): String =
+    if text.contains(Prefix) then Mark.replaceAllIn(text, "") else text
+
+  /** ` name="value"`, as it stands in a tag. */
+  def attribute(name: String, value: String): String =
+    s""" ${Escaping.htmlWithApostrophe(name)}="${Escaping.html(value)}""""
+
+  def errorStrong(text: String): String = s"""<strong class="error">$text</strong>"""
+
+  def errorSpan(text: String): String = s"""<span class="error">$text</span>"""
+
+  /** `text` with `change` made on all of it but the marks (`Parser::markerSkipCallback`). */
+  def around(text: String)(change: String => String): String =
+    if !text.contains(Prefix) then change(text)
+    else
+      val out = StringBuilder()
+      val end = Mark
+        .findAllMatchIn(text)
+        .foldLeft(0): (from, mark) =>
+          out ++= change(text.substring(from, mark.start))
+          out ++= mark.matched
+          mark.end
+      out ++= change(text.substring(end))
+      out.toString

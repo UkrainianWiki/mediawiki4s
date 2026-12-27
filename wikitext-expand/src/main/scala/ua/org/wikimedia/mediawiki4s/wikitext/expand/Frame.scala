@@ -1,0 +1,213 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Node, Part}
+
+import Frame.*
+
+/** A text that is being expanded with the arguments it was given: the page, or a template that is
+  * called (`PPFrame_Hash` and `PPTemplateFrame_Hash`).
+  *
+  * @param source
+  *   the text that the nodes of this frame stand in
+  * @param caller
+  *   the frame that the arguments are written in
+  * @param opened
+  *   the page of this frame and of all that lead to it, which may not be put in again
+  * @param title
+  *   the page of this frame
+  * @param startsLine
+  *   whether what this frame gives stands first in its line
+  */
+private[expand] final class Frame private (
+    val run: Run,
+    source: String,
+    caller: Option[Frame],
+    arguments: Map[String, Given],
+    opened: Set[PageTitle],
+    title: PageTitle,
+    startsLine: Boolean,
+    val depth: Int
+):
+  private val values = mutable.Map.empty[String, String]
+
+  /** The texts of templates called from here without arguments, by the names they are called by. */
+  private var bare = Map.empty[PageTitle, String] // scalafix:ok DisableSyntax.var
+
+  /** Expands the page itself; each of its calls apart from the others. */
+  def page(nodes: Vector[Node]): String =
+    run.counted:
+      val out = StringBuilder()
+      outsideHeadings(nodes).foreach:
+        case call: (Node.Template | Node.Parameter) =>
+          val before = bare
+          if !run.outermost(call, source, out)(walk(Iterator(call), out)) then bare = before
+        case node =>
+          run.outside(node)
+          walk(Iterator(node), out)
+      out.toString
+
+  def expand(nodes: Iterator[Item]): String =
+    expand(
+      nodes,
+      (out, text) =>
+        if out.length + text.length > run.limits.mostText then throw Unsupported.TooLong
+        out ++= text
+    )
+
+  /** The text that a call from outside puts in. One that is too long is not put in, so it is not
+    * held either: it is only seen to be too long.
+    */
+  def called(nodes: Iterator[Item]): String =
+    expand(
+      nodes,
+      (out, text) =>
+        val room = run.limits.includeBytes + 1 - out.length
+        out ++= (if text.length <= room then text else text.substring(0, room.toInt.max(0)))
+    )
+
+  private def expand(nodes: Iterator[Item], add: (StringBuilder, String) => Unit): String =
+    run.counted:
+      val out = StringBuilder()
+      walk(nodes, out, add)
+      out.toString
+
+  def expand(part: Part): String = expand(part.nodes.iterator)
+
+  /** An argument with its name. */
+  def expand(argument: Argument): String = expand(items(argument))
+
+  private def walk(nodes: Iterator[Item], out: StringBuilder): Unit = walk(nodes, out, _ ++= _)
+
+  /** Puts the text of `nodes` in `out` by `add`. */
+  private def walk(
+      nodes: Iterator[Item],
+      out: StringBuilder,
+      add: (StringBuilder, String) => Unit
+  ): Unit =
+    val waiting = mutable.Stack(nodes)
+    def put(replacement: Replacement): Unit = replacement match
+      case Replacement.Text(text)   => add(out, text)
+      case Replacement.Items(items) => waiting.push(items)
+    while waiting.nonEmpty do
+      if !waiting.top.hasNext then waiting.pop(): Unit
+      else
+        waiting.top.next() match
+          case text: String                     => add(out, text)
+          case Node.Text(span)                  => add(out, span.in(source))
+          case _: (Node.Comment | Node.Ignored) => ()
+          case call: Node.Template              => put(Substitution.of(call, this))
+          case parameter: Node.Parameter        => put(Substitution.of(parameter, this))
+          case tag: Node.Extension              => add(out, mark(tag))
+          case Node.Heading(_, _, children)     => waiting.push(children.iterator)
+          case node: Node                       => add(out, node.span.in(source))
+
+  /** Whether `call` stands first in its line. */
+  def isAtLineStart(call: Node): Boolean =
+    if call.span.start == 0 then startsLine else source.charAt(call.span.start - 1) == '\n'
+
+  /** Keeps a tag (`Parser::extensionSubstitution`), whose pieces MediaWiki expands one by one. */
+  private def mark(tag: Node.Extension): String =
+    run.hold((tag.span.end - tag.span.start).toLong)
+    val opening = source.substring(tag.span.start + 1, tag.content.fold(tag.span.end)(_.start))
+    val inside = opening.stripSuffix(">").stripSuffix(if tag.content.isEmpty then "/" else "")
+    val name = tag.span.in(source).slice(1, 1 + tag.tag.length)
+    val attributes = piece(inside.substring(name.length))
+    val content = tag.content.map(span => piece(span.in(source)))
+    val close = tag.content.fold("")(span => piece(source.substring(span.end, tag.span.end)))
+    // MediaWiki gives the notice of a limit that was passed at one of them in place of the tag.
+    Vector(piece(name), attributes, close)
+      .find(_.startsWith(ErrorStart))
+      .getOrElse(run.marks.add(Tag(name, attributes, Vector.empty, content, close)))
+
+  private def piece(text: String): String = run.counted(text)
+
+  /** The argument called `name`, expanded where it is written when it is first asked for. */
+  def argument(name: String): Option[String] =
+    arguments
+      .get(name)
+      .map: written =>
+        values.getOrElse(
+          name, {
+            val expanded = caller.fold("")(_.expand(written.value))
+            val value = if written.isNamed then Php.trimmed(expanded) else expanded
+            values(name) = value
+            value
+          }
+        )
+
+  def isOpen(page: PageTitle): Boolean = opened.contains(page)
+
+  /** The frame of `document`, the text of `page`, that `call` from here opens. */
+  def called(document: Document, page: PageTitle, call: Node.Template): Frame =
+    val unnamed = Iterator.from(1)
+    val arguments = call.arguments.map: argument =>
+      argument.name match
+        case Some(name) => Php.trimmed(expand(name)) -> Given(argument.value, isNamed = true)
+        case None       => unnamed.next().toString -> Given(argument.value, isNamed = false)
+    Frame(
+      run,
+      document.source,
+      Some(this),
+      arguments.toMap,
+      opened + page,
+      page,
+      isAtLineStart(call),
+      depth + 1
+    )
+
+  /** The same for a text that is no page's. */
+  def called(document: Document, call: Node.Template): Frame = called(document, title, call)
+
+  /** Expands `document`, which this frame was opened for. When it was called by `name` without
+    * arguments, as often as it may be, the caller keeps the text.
+    */
+  def whole(document: Document, name: PageTitle): String =
+    def text = called(document.nodesWithoutLinks.iterator)
+    caller.filter(_ => arguments.isEmpty) match
+      case None        => text
+      case Some(frame) =>
+        frame.bare.getOrElse(
+          name, {
+            val expanded = text
+            frame.bare += name -> expanded
+            expanded
+          }
+        )
+
+private[expand] object Frame:
+
+  /** What is expanded: a node, or a text that is ready. */
+  type Item = Node | String
+
+  /** An argument as it is written; one with a name loses the blanks around its value. */
+  private final case class Given(value: Part, isNamed: Boolean)
+
+  private val ErrorStart = "<span class=\"error\">"
+
+  def root(run: Run, source: String): Frame =
+    val page = run.titles.pageTitle(run.page)
+    Frame(run, source, None, Map.empty, Set.empty, page, startsLine = false, depth = 0)
+
+  /** An argument with its name, as it is written. */
+  def items(argument: Argument): Iterator[Item] =
+    argument.name.fold(Iterator.empty[Item])(_.nodes.iterator ++ Iterator("=")) ++
+      argument.value.nodes.iterator
+
+  /** The nodes of a page, those of its headings' lines in place of the headings. */
+  private def outsideHeadings(nodes: Vector[Node]): Iterator[Node] =
+    val waiting = mutable.Stack(nodes.iterator)
+    def next(): Option[Node] =
+      while waiting.nonEmpty && !waiting.top.hasNext do waiting.pop(): Unit
+      Option.when(waiting.nonEmpty)(waiting.top.next())
+    Iterator
+      .continually(next())
+      .takeWhile(_.isDefined)
+      .flatten
+      .flatMap:
+        case Node.Heading(_, _, children) =>
+          waiting.push(children.iterator)
+          None
+        case node => Some(node)
