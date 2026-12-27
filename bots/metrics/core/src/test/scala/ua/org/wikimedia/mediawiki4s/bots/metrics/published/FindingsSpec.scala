@@ -1164,6 +1164,25 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       Vector((Some("files"), Some(100L), Some(120L)))
   }
 
+  it should "have the figures that its number was added up of" in {
+    val pairs = Pairs(
+      Map(
+        ProgrammeName("One", None) -> Vector("photos"),
+        ProgrammeName("Two", None) -> Vector("photos")
+      ),
+      Map.empty
+    )
+    val parts = Vector(row("Two", Wikipedia, 10, "H5"), row("Two", Improved, 5, "I5")).map(aimed)
+    // That of the one name is not used, since the other's was not read.
+    val figures = aimed(row("One", "pages:wikipedia", 100, "G4")) +: parts
+    val told = Vector(NotRead(s"$Tab!G5", Reason.NoValue))
+    val ours = Vector(target(OfPages, Some("photos"), 20))
+    Findings
+      .of(2025, figures, Some(told), pairs, Ours, None, ours)
+      .map(of => (of.metric, of.published, of.other, of.figures)) shouldBe
+      Vector((Some("pages:wikipedia"), Some(15L), Some(20L), parts))
+  }
+
   it should "be told once for all programmes that have none in the file" in {
     val figures = Vector(
       row(Photos, "files", 50, "K4"),

@@ -404,6 +404,15 @@ class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFi
     NoneYet.pairing(now :+ direction, Ours).unpaired.directions shouldBe Vector("direction 1")
   }
 
+  it should "be dropped when one of two rows that differ by quotation marks alone is gone" in {
+    val both = reading(1 -> "Talks", 1 -> "\"Talks\"")
+    ByOrder.reread(2025, both, both.reverse) shouldBe ByOrder
+    for left <- both do ByOrder.reread(2025, both, Vector(left)).directions shouldBe empty
+    ByOrder.reread(2025, both.take(1), both).directions shouldBe empty
+    // The marks of one row alone make no other row of it.
+    ByOrder.reread(2025, both.take(1), both.drop(1)) shouldBe ByOrder
+  }
+
   it should "stay with a programme that stands in the one direction whose other rows changed" in {
     val before = reading(1 -> "Talks", 1 -> "Walks")
     val of = ByOrder.reread(2025, before, reading(1 -> "Talks", 1 -> "Walks", 1 -> "Fairs"))

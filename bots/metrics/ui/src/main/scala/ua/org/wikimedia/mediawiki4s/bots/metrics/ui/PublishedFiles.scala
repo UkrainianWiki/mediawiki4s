@@ -127,13 +127,12 @@ final class PublishedFiles private[ui] (
   /** Keeps the reading of the id `read`, which waits, and gives the names whose pairs it dropped,
     * of those that the file has now.
     */
-  def keep(year: Int, read: String): Either[PublishedRefusal, DroppedView] = locked {
+  def keep(year: Int, read: String): Either[PublishedRefusal, DroppedView] = changing {
     for
       pending <- waiting
         .get()
         .filter(of => of.id == read && of.year == year)
         .toRight(NoReading)
-      _ <- Either.cond(!isEnded, (), Ending)
       dropped <- save(pending)
     yield
       waiting.set(None)
@@ -161,7 +160,7 @@ final class PublishedFiles private[ui] (
     }
 
   /** Explains findings, or takes that back: all of them, or none when one is not found. */
-  def explain(year: Int, asked: ExplainRequest): Either[PublishedRefusal, Unit] = locked {
+  def explain(year: Int, asked: ExplainRequest): Either[PublishedRefusal, Unit] = changing {
     val state = this.state(year)
     val said =
       asked.findings.map(of => Explained(year, of.key, of.published, of.counted, asked.reason))
@@ -176,21 +175,28 @@ final class PublishedFiles private[ui] (
   /** Has the sheets of the year's report read from the workbook `file` of the project's folder, or
     * without one from the addresses that the page links to.
     */
-  def choose(year: Int, file: Option[String]): Either[PublishedRefusal, Unit] =
+  def choose(year: Int, file: Option[String]): Either[PublishedRefusal, Unit] = changing {
     for
       _ <- Either.cond(file.forall(project.workbooks.contains), (), NoWorkbook)
       _ <- project.chooseWorkbook(year, file).left.map(NotWritten(_))
     yield ()
+  }
 
   /** Ends a reading that is under way, and lets none begin. Nothing is written once it is back. */
   def end(): Unit =
     doing.getAndSet(Doing.Ended) match
       case Doing.Reading(thread) => thread.interrupt()
       case _                     => ()
-    // One that is being saved is let finish.
+    // A change that is being written is let finish.
     locked(())
 
   private def isEnded: Boolean = doing.get() == Doing.Ended
+
+  /** Every change but that of a reading, which [[taken]] looks after, goes through this: once the
+    * server ends none begins.
+    */
+  private def changing[A](change: => Either[PublishedRefusal, A]): Either[PublishedRefusal, A] =
+    locked(if isEnded then Left(Ending) else change)
 
   private def locked[A](act: => A): A =
     files.lock()
@@ -387,7 +393,7 @@ final class PublishedFiles private[ui] (
     */
   private def changingNames(year: Int, version: String, figures: String)(
       change: (Vector[PublishedNames], Pairs, Affiliate) => Either[PublishedRefusal, Pairs]
-  ): Either[PublishedRefusal, Unit] = locked {
+  ): Either[PublishedRefusal, Unit] = changing {
     val state = this.state(year)
     for
       pairs <- state.names.writable(NamesFile, version)
