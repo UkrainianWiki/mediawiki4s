@@ -237,11 +237,11 @@ private[expand] object Frame:
 
   /** What a frame has expanded so far. */
   private final class Kept:
-    val values = mutable.Map.empty[String, String]
+    val values: mutable.Map[String, String] = mutable.Map.empty
 
     /** The texts of templates called from here without arguments, by the names they are called by.
       */
-    var bare = Map.empty[PageTitle, String] // scalafix:ok DisableSyntax.var
+    var bare: Map[PageTitle, String] = Map.empty // scalafix:ok DisableSyntax.var
 
   private val ErrorStart = "<span class=\"error\">"
 

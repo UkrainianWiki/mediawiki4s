@@ -89,7 +89,7 @@ private[expand] final class PlainCall(val run: Run, val first: String, val rest:
 private[expand] object Functions:
 
   /** Runs a module. */
-  val Invoke = "invoke"
+  val Invoke: String = "invoke"
 
   private val ById: Map[String, FunctionCall => Result] =
     Map[String, FunctionCall => Result](Invoke -> (call => Result.Text(call.script))) ++
