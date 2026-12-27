@@ -350,6 +350,8 @@ object OurActivity:
   *   those of the workbooks kept since the server began for the year, which no rate is of yet
   * @param pairs
   *   those of the shown funds and years
+  * @param payments
+  *   what a person chose for single payments, which [[PaymentsAnswer]] alone tells
   */
 final case class BudgetAnswer(
     year: Int,
@@ -371,7 +373,8 @@ final case class BudgetAnswer(
     allSpent: Option[AllSpentView],
     rates: Vector[RateView],
     proposedRates: Vector[ProposedRateView],
-    pairs: Vector[LinePairView]
+    pairs: Vector[LinePairView],
+    payments: PaymentSumsView
 ) derives ReadWriter
 
 /** Why a workbook is not to be kept: `reason` is the id of a [[Reason]] or a constant of
@@ -465,10 +468,11 @@ object PreviewLineView:
 
 final case class ChangedLineView(before: PreviewLineView, now: PreviewLineView) derives ReadWriter
 
-/** A line, by its key, that the workbook has no more and that stays, since so many `moves` and
-  * `pairs` name it, or a line under it.
+/** A line, by its key, that the workbook has no more and that stays, since so many `moves`, `pairs`
+  * and `payments` name it, or a line under it.
   */
-final case class StayingLineView(key: String, moves: Int, pairs: Int) derives ReadWriter
+final case class StayingLineView(key: String, moves: Int, pairs: Int, payments: Int)
+    derives ReadWriter
 
 /** A line that was found under another name: as it is kept, and its `name` in the workbook. */
 final case class RewordedLineView(line: PreviewLineView, name: String) derives ReadWriter

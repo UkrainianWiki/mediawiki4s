@@ -251,6 +251,17 @@ final class Handlers(
         saving(Method.Put, BudgetRequests.rates)(asked =>
           budget.setRates(asked).map(_ => asked.year)
         )
+      case Vector("payments", InputFile.FourDigits(year)) =>
+        Some(
+          Route(
+            Method.Get,
+            _ => answered(Ok, budget.payments(year.toInt, problem(_, project.out(year.toInt))))
+          )
+        )
+      case Vector("payments") =>
+        saving(Method.Put, BudgetRequests.payments)(asked =>
+          budget.setPayments(asked).map(_ => asked.year)
+        )
       case Vector("moves") =>
         saving(Method.Post, BudgetRequests.move)(asked =>
           budget.addMove(asked).map(_ => asked.year)
@@ -579,7 +590,7 @@ object Handlers:
   private def statusOf(why: BudgetRefusal): Int = why match
     case BudgetRefusal.Busy | BudgetRefusal.Ending | BudgetRefusal.NoReading |
         BudgetRefusal.NoFund | BudgetRefusal.NoLine | BudgetRefusal.NoFinding |
-        BudgetRefusal.NoMove =>
+        BudgetRefusal.NoMove | BudgetRefusal.NoPayment =>
       Conflict
     case BudgetRefusal.OtherVersion | BudgetRefusal.OtherTables => PreconditionFailed
     case BudgetRefusal.NoWorkbook | BudgetRefusal.NoTable       => NotFound
@@ -594,7 +605,10 @@ object Handlers:
     case BudgetRefusal.NoFinding    => "nothing is found any more of this with these sums"
     case BudgetRefusal.OtherVersion =>
       "the budget's files were changed since they were read: nothing was saved"
-    case BudgetRefusal.NoMove      => "the file has no such move any more at this place"
+    case BudgetRefusal.NoMove    => "the file has no such move any more at this place"
+    case BudgetRefusal.NoPayment =>
+      "a payment is in no table of expenses any more, or there are more or fewer like it: " +
+        "nothing was saved"
     case BudgetRefusal.OtherTables =>
       "the tables of expenses were chosen otherwise since they were read: nothing was saved"
     case BudgetRefusal.NoTable =>

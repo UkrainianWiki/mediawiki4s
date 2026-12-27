@@ -53,6 +53,9 @@ enum BudgetRefusal:
   /** The `file` does not read, or is not opened. */
   case Unread(file: String)
 
+  /** No table that was chosen has such a payment now, or it has another number of equal ones. */
+  case NoPayment
+
   /** The project has no `file`, which the budget's lines need. */
   case NotThere(file: String)
 
@@ -73,7 +76,8 @@ enum BudgetRefusal:
 /** The budget of a project: workbooks are read, shown to a person and put into its files, which lie
   * in `budget`: the seven of [[BudgetFile]] and `explained.tsv`. The tables of expenses that a
   * person chose lie in the project's folder and are only read. A count reads none of them. Nothing
-  * of a line or a sum is told anywhere but in the answers of this class, and of the tables no row.
+  * of a line or a sum is told anywhere but in the answers of this class, and of the tables no row
+  * but by [[payments]].
   *
   * @param cannotAsk
   *   why no wiki can be asked, when none can; a spreadsheet can all the same
@@ -268,8 +272,12 @@ final class BudgetFiles private[ui] (
       Some(Unfit("fund: say of which fund the table is, or which column tells it"))
     else if !asked.currency.forall(Fund.Currency.matches) then
       Some(Unfit("currency: a currency is a code of three capital letters, as in USD"))
-    else if Vector(columns.date, columns.amount, columns.line).exists(_.isBlank) then
-      Some(Unfit("columns: a table needs the columns of the date, the amount and the line"))
+    else if (Vector(columns.date, columns.amount) ++ columns.line).exists(_.isBlank) then
+      Some(
+        Unfit(
+          "columns: a table needs the columns of the date and the amount, and a line has a name"
+        )
+      )
     else
       Option.unless(asked.replaces.forall(of => of != asked.name && names.contains(of)))(
         Unfit("replaces: a table takes the place of another one that is chosen")
@@ -293,6 +301,86 @@ final class BudgetFiles private[ui] (
       _ <- save(state, whole, whole.having(whole.files.copy(pairs = pairs)))
     yield ()
   }
+
+  /** The single payments of a `year` with whom they were paid to, which no other answer has. The
+    * tables are read anew for it.
+    */
+  def payments(year: Int, problem: ReadError => ProblemView): PaymentsAnswer = locked {
+    val state = this.state()
+    val described = state.whole.fold(
+      _ => Vector.empty,
+      _ => reads.described(state.expenses.tables.getOrElse(Vector.empty))
+    )
+    val tables = described.map((gave, _) => gave.chosen.table)
+    val whole = state.whole.toOption
+    val all = whole.fold(Vector.empty)(of =>
+      Expenses.payments(tables, of.budget, of.files, project.today(now()))
+    )
+    val used = all.flatMap(_.choice).map(_.payment).toSet
+    PaymentsAnswer(
+      year,
+      state.choicesVersion,
+      state.canSave,
+      state.problems.map(of => problem(inFolder(of))),
+      described.map((gave, why) =>
+        PaymentTableView(gave.asked.name, why.map(ExpenseProblemView.of))
+      ),
+      all
+        .filter(_.isIn(year))
+        .sortBy(_.day.fold(Long.MaxValue)(-_.toEpochDay))
+        .map(PaymentView.of),
+      whole
+        .fold(Vector.empty)(_.files.choices)
+        .filter(choice => !used(choice.payment) && isOf(choice, year))
+        .map(UnusedChoiceView.of)
+    )
+  }
+
+  /** Whether the day of a `choice` is in the `year`, or one of its lines. */
+  private def isOf(choice: PaymentChoice, year: Int): Boolean =
+    choice.payment.id.day.getYear == year ||
+      choice.parts.flatMap(_.line).exists(_.year.contains(year))
+
+  /** Puts payments on lines, or takes that back: all of it or nothing. One for which a person
+    * chooses has to be in a table; a choice whose payment is gone can only be taken back.
+    */
+  def setPayments(asked: PaymentsRequest): Either[BudgetRefusal, Unit] = changing {
+    val state = this.state()
+    val named = asked.payments.map((payment, _) => payment)
+    for
+      _ <- Either.cond(asked.version == state.choicesVersion, (), OtherVersion)
+      whole <- state.changeable
+      _ <- Either.cond(named.distinct == named, (), Unfit("a payment is given twice"))
+      chosen <- firstOf(
+        asked.payments
+          .filter((_, parts) => parts.nonEmpty)
+          .map((payment, parts) => whole.choiceOf(payment, parts))
+      )
+      there = placedOf(spendingOf(state), whole).payments
+      isThere = (of: NumberedPayment) => there.get(of.id).exists(_(of.nth.of))
+      _ <- Either.cond(chosen.forall(one => isThere(one.payment)), (), NoPayment)
+      before = whole.files.choices
+      // Nobody needs what was said of two equal payments once it is said of the three there are.
+      ids = chosen.map(_.payment.id).toSet
+      old = before.map(_.payment).filter(of => ids(of.id) && !isThere(of))
+      takenBack = named.toSet -- chosen.map(_.payment) ++ old
+      choices = PaymentChoice.having(before, chosen, takenBack)
+      _ <- save(state, whole, whole.having(whole.files.copy(choices = choices)))
+    yield ()
+  }
+
+  /** Where the rows of the tables are; without a table that reads, what is known of the choices. */
+  private def placedOf(spent: Spent, whole: Whole): PlacedExpenses =
+    spent.spending.fold(
+      Expenses.placed(
+        Vector.empty,
+        whole.budget,
+        whole.files.pairs,
+        whole.files.choices,
+        whole.files.rates,
+        project.today(now())
+      )
+    )(_.placed)
 
   /** Puts other rates in place of the project's. */
   def setRates(asked: RatesRequest): Either[BudgetRefusal, Unit] = changing {
@@ -493,7 +581,8 @@ final class BudgetFiles private[ui] (
           files
             .movesOf(line.fund, line.year)
             .count(move => move.from == line.key || move.to == line.key),
-          files.pairsOf(line.fund, line.year).count(_.key == line.key)
+          files.pairsOf(line.fund, line.year).count(_.key == line.key),
+          files.chosenOf(line.fund, line.year).count(_ == line.key)
         )
       )
 
@@ -528,7 +617,7 @@ final class BudgetFiles private[ui] (
       )
     yield Fund("", name, asked.currency, asked.first, asked.last, asked.byYear)
 
-  /** Whether the lines, moves and pairs can stand as they are when `now` are the funds. */
+  /** Whether the lines, moves, pairs and choices can stand as they are when `now` are the funds. */
   private def fits(whole: Whole, now: Vector[Fund]): Either[BudgetRefusal, Unit] =
     val files = whole.files
     val problems = for
@@ -536,8 +625,10 @@ final class BudgetFiles private[ui] (
       own = whole.budget.lines.filter(_.fund == old.id)
       moves = files.moves.filter(_.fund == old.id)
       pairs = files.pairs.filter(_.fund == old.id)
-      years = own.flatMap(_.year) ++ moves.flatMap(_.year) ++ pairs.flatMap(_.year)
-      if own.nonEmpty || moves.nonEmpty || pairs.nonEmpty
+      chosen = files.choices.flatMap(_.parts.flatMap(_.line)).filter(_.fund == old.id)
+      years = own.flatMap(_.year) ++ moves.flatMap(_.year) ++ pairs.flatMap(_.year) ++
+        chosen.flatMap(_.year)
+      if own.nonEmpty || moves.nonEmpty || pairs.nonEmpty || chosen.nonEmpty
       why <- now.find(_.id == old.id) match
         case None => Some("a fund that has lines cannot be taken away")
         case Some(of) if of.byYear != old.byYear =>
@@ -637,7 +728,8 @@ final class BudgetFiles private[ui] (
     val budget = state.budget.getOrElse(Budget.Empty)
     val said = state.said.getOrElse(Vector.empty)
     val money = state.money(year)
-    val files = state.whole.fold(_ => SpendingFiles.Empty, _.files)
+    val whole = state.whole.getOrElse(Whole(budget, SpendingFiles.Empty))
+    val files = whole.files
     val spent = spendingOf(state)
     val offered = project.tables
     val views = viewsOf(state, budget, year, spent)
@@ -653,7 +745,7 @@ final class BudgetFiles private[ui] (
     BudgetAnswer(
       year,
       state.version,
-      state.whole.isRight && state.withMore.isEmpty,
+      state.canSave,
       budget.funds.map(BudgetFundView.of),
       views.map(FundInYearView.of(budget, _, files.moves, said)),
       budget.sources.map(BudgetSourceView.of),
@@ -691,7 +783,8 @@ final class BudgetFiles private[ui] (
             pair.key.value,
             !Whole(budget, files).keysOf(pair.fund, pair.year).contains(pair.key.value)
           )
-        )
+        ),
+      PaymentSumsView.of(state.choicesVersion, year, placedOf(spent, whole))
     )
 
   /** Whether the rates have one of the currencies and the period of `proposed`. */
@@ -764,6 +857,30 @@ private[ui] object BudgetFiles:
         .map(line => line.key.value -> line.key)
         .toMap
 
+    /** What a person chose for a `payment`, or why it cannot be. */
+    def choiceOf(
+        payment: NumberedPayment,
+        parts: Vector[PaymentPartAsked]
+    ): Either[BudgetRefusal, PaymentChoice] =
+      for
+        lines <- firstOf(parts.map(_.line.fold(Right(None))(lineOf(_).map(Some(_)))))
+        amounts = parts.map(_.part.getOrElse(payment.id.amount))
+        choice = PaymentChoice(payment, lines.zip(amounts).map(PaymentPart(_, _)))
+        _ <- PaymentChoice
+          .problem(choice, budget)
+          .map(why =>
+            if why == ChoiceProblem.NoLine then BudgetRefusal.NoLine
+            else BudgetRefusal.Unfit(why.text)
+          )
+          .toLeft(())
+      yield choice
+
+    private def lineOf(asked: LineAsked): Either[BudgetRefusal, LineAt] =
+      keysOf(asked.fund, asked.year)
+        .get(asked.key)
+        .map(LineAt(asked.fund, asked.year, _))
+        .toRight(BudgetRefusal.NoLine)
+
     /** The move that a person gives, in the budget of the `year` that is shown. */
     def moveOf(asked: MoveAsked, year: Int): Either[BudgetRefusal, Move] =
       for
@@ -797,6 +914,12 @@ private[ui] object BudgetFiles:
       val all = BudgetFile.values.toVector.map(files)
       if all.forall(_ == HeldFile.Missing) then ""
       else KeptFile.digest(all.map(_.version.getOrElse(Closed)).mkString("\n"))
+
+    /** That of the choices for payments alone. */
+    def choicesVersion: String = versionOf(files(BudgetFile.Payments))
+
+    /** Whether nothing of the files hinders a save. */
+    def canSave: Boolean = whole.isRight && withMore.isEmpty
 
     def content(file: BudgetFile): Checked[Option[Array[Byte]]] = files(file) match
       case HeldFile.Missing     => Right(None)

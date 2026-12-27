@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest'
 import budgetHeadingsProblem from './samples/budget-headings-problem.json'
 import budgetHeadings from './samples/budget-headings.json'
 import budgetOffered from './samples/budget-offered.json'
+import budgetPayments from './samples/budget-payments.json'
 import budgetProblems from './samples/budget-problems.json'
 import budgetReadNew from './samples/budget-read-new.json'
 import budgetReadRefused from './samples/budget-read-refused.json'
 import budgetRead from './samples/budget-read.json'
 import budgetSpent from './samples/budget-spent.json'
+import budgetStatement from './samples/budget-statement.json'
 import budget from './samples/budget.json'
 import checkNone from './samples/check-none.json'
 import checkNotUsed from './samples/check-not-used.json'
@@ -103,6 +105,7 @@ import {
   type HeldReportView,
   type LiveReportView,
   type NamesView,
+  type PaymentsAnswer,
   type PeopleView,
   type ProjectView,
   type PublishedView,
@@ -383,6 +386,20 @@ describe('The samples of the API', () => {
     expect(read!.problem).toBeNull()
     expect(undated!.problem!.problem).toBe('unanswered')
     for (const one of undated!.problem!.questions) expect(expenseQuestions).toContain(one.question)
+  })
+
+  it('of the payments of a statement tell where each stands, and the budget their sums', () => {
+    const sample = budgetPayments satisfies Json<PaymentsAnswer>
+    const budget = budgetStatement satisfies Json<BudgetAnswer>
+    expect(sample.version).toBe(budget.payments.version)
+    expect(sample.payments.map((of) => of.document)).toEqual(['14', '13', '12', '11'])
+    const [fee, open, , divided] = sample.payments
+    expect(fee!.parts[0]).toMatchObject({ noGrant: true, line: null, reason: null })
+    expect(open).toMatchObject({ choice: null, parts: [{ reason: 'no-line' }] })
+    expect(open!.suggested).toMatchObject([{ key: 'example-postage' }])
+    expect(divided!.choice!.map((of) => of.part)).toEqual(['350', '50'])
+    expect(budget.payments.noGrant!.paid.sums).toEqual([{ currency: 'USD', amount: '5' }])
+    expect(JSON.stringify(budget)).not.toContain(open!.payee)
   })
 
   it('of the columns of a table have proposals, or say why there are none', () => {

@@ -66,7 +66,11 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     "received" -> Null,
     "dates" -> Null,
     "trueDates" -> Null,
-    "decimal" -> Null
+    "decimal" -> Null,
+    "payee" -> Null,
+    "purpose" -> Null,
+    "taxNumber" -> Null,
+    "document" -> Null
   )
 
   private def having(of: ujson.Obj, change: (String, ujson.Value)*): ujson.Obj =
@@ -699,7 +703,7 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     val read = ok(of.post("read", asking("plan.xlsx", "main", "granted")))
     read("gone").arr.map(_("key").str) should contain("example-prizes")
     read("staying").arr.toVector should contain(
-      ujson.Obj("key" -> "example-prizes", "moves" -> 1, "pairs" -> 0)
+      ujson.Obj("key" -> "example-prizes", "moves" -> 1, "pairs" -> 0, "payments" -> 0)
     )
     ok(of.post("keep", ujson.Obj("read" -> read("read"), "fund" -> Null))): Unit
     line(view(of), "example-prizes")("moves").arr should have size 1

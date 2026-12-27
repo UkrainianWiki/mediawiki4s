@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{Fills, HeadRow, LineOf, Rates, Separator}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PlainNumber
 
 /** Where a workbook is to be read. */
@@ -113,6 +113,23 @@ final case class MoveRequest(version: String, year: Int, move: MoveAsked)
 
 /** Takes back the `move` that is `at` this place of the file, the first being 0. */
 final case class MoveRemoval(version: String, year: Int, at: Int, move: MoveAsked)
+
+/** A line of the budget as a person names it. */
+final case class LineAsked(fund: String, year: Option[Int], key: String)
+
+/** Puts a `part` of a payment on a `line`, or says for `None` that it is not from a grant. Without
+  * a `part` it is the whole payment.
+  */
+final case class PaymentPartAsked(line: Option[LineAsked], part: Option[BigDecimal])
+
+/** What a person chose for each of these payments, in place of what was chosen before; no part
+  * takes that back. The other choices stay. `version` is that of the file of the choices.
+  */
+final case class PaymentsRequest(
+    version: String,
+    year: Int,
+    payments: Vector[(NumberedPayment, Vector[PaymentPartAsked])]
+)
 
 /** The bodies of the budget's requests; `None` for one that is not what is asked. */
 private[ui] object BudgetRequests:
@@ -225,6 +242,40 @@ private[ui] object BudgetRequests:
   def removal(body: Vector[Byte]): Option[MoveRemoval] = parsed(body)(json =>
     MoveRemoval(json(VersionKey).str, year(json), whole(json("at")), moveOf(json))
   )
+
+  /** It has no place for whom somebody paid, and is none with a field more than it has: so nothing
+    * of a person comes here from a page that reads the statement by itself.
+    */
+  def payments(body: Vector[Byte]): Option[PaymentsRequest] = parsed(body) { json =>
+    exactly(json, VersionKey, YearKey, "payments")
+    PaymentsRequest(json(VersionKey).str, year(json), json("payments").arr.toVector.map(paymentOf))
+  }.filter(_.payments.nonEmpty)
+
+  private def paymentOf(json: ujson.Value): (NumberedPayment, Vector[PaymentPartAsked]) =
+    exactly(json, "day", "amount", "currency", "document", "nth", "of", "parts")
+    val currency = json("currency").str
+    val nth = Nth(whole(json("nth")), whole(json("of")))
+    if !Fund.Currency.matches(currency) then refused("a currency is a code")
+    if nth.at < 1 || nth.at > nth.of then refused("a payment is one of the equal ones")
+    val id = PaymentId.of(
+      LocalDate.parse(json("day").str),
+      Money(sum(json("amount")), currency),
+      json("document").str
+    )
+    NumberedPayment(id, nth) -> json("parts").arr.toVector.map(partOf)
+
+  private def partOf(json: ujson.Value): PaymentPartAsked =
+    exactly(json, FundKey, YearKey, "key", "part")
+    val year = unlessNull(json(YearKey))(_ => this.year(json))
+    val line = (unlessNull(json(FundKey))(_.str), year, unlessNull(json("key"))(_.str)) match
+      case (Some(fund), _, Some(key)) => Some(LineAsked(fund, year, key))
+      case (None, None, None)         => None
+      case _                          => refused("a line has a fund and a key")
+    PaymentPartAsked(line, unlessNull(json("part"))(sum))
+
+  /** Refuses an object with other fields than `keys`. */
+  private def exactly(json: ujson.Value, keys: String*): Unit =
+    if json.obj.keySet != keys.toSet then refused("it has other fields")
 
   private def moveOf(json: ujson.Value): MoveAsked = MoveAsked(
     json(FundKey).str,

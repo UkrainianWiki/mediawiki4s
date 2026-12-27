@@ -273,7 +273,7 @@
   ],
   "problems": [],
   "tables": {
-    "version": "a2d02bd648f0445d29edbd1171d48a7dbd245815e0867798bb5bdb61c5b6e950",
+    "version": "ee3e84fd993e1165eb8149aaeffc3f9f94c226bc42a266f93219c1f3e4abaa12",
     "files": [
       "expenses.tsv",
       "plan.xlsx",
@@ -305,7 +305,11 @@
             "received": null,
             "dates": null,
             "trueDates": null,
-            "decimal": null
+            "decimal": null,
+            "payee": null,
+            "purpose": null,
+            "taxNumber": null,
+            "document": null
           }
         },
         "problem": null,
@@ -337,7 +341,11 @@
             "received": null,
             "dates": null,
             "trueDates": null,
-            "decimal": null
+            "decimal": null,
+            "payee": null,
+            "purpose": null,
+            "taxNumber": null,
+            "document": null
           }
         },
         "problem": {
@@ -486,5 +494,12 @@
       "key": "example-postage",
       "gone": false
     }
-  ]
+  ],
+  "payments": {
+    "version": "",
+    "noGrant": null,
+    "withoutPayment": 0,
+    "otherNumber": 0,
+    "gone": 0
+  }
 }

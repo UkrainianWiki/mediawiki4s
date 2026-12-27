@@ -27,7 +27,7 @@ private[ui] final case class TableGave(
 
 /** The tables of expenses of a project. A table is read again only when its file has another size
   * or time, or it was chosen otherwise; until then its rows are kept in memory, and never in a
-  * file.
+  * file. Whom somebody paid, and for what, is read by [[described]] alone, and not kept.
   */
 private[ui] final class ExpenseReads(project: ProjectFolder):
   import ExpenseReads.*
@@ -37,31 +37,63 @@ private[ui] final class ExpenseReads(project: ProjectFolder):
   /** What each of the `tables` gives now. Those that are not among them are forgotten. */
   def read(tables: Vector[ExpenseTableAsked]): Vector[TableGave] =
     val before = kept.get()
-    val offered = project.tables.map(_.toSet)
+    val offered = this.offered
     val now = tables.map { asked =>
       val key = Key(asked.file, asked.sheet, asked.columns)
-      val stamp = for
-        files <- offered.toRight(ExpenseProblem.NotLookedAt(asked.file))
-        of <- Some(asked.file)
-          .filter(files)
-          .flatMap(project.stamp)
-          .toRight(ExpenseProblem.NoFile(asked.file))
-      yield of
-      stamp.fold(
+      stampOf(asked, offered).fold(
         why => Read(asked, None, Left(why)),
         of =>
           val gave =
-            before.get(key).filter(_.stamp == of).fold(readOf(asked))(old => old.gave)
+            before
+              .get(key)
+              .filter(_.stamp == of)
+              .fold(readOf(asked, _.withoutPeople))(old => old.gave)
           Read(asked, Some(key -> Kept(of, gave)), gave)
       )
     }
     kept.set(now.flatMap(_.kept).filter((_, of) => isSettled(of.gave)).toMap)
     now.map(of => TableGave(of.asked, of.gave))
 
-  private def readOf(asked: ExpenseTableAsked): Either[ExpenseProblem, ExpensesRead] =
+  /** The same with the words by which a person knows a payment, read anew. A table whose columns of
+    * these are not there any more gives its rows without them, beside the problem.
+    */
+  def described(
+      tables: Vector[ExpenseTableAsked]
+  ): Vector[(TableGave, Option[ExpenseProblem])] =
+    val offered = this.offered
+    tables.map { asked =>
+      val whole = stampOf(asked, offered).flatMap(_ => readOf(asked, identity))
+      val problem = whole.left.toOption
+      val gave = problem.fold(whole) {
+        case _: ExpenseProblem.NoHeading | _: ExpenseProblem.HeadingTwice =>
+          readOf(asked, _.withoutPeople)
+        case _ => whole
+      }
+      TableGave(asked, gave) -> problem
+    }
+
+  /** The files that may be tables, `None` where nobody can tell. */
+  private def offered: Option[Set[String]] = project.tables.map(_.toSet)
+
+  private def stampOf(
+      asked: ExpenseTableAsked,
+      offered: Option[Set[String]]
+  ): Either[ExpenseProblem, FileStamp] =
+    for
+      files <- offered.toRight(ExpenseProblem.NotLookedAt(asked.file))
+      of <- Some(asked.file)
+        .filter(files)
+        .flatMap(project.stamp)
+        .toRight(ExpenseProblem.NoFile(asked.file))
+    yield of
+
+  private def readOf(
+      asked: ExpenseTableAsked,
+      only: Columns => Columns
+  ): Either[ExpenseProblem, ExpensesRead] =
     asked.columns.columns
       .toRight(ExpenseProblem.NotTable(asked.file))
-      .flatMap(ExpenseTable.source(project.inRoot(asked.file), asked.sheet, _).read())
+      .flatMap(of => ExpenseTable.source(project.inRoot(asked.file), asked.sheet, only(of)).read())
 
 private object ExpenseReads:
 

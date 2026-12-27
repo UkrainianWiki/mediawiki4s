@@ -66,6 +66,7 @@ private[budget] final class ExpensePlacing(
         row.row.date,
         row.money,
         row.paid,
+        row.paid.fold(row.row.document)(_.id.document),
         row.row.words,
         row.row.written,
         row.parts.map(part => PlacedPart(part.place, part.money)),

@@ -33,7 +33,8 @@ const budgetNone = {
   allSpent: null,
   rates: [],
   proposedRates: [],
-  pairs: []
+  pairs: [],
+  payments: { version: '', noGrant: null, withoutPayment: 0, otherNumber: 0, gone: 0 }
 }
 
 /** A request as the bot got it: the method with the address, and the body. */

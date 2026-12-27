@@ -11,7 +11,11 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
   BudgetCheck,
   Fills,
   LineOf,
+  Money,
+  Nth,
+  NumberedPayment,
   PageNotCompared,
+  PaymentId,
   Rates,
   SpentNotCompared,
   UnusedReason
@@ -1246,6 +1250,46 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       budgetOf(of)
     }
   )
+
+  /** A bank's statement whose payments are put on lines: one divided, one not from a grant. */
+  private def stated[A](use: BudgetFixture => A): A = ofBudget { of =>
+    keepPlan(of)
+    of.write(
+      "statement.csv",
+      "Day;Sum;To whom;What for;Document\n" +
+        "2026-01-10;400;Example shop;Prizes;11\n2026-01-12;90;Example courier;Parcels;12\n" +
+        "2026-01-20;60;Example courier;Parcels;13\n2026-01-21;5;Example bank;Fee;14\n"
+    )
+    val columns = BudgetFixture.Columns.copy(
+      date = "Day",
+      line = None,
+      payments = Some("positive"),
+      payee = Some("To whom"),
+      purpose = Some("What for"),
+      document = Some("Document")
+    )
+    val table =
+      ExpenseTableAsked("statement.csv", None, Some("main"), Some("USD"), Vector.empty, columns)
+    made(of.budget.setTables(ExpenseTablesRequest("", 2026, Vector(table))))
+    def paid(day: String, amount: Int, document: String) = NumberedPayment(
+      PaymentId.of(LocalDate.parse(day), Money(amount, "USD"), document),
+      Nth.Only
+    )
+    def on(key: String, part: Option[BigDecimal]) =
+      PaymentPartAsked(Some(LineAsked("main", Some(2026), key)), part)
+    val payments = Vector(
+      paid("2026-01-10", 400, "11") ->
+        Vector(on("example-prizes", Some(350)), on("example-postage", Some(50))),
+      paid("2026-01-12", 90, "12") -> Vector(on("example-postage", None)),
+      paid("2026-01-21", 5, "14") -> Vector(PaymentPartAsked(None, None))
+    )
+    made(of.budget.setPayments(PaymentsRequest("", 2026, payments)))
+    use(of)
+  }
+
+  sample("budget-statement", stated(budgetOf))
+
+  sample("budget-payments", stated(_.budget.payments(2026, of => fail(of.message))))
 
   private def headings(file: String, sheet: Option[String]): ExpenseHeadingsAnswer =
     ofBudget { of =>

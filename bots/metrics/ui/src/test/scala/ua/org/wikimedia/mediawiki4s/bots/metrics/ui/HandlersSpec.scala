@@ -1573,6 +1573,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
         Method.Put -> "api/budget/expenses",
         Method.Put -> "api/budget/expense-lines",
         Method.Put -> "api/budget/rates",
+        Method.Put -> "api/budget/payments",
         Method.Post -> "api/budget/moves",
         Method.Post -> "api/budget/moves/remove"
       )

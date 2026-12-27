@@ -1,0 +1,158 @@
+{
+  "year": 2026,
+  "version": "3283b9e0db4245090d5157e68f789e357b9c9ccf7ad1dbb046d00aa6a7b2338f",
+  "canSave": true,
+  "problems": [],
+  "tables": [
+    {
+      "name": "statement.csv",
+      "problem": null
+    }
+  ],
+  "payments": [
+    {
+      "table": "statement.csv",
+      "row": 5,
+      "day": "2026-01-21",
+      "amount": "5",
+      "currency": "USD",
+      "document": "14",
+      "nth": 1,
+      "of": 1,
+      "payee": "Example bank",
+      "purpose": "Fee",
+      "written": "",
+      "parts": [
+        {
+          "amount": "5",
+          "line": null,
+          "noGrant": true,
+          "reason": null
+        }
+      ],
+      "choice": [
+        {
+          "fund": null,
+          "year": null,
+          "key": null,
+          "part": null
+        }
+      ],
+      "suggested": []
+    },
+    {
+      "table": "statement.csv",
+      "row": 4,
+      "day": "2026-01-20",
+      "amount": "60",
+      "currency": "USD",
+      "document": "13",
+      "nth": 1,
+      "of": 1,
+      "payee": "Example courier",
+      "purpose": "Parcels",
+      "written": "",
+      "parts": [
+        {
+          "amount": "60",
+          "line": null,
+          "noGrant": false,
+          "reason": "no-line"
+        }
+      ],
+      "choice": null,
+      "suggested": [
+        {
+          "fund": "main",
+          "year": 2026,
+          "key": "example-postage"
+        }
+      ]
+    },
+    {
+      "table": "statement.csv",
+      "row": 3,
+      "day": "2026-01-12",
+      "amount": "90",
+      "currency": "USD",
+      "document": "12",
+      "nth": 1,
+      "of": 1,
+      "payee": "Example courier",
+      "purpose": "Parcels",
+      "written": "",
+      "parts": [
+        {
+          "amount": "90",
+          "line": {
+            "fund": "main",
+            "year": 2026,
+            "key": "example-postage"
+          },
+          "noGrant": false,
+          "reason": null
+        }
+      ],
+      "choice": [
+        {
+          "fund": "main",
+          "year": 2026,
+          "key": "example-postage",
+          "part": null
+        }
+      ],
+      "suggested": []
+    },
+    {
+      "table": "statement.csv",
+      "row": 2,
+      "day": "2026-01-10",
+      "amount": "400",
+      "currency": "USD",
+      "document": "11",
+      "nth": 1,
+      "of": 1,
+      "payee": "Example shop",
+      "purpose": "Prizes",
+      "written": "",
+      "parts": [
+        {
+          "amount": "350",
+          "line": {
+            "fund": "main",
+            "year": 2026,
+            "key": "example-prizes"
+          },
+          "noGrant": false,
+          "reason": null
+        },
+        {
+          "amount": "50",
+          "line": {
+            "fund": "main",
+            "year": 2026,
+            "key": "example-postage"
+          },
+          "noGrant": false,
+          "reason": null
+        }
+      ],
+      "choice": [
+        {
+          "fund": "main",
+          "year": 2026,
+          "key": "example-prizes",
+          "part": "350"
+        },
+        {
+          "fund": "main",
+          "year": 2026,
+          "key": "example-postage",
+          "part": "50"
+        }
+      ],
+      "suggested": []
+    }
+  ],
+  "unused": []
+}

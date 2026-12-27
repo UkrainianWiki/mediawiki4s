@@ -8,14 +8,16 @@ import upickle.default.ReadWriter
 /** The [[Columns]] of a table as the page and `project.json` name them: `head` is the row of the
   * headings, [[ColumnsView.NoHead]] where the table has none and `None` where the bot finds them by
   * their words, and `received` the column of the money received where the payments have a column of
-  * their own. The words of the others are constants of [[ColumnsView$ ColumnsView]].
+  * their own. The words of the others are constants of [[ColumnsView$ ColumnsView]]. Without a
+  * `line` a person puts the payments on lines. The last four are the headings of the columns by
+  * which a person knows a payment.
   */
 final case class ColumnsView(
     head: Option[Int],
     separator: Option[String],
     date: String,
     amount: String,
-    line: String,
+    line: Option[String],
     currency: Option[String],
     inFund: Option[String],
     fund: Option[String],
@@ -24,7 +26,11 @@ final case class ColumnsView(
     received: Option[String],
     dates: Option[String],
     trueDates: Option[String],
-    decimal: Option[String]
+    decimal: Option[String],
+    payee: Option[String],
+    purpose: Option[String],
+    taxNumber: Option[String],
+    document: Option[String]
 ) derives ReadWriter:
 
   /** The columns, or `None` where one of the words is not known. */
@@ -43,7 +49,7 @@ final case class ColumnsView(
       parted,
       date,
       amount,
-      Some(line),
+      line,
       currency,
       inFund,
       fund,
@@ -52,10 +58,13 @@ final case class ColumnsView(
       order,
       right,
       point,
-      PaymentColumns.Nothing
+      PaymentColumns(payee, purpose, taxNumber, document)
     )
 
 object ColumnsView:
+
+  /** The columns that tables chosen by an earlier version lack. */
+  private[ui] val Later: Vector[String] = Vector("payee", "purpose", "taxNumber", "document")
 
   /** In the place of the row of the headings. */
   val NoHead: Int = 0
@@ -127,6 +136,17 @@ final case class ExpenseTableAsked(
   private def sheetOf: Option[String] = sheet.filterNot(_ => ExpenseTable.isPlainText(file))
 
 object ExpenseTableAsked:
+
+  /** The tables of the settings, also those that an earlier version wrote. */
+  private[ui] def kept(json: ujson.Value): Vector[ExpenseTableAsked] =
+    val whole = ujson.copy(json)
+    for
+      table <- whole.arr
+      columns = table("columns").obj
+      key <- ColumnsView.Later
+      if !columns.contains(key)
+    do columns(key) = ujson.Null
+    upickle.default.read[Vector[ExpenseTableAsked]](whole)
 
   /** Whether one of the `tables` may be there twice, so that every expense would count twice: the
     * same sheet of a file, or a file without its sheet, which may be any, beside another of it.

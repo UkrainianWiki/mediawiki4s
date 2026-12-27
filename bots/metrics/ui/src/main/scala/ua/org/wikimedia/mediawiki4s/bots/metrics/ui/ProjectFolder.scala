@@ -249,7 +249,7 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
       case Some(json) =>
         val tables =
           try
-            val read = upickle.default.read[Vector[ExpenseTableAsked]](json)
+            val read = ExpenseTableAsked.kept(json)
             val isUsable = read.forall(_.columns.columns.isDefined) && !isTwice(read)
             Either.cond(isUsable, read, NoExpenses)
           catch case NonFatal(_) => Left(NoExpenses)

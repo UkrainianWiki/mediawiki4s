@@ -1,0 +1,578 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
+import java.util.concurrent.{CountDownLatch, TimeUnit}
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{InputFiles, Outcome}
+import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Response}
+
+/** The requests by which a person puts payments of a bank's statement on lines of the budget. */
+class BudgetPaymentsSpec extends AnyFlatSpec with Matchers with InputFiles:
+  import BudgetFixture.*
+
+  private val Null = ujson.Null
+  private val Statement = "statement.csv"
+  private val Choices = "budget/payments.tsv"
+  private val Settings = "project.json"
+  private val Header = "day\tamount\tcurrency\tdocument\tnth\tfund\tyear\tkey\tpart\n"
+
+  private val Payee = "Example Payee"
+  private val Purpose = "Example purpose"
+  private val Tax = "10203040"
+  private val Account = "XX00EXAMPLE"
+  private val OfPeople = Vector(Payee, Purpose, Tax, Account)
+
+  /** An answer that tells nothing of whom somebody paid. */
+  private def answer(response: Response, status: Int): ujson.Value =
+    val text = String(response.body, UTF_8)
+    withClue(text)(response.status shouldBe status)
+    for word <- OfPeople do text should not include word
+    ujson.read(text)
+
+  private def ok(response: Response): ujson.Value = answer(response, 200)
+
+  private def why(response: Response, status: Int): String = answer(response, status)("why").str
+
+  /** A project with the plan of its one fund, `main`. */
+  private def planned(): BudgetFixture =
+    val of = BudgetFixture(Files.createDirectory(folder().resolve("example-project")), None)
+    of.book("plan.xlsx", Plan)
+    val fund = ujson.Obj(
+      "name" -> "Main",
+      "currency" -> "USD",
+      "first" -> "2026-01-01",
+      "last" -> "2027-12-31",
+      "byYear" -> true
+    )
+    val asked = ujson.Obj(
+      "file" -> "plan.xlsx",
+      "year" -> 2026,
+      "fund" -> Null,
+      "fills" -> "granted"
+    )
+    val read = ok(of.post("read", asked))("read")
+    ok(of.post("keep", ujson.Obj("read" -> read, "fund" -> fund))): Unit
+    of
+
+  private def having(of: ujson.Obj, change: (String, ujson.Value)*): ujson.Obj =
+    ujson.Obj.from(of.value.toVector.filterNot((key, _) => change.toMap.contains(key)) ++ change)
+
+  private val Columns = ujson.Obj(
+    "head" -> Null,
+    "separator" -> Null,
+    "date" -> "Day",
+    "amount" -> "Sum",
+    "line" -> Null,
+    "currency" -> Null,
+    "inFund" -> Null,
+    "fund" -> Null,
+    "year" -> Null,
+    "payments" -> "positive",
+    "received" -> Null,
+    "dates" -> Null,
+    "trueDates" -> Null,
+    "decimal" -> Null,
+    "payee" -> "To whom",
+    "purpose" -> "What for",
+    "taxNumber" -> "Tax",
+    "document" -> "Document"
+  )
+
+  private val Chosen = ujson.Obj(
+    "file" -> Statement,
+    "sheet" -> Null,
+    "fund" -> "main",
+    "currency" -> "USD",
+    "replaces" -> ujson.Arr(),
+    "columns" -> Columns
+  )
+
+  private def view(of: BudgetFixture): ujson.Value = ok(of.get(2026))
+
+  private def choose(of: BudgetFixture, tables: ujson.Value*): Response = of.put(
+    "expenses",
+    ujson.Obj(
+      "version" -> view(of)("tables")("version"),
+      "year" -> 2026,
+      "tables" -> ujson.Arr(tables*)
+    )
+  )
+
+  /** A statement of payments, each `day;sum;document`, all to one payee. */
+  private def state(of: BudgetFixture, payments: String*): Unit = stateTo(of, payments.map(_ -> 1)*)
+
+  /** The same, each with the number of its payee. */
+  private def stateTo(of: BudgetFixture, payments: (String, Int)*): Unit = of.write(
+    Statement,
+    payments
+      .map((row, to) =>
+        val payee = to.toString
+        s"$row;$Payee $payee;$Purpose $payee;$Tax$payee;$Account\n"
+      )
+      .mkString("Day;Sum;Document;To whom;What for;Tax;Account\n", "", "")
+  )
+
+  private def stated(payments: String*): BudgetFixture =
+    val of = planned()
+    state(of, payments*)
+    ok(choose(of, Chosen)): Unit
+    of
+
+  /** The one answer that tells of single payments. */
+  private def single(of: BudgetFixture, year: Int = 2026): ujson.Value =
+    val response = of.request(Method.Get, s"api/budget/payments/${year.toString}", Null)
+    val text = String(response.body, UTF_8)
+    withClue(text)(response.status shouldBe 200)
+    text should not include Account
+    ujson.read(text)
+
+  private def payments(of: BudgetFixture): Vector[ujson.Value] =
+    single(of)("payments").arr.toVector
+
+  private def on(key: String, part: ujson.Value = Null): ujson.Obj =
+    ujson.Obj("fund" -> "main", "year" -> 2026, "key" -> key, "part" -> part)
+
+  private def ofNoGrant(part: ujson.Value = Null): ujson.Obj =
+    ujson.Obj("fund" -> Null, "year" -> Null, "key" -> Null, "part" -> part)
+
+  private val Named = Vector("day", "amount", "currency", "document", "nth", "of")
+
+  /** A payment as the answer names it, with the `parts` of a choice. */
+  private def put(payment: ujson.Value, parts: ujson.Value*): ujson.Obj =
+    ujson.Obj.from(Named.map(key => key -> payment(key)) :+ ("parts" -> ujson.Arr(parts*)))
+
+  private def asked(of: BudgetFixture, chosen: ujson.Value*): ujson.Obj = ujson.Obj(
+    "version" -> single(of)("version"),
+    "year" -> 2026,
+    "payments" -> ujson.Arr(chosen*)
+  )
+
+  private def save(of: BudgetFixture, chosen: ujson.Value*): Response =
+    of.put("payments", asked(of, chosen*))
+
+  private def paid(of: BudgetFixture, document: String): ujson.Value =
+    payments(of).find(_("document").str == document).getOrElse(fail(s"no payment $document"))
+
+  private def line(view: ujson.Value, key: String): ujson.Value =
+    def all(lines: ujson.Value): Vector[ujson.Value] =
+      lines.arr.toVector.flatMap(line => line +: all(line("under")))
+    all(view("shown")(0)("lines")).find(_("key").str == key).getOrElse(fail(s"no line $key"))
+
+  private def spent(view: ujson.Value, key: String): String = line(view, key)("spent") match
+    case ujson.Null => ""
+    case sum        => sum("amount").str
+
+  private def notPlaced(view: ujson.Value): Vector[(String, Double)] =
+    view("unused").arr.toVector.map(one => one("reason").str -> one("paid")("rows").num)
+
+  private def told(view: ujson.Value): (Double, Double, Double) =
+    val of = view("payments")
+    (of("withoutPayment").num, of("otherNumber").num, of("gone").num)
+
+  /** No file of the project but the statement has a word of whom somebody paid. */
+  private def nothingOfPeople(of: BudgetFixture): Unit =
+    Using.resource(Files.walk(of.path("").getParent)) { all =>
+      val files = all.iterator.asScala
+        .filter(Files.isRegularFile(_))
+        .filterNot(_.getFileName.toString == Statement)
+        .toVector
+      files should not be empty
+      for
+        file <- files
+        word <- OfPeople
+      do withClue(file)(String(Files.readAllBytes(file), UTF_8) should not include word)
+    }
+
+  "A statement without a line" should "be chosen, and tell its payments in one answer alone" in {
+    val of = stated("2026-01-10;100.50;7", "2026-01-12;-20;8", ";5;9")
+    val seen = view(of)
+    seen("tables")("chosen")(0)("asked") shouldBe Chosen
+    notPlaced(seen) should contain theSameElementsAs Vector(("no-line", 1.0), ("no-date", 1.0))
+    val answer = single(of)
+    (answer("year").num, answer("version").str, answer("canSave").bool) shouldBe (2026, "", true)
+    answer("tables") shouldBe ujson.Arr(ujson.Obj("name" -> Statement, "problem" -> Null))
+    answer("payments").arr.map(_("document").str) shouldBe Vector("8", "7", "9")
+    answer("payments")(1) shouldBe ujson.Obj(
+      "table" -> Statement,
+      "row" -> 2,
+      "day" -> "2026-01-10",
+      "amount" -> "100.50",
+      "currency" -> "USD",
+      "document" -> "7",
+      "nth" -> 1,
+      "of" -> 1,
+      "payee" -> s"$Payee 1",
+      "purpose" -> s"$Purpose 1",
+      "written" -> "",
+      "parts" -> ujson.Arr(
+        ujson.Obj(
+          "amount" -> "100.50",
+          "line" -> Null,
+          "noGrant" -> false,
+          "reason" -> "no-line"
+        )
+      ),
+      "choice" -> Null,
+      "suggested" -> ujson.Arr()
+    )
+    // Nobody can choose for a payment without its day.
+    val undated = answer("payments")(2)
+    (undated("day"), undated("nth"), undated("of")) shouldBe (Null, Null, Null)
+    single(of, 2027)("payments").arr.map(_("document").str) shouldBe Vector("9")
+    of.has(Choices) shouldBe false
+    nothingOfPeople(of)
+  }
+
+  "PUT api/budget/payments" should "put payments on lines, and take that back" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;-20;8", "2026-01-13;5;9")
+    val after = ok(
+      save(
+        of,
+        put(paid(of, "7"), on("example-prizes")),
+        put(paid(of, "8"), on("example-prizes")),
+        put(paid(of, "9"), ofNoGrant())
+      )
+    )
+    spent(after, "example-prizes") shouldBe "80"
+    after("unused") shouldBe ujson.Arr()
+    of.text(Choices) shouldBe Header +
+      "2026-01-10\t100\tUSD\t7\t\tmain\t2026\texample-prizes\t\n" +
+      "2026-01-12\t-20\tUSD\t8\t\tmain\t2026\texample-prizes\t\n" +
+      "2026-01-13\t5\tUSD\t9\t\t\t\t\t\n"
+    val sums = after("payments")
+    sums("version") shouldBe single(of)("version")
+    sums("noGrant") shouldBe ujson.Obj(
+      "paid" -> ujson.Obj(
+        "rows" -> 1,
+        "sums" -> ujson.Arr(ujson.Obj("currency" -> "USD", "amount" -> "5")),
+        "unsummed" -> 0
+      ),
+      "received" -> ujson.Obj("rows" -> 0, "sums" -> ujson.Arr(), "unsummed" -> 0)
+    )
+    ok(of.get(2027))("payments")("noGrant") shouldBe Null
+    val seven = paid(of, "7")
+    seven("parts")(0) shouldBe ujson.Obj(
+      "amount" -> "100",
+      "line" -> ujson.Obj("fund" -> "main", "year" -> 2026, "key" -> "example-prizes"),
+      "noGrant" -> false,
+      "reason" -> Null
+    )
+    seven("choice") shouldBe ujson.Arr(on("example-prizes"))
+    paid(of, "9")("parts")(0)("noGrant").bool shouldBe true
+    paid(of, "9")("choice") shouldBe ujson.Arr(ofNoGrant())
+    // Another line in its place, and one taken back.
+    val moved = ok(save(of, put(seven, on("example-postage")), put(paid(of, "8"))))
+    (spent(moved, "example-postage"), notPlaced(moved)) shouldBe ("100", Vector(("no-line", 0.0)))
+    of.text(Choices).linesIterator.size shouldBe 3
+    nothingOfPeople(of)
+  }
+
+  it should "divide a payment, and refuse parts that do not make it" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;-20;8")
+    def refused(document: String, parts: ujson.Value*) =
+      why(save(of, put(paid(of, document), parts*)), 422) should include("parts")
+      of.has(Choices) shouldBe false
+    refused("7", on("example-prizes", "60"), on("example-postage", "39.99"))
+    refused("7", on("example-prizes", "120"), on("example-postage", "-20"))
+    refused("7", on("example-prizes", "99"))
+    refused("7", on("example-prizes"), on("example-postage"))
+    refused("8", on("example-prizes", "10"), on("example-postage", "10"))
+    val parts =
+      Vector(on("example-prizes", "60"), on("example-postage", "30.5"), ofNoGrant("9.5"))
+    val after = ok(save(of, put(paid(of, "7"), parts*)))
+    (spent(after, "example-prizes"), spent(after, "example-postage")) shouldBe ("60", "30.5")
+    after("payments")("noGrant")("paid")("sums")(0)("amount").str shouldBe "9.5"
+    paid(of, "7")("choice") shouldBe ujson.Arr(parts*)
+  }
+
+  it should "keep a choice in newer and overlapping statements, and ask of the new alone" in {
+    val of = stated("2026-01-10;100;0007", "2026-01-12;50;8")
+    ok(save(of, put(paid(of, "7"), on("example-prizes")))): Unit
+    state(of, "2026-01-12;50;8", "2026-01-10;100;7", "2026-01-15;30;9")
+    val newer = view(of)
+    (spent(newer, "example-prizes"), notPlaced(newer)) shouldBe ("100", Vector(("no-line", 2.0)))
+    told(newer) shouldBe (0, 0, 0)
+    // A corrected amount is another payment.
+    state(of, "2026-01-10;101;7")
+    val corrected = view(of)
+    (spent(corrected, "example-prizes"), told(corrected)) shouldBe ("0", (1, 0, 0))
+    val unused = single(of)("unused")
+    unused shouldBe ujson.Arr(
+      ujson.Obj(
+        "day" -> "2026-01-10",
+        "amount" -> "100",
+        "currency" -> "USD",
+        "document" -> "7",
+        "nth" -> 1,
+        "of" -> 1,
+        "choice" -> ujson.Arr(on("example-prizes"))
+      )
+    )
+    // It can only be taken back.
+    why(save(of, put(unused(0), on("example-postage"))), 409) should include("payment")
+    told(ok(save(of, put(unused(0))))) shouldBe (0, 0, 0)
+    single(of)("unused") shouldBe ujson.Arr()
+  }
+
+  it should "tell equal payments apart, and ask again once there is a third" in {
+    val of = stated("2026-01-10;100;", "2026-01-10;100;")
+    val (first, second) = (payments(of)(0), payments(of)(1))
+    (first("nth").num, second("nth").num, second("of").num) shouldBe (1, 2, 2)
+    val two = ok(save(of, put(first, on("example-prizes")), put(second, on("example-postage"))))
+    (spent(two, "example-prizes"), spent(two, "example-postage")) shouldBe ("100", "100")
+    of.text(Choices) should include("\t2 of 2\t")
+    state(of, "2026-01-10;100;", "2026-01-10;100;", "2026-01-10;100;")
+    val three = view(of)
+    (told(three), notPlaced(three)) shouldBe ((0, 2, 0), Vector(("no-line", 3.0)))
+    single(of)("unused").arr should have size 2
+    // What was said of two is of no use once a person was asked about the three.
+    val chosen = ok(save(of, put(payments(of)(2), on("example-prizes"))))
+    (told(chosen), spent(chosen, "example-prizes")) shouldBe ((0, 0, 0), "100")
+    of.text(Choices).linesIterator.toVector.drop(1) shouldBe
+      Vector("2026-01-10\t100\tUSD\t\t3 of 3\tmain\t2026\texample-prizes\t")
+    why(save(of, put(first, on("example-prizes"))), 409) should include("payment")
+  }
+
+  it should "suggest the line of the payee's latest payments, which counts nothing" in {
+    val of = planned()
+    stateTo(
+      of,
+      "2026-01-10;1;1" -> 1,
+      "2026-01-11;2;2" -> 1,
+      "2026-01-12;4;3" -> 1,
+      "2026-01-13;8;4" -> 2
+    )
+    ok(choose(of, Chosen)): Unit
+    ok(
+      save(
+        of,
+        put(paid(of, "1"), on("example-prizes")),
+        put(paid(of, "2"), on("example-postage"))
+      )
+    ): Unit
+    def line(key: String) = ujson.Obj("fund" -> "main", "year" -> 2026, "key" -> key)
+    paid(of, "3")("suggested") shouldBe ujson.Arr(line("example-postage"), line("example-prizes"))
+    paid(of, "4")("suggested") shouldBe ujson.Arr()
+    paid(of, "1")("suggested") shouldBe ujson.Arr()
+    notPlaced(view(of)) shouldBe Vector(("no-line", 2.0))
+  }
+
+  it should "count a payment in other money once there is a rate, by its own sum" in {
+    val of = planned()
+    state(of, "2026-01-10;400;7")
+    ok(choose(of, having(Chosen, "currency" -> "XXX"))): Unit
+    val without = ok(save(of, put(paid(of, "7"), on("example-prizes"))))
+    notPlaced(without) shouldBe Vector(("no-rate", 1.0))
+    paid(of, "7")("parts")(0)("reason").str shouldBe "no-rate"
+    val rate = ujson.Obj("currency" -> "USD", "local" -> "XXX", "period" -> "2026", "rate" -> "40")
+    val rates =
+      ujson.Obj("version" -> without("version"), "year" -> 2026, "rates" -> ujson.Arr(rate))
+    spent(ok(of.put("rates", rates)), "example-prizes") shouldBe "10"
+  }
+
+  it should "know a payment again where the money received has a column of its own" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;-20;8")
+    ok(
+      save(
+        of,
+        put(paid(of, "7"), on("example-prizes")),
+        put(paid(of, "8"), on("example-prizes"))
+      )
+    ): Unit
+    of.write(Statement, "Day;Sum;Received;Document\n2026-01-10;100;;7\n2026-01-12;;20;8\n")
+    val columns = having(
+      Columns,
+      "payments" -> "own-column",
+      "received" -> "Received",
+      "payee" -> Null,
+      "purpose" -> Null,
+      "taxNumber" -> Null
+    )
+    val after = ok(choose(of, having(Chosen, "columns" -> columns)))
+    (spent(after, "example-prizes"), told(after)) shouldBe ("80", (0, 0, 0))
+  }
+
+  it should "be refused on another version of the file, and write nothing" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;50;8")
+    val old = asked(of, put(paid(of, "8"), on("example-postage")))
+    ok(save(of, put(paid(of, "7"), on("example-prizes")))): Unit
+    val before = of.text(Choices)
+    why(of.put("payments", old), 412) should include("changed")
+    of.text(Choices) shouldBe before
+  }
+
+  it should "be refused whole where one payment, line or part cannot be" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;50;8")
+    val fine = put(paid(of, "7"), on("example-prizes"))
+    val eight = paid(of, "8")
+    def refused(status: Int, chosen: ujson.Value*) =
+      val said = why(save(of, chosen*), status)
+      of.has(Choices) shouldBe false
+      said
+    refused(409, fine, put(having(eight.obj, "amount" -> "51"), on("example-prizes")))
+    refused(409, fine, put(having(eight.obj, "nth" -> 1, "of" -> 2), on("example-prizes")))
+    refused(409, fine, put(eight, on("nothing"))) should include("line")
+    refused(409, fine, put(eight, on("total"))) should include("line")
+    refused(409, fine, put(eight, having(on("example-prizes"), "year" -> 2027)))
+    refused(409, fine, put(eight, having(on("example-prizes"), "fund" -> "nobody")))
+    refused(422, fine, put(eight, on("example-prizes")), fine) should include("twice")
+    of.write(Statement, "nothing")
+    val gone = asked(of, put(eight, on("example-prizes")))
+    why(of.put("payments", gone), 409) should include("payment")
+  }
+
+  it should "be refused with a field that it does not know, whatever it holds" in {
+    val of = stated("2026-01-10;100;7")
+    val whole = put(paid(of, "7"), on("example-prizes"))
+    def bad(body: ujson.Value) =
+      withClue(ujson.write(body))(answer(of.put("payments", body), 400): Unit)
+      of.has(Choices) shouldBe false
+    bad(having(asked(of, whole), "payee" -> s"$Payee 1"))
+    bad(asked(of, having(whole, "payee" -> s"$Payee 1")))
+    bad(asked(of, having(whole, "purpose" -> s"$Purpose 1")))
+    bad(asked(of, put(paid(of, "7"), having(on("example-prizes"), "account" -> Account))))
+    bad(asked(of))
+    for key <- whole.value.keys.toVector do
+      bad(asked(of, ujson.Obj.from(whole.value.toVector.filterNot((name, _) => name == key))))
+    bad(asked(of, having(whole, "nth" -> 2)))
+    bad(asked(of, having(whole, "nth" -> 0)))
+    bad(asked(of, having(whole, "amount" -> "1e5")))
+    bad(asked(of, having(whole, "day" -> "10.01.2026")))
+    for part <- Vector("fund" -> Null, "key" -> Null) do
+      bad(asked(of, put(paid(of, "7"), having(on("example-prizes"), part))))
+  }
+
+  it should "be refused while a count runs, and write nothing" in {
+    val of = stated("2026-01-10;100;7")
+    val body = asked(of, put(paid(of, "7"), on("example-prizes")))
+    val (began, ends) = (CountDownLatch(1), CountDownLatch(1))
+    val busy = Workspace(
+      (_, _, _) =>
+        began.countDown()
+        ends.await()
+        Outcome.Done
+      ,
+      () => Now
+    )
+    val options = of.project.options(2026, false, false, None).fold(fail(_), identity)
+    busy.start(options) shouldBe true
+    began.await(30, TimeUnit.SECONDS) shouldBe true
+    try
+      val handlers = of.handlersOn(busy)
+      why(of.requestOn(handlers, Method.Put, "api/budget/payments", body), 409): Unit
+      of.has(Choices) shouldBe false
+    finally ends.countDown()
+    ok(of.put("payments", body)): Unit
+  }
+
+  it should "take 1,500 payments at once" in {
+    val many = 1500
+    val of = stated(Vector.tabulate(many)(at => s"2026-01-10;0.01;${(at + 1).toString}")*)
+    val all = payments(of).map(put(_, on("example-prizes")))
+    all should have size many
+    val after = ok(save(of, all*))
+    (spent(after, "example-prizes"), after("unused")) shouldBe ("15.00", ujson.Arr())
+    of.text(Choices).linesIterator.size shouldBe many + 1
+  }
+
+  it should "take its own method, and the answer with single payments its own" in {
+    val of = planned()
+    of.post("payments", Null).status shouldBe 405
+    of.put("payments", Null).status shouldBe 400
+    of.put("payments/2026", Null).status shouldBe 405
+    of.request(Method.Get, "api/budget/payments", Null).status shouldBe 405
+  }
+
+  "Whom somebody paid" should "be in no other answer, refusal or file" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;50;8")
+    ok(save(of, put(paid(of, "7"), on("example-prizes")))): Unit
+    val headings =
+      ujson.Obj("file" -> Statement, "sheet" -> Null, "head" -> Null, "separator" -> Null)
+    ok(of.post("expenses/headings", headings)): Unit
+    val twice = having(Chosen, "columns" -> having(Columns, "payee" -> "Nowhere"))
+    ok(choose(of, twice)): Unit
+    for path <- Vector("api/project", "api/budget/2026", "api/budget/2027", "api/runs/current") do
+      ok(of.request(Method.Get, path, Null)): Unit
+    answer(of.request(Method.Get, "api/budget/payments", Null), 405): Unit
+    nothingOfPeople(of)
+  }
+
+  "A statement without the payee's column any more" should "be counted, with its payments bare" in {
+    val of = stated("2026-01-10;100;7")
+    ok(save(of, put(paid(of, "7"), on("example-prizes")))): Unit
+    of.write(Statement, "Day;Sum;Document\n2026-01-10;100;7\n")
+    val seen = view(of)
+    seen("tables")("chosen")(0)("problem") shouldBe Null
+    spent(seen, "example-prizes") shouldBe "100"
+    val answer = single(of)
+    answer("tables")(0)("problem")("problem").str shouldBe "no-heading"
+    (answer("payments")(0)("payee").str, answer("payments")(0)("amount").str) shouldBe ("", "100")
+  }
+
+  "A table chosen before" should "read without the columns that came later" in {
+    val of = stated("2026-01-10;100;7")
+    val settings = ujson.read(of.text(Settings))
+    val columns = settings("expenses")(0)("columns").obj
+    for key <- Vector("payee", "purpose", "taxNumber", "document") do columns.remove(key)
+    columns("line") = "Document"
+    of.write(Settings, ujson.write(settings))
+    val seen = view(of)
+    seen("tables")("problem") shouldBe Null
+    val asked = seen("tables")("chosen")(0)("asked")("columns")
+    (asked("line").str, asked("payee"), asked("document")) shouldBe ("Document", Null, Null)
+    ok(choose(of, Chosen))("tables")("chosen")(0)("asked") shouldBe Chosen
+  }
+
+  "A line that has a payment" should "stay when a workbook lacks it, and its fund too" in {
+    val of = stated("2026-01-10;100;7")
+    ok(save(of, put(paid(of, "7"), on("example-prizes")))): Unit
+    val rows = Vector(
+      row("Example grant"),
+      row("", "Item", "Unit", "Units", "Price (USD)", "Total (USD)", "Notes"),
+      row("", "Expenses"),
+      row("2", "Example lessons", "", "", "", "400"),
+      row("", "Total expenses", "", "", "", "400")
+    )
+    of.book("plan.xlsx", sheet("Budget 2026", rows*))
+    val asked =
+      ujson.Obj("file" -> "plan.xlsx", "year" -> 2026, "fund" -> "main", "fills" -> "granted")
+    val read = ok(of.post("read", asked))
+    read("staying").arr.toVector should contain(
+      ujson.Obj("key" -> "example-prizes", "moves" -> 0, "pairs" -> 0, "payments" -> 1)
+    )
+    ok(of.post("keep", ujson.Obj("read" -> read("read"), "fund" -> Null))): Unit
+    spent(view(of), "example-prizes") shouldBe "100"
+    // All lines taken out of the file by hand: told, and not counted.
+    val lines = "budget/lines.tsv"
+    of.write(
+      lines,
+      of.text(lines).linesWithSeparators.take(1).mkString
+    )
+    val gone = view(of)
+    (told(gone), notPlaced(gone)) shouldBe ((0, 0, 1), Vector(("line-gone", 1.0)))
+    val fund = gone("funds")(0).obj
+    val other = having(ujson.Obj.from(fund), "byYear" -> false)
+    val funds = ujson.Obj("version" -> gone("version"), "year" -> 2026, "funds" -> ujson.Arr(other))
+    why(of.put("funds", funds), 422) should include("stays by year")
+  }
+
+  "Choices that do not read" should "be told, and nothing be saved over them" in {
+    val of = stated("2026-01-10;100;7")
+    ok(save(of, put(paid(of, "7"), on("example-prizes")))): Unit
+    val seven = paid(of, "7")
+    val broken = of.text(Choices).replace("\t100\t", "\tmuch\t")
+    of.write(Choices, broken)
+    val seen = view(of)
+    (seen("canSave").bool, seen("problems")(0)("file").str) shouldBe (false, "payments.tsv")
+    val bare = single(of)
+    (bare("canSave").bool, bare("payments")) shouldBe (false, ujson.Arr())
+    bare("problems")(0)("file").str shouldBe "payments.tsv"
+    why(save(of, put(seven, on("example-postage"))), 422) should include("payments.tsv")
+    of.text(Choices) shouldBe broken
+  }

@@ -64,5 +64,12 @@
   "allSpent": null,
   "rates": [],
   "proposedRates": [],
-  "pairs": []
+  "pairs": [],
+  "payments": {
+    "version": "",
+    "noGrant": null,
+    "withoutPayment": 0,
+    "otherNumber": 0,
+    "gone": 0
+  }
 }

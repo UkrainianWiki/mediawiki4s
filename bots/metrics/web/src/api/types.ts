@@ -1493,7 +1493,8 @@ export interface ExpenseColumns {
   separator: Separator | null
   date: string
   amount: string
-  line: string
+  /** `null` where nothing names the budget lines, as in a bank's statement. */
+  line: string | null
   currency: string | null
   /** The amounts in the fund's currency. */
   inFund: string | null
@@ -1505,6 +1506,11 @@ export interface ExpenseColumns {
   dates: DateOrder | null
   trueDates: TrueDateKind | null
   decimal: Decimal | null
+  /** The last four are those by which a person knows a payment: `PaymentsAnswer` alone has them. */
+  payee: string | null
+  purpose: string | null
+  taxNumber: string | null
+  document: string | null
 }
 
 /** A table that is chosen; every key has to be there. */
@@ -1722,6 +1728,97 @@ export interface BudgetAnswer {
   /** Those of the workbooks kept since the bot began, for a year without one. */
   proposedRates: ProposedRateView[]
   pairs: LinePairView[]
+  /** What was chosen for single payments, which `PaymentsAnswer` tells. */
+  payments: PaymentSumsView
+}
+
+/** What the budget tells of the choices for payments, by sums and numbers alone. */
+export interface PaymentSumsView {
+  /** That of the file of the choices, which `PaymentsRequest` gives back. */
+  version: string
+  /** What was not paid from a grant in the year; `null` where there is nothing of it. */
+  noGrant: { paid: TallyView; received: TallyView } | null
+  /** Choices of all years that count nowhere: their payment is in no table. */
+  withoutPayment: number
+  /** More or fewer payments are equal to theirs now, so that a person is asked again. */
+  otherNumber: number
+  /** Their line is gone from the budget. */
+  gone: number
+}
+
+/** A line of a fund; the year is `null` for a fund that is not looked at by year. */
+export interface LineAt {
+  fund: string
+  year: number | null
+  key: string
+}
+
+/** What a person chose for a payment or a part of it; without a fund and a key: not from a grant. */
+export interface ChosenPart {
+  fund: string | null
+  year: number | null
+  key: string | null
+  /** With the payment's sign; `null` for the whole payment. */
+  part: Amount | null
+}
+
+/** By what a payment is named: which it is, `nth`, `of` the equal ones, the first 1. */
+export interface PaymentName {
+  day: Day
+  amount: Amount
+  currency: string
+  document: string
+  nth: number
+  of: number
+}
+
+/** Where a payment, or a part of it, stands now: one of the last three is there. */
+export interface PlacedPartView {
+  amount: Amount | null
+  line: LineAt | null
+  noGrant: boolean
+  /** Why it is not counted. */
+  reason: UnusedReason | null
+}
+
+/** A row of a table, paid positive and received negative. */
+export interface PaymentView {
+  table: string
+  row: number
+  day: Day | null
+  amount: Amount | null
+  currency: string | null
+  document: string
+  /** `null`, as `of`, where nobody can choose, since the day or the money is not known. */
+  nth: number | null
+  of: number | null
+  payee: string
+  purpose: string
+  /** How the table names its line. */
+  written: string
+  parts: PlacedPartView[]
+  /** `null` where nobody chose. */
+  choice: ChosenPart[] | null
+  /** The likeliest first; nothing counts there until a person takes one. */
+  suggested: LineAt[]
+}
+
+/**
+ * `GET api/budget/payments/{year}`: the one answer that tells whom somebody paid. It is asked for
+ * only while its screen is open, and nothing of it is kept.
+ */
+export interface PaymentsAnswer {
+  year: number
+  /** That of the file of the choices, empty without one; a save gives it back. */
+  version: string
+  canSave: boolean
+  problems: ProblemView[]
+  /** A table with a problem may have its payments all the same, without whom they were paid to. */
+  tables: { name: string; problem: ExpenseProblemView | null }[]
+  /** The newest first, those without a day last. */
+  payments: PaymentView[]
+  /** The choices of the year that count nowhere; they can only be taken back. */
+  unused: (PaymentName & { choice: ChosenPart[] })[]
 }
 
 export interface BudgetProblemView {
@@ -1794,7 +1891,7 @@ export interface BudgetPreviewAnswer {
   /** They go with what a person said of them, `pays`, `activity` and `note`. */
   gone: PreviewLineView[]
   /** Those of `gone` that are kept all the same, since moves or pairs name them. */
-  staying: { key: string; moves: number; pairs: number }[]
+  staying: { key: string; moves: number; pairs: number; payments: number }[]
   reworded: RewordedLineView[]
   /** The budgeted sums of a report were left out; `grantedDiffers` has those that differ. */
   leavesGranted: boolean
@@ -1890,6 +1987,17 @@ export interface LinePairsRequest {
   year: number
   fund: string
   pairs: { written: string; key: string | null }[]
+}
+
+/**
+ * `PUT api/budget/payments`: what was chosen for these payments, all or none; the others stay. No
+ * `parts` takes a choice back. One field more, such as a payee, and it is refused.
+ */
+export interface PaymentsRequest {
+  /** That of `PaymentsAnswer` or `PaymentSumsView`, not the budget's. */
+  version: string
+  year: number
+  payments: (PaymentName & { parts: ChosenPart[] })[]
 }
 
 /** Puts these rates in place of all of the project's. */

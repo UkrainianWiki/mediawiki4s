@@ -17,8 +17,9 @@ final case class PlacedPart(place: PaymentPlace, money: Option[Money]) extends U
 
 /** A payment as a person sees it who puts it on a line: the row `at` this number of a `table`, with
   * its `words`. `paid` is how a choice names it, `None` where its day or its money is not known, so
-  * that nobody can choose. `written` is how the table names its line, and `suggested` are lines on
-  * which nothing counts until a person takes one: only of a payment that is on none.
+  * that nobody can choose, and `document` the number of its document. `written` is how the table
+  * names its line, and `suggested` are lines on which nothing counts until a person takes one: only
+  * of a payment that is on none.
   */
 final case class Payment(
     table: String,
@@ -26,6 +27,7 @@ final case class Payment(
     day: Option[LocalDate],
     money: Option[Money],
     paid: Option[NumberedPayment],
+    document: String,
     words: PaymentWords,
     written: String,
     parts: Vector[PlacedPart],

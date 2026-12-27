@@ -235,7 +235,8 @@ object ExpenseTableView:
       placed.flatMap(_.zeroInFund.get(name)).getOrElse(0),
       (read.toVector.flatMap(_.notes) ++ placed
         .flatMap(_.maybeLostZero.get(name))
-        .map(ExpenseNote.MaybeLostZero(table.asked.columns.line, _))).map(ExpenseNoteView.of)
+        .zip(table.asked.columns.line)
+        .map((rows, heading) => ExpenseNote.MaybeLostZero(heading, rows))).map(ExpenseNoteView.of)
     )
 
 /** The tables of a project: the `version` that a change of them gives back, the `files` of the

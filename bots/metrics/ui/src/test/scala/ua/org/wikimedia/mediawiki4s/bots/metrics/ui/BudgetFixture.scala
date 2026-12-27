@@ -150,7 +150,7 @@ private object BudgetFixture:
     separator = None,
     date = "Date",
     amount = "Sum",
-    line = "Item",
+    line = Some("Item"),
     currency = None,
     inFund = None,
     fund = None,
@@ -159,7 +159,11 @@ private object BudgetFixture:
     received = None,
     dates = None,
     trueDates = None,
-    decimal = None
+    decimal = None,
+    payee = None,
+    purpose = None,
+    taxNumber = None,
+    document = None
   )
 
   private def kept(dir: Path, year: Int, names: String*): Unit =

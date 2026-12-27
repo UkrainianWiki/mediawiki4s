@@ -1,0 +1,355 @@
+{
+  "year": 2026,
+  "version": "27a71b865faeb4481b0044156f1c327d43d70c33d29f3e5d73ec6c7592360d9c",
+  "canSave": true,
+  "funds": [
+    {
+      "id": "main",
+      "name": "Main",
+      "currency": "USD",
+      "first": "2026-01-01",
+      "last": "2027-12-31",
+      "byYear": true
+    }
+  ],
+  "shown": [
+    {
+      "fund": "main",
+      "year": 2026,
+      "lines": [
+        {
+          "key": "example-contests",
+          "number": "1",
+          "name": "Example contests",
+          "nameFrom": "granted-2026-02-03",
+          "namePublished": false,
+          "requested": null,
+          "granted": {
+            "amount": "600",
+            "sources": [
+              "granted-2026-02-03"
+            ],
+            "published": false,
+            "atLeast": false
+          },
+          "moved": null,
+          "spent": {
+            "amount": "490",
+            "atLeast": true
+          },
+          "left": {
+            "amount": "110",
+            "atMost": true
+          },
+          "reported": null,
+          "over": false,
+          "months": [
+            {
+              "month": "2026-01",
+              "amount": "490"
+            }
+          ],
+          "moves": [],
+          "pays": null,
+          "activity": null,
+          "note": null,
+          "under": [
+            {
+              "key": "example-prizes",
+              "number": "1.1",
+              "name": "Example prizes",
+              "nameFrom": "granted-2026-02-03",
+              "namePublished": false,
+              "requested": null,
+              "granted": {
+                "amount": "400.5",
+                "sources": [
+                  "granted-2026-02-03"
+                ],
+                "published": false,
+                "atLeast": false
+              },
+              "moved": null,
+              "spent": {
+                "amount": "350",
+                "atLeast": true
+              },
+              "left": {
+                "amount": "50.5",
+                "atMost": true
+              },
+              "reported": null,
+              "over": false,
+              "months": [
+                {
+                  "month": "2026-01",
+                  "amount": "350"
+                }
+              ],
+              "moves": [],
+              "pays": null,
+              "activity": null,
+              "note": null,
+              "under": []
+            },
+            {
+              "key": "example-postage",
+              "number": "1.2",
+              "name": "Example postage",
+              "nameFrom": "granted-2026-02-03",
+              "namePublished": false,
+              "requested": null,
+              "granted": {
+                "amount": "199.5",
+                "sources": [
+                  "granted-2026-02-03"
+                ],
+                "published": false,
+                "atLeast": false
+              },
+              "moved": null,
+              "spent": {
+                "amount": "140",
+                "atLeast": true
+              },
+              "left": {
+                "amount": "59.5",
+                "atMost": true
+              },
+              "reported": null,
+              "over": false,
+              "months": [
+                {
+                  "month": "2026-01",
+                  "amount": "140"
+                }
+              ],
+              "moves": [],
+              "pays": null,
+              "activity": null,
+              "note": "By weight",
+              "under": []
+            }
+          ]
+        },
+        {
+          "key": "example-lessons",
+          "number": "2",
+          "name": "Example lessons",
+          "nameFrom": "granted-2026-02-03",
+          "namePublished": false,
+          "requested": null,
+          "granted": {
+            "amount": "400",
+            "sources": [
+              "granted-2026-02-03"
+            ],
+            "published": false,
+            "atLeast": false
+          },
+          "moved": null,
+          "spent": {
+            "amount": "0",
+            "atLeast": true
+          },
+          "left": {
+            "amount": "400",
+            "atMost": true
+          },
+          "reported": null,
+          "over": false,
+          "months": [],
+          "moves": [],
+          "pays": null,
+          "activity": null,
+          "note": null,
+          "under": []
+        }
+      ],
+      "total": {
+        "own": true,
+        "requested": null,
+        "granted": {
+          "amount": "1000",
+          "sources": [
+            "granted-2026-02-03"
+          ],
+          "published": false,
+          "atLeast": false
+        },
+        "moved": null,
+        "spent": {
+          "amount": "490",
+          "atLeast": true
+        },
+        "left": {
+          "amount": "510",
+          "atMost": true
+        },
+        "reported": null,
+        "note": null
+      },
+      "findings": [],
+      "explained": [],
+      "notCompared": null,
+      "since": "2026-01-10",
+      "until": "2026-01-21",
+      "beginLate": false,
+      "spentNotCompared": null
+    }
+  ],
+  "sources": [
+    {
+      "id": "granted-2026-02-03",
+      "kind": "file",
+      "where": "plan.xlsx",
+      "sheet": "Budget 2026",
+      "readOn": "2026-02-03",
+      "fills": "granted",
+      "published": false
+    }
+  ],
+  "explainedVersion": "",
+  "page": null,
+  "ours": {
+    "programmes": [
+      {
+        "id": "photos",
+        "name": "Example photos",
+        "direction": "contests"
+      },
+      {
+        "id": "talks",
+        "name": "Example talks",
+        "direction": "contests"
+      }
+    ],
+    "directions": [
+      {
+        "id": "contests",
+        "name": "Example contests"
+      }
+    ]
+  },
+  "activities": [
+    {
+      "id": "week",
+      "name": "Example week"
+    }
+  ],
+  "files": [
+    "plan.xlsx",
+    "report.xlsx"
+  ],
+  "problems": [],
+  "tables": {
+    "version": "c057b2c703378f81e3d40c4fe299bcce33da6fcec83a0a52712fb63b82f8b2f4",
+    "files": [
+      "plan.xlsx",
+      "report.xlsx",
+      "statement.csv"
+    ],
+    "filesProblem": null,
+    "toSaveAgain": [],
+    "chosen": [
+      {
+        "name": "statement.csv",
+        "asked": {
+          "file": "statement.csv",
+          "sheet": null,
+          "fund": "main",
+          "currency": "USD",
+          "replaces": [],
+          "columns": {
+            "head": null,
+            "separator": null,
+            "date": "Day",
+            "amount": "Sum",
+            "line": null,
+            "currency": null,
+            "inFund": null,
+            "fund": null,
+            "year": null,
+            "payments": "positive",
+            "received": null,
+            "dates": null,
+            "trueDates": null,
+            "decimal": null,
+            "payee": "To whom",
+            "purpose": "What for",
+            "taxNumber": null,
+            "document": "Document"
+          }
+        },
+        "problem": null,
+        "rows": 4,
+        "replaced": false,
+        "totals": 0,
+        "zeroInFund": 0,
+        "notes": []
+      }
+    ],
+    "problem": null
+  },
+  "unused": [
+    {
+      "fund": "main",
+      "year": 2026,
+      "reason": "no-line",
+      "paid": {
+        "rows": 1,
+        "sums": [
+          {
+            "currency": "USD",
+            "amount": "60"
+          }
+        ],
+        "unsummed": 0
+      },
+      "received": {
+        "rows": 0,
+        "sums": [],
+        "unsummed": 0
+      }
+    }
+  ],
+  "ways": [],
+  "repeated": [],
+  "allSpent": {
+    "currency": "USD",
+    "sum": "490",
+    "rows": 3,
+    "others": {
+      "rows": 0,
+      "sums": [],
+      "unsummed": 0
+    },
+    "atLeast": true
+  },
+  "rates": [],
+  "proposedRates": [],
+  "pairs": [],
+  "payments": {
+    "version": "3283b9e0db4245090d5157e68f789e357b9c9ccf7ad1dbb046d00aa6a7b2338f",
+    "noGrant": {
+      "paid": {
+        "rows": 1,
+        "sums": [
+          {
+            "currency": "USD",
+            "amount": "5"
+          }
+        ],
+        "unsummed": 0
+      },
+      "received": {
+        "rows": 0,
+        "sums": [],
+        "unsummed": 0
+      }
+    },
+    "withoutPayment": 0,
+    "otherNumber": 0,
+    "gone": 0
+  }
+}
