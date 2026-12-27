@@ -13,10 +13,10 @@ private[budget] final case class LineName(whole: String, bare: String):
   def isOneWith(other: LineName): Boolean =
     whole == other.whole || bare == other.bare && !(hasRemark && other.hasRemark)
 
-  /** Whether more than half of the words of the longer name are in the other too. A word is
-    * another's when one letter was added, lost or changed, or when only their endings differ: the
-    * same first letters, four at least, with at most three after them. A word with a digit, or of
-    * fewer than four letters, has to be the same.
+  /** Whether more than half of the words of the longer name are in the other too. Words of fewer
+    * than four letters do not count, unless they have a digit. A word is another's when one letter
+    * was added, lost or changed, or when only their endings differ: the same first letters, four at
+    * least, with at most three after them. A word with a digit has to be the same.
     */
   def isLike(other: LineName): Boolean =
     val (mine, others) = (LineName.words(whole), LineName.words(other.whole))
@@ -45,7 +45,10 @@ private[budget] object LineName:
     val bare = Remark.replaceFirstIn(whole, "")
     LineName(whole, if bare.isEmpty then whole else bare)
 
-  private def words(name: String): Vector[String] = Word.findAllIn(name).toVector
+  private def words(name: String): Vector[String] =
+    Word.findAllIn(name).toVector.filter(word => word.length >= FewestLetters || hasDigit(word))
+
+  private def hasDigit(word: String): Boolean = word.exists(_.isDigit)
 
   private def isOneWord(one: String, other: String): Boolean =
     def sameLetters(a: String, b: String): Int = a.lazyZip(b).takeWhile((x, y) => x == y).size
@@ -53,6 +56,5 @@ private[budget] object LineName:
     val longer = one.length.max(other.length)
     val first = sameLetters(one, other)
     val last = sameLetters(one.reverse, other.reverse).min(shorter - first)
-    val isLong = shorter >= FewestLetters && !(one + other).exists(_.isDigit)
     val hasOtherEnding = first >= FewestLetters && longer - first <= LongestEnding
-    one == other || isLong && (longer - first - last <= 1 || hasOtherEnding)
+    one == other || !hasDigit(one + other) && (longer - first - last <= 1 || hasOtherEnding)

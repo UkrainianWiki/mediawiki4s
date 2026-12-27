@@ -15,8 +15,9 @@ enum Fills:
   * has no more and no other has: `lines` has them only where a move or a pair names them, or one
   * that stands under them.
   *
-  * `reworded` are those of `changed` that were found under another name, by their number and sum:
-  * each as it was, with its name in the workbook. A person has to look at them.
+  * `reworded` are the lines that were found under another name, by their number and sum or by alike
+  * words: each as it was, with its name in the workbook, also one that is not `changed` itself. A
+  * person has to look at them. It is empty where the reading leaves `lines` as they were.
   *
   * `leavesGranted` is whether a report's budgeted sums were left out, since the grant's workbook or
   * a person gave what was granted.
@@ -154,13 +155,14 @@ private final class Merge(
       Placed(LineMatcher(ofRead, ofKept, Vector(sameSum, sameBudgeted), isReworded).matches)
     )
     val total = totalLine
+    val lines = among(placed.lines ++ total)
     val changed = (placed.changed ++ ownTotal.zip(total)).filter((before, line) => before != line)
     Merged(
-      lines = among(placed.lines ++ total),
+      lines = lines,
       added = placed.added ++ total.filter(_ => ownTotal.isEmpty),
       changed = changed,
       gone = placed.gone,
-      reworded = placed.reworded.filter((line, _) => changed.exists((before, _) => before == line)),
+      reworded = if lines == kept then Vector.empty else placed.reworded,
       leavesGranted = tellsGranted && isGranted
     )
 
@@ -179,14 +181,21 @@ private final class Merge(
 
   private def sameBudgeted(at: Int, of: Int): Boolean =
     val sum = read.lines(at).budgeted
-    !isNothing(sum) && (sum == own(of).requested || sum == own(of).granted)
+    !isNothing(sum) && budgetedOf(own(of)).contains(sum)
+
+  /** The sums that a line's budgeted one may be: a report's is what was granted, where that is
+    * known.
+    */
+  private def budgetedOf(line: Line): Vector[Option[BigDecimal]] =
+    if fills == Fills.Reported then Vector(line.granted.orElse(line.requested))
+    else Vector(line.requested, line.granted)
 
   /** Whether two lines of one place and number are one, of another name: their budgeted sums are
     * the same, or both have none and the names are alike.
     */
   private def isReworded(at: Int, of: Int): Boolean =
-    val haveNone = isNothing(read.lines(at).budgeted) && isNothing(own(of).requested) &&
-      isNothing(own(of).granted)
+    val haveNone =
+      isNothing(read.lines(at).budgeted) && budgetedOf(own(of)).forall(isNothing)
     sameBudgeted(at, of) || haveNone && ofRead(at).name.isLike(ofKept(of).name)
 
   /** The lines that a move or a pair names, and those that they stand under. */

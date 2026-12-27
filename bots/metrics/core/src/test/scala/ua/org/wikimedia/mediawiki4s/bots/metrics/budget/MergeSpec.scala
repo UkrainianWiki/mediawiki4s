@@ -514,7 +514,8 @@ class MergeSpec extends AnyFlatSpec with Matchers:
         row(1, "1.2", "Room and snacks", 0),
         row(1, "1.3", "Postage", 5),
         row(1, "1.3", "Postcards", 5),
-        row(1, "", "Example lessons", 7)
+        row(1, "", "Example lessons", 7),
+        row(1, "1.4", "Travel of the jury", 0)
       ),
       "plan",
       Fills.Granted
@@ -525,11 +526,47 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     // The number alone, the sum alone, zeros beside other words, one of two, and no number.
     added(spent(1, "1.1", "Example contests of ours", 41, 40)) shouldBe true
     added(spent(1, "1.9", "Example contests of ours", 40, 40)) shouldBe true
-    added(spent(1, "1.2", "Room and tickets", 0, 3)) shouldBe false
+    // Two of the three words are the same, but the short one tells nothing.
+    added(spent(1, "1.2", "Room and tickets", 0, 3)) shouldBe true
+    added(spent(1, "1.2", "Rooms with snaks", 0, 3)) shouldBe false
     added(spent(1, "1.2", "Prizes and tickets", 0, 3)) shouldBe true
+    added(spent(1, "1.4", "Visas of the jury", 0, 3)) shouldBe true
     added(spent(1, "1.3", "Letters", 5, 5)) shouldBe true
     added(spent(1, "", "Example courses", 7, 7)) shouldBe true
     added(spent(0, "1.1", "Contest of ours", 40, 40)) shouldBe true
+  }
+
+  it should "be told also where it is a heading without a sum, which itself stays as it was" in {
+    val plan = fund(heading(0, "1", "Raising motivation"), row(1, "1.1", "Room", 10))
+    val report = fund(
+      heading(0, "1", "Raising motivation & resilience"),
+      spent(1, "1.1", "Room", 10, 9)
+    )
+    val kept = merge(Vector.empty, plan, "plan", Fills.Granted).lines
+    val merged = merge(kept, report, "report", Fills.Reported)
+    merged.changed.map((_, now) => now.name) shouldBe Vector("Room")
+    merged.reworded shouldBe Vector(one(kept, "raising-motivation") -> report.lines.head.name)
+    unchanged(merge(merged.lines, report, "again", Fills.Reported), merged.lines)
+    // Another total alone is a change too.
+    val more = report.copy(spent = sum(9))
+    merge(merged.lines, more, "later", Fills.Reported).reworded shouldBe merged.reworded
+  }
+
+  it should "have the sum that was granted, and the one asked for only where that is not known" in {
+    val asked = merge(
+      Vector.empty,
+      fund(row(0, "1.1", "Prizes", 40)),
+      "application",
+      Fills.Requested
+    ).lines
+    val granted =
+      merge(asked, fund(row(0, "1.1", "Prizes", 30)), "plan", Fills.Granted).lines
+    def added(kept: Vector[Line], budgeted: Int): Vector[String] =
+      val report = fund(spent(0, "1.1", "Snacks", budgeted, 3))
+      names(merge(kept, report, "report", Fills.Reported).added)
+    added(asked, 40) shouldBe empty
+    added(granted, 40) shouldBe Vector("Snacks")
+    added(granted, 30) shouldBe empty
   }
 
   it should "be no line of another year" in {
