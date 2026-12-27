@@ -87,6 +87,27 @@ describe('what is offered', () => {
     expect(storage.length).toBe(0)
   })
 
+  test('goes from what the photos have to what the list has, where an id is changed twice', () => {
+    const tab = open()
+    tab.offer([change])
+    tab.offer([{ from: to, to: '01-010' }])
+    expect(tab.changes.value).toEqual([{ from, to: '01-010' }, { from: to, to: '01-010' }])
+    tab.offer([{ from: '01-010', to: from }])
+    expect(tab.changes.value).toEqual([{ from: to, to: from }, { from: '01-010', to: from }])
+    tab.offer([{ from }])
+    expect(tab.changes.value).toEqual([{ from: to }, { from: '01-010' }, { from }])
+  })
+
+  test('takes the pages still to be edited to the newest id too', async () => {
+    const tab = open()
+    refuse(commons, 2, new WikiError('blocked', ''))
+    await run(tab)
+    tab.offer([{ from: to, to: '01-010' }])
+    expect(tab.left.value.map(one => one.to)).toEqual(['01-010', '01-010', '01-010'])
+    tab.offer([{ from: '01-010', to: from }])
+    expect(tab.left.value).toEqual([])
+  })
+
   test('is nothing for a list whose config names no template of photos', () => {
     const tab = open({ config })
     tab.offer([change])
@@ -169,11 +190,15 @@ describe('the edits', () => {
   })
 
   test('go on after one refusal, and tell the wiki’s words', async () => {
+    const made = edits(commons)
     refuse(commons, 1, new WikiError('abusefilter-disallowed', 'Not this.'))
     const tab = open()
+    const began = Date.now()
     await run(tab)
     expect(tab.passed.value).toMatchObject([{ why: 'refused', message: 'Not this.' }])
     expect(tab.done.value).toHaveLength(3)
+    // What the wiki refuses counts for the pause as well.
+    expect(Number(made[0]!.at) - began).toBeGreaterThanOrEqual(5000)
   })
 
   test.each([

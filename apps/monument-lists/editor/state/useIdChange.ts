@@ -150,11 +150,20 @@ export function useIdChange({
     saver = account ?? saver
     if (changes.length === 0) return
     update(all => {
-      // An id changed twice is offered from what the photos have to what the list has.
-      const before = all.changes.filter(
-        one => !changes.some(({ from, to }) => one.from === from && one.to === to)
+      // Photos go from what they have to what the list has now, though the id was changed between.
+      const onward = <T extends IdChange>(one: T): T[] => {
+        const next = one.to !== undefined && changes.find(({ from }) => from === one.to)
+        if (!next) return [one]
+        const { to: _, ...rest } = one
+        const { to, shared } = next
+        if (to === one.from) return []
+        return [{ ...rest, ...(to !== undefined && { to }), ...(shared && { shared }) } as T]
+      }
+      const known = all.changes.filter(one => !changes.some(({ from }) => from === one.from))
+      const left = all.left.flatMap(({ from, to, ...task }) =>
+        onward({ from, to }).flatMap(one => (one.to ? [{ ...task, from, to: one.to }] : []))
       )
-      return { ...all, changes: [...before, ...changes] }
+      return { ...all, changes: [...known.flatMap(onward), ...changes], left }
     })
   }
   const dismiss = (change: IdChange): void =>
@@ -300,6 +309,8 @@ export function useIdChange({
       settled()
       return (error instanceof WikiError && haltOf(error.code)) || 'no-answer'
     }
+    // One that was refused counts for the pause as well.
+    update(all => ({ ...all, last: Date.now() }))
     if (result.kind === 'stale') return void pass(task, 'changed')
     if (result.kind === 'refused') {
       const { code, message } = result
@@ -310,7 +321,6 @@ export function useIdChange({
     }
     update(all => ({
       ...all,
-      last: Date.now(),
       // The page may have another id to be changed: its text is known to be this one now.
       left: all.left.map(one =>
         one.wiki === task.wiki && one.page === task.page ? { ...one, hash: hashOf(made) } : one
@@ -379,6 +389,13 @@ export function useIdChange({
     if (!running.value) update(all => ({ ...all, left: [] }))
   }
 
+  /** What was done and passed over is told no more. */
+  function clear(): void {
+    if (running.value) return
+    done.value = passed.value = []
+    halt.value = undefined
+  }
+
   return {
     /** The changes that are offered, and the pages still to be edited. */
     changes: computed(() => record.value.changes),
@@ -395,7 +412,8 @@ export function useIdChange({
     look,
     run,
     stop,
-    forget
+    forget,
+    clear
   }
 }
 
