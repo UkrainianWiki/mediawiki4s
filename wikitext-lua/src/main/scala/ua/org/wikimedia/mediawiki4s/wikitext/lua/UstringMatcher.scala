@@ -69,6 +69,7 @@ private[lua] final class UstringMatcher(
       val next = items(item) match
         case Item.One(set, Repeat.Once) => if isIn(set, at) then at + lengthAt(bytes, at) else No
         case Item.One(set, repeat)      => return repeated(set, repeat, item + 1, at)
+        case Item.Kept(set, repeat)     => kept(set, repeat, at)
         case Item.Open(capture)         =>
           starts(capture) = at
           at
@@ -93,14 +94,25 @@ private[lua] final class UstringMatcher(
 
   /** As many of `set` as there are, then one less until the rest matches. */
   private def most(set: CharacterSet, after: Int, at: Int): Int =
-    var last = at
-    while isIn(set, last) do last += lengthAt(bytes, last)
-    meter.steps(last - at)
+    var last = allOf(set, at)
     var found = rest(after, last)
     while found < 0 && last > at do
       last = before(bytes, last)
       found = rest(after, last)
     found
+
+  private def kept(set: CharacterSet, repeat: Repeat, at: Int): Int =
+    val last = if repeat == Repeat.Optional && isIn(set, at) then at + lengthAt(bytes, at)
+    else if repeat == Repeat.Optional then at
+    else allOf(set, at)
+    if repeat == Repeat.Some && last == at then No else last
+
+  /** The end of all of `set` from `at` on. */
+  private def allOf(set: CharacterSet, at: Int): Int =
+    var last = at
+    while isIn(set, last) do last += lengthAt(bytes, last)
+    meter.steps(last - at)
+    last
 
   private def fewest(set: CharacterSet, after: Int, at: Int): Int =
     var last = at

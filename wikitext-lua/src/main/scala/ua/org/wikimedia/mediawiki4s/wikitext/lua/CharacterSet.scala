@@ -14,11 +14,14 @@ private[lua] object CharacterSet:
   object None extends CharacterSet:
     def has(code: Int): Boolean = false
 
-  final class Single(only: Int) extends CharacterSet:
+  final class Single(val only: Int) extends CharacterSet:
     def has(code: Int): Boolean = code == only
 
-  /** Those that `holds` tells. For ASCII it is asked once. */
-  final class Several(holds: Int => Boolean) extends CharacterSet:
+  /** Those that `holds` tells. For ASCII it is asked once. `category` is given for a class that is
+    * one.
+    */
+  final class Several(holds: Int => Boolean, val category: Option[Category])
+      extends CharacterSet:
     private val low = bits(0)
     private val high = bits(Bits)
 
@@ -30,12 +33,26 @@ private[lua] object CharacterSet:
       else if code < Bits + Bits then (high >>> (code - Bits) & 1) != 0
       else holds(code)
 
+  /** A category of Unicode's, by the letter of its class, or with `isOthers` all that is not in it.
+    * `isGeneral` tells one that is made of several.
+    */
+  final case class Category(letter: Char, isOthers: Boolean):
+    def isGeneral: Boolean = letter == 'a' || letter == 'p'
+
+  object Category:
+    private[CharacterSet] def named(letter: Char, isOthers: Boolean): Option[Category] =
+      Option.when("acdlpu".contains(letter))(Category(letter, isOthers))
+
+    def of(set: CharacterSet): Option[Category] = set match
+      case several: Several => several.category
+      case _                => Option.empty
+
   private val Bits = 64
 
   /** Those of any of `parts`, or with `isNot` all others. */
   def of(parts: Vector[Int => Boolean], isNot: Boolean): CharacterSet =
     if parts.isEmpty then if isNot then All else None
-    else Several(code => parts.exists(_(code)) != isNot)
+    else Several(code => parts.exists(_(code)) != isNot, Option.empty)
 
   /** The class of `%a`, `%d` and so on; `None` for a letter without one. */
   def named(letter: Int): Option[CharacterSet] = Classes.get(letter)
@@ -90,7 +107,8 @@ private[lua] object CharacterSet:
       'z' -> (_ == 0)
     ).flatMap: (letter, holds) =>
       Vector(
-        letter.toInt -> Several(holds),
-        letter.toUpper.toInt -> Several(code => !holds(code))
+        letter.toInt -> Several(holds, Category.named(letter, isOthers = false)),
+        letter.toUpper.toInt ->
+          Several(code => !holds(code), Category.named(letter, isOthers = true))
       )
     .toMap

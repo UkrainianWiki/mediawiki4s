@@ -13,8 +13,11 @@ object SavedModules:
   private val lua = LuaModules()
 
   /** What is not the same, `None` when all is. */
-  def difference(answer: Answer): Option[String] =
-    Compared.of(answer, answers, lua).copy(alike = withoutId).difference
+  def difference(answer: Answer): Option[String] = difference(answer, answers)
+
+  /** The same for an answer of `others`. */
+  def difference(answer: Answer, others: Answers): Option[String] =
+    Compared.of(answer, others, lua).copy(alike = withoutId).difference
 
   /** MediaWiki makes the id of an error's notice from the calls that led to it. */
   private def withoutId(text: String): String =
@@ -27,7 +30,6 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
 
   /** Answers that we do not give, with the reason. */
   private val Others = Map(
-    "environment-9" -> "string.uupper and string.ulower, which mw.ustring adds",
     "line-4" -> NotKnown,
     "line-8" -> NotKnown,
     "line-12" -> NotKnown,

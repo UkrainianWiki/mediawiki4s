@@ -22,6 +22,9 @@ private[lua] object UstringPattern:
 
   enum Item:
     case One(set: CharacterSet, repeat: Repeat)
+
+    /** A repeat that gives nothing back ([[KeptRepeats]]). */
+    case Kept(set: CharacterSet, repeat: Repeat)
     case Open(capture: Int)
     case Close(capture: Int)
     case Again(capture: Int)
@@ -63,7 +66,7 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
     opened.lastOption.foreach: capture =>
       val (place, _) = captures(capture)
       fail(s"Unclosed capture beginning at pattern character $place")
-    UstringPattern(items.toArray, captures.map((_, isEmpty) => isEmpty).toVector)
+    UstringPattern(KeptRepeats.mark(items.toArray), captures.map((_, isEmpty) => isEmpty).toVector)
 
   private def fail(message: String): Nothing = throw Malformed(message)
 
@@ -157,8 +160,9 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
         "Missing close-bracket for character set beginning at pattern character " +
           (from + 1)
       )
+    val isSingle = !isNot && at == first + 1
     at += 1
-    CharacterSet.of(parts.result(), isNot)
+    if isSingle then CharacterSet.Single(pattern(first)) else CharacterSet.of(parts.result(), isNot)
 
   private def partOf(letter: Int): Int => Boolean =
     CharacterSet.named(letter).fold[Int => Boolean](_ == letter)(set => set.has)
