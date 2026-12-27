@@ -9,7 +9,7 @@ import {
   CdxDialog,
   CdxMessage,
   CdxProgressBar,
-  CdxTextInput,
+  CdxTextArea,
   CdxToggleSwitch
 } from '@wikimedia/codex'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -296,6 +296,10 @@ const secondary = computed(() => ({
       {{ saving ? msg('review-saving') : result?.kind === 'saved' ? msg('review-saved') : '' }}
     </p>
     <CdxProgressBar v-if="saving" :aria-label="msg('review-saving')" />
+    <!-- The first that takes the focus: the window opens at its top. -->
+    <p v-if="result?.kind !== 'saved'" class="ml-review__count" tabindex="0">
+      {{ msg('changes', list.count.value) }}
+    </p>
 
     <CdxMessage v-if="result?.kind === 'saved'" type="success" class="ml-review__outcome">
       <p>{{ msg('review-saved') }}</p>
@@ -478,8 +482,9 @@ const secondary = computed(() => ({
 
       <label class="ml-review__summary">
         <span>{{ msg('review-summary') }}</span>
-        <CdxTextInput
+        <CdxTextArea
           :model-value="summary"
+          autosize
           :disabled="saving"
           @update:model-value="typed = String($event)"
         />
@@ -527,6 +532,11 @@ const secondary = computed(() => ({
 
 .ml-review .cdx-message p {
   margin: 0 0 0.5rem;
+}
+
+.ml-review .ml-review__count {
+  margin: 0 0 0.5rem;
+  color: var(--color-subtle, #54595d);
 }
 
 .ml-review .ml-review__changes {

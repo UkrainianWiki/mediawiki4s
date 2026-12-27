@@ -5,17 +5,26 @@ import { configFor } from '../config/lists.ts'
 import { memoryWiki } from '../editor/testing/memory.ts'
 import ListEditor from '../editor/ui/ListEditor.vue'
 import { holdings, ordersPage } from './holdings.ts'
+import { answering, mistaken, outcomes, type Outcome } from './outcomes.ts'
 import { pages } from './pages.ts'
 
-const props = defineProps<{ page: string; language: string; theme: string }>()
+const props = defineProps<{ page: string; language: string; theme: string; save: Outcome }>()
 
-const config = configFor('uk.wikipedia.org', ['ВЛП-рядок'])!
+// The tool has no page and the wiki no tag yet; made up here to see them.
+const config = {
+  ...configFor('uk.wikipedia.org', ['ВЛП-рядок'])!,
+  summaryLink: '([[Вікіпедія:Редактор списків пам\u2019яток]])',
+  changeTag: 'monument-lists-editor'
+}
 const shown = pages[props.page] ?? pages.small!
 const wiki = memoryWiki(
   Object.fromEntries([...Object.values(pages), ordersPage].map(p => [p.title, p.text])),
   holdings
 )
-const apis = { list: wiki, commons: wiki, wikidata: wiki }
+const answers = answering(wiki, props.save, shown.title)
+const apis = { list: answers, commons: wiki, wikidata: wiki }
+/** What the editor told as it was closed. */
+const told = ref<string>()
 
 /** The editor is made anew when it is opened again. */
 const opening = ref(0)
@@ -31,7 +40,8 @@ function otherEdits(): void {
 const choices = computed(() => [
   { name: 'page', value: props.page, values: Object.keys(pages) },
   { name: 'lang', value: props.language, values: ['uk', 'en'] },
-  { name: 'theme', value: props.theme, values: ['light', 'dark'] }
+  { name: 'theme', value: props.theme, values: ['light', 'dark'] },
+  { name: 'save', value: props.save, values: outcomes }
 ])
 
 function choose(name: string, event: Event): void {
@@ -62,8 +72,10 @@ function choose(name: string, event: Event): void {
       :config="config"
       :title="shown.title"
       :language="language"
-      @close="closed = true"
+      :text-maker="save === 'guard refuses' ? mistaken : undefined"
+      @close="(note?: string) => ((closed = true), (told = note))"
     />
+    <p v-else-if="told">{{ told }}</p>
   </main>
 </template>
 

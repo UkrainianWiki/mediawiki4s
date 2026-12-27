@@ -39,7 +39,7 @@ import {
 } from '../state/useList.ts'
 import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
-import type { Change } from '../wikitext/change.ts'
+import type { applyChanges, Change } from '../wikitext/change.ts'
 import type { Span } from '../wikitext/page.ts'
 import { asking } from './asking.ts'
 import type { Given } from './bulk.ts'
@@ -65,6 +65,8 @@ const props = defineProps<{
   config: ListConfig
   title: string
   language: string
+  /** See `useList`: for the page of `npm run dev` to show a refusal of the guard. */
+  textMaker?: typeof applyChanges
 }>()
 const emit = defineEmits<{
   /** The editor is to be closed; with what the person should be told where it was. */
@@ -87,7 +89,7 @@ function browserStorage(): Storage {
   }
 }
 
-const list = useList(props.apis, props.config, props.title, browserStorage())
+const list = useList(props.apis, props.config, props.title, browserStorage(), props.textMaker)
 const {
   rows,
   listed,

@@ -8,6 +8,7 @@ import '@wikimedia/codex/dist/codex.style.css'
 import { createApp } from 'vue'
 
 import DevPage from './DevPage.vue'
+import type { Outcome } from './outcomes.ts'
 
 const asked = new URLSearchParams(location.search)
 
@@ -20,5 +21,6 @@ if (asked.get('theme') === 'dark') {
 createApp(DevPage, {
   page: asked.get('page') ?? 'small',
   language: asked.get('lang') ?? 'uk',
-  theme: asked.get('theme') ?? 'light'
+  theme: asked.get('theme') ?? 'light',
+  save: (asked.get('save') ?? 'saved') as Outcome
 }).mount('#app')

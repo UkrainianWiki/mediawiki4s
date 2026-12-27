@@ -15,7 +15,7 @@ import {
   type Revision,
   type Saved
 } from '../wiki/pages.ts'
-import type { Change, Layout } from '../wikitext/change.ts'
+import type { applyChanges, Change, Layout } from '../wikitext/change.ts'
 import { mendedText, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page, type Span } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
@@ -196,7 +196,14 @@ function placeable(sheet: Sheet, entries: Entry[], layout: Layout): boolean {
  * whose answer was lost: a tab that changed nothing leaves what another has kept there. A reading
  * that leaves nothing to keep removes the record, if it is still as this tab last had it.
  */
-export function useList(apis: Apis, config: ListConfig, title: string, storage: Storage) {
+export function useList(
+  apis: Apis,
+  config: ListConfig,
+  title: string,
+  storage: Storage,
+  /** What makes the text of the changes; given to see that a mistake in it is refused. */
+  textMaker?: typeof applyChanges
+) {
   const storageKey = `monument-lists:${config.wiki}:${title}`
   const written = layoutOf(config)
 
@@ -889,7 +896,7 @@ export function useList(apis: Apis, config: ListConfig, title: string, storage: 
 
   /** The only way to the text to save: what is made is checked against what is meant. */
   const toSave = (sheet: Base): Written =>
-    textToSave(sheet.read, sheet.page, mends.value, changes.value, written)
+    textToSave(sheet.read, sheet.page, mends.value, changes.value, written, textMaker)
 
   /** The text of the page as it would be saved; as read while the changes are refused. */
   function diff(): string {

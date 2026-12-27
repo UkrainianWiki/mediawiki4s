@@ -40,6 +40,8 @@ export type ReviewItem =
   /** A stretch of the page's text written anew, in whole lines. */
   | { kind: 'mend'; rows: Named[]; from: string; to: string }
 
+const footnote = /<ref\b[^>]*\/>|<ref\b[\s\S]*?<\/ref\s*>/gi
+
 /** As many rows given one value are told together. */
 export const together = 5
 
@@ -116,7 +118,10 @@ export function reviewOf(list: Reviewed, config: ListConfig): ReviewItem[] {
   const named = (row: RowView): Named => ({
     key: row.key,
     id: monumentOf(row.values, config),
-    name: plain(row.values.get(nameField ?? '') ?? '', config.filePrefixes).split('\n')[0]!
+    name: plain(
+      (row.values.get(nameField ?? '') ?? '').replace(footnote, ''),
+      config.filePrefixes
+    ).split('\n')[0]!
   })
   const order = config.fields.map(field => field.name)
   const rank = (field: string): number => order.indexOf(field)

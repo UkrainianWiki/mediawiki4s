@@ -135,7 +135,7 @@ describe('the window of the changes', () => {
     wiki.edit = async params => (sent.push(params), { edit: { result: 'Success', newrevid: 99 } })
     await change()
     await review()
-    const input = dialog()!.querySelector<HTMLInputElement>('.ml-review__summary input')!
+    const input = dialog()!.querySelector<HTMLTextAreaElement>('.ml-review__summary textarea')!
     expect(input.value).toBe('Name: 1')
     input.value = 'my words'
     input.dispatchEvent(new Event('input'))
@@ -291,7 +291,9 @@ describe('the window of the changes', () => {
     const opener = reviewButton(editor).element
     opener.focus()
     await review()
-    expect(dialog()!.contains(document.activeElement)).toBe(true)
+    // At its top, so that the window is not opened scrolled down to its first control.
+    expect(document.activeElement).toBe(dialog()!.querySelector('.ml-review__count'))
+    expect(document.activeElement!.textContent!.trim()).toBe('1 change')
     await press('Cancel')
     await vi.waitFor(() => expect(document.activeElement).toBe(opener))
   })

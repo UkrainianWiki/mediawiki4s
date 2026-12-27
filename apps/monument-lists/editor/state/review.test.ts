@@ -61,6 +61,12 @@ describe('what a save changes', () => {
     ])
   })
 
+  test('leaves the footnotes of a name out of it', async () => {
+    const { list, key, review } = await open()
+    list.set(key('Mill'), 'name', 'Mill<ref>A note</ref><ref name="x"/>')
+    expect(review()[0]).toMatchObject({ row: { name: 'Mill' } })
+  })
+
   test('follows the order of the page, not that of the changes', async () => {
     const { list, key, review } = await open()
     list.set(key('Well'), 'year', '1901')
