@@ -91,6 +91,21 @@ class BoundsSpec extends AnyFlatSpec with Matchers:
       Set(PageTitle("Шаблон:A"), PageTitle("B"))
   }
 
+  "#ifexist" should "not count a question about the page itself" in {
+    val limits = Limits.Default.copy(expensive = 0)
+    val text = s"{{#ifexist:${Page.value}|y|n}}{{#ifexist:${Page.value}#a|y|n}}{{#ifexist:B|y|n}}"
+    val expansion = expand(text, PageSource.of(Map(Page -> text, PageTitle("B") -> "")), limits)
+    expansion.text shouldBe "yyn"
+    expansion.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("expensive"))
+  }
+
+  "The marks of templates left out" should "have the numbers of MediaWiki's marks" in {
+    val source = templates("A" -> "aaaa")
+    val limits = Limits.Default.copy(includeBytes = 3)
+    val marked = expand("{{A}}<ref>b</ref>{{A|1}}{{A|2}}", source, limits).marked
+    "-item-(\\d+)-".r.findAllMatchIn(marked).map(_.group(1)).toVector shouldBe Vector("0", "2", "3")
+  }
+
   "An error's text" should "keep an & at its end" in {
     Escaping.htmlOnce("a&b &amp; c&") shouldBe "a&amp;b &amp; c&amp;"
   }

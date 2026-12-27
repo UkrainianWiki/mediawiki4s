@@ -147,7 +147,7 @@ private final class Substitution(call: Node.Template, frame: Frame):
     if run.takesTemplate(put) then Replacement.Text(put)
     else
       val name = page.fold(whole.stripPrefix(":"))(_.value)
-      Replacement.Text(s"${link(name)}${Marks.Omitted}")
+      Replacement.Text(s"${link(name)}${run.marks.omitted()}")
 
   /** Whether `text` begins with what means something only at the start of a line. */
   private def beginsLine(text: String): Boolean =

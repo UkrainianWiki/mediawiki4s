@@ -17,8 +17,13 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
 
   private val made = mutable.ArrayBuffer.empty[Tag]
 
+  // scalafix:off DisableSyntax.var
   /** How much has been written out. */
-  private var bytes = 0L // scalafix:ok DisableSyntax.var
+  private var bytes = 0L
+
+  /** How many templates were left out. */
+  private var leftOut = 0
+  // scalafix:on DisableSyntax.var
 
   def tags: Vector[Tag] = made.toVector
 
@@ -31,6 +36,14 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
   def add(tag: Tag): String =
     made += tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
     f"$Prefix-${tag.name}-${made.size - 1}%08X$Suffix"
+
+  /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. Its
+    * number goes on from those of the tags, as MediaWiki's: its length counts where the text is put
+    * in.
+    */
+  def omitted(): String =
+    leftOut += 1
+    s"$Prefix-item-${made.size + leftOut - 1}-$Suffix"
 
   /** `text` with the tags written out in place of their marks. Like MediaWiki it stops at tags that
     * are too deep in one another or too much text together, which `#tag` can make: each tag may
@@ -80,14 +93,11 @@ private[expand] object Marks:
   private val Prefix = "\u007f'\"`UNIQ-"
   private val Suffix = "-QINU`\"'\u007f"
 
-  /** Stands for [[OmittedNotice]], so that no function sees it as text. */
-  val Omitted: String = s"$Prefix-item-0-$Suffix"
-
   private val OmittedNotice =
     "<!-- WARNING: template omitted, post-expand include size too large -->"
 
   private val Mark =
-    s"$Prefix-(?:item-0-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
+    s"$Prefix-(?:item-[0-9]+-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
 
   private val Hexadecimal = 16
 

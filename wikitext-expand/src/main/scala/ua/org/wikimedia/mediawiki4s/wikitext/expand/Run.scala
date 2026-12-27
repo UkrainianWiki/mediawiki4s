@@ -67,7 +67,10 @@ private[expand] final class Run(
     if title.interwiki.isDefined || title.text.value.isEmpty then false
     else if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
     else if title.ns == Namespace.Media then mayAsk() && pages.askForFile(title)
-    else pages.known(title).getOrElse(mayAsk() && pages.ask(title))
+    else pages.known(title).getOrElse((isOfPage(title) || mayAsk()) && pages.ask(title))
+
+  /** Whether `title` is the page itself, which the wiki knows without a question. */
+  private def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
 
   /** Counts a question of `#ifexist`, and tells whether it may be asked. */
   private def mayAsk(): Boolean =
