@@ -68,33 +68,66 @@ private[lua] final class Exchange(val machine: Machine):
 
   private def withoutPlace(error: Value): String = error match
     case text: LuaString =>
+      machine.meter.steps(text.length / Meter.BytesEach)
       text.utf8 match
-        case ScriptRun.Placed(_, _, message) => message
-        case message                         => message
+        case Placed(_, _, message) => message
+        case message               => message
     case number: Num => NumberText.written(number.value)
     case _           => "unknown error"
+
+  // Work and memory
+
+  /** Counts the work of taking `text` apart. */
+  def parsing(text: LuaString): Unit =
+    machine.meter.steps(text.length.toLong * Meter.StepsOfParsing)
+
+  /** Functions that count the texts that they are given. */
+  def counted(
+      functions: Seq[(String, Arguments => Array[Value])]
+  ): Seq[(String, Arguments => Array[Value])] =
+    functions.map: (name, body) =>
+      name -> (call =>
+        call.values.foreach:
+          case text: LuaString => machine.meter.steps(text.length / Meter.BytesOfStep)
+          case _               => ()
+        body(call)
+      )
+
+  /** What a value of PHP's holds that is being made; it counts until the function that asked for it
+    * ends.
+    */
+  def holding(): Holding =
+    val made = Holding(machine.meter)
+    machine.hold(made)
+    made
 
   // Values
 
   /** `value` as PHP gets it. A table must have no two keys that are one for PHP, and must not stand
     * in it twice.
     */
-  def toPhp(value: Value): Php = toPhp(value, IdentityHashMap())
+  def toPhp(value: Value): Php = value match
+    case _: LuaTable => toPhp(value, IdentityHashMap(), holding())
+    case _           => simple(value)
 
-  private def toPhp(value: Value, seen: Seen): Php = value match
+  private def toPhp(value: Value, seen: Seen, held: Holding): Php = value match
+    case table: LuaTable => entries(table, seen, held)
+    case _               => simple(value)
+
+  private def simple(value: Value): Php = value match
     case text: LuaString => Php.Text(text)
     case number: Num     => Php.number(number.value)
     case truth: Bool     => Php.Truth(truth eq Bool.True)
-    case table: LuaTable => entries(table, seen)
     case _: LuaFunction  => Php.Callable
     case _               => Php.Null
 
-  private def entries(table: LuaTable, seen: Seen): Php =
+  private def entries(table: LuaTable, seen: Seen, held: Holding): Php =
     if Option(seen.put(table, table)).isDefined then fail("Cannot pass circular reference to PHP")
     val found = mutable.LinkedHashMap.empty[Php.Key, Php]
     def add(key: Value, value: Value): Unit =
       machine.meter.steps(Meter.StepsOfTable)
-      val inner = toPhp(value, seen)
+      held.add(key, value)
+      val inner = toPhp(value, seen, held)
       val name = keyOf(key)
       if found.contains(name) then
         fail(s"Collision for array key ${keyText(name)} when passing data from Lua to PHP")
@@ -151,6 +184,32 @@ private[lua] final class Exchange(val machine: Machine):
       table
 
 private[lua] object Exchange:
+
+  /** The entries of arrays of PHP's, with the texts in them. */
+  final class Holding(meter: Meter) extends Holder:
+    private val texts = mutable.ArrayBuffer.empty[LuaString]
+    // scalafix:off DisableSyntax.var
+    private var entries = 0L
+    // scalafix:on DisableSyntax.var
+
+    def add(key: Value, value: Value): Unit =
+      add(key)
+      add(value)
+      entries += 1
+      meter.take(BytesOfEntry)
+
+    private def add(value: Value): Unit = value match
+      case text: LuaString =>
+        texts += text
+        meter.steps(text.length / Meter.BytesOfStep)
+      case _ => ()
+
+    private[lua] def addTo(live: Live): Unit =
+      live.add(entries * BytesOfEntry)
+      texts.foreach(live.add)
+
+  /** What an entry takes beside its texts. */
+  private val BytesOfEntry = 64L
 
   private type Seen = IdentityHashMap[LuaTable, LuaTable]
 

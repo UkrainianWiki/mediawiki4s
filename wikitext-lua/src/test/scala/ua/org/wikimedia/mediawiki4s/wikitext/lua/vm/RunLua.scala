@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 
 /** Runs a chunk as `docker/wikitext/lua.php` does, with the same `show.lua` around it. */
-private[vm] object RunLua:
+private[lua] object RunLua:
   import SavedChunk.Answer
 
   private val Show = Files.readString(Path.of("docker/wikitext/show.lua"))

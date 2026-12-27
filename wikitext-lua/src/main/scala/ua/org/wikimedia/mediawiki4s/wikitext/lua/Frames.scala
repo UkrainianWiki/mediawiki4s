@@ -6,25 +6,35 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.ScriptFrame.Template
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, Ready, ScriptFrame, ScriptPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.PhpArray.Key
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.LuaString
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Holder, Live, LuaString, Meter}
 
 import Frames.*
 
 /** The frames that the running module knows, by their names in `mw.lua`, and what it can ask of
   * them (`LuaEngine`). Every refusal goes to `fail`, for the module to catch.
   */
-private[lua] final class Frames(page: ScriptPage, fail: String => Nothing):
+private[lua] final class Frames(page: ScriptPage, meter: Meter, fail: String => Nothing)
+    extends Holder:
 
   // scalafix:off DisableSyntax.var
   private var known = mutable.HashMap.empty[String, ScriptFrame]
 
   /** What was expanded for the running module, so that it gets the same text again. */
   private var expanded = mutable.LinkedHashMap.empty[Asked, String]
+
+  /** How long the texts of all these are, for the modules around the running one too. */
+  private var characters = 0L
   // scalafix:on DisableSyntax.var
+
+  private[lua] def addTo(live: Live): Unit = live.add(characters)
+
+  private def hold(count: Long): Unit =
+    characters += count
+    meter.take(count)
 
   /** Runs `run` with `frame` as the one of the module that is called. */
   def within[A](frame: ScriptFrame)(run: => A): A =
-    val (knownBefore, expandedBefore) = (known, expanded)
+    val (knownBefore, expandedBefore, charactersBefore) = (known, expanded, characters)
     known = mutable.HashMap("current" -> frame)
     frame.parent.foreach(parent => known("parent") = parent)
     expanded = mutable.LinkedHashMap.empty
@@ -32,6 +42,7 @@ private[lua] final class Frames(page: ScriptPage, fail: String => Nothing):
     finally
       known = knownBefore
       expanded = expandedBefore
+      characters = charactersBefore
 
   def isKnown(id: String): Boolean = known.contains(id)
 
@@ -51,6 +62,7 @@ private[lua] final class Frames(page: ScriptPage, fail: String => Nothing):
     val parent = frame(id)
     val page = title.map(titled(_, Namespace.Main, "newChild: invalid title"))
     val name = s"frame${known.size}"
+    hold(lengthOf(arguments))
     known(name) = parent.child(page, arguments.map(ready))
     name
 
@@ -87,7 +99,11 @@ private[lua] final class Frames(page: ScriptPage, fail: String => Nothing):
     )
 
   private def keep(asked: Asked, text: String): String =
-    if expanded.size > MostKept then expanded.remove(expanded.head(0)): Unit
+    if expanded.size > MostKept then
+      val (oldest, result) = expanded.head
+      characters -= oldest.length + result.length
+      expanded.remove(oldest): Unit
+    hold(asked.length + text.length)
     expanded(asked) = text
     text
 
@@ -115,8 +131,16 @@ private object Frames:
 
   /** What a module has had expanded. */
   private enum Asked:
+    /** How long its texts are. */
+    def length: Long = this match
+      case Page(_, title, arguments) => title.length + lengthOf(arguments)
+      case Text(_, text)             => text.length.toLong
+
     case Page(frame: String, title: String, arguments: Vector[(Key, String)])
     case Text(frame: String, text: LuaString)
+
+  private def lengthOf(arguments: Vector[(Key, String)]): Long =
+    arguments.iterator.map((key, value) => key.toString.length.toLong + value.length).sum
 
   private val MostFrames = 100
   private val MostKept = 100

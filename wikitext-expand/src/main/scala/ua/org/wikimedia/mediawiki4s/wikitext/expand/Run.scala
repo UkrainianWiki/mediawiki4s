@@ -48,7 +48,11 @@ private[expand] final class Run(
   lazy val times: Times = Times(this)
 
   /** What runs the modules that the page calls. */
-  lazy val scripts: Scripts = scripting.begin(ScriptPage(this))
+  def scripts: Scripts =
+    begun.getOrElse:
+      val made = scripting.begin(ScriptPage(this))
+      begun = Some(made)
+      made
 
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
@@ -65,6 +69,7 @@ private[expand] final class Run(
   private var expensive = 0
   private var readsTime = false
   private var isInCall = false
+  private var begun: Option[Scripts] = None
   // scalafix:on DisableSyntax.var
 
   def expansion(document: Document): Expansion =
@@ -142,6 +147,7 @@ private[expand] final class Run(
         case unsupported: Unsupported =>
           out.setLength(from)
           marks.cutTo(made)
+          begun.foreach(_.giveUp())
           facts = before
           problems.takeInPlace(known)
           note(unsupported.kind)

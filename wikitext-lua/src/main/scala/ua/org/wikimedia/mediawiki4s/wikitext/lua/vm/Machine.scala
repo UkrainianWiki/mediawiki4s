@@ -37,17 +37,23 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   // scalafix:on DisableSyntax.var
 
   /** What is not in a variable yet, or no more, while something else runs: values, arrays of them
-    * and [[Buffer]]s.
+    * [[Buffer]]s and [[Holder]]s.
     */
   // scalafix:off DisableSyntax.var
   private var held = new Array[AnyRef](FirstFrames)
   private var heldCount = 0
   // scalafix:on DisableSyntax.var
 
+  /** Holds something as long as the machine is there. */
+  // scalafix:off DisableSyntax.var
+  private[lua] var holder: Option[Holder] = None
+  // scalafix:on DisableSyntax.var
+
   meter.inUse = addTo
 
   private def addTo(live: Live): Unit =
     live.add(globals)
+    holder.foreach(_.addTo(live))
     texts.foreach(live.add)
     handler.foreach(live.add)
     frames.iterator
@@ -63,6 +69,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         case value: Value         => live.add(value)
         case values: Array[Value] => live.add(values)
         case buffer: Buffer       => live.add(buffer.length)
+        case holder: Holder       => holder.addTo(live)
         case _                    => ()
 
   /** Lets the memory count what only the host or a half done expression has. */

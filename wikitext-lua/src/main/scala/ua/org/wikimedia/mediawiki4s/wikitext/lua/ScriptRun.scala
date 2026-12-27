@@ -4,8 +4,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.util.HexFormat
 
-import scala.util.matching.Regex
-
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.*
@@ -24,10 +22,28 @@ private[lua] final class ScriptRun(
     read: (String, String) => Either[LuaError, Chunk]
 ) extends Scripts:
 
-  private val machine = Machine(Meter(limits))
+  private val meter = Meter(limits)
   private val pages = ModulePages(page, read)
-  Libraries.open(machine, () => page.now)
-  private val host = Host(page, machine, pages, absent)
+
+  // scalafix:off DisableSyntax.var
+  /** The machine of the modules, from the first call on. */
+  private var running: Option[(Machine, Host)] = None
+  // scalafix:on DisableSyntax.var
+
+  /** What an outermost call has left behind that was given up: `mw.lua` stopped at any place, and
+    * data with marks of tags that are no more. The next call begins with a new machine, which has
+    * the work and the memory that the page has left.
+    */
+  def giveUp(): Unit = running = None
+
+  private def started(): (Machine, Host) =
+    running.getOrElse:
+      meter.check()
+      val machine = Machine(meter)
+      Libraries.open(machine, () => page.now)
+      val made = (machine, Host(page, machine, pages, absent))
+      running = Some(made)
+      made
 
   // Calls of modules
 
@@ -42,8 +58,9 @@ private[lua] final class ScriptRun(
         case None                 => failed(notice("scribunto-common-nosuchmodule", module))
         case Some((title, chunk)) =>
           val name = function
+          val (machine, host) = started()
           host.frames.within(caller.child(Some(title), arguments)):
-            result(name, chunk.fold(throw _, run(_, name)))
+            result(name, chunk.fold(throw _, run(machine, host, _, name)))
     catch
       case error: LuaError           => failed(messageOf(error.value))
       case error: LuaError.InHandler => failed(told(error.getMessage))
@@ -51,7 +68,7 @@ private[lua] final class ScriptRun(
 
   def withoutFunction: String = failed(notice("scribunto-common-nofunction"))
 
-  private def run(chunk: Chunk, function: String): Array[Value] =
+  private def run(machine: Machine, host: Host, chunk: Chunk, function: String): Array[Value] =
     machine.call(host.execute, Array(machine.load(chunk, machine.globals), host.text(function)))
 
   /** What `mw.executeModule` has given for `function`. */
@@ -107,8 +124,4 @@ private[lua] final class ScriptRun(
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 private object ScriptRun:
-
-  /** `module:line: message`, all in one line. */
-  val Placed: Regex = "([^\n]*?):([0-9]+): ([^\n]*)\n?".r
-
   private val IdLength = 8

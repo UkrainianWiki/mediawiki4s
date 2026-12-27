@@ -42,8 +42,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   nothing in it is stopped in less than half the time that LuaSandbox gives it.
 - What takes Java much longer than C (an error that is caught, `string.format`, a number read from a text) counts for more, so that a program does not run
   long past the 10 s. That is no promise of a time: on one computer 51 endless programs, each written against one kind of work, ended within 20 s
-  (`HostileLua`). What reads or copies much must count by its size, which `WorkSpec` asks of each function of the libraries.
+  (`HostileLua`). What reads or copies much must count by its size, which `WorkSpec` asks of each function of Lua's own libraries. For what a module asks of
+  the host (`mw.ustring`, `mw.text`, `mw.uri`, a frame and so on) `HostLimitsSpec` runs endless programs (`HostileModules`), one or more for each function
+  that takes a long text or table. A text that the host takes apart (wikitext, an address, JSON) counts 150 ns a byte, more than it often takes.
 - **Memory is what a program still uses**, found by walking all that it can reach whenever it has taken another quarter of the limit; the walk counts as work.
+  What the host holds for it counts too: child frames and up to 100 texts that were expanded for the running module, which MediaWiki has in PHP's memory
+  and does not count, and arrays that are being made of tables.
   C counts what the garbage collector has not taken away yet as well, so a wasteful program may go on here and be stopped there.
 - Equal texts count each time they are made; C keeps one of them. So `t[i] = s .. 'y'` for a long `s`, forty times, may pass the limit here alone.
 - The texts that stand in a chunk itself do not count: machines share them, and they are no more than the page of the module.
@@ -54,11 +58,16 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 ## Modules in a page
 
+- **After an outermost call that is given up** (a problem, and the call stays as it is written) the next call begins with a new machine: what the stopped
+  module has left half done, and data of `mw.loadData` with marks of tags that are forgotten, must not reach it. So data may be loaded again after such a
+  call. It takes about 0.4 ms. Work and memory go on being counted for the page.
+
 - Scribunto's own Lua files run as they are (`scripts/scribunto-files.sh`); only what they ask of PHP is written here, and `mw.clone`, which is done by
   the host as long as no metamethod has a say in the copy: each `{{#invoke}}` copies all global tables. The copy has the order that Lua's has.
 - **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
-  either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there.
+  either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
+  `nil`, and `pairs(mw)` does not have the libraries that are missing.
 - `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.
 - **An error of a module is MediaWiki's notice and no problem**, since the page of the wiki has it too. A passed limit of work or memory is a notice and a
   problem. Where the computer's stack ends, the call stays as it is written, with the problem `luaDepth`.
@@ -75,6 +84,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   calls gave the same as MediaWiki.
 - **A mistake of PCRE 10.42 is kept**, since pages are written against it: after a repeat of `%A`, `%C`, `%D`, `%L`, `%P` or `%U` before another of these
   the repeat gives nothing back, so `%D+%C` finds nothing in `їж.` (`KeptRepeats`).
+- `%z` before a digit is another character, as there: Scribunto writes it as `\0`, and PCRE reads up to two octal digits after that as one number with it.
 - PCRE's own limit of tries is not here: a pattern that tries every way ends at the limit of work, a problem, where MediaWiki gives an error of Lua's.
 - **Characters newer than Unicode 14** may be in another class than in MediaWiki: PCRE there knows 14, Java 21 knows 15, and the normal forms there are
   those of 16. All others were compared, each code point in each class, in capitals, small letters and the four forms.

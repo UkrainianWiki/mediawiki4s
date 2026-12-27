@@ -54,8 +54,12 @@ private[lua] final class Ustring(exchange: Exchange):
     case number: Num     => text(Exchange.written(number.value))
     case text: LuaString =>
       if text.length > MostBytes then tooLong(name)
+      looking(text)
       text
     case other => failType(name, 1, "string", other)
+
+  /** Counts the work of reading the characters of `text`. */
+  private def looking(text: LuaString): Unit = meter.steps(text.length / Meter.BytesEach)
 
   private def tooLong(name: String): Nothing =
     fail(name, 1, s"string is longer than $MostBytes bytes")
@@ -71,10 +75,11 @@ private[lua] final class Ustring(exchange: Exchange):
       case Some(known) => known
       case None        =>
         value match
-          case text: LuaString if !Utf8.isValid(text) => fail(name, 1, "string is not UTF-8")
-          case _                                      => ()
+          case text: LuaString =>
+            looking(text)
+            if !Utf8.isValid(text) then fail(name, 1, "string is not UTF-8")
+          case _ => ()
         val found = CharacterText(string(name, call), meter)
-        meter.steps(found.bytes.length / Meter.BytesOfStep)
         last = Some(found)
         found
 
@@ -101,7 +106,8 @@ private[lua] final class Ustring(exchange: Exchange):
     val text = characters("byteoffset", call)
     val count = number("byteoffset", call, 2, 1)
     val from = fromEnd(number("byteoffset", call, 3, 1), text.bytes.length)
-    if from < 1 || from > text.bytes.length then Array(Nil)
+    // Not a number is no place
+    if !(from >= 1 && from <= text.bytes.length) then Array(Nil)
     else
       val place = (from - 1).toInt
       @tailrec def startOf(at: Int): Int =
@@ -135,16 +141,17 @@ private[lua] final class Ustring(exchange: Exchange):
 
   private def normal(name: String, form: Normalizer.Form)(call: Arguments): Array[Value] =
     val value = string(name, call)
-    Array(Utf8.valid(value).fold(Nil)(valid => spent(value, Normalizer.normalize(valid, form))))
+    changing(value)
+    Array(Utf8.valid(value).fold(Nil)(valid => text(Normalizer.normalize(valid, form))))
 
   /** `mw.ustring.upper` and `lower` are the functions `uc` and `lc` of the wiki's language. */
   private def changed(name: String, change: String => String)(call: Arguments): Array[Value] =
-    val text = exchange.string(name, call, 1)
-    Array(spent(text, change(Utf8.questioned(text))))
+    val source = exchange.string(name, call, 1)
+    changing(source)
+    Array(text(change(Utf8.questioned(source))))
 
-  private def spent(from: LuaString, made: String): LuaString =
-    meter.steps(from.length.toLong)
-    text(made)
+  /** Counts the work of making other characters of those of `text`. */
+  private def changing(text: LuaString): Unit = meter.steps(text.length.toLong)
 
   private def char(call: Arguments): Array[Value] =
     if call.length > MostBytes then fail("too many arguments to 'char'")
@@ -169,8 +176,9 @@ private[lua] final class Ustring(exchange: Exchange):
     if value.isInfinite then 0 else math.floor(value).toLong
 
   private def length(call: Arguments): Array[Value] =
-    val text = string("len", call)
-    if Utf8.isValid(text) then Array(Num(characters("len", call).length)) else Array(Nil)
+    val isKnown = last.exists(_.text eq call(1))
+    if isKnown || Utf8.isValid(string("len", call)) then Array(Num(characters("len", call).length))
+    else Array(Nil)
 
   private def sub(call: Arguments): Array[Value] =
     val text = characters("sub", call)
@@ -207,8 +215,10 @@ private[lua] final class Ustring(exchange: Exchange):
 
   private def patternText(name: String, value: Value): LuaString = value match
     case number: Num     => text(Exchange.written(number.value))
-    case text: LuaString => text
-    case other           => failType(name, 2, "string", other)
+    case text: LuaString =>
+      looking(text)
+      text
+    case other => failType(name, 2, "string", other)
 
   /** The captures of a match, or the whole of it when `orWhole` and there are none. */
   private def captures(

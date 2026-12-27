@@ -11,10 +11,10 @@ import Uri.*
 /** What `mw.uri` asks of the host (`UriLibrary.php`). */
 private[lua] final class Uri(page: ScriptPage, exchange: Exchange):
 
-  import exchange.text
+  import exchange.{machine, text}
 
   def functions: Vector[(String, Arguments => Array[Value])] = Vector(
-    "anchorEncode" -> (call => Array(text(page.anchor(Utf8.repaired(call.text(1)))))),
+    "anchorEncode" -> (call => Array(text(page.anchor(parsed(call.text(1)))))),
     "localUrl" -> address("localurl"),
     "fullUrl" -> address("fullurl"),
     "canonicalUrl" -> address("canonicalurl")
@@ -24,35 +24,44 @@ private[lua] final class Uri(page: ScriptPage, exchange: Exchange):
 
   private def address(function: String)(call: Arguments): Array[Value] =
     val query = exchange.toPhp(call(Second)) match
-      case Php.Entries(all) => queryOf(all, None)
-      case other            => written(other).utf8
+      case Php.Entries(all) =>
+        val out = Buffer(machine)
+        writeQuery(all, None, out)
+        out.text
+      case other => written(other)
     Array(
-      page.address(function, Utf8.repaired(call.text(1)), query).fold[Value](Nil)(text(_))
+      page.address(function, parsed(call.text(1)), parsed(query)).fold[Value](Nil)(text(_))
     )
+
+  private def parsed(text: LuaString): String =
+    exchange.parsing(text)
+    Utf8.repaired(text)
 
 private[lua] object Uri:
   private val Second = 2
 
-  /** The entries of an array as the query of an address (`wfArrayToCgi`), which stand in the one
-    * called `outer` when it is given.
+  /** Writes the entries of an array as the query of an address (`wfArrayToCgi`), which stand in the
+    * one called `outer` when it is given.
     */
-  private def queryOf(entries: Vector[(Php.Key, Php)], outer: Option[String]): String =
-    val out = StringBuilder()
+  private def writeQuery(
+      entries: Vector[(Php.Key, Php)],
+      outer: Option[String],
+      out: Buffer
+  ): Unit =
+    val start = out.length
     entries.foreach: (key, value) =>
       if !isLeftOut(value) then
-        if out.nonEmpty then out += '&'
+        if out.length > start then out.write('&')
         val name = nameIn(outer, key)
         value match
-          case Php.Entries(inner) => out ++= inner.map(inside(name)).mkString("&")
-          case _                  => out ++= pair(name, value)
-    out.toString
-
-  /** An entry of the array called `outer`. */
-  private def inside(outer: String)(key: Php.Key, value: Php): String =
-    val name = nameIn(Some(outer), key)
-    value match
-      case Php.Entries(all) => queryOf(all, Some(name))
-      case _                => pair(name, value)
+          case Php.Entries(inner) =>
+            inner.iterator.zipWithIndex.foreach: (entry, index) =>
+              val (key, value) = entry
+              if index > 0 then out.write('&')
+              value match
+                case Php.Entries(all) => writeQuery(all, Some(nameIn(Some(name), key)), out)
+                case _                => writePair(nameIn(Some(name), key), value, out)
+          case _ => writePair(name, value, out)
 
   private def isLeftOut(value: Php): Boolean =
     value == Php.Null || value == Php.Truth(false)
@@ -61,8 +70,10 @@ private[lua] object Uri:
     val name = Exchange.keyText(key)
     outer.fold(name)(outer => s"$outer[$name]")
 
-  private def pair(name: String, value: Php): String =
-    s"${encoded(LuaString.of(name))}=${encoded(written(value))}"
+  private def writePair(name: String, value: Php, out: Buffer): Unit =
+    writeEncoded(LuaString.of(name), out)
+    out.write('=')
+    writeEncoded(written(value), out)
 
   /** `value` as PHP makes a text of it. */
   private def written(value: Php): LuaString = value match
@@ -74,14 +85,12 @@ private[lua] object Uri:
     case Php.Callable | Php.Entries(_) => throw Unsupported(Kind.NoLuaFunction("mw.uri"))
 
   /** `urlencode`. */
-  private def encoded(text: LuaString): String =
-    val out = StringBuilder()
+  private def writeEncoded(text: LuaString, out: Buffer): Unit =
     text.bytes.foreach: byte =>
       val char = JByte.toUnsignedInt(byte).toChar
-      if char < Latin && char.isLetterOrDigit || Kept.indexOf(char) >= 0 then out += char
-      else if char == ' ' then out += '+'
-      else out ++= f"%%${char.toInt}%02X"
-    out.toString
+      if char < Latin && char.isLetterOrDigit || Kept.indexOf(char) >= 0 then out.write(char)
+      else if char == ' ' then out.write('+')
+      else out.write(f"%%${char.toInt}%02X")
 
   /** The first character that is no ASCII. */
   private val Latin = 0x80

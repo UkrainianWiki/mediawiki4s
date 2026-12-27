@@ -29,7 +29,9 @@ private[lua] final class Host(
   private val svg = Svg(page, exchange)
 
   /** The frames of the running module. */
-  val frames: Frames = Frames(page, fail)
+  val frames: Frames = Frames(page, machine.meter, fail)
+
+  machine.holder = Some(frames)
 
   /** `mw.executeModule`, which runs a function of a module. */
   val execute: Value = setUp()
@@ -59,7 +61,10 @@ private[lua] final class Host(
           text(frames.function(string(call, 1), string(call, Second), entries(call, Third)))
         )
       ),
-      "preprocess" -> (call => Array(text(frames.preprocess(string(call, 1), call.text(Second))))),
+      "preprocess" -> (call =>
+        exchange.parsing(call.text(Second))
+        Array(text(frames.preprocess(string(call, 1), call.text(Second))))
+      ),
       "incrementExpensiveFunctionCount" -> countExpensive,
       "isSubsting" -> (_ => Array(Bool.False)),
       "getFrameTitle" -> (call => Array(text(frames.titleOf(string(call, 1))))),
@@ -125,7 +130,7 @@ private[lua] final class Host(
 
   /** Gives the next file its `mw_interface`. */
   private def offer(functions: (String, Arguments => Array[Value])*): Unit =
-    set(machine.globals, "mw_interface", library(functions*))
+    set(machine.globals, "mw_interface", library(exchange.counted(functions)*))
 
   /** Runs the file `name`, which makes a library of these functions. */
   private def setUpLibrary(
@@ -152,7 +157,8 @@ private[lua] final class Host(
 
   /** Stops at the library `name`, unless the wiki does not have it either. */
   private def refuse(name: String): Unit =
-    if !absent(name) then throw Unsupported(Kind.NoLuaLibrary(name))
+    val isAbsent = absent.exists(library => name == library || name.startsWith(s"$library."))
+    if !isAbsent then throw Unsupported(Kind.NoLuaLibrary(name))
 
   // What the files ask of the host
 
@@ -166,10 +172,13 @@ private[lua] final class Host(
           case Some(Right(chunk)) => machine.load(chunk, machine.globals)
           case Some(Left(error))  =>
             fail(error.getMessage match
-              case ScriptRun.Placed(_, _, message) => message
-              case message                         => message)
+              case Placed(_, _, message) => message
+              case message               => message)
 
-  private def isElsewhere(name: String): Boolean = Elsewhere(name) || name.startsWith("ext.")
+  /** Whether `name` is one of these libraries or a part of one. */
+  private def isElsewhere(name: String): Boolean =
+    val library = name.takeWhile(_ != '.')
+    Elsewhere(library) || library == "ext" && library != name
 
   private def newChildFrame(call: Arguments): Array[Value] =
     val title = call(Second) match
@@ -195,11 +204,12 @@ private[lua] final class Host(
       .json(name)
       .getOrElse(fail(s"bad argument #1 to 'mw.loadJsonData' ('$name' is not a valid JSON page)"))
     Json
-      .read(LuaString.of(written))
+      .read(LuaString.of(written), exchange.holding())
       .fold(_ => Nil, value => exchange.toLua(TextFunctions.forLua(value)))
 
   private def expression(call: Arguments): Array[Value] = call(1) match
     case text: LuaString =>
+      exchange.parsing(text)
       Array(page.expression(Utf8.repaired(text)).fold(fail(""))(this.text))
     case other =>
       fail(
@@ -211,13 +221,20 @@ private[lua] final class Host(
 
   private def none: Array[Value] = Array.empty
 
-  private def string(call: Arguments, number: Int): String = Utf8.repaired(call.text(number))
+  private def string(call: Arguments, number: Int): String =
+    val text = call.text(number)
+    exchange.parsing(text)
+    Utf8.repaired(text)
 
   /** The texts of a table. When one of them is not UTF-8, all are cleaned. */
   private def entries(call: Arguments, number: Int): Vector[(PhpArray.Key, String)] =
     val all = exchange.toPhp(call.table(number)) match
       case Php.Entries(all) => all
       case _                => Vector.empty
+    machine.meter.steps(all.size.toLong * Meter.StepsOfParsing)
+    all.foreach:
+      case (_, Php.Text(value)) => exchange.parsing(value)
+      case _                    => ()
     val areValid = all.forall:
       case (key, Php.Text(value)) =>
         Utf8.isValid(value) && (key match

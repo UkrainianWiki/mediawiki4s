@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
+import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.util.control.NoStackTrace
 import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.PhpNumber
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Buffer, LuaString}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Buffer, LuaString, Nil, Value}
 
 /** JSON as PHP reads and writes it (`json_decode` and `json_encode`). */
 private[lua] object Json:
@@ -19,24 +20,59 @@ private[lua] object Json:
     case Utf8 extends Fault("json-error-utf8")
     case Utf16 extends Fault("json-error-utf16")
 
-  def read(text: LuaString): Either[Fault, Php] =
+  def read(text: LuaString, held: Exchange.Holding): Either[Fault, Php] =
     val valid = Utf8.validPart(text)
     val isWhole = LuaString.of(valid).length == text.length
-    try Right(JsonReader(valid, isWhole).whole)
+    try Right(JsonReader(valid, isWhole, held).whole)
     catch case fault: Fault => Left(fault)
 
   /** `text` read, and when its syntax is wrong once more without the commas that end a list
     * (`FormatJson::parse` with `TRY_FIXING`).
     */
-  def readFixing(text: LuaString): Either[Fault, Php] = read(text) match
-    case Left(Fault.Syntax) =>
-      // Only ASCII is looked for
-      val fixed = LastComma.replaceAllIn(text.raw, "$1")
-      read(LuaString.ofRaw(fixed)).left.map(_ => Fault.Syntax)
-    case other => other
+  def readFixing(text: LuaString, held: Exchange.Holding): Either[Fault, Php] =
+    read(text, held) match
+      case Left(Fault.Syntax) =>
+        // Only ASCII is looked for
+        read(LuaString.ofRaw(withoutLastCommas(text.raw)), held).left.map(_ => Fault.Syntax)
+      case other => other
 
-  private val LastComma =
-    "(?s),([ \\t]*[}\\]][^\"\\r\\n]*(?:[\\r\\n]|\\z)|[ \\t]*[\\r\\n][ \\t\\r\\n]*[}\\]])".r
+  /** `text` without each comma before a bracket that ends a line, with no quote after it there, or
+    * that begins one.
+    */
+  private[lua] def withoutLastCommas(text: String): String =
+    val out = StringBuilder()
+    val end = text.length
+    def after(from: Int, blanks: String): Int =
+      val found = text.indexWhere(blanks.indexOf(_) < 0, from)
+      if found < 0 then end else found
+    def isBracket(at: Int) = at < end && (text.charAt(at) == '}' || text.charAt(at) == ']')
+    def isLineEnd(at: Int) = at < end && (text.charAt(at) == '\n' || text.charAt(at) == '\r')
+    // The next quote or end of a line is looked for only once
+    @tailrec def from(copied: Int, at: Int, known: Int): Unit =
+      val comma = text.indexOf(',', at)
+      if comma < 0 then out ++= text.substring(copied): Unit
+      else
+        val next = after(comma + 1, " \t")
+        if isBracket(next) then
+          val stop = if known > next then known else endOfPart(text, next)
+          if stop < end && text.charAt(stop) == '"' then from(copied, comma + 1, stop)
+          else
+            out ++= text.substring(copied, comma)
+            from(comma + 1, (stop + 1).min(end), stop)
+        else if isLineEnd(next) then
+          val last = after(next, " \t\r\n")
+          if isBracket(last) then
+            out ++= text.substring(copied, comma)
+            from(comma + 1, last + 1, known)
+          else from(copied, last, known)
+        else from(copied, comma + 1, known)
+    from(0, 0, -1)
+    out.toString
+
+  /** The first quote or end of a line from `from` on, else the end of `text`. */
+  private def endOfPart(text: String, from: Int): Int =
+    val found = text.indexWhere("\"\r\n".indexOf(_) >= 0, from)
+    if found < 0 then text.length else found
 
   private[lua] val MostDepth = 512
 
@@ -98,6 +134,7 @@ private final class JsonWriter(isPretty: Boolean, out: Buffer):
       (0 until depth).foreach(_ => out.write("    "))
 
   private def quoted(text: LuaString): Unit =
+    out.step(text.length)
     if !Utf8.isValid(text) then throw NoJson
     out.write('"')
     // Only ASCII and two characters, by their bytes, are written otherwise
@@ -129,7 +166,7 @@ private object JsonWriter:
   * @param isWhole
   *   whether the text ends where `text` does, and not at what is no UTF-8
   */
-private final class JsonReader(text: String, isWhole: Boolean):
+private final class JsonReader(text: String, isWhole: Boolean, held: Exchange.Holding):
   import Json.*
 
   // scalafix:off DisableSyntax.var
@@ -177,13 +214,19 @@ private final class JsonReader(text: String, isWhole: Boolean):
       var goesOn = true
       // scalafix:on DisableSyntax.var
       while goesOn do
-        found += entry(found.size)
+        val (key, value) = entry(found.size)
+        held.add(Exchange.valueOf(key), textOf(value))
+        found += key -> value
         skipBlanks()
         goesOn = peek == ','
         if !goesOn && !isClosed(close) then throw faultOf(peek)
         at += 1
     depth -= 1
     Php.Entries(found.toVector)
+
+  private def textOf(value: Php): Value = value match
+    case Php.Text(text) => text
+    case _              => Nil
 
   private def isClosed(close: Char): Boolean =
     if peek == (if close == ']' then '}' else ']') then throw Fault.Mismatch

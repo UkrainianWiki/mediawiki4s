@@ -39,6 +39,9 @@ private[mediawiki4s] trait Scripts:
       caller: ScriptFrame
   ): String
 
+  /** Tells that an outermost call was given up, whose tags are forgotten. */
+  def giveUp(): Unit
+
   /** The notice for `{{#invoke:module}}`. */
   def withoutFunction: String
 
@@ -142,6 +145,7 @@ private[mediawiki4s] final class ScriptFrame private[expand] (
 
   /** `text` expanded as if it stood in the text of this frame. */
   def preprocess(text: String): String =
+    if text.length > run.limits.mostText then throw Unsupported.TooLong
     // What a page itself holds is not put into another
     val read = if frame.depth == 0 then Wikitext.parse else Wikitext.parseTranscluded
     val document = read(text, run.site.syntax)

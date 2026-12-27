@@ -84,6 +84,41 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     kinds(expand("{{#invoke:M|f}}", module)) shouldBe Vector(Kind.NoLuaFunction("mw.svg"))
   }
 
+  "A call that was given up" should "leave the random numbers of the others" in {
+    val module = f("""
+      if frame.args[1] then return tostring(mw.wikibase) end
+      return math.random(1000) .. ' ' .. math.random(1000)""")
+    val call = "{{#invoke:M|f}}"
+    val alone = expand(call, module).text
+    expand(s"$call;$call;{{#invoke:M|f|1}};$call;$call", module).text shouldBe
+      s"$alone;$alone;{{#invoke:M|f|1}};$alone;$alone"
+  }
+
+  it should "leave no data whose tags are gone" in {
+    val module = f("""
+      local data = mw.loadData('Module:D')
+      if frame.args[1] then return data.text .. tostring(mw.wikibase) end
+      return data.text""")
+    val data = "return {text = mw.getCurrentFrame():preprocess('<ref>from data</ref>')}"
+    def text(first: String) = expand(
+      s"$first;<ref>right</ref>;{{#invoke:M|f}}",
+      Map("M" -> module, "D" -> data),
+      LuaModules()
+    ).text
+    text("{{#invoke:M|f|1}}") shouldBe "{{#invoke:M|f|1}};<ref>right</ref>;<ref>from data</ref>"
+    // Not only the module's own call may be given up
+    text("{{#if:x|{{#invoke:M|f}}{{NUMBEROFARTICLES}}}}") should
+      endWith(";<ref>right</ref>;<ref>from data</ref>")
+  }
+
+  "A part of a library that is missing" should "be a problem as the library is" in {
+    val module = f("return tostring(pcall(require, 'mw.wikibase.entity'))")
+    kinds(expand("{{#invoke:M|f}}", module)) shouldBe Vector(
+      Kind.NoLuaLibrary("mw.wikibase.entity")
+    )
+    expand("{{#invoke:M|f}}", module, without = Set("mw.wikibase")).text shouldBe "false"
+  }
+
   "A module that calls itself through the page" should "end" in {
     val loop = f("return frame:preprocess('{{#invoke:M|f}}')")
     expand("{{#invoke:M|f}}", loop).text should include("error")

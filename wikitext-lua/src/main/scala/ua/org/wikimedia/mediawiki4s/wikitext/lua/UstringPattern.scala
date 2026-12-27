@@ -110,8 +110,12 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
   private def escaped(from: Int): Unit =
     if at >= pattern.length then fail("malformed pattern (ends with '%')")
     val letter = pattern(at)
+    val digits = if letter == 'z' then octalDigits(at + 1) else 0
     at += 1
     CharacterSet.named(letter) match
+      case Some(_) if digits > 0 =>
+        at += digits
+        repeated(CharacterSet.Single(octal(at - digits, at)))
       case Some(set) => repeated(set)
       case None      =>
         letter match
@@ -135,24 +139,52 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
             items += Item.Again(capture)
           case _ => repeated(CharacterSet.Single(letter))
 
+  /** How many digits belong to a `%z` before `from`: Scribunto makes `\0` of it, and PCRE reads up
+    * to two more octal digits after that as a part of the same number.
+    */
+  private def octalDigits(from: Int): Int =
+    pattern.iterator
+      .slice(from, from + Pair)
+      .takeWhile(digit => digit >= '0' && digit < '0' + Octal)
+      .size
+
+  private def octal(from: Int, until: Int): Int =
+    (from until until).foldLeft(0)((all, index) => all * Octal + pattern(index) - '0')
+
+  /** Whether a range begins at `index` in a set. */
+  private def isRange(index: Int): Boolean =
+    has(index + 1, '-') && index + Pair < pattern.length && !has(index + Pair, ']') &&
+      !has(index + Pair, '%')
+
+  /** The part of a set at a `%z` that `count` digits come after; the last may begin a range. */
+  private def zero(count: Int): CharacterSet =
+    val first = at + 1
+    at += count
+    if !isRange(at) then CharacterSet.Single(octal(first, at + 1))
+    else
+      val (digit, last) = (pattern(at), pattern(at + Pair))
+      at += Pair
+      if digit <= last then CharacterSet.Span(octal(first, first + count), last)
+      else CharacterSet.Single(octal(first, first + count - 1))
+
   /** The set whose bracket is at `from`. */
   private def set(from: Int): CharacterSet =
     val isNot = has(at, '^')
     if isNot then at += 1
     val first = at
-    val parts = Vector.newBuilder[Int => Boolean]
+    val parts = Vector.newBuilder[CharacterSet]
     while at < pattern.length && (at == first || pattern(at) != ']') do
       val letter = pattern(at)
       if letter == '%' then
         at += 1
-        if at < pattern.length then parts += partOf(pattern(at))
-      else if has(at + 1, '-') && at + Pair < pattern.length && !has(at + Pair, ']') &&
-        !has(at + Pair, '%')
-      then
+        if at < pattern.length then
+          val digits = if has(at, 'z') then octalDigits(at + 1) else 0
+          parts += (if digits > 0 then zero(digits) else partOf(pattern(at)))
+      else if isRange(at) then
         val last = pattern(at + Pair)
-        if letter <= last then parts += (code => code >= letter && code <= last)
+        if letter <= last then parts += CharacterSet.Span(letter, last)
         at += Pair
-      else parts += (_ == letter)
+      else parts += CharacterSet.Single(letter)
       at += 1
     if at >= pattern.length then
       fail(
@@ -163,8 +195,8 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
     at += 1
     if isSingle then CharacterSet.Single(pattern(first)) else CharacterSet.of(parts.result(), isNot)
 
-  private def partOf(letter: Int): Int => Boolean =
-    CharacterSet.named(letter).fold[Int => Boolean](_ == letter)(set => set.has)
+  private def partOf(letter: Int): CharacterSet =
+    CharacterSet.named(letter).getOrElse(CharacterSet.Single(letter))
 
 private object UstringPatternReader:
   import UstringPattern.Repeat
@@ -174,6 +206,7 @@ private object UstringPatternReader:
       .map((sign, repeat) => sign.toInt -> repeat)
 
   private val MostOpened = 100
+  private val Octal = 8
 
   /** The two characters of `%bxy`, or from the first of a range to its last. */
   private val Pair = 2

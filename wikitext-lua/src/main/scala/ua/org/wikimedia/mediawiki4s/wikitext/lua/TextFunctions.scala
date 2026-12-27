@@ -69,6 +69,7 @@ private[lua] final class TextFunctions(page: ScriptPage, exchange: Exchange):
     // A character for each byte: marks are ASCII, and so may be what is no UTF-8 beside them
     if source.indexOf(Delete) < 0 then Array(source)
     else
+      exchange.parsing(source)
       Utf8.valid(source) match
         case Some(valid) => Array(text(change(valid)))
         case None        => Array(machine.madeOf(page.withoutTags(source.raw)))
@@ -80,6 +81,7 @@ private[lua] final class TextFunctions(page: ScriptPage, exchange: Exchange):
 
   private def namedCharacters: LuaTable =
     val all = Escapes.namedCharacters
+    machine.meter.steps(all.size.toLong * Meter.StepsOfTable)
     val table = LuaTable(machine.meter, 0, all.size)
     all.foreach((name, characters) => exchange.set(table, s"$name;", LuaString.of(characters)))
     table
@@ -101,8 +103,10 @@ private[lua] final class TextFunctions(page: ScriptPage, exchange: Exchange):
   private def decode(call: Arguments): Array[Value] =
     val source = exchange.string("mw.text.jsonDecode", call, 1)
     val flags = this.flags("mw.text.jsonDecode", call)
-    machine.meter.steps(source.length.toLong)
-    val read = if (flags & TryFixing) == 0 then Json.read(source) else Json.readFixing(source)
+    exchange.parsing(source)
+    val held = exchange.holding()
+    val read =
+      if (flags & TryFixing) == 0 then Json.read(source, held) else Json.readFixing(source, held)
     read match
       case Left(fault)  => fail(s"mw.text.jsonDecode: ${page.message(fault.message)}")
       case Right(value) =>

@@ -12,7 +12,7 @@ private[lua] object StyleText:
     */
   def checked(value: String): Option[String] = Option.when(value.length <= Longest)(read(value))
 
-  private val Longest = 10000
+  val Longest: Int = 10000
 
   private def read(value: String): String =
     val read = withoutComments(withoutEscapes(Escapes.referencesDecoded(value)))

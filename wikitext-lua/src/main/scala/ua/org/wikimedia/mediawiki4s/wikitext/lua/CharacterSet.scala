@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
+import java.util.Arrays
+
 import CharacterSet.*
 
 /** Characters that a pattern of `mw.ustring` takes at one place. */
@@ -16,6 +18,28 @@ private[lua] object CharacterSet:
 
   final class Single(val only: Int) extends CharacterSet:
     def has(code: Int): Boolean = code == only
+
+  /** Those from `first` to `last`. */
+  final class Span(val first: Int, val last: Int) extends CharacterSet:
+    def has(code: Int): Boolean = code >= first && code <= last
+
+  /** Many single characters and spans, looked for by halves. */
+  private final class Spans(starts: Array[Int], ends: Array[Int]) extends CharacterSet:
+    def has(code: Int): Boolean =
+      val found = Arrays.binarySearch(starts, code)
+      // Else it tells the place before which the code would stand
+      val before = if found >= 0 then found else ~found - 1
+      before >= 0 && code <= ends(before)
+
+  private object Spans:
+    /** Of the first and the last characters of spans, in the order of the first. */
+    def of(sorted: Vector[(Int, Int)]): Spans =
+      val joined = sorted.foldLeft(Vector.empty[(Int, Int)]): (all, span) =>
+        val (first, last) = span
+        all.lastOption match
+          case Some((start, end)) if first <= end => all.init :+ (start, end.max(last))
+          case _                                  => all :+ span
+      Spans(joined.map((first, _) => first).toArray, joined.map((_, last) => last).toArray)
 
   /** Those that `holds` tells. For ASCII it is asked once. `category` is given for a class that is
     * one.
@@ -49,9 +73,19 @@ private[lua] object CharacterSet:
   private val Bits = 64
 
   /** Those of any of `parts`, or with `isNot` all others. */
-  def of(parts: Vector[Int => Boolean], isNot: Boolean): CharacterSet =
+  def of(parts: Vector[CharacterSet], isNot: Boolean): CharacterSet =
     if parts.isEmpty then if isNot then All else None
-    else Several(code => parts.exists(_(code)) != isNot, Option.empty)
+    else
+      val spans = Spans.of(
+        parts
+          .collect:
+            case one: Single => (one.only, one.only)
+            case span: Span  => (span.first, span.last)
+          .sorted
+      )
+      // There are only so many classes
+      val classes = parts.collect { case several: Several => several }.distinct
+      Several(code => (spans.has(code) || classes.exists(_.has(code))) != isNot, Option.empty)
 
   /** The class of `%a`, `%d` and so on; `None` for a letter without one. */
   def named(letter: Int): Option[CharacterSet] = Classes.get(letter)

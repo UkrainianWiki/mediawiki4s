@@ -21,6 +21,7 @@ private[lua] final class Hash(exchange: Exchange):
   )
 
   private def algorithms: LuaTable =
+    machine.meter.steps(Known.size.toLong * Meter.StepsOfTable)
     val table = LuaTable(machine.meter, Known.size, 0)
     machine.hold(table)
     Known.zipWithIndex.foreach((name, index) => table.set(Num(index + 1.0), text(name)))
@@ -30,7 +31,8 @@ private[lua] final class Hash(exchange: Exchange):
   private def hash(call: Arguments): Array[Value] =
     val name = call.text(1).utf8
     val value = call.text(Second)
-    machine.meter.steps(value.length.toLong)
+    // Java takes ten times as long for it as for the others
+    if name == "md2" then exchange.parsing(value) else machine.meter.steps(value.length.toLong)
     val found = Checksums
       .get(name)
       .map(make => checksum(make(), value))

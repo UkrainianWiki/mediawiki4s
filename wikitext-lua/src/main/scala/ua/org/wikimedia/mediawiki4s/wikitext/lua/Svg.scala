@@ -40,6 +40,9 @@ private[lua] final class Svg(page: ScriptPage, exchange: Exchange):
     val source = image("toImage", call)
     machine.meter.steps(source.length.toLong)
     val checked = attributes("toImage", call, Third).flatMap: (name, value) =>
+      // Its check looks at the rest of the text again and again, but at no text that is too long
+      if name == "style" && value.length <= StyleText.Longest then
+        machine.meter.steps(value.length.toLong * value.length / Meter.BytesOfStep)
       if Allowed.contains(name) then allowed(name, Utf8.repaired(value)).map(name -> _)
       // Those that MediaWiki lets through besides, which `setImgAttribute` refuses
       else if name.startsWith("data-") || name.startsWith("xmlns:") then refuse()
@@ -54,7 +57,9 @@ private[lua] final class Svg(page: ScriptPage, exchange: Exchange):
     exchange.toPhp(call(number)) match
       case Php.Entries(all) =>
         all.map:
-          case (key, Php.Text(value))  => Exchange.keyText(key) -> value
+          case (key, Php.Text(value)) =>
+            exchange.parsing(value)
+            Exchange.keyText(key) -> value
           case (key, Php.Whole(value)) => Exchange.keyText(key) -> LuaString.of(value.toString)
           case _                       => refuse()
       case _ => failType(name, number, "table", call(number))

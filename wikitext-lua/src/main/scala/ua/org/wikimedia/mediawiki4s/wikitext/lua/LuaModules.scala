@@ -17,8 +17,8 @@ import LuaModules.*
   * leaves the call as it is written, with a problem that names it.
   *
   * It keeps the modules that it has read, so use one for all pages of a wiki. Several threads may
-  * use it at once. Each page is expanded on a thread of its own with much room for calls in one
-  * another.
+  * use it at once. Each page, also one that calls no module, is expanded on a thread of its own
+  * with much room for calls in one another, and on that thread its page source is asked.
   */
 final class LuaModules private (limits: LuaLimits, absent: Set[String]) extends Scripting:
 
