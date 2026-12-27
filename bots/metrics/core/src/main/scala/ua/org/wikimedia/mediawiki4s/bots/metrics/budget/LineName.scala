@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.text.Normalizer
 
+import scala.annotation.tailrec
+
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.KeptCell
 
 /** A line's name as it is compared: in any case, with any spaces and dashes. `bare` is without a
@@ -19,7 +21,7 @@ private[budget] final case class LineName(whole: String, bare: String):
     * least, with at most three after them. A word with a digit has to be the same.
     */
   def isLike(other: LineName): Boolean =
-    val (mine, others) = (LineName.words(whole), LineName.words(other.whole))
+    val (mine, others) = (words, other.words)
     val left = mine.foldLeft(others)((left, word) =>
       left.indexWhere(LineName.isOneWord(word, _)) match
         case -1 => left
@@ -27,6 +29,9 @@ private[budget] final case class LineName(whole: String, bare: String):
     )
     val same = others.size - left.size
     same + same > mine.size.max(others.size)
+
+  /** Those by which it is compared with one that [[isLike]] it. */
+  def words: Vector[String] = LineName.words(whole)
 
   private def hasRemark: Boolean = whole != bare
 
@@ -50,11 +55,21 @@ private[budget] object LineName:
 
   private def hasDigit(word: String): Boolean = word.exists(_.isDigit)
 
-  private def isOneWord(one: String, other: String): Boolean =
-    def sameLetters(a: String, b: String): Int = a.lazyZip(b).takeWhile((x, y) => x == y).size
+  /** Whether two words are one, as [[LineName.isLike]] says. */
+  def isOneWord(one: String, other: String): Boolean =
+    one == other || (one.length - other.length).abs <= LongestEnding &&
+      isOtherForm(one, other) && !hasDigit(one) && !hasDigit(other)
+
+  /** Whether two words differ by one letter, or by their endings alone. */
+  private def isOtherForm(one: String, other: String): Boolean =
     val shorter = one.length.min(other.length)
     val longer = one.length.max(other.length)
-    val first = sameLetters(one, other)
-    val last = sameLetters(one.reverse, other.reverse).min(shorter - first)
-    val hasOtherEnding = first >= FewestLetters && longer - first <= LongestEnding
-    one == other || !hasDigit(one + other) && (longer - first - last <= 1 || hasOtherEnding)
+    @tailrec def first(same: Int): Int =
+      if same < shorter && one.charAt(same) == other.charAt(same) then first(same + 1) else same
+    @tailrec def last(same: Int, most: Int): Int =
+      val isSame = same < most &&
+        one.charAt(one.length - 1 - same) == other.charAt(other.length - 1 - same)
+      if isSame then last(same + 1, most) else same
+    val begin = first(0)
+    longer - begin - last(0, shorter - begin) <= 1 ||
+    begin >= FewestLetters && longer - begin <= LongestEnding

@@ -659,6 +659,49 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(Is(BigDecimal(1)), Is(BigDecimal(2)), Is(BigDecimal(-3)))
   }
 
+  it should "have the sign of the fund's currency alone by the rows that have both" in {
+    val columns = Chosen.copy(inFund = Some("In fund"))
+    def alone(payments: Payments, rows: String*): Told[BigDecimal] =
+      read(
+        tsv("Date|Sum|Line|In fund" +: rows.map("2026-03-31|" + _)*),
+        columns.copy(payments = Some(payments))
+      ).rows.last.inFund
+    alone(Payments.Negative, "-50|a|5", "|a|6") shouldBe Is(BigDecimal(6))
+    alone(Payments.Negative, "-50|a|5", "|a|-6") shouldBe Is(BigDecimal(-6))
+    alone(Payments.Negative, "-50|a|-5", "|a|-6") shouldBe Is(BigDecimal(6))
+    alone(Payments.Positive, "50|a|-5", "|a|-6") shouldBe Is(BigDecimal(6))
+    alone(Payments.Negative, "|a|-5", "|a|-6") shouldBe Is(BigDecimal(6))
+    alone(Payments.Positive, "|a|5", "|a|-6") shouldBe Is(BigDecimal(-6))
+  }
+
+  it should "not be known by the fund's currency alone where no row tells its sign" in {
+    def told(payments: Option[Payments], rows: String*): ExpensesRead =
+      read(
+        tsv("Date|Sum|Line|In fund" +: rows.map("2026-03-31|" + _)*),
+        Chosen.copy(inFund = Some("In fund"), payments = payments)
+      )
+    val asked = Vector(ExpenseNote.UnknownSign("In fund", Vector(3)))
+    val apart = told(Some(Payments.Negative), "-50|a|", "|a|6")
+    apart.rows.map(_.inFund) shouldBe Vector(Empty, Unknown("6"))
+    apart.notes shouldBe asked
+    told(Some(Payments.Positive), "50|a|", "|a|-6").notes shouldBe asked
+    val both = told(Some(Payments.Negative), "-50|a|5", "|a|6", "-50|a|-5")
+    both.rows.map(_.inFund.known) shouldBe Vector(Some(BigDecimal(5)), None, Some(BigDecimal(5)))
+    both.notes shouldBe asked
+    val received = read(
+      tsv(
+        "Date|Sum|Line|Received|In fund",
+        "2026-03-31|5|a||",
+        "2026-03-31||a|7|",
+        "2026-03-31||a||2"
+      ),
+      Chosen.copy(inFund = Some("In fund"), payments = Some(Payments.OwnColumn(Some("Received"))))
+    )
+    received.rows.map(_.inFund) shouldBe Vector(Empty, Empty, Unknown("2"))
+    // Without any minus there is but one way to write a payment.
+    told(None, "50|a|", "|a|6").rows.map(_.inFund) shouldBe Vector(Empty, Is(BigDecimal(6)))
+  }
+
   "A bank's statement with a line added by hand" should "be read, and all else of it told" in {
     val statement = csv(
       "Виписка за рахунком;;;;;;;",

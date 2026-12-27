@@ -15,7 +15,8 @@ enum Told[+A]:
   case Is(value: A)
 
   /** Something is there that does not tell it, or that tells two things; `seen` is what stands
-    * there, empty for a formula without a value and for a sum that the row above has for both.
+    * there, empty for a formula without a value and for a sum that the row above has for both. So
+    * is a sum in the fund's currency of which nothing tells whether it was paid or received.
     */
   case Unknown(seen: String)
 
@@ -94,6 +95,11 @@ enum ExpenseNote:
 
   /** Rows whose cell is merged with one above, which has the sum of them all. */
   case AmountAbove(heading: String, rows: Vector[Int])
+
+  /** Rows that have a sum in the fund's currency alone, of which no other row tells whether it was
+    * paid or received.
+    */
+  case UnknownSign(heading: String, rows: Vector[Int])
 
   /** The signs or codes of money that stand in the column of the fund's currency. */
   case MarksInFund(heading: String, marks: Vector[String])

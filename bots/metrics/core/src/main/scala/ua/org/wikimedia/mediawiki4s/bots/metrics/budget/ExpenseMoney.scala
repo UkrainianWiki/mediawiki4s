@@ -4,7 +4,7 @@ import java.util.Locale
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.SheetCell
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PublishedText, SheetCell}
 
 /** An amount's `text` without the `marks` of money that stood around it. */
 private[budget] final case class MarkedText(text: String, marks: Vector[String])
@@ -56,6 +56,13 @@ private[budget] object ExpenseMoney:
           .flatMap(code)
           .find(code => marks.forall(fits(_, code)))
           .fold(Told.Unknown(marks.mkString(" ")))(Told.Is(_))
+
+  /** Whether the marks `seen`, which tell no currency for certain, may all be of this one: a dollar
+    * sign of any dollar, and the local money of any.
+    */
+  def isPerhaps(seen: String, currency: String): Boolean =
+    val marks = PublishedText.line(seen).split(' ').toVector
+    marks.forall(mark => mark == SheetCell.LocalMoney || mark == Dollar && Dollars(currency))
 
   private def ofCell(cell: ExpenseCell): Told[String] =
     if cell.isUnclear then Told.Unknown("")
