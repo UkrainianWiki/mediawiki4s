@@ -10,6 +10,7 @@ import en from './editor/i18n/en.json' with { type: 'json' }
 import uk from './editor/i18n/uk.json' with { type: 'json' }
 import { headOf } from './gadget/build/head.ts'
 import { propsUsed } from './gadget/build/needs.ts'
+import { stable } from './gadget/build/stable.ts'
 
 const lists = countries.map(({ wiki, namespaces, templates }) => ({
   wiki,
@@ -44,7 +45,8 @@ function needs(): Plugin {
 
 /**
  * The head of the file, and around all of it the wiki's mark that nothing within is wikitext: a
- * wiki reads the pages of scripts and styles for signatures, links and templates too.
+ * wiki reads the pages of scripts and styles for signatures, links and templates too. The script
+ * is written so that a wiki saves it as it is; the style has nothing that would change.
  */
 function forWiki(): Plugin {
   const wrapped = (code: string, head: string): string =>
@@ -58,7 +60,7 @@ function forWiki(): Plugin {
         const files = Object.values(bundle)
         const head = headOf(files.flatMap(file => (file.type === 'chunk' ? file.moduleIds : [])))
         for (const file of files) {
-          if (file.type === 'chunk') file.code = wrapped(file.code, head)
+          if (file.type === 'chunk') file.code = wrapped(stable(file.code), head)
           else file.source = wrapped(String(file.source), headOf([]))
         }
       }
