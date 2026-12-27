@@ -133,6 +133,27 @@ describe('the photos', () => {
     expect(await open().look(change)).toMatchObject({ untold: 'lists', lists: ['Other list'] })
   })
 
+  test('are shown where the lists or Wikidata could not be asked, which is told, and nothing is ticked without the lists', async () => {
+    const failing = (wiki: MemoryWiki): MemoryWiki => ({
+      ...wiki,
+      get: params =>
+        params.list === 'search' ? Promise.reject(new WikiError('cirrussearch-too-busy-error', '')) : wiki.get(params)
+    })
+    const no = await open({ apis: { list: failing(list), commons, wikidata: list } }).look(change)
+    expect(no).toMatchObject({ untold: 'unasked', unasked: ['lists'], lists: [] })
+    expect(no.uses).toHaveLength(4)
+    const wikidata = failing(list)
+    const known = { config: { ...settings, wikidataPrefix: 'XX-' }, apis: { list, commons, wikidata } }
+    const some = await open(known).look(change)
+    expect([some.untold, some.unasked, some.items]).toEqual([undefined, ['items'], []])
+  })
+
+  test('are looked for with no more searches than are used', async () => {
+    await open().look(change)
+    const searches = [...list.asked, ...commons.asked].filter(one => one.list === 'search')
+    expect(searches.map(one => String(one.srsearch))).toEqual([`insource:"${from}" hastemplate:"Row"`])
+  })
+
   test('are too many over 200', async () => {
     commons = memoryWiki(pages(200))
     expect((await open().look(change)).many).toBe(true)
@@ -215,6 +236,15 @@ describe('the edits', () => {
     ])
   })
 
+  test('pass over a page that the account is blocked from alone, and go on', async () => {
+    refuse(commons, 2, new WikiError('blocked', 'Not here.', undefined, true))
+    const tab = open()
+    await run(tab)
+    expect(tab.halt.value).toBeUndefined()
+    expect(tab.passed.value).toMatchObject([{ task: { title: 'File:2.jpg' }, why: 'blocked', message: 'Not here.' }])
+    expect(tab.done.value).toHaveLength(3)
+  })
+
   test('of a page with two ids go one after the other', async () => {
     commons = memoryWiki({ 'File:1.jpg': `{{Monument|${from}}}{{Monument|01-002}}` })
     const tab = open()
@@ -266,6 +296,16 @@ describe('after a lost answer', () => {
     expect(await now(commons, 'File:2.jpg')).toBe(textOf(to))
   })
 
+  test('or a failure within the wiki it is not said that the wiki refused', async () => {
+    refuse(commons, 1, new WikiError('internal_api_error_DBQueryError', 'x'), true)
+    const tab = open()
+    await run(tab)
+    expect([tab.halt.value, tab.passed.value]).toEqual(['unknown', []])
+    expect(tab.left.value[0]).toMatchObject({ title: 'File:1.jpg', sent: true })
+    await through(tab.run())
+    expect(titles(tab.done.value)).toEqual(['File:1.jpg', 'File:2.jpg', 'File:3.jpg', 'File:Local.jpg'])
+  })
+
   test('to a read nothing was sent, which is not told as unknown', async () => {
     const tab = open()
     const all = tasks(await tab.look(change))
@@ -298,7 +338,8 @@ describe('a stop', () => {
     expect(later.done.value).toEqual([])
     await through(more)
     expect(later.done.value).toHaveLength(3)
-    expect(storage.length).toBe(0)
+    // The time of the last edit alone is kept.
+    expect([storage.length, storage.key(0)]).toEqual([1, 'monument-lists-photos-last'])
   })
 
   test('while an edit is on its way waits for its end', async () => {
@@ -324,7 +365,47 @@ describe('a stop', () => {
     refuse(commons, 1, new WikiError('blocked', ''))
     await run(tab)
     tab.forget()
-    expect([tab.left.value, storage.length]).toEqual([[], 0])
+    expect([tab.left.value, storage.key(0), storage.length]).toEqual([[], 'monument-lists-photos-last', 1])
+  })
+})
+
+describe('the pause', () => {
+  const gaps = (made: Params[]): number[] =>
+    made.slice(1).map((one, n) => Number(one.at) - Number(made[n]!.at))
+  const five = (made: Params[], count: number): void => {
+    expect(made).toHaveLength(count)
+    for (const gap of gaps(made)) expect(gap).toBeGreaterThanOrEqual(5000)
+  }
+
+  test('holds after a lost answer', async () => {
+    refuse(commons, 1, new Error('timeout'))
+    const made = edits(commons)
+    const tab = open()
+    await run(tab, 1)
+    expect(tab.halt.value).toBe('unknown')
+    await through(tab.run())
+    five(made, 2)
+  })
+
+  test('holds once all is done, for another choice, another tab and another list', async () => {
+    commons = memoryWiki(pages(4))
+    const made = edits(commons)
+    const all = tasks(await open().look(change))
+    const tab = open()
+    await through(tab.run(all.slice(0, 1)))
+    await through(tab.run(all.slice(1, 2)))
+    await through(open().run(all.slice(2, 3)))
+    await through(open({ page: () => 8 }).run(all.slice(3, 4)))
+    five(made, 4)
+  })
+
+  test('holds where the browser keeps nothing', async () => {
+    const made = edits(commons)
+    const tab = open({ storage: memory({ broken: true }) })
+    const all = tasks(await tab.look(change))
+    await through(tab.run(all.slice(0, 1)))
+    await through(tab.run(all.slice(1, 2)))
+    five(made, 2)
   })
 })
 

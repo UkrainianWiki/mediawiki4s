@@ -1,6 +1,6 @@
 // What is kept in the browser of the photos of changed ids: the changes that are offered, and the
 // pages that are still to be edited. No name of an account is kept. The tabs of a list share it, so
-// every change is made to what stands there at that moment.
+// every change is made to what stands there at that moment. The time of the last edit is kept apart.
 import type { IdChange } from './idChange.ts'
 
 /** A page whose id is to be changed. */
@@ -19,12 +19,10 @@ export interface Task {
 export interface PhotoRecord {
   changes: IdChange[]
   left: Task[]
-  /** When the last edit was made, for the pause before the next, in milliseconds. */
-  last: number
 }
 
 const version = 1
-export const none: PhotoRecord = { changes: [], left: [], last: 0 }
+export const none: PhotoRecord = { changes: [], left: [] }
 
 /** Short, and told apart for certain enough: it is only held against the text of the same page. */
 export function hashOf(text: string): string {
@@ -66,11 +64,10 @@ function read(text: string | null): PhotoRecord {
     return none
   }
   if (!isObject(value) || value.version !== version) return none
-  const { changes, left, last } = value
+  const { changes, left } = value
   return {
     changes: Array.isArray(changes) ? changes.filter(isIdChange) : [],
-    left: Array.isArray(left) ? left.filter(isTask) : [],
-    last: typeof last === 'number' ? last : 0
+    left: Array.isArray(left) ? left.filter(isTask) : []
   }
 }
 
@@ -108,5 +105,30 @@ export function photoStore(storage: Storage, key: string) {
     },
     /** Whether the browser did not keep the last change. */
     failed: (): boolean => own !== undefined
+  }
+}
+
+const lastKey = 'monument-lists-photos-last'
+
+/** When the last edit was sent or answered, for the pause before the next: one time for all lists and tabs of the browser. */
+export function lastEdit(storage: Storage) {
+  /** Of this tab, should the browser not keep it. */
+  let own = 0
+  return {
+    at(): number {
+      try {
+        return own || Number(storage.getItem(lastKey)) || 0
+      } catch {
+        return own
+      }
+    },
+    now(): void {
+      try {
+        storage.setItem(lastKey, String(Date.now()))
+        own = 0
+      } catch {
+        own = Date.now()
+      }
+    }
   }
 }

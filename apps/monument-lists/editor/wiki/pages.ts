@@ -33,10 +33,12 @@ export type Saved =
   | { kind: 'saved'; revision: number; over?: number; untagged?: true }
   | { kind: 'unchanged' }
   | { kind: 'stale' }
-  | { kind: 'refused'; code: string; message: string }
+  /** `partial`: by a block of some pages alone. */
+  | { kind: 'refused'; code: string; message: string; partial?: true }
 
 /**
  * A save that may have been made or not: the edit was asked for and no answer told how it ended.
+ * So is one that the wiki answered with a failure of its own, which may come after the edit was made.
  * A failed fetch of the token, before the edit was sent, is reported as this too, since mw.Api
  * does not tell the two apart.
  */
@@ -307,8 +309,8 @@ interface Edited {
   }
 }
 
-function refused({ code, message }: WikiError): Saved {
-  return { kind: 'refused', code, message }
+function refused({ code, message, partial }: WikiError): Saved {
+  return { kind: 'refused', code, message, ...(partial && { partial }) }
 }
 
 export interface SaveOptions {
@@ -320,6 +322,10 @@ export interface SaveOptions {
 
 /** What the wiki says of an edit where the page is not the one read any more. */
 const outdated = new Set(['editconflict', 'nosuchpageid', 'missingtitle', 'pagedeleted'])
+
+/** The wiki failed within the edit, before it was made or after. */
+const failedWithin = (error: unknown): boolean =>
+  error instanceof WikiError && /^(internal_api_error|unknownerror)/.test(error.code)
 
 /** Refusals of the tag alone, made before anything is saved. */
 const tagRefused = (error: unknown): boolean =>
@@ -361,7 +367,7 @@ export async function save(
       answer = await api.edit(params)
     }
   } catch (error) {
-    if (error instanceof WikiError) {
+    if (error instanceof WikiError && !failedWithin(error)) {
       return outdated.has(error.code) ? { kind: 'stale' } : refused(error)
     }
     const why = error instanceof Error ? error.message : String(error)

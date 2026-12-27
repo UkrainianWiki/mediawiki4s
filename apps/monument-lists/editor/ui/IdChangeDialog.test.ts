@@ -103,6 +103,44 @@ describe('the offer', () => {
     expect(document.querySelector('.ml-photo-offers')).toBeNull()
   })
 
+  test('comes with a save that the browser sent twice, told as saved', async () => {
+    const { edit } = list
+    list.edit = async params => {
+      await edit(params)
+      return { edit: { result: 'Success', nochange: true } }
+    }
+    const { editor, list: state } = await open()
+    state.set(state.rows.value[0]!.key, 'ID', to)
+    await nextTick()
+    await save(editor)
+    expect(page()).toContain('The page is saved.')
+    expect(document.querySelector('.ml-review__outcome a')!.getAttribute('href')).toContain('Special:Diff/')
+    await press('Close')
+    expect(find(`Photos with ${from}…`)).toBeDefined()
+  })
+
+  test('comes too where another edit made the page so, which is told', async () => {
+    const other = async (user: string, comment: string) => {
+      list.edit = async params => {
+        list.change(title, () => String(params.text), { user, comment })
+        return { edit: { result: 'Success', nochange: true } }
+      }
+      const { editor, list: state } = await open()
+      state.set(state.rows.value[0]!.key, 'ID', to)
+      await nextTick()
+      await save(editor)
+      const said = page()
+      await press('Cancel')
+      expect(find(`Photos with ${from}…`)).toBeDefined()
+      shut(editor)
+      return said
+    }
+    expect(await other('ExampleOther', 'x')).toContain('Somebody else has saved the same meanwhile')
+    list = memoryWiki({ [title]: text })
+    localStorage.clear()
+    expect(await other('ExampleUser', 'x')).toContain('The page has all these changes already')
+  })
+
   test('stays after a reload, until it is dismissed', async () => {
     const { editor } = await changed()
     shut(editor)
@@ -174,6 +212,99 @@ describe('the window', () => {
     await type('01-002')
     await press('Change on 1 page')
     expect(await now(commons, 'File:B.jpg')).toBe(photo('01-002'))
+  })
+
+  test('takes back a tick that typing an id set, and no other', async () => {
+    await looked()
+    await click(box('File:A.jpg'))
+    const field = async (name: string) => {
+      document.querySelector<HTMLButtonElement>(`[aria-label="Another ID for ${name}"]`)!.click()
+      await settle()
+      return document.activeElement as HTMLInputElement
+    }
+    for (const [name, before, after] of [
+      ['File:B.jpg', false, false],
+      ['File:A.jpg', true, true]
+    ] as const) {
+      const input = await field(name)
+      expect(box(name).checked, name).toBe(before)
+      for (const [value, ticked] of [['01-002', true], ['', after], ['01', true], [' ', after]] as const) {
+        input.value = value
+        input.dispatchEvent(new Event('input'))
+        await flushPromises()
+        expect(box(name).checked, `${name} ${value}`).toBe(ticked)
+      }
+    }
+  })
+
+  test('keeps a tick that the person set anew after typing', async () => {
+    await looked()
+    document.querySelector<HTMLButtonElement>('[aria-label="Another ID for File:B.jpg"]')!.click()
+    await settle()
+    const input = document.activeElement as HTMLInputElement
+    const type = async (value: string) => {
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+    await type('01-002')
+    await click(box('File:B.jpg'))
+    await click(box('File:B.jpg'))
+    await type('')
+    expect(box('File:B.jpg').checked).toBe(true)
+  })
+
+  test('goes by the rows as saved, not by changes that are not', async () => {
+    const { list: state } = await changed()
+    state.set(state.rows.value[0]!.key, 'ID', '01-005')
+    state.set(state.rows.value[1]!.key, 'ID', from)
+    await nextTick()
+    await press(`Photos with ${from}…`)
+    expect(page()).not.toContain('Nothing is ticked')
+    const options = [...document.querySelectorAll<HTMLOptionElement>('.ml-photos datalist option')]
+    expect(options.map(one => one.value)).toEqual([to, '01-002'])
+  })
+
+  test('says that more than one row had an id that was handed on', async () => {
+    const { editor, list: state } = await open()
+    state.set(state.rows.value[0]!.key, 'ID', '01-002')
+    state.set(state.rows.value[1]!.key, 'ID', to)
+    await nextTick()
+    await save(editor)
+    await press('Close')
+    await press(`Photos with ${from}…`)
+    expect(page()).toContain('Nothing is ticked: more than one row has or had one of these IDs')
+  })
+
+  test('says what could not be asked, and still shows the photos', async () => {
+    const busy = (wiki: MemoryWiki): MemoryWiki => ({
+      ...wiki,
+      get: params =>
+        params.list === 'search' ? Promise.reject(new WikiError('cirrussearch-too-busy-error', '')) : wiki.get(params)
+    })
+    const { get } = list
+    list.get = params =>
+      params.list === 'search' ? Promise.reject(new WikiError('cirrussearch-too-busy-error', '')) : get(params)
+    await looked({ apis: { ...apis(), wikidata: busy(list) } })
+    expect(boxes()).toHaveLength(3)
+    expect(page()).toContain(`Nothing is ticked: the search did not say whether other lists have ${from} too.`)
+    expect(page()).toContain(`Wikidata did not say whether an item has ${from}.`)
+  })
+
+  test('that could not ask Wikidata is offered still, though it found no photo', async () => {
+    commons = memoryWiki({})
+    const wikidata = { ...list, get: () => Promise.reject(new WikiError('maxlag', '')) }
+    await looked({ apis: { ...apis(), wikidata } })
+    await press('Close')
+    expect(find(`Photos with ${from}…`)).toBeDefined()
+  })
+
+  test('tells of a page that the account is blocked from alone', async () => {
+    commons.edit = () => Promise.reject(new WikiError('blocked', 'No.', undefined, true))
+    await looked()
+    await click(box('File:A.jpg'))
+    await press('Change on 1 page')
+    expect(page()).toContain('your account is blocked from editing this page')
   })
 
   test('stops, keeps what is left through a reload, and goes on when asked', async () => {
@@ -283,8 +414,7 @@ describe('the window', () => {
     commons.change('Category:Mill', () => 'x')
     await press(`Photos with ${from}…`)
     // The pause of the state holds from the last edit; without it here.
-    const waited = Object.keys(localStorage).find(one => one.startsWith('monument-lists-photos'))!
-    localStorage.setItem(waited, localStorage.getItem(waited)!.replace(/"last":\d+/, '"last":0'))
+    localStorage.removeItem('monument-lists-photos-last')
     await click(box('File:A.jpg'))
     await press('Change on 1 page')
     await press('Close')

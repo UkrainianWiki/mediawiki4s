@@ -83,6 +83,16 @@ describe('the pages that carry an id', () => {
     list.done()
   })
 
+  test('are told by the names that the template has on the wiki of the page', async () => {
+    const own = { ...config, templates: { ...config.templates, prefixes: ['Шаблон'] } }
+    const answer = (title: string) => ({
+      query: { pages: [page(1, title, `{{Шаблон:Monument|${from}}}`), page(2, title, `{{Template:Monument|${from}}}`)] }
+    })
+    const [commons, list] = [scripted(get(asked, answer('File:A.jpg'))), scripted(get(asked, answer('Файл:Б.jpg')))]
+    const found = await usesOf({ list, commons, wikidata: scripted() }, own, from)
+    expect(found.map(one => [one.wiki, one.page])).toEqual([['commons', 2], ['list', 1], ['list', 2]])
+  })
+
   test('are none where the search finds none or the config names no template', async () => {
     const wiki = () => scripted(get(asked, {}))
     expect(await usesOf({ list: wiki(), commons: wiki(), wikidata: wiki() }, config, from)).toEqual([])
@@ -144,8 +154,22 @@ describe('a photo of a changed id is', () => {
 
   test('likely as the row’s own photo or in its category', () => {
     expect(group(use())).toBe('likely')
-    expect(group(use({ title: 'File:X.jpg', categories: ['Category:Mill'] }))).toBe('likely')
-    expect(group(use({ title: 'Category:Mill', category: true }))).toBe('likely')
+    expect(group(use({ title: 'File:X.jpg', categories: ['Category:Mill'] }), [far])).toBe('likely')
+    expect(group(use({ title: 'Category:Mill', category: true }), [far])).toBe('likely')
+  })
+
+  test('unknown by a category or a photo that another row names too', () => {
+    expect(group(use({ title: 'File:X.jpg', categories: ['Category:Mill'] }))).toBe('unknown')
+    expect(group(use({ title: 'Category:Mill', category: true }))).toBe('unknown')
+    const twin = sight('01-001-0011', { photos: ['A b.jpg'] })
+    expect(group(use(), [twin])).toBe('unknown')
+    // Another sign tells still.
+    expect(group(use({ categories: ['Category:Mill'] }))).toBe('likely')
+    expect(group(use({ categories: ['Category:Mill'] }), [twin])).toBe('likely')
+    expect(group(use({ title: 'File:X.jpg', categories: ['Category:Mill'], point: [50.005, 30.005] }), [
+      { ...church, point: undefined }
+    ], border)).toBe('likely')
+    expect(group(use({ categories: ['Category:Mill'], point: [51, 30] }))).toBe('against')
   })
 
   test('likely inside its border, where no other row has its point there', () => {

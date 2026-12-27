@@ -26,11 +26,13 @@ const props = defineProps<{
   photos: ReturnType<typeof useIdChange>
   /** The change to be looked at; none where only what is left is shown. */
   change?: IdChange
+  /** The rows of the list as it is saved. */
+  rows: readonly { values: ReadonlyMap<string, string> }[]
   language: string
 }>()
 const emit = defineEmits<{ close: [] }>()
 const msg = useMessages()
-const { address, config, rows } = useEditor()
+const { address, config } = useEditor()
 const { left, running, done, passed, halt, storageFailed } = props.photos
 
 const commonsPage = (title: string): string =>
@@ -45,6 +47,8 @@ const failure = ref<string>()
 const ticked = ref(new Set<string>())
 /** The ids given in place of the row's, by page, as typed; a field stands for each. */
 const others = ref(new Map<string, string>())
+/** The pages that were ticked by an id being typed, and not by the person: only such a tick goes with the id. */
+const byTyping = new Set<string>()
 const who = shallowRef<Awaited<ReturnType<typeof props.photos.who>>>()
 let asks = 0
 
@@ -62,6 +66,7 @@ async function look(): Promise<void> {
   found.value = failure.value = undefined
   ticked.value = new Set()
   others.value = new Map()
+  byTyping.clear()
   if (!change) return
   try {
     const answer = await props.photos.look(change)
@@ -114,16 +119,17 @@ const groups = computed(() =>
 function tick(uses: readonly Use[], on: boolean): void {
   const next = new Set(ticked.value)
   for (const use of uses) {
+    byTyping.delete(keyOf(use))
     if (on) next.add(keyOf(use))
     else next.delete(keyOf(use))
   }
   ticked.value = next
 }
 
-/** The ids of the page's rows, to choose from. */
+/** The ids of the list's rows, to choose from. */
 const known = computed(() => {
   const [field] = config.idFields
-  const all = rows.value.map(({ values }) => ({
+  const all = props.rows.map(({ values }) => ({
     id: shownText(values.get(field!) ?? ''),
     name: config.nameField === undefined ? '' : shownText(values.get(config.nameField) ?? '')
   }))
@@ -144,8 +150,15 @@ async function other(use: Use, event: Event): Promise<void> {
   item?.querySelector<HTMLElement>('.ml-photos__other input')?.focus()
 }
 async function give(use: Use, id: string | number): Promise<void> {
-  others.value = new Map(others.value).set(keyOf(use), String(id))
-  if (String(id).trim() !== '') tick([use], true)
+  const key = keyOf(use)
+  others.value = new Map(others.value).set(key, String(id))
+  if (String(id).trim() === '') {
+    // The page would else get the row's new id, which nobody chose for it.
+    if (byTyping.has(key)) tick([use], false)
+  } else if (!ticked.value.has(key)) {
+    tick([use], true)
+    byTyping.add(key)
+  }
   if (idFor(use) !== undefined) return
   // What is wrong with the id is said under its field, which may be the last that is in sight.
   await nextTick()
@@ -256,7 +269,7 @@ function close(): void {
   const uses = found.value?.uses.length
   const over = working.value
     ? uses === done.value.length
-    : uses === 0 && found.value!.items.length === 0
+    : uses === 0 && found.value!.items.length === 0 && !found.value!.unasked.includes('items')
   if (change && over && left.value.length === 0) props.photos.dismiss(change)
   emit('close')
 }
@@ -372,6 +385,8 @@ const copy = (text: string): void => void navigator.clipboard?.writeText(text).c
           {{
             found.untold === 'lists'
               ? msg('photos-untold-lists', oldId, found.lists.join(', '))
+              : found.untold === 'unasked'
+              ? msg('photos-untold-unasked', oldId)
               : msg(`photos-untold-${found.untold}`, newId!)
           }}
         </CdxMessage>
@@ -433,6 +448,9 @@ const copy = (text: string): void => void navigator.clipboard?.writeText(text).c
           </ul>
         </section>
       </template>
+      <p v-if="found.unasked.includes('items')" class="ml-photos__note">
+        {{ msg('photos-items-unasked', oldId) }}
+      </p>
       <div v-if="found.items.length" class="ml-photos__items">
         <p>{{ msg(newId === undefined || !config.wikidataPrefix ? 'photos-items-gone' : 'photos-items') }}</p>
         <ul>

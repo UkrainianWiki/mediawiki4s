@@ -17,12 +17,15 @@ export class WikiError extends Error {
   readonly code: string
   /** The wiki's message as it sent it: HTML that nothing has sanitised. */
   readonly html?: string
+  /** Of a block: it is of some pages alone, and the account may edit others. */
+  readonly partial?: true
 
-  constructor(code: string, message: string, html?: string) {
+  constructor(code: string, message: string, html?: string, partial?: true) {
     super(message)
     this.name = 'WikiError'
     this.code = code
     this.html = html
+    this.partial = partial
   }
 }
 
@@ -59,6 +62,7 @@ interface Reported {
   code?: string
   html?: string
   info?: string
+  data?: { blockinfo?: { blockpartial?: boolean } }
 }
 
 function failure(code: unknown, data: unknown): Error {
@@ -68,8 +72,9 @@ function failure(code: unknown, data: unknown): Error {
   const answer = data as { errors?: Reported[]; error?: Reported } | undefined
   const reported = answer?.errors?.[0] ?? answer?.error
   if (reported === undefined) return new Error(`no answer from the wiki: ${String(code)}`)
-  const { html, info = '' } = reported
-  return new WikiError(String(code), html === undefined ? info : plainText(html), html)
+  const { html, info = '', data: more } = reported
+  const partial = more?.blockinfo?.blockpartial ? true : undefined
+  return new WikiError(String(code), html === undefined ? info : plainText(html), html, partial)
 }
 
 export function mwApi(api: MwApi): WikiApi {

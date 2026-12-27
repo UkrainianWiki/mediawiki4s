@@ -361,6 +361,23 @@ describe('saving', () => {
     expect(await saving(other)).toEqual({ kind: 'refused', code: 'spam', message: 'Listed link' })
   })
 
+  test.each(['internal_api_error_DBQueryError', 'internal_api_error', 'unknownerror-editpage'])(
+    'is not known where the wiki failed within the edit: %s',
+    async code => {
+      const error = new WikiError(code, 'x')
+      const api = failing(error)
+      const failed = await saving(api).catch((e: unknown) => e)
+      expect(failed).toBeInstanceOf(UnknownOutcome)
+      expect(failed).toMatchObject({ cause: error })
+      api.done()
+    }
+  )
+
+  test('is refused by a block of some pages alone, which is told', async () => {
+    const api = failing(new WikiError('blocked', 'No.', undefined, true))
+    expect(await saving(api)).toEqual({ kind: 'refused', code: 'blocked', message: 'No.', partial: true })
+  })
+
   test('rejects without an answer, saying the outcome is unknown, and does not send again', async () => {
     const error = new Error('no answer from the wiki: http')
     const api = failing(error)

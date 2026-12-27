@@ -228,6 +228,23 @@ export interface Use {
   items: string[]
 }
 
+/** The pages with a row template that have an id. */
+export async function listsWith(apis: Apis, { namespaces, templates }: ListConfig, id: string): Promise<string[]> {
+  const asked = cleanId(id)
+  if (asked === '') return []
+  // The bar is the search's "or".
+  const sought = `${phrase(asked)} hastemplate:"${templates.row.join('|')}"`
+  return (await search(apis.list, sought, namespaces.join('|'), titlesShown)).titles
+}
+
+/** The items of Wikidata that have an id of the config's register. */
+export async function itemsWith(apis: Apis, { wikidataPrefix }: ListConfig, id: string): Promise<string[]> {
+  const asked = cleanId(id)
+  if (asked === '' || wikidataPrefix === undefined) return []
+  const sought = `haswbstatement:P2186=${wikidataPrefix}${asked}`
+  return (await search(apis.wikidata, sought, itemNamespace, titlesShown)).titles
+}
+
 /**
  * Where an id is used: how many pages of the list's wiki have it, and which of them are lists, with
  * a row template; how many files and categories of Commons; which items of Wikidata. A page that is
@@ -241,30 +258,20 @@ export async function idTaken(
 ): Promise<Use> {
   const asked = cleanId(id)
   if (asked === '') return { pages: 0, lists: [], photos: 0, items: [] }
-  const { namespaces, templates, wikidataPrefix, photoTemplates } = config
-  const inNamespaces = namespaces.join('|')
-  // Bots' reports and talk of the project name ids too. The bar is the search's "or".
-  const listed = `${phrase(asked)} hastemplate:"${templates.row.join('|')}"`
+  // Bots' reports and talk of the project name ids too.
   const [pages, lists, commons, items, files] = await Promise.all([
-    search(apis.list, phrase(asked), inNamespaces, 1),
-    search(apis.list, listed, inNamespaces, titlesShown),
+    search(apis.list, phrase(asked), config.namespaces.join('|'), 1),
+    listsWith(apis, config, id),
     search(apis.commons, phrase(asked), fileAndCategory, 1),
-    wikidataPrefix === undefined
-      ? undefined
-      : search(
-          apis.wikidata,
-          `haswbstatement:P2186=${wikidataPrefix}${asked}`,
-          itemNamespace,
-          titlesShown
-        ),
-    photoTemplates && search(apis.list, phrase(asked), fileAndCategory, 1)
+    itemsWith(apis, config, id),
+    config.photoTemplates && search(apis.list, phrase(asked), fileAndCategory, 1)
   ])
   return {
     pages: pages.total,
-    lists: lists.titles,
+    lists,
     photos: commons.total,
     ...(files && { files: files.total }),
-    items: items?.titles ?? []
+    items
   }
 }
 

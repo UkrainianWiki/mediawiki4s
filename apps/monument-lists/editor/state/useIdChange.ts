@@ -8,7 +8,7 @@ import { messagesIn } from '../i18n/messages.ts'
 import { onlyIdChanged } from '../photoGuard.ts'
 import { idsIn, replaceId } from '../photoId.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
-import { account, idTaken, type Apis } from '../wiki/lookups.ts'
+import { account, itemsWith, listsWith, type Apis } from '../wiki/lookups.ts'
 import { readNow, save, UnknownOutcome, type Now, type Saved } from '../wiki/pages.ts'
 import {
   borderOf,
@@ -21,7 +21,7 @@ import {
   type Use
 } from '../wiki/uses.ts'
 import type { IdChange } from './idChange.ts'
-import { hashOf, none, photosKey, photoStore, type PhotoRecord, type Task } from './photoRecord.ts'
+import { hashOf, lastEdit, none, photosKey, photoStore, type PhotoRecord, type Task } from './photoRecord.ts'
 import { fullSummary } from './summary.ts'
 
 export type { IdChange, Task }
@@ -32,7 +32,7 @@ export const mostUses = 200
 const pauseBetween = 5000
 
 /** Why a page was passed over: it stays as it was, and the others go on. */
-export type Why = 'gone' | 'moved' | 'changed' | 'protected' | 'hidden' | 'unsure' | 'refused'
+export type Why = 'gone' | 'moved' | 'changed' | 'protected' | 'blocked' | 'hidden' | 'unsure' | 'refused'
 
 export interface Passed {
   task: Task
@@ -76,7 +76,9 @@ export interface Found {
   /** Whether the sight's border was known, or only its point. */
   by: 'border' | 'point' | 'none'
   /** Why nothing is ticked beforehand, though something speaks for it. */
-  untold?: 'shared' | 'lists' | 'no-row'
+  untold?: 'shared' | 'lists' | 'no-row' | 'unasked'
+  /** What did not answer: whether other lists or items have the id is then not known. */
+  unasked: ('lists' | 'items')[]
 }
 
 type Locks = Pick<LockManager, 'request'>
@@ -86,7 +88,9 @@ const sameTask = (a: Task, b: Task): boolean =>
   a.wiki === b.wiki && a.page === b.page && a.from === b.from
 
 /** What a refusal ends all with; nothing where it is of the one page. */
-function haltOf(code: string): Halt | undefined {
+function haltOf(code: string, partial?: true): Halt | undefined {
+  // Of a block of some pages alone.
+  if (partial) return undefined
   if (/^(?:auto)?blocked$|globalblock/i.test(code)) return 'blocked'
   if (code === 'ratelimited') return 'too-often'
   if (/^(?:readonly|maxlag)$|too-busy/.test(code)) return 'busy'
@@ -115,7 +119,8 @@ export function useIdChange({
   locks?: Locks
   pause?: number
 }) {
-  const names = photoNames(config)
+  const names = { list: photoNames(config, 'list'), commons: photoNames(config, 'commons') }
+  const last = lastEdit(storage)
   const record = shallowRef<PhotoRecord>(none)
   const running = shallowRef<Task | 'waiting'>()
   const done = shallowRef<Done[]>([])
@@ -128,7 +133,7 @@ export function useIdChange({
   let kept: { number: number; store: ReturnType<typeof photoStore> } | undefined
   function store(): ReturnType<typeof photoStore> | undefined {
     const number = page()
-    if (number === undefined || names.names.length === 0) return undefined
+    if (number === undefined || !config.photoTemplates?.length) return undefined
     if (kept?.number !== number) {
       kept = { number, store: photoStore(storage, photosKey(config.wiki, number)) }
     }
@@ -194,16 +199,25 @@ export function useIdChange({
 
   /** The pages that carry the old id of a change, and whose each may be. */
   async function look({ from, to, shared }: IdChange): Promise<Found> {
-    const [uses, taken] = await Promise.all([
+    // Without these two the photos can still be shown, with what is not known.
+    const unasked: Found['unasked'] = []
+    const asking = (what: Found['unasked'][number], answer: Promise<string[]>): Promise<string[]> =>
+      answer.catch(() => {
+        unasked.push(what)
+        return []
+      })
+    const [uses, listed, items] = await Promise.all([
       usesOf(apis, config, from),
-      idTaken(apis, config, from)
+      asking('lists', listsWith(apis, config, from)),
+      asking('items', itemsWith(apis, config, from))
     ])
-    const lists = taken.lists.filter(name => spaced(name) !== spaced(title))
+    const lists = listed.filter(name => spaced(name) !== spaced(title))
     const rows = sights()
     const own = rows.filter(row => row.id === to)
     const row = own.length === 1 && to !== undefined ? own[0] : undefined
     const held = shared || own.length > 1 || rows.some(one => one.id === from)
-    const untold = held ? 'shared' : lists.length > 0 ? 'lists' : row ? undefined : 'no-row'
+    const silent = unasked.includes('lists') ? 'unasked' : undefined
+    const untold = held ? 'shared' : lists.length > 0 ? 'lists' : row ? silent : 'no-row'
     const many = uses.length > mostUses
     const border =
       row?.item && apis.borders && !many && uses.some(use => use.point)
@@ -218,7 +232,8 @@ export function useIdChange({
       }),
       many,
       lists,
-      items: taken.items,
+      items,
+      unasked,
       by: border ? 'border' : row?.point ? 'point' : 'none',
       ...(untold && { untold })
     }
@@ -287,36 +302,43 @@ export function useIdChange({
     if (remade) return void pass(task, 'gone')
     if (revision.title !== task.title) return void pass(task, 'moved')
     const { text } = revision
-    const ids = idsIn(text, names)
+    const own = names[task.wiki]
+    const ids = idsIn(text, own)
     // Made by an edit whose answer was lost, in another tab, or by somebody else.
     if (ids.includes(to) && !ids.includes(from)) return void finish(task, !task.sent)
     if (redirect || hashOf(text) !== task.hash) return void pass(task, 'changed')
     if (locked) return void pass(task, 'protected')
-    const made = replaceId(text, names, from, to)
-    if (made === null || !onlyIdChanged(text, made, names, from, to)) return void pass(task, 'unsure')
+    const made = replaceId(text, own, from, to)
+    if (made === null || !onlyIdChanged(text, made, own, from, to)) return void pass(task, 'unsure')
     if (stopping) return 'stopped'
 
     // Kept before it is sent, so that a page closed meanwhile can tell that it may have arrived.
     mark(task, one => ({ ...one, sent: true }))
     const settled = (): void => mark(task, ({ sent: _, ...one }) => one)
     let result: Saved
+    last.now()
     try {
       const tag = task.wiki === 'list' ? config.changeTag : undefined
       result = await save(api, revision, made, summaryOf(task, ids.includes(to)), { account: as, tag })
     } catch (error) {
-      if (error instanceof UnknownOutcome) return 'unknown'
+      if (error instanceof UnknownOutcome) {
+        // It may have been made just now.
+        last.now()
+        return 'unknown'
+      }
       // The look at the page before the edit failed: nothing was sent.
       settled()
       return (error instanceof WikiError && haltOf(error.code)) || 'no-answer'
     }
     // One that was refused counts for the pause as well.
-    update(all => ({ ...all, last: Date.now() }))
+    last.now()
     if (result.kind === 'stale') return void pass(task, 'changed')
     if (result.kind === 'refused') {
-      const { code, message } = result
-      const all = haltOf(code)
+      const { code, message, partial } = result
+      const all = haltOf(code, partial)
+      const why = partial ? 'blocked' : code === 'protectedpage' ? 'protected' : 'refused'
       if (all) settled()
-      else pass(task, code === 'protectedpage' ? 'protected' : 'refused', message || code)
+      else pass(task, why, message || code)
       return all
     }
     update(all => ({
@@ -349,7 +371,7 @@ export function useIdChange({
         return why === 'failed' ? 'no-answer' : 'logged-out'
       }
       running.value = 'waiting'
-      await rest(record.value.last + pause)
+      await rest(last.at() + pause)
       if (stopping) return 'stopped'
       running.value = task
       const ended = await edit(task, as)

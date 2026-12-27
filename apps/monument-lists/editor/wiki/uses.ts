@@ -45,10 +45,10 @@ const categoryNamespace = 14
 const pagesAtOnce = 50
 const borderWait = 10000
 
-/** The templates of a config as the reader of photos takes them. */
-export const photoNames = ({ photoTemplates = [], templates }: PhotoConfig) => ({
+/** The templates of a config as the reader of photos takes them; Commons has no local names of their namespace. */
+export const photoNames = ({ photoTemplates = [], templates }: PhotoConfig, wiki: Use['wiki']) => ({
   names: photoTemplates,
-  prefixes: templates.prefixes
+  prefixes: wiki === 'list' ? templates.prefixes : []
 })
 
 interface Page {
@@ -99,7 +99,7 @@ async function usesOn(api: WikiApi, wiki: Use['wiki'], config: PhotoConfig, id: 
   return [...found].flatMap(([page, { ns, title, revisions, imageinfo, categories = [], coordinates }]): Use[] => {
     const text = revisions?.[0]?.slots?.main.content
     // The search is wide and late: the page's own text decides.
-    const ids = text === undefined ? [] : idsIn(text, photoNames(config))
+    const ids = text === undefined ? [] : idsIn(text, photoNames(config, wiki))
     if (text === undefined || !ids.includes(id)) return []
     const thumb = imageinfo?.[0]?.thumburl
     const at = coordinates?.[0]
@@ -158,7 +158,8 @@ export function farFrom(use: Use, row: Sight, border: MultiPolygon | null): numb
 
 /**
  * Whether a page is of the monument of `row`, which has its new id: a sign against wins over one
- * for. `rows` are all of the list.
+ * for. A category or a photo that another row names too tells nothing between the two. `rows` are
+ * all of the list.
  */
 export function groupOf(use: Use, row: Sight, rows: readonly Sight[], border: MultiPolygon | null): Grouped {
   if (use.ids.includes(row.id)) return 'has-new'
@@ -168,16 +169,19 @@ export function groupOf(use: Use, row: Sight, rows: readonly Sight[], border: Mu
   const within = use.wiki === 'commons' ? [...(use.category ? [title] : []), ...use.categories.map(plainTitle)] : []
   const same = (names: string[]): Set<string> => new Set(names.map(name => plainTitle(`:${name}`)))
   const [photos, categories] = [same(row.photos), same(row.categories)]
-  const ofOther = others.some(one => {
-    const isPhoto = !use.category && !photos.has(title) && same(one.photos).has(title)
-    const theirs = same(one.categories)
-    return isPhoto || within.some(name => theirs.has(name) && !categories.has(name))
-  })
+  const theirs = {
+    photos: same(others.flatMap(one => one.photos)),
+    categories: same(others.flatMap(one => one.categories))
+  }
+  const isPhoto = !use.category && photos.has(title)
+  const ofOther =
+    (!use.category && !isPhoto && theirs.photos.has(title)) ||
+    within.some(name => theirs.categories.has(name) && !categories.has(name))
   const away = farFrom(use, row, border)
   const most = border ? outsideMost : awayMost + Math.sqrt(((row.hectares ?? 0) * 10000) / Math.PI)
   if (ofOther || (away !== undefined && away > most)) return 'against'
-  if (!use.category && photos.has(title)) return 'likely'
-  if (within.some(name => categories.has(name))) return 'likely'
+  if (isPhoto && !theirs.photos.has(title)) return 'likely'
+  if (within.some(name => categories.has(name) && !theirs.categories.has(name))) return 'likely'
   const alone = border && !others.some(({ point }) => point && inside(point, border))
   return alone && use.point && inside(use.point, border) ? 'likely' : 'unknown'
 }

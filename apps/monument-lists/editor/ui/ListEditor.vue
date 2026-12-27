@@ -39,6 +39,7 @@ import {
 } from '../state/useList.ts'
 import { sightsOf } from '../state/idChange.ts'
 import { useIdChange, type IdChange } from '../state/useIdChange.ts'
+import { valuesOf } from '../state/views.ts'
 import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { applyChanges } from '../wikitext/change.ts'
@@ -148,6 +149,10 @@ const {
 )
 const files = fileLookups(props.apis, list.known)
 
+/** The rows as the page has them: what is changed since is not saved, and no photo is judged by it. */
+const savedRows = computed(() =>
+  (list.written()?.read.rows ?? []).map(row => ({ values: valuesOf(row) }))
+)
 /** The photos of the ids that a save has changed, on pages other than the list. */
 const photos = useIdChange({
   apis: props.apis,
@@ -155,7 +160,7 @@ const photos = useIdChange({
   title: props.title,
   storage: browserStorage(),
   page: () => revision.value?.page ?? props.page,
-  sights: () => sightsOf(rows.value, props.config)
+  sights: () => sightsOf(savedRows.value, props.config)
 })
 const { changes: idChanges, left: photosLeft } = photos
 void list.ready.then(photos.refresh)
@@ -928,6 +933,7 @@ const found = computed(() => {
       :open="photosOpen"
       :photos="photos"
       :change="photosOf"
+      :rows="savedRows"
       :language="language"
       @close="closePhotos"
     />
