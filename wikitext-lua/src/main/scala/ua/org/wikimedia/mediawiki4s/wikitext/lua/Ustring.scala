@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
+import java.lang.StringBuilder as JStringBuilder
 import java.text.Normalizer
 import java.util.{LinkedHashMap, Locale, Map as JavaMap}
 
@@ -147,7 +148,7 @@ private[lua] final class Ustring(exchange: Exchange):
 
   private def char(call: Arguments): Array[Value] =
     if call.length > MostBytes then fail("too many arguments to 'char'")
-    val made = java.lang.StringBuilder()
+    val made = JStringBuilder()
     call.values.indices.foreach: index =>
       val code = codeOf(call, index + 1)
       if code < 0 || code > Character.MAX_CODE_POINT then
@@ -162,7 +163,7 @@ private[lua] final class Ustring(exchange: Exchange):
 
   private def codeOf(call: Arguments, number: Int): Long =
     val value = call(number) match
-      case number: Num                                        => number.value
+      case number: Num                                       => number.value
       case text: LuaString if PhpNumber.isNumeric(text.utf8) => PhpNumber.number(text.utf8)
       case other => failType("char", number, "number", other)
     if value.isInfinite then 0 else math.floor(value).toLong

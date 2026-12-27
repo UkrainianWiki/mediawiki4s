@@ -746,6 +746,15 @@ scripts/wikitext-truth.sh save-modules wikitext-lua/src/test/resources/modules/m
 scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
 ```
 
+A change to the patterns of `mw.ustring` is compared on random calls, 50 to a page:
+
+```bash
+L=ua.org.wikimedia.mediawiki4s.wikitext.lua
+sbt "wikitextLua/Test/runMain $L.WriteModules {seed} 1000 $PWD/target/modules.jsonl"   # take a new seed
+scripts/wikitext-truth.sh expand target/modules.jsonl target/answers.jsonl
+sbt "wikitextLua/Test/runMain $L.CompareModules $PWD/target/answers.jsonl $PWD/target/differences.txt"   # expects 0 differ
+```
+
 `mediawiki4s-wikitext-lua` is compared with the Lua of MediaWiki, its LuaSandbox, by what small chunks give. Its decisions and
 gaps are in [wikitext-lua/DECISIONS.md](wikitext-lua/DECISIONS.md). A new case goes into
 `wikitext-lua/src/test/resources/lua/cases.jsonl`, and the answers beside it are written again, never by hand:
@@ -765,7 +774,8 @@ return the seconds they took, those of LuaSandbox, those counted and those that 
 
 `LuaSuiteSpec` runs the tests of Lua 5.1 itself, downloaded once from lua.org and kept as the two suites below are. What they ask of
 functions that LuaSandbox does not give is left out, each place with a line in `wikitext-lua/src/test/resources/suites/lua-5.1.tsv`, and a
-line that is not needed fails.
+line that is not needed fails. `ScribuntoSuiteSpec` runs Scribunto's own tests of its libraries in the same way, with
+`suites/scribunto.tsv`, at the commit of `scripts/scribunto-source.sh`.
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
+import java.util.Arrays
+
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.CharacterText.{before, codeAt, lengthAt}
@@ -26,8 +28,8 @@ private[lua] final class UstringMatcher(
   // It runs for each character of a text.
   // scalafix:off DisableSyntax.var
   /** The match that was found. */
-  var start = 0
-  var end = 0
+  var start: Int = 0
+  var end: Int = 0
 
   /** Where nothing may end, or -1. */
   private var forbidden = No
@@ -66,39 +68,44 @@ private[lua] final class UstringMatcher(
     meter.steps(Meter.StepsOfMatch)
     if item == items.length then if at == forbidden then No else at
     else
-      val next = items(item) match
-        case Item.One(set, Repeat.Once) => if isIn(set, at) then at + lengthAt(bytes, at) else No
-        case Item.One(set, repeat)      => return repeated(set, repeat, item + 1, at)
-        case Item.Kept(set, repeat)     => kept(set, repeat, at)
-        case Item.Open(capture)         =>
-          starts(capture) = at
-          at
-        case Item.Close(capture) =>
-          ends(capture) = at
-          at
-        case Item.Again(capture)          => again(capture, at)
-        case Item.Balanced(open, close)   => balanced(open, close, at)
-        case Item.Frontier(set, atEnds)   => if isFrontier(set, atEnds, at) then at else No
-        case Item.Start                   => if at == origin then at else No
-        case Item.End                     => if isEnd(at) then at else No
-      if next < 0 then No else rest(item + 1, next)
+      items(item) match
+        case Item.One(set, repeat) if repeat != Repeat.Once => repeated(set, repeat, item + 1, at)
+        case one                                            =>
+          val next = after(one, at)
+          if next < 0 then No else rest(item + 1, next)
 
-  private def repeated(set: CharacterSet, repeat: Repeat, after: Int, at: Int): Int =
+  /** Where `item`, which can end at one place alone, ends that begins at `at`, or -1. */
+  private def after(item: Item, at: Int): Int = item match
+    case Item.One(set, _)       => if isIn(set, at) then at + lengthAt(bytes, at) else No
+    case Item.Kept(set, repeat) => kept(set, repeat, at)
+    case Item.Open(capture)     =>
+      starts(capture) = at
+      at
+    case Item.Close(capture) =>
+      ends(capture) = at
+      at
+    case Item.Again(capture)        => again(capture, at)
+    case Item.Balanced(open, close) => balanced(open, close, at)
+    case Item.Frontier(set, atEnds) => if isFrontier(set, atEnds, at) then at else No
+    case Item.Start                 => if at == origin then at else No
+    case Item.End                   => if isEnd(at) then at else No
+
+  private def repeated(set: CharacterSet, repeat: Repeat, next: Int, at: Int): Int =
     repeat match
       case Repeat.Optional =>
-        val more = if isIn(set, at) then rest(after, at + lengthAt(bytes, at)) else No
-        if more >= 0 then more else rest(after, at)
-      case Repeat.Fewest => fewest(set, after, at)
-      case Repeat.Some   => if isIn(set, at) then most(set, after, at + lengthAt(bytes, at)) else No
-      case _             => most(set, after, at)
+        val more = if isIn(set, at) then rest(next, at + lengthAt(bytes, at)) else No
+        if more >= 0 then more else rest(next, at)
+      case Repeat.Fewest => fewest(set, next, at)
+      case Repeat.Some   => if isIn(set, at) then most(set, next, at + lengthAt(bytes, at)) else No
+      case _             => most(set, next, at)
 
   /** As many of `set` as there are, then one less until the rest matches. */
-  private def most(set: CharacterSet, after: Int, at: Int): Int =
+  private def most(set: CharacterSet, next: Int, at: Int): Int =
     var last = allOf(set, at)
-    var found = rest(after, last)
+    var found = rest(next, last)
     while found < 0 && last > at do
       last = before(bytes, last)
-      found = rest(after, last)
+      found = rest(next, last)
     found
 
   private def kept(set: CharacterSet, repeat: Repeat, at: Int): Int =
@@ -114,18 +121,18 @@ private[lua] final class UstringMatcher(
     meter.steps(last - at)
     last
 
-  private def fewest(set: CharacterSet, after: Int, at: Int): Int =
+  private def fewest(set: CharacterSet, next: Int, at: Int): Int =
     var last = at
-    var found = rest(after, last)
+    var found = rest(next, last)
     while found < 0 && isIn(set, last) do
       last += lengthAt(bytes, last)
-      found = rest(after, last)
+      found = rest(next, last)
     found
 
   private def again(capture: Int, at: Int): Int =
     val length = ends(capture) - starts(capture)
     meter.steps(length / Meter.BytesOfStep)
-    val isSame = java.util.Arrays.equals(
+    val isSame = Arrays.equals(
       bytes,
       starts(capture),
       ends(capture),

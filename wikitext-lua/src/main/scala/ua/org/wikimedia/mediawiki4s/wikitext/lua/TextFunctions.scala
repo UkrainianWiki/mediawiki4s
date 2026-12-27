@@ -130,9 +130,10 @@ private[lua] object TextFunctions:
     case Php.Entries(all) =>
       val inner = all.map((key, value) => key -> forLua(value))
       Php.Entries(
-        if Json.isList(all) then inner.zipWithIndex.map: (entry, index) =>
-          val (_, value) = entry
-          (index + 1L) -> value
+        if Json.isList(all) then
+          inner.zipWithIndex.map: (entry, index) =>
+            val (_, value) = entry
+            (index + 1L) -> value
         else inner
       )
     case other => other
@@ -140,7 +141,8 @@ private[lua] object TextFunctions:
   /** A table of Lua in the order of its numbers, as a list when they go from 1 on. */
   def forWriting(value: Php): Php = value match
     case Php.Entries(all) =>
-      val sorted = all.sortBy((key, _) => orderOf(key)).map((key, value) => key -> forWriting(value))
+      val sorted =
+        all.sortBy((key, _) => orderOf(key)).map((key, value) => key -> forWriting(value))
       val isSequence = sorted.iterator.zipWithIndex.forall((entry, index) =>
         val (key, _) = entry
         wholeOf(key).contains(index + 1L)

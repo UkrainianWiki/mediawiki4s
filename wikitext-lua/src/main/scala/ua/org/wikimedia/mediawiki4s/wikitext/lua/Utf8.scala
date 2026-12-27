@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
-import java.nio.{ByteBuffer, CharBuffer}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.charset.{CharacterCodingException, CodingErrorAction}
+import java.nio.{ByteBuffer, CharBuffer}
 import java.text.Normalizer
 
 import scala.annotation.tailrec
@@ -67,8 +67,8 @@ private[lua] object Utf8:
 
   private val Surrogate = "\u00ed(?=[\u00a0-\u00bf])".r
 
-  /** One U+FFFD for each sequence that is cut short or stands for no character, and for each
-    * byte that begins none.
+  /** One U+FFFD for each sequence that is cut short or stands for no character, and for each byte
+    * that begins none.
     */
   private def replaced(bytes: Array[Byte]): String =
     val out = StringBuilder()

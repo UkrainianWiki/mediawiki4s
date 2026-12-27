@@ -72,7 +72,8 @@ object ScribuntoSuiteSpec:
   private val saved = Answers.savedInEnglish
 
   private lazy val pages: PageSource = PageSource.of(
-    files.collect { case (Module(name), bytes) => PageTitle(s"Module:$name") -> bytes }
+    files
+      .collect { case (Module(name), bytes) => PageTitle(s"Module:$name") -> bytes }
       .map((title, bytes) => title -> String(bytes, UTF_8)) ++
       Map(PageTitle("Module:Driver") -> Driver, PageTitle("Help:Foo") -> "help")
   )
@@ -80,14 +81,16 @@ object ScribuntoSuiteSpec:
   /** A `.json` file keeps its ending as a page's name. */
   private object Module:
     def unapply(file: String): Option[String] =
-      Option.when(file.endsWith(".lua"))(file.stripSuffix(".lua"))
+      Option
+        .when(file.endsWith(".lua"))(file.stripSuffix(".lua"))
         .orElse(Option.when(file.endsWith(".json"))(file))
 
   private val MostExpensive = 10
 
   private def expanded(text: String): String =
     val limits = Limits.Default.copy(expensive = MostExpensive)
-    val done = Expander(saved.site, pages, limits, LuaModules()).expand(Expanding.Page, text, saved.at)
+    val done =
+      Expander(saved.site, pages, limits, LuaModules()).expand(Expanding.Page, text, saved.at)
     done.problems.headOption.fold(done.text)(problem => s"${problem.kind}: ${done.text}")
 
   /** The names of the tests of `suite` that fail, each with what it gave. */

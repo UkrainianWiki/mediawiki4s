@@ -20,8 +20,7 @@ private[lua] object CharacterSet:
   /** Those that `holds` tells. For ASCII it is asked once. `category` is given for a class that is
     * one.
     */
-  final class Several(holds: Int => Boolean, val category: Option[Category])
-      extends CharacterSet:
+  final class Several(holds: Int => Boolean, val category: Option[Category]) extends CharacterSet:
     private val low = bits(0)
     private val high = bits(Bits)
 

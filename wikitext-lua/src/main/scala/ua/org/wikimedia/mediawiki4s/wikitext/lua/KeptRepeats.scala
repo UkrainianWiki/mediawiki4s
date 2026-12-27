@@ -26,8 +26,8 @@ private[lua] object KeptRepeats:
         else Item.One(set, repeat)
       case (item, _) => item
 
-  /** Whether `set` leaves out a category. PCRE compares the others rightly, so that keeping
-    * changes nothing.
+  /** Whether `set` leaves out a category. PCRE compares the others rightly, so that keeping changes
+    * nothing.
     */
   private def isOfOthers(set: CharacterSet): Boolean = Category.of(set).exists(_.isOthers)
 
@@ -46,9 +46,9 @@ private[lua] object KeptRepeats:
     if next == items.length then isGreedy
     else
       items(next) match
-        case Item.Open(_)          => keeps(items, next + 1, set, isGreedy, calls)
-        case Item.Close(_)         => isGreedy && !calls && keeps(items, next + 1, set, isGreedy, calls)
-        case Item.Balanced(sign, _) => !set.has(sign)
+        case Item.Open(_)  => keeps(items, next + 1, set, isGreedy, calls)
+        case Item.Close(_) => isGreedy && !calls && keeps(items, next + 1, set, isGreedy, calls)
+        case Item.Balanced(sign, _)  => !set.has(sign)
         case Item.One(other, repeat) =>
           isApart(set, other) &&
           (repeat == Repeat.Once || repeat == Repeat.Some ||

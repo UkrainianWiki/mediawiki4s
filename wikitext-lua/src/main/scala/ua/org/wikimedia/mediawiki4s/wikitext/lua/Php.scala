@@ -17,12 +17,12 @@ private[lua] enum Php:
 
   /** What Lua calls it. */
   def kind: String = this match
-    case Null                => "nil"
-    case Truth(_)            => "boolean"
-    case Whole(_) | Real(_)  => "number"
-    case Text(_)             => "string"
-    case Entries(_)          => "table"
-    case Callable            => "function"
+    case Null               => "nil"
+    case Truth(_)           => "boolean"
+    case Whole(_) | Real(_) => "number"
+    case Text(_)            => "string"
+    case Entries(_)         => "table"
+    case Callable           => "function"
 
 private[lua] object Php:
 

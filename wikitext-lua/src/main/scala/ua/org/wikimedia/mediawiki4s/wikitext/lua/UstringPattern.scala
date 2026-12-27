@@ -76,12 +76,12 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
   private def readItem(letter: Int, from: Int): Unit = letter match
     case '^' if hasStart && from == 0 => items += Item.Start
     // Not at the start it can be repeated
-    case '^' if from == 0                       => items += once(CharacterSet.Single(letter))
-    case '$' if at == pattern.length            => items += Item.End
-    case '('                                    => open(from)
-    case ')'                                    => close(from)
-    case '%'                                    => escaped(from)
-    case '['                                    => repeated(set(from))
+    case '^' if from == 0            => items += once(CharacterSet.Single(letter))
+    case '$' if at == pattern.length => items += Item.End
+    case '('                         => open(from)
+    case ')'                         => close(from)
+    case '%'                         => escaped(from)
+    case '['                         => repeated(set(from))
     case ']' => fail(s"Unmatched close-bracket at pattern character ${from + 1}")
     case '.' => repeated(CharacterSet.All)
     case _   => repeated(CharacterSet.Single(letter))
@@ -96,8 +96,7 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
     items += Item.One(set, repeat)
 
   private def open(from: Int): Unit =
-    if at >= pattern.length then
-      fail(s"Unmatched open-paren at pattern character ${from + 1}")
+    if at >= pattern.length then fail(s"Unmatched open-paren at pattern character ${from + 1}")
     if opened.size >= MostOpened then
       fail(s"Parentheses are too deeply nested at pattern character ${from + 1}")
     opened.push(captures.size)
@@ -120,7 +119,7 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
             if at + 1 >= pattern.length then
               fail("malformed pattern (missing arguments to \\'%b\\')")
             items += Item.Balanced(pattern(at), pattern(at + 1))
-            at += 2
+            at += Pair
           case 'f' =>
             if !has(at, '[') then
               fail(s"missing '[' after %f in pattern at pattern character ${from + 1}")
@@ -147,12 +146,12 @@ private final class UstringPatternReader(pattern: Array[Int], hasStart: Boolean)
       if letter == '%' then
         at += 1
         if at < pattern.length then parts += partOf(pattern(at))
-      else if has(at + 1, '-') && at + 2 < pattern.length && !has(at + 2, ']') &&
-        !has(at + 2, '%')
+      else if has(at + 1, '-') && at + Pair < pattern.length && !has(at + Pair, ']') &&
+        !has(at + Pair, '%')
       then
-        val last = pattern(at + 2)
+        val last = pattern(at + Pair)
         if letter <= last then parts += (code => code >= letter && code <= last)
-        at += 2
+        at += Pair
       else parts += (_ == letter)
       at += 1
     if at >= pattern.length then
@@ -175,3 +174,6 @@ private object UstringPatternReader:
       .map((sign, repeat) => sign.toInt -> repeat)
 
   private val MostOpened = 100
+
+  /** The two characters of `%bxy`, or from the first of a range to its last. */
+  private val Pair = 2

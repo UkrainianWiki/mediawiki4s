@@ -68,7 +68,24 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   read by its name here too.
 - A **text that a module gives** loses what is not UTF-8, as there: half a letter of `string.sub` becomes U+FFFD.
 
+## `mw.ustring` and `mw.text`
+
+- The patterns of `mw.ustring` are matched by a matcher of our own (`UstringMatcher`) on the bytes of the text, which follows the regular expression that
+  Scribunto makes of them, and not Lua's own rules: the errors, `$` before a last new line and a `%b()` that is tried again are PCRE's. 150,000 random
+  calls gave the same as MediaWiki.
+- **A mistake of PCRE 10.42 is kept**, since pages are written against it: after a repeat of `%A`, `%C`, `%D`, `%L`, `%P` or `%U` before another of these
+  the repeat gives nothing back, so `%D+%C` finds nothing in `їж.` (`KeptRepeats`).
+- PCRE's own limit of tries is not here: a pattern that tries every way ends at the limit of work, a problem, where MediaWiki gives an error of Lua's.
+- **Characters newer than Unicode 14** may be in another class than in MediaWiki: PCRE there knows 14, Java 21 knows 15, and the normal forms there are
+  those of 16. All others were compared, each code point in each class, in capitals, small letters and the four forms.
+- `mw.ustring.upper` and `lower` (and `string.uupper`, `ulower`) follow no rules of a language yet: a Turkish wiki has its own.
+- `require('ustring')` gives the functions of `mw.ustring`. In Scribunto it is a version in Lua, with some other errors; its other files
+  (`ustring/upper` and so on) are not there.
+- `mw.text.unstrip` gives a `<nowiki>` with its tags, as `action=expandtemplates` does; in a page as it is viewed only the text is left.
+- `mw.text.jsonEncode` writes a number as PHP does.
+- Scribunto's own tests of these libraries run in `ScribuntoSuiteSpec`; those that need what LuaSandbox 4.1.4 does not have are listed with the reason in
+  `src/test/resources/suites/scribunto.tsv`.
+
 ## Not there yet
 
-- `mw.site`, `mw.uri`, `mw.ustring`, `mw.language`, `mw.message`, `mw.title`, `mw.text`, `mw.html`, `mw.hash` and `mw.svg`, and with `mw.ustring` the
-  functions `string.uupper` and `string.ulower`.
+- `mw.site`, `mw.uri`, `mw.language`, `mw.message`, `mw.title`, `mw.html`, `mw.hash` and `mw.svg`.

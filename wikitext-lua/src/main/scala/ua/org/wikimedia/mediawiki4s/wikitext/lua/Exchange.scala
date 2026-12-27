@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.IdentityHashMap
 
 import scala.annotation.tailrec
 import scala.collection.mutable
@@ -78,19 +79,18 @@ private[lua] final class Exchange(val machine: Machine):
   /** `value` as PHP gets it. A table must have no two keys that are one for PHP, and must not stand
     * in it twice.
     */
-  def toPhp(value: Value): Php = toPhp(value, java.util.IdentityHashMap())
+  def toPhp(value: Value): Php = toPhp(value, IdentityHashMap())
 
   private def toPhp(value: Value, seen: Seen): Php = value match
-    case text: LuaString   => Php.Text(text)
-    case number: Num       => Php.number(number.value)
-    case truth: Bool       => Php.Truth(truth eq Bool.True)
-    case table: LuaTable   => entries(table, seen)
-    case _: LuaFunction    => Php.Callable
-    case _                 => Php.Null
+    case text: LuaString => Php.Text(text)
+    case number: Num     => Php.number(number.value)
+    case truth: Bool     => Php.Truth(truth eq Bool.True)
+    case table: LuaTable => entries(table, seen)
+    case _: LuaFunction  => Php.Callable
+    case _               => Php.Null
 
   private def entries(table: LuaTable, seen: Seen): Php =
-    if Option(seen.put(table, table)).isDefined then
-      fail("Cannot pass circular reference to PHP")
+    if Option(seen.put(table, table)).isDefined then fail("Cannot pass circular reference to PHP")
     val found = mutable.LinkedHashMap.empty[Php.Key, Php]
     def add(key: Value, value: Value): Unit =
       machine.meter.steps(Meter.StepsOfTable)
@@ -152,7 +152,7 @@ private[lua] final class Exchange(val machine: Machine):
 
 private[lua] object Exchange:
 
-  private type Seen = java.util.IdentityHashMap[LuaTable, LuaTable]
+  private type Seen = IdentityHashMap[LuaTable, LuaTable]
 
   private val Pairs = LuaString.of("__pairs")
 

@@ -32,7 +32,9 @@ private[lua] object LuaFiles:
   private val OurUstring = "ustring"
 
   private lazy val chunks: Map[String, Chunk] =
-    ByName.map((name, file) => name -> read(s"scribunto/$file", s"@${name.replace('.', '/')}.lua")) +
+    ByName.map((name, file) =>
+      name -> read(s"scribunto/$file", s"@${name.replace('.', '/')}.lua")
+    ) +
       (OurUstring -> read(OurUstring, s"@$OurUstring.lua"))
 
   /** The file that `require(name)` runs. */

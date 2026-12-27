@@ -20,7 +20,7 @@ private[lua] object Json:
     case Utf16 extends Fault("json-error-utf16")
 
   def read(text: LuaString): Either[Fault, Php] =
-    val valid = ua.org.wikimedia.mediawiki4s.wikitext.lua.Utf8.validPart(text)
+    val valid = Utf8.validPart(text)
     val isWhole = LuaString.of(valid).length == text.length
     try Right(JsonReader(valid, isWhole).whole)
     catch case fault: Fault => Left(fault)
@@ -71,8 +71,7 @@ private final class JsonWriter(isPretty: Boolean, out: Buffer):
     case Php.Text(value)  => quoted(value)
     case Php.Entries(all) =>
       if depth >= MostDepth then throw NoJson
-      if isList(all) then
-        within('[', ']', all, depth)((_, value) => write(value, depth + 1))
+      if isList(all) then within('[', ']', all, depth)((_, value) => write(value, depth + 1))
       else
         within('{', '}', all, depth): (key, value) =>
           key match

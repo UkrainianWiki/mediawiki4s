@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
-
 import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
@@ -166,8 +165,7 @@ private[lua] final class Host(
 
   /** A preview alone shows the warning. */
   private def addWarning(call: Arguments): Array[Value] =
-    if call(1).kind != "string" then
-      fail("bad argument #1 to 'addWarning' (string expected)")
+    if call(1).kind != "string" then fail("bad argument #1 to 'addWarning' (string expected)")
     none
 
   private def countExpensive(@unused call: Arguments): Array[Value] =

@@ -26,8 +26,8 @@ final class RandomUstring(random: Random):
     case 4 | 5 | 6 =>
       s"U.gsub,${text()},${pattern()},${replacement()}${optional(random.nextInt(4))}"
     case 7 | 8 | 9 => s"all,${text()},${pattern()}"
-    case 10        => s"U.${one(Vector("sub", "codepoint"))},${text()},${place()}${optional(place())}"
-    case _         => s"U.${one(Whole)},${text()}"
+    case 10 => s"U.${one(Vector("sub", "codepoint"))},${text()},${place()}${optional(place())}"
+    case _  => s"U.${one(Whole)},${text()}"
 
   private def from(): String =
     if isOften(30) then s",${place()}${optional(one(Vector("true", "false")))}" else ""
@@ -76,14 +76,47 @@ private object RandomUstring:
 
   private val Calls = 50
 
-  private val Whole = Vector("len", "toNFC", "toNFD", "toNFKC", "toNFKD", "upper", "lower", "isutf8")
+  private val Whole =
+    Vector("len", "toNFC", "toNFD", "toNFKC", "toNFKD", "upper", "lower", "isutf8")
 
   /** Letters in both alphabets, signs, a letter with a mark of its own and characters of 3 and 4
     * bytes.
     */
   private val Characters = Vector(
-    "а", "а", "б", "ї", "Ї", "и\u0306", "'", "’", "a", "a", "b", "A", "1", "2", " ", " ", "\u00a0",
-    ".", "-", "%", "(", ")", "[", "]", "\n", "\u0000", "é", "ß", "№", "—", "漢", "\uac00", "𝐀", "😀"
+    "а",
+    "а",
+    "б",
+    "ї",
+    "Ї",
+    "и\u0306",
+    "'",
+    "’",
+    "a",
+    "a",
+    "b",
+    "A",
+    "1",
+    "2",
+    " ",
+    " ",
+    "\u00a0",
+    ".",
+    "-",
+    "%",
+    "(",
+    ")",
+    "[",
+    "]",
+    "\n",
+    "\u0000",
+    "é",
+    "ß",
+    "№",
+    "—",
+    "漢",
+    "\uac00",
+    "𝐀",
+    "😀"
   )
 
   /** `go` keeps what a call gave, `all` what each match of `gmatch` did. */
