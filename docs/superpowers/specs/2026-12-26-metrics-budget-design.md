@@ -1,6 +1,6 @@
 # The budget beside the activities: design
 
-Status: approved by the owner on 2026-12-26. The sketch and the table of expenses as the source were approved on 2026-12-26. The owner, the same day: the program has internal and public access, internal access hides nothing, and what is public is planned later, apart from this design. The plan is `docs/superpowers/plans/2026-12-26-metrics-budget.md`. Step 1 is built, step 2 is not; where step 1 was decided otherwise than approved, the text says what is built, and [the last section](#decided-while-building) lists it.
+Status: approved by the owner on 2026-12-26. The sketch and the table of expenses as the source were approved on 2026-12-26. The owner, the same day: the program has internal and public access, internal access hides nothing, and what is public is planned later, apart from this design. The plan is `docs/superpowers/plans/2026-12-26-metrics-budget.md`. Steps 1 and 2 are built, but for the screen on which single payments are put on lines; where something was decided otherwise than approved, the text says what is built, and [the last section](#decided-while-building) lists it.
 
 ## Why
 
@@ -122,7 +122,7 @@ The words by which headings are proposed; the cards at 400 px; the ids of the ch
 
 ## Known limits
 
-`requested` by line exists only where the year's application is there as a workbook, else only `total`. A table is as current as its export. The headings of a workbook are known by English words alone. A timesheet is no budget. A fund cannot be removed on the page.
+`requested` by line exists only where the year's application is there as a workbook, else only `total`. A table is as current as its export. The headings of a workbook are known by English words alone. A timesheet is no budget. A fund cannot be removed on the page. A month without payments is not told, between two tables or within one. Choices of single payments that count nowhere are in the answer and on no screen yet.
 
 ## Decided while building
 
@@ -138,3 +138,13 @@ Step 1, 2026-12-27:
 - **`currencies-differ` is no check** but a note while reading: `lines.tsv` keeps no local sums.
 - **The reader tells sums that do not add up** in the preview already, so that no wrong tree goes in silently.
 - **An application and a report in one workbook**: a person picks the sheet. A workbook of hours by person is refused as no budget.
+
+Step 2, the screen, 2026-12-27:
+
+- **What a move would leave** is asked of the bot (`POST api/budget/moves/tried`, which writes nothing), so that no sum is made in the page.
+- **"At least" and "at most" stand in the names of the columns**, and the reason once above the table with a link to the payments not counted.
+- **The columns of the sum and of money received always show examples**: a code of an account in their place would be counted as money.
+- **Any column can be chosen as the fund**, the proposed ones first, so that a table of several grants need not be counted on one.
+- **A table never takes another's place by itself**: the page offers it where payments are in both.
+- **Ten differences and ten names of lines** are shown first, with their whole number and a button for all: the budget stands below them.
+- **A year that is over** shows what was reported; what the payments make is shown by a switch.

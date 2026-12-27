@@ -69,6 +69,12 @@ program on this computer: stop it when you are done.
   (`basis`): when that changed, it says so and saves only after a choice, and what was typed for a line that is gone
   stays in `BudgetLost.vue`. A reading that waits to be kept is replaced only once a person agreed and the next one was read.
   The browser asks before a reload that would lose any of it (`askBeforeLeaving`, as for the decisions).
+- The money spent during a year is a part of that state, `src/state/spending.ts` (`budget.spending`): the form for a
+  table of payments, the moves, the rates and the lines chosen for names, each kept by its own id until it is saved. Its
+  parts are `SpendingPart.vue` above the funds, `LineSpending.vue` in an open line and `AllSpent.vue` below. No sum, check
+  or reason is made here: what a move would leave is asked of the bot too (`tryMove`). The page never asks for
+  `payments/{year}`, which names who was paid. What is told of payments in two tables is in `RepeatedPayments.vue` alone.
+- A value that ends with a point ends its sentence too (`msg`): a day in Ukrainian does (`2026 р.`).
 - The published report is one state too, `src/state/usePublished.ts`: a reading goes on while another tab or year
   is shown, what was typed or chosen and not saved outlives both, and each save has the version of the last answer.
   When no answer came, the state is read anew before the page says whether something was saved. `PublishedTab.vue`
