@@ -1,6 +1,6 @@
 # The budget beside the activities: design
 
-Status: approved by the owner on 2026-12-26. The sketch and the table of expenses as the source were approved on 2026-12-26. The owner, the same day: the program has internal and public access, internal access hides nothing, and what is public is planned later, apart from this design. The plan is `docs/superpowers/plans/2026-12-26-metrics-budget.md`.
+Status: approved by the owner on 2026-12-26. The sketch and the table of expenses as the source were approved on 2026-12-26. The owner, the same day: the program has internal and public access, internal access hides nothing, and what is public is planned later, apart from this design. The plan is `docs/superpowers/plans/2026-12-26-metrics-budget.md`. Step 1 is built, step 2 is not; where step 1 was decided otherwise than approved, the text says what is built, and [the last section](#decided-while-building) lists it.
 
 ## Why
 
@@ -30,6 +30,9 @@ In `budget/` of the project's folder, TSV read as the other tables are, problems
 | `expense-lines.tsv` | how the accounting names a line | `fund`, `year`, `written`, `key` |
 | `rates.tsv` | a rate | `currency`, `local`, `period` (`2026-03` or `2026`), `rate`: how much local money is one of `currency` (12.5) |
 | `moves.tsv` | money moved | `date`, `fund`, `year`, `from`, `to`, `amount`, `reason` |
+| `explained.tsv` | what a person said of a finding | `year`, `finding`, `sum`, `other`, `reason`: it holds while both sums stay the same |
+
+`expense-lines.tsv`, `rates.tsv` and `moves.tsv` come with step 2.
 
 All sums of `lines.tsv` are in the fund's currency. Empty is not known, `0` is nothing; a zero with a note shows the note.
 
@@ -43,18 +46,18 @@ Internal access is on one's own computer first, and later on a hosted page behin
 This design is of **internal** access alone: the page on one's own computer shows everything as the files have it, pay by role or person included, since who opens it has the files. The project's folder is internal as a whole and never published. **There is no copying of the budget as a table for a wiki, and nothing of `budget/` goes into `report.wiki`, `report.json` or any
 other file of a report**, for now; the screen says "Internal: not for publishing". The hosted page and its login are a design of their own.
 
-**Published or not.** Every name and sum keeps its source. One rule, the owner's, for the hosted page later: **what was read at a public address, a spreadsheet's too, is published and may be shown to anybody; everything else is shown only after signing in.** A sum that the bot makes is published when all its parts are. There are no other rules of hiding: nothing published is hidden, whatever it is about. An open line tells its source: "Published: the grant's budget, read on 26 December" or "From your file". This version
+**Published or not.** Every name and sum keeps its source. One rule, the owner's, for the hosted page later: **what was read at a public address, a spreadsheet's too, is published and may be shown to anybody; everything else is shown only after signing in.** A sum that the bot makes is published when all its parts are. There are no other rules of hiding: nothing published is hidden, whatever it is about. An equal sum or name read at a public address takes that address as its source in place of a file or of what was typed, never the other way. An open line tells its source: "Published: sheet “…”, read on …" or "From your file". This version
 hides nothing.
 
 ## Reading a workbook
 
 The page offers the spreadsheets that the project's grant and report pages link to, found at a press of the button, each with its tabs; a person may give another public address or a file of the folder instead. The workbook reader of the published report is used, extended by whether a cell is a date. Three forms, found by their headings: a **plan** (item, unit, number of units, price, total, notes; revenues above expenses) and an **expense report** (budgeted, spent, balance, in the fund's currency and the local one), and the **template of the Wikimedia funds for conferences and small grants** (expense type, details, units, price, total; a tab for the application, which fills `requested`, or `granted`, and one for the final report, which fills `reported`; lines without numbers, under their expense type).
 
-- One sheet may hold several funds, one below another, each with its currency and rate in its heading: each is a fund of its own, matched or added by the person.
-- Columns in the fund's currency are read; the local ones are compared with them by the rate, and the rate goes to `rates.tsv` for the year when there is none.
+- One sheet may hold several funds, one below another, each with its currency and rate in its heading: each is a fund of its own, read by itself and matched or added by the person.
+- Columns in the fund's currency are read; the local ones are compared with them by the rate while the workbook is read, and what differs is told in the preview; they are not kept. The preview shows the rate. With step 2 it goes to `rates.tsv` for the year when there is none.
 - A plan fills `granted`, or `requested`, as the person says. A grant over several years may be asked for twice, in the first proposal for all its years and again for the year: `requested` is the later one, and the earlier total stands in the note of `total`. An expense report fills `reported`; its budgeted column fills `granted` only in a fund and year where no workbook of the grant and no person gave any, so that the column is always of one source; else it is left out, and the two are compared.
 - An old year left in a title is a small note; the first cell may also hold remarks instead of a title. Colours are not read.
-- The preview shows what is new, changed and gone against the file. Lines are matched by name and the parent's name, never by number alone. A line of the same year whose name was reworded is matched when it is the only one left in its place with its number, and the budgeted sums are the same, or both are nothing and the names alike; the preview shows such lines apart. `programme`, `activity`, moves and pairs stay with a matched line, and are taken over from the year before for a line of the same name. A line that is gone stays until the person agrees, and always while a move or pair names it. Nothing is written before the person presses "Keep".
+- The preview shows what is new, changed and gone against the file. Lines are matched by name and the parent's name, never by number alone. A line of the same year whose name was reworded is matched when it is the only one left in its place with its number, and the budgeted sums are the same, or both are nothing and the names alike; the preview shows such lines apart. `programme`, `activity`, moves and pairs stay with a matched line, and are taken over from the year before for a line of the same name. A line that is gone stays until the person agrees, and always while a move or pair names it. The person agrees to the whole preview or to none of it. Nothing is written before the person presses "Keep".
 
 ## Expenses
 
@@ -73,7 +76,7 @@ One table or several, each named once with its sheet, its fund (or the column th
 
 A move is entered on the page between two lines of one fund and year; one that leaves less than nothing is warned of, not refused.
 
-**Checks**, told as the findings of the published report are, with the same explaining: a line against those under it; the total against its lines; budgeted in the two currencies; `reported` against `spent`; the fund's `reported` against the money table of the published report's page, which its form reads from then on; a line over what is available.
+**Checks**, told as the findings of the published report are, with the same explaining: a line against those under it; the total against its lines; the fund's `reported` against the money table of the published report's page, which its form reads from then on; with step 2 `reported` against `spent`, and a line over what is available. A difference below 1 of the currency is rounding, for the reader and for the checks alike. The two currencies are compared only while a workbook is read, since no local sum is kept.
 
 Nothing is added over funds but one line, as affiliates report it: all that was **spent**, in local money, marked as of all funds.
 
@@ -87,7 +90,7 @@ Nothing is added over funds but one line, as affiliates report it: all that was 
 
 ## Where it lives in the code
 
-`metrics.budget` in the core, pure: tables, forms, lines, money, sums, checks. Files behind `ProjectFolder`; requests under `api/budget/`. Expenses come through a trait that gives rows, so that an API can be a second source.
+`metrics.budget` in the core, pure: tables, forms, lines, money, sums, checks. Files behind `ProjectFolder`; requests under `api/budget/`. A save on another version of a file than the one that was read is 412, as everywhere on the page; 409 is for a count that runs, a server that ends, a reading beside another and a thing that is gone. Expenses come through a trait that gives rows, so that an API can be a second source.
 
 ## Steps
 
@@ -99,4 +102,19 @@ The words by which headings are proposed; the cards at 400 px; the ids of the ch
 
 ## Known limits
 
-`requested` by line exists only where the year's application is there as a workbook, else only `total`. A table is as current as its export.
+`requested` by line exists only where the year's application is there as a workbook, else only `total`. A table is as current as its export. The headings of a workbook are known by English words alone. A timesheet is no budget. A fund cannot be removed on the page.
+
+## Decided while building
+
+Step 1, 2026-12-27:
+
+- **412**, not the plan's 409, for a file changed since it was read: one meaning for one code.
+- **One tolerance, below 1 of the currency**, not the plan's 0.5: a workbook that reads without a note must not leave a finding that stays.
+- **Reworded lines** are one line by the same year, parent, number and budgeted sum, since reports reword the plan's lines; the preview shows them apart.
+- **`granted` is of one source** in a fund and year: a report's budgeted sums never fill single gaps of it, as a column of two sources does not add up. For this `sources.tsv` keeps `fills`.
+- **A report without a column of what was spent** (the template's final report) has its one column of sums as `reported`, and fills no `granted`.
+- **An equal sum at a public address** takes the address as its source: what is public need not be hidden later.
+- **`explained.tsv`** and its request `PUT api/budget/explained`, as for the published report.
+- **`currencies-differ` is no check** but a note while reading: `lines.tsv` keeps no local sums.
+- **The reader tells sums that do not add up** in the preview already, so that no wrong tree goes in silently.
+- **An application and a report in one workbook**: a person picks the sheet. A workbook of hours by person is refused as no budget.

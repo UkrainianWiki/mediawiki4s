@@ -134,6 +134,9 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    [the sources that tagged edits added](#the-sources-that-tagged-edits-added), there is nothing to decide, and the
    page shows a line for `rules.tsv` that sets such a value.
 
+The tab *Budget*, between *Results* and *Decisions*, is for the money: [the budget beside the
+activities](#the-budget-beside-the-activities). No count needs it.
+
 You can close the page while the bot counts and open the same address again. To end the bot, press Ctrl-C in
 the terminal or close the terminal; a count that is running then ends without a report.
 
@@ -180,7 +183,8 @@ The page writes this file, and you can also edit it yourself:
 ```
 
 `links` and everything in it may be left out. An address begins with `https://`: the page saves no other, and
-makes no link of another that it finds in the file. No figure of a count depends on the links. `workbooks`
+makes no link of another that it finds in the file. No figure of a count depends on the links. On the pages at
+these addresses the bot also looks for [the spreadsheets of the budget](#reading-a-budget). `workbooks`
 has, by year, the file of your folder from which the page takes
 [the spreadsheet of the published report](#reading-the-report), and may be left out. What else the file holds
 stays when the page writes it.
@@ -1057,6 +1061,156 @@ rows under it.
 - **Limits:** a sheet or file of at most 10 MB, unpacked 50 MB a part and 100 MB together, a tab of at most
   50,000 cells, 30 seconds for the page and for each sheet, 20 linked tabs, and about three minutes for all.
   What is over a limit is told as not read.
+
+## The budget beside the activities
+
+The page can keep your budget beside your activities: line by line, what you asked for, what was granted and
+what was spent by the financial report of the year. It says what does not add up, and leads from a line to the
+activities that it paid for and back. The bot reads spreadsheets; it writes to none, and to no accounting
+program. Only the page does this: the command line has no option for it.
+
+**Internal: not for publishing.** The tab *Budget* says so at its top. The budget stays in your folder and on
+this page. It is in none of the files of a report, in no text to copy and in nothing that the terminal shows;
+*Results* only has links to the lines, without a name or a sum. A count does not read the budget, so a mistake
+in its files stops no count and changes no figure. Your folder is as private as you keep it: who can open it
+sees the budget whole.
+
+### Reading a budget
+
+Open *Budget* and choose the year. Without a budget the page begins with these questions, later they are under
+*Read a spreadsheet*.
+
+1. **Where is the budget?**
+   - *In a spreadsheet that the grant request or the report links to.* The bot looks for them when you press
+     *Look for spreadsheets*. It needs the addresses of the grant request and of the year's report from [the
+     settings](#the-settings-in-projectjson); one of them is enough.
+   - *At another public address*: a Google spreadsheet that anybody may open by its link. Save any other as a
+     file.
+   - *In a file of the project's folder*: an `.xlsx` file.
+2. **What does it tell?** *What was asked for*, *What was granted*, or *What was spent, by the year's
+   financial report*. The page may propose an answer by the spreadsheet's name; look at it. It is up to you
+   which of the first two a plan is, since both look the same.
+3. **For which year**, and for which **fund**: a grant, or money of your own. A grant for three years is one
+   fund. When it is new, the next step asks for its name, its currency and the first and last day of the whole
+   grant. Leave *One budget for each calendar year* ticked, unless the grant has one budget for all its time.
+4. Press *Read the spreadsheet*. **Nothing is saved yet.** You see [what was read](#what-the-preview-tells),
+   and only *Keep* puts it into your budget.
+
+Read the application first, then the budget that was granted, then the report of a year that is over: each
+fills its own column, *Asked for*, *Granted* and *Spent (reported)*. A report often repeats what was granted.
+The bot takes that only when nothing else has told it for the year; otherwise it leaves it out and shows where
+the two differ.
+
+The bot finds the lines by the headings of the columns, which must be in English or have English beside
+another language. It knows three kinds of spreadsheets:
+
+| kind | how the bot knows it |
+|---|---|
+| a budget's plan | lines with a total each, often also a unit, a number of units and a price |
+| a report of expenses | what was budgeted and what was spent, in the grant's currency and perhaps also in the local one |
+| the budget template of the Wikimedia funds for conferences and small grants | the expense type, details, units, price and total |
+
+Anything else is refused, such as a timesheet, the hours that people worked by month.
+
+What the sites are told is the same as for [the published report](#reading-the-report): the bot does not sign
+in, and Google is sent the address of the spreadsheet, never your contact or your files.
+
+### What the preview tells
+
+- The spreadsheet, its sheet, its totals, and the total that your budget had until now when that is another.
+- **Not read** and **Good to know**: what the bot could not read, a sum that is not what its lines make, a
+  rate that does not fit the two currencies. The bot tells what is not certain and does not guess.
+- **Lines with another name.** The bot took them for lines that you have, by their number, their sum or like
+  words. Look at each pair. If two are not one line, press *Do not keep* and do what the page says there.
+- **Lines that go**: your budget has them and the spreadsheet does not, with what you said of them.
+- **Sums that change**, from what to what; the new lines; and what else changes.
+- **Left out**: income, since the budget here is of spending alone, and other funds of the same sheet. Read
+  each of those by itself.
+
+When several sheets have a budget, the page asks which one is meant. *Keep* takes all that was read, *Do not
+keep* none of it. The bot holds only the last spreadsheet that it read, until you say one or the other, and
+loses it when it ends. While a count runs nothing can be saved: what you read or typed waits on the page, and
+you press *Keep* or *Save* again once the count has ended.
+
+Reading the same spreadsheet again doubles nothing, and what you said of a line stays with it. A line of the
+same name in the next year starts with what you said of it the year before.
+
+### The table
+
+Each fund has a table of its own, in its own currency; nothing is added over funds. Open a line to see those
+under it.
+
+- *not known* is not nothing: the spreadsheet gives no sum. Where a line has none of its own, the page adds up
+  those under it, and says *at least* when one of these is not known. *not broken down* is a line whose sum is
+  known only together with others, in the line above.
+- **What a line pays for.** Under *Details*, press *Say what it pays for* and choose one or more of your
+  programmes, or a whole direction, and an activity if it paid for one. The lines under it have the same until
+  you say otherwise. The page offers a programme of the same name, but chooses none by itself. *Details* then
+  has the results of the year beside the money, and in *Results* the programme or activity has a link *In the
+  budget*. A line that pays for several programmes stands once with its whole sum: the bot divides no money.
+- **A note** can stand at any line and at the total.
+- **Where the sums are from.** *Published* is what was read at a public address, whoever read it. *From your
+  file* and *Typed by hand* are not known to be public, though the same sum may be published elsewhere: read
+  it at its public address, and the page marks it so.
+
+### What does not add up
+
+Above the table the page tells:
+
+- a line whose sum is not what the lines under it make;
+- a total that is not what the lines make;
+- what was spent in all, where the page of your published report has another sum. For this, the bot must have
+  read [the report](#comparing-with-the-report-you-published); if you read it with an earlier version of the
+  bot, read it again. The page says so when it could not compare, and why.
+
+A difference below 1 of the currency is taken for rounding. *Explain…* puts a difference aside with your
+reason until one of its two sums changes. The bot does not say which of the two is right.
+
+### The files of the budget
+
+They are in the folder `budget` in your folder. The page writes them, and you may edit them in a spreadsheet,
+as tables with tabs between the columns. When a file has a mistake, the page names the file and the line and
+shows no budget until it is corrected.
+
+| file | a row is | columns |
+|---|---|---|
+| `funds.tsv` | a grant, or money of your own | `id`, `name`, `currency`, `first_day`, `last_day`, `by_year` |
+| `lines.tsv` | a line of the budget, or its total | `fund`, `year`, `key`, `under`, `number`, `name`, `requested`, `granted`, `reported`, `programme`, `activity`, `note`, `name_from`, `requested_from`, `granted_from`, `reported_from` |
+| `sources.tsv` | a spreadsheet that was read, or a day on which you typed | `id`, `kind`, `where`, `sheet`, `read_on`, `fills` |
+| `explained.tsv` | a difference that you explained | `year`, `finding`, `sum`, `other`, `reason` |
+
+| column | what it has |
+|---|---|
+| `currency` | three capital letters, such as `USD` |
+| `first_day`, `last_day`, `read_on` | a day, `2026-01-31` |
+| `by_year` | `yes` when the fund has a budget for each calendar year, else `no` or empty |
+| `year` | the year of the line; empty when the fund has no budget by year |
+| `key`, `under` | the line's own name for the bot, of letters, digits and `-`, and that of the line it stands under. `total` is the total of the fund. Do not change them |
+| `requested`, `granted`, `reported` | the sums, in the fund's currency. Empty is not known, `0` is nothing |
+| `programme` | ids from `programmes.tsv` with `;` between them, or `direction:` and an id from `directions.tsv` |
+| `activity` | an id from `activities.tsv` |
+| `name_from` and the other three | the `id` in `sources.tsv` of where the name or the sum is from. Each sum needs one |
+| `kind`, `where` | `address` with the address, `file` with the file's name, or `typed` with nothing |
+| `fills` | which sums the spreadsheet gave: `requested`, `granted` or `reported`; empty for `typed` |
+| `finding`, `sum`, `other` | how the bot knows the difference again. Change only the `reason` |
+
+**To type a sum yourself**, add a row to `sources.tsv` with an `id` of your own, the `kind` `typed` and the
+day, write the sum into `lines.tsv`, and that `id` into the column beside it, such as `granted_from`.
+
+A header needs every column. The page saves nothing into a file that has columns of your own, since they would
+be lost, and opens none that is a link. When you save a file elsewhere while the page is open, the page writes
+nothing over it: it tells you, and you save again. When a programme, a direction or an activity that a line
+names is taken out of your files, the page tells the line; correct it there.
+
+### What the budget does not do yet
+
+- **Spending during the year**, money moved between lines, and what is left of a line are not there: *Spent*
+  is what the report of the year says.
+- A line's sum in the local currency is compared only while a spreadsheet is read, and not kept.
+- A fund cannot be removed on the page. Without its lines it can be taken out of `funds.tsv`.
+- What stands under *Good to know* is in English, also when the page is in Ukrainian.
+- What you typed and did not save, and a spreadsheet that you read and did not keep, are lost when you close
+  or reload the page in the browser.
 
 ## Who counts: rules, compared values and decisions
 
