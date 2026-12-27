@@ -160,6 +160,22 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     after("version") shouldBe before("version")
   }
 
+  it should "tell what was spent as the least where it begins after the first month" in {
+    val of = planned()
+    rows(of, "2026-02-01\t100.5\tExample prizes")
+    val after = ok(choose(of, Chosen))
+    val fund = after("shown")(0)
+    (fund("since"), fund("until"), fund("beginLate")) shouldBe
+      (ujson.Str("2026-02-01"), ujson.Str("2026-02-01"), ujson.True)
+    val prizes = line(after, "example-prizes")
+    prizes("spent") shouldBe atLeast("100.5", true)
+    prizes("left") shouldBe atMost("300.0", true)
+    after("allSpent")("atLeast") shouldBe ujson.True
+    rows(of, "2026-01-31\t1\tNowhere\tExample", "2026-02-01\t100.5\tExample prizes")
+    val whole = view(of)("shown")(0)
+    (whole("since"), whole("beginLate")) shouldBe (ujson.Str("2026-01-31"), ujson.False)
+  }
+
   it should "tell the rows whose line may have lost a zero" in {
     val of = planned()
     val lines = "budget/lines.tsv"

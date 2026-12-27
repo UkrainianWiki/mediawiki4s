@@ -120,6 +120,9 @@ enum SpentNotCompared(val id: String):
   /** No table has a row of the fund and year. */
   case NoRows extends SpentNotCompared("no-rows")
 
+  /** The tables of the fund begin after its first month in the year. */
+  case NotFromTheStart extends SpentNotCompared("not-from-the-start")
+
   /** No row of the fund and year is of the fund's last month in the year, or of a later one. */
   case NotToTheEnd extends SpentNotCompared("not-to-the-end")
 
@@ -130,7 +133,9 @@ enum SpentNotCompared(val id: String):
   * `spentNotCompared` the same of what was spent.
   *
   * `until` is the last day that the tables have of the fund and year; without one nothing is known
-  * of what was spent. Where `isSpentAtLeast` payments that may be of them are not counted, or a
+  * of what was spent. `since` is the first day of the fund in the year that they cover, as
+  * [[Spending.since]] has it, and they `beginLate` where that is after its first month there. Where
+  * `isSpentAtLeast` they do, or payments that may be of the fund and year are not counted, or a
   * table did not read: every sum spent is the least that it can be, and what is left the most.
   */
 final case class FundView(
@@ -142,7 +147,9 @@ final case class FundView(
     atLeast: Set[Fills],
     checks: Vector[BudgetFinding],
     notCompared: Option[PageNotCompared],
+    since: Option[LocalDate],
     until: Option[LocalDate],
+    beginLate: Boolean,
     isSpentAtLeast: Boolean,
     spentNotCompared: Option[SpentNotCompared]
 ):
@@ -163,8 +170,8 @@ final case class FundView(
   *   - What is left is what was granted and moved less what was spent, and not known where one of
   *     these is not. A line over what it may spend is told by itself, and one above it only when it
   *     is over by more than those under it, each time from that same difference on.
-  *   - What was reported is held against what was spent once the year is over and the tables reach
-  *     its last month.
+  *   - What was reported is held against what was spent once the year is over and the tables go
+  *     from its first month to its last.
   */
 object BudgetView:
 
@@ -226,7 +233,9 @@ object BudgetView:
       ) ++ findings(BudgetCheck.TotalDiffers, None, total) ++
         SpendingChecks(fund.id, own, outlay).of(lines, ownTotal, total.figures, total.atLeast),
       None,
+      outlay.since,
       outlay.until,
+      outlay.beginLate,
       outlay.isAtLeast,
       Option
         .when(withUnder(lines).map(_.line).concat(ownTotal).exists(_.reported.isDefined))(outlay)

@@ -222,7 +222,9 @@
       ],
       "explained": [],
       "notCompared": null,
+      "since": "2026-01-10",
       "until": "2026-01-23",
+      "beginLate": false,
       "spentNotCompared": null
     }
   ],

@@ -419,7 +419,9 @@ object MonthView:
   private[ui] def of(month: YearMonth, amount: BigDecimal): MonthView =
     MonthView(month.toString, inCents(amount))
 
-/** What was spent, `atLeast` this where payments are not counted or a table did not read. */
+/** What was spent, `atLeast` this where payments are not counted, a table did not read or the
+  * tables begin late.
+  */
 final case class SpentView(amount: BigDecimal, atLeast: Boolean) derives ReadWriter
 
 object SpentView:

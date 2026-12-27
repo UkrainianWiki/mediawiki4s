@@ -31,7 +31,9 @@ private[budget] object OfLine:
 private[budget] final case class Outlay(
     moves: Option[Vector[Move]],
     rows: Option[Map[LineKey, Vector[Spent]]],
+    since: Option[LocalDate],
     until: Option[LocalDate],
+    beginLate: Boolean,
     isAtLeast: Boolean,
     notCompared: Option[SpentNotCompared]
 ):
@@ -79,12 +81,15 @@ private[budget] object Outlay:
     val rows = spending
       .filter(_.until(fund.id, own).isDefined)
       .map(_.placed.spent.collect { case (LineAt(fund.id, `own`, key), same) => key -> same })
+    val beginLate = spending.exists(_.beginLate(fund, own))
     val isAtLeast =
-      spending.exists(of => of.lacksTable(fund.id) || of.lacksRows(fund, own))
+      beginLate || spending.exists(of => of.lacksTable(fund.id) || of.lacksRows(fund, own))
     Outlay(
       moves.map(_.filter(move => move.fund == fund.id && move.year == own)),
       rows,
+      spending.flatMap(_.since(fund, own)),
       spending.flatMap(_.until(fund.id, own)),
+      beginLate,
       isAtLeast,
       spending
         .filter(_.hasTable(fund.id))
@@ -109,7 +114,8 @@ private[budget] object Outlay:
     else if spending.lacksRows(fund, year) then Some(SpentNotCompared.Unused)
     else
       spending.until(fund.id, year) match
-        case None => Some(SpentNotCompared.NoRows)
+        case None                                      => Some(SpentNotCompared.NoRows)
+        case Some(_) if spending.beginLate(fund, year) => Some(SpentNotCompared.NotFromTheStart)
         // Nobody pays on the last day for certain, but in the last month something is paid.
         case Some(day) =>
           Option.when(YearMonth.from(day).isBefore(YearMonth.from(last)))(

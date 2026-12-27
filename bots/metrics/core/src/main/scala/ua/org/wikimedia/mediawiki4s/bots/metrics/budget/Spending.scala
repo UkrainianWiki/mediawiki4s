@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import java.time.LocalDate
+import java.time.{LocalDate, Month, YearMonth}
 
 /** A table that a person chose, with no rows where it was not `isRead`. It `hasFunds` where a
   * column of it tells the fund, so that its rows may be of any.
@@ -13,7 +13,8 @@ final case class ChosenTable(table: TableOfExpenses, isRead: Boolean, hasFunds: 
   * those that lack only a rate are in it too. It is `None` where there is no such row. `others` are
   * the rows paid in another currency, or known in the fund's alone. The `currency` is `None` where
   * neither the rates nor the tables tell which money is the local one, and then every row is among
-  * the others. `isAtLeast` where other rows are not counted, or a table did not read.
+  * the others. `isAtLeast` where other rows are not counted, a table did not read, or those of a
+  * fund begin late.
   */
 final case class AllSpent(
     currency: Option[String],
@@ -23,15 +24,21 @@ final case class AllSpent(
     isAtLeast: Boolean
 ) extends Unshown
 
+/** The days that a table covers: from that of its first row to that of its last, of whatever fund
+  * these are, days after today left out. The `fund` is `None` where the table may be of any.
+  */
+final case class Covered(fund: Option[String], first: LocalDate, last: LocalDate)
+
 /** What is known `today` of the money spent. `local` is the local currency, and `read` and
   * `notRead` have the fund of each table that was read and of each that was not, `None` for one
-  * that may be of any.
+  * that may be of any. `covered` are the days of those that were read.
   */
 final case class Spending(
     placed: PlacedExpenses,
     local: Option[String],
     read: Vector[Option[String]],
     notRead: Vector[Option[String]],
+    covered: Vector[Covered],
     today: LocalDate
 ) extends Unshown:
 
@@ -40,6 +47,28 @@ final case class Spending(
     */
   def until(fund: String, year: Option[Int]): Option[LocalDate] =
     placed.until.get(FundAt(fund, year))
+
+  /** The first day of a fund, in its `year` where it is looked at by year, that its tables cover:
+    * that of the fund's own beginning there where a table has rows from before it. A table that
+    * ends before that tells nothing. `None` where [[until]] is, or no table is left.
+    */
+  def since(fund: Fund, year: Option[Int]): Option[LocalDate] =
+    until(fund.id, year).flatMap(_ => coveredFrom(fund.id, Spending.firstDay(fund, year)))
+
+  /** Whether the tables of a fund begin after its first month, in its `year` where it is looked at
+    * by year, so that what was spent before is not known. Not every month begins with a payment.
+    */
+  def beginLate(fund: Fund, year: Option[Int]): Boolean =
+    since(fund, year).exists(isLate(_, Spending.firstDay(fund, year)))
+
+  private def coveredFrom(fund: String, first: LocalDate): Option[LocalDate] =
+    covered
+      .filter(of => of.fund.forall(_ == fund) && !of.last.isBefore(first))
+      .map(of => if of.first.isBefore(first) then first else of.first)
+      .minOption
+
+  private def isLate(since: LocalDate, first: LocalDate): Boolean =
+    YearMonth.from(since).isAfter(YearMonth.from(first))
 
   /** Whether a table, read or not, may have expenses of the fund. */
   def hasTable(fund: String): Boolean = (read ++ notRead).exists(_.forall(_ == fund))
@@ -71,12 +100,28 @@ final case class Spending(
         Option.when(ofLocal.nonEmpty)(ofLocal.map(_.amount).sum),
         ofLocal.size,
         Tally.of(others.map(Some(_)) ++ inFund),
-        notRead.nonEmpty ||
+        notRead.nonEmpty || lacksBeginning(year, budget) ||
           placed.uncounted.exists(of => of.reason != UnusedReason.NoRate && of.mayBeIn(year))
       )
     )
 
+  /** Whether the tables of some fund begin after its first month in the `year`, also where they
+    * have nothing of it there.
+    */
+  private def lacksBeginning(year: Int, budget: Budget): Boolean =
+    budget.funds.filter(_.hasDayIn(year)).exists { fund =>
+      val first = Spending.firstDay(fund, Some(year))
+      coveredFrom(fund.id, first).exists(isLate(_, first))
+    }
+
 object Spending:
+
+  /** The fund's first day, in the `year` where one is given. */
+  private def firstDay(fund: Fund, year: Option[Int]): LocalDate =
+    year
+      .map(LocalDate.of(_, Month.JANUARY, 1))
+      .filter(_.isAfter(fund.first))
+      .getOrElse(fund.first)
 
   /** Places the rows of the `tables` as [[Expenses.placed]] does. One that did not read still
     * stands in the place of those that it replaces, and one that is replaced is not missed.
@@ -97,8 +142,18 @@ object Spending:
       localOf(files.rates, tables),
       read.map(fundOf),
       notRead.map(fundOf),
+      read.flatMap(of => coveredBy(of.table.rows, fundOf(of), today)),
       today
     )
+
+  /** `None` for rows of which none has a day until `today`. */
+  private def coveredBy(
+      rows: Vector[ExpenseRow],
+      fund: Option[String],
+      today: LocalDate
+  ): Option[Covered] =
+    val days = rows.flatMap(_.date).filterNot(_.isAfter(today))
+    days.minOption.zip(days.maxOption).map((first, last) => Covered(fund, first, last))
 
   /** The one local money of the rates, or else the one currency of the tables. */
   private def localOf(rates: Rates, tables: Vector[ChosenTable]): Option[String] =

@@ -232,7 +232,9 @@
         }
       ],
       "notCompared": null,
+      "since": null,
       "until": null,
+      "beginLate": false,
       "spentNotCompared": null
     }
   ],

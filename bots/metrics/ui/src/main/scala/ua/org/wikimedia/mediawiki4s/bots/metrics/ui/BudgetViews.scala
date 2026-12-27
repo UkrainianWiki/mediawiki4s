@@ -235,8 +235,10 @@ final case class BudgetExplainedView(finding: BudgetFindingView, reason: String)
 
 /** The budget of a `fund`, by its id, in a year: `year` is `None` for one that is not looked at by
   * year. `until` is the last day that the tables of expenses have of the fund in the year, and
-  * without one nothing is known of what was spent. `notCompared` is the id of a
-  * [[PageNotCompared]], and `spentNotCompared` that of a [[SpentNotCompared]].
+  * without one nothing is known of what was spent. `since` is the first day of the fund in the year
+  * that they cover, and they `beginLate` where that is after its first month there: then what was
+  * spent is at least what is known. `notCompared` is the id of a [[PageNotCompared]], and
+  * `spentNotCompared` that of a [[SpentNotCompared]].
   */
 final case class FundInYearView(
     fund: String,
@@ -246,7 +248,9 @@ final case class FundInYearView(
     findings: Vector[BudgetFindingView],
     explained: Vector[BudgetExplainedView],
     notCompared: Option[String],
+    since: Option[LocalDate],
     until: Option[LocalDate],
+    beginLate: Boolean,
     spentNotCompared: Option[String]
 ) derives ReadWriter
 
@@ -282,7 +286,9 @@ object FundInYearView:
         reason.map(of => BudgetExplainedView(BudgetFindingView.of(finding), of.reason))
       ),
       view.notCompared.map(_.id),
+      view.since,
       view.until,
+      view.beginLate,
       view.spentNotCompared.map(_.id)
     )
 

@@ -331,6 +331,7 @@
     "not-read",
     "unused",
     "no-rows",
+    "not-from-the-start",
     "not-to-the-end"
   ],
   "unusedReasons": [

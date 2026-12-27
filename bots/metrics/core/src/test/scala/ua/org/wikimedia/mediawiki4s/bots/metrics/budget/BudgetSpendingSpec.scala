@@ -68,7 +68,16 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       hasFunds = false
     )
 
-  private def ofMain(rows: ExpenseRow*): ChosenTable = table("a.tsv", Some("main"), rows*)
+  /** A row before every fund, by which a table covers a year from its beginning: money received,
+    * whose fund nobody knows.
+    */
+  private val Before = row("2024-12-31", "", "-1").copy(fund = Told.Is("nobody"))
+
+  /** A table of the main fund that covers all before its last row. */
+  private def ofMain(rows: ExpenseRow*): ChosenTable = beginning(rows*)(Before)
+
+  private def beginning(rows: ExpenseRow*)(first: ExpenseRow*): ChosenTable =
+    table("a.tsv", Some("main"), first ++ rows*)
 
   private def notRead(name: String, fund: Option[String]): ChosenTable =
     table(name, fund).copy(isRead = false)
@@ -375,7 +384,14 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     why() shouldBe None
     view(budget(granted("prizes", "5")), Vector.empty, ofMain()).spentNotCompared shouldBe None
     SpentNotCompared.values.map(_.id) shouldBe
-      Array("year-not-over", "not-read", "unused", "no-rows", "not-to-the-end")
+      Array(
+        "year-not-over",
+        "not-read",
+        "unused",
+        "no-rows",
+        "not-from-the-start",
+        "not-to-the-end"
+      )
   }
 
   it should "wait for the last month of the year, or of a fund that ends before" in {
@@ -408,6 +424,91 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     on(LocalDate.of(2025, 5, 21), short, "2025-04-30") shouldBe Some(NotToTheEnd)
   }
 
+  "A table that begins late" should "tell only the least that was spent before" in {
+    val of = budget(
+      line("prizes", "500", "9"),
+      line("prizes", "500", "9").copy(year = Some(2026))
+    )
+    val late = table(
+      "a.tsv",
+      Some("main"),
+      row("2025-12-30", "prizes", "3"),
+      row("2026-01-20", "prizes", "4")
+    )
+    val before = viewIn(2025, of, late)
+    money(one(before, "prizes").figures) shouldBe sums("", "3", "497")
+    (before.beginLate, before.isSpentAtLeast) shouldBe (true, true)
+    before.since shouldBe Some(LocalDate.of(2025, 12, 30))
+    (told(before), before.spentNotCompared) shouldBe (Vector.empty, Some(NotFromTheStart))
+    spending(of, late).all(2025, of).map(_.isAtLeast) shouldBe Some(true)
+    val year = viewIn(2026, of, late)
+    (year.beginLate, year.isSpentAtLeast) shouldBe (false, false)
+    year.since shouldBe Some(LocalDate.of(2026, 1, 1))
+    spending(of, late).all(2026, of).map(_.isAtLeast) shouldBe Some(false)
+    // A payment of 2025 that was made in 2026 tells nothing of the days of 2025.
+    val told2025 = row("2026-01-20", "prizes", "4").copy(year = Told.Is(2025))
+    viewIn(2025, of, table("a.tsv", Some("main"), told2025)).spentNotCompared shouldBe
+      Some(NotFromTheStart)
+  }
+
+  it should "be one whose first row is late, of whatever fund that is" in {
+    val of = budget(line("prizes", "500", "9"))
+    val paid = Vector(row("2025-03-04", "prizes", "3"), row("2025-12-04", "prizes", "6"))
+    def seen(first: ExpenseRow*) =
+      val view = viewIn(2025, of, beginning(paid*)(first*).copy(hasFunds = true))
+      (view.beginLate, view.since.map(_.toString), view.spentNotCompared)
+    seen() shouldBe (true, Some("2025-03-04"), Some(NotFromTheStart))
+    val camp = row("2025-01-31", "tents", "-5").copy(fund = Told.Is("camp"))
+    seen(camp) shouldBe (false, Some("2025-01-31"), None)
+    seen(camp.copy(fund = Told.Is("nobody"))) shouldBe (false, Some("2025-01-31"), None)
+    seen(camp.copy(date = Some(LocalDate.of(2025, 2, 1)))) shouldBe
+      (true, Some("2025-02-01"), Some(NotFromTheStart))
+    // A row without a day tells nothing of the days.
+    seen(camp.copy(date = None)) shouldBe (true, Some("2025-03-04"), Some(NotFromTheStart))
+  }
+
+  it should "not be so beside another table that covers the beginning" in {
+    val of = budget(line("prizes", "500", "9"))
+    def half(name: String, fund: String, first: String, last: String) =
+      table(name, Some(fund), row(first, "prizes", "1"), row(last, "prizes", "2"))
+    val second = half("b.tsv", "main", "2025-07-01", "2025-12-04")
+    def seen(tables: ChosenTable*) =
+      val view = viewIn(2025, of, tables*)
+      (view.beginLate, view.spentNotCompared)
+    seen(second) shouldBe (true, Some(NotFromTheStart))
+    seen(half("a.tsv", "main", "2025-01-04", "2025-06-30"), second) shouldBe (false, None)
+    // One of another fund, and one that ended before the year.
+    seen(half("a.tsv", "camp", "2025-01-04", "2025-06-30"), second) shouldBe
+      (true, Some(NotFromTheStart))
+    seen(half("a.tsv", "main", "2024-01-04", "2024-12-31"), second) shouldBe
+      (true, Some(NotFromTheStart))
+  }
+
+  it should "be held against the first day of a fund that begins within the year" in {
+    val of = budget(line("prizes", "500", "9"))
+      .copy(funds = Vector(Main.copy(first = LocalDate.of(2025, 7, 10))))
+    def seen(first: String) =
+      val rows = Vector(row(first, "prizes", "4"), row("2025-12-04", "prizes", "5"))
+      val tables = table("a.tsv", Some("main"), rows*)
+      val view = viewIn(2025, of, tables)
+      (view.beginLate, view.spentNotCompared, spending(of, tables).all(2025, of).map(_.isAtLeast))
+    seen("2025-07-31") shouldBe (false, None, Some(false))
+    seen("2025-08-01") shouldBe (true, Some(NotFromTheStart), Some(true))
+  }
+
+  it should "be held against the first day of a fund that is not looked at by year" in {
+    val of = budget(granted("tents", "9").copy(fund = "camp", year = None))
+    def inEuro(day: String) = row(day, "tents", "5").copy(currency = Told.Is("EUR"))
+    val paid = table("a.tsv", Some("camp"), inEuro("2025-06-04"), inEuro("2026-01-04"))
+    val seen = BudgetView
+      .of(of, 2026, None, Some(Vector.empty), Some(spending(of, paid)))
+      .find(_.fund == Camp)
+    seen.map(view => (view.beginLate, view.isSpentAtLeast)) shouldBe Some((true, true))
+    // All that was spent is of the one year.
+    def isAtLeast(year: Int) = spending(of, paid).all(year, of).map(_.isAtLeast)
+    (isAtLeast(2025), isAtLeast(2026)) shouldBe (Some(true), Some(false))
+  }
+
   "All that was spent" should "be the local money as it was paid, with the others beside it" in {
     val of = budget(
       granted("prizes", "400"),
@@ -431,6 +532,7 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     val camp = table(
       "b.tsv",
       Some("camp"),
+      Before,
       in("XXX", row("2025-06-04", "tents", "20.5")),
       in("XXX", row("2026-01-04", "tents", "8"))
     )

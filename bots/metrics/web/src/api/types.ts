@@ -1198,6 +1198,8 @@ export const spentNotCompared = [
   'unused',
   /** No table has a row of the fund and year, so what was spent is not known. */
   'no-rows',
+  /** The tables begin after the first month. */
+  'not-from-the-start',
   /** The tables do not reach the last month. */
   'not-to-the-end'
 ] as const
@@ -1361,7 +1363,7 @@ export interface PaysForView {
 
 export interface SpentView {
   amount: Amount
-  /** Some payments are not counted, or a table did not read. */
+  /** Some payments are not counted, a table did not read, or the tables begin late. */
   atLeast: boolean
 }
 
@@ -1466,6 +1468,12 @@ export interface FundInYearView {
    * known of what was spent.
    */
   until: Day | null
+  /** The first day of the fund in the year that these tables cover, whatever fund their first rows
+   * are of.
+   */
+  since: Day | null
+  /** They begin after the fund's first month in the year, so what was spent is at least that. */
+  beginLate: boolean
   spentNotCompared: SpentNotCompared | null
 }
 
