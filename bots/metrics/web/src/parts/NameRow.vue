@@ -64,6 +64,8 @@ const choice = computed(() =>
 const canChoose = computed(
   () => props.view.names.canSave && (props.isMade || props.matched === undefined)
 )
+/** Whether what was not saved is in a form, which can be cancelled. */
+const isForm = computed(() => canChoose.value && choice.value !== undefined)
 const title = computed(() =>
   props.name.kind === 'direction' ? publishedDirection(props.name.name) : props.name.name
 )
@@ -128,7 +130,9 @@ async function close(): Promise<void> {
   if (isSaving.value) return
   matching.delete(key.value)
   await nextTick()
-  root.value?.querySelector<HTMLElement>('[data-choose]')?.focus()
+  const heading = root.value?.querySelector<HTMLElement>('.name__heading')
+  const button = root.value?.querySelector<HTMLElement>('[data-choose]')
+  ;(button ?? heading)?.focus()
 }
 
 /** Saves, or asks first when other years lose what is there. */
@@ -180,7 +184,7 @@ async function give(ids: string[] | null): Promise<void> {
 
 <template>
   <li ref="root" class="name" :data-name="key">
-    <h4 class="name__heading">{{ title }}</h4>
+    <h4 class="name__heading" tabindex="-1">{{ title }}</h4>
     <p class="name__about">
       {{ what }}
       <template v-if="count">
@@ -243,9 +247,21 @@ async function give(ids: string[] | null): Promise<void> {
       </p>
     </template>
     <p v-if="isSaving" class="name__about" role="status">{{ msg('being-saved') }}</p>
-    <p v-if="canChoose && isDropped" class="name__problem" role="alert">{{ msg('names-dropped') }}</p>
-    <p v-else-if="state?.problem !== undefined" class="name__problem" role="alert">
-      <not-saved-text of="match" :problem="state.problem" />
+    <p
+      v-if="(canChoose && isDropped) || state?.problem !== undefined"
+      class="name__problem"
+      role="alert"
+    >
+      <template v-if="canChoose && isDropped">{{ msg('names-dropped') }}</template>
+      <not-saved-text v-else of="match" :problem="state!.problem!" />
+      <cdx-button
+        v-if="!isForm && !isSaving"
+        weight="quiet"
+        :aria-label="nameOf(msg('dismiss'))"
+        @click="close"
+      >
+        {{ msg('dismiss') }}
+      </cdx-button>
     </p>
 
     <confirm-dialog

@@ -257,6 +257,14 @@ function submit(): void {
     <p v-if="isSaving" class="finding__remark" role="status">{{ msg('being-saved') }}</p>
     <p v-if="problem !== undefined" class="finding__problem" role="alert">
       <not-saved-text of="explain" :problem="problem" />
+      <cdx-button
+        v-if="draft === undefined"
+        weight="quiet"
+        :aria-label="nameOf(msg('dismiss'))"
+        @click="close"
+      >
+        {{ msg('dismiss') }}
+      </cdx-button>
     </p>
   </li>
 </template>

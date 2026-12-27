@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CdxMessage } from '@wikimedia/codex'
+import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 
 import type { PublishedView } from '../api/types'
@@ -108,6 +108,29 @@ function firstOf(row: HTMLElement | undefined): HTMLElement | null | undefined {
   return row?.querySelector<HTMLElement>('input:not(:disabled), [data-choose]')
 }
 
+/** Takes the warning of `key` away; what was chosen stays where only the list of its row is folded. */
+function forget(key: string): void {
+  const of = matching.get(key)
+  const isFolded = made.value.some(({ name }) => rowKey(props.view.year, name, true) === key)
+  if (isFolded && of?.ids) matching.set(key, { ...of, problem: undefined })
+  else matching.delete(key)
+}
+
+/** Does it at a person's word, whose focus would be lost with the button. */
+async function dismiss(key: string): Promise<void> {
+  const tab = root.value?.parentElement
+  forget(key)
+  await nextTick()
+  const target =
+    lostWarning.value ??
+    shownRows()
+      .map(firstOf)
+      .find((one) => one) ??
+    root.value?.querySelector<HTMLElement>('[data-made] button') ??
+    tab?.querySelector<HTMLElement>('button')
+  target?.focus()
+}
+
 /**
  * Saves what `name` is, of the row `from`. The focus stays with a match that was changed, and goes
  * from one that was taken back to where the name waits again; from a name that is matched now it
@@ -120,7 +143,7 @@ async function save(
   from: string
 ): Promise<NotSaved | undefined> {
   const title = titleOf(name)
-  for (const { key } of lost.value) matching.delete(key)
+  for (const { key } of lost.value) forget(key)
   const waited = rows.value.map((one) => rowKey(props.view.year, one.name, false))
   const own = [false, true].map((isMade) => rowKey(props.view.year, name, isMade))
   const problem = await match(name, ids)
@@ -185,6 +208,12 @@ usePageSeen(() => (seen.value = [...waiting.value]))
         <cdx-message v-for="one in lost" :key="one.key" type="warning" class="names__notice">
           <p><strong>{{ one.title }}</strong></p>
           <p><not-saved-text of="match" :problem="one.problem" /></p>
+          <cdx-button
+            :aria-label="msg('finding-act', one.title, msg('dismiss'))"
+            @click="dismiss(one.key)"
+          >
+            {{ msg('dismiss') }}
+          </cdx-button>
         </cdx-message>
       </div>
       <ul v-if="rows.length" class="names__list" :aria-labelledby="`${id}-names`">

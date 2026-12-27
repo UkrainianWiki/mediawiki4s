@@ -41,8 +41,9 @@ export interface Reading {
 /**
  * Why an explanation or a match was not saved: the file was changed, or what it is of is gone. With
  * `unknown` it may have been saved, since the bot answered neither to it nor to what it has now.
+ * With `other-year` it was never sent, since another year was opened before its turn came.
  */
-export type NotSaved = 'changed' | 'gone' | 'unknown' | NotDone
+export type NotSaved = 'changed' | 'gone' | 'other-year' | 'unknown' | NotDone
 
 /** What is being saved, or was not. */
 export interface Saving<Problem> {
@@ -202,7 +203,7 @@ export function newPublished(bot: Bot, year: Readonly<Ref<number | undefined>>):
     const of = year.value
     return next(async () => {
       const now = view.value
-      if (of === undefined || now?.year !== of) return 'gone'
+      if (of === undefined || now?.year !== of) return 'other-year'
       const asked = await bot.ask(() => ask(of, now))
       if (asked.answer) {
         show(of, asked.answer)

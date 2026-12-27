@@ -919,7 +919,10 @@ was read is saved at once.
   two has. People are compared by [your organisation's method](#programmes-directions-and-targets), pages and
   files for the year and for each programme. The published targets are compared with `targets.tsv` here too;
   those that the file lacks have a list of their own.
-- **Small differences**, under 10 or under 1 %, are folded, not left out.
+- **Small differences** are folded, not left out. A difference is measured by its share of the larger number:
+  against the count and the targets it is small below 10 % (101 and 109, but not 1 and 9), in the report
+  itself below 1 %, since those numbers should fit exactly. What only one side has is never small, unless it
+  is 0.
 - **The report beside the count:** all results in one table. *No number found in the report* does not say that
   the report has none: the bot may not have been able to read it, or it stands under a name that you have not
   matched.

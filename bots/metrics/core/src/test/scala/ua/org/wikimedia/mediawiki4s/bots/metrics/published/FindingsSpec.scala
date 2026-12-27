@@ -1422,13 +1422,74 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     levels(half, 500, 500, 900)(250, 250, 400) should contain(Level.Direction)
   }
 
-  "A finding" should "be small below 10, or below 1 % of what it is compared with" in {
+  "A finding of the count" should "be small below 10 % of the larger figure" in {
+    def isSmall(published: Long, counted: Long) =
+      val year = NoYear.copy(content = Vector(known("files", counted)))
+      compared(year, NoPairs)(ofYear("files", published)).map(_.isSmall)
+    isSmall(101, 109) shouldBe Vector(true)
+    isSmall(109, 101) shouldBe Vector(true)
+    isSmall(9001, 10000) shouldBe Vector(true)
+    isSmall(1, 9) shouldBe Vector(false)
+    isSmall(3, 4) shouldBe Vector(false)
+    isSmall(90, 100) shouldBe Vector(false)
+  }
+
+  "A finding of a target" should "be small below 10 % too, but not when it has no other" in {
+    def isSmall(published: Long, target: Target) =
+      against(target)(ofYear("files", published)).map(_.isSmall)
+    isSmall(101, target(OfFiles, None, 109)) shouldBe Vector(true)
+    isSmall(1, target(OfFiles, None, 9)) shouldBe Vector(false)
+    isSmall(5, target(OfPages, None, 9)) shouldBe Vector(false)
+    val two = Vector(row(Photos, "files", 4, "K4"), row(Articles, "files", 5, "K5"))
+    against(target(OfPages, None, 9))(two*).map(of => (of.names.size, of.isSmall)) shouldBe
+      Vector((2, false))
+  }
+
+  "What only one side has" should "never be small" in {
+    val year = NoYear.copy(content = Vector(known("files", 5)))
+    compared(year, NoPairs)(ofYear("organisers", 3)).map(of => (of.kind, of.isSmall)) should
+      contain theSameElementsAs
+      Vector((FindingKind.OnlyPublished, false), (FindingKind.OnlyCounted, false))
+    val programme = compared(NoYear, NoPairs)(row(Photos, "files", 5, "K4"))
+    programme.map(of => (of.kind, of.published, of.isSmall)) shouldBe
+      Vector((FindingKind.OnlyPublished, None, false))
+  }
+
+  it should "be small when it is 0" in {
+    val none = Finding.of(
+      FindingKind.OnlyPublished,
+      ofYear("files", 0),
+      None,
+      Vector.empty,
+      Vector.empty
+    )
+    none.isSmall shouldBe true
+  }
+
+  "A finding in the report itself" should "be small below 1 % of the larger figure" in {
     def isSmall(page: Long, sheet: Long) =
       found(ofYear("files", page), cell(Level.Year, "", "files", sheet, "K2", None)).map(_.isSmall)
-    isSmall(109, 100) shouldBe Vector(true)
-    isSmall(110, 100) shouldBe Vector(false)
-    isSmall(1010, 1000) shouldBe Vector(false)
     isSmall(10099, 10000) shouldBe Vector(true)
+    isSmall(9901, 10000) shouldBe Vector(true)
+    isSmall(9900, 10000) shouldBe Vector(false)
+    isSmall(101, 109) shouldBe Vector(false)
+    isSmall(1, 2) shouldBe Vector(false)
+  }
+
+  it should "be measured by the whole difference of a total that lacks rows in both ways" in {
+    def lacking(left: Long, taken: Long) =
+      val rows = Vector(
+        row(Photos, Wikipedia, 100000, "G4"),
+        row(Articles, Wikipedia, left, "G5"),
+        row(Libraries, Wikipedia, taken, "G6")
+      )
+      val made = sum(Photos, Libraries).map(_.copy(without = Vector(Libraries)))
+      found(rows :+ rowsTotal(Wikipedia, 100000, "G7", made)*)
+        .map(of => (of.kind, of.isSmall))
+    lacking(900, 5) shouldBe
+      Vector((FindingKind.RowsLeftOut, true), (FindingKind.RowsTakenAway, true))
+    lacking(5000, 5) shouldBe
+      Vector((FindingKind.RowsLeftOut, false), (FindingKind.RowsTakenAway, false))
   }
 
   it should "have a key without its figures, of its own for each part and direction" in {
@@ -1479,7 +1540,7 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
     )
     val told = all.filterNot(_.kind == FindingKind.OnlyPublished)
     told.map(of => (of.kind, of.metric, of.isSmall)) shouldBe Vector(
-      (FindingKind.PageAndSheet, Some("files"), true),
+      (FindingKind.PageAndSheet, Some("files"), false),
       (FindingKind.SumDiffers, Some(Wikipedia), true),
       (FindingKind.Counted, Some("files"), false),
       (FindingKind.Counted, Some("organisers"), true),

@@ -102,7 +102,7 @@ Pure, over the published figures, the pairs and `report.json` of the year (the s
 5. **On one side only**: published programmes with figures and no activity in the register; programmes counted and not published; metrics likewise.
 6. **Targets**: the published targets against `targets.tsv`, and totals of targets against their rows.
 
-A finding smaller than 1 % or than 10 is folded under "small differences", never left out. Rounding to tens by the affiliate's method is no difference.
+A small finding is folded under "small differences", never left out. It is measured by the share of the difference in the larger figure, not by its number (the owner, 27 December: 1 beside 9 is nine times as much, while 101 beside 109 is less than 10 %): small below 10 % against the count and the targets, below 1 % inside the report itself, whose sums ought to match exactly. What only one side has is never small, but for a figure of 0. Rounding to tens by the affiliate's method is no difference.
 
 **Pages created and improved in one target** become a metric of the targets, `pages:{project}`: compared with created and improved together, in `targets.tsv`, the results' tree and `report.wiki`. Without it a plan that sets one number for both cannot be compared at all. It is a thing of targets alone: no register row can type it, and no case of `Metric` is added. Where a year has it beside a target of created or of improved pages, both are compared. A target of created pages alone is no target of `pages:`.
 

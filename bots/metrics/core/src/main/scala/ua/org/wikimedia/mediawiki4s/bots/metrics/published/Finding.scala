@@ -129,7 +129,6 @@ final case class Finding(
     names: Vector[(String, Long)],
     place: Option[String],
     comments: Vector[String],
-    isSmall: Boolean,
     remarks: Vector[Remark],
     figures: Vector[PublishedFigure]
 ):
@@ -159,6 +158,16 @@ final case class Finding(
     case FindingKind.TargetDiffers                  => FindingGroup.Targets
     case _                                          => FindingGroup.Report
 
+  /** Whether the difference is too small a part of the larger figure to be shown among the others.
+    * What only one side has is never small, unless it is 0, and neither is a finding without
+    * figures.
+    */
+  def isSmall: Boolean =
+    val limit = group match
+      case FindingGroup.Report => Finding.SmallInReport
+      case FindingGroup.Count | FindingGroup.Targets | FindingGroup.NoTarget => Finding.SmallBeside
+    published.orElse(other).isDefined && share < limit
+
   /** The difference as a part of the larger figure. */
   private[published] def share: BigDecimal =
     val largest = Vector(published, other).flatten.map(_.abs).maxOption.filter(_ > 0)
@@ -173,12 +182,13 @@ private[published] object Finding:
   private def escaped(part: String): String =
     part.replace(Escape, Escape + Escape).replace(Separator, Escape + Separator)
 
-  private val SmallNumber = 10
-  private val Percents = 100
+  /** Below this share a published figure is close to the counted one, or a target to the file's.
+    * The page names both limits (`smallBelow` of `findingCards.ts`).
+    */
+  private val SmallBeside = BigDecimal("0.1")
 
-  /** Less than 10, or less than 1 % of the figure `of`. */
-  def isSmall(difference: Long, of: Long): Boolean =
-    difference.abs < SmallNumber || BigDecimal(difference.abs) * Percents < BigDecimal(of.abs)
+  /** The same of figures of the report itself, which ought to fit each other exactly. */
+  private val SmallInReport = BigDecimal("0.01")
 
   /** A finding on a published figure, which is compared with `other`. Where `figure` is made of
     * several, the caller gives the finding those.
@@ -201,7 +211,6 @@ private[published] object Finding:
     names,
     Some(figure.place).filter(_.nonEmpty),
     figure.comment.toVector,
-    isSmall(other.fold(figure.figure)(figure.figure - _), other.getOrElse(figure.figure)),
     remarks,
     Vector(figure)
   )

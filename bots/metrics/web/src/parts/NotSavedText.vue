@@ -10,5 +10,6 @@ defineProps<{ of: 'explain' | 'match'; problem: NotSaved }>()
 <template>
   <with-reason v-if="typeof problem === 'object'" message="not-saved-why" :why="problem.why" />
   <template v-else-if="problem === 'no-answer'">{{ msg('not-saved-no-answer') }}</template>
+  <template v-else-if="problem === 'other-year'">{{ msg('not-saved-other-year') }}</template>
   <template v-else>{{ msg(`${of}-${problem}`) }}</template>
 </template>

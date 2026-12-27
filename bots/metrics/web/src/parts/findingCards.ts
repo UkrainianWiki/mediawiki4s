@@ -11,6 +11,12 @@ import { sourceOf } from './findingSource'
 /** What a card is about: the report alone, the report beside the count, or a target to be added. */
 export type FindingGroup = 'report' | 'count' | 'targets'
 
+/**
+ * Below how many per cent of the larger number a difference is small, as the bot has it
+ * (`Finding.isSmall`): the numbers of the report itself should fit each other exactly.
+ */
+export const smallBelow = { report: 1, count: 10 } as const
+
 /** What a person looks at and explains as one: the findings that have one cause. */
 export interface FindingCard {
   /** Tells one card from another, also when the figures change. */
