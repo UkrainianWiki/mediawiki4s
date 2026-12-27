@@ -62,6 +62,21 @@ What was decided while building it, where the choice was open, and what it does 
 - **A plural goes by the language of the text**, not of the reader: an English text for a reader of Russian says "21 changes". Readers of Rusyn get
   the Ukrainian texts, as before.
 
+## Ours, and what others have
+
+- **Only the rows near the window are drawn, by our own code** (`virtual.ts`). A list of 592 rows was drawn in 0.7 s so, in 6.1 s with every row, and in 11.3 s
+  with every row under the browser's `content-visibility: auto`, which spares the painting and not the making of the rows (Chrome 159, 2026-12-27, on a
+  machine with other work: read them as proportions). The price is that the browser's own search does not find a row that is not drawn.
+- **Vue and Codex are the wiki's own in the script; the site is to have them, with Codex's tokens and icons, from npm in its bundle**, as
+  [Codex's guide](https://doc.wikimedia.org/codex/latest/using-codex/developing.html) says.
+- **No part of MediaWiki's core is copied** (its titles, messages, notices, widgets): the licence allows it, but each expects `mw`, jQuery and the wiki's data,
+  and we alone would follow its fixes.
+- **The site is to load nothing from a wiki's `load.php`.** Toolforge's rules [do not forbid it](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Web), though a
+  [draft policy](https://wikitech.wikimedia.org/wiki/Wikitech:Cloud_Services_Cross_Site_Policy) asks to keep such loads few. But the
+  [promise of stability](https://www.mediawiki.org/wiki/Stable_interface_policy/Frontend) is for code that runs on a wiki, the answer needs the wiki's own
+  start-up code, and the wiki would learn who reads the site.
+- **A monument's name in a list is the field that its configuration names** (`nameField`), else the first column of text: the Dutch lists have the province's code before it.
+
 ## The script on a wiki
 
 What wikis have, looked up on 2026-12-27:
@@ -99,7 +114,7 @@ What was decided:
 What it does not do:
 
 - The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
-- `monument-lists.js` is 479 KB (145 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- `monument-lists.js` is 454 KB (134 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
 - An address with an id finds the first of several rows with it.
 
 ## Not tried

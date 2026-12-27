@@ -14,8 +14,8 @@ What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
 
 | File | What it is | Size (gzip) |
 | --- | --- | --- |
-| `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 6 KB (3 KB) |
-| `monument-lists.js` | the editor, loaded by a click | 479 KB (145 KB) |
+| `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 7 KB (3 KB) |
+| `monument-lists.js` | the editor, loaded by a click | 454 KB (134 KB) |
 | `monument-lists.css` | its styles | 30 KB (6 KB) |
 
 The button is there for a signed-in reader (not a temporary account) who views the current text of
