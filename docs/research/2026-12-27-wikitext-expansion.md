@@ -7,8 +7,8 @@ design](../superpowers/specs/2026-12-26-wikitext-html-design.md)) was compared w
 
 ## Made-up pages
 
-- 1,263 saved pages, 263 of them written by hand for one rule each: the module's tests, all the same.
-- 60,000 random pages from two seeds, 30,000 of them never seen before the comparison: the same but for one, an address with an empty section, since mended.
+- 1,268 saved pages, 268 of them written by hand for one rule each: the module's tests, all the same.
+- 90,000 random pages from three seeds: all the same. The second seed had found one fault, an address with an empty section, mended before this count.
 - The 2,342 texts of MediaWiki's own parser tests in the image, with the articles of their files: 2,240 need nothing that the module lacks. 2,226 of these are
   the same. In the other 14 a call is left as it is written and a problem tells why: a message or a file that nobody told it about, or a special page.
 
