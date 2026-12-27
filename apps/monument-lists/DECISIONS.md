@@ -64,6 +64,15 @@ What was decided:
   a list. A property whose meaning changed, an event or a slot that is gone is not seen by this.
 - **Temporary accounts have no button**, as those who are not signed in.
 - **Commons and Wikidata are read without the account**, since nothing there is private or written.
+- **Nothing in a frame**: the wiki lets its articles be shown within another site's page, where unseen clicks could be led to a save. The loader puts
+  no button there, and the editor's file refuses too.
+- **The script is written so that saving does not change it**: MediaWiki turns every saved text into Unicode's NFC, by which an expression of banana-i18n's
+  would no longer be one. What would change is written by its number, and the build stops where that would not mean the same.
+- **An open menu of fixes stays as it was opened**, though a lookup answers meanwhile. The entries of a settlement's or an order's input still follow what is
+  typed, and the wiki's articles come below the page's own a moment later; what is picked there is seen in the input.
+- **The address leads an open editor to another row**, once a window over the list is closed.
+- **The browser's Back**, while the editor is open: when it was opened by a link to `#monument-lists` on the page, the address changes and the editor stays (it goes to
+  the row that the earlier address names, if any); when by the button, the wiki's page is left as at any other time. The changes are kept in the browser.
 - **The loader is silent when its one question fails**: there is no button then, and nothing says why but the browser's list of requests.
 - **In Minerva** the button is an icon, as its neighbours are, and that it loads is said in a notice.
 - **In Vector 2022 on a narrow window** the skin itself puts the button into its menu "More".
@@ -71,7 +80,7 @@ What was decided:
 What it does not do:
 
 - The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
-- `monument-lists.js` is 478 KB (144 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- `monument-lists.js` is 479 KB (145 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
 - An address with an id finds the first of several rows with it.
 
 ## Not tried

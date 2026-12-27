@@ -15,19 +15,26 @@ What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
 | File | What it is | Size (gzip) |
 | --- | --- | --- |
 | `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 6 KB (3 KB) |
-| `monument-lists.js` | the editor, loaded by a click | 478 KB (144 KB) |
+| `monument-lists.js` | the editor, loaded by a click | 479 KB (145 KB) |
 | `monument-lists.css` | its styles | 30 KB (6 KB) |
 
 The button is there for a signed-in reader (not a temporary account) who views the current text of
 a wikitext page that they can probably edit, in a namespace of the lists of `config/`, when it uses
 one of their row templates. The last is one request to the wiki; on any other page nothing is asked.
 Vue and Codex are the wiki's own (`vue` and `@wikimedia/codex`). The editor lies over the page, whose
-place, focus and scroll come back when it is closed; after a save the page is read anew.
-`{page}#monument-lists` opens the editor at once, `#monument-lists={id}` at the first row with that id.
+place, focus and scroll come back when it is closed; after a save, or one that no answer came to,
+the page is read anew. In a frame of another page there is neither the button nor the editor.
+`{page}#monument-lists` opens the editor at once, `#monument-lists={id}` at the first row with that
+id; when the address comes to name another id, the open editor goes there.
 
-**As a script of one account.** Make three pages with the files' text under one's own user page (a
-page whose name ends in `.js` or `.css` can be edited by its owner and the interface administrators
-alone):
+**As a script of one account.** A line in `common.js` that loads a page of somebody else gives that
+person the use of one's account: whatever they write there runs with all its rights, now and after
+every later change. So the three pages are to be one's own, made of files that one has built.
+
+First the files, in this folder: `npm ci --ignore-scripts`, then `npm run build:gadget`.
+
+Then three pages with their text, whole and unchanged, under one's own user page (a page whose name
+ends in `.js` or `.css` can be edited by its owner and the interface administrators alone):
 
 - `User:{name}/monument-lists/loader.js`
 - `User:{name}/monument-lists/monument-lists.js`
@@ -38,6 +45,16 @@ and one line in `User:{name}/common.js`:
 ```js
 mw.loader.load( '/w/index.php?title=User:{name}/monument-lists/loader.js&action=raw&ctype=text/javascript' );
 ```
+
+Afterwards, signed in, a page with a list has "Edit the list" among its actions, before "View
+history" (in Minerva an icon, in Vector 2022 on a narrow window an entry of the menu "More"); a click
+puts the editor over the page. Other pages look as before. Where it is missing, reload the page past
+the browser's cache; a click that fails says so, and the browser's console has why after
+`monument-lists:`.
+
+To take it out, remove the line from `common.js`: nothing of it runs any more. The three pages may
+then be blanked or deleted. Changes not saved stay in the browser, under names that begin with
+`monument-lists:`, until its data of the wiki are cleared.
 
 The names of the three files must stay as they are, since the loader finds the others beside itself.
 Where it cannot tell its own address, `mw.config.set( 'monumentListsFrom', '{address of loader.js}' )`
