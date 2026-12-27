@@ -29,9 +29,10 @@ private[lua] final class Svg(page: ScriptPage, exchange: Exchange):
       if named.exists((name, _) => name == "xmlns") then
         named.map((name, value) => if name == "xmlns" then address else name -> value)
       else named :+ address
-    val opening = all.map((name, value) => s""" $name="${inAttribute(value)}"""").mkString
     val out = Buffer(machine)
-    out.write(LuaString.of(s"<svg$opening>"))
+    out.write(LuaString.of("<svg"))
+    all.foreach((name, value) => out.write(LuaString.of(s""" $name="${inAttribute(value)}"""")))
+    out.write(LuaString.of(">"))
     out.write(content)
     out.write(LuaString.of("</svg>"))
     out.text
@@ -40,17 +41,22 @@ private[lua] final class Svg(page: ScriptPage, exchange: Exchange):
     val source = image("toImage", call)
     machine.meter.steps(source.length.toLong)
     val checked = attributes("toImage", call, Third).flatMap: (name, value) =>
-      // Its check looks at the rest of the text again and again, but at no text that is too long
-      if name == "style" && value.length <= StyleText.Longest then
-        machine.meter.steps(value.length.toLong * value.length / Meter.BytesOfStep)
-      if Allowed.contains(name) then allowed(name, Utf8.repaired(value)).map(name -> _)
+      if Allowed.contains(name) then
+        val repaired = Utf8.repaired(value)
+        // Its check looks at the rest of the text again and again, but at no text that is too long
+        if name == "style" && repaired.length <= StyleText.Longest then
+          machine.meter.steps(repaired.length.toLong * repaired.length / Meter.BytesOfStep)
+        allowed(name, repaired).map(name -> _)
       // Those that MediaWiki lets through besides, which `setImgAttribute` refuses
       else if name.startsWith("data-") || name.startsWith("xmlns:") then refuse()
       else None
     val address = s"data:image/svg+xml;base64,${Base64.getEncoder.encodeToString(source.bytes)}"
-    val written = (checked :+ ("src" -> address))
-      .map((name, value) => s""" $name="${inAttribute(LuaString.of(value))}"""")
-    Array(text(page.html(s"<img${written.mkString}>")))
+    val out = Buffer(machine)
+    out.write(LuaString.of("<img"))
+    (checked :+ ("src" -> address)).foreach: (name, value) =>
+      out.write(LuaString.of(s""" $name="${inAttribute(LuaString.of(value))}""""))
+    out.write(LuaString.of(">"))
+    Array(text(page.html(out.text.utf8)))
 
   /** A table of texts by names. */
   private def attributes(name: String, call: Arguments, number: Int): Vector[(String, LuaString)] =

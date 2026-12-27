@@ -31,7 +31,9 @@ private[lua] final class Host(
   /** The frames of the running module. */
   val frames: Frames = Frames(page, machine.meter, fail)
 
-  machine.holder = Some(frames)
+  machine.holder = Some: live =>
+    frames.addTo(live)
+    ustring.addTo(live)
 
   /** `mw.executeModule`, which runs a function of a module. */
   val execute: Value = setUp()
@@ -122,7 +124,7 @@ private[lua] final class Host(
             call(1) match
               case table: LuaTable =>
                 TableCopy
-                  .of(table, machine.meter)
+                  .of(table, machine)
                   .fold(machine.invoke(clone, Array(table)))(Array(_))
               case other => Array(other)
         )
@@ -203,8 +205,10 @@ private[lua] final class Host(
     val written = pages
       .json(name)
       .getOrElse(fail(s"bad argument #1 to 'mw.loadJsonData' ('$name' is not a valid JSON page)"))
+    val source = LuaString.of(written)
+    exchange.parsing(source)
     Json
-      .read(LuaString.of(written), exchange.holding())
+      .read(source, exchange.holding())
       .fold(_ => Nil, value => exchange.toLua(TextFunctions.forLua(value)))
 
   private def expression(call: Arguments): Array[Value] = call(1) match

@@ -90,7 +90,7 @@ private[expand] final class Templates(
   /** `from` is the page before `title`, for which it stays when `title` is not there. */
   @tailrec private def follow(title: Title, from: PageTitle, redirects: Int): Reached =
     val name = titles.pageTitle(title)
-    textOf(title, name) match
+    textOf(title, name).orElse(message(title)) match
       case None       => Reached(from, None)
       case Some(text) =>
         redirect(text).filter(_ => redirects > 0) match
@@ -116,11 +116,11 @@ private[expand] final class Templates(
           Some(text)
         case Some(PageAnswer.Missing) =>
           missing += name
-          Option.when(title.ns == Namespace.MediaWiki)(message(title))
+          None
         case None => notKnownTo(name)
 
   /** A message that no page of the wiki changes still has its text. */
-  private def message(title: Title): String =
+  private def message(title: Title): Option[String] = Option.when(title.ns == Namespace.MediaWiki):
     val key = Templates.messageKey(title.text.value)
     site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
 

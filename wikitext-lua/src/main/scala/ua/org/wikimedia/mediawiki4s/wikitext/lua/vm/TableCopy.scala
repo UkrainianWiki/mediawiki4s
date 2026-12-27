@@ -10,9 +10,12 @@ import TableCopy.*
 /** Copies a table with all that is in it as Scribunto's `mw.clone` does, step by step, so that the
   * copy has the same order. It is done here since each `{{#invoke}}` copies all global tables.
   */
-private[lua] final class TableCopy private (meter: Meter):
+private[lua] final class TableCopy private (meter: Meter) extends Holder:
 
   private val copies = IdentityHashMap[LuaTable, LuaTable]()
+
+  /** The copies that are there so far; what they hold beside one another is the program's. */
+  private[lua] def addTo(live: Live): Unit = copies.values.forEach(live.add(_))
 
   private def copied(table: LuaTable, depth: Int): LuaTable =
     if depth > MostDepth then throw NotPlain
@@ -39,9 +42,14 @@ private[lua] object TableCopy:
   /** `table` copied, or `None` for one that Lua must copy itself: with metamethods that have a say
     * in it, or with more tables in one another than there is room for.
     */
-  def of(table: LuaTable, meter: Meter): Option[LuaTable] =
-    try Some(TableCopy(meter).copied(table, 0))
-    catch case NotPlain => None
+  def of(table: LuaTable, machine: Machine): Option[LuaTable] =
+    val copy = TableCopy(machine.meter)
+    machine.hold(copy)
+    val made =
+      try Some(copy.copied(table, 0))
+      catch case NotPlain => None
+    machine.release()
+    made
 
   private val Watched = Vector(Events.Pairs, Events.NewIndex, Events.Metatable)
   private val MostDepth = 100

@@ -57,6 +57,7 @@ private[lua] object StyleText:
   private val Comment = "(?s)/\\*.*?\\*/".r
   private val Control = "[\\x00-\\x08\\x0b\\x0e-\\x1f\\x7f\\ufffd]".r
 
+  // MediaWiki has `[\s,]+url` at the end, which finds the same and takes far longer
   private val Insecure =
     ("(?i)expression|accelerator\\s*:|-o-link\\s*:|-o-link-source\\s*:|-o-replace\\s*:|url\\s*\\(|" +
-      "src\\s*\\(|image\\s*\\(|image-set\\s*\\(|attr\\s*\\([^)]+[\\s,]+url").r
+      "src\\s*\\(|image\\s*\\(|image-set\\s*\\(|attr\\s*\\([^)]+[\\s,]url").r

@@ -23,7 +23,13 @@ private[lua] final class ScriptRun(
 ) extends Scripts:
 
   private val meter = Meter(limits)
-  private val pages = ModulePages(page, read)
+  private val pages = ModulePages(
+    page,
+    (name, text) =>
+      // Also for one that another page has had read, so that a page always gives the same
+      meter.steps(text.length.toLong * Meter.StepsOfParsing)
+      read(name, text)
+  )
 
   // scalafix:off DisableSyntax.var
   /** The machine of the modules, from the first call on. */

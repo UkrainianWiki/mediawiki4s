@@ -58,6 +58,10 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 ## Modules in a page
 
+- **Calls in an error's text are expanded** (`error('{{#expr:1+1}}', 0)` shows 2), as MediaWiki does: the text is put into a message before the message's
+  calls are expanded. A `<nowiki>` beside such a call stays as it is written there, and is the mark of a tag here.
+- **A module's own text counts as work** each time a page has it read, also when it was kept from an earlier page, so that a page always gives the same.
+
 - **After an outermost call that is given up** (a problem, and the call stays as it is written) the next call begins with a new machine: what the stopped
   module has left half done, and data of `mw.loadData` with marks of tags that are forgotten, must not reach it. So data may be loaded again after such a
   call. It takes about 0.4 ms. Work and memory go on being counted for the page.

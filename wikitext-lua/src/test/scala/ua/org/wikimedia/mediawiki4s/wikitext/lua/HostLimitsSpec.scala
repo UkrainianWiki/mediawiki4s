@@ -54,9 +54,45 @@ class HostLimitsSpec extends AnyFlatSpec with Matchers:
       .shouldBe(Vector.empty)
   }
 
-  "Limits that not even the libraries keep to" should "be told" in {
-    problems("return 1", LuaLimits(work = 1000, bytes = 1000)) shouldBe
+  private val less = LuaLimits.Default.copy(bytes = LuaLimits.Default.bytes / 2)
+
+  "What the host keeps for later calls" should "count" in {
+    val searches = "for i = 1, 100 do mw.ustring.find('a', ('x'):rep(9900) .. i) end "
+    val more = "for i = 1, 40 do local x = ('y'):rep(1e6) .. i end"
+    problems(more, less) shouldBe Vector.empty
+    problems(searches + more, less) shouldBe Vector(Kind.OverLimit("luaMemory"))
+  }
+
+  "A copy of tables that is not whole yet" should "count" in {
+    val tables = "local all = {} for i = 1, 400000 do all[i] = {} end "
+    problems(tables, LuaLimits.Default) shouldBe Vector.empty
+    problems(tables + "mw.clone(all)", LuaLimits.Default) shouldBe
       Vector(Kind.OverLimit("luaMemory"))
+  }
+
+  /** Runs `body` where there is a long page of data and a long module. */
+  private def withLongPages(body: String): Vector[Kind] =
+    val pages = Map(
+      "Модуль:M" -> s"local p = {} function p.f(frame) $body end return p",
+      "Модуль:D.json" -> (" " * 2_000_000 + "{}"),
+      "Модуль:Long" -> s"--${"x" * 2_000_000}\nreturn {}"
+    ).map((name, text) => PageTitle(name) -> text)
+    Expander(saved.site, PageSource.of(pages), Limits.Default, LuaModules(few))
+      .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      .problems
+      .map(_.kind)
+
+  "A page that the host reads" should "count by its length" in {
+    withLongPages("return 1") shouldBe Vector.empty
+    withLongPages("mw.loadJsonData('Модуль:D.json')") shouldBe Vector(Kind.OverLimit("luaWork"))
+    withLongPages("require('Модуль:Long')") shouldBe Vector(Kind.OverLimit("luaWork"))
+  }
+
+  "Limits that not even the libraries keep to" should "be told" in {
+    problems("return 1", LuaLimits.Default.copy(bytes = 1000)) shouldBe
+      Vector(Kind.OverLimit("luaMemory"))
+    problems("return 1", LuaLimits.Default.copy(work = 1000)) shouldBe
+      Vector(Kind.OverLimit("luaWork"))
   }
 
   "Odd arguments" should "never end the expansion" in {

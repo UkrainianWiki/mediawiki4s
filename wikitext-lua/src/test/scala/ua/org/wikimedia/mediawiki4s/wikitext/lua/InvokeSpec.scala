@@ -227,3 +227,23 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     task.get() shouldBe (true, true)
     seen.get shouldBe "the interrupt"
   }
+
+  it should "stay when the source fails" in {
+    val asked = CountDownLatch(1)
+    val failing = new PageSource:
+      def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+        asked.countDown()
+        CountDownLatch(1).await()
+        Map.empty
+      def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty
+    val task = FutureTask: () =>
+      intercept[InterruptedException]:
+        Expander(saved.site, failing, Limits.Default, LuaModules())
+          .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      Thread.currentThread.isInterrupted
+    val caller = Thread(task)
+    caller.start()
+    asked.await()
+    caller.interrupt()
+    task.get() shouldBe true
+  }

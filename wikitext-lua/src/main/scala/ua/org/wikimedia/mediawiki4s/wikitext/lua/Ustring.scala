@@ -83,6 +83,13 @@ private[lua] final class Ustring(exchange: Exchange):
         last = Some(found)
         found
 
+  /** What is kept here for later calls. */
+  def addTo(live: Live): Unit =
+    last.foreach(known => live.add(known.text))
+    patterns.keySet.forEach: (written, _) =>
+      live.add(written)
+      live.add(written.length * BytesOfPattern)
+
   private def number(name: String, call: Arguments, number: Int, otherwise: Double): Double =
     exchange.number(name, call, number).getOrElse(otherwise)
 
@@ -287,12 +294,16 @@ private[lua] final class Ustring(exchange: Exchange):
 
   /** Where `wanted` is first in `bytes` from `from` on, or -1. */
   private def indexOf(bytes: Array[Byte], wanted: Array[Byte], from: Int): Int =
-    @tailrec def isAt(place: Int, index: Int): Boolean =
-      index == wanted.length ||
-        (bytes(place + index) == wanted(index) && isAt(place, index + 1))
+    @tailrec def alike(place: Int, index: Int): Int =
+      if index == wanted.length || bytes(place + index) != wanted(index) then index
+      else alike(place, index + 1)
+    def isAt(place: Int): Boolean =
+      val count = alike(place, 0)
+      if count > Meter.BytesEach then meter.steps(count / Meter.BytesEach)
+      count == wanted.length
     @tailrec def next(place: Int): Int =
       if place + wanted.length > bytes.length then -1
-      else if isAt(place, 0) then place
+      else if isAt(place) then place
       else next(place + 1)
     val found = next(from)
     meter.steps((if found < 0 then bytes.length - from else found - from) / Meter.BytesSearched)
@@ -462,4 +473,7 @@ private object Ustring:
   /** The size of the longest page (`$wgMaxArticleSize`). */
   private val MostBytes = 2_097_152
   private val MostOfPattern = 10_000
+
+  /** About what a pattern that was read takes, for each byte of its text. */
+  private val BytesOfPattern = 32L
   private val MostPatterns = 100

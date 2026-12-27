@@ -64,6 +64,9 @@ object HostileModules:
     "mw.svg.new():setImgAttribute('id', (' '):rep(2e6)):toImage()",
     "mw.svg.new():setImgAttribute('style', s):toImage()",
     "mw.svg.new():setImgAttribute('style', ('attr('):rep(2000)):toImage()",
+    "mw.svg.new():setImgAttribute('style', ('attr('):rep(1000) .. (' '):rep(5000)):toImage()",
+    "mw.svg.new():setImgAttribute('style', ('ї'):rep(2000) .. ('attr('):rep(1500)):toImage()",
+    "mw.ustring.find(('a'):rep(2097152), ('a'):rep(9999) .. 'b', 1, true)",
     "mw.ext.ParserFunctions.expr(('1+'):rep(1e6) .. '1')",
     "mw.ext.ParserFunctions.expr(('('):rep(1e6))",
     Other + "frame:preprocess(o)",
@@ -97,6 +100,7 @@ object HostileModules:
   private val Tables = pairs("{}")
 
   val Large: Vector[String] = Vector(
+    "local i = mw.svg.new() for n = 1, 20 do i:setAttribute('a' .. n, ('&'):rep(1e6)) end i:toString()",
     "for i = 1, 1200 do frame:preprocess(('x'):rep(2e6) .. i) end",
     "for i = 1, 90 do frame:newChild{args = {('x'):rep(2e6) .. i}} end",
     s"mw.ustring.gsub('a', 'a', $Texts)",

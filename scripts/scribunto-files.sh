@@ -2,7 +2,8 @@
 # Writes the Lua files of Scribunto that mediawiki4s-wikitext-lua runs, as they are at one commit of
 # its branch REL1_47, with their licence and a NOTICE.md, to the module's resources. Nothing else
 # writes there. The commit is that of scripts/scribunto-source.sh.
-# Exit status: 0 done, 1 a failure (nothing is changed), 2 a usage error.
+# Exit status: 0 done, 1 a failure, 2 a usage error. The files are gathered first; a failure while the
+# old ones are replaced leaves a part of them: restore the folder from git.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

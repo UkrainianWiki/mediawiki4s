@@ -16,9 +16,10 @@ import LuaModules.*
   * What Scribunto has and this does not is never left out in silence: a module that looks for it
   * leaves the call as it is written, with a problem that names it.
   *
-  * It keeps the modules that it has read, so use one for all pages of a wiki. Several threads may
-  * use it at once. Each page, also one that calls no module, is expanded on a thread of its own
-  * with much room for calls in one another, and on that thread its page source is asked.
+  * It keeps the modules that it has read, by their names and as long as there is this one, so use
+  * one for all pages of a wiki. Several threads may use it at once. Each page, also one that calls
+  * no module, is expanded on a thread of its own with much room for calls in one another, and on
+  * that thread its page source is asked.
   */
 final class LuaModules private (limits: LuaLimits, absent: Set[String]) extends Scripting:
 
@@ -60,8 +61,10 @@ final class LuaModules private (limits: LuaLimits, absent: Set[String]) extends 
     val ended =
       try Some(task.get())
       catch
-        case failed: ExecutionException => throw failed.getCause
-        case _: InterruptedException    =>
+        case failed: ExecutionException =>
+          if wasInterrupted then Thread.currentThread.interrupt()
+          throw failed.getCause
+        case _: InterruptedException =>
           thread.interrupt()
           None
     ended match
