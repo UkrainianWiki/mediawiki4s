@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { BudgetLineView } from '../api/types'
 import { msg } from '../i18n/messages'
+import { whenLetGo } from '../state/pressing'
 import { lineText } from './budgetTexts'
 
 type Line = Pick<BudgetLineView, 'key' | 'number' | 'name'>
@@ -138,7 +139,7 @@ watch(loose, (now) => {
       @update:selected="choose"
       @input="typed"
       @focus="isUsed = true"
-      @blur="settle"
+      @blur="whenLetGo(settle)"
       @keydown.enter="enter"
     >
       <template #no-results>

@@ -5,6 +5,7 @@ import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef,
 import type { BudgetFundView, BudgetLineView, LineAfterView, MoveTriedView } from '../api/types'
 import { moneyText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
+import { whenLetGo } from '../state/pressing'
 import type { MoveSaid } from '../state/spending'
 import { type BudgetNotSaved, useBudget } from '../state/useBudget'
 import { amountText, lineText } from './budgetTexts'
@@ -70,9 +71,11 @@ async function look(): Promise<void> {
   // The day does not change what is left, but the bot wants one.
   const now = { ...said.value, date: said.value.date || props.fund.first }
   const { answer, why } = await spending.tryMove(props.fund.id!, props.from.key, now)
-  if (mine !== latest) return
-  after.value = answer
-  isUnfit.value = why?.startsWith('amount:') ?? false
+  whenLetGo(() => {
+    if (mine !== latest) return
+    after.value = answer
+    isUnfit.value = why?.startsWith('amount:') ?? false
+  })
 }
 
 watch(

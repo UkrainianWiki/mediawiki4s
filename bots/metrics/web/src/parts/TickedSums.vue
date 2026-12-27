@@ -4,6 +4,7 @@ import { onUnmounted, shallowRef, watch } from 'vue'
 import type { PaidSumsView } from '../api/types'
 import { msg } from '../i18n/messages'
 import { type Payable, paymentId } from '../state/payments'
+import { whenLetGo } from '../state/pressing'
 import { useBudget } from '../state/useBudget'
 import { tallyText } from './expenseTexts'
 
@@ -22,7 +23,9 @@ let latest = 0
 async function look(): Promise<void> {
   const mine = ++latest
   const { answer } = await state.sumsOf(props.payments)
-  if (mine === latest) sums.value = answer ?? null
+  whenLetGo(() => {
+    if (mine === latest) sums.value = answer ?? null
+  })
 }
 
 function stop(): void {

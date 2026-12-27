@@ -1569,6 +1569,21 @@ describe('An open line', () => {
     expect(focused()).toBe('Example lessons: Move money from this line')
   })
 
+  it('tells nothing above the button while a mouse is pressed on it', async () => {
+    bot.replies[move] = () => [200, spent]
+    await opened()
+    await openMove()
+    await fillMove()
+    await type('How much, in USD?', '60')
+    const button = byRole('button', 'Move')
+    await new DOMWrapper(button).trigger('mousedown')
+    await settled()
+    expect(shown()).not.toContain('will have')
+    await new DOMWrapper(button).trigger('mouseup')
+    await flushPromises()
+    expect(shown()).toContain('will have')
+  })
+
   it('warns when less than nothing is left, and moves all the same', async () => {
     const over = { ...triedSample.from, left: { amount: '-100', atMost: true }, over: true }
     bot.replies[tried] = () => [200, { ...triedSample, from: over }]

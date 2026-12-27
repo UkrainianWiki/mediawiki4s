@@ -194,6 +194,20 @@ async function typeLine(name: string | RegExp, words: string): Promise<void> {
   await flushPromises()
 }
 
+/** Presses a button as a mouse does: a field is left as it goes down, and the click comes last. */
+async function pressHeld(name: string | RegExp, whileHeld: () => void): Promise<void> {
+  const button = byRole('button', name)
+  await new DOMWrapper(button).trigger('mousedown')
+  ;(document.activeElement as HTMLElement).blur()
+  button.focus()
+  await flushPromises()
+  whileHeld()
+  await new DOMWrapper(button).trigger('mouseup')
+  await flushPromises()
+  await new DOMWrapper(button).trigger('click')
+  await flushPromises()
+}
+
 async function show(which: string): Promise<void> {
   await select('Show', which)
 }
@@ -473,6 +487,35 @@ describe('A line whose number is typed', () => {
     expect(said()!.payments[0]!.parts).toEqual([
       { ...postage, key: 'example-prizes', category: 'prizes' }
     ])
+  })
+
+  it('moves no button away from under the mouse that is pressed on it', async () => {
+    saves()
+    await openedList()
+    await press(`${parcelName}: Choose`)
+    const box = byRole('combobox', 'Budget line')
+    box.focus()
+    await flushPromises()
+    await new DOMWrapper(box).setValue('1.2')
+    await flushPromises()
+    // What stands on the line is told below the field, above the button, once it is taken.
+    await pressHeld('Save', () => expect(screen()).not.toContain('Left on this line now'))
+    expect(said()!.payments[0]!.parts).toMatchObject([{ key: 'example-postage' }])
+  })
+
+  it('that is none is told once the mouse is let go', async () => {
+    await openedList()
+    await press(`${parcelName}: Choose`)
+    const box = byRole('combobox', 'Budget line')
+    box.focus()
+    await flushPromises()
+    await new DOMWrapper(box).setValue('no line')
+    await flushPromises()
+    const none = 'Choose a line from the list, or empty the field.'
+    await pressHeld('Save', () => expect(screen()).not.toContain(none))
+    expect(screen()).toContain(none)
+    expect(bot.count(put)).toBe(0)
+    expect(focused()).toContain('Budget line')
   })
 
   it('is taken in place of the line that the payment had', async () => {
