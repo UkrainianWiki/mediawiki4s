@@ -70,11 +70,10 @@ final class Document private[wikitext] (
     *
     * These are the ones that the page's own text has. A template that the page calls may add
     * others, and one in a parameter counts only if the template shows it. Left out is a link whose
-    * name cannot be told without the wiki: one with a call or a parameter in the name, or with a
-    * character written as `&eacute;`, by a name that is neither a mark of wikitext nor a space. Not
-    * found is one in a tag whose content is no wikitext here, such as a caption of `<gallery>`. The
-    * target of a redirect, `#REDIRECT [[Category:Example files]]`, is given though MediaWiki does
-    * not put the page there: the parser does not know the wiki's words for a redirect.
+    * name cannot be told without the wiki: one with a call or a parameter in the name. Not found is
+    * one in a tag whose content is no wikitext here, such as a caption of `<gallery>`. The target
+    * of a redirect, `#REDIRECT [[Category:Example files]]`, is given though MediaWiki does not put
+    * the page there: [[Wikitext.redirect]] tells whether a text is one.
     */
   def categories: Vector[CategoryLink] =
     for

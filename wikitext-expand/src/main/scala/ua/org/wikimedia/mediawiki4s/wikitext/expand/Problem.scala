@@ -1,0 +1,43 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.Span
+
+/** Why a piece of a page is not as MediaWiki would have it. `call` is the outermost call or
+  * parameter of the page in which it happened, a tag of the page or the page as a whole: that is
+  * left as it was written, unless the [[Problem.Kind]] says otherwise.
+  */
+final case class Problem(kind: Problem.Kind, call: Span)
+
+object Problem:
+
+  /** More cases may come in any release, so a `match` needs a last `case _`. */
+  enum Kind:
+
+    /** A parser function that this module does not have, by MediaWiki's id (`invoke`). */
+    case NoFunction(id: String)
+
+    /** A variable that this module does not have, by MediaWiki's id (`numberofarticles`). */
+    case NoVariable(id: String)
+
+    /** The [[PageSource]] does not know about this page, which `{{…}}` or `#ifexist` needs. */
+    case PageNotKnown(title: PageTitle)
+
+    /** A page of another wiki, which has the prefix `name`. */
+    case OtherWiki(name: String)
+
+    /** Whether there is a special page `name`, or what it shows. */
+    case SpecialPage(name: String)
+
+    /** `ExpansionSite.messages` has no text for `key`. The notice of an error is there in
+      * MediaWiki's English then; a call that asks for the message itself is left as written.
+      */
+    case MessageNotKnown(key: String)
+
+    /** One of the [[Limits]] was passed, by its field's name. The text has MediaWiki's notice at
+      * that place, as the wiki's would, with its number written as 5000000; past `expensive`,
+      * `#ifexist` takes a page for a missing one, without a notice. For a text that is not a
+      * template's and grows past twenty times `includeBytes`, such as an argument, the call stays
+      * as it is written.
+      */
+    case OverLimit(limit: String)

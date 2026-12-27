@@ -1,0 +1,67 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.util.regex.Pattern
+
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+
+/** Expands pages of the wiki of the saved answers. */
+object Expanding:
+
+  val site: ExpansionSite = Answers.saved.site
+
+  val Page: PageTitle = PageTitle("ExampleWiki:Зразок сторінки/Частина один")
+
+  /** Templates by their names. */
+  def templates(texts: (String, String)*): PageSource =
+    PageSource.of(texts.map((name, text) => PageTitle(s"Шаблон:$name") -> text).toMap)
+
+  def expand(text: String, source: PageSource): Expansion =
+    Expander(site, source).expand(Page, text, Answers.saved.at)
+
+  def expand(text: String): Expansion = expand(text, templates())
+
+  def expand(text: String, source: PageSource, limits: Limits): Expansion =
+    Expander(site, source, limits).expand(Page, text, Answers.saved.at)
+
+/** MediaWiki's expansion of a page beside ours. */
+final case class Compared(answer: Answer, ours: Expansion):
+
+  /** Whether the page needs a function or a variable that is not here. */
+  def waits: Boolean = ours.problems
+    .map(_.kind)
+    .exists:
+      case _: (Problem.Kind.NoFunction | Problem.Kind.NoVariable) => true
+      case _                                                      => false
+
+  /** MediaWiki's text. A tag that `#tag:nowiki` was given stays a mark in it: when all around such
+    * marks is the same, the text is ours.
+    */
+  private def expanded: String =
+    val around = answer.expanded.split(MarkOfTruth, -1).toVector.map(Pattern.quote)
+    val tags = MarkOfTruth.r
+      .findAllMatchIn(answer.expanded)
+      .map(mark => s"<${Pattern.quote(mark.group(1))}\\b.*?>")
+      .toVector
+    val isOurs = tags.nonEmpty &&
+      around.zipAll(tags, "", "").map(_ + _).mkString("(?s)", "", "").r.matches(ours.text)
+    if isOurs then ours.text else answer.expanded
+
+  private def MarkOfTruth = "\u007f'\"`UNIQ--([^\u007f]*?)-[0-9A-F]{8}-QINU`\"'\u007f"
+
+  /** What is not the same, `None` when all is. */
+  def difference: Option[String] =
+    val here = (ours.text, ours.defaultSort.map(Marks.removed), ours.displayTitle)
+    val theirs = (expanded, answer.defaultSort.map(Marks.removed), answer.displayTitle)
+    Option.unless(here == theirs):
+      s"""${answer.page.id}: ${answer.page.text}
+         |  pages:  ${answer.page.pages}
+         |  ours:   $here
+         |  theirs: $theirs
+         |  ${ours.problems}""".stripMargin
+
+object Compared:
+
+  def of(answer: Answer, wiki: Answers): Compared =
+    val page = answer.page
+    val expander = Expander(wiki.site, page.source)
+    Compared(answer, expander.expand(PageTitle(page.title), page.text, wiki.at))

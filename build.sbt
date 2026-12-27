@@ -74,6 +74,22 @@ lazy val wikitext = project
     )
   )
 
+// A page's templates expanded without a wiki, by the parser above; its specs read the wiki's own
+// description of itself with core.
+lazy val wikitextExpand = project
+  .in(file("wikitext-expand"))
+  .dependsOn(wikitext, core % Test)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-expand",
+    description := "The templates of a wikitext page expanded without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
 // or JSON and read back from CSV or TSV by its header. The base module depends on nothing; CSV and
 // JSON are modules of their own, so a tool takes FastCSV or ujson only with the format it uses.
@@ -1003,6 +1019,7 @@ lazy val root = project
   .aggregate(
     model,
     wikitext,
+    wikitextExpand,
     tables,
     core,
     testkit,

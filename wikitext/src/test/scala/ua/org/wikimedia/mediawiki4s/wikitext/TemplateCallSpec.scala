@@ -187,12 +187,16 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
     call("{{w:a}}").isCallable shouldBe true
   }
 
-  it should "be None for a name with a character by its name that is not read" in
-    Vector("{{caf&eacute;}}", "{{:caf&eacute;}}", "{{user:caf&eacute;}}").foreach: source =>
-      withClue(s"$source: "):
-        call(source).title shouldBe None
-        call(source).isCallable shouldBe true
-  call("{{a#caf&eacute;}}").title shouldBe Some(PageTitle("Шаблон:A"))
+  it should "read a character by its name" in {
+    call("{{caf&eacute;}}").title shouldBe Some(PageTitle("Шаблон:Café"))
+    call("{{a&NotEqualTilde;}}").title shouldBe Some(PageTitle("Шаблон:A\u2242\u0338"))
+    call("{{a#caf&eacute;}}").title shouldBe Some(PageTitle("Шаблон:A"))
+  }
+
+  it should "be None for a name that no character has" in {
+    call("{{caf&nosuch;}}").title shouldBe None
+    call("{{caf&nosuch;}}").isCallable shouldBe false
+  }
 
   it should "be None for a subpage name, which needs the page's own title" in
     Vector("{{/a}}", "{{../a}}", "{{../../}}").foreach: source =>
@@ -277,18 +281,46 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
   }
 
   private def ofWords(source: String, functions: String*): Vector[TemplateCall] =
-    val words = MarkupWords(
+    ofWiki(source, functions.map(word => word -> Vector(word)).toMap, Map.empty)
+
+  private def ofWiki(
+      source: String,
+      functions: Map[String, Vector[String]],
+      others: Map[String, Vector[String]]
+  ): Vector[TemplateCall] =
+    def words(texts: Vector[String]) = texts.map(MarkupWords.Word(_, caseSensitive = false)).toSet
+    val magicWords = MarkupWords(
       Set.empty,
-      functions.map(MarkupWords.Word(_, caseSensitive = false)).toSet,
-      Set.empty,
+      functions.view.mapValues(words).toMap,
+      Map.empty,
+      others.view.mapValues(words).toMap,
       Vector.empty
     )
-    Wikitext.parse(source, WikiSyntax.of(TitleCodec(namespaces), words)).templates
+    Wikitext.parse(source, WikiSyntax.of(TitleCodec(namespaces), magicWords)).templates
 
   it should "go by the wiki's own words" in {
     val calls = ofWords("{{#якщо:a|b}}{{#ЯКЩО:a|b}}{{якщо:a|b}}", "#якщо")
     calls.map(_.isFunction) shouldBe Vector(true, true, false)
     calls.flatMap(_.title) shouldBe Vector(PageTitle("Шаблон:Якщо:a"))
+  }
+
+  it should "go by the wiki's own words for how a page is put in" in {
+    val others = Map(
+      "subst" -> Vector("ПІДСТ:", "SUBST:"),
+      "msgnw" -> Vector("НОВНУТР:"),
+      "raw" -> Vector("СИРИЙ:")
+    )
+    Vector("{{ПІДСТ:А}}", "{{ підст: А }}", "{{subst:А}}", "{{новнутр:А}}", "{{НОВНУТР:Сирий:А}}")
+      .foreach: source =>
+        withClue(s"$source: "):
+          ofWiki(source, Map.empty, others).flatMap(_.title) shouldBe Vector(PageTitle("Шаблон:А"))
+    ofWiki("{{msgnw:А}}", Map.empty, others).flatMap(_.title) shouldBe
+      Vector(PageTitle("Шаблон:Msgnw:А"))
+  }
+
+  it should "take the English words where the wiki's are not given" in {
+    ofWiki("{{subst:А}}{{msg:А}}", Map.empty, Map.empty).flatMap(_.title) shouldBe
+      Vector(PageTitle("Шаблон:А"), PageTitle("Шаблон:А"))
   }
 
   it should "be true for a function's word that is a namespace's name too" in {

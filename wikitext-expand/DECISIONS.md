@@ -1,0 +1,57 @@
+# Decisions and known gaps of `mediawiki4s-wikitext-expand`
+
+What the module does where MediaWiki leaves a choice, where it does otherwise than MediaWiki 1.47, and what it does not have. A new decision or gap goes
+here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser); how pages are read is in
+[the parser's list](../wikitext/DECISIONS.md).
+
+## A call that cannot be expanded
+
+- The whole **outermost** call (or parameter) of the page stays as it is written, not only the part that cannot be expanded: half a table with a call in it
+  would be a text that neither MediaWiki nor the page has. Its tags, sort key and title to show are taken back. What it has counted towards the limits is not.
+- Such a call is **not failed ahead of time**: `{{#if:x|a|{{#invoke:…}}}}` is `a`, since MediaWiki does not look at the other branch either.
+- **A page of another wiki** (`{{w:a}}`) is not asked for, though a wiki that allows it (`$wgEnableScaryTranscluding`) would show it.
+- **A special page** (`{{Special:Version}}`) is not expanded. MediaWiki puts in the few that may be, and writes a link for the others.
+- A redirect to another wiki counts as a page that is not there.
+
+## Notices and messages
+
+- MediaWiki's notice of an error is in the wiki's language if `ExpansionSite.messages` has its text, else in English, and a problem tells which text was
+  missing. A text with a call in it (`{{PLURAL:$1|…}}`) is not filled in: the English one stands for it.
+- A page `MediaWiki:Key` that is not there has the text of the message, from `messages` too; without it the call stays as it is written.
+
+## Marks
+
+- A template that is called again **without arguments** gives the same text, so its tags have the same marks, as in MediaWiki: `tags` has a tag once though
+  `marked` has its mark twice.
+- `text` has each tag written out as the page has it, with the calls in it as they are written: what they mean is for the extension of the tag.
+
+## The state of a page
+
+- A template may ask for the page of the wiki that it is on by `{{/a}}`: it goes by the page that is expanded, not by the template's own name, as in MediaWiki.
+- Whether a page has subpages is told by `NamespaceInfo.subpages`.
+- A tag inside `{{#tag:nowiki|…}}` is written out. MediaWiki leaves its own mark there (`UNIQ--ref-…-QINU`), which readers then see.
+
+## Numbers
+
+- `#expr`, `#ifeq` and `#switch` calculate, round, compare and write numbers as PHP 8.3 does, with 14 digits. `round` was compared with PHP's on 400,000
+  numbers and differed on one, 6.8E-299 to 310 places.
+- `sin`, `exp`, `^` and their like come from Java's `Math`, whose last digit may be another than that of the C library: the 14 digits hide it but for a
+  number that is nearly a half of the last one.
+
+## The start of a line
+
+- A call whose text begins with `{|`, `:`, `;`, `#` or `*` gets a new line before it, unless it stands first in a line. A template that is called at the
+  start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
+  wiki that turns it off gives one empty line more there.
+
+## Limits, files and redirects
+
+- A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may
+  be twenty times as long; past that its outermost call stays as it is written, where MediaWiki goes on until its memory ends.
+- The notices of `unstripDepth` and `unstripBytes` have the number without the language's blanks or commas (`5000000`).
+- `{{#ifexist:Media:a.jpg}}` asks `PageSource.filesExist`, since a file of a shared repository has no page on the wiki. A source that does not tell leaves
+  the call as it is written.
+- No redirect leads to `Special:Mypage` and the five like it (`$wgInvalidRedirectTargets`): such a page is put in as text. They are known by their English
+  names only.
+- A page of a namespace that the wiki does not let be transcluded (`$wgNonincludableNamespaces`) is put in, where MediaWiki writes a link.
+- The control character U+007F becomes `?` in the page as in its templates; `action=expandtemplates` keeps it in the page.

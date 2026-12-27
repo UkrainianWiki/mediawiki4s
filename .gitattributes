@@ -14,6 +14,7 @@ apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguis
 
 # Written by `scripts/wikitext-truth.sh` alone: the trees that MediaWiki gives.
 wikitext/src/test/resources/trees/** linguist-generated
+wikitext-expand/src/test/resources/expansions/mediawiki-*.jsonl linguist-generated
 
 # Golden files compared byte for byte: the same line ends on every checkout.
 bots/popular/core/src/test/resources/**/golden/*.svg text eol=lf
