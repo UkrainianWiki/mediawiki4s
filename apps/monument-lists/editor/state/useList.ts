@@ -29,6 +29,7 @@ import {
   ownSave,
   readGroups,
   reapplyGroups,
+  sameText,
   without,
   type Carried,
   type Doubt,
@@ -734,6 +735,10 @@ export function useList(
    */
   async function whose(sending: Sent): Promise<SaveOutcome> {
     const fresh = base.value?.revision
+    if (fresh?.id === sending.revision) {
+      // Nobody has saved since: the wiki composes the letters of a text, or this reading lags behind.
+      return { kind: 'unchanged', ...(!sameText(fresh.text, sending.text) && { already: 'unknown' }) }
+    }
     const made = fresh && (await ownSave(apis.list, title, config, sending, fresh).catch(() => undefined))
     if (made?.kind === 'arrived') {
       const { revision, over } = made

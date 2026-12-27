@@ -137,6 +137,29 @@ describe('the ids that a save changed are told', () => {
       expect(told).toEqual([[[change], 'ExampleUser']])
     })
 
+    test('by nobody since, where only the form of its letters differs, as nothing to save', async () => {
+      const composed = old.replace('Mill', 'Caf\u00e9')
+      const { list, wiki } = await opened([
+        latest(1),
+        edit(
+          { ...editParams(1, old.replace('Mill', 'Cafe\u0301')), assertuser: 'ExampleUser' },
+          { edit: { result: 'Success', nochange: true } }
+        ),
+        newest(1, composed)
+      ], memory(), 1, composed)
+      list.set(list.rows.value[0]!.key, 'name', 'Cafe\u0301')
+      const text = composed.replace('Caf\u00e9', 'Cafe\u0301')
+      expect(await list.save('s', { ...shown, text })).toEqual({ kind: 'unchanged' })
+      wiki.done()
+    })
+
+    test('by a save that the reading does not show yet, as not known whose', async () => {
+      const { list, told, wiki } = await changed(latest(1), unchanged, newest(1, old))
+      expect(await list.save('s', shown)).toEqual({ kind: 'unchanged', already: 'unknown' })
+      wiki.done()
+      expect(told).toHaveLength(1)
+    })
+
     test('by whom cannot be told', async () => {
       const failed = { ...since(), error: new Error('offline') }
       const unread = { ...newest(3, sent), error: new Error('offline') }
