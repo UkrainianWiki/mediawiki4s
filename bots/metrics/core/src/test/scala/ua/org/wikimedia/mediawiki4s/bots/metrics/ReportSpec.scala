@@ -81,7 +81,9 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     def shareOf(target: Long) =
       val text = wiki(
         counted(OfContest),
-        Made.copy(targets = Vector(Target(2025, Metric.Files, None, target, Basis.Method))),
+        Made.copy(targets =
+          Vector(Target(2025, TargetMetric.Counted(Metric.Files), None, target, Basis.Method))
+        ),
         today = Today
       )
       table(text, "Totals against targets") match
@@ -91,8 +93,43 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     shareOf(0) shouldBe "–"
   }
 
+  it should "show a target of pages created and improved together beside both" in {
+    val pages = Target(2025, TargetMetric.Pages("wikipedia"), None, 100, Basis.Method)
+    val affiliate = Made.copy(targets = Vector(pages))
+    val summer = OfSummer.copy(typed = Map(Metric.PagesImproved("wikipedia") -> 21))
+    val of = counted(OfMarathon, summer)
+    val (_, rows) = table(wiki(of, affiliate, today = Today), "Totals against targets")
+    val shown = rows.filter(_.head.startsWith("Pages")).map(_.take(6))
+    shown shouldBe Vector(
+      Vector(
+        "Pages created and improved, Wikipedia",
+        "whole affiliate",
+        "100",
+        "110",
+        "110%",
+        "count and numbers typed in"
+      ),
+      Vector("Pages created, Wikipedia", "whole affiliate", "–", "50", "–", "count"),
+      Vector(
+        "Pages improved, Wikipedia",
+        "whole affiliate",
+        "–",
+        "60",
+        "–",
+        "count and numbers typed in"
+      )
+    )
+    val totals = Report.totals(yearOf(of, affiliate)).linesIterator.map(_.split("\t", -1).toVector)
+    totals.filter(_(1) == "pages:wikipedia").map(_.slice(1, 6)).toVector shouldBe
+      Vector(Vector("pages:wikipedia", "count", "110", "", "100"))
+    wiki(of, affiliate, labels = Labels.of("uk").value) should include(
+      "Створені й поліпшені сторінки, Вікіпедія"
+    )
+  }
+
   it should "round up the share of a figure that is at most so much" in {
-    val returning = Target(2025, Metric.ReturningEditors, None, 90, Basis.Method)
+    val returning =
+      Target(2025, TargetMetric.Counted(Metric.ReturningEditors), None, 90, Basis.Method)
     val text =
       wiki(counted(OfContest, OfTraining), Made.copy(targets = Vector(returning)), today = Today)
     val (header, rows) = table(text, "Totals against targets")
@@ -427,7 +464,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   }
 
   it should "tell what the row of a part's programme lacks, and what its target is compared with" in {
-    val editors = Target(2025, Metric.Editors, Some("community"), 100, Basis.Method)
+    val editors =
+      Target(2025, TargetMetric.Counted(Metric.Editors), Some("community"), 100, Basis.Method)
     val text = wiki(Whole, Made.copy(targets = Vector(editors)))
     val (_, rows) = table(text, "Totals against targets")
     rows.head.slice(3, 6) shouldBe Vector("110", "affiliate’s method", "105")
@@ -446,7 +484,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   it should "say why the programmes may add up to more than the affiliate, once" in {
     val why = "so the programmes may add up to more than the whole affiliate."
     for basis <- Basis.values do
-      val editors = Target(2025, Metric.Editors, Some("community"), 100, basis)
+      val editors =
+        Target(2025, TargetMetric.Counted(Metric.Editors), Some("community"), 100, basis)
       wiki(Whole, Made.copy(targets = Vector(editors))).split(why, -1) should have size 2
     wiki(Whole, Made.copy(targets = Vector(Everyone))) should not include why
   }
@@ -516,7 +555,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   it should "tell a number that the year has and the target of the part's programme lacks" in {
     val contest = OfContest.copy(typed = Map(Metric.Organisers -> 12))
     val region = count(Region, typed = Map(Metric.Organisers -> 3))
-    val organisers = Target(2025, Metric.Organisers, Some("community"), 10, Basis.Method)
+    val organisers =
+      Target(2025, TargetMetric.Counted(Metric.Organisers), Some("community"), 10, Basis.Method)
     val text = wiki(
       counted(contest, OfNational, region),
       Made.copy(targets = Vector(organisers))
@@ -575,7 +615,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
       editors = accounts((1 to 24) ++ (301 to 314)*),
       newEditors = Set.empty
     )
-    val editors = Target(2025, Metric.Editors, Some("community"), 150, Basis.Method)
+    val editors =
+      Target(2025, TargetMetric.Counted(Metric.Editors), Some("community"), 150, Basis.Method)
     val text = wiki(counted(OfContest, national), Made.copy(targets = Vector(editors)))
     val (_, rows) = table(text, "Totals against targets")
     rows.head(3) shouldBe "38"
@@ -636,7 +677,8 @@ class ReportSpec extends AnyFlatSpec with Matchers with MadeUpYear:
 
   it should "mark the content that a programme lacks of its part's typed numbers" in {
     val part = OfNational.copy(typed = Map(Metric.Files -> 50))
-    val files = Target(2025, Metric.Files, Some("community"), 200, Basis.Method)
+    val files =
+      Target(2025, TargetMetric.Counted(Metric.Files), Some("community"), 200, Basis.Method)
     val of = counted(OfContest, part)
     val affiliate = Made.copy(targets = Vector(files))
     val (_, rows) = table(wiki(of, affiliate), "Totals against targets")

@@ -17,10 +17,13 @@ export interface Project {
   project: Readonly<Ref<ProjectView | undefined>>
   /**
    * The year that the screen is about; none when the project has none. One that a person picks is
-   * that of both screens, and each opens on its own before.
+   * that of all screens; before, the first opens on its own, and the results and the decisions on
+   * theirs.
    */
   year: WritableComputedRef<number | undefined>
-  /** Makes `year` that of both screens, as when a person picks it. */
+  /** The year of the results and of the decisions, also while the first screen is open. */
+  reportYear: Readonly<Ref<number | undefined>>
+  /** Makes `year` that of all screens, as when a person picks it. */
   pick(year: number | undefined): void
   /** Why the project could not be read the last time, when the bot said so. */
   problem: Readonly<Ref<string | undefined>>
@@ -38,7 +41,7 @@ export function useProject(): Project {
 
 /** What the year of a screen depends on beside the project. */
 export interface Seen {
-  /** Whether the results are open, and not the first screen. */
+  /** Whether the results or the decisions are open, and not the first screen. */
   isResults: Readonly<Ref<boolean>>
   /** The last count. */
   run: Readonly<Ref<RunView | undefined>>
@@ -70,6 +73,15 @@ export function newProject(bot: Bot, { isResults, run }: Seen): Project {
     picked.value = chosen
   }
 
+  const reportYear = computed(() => {
+    if (isResults.value) return year.value
+    if (!project.value) return undefined
+    const { years } = project.value
+    const { value } = picked
+    if (value !== undefined && years.includes(value)) return value
+    return yearOfResults(project.value, run.value)
+  })
+
   // The results look anew each time they are opened.
   watch(isResults, () => (ofResults.value = undefined), { flush: 'sync' })
   watch(
@@ -98,7 +110,15 @@ export function newProject(bot: Bot, { isResults, run }: Seen): Project {
     })
   }
 
-  return { project: readonly(project) as Project['project'], year, pick, problem, reload, save }
+  return {
+    project: readonly(project) as Project['project'],
+    year,
+    reportYear,
+    pick,
+    problem,
+    reload,
+    save
+  }
 }
 
 /** The year on which the first screen opens: the newest without a report, or the newest. */
@@ -107,7 +127,7 @@ function yearToCount({ years, reports }: ProjectView): number | undefined {
 }
 
 /**
- * That on which the results open: the year of a count that runs or whose report is not saved, else
+ * That on which the results and the decisions open: the year of a count that runs or whose report is not saved, else
  * the newest that has something to show, or the newest.
  */
 function yearOfResults({ years, reports }: ProjectView, run?: RunView): number | undefined {

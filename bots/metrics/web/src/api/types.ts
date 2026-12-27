@@ -439,6 +439,8 @@ export interface InAllData {
 export interface TargetData {
   /** The year it was set for; `null` in a report written before this was told. */
   year: number | null
+  /** A metric's id, or `pages:{project}` of the pages created and improved together, which only a
+   * target has. */
   metric: string
   /** `null` for a target of the whole year. */
   programme: string | null
@@ -613,20 +615,61 @@ export interface PeopleView {
   people: PersonView[]
 }
 
+/** What may be found of an account, `works` its files or articles. */
+export const foundKinds = [
+  'registered',
+  'registered-unknown',
+  'registered-long-ago',
+  'registered-elsewhere',
+  'unified',
+  'unified-unknown',
+  'edited',
+  'not-edited',
+  'edited-unknown',
+  'works'
+] as const
+export type FoundKind = (typeof foundKinds)[number]
+
+export interface FoundView {
+  kind: FoundKind
+  /** The day it is about, as `2025-01-31`; `null` for a kind without one. */
+  date: string | null
+  /** The names of the first files or articles, as one text. */
+  works: string
+  /** How many others there are. */
+  more: number
+}
+
 /** What two values of a rule say of an account: `byValue` and `byCompare` whether each counts it. */
 export interface ComparedView {
   value: string
   compare: string
   byValue: boolean
   byCompare: boolean
+  /** What the bot wrote of it, in English. */
   detail: string
+  /** The same as data; empty when that text tells something else. */
+  found: FoundView[]
+}
+
+/** The kinds of the lists that name editors, in the register's words. */
+export const listSources = ['people-category', 'people-page', 'accounts'] as const
+export type ListSource = (typeof listSources)[number]
+
+/** A list that names editors: a category or a page of `wiki`, or a file, which has none. */
+export interface EditorList {
+  source: ListSource
+  name: string
+  wiki: string
 }
 
 /** An account on which a person decides, for one rule of one activity. It holds an account. */
 export interface CardView {
   activity: string
-  /** The activity's id when nothing tells its name. */
-  activityName: string
+  /** `null` when nothing that can be read tells it. */
+  activityName: string | null
+  /** Its id; empty when nothing tells it. */
+  programme: string
   /** The wikis to look at the account's edits on, as `uk.wikipedia`; maybe none. */
   wikis: string[]
   rule: DecisionRule
@@ -638,6 +681,8 @@ export interface CardView {
   reason: string
   /** Whether there can be a verdict; there can always be a reason. */
   canDecide: boolean
+  /** Those that may name the account as an editor, for the rule `named` alone. */
+  lists: EditorList[]
 }
 
 /** The differences and decisions of a year's report. It holds accounts. */
@@ -652,12 +697,17 @@ export interface DecisionsView {
   notInFigures: boolean
   /** Whether the file holds what a save does not keep: comments, columns or rows of one's own. */
   hasMore: boolean
-  /** Whether a rule has a value to compare, also when the rules cannot be read. */
+  /** Whether a value is compared in the year, also when the rules cannot be read. */
   compares: boolean
   /** Whether there is no table but one of an earlier count, for `restoreDecisions`. */
   keptAside: boolean
   /** Why the file cannot be read; there are then no cards. */
   problems: ProblemView[]
+}
+
+/** How many decisions wait, naming nobody; `null` without a report or a table that can be read. */
+export interface UndecidedView {
+  undecided: number | null
 }
 
 /** What a person says on one card of the table's `version`; neither a verdict nor a reason takes

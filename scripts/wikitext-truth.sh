@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# Asks MediaWiki 1.47 how it reads wikitext, in a throw-away wiki of its own without network, which
+# is removed at the end. See CONTRIBUTING.md, "The wikitext parser".
+#   trees {in.jsonl} {out.jsonl}  from lines {"id","text"} to lines {"id","text","tree"}: the
+#                                 preprocessor's tree of each text, in the form of TreeJson
+#   transcluded {in.jsonl} {out.jsonl}
+#                                 the same with "transcluded":true in each line: the trees of the
+#                                 texts as the pages get them that call them as templates
+#   links {in.jsonl} {out.jsonl}  from the same lines to lines {"id","text","links"}: the text with
+#                                 each template call as `x`, and the links, files and categories
+#                                 that MediaWiki records for it; the first line {"site"} tells the
+#                                 wiki's namespaces, interwiki prefixes and protocols
+#   save {seed} {out.jsonl} [{more.jsonl}]
+#                                 writes the saved trees of SavedTreesSpec: a first line with
+#                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
+#                                 Generated (through sbt) and of the texts of more.jsonl, in that
+#                                 order, as many as fit in 2 MB
+#   save-transcluded {seed} {out.jsonl} [{more.jsonl}]
+#                                 the same for transcluded texts: 1,000 of Generated's texts full of
+#                                 <noinclude> and its kin, as many as fit in 1 MB
+# The texts are shared among 4 processes of the one container.
+# Exit status: 0 done; 2 a usage error; 3 refused before anything was started (an input that cannot
+# be read, no folder for the output, no docker); 1 any other failure. The output is written only
+# when the status is 0.
+set -euo pipefail
+HERE="$PWD"
+cd "$(dirname "$0")/.."
+
+IMAGE=mediawiki:1.47
+NAME="mediawiki4s-wikitext-truth-$$"
+PARTS=4
+NOT_STARTED=3
+
+usage() {
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links {in.jsonl} {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
+  exit 2
+}
+
+fail() {
+  echo "wikitext-truth: $1" >&2
+  exit "${2:-1}"
+}
+
+# A path as the caller wrote it, seen from the repository's root.
+absolute() {
+  case "$1" in
+    /*) printf '%s\n' "$1" ;;
+    *) printf '%s\n' "$HERE/$1" ;;
+  esac
+}
+
+readable() {
+  if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
+}
+
+COMMAND="${1:-}" SEED="" IN="" MORE=""
+case "$COMMAND" in
+  trees | transcluded | links)
+    if [ "$#" -ne 3 ]; then usage; fi
+    IN="$(absolute "$2")"
+    OUT="$(absolute "$3")"
+    readable "$IN"
+    ;;
+  save | save-transcluded)
+    if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then usage; fi
+    SEED="$2"
+    if ! [[ "$SEED" =~ ^(0|[1-9][0-9]{0,17})$ ]]; then usage; fi
+    OUT="$(absolute "$3")"
+    if [ "$#" -eq 4 ]; then
+      MORE="$(absolute "$4")"
+      readable "$MORE"
+    fi
+    ;;
+  *) usage ;;
+esac
+if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
+if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
+
+WORK="$(mktemp -d)" || fail "no temporary folder could be made"
+STARTED=""
+STAGED=""
+cleanup() {
+  if [ -n "$STAGED" ]; then rm -f "$STAGED"; fi
+  if [ -n "$STARTED" ]; then docker rm -f "$NAME" > /dev/null 2>&1 || true; fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+# Starts the container and installs the wiki. Its administrator's password is made in the container
+# and is never printed or kept.
+start() {
+  STARTED=1
+  docker run -d --rm --name "$NAME" --network none "$IMAGE" sleep infinity > /dev/null ||
+    fail "the container could not be started"
+  docker exec "$NAME" bash -c 'mkdir -p /tmp/db && cd /var/www/html &&
+    php maintenance/run.php install --dbtype sqlite --dbpath /tmp/db --lang uk \
+      --pass "$(head -c 18 /dev/urandom | base64)" --server http://localhost Zz Admin > /dev/null &&
+    echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
+    fail "the wiki could not be installed"
+  docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php" ||
+    fail "Truth.php could not be copied into the container"
+}
+
+# truth {mode} {part} {parts}: Truth.php on the texts of stdin.
+truth() {
+  docker exec -i -e "MODE=$1" -e "PART=$2" -e "OF=$3" -w /var/www/html "$NAME" \
+    php -d memory_limit=4G -d display_errors=stderr maintenance/run.php /tmp/Truth.php
+}
+
+# in_parts {mode} {in} {out}: one line for each text of {in}, in its order.
+in_parts() {
+  local mode="$1" in="$2" out="$3" part pid pids=() parts=()
+  for ((part = 0; part < PARTS; part++)); do
+    truth "$mode" "$part" "$PARTS" < "$in" > "$WORK/part$part" &
+    pids+=("$!")
+    parts+=("$WORK/part$part")
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || fail "MediaWiki could not read every text"
+  done
+  # The parts take the texts in turn, so their lines are put back in turn.
+  paste -d '\n' "${parts[@]}" | sed '/^$/d' >> "$out" || fail "the parts could not be joined"
+}
+
+texts() { grep -c '[^[:space:]]' "$1" || true; }
+
+check_count() {
+  if [ "$(texts "$1")" -ne "$2" ]; then fail "MediaWiki answered $(texts "$1") lines, not $2"; fi
+}
+
+# Puts the result in its place whole: a copy that fails leaves what was there.
+publish() {
+  STAGED="$(mktemp "$OUT.XXXXXX")" || fail "cannot write $OUT"
+  # mktemp makes a file that only its owner can read.
+  { cp "$WORK/out" "$STAGED" && chmod "$(printf '%o' $((0666 & ~$(umask))))" "$STAGED" &&
+    mv -f "$STAGED" "$OUT"; } || fail "cannot write $OUT"
+  STAGED=""
+}
+
+trees_or_links() {
+  local expected
+  expected="$(texts "$IN")"
+  start
+  : > "$WORK/out"
+  if [ "$COMMAND" = links ]; then
+    truth site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
+    expected=$((expected + 1))
+  fi
+  in_parts "$COMMAND" "$IN" "$WORK/out"
+  check_count "$WORK/out" "$expected"
+  publish
+}
+
+# save {mode} {count} {most bytes} [marked]: {count} texts, of the kind that WriteGenerated is told.
+save() {
+  local mode="$1" count="$2" most="$3" kind="${4:+ $4}"
+  local main=ua.org.wikimedia.mediawiki4s.wikitext.WriteGenerated version
+  sbt -batch "wikitext/Test/runMain $main $SEED $count $WORK/in$kind" > "$WORK/sbt.log" 2>&1 || {
+    cat "$WORK/sbt.log" >&2
+    fail "the texts could not be made"
+  }
+  if [ -n "$MORE" ]; then cat "$MORE" >> "$WORK/in" || fail "cannot add $MORE"; fi
+  start
+  version="$(truth version 0 1 < /dev/null)" || fail "MediaWiki did not tell its version"
+  : > "$WORK/trees"
+  in_parts "$mode" "$WORK/in" "$WORK/trees"
+  check_count "$WORK/trees" "$(texts "$WORK/in")"
+  printf '{"mediawiki":"%s","seed":%s}\n' "$version" "$SEED" > "$WORK/out" ||
+    fail "the saved trees could not be put together"
+  LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most="$most" \
+    '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/trees" >> "$WORK/out" ||
+    fail "the saved trees could not be put together"
+  publish
+  echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/trees") trees to $OUT" >&2
+}
+
+case "$COMMAND" in
+  save) save trees 3000 2000000 ;;
+  save-transcluded) save transcluded 1000 1000000 marked ;;
+  *) trees_or_links ;;
+esac

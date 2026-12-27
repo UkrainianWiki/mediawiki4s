@@ -28,7 +28,6 @@ val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
-val SwebleVersion = "3.1.9"
 val MariadbVersion = "3.5.3"
 // The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
 val Slf4jVersion = "2.0.18"
@@ -55,6 +54,24 @@ lazy val model = project
     styleChecks,
     name := "mediawiki4s-model",
     description := "Shared data model of mediawiki4s: ids, titles, namespaces and page, revision, file and account records, without HTTP or JSON"
+  )
+
+// A parser of wikitext of our own, in which every node is a span of the source. Pure, on the shared
+// model; its specs read cases and trees in JSON (ujson) and unpack the archives of two other
+// parsers' test suites (commons-compress).
+lazy val wikitext = project
+  .in(file("wikitext"))
+  .dependsOn(model)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext",
+    description := "A parser of wikitext for mediawiki4s: a page's templates and links as spans of its source",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
@@ -357,7 +374,7 @@ lazy val examples = project
     extWikimedia,
     pageviews,
     cache,
-    wikitextSweble,
+    wikitext,
     dumpsCategories,
     dumpsHistory,
     dumpsPages,
@@ -603,28 +620,6 @@ lazy val cache = project
     )
   )
 
-// Reading wikitext with the Sweble parser, as legacy scalawiki does. A module of its own, since
-// Sweble brings several Java libraries.
-lazy val wikitextSweble = project
-  .in(file("wikitext"))
-  .settings(
-    compatSettings,
-    styleChecks,
-    name := "mediawiki4s-wikitext-sweble",
-    description := "Reads templates, links and the other parts of a wikitext with the Sweble parser",
-    libraryDependencies ++= Seq(
-      "org.sweble.wikitext" % "swc-engine" % SwebleVersion,
-      // Sweble needs JAXB's API, which has left the JDK.
-      "javax.xml.bind" % "jaxb-api" % "2.3.1",
-      // Sweble asks for commons-io 1.4 and commons-lang3 3.4, which have known vulnerabilities.
-      "commons-io" % "commons-io" % "2.20.0",
-      "org.apache.commons" % "commons-lang3" % "3.18.0",
-      // Sweble logs through slf4j: nothing is logged here, and no line says so.
-      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
-      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
-    )
-  )
-
 // The popular-articles bot: the most read articles of a wiki over a period. It only reads. The
 // engine, without a `main`, argument reading or console.
 lazy val botsPopular = project
@@ -720,7 +715,7 @@ lazy val botsMetrics = project
     replicas % "compile->compile;test->test",
     tablesCore,
     tablesCsv,
-    wikitextSweble
+    wikitext
   )
   .settings(
     compatNotPublished,
@@ -1007,6 +1002,7 @@ lazy val root = project
   .in(file("."))
   .aggregate(
     model,
+    wikitext,
     tables,
     core,
     testkit,
@@ -1018,7 +1014,6 @@ lazy val root = project
     database,
     pageviews,
     cache,
-    wikitextSweble,
     benchmarks,
     apidocs,
     apidocsGen,
@@ -1039,8 +1034,7 @@ extractDepSources := {
     (zio / Test / updateClassifiers).value,
     (pekko / Test / updateClassifiers).value,
     (ox / Test / updateClassifiers).value,
-    (botsCommon / Test / updateClassifiers).value,
-    (wikitextSweble / Test / updateClassifiers).value
+    (botsCommon / Test / updateClassifiers).value
   )
   val outDir = target.value / "dep-sources"
   val log = streams.value.log

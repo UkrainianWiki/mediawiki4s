@@ -20,7 +20,8 @@ import Api.given
   * `GET api/names/{file}`, `GET api/reports/{year}/people/{activity}`,
   * `GET api/runs/current/people/{activity}` and the three requests of
   * `api/reports/{year}/decisions` (`GET`, `PUT` and `POST …/restore`) name accounts, and a refusal
-  * of theirs names none.
+  * of theirs names none; how many decisions wait is told without them by
+  * `GET api/reports/{year}/undecided`.
   *
   * @param cannotCount
   *   why no count can be started, when none can
@@ -109,6 +110,8 @@ final class Handlers(
         Some(Route(Method.Get, _ => reportFile(year, name)))
       case Vector("api", "reports", year, "people", activity) =>
         Some(Route(Method.Get, _ => people(year, activity)))
+      case Vector("api", "reports", year, "undecided") =>
+        Some(Route(Method.Get, _ => undecided(year)))
       case _ => None
 
   /** The routes of an address, one for each method it takes. */
@@ -197,6 +200,11 @@ final class Handlers(
       answered(Ok, decisionsView(of, project.decisions(of)))
     )
 
+  /** The page asks for it with every year it shows, one without a report too. */
+  private def undecided(year: String): Response =
+    val table = folderOf(year).flatMap(project.decisions)
+    answered(Ok, UndecidedView(table.flatMap(_.content.toOption).map(CardView.undecided)))
+
   private def decide(year: String)(request: Request): Response =
     changing(request)(Api.decisionRequest)(asked => saving(year)(project.decide(_, asked)))
 
@@ -221,10 +229,10 @@ final class Handlers(
     DecisionsView(
       table.fold("")(_.version),
       cards,
-      cards.count(_.isUndecided),
+      file.fold(0)(CardView.undecided),
       project.decidedSince(year),
       file.exists(_.hasMore),
-      project.compares,
+      project.compares(year),
       project.keptAside(year),
       problems.map(problem(_, project.out(year)))
     )

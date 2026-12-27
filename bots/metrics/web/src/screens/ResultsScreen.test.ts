@@ -336,6 +336,7 @@ describe('The tabs of the results', () => {
     const people = ['Participants', 'Editors', 'New editors', 'Returning editors', 'Organisers']
     const pages = [
       'Pages created, Wikipedia',
+      'Pages created and improved, Wikipedia',
       'Files',
       'Objects pictured',
       'Objects pictured for the first time'
@@ -433,6 +434,7 @@ describe('The figures', () => {
       'Returning editors': 'not known',
       Organisers: '3',
       'Pages created, Wikipedia': '50',
+      'Pages created and improved, Wikipedia': '1,100 / 1,000 110% incomplete, so far',
       Files: '400 / 500 80%',
       'Objects pictured': '61',
       'Objects pictured for the first time': 'not known, incomplete'
@@ -618,7 +620,7 @@ describe('The figures', () => {
       'Example photos',
       'Whose a photo is',
       'Editors',
-      '101: the account that uploaded it first',
+      '101: the account that uploaded the file first',
       '99: the account named as the author on the file’s page, or else the one that uploaded it'
     ])
   })
@@ -985,7 +987,7 @@ describe('Beside the figures', () => {
     })
     await opened('counted')
     const cells = [...panel().querySelectorAll('details td')].map(text)
-    expect(cells).toContain('whoever added at least 1,000 bytes of text to it')
+    expect(cells).toContain('whoever added at least 1,000 bytes of text to the article')
     expect(cells).toContain('1 person')
   })
 
@@ -1090,7 +1092,7 @@ describe('Beside the figures', () => {
       [
         'all activities',
         'Whose a photo is',
-        'the account that uploaded it first',
+        'the account that uploaded the file first',
         'your rules file'
       ],
       [

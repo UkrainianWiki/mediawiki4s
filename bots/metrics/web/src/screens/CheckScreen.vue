@@ -4,9 +4,7 @@ import { cdxIconCheck, cdxIconSubtract } from '@wikimedia/codex-icons'
 import {
   computed,
   nextTick,
-  onBeforeUnmount,
   onBeforeUpdate,
-  onMounted,
   onUpdated,
   ref,
   useId,
@@ -19,6 +17,7 @@ import { msg, type MessageKey } from '../i18n/messages'
 import DropHeldDialog from '../parts/DropHeldDialog.vue'
 import NamesDialog from '../parts/NamesDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
+import RestoreDecisions from '../parts/RestoreDecisions.vue'
 import RunProgress from '../parts/RunProgress.vue'
 import { endOf, runText, stageText } from '../parts/runTexts'
 import SettingsDialog from '../parts/SettingsDialog.vue'
@@ -26,8 +25,10 @@ import TargetsChoice from '../parts/TargetsChoice.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useCheck } from '../state/useCheck'
+import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
 import { isGoing, useRun } from '../state/useRun'
+import { useStart } from '../state/useStart'
 
 const props = defineProps<{ project: ProjectView }>()
 
@@ -44,8 +45,9 @@ const roleTexts: Record<Role, MessageKey> = {
 }
 
 const { year, reload } = useProject()
-const { run, start, stop, refresh, gone } = useRun()
+const { run, stop, refresh, gone } = useRun()
 const { checked, refused, again } = useCheck()
+const { startCount, notStarted } = useStart(year)
 
 const id = useId()
 const problemsHeading = useTemplateRef('problemsHeading')
@@ -66,8 +68,6 @@ const targetsOf = computed({
     else chosenTargets.value.set(year.value, of)
   }
 })
-const notStarted = ref<string>()
-let starting = false
 const names = ref<string>()
 const settingsOpen = ref(false)
 /** What a screen reader is told of a change; nothing of what was so when the page was opened. */
@@ -76,7 +76,6 @@ const told = ref('')
 const hasRegister = computed(() =>
   props.project.files.some((file) => file.role === 'register' && file.there)
 )
-const reportFolder = computed(() => `report-${year.value}`)
 const going = computed(() => isGoing(run.value))
 
 const checkText = computed(() => {
@@ -169,13 +168,11 @@ async function dropAndCount(): Promise<void> {
 }
 
 async function count(): Promise<void> {
-  if (year.value === undefined || starting) return
-  starting = true
-  notStarted.value = undefined
-  const why = await start(year.value, keep.value, history.value, targetsOf.value ?? undefined)
-  starting = false
-  // When one runs already, it is shown instead.
-  if (!going.value) notStarted.value = why
+  await startCount({
+    keep: keep.value,
+    history: history.value,
+    targetsOf: targetsOf.value ?? undefined
+  })
   if (gone.value) await keepFocus()
 }
 
@@ -190,6 +187,13 @@ async function closeNames(): Promise<void> {
   await keepFocus()
 }
 
+/** The table that was kept aside is in its place, and may have problems of its own. */
+async function restored(of: number): Promise<void> {
+  if (of !== year.value || !(await checkFiles())) return
+  await keepFocus()
+  told.value = [msg('decisions-restored'), checkText.value].join(' ')
+}
+
 /** Leads the focus of a button that went, as the bot was gone, to where the next step is. */
 async function keepFocus(): Promise<void> {
   await nextTick()
@@ -201,11 +205,10 @@ async function settingsSaved(): Promise<void> {
   await checkFiles()
 }
 
-function lookWhenSeen(): void {
-  if (document.visibilityState !== 'visible') return
+usePageSeen(() => {
   void look()
   void refresh()
-}
+})
 
 watch(year, () => void checkFiles(), { immediate: true })
 watch(checked, (found) => {
@@ -255,8 +258,6 @@ onUpdated(() => {
   if (countHadFocus && going.value) progress.value?.focus()
 })
 
-onMounted(() => document.addEventListener('visibilitychange', lookWhenSeen))
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenSeen))
 </script>
 
 <template>
@@ -331,9 +332,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookWhenS
         <cdx-message v-if="notUsedText" type="warning" class="check__message">
           {{ notUsedText }}
         </cdx-message>
-        <cdx-message v-if="checked.keptAside" type="warning" class="check__message">
-          {{ msg('kept-aside', `${reportFolder}/local`) }}
-        </cdx-message>
+        <restore-decisions v-if="checked.keptAside" :year="checked.year" :restored="restored" />
       </section>
       <!-- The one reason that is told above already. -->
       <cdx-message

@@ -280,6 +280,24 @@
               "Contests"
             ]
           }
+        },
+        {
+          "year": 2025,
+          "metric": "pages:wikipedia",
+          "programme": null,
+          "target": 1000,
+          "basis": "count",
+          "reached": {
+            "metric": "pages:wikipedia",
+            "value": 1100,
+            "marks": [
+              "incomplete",
+              "so-far"
+            ]
+          },
+          "exact": null,
+          "percent": 110,
+          "underOthers": null
         }
       ],
       "people": [

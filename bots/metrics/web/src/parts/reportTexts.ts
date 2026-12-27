@@ -34,6 +34,7 @@ interface Measure {
  * - `organisers`, `partnerships`: `Metric` (only typed) and `Year.method` (the coefficients);
  * - `pages_created`, `pages_improved`: `Collector` (which of the two an article is) and `Year`'s
  *   `content` (the total); `pages_created` also `EditIndex.proofread`, as `pages_validated`;
+ * - `pages`: `TargetMetric` (of targets alone) and `Year.pagesOf`;
  * - `files`: `Rules.result` and `Year`'s `content`;
  * - `objects`, `objects_first`: `ContestPage`, `ContestNumber`, and `Register.badObjects` for typed
  *   ones;
@@ -70,6 +71,7 @@ const metrics = {
   },
   pages_created: { name: 'metric-pages-created', hint: 'hint-pages-created' },
   pages_improved: { name: 'metric-pages-improved', hint: 'hint-pages-improved' },
+  pages: { name: 'metric-pages-together', hint: 'hint-pages-together' },
   pages_validated: { name: 'metric-pages-validated', hint: 'hint-pages-validated' },
   files: { name: 'metric-files', hint: 'hint-files' },
   objects: { name: 'metric-objects', hint: 'hint-objects' },
@@ -90,6 +92,7 @@ const rules: Record<string, MessageKey> = {
   'photo-person': 'rule-photo-person',
   new: 'rule-new',
   improved: 'rule-improved',
+  named: 'rule-named',
   tagged: 'rule-tagged',
   year: 'rule-year',
   'small-group': 'rule-small-group'

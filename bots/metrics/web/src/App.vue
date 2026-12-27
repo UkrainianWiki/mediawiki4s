@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { CdxMessage, CdxTab, CdxTabs } from '@wikimedia/codex'
-import { computed, onMounted, provide, useTemplateRef, watchEffect } from 'vue'
+import { CdxButton, CdxMessage, CdxTab, CdxTabs } from '@wikimedia/codex'
+import { computed, nextTick, onMounted, provide, useTemplateRef, watchEffect } from 'vue'
 
-import { percentText } from './i18n/formats'
-import { msg } from './i18n/messages'
+import { numberText, percentText } from './i18n/formats'
+import { language, msg } from './i18n/messages'
 import PageChoices from './parts/PageChoices.vue'
 import WithReason from './parts/WithReason.vue'
 import CheckScreen from './screens/CheckScreen.vue'
+import DecisionsScreen from './screens/DecisionsScreen.vue'
 import ResultsScreen from './screens/ResultsScreen.vue'
 import { useAddress } from './state/address'
 import { botKey, newBot } from './state/bot'
 import { checkKey, newCheck } from './state/useCheck'
+import { decisionsKey, newDecisions } from './state/useDecisions'
 import { newProject, projectKey } from './state/useProject'
 import { isGoing, newRun, runKey } from './state/useRun'
-import { useTabFocus } from './state/useTabFocus'
+import { focusTab, useTabFocus } from './state/useTabFocus'
+import { useShownTab, useTabPanels } from './state/useTabPanels'
 
-const tabs = ['check', 'results'] as const
+const tabs = ['check', 'results', 'decisions'] as const
 type Tab = (typeof tabs)[number]
 
 const bot = newBot()
@@ -24,25 +27,60 @@ const { parts, go } = useAddress()
 const tab = computed<Tab>(() => tabs.find((name) => name === parts.value[0]) ?? tabs[0])
 const runState = newRun(bot)
 const projectState = newProject(bot, {
-  isResults: computed(() => tab.value === 'results'),
+  isResults: computed(() => tab.value !== 'check'),
   run: runState.run
 })
 provide(botKey, bot)
 provide(projectKey, projectState)
 provide(runKey, runState)
 provide(checkKey, newCheck(bot, projectState.year))
+const decisions = newDecisions(bot, {
+  year: projectState.reportYear,
+  run: runState.run,
+  refresh: runState.refresh,
+  isOpen: computed(() => tab.value === 'decisions')
+})
+provide(decisionsKey, decisions)
 
 const { gone } = bot
-const { project, problem } = projectState
+const { project, problem, pick } = projectState
+const { unsavedYears, dropYear } = decisions
 const tabList = useTemplateRef('tabList')
+const decisionsScreen = useTemplateRef('decisionsScreen')
+/** With how many accounts wait for a decision, once that is known. */
+const decisionsLabel = computed(() => {
+  const { value } = decisions.undecided
+  return value ? msg('tab-decisions-number', numberText(value)) : msg('tab-decisions')
+})
 
 /** The one that is open keeps the rest of its address. */
 function open(name: string): void {
   if (name !== tab.value) go(name)
 }
 
+/** Leads to the decisions of `year`. The link goes, and only a change of the tab takes its focus. */
+async function toDecisions(year: number): Promise<void> {
+  pick(year)
+  await nextTick()
+  if (tab.value === 'decisions') decisionsScreen.value?.focusYear()
+}
+
+/** Whether the register still has `year`, so that its decisions can be opened. */
+function hasYear(year: number): boolean {
+  return project.value?.years.includes(year) ?? false
+}
+
+/** Gives up what was said for a year that can be opened no more. The button goes with it. */
+async function drop(year: number): Promise<void> {
+  dropYear(year)
+  await nextTick()
+  focusTab(tabList)
+}
+
 // A link in one tab may lead to the other, and goes with its own.
 useTabFocus(tab, tabList)
+const { toPanel } = useTabPanels(tabList, () => tabs, () => [decisionsLabel.value, language.value])
+useShownTab(tabList, () => [tab.value, decisionsLabel.value].join('\n'))
 
 watchEffect(() => {
   const name = project.value?.name ?? msg('page-title')
@@ -68,13 +106,43 @@ onMounted(() => {
     <cdx-message v-else-if="problem !== undefined" type="error" class="page__failure">
       <with-reason message="project-not-opened" :why="problem" />
     </cdx-message>
+    <cdx-message
+      v-for="year in unsavedYears"
+      :key="year"
+      type="error"
+      class="page__failure page__unsaved"
+    >
+      <template v-if="hasYear(year)">
+        {{ msg('unsaved-year', year) }}{{ ' ' }}
+        <a class="page__link" href="#decisions" @click="toDecisions(year)">{{ msg('to-decisions') }}</a>
+      </template>
+      <template v-else>
+        <p>{{ msg('unsaved-year-gone', year) }}</p>
+        <p><cdx-button @click="drop(year)">{{ msg('drop-mine') }}</cdx-button></p>
+      </template>
+    </cdx-message>
     <main>
-      <cdx-tabs ref="tabList" :active="tab" @update:active="open">
+      <cdx-tabs
+        ref="tabList"
+        :active="tab"
+        @update:active="open"
+        @keydown.down.capture="toPanel"
+      >
         <cdx-tab name="check" :label="msg('tab-check')">
           <check-screen v-if="project" :project="project" />
         </cdx-tab>
         <cdx-tab name="results" :label="msg('tab-results')">
           <results-screen v-if="project && tab === 'results'" :project="project" />
+        </cdx-tab>
+        <cdx-tab name="decisions" :label="decisionsLabel">
+          <!-- It keeps what a person chose, opened and typed in it. -->
+          <keep-alive>
+            <decisions-screen
+              v-if="project && tab === 'decisions'"
+              ref="decisionsScreen"
+              :project="project"
+            />
+          </keep-alive>
         </cdx-tab>
       </cdx-tabs>
     </main>
@@ -134,6 +202,17 @@ body {
 
 .page__link {
   color: var(--color-progressive);
+}
+
+/*
+ * Codex takes a tab for hidden when the page is scrolled past it, and lays its arrows over the
+ * tabs, so there are none while all tabs fit; see useShownTab.
+ */
+.cdx-tabs:not([data-overflows]) > .cdx-tabs__header > :is(
+  .cdx-tabs__prev-scroller,
+  .cdx-tabs__next-scroller
+) {
+  display: none;
 }
 
 /* For a screen reader only. */

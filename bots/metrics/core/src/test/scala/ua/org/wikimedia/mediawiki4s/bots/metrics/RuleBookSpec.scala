@@ -205,7 +205,8 @@ class RuleBookSpec extends AnyFlatSpec with Matchers with EitherValues with Inpu
     for compared <- Vector(
         row("new", "marathon", "wiki:2", "global:0"),
         row("photo-person", "", "uploader", "author"),
-        row("improved", "content", "net:1", "edits:3")
+        row("improved", "content", "net:1", "edits:3"),
+        row("tagged", "content", "source", "tag")
       )
     do book(row("small-group", "", "1"), compared).compares shouldBe true
   }

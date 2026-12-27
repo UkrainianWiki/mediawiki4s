@@ -125,14 +125,19 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
 
   /** The numbers typed for the part are in no total of the year. */
   private val Odd = OfNational.copy(typed = Map(Metric.Organisers -> 4))
-  private val OfFiles = Target(2025, Metric.Objects, None, 5, Basis.Method)
-  private val OfReturning = Target(2025, Metric.ReturningEditors, None, 90, Basis.Method)
+  private val OfFiles = Target(2025, TargetMetric.Counted(Metric.Objects), None, 5, Basis.Method)
+  private val OfPages = Vector(None, Some("community")).map(
+    Target(2025, TargetMetric.Pages("wikipedia"), _, 60, Basis.Method)
+  )
+  private val OfReturning =
+    Target(2025, TargetMetric.Counted(Metric.ReturningEditors), None, 90, Basis.Method)
 
   "report.json" should "have the figures of totals.tsv, each with its marks" in {
     agree(Whole)
     agree(Whole.copy(failed = Vector.empty))
     agree(counted(OfContest, OfTraining), Made.copy(targets = Vector(OfFiles, OfReturning)))
     agree(counted(OfContest, Odd, OfTraining, Unread))
+    agree(Whole, Made.copy(targets = OfPages))
     val lost = Whole.copy(notBegun = Vector.empty, notFinal = Map.empty)
     agree(lost)
     withClue("so far is told of an incomplete figure too, as in report.wiki: ") {
@@ -320,7 +325,8 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     def percentsOf(targets: Target*) =
       wholeOf(counted(OfContest, OfTraining), Made.copy(targets = targets.toVector)).targets
         .map(_.percent)
-    def files(target: Long) = Target(2025, Metric.Files, None, target, Basis.Method)
+    def files(target: Long) =
+      Target(2025, TargetMetric.Counted(Metric.Files), None, target, Basis.Method)
     percentsOf(files(401), files(300), files(0), OfFiles, OfReturning) shouldBe
       Vector(Some(99), Some(133), None, None, Some(67))
     withClue("a share too large for the data is the largest there: ") {
@@ -346,6 +352,21 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
     now.targets.map(_.basis) shouldBe
       Vector("method", "exact", "count", "method", "method", "method")
     now.targets.map(_.exact.nonEmpty) shouldBe Vector(true, true, false, true, false, false)
+  }
+
+  it should "have a target of pages created and improved together, with the marks of both" in {
+    val marked = Vector(Mark.Incomplete, Mark.SoFar)
+    wholeOf(Whole, Made.copy(targets = OfPages)).targets.map(of =>
+      (of.metric, of.programme, of.basis, of.reached.value, of.exact, of.percent)
+    ) shouldBe Vector(
+      ("pages:wikipedia", None, "count", Some(89), None, Some(148)),
+      ("pages:wikipedia", Some("community"), "count", Some(89), None, Some(148))
+    )
+    wholeOf(Whole, Made.copy(targets = OfPages.take(1))).targets.head.reached.marks shouldBe marked
+    // Only the pages created may lack those proofread.
+    val scans = Target(2025, TargetMetric.Pages("wikisource"), None, 5, Basis.Method)
+    wholeOf(counted(Unread), Made.copy(targets = Vector(scans))).targets.head.reached shouldBe
+      FigureData("pages:wikisource", None, Vector(Mark.Incomplete))
   }
 
   it should "have the programmes and directions of report.wiki, with its coefficients" in {
@@ -471,7 +492,11 @@ class ReportDataSpec extends AnyFlatSpec with Matchers with MadeUpYear:
   }
 
   private val OfCommunity =
-    Made.copy(targets = Vector(Target(2025, Metric.Editors, Some("community"), 150, Basis.Method)))
+    Made.copy(targets =
+      Vector(
+        Target(2025, TargetMetric.Counted(Metric.Editors), Some("community"), 150, Basis.Method)
+      )
+    )
 
   it should "have all of each programme, with how many of it count under others" in {
     val whole = wholeOf(Whole, OfCommunity)

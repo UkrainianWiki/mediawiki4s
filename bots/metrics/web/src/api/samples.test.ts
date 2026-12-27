@@ -5,7 +5,9 @@ import checkNotUsed from './samples/check-not-used.json'
 import checkProblems from './samples/check-problems.json'
 import decisionsNone from './samples/decisions-none.json'
 import decisionsProblems from './samples/decisions-problems.json'
+import decisionsTagged from './samples/decisions-tagged.json'
 import decisions from './samples/decisions.json'
+import undecided from './samples/undecided.json'
 import documentRegister from './samples/document-register.json'
 import names from './samples/names.json'
 import people from './samples/people.json'
@@ -31,7 +33,9 @@ import {
   completeness,
   decisionRules,
   failures,
+  foundKinds,
   inputs,
+  listSources,
   marks,
   peopleCountAs,
   problemRoles,
@@ -54,7 +58,8 @@ import {
   type ProjectView,
   type Refusal,
   type ReportView,
-  type RunView
+  type RunView,
+  type UndecidedView
 } from './types'
 
 /** `T` as TypeScript types a JSON file: a union of strings is any string. */
@@ -101,7 +106,9 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof people, PeopleView>>,
   true satisfies NoneOf<Unknown<typeof decisions, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof decisionsNone, DecisionsView>>,
+  true satisfies NoneOf<Unknown<typeof decisionsTagged, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof decisionsProblems, DecisionsView>>,
+  true satisfies NoneOf<Unknown<typeof undecided, UndecidedView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -220,11 +227,17 @@ describe('The samples of the API', () => {
       expect(decisionRules).toContain(card.rule)
       if (card.verdict !== null) expect(verdicts).toContain(card.verdict)
       expect(card.canDecide).toBe(card.rule !== 'named')
+      for (const one of card.compared) {
+        for (const { kind } of one.found) expect(foundKinds).toContain(kind)
+      }
+      for (const { source } of card.lists) expect(listSources).toContain(source)
     }
     const waiting = sample.cards.filter(
       (card) => card.compared.length > 0 && card.canDecide && card.verdict === null
     )
     expect(waiting).toHaveLength(sample.undecided)
+    expect((undecided satisfies Json<UndecidedView>).undecided).toBe(sample.undecided)
+    expect((decisionsTagged satisfies Json<DecisionsView>).cards[0]?.rule).toBe('tagged')
     expect((decisionsNone satisfies Json<DecisionsView>).cards).toEqual([])
     expect((decisionsProblems satisfies Json<DecisionsView>).problems).toHaveLength(1)
   })
@@ -249,7 +262,9 @@ describe('The samples of the API', () => {
       failures,
       peopleCountAs,
       decisionRules,
-      verdicts
+      verdicts,
+      foundKinds,
+      listSources
     })
   })
 

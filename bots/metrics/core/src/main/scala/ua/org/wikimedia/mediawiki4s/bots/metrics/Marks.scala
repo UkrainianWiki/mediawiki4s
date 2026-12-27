@@ -39,10 +39,10 @@ private[metrics] object Marks:
   def inAll(
       year: YearCount,
       programme: String,
-      metric: Metric,
+      metrics: Set[Metric],
       bound: Option[Bound]
   ): Vector[Mark] =
-    marks(year, Some(Set(programme)), Set(metric), bound, year.doubtfulInAll(programme))
+    marks(year, Some(Set(programme)), metrics, bound, year.doubtfulInAll(programme))
 
   private def marks(
       year: YearCount,

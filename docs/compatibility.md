@@ -1,6 +1,6 @@
 # Compatibility
 
-This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-ext-wikisource`, `-apidocs`, `-cli`, `-dumps`, `-dumps-categories`, `-dumps-history`, `-dumps-pages`, `-replicas`, `-pageviews`, `-cache`, `-wikitext-sweble`, `-tables`, `-tables-csv` and `-tables-json`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
+This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-ext-wikisource`, `-apidocs`, `-cli`, `-dumps`, `-dumps-categories`, `-dumps-history`, `-dumps-pages`, `-replicas`, `-pageviews`, `-cache`, `-wikitext`, `-tables`, `-tables-csv` and `-tables-json`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
 
 ## Versions
 
@@ -38,6 +38,7 @@ The dump tables of `mediawiki4s-dumps` (`dumps.tables`) are generated from a sna
 
 - Source compatibility: a new enum case can make a `match` without a default non-exhaustive.
 - A new field of a fixed row is a breaking change and is made only in a breaking version; a selection gains new fields without breaking a caller who did not select them.
+- In `mediawiki4s-wikitext`, that `Node` keeps its cases: it may grow in any release, as the parser learns links to the web, HTML tags, bold and italic (stage 2 of [its design](superpowers/specs/2026-12-26-wikitext-parser-design.md#stages)), tables and lists (stage 3), so a `match` on it needs a last `case _`. What is a `Node.Text` today may then be a node of its own. Until the first release that has stages 2 and 3, a case may get new fields too, such as a tag's attributes on `Node.Extension`, which changes its constructor, its `copy` and its patterns: match a case by its type and read its fields by their names (`case tag: Node.Extension => tag.content`).
 - What a wiki answers.
 - In `mediawiki4s-dumps-categories`, the layout of the file `CategoryGraph.save` writes: it may change in any release, and a file of another version loads as `None`, to be read from the run again.
 - In `mediawiki4s-dumps-history`, how the [site of the edit history files](https://dumps.wikimedia.org/other/mediawiki_history/readme.html) names and splits its files, which versions it keeps and which columns a row has. A file under a name of another form is not listed, and one whose rows no longer fit the known columns fails as `DumpError.Damaged`, until a release reads it.

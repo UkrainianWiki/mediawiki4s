@@ -86,6 +86,7 @@
 	"metrics-metric-sources-added": "The name of a figure, in a table: how many new sources the edits of {{msg-mw|metrics-metric-edits-with-sources}} added to articles.",
 	"metrics-metric-pages-created": "The name of a figure, in a table. $1 is the project, such as {{msg-mw|metrics-project-wikipedia}}.",
 	"metrics-metric-pages-improved": "The name of a figure, in a table. $1 is the project, such as {{msg-mw|metrics-project-wikipedia}}.",
+	"metrics-metric-pages-together": "The name of a figure, in a table: the pages created and those improved in one number, for a target that is set for both together. $1 is the project, such as {{msg-mw|metrics-project-wikipedia}}.",
 	"metrics-metric-pages-validated": "The name of a figure, in a table: scanned pages raised to the highest level, \"validated\". $1 is the project, {{msg-mw|metrics-project-wikisource}}.",
 	"metrics-project-wikipedia": "The name of the project, filled into {{msg-mw|metrics-metric-pages-created}} and {{msg-mw|metrics-metric-pages-improved}}.",
 	"metrics-project-wikiquote": "The name of the project, filled into {{msg-mw|metrics-metric-pages-created}} and {{msg-mw|metrics-metric-pages-improved}}.",

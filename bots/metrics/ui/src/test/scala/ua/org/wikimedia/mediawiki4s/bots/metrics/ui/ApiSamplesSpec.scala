@@ -29,7 +29,9 @@ private final case class Words(
     failures: Vector[String],
     peopleCountAs: Vector[String],
     decisionRules: Vector[String],
-    verdicts: Vector[String]
+    verdicts: Vector[String],
+    foundKinds: Vector[String],
+    listSources: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -542,6 +544,17 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         Some(figure("participants", 28, Mark.SoFar)),
         Some(75),
         UnderContests
+      ),
+      TargetData(
+        Some(2025),
+        "pages:wikipedia",
+        None,
+        1000,
+        "count",
+        figure("pages:wikipedia", 1100, Mark.Incomplete, Mark.SoFar),
+        None,
+        Some(110),
+        None
       )
     ),
     Vector(
@@ -738,6 +751,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     )
   )
 
+  /** An account that the first value counts and the other does not. */
+  private def compared(rule: RuleName, value: String, compare: String, detail: String) =
+    ComparedView.of(
+      Difference("photos", rule, "ExampleUser", value, compare, true, false, detail)
+    )
+
+  sample("undecided", UndecidedView(Some(1)))
+
   sample(
     "decisions",
     DecisionsView(
@@ -745,52 +766,73 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       cards = Vector(
         CardView(
           "марафон",
-          "Example marathon",
+          Some("Example marathon"),
+          "training",
           Vector("uk.wikipedia"),
           RuleName.New.id,
           "ExampleUser",
           Vector(
-            ComparedView("wiki:0", "global:0", true, false, "registered 2025-01-26"),
-            ComparedView("wiki:0", "no-edits-before:0", true, false, "edited before 2025-01-25")
+            compared(
+              RuleName.New,
+              "wiki:0",
+              "global:0",
+              "registered 2025-01-26; unified account registered 2014-05-03"
+            ),
+            compared(
+              RuleName.New,
+              "wiki:0",
+              "no-edits-before:0",
+              "registered 2025-01-26; edited before 2025-01-25"
+            )
           ),
           None,
           "",
-          true
+          true,
+          Vector.empty
         ),
         CardView(
           "photos",
-          "Example photos",
+          Some("Example photos"),
+          "contests",
           Vector("commons.wikimedia"),
           RuleName.PhotoPerson.id,
           "ExampleEditor",
-          Vector(ComparedView("uploader", "author", true, false, "Example.jpg")),
+          Vector(compared(RuleName.PhotoPerson, "uploader", "author", "File:Example.jpg")),
           Some(Verdict.Count.word),
           "took the photos",
-          true
+          true,
+          Vector.empty
         ),
         CardView(
           "марафон",
-          "Example marathon",
+          Some("Example marathon"),
+          "training",
           Vector("uk.wikipedia"),
           RuleName.Named.id,
           "ExampleSigner",
           Vector(
-            ComparedView("editors", "any edit", true, false, "no edit on uk.wikipedia")
+            compared(RuleName.Named, "editors", "any-edit", "no edit on uk.wikipedia")
           ),
           None,
           "ask the organiser",
-          false
+          false,
+          Vector(
+            EditorList("accounts", "people.txt", ""),
+            EditorList("people-page", "Project:Example", "uk.wikipedia")
+          )
         ),
         CardView(
           "gone",
-          "gone",
+          None,
+          "",
           Vector.empty,
           RuleName.Improved.id,
           "ExampleGone",
           Vector.empty,
           Some(Verdict.LeaveOut.word),
           "a bot",
-          true
+          true,
+          Vector.empty
         )
       ),
       undecided = 1,
@@ -828,6 +870,40 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
   )
 
   sample("report-live", LiveReportView(3, ReportView.inMemory(LiveSample.Report, Vector.empty)))
+
+  /** As many as the bot names before it tells how many more there are. */
+  private lazy val TenArticles = (1 to 10).map(at => s"Example article $at").mkString("; ")
+
+  /** Of an activity that asks for the sources of its edits with a hashtag, without rules. */
+  sample(
+    "decisions-tagged",
+    DecisionsView(
+      "ef56",
+      Vector(
+        CardView(
+          "марафон",
+          Some("Example marathon"),
+          "training",
+          Vector("uk.wikipedia"),
+          RuleName.Tagged.id,
+          "ExampleUser",
+          Vector(
+            compared(RuleName.Tagged, "tag", "source", s"$TenArticles; and 2 more")
+          ),
+          None,
+          "",
+          true,
+          Vector.empty
+        )
+      ),
+      undecided = 1,
+      notInFigures = false,
+      hasMore = false,
+      compares = true,
+      keptAside = false,
+      problems = Vector.empty
+    )
+  )
 
   sample(
     "decisions-none",
@@ -919,6 +995,9 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       failures = FailureKind.values.toVector.map(_.id),
       peopleCountAs = Report.PeopleCountAs.map(_.id),
       decisionRules = Decisions.Rules.map(_.id),
-      verdicts = Verdict.values.toVector.map(_.word)
+      verdicts = Verdict.values.toVector.map(_.word),
+      foundKinds = FoundView.Kinds,
+      listSources =
+        Vector(Register.PeopleCategorySource, Register.PeoplePageSource, Register.AccountsSource)
     )
   )

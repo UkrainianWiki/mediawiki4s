@@ -225,6 +225,12 @@ final class RuleBook private (rows: Vector[Row]):
       .exists(_.compare.nonEmpty)
   }
 
+  /** Whether a value is compared for one of `activities`: by a row, or that of the edits with a
+    * hashtag, which is compared without one where the activity asks for their sources.
+    */
+  private[metrics] def comparesFor(activities: Vector[Activity]): Boolean =
+    compares || activities.exists(of => of.asksForSources && this.of(of).tagged.compare.nonEmpty)
+
   /** Every setting in use, as scope, rule, value and whether the value is the built-in one: each
     * rule for everything, then the rows of a scope in the file's order.
     */

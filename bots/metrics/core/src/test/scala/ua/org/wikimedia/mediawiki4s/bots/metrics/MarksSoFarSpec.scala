@@ -8,7 +8,7 @@ class MarksSoFarSpec extends AnyFlatSpec with Matchers with YearSoFar:
 
   import Example.Commons
 
-  private val Photo = Target(2025, Metric.Files, None, 10, Basis.Method)
+  private val Photo = Target(2025, TargetMetric.Counted(Metric.Files), None, 10, Basis.Method)
 
   /** An affiliate with a direction for each of its two programmes. */
   private def apart(targets: Target*): Affiliate =
@@ -121,7 +121,8 @@ class MarksSoFarSpec extends AnyFlatSpec with Matchers with YearSoFar:
   private def typing(activity: Activity): ActivityCount =
     count(activity, typed = Map(Metric.Editors -> 30L))
 
-  private val Returning = Target(2025, Metric.ReturningEditors, None, 70, Basis.Method)
+  private val Returning =
+    Target(2025, TargetMetric.Counted(Metric.ReturningEditors), None, 70, Basis.Method)
 
   "The returning editors" should "not be \"at most\" so many while more may come" in {
     val first = typing(named("one"))

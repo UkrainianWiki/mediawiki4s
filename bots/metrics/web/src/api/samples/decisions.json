@@ -4,6 +4,7 @@
     {
       "activity": "марафон",
       "activityName": "Example marathon",
+      "programme": "training",
       "wikis": [
         "uk.wikipedia"
       ],
@@ -15,23 +16,53 @@
           "compare": "global:0",
           "byValue": true,
           "byCompare": false,
-          "detail": "registered 2025-01-26"
+          "detail": "registered 2025-01-26; unified account registered 2014-05-03",
+          "found": [
+            {
+              "kind": "registered",
+              "date": "2025-01-26",
+              "works": "",
+              "more": 0
+            },
+            {
+              "kind": "unified",
+              "date": "2014-05-03",
+              "works": "",
+              "more": 0
+            }
+          ]
         },
         {
           "value": "wiki:0",
           "compare": "no-edits-before:0",
           "byValue": true,
           "byCompare": false,
-          "detail": "edited before 2025-01-25"
+          "detail": "registered 2025-01-26; edited before 2025-01-25",
+          "found": [
+            {
+              "kind": "registered",
+              "date": "2025-01-26",
+              "works": "",
+              "more": 0
+            },
+            {
+              "kind": "edited",
+              "date": "2025-01-25",
+              "works": "",
+              "more": 0
+            }
+          ]
         }
       ],
       "verdict": null,
       "reason": "",
-      "canDecide": true
+      "canDecide": true,
+      "lists": []
     },
     {
       "activity": "photos",
       "activityName": "Example photos",
+      "programme": "contests",
       "wikis": [
         "commons.wikimedia"
       ],
@@ -43,16 +74,26 @@
           "compare": "author",
           "byValue": true,
           "byCompare": false,
-          "detail": "Example.jpg"
+          "detail": "File:Example.jpg",
+          "found": [
+            {
+              "kind": "works",
+              "date": null,
+              "works": "File:Example.jpg",
+              "more": 0
+            }
+          ]
         }
       ],
       "verdict": "count",
       "reason": "took the photos",
-      "canDecide": true
+      "canDecide": true,
+      "lists": []
     },
     {
       "activity": "марафон",
       "activityName": "Example marathon",
+      "programme": "training",
       "wikis": [
         "uk.wikipedia"
       ],
@@ -61,26 +102,41 @@
       "compared": [
         {
           "value": "editors",
-          "compare": "any edit",
+          "compare": "any-edit",
           "byValue": true,
           "byCompare": false,
-          "detail": "no edit on uk.wikipedia"
+          "detail": "no edit on uk.wikipedia",
+          "found": []
         }
       ],
       "verdict": null,
       "reason": "ask the organiser",
-      "canDecide": false
+      "canDecide": false,
+      "lists": [
+        {
+          "source": "accounts",
+          "name": "people.txt",
+          "wiki": ""
+        },
+        {
+          "source": "people-page",
+          "name": "Project:Example",
+          "wiki": "uk.wikipedia"
+        }
+      ]
     },
     {
       "activity": "gone",
-      "activityName": "gone",
+      "activityName": null,
+      "programme": "",
       "wikis": [],
       "rule": "improved",
       "account": "ExampleGone",
       "compared": [],
       "verdict": "leave-out",
       "reason": "a bot",
-      "canDecide": true
+      "canDecide": true,
+      "lists": []
     }
   ],
   "undecided": 1,

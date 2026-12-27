@@ -86,6 +86,7 @@
 	"metrics-metric-sources-added": "Sources added",
 	"metrics-metric-pages-created": "Pages created, $1",
 	"metrics-metric-pages-improved": "Pages improved, $1",
+	"metrics-metric-pages-together": "Pages created and improved, $1",
 	"metrics-metric-pages-validated": "Pages validated, $1",
 	"metrics-project-wikipedia": "Wikipedia",
 	"metrics-project-wikiquote": "Wikiquote",

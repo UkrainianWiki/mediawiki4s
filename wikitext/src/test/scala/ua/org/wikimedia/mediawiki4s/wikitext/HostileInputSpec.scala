@@ -1,0 +1,354 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import java.lang.management.ManagementFactory
+import java.util.concurrent.TimeUnit
+
+import scala.util.Try
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
+
+/** Texts made to be slow or to overflow the stack: each is read in time that grows with its length,
+  * and nesting takes no stack.
+  */
+class HostileInputSpec extends AnyFlatSpec with Matchers:
+
+  private val Times = 100_000
+  private val NestedTimes = 20_000
+
+  /** Nearly as many as MediaWiki reads, with room for those of a value. */
+  private val DeepTimes = 4_900
+
+  /** Far above the time of a reader whose time grows with the text, on a slow machine too, and
+    * below that of one that looks at the rest of the text again and again.
+    */
+  private val MostSeconds = 10L
+
+  private val files = NamespaceInfo(
+    Namespace.File,
+    "Файл",
+    Some("File"),
+    NamespaceInfo.Case.FirstLetter,
+    content = false,
+    subpages = false
+  )
+
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector(files)))
+
+  private def times(text: String): String = text * Times
+
+  /** `opening` and `closing` around each other, deep enough that a reader which looks at all that
+    * is inside once more at each level needs far more than [[MostSeconds]].
+    */
+  private def nested(opening: String, closing: String): String =
+    opening * NestedTimes + "a" + closing * NestedTimes
+
+  /** Unclosed tags of every name the wiki has, one after another. */
+  private val everyTag =
+    syntax.words.extensionTags.toVector.sorted.map(tag => s"<$tag>").mkString
+
+  private val inputs = Vector(
+    "{{" -> times("{{"),
+    "{{a|" -> times("{{a|"),
+    "{{{" -> times("{{{"),
+    "[[" -> times("[["),
+    "[[a|" -> times("[[a|"),
+    "-{" -> times("-{"),
+    "<ref>" -> times("<ref>" * 3),
+    "<ref " -> times("<ref " * 5),
+    "<!--" -> times("<!--" * 3),
+    "a line of ==" -> times("\n=="),
+    "{{a}}" -> times("{{a}}"),
+    "{{a| closed" -> (times("{{a|") + times("}}")),
+    "{ closed" -> (times("{") + times("}")),
+    "[[a closed" -> (times("[[a") + times("]]")),
+    "-{a closed" -> (times("-{a") + times("}-")),
+    "-{{{a| closed" -> (times("-{{{a|") + times("}}}-")),
+    "brackets of every kind" -> times("{{a|[[b|-{c|\n==d"),
+    "comments between many open brackets" ->
+      ("[[a" * 5000 + times("<!--c-->x") + "]]" * 5000),
+    "comments on one line" -> times("<!--c-->"),
+    "comments on one line of their own" -> ("\n" + times("<!--c--> ") + "x"),
+    "comments with lines of their own" -> times("\n <!--c--> <!--d--> "),
+    "comments in a heading" -> ("==a==" + times(" <!--c-->")),
+    "blanks before comments" -> ("\n" + times(" ") + times("<!--c-->")),
+    "comments without >" -> ("\n" + times("<!--c" * 3)),
+    "tags of every name" -> everyTag * (Times * 3 / syntax.words.extensionTags.size),
+    "tags of names no wiki has" -> (1 to Times).map(n => s"<a$n>").mkString,
+    "< without >" -> times("<"),
+    "one long name after <" -> ("<" + times("a")),
+    "a closing tag without >" -> ("<ref>" + times("</ref ")),
+    "closing tags of others" -> ("<ref>" * 100 + times("</pre>")),
+    "blanks after a closing tag" -> ("<ref></ref" + times(" ")),
+    "<includeonly in capitals" -> times("<INCLUDEONLY>" * 3),
+    "arguments" -> ("{{a" + times("|b=c=d") + "}}"),
+    "= in one argument" -> ("{{a|" + times("===") + "}}"),
+    "a line of =" -> times("==="),
+    "lines of one =" -> ("{{a|" + times("\n=")),
+    "headings" -> times("\n== a =="),
+    "blanks in a heading" -> ("==a" + times(" ") + "b" + times(" ")),
+    "closing brackets" -> ("{{a|" + times("}}}")),
+    "closing brackets of the other kind" -> ("[[" + times("}}]")),
+    "tags that hold wikitext" -> times("<ref>{{a}}</ref>"),
+    "open brackets in a tag" -> ("<ref>" + times("{{a|") + "</ref>"),
+    "deep braces in a tag" -> ("<ref>" + times("{") + times("}") + "</ref>"),
+    "open tags in a tag" -> ("<poem>" + times("<ref>" * 3) + "</poem>"),
+    "[[File:a|" -> times("[[File:a|"),
+    "[[File:a|]]" -> times("[[File:a|]]"),
+    "[[File:a| before links" -> (times("[[File:a|") + times("[[b]]")),
+    "[[File:a| closed" -> (times("[[File:a|") + times("]]")),
+    "files with a link each" -> times("[[File:a|[[b]]]]"),
+    "links in one caption" -> ("[[File:a" + times("|[[b|c]]") + "]]"),
+    "links in a caption without end" -> ("[[File:a" + times("|[[b|c]]")),
+    "[[a|b before one end" -> (times("[[a|b") + "]]"),
+    "links" -> times("[[a|b]]"),
+    "links around calls" -> times("[[{{a}}|{{b}}]]"),
+    "one target" -> ("[[" + times("a") + "]]"),
+    "one target of codes" -> ("[[" + times("%41") + times("&amp;") + "&#" + times("9") + ";]]"),
+    "one target of &" -> ("[[" + times("&a") + "]]"),
+    "one target of ../" -> ("[[" + times("../") + "]]"),
+    "one label" -> ("[[a|" + times("[") + "]]]"),
+    "comments in brackets" -> times("[<!--b-->[a]<!--c-->]"),
+    "headings with links" -> times("\n== [[a]] =="),
+    "headings around headings" -> times("== [[a|\n"),
+    "headings in headings" -> (times("== -{b\n") + times("\n}- ==")),
+    "links in headings of names" -> nested("[[x{{\n=", "=\n}}]]"),
+    "links around headings of names" -> nested("=[[x{{\n", "\n}}]]=\n"),
+    "headings in headings of names" -> nested("[[x{{\n=-{\n=", "=\n}-=\n}}]]"),
+    "links in headings after a # of names" -> nested("[[x{{a#\n=", "=\n}}]]"),
+    "links after a # of names" -> nested("[[x{{a#", "}}]]"),
+    "headings in headings after a # of names" -> nested("[[x{{a#\n=-{\n=", "=\n}-=\n}}]]"),
+    "names with comments and marks in headings" ->
+      nested("[[x{{<!--c-->\n=<noinclude>", "</noinclude>=<!--c-->\n}}]]"),
+    "single [" -> times("[ "),
+    "open links in tags" -> times("<ref>[[File:a|</ref>")
+  )
+
+  private final case class Timed(nodes: Vector[Node], nanos: Long)
+
+  /** Reads `text` on a thread with a small stack, and tells the CPU time of that thread. */
+  private def read(text: String): Timed = SmallStack:
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    val nodes = Wikitext.parse(text, syntax).nodes
+    Timed(nodes, threads.getCurrentThreadCpuTime - before)
+
+  behavior of "Wikitext.parse"
+
+  inputs.foreach: (what, text) =>
+    it should s"read $what without looking at the rest again and again" in {
+      read(text): Unit
+      val reading = read(text)
+      withClue(s"${reading.nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        reading.nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      Spans.areWhole(Span(0, text.length), reading.nodes) shouldBe true
+    }
+
+  /** Pages whose calls are many or deep, or whose names and values are long. */
+  private val calls = Vector(
+    "many calls" -> times("{{a|b}}"),
+    "calls nested in names" -> (times("{{") + "a" + times("}} ")),
+    "calls nested in names of functions" -> (times("{{") + "a" + times("}}:")),
+    "calls nested in names with arguments" -> (times("{{") + "a" + times("|b}}")),
+    "one name of many comments" -> ("{{" + times("a<!--c-->") + "}}"),
+    "one name of codes" -> ("{{" + times("&amp;") + "}}"),
+    "one call with many arguments" -> ("{{a" + times("|b<!--c-->=d") + times("|e") + "}}"),
+    "one call with many names" ->
+      ("{{a" + (1 to NestedTimes).map(n => s"|$n=b").mkString + "}}"),
+    "one value of many comments" -> ("{{a|" + times("b<!--c-->") + "}}"),
+    "one value of many links" -> ("{{a|" + times("[<!--c-->[b]]") + "}}")
+  )
+
+  behavior of "Document.templates"
+
+  calls.foreach: (what, text) =>
+    it should s"read $what without looking at the rest again and again" in {
+      val page = SmallStack(Wikitext.parse(text, syntax))
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        page.templates("a"): Unit
+        // The first call holds the others, so its name and values are the longest.
+        page.templates.headOption.foreach: call =>
+          call.name: Unit
+          (1 to Times).foreach(n => call.value(n.toString))
+        threads.getCurrentThreadCpuTime - before
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  private def deep(opening: String, closing: String): String =
+    opening * DeepTimes + "a" + closing * DeepTimes
+
+  /** Pages with many places to change, and the names to set in each call. */
+  private val changed = Vector(
+    "one parameter of many calls" -> (times("{{a|b=c}}"), Vector("b")),
+    "a new parameter of many calls" -> (times("{{a\n| b = c}}"), Vector("d")),
+    "many parameters of one call" ->
+      ("{{a" + (1 to Times).map(n => s"|b$n=c").mkString + "}}", (1 to Times).map(n => s"b$n")),
+    "many new parameters of one call" -> ("{{a}}", (1 to Times).map(n => s"b$n")),
+    "one parameter of many without a name" -> ("{{a" + times("|b") + "}}", Vector("1")),
+    "calls after many open tags" -> (times("<ref> ") + times("{{a|b=c}}"), Vector("b")),
+    "nested calls after a mark" -> (
+      "<noinclude></noinclude>" + s"{{a|b=c|${"x" * 200}|" * DeepTimes + "}}" * DeepTimes,
+      Vector("b")
+    ),
+    "nested calls with a new line each" -> (deep(s"{{a\n|c=${"x" * 50}", "}}"), Vector("d")),
+    "calls in many tags" -> (times("<ref>{{a|b=c}}</ref>"), Vector("b"))
+  )
+
+  behavior of "Document.edited"
+
+  changed.foreach:
+    case (what, (text, names)) =>
+      it should s"change $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          val edits = page.templates("a").flatMap(call => names.map(call.set(_, "e=<b>")))
+          page.edited(edits.reverse).length should be > text.length
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
+  /** Values with much that may hide a call of `a`; none of them has one. */
+  private val hiding = Vector(
+    "tags in tags" -> (times("<ref>{{b}}<poem {{c}}>") + times("</poem></ref>")),
+    "tags with a call in the opening tag" -> times("<ref {{b}}>c</ref>"),
+    "calls that begin in a tag" -> s"<ref>${times("{{b|")}</ref>",
+    "calls that begin in a tag without an end" -> s"<ref ${times("{{b|")}<!--c-->",
+    "names that begin in a tag" -> s"<ref>${times("{{b<!--c-->")}</ref>",
+    "calls that begin beside tags" -> s"<ref>${times("{{b|<nowiki/>")}</ref>",
+    "calls that stand in one another in a tag" ->
+      s"<nowiki>${times("{{b|")}${times("}}")}${times("}}}")}</nowiki>",
+    "one long opening tag" -> s"<ref ${times("<ref {{b|")}>c</ref>",
+    "many names in one tag" -> s"<ref ${(1 to Times).map(n => s"{{b$n|").mkString} />",
+    "braces in a tag" -> s"<nowiki>${times("{{{{{")}</nowiki>",
+    "comments that do not end in a tag" -> s"<nowiki>${times("<!--{{b")}</nowiki>",
+    "comments in a tag" -> s"<gallery>${times("<!--{{a}}-->")}</gallery>"
+  )
+
+  hiding.foreach: (what, value) =>
+    it should s"look for hidden calls in $what once" in {
+      val text = s"{{a|b=$value}}"
+      val page = SmallStack(Wikitext.parse(text, syntax))
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        page.edited(Vector(page.templates.head.set("b", "c"))) shouldBe "{{a|b=c}}"
+        threads.getCurrentThreadCpuTime - before
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  it should "look for hidden calls once for all calls that stand in one another" in {
+    val page = Wikitext.parse(deep("{{a|b=<ref {{c}}>d</ref>", "}}"), syntax)
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    page.templates("a").count(call => Try(call.remove("b")).isFailure) shouldBe DeepTimes - 1
+    page.templates("a").foreach(call => call.remove("b", Swallowed.Drop): Unit)
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
+  /** Pages whose calls stand in one another, and the parameter to remove from each. */
+  private val removed = Vector(
+    "calls in values" -> (deep("{{a|c=", "|b=1}}"), "b"),
+    "calls in names" -> (deep("{{", "|b=1}} "), "b"),
+    "calls before numbers" -> (deep("{{a|xxx|", "}}"), "1"),
+    "calls in captions" -> (deep("{{a|c=[[File:a|", "]]|b=1}}"), "b"),
+    "calls in headings" -> (deep("{{a|c=\n=", "=\n|b=1}}"), "b"),
+    "calls beside tags" -> (deep("{{a|c=<ref>{{a|b=1}}</ref>", "|b=<ref>1</ref>}}"), "b"),
+    "calls beside comments" -> (deep("{{a|c=<!--c-->", "<!--c-->|b=1}}"), "b"),
+    "calls after a mark" ->
+      ("<noinclude></noinclude>" + deep("{{a|c=<ref>1</ref>", "|b=<ref>1</ref>}}"), "b"),
+    "calls after an open comment that only others see" ->
+      ("<includeonly><!--</includeonly>" + deep(s"{{a|c=${"x" * 200}", "|b=1}}"), "b")
+  )
+
+  removed.foreach:
+    case (what, (text, name)) =>
+      it should s"remove from $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          val calls = page.templates.filter(_.position(name).isDefined)
+          calls.size should be >= DeepTimes
+          page.edited(calls.map(_.remove(name))).length should be < text.length
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
+  it should "refuse removals in one another without looking at the rest again and again" in {
+    val page = Wikitext.parse(
+      "<noinclude></noinclude>" + deep("{{a|b=<ref>1</ref>", "}}"),
+      syntax
+    )
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    val edits = page.templates.map(_.remove("b", Swallowed.Drop))
+    an[IllegalArgumentException] should be thrownBy page.edited(edits)
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
+  it should "refuse each removal alone without looking at the rest again and again" in {
+    val page = Wikitext.parse(
+      "<noinclude></noinclude>" + "{{a|b=" * DeepTimes + "<ref " + "}}" * DeepTimes,
+      syntax
+    )
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    page.templates.count(call => Try(call.remove("b")).isFailure) shouldBe DeepTimes
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
+  it should "remove many parameters of one call without looking at the rest again and again" in {
+    val names = (1 to Times).map(n => s"b$n").toVector
+    val source = "{{a" + names.map(name => s"|$name=c").mkString + "}}"
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    val page = Wikitext.parse(source, syntax)
+    val call = page.templates.head
+    page.edited(names.map(call.remove)) shouldBe "{{a}}"
+    val nanos = threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
+
+  behavior of "TreeReader"
+
+  it should "read many small parts of a long text without looking at the rest" in {
+    val source = times("<ref>x")
+    val nodes =
+      (0 until Times).map(n => TreeReader.read(source, Span(n * 6, n * 6 + 6), syntax))
+    nodes.count(_.size == 1) shouldBe Times
+  }
+
+  Vector(
+    "<onlyinclude>" -> (times("<onlyinclude>") + "</onlyinclude>"),
+    "<onlyinclude></onlyinclude>" -> times("<onlyinclude></onlyinclude>"),
+    "</onlyinclude>" -> ("<onlyinclude>" + times("</onlyinclude>")),
+    "<noinclude>" -> times("<noinclude>"),
+    "<NOINCLUDE>" -> times("<NOINCLUDE>")
+  ).foreach: (what, source) =>
+    it should s"read $Times times $what in a page that is transcluded" in {
+      val threads = ManagementFactory.getThreadMXBean
+      val before = threads.getCurrentThreadCpuTime
+      val nodes =
+        TreeReader.read(source, Span(0, source.length), syntax, Reading.Transcluded)
+      val nanos = threads.getCurrentThreadCpuTime - before
+      Spans.areWhole(Span(0, source.length), nodes) shouldBe true
+      withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
