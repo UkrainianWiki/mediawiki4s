@@ -8,9 +8,9 @@ import { defineConfig, type Plugin } from 'vite'
 import { countries } from './config/lists.ts'
 import en from './editor/i18n/en.json' with { type: 'json' }
 import uk from './editor/i18n/uk.json' with { type: 'json' }
-import { headOf } from './gadget/build/head.ts'
-import { propsUsed } from './gadget/build/needs.ts'
-import { stable } from './gadget/build/stable.ts'
+import { headOf } from './gadget/bundle/head.ts'
+import { propsUsed } from './gadget/bundle/needs.ts'
+import { stable } from './gadget/bundle/stable.ts'
 
 const lists = countries.map(({ wiki, namespaces, templates }) => ({
   wiki,
