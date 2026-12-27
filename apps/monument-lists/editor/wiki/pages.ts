@@ -24,8 +24,8 @@ export interface Now {
 
 /**
  * How a save ended. `over` is there when the page was not edited straight over the revision read:
- * it is the revision that was edited, saved by somebody between the question and the save and
- * merged by the wiki, or the account's own, which the wiki lets it replace without a conflict.
+ * it is the revision that was edited, saved by somebody, maybe the same account, between the
+ * question and the save and merged by the wiki.
  * Either way the stored text may differ from the one sent, so the page is read again before the
  * next save.
  */

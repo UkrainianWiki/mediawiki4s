@@ -74,7 +74,8 @@ the browser's cache; a click that fails says so, and the browser's console has w
 To take it out, remove those lines from `common.js`: nothing of it runs any more. A page seen before
 may still show the button until it is reloaded past the browser's cache. The three pages may then be
 blanked or deleted. Changes not saved, and photos whose id is still to be changed, stay in the browser,
-under names that begin with `monument-lists:` and `monument-lists-photos:`, until its data of the wiki are cleared.
+under names that begin with `monument-lists:` and `monument-lists-photos:`, until its data of the wiki are cleared;
+`monument-lists-photos-last` is the time of the last edit of a photo.
 
 The names of the three files must stay as they are, since the loader finds the others beside itself.
 Where it cannot tell its own address, `mw.config.set( 'monumentListsFrom', '{address of loader.js}' )`
