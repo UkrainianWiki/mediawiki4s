@@ -67,7 +67,7 @@ object SiteInfo:
       readMarkupWords(response.body.obj.get("query").fold(ujson.Obj())(q => ujson.Obj(q.obj)))
     }
 
-  private def readMarkupWords(query: ujson.Obj): MarkupWords =
+  private[mediawiki4s] def readMarkupWords(query: ujson.Obj): MarkupWords =
     def strings(name: String): Vector[String] =
       query.value.get(name).fold(Vector.empty)(_.arr.toVector.map(_.str))
     val magicWords = arraySection(query, "magicwords") { (i, w) =>

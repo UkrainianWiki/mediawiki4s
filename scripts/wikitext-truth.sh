@@ -18,6 +18,15 @@
 #   save-transcluded {seed} {out.jsonl} [{more.jsonl}]
 #                                 the same for transcluded texts: 1,000 of Generated's texts full of
 #                                 <noinclude> and its kin, as many as fit in 1 MB
+#   expand {in.jsonl} {out.jsonl} from lines {"id","title","text","pages"}, a page and the texts of
+#                                 the wiki's other pages by their titles, to the same lines with
+#                                 "expanded", "defaultSort" and "displayTitle": the page with its
+#                                 templates expanded, in an Ukrainian wiki with ParserFunctions; the
+#                                 first line tells what the wiki tells of itself
+#   save-expansions {seed} {out.jsonl}
+#                                 writes the file of SavedExpansionsSpec: the wiki's line, the cases
+#                                 of cases.jsonl beside it and as many of 1,000 random pages of
+#                                 Pages (through sbt) as fit in 1 MB
 # The texts are shared among 4 processes of the one container.
 # Exit status: 0 done; 2 a usage error; 3 refused before anything was started (an input that cannot
 # be read, no folder for the output, no docker); 1 any other failure. The output is written only
@@ -32,8 +41,9 @@ PARTS=4
 NOT_STARTED=3
 
 usage() {
-  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links {in.jsonl} {out.jsonl}" >&2
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|expand {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
+  echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl}" >&2
   exit 2
 }
 
@@ -56,7 +66,7 @@ readable() {
 
 COMMAND="${1:-}" SEED="" IN="" MORE=""
 case "$COMMAND" in
-  trees | transcluded | links)
+  trees | transcluded | links | expand)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -71,6 +81,14 @@ case "$COMMAND" in
       MORE="$(absolute "$4")"
       readable "$MORE"
     fi
+    ;;
+  save-expansions)
+    if [ "$#" -ne 3 ]; then usage; fi
+    SEED="$2"
+    if ! [[ "$SEED" =~ ^(0|[1-9][0-9]{0,17})$ ]]; then usage; fi
+    OUT="$(absolute "$3")"
+    MORE="$PWD/wikitext-expand/src/test/resources/expansions/cases.jsonl"
+    readable "$MORE"
     ;;
   *) usage ;;
 esac
@@ -99,8 +117,26 @@ start() {
       --pass "$(head -c 18 /dev/urandom | base64)" --server http://localhost Zz Admin > /dev/null &&
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
+  case "$COMMAND" in
+    expand | save-expansions) with_functions ;;
+  esac
   docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php" ||
     fail "Truth.php could not be copied into the container"
+}
+
+# Sets the wiki up for the mode expand.
+with_functions() {
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+wfLoadExtension('ParserFunctions');
+$wgSitename = 'ExampleWiki';
+$wgMetaNamespace = 'ExampleWiki';
+$wgServer = $wgCanonicalServer = 'https://wiki.example.org';
+$wgScriptPath = '/w';
+$wgArticlePath = '/wiki/$1';
+$wgLocaltimezone = 'Europe/Kyiv';
+$wgNamespacesWithSubpages = array_fill(0, 16, true);
+END
+    fail "the wiki could not be set up"
 }
 
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
@@ -147,6 +183,9 @@ trees_or_links() {
   if [ "$COMMAND" = links ]; then
     truth site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
+  elif [ "$COMMAND" = expand ]; then
+    truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
+    expected=$((expected + 1))
   fi
   in_parts "$COMMAND" "$IN" "$WORK/out"
   check_count "$WORK/out" "$expected"
@@ -176,7 +215,27 @@ save() {
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/trees") trees to $OUT" >&2
 }
 
+save_expansions() {
+  local main=ua.org.wikimedia.mediawiki4s.wikitext.expand.WritePages
+  sbt -batch "wikitextExpand/Test/runMain $main $SEED 1000 $WORK/random" > "$WORK/sbt.log" 2>&1 || {
+    cat "$WORK/sbt.log" >&2
+    fail "the pages could not be made"
+  }
+  cat "$MORE" "$WORK/random" > "$WORK/in" || fail "the pages could not be put together"
+  start
+  truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
+  : > "$WORK/expanded"
+  in_parts expand "$WORK/in" "$WORK/expanded"
+  check_count "$WORK/expanded" "$(texts "$WORK/in")"
+  LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most=1000000 \
+    '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/expanded" >> "$WORK/out" ||
+    fail "the saved expansions could not be put together"
+  publish
+  echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/expanded") pages to $OUT" >&2
+}
+
 case "$COMMAND" in
+  save-expansions) save_expansions ;;
   save) save trees 3000 2000000 ;;
   save-transcluded) save transcluded 1000 1000000 marked ;;
   *) trees_or_links ;;

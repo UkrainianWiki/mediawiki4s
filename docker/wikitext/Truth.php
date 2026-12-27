@@ -9,13 +9,25 @@
 //            categories that the parser records for it, each [namespace, title, interwiki], and the
 //            sort key of each category, "" for one without its own, the last one of a name
 //   site     {"site"}: the wiki's namespaces, aliases, interwiki prefixes and URL protocols
+//   expand   {"id","title","text","pages","expanded","defaultSort","displayTitle"}: each line in has a
+//            page and the texts of the wiki's other pages by their titles, and gets the page with
+//            its templates expanded, as `expandtemplates` gives it, and the sort key and the title
+//            to show that it sets, null for none
+//   expand-site  {"query","messages","time","zone"}: what the wiki tells of itself, as
+//            `meta=siteinfo` does, the texts of MESSAGES, and the time at which `expand` runs
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
+use MediaWiki\Api\ApiMain;
+use MediaWiki\Content\WikitextContent;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutputLinkTypes;
 use MediaWiki\Parser\Preprocessor;
+use MediaWiki\Request\FauxRequest;
+use MediaWiki\Revision\MutableRevisionRecord;
+use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
@@ -32,6 +44,20 @@ class Truth extends Maintenance {
     ];
     // Those of them whose content is wikitext.
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
+    // The messages that the functions of an expansion show, and two for `int:`.
+    private const MESSAGES = [
+        'parser-template-loop-warning', 'parser-template-recursion-depth-warning',
+        'duplicate-defaultsort', 'duplicate-displaytitle', 'pfunc_rel2abs_invalid_depth',
+        'pfunc_expr_stack_exhausted', 'pfunc_expr_unexpected_number',
+        'pfunc_expr_unrecognised_word', 'pfunc_expr_unexpected_operator',
+        'pfunc_expr_missing_operand', 'pfunc_expr_unexpected_closing_bracket',
+        'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
+        'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
+        'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number', 'sunday', 'parentheses',
+    ];
+    private const TIME = '20260102030405';
+    // The default of $wgMaxArticleSize, which the script raises for the other modes.
+    private const INCLUDE_BYTES = 2048 * 1024;
     private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         | JSON_UNESCAPED_LINE_TERMINATORS | JSON_THROW_ON_ERROR;
     // Deeper than any tree of nodes can be.
@@ -47,9 +73,11 @@ class Truth extends Maintenance {
             $this->write(MW_VERSION);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
-        } elseif (in_array($mode, ['trees', 'transcluded', 'links'])) {
+        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand'])) {
             $this->prepare();
             $this->read($mode);
+        } elseif ($mode === 'expand-site') {
+            $this->write($this->json($this->expandSite()));
         } else {
             throw new Exception("no such mode: $mode");
         }
@@ -97,6 +125,12 @@ class Truth extends Maintenance {
                 continue;
             }
             $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
+            if ($mode === 'expand') {
+                $expanded = $this->expanded($case);
+                $case['pages'] = (object)$case['pages'];
+                $this->write($this->json($case + $expanded));
+                continue;
+            }
             $id = $case['id'] ?? (string)$n;
             if ($mode !== 'links') {
                 $text = $case['text'];
@@ -242,6 +276,64 @@ class Truth extends Maintenance {
             }
         }
         return ['links' => $found, 'sortKeys' => (object)$sortKeys];
+    }
+
+    // The wiki holds no page but those of the case: its text store is never asked.
+    private function expanded($case) {
+        $links = MediaWikiServices::getInstance()->getLinkCache();
+        $links->clear();
+        Title::clearCaches();
+        $pages = [];
+        foreach ($case['pages'] as $name => $text) {
+            $title = Title::newFromTextThrow($name);
+            $record = new MutableRevisionRecord($title);
+            $record->setContent(SlotRecord::MAIN, new WikitextContent($text));
+            $record->setId(count($pages) + 1);
+            $pages[$title->getPrefixedDBkey()] = $record;
+            $links->addGoodLinkObjFromRow($title, $this->row(count($pages), strlen($text)));
+        }
+        $options = ParserOptions::newFromAnon();
+        $options->setRemoveComments(true);
+        $options->setTimestamp(self::TIME);
+        $options->setMaxIncludeSize(self::INCLUDE_BYTES);
+        $options->setCurrentRevisionRecordCallback(
+            fn($page) => $pages[Title::newFromLinkTarget($page)->getPrefixedDBkey()] ?? false
+        );
+        $title = Title::newFromTextThrow($case['title']);
+        $text = $this->parser->preprocess($case['text'], $title, $options);
+        $output = $this->parser->getOutput();
+        return [
+            'expanded' => $text,
+            'defaultSort' => $output->getPageProperty('defaultsort'),
+            'displayTitle' => $output->getPageProperty('displaytitle'),
+        ];
+    }
+
+    // What the wiki would read of a page that is there.
+    private function row($id, $bytes) {
+        $row = array_fill_keys(LinkCache::getSelectFields(), null);
+        return (object)(['page_id' => $id, 'page_len' => $bytes, 'page_is_redirect' => 0,
+            'page_latest' => $id, 'page_touched' => self::TIME] + $row);
+    }
+
+    private function expandSite() {
+        $parts = ['general', 'namespaces', 'namespacealiases', 'interwikimap', 'functionhooks',
+            'variables', 'protocols', 'magicwords'];
+        $api = new ApiMain(new FauxRequest([
+            'action' => 'query', 'meta' => 'siteinfo', 'siprop' => implode('|', $parts),
+        ]));
+        $api->execute();
+        $query = $api->getResult()->getResultData(
+            ['query'],
+            ['Types' => ['AssocAsObject' => true], 'Strip' => 'all']
+        );
+        $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
+        $messages = [];
+        foreach (self::MESSAGES as $key) {
+            $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
+        }
+        return ['query' => $query, 'messages' => $messages, 'time' => self::TIME,
+            'zone' => $GLOBALS['wgLocaltimezone']];
     }
 
     private function site() {
