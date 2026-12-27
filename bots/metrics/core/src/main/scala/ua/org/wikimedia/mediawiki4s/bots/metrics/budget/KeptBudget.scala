@@ -360,8 +360,7 @@ private[budget] object KeptBudget:
       case (None, Some(of)) if of.byYear => refused("no year, and the fund is looked at by year")
       case (Some(_), Some(of)) if !of.byYear =>
         refused("the fund is not looked at by year: leave year empty")
-      case (Some(text), Some(of))
-          if text.toInt < of.first.getYear || text.toInt > of.last.getYear =>
+      case (Some(text), Some(of)) if !of.hasDayIn(text.toInt) =>
         refused("the fund has no day in this year")
       case (text, _) => Right(text.map(_.toInt))
 

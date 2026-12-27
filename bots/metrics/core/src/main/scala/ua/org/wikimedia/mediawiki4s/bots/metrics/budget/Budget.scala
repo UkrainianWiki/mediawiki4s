@@ -15,7 +15,10 @@ final case class Fund(
     first: LocalDate,
     last: LocalDate,
     byYear: Boolean
-)
+):
+
+  /** Whether one of its days is in the `year`. */
+  def hasDayIn(year: Int): Boolean = first.getYear <= year && year <= last.getYear
 
 /** What a line pays for: programmes, all of a direction, or nothing that is said. The programmes
   * and the direction are by their ids.
@@ -54,6 +57,12 @@ final case class Line(
 ):
 
   def isTotal: Boolean = key == LineKey.Total
+
+  /** The sum that a workbook `of` this sort gives, `None` where it is not known. */
+  def sum(of: Fills): Option[BigDecimal] = of match
+    case Fills.Requested => requested
+    case Fills.Granted   => granted
+    case Fills.Reported  => reported
 
 /** A line with those that stand under it, in the order of the file. */
 final case class LineNode(line: Line, under: Vector[LineNode])

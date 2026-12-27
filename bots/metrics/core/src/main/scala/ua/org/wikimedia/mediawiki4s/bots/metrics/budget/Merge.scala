@@ -78,11 +78,6 @@ object Merge:
 
   extension (line: Line)
 
-    private def sum(of: Fills): Option[BigDecimal] = of match
-      case Fills.Requested => line.requested
-      case Fills.Granted   => line.granted
-      case Fills.Reported  => line.reported
-
     private def source(of: Fills): Option[SourceId] = of match
       case Fills.Requested => line.from.requested
       case Fills.Granted   => line.from.granted

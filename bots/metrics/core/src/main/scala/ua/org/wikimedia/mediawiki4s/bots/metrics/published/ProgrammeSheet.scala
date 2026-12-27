@@ -34,7 +34,7 @@ object ProgrammeSheet extends PublishedForm:
     }
 
   private def notRead(why: NotRead, part: Option[Part]): Reading =
-    Reading(name, Vector.empty, Vector.empty, Vector(why), part)
+    Reading(name, Vector.empty, Vector.empty, Vector(why), part, None)
 
   /** Told only of a tab that has the name of one by programmes, since nothing else of it was looked
     * at.
@@ -121,7 +121,8 @@ object ProgrammeSheet extends PublishedForm:
         read.found,
         Vector.empty,
         notes ++ head.notRead ++ unheaded(directions) ++ spent ++ read.notRead,
-        Some(part)
+        Some(part),
+        None
       )
 
     private def spent: Vector[NotRead] =
