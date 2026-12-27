@@ -14,6 +14,8 @@ type Line = Pick<BudgetLineView, 'key' | 'number' | 'name'>
  */
 const props = defineProps<{
   label: string
+  /** For a screen reader, where several of them stand together. */
+  name?: string
   /** In the order of the budget. */
   lines: Line[]
   /** The keys of the likely ones. */
@@ -84,7 +86,7 @@ watch(chosen, (key) => {
       :menu-items="items"
       :menu-config="{ visibleItemLimit: 8, boldLabel: false }"
       :placeholder="msg('line-choice-hint')"
-      :aria-label="label"
+      :aria-label="name ?? label"
       @update:selected="choose"
       @input="typed"
       @focus="isUsed = true"

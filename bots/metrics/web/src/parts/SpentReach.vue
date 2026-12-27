@@ -71,7 +71,7 @@ function rowsOf(fund: string | null): number {
           </template>
           <button type="button" class="reach__link" @click="emit('why')">{{ msg('spent-see') }}</button>
           <template v-if="isWaiting">
-            {{ ' ' }}<button type="button" class="reach__link" @click="emit('put')">
+            {{ ' · ' }}<button type="button" class="reach__link" @click="emit('put')">
               {{ msg('payments-put-them') }}
             </button>
           </template>

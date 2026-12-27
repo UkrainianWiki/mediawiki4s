@@ -238,6 +238,17 @@ describe('The way to the list', () => {
     expect(lists()).toHaveLength(0)
   })
 
+  it('tells what has a line and waits for a rate', async () => {
+    const nothing = { rows: 0, sums: [], unsummed: 0 }
+    const paid = { rows: 2, sums: [{ currency: 'XTS', amount: '80.00' }], unsummed: 0 }
+    has({}, { unused: [{ fund: null, year: null, reason: 'no-rate', paid, received: nothing }] })
+    await opened()
+    await press('Look at the payments')
+    expect(screen()).toContain(
+      'On lines, but not counted until you give a rate among the spending of the budget: 2 payments (80.00 XTS).'
+    )
+  })
+
   it('leads from the sentence at a fund too', async () => {
     await opened()
     await press('Put them on lines')
@@ -339,6 +350,23 @@ describe('A payment', () => {
     ])
   })
 
+  it('has its form closed by Escape only while nothing is typed there', async () => {
+    await openedList()
+    await press(`${parcelName}: Choose`)
+    await chooseLine('Budget line', '1.1')
+    // In the field of lines it closes their list alone.
+    const escapes = async () => {
+      await new DOMWrapper(byRole('checkbox', 'Not from a grant')).trigger('keydown', { key: 'Escape' })
+      await flushPromises()
+    }
+    await escapes()
+    expect(byRole('combobox', 'Budget line')).toHaveProperty('value', '1.1 Example prizes')
+    await press('Cancel')
+    await press(`${parcelName}: Choose`)
+    await escapes()
+    expect(allByRole('combobox', 'Budget line')).toHaveLength(0)
+  })
+
   it('has what was chosen taken back when all is emptied', async () => {
     saves()
     await openedList()
@@ -436,7 +464,7 @@ describe('Suggestions', () => {
     expect(bot.count(put)).toBe(0)
     const preview = text(byRole('group', 'What will be saved'))
     expect(preview).toContain('1.2 Example postage, Postage: 12 payments')
-    expect(preview).toContain('1 ticked payment has no suggestion and stays as it is.')
+    expect(preview).toContain('1 ticked payment has no suggestion, or several, and stays as it is.')
     await press('Save for 12 payments')
     expect(said()!.payments).toHaveLength(12)
     expect(said()!.payments.every(({ parts }) => parts[0]!.key === 'example-postage')).toBe(true)
@@ -458,7 +486,7 @@ describe('Many payments', () => {
     })
     await openedList()
     expect(names()).toHaveLength(50)
-    expect(screen()).toContain('1,500 payments')
+    expect(screen()).toContain('1500 payments are shown.')
     await press('Show 50 more')
     expect(names()).toHaveLength(100)
     expect(focused()).toContain('Example payee 50')
@@ -704,7 +732,7 @@ describe('The categories', () => {
     bot.replies[put] = () => [200, statement]
     setLanguage('uk')
     await opened()
-    await press(/^Розподілити 1 платіж/)
+    await press(/^Вибрати рядки для 1 платежу/)
     await press(/Вибрати$/)
     await select('Категорія', 'Поїздки')
     await press('Зберегти')

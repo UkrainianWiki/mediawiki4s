@@ -3,7 +3,6 @@ import { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect } from '@wik
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 
 import type { BudgetAnswer, PaymentName, PaymentView, UnusedView } from '../api/types'
-import { numberText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import {
   categoryRows,
@@ -71,6 +70,11 @@ const payable = computed(
 /** What waits for a line, by fund and reason: sums of the bot, which are not added up here. */
 const waiting = computed(() =>
   props.view.unused.filter(({ reason, paid }) => lineless.includes(reason) && paid.rows > 0)
+)
+
+/** What has a line, and counts nowhere until there is a rate, which the budget's page asks for. */
+const withoutRate = computed(() =>
+  props.view.unused.filter(({ reason, paid }) => reason === 'no-rate' && paid.rows > 0)
 )
 
 function waitingText({ fund, reason, paid }: UnusedView): string {
@@ -400,7 +404,9 @@ function isFree(): boolean {
 }
 
 function focusIn(row: Element | undefined): boolean {
-  const there = row?.querySelector<HTMLElement>('[data-choose]:not(:disabled), input:not(:disabled)')
+  const there = 
+    row?.querySelector<HTMLElement>('[data-choose]:not(:disabled)') ??
+    row?.querySelector<HTMLElement>('input:not(:disabled)')
   there?.focus()
   return there !== undefined && there !== null
 }
@@ -452,6 +458,9 @@ onMounted(() => heading.value?.focus())
         {{ waitingText(one) }}
       </p>
       <p v-if="!waiting.length" class="payments__waiting">{{ msg('payments-none-waiting') }}</p>
+      <p v-for="one in withoutRate" :key="JSON.stringify([one.fund, one.year])">
+        {{ msg('payments-no-rate', tallyText(one.paid)) }}
+      </p>
       <p>{{ msg('payments-next') }}</p>
       <p class="payments__aside">{{ msg('payments-private') }}</p>
       <p v-for="{ name } in answer.tables.filter(({ problem }) => problem)" :key="name">
@@ -505,9 +514,9 @@ onMounted(() => heading.value?.focus())
 
       <div class="payments__bar" :class="{ 'payments__bar--ticked': ticked.size }">
         <p role="status">
-          {{ msg('payments-found', found.length, numberText(found.length)) }}
+          {{ msg('payments-found', found.length) }}
           <template v-if="ticked.size">
-            {{ ' ' }}{{ msg('payments-ticked', numberText(ticked.size)) }}
+            {{ ' ' }}{{ msg('payments-ticked', ticked.size) }}
           </template>
           <template v-if="hidden.length">
             {{ ' ' }}{{
@@ -519,7 +528,7 @@ onMounted(() => heading.value?.focus())
         </p>
         <div class="payments__buttons">
           <cdx-button v-if="toTick.length" :disabled="isSaving" @click="tickAll">
-            {{ msg('payments-tick-all', toTick.length, numberText(toTick.length)) }}
+            {{ msg('payments-tick-all', toTick.length) }}
           </cdx-button>
           <template v-if="ticked.size">
             <cdx-button
@@ -645,7 +654,7 @@ onMounted(() => heading.value?.focus())
           </p>
         </payment-row>
       </ul>
-      <cdx-button v-if="more > 0" @click="showMore">{{ msg('show-more', numberText(more)) }}</cdx-button>
+      <cdx-button v-if="more > 0" @click="showMore">{{ msg('show-more', more) }}</cdx-button>
 
       <div v-if="unusedChoices.length || otherYears || gone" class="payments__unused">
         <h4 class="payments__form-heading">{{ msg('choices-title') }}</h4>

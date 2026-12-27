@@ -113,9 +113,6 @@ onMounted(() => heading.value?.focus())
             @update:model-value="rename(at, String($event))"
           />
         </cdx-field>
-        <span v-if="paymentsOf(row)" class="categories-form__payments">
-          {{ msg('category-payments', paymentsOf(row)) }}
-        </span>
         <span class="categories-form__buttons">
           <cdx-button
             type="button"
@@ -146,6 +143,9 @@ onMounted(() => heading.value?.focus())
           >
             {{ msg('category-remove-do') }}
           </cdx-button>
+        </span>
+        <span v-if="paymentsOf(row)" class="categories-form__payments">
+          {{ msg('category-payments', paymentsOf(row)) }}
         </span>
       </li>
     </ol>

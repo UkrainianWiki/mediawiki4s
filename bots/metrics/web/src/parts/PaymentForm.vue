@@ -15,7 +15,7 @@ import {
   sameCategory
 } from '../state/payments'
 import { divided } from '../state/paymentSums'
-import type { BudgetNotSaved } from '../state/useBudget'
+import { type BudgetNotSaved, isSame } from '../state/useBudget'
 import { moneyOf } from './expenseTexts'
 import LineChoice from './LineChoice.vue'
 import NotSavedText from './NotSavedText.vue'
@@ -125,8 +125,12 @@ function submit(): void {
 }
 
 /** Escape closes the form, but not from an open list, where it closes that. */
+/** What was there when the form was opened: what was typed since goes by a button alone. */
+const first = said.value
+
 function escape({ target }: KeyboardEvent): void {
-  if ((target as HTMLElement).getAttribute('aria-expanded') !== 'true') emit('close')
+  const isListOpen = (target as HTMLElement).getAttribute('aria-expanded') === 'true'
+  if (!isListOpen && isSame(said.value, first)) emit('close')
 }
 
 onMounted(() => void focus(0))
@@ -145,7 +149,8 @@ onMounted(() => void focus(0))
       <div class="payment-form__fields">
         <div class="payment-form__field">
           <line-choice
-            :label="labelOf(at, msg('expense-line'))"
+            :label="msg('expense-line')"
+            :name="labelOf(at, msg('expense-line'))"
             :lines="lines"
             :likely="likely"
             :model-value="part.line"
@@ -160,6 +165,7 @@ onMounted(() => void focus(0))
           </p>
           <cdx-checkbox
             :model-value="part.noGrant"
+            class="payment-form__grant"
             :disabled="isSaving"
             @update:model-value="set(at, { noGrant: Boolean($event), line: null })"
           >
@@ -273,6 +279,10 @@ onMounted(() => void focus(0))
 .payment-form__field :deep(.cdx-text-input__input) {
   width: 100%;
   min-width: 0;
+}
+
+.payment-form__grant {
+  margin-top: 0.5rem;
 }
 
 .payment-form .payment-form__buttons {

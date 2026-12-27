@@ -434,6 +434,15 @@ describe('What was read', () => {
     expect(text(gone)).toContain('Example week')
   })
 
+  it('says of a line that goes why it stays all the same', async () => {
+    const staying = [{ key: line(9).key, moves: 1, pairs: 0, payments: 2 }]
+    await readPlan({ ...preview, gone: [line(9), line(8)], staying })
+    const [first, second] = [...byRole('list', 'Lines that go').children].map((one) => text(one as HTMLElement))
+    expect(first).toContain('It stays in your budget all the same: you put 2 payments on it')
+    expect(first).toContain('1 move of money names it')
+    expect(second).not.toContain('stays')
+  })
+
   it('tells what was left out', async () => {
     await readPlan({ ...preview, revenues: 3, otherFunds: ['Another grant'] })
     expect(rows(table('Granted otherwise in the report'))[0]).toEqual([

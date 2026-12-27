@@ -52,9 +52,10 @@ describe('The three files', () => {
   })
 
   it('take the same values, each explained', () => {
+    const [ukrainian, notes] = [texts(uk), texts(qqq)]
     for (const [key, text] of Object.entries(texts(en))) {
-      expect(values(texts(uk)[key]!), key).toEqual(values(text))
-      expect(values(texts(qqq)[key]!), key).toEqual(values(text))
+      expect(values(ukrainian[key]!), key).toEqual(values(text))
+      expect(values(notes[key]!), key).toEqual(values(text))
     }
   })
 })
