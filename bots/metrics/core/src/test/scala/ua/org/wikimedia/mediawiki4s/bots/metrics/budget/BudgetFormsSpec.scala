@@ -1277,6 +1277,83 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  /** Two programmes under one heading, with their numbers and those of their lines, if any. */
+  private def under(heading: String, one: String, two: String, parts: Vector[String]): Sheet =
+    grid(
+      "Report",
+      row("", "Example grant", "Budgeted (USD)", "Spent (USD)"),
+      row("", heading),
+      row(one, "Example programme one"),
+      row(parts(0), "Example contests", "10", "9"),
+      row(parts(1), "Example lessons", "20", "18"),
+      row("", "Total", "=C4+C5 -> 30", "=D4+D5 -> 27"),
+      row(two, "Example programme two"),
+      row(parts(2), "Example camps", "7", "8"),
+      row("", "Total", "=C8 -> 7", "=D8 -> 8"),
+      row("", "Expenses in USD", "=C6+C9 -> 37", "=D6+D9 -> 35")
+    )
+
+  "A heading over all programmes" should "be none of them, and be told where it is no section" in {
+    val numbers = Vector(
+      ("", "", Vector("", "", "")),
+      ("", "", Vector("1.1", "1.2", "2.1")),
+      ("1", "2", Vector("1.1", "1.2", "2.1")),
+      ("1", "2", Vector("", "", ""))
+    )
+    val told = Vector("Report: row 2: a heading over those below it, which is no line")
+    val headings = Vector("EXPENSES", "EXPENSES 2026", "Expenses 2026 (in USD)", "Expenses, USD")
+      .map(_ -> Vector.empty) ++ Vector("Programmes", "Programme expenses").map(_ -> told)
+    for
+      (heading, notes) <- headings
+      (one, two, parts) <- numbers
+      sheet = under(heading, one, two, parts)
+      each <- Vector(sheet, sheet.withoutFormulas)
+    do
+      withClue(s"$heading, $one, $parts: ") {
+        val all = read(each)
+        val lines = all.funds.flatMap(_.lines)
+        tree(lines) shouldBe
+          Vector(3 -> None, 4 -> Some(3), 5 -> Some(3), 7 -> None, 8 -> Some(7))
+        lines.filter(_.under.isEmpty).map(of => of.budgeted -> of.spent) shouldBe
+          Vector(sum("30") -> sum("27"), sum("7") -> sum("8"))
+        all.funds.map(_.budgeted) shouldBe Vector(sum("37"))
+        all.notes shouldBe notes
+      }
+  }
+
+  it should "leave the programmes their own headings" in {
+    val sheet = Inner
+      .copy(cells =
+        Inner.cells
+          .filterNot((at, _) => at.row == 0)
+          .map((at, cell) => CellRef(at.column, at.row + 1) -> cell) ++ Inner.cells.filter(
+          (at, _) => at.row == 0
+        )
+      )
+      .withoutFormulas
+      .having("B2", SheetCell("Programmes", None, None))
+    val all = read(sheet)
+    val lines = all.funds.flatMap(_.lines)
+    lines.filter(_.under.isEmpty).map(of => of.at -> of.budgeted) shouldBe
+      Vector(3 -> sum("35"), 11 -> sum("7"))
+    all.notes shouldBe Vector("Report: row 2: a heading over those below it, which is no line")
+  }
+
+  it should "be the programme where there is one group alone" in {
+    val sheet = grid(
+      "Example",
+      row("", "Item", "Unit", "Total"),
+      row("", "Example programme"),
+      row("", "Example gaps"),
+      row("1.1", "Example contests", "", "10"),
+      row("", "Total", "", "=D4 -> 10")
+    )
+    Vector(sheet, sheet.withoutFormulas).foreach { of =>
+      tree(read(of).funds.flatMap(_.lines)) shouldBe Vector(2 -> None, 3 -> Some(2), 4 -> Some(3))
+      read(of).notes shouldBe empty
+    }
+  }
+
   "A copy of another line's sum" should "not hold this line, without numbers either" in {
     val sheet = grid(
       "Report",

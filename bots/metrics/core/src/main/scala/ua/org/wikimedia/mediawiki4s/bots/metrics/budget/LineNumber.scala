@@ -9,7 +9,10 @@ private[budget] final case class LineNumber(
     written: String,
     parts: Vector[String],
     isSure: Boolean
-)
+):
+
+  /** Whether it is `1`, and no part of another. */
+  def isWhole: Boolean = parts.sizeIs == 1
 
 private[budget] object LineNumber:
 

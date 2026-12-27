@@ -30,6 +30,21 @@ private[budget] object BudgetWords:
   def section(name: String): Option[Section] =
     if isTotal(name) then None else sectionNamed(name)
 
+  /** The same of a text without a sum, which may have a year or a currency beside the word. */
+  def sectionOfHeading(text: String): Option[Section] =
+    section(
+      AnyCode
+        .replaceSomeIn(
+          Year.replaceAllIn(text, " "),
+          of => Option.when(BudgetMoney.isKnown(of.group(1)))(" ")
+        )
+        .replace(',', ' ')
+    )
+
+  private val Year =
+    """(?i)(?:\b(?:in|for)\s+)?(?<![0-9])20[0-9]{2}(?:\s*[-–/]\s*[0-9]{2,4})?(?![0-9])""".r
+  private val AnyCode = """(?:\bin\s+)?(?<!\p{L})([A-Z]{3})(?!\p{L})""".r
+
   /** The section that the name of a total tells. */
   def sectionOfTotal(name: String): Option[Section] = sectionNamed(name)
 

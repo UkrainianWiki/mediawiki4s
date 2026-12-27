@@ -18,6 +18,8 @@ private[budget] object BudgetMoney:
   private lazy val Known: Set[String] =
     Currency.getAvailableCurrencies.asScala.map(_.getCurrencyCode).toSet
 
+  def isKnown(code: String): Boolean = Known(code)
+
   /** The currency that a title tells, as in `Budget plan (in USD)`; other capitals are none. */
   def inTitle(text: String): Option[String] =
     InTitle.findAllMatchIn(text).map(_.group(1)).toVector.distinct.filter(Known) match

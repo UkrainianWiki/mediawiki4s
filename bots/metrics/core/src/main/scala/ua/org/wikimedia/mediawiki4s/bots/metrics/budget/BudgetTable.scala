@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{CellRef, SheetFormul
 private[budget] final case class Title(row: Int, text: String):
 
   /** Whether it names something, and does not only say that revenues or expenses follow. */
-  def isName: Boolean = BudgetWords.section(text).isEmpty
+  def isName: Boolean = BudgetWords.sectionOfHeading(text).isEmpty
 
 /** The rows of one section, `heading` the row that names it where this has the sum. */
 private[budget] final case class Part(
@@ -60,11 +60,15 @@ private[budget] final class BudgetTable(
     */
   def parts(rows: Vector[BudgetRow]): Vector[Part] =
     val names = head.of(ColumnRole.Name).map(_.text) ++ title.map(_.text)
-    val first = Part(names.flatMap(BudgetWords.section).headOption, Vector.empty, None)
+    val first = Part(names.flatMap(BudgetWords.sectionOfHeading).headOption, Vector.empty, None)
     rows
       .foldLeft(Vector(first)) { (before, row) =>
         val part = before.last
-        val own = BudgetWords.section(row.name).filter(_ => row.typed.isEmpty)
+        // With a sum `Expenses in USD` may be the total of all.
+        val named =
+          if row.isAlone then BudgetWords.sectionOfHeading(row.name)
+          else BudgetWords.section(row.name)
+        val own = named.filter(_ => row.typed.isEmpty)
         val isOfRevenues = BudgetWords.isOverall(row.name) && part.rows.nonEmpty &&
           BudgetWords
             .sectionOfTotal(row.name)

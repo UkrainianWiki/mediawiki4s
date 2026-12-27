@@ -93,7 +93,7 @@ private[budget] final class BudgetTree private (
 
   /** The heading above each line, up to the next heading, total or sum of lines above it. A table's
     * title is that of the headings in the table too, and so is a heading right above another one,
-    * up to its total.
+    * up to its total or to a heading with a whole number, which only a number could hold.
     */
   private val headed: Map[Int, Int] =
     val parts = written.view.filterKeys(!row(_).isTotal).values.flatten.toSet
@@ -116,16 +116,19 @@ private[budget] final class BudgetTree private (
             case Some(above) if !before.title.exists(row(_).isTitle) =>
               val outer = before.copy(title = Some(above), found = before.found - above)
               outer.copy(heading = Some(of), found = under(outer.title) - above)
-            case _ => before.copy(heading = Some(of), found = under(before.title))
+            case _ =>
+              val title = before.title.filter(above =>
+                row(above).isTitle || row(above).number.isDefined || !row(of).number
+                  .exists(_.isWhole)
+              )
+              before.copy(title = title, heading = Some(of), found = under(title))
         else before.copy(found = under(before.heading.orElse(before.title)))
       }
       .found
 
   /** Whether a total is that of a title with headings, and not of the last of these alone. */
   private def isEnded(title: Int, heading: Option[Int], total: Int): Boolean =
-    val name = BudgetWords.bare(row(total).name)
-    BudgetWords.isOverall(name) || name.contains(BudgetWords.bare(row(title).name)) ||
-    heading.exists(of => written.get(total).exists(_.exists(part => part > title && part < of)))
+    BudgetGroups.isEnded(row(title), heading.map(row), row(total))
 
   /** Where a line stands by all but the formulas. */
   private val natural: Map[Int, Int] = lines.flatMap { of =>
@@ -383,7 +386,12 @@ private[budget] final class BudgetTree private (
 private[budget] object BudgetTree:
 
   def of(rows: Vector[BudgetRow], total: Option[BudgetRow]): PlacedLines =
-    BudgetTree(rows, total).result
+
+    val (over, own) = BudgetGroups.withoutOver(rows)
+    val placed = BudgetTree(own, total).result
+    val told =
+      over.map(row => s"${rowsOf(Vector(row.at))}: a heading over those below it, which is no line")
+    placed.copy(told = told ++ placed.told)
 
   /** Some rows as a person is told of them. */
   def rowsOf(rows: Vector[Int]): String =
