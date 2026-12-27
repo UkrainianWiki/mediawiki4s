@@ -428,9 +428,9 @@ describe('The columns of a table', () => {
     const turned = [
       { question: 'turned-dates' as const, heading: 'Paid on', examples: ['2026-02-01', '25/02/2026'] }
     ]
-    const points = (heading: string) => [
-      { question: 'thousands' as const, heading, examples: ['1.234'] },
-      { question: 'negative' as const, heading, examples: ['-5'] }
+    const points = (heading: string, point = '1.234', minus = '-5') => [
+      { question: 'thousands' as const, heading, examples: [point] },
+      { question: 'negative' as const, heading, examples: [minus] }
     ]
 
     async function saved(): Promise<ExpenseTableView['asked']['columns']> {
@@ -462,10 +462,11 @@ describe('The columns of a table', () => {
 
     it('have the sums asked about anew', async () => {
       hasColumns([
-        column('Date', { proposal: 'date' }),
-        column('Sum', { proposal: 'amount', questions: points('Sum') }),
-        column('Total', { questions: points('Total') }),
-        column('Plain')
+        // What the bot answers for such a table: ExpenseTableSpec has the same one.
+        column('Date', { proposal: 'date', examples: ['2026-03-31', '2026-04-01'] }),
+        column('Sum', { proposal: 'amount', examples: ['1.234', '-5'], questions: points('Sum') }),
+        column('Total', { examples: ['6.543', '-6'], questions: points('Total', '6.543', '-6') }),
+        column('Plain', { examples: ['7.00', '8.50'] })
       ])
       await opened()
       await addTable()
@@ -475,6 +476,10 @@ describe('The columns of a table', () => {
       await select('Sum', 'Total')
       expect(isReady('Count these payments')).toBe(false)
       expect(shown()).toContain('What stands before the cents in “Total”?')
+      await pick('radio', 'A point, as in 1234.50')
+      expect(isReady('Count these payments')).toBe(false)
+      await pick('radio', /^Payments have no minus/)
+      expect(isReady('Count these payments')).toBe(true)
       await select('Sum', 'Plain')
       expect(await saved()).toMatchObject({ amount: 'Plain', decimal: null, payments: null })
     })
@@ -1096,6 +1101,52 @@ describe('The budget of a running year', () => {
     )
   })
 
+  it('goes by all lines under a line, however deep, for what is explained', async () => {
+    const [contests, lessons] = main.lines as [BudgetLineView, BudgetLineView]
+    const [finding] = main.findings
+    const [prizes, postage] = contests.under as [BudgetLineView, BudgetLineView]
+    const middle = { ...prizes, key: 'middle', name: 'Example middle', over: false, under: [postage] }
+    const markOf = (line: string) => text(tree().querySelector(`[data-line="${line}"] .budget-tree__exceeds`)!)
+    hasFund({
+      lines: [{ ...contests, over: true, under: [middle] }, lessons],
+      findings: [],
+      explained: [{ finding: finding!, reason: 'Dearer stamps' }]
+    })
+    await opened()
+    expect(shown()).toContain('Every line over its budget is explained.')
+    expect(markOf('example-contests')).toBe('over the budget, explained')
+  })
+
+  it('says of no line that it is explained while one deep under it is not', async () => {
+    const [contests, lessons] = main.lines as [BudgetLineView, BudgetLineView]
+    const [finding] = main.findings
+    const [prizes, postage] = contests.under as [BudgetLineView, BudgetLineView]
+    const middle = { ...prizes, key: 'middle', name: 'Example middle', over: false, under: [postage] }
+    hasFund({
+      lines: [{ ...contests, over: true, under: [{ ...prizes, over: true }, middle] }, lessons],
+      explained: [{ finding: { ...finding!, key: 'other', line: prizes.key }, reason: 'Dearer prizes' }]
+    })
+    await opened()
+    expect(text(tree().querySelector('[data-line="example-contests"] .budget-tree__exceeds')!)).toBe(
+      'over the budget because of lines under it'
+    )
+    // Those that are explained can be found too.
+    expect(shown()).toContain('1 line is over its budget.')
+    expect(shown()).toContain('1 more is explained.')
+    await press('Show the explained one')
+    expect(focused()).toBe('1.1 Example prizes')
+    await press('Show it')
+    expect(focused()).toBe('1.2 Example postage')
+  })
+
+  it('has a way to the lines when all of them are explained', async () => {
+    hasFund({ findings: [], explained: [{ finding: main.findings[0]!, reason: 'Dearer stamps' }] })
+    await opened()
+    expect(shown()).toContain('Every line over its budget is explained.')
+    await press('Show it')
+    expect(focused()).toBe('1.2 Example postage')
+  })
+
   it('tells of the whole fund at its total', async () => {
     const [finding] = main.findings
     hasFund({ findings: [finding!, { ...finding!, key: 'all', line: null }] })
@@ -1160,6 +1211,20 @@ describe('The budget of a year that is over', () => {
     expect(shown()).not.toContain('Spent by month')
     await pick('checkbox', 'Show what the payments make')
     expect(shown()).toContain('Spent by month')
+  })
+
+  it('says that a line is over by the payments while these are hidden', async () => {
+    const [contests, lessons] = main.lines as [BudgetLineView, BudgetLineView]
+    hasFund({ lines: [{ ...contests, over: true, reported }, lessons], spentNotCompared: 'unused' })
+    await opened()
+    const markOf = (line: string) => text(tree().querySelector(`[data-line="${line}"] .budget-tree__exceeds`)!)
+    expect(shown()).toContain('By the payments: 1 line is over its budget.')
+    expect(markOf('example-contests')).toBe('over the budget by the payments, because of lines under it')
+    await press('Show it')
+    expect(markOf('example-postage')).toBe('over the budget by the payments')
+    await pick('checkbox', 'Show what the payments make')
+    expect(shown()).not.toContain('By the payments:')
+    expect(markOf('example-postage')).toBe('over the budget')
   })
 
   it('has the payments at once when nothing was reported', async () => {

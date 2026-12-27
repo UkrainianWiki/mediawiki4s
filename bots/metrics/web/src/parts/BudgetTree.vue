@@ -127,40 +127,43 @@ const overs = computed(() => {
   const own = all.filter(({ finding }) => isOverBudget(finding))
   return new Map(own.map((one) => [one.finding.line ?? totalKey, one]))
 })
-/** The lines over their budget by themselves that nobody explained yet. */
-const open = computed(() =>
-  allLines(props.shown.lines).filter(({ key }) => {
-    const own = overs.value.get(key)
-    return own !== undefined && own.reason === undefined
-  })
-)
-const isAnyOver = computed(() => allLines(props.shown.lines).some(({ over }) => over))
+/** The lines over their budget by themselves: those that nobody explained yet, and the others. */
+const open = computed(() => overLines(props.shown.lines).filter((line) => !isExplained(line)))
+const said = computed(() => overLines(props.shown.lines).filter(isExplained))
 const isFundOver = computed(() => {
   const own = overs.value.get(totalKey)
   return own !== undefined && own.reason === undefined
 })
 
-/** One that is over by those under it alone is explained with them. */
+function overLines(lines: BudgetLineView[]): BudgetLineView[] {
+  return allLines(lines).filter(({ key }) => overs.value.has(key))
+}
+
+/** One that is over by those under it alone is explained with them, at whatever depth they are: one
+ * between may have enough left for its own. */
 function isExplained(line: BudgetLineView): boolean {
   const own = overs.value.get(line.key)
   if (own) return own.reason !== undefined
-  const under = line.under.filter(({ over }) => over)
+  const under = overLines(line.under)
   return under.length > 0 && under.every(isExplained)
 }
 
+/** Where the payments are hidden it is told that it goes by them, and not by what was reported. */
 function overText({ key, line }: Row): string | undefined {
   const own = overs.value.get(key)
   if (!(line ? line.over : own)) return undefined
   const isSaid = line ? isExplained(line) : own?.reason !== undefined
-  if (isSaid) return msg('spent-over-explained')
-  return msg(own ? 'spent-over' : 'spent-over-under')
+  const shows = showsPayments.value
+  if (isSaid) return msg(shows ? 'spent-over-explained' : 'spent-over-explained-hidden')
+  if (own) return msg(shows ? 'spent-over' : 'spent-over-hidden')
+  return msg(shows ? 'spent-over-under' : 'spent-over-under-hidden')
 }
 
-/** Opens the tree down to all lines over their budget. */
-async function showOver(): Promise<void> {
-  const above = open.value.flatMap(({ key }) => (pathTo(key, props.shown.lines) ?? []).slice(0, -1))
+/** Opens the tree down to all of these lines, with the focus on the first. */
+async function showOver(lines: BudgetLineView[]): Promise<void> {
+  const above = lines.flatMap(({ key }) => (pathTo(key, props.shown.lines) ?? []).slice(0, -1))
   props.tree.open([], above.map(({ key }) => idOf(key)), false)
-  const [first] = open.value
+  const [first] = lines
   if (first) await show(first.key)
 }
 
@@ -405,16 +408,22 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
       :is-at-least="isAtLeast"
       @why="emit('why')"
     />
-    <p v-if="open.length || isFundOver" class="budget-tree__overs">
+    <p v-if="open.length || said.length || isFundOver" class="budget-tree__overs">
+      <template v-if="!showsPayments">{{ msg('over-by-payments') }}{{ ' ' }}</template>
       <template v-if="isFundOver">{{ msg('fund-over') }}{{ ' ' }}</template>
       <template v-if="open.length">
         {{ msg('lines-over', open.length) }}
-        <cdx-button weight="quiet" @click="showOver">
+        <cdx-button weight="quiet" @click="showOver(open)">
           {{ msg('lines-over-show', open.length) }}
         </cdx-button>
       </template>
+      <template v-if="said.length">
+        {{ open.length ? msg('lines-over-more', said.length) : msg('lines-over-explained') }}
+        <cdx-button weight="quiet" @click="showOver(said)">
+          {{ msg(open.length ? 'lines-over-show-explained' : 'lines-over-show', said.length) }}
+        </cdx-button>
+      </template>
     </p>
-    <p v-else-if="isAnyOver" class="budget-tree__overs">{{ msg('lines-over-explained') }}</p>
     <div class="budget-tree__room">
       <table-box class="budget-tree" :label="msg('budget-table', fund.name, fund.currency)">
         <thead role="rowgroup">

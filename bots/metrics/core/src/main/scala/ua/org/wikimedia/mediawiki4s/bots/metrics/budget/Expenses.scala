@@ -93,7 +93,8 @@ enum ExpenseQuestion:
   case Thousands(heading: String, example: String)
 
   /** Whether the negative amounts are the payments, as in a bank's statement, or refunds:
-    * `payments`. It is asked wherever there is one, whatever the others are.
+    * `payments`. It is asked wherever there is one, whatever the others are. The example is empty
+    * where the values of the column are not to be shown.
     */
   case Negative(heading: String, example: String)
 

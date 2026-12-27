@@ -112,18 +112,13 @@ private[budget] object ExpenseProposals:
       columns: Vector[Column],
       proposed: Map[Int, ExpenseColumn]
   ): Vector[ExpenseHeading] =
-    // One column alone has the payments: where it is known, nothing is asked of another.
-    val paid = proposed.collectFirst { case (at, Amount) => at }
-    def mayBePaid(at: Int): Boolean = paid.fold(!proposed.contains(at))(_ == at)
     columns.map { column =>
       val proposal = proposed.get(column.of.at)
       ExpenseHeading(
         column.of.name,
         proposal,
         examples(column, proposal),
-        if proposal.isDefined || column.isHarmless || column.isPlain then
-          asked(column, mayBePaid(column.of.at))
-        else Vector.empty
+        asked(column, proposal.isDefined || column.isHarmless || column.isPlain)
       )
     }
 
@@ -237,12 +232,16 @@ private[budget] object ExpenseProposals:
       .take(MostExamples)
       .toVector
 
-  private def asked(column: Column, mayBePaid: Boolean): Vector[ExpenseQuestion] =
+  /** Of the signs it is asked at every column that looks like amounts, since a person may choose
+    * any of them as the sum; where its values are not to be shown, without an example.
+    */
+  private def asked(column: Column, isShown: Boolean): Vector[ExpenseQuestion] =
     column.look match
-      case Some(ExpenseLook.Date) =>
+      case Some(ExpenseLook.Date) if isShown =>
         DateSeries(column.of.name, column.cells, None, None).asked
       case Some(ExpenseLook.Amount) =>
         val amounts = AmountSeries(column.of.name, column.cells, None)
-        amounts.asked ++
-          Option.when(mayBePaid)(column.cells.indices.toVector).flatMap(amounts.askedOfSigns)
+        val ofSigns = amounts.askedOfSigns(column.cells.indices.toVector)
+        if isShown then amounts.asked ++ ofSigns
+        else ofSigns.map(_ => ExpenseQuestion.Negative(column.of.name, "")).toVector
       case _ => Vector.empty

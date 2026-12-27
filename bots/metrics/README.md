@@ -1213,7 +1213,8 @@ what both will have. A line may go below nothing: you are warned, and may save i
 
 **A line over its budget** is marked in the table. Above the table the page says how many such lines there are, and
 *Show them* opens the table down to them. In *Details* of the line you can explain it. A line that is over only
-because of the lines under it says so, and is not in that number.
+because of the lines under it says so, and is not in that number. Lines that you explained have a button of their
+own there. In a year with a report the page says that a line is over *by the payments* while it does not show them.
 
 **What stays private.** The bot reads the table where it lies, changes nothing in it and sends it nowhere. Who
 was paid, for what, and tax numbers are written into no file. In `project.json` the bot keeps the name of the

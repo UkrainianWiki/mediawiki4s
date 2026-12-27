@@ -49,7 +49,9 @@ private[budget] object ExpenseWords:
     */
   private val OfPerson: Regex =
     ("(?U)phone|mobile|tax (?:number|code|id|no)\\b|employee|passport|" +
-      "телефон|мобільн|податков\\w* (?:номер|код)|код платника|табельн|працівник|особов").r
+      "\\b(?:staff|(?:person|member|user)s?)\\b|volunteer|" +
+      "телефон|мобільн|податков\\w* (?:номер|код)|код платника|табельн|працівник|особов|" +
+      "співробітни|волонтер|учасни").r
 
   /** Tells which money a sum is in, not whose account or card it is. */
   private val OfCurrency = ("валют[аиуі] (?:рахунку|картки)|(?:account|card)(?:'s)? currency|" +

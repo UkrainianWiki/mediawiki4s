@@ -31,7 +31,7 @@ object ExpenseQuestionView:
     case ExpenseQuestion.Thousands(heading, example) =>
       ExpenseQuestionView(Thousands, heading, Vector(example))
     case ExpenseQuestion.Negative(heading, example) =>
-      ExpenseQuestionView(Negative, heading, Vector(example))
+      ExpenseQuestionView(Negative, heading, Vector(example).filter(_.nonEmpty))
 
 /** Why a table of expenses gives nothing: the id of the `problem`, the `values` that a person needs
   * beside it, `text` in English, and what is to be answered first. None of them has a cell but the

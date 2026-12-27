@@ -655,7 +655,40 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     refused(tsv("Date|Sum|Line|In fund", "2026-03-31|5|a|1", "2026-03-31||a|-2"), inFund) shouldBe
       Unanswered("expenses.tsv", Vector(ExpenseQuestion.Negative("In fund", "-2")))
     headings(tsv("Date|Sum|Line|Balance|In fund currency", "2026-03-31|-5|a|-9|-1"))
-      .flatMap(_.asked) shouldBe Vector(ExpenseQuestion.Negative("Sum", "-5"))
+      .flatMap(_.asked) shouldBe Vector(
+      ExpenseQuestion.Negative("Sum", "-5"),
+      ExpenseQuestion.Negative("Balance", "-9"),
+      ExpenseQuestion.Negative("In fund currency", "-1")
+    )
+  }
+
+  it should "be asked about at each column of sums, since a person may choose any of them" in {
+    // The page's tests have this answer too, in "have the sums asked about anew".
+    val table =
+      tsv("Date|Sum|Total|Plain", "2026-03-31|1.234|6.543|7.00", "2026-04-01|-5|-6|8.50")
+    headings(table).map(of => (of.name, of.proposal, of.examples, of.asked)) shouldBe Vector(
+      ("Date", Some(Role.Date), Vector("2026-03-31", "2026-04-01"), Vector.empty),
+      (
+        "Sum",
+        Some(Role.Amount),
+        Vector("1.234", "-5"),
+        Vector(ExpenseQuestion.Thousands("Sum", "1.234"), ExpenseQuestion.Negative("Sum", "-5"))
+      ),
+      (
+        "Total",
+        None,
+        Vector("6.543", "-6"),
+        Vector(ExpenseQuestion.Thousands("Total", "6.543"), ExpenseQuestion.Negative("Total", "-6"))
+      ),
+      ("Plain", None, Vector("7.00", "8.50"), Vector.empty)
+    )
+  }
+
+  it should "be asked about without an example where the column's values are not shown" in {
+    val table =
+      tsv("Date|Sum|Paid", "2026-03-31|5|-6", "2026-04-01|5|-7", "2026-04-02|5|ExampleUser")
+    headings(table).last.examples shouldBe empty
+    headings(table).last.asked shouldBe Vector(ExpenseQuestion.Negative("Paid", ""))
   }
 
   it should "have a column of their own, whichever sign is written there" in {
@@ -1426,7 +1459,15 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
         "Рахунок",
         "Телефон",
         "Податковий номер",
-        "Табельний номер"
+        "Табельний номер",
+        "Код співробітника",
+        "Staff",
+        "Person",
+        "Member no",
+        "Users",
+        "Volunteer",
+        "Волонтер",
+        "Учасник"
       )
     do
       withClue(heading) {
