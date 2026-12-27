@@ -181,7 +181,7 @@ What was decided:
 What it does not do:
 
 - The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
-- `monument-lists.js` is 525 KB (154 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- `monument-lists.js` is 530 KB (156 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
 - An address with an id finds the first of several rows with it.
 
 ## Not tried
