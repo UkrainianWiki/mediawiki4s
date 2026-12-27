@@ -24,9 +24,12 @@ private[budget] final class ExpensePlacing(
       unused = unused(rows),
       ways = ways(rows),
       until = until(rows),
-      repeated = repeated(read.map(_.name), spent),
+      repeated = repeated(read.map(_.name), comparable(rows)),
       gone = pairs.filterNot(pair => lineKeys(LineAt(pair.fund, pair.year, pair.key))),
-      replaced = replaced.map(_.name)
+      replaced = replaced.map(_.name),
+      zeroInFund = rows
+        .filter(row => row.spent.isRight && hasZeroBeside(row.row))
+        .groupMapReduce(_.table)(_ => 1)(_ + _)
     )
 
   /** Whether another table stands in the place of this one, also by way of a third, and is not
@@ -73,14 +76,18 @@ private[budget] final class ExpensePlacing(
 
   private def finder(place: Place): LineFinder = finders.getOrElse(place, NoLines)
 
-  private val written: Map[String, WrittenLine] =
-    tables.flatMap(_.rows.map(_.written)).distinct.map(text => text -> WrittenLine(text)).toMap
+  private val written: Map[(String, LineCell), WrittenLine] =
+    tables
+      .flatMap(_.rows.map(row => (row.written, row.as)))
+      .distinct
+      .map((text, as) => (text, as) -> new WrittenLine(text, as))
+      .toMap
 
   private def looked(table: TableOfExpenses, row: ExpenseRow): Looked =
     val fund = fundOf(table, row)
     val year = fund.filter(_.byYear).flatMap(_ => yearOf(row))
     val own = ownMoney(table, row)
-    val way = written(row.written)
+    val way = written((row.written, row.as))
     val spent = for
       of <- fund.toRight(UnusedReason.NoFund)
       day <- dayOf(row, of)
@@ -89,13 +96,12 @@ private[budget] final class ExpensePlacing(
       sum <- sumOf(table, row, of, day)
     yield OfLine(
       LineAt(of.id, place.year, key),
-      Spent(table.name, row.at, day, sum, own),
-      own.getOrElse(Money(sum, of.currency))
+      Spent(table.name, row.at, day, sum, own)
     )
     val money = own.orElse(
       row.inFund.known.zip(fund).map((sum, of) => Money(sum, of.currency))
     )
-    Looked(row, fund, year, way, money, spent)
+    Looked(table.name, row, fund, year, way, money, spent)
 
   private def fundOf(table: TableOfExpenses, row: ExpenseRow): Option[Fund] = row.fund match
     case Told.Is(name)               => byId.get(name).orElse(byName.get(WrittenLine(name).key))
@@ -130,19 +136,19 @@ private[budget] final class ExpensePlacing(
     if way.isNothing then Left(UnusedReason.NoLine)
     else
       finder(place).find(way) match
-        case FoundLine.At(key) => Right(key)
-        case FoundLine.Gone    => Left(UnusedReason.LineGone)
-        case FoundLine.Unknown => Left(UnusedReason.UnknownLine)
+        case FoundLine.At(key)  => Right(key)
+        case FoundLine.Gone     => Left(UnusedReason.LineGone)
+        case FoundLine.LostZero => Left(UnusedReason.LostZero)
+        case FoundLine.Unknown  => Left(UnusedReason.UnknownLine)
 
-  /** The row's sum in the fund's currency. One of nothing beside an amount is none. */
+  /** The row's sum in the fund's currency. A 0 beside an amount is none, and told. */
   private def sumOf(
       table: TableOfExpenses,
       row: ExpenseRow,
       fund: Fund,
       day: LocalDate
   ): Either[UnusedReason, BigDecimal] =
-    val hasAmount = row.amount.exists(_.signum != 0)
-    val inFund = row.inFund.known.filterNot(_.signum == 0 && hasAmount)
+    val inFund = row.inFund.known.filterNot(_ => hasZeroBeside(row))
     def converted: Either[UnusedReason, BigDecimal] =
       for
         amount <- row.amount.toRight(UnusedReason.NoAmount)
@@ -191,9 +197,19 @@ private[budget] final class ExpensePlacing(
       fund <- row.fund
       day <- row.row.date
     yield (Place(fund.id, row.year), row, day)
-    inOrder(asked)((place, row, _) => (place, row.way.key)).flatMap { case ((place, _), same) =>
+    val all = inOrder(asked) { (place, row, _) =>
+      // The same number as a text is another way where it may have lost a zero.
+      (place, row.way.key, row.way.day, row.spent.left.toOption.contains(UnusedReason.LostZero))
+    }
+    val looked = all.zipWithIndex
+      .sortBy { case ((_, same), _) => -same.size }
+      .take(MostLookedFor)
+      .map((_, at) => at)
+      .toSet
+    all.zipWithIndex.flatMap { case (((place, _, _, _), same), at) =>
       same.headOption.map { (_, first, _) =>
         val days = same.map((_, _, day) => day)
+        val changed = finder(place).changed(first.way, days.min.getYear)
         WrittenWay(
           place.fund,
           place.year,
@@ -201,10 +217,21 @@ private[budget] final class ExpensePlacing(
           Tally.of(same.map((_, row, _) => row.money)),
           days.min,
           days.max,
-          finder(place).likely(first.way)
+          changed,
+          Option.when(looked(at))(finder(place).likely(first.way, changed))
         )
       }
     }
+
+  /** The rows that have a fund, a day and money, as they are compared with others. */
+  private def comparable(rows: Vector[Looked]): Vector[Comparable] =
+    for
+      row <- rows
+      fund <- row.fund
+      day <- row.row.date
+      money <- row.money
+      line = row.spent.fold(_ => Left(row.year, row.way.key), of => Right(of.line))
+    yield Comparable(row.table, Compared(fund.id, day, money, line))
 
   private def until(rows: Vector[Looked]): Map[String, LocalDate] =
     rows
@@ -215,20 +242,39 @@ private[budget] final class ExpensePlacing(
 
 private[budget] object ExpensePlacing:
 
-  private val Asked = Set(UnusedReason.UnknownLine, UnusedReason.LineGone)
+  private val Asked = Set(UnusedReason.LostZero, UnusedReason.UnknownLine, UnusedReason.LineGone)
+
+  /** The ways with most rows, for which likely lines are looked for. More of them are no ways to
+    * write lines, but a wrong column.
+    */
+  private val MostLookedFor = 500
 
   private val NoLines = LineFinder(Vector.empty, Map.empty)
 
   /** The lines of a fund, or of one of its years. */
   private final case class Place(fund: String, year: Option[Int])
 
-  /** An expense of a `line`, with the money by which it is compared with others. */
-  private final case class OfLine(line: LineAt, spent: Spent, money: Money)
+  private final case class OfLine(line: LineAt, spent: Spent)
+
+  /** What equal rows have in common: the `line` that was found, or the year and what is written. */
+  private final case class Compared(
+      fund: String,
+      day: LocalDate,
+      money: Money,
+      line: Either[(Option[Int], String), LineAt]
+  )
+
+  private final case class Comparable(table: String, by: Compared)
+
+  /** Whether the row has a sum of 0 in the fund's currency beside an amount that is none. */
+  private def hasZeroBeside(row: ExpenseRow): Boolean =
+    row.inFund.known.exists(_.signum == 0) && row.amount.exists(_.signum != 0)
 
   /** A row with all that is known of it: its `money` as it was paid, else in the fund's currency,
     * and what is `spent`, or why nothing is.
     */
   private final case class Looked(
+      table: String,
       row: ExpenseRow,
       fund: Option[Fund],
       year: Option[Int],
@@ -247,21 +293,20 @@ private[budget] object ExpensePlacing:
     all.map(key).distinct.map(of => of -> same(of))
 
   /** The rows that are equal in two of the `tables`, or stand again in one. */
-  private def repeated(tables: Vector[String], spent: Vector[OfLine]): Vector[Repeated] =
+  private def repeated(tables: Vector[String], rows: Vector[Comparable]): Vector[Repeated] =
     val places = tables.zipWithIndex.toMap
     val found = for
-      (of, same) <- spent.groupBy(one => (one.line, one.spent.date, one.money)).toVector
+      (of, same) <- rows.groupBy(_.by).toVector
       if same.sizeIs > 1
-      (line, _, _) = of
-      counts = same.groupMapReduce(_.spent.table)(_ => 1)(_ + _).toVector
-      (table, rows) <- counts
+      counts = same.groupMapReduce(_.table)(_ => 1)(_ + _).toVector
+      (table, number) <- counts
       (other, others) <- counts
       if places(table) <= places(other)
-      equal = if table == other then rows - 1 else rows.min(others)
+      equal = if table == other then number - 1 else number.min(others)
       if equal > 0
-    yield Repeated(line.fund, table, other, equal)
+    yield Repeated(of.fund, table, other, of.line.isRight, equal)
     found
-      .groupMapReduce(of => (of.fund, of.table, of.other))(_.rows)(_ + _)
+      .groupBy(_.copy(rows = 0))
       .toVector
-      .map { case ((fund, table, other), rows) => Repeated(fund, table, other, rows) }
-      .sortBy(of => (places(of.table), places(of.other), of.fund))
+      .map((of, same) => of.copy(rows = same.map(_.rows).sum))
+      .sortBy(of => (places(of.table), places(of.other), !of.areCounted, of.fund))

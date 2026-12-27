@@ -24,11 +24,23 @@ enum Told[+A]:
     case Is(value) => Some(value)
     case _         => None
 
+/** What a table has in the place of a line: a text, or what a spreadsheet may have made of one that
+  * somebody typed.
+  */
+enum LineCell:
+  case Text
+
+  /** A number, of which nothing tells whether `2.1` was typed as `2.10`. */
+  case Number
+
+  /** A date, which `1.3` becomes where a day is written so. */
+  case Day(of: LocalDate)
+
 /** An expense as the accounting has it: what was paid is positive, and a refund, or any other money
   * received, negative. A `date` or an `amount` that is `None` is not there or could not be read.
   * `at` is the row's number as a spreadsheet program shows it, `inFund` the amount in the fund's
-  * currency, `written` how the table names the budget line, empty where it names none, and `year`
-  * the budget year where a column tells it.
+  * currency, `written` how the table names the budget line, empty where it names none, which stands
+  * there `as` a text or something else, and `year` the budget year where a column tells it.
   *
   * The `currency` is [[Told.NotChosen]] only where no column was chosen for it and the amount has
   * no sign of money: then it is the table's own.
@@ -41,8 +53,9 @@ final case class ExpenseRow(
     inFund: Told[BigDecimal],
     fund: Told[String],
     written: String,
+    as: LineCell,
     year: Told[Int]
-)
+) extends Unshown
 
 /** A row that adds up others and is no expense. `from` is the first of the rows above whose sum it
   * is, `None` where it is known by its word alone and its sum is another.

@@ -103,12 +103,20 @@ private[budget] final class ExpenseRows(
     val found = ExpenseTotals.of(all.map(maybeAt))
     val asked = dates.asked ++ amounts.asked ++ received.toVector.flatMap(_.asked) ++
       inFund.toVector.flatMap(_.asked) ++ askedOfPayments(found.places)
+    val sign = signInFund(found.places)
     val rows = found.rows.zip(found.places).map { (row, at) =>
-      if hasBoth(at) then row.copy(amount = None, inFund = ofBoth(row.inFund)) else row
+      if hasBoth(at) then row.copy(amount = None, inFund = ofBoth(row.inFund))
+      else row.copy(inFund = signed(row.inFund, row.amount, sign))
+    }
+    val withAmount = all.filter(paid(_).isDefined).map(lines(_).at).toSet
+    val totals = found.totals.map { total =>
+      // One of the fund's currency alone has the sign of that column, or no sum where none is known.
+      if withAmount(total.at) || total.sum.exists(_.signum == 0) then total
+      else total.copy(sum = total.sum.zip(sign).map(_ * _))
     }
     Either.cond(
       asked.isEmpty,
-      ExpensesRead(rows, found.totals, notes(found, rows, aside.map(_.at))),
+      ExpensesRead(rows, totals, notes(found, rows, aside.map(_.at), sign)),
       ExpenseProblem.Unanswered(file, asked)
     )
 
@@ -151,15 +159,15 @@ private[budget] final class ExpenseRows(
           .fold(own)(back => Some(own.getOrElse(BigDecimal(0)) - back))
 
   /** The sign that a payment has in the column of the fund's currency, `None` where nothing tells
-    * it. The rows that have another amount too tell it when they agree. Without such rows it is as
-    * a person said of the payments, where that column is the only one with money; and where there
-    * is no negative sum at all, nor any received, there is but one way to write a payment.
+    * it. The `rows` that have another amount too tell it when they agree. Without such rows it is
+    * as a person said of the payments, where that column is the only one with money; and where
+    * there is no negative sum at all, nor any received, there is but one way to write a payment.
     */
-  private lazy val signInFund: Option[Int] =
+  private def signInFund(rows: Vector[Int]): Option[Int] =
     def signs(of: Int => Option[BigDecimal]): Vector[Int] =
-      all.flatMap(of(_)).map(_.signum).filter(_ != 0)
+      rows.flatMap(of(_)).map(_.signum).filter(_ != 0)
     val told = for
-      at <- all
+      at <- rows
       sum <- inFund.flatMap(_.values(at))
       amount <- paid(at)
       sign = sum.signum * amount.signum
@@ -177,8 +185,8 @@ private[budget] final class ExpenseRows(
       case _             => None
 
   /** Whether the row has a sum in the fund's currency alone, of which nothing tells the sign. */
-  private def isUnsigned(at: Int): Boolean =
-    signInFund.isEmpty && !hasBoth(at) && paid(at).forall(_.signum == 0) &&
+  private def isUnsigned(at: Int, sign: Option[Int]): Boolean =
+    sign.isEmpty && !hasBoth(at) && paid(at).forall(_.signum == 0) &&
       inFund.exists(_.values(at).exists(_.signum != 0))
 
   private def maybeAt(at: Int): MaybeExpense =
@@ -194,9 +202,10 @@ private[budget] final class ExpenseRows(
           places.currency.map(column => line.cell(column.at)),
           (amounts.marks(at) ++ received.toVector.flatMap(_.marks(at))).distinct
         ),
-        inFund = inFund.fold(Told.NotChosen)(inFundAt(_, at, amount)),
+        inFund = inFund.fold(Told.NotChosen)(inFundAt(_, at)),
         fund = told(line, places.fund)(cell => Some(cell.text)),
-        written = if written.isBlank then "" else written.text,
+        written = if written.isBlank then "" else ExpenseLineCell.written(written),
+        as = ExpenseLineCell.of(written),
         year = told(line, places.year)(cell => ExpenseYear.of(cell.text))
       ),
       inPlaceOfDay(at),
@@ -213,25 +222,31 @@ private[budget] final class ExpenseRows(
       case Some(cell) if cell.isBlank   => Told.Empty
       case Some(cell)                   => read(cell).fold(Told.Unknown(cell.shown))(Told.Is(_))
 
-  /** With the sign of the row's own amount, whichever way the two are written; without one, as
-    * [[signInFund]] tells.
-    */
-  private def inFundAt(
-      column: AmountSeries,
-      at: Int,
-      amount: Option[BigDecimal]
-  ): Told[BigDecimal] =
+  /** As it is written. */
+  private def inFundAt(column: AmountSeries, at: Int): Told[BigDecimal] =
     val cell = column.cell(at)
     column.values(at) match
-      case Some(sum) =>
-        amount.map(_.signum).filter(_ != 0) match
-          case Some(sign)              => Told.Is(sum.abs * sign)
-          case None if sum.signum == 0 => Told.Is(sum)
-          case None                    =>
-            signInFund.fold(Told.Unknown(sum.abs.toString))(sign => Told.Is(sum * sign))
+      case Some(sum)                                => Told.Is(sum)
       case None if cell.isCovered || cell.isUnclear => Told.Unknown("")
       case None if cell.isBlank                     => Told.Empty
       case None                                     => Told.Unknown(cell.shown)
+
+  /** With the sign of the row's own `amount`, whichever way the two are written; without one, by
+    * the `sign` that a payment has in the column.
+    */
+  private def signed(
+      inFund: Told[BigDecimal],
+      amount: Option[BigDecimal],
+      sign: Option[Int]
+  ): Told[BigDecimal] = inFund match
+    case Told.Is(sum) if sum.signum != 0 =>
+      amount
+        .map(_.signum)
+        .filter(_ != 0)
+        .map(sum.abs * _)
+        .orElse(sign.map(sum * _))
+        .fold(Told.Unknown(sum.abs.toString))(Told.Is(_))
+    case other => other
 
   /** The cell of a row without a day, unless it has a formula without a value. */
   private def undated(at: Int): Option[ExpenseCell] =
@@ -258,11 +273,13 @@ private[budget] final class ExpenseRows(
   private def notes(
       found: ExpenseTotals,
       rows: Vector[ExpenseRow],
-      aside: Vector[Int]
+      aside: Vector[Int],
+      sign: Option[Int]
   ): Vector[ExpenseNote] =
     val apart = (aside ++ found.aside).sorted
     val unknown = rows.filter(row => isUnknown(row.currency)).map(_.at)
     otherForms ++ notRead(found.places, rows) ++
+      inFund.flatMap(column => unknownSigns(column.heading, found.places, sign)) ++
       Option.when(unknown.nonEmpty)(ExpenseNote.UnknownCurrency(unknown)) ++
       inFund
         .filter(_.allMarks.nonEmpty)
@@ -278,8 +295,12 @@ private[budget] final class ExpenseRows(
     (Option.when(dates.hasOtherForms)(places.date.name).toVector ++ ofAmounts.map(_.heading))
       .map(ExpenseNote.OtherForms(_))
 
-  private def unknownSigns(heading: String, kept: Vector[Int]): Option[ExpenseNote] =
-    val rows = kept.filter(isUnsigned)
+  private def unknownSigns(
+      heading: String,
+      kept: Vector[Int],
+      sign: Option[Int]
+  ): Option[ExpenseNote] =
+    val rows = kept.filter(isUnsigned(_, sign))
     Option.when(rows.nonEmpty)(ExpenseNote.UnknownSign(heading, rows.map(lines(_).at)))
 
   private def notRead(kept: Vector[Int], rows: Vector[ExpenseRow]): Vector[ExpenseNote] =
@@ -294,5 +315,4 @@ private[budget] final class ExpenseRows(
       received.flatMap(column => at(column.heading, column.isUnread)) ++
       at(places.line.name, lines(_).cell(places.line.at).isUnclear) ++
       inFund.flatMap(column => at(column.heading, column.isUnread)) ++
-      inFund.flatMap(column => unknownSigns(column.heading, kept)) ++
       unknown(places.fund, _.fund) ++ unknown(places.year, _.year)

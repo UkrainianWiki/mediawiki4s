@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-/** A row that may be an expense. `inPlaceOfDay` is what it has where its day should be, `None` for
-  * a day, also one that cannot be read; `isLineless` is whether nothing at all stands for its line;
-  * and one that `isAside` is no part of the table unless it is a total.
+/** A row that may be an expense, its sum in the fund's currency as it is written, by which a
+  * spreadsheet adds it up. `inPlaceOfDay` is what it has where its day should be, `None` for a day,
+  * also one that cannot be read; `isLineless` is whether nothing at all stands for its line; and
+  * one that `isAside` is no part of the table unless it is a total.
   */
 private[budget] final case class MaybeExpense(
     row: ExpenseRow,

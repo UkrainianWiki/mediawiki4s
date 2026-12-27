@@ -49,6 +49,11 @@ enum UnusedReason:
   /** The table names no line. */
   case NoLine
 
+  /** A spreadsheet may have made one number of those of several lines: one of the
+    * [[PlacedExpenses.ways]], which no pair settles.
+    */
+  case LostZero
+
   /** What is written fits no line for certain: one of the [[PlacedExpenses.ways]]. */
   case UnknownLine
 
@@ -75,9 +80,31 @@ final case class Unused(
     received: Tally
 )
 
+/** What a spreadsheet may have made of a line's number that somebody typed. `text` says so, and
+  * what helps, without a value of the table.
+  */
+enum ChangedNumber(val text: String) extends Unshown:
+
+  /** `2.10` became the number 2.1, which is another line's. `numbers` are those of the lines. */
+  case LostZero(numbers: Vector[String])
+      extends ChangedNumber(
+        "a spreadsheet took the zero off the end of a line's number, so that it may be that of " +
+          s"another line: ${ChangedNumber.Help}"
+      )
+
+  /** `1.3` became the first of March. `typed` is what may have been typed, the likeliest first. */
+  case Date(typed: Vector[String])
+      extends ChangedNumber(
+        s"a spreadsheet made a date of a line's number: ${ChangedNumber.Help}, or tell the line"
+      )
+
+object ChangedNumber:
+  private val Help = "make the column text and type the numbers again"
+
 /** A way in which the accounting names a line that is not known, `written` as in its first row.
-  * Refunds lower the sums of its `rows`. `likely` are three lines at most, the best first, for a
-  * person to choose from.
+  * Refunds lower the sums of its `rows`. `changed` tells what a spreadsheet may have made of it.
+  * `likely` are three lines at most, the best first, for a person to choose from; `None` where they
+  * were not looked for, since there are too many ways and this one has few rows.
   */
 final case class WrittenWay(
     fund: String,
@@ -86,20 +113,29 @@ final case class WrittenWay(
     rows: Tally,
     first: LocalDate,
     last: LocalDate,
-    likely: Vector[LineKey]
+    changed: Option[ChangedNumber],
+    likely: Option[Vector[LineKey]]
 ) extends Unshown
 
 /** How many `rows` of a fund are equal in date, money and line in two tables, or stand again in one
-  * table, where both names are the same. All of them are counted.
+  * table, where both names are the same. All of those that are counted are so each time; the others
+  * are equal in what is written for the line, also in nothing.
   */
-final case class Repeated(fund: String, table: String, other: String, rows: Int)
+final case class Repeated(
+    fund: String,
+    table: String,
+    other: String,
+    areCounted: Boolean,
+    rows: Int
+)
 
 /** The expenses by budget line, and all that is to be told of the others.
   *
   * `spent` has a line's own rows, not those of the lines under it. `until` is the last day by fund
   * that any of its rows has, counted or not, days after today left out. `gone` are the pairs whose
   * line is not in the budget, with rows or without, and `replaced` the names of the tables that are
-  * left out, since another stands in their place.
+  * left out, since another stands in their place. `zeroInFund` is by table how many rows are
+  * counted by a rate, or as they are, though they have a 0 in the fund's currency beside an amount.
   */
 final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
@@ -108,7 +144,8 @@ final case class PlacedExpenses(
     until: Map[String, LocalDate],
     repeated: Vector[Repeated],
     gone: Vector[LinePair],
-    replaced: Vector[String]
+    replaced: Vector[String],
+    zeroInFund: Map[String, Int]
 ) extends Unshown
 
 object Expenses:

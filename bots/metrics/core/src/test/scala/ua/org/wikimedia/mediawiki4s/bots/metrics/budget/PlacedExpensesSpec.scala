@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 import java.time.LocalDate
 
 import scala.concurrent.duration.DurationInt
+import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -84,6 +85,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       NotChosen,
       NotChosen,
       written,
+      LineCell.Text,
       NotChosen
     )
 
@@ -104,6 +106,9 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
   private def amounts(of: String*): Vector[BigDecimal] = of.map(BigDecimal(_)).toVector
 
   private def reasons(of: PlacedExpenses): Vector[UnusedReason] = of.unused.map(_.reason)
+
+  private def likelyOf(way: WrittenWay): Vector[String] =
+    way.likely.getOrElse(fail("not looked for")).map(_.value)
 
   /** The line that each of these ways finds alone. */
   private def found(ways: String*): Vector[Option[String]] =
@@ -184,7 +189,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       Some(Tally(4, Map("USD" -> BigDecimal(4), "XYZ" -> BigDecimal(1250)), 1))
     ways.headOption.map(way => (way.first, way.last)) shouldBe
       Some((Day.minusDays(1), Day.plusDays(2)))
-    ways.map(_.likely.map(_.value)) shouldBe
+    ways.map(likelyOf) shouldBe
       Vector(Vector("gifts", "travel", "hotel"), Vector("prizes"), Vector.empty)
   }
 
@@ -216,7 +221,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     read.spent shouldBe empty
     reasons(read) shouldBe Vector(LineGone)
     read.gone shouldBe Vector(pair, without)
-    read.ways.map(_.likely.map(_.value)) shouldBe Vector(Vector("gifts"))
+    read.ways.map(likelyOf) shouldBe Vector(Vector("gifts"))
   }
 
   "The year" should "be the budget year of the row, else that of its day" in {
@@ -307,6 +312,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       None,
       Some((BigDecimal(4), "USD"))
     )
+    read.zeroInFund shouldBe Map("a.tsv" -> 1)
     why(local.copy(date = Some(Day.minusYears(1)), year = Is(2026))) shouldBe NoRate
     why(local.copy(inFund = Unknown("about 90"))) shouldBe NoAmount
   }
@@ -368,7 +374,11 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     val read = placed(first, second)
     sums(read)(at("prizes")) shouldBe amounts("5", "5", "6", "5", "6", "6")
     read.repeated shouldBe
-      Vector(Repeated("main", "a.tsv", "a.tsv", 1), Repeated("main", "a.tsv", "b.tsv", 2))
+      Vector(
+        Repeated("main", "a.tsv", "a.tsv", areCounted = true, 1),
+        Repeated("main", "a.tsv", "b.tsv", areCounted = true, 2),
+        Repeated("main", "a.tsv", "b.tsv", areCounted = false, 1)
+      )
   }
 
   "A table" should "take the place of another only by a person's word" in {
@@ -394,26 +404,205 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     val tables = table(row("Secret", "1234"), row("1.1", "1234"))
     val pair = LinePair("main", Some(2026), "Secret way", keyOf("gone"))
     val read = paired(pair)(tables)
-    val shown = Vector(tables, read, read.spent.values, read.unused, read.ways, read.gone)
-      .map(_.toString)
-      .mkString
+    val shown =
+      Vector(tables, tables.rows, read, read.spent.values, read.unused, read.ways, read.gone)
+        .map(_.toString)
+        .mkString
     read.ways should have size 1
     shown should not include "Secret"
     shown should not include "1234"
+  }
+
+  /** With a line of this number too. */
+  private def having(numbers: String*): Budget =
+    Ours.copy(lines =
+      Ours.lines ++ numbers.map(number =>
+        of2026(s"more-${number.replace('.', '-')}", number, s"Costs $number")
+      )
+    )
+
+  private def placedIn(budget: Budget, pairs: LinePair*)(rows: ExpenseRow*): PlacedExpenses =
+    Expenses.placed(Vector(table(rows*)), budget, pairs.toVector, AtRate, Today)
+
+  private def numeric(number: String): ExpenseRow = row(number, "5").copy(as = LineCell.Number)
+
+  private def dated(day: LocalDate): ExpenseRow =
+    row(day.toString, "5").copy(as = LineCell.Day(day))
+
+  "A number that a spreadsheet may have changed" should "be of no line where it may be of two" in {
+    val read = placed(table(numeric("1.1"), numeric("1.1"), row("1.1", "7")))
+    sums(read) shouldBe Map(at("prizes") -> amounts("7"))
+    reasons(read) shouldBe Vector(LostZero)
+    read.ways.map(way => (way.written, way.rows.rows, way.changed)) shouldBe
+      Vector(("1.1", 2, Some(ChangedNumber.LostZero(Vector("1.1", "1.10")))))
+    read.ways.map(likelyOf) shouldBe Vector(Vector("prizes", "gifts"))
+    read.ways.flatMap(_.changed).map(_.text).mkString should include("make the column text")
+    val far = placedIn(having("3.100"))(numeric("3.1"))
+    reasons(far) shouldBe Vector(LostZero)
+    val whole = placedIn(having("1.0"))(numeric("1"))
+    reasons(whole) shouldBe Vector(LostZero)
+  }
+
+  it should "not be settled by a pair, which is of the text" in {
+    val pair = LinePair("main", Some(2026), "1.1", keyOf("gifts"))
+    val read = paired(pair)(table(numeric("1.1"), row("1.1", "7")))
+    sums(read) shouldBe Map(at("gifts") -> amounts("7"))
+    reasons(read) shouldBe Vector(LostZero)
+  }
+
+  it should "be of its line where that is the only one, and asked about where only a zero fits" in {
+    sums(placed(table(numeric("3.1")))).keySet shouldBe Set(at("fees"))
+    val asked = placedIn(having("5.20"))(numeric("5.2"))
+    reasons(asked) shouldBe Vector(UnknownLine)
+    asked.ways.map(likelyOf) shouldBe Vector(Vector("more-5-20"))
+    val pair = LinePair("main", Some(2026), "5.2", keyOf("more-5-20"))
+    placedIn(having("5.20"), pair)(numeric("5.2")).unused shouldBe empty
+    // Two lines of one number are no lost zero.
+    reasons(placed(table(numeric("2.1")))) shouldBe Vector(UnknownLine)
+  }
+
+  "A date in the place of a line" should "be asked about by what may have been typed" in {
+    val budget = having("1.3", "1.3.2", "12.4")
+    val read = placedIn(budget)(
+      dated(LocalDate.of(2026, 3, 1)),
+      dated(LocalDate.of(2002, 3, 1)),
+      dated(LocalDate.of(2026, 4, 12)),
+      dated(LocalDate.of(2026, 5, 9)),
+      dated(LocalDate.of(1998, 5, 9))
+    )
+    read.spent shouldBe empty
+    reasons(read) shouldBe Vector(UnknownLine)
+    read.ways.map(_.written) shouldBe
+      Vector("2026-03-01", "2002-03-01", "2026-04-12", "2026-05-09", "1998-05-09")
+    read.ways.flatMap(_.changed) shouldBe Vector(
+      Vector("1.3"),
+      Vector("1.3.2", "1.3"),
+      Vector("12.4"),
+      Vector("9.5", "9.5.26"),
+      Vector("9.5.98", "9.5")
+    ).map(ChangedNumber.Date(_))
+    read.ways.map(likelyOf) shouldBe Vector(
+      Vector("more-1-3"),
+      Vector("more-1-3-2", "more-1-3"),
+      Vector("more-12-4"),
+      Vector.empty,
+      Vector.empty
+    )
+    val pair = LinePair("main", Some(2026), "2026-03-01", keyOf("more-1-3"))
+    placedIn(budget, pair)(dated(LocalDate.of(2026, 3, 1))).spent.keySet shouldBe
+      Set(at("more-1-3"))
+  }
+
+  "The likely lines" should "have the number that stands in what is written, not its digits" in {
+    val written = Vector("№ 1.10", "(1.10)", "1,10", "line 1.10", "№ 10", "Costs for 10 workshops")
+    placed(table(written.map(row(_, "5"))*)).ways.map(likelyOf) shouldBe Vector(
+      Vector("gifts"),
+      Vector("gifts"),
+      Vector("gifts"),
+      Vector("gifts"),
+      Vector.empty,
+      Vector("workshops")
+    )
+  }
+
+  "Every row" should "be in one place, with its sum" in {
+    val random = Random(20_261_227)
+    def one[A](of: A*): A = of(random.nextInt(of.size))
+    def anyRow(at: Int): ExpenseRow =
+      val sum = Some(BigDecimal(random.nextInt(4000) - 1000) / 100)
+      ExpenseRow(
+        at,
+        one(
+          None,
+          Some(LocalDate.of(2024, 11, 1).plusDays(random.nextInt(900))),
+          Some(Day.plusDays(random.nextInt(20)))
+        ),
+        one(sum, sum, sum, None),
+        one(NotChosen, Empty, Is("USD"), Is("XYZ"), Is("EUR"), Unknown("$"), Unknown("?")),
+        one(NotChosen, Empty, Is(BigDecimal(random.nextInt(50))), Unknown("x")),
+        one(NotChosen, NotChosen, Empty, Is("camp"), Is("other"), Unknown("")),
+        one("", "-", "1.1", "1.10", "2.1", "Gifts", "1.10 Gifts", "Food", "way", "gone", "3.1"),
+        one(LineCell.Text, LineCell.Text, LineCell.Number, LineCell.Day(Day)),
+        one(NotChosen, NotChosen, Empty, Is(2025), Is(2030), Unknown("y"))
+      )
+    def anyTable(name: String): TableOfExpenses =
+      TableOfExpenses(
+        name,
+        one(Some("main"), Some("camp"), None),
+        one(Some("USD"), Some("EUR"), None),
+        one(Set.empty, Set.empty, Set("a"), Set("b")),
+        Vector.tabulate(random.nextInt(40))(anyRow)
+      )
+    val currencies = Map("main" -> "USD", "camp" -> "EUR")
+    /* What the row has of money, told apart from the code that is tested. */
+    def moneyOf(table: TableOfExpenses, row: ExpenseRow): Option[Money] =
+      val currency = row.currency match
+        case Is(code)          => Some(code)
+        case NotChosen | Empty => table.currency
+        case Unknown(seen)     => table.currency.filter(_ == "USD" && seen == "$")
+      val fund = row.fund match
+        case Is(id)            => Some(id)
+        case NotChosen | Empty => table.fund
+        case Unknown(_)        => None
+      row.amount
+        .zip(currency)
+        .map(Money(_, _))
+        .orElse(row.inFund.known.zip(fund.flatMap(currencies.get)).map(Money(_, _)))
+    val pairs = Vector(
+      LinePair("main", Some(2026), "way", keyOf("gifts")),
+      LinePair("main", Some(2026), "gone", keyOf("no-more"))
+    )
+    val seen = Vector
+      .fill(300) {
+        val tables = Vector("a", "b", "c").take(1 + random.nextInt(3)).map(anyTable)
+        val read = paired(pairs*)(tables*)
+        val rows = tables.filterNot(table => read.replaced.contains(table.name)).flatMap(_.rows)
+        val spent = read.spent.values.flatten.toVector
+        val unused = read.unused.flatMap(of => Vector(of.paid, of.received))
+        spent.map(of => (of.table, of.at)).distinct should have size spent.size
+        spent.size + unused.map(_.rows).sum shouldBe rows.size
+        val money = tables
+          .filterNot(table => read.replaced.contains(table.name))
+          .flatMap(table => table.rows.map(moneyOf(table, _)))
+        val counted = read.spent.toVector.flatMap((line, all) =>
+          all.map(of => of.own.getOrElse(Money(of.amount, currencies(line.fund))))
+        )
+        Vector("USD", "EUR", "XYZ").foreach { currency =>
+          def of(sums: Tally): BigDecimal = sums.sums.getOrElse(currency, BigDecimal(0))
+          def sum(all: Vector[Money]): BigDecimal =
+            all.filter(_.currency == currency).map(_.amount).sum
+          sum(counted) + read.unused.map(all => of(all.paid) - of(all.received)).sum shouldBe
+            sum(money.flatten)
+        }
+        unused.map(_.unsummed).sum shouldBe money.count(_.isEmpty)
+        val asked = read.unused.filter(of => Set(UnknownLine, LineGone, LostZero)(of.reason))
+        read.ways.map(_.rows.rows).sum shouldBe
+          asked.map(of => of.paid.rows + of.received.rows).sum
+        reasons(read)
+      }
+      .flatten
+      .toSet
+    seen shouldBe UnusedReason.values.toSet
   }
 
   "Ten thousand rows" should "find their lines among two hundred within a second" in {
     val lines = Vector.tabulate(200)(at =>
       of2026(s"line-$at", s"${at / 20 + 1}.${at % 20 + 1}", s"Example costs of the event $at")
     )
-    val rows =
-      Vector.tabulate(10_000)(at => row(s"Costs number ${at % 1000} for examples", "1250.10"))
     val budget = Ours.copy(lines = lines)
-    def once(): Long =
-      val began = System.nanoTime()
-      Expenses
-        .placed(Vector(table(rows*)), budget, Vector.empty, AtRate, Today)
-        .ways should have size 1000
-      System.nanoTime() - began
-    Vector.fill(3)(once()).min should be < 1.second.toNanos
+    def ways(of: Int): Vector[WrittenWay] =
+      val rows = Vector.tabulate(10_000)(at => row(s"Costs number ${at % of} for examples", "12.1"))
+      def once(): (Long, Vector[WrittenWay]) =
+        val began = System.nanoTime()
+        val read = Expenses.placed(Vector(table(rows*)), budget, Vector.empty, AtRate, Today)
+        (System.nanoTime() - began, read.ways)
+      val (nanos, read) = Vector.fill(3)(once()).minBy((nanos, _) => nanos)
+      nanos should be < 1.second.toNanos
+      read
+    ways(500).count(_.likely.isDefined) shouldBe 500
+    // As when the wrong column is chosen for the line.
+    val many = ways(9_999)
+    many should have size 9_999
+    many.count(_.likely.isDefined) shouldBe 500
+    many.headOption.flatMap(_.likely) shouldBe defined
   }

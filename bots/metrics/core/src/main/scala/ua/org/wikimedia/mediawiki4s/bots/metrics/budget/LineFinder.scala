@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
+import java.time.LocalDate
+
 import scala.collection.immutable.BitSet
 import scala.collection.mutable
 
@@ -9,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
 /** What the accounting writes for a line. `key` is how it is compared: in any case, with any spaces
   * and dashes, and without a dot at its end or marks that no eye sees.
   */
-private[budget] final class WrittenLine(text: String):
+private[budget] final class WrittenLine(text: String, as: LineCell):
 
   import WrittenLine.*
 
@@ -17,6 +19,13 @@ private[budget] final class WrittenLine(text: String):
     undotted(InputFile.unquoted(PublishedText.line(Unseen.replaceAllIn(text, ""))))
 
   val key: String = keyOf(line)
+
+  /** The date that stands there. */
+  def day: Option[LocalDate] = as match
+    case LineCell.Day(day)               => Some(day)
+    case LineCell.Text | LineCell.Number => None
+
+  def isNumber: Boolean = as == LineCell.Number
 
   /** Whether it names no line: it is empty, or a dash. */
   def isNothing: Boolean = key.isEmpty || PublishedText.isBlank(line)
@@ -30,14 +39,29 @@ private[budget] final class WrittenLine(text: String):
   /** The name after the number, `None` for a number alone and for a name without one. */
   val afterNumber: Option[String] = before.map(_ => Leading.replaceFirstIn(rest, ""))
 
-  /** The names that it may be: none for a number alone, and two where a number that it begins with
-    * may be a part of the name.
+  private val hasLetter: Boolean = line.exists(_.isLetter)
+
+  /** The numbers that a line may have, wherever they stand: `№ 1.10`, or `1,10`. One without a
+    * point is a number of anything where there are letters too.
+    */
+  def numbers: Vector[String] =
+    val inside = Inside.findAllIn(line).toVector.filter(of => !hasLetter || of.exists(isMark))
+    (number ++ inside
+      .map(_.replace(',', '.'))
+      .flatMap(LineNumber.read(_))
+      .map(numberKey)).toVector.distinct
+
+  /** The names that it may be, without the numbers in them: none without a letter, and two where a
+    * number that it begins with may be a part of the name.
     */
   def names: Vector[LineName] =
-    val whole = Option.when(alone.isEmpty && !before.exists(_.isSure))(line)
-    (whole ++ afterNumber).map(LineName.of).toVector
+    val whole = Option.when(hasLetter && !before.exists(_.isSure))(line)
+    (whole ++ afterNumber).map(name => LineName.of(Parted.replaceAllIn(name, " "))).toVector
 
 private[budget] object WrittenLine:
+
+  /** Of a text. */
+  def apply(text: String): WrittenLine = new WrittenLine(text, LineCell.Text)
 
   /** Marks of direction and others without a look of their own. */
   private val Unseen = """\p{Cf}""".r
@@ -46,6 +70,12 @@ private[budget] object WrittenLine:
   /** What parts a number from its name: `1.3 - Prizes`. */
   private val Leading = """^[\p{Pd}\u2212:]\s*""".r
   private val Dash = """\p{Pd}""".r
+
+  /** A number, and one with a point or a comma. */
+  private val Inside = """(?<![0-9.,])[0-9]{1,4}(?:[.,][0-9]{1,4})*(?![0-9])""".r
+  private val Parted = """(?<![0-9.,])[0-9]{1,4}(?:[.,][0-9]{1,4})+(?![0-9])""".r
+
+  private def isMark(letter: Char): Boolean = letter == '.' || letter == ','
 
   private def undotted(text: String): String = LastDots.replaceFirstIn(text, "")
 
@@ -61,6 +91,9 @@ private[budget] enum FoundLine:
 
   /** It is paired with a line that is not there. */
   case Gone
+
+  /** It is a number that may be of several lines. */
+  case LostZero
 
   /** No line has it for certain. */
   case Unknown
@@ -97,11 +130,51 @@ private[budget] final class LineFinder(lines: Vector[Line], pairs: Map[String, L
   private def numberOf(text: String): Option[String] =
     LineNumber.read(PublishedText.line(text)).map(WrittenLine.numberKey)
 
+  /** The numbers of the lines that are one number to a spreadsheet: `2.1` and `2.10`. */
+  private val byValue: Map[BigDecimal, Vector[String]] =
+    own
+      .flatMap(_.number)
+      .distinct
+      .flatMap(of => LineFinder.value(of).map(_ -> of))
+      .groupMap((value, _) => value)((_, of) => of)
+
+  /** The numbers of several lines that a cell with a number may have had. */
+  private def lostZero(written: WrittenLine): Option[Vector[String]] =
+    Option
+      .when(written.isNumber)(written.key)
+      .flatMap(LineFinder.value)
+      .flatMap(byValue.get)
+      .filter(_.sizeIs > 1)
+
+  /** What a person may have typed for a date that stands in the place of a line, in the expenses of
+    * a `year`: day and month in that year or beside it, or else day, month and year. Those that are
+    * numbers of lines, or all where none is.
+    */
+  private def typed(day: LocalDate, year: Int): Vector[String] =
+    val short = s"${day.getDayOfMonth.toString}.${day.getMonthValue.toString}"
+    val whole = s"$short.${(day.getYear % LineFinder.Century).toString}"
+    val ways = if (day.getYear - year).abs <= 1 then Vector(short, whole) else Vector(whole, short)
+    Some(ways.filter(isNumbered)).filter(_.nonEmpty).getOrElse(ways)
+
+  private def isNumbered(number: String): Boolean = own.exists(hasParts(_, number))
+
+  /** Whether a line's number has these parts, `1.03` too for `1.3`. */
+  private def hasParts(line: Own, number: String): Boolean =
+    line.number.exists(LineFinder.parts(_) == LineFinder.parts(number))
+
+  /** What a spreadsheet may have made of a number, in the expenses of a `year`. */
+  def changed(written: WrittenLine, year: Int): Option[ChangedNumber] =
+    lostZero(written)
+      .map(ChangedNumber.LostZero(_))
+      .orElse(written.day.map(day => ChangedNumber.Date(typed(day, year))))
+
   def find(written: WrittenLine): FoundLine =
     pairs.get(written.key) match
-      case Some(key) if keys(key) => FoundLine.At(key)
-      case Some(_)                => FoundLine.Gone
-      case None                   =>
+      case _ if lostZero(written).isDefined => FoundLine.LostZero
+      case Some(key) if keys(key)           => FoundLine.At(key)
+      case Some(_)                          => FoundLine.Gone
+      case None if written.day.isDefined    => FoundLine.Unknown
+      case None                             =>
         fitting(written).map(_.key).distinct match
           case Vector(key) => FoundLine.At(key)
           case _           => FoundLine.Unknown
@@ -131,13 +204,31 @@ private[budget] final class LineFinder(lines: Vector[Line], pairs: Map[String, L
   )
 
   /** At most three lines that have the number or words of the name, those most alike first: by how
-    * many words of the longer name the other has too.
+    * many words of the longer name the other has too. Those of a number that a spreadsheet
+    * `changed` are the lines with what it may have been.
     */
-  def likely(written: WrittenLine): Vector[LineKey] =
-    val number = written.number
+  def likely(written: WrittenLine, changed: Option[ChangedNumber]): Vector[LineKey] =
+    changed match
+      case Some(ChangedNumber.LostZero(numbers)) => numbered(numbers)
+      case Some(ChangedNumber.Date(typed))       => numbered(typed)
+      case None                                  => alike(written)
+
+  private def numbered(numbers: Vector[String]): Vector[LineKey] =
+    numbers
+      .flatMap(number => own.filter(hasParts(_, number)))
+      .map(_.key)
+      .distinct
+      .take(LineFinder.MostLikely)
+
+  private def alike(written: WrittenLine): Vector[LineKey] =
+    val numbers = written.numbers.toSet
+    val values = if written.isNumber then numbers.flatMap(LineFinder.value) else Set.empty
     val names = written.names.map(name => name.whole -> name.words.distinct.map(placesOf))
     def likeness(line: Own, at: Int): Double =
-      val ofNumber: Double = if number.isDefined && line.number == number then 1 else 0
+      val isNumbered = line.number.exists(of =>
+        numbers(of) || values.nonEmpty && LineFinder.value(of).exists(values)
+      )
+      val ofNumber: Double = if isNumbered then 1 else 0
       val ofNames = names.map { (whole, words) =>
         val shared = words.count(_(at)).min(line.words.size)
         if whole == line.name then 1.0
@@ -153,3 +244,13 @@ private[budget] final class LineFinder(lines: Vector[Line], pairs: Map[String, L
 
 private[budget] object LineFinder:
   private val MostLikely = 3
+  private val Century = 100
+
+  private val Decimal = """[0-9]+(?:\.[0-9]+)?""".r
+
+  /** What a spreadsheet takes a line's number for, `None` where it stays a text. */
+  private def value(number: String): Option[BigDecimal] =
+    Option.when(Decimal.matches(number))(BigDecimal(number))
+
+  private def parts(number: String): Vector[String] =
+    number.split('.').toVector.map(part => part.toIntOption.fold(part)(_.toString))

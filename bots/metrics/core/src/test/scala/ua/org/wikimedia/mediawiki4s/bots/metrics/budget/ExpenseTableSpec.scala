@@ -58,6 +58,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       NotChosen,
       NotChosen,
       line,
+      LineCell.Text,
       NotChosen
     )
 
@@ -119,9 +120,20 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
           Is(100),
           Is("Main grant"),
           "1.1 Rent",
+          LineCell.Text,
           Is(2025)
         ),
-        ExpenseRow(3, day("2026-04-01"), Some(40), Is("EUR"), Empty, Empty, "2 Prizes", Empty)
+        ExpenseRow(
+          3,
+          day("2026-04-01"),
+          Some(40),
+          Is("EUR"),
+          Empty,
+          Empty,
+          "2 Prizes",
+          LineCell.Text,
+          Empty
+        )
       ),
       Vector.empty,
       Vector.empty
@@ -308,6 +320,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
         NotChosen,
         Is("Main"),
         "Rent",
+        LineCell.Text,
         Is(2025)
       )
     found shouldBe ExpensesRead(
@@ -702,6 +715,115 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     told(None, "50|a|", "|a|6").rows.map(_.inFund) shouldBe Vector(Empty, Is(BigDecimal(6)))
   }
 
+  it should "have no sign in the fund's currency from a balance or a total" in {
+    def read3(payments: Payments, rows: String*): ExpensesRead =
+      read(
+        tsv("Date|Sum|Line|In fund" +: rows*),
+        Chosen.copy(inFund = Some("In fund"), payments = Some(payments))
+      )
+    val balance = read3(
+      Payments.Negative,
+      "2026-03-01|-1000|1.1|",
+      "2026-03-02||1.1|40",
+      "Closing balance|50000||1200"
+    )
+    balance.rows.map(_.inFund) shouldBe Vector(Empty, Unknown("40"))
+    balance.notes shouldBe Vector(
+      ExpenseNote.UnknownSign("In fund", Vector(3)),
+      ExpenseNote.Aside(Vector(4))
+    )
+    val total = read3(
+      Payments.Positive,
+      "2026-03-01|1000|1.1|",
+      "2026-03-02||1.1|-40",
+      "Total|1000||-40"
+    )
+    total.rows.map(_.inFund) shouldBe Vector(Empty, Unknown("40"))
+    total.totals.map(_.at) shouldBe Vector(4)
+    val alone = read3(Payments.Negative, "2026-03-01||1.1|-10", "2026-03-02||1.1|-5", "|||-15")
+    alone.rows.map(_.inFund) shouldBe Vector(Is(BigDecimal(10)), Is(BigDecimal(5)))
+    alone.totals shouldBe Vector(ExpenseTotal(4, Some(15), Some(2)))
+  }
+
+  "A line's number" should "be told as a number or a date where a workbook has it so" in {
+    val table = xlsx(
+      row(text("Date"), text("Sum"), text("Line")),
+      row(dated("46112"), number("5"), number("2.1000000000000001")),
+      row(dated("46112"), number("5"), text("2.10")),
+      row(dated("46112"), number("5"), dated("46082")),
+      row(dated("46112"), number("5"), number("100"))
+    )
+    read(table).rows.map(row => (row.written, row.as)) shouldBe Vector(
+      ("2.1", LineCell.Number),
+      ("2.10", LineCell.Text),
+      ("2026-03-01", LineCell.Day(LocalDate.of(2026, 3, 1))),
+      ("100", LineCell.Number)
+    )
+  }
+
+  it should "be asked about where a workbook has a number or a date for it" in {
+    def cells(line: String): String = row(dated("46112"), number("5"), line)
+    val table = xlsx(
+      row(text("Date"), text("Sum"), text("Line")),
+      cells(number("2.1")),
+      cells(text("2.10")),
+      cells(dated("46082")),
+      cells(dated("37316")),
+      cells(number("3.4"))
+    )
+    val fund =
+      Fund(
+        "main",
+        "Example grant",
+        "USD",
+        LocalDate.of(2026, 1, 1),
+        LocalDate.of(2026, 12, 31),
+        false
+      )
+    def line(number: String): Line =
+      val key = s"line-${number.replace('.', '-')}"
+      Line(
+        "main",
+        None,
+        LineKey.read(key).getOrElse(fail(key)),
+        None,
+        Some(number),
+        s"Costs $number",
+        None,
+        None,
+        None,
+        LineOf.Nothing,
+        None,
+        None,
+        Origins(SourceId("s1"), None, None, None)
+      )
+    val budget =
+      Budget(Vector(fund), Vector("2.1", "2.10", "1.3", "1.3.2", "3.4").map(line), Vector.empty)
+    val placed = Expenses.placed(
+      Vector(TableOfExpenses("a.xlsx", Some("main"), Some("USD"), Set.empty, read(table).rows)),
+      budget,
+      Vector.empty,
+      Rates(Vector.empty),
+      LocalDate.of(2026, 10, 1)
+    )
+    placed.spent.map((line, rows) => line.key.value -> rows.map(_.at)) shouldBe
+      Map("line-2-10" -> Vector(3), "line-3-4" -> Vector(6))
+    placed.ways.map(way => (way.written, way.changed, way.likely.map(_.map(_.value)))) shouldBe
+      Vector(
+        (
+          "2.1",
+          Some(ChangedNumber.LostZero(Vector("2.1", "2.10"))),
+          Some(Vector("line-2-1", "line-2-10"))
+        ),
+        ("2026-03-01", Some(ChangedNumber.Date(Vector("1.3"))), Some(Vector("line-1-3"))),
+        (
+          "2002-03-01",
+          Some(ChangedNumber.Date(Vector("1.3.2", "1.3"))),
+          Some(Vector("line-1-3-2", "line-1-3"))
+        )
+      )
+  }
+
   "A bank's statement with a line added by hand" should "be read, and all else of it told" in {
     val statement = csv(
       "Виписка за рахунком;;;;;;;",
@@ -1047,7 +1169,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       ExpenseTable.source(good, None, Chosen.copy(line = "Gone")).read().fold(_.text, _.toString)
     )
     results.foreach(_ should not include secret)
-    results.lift(1).getOrElse("") should include("1.234")
+    results.lift(1).getOrElse("") should (include("ExpenseRow") and not include "1.234")
+    read(good, Chosen.copy(decimal = Some('.'))).rows.flatMap(_.amount) should
+      contain(BigDecimal("1.234"))
   }
 
   "A file" should "be read again when it is asked again" in {

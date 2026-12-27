@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.time.LocalDate
 
+import scala.math.BigDecimal.RoundingMode
 import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
@@ -197,3 +198,29 @@ private[budget] object ExpenseYear:
   def of(text: String): Option[Int] = text match
     case InputFile.FourDigits(year) => Some(year.toInt)
     case _                          => None
+
+/** What a cell has for a budget line. */
+private[budget] object ExpenseLineCell:
+
+  /** A workbook may keep 2.1 as `2.1000000000000001`. */
+  private val MostDecimals = 10
+
+  def of(cell: ExpenseCell): LineCell =
+    cell.date
+      .map(LineCell.Day(_))
+      .orElse(cell.number.map(_ => LineCell.Number))
+      .getOrElse(LineCell.Text)
+
+  /** The text, a number as a person sees it, and a date as `2026-03-01`. */
+  def written(cell: ExpenseCell): String =
+    cell.date
+      .map(_.toString)
+      .orElse(cell.number.map(plain))
+      .getOrElse(cell.text)
+
+  private def plain(number: BigDecimal): String =
+    number
+      .setScale(MostDecimals, RoundingMode.HALF_UP)
+      .bigDecimal
+      .stripTrailingZeros
+      .toPlainString
