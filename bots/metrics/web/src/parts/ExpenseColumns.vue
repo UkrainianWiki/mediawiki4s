@@ -51,6 +51,13 @@ const row = ref('')
 const oneCurrency = ''
 const others = ['inFund', 'year'] as const satisfies ExpenseColumn[]
 const people = ['payee', 'purpose', 'taxNumber', 'document'] as const satisfies ExpenseColumn[]
+const accounts = ['ownAccount', 'otherAccount'] as const satisfies ExpenseColumn[]
+/** In the place of values that the bot does not show. */
+const madeUp = {
+  dates: ['03/04/2026'],
+  trueDates: ['2026-04-03', '25/04/2026'],
+  decimal: ['1.234']
+}
 
 const asked = computed(() => props.form.asked)
 const said = computed({
@@ -162,6 +169,12 @@ const missing = computed<ExpenseColumn[]>(() => {
 const isReady = computed(
   () => columns.value.length > 0 && !missing.value.length && !isUnanswered.value
 )
+
+/** What can be read in two ways, or something like it. */
+function examplesOf(of: keyof typeof madeUp): string {
+  const examples = questions.value[of]?.examples ?? []
+  return examples.length ? listText(examples) : msg('expense-made-up', listText(madeUp[of]))
+}
 
 function put(change: Partial<ExpenseTableAsked>): void {
   if (spending.table.value) spending.table.value = { ...props.form, asked: { ...asked.value, ...change } }
@@ -304,7 +317,7 @@ onMounted(async () => {
       />
       <cdx-field v-if="questions.dates" is-fieldset :disabled="isBusy" class="columns__question">
         <template #label>{{ msg('expense-dates', questions.dates.heading) }}</template>
-        <template #description>{{ listText(questions.dates.examples) }}</template>
+        <template #description>{{ examplesOf('dates') }}</template>
         <cdx-radio
           v-for="one in dateOrders"
           :key="one"
@@ -318,7 +331,7 @@ onMounted(async () => {
       </cdx-field>
       <cdx-field v-if="questions.trueDates" is-fieldset :disabled="isBusy" class="columns__question">
         <template #label>{{ msg('expense-trueDates', questions.trueDates.heading) }}</template>
-        <template #description>{{ listText(questions.trueDates.examples) }}</template>
+        <template #description>{{ examplesOf('trueDates') }}</template>
         <cdx-radio
           v-for="one in trueDateKinds"
           :key="one"
@@ -341,7 +354,7 @@ onMounted(async () => {
       />
       <cdx-field v-if="questions.decimal" is-fieldset :disabled="isBusy" class="columns__question">
         <template #label>{{ msg('expense-decimal', questions.decimal.heading) }}</template>
-        <template #description>{{ listText(questions.decimal.examples) }}</template>
+        <template #description>{{ examplesOf('decimal') }}</template>
         <cdx-radio
           v-for="one in decimals"
           :key="one"
@@ -433,6 +446,16 @@ onMounted(async () => {
           <p>{{ msg('expense-private') }}</p>
           <column-select
             v-for="of in people"
+            :key="of"
+            :of="of"
+            :columns="columns"
+            :model-value="said[of]"
+            :disabled="isBusy"
+            @update:model-value="putColumn(of, $event)"
+          />
+          <p>{{ msg('expense-accounts') }}</p>
+          <column-select
+            v-for="of in accounts"
             :key="of"
             :of="of"
             :columns="columns"

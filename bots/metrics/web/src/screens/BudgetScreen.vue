@@ -305,7 +305,13 @@ usePageSeen(() => {
             :tree="tree"
             @why="spending?.showWhy()"
           />
-          <all-spent v-if="view.allSpent" :spent="view.allSpent" :year="view.year" />
+          <all-spent
+            v-if="view.allSpent"
+            :spent="view.allSpent"
+            :year="view.year"
+            :funds="view.funds"
+            @add="spending?.addTable($event)"
+          />
         </template>
       </template>
       <confirm-dialog

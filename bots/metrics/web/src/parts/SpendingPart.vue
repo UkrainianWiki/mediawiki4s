@@ -62,6 +62,19 @@ async function open(name?: string): Promise<void> {
   await spending.openTable(name)
 }
 
+/** Opens the form for a table of a `fund`, unless one is open: what is typed there is not lost. */
+async function addTable(fund: string): Promise<void> {
+  if (!form.value && !isSaving.value && tables.value.files.length) {
+    await open()
+    const now = spending.table.value
+    if (now) form.value = { ...now, asked: { ...now.asked, fund } }
+  } else {
+    // Either the form is there, or it is told where to put a file.
+    const there = root.value?.querySelector<HTMLElement>('form h4')
+    ;(there ?? heading.value)?.focus()
+  }
+}
+
 async function close(): Promise<void> {
   const of = form.value?.of
   form.value = undefined
@@ -116,6 +129,7 @@ function isFree(): boolean {
 }
 
 defineExpose({
+  addTable,
   /** Shows why payments are not counted. */
   showWhy: () => (unused.value?.isThere ? unused.value.focus() : heading.value?.focus())
 })

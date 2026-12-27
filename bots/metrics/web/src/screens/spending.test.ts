@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../App.vue'
 import headingsSample from '../api/samples/budget-headings.json'
+import missingSample from '../api/samples/budget-missing.json'
 import triedSample from '../api/samples/budget-move-tried.json'
 import spentSample from '../api/samples/budget-spent.json'
 import statementSample from '../api/samples/budget-statement.json'
@@ -327,6 +328,61 @@ describe('Tables that have the same payments', () => {
     expect(shown()).not.toContain('other payments of')
   })
 
+  it('say that those known for certain are counted once, and make no offer for them', async () => {
+    const alone = chosen.map((one) => ({ ...one, overlaps: [] }))
+    const joined = [{ table: 'older.tsv', other: table.name, payments: 3 }]
+    has({ tables: { ...spent.tables, chosen: alone }, joined })
+    await opened()
+    const words = '3 payments are in both statements, this one and “older.tsv”, and are counted once.'
+    expect(shown().split(words)).toHaveLength(2)
+    expect(shown()).not.toContain('twice')
+    expect(allByRole('button', /takes the place of/)).toEqual([])
+  })
+
+  it('tell apart those that may be counted twice, with what would tell', async () => {
+    const some = [{ ...chosen[0]!, rows: 10 }, chosen[1]!]
+    const joined = [{ table: 'older.tsv', other: table.name, payments: 3 }]
+    has({
+      tables: { ...spent.tables, chosen: some },
+      joined,
+      repeated: [{ ...same, counted: true }]
+    })
+    await opened()
+    expect(shown()).toContain('3 payments are in both statements')
+    expect(shown()).toContain('5 more payments look the same in both')
+    expect(shown()).toContain('5 payments are counted twice.')
+    expect(shown()).toContain('If both tables have the document’s number and both accounts')
+    expect(shown()).toContain('2 other payments of “older.tsv” will not be counted any more then')
+    expect(allByRole('button', /takes the place of/)).toHaveLength(1)
+  })
+
+  it('ask for no columns that both have', async () => {
+    const all = { document: 'No', ownAccount: 'Own', otherAccount: 'Other' }
+    const full = chosen.map((one) => ({
+      ...one,
+      asked: { ...one.asked, columns: { ...one.asked.columns, ...all } }
+    }))
+    has({ tables: { ...spent.tables, chosen: full }, repeated: [{ ...same, counted: true }] })
+    await opened()
+    expect(shown()).toContain('counted twice')
+    expect(shown()).not.toContain('choose these columns for both')
+  })
+
+  it.each([
+    ['lines-differ', 'name different budget lines. Write the same line in both files, or let one'],
+    ['sums-differ', 'different sums in the fund’s currency. Let one table take the place']
+  ] as [UnusedReason, string][])('say of %s what to do, and offer it', async (reason, words) => {
+    const paid: TallyView = { rows: 1, sums: [], unsummed: 1 }
+    has({
+      tables: { ...spent.tables, chosen: chosen.map((one) => ({ ...one, overlaps: [] })) },
+      joined: [{ table: 'older.tsv', other: table.name, payments: 3 }],
+      unused: [{ fund: 'main', year: 2026, reason, paid, received: nothing }]
+    })
+    await opened()
+    expect(shown()).toContain(words)
+    expect(allByRole('button', /takes the place of/)).toHaveLength(1)
+  })
+
   it('name, before one is taken away, those that count again then', async () => {
     const replacing = { ...table, asked: { ...table.asked, replaces: ['older.tsv'] } }
     has({ tables: { ...spent.tables, chosen: [{ ...older, replaced: true }, replacing] } })
@@ -421,6 +477,61 @@ describe('The columns of a table', () => {
     expect(focused()).toBe('Sum in the fund’s currency')
     await press('More columns')
     expect(text(byRole('combobox', 'Sum in the fund’s currency'))).toBe('Other')
+  })
+
+  it('of accounts are proposed under “More columns”, and only compared', async () => {
+    hasColumns([
+      column('Date', { proposal: 'date' }),
+      column('Sum', { proposal: 'amount' }),
+      column('Account', { proposal: 'ownAccount' }),
+      column('Payee account', { proposal: 'otherAccount' })
+    ])
+    bot.replies[choose] = () => [200, spent]
+    await opened()
+    await addTable()
+    await press('More columns')
+    expect(text(byRole('combobox', 'Account that paid'))).toBe('Account')
+    expect(text(byRole('combobox', 'Account of who was paid'))).toBe('Payee account')
+    expect(shown()).toContain('are only compared here, and never shown nor kept')
+    await press('Count these payments')
+    const [body] = bot.bodies(choose) as ExpenseTablesRequest[]
+    expect(body!.tables.at(-1)!.columns).toMatchObject({
+      ownAccount: 'Account',
+      otherAccount: 'Payee account'
+    })
+  })
+
+  it('ask with a made-up example where the bot does not show what is in them', async () => {
+    // What the bot answers for such columns: ExpenseTableSpec has the like.
+    hasColumns([
+      column('Date', { proposal: 'date' }),
+      column('When', { questions: [{ question: 'day-or-month', heading: 'When', examples: [] }] }),
+      column('Moved', { questions: [{ question: 'turned-dates', heading: 'Moved', examples: [] }] }),
+      column('Sum', { proposal: 'amount' }),
+      column('Paid', { questions: [{ question: 'thousands', heading: 'Paid', examples: [] }] })
+    ])
+    bot.replies[choose] = () => [200, spent]
+    await opened()
+    await addTable()
+    expect(shown()).not.toContain('made up')
+    await select('Sum', 'Paid')
+    expect(shown()).toContain('What stands before the cents in “Paid”?')
+    expect(shown()).toContain('such as 1.234. That is made up: the bot does not show')
+    expect(isReady('Count these payments')).toBe(false)
+    await pick('radio', 'A comma, as in 1234,50')
+    await select('Day of the payment', 'Moved')
+    expect(shown()).toContain('such as 2026-04-03 and 25/04/2026. That is made up')
+    await select('Day of the payment', 'When')
+    expect(shown()).toContain('such as 03/04/2026. That is made up')
+    await pick('radio', 'The day, then the month')
+    await press('Count these payments')
+    const [body] = bot.bodies(choose) as ExpenseTablesRequest[]
+    expect(body!.tables.at(-1)!.columns).toMatchObject({
+      date: 'When',
+      dates: 'day-first',
+      amount: 'Paid',
+      decimal: 'comma'
+    })
   })
 
   describe('that are exchanged for others', () => {
@@ -1163,6 +1274,33 @@ describe('The budget of a running year', () => {
     await opened()
     expect(shown()).toContain('All that was spent in 2026, of all funds: at least 22,500.00 XXX.')
     expect(shown()).toContain('in other currencies: 2 payments (30.00 EUR)')
+  })
+
+  it('names each fund of whose spending nothing is known, with the way to add a table', async () => {
+    const missing = missingSample as unknown as BudgetAnswer
+    bot.replies[get] = () => [200, missing]
+    await opened()
+    expect(shown()).toContain('of all funds: at least 490.00 USD.')
+    expect(shown()).toContain('Nothing is known of the spending of “Camp”, so there may be more.')
+    await press('Camp: Add a table of its payments')
+    expect(focused()).toBe('File')
+    hasColumns([column('Date', { proposal: 'date' }), column('Sum', { proposal: 'amount' })])
+    await select('File', 'plan.xlsx')
+    expect(text(byRole('combobox', 'Fund of these payments'))).toContain('Camp')
+  })
+
+  it('names it also where nothing is known of any sum', async () => {
+    has({
+      allSpent: { currency: null, sum: null, rows: 0, others: nothing, missingFunds: ['main'], atLeast: true }
+    })
+    await opened()
+    expect(shown()).toContain('Nothing is known of the spending of “')
+    expect(shown()).not.toContain('All that was spent')
+  })
+
+  it('names none where all are known', async () => {
+    await opened()
+    expect(shown()).not.toContain('there may be more')
   })
 })
 

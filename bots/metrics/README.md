@@ -1193,6 +1193,7 @@ program will do: a bank's statement, or a report of the accounting program.
 | the budget line: its number, such as `1.3.2`, or its name | without it a payment is on no line |
 | money received, the sum in the fund's currency, the fund, the year of the budget | when the table has them |
 | who was paid and for what, the tax number, the number of the document | no; these are for you, to know a payment again |
+| the account that paid and the account that was paid | no; with the number of the document they tell the bot that a payment stands in two tables |
 
 **No column for the budget line**, as in a bank's statement? Add one, **format it as text**, and type the line's
 number beside each payment. As a number, `2.10` loses its zero and becomes `2.1`, and `1.3.2` may become a day.
@@ -1202,11 +1203,15 @@ Then the page may ask, and nothing is counted by a guess:
 
 - **Line names that the budget does not have.** Say once which line each is, and the bot knows it in every table.
 - **Rates**, when payments are in another currency than the fund: one for the year, or one for each month.
-- **Two tables with the same payments.** Both count until you say that the newer one takes the place of the other.
+- **Two tables with the same payments.** A payment that has the same day, sum, currency, number of the document and
+  both accounts in two tables is counted once, and the page says how many there are. Of other payments that only look the
+  same nobody knows: both count until you say that the newer table takes the place of the other.
+- **What a sum or a day means** when it can be read in two ways, such as `1.234`. Where the bot does not show what is
+  in the column, since it may name people, it asks with an example that is made up, and says so.
 
 *Why payments are not counted* tells how many are left out, their sum and the reason. While there are any,
 the page writes *at least* beside what was spent and *at most* beside what is left. It always says until which
-day the payments are known. A line without payments has `0`; what the bot cannot know is *not known*, never `0`.
+day the payments are known. Below all funds it names each fund of whose spending nothing is known. A line without payments has `0`; what the bot cannot know is *not known*, never `0`.
 
 **To move money between two lines**, open *Details* of the line and press *Move money from this line*. The page shows
 what both will have. A line may go below nothing: you are warned, and may save it. *Take back* undoes a move.
@@ -1217,7 +1222,7 @@ because of the lines under it says so, and is not in that number. Lines that you
 own there. In a year with a report the page says that a line is over *by the payments* while it does not show them.
 
 **What stays private.** The bot reads the table where it lies, changes nothing in it and sends it nowhere. Who
-was paid, for what, and tax numbers are written into no file. In `project.json` the bot keeps the name of the
+was paid, for what, tax numbers and accounts are written into no file, and the accounts are never shown either. In `project.json` the bot keeps the name of the
 file and the headings of its columns. The table itself stays in your folder, as private as the folder is.
 
 ### The files of the budget
@@ -1235,7 +1240,8 @@ shows no budget until it is corrected.
 | `expense-lines.tsv` | a name of a line as it stands beside payments, and the line that it is | `fund`, `year`, `written`, `key` |
 | `rates.tsv` | how much of the `local` currency one of the other is | `currency`, `local`, `period`, `rate` |
 | `moves.tsv` | money moved between two lines | `date`, `fund`, `year`, `from`, `to`, `amount`, `reason` |
-| `payments.tsv` | a line chosen for a single payment | `day`, `amount`, `currency`, `document`, `nth`, `fund`, `year`, `key`, `part` |
+| `categories.tsv` | what payments are for, such as prizes | `key`, `name` |
+| `payments.tsv` | a line or a category chosen for a single payment | `day`, `amount`, `currency`, `document`, `nth`, `fund`, `year`, `key`, `no_grant`, `category`, `part` |
 
 | column | what it has |
 |---|---|
@@ -1263,7 +1269,7 @@ names is taken out of your files, the page tells the line; correct it there.
 
 ### What the budget does not do yet
 
-- **Putting single payments on lines** is not on the page yet. The bot reads such choices from `payments.tsv`.
+- **Putting single payments on lines or in categories** is not on the page yet. The bot reads such choices from `payments.tsv`.
 - The payments are known as far as your tables go: the page tells the first and the last day, but not that a
   table lacks a month between them.
 - A line's sum in the local currency is compared only while a spreadsheet is read, and not kept.

@@ -65,7 +65,7 @@ The page offers the spreadsheets that the project's grant and report pages link 
 
 One table or several, each named once with its sheet, its fund (or the column that tells it) and its columns: date and amount are needed; a line, currency, an amount in the fund's currency and a budget year may be there, and four by which a person knows a payment (see "Payments without a line"). Kept in `project.json`. Other columns are not read. `.tsv`, `.csv`, `.xlsx`; read again when the file changes, never copied.
 
-- **Dates and numbers**: `2026-03-31`, `31.03.2026` and a workbook's dates are read; a column that could be read in two ways (`03/04/2026`, `1.234`) is asked about once, with an example.
+- **Dates and numbers**: `2026-03-31`, `31.03.2026` and a workbook's dates are read; a column that could be read in two ways (`03/04/2026`, `1.234`) is asked about once, with an example; of a column whose values are not shown with a made-up one, said to be so.
 - **The year** is the budget year of the row, else that of the date.
 - **The line** is found by `expense-lines.tsv`, else by a number or name that only one line has. What fits two lines, or none, is asked about once for each way it is written.
 - **Money**: the row's own amount in the fund's currency; else by the month's rate; else the year's; else not converted.

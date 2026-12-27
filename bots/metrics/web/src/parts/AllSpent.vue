@@ -1,12 +1,18 @@
 <script setup lang="ts">
+import { CdxButton } from '@wikimedia/codex'
 import { computed } from 'vue'
 
-import type { AllSpentView } from '../api/types'
+import type { AllSpentView, BudgetFundView } from '../api/types'
 import { msg } from '../i18n/messages'
 import { moneyOf, tallyText } from './expenseTexts'
 
-/** All that was spent in the year of all funds, in local money as it was paid. */
-const props = defineProps<{ spent: AllSpentView; year: number }>()
+/**
+ * All that was spent in the year of all funds, in local money as it was paid, and the funds of which
+ * nothing is known.
+ */
+const props = defineProps<{ spent: AllSpentView; year: number; funds: BudgetFundView[] }>()
+/** A table is to be added for the fund of this id. */
+const emit = defineEmits<{ add: [fund: string] }>()
 
 const sum = computed(() => {
   const { sum, currency, atLeast } = props.spent
@@ -14,6 +20,12 @@ const sum = computed(() => {
   const text = moneyOf(sum, currency)
   return atLeast ? msg('budget-at-least', text) : text
 })
+const missing = computed(() =>
+  props.spent.missingFunds.map((id) => ({
+    id,
+    name: props.funds.find((fund) => fund.id === id)?.name ?? id
+  }))
+)
 </script>
 
 <template>
@@ -21,4 +33,21 @@ const sum = computed(() => {
     {{ msg('all-spent', year, sum) }}
     <template v-if="spent.others.rows">{{ msg('all-spent-others', tallyText(spent.others)) }}</template>
   </p>
+  <div v-for="{ id, name } in missing" :key="id" class="all-spent__missing">
+    <p>{{ msg('all-spent-missing', name) }}</p>
+    <cdx-button :aria-label="msg('finding-act', name, msg('all-spent-add'))" @click="emit('add', id)">
+      {{ msg('all-spent-add') }}
+    </cdx-button>
+  </div>
 </template>
+
+<style scoped>
+.all-spent__missing {
+  margin: 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.all-spent__missing p {
+  margin: 0 0 0.25rem;
+}
+</style>
