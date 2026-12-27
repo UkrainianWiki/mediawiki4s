@@ -161,7 +161,6 @@ const isMark = (value: unknown): value is Fields =>
   isObject(value) &&
   (value.id === undefined || isText(value.id)) &&
   isValues(value.values) &&
-  isList(value.skip, isText) &&
   isIndex(value.count)
 
 const isItem = (value: unknown): boolean =>
@@ -183,7 +182,6 @@ const isLeft = (value: unknown): boolean =>
       [one.before, one.after].every(beside => beside === undefined || isMark(beside))
   ) &&
   isList(value.pieces, one => isObject(one) && isText(one.text) && isIndex(one.count)) &&
-  isIndex(value.size) &&
   isList(value.items, isItem)
 
 const isAbout = (value: unknown): boolean =>

@@ -76,12 +76,14 @@ describe('a save that arrived with another text than the one sent', () => {
     ['a pipe trick', '[[Bridge (town)|]]', '[[Bridge (town)|Bridge]]'],
     ['a signature', 'Bridge ~~~~', 'Bridge ExampleUser'],
     ['a substitution', '{{subst:Bridge}}', 'Bridge']
-  ])('is known by who made it and its summary: %s', async (_, typed, written) => {
-    const { wiki, list } = await lostSave(t => t.replace(typed, written), typed)
+  ])('cannot be told by its content, and is kept: %s', async (_, typed, written) => {
+    const { wiki, list, lost } = await lostSave(t => t.replace(typed, written), typed)
     await readAgain()
-    expect(shownText()).toContain(arrived)
-    expect(list.count.value).toBe(0)
-    expect(save()).toBeUndefined()
+    expect(shownText()).toContain(notKnown)
+    expect(list.count.value + list.conflicts.value.length).toBe(1)
+    expect(save().disabled).toBe(true)
+    lost.heal()
+    expect(await list.save('')).not.toEqual({ kind: 'saved' })
     expect(await rowsOn(wiki)).toBe(1)
   })
 

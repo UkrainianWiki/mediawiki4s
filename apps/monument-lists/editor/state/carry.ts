@@ -132,8 +132,9 @@ export function beyond(read: Carried[], sent: Sent, config: ListConfig): Item[] 
 }
 
 /**
- * The groups without what a save held, of those that speak of its revision; the others, and all
- * where it is not known what was sent, are left to the reapplying.
+ * The groups without the changes that a save held, of those that speak of its revision; the
+ * others, and all where it is not known what was sent, are left to the reapplying. Mends stay
+ * where something else does: the changes beside them speak of the rows that the mends leave.
  */
 export function without(read: Carried[], { made, revision }: Sent): Carried[] {
   if (!made) return read
@@ -146,8 +147,8 @@ export function without(read: Carried[], { made, revision }: Sent): Carried[] {
   return read.flatMap(group => {
     if (group.revision !== revision) return [group]
     const changes = group.changes.filter(left)
-    const mends = group.mends?.filter(left) ?? []
-    return changes.length + mends.length > 0 ? [{ ...group, changes, mends }] : []
+    const own = group.mends?.filter(left) ?? []
+    return changes.length + own.length > 0 ? [{ ...group, changes }] : []
   })
 }
 
@@ -234,16 +235,24 @@ export interface Reapplied {
   versionsUnused: boolean
 }
 
+/** Whether what the mend writes stands around the place found for it already. */
+function madeAlready(text: string, { from, to }: Mend, at: number): boolean {
+  const within = to === from ? -1 : to.indexOf(from)
+  return within >= 0 && at >= within && text.startsWith(to, at - within)
+}
+
 /**
  * The mends made in the newer page as far as their places are there; those made there already are
- * neither made nor lost.
+ * neither made nor lost. `moved` says that the page is not the one they were made on, so that one
+ * may be there, having been saved.
  */
-function mendsIn(page: Page, mends: Mend[]) {
+function mendsIn(page: Page, mends: Mend[], moved: boolean) {
   let { text } = page
   const made: Mend[] = []
   const lost: Mend[] = []
   for (const mend of mends) {
     const found = carried(text, mend)
+    if (found && moved && madeAlready(text, mend, found.at)) continue
     if (found) {
       text = mendedText(text, [found])!
       made.push(found)
@@ -252,13 +261,17 @@ function mendsIn(page: Page, mends: Mend[]) {
   return { text, made, lost }
 }
 
-/** The groups in their order, so that of two sets of a field the one of the later group stays. */
+/**
+ * The groups in their order, so that of two sets of a field the one of the later group stays.
+ * `saved` are the changes and mends that the page is known to have.
+ */
 export function reapplyGroups(
   sheet: Sheet,
   read: Carried[],
   config: ListConfig,
   written: Layout,
-  newKey: () => number
+  newKey: () => number,
+  saved: readonly string[] = []
 ): Reapplied {
   const rules = rowRules(config)
   const pageOf = (text: string): Page => readPage(text, config.templates)
@@ -266,7 +279,14 @@ export function reapplyGroups(
   const pending: Pending[] = []
   const origins = new Map<number, { page: Page; mends: Mend[] }>()
   let versionsUnused = false
-  const { made, lost } = mendsIn(sheet.page, read.flatMap(group => group.mends ?? []))
+  const { made, lost } = mendsIn(
+    sheet.page,
+    // One that is known to be saved is not looked for: its old stretch may stand elsewhere too.
+    read
+      .flatMap(group => group.mends ?? [])
+      .filter(mend => !saved.includes(JSON.stringify(mend))),
+    read.some(group => group.old.text !== sheet.page.text)
+  )
   // One after another, as they were made, so that each row keeps its key.
   let mended = sheet
   for (const mend of made) {
@@ -278,7 +298,7 @@ export function reapplyGroups(
   for (const { revision, old, mends = [], changes, between } of read) {
     const before = mends.length ? pageOf(mendedText(old.text, mends)!) : old
     const versions = (between ?? []).map(version =>
-      mends.length ? pageOf(mendsIn(version, mends).text) : version
+      mends.length ? pageOf(mendsIn(version, mends, true).text) : version
     )
     const result = reapply(before, mended.page, changes, rules, versions)
     versionsUnused ||= between === null || result.versionsIgnored === true

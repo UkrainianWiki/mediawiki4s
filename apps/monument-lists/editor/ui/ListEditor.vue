@@ -780,6 +780,23 @@ async function dropStored(): Promise<void> {
       <p>{{ msg('load-failed', failed) }}</p>
       <CdxButton @click="list.reload">{{ msg('try-again') }}</CdxButton>
     </CdxMessage>
+    <CdxMessage v-if="list.unapplied.value" type="error" class="ml-lost ml-unapplied">
+      <p>{{ msg('stored-unapplied') }}</p>
+      <textarea
+        readonly
+        :value="list.unapplied.value"
+        rows="6"
+        :aria-label="msg('stored-unapplied')"
+      />
+      <CdxButton @click="copy(list.unapplied.value)">{{ msg('copy') }}</CdxButton>
+      <CdxButton
+        action="destructive"
+        class="ml-unapplied__dismiss"
+        @click="list.dismissUnapplied"
+      >
+        {{ msg('stored-drop') }}
+      </CdxButton>
+    </CdxMessage>
     <ArrivalNote
       :arrival="arrival"
       :beyond="list.beyond.value"
@@ -1152,6 +1169,9 @@ async function dropStored(): Promise<void> {
 
 .ml-editor .ml-lost textarea {
   display: block;
+  color: var(--color-base, #202122);
+  background-color: var(--background-color-base, #fff);
+  border: 1px solid var(--border-color-base, #a2a9b1);
   box-sizing: border-box;
   width: 100%;
   margin-bottom: 0.5rem;

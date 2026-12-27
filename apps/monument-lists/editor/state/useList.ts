@@ -6,7 +6,7 @@ import { layoutOf, type ListConfig } from '../../config/lists.ts'
 import type { Known } from '../checks.ts'
 import { messagesIn } from '../i18n/messages.ts'
 import { labelIn } from '../ui/columns.ts'
-import { WikiError } from '../wiki/api.ts'
+import { WikiError, type WikiApi } from '../wiki/api.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import {
   readRevision,
@@ -253,6 +253,11 @@ export function useList(
    * as they were before the save.
    */
   const afterSave = shallowRef(false)
+  /** Where records that could not be put on the page are kept until the person lets them go. */
+  const unappliedKey = `${storageKey}:unapplied`
+  const unapplied = shallowRef(recordText(storage, unappliedKey) ?? undefined)
+  /** Set where such a record could not be copied there: it is then not written over. */
+  let frozen = false
   /** Whether the storage has been taken in, so that it is not taken twice. */
   let restored = false
   /** The wikitexts not applied, kept beside the changes; undefined until the record is taken in. */
@@ -263,6 +268,7 @@ export function useList(
   const newKey = (): number => nextKey++
 
   function persist(sending: Sent | undefined = sent.value): void {
+    if (frozen) return
     const held = new Map<number, Change[]>()
     for (const { revision, conflict } of pending.value) {
       held.set(revision, [...(held.get(revision) ?? []), conflict.change])
@@ -331,6 +337,29 @@ export function useList(
     if (outcome.value?.kind === 'unknown') outcome.value = undefined
   }
 
+  /** Keeps the stored record apart, as it is, and opens the page without its changes. */
+  function setAside(fresh: Revision, page: Page): void {
+    const record = recordText(storage, storageKey)
+    if (record !== null) {
+      const kept = [unapplied.value, record].filter(Boolean).join('\n')
+      try {
+        storage.setItem(unappliedKey, kept)
+      } catch {
+        storageFailed.value = true
+        frozen = true
+      }
+      unapplied.value = kept
+    }
+    doubt.value = undefined
+    take(fresh, page, [], [])
+    persist()
+  }
+
+  function dismissUnapplied(): void {
+    if (!removeRecord(storage, unappliedKey, unapplied.value!)) storageFailed.value = true
+    unapplied.value = undefined
+  }
+
   /** Reads the newest revision and carries the changes to it. `anew` takes it in any case. */
   async function load(anew = false): Promise<Read | undefined> {
     const run = ++reads
@@ -361,53 +390,74 @@ export function useList(
         return arrival?.kind === 'arrived' ? 'arrived' : 'same'
       }
       const page = readPage(fresh.text, config.templates)
-      const { groups, sent: unanswered, lost: before = [] } = held()
-      // One that a reading has judged already is looked for again, since it may arrive late.
-      const earlier = doubt.value?.verdict === 'late' ? undefined : doubt.value
-      const about: Sent | undefined = unanswered ?? earlier
-      let arrival = about && (await arrivalOf(apis.list, title, config, about, fresh))
-      const carried = await readGroups(
-        apis.list,
-        title,
-        config,
-        fresh,
-        page,
-        groups,
-        about?.text
-      )
-      if (run !== reads) return undefined
-      if (carried.dropped) storageFailed.value = true
-      if (carried.arrived && arrival?.kind !== 'arrived') {
-        arrival = { kind: 'arrived', revision: fresh.id }
+      /** What the wiki itself answered with is its failure, not the record's. */
+      let refused: unknown
+      const reading: WikiApi = {
+        get: params =>
+          apis.list.get(params).catch((error: unknown) => {
+            refused = error
+            throw error
+          }),
+        post: params => apis.list.post(params),
+        edit: params => apis.list.edit(params)
       }
-      const arrived = arrival?.kind === 'arrived'
-      // What a save held is done with. A first reading finds nothing changed since it was sent.
-      const read = !arrived ? carried.read : unanswered ? [] : without(carried.read, about!)
-      const more = arrived && !unanswered ? beyond(carried.read, about!, config) : []
-      const left = arrived && (read.length > 0 || more.length > 0)
-      take(fresh, page, read, before)
-      if (arrival && about) {
-        const late = { ...about, verdict: 'late' as const, ...(more.length > 0 && { beyond: more }) }
-        if (arrived) doubt.value = left ? late : undefined
-        else doubt.value = { ...about, verdict: arrival.kind as Doubt['verdict'] }
+      try {
+        const { groups, sent: unanswered, lost: before = [] } = held()
+        // One that a reading has judged already is looked for again, since it may arrive late.
+        const earlier = doubt.value?.verdict === 'late' ? undefined : doubt.value
+        const about: Sent | undefined = unanswered ?? earlier
+        let arrival = about && (await arrivalOf(reading, title, config, about, fresh))
+        const carried = await readGroups(
+          reading,
+          title,
+          config,
+          fresh,
+          page,
+          groups,
+          about?.text
+        )
+        if (run !== reads) return undefined
+        if (carried.dropped) storageFailed.value = true
+        if (carried.arrived && arrival?.kind !== 'arrived') {
+          arrival = { kind: 'arrived', revision: fresh.id }
+        }
+        const arrived = arrival?.kind === 'arrived'
+        // What a save held is done with. A first reading finds nothing changed since it was sent.
+        const read = !arrived ? carried.read : unanswered ? [] : without(carried.read, about!)
+        const more = arrived && !unanswered ? beyond(carried.read, about!, config) : []
+        const left = arrived && (read.length > 0 || more.length > 0)
+        take(fresh, page, read, before, arrived ? about?.made : undefined)
+        // What the screens are made of, so that a record that breaks them is found here.
+        void rows.value
+        void findings.value
+        if (arrival && about) {
+          const late = { ...about, verdict: 'late' as const, ...(more.length > 0 && { beyond: more }) }
+          if (arrived) doubt.value = left ? late : undefined
+          else doubt.value = { ...about, verdict: arrival.kind as Doubt['verdict'] }
+        }
+        if (arrived && !left) arrivedAs((arrival as { revision: number }).revision)
+        if (about !== undefined) {
+          unsettle()
+          persist()
+        } else if (lost.value.length > before.length) {
+          persist()
+        } else if (
+          count.value === 0 &&
+          pending.value.length === 0 &&
+          lost.value.length === 0 &&
+          !drafts.value?.length &&
+          seen !== null
+        ) {
+          // The page has every change already: kept longer, they would be asked about again.
+          if (!removeRecord(storage, storageKey, seen)) storageFailed.value = true
+        }
+        return arrived && !left ? 'arrived' : 'moved'
+      } catch (error) {
+        if (run !== reads) return undefined
+        if (error === refused || error instanceof WikiError) throw error
+        setAside(fresh, page)
+        return 'moved'
       }
-      if (arrived && !left) arrivedAs((arrival as { revision: number }).revision)
-      if (about !== undefined) {
-        unsettle()
-        persist()
-      } else if (lost.value.length > before.length) {
-        persist()
-      } else if (
-        count.value === 0 &&
-        pending.value.length === 0 &&
-        lost.value.length === 0 &&
-        !drafts.value?.length &&
-        seen !== null
-      ) {
-        // The page has every change already: kept longer, they would be asked about again.
-        if (!removeRecord(storage, storageKey, seen)) storageFailed.value = true
-      }
-      return arrived && !left ? 'arrived' : 'moved'
     } catch (error) {
       if (run !== reads) return undefined
       failure.value = {
@@ -435,10 +485,17 @@ export function useList(
     found.value = true
   }
 
-  function take(revision: Revision, page: Page, read: Carried[], before: Mend[]): void {
+  /** `saved` are the changes and mends that the page is known to have. */
+  function take(
+    revision: Revision,
+    page: Page,
+    read: Carried[],
+    before: Mend[],
+    saved: readonly string[] = []
+  ): void {
     const sheet = { page, first: nextKey }
     nextKey += page.rows.length
-    const carried = reapplyGroups(sheet, read, config, written, newKey)
+    const carried = reapplyGroups(sheet, read, config, written, newKey, saved)
     base.value = { ...carried.sheet, revision, read: page }
     mends.value = carried.mends
     lost.value = [...before, ...carried.lost]
@@ -1107,6 +1164,9 @@ export function useList(
     uncertain: computed(() => sent.value !== undefined),
     /** Of a save found late: what it held that the list had no more. */
     beyond: more,
+    /** Stored records that could not be put on the page, as they were stored. */
+    unapplied,
+    dismissUnapplied,
     /** What is known of a save with no answer; none where there was no such save. */
     arrival,
     /** The storage threw or held what cannot be read; the editor goes on without it. */

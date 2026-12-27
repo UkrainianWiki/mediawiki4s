@@ -67,6 +67,7 @@
 	"stored-delete": "Row $1 removed",
 	"stored-move": "Row $1 moved",
 	"stored-drop": "Drop these changes",
+	"stored-unapplied": "Changes of this page that this browser kept could not be put on the page as it now is, so the list is shown without them. Here is what was kept; copy it before dropping it:",
 	"row-ref": "row $1",
 	"broken-other": "The markup of the row is broken. Fix it in the page’s wikitext.",
 	"sign-after-photo": "Extra “$1” after the name of the photo. Remove it.",

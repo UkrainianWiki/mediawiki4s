@@ -7,7 +7,7 @@ import type { useList } from '../state/useList.ts'
 import type { MemoryWiki } from '../testing/memory.ts'
 import { WikiError, type Params } from '../wiki/api.ts'
 import { button, opened, press, settle, shownText, text } from './review.testing.ts'
-import { closeEditors, shut, title } from './testing.ts'
+import { closeEditors, listOf, row, shut, title } from './testing.ts'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -129,7 +129,7 @@ describe('a save of which the content is on the page', () => {
     expect(list.count.value).toBe(0)
   })
 
-  test('is found by the values that the wiki does not rewrite', async () => {
+  test('cannot be told where the wiki rewrites a part of it, and every change stays', async () => {
     const { list } = await lostSave(
       async l => {
         await set(l, 0, '[[Mill (water)|]]')
@@ -138,8 +138,8 @@ describe('a save of which the content is on the page', () => {
       page => page.replace('[[Mill (water)|]]', '[[Mill (water)|Mill]]')
     )
     await readAgain(list)
-    expect(shownText()).toContain(saved)
-    expect(list.count.value).toBe(0)
+    expect(shownText()).toContain(notKnown)
+    expect(button('Save').disabled).toBe(true)
   })
 
   test('cannot be told where the wiki rewrites all of it', async () => {
@@ -238,5 +238,120 @@ describe('a row written by the person’s own wikitext, in no value', () => {
     elsewhere(wiki, lost.sent[0]!.summary)
     await readAgain(list)
     expect(shownText()).toContain(notKnown)
+  })
+})
+
+describe('a save found by its content only when all of it was compared', () => {
+  const church = async (list: List, value: string) => {
+    await set(list, 0, 'Water mill')
+    await set(list, 1, value)
+  }
+
+  test.each(['[[Quay (m)|]]', 'Quay {{subst:x}}'])(
+    'does not leave out a later value that the wiki rewrites: %s',
+    async quay => {
+      const { wiki, list, lost } = await lostSave(l => church(l, 'Port'), 'nothing')
+      await readAgain(list)
+      await set(list, 1, quay)
+      lost.heal()
+      lose(wiki, 'nothing')
+      await press('Save')
+      await lost.arrive()
+      await readAgain(list)
+      expect(shownText()).not.toContain(saved)
+      const listed = [...list.changes.value, ...list.conflicts.value.map(one => one.change)]
+      expect(JSON.stringify(listed)).toContain(quay)
+    }
+  )
+
+  test('does not pass a move whose neighbour is not found', async () => {
+    const { wiki, list, lost } = await lostSave(
+      l => { l.moveBy(l.rows.value[0]!.key, 'down') },
+      'nothing'
+    )
+    elsewhere(wiki, lost.sent[0]!.summary, page => page.replace('01-002', '01-009'))
+    await readAgain(list)
+    expect(shownText()).toContain(notKnown)
+    expect(list.count.value + list.conflicts.value.length).toBe(1)
+  })
+
+  test('does not pass a removal of a row without an id', async () => {
+    const page = listOf(row('', 'Mill'), row('01-002', 'Church'))
+    const all = await opened(page)
+    all.list.remove(all.list.rows.value[0]!.key)
+    await nextTick()
+    await all.review()
+    lose(all.wiki, sent => `<!-- another’s -->\n${sent}`)
+    await press('Save')
+    await readAgain(all.list)
+    expect(shownText()).toContain(notKnown)
+  })
+
+  test('compares where a new row stands', async () => {
+    const { wiki, list, lost } = await lostSave(
+      l => { l.setValues(l.addAtEnd(0)!, [['ID', '01-003'], ['name', 'Bridge']]) },
+      'nothing'
+    )
+    await readAgain(list)
+    list.moveBy(list.rows.value[2]!.key, 'up')
+    lost.heal()
+    const second = lose(wiki, 'nothing')
+    // The window shows the new order first, and sends it at the next press.
+    await press('Save')
+    await press('Save')
+    expect(second.sent).toHaveLength(1)
+    await lost.arrive()
+    await readAgain(list)
+    expect(shownText()).not.toContain(saved)
+    expect(shownText()).not.toContain(saved)
+    const held = [...list.changes.value, ...list.conflicts.value.map(one => one.change)]
+    // The row is on the page at the end, and the list still has where the person put it.
+    expect(JSON.stringify(held)).toContain('"after":0')
+  })
+})
+
+describe('a late arrival with later wikitext of the person’s own', () => {
+  const own = (id: string, name: string, more = '') =>
+    `{{Row\n| ID = ${id}\n| name = ${name}\n${more}}}\n`
+  const times = (page: string, what: string) => page.split(what).length - 1
+
+  async function late(sent: string, later: (list: List) => void) {
+    const all = await lostSave(l => { l.rewrite(l.rows.value[0]!.key, sent, true) }, 'nothing')
+    await readAgain(all.list)
+    later(all.list)
+    await all.lost.arrive()
+    all.lost.heal()
+    await readAgain(all.list)
+    return all
+  }
+
+  test('keeps the later one and does not lock the list', async () => {
+    const { wiki, list, editor } = await late(own('01-001', 'Mill', '<!-- first -->\n'), l => {
+      l.rewrite(l.rows.value[1]!.key, own('01-002', 'Church', '<!-- second -->\n'))
+    })
+    expect(list.status.value).toBe('ready')
+    expect(list.failure.value).toBeNull()
+    expect(list.count.value).toBe(1)
+    expect(list.lost.value).toEqual([])
+    shut(editor)
+    const again = await opened(text, wiki)
+    await settle()
+    expect(again.list.status.value).toBe('ready')
+    await again.list.save('x', { revision: again.list.revision.value!.id, text: again.list.diff(), looked: true })
+    const page = await pageNow(wiki)
+    expect(times(page, '<!-- first -->')).toBe(1)
+    expect(times(page, '<!-- second -->')).toBe(1)
+  })
+
+  test('that added a row does not shift the rows that later changes speak of', async () => {
+    const two = own('01-001', 'Mill') + own('01-005', 'Dam')
+    const { wiki, list } = await late(two, l => { l.set(l.rows.value[2]!.key, 'name', 'Chapel') })
+    expect(list.status.value).toBe('ready')
+    expect(list.conflicts.value).toEqual([])
+    expect(names(list)).toEqual(['Mill', 'Dam', 'Chapel'])
+    await list.save('x', { revision: list.revision.value!.id, text: list.diff(), looked: true })
+    const page = await pageNow(wiki)
+    expect(times(page, '01-005')).toBe(1)
+    expect(page).toContain('Chapel')
   })
 })
