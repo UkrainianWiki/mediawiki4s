@@ -64,6 +64,7 @@
 	"wikidata-same": "Same",
 	"wikidata-none": "Not on Wikidata",
 	"wikidata-list": "In the list",
+	"wikidata-there": "Wikidata",
 	"wikidata-use": "Use this value",
 	"wikidata-language": "language: $1",
 	"wikidata-preferred": "preferred",

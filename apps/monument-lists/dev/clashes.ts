@@ -56,14 +56,48 @@ function theirs(text: string): string {
   return rows.join('{{ВЛП-рядок')
 }
 
+const lostChanges: Change[] = [
+  // A rewritten row among many like it.
+  set(3, 'тип', 'А-місц', 'А-нац'),
+  // A new row for a section that the other took apart.
+  {
+    kind: 'add',
+    after: null,
+    table: 1,
+    values: [
+      ['ID', '99-999-0098'],
+      ['назва', 'Стодола']
+    ],
+    source: person
+  }
+]
+
+/** Every row renumbered and rewritten alike, and the second section removed. */
+function rewritten(text: string): string {
+  const [first] = text.split('== Зразкове ==') as [string]
+  const rows = first
+    .split('{{ВЛП-рядок')
+    .map(row =>
+      row
+        .replace(/99-999-00(\d\d)/g, '99-998-00$1')
+        .replace(/(\d\d)-Зр/, '$1-Пр')
+        .replace(/(фото|широта|довгота) = [^\n]*/g, '$1 = ')
+    )
+    .join('{{ВЛП-рядок')
+  return rows
+}
+
 /** Puts the changes into the browser and the other's edits into the wiki, before the editor reads. */
-export function clash(wiki: { change(title: string, make: (text: string) => string): void }): void {
-  const names = Object.keys(pages)
-  const { title } = pages.clashes!
-  const revision = names.indexOf('clashes') + 1
+export function clash(
+  wiki: { change(title: string, make: (text: string) => string): void },
+  page: 'clashes' | 'lost'
+): void {
+  const { title } = pages[page]!
+  const revision = Object.keys(pages).indexOf(page) + 1
+  const [mine, others] = page === 'lost' ? [lostChanges, rewritten] : [changes, theirs]
   localStorage.setItem(
     `monument-lists:uk.wikipedia.org:${title}`,
-    JSON.stringify({ version: 1, revision, held: [], changes })
+    JSON.stringify({ version: 1, revision, held: [], changes: mine })
   )
-  wiki.change(title, theirs)
+  wiki.change(title, others)
 }

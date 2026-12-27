@@ -23,7 +23,7 @@ const wiki = memoryWiki(
   holdings
 )
 const answers = answering(wiki, props.save, shown.title)
-if (props.page === 'clashes') clash(wiki)
+if (props.page === 'clashes' || props.page === 'lost') clash(wiki, props.page)
 // One item that Wikidata never answers about, to see that.
 const wikidata = {
   ...wiki,

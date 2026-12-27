@@ -502,6 +502,13 @@ function toOther(change: Change): void {
   margin-top: 0.75rem;
 }
 
+/* A long answer takes a second line, where the button would be cut at both ends. */
+.ml-conflicts__answers .cdx-button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+
 .ml-conflicts__hint {
   flex-basis: 100%;
   color: var(--color-subtle, #54595d);

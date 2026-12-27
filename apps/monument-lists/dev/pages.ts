@@ -57,6 +57,13 @@ export const clashing =
     row(26, { назва: 'Вокзал' })
   ]) + table('Зразкове', [row(27, { назва: 'Народний дім' })])
 
+/** A row that another rewrote among many like it, and a section that they took apart. */
+const lostRows =
+  table(
+    'Приклад',
+    Array.from({ length: 17 }, (_, i) => row(31 + i, { назва: 'Хата', адреса: 'вул. Зразкова, 1' }))
+  ) + table('Зразкове', [row(51, { назва: 'Народний дім' })])
+
 const names = ['Садиба', 'Церква', 'Млин', 'Школа', 'Лікарня', 'Вокзал', long, 'Народний дім']
 const big = Array.from({ length: 8 }, (_, t) =>
   table(
@@ -90,6 +97,7 @@ export const pages: Record<string, { title: string; text: string }> = {
   big: { title: 'Вікіпедія:Пам\u2019ятки/Великий приклад', text: big },
   broken: { title: 'Вікіпедія:Пам\u2019ятки/Зламаний приклад', text: broken },
   changed: { title: 'Вікіпедія:Пам\u2019ятки/Приклад, який редагують', text: small },
-  clashes: { title: 'Вікіпедія:Пам\u2019ятки/Приклад із конфліктами', text: clashing }
+  clashes: { title: 'Вікіпедія:Пам\u2019ятки/Приклад із конфліктами', text: clashing },
+  lost: { title: 'Вікіпедія:Пам\u2019ятки/Приклад із загубленими рядками', text: lostRows }
 }
 

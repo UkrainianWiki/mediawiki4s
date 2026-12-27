@@ -160,11 +160,11 @@ async function use(value: Offered): Promise<void> {
                 <dt>{{ msg('wikidata-list') }}</dt>
                 <dd :lang="config.lang">
                   <Thumb v-if="line.key === 'image' && line.row" :name="line.row" />
-                  {{ line.row || msg('review-empty') }}
+                  <span>{{ line.row || msg('review-empty') }}</span>
                 </dd>
               </div>
               <div>
-                <dt>Wikidata</dt>
+                <dt>{{ msg('wikidata-there') }}</dt>
                 <dd v-if="line.values.length === 0">{{ msg('review-empty') }}</dd>
                 <dd v-for="(value, at) in line.values" :key="at">
                   <Thumb v-if="line.key === 'image'" :name="value.value" />
@@ -254,6 +254,10 @@ async function use(value: Offered): Promise<void> {
 .ml-wikidata dt,
 .ml-wikidata small {
   color: var(--color-subtle, #54595d);
+}
+
+.ml-wikidata a {
+  color: var(--color-progressive, #36c);
 }
 
 .ml-wikidata dd {

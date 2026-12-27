@@ -89,6 +89,9 @@ test('asks for one item when opened, and shows what differs side by side', async
   expect(differing).not.toContain('UA-99-999-0001')
   expect(panel()!.querySelector('.ml-wikidata__same')!.textContent).toContain('UA-99-999-0001')
   expect(panel()!.querySelector('a')!.getAttribute('href')).toContain('wikidata.org/wiki/Q1')
+  // Spaces of the template would show, as the values keep their own.
+  const shown = [...panel()!.querySelectorAll('.ml-wikidata__line dl > div:first-child dd')]
+  expect(shown.map(dd => dd.textContent)).toEqual(shown.map(dd => dd.textContent!.trim()))
 })
 
 test('use this value changes the list alone, as a change from Wikidata, undone like any', async () => {

@@ -64,6 +64,7 @@
 	"wikidata-same": "Heading of the fields whose values are the same.",
 	"wikidata-none": "Heading of the fields that Wikidata has no value of.",
 	"wikidata-list": "Label of the value in the list.",
+	"wikidata-there": "Label of the value that the Wikidata item has, beside \"In the list\".",
 	"wikidata-use": "Button: copy Wikidata's value into the list's field.",
 	"wikidata-language": "Language of a text. $1 is its code.",
 	"wikidata-preferred": "Mark of a statement of preferred rank.",

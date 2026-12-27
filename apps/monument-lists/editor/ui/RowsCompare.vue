@@ -128,4 +128,25 @@ const differs = (at: number, name: string): boolean =>
   margin: 0;
   white-space: pre-wrap;
 }
+
+/* On a phone the row as read and one other stand in sight together. */
+@media (max-width: 40rem) {
+  .ml-compare table {
+    font-size: 0.875rem;
+  }
+
+  .ml-compare th,
+  .ml-compare td {
+    padding: 0.25rem 0.375rem;
+  }
+
+  .ml-compare td,
+  .ml-compare thead th {
+    min-width: 5rem;
+  }
+
+  .ml-compare tbody th {
+    max-width: 5.5rem;
+  }
+}
 </style>
