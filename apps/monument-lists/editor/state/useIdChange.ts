@@ -64,7 +64,7 @@ export type Halt =
   | 'logged-out'
   /** The browser cannot keep two tabs from editing at once. */
   | 'no-locks'
-  /** The list was saved again since the pages were chosen, with another id. */
+  /** The offer that the pages were chosen for is no more: the list has another id, or another tab was done with it. */
   | 'outdated'
 
 export type Who =
