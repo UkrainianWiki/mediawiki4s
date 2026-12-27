@@ -224,7 +224,7 @@ private[budget] final class ExpensePlacing(
       category: Option[CategoryKey]
   ): Part =
     val naming = this.naming(rows)
-    val row = naming.find(_.line.isLeft).getOrElse(naming.head)
+    val row = telling(rows)
     val lines = naming.flatMap(_.line.toOption).distinctBy((line, _) => line)
     val differ = row.line.isRight && lines.sizeIs > 1
     val spent =
@@ -243,6 +243,18 @@ private[budget] final class ExpensePlacing(
   /** The rows that tell where a payment is: those that name a line, or all where none does. */
   private def naming(rows: Vector[ReadRow]): Vector[ReadRow] =
     Some(rows.filterNot(_.way.isNothing)).filter(_.nonEmpty).getOrElse(rows)
+
+  /** The one of them by which it is told why a payment is on no line, whatever the order of the
+    * tables; one that is on a line only where all are.
+    */
+  private def telling(rows: Vector[ReadRow]): ReadRow = naming(rows).minBy(row =>
+    (
+      row.line.fold(ToPutRight.indexOf, _ => ToPutRight.size),
+      row.fund.fold("")(_.id),
+      row.year,
+      row.way.key
+    )
+  )
 
   /** A part, whose `money` it is, on the `line` where a person put it. */
   private def onLine(
@@ -299,7 +311,7 @@ private[budget] final class ExpensePlacing(
 
   /** The sum of one payment in the currency of a `fund`: that which its tables have, whichever
     * does, else by a rate. Where they have two, nobody knows which it is. Where none has one that
-    * can be used, a rate is what is lacking if either lacks nothing else.
+    * can be used, a rate is what is lacking if either lacks nothing else: the first [[ToPutRight]].
     */
   private def sumOf(
       rows: Vector[ReadRow],
@@ -310,10 +322,7 @@ private[budget] final class ExpensePlacing(
     if own.nonEmpty then sameSum(own).toRight(UnusedReason.SumsDiffer)
     else
       val sums = rows.map(converted(_, fund, day))
-      sums
-        .find(_.isRight)
-        .orElse(sums.find(_ == Left(UnusedReason.NoRate)))
-        .getOrElse(sums.head)
+      sums.minBy(_.fold(ToPutRight.indexOf, _ => -1))
 
   private def fundOf(table: TableOfExpenses, row: ExpenseRow): Option[Fund] = row.fund match
     case Told.Is(name)               => byId.get(name).orElse(byName.get(WrittenLine(name).key))
@@ -507,14 +516,19 @@ private[budget] final class ExpensePlacing(
     * table tells.
     */
   private def comparable(payment: Looked): Option[Compared] =
+    val telling = this.telling(payment.rows)
     for
-      fund <- (payment.parts.flatMap(_.fund) ++ payment.rows.flatMap(_.fund)).headOption
+      fund <- payment.parts
+        .flatMap(_.fund)
+        .headOption
+        .orElse(telling.fund)
+        .orElse(payment.rows.flatMap(_.fund).minByOption(_.id))
       day <- payment.row.date
       money <- payment.money
       line = Either.cond(
         payment.isCounted,
         payment.parts.flatMap(_.spent).map(_.line).distinct,
-        payment.rows.head.year -> payment.rows.head.way.key
+        telling.year -> telling.way.key
       )
     yield Compared(fund.id, day, money, line)
 
@@ -607,14 +621,17 @@ private[budget] final class ExpensePlacing(
 
   /** A row whose budget year is not known tells nothing of a fund that is looked at by year. A
     * payment is of each table that has it, and one that a person put on a line is, in a table whose
-    * row is of that line's fund, that fund's own.
+    * row is of that line's fund, that fund's own. Its year is that in which it counts, which
+    * another table or a person may tell: a row alone may have only the year of its day.
     */
   private def covered(rows: Vector[Looked]): Vector[Covered] =
     val paid = for
       payment <- rows.filter(isPast)
       day <- payment.row.date.toVector
       row <- payment.rows
-      (of, told) <- (row.fund -> row.year) +:
+      known = payment.parts.filter(part => part.fund == row.fund && part.year.isDefined)
+      own = if known.isEmpty then Vector(row.year) else known.map(_.year)
+      (of, told) <- own.map(row.fund -> _) ++
         payment.parts.filterNot(_.isAsWritten).map(part => part.fund -> part.year)
       fund <- of
       year <- if fund.byYear then told else Some(day.getYear)
@@ -640,6 +657,27 @@ private[budget] final class ExpensePlacing(
 private[budget] object ExpensePlacing:
 
   private val Asked = Set(UnusedReason.LostZero, UnusedReason.UnknownLine, UnusedReason.LineGone)
+
+  /** Why a payment is not counted, in the order in which it is told where its tables give several
+    * reasons: first what a person can put right on the page, then in a table, and at last what
+    * nobody can.
+    */
+  private val ToPutRight = Vector(
+    UnusedReason.UnknownLine,
+    UnusedReason.LostZero,
+    UnusedReason.LineGone,
+    UnusedReason.NoLine,
+    UnusedReason.NoFund,
+    UnusedReason.NoYear,
+    UnusedReason.LinesDiffer,
+    UnusedReason.SumsDiffer,
+    UnusedReason.NoRate,
+    UnusedReason.NoCurrency,
+    UnusedReason.NoAmount,
+    UnusedReason.NoDate,
+    UnusedReason.OutsideFund,
+    UnusedReason.InFuture
+  )
 
   /** The ways with most rows, for which likely lines are looked for. More of them are no ways to
     * write lines, but a wrong column.

@@ -306,6 +306,43 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
     differing(ByYear, OfYears, cases, InYear) shouldBe empty
   }
 
+  /** The next year, in January and beside a table of the main fund that has all of it so far. */
+  private def ofNextYear(choices: PaymentChoice*)(tables: ChosenTable*): Option[AllSpent] =
+    val budget = budgetOf(ByYear, OfYears :+ line("main", Some(Year + 1), "prizes", None))
+    val main = table("main-2.tsv", "main", namesLines = true)(row(2, "2026-01-05", "prizes", 1))
+    spent(budget, choices.toVector, LocalDate.of(2026, 1, 31))(main +: tables*)
+      .all(Year + 1, budget)
+
+  private def isMissed(of: Option[AllSpent]): Option[(Vector[String], Boolean)] =
+    of.map(all => (all.missing, all.isAtLeast))
+
+  private val JanuaryDay = "2026-01-12"
+
+  it should "not be known by a payment in two tables that one of them tells to be of last year" in {
+    val paid = row(2, JanuaryDay, "", 7)
+      .copy(document = "17", accounts = PaymentAccounts("XX00EXAMPLE1", "XX00SHOP1"))
+    val books = table("books.csv", "club", namesLines = true)(
+      paid.copy(written = "room", year = Told.Is(Year))
+    )
+    val bank = table("bank.csv", "club", namesLines = false)(paid)
+    for tables <- Vector(books, bank).permutations.toVector :+ Vector(books) do
+      withClue(tables.map(_.table.name)) {
+        isMissed(ofNextYear()(tables*)) shouldBe Some((Vector("club"), true))
+      }
+    // One of the year itself tells of it.
+    val own = table("bank.csv", "club", namesLines = false)(paid, row(3, "2026-01-13", "", 9))
+    val room = LineAt("club", Some(Year + 1), key("room"))
+    isMissed(ofNextYear(put("2026-01-13", 9, room))(books, own)) shouldBe
+      Some((Vector.empty, false))
+  }
+
+  it should "not be known by a payment that a person put on a line of last year" in {
+    val bank = table("bank.csv", "club", namesLines = false)(row(2, JanuaryDay, "", 7))
+    isMissed(ofNextYear(put(JanuaryDay, 7, Room))(bank)) shouldBe Some((Vector("club"), true))
+    val ofYear = LineAt("club", Some(Year + 1), key("room"))
+    isMissed(ofNextYear(put(JanuaryDay, 7, ofYear))(bank)) shouldBe Some((Vector.empty, false))
+  }
+
   /** A club of 2025 and 2026 that is there whole: its last month is December 2026, and 2024 is
     * outside it.
     */

@@ -716,6 +716,11 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       table,
       bare.copy(amount = "Paid", decimal = Some(','), payments = Some(Payments.Positive))
     ).rows.map(_.amount) shouldBe Vector(Some(BigDecimal(1234)), Some(BigDecimal(-7)), None)
+    // The document's number may be chosen as the sum too.
+    val numbered = tsv("Date|Sum|Document number", "2026-03-31|5|1.234", "2026-04-01|5|-7")
+    headings(numbered).last.asked shouldBe
+      Vector(made("Document number"), ExpenseQuestion.Negative("Document number", ""))
+    refused(numbered, bare.copy(amount = "Document number")) shouldBe a[Unanswered]
     // The column of a payee is never chosen as the sum, so nothing is asked of it.
     headings(tsv("Date|Sum|Payee", "2026-03-31|5|1.234")).last.asked shouldBe empty
   }

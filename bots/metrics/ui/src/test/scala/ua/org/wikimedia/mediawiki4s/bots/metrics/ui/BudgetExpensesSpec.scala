@@ -271,7 +271,11 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
       "columns" -> having(Columns, "amount" -> "Paid", "decimal" -> decimal)
     )
     def chosen(decimal: ujson.Value) = ok(choose(of, table(decimal)))("tables")("chosen")(0)
-    chosen(Null)("problem")("problem").str shouldBe "unanswered"
+    val problem = chosen(Null)("problem")
+    problem("problem").str shouldBe "unanswered"
+    // Nor is a value told there.
+    problem("questions") shouldBe paid("questions")
+    problem("text").str should not include "1.234"
     val read = chosen("comma")
     (read("problem"), read("rows").num) shouldBe (Null, 2)
   }

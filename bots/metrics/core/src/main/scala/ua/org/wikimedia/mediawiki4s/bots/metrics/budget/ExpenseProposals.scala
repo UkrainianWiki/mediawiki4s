@@ -234,11 +234,11 @@ private[budget] object ExpenseProposals:
       .toVector
 
   /** Of every column, since a person may choose any as the day or the sum, and is then to find the
-    * question here; without an example where its values are not to be shown. A column of the
-    * [[PaymentColumns]] is never chosen so.
+    * question here; without an example where its values are not to be shown. One of the
+    * [[PaymentColumns]] but the document's is never chosen so: [[Columns.showsPeople]].
     */
   private def asked(column: Column, isShown: Boolean): Vector[ExpenseQuestion] =
-    if column.describing.isDefined then Vector.empty
+    if column.describing.exists(_ != Document) then Vector.empty
     else
       val ofDates = DateSeries(column.of.name, column.cells, None, None).asked
       val amounts = AmountSeries(column.of.name, column.cells, None)
