@@ -230,7 +230,7 @@ function refuse(id: string, what: string, named: string[]): void {
 
 // A JSON file's kinds and bounds are typed as any text and any numbers, hence through unknown;
 // listConfig checks the kinds.
-const countries = [
+export const countries = [
   listConfig(sourceWlm, moreWlm as unknown as MoreConfig),
   listConfig(sourceWle, moreWle as unknown as MoreConfig),
   listConfig(sourceNl, moreNl as unknown as MoreConfig)
