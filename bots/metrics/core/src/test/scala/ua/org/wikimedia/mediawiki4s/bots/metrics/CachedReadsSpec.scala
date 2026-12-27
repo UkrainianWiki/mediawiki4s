@@ -787,9 +787,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "files",
-      12,
+      13,
       _(Wiki).files("Example files", true),
-      "5adbeb3a640fb0c403906e668ed6b47f0a872de12e2cfff22f31797cc3317afc",
+      "f6ce3e8a363e6bdfbb4ffc6868a1a7b2b2dd89c177bda9c0cf57987727432374",
       """[{"title":"File:Example.jpg","uploader":{"$type":"Account",
         |"name":"ExampleUploader"},"uploaded":"2025-03-01T10:00:00Z",
         |"author":"ExampleUser"},{"title":"File:Undated.jpg","uploader":"Hidden",
@@ -797,9 +797,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "files",
-      12,
+      13,
       _(Wiki).files("Files of others", true),
-      "dc62438c20e0fc118496b9672d9488786082b6cbd3f6cce7ab5cb358a73ca624",
+      "8324f4ddf34b83d062dd4cdc7f36500307e1cc4d5b67992ddad7bbf9b79e553e",
       """[{"title":"File:Ip.jpg","uploader":"Ip","uploaded":"2025-03-01T10:00:00Z",
         |"author":null},{"title":"File:Temporary.jpg","uploader":"Temporary",
         |"uploaded":"2025-03-01T10:00:00Z","author":null}]"""

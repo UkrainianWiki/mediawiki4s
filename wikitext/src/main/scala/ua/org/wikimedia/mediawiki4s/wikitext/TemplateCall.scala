@@ -28,8 +28,7 @@ final class TemplateCall private[wikitext] (
 
   /** The page that is called. `None` for a function, for a name with a template or a parameter in
     * it or one that no page can have, for a page of another wiki (`{{w:x}}`), and for a subpage
-    * name (`{{/x}}`, `{{../x}}`), which is read from the title of the page it stands on. `None` too
-    * for a name with a letter written by its name (`{{caf&eacute;}}`), which is not read yet.
+    * name (`{{/x}}`, `{{../x}}`), which is read from the title of the page it stands on.
     */
   def title: Option[PageTitle] = called match
     case CalledName.Page(title) => Some(title)

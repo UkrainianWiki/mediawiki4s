@@ -9,7 +9,13 @@ import ua.org.wikimedia.mediawiki4s.title.{
   SiteInfo,
   TitleCodec
 }
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, TemplateCall, WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{
+  CharacterReferences,
+  Document,
+  TemplateCall,
+  WikiSyntax,
+  Wikitext
+}
 
 /** The account that a file's description page names as its author. */
 object AuthorField:
@@ -43,23 +49,20 @@ object AuthorField:
   private def mentions(wikitext: String): Iterator[Mention] =
     author(wikitext).iterator.flatMap { text =>
       val page = parse(text)
-      val targets = page.links.map(link => link.span.start -> targetOf(page, link))
+      val targets = page.links.map(link => link.span.start -> page.target(link))
       val calls = page.templates.map(call => call.node.span.start -> call)
       (targets ++ calls).sortBy((start, _) => start).map((_, mention) => mention)
     }
 
-  /** The target without what the wiki removes from it. */
-  private def targetOf(page: Document, link: Node.Link): String =
-    link.target.nodes.map {
-      case _: (Node.Comment | Node.Ignored) => ""
-      case node                             => page.text(node.span)
-    }.mkString
-
   private def accountOf(mention: Mention, userOf: String => Option[String]): Option[String] =
     mention match
       case call: TemplateCall if call.title.exists(UserTemplates) =>
-        call.value("1").map(_.takeWhile(!Markup(_))).flatMap(AccountName.normal)
-      case call: TemplateCall => userOf(call.name)
+        // The template makes a link of its argument.
+        call
+          .value("1")
+          .map(name => CharacterReferences.decodedInTarget(name.takeWhile(!Markup(_))))
+          .flatMap(AccountName.normal)
+      case call: TemplateCall => userOf(CharacterReferences.decoded(call.name))
       case target: String     => userOf(target.trim)
 
   /** What no account's name has: where it begins, a user template's argument stops being a name. A

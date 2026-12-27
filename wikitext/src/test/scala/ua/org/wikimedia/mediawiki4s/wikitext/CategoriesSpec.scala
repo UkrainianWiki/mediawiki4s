@@ -114,5 +114,5 @@ class CategoriesSpec extends AnyFlatSpec with Matchers:
   it should "leave out a name that cannot be told" in checkNone(
     "[[Category:A{{b}}]]",
     "[[Category:A{{{b|}}}]]",
-    "[[Category:A&eacute;]]"
+    "[[Category:A&nosuch;]]"
   )
