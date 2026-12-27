@@ -81,6 +81,46 @@ describe('the menu of fixes', () => {
   })
 })
 
+describe('the menu while it is open', () => {
+  const other = [keep('Z', 'Q')]
+
+  test('stays as it opened while what it is of is told anew, and does what was chosen', async () => {
+    const { component, items } = await opened()
+    const before = items().map(item => item.text())
+    const later = vi.fn(() => other)
+    const manual = () => done.push('of another')
+    await component.setProps({ of: {}, ask: later, manual })
+    await idle()
+    expect(items().map(item => item.text())).toEqual(before)
+    expect(later).not.toHaveBeenCalled()
+    await items()[1]!.trigger('click')
+    expect(done).toEqual(['Q2'])
+
+    await component.find('button').trigger('click')
+    await flushPromises()
+    expect(items().map(item => item.text())).toEqual(['Keep “Z”Will be lost: Q', 'Fix by hand'])
+    await component.setProps({ manual: () => done.push('of a third') })
+    await items()[1]!.trigger('click')
+    expect(done).toEqual(['Q2', 'of another'])
+  })
+
+  test('is no button of one fix before it is closed, and asks then', async () => {
+    const { component } = show(actions, { eager: true })
+    await idle()
+    await component.find('button').trigger('click')
+    await flushPromises()
+    const ask = vi.fn(() => [safe])
+    await component.setProps({ of: {}, ask })
+    await idle()
+    expect(ask).not.toHaveBeenCalled()
+    expect(component.findAll('.cdx-menu-item')).toHaveLength(3)
+    await component.find('button').trigger('click')
+    await idle()
+    expect(ask).toHaveBeenCalledOnce()
+    expect(component.find('button').text()).toBe('Remove “x”')
+  })
+})
+
 describe('a button that names its fix', () => {
   test('is the one safe fix, asked for once there is time', async () => {
     const { component, ask } = show([safe], { eager: true })

@@ -29,6 +29,20 @@ export interface RowNotes {
   row: Note[]
 }
 
+/**
+ * What tells the notes of a row or a field from one another while they are drawn anew, by the field
+ * and the ways to mend: a warning that a lookup adds before another leaves that one's menu open.
+ */
+export function noteKeys(notes: readonly Note[]): string[] {
+  const seen = new Map<string, number>()
+  return notes.map(({ field = '', fix }) => {
+    const alike = `${fix ? 'fix' : 'told'} ${field}`
+    const count = (seen.get(alike) ?? 0) + 1
+    seen.set(alike, count)
+    return `${alike} ${count}`
+  })
+}
+
 /** The value as a warning names it: one line, and not the whole of a long one. */
 const named = (value: string): string => {
   const line = value.replace(/\s+/g, ' ').trim()

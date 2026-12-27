@@ -3,7 +3,8 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { closeEditors, listOf, openEditor, press, title } from './testing.ts'
+import { memoryWiki } from '../testing/memory.ts'
+import { changes, closeEditors, listOf, openEditor, press, title } from './testing.ts'
 import { button, fieldOf, form, inputOf, openForm } from './inputs/testing.ts'
 
 import { listConfig } from '../../config/lists.ts'
@@ -171,10 +172,72 @@ describe('the fixes in the form', () => {
     const { editor } = await open(listOf(row('99-999-001', 'Mill', '| picture = [[File:x.jpg|thumb]]\n')))
     await idle()
     const entry = () => editor.find('.ml-short__entry')
-    await choose(entry() as unknown as Found, '')
+    await choose(entry() as unknown as Found, 'Remove “|thumb]]”')
     expect(entry().exists()).toBe(true)
     expect(form(editor).exists()).toBe(false)
     expect(entry().find('.ml-short__wrong').exists()).toBe(false)
+  })
+})
+
+describe('the menu of a warning, open as the wiki answers about photos', () => {
+  /** A wiki that tells of photos only when it is let. */
+  function waiting(text: string) {
+    const wiki = memoryWiki({ [title]: text })
+    let answered = (): void => {}
+    const told = new Promise<void>(resolve => (answered = resolve))
+    const { get } = wiki
+    wiki.get = async params => {
+      if (params.prop === 'imageinfo') await told
+      return get(params)
+    }
+    const answer = async () => {
+      // What is wanted is asked once it has stood a moment.
+      await vi.waitFor(() => expect(wiki.asked.length).toBeGreaterThan(0))
+      await new Promise(resolve => setTimeout(resolve, 200))
+      answered()
+      await idle()
+    }
+    return { wiki, answer }
+  }
+
+  const menu = (entry: Found) => entry.findAll('.cdx-menu-item')
+  const texts = (entry: Found) => menu(entry).map(item => item.text())
+
+  test('keeps its entries on a phone, and does the one that is chosen', async () => {
+    phone()
+    const twice = row('99-999-001', 'Mill', '| picture = Gone.jpg\n')
+    const text = listOf(twice, row('99-999-002', 'Barn'), row('99-999-001', 'Hall'))
+    const { wiki, answer } = waiting(text)
+    const { editor } = await openEditor(text, { settings, wiki })
+    const entry = () => editor.find('.ml-short__entry') as unknown as Found
+    await entry().find('.ml-quickfix button').trigger('click')
+    await flushPromises()
+    const before = texts(entry())
+    expect(before[0]).toBe('Go to row 3')
+    await answer()
+    expect(entry().text()).toContain('Gone.jpg')
+    expect(texts(entry())).toEqual(before)
+    await menu(entry())[1]!.trigger('click')
+    await flushPromises()
+    expect(form(editor).exists()).toBe(false)
+    expect(changes(editor)).toBe('1 change')
+  })
+
+  test('stays open as a warning comes in before its own', async () => {
+    phone()
+    const text = listOf(row('99-999-001', 'Mill', '| picture = Gone.jpg\n| nmae = x\n'))
+    const { wiki, answer } = waiting(text)
+    const { editor } = await openEditor(text, { settings, wiki })
+    await idle()
+    const entry = () => editor.find('.ml-short__entry') as unknown as Found
+    await entry().find('.ml-quickfix button').trigger('click')
+    await flushPromises()
+    const before = texts(entry())
+    const first = menu(entry())[0]!.element
+    await answer()
+    expect(entry().find('.ml-short__wrong').text()).toContain('Gone.jpg')
+    expect(menu(entry())[0]!.element).toBe(first)
+    expect(texts(entry())).toEqual(before)
   })
 })
 

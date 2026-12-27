@@ -16,7 +16,7 @@ import type { Draft } from './drafts.ts'
 import type { Column } from '../fields.ts'
 import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
-import type { RowNotes } from './notes.ts'
+import { noteKeys, type RowNotes } from './notes.ts'
 import NoteText from './NoteText.vue'
 import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
@@ -89,6 +89,7 @@ const below = computed(() =>
     ? belowOf(props.notes, props.columns, (label, text) => msg('row-word', label, text))
     : (props.notes?.row ?? [])
 )
+const keys = computed(() => noteKeys(below.value))
 
 /** Whether the rows held inside the row keep this field from being set. */
 const isLocked = (field: string): boolean => {
@@ -219,7 +220,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     <div v-if="below.length" class="ml-below" data-below role="gridcell">
       <p
         v-for="(note, at) in below"
-        :key="at"
+        :key="keys[at]"
         class="ml-note"
         :class="{ 'ml-note--stops': note.stops }"
         :style="{ '--ml-lines': layout.belows[at] }"

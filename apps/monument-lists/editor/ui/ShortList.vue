@@ -28,7 +28,7 @@ import { useEditor } from './context.ts'
 import type { Draft } from './drafts.ts'
 import { belowOf } from './layout.ts'
 import { plain } from '../links.ts'
-import type { Note, RowNotes } from './notes.ts'
+import { noteKeys, type Note, type RowNotes } from './notes.ts'
 import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
 import { rowsKey } from './rowMenu.ts'
@@ -129,7 +129,8 @@ const shortOf = (row: RowView) => {
     place: plain(value(placeField.value)),
     photo: value(photoField.value),
     unfinished: props.drafts.has(row.key),
-    wrong
+    wrong,
+    keys: noteKeys(wrong)
   }
 }
 
@@ -314,7 +315,7 @@ defineExpose({ focusRow, refocus })
         <div :id="`${uid}-${item.row.key}-wrong`">
           <p
             v-for="(note, at) in item.entry.wrong"
-            :key="at"
+            :key="item.entry.keys[at]"
             class="ml-short__wrong"
             :class="{ 'ml-short__wrong--stops': note.stops }"
           >
