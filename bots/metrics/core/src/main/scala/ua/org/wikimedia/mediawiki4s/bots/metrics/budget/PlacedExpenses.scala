@@ -71,6 +71,9 @@ enum UnusedReason(val id: String):
   /** Its tables name different lines, and nobody chose one. */
   case LinesDiffer extends UnusedReason("lines-differ")
 
+  /** Its tables have different sums of it in the fund's currency. */
+  case SumsDiffer extends UnusedReason("sums-differ")
+
   /** It has no amount, or one that could not be read. */
   case NoAmount extends UnusedReason("no-amount")
 

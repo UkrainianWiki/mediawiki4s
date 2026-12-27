@@ -418,6 +418,9 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
         "Beneficiary's tax no"
       )
     do refused("document" -> heading)
+    // One whose table calls the kind of an expense so has a way out.
+    val line = having(Chosen, "columns" -> having(Columns, "line" -> "Account"))
+    why(choose(of, line), 422) should include("give it another heading in the file")
     // An account's column has no other use, nor another account's.
     for
       other <- others ++ Vector("payee", "purpose", "taxNumber", "otherAccount")

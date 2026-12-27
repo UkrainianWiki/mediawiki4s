@@ -61,9 +61,17 @@ private[budget] object EqualPayments:
     val joined = known.groupBy(_.same).values.flatMap(joinedOf).toVector
     numbered((joined ++ others.map(Vector(_))).sortBy(_.head.at))
 
-  /** The payments of `equal` rows. */
+  /** The payments of `equal` rows. The tables come by their names here, so that it is not by the
+    * order of the tables which rows go together.
+    */
   private def joinedOf(equal: Vector[ReadRow]): Vector[Vector[ReadRow]] =
-    byTable(equal)(_.tableAt).foldLeft(Vector.empty[Vector[ReadRow]])(withTable)
+    equal
+      .groupBy(_.table.name)
+      .toVector
+      .sortBy((name, _) => name)
+      .map((_, same) => same)
+      .foldLeft(Vector.empty[Vector[ReadRow]])(withTable)
+      .map(_.sortBy(_.at))
 
   /** The `payments` with the rows of one more table. Those that name the same line go together,
     * then those of which one names none, and only then the others.
@@ -93,35 +101,34 @@ private[budget] object EqualPayments:
       .flatMap(rows => rows.head.id.map(_ -> rows))
       .groupMap((id, _) => id)((_, rows) => rows)
       .values
-      .flatMap(linked(_).flatMap(numbersOf))
+      .flatMap(together(_).flatMap(numbersOf))
       .toMap
     payments.map(rows =>
       RowsOfOne(rows, rows.head.id.zip(numbers.get(rows.head.at)).map(NumberedPayment(_, _)))
     )
 
-  /** The payments of one [[PaymentId]] by the tables that share some of them, directly or by way of
-    * a third: only these are numbered together.
+  /** The payments of one [[PaymentId]] by those that are numbered together: all that have a
+    * [[SamePayment]], since they are known to be one or to be different, with the other rows of
+    * their tables; and the rows of each table without such a payment, which may be any of them.
     */
-  private def linked(equal: Vector[Vector[ReadRow]]): Vector[Vector[Vector[ReadRow]]] =
-    val groups =
-      equal.map(_.map(_.tableAt).toSet).foldLeft(Vector.empty[Set[Int]]) { (groups, tables) =>
-        val (touched, apart) = groups.partition(_.exists(tables))
-        apart :+ touched.foldLeft(tables)(_ ++ _)
-      }
-    groups.map(tables => equal.filter(rows => tables(rows.head.tableAt)))
+  private def together(equal: Vector[Vector[ReadRow]]): Vector[Vector[Vector[ReadRow]]] =
+    val certain = equal.filter(_.head.same.isDefined).flatten.map(_.tableAt).toSet
+    val (among, alone) = equal.partition(_.exists(row => certain(row.tableAt)))
+    Vector(among).filter(_.nonEmpty) ++ byTable(alone)(_.head.tableAt)
 
-  /** Which each payment is, by the place of its first row: by the order of the table that has most
-    * of them, so that they are numbered as with that table alone. After these come those of the
-    * other tables. A row that may be any of them has a number that its own table has not.
+  /** Which each payment is, by the place of its first row. Those that are known by their accounts
+    * come first, in the order of these, so that neither the order of the tables nor that of their
+    * rows makes one the other. A row that may be any of them has a number that its own table has
+    * not.
     */
   private def numbersOf(equal: Vector[Vector[ReadRow]]): Vector[(Int, Nth)] =
-    val most = byTable(equal.flatten)(_.tableAt).maxBy(_.size)
-    val base = most.map(_.at).sorted.zipWithIndex.toMap
-    val (inBase, others) = equal.partition(_.exists(row => base.contains(row.at)))
-    val (known, open) = others.partition(_.head.same.isDefined)
-    val first =
-      inBase.flatMap(rows => rows.flatMap(row => base.get(row.at)).headOption.map(rows -> _))
-    val certain = first ++ known.zipWithIndex.map((rows, at) => rows -> (most.size + at))
+    val (known, open) = equal.partition(_.head.same.isDefined)
+    val certain = known
+      .groupBy(_.head.same.map(of => (of.accounts.own, of.accounts.other)))
+      .toVector
+      .sortBy((accounts, _) => accounts)
+      .flatMap((_, same) => inOrder(same))
+      .zipWithIndex
     val usedBy = certain
       .flatMap((rows, number) => rows.map(_.tableAt -> number))
       .groupMap((table, _) => table)((_, number) => number)
@@ -132,6 +139,17 @@ private[budget] object EqualPayments:
     val all = certain ++ rest
     val number = all.map((_, before) => before).max + 1
     all.map((rows, before) => rows.head.at -> Nth(before + 1, number))
+
+  /** Payments that are equal in their accounts too, by the rows of the table that has all of them,
+    * the first by its name.
+    */
+  private def inOrder(same: Vector[Vector[ReadRow]]): Vector[Vector[ReadRow]] =
+    val tables = same.flatten.groupBy(_.table.name).toVector
+    val whole = tables
+      .sortBy((name, rows) => (-rows.size, name))
+      .headOption
+      .fold(Set.empty[Int])((_, rows) => rows.map(_.at).toSet)
+    same.sortBy(_.find(row => whole(row.at)).map(_.at))
 
   private def byTable[A](of: Vector[A])(tableAt: A => Int): Vector[Vector[A]] =
     of.groupBy(tableAt).toVector.sortBy((at, _) => at).map((_, same) => same)

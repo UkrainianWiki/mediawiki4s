@@ -40,8 +40,10 @@ private[budget] final class ExpensePlacing(
       gone = pairs.filterNot(pair => lineKeys(LineAt(pair.fund, pair.year, pair.key))),
       replaced = replaced.map(_.name),
       zeroInFund = rows
-        .filter(row => row.isCounted && hasZeroBeside(row.row))
-        .groupMapReduce(_.table)(_ => 1)(_ + _),
+        .filter(isWithoutOwnSum)
+        .flatMap(_.rows)
+        .filter(of => hasZeroBeside(of.row))
+        .groupMapReduce(_.table.name)(_ => 1)(_ + _),
       maybeLostZero = rows
         .filter(_.isOnWrittenLine)
         .flatMap(_.rows)
@@ -211,21 +213,22 @@ private[budget] final class ExpensePlacing(
     Looked(of.rows, of.paid, choice, parts)
 
   /** A part, whose `money` it is, where the tables have it. One of them may name its line alone,
-    * and one line that is not known is asked about; where they name two, it is on neither.
+    * and one line that is not known is asked about; where they name two, it is on neither. Its fund
+    * and year are not known where they have it in two.
     */
   private def asWritten(
       rows: Vector[ReadRow],
       money: Option[Money],
       category: Option[CategoryKey]
   ): Part =
-    val naming = Some(rows.filterNot(_.way.isNothing)).filter(_.nonEmpty).getOrElse(rows)
+    val naming = this.naming(rows)
     val row = naming.find(_.line.isLeft).getOrElse(naming.head)
     val lines = naming.flatMap(_.line.toOption).distinctBy((line, _) => line)
     val differ = row.line.isRight && lines.sizeIs > 1
     val spent =
       if differ then Left(UnusedReason.LinesDiffer)
       else row.line.flatMap((line, day) => spentOn(rows, line, day, money, category))
-    def isOfAll[A](of: ReadRow => A) = !differ || naming.map(of).distinct.sizeIs == 1
+    def isOfAll[A](of: ReadRow => A) = naming.map(of).distinct.sizeIs == 1
     Part(
       row.fund.filter(_ => isOfAll(_.fund)),
       row.year.filter(_ => isOfAll(row => row.fund -> row.year)),
@@ -234,6 +237,10 @@ private[budget] final class ExpensePlacing(
       spent.fold(Outcome.Not(_), Outcome.On(_)),
       isAsWritten = true
     )
+
+  /** The rows that tell where a payment is: those that name a line, or all where none does. */
+  private def naming(rows: Vector[ReadRow]): Vector[ReadRow] =
+    Some(rows.filterNot(_.way.isNothing)).filter(_.nonEmpty).getOrElse(rows)
 
   /** A part, whose `money` it is, on the `line` where a person put it. */
   private def onLine(
@@ -272,9 +279,7 @@ private[budget] final class ExpensePlacing(
       whole.zip(part).filter(_ != _).fold(sum)((all, of) => sum * of / all)
     for
       fund <- byId.get(line.fund).toRight(UnusedReason.NoFund)
-      (inFund, others) = rows.partition(_.row.inFund.known.isDefined)
-      sums = (inFund ++ others).map(of => sumOf(of.table, of.row, fund, day, of.fund))
-      sum <- sums.find(_.isRight).getOrElse(sums.head)
+      sum <- sumOf(rows, fund, day)
     yield OfLine(
       line,
       Spent(
@@ -282,10 +287,28 @@ private[budget] final class ExpensePlacing(
         first.row.at,
         day,
         share(sum),
-        ownMoney(first.table, first.row).map(own => own.copy(amount = part.getOrElse(own.amount))),
+        rows
+          .flatMap(of => ownMoney(of.table, of.row))
+          .headOption
+          .map(own => own.copy(amount = part.getOrElse(own.amount))),
         category
       )
     )
+
+  /** The sum of one payment in the currency of a `fund`: that which its tables have, whichever
+    * does, else by a rate. Where they have two, nobody knows which it is.
+    */
+  private def sumOf(
+      rows: Vector[ReadRow],
+      fund: Fund,
+      day: LocalDate
+  ): Either[UnusedReason, BigDecimal] =
+    rows.flatMap(sumIn(_, fund)).distinct match
+      case Vector(one) => Right(one)
+      case Vector()    =>
+        val sums = rows.map(converted(_, fund, day))
+        sums.find(_.isRight).getOrElse(sums.head)
+      case _ => Left(UnusedReason.SumsDiffer)
 
   private def fundOf(table: TableOfExpenses, row: ExpenseRow): Option[Fund] = row.fund match
     case Told.Is(name)               => byId.get(name).orElse(byName.get(WrittenLine(name).key))
@@ -327,30 +350,43 @@ private[budget] final class ExpensePlacing(
         case FoundLine.LostZero => Left(UnusedReason.LostZero)
         case FoundLine.Unknown  => Left(UnusedReason.UnknownLine)
 
-  /** The row's sum in the currency of a `fund`. A 0 beside an amount is none, and told. What the
-    * row has in the currency of its `own` fund is no sum of a fund with another.
+  /** What the row has in the currency of a `fund`. A 0 beside an amount is none, and told. What it
+    * has in the currency of its own fund is no sum of a fund with another, and where it does not
+    * tell its currency for certain, nothing of it is.
     */
-  private def sumOf(
-      table: TableOfExpenses,
-      row: ExpenseRow,
+  private def sumIn(of: ReadRow, fund: Fund): Option[BigDecimal] =
+    of.row.inFund.known.filter(_ =>
+      isInSame(of, fund) && !hasZeroBeside(of.row) && !lacksCurrency(of)
+    )
+
+  /** Whether something is there that does not tell which money it is. */
+  private def lacksCurrency(of: ReadRow): Boolean =
+    isUnknown(of.row.currency) && currencyOf(of.table, of.row).isEmpty
+
+  private def isInSame(of: ReadRow, fund: Fund): Boolean =
+    of.fund.exists(_.currency == fund.currency)
+
+  /** By the rate of the `day`. */
+  private def converted(
+      of: ReadRow,
       fund: Fund,
-      day: LocalDate,
-      own: Option[Fund]
+      day: LocalDate
   ): Either[UnusedReason, BigDecimal] =
-    val isInSame = own.exists(_.currency == fund.currency)
-    val inFund = row.inFund.known.filter(_ => isInSame && !hasZeroBeside(row))
-    def converted: Either[UnusedReason, BigDecimal] =
+    if isInSame(of, fund) && isUnknown(of.row.inFund) then Left(UnusedReason.NoAmount)
+    else
       for
-        amount <- row.amount.toRight(UnusedReason.NoAmount)
-        currency <- currencyOf(table, row).toRight(UnusedReason.NoCurrency)
-        sum <- rates
-          .convert(amount, currency, fund.currency, day)
-          .toRight(UnusedReason.NoRate)
+        _ <- Either.cond(!lacksCurrency(of), (), UnusedReason.NoCurrency)
+        amount <- of.row.amount.toRight(UnusedReason.NoAmount)
+        from <- currencyOf(of.table, of.row).toRight(UnusedReason.NoCurrency)
+        sum <- rates.convert(amount, from, fund.currency, day).toRight(UnusedReason.NoRate)
       yield sum
-    if isInSame && isUnknown(row.inFund) then Left(UnusedReason.NoAmount)
-    else if isUnknown(row.currency) && currencyOf(table, row).isEmpty then
-      Left(UnusedReason.NoCurrency)
-    else inFund.fold(converted)(Right(_))
+
+  /** Whether a payment is on some line without a sum in the currency of the line's fund. */
+  private def isWithoutOwnSum(payment: Looked): Boolean =
+    payment.parts
+      .flatMap(_.spent)
+      .flatMap(of => byId.get(of.line.fund))
+      .exists(fund => payment.rows.flatMap(sumIn(_, fund)).isEmpty)
 
   private def ownMoney(table: TableOfExpenses, row: ExpenseRow): Option[Money] =
     row.amount.zip(currencyOf(table, row)).map(Money(_, _))
@@ -508,7 +544,14 @@ private[budget] final class ExpensePlacing(
   /** The budget year of a part of a row; where its fund is not known, the one that it would have.
     */
   private def budgetYear(row: Looked, part: Part): Option[Int] =
-    if part.fund.isEmpty then yearOf(row.row) else part.year
+    if part.fund.isEmpty then yearOfItself(row, part) else part.year
+
+  /** The year that a payment tells whatever its fund is, `None` where its rows tell two. */
+  private def yearOfItself(row: Looked, part: Part): Option[Int] =
+    val telling = if part.isAsWritten then naming(row.rows) else row.rows
+    telling.map(of => yearOf(of.row)).distinct match
+      case Vector(one) => one
+      case _           => None
 
   /** That year, or else that of the row's day. */
   private def anyYear(row: Looked, part: Part): Option[Int] =
@@ -516,7 +559,7 @@ private[budget] final class ExpensePlacing(
 
   private def uncounted(row: Looked, part: Part): Option[Uncounted] =
     val fund = part.fund.filterNot(_ => mayBeOfAny(row, part))
-    val year = if fund.isEmpty then yearOf(row.row) else part.year
+    val year = if fund.isEmpty then yearOfItself(row, part) else part.year
     part.reason
       .filterNot(_ => row.isReceived)
       .map(Uncounted(fund.map(_.id), year, row.row.date, _))

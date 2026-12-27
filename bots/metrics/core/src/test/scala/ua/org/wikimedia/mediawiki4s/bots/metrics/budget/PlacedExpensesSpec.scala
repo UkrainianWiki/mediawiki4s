@@ -643,7 +643,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       .flatten
       .toSet
     // That needs rows that are known to be one payment.
-    seen shouldBe UnusedReason.values.toSet - LinesDiffer
+    seen shouldBe UnusedReason.values.toSet - LinesDiffer - SumsDiffer
   }
 
   "Ten thousand rows" should "find their lines among two hundred within a second" in {

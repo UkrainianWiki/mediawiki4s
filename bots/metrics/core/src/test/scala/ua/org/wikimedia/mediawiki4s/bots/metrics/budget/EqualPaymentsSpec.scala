@@ -125,12 +125,134 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
   "Equal numbers of payments" should "be those of the statement that has all" in {
     // The same day, sum and number to two payees.
     val both = named("b.csv", full(2, "400").copy(accounts = OtherShop), full(3, "400"))
-    val second = whole(of("400", Nth(2, 2)), Some(Rent))
-    val alone = placed(second)(both)
+    val first = whole(of("400", Nth(1, 2)), Some(Rent))
+    val alone = placed(first)(both)
     sums(alone) shouldBe Map(Rent -> Vector(one(3, "10")))
-    val read = placed(second)(named("a.csv", full(9, "400")), both)
+    val read = placed(first)(named("a.csv", full(9, "400")), both)
     sums(read) shouldBe Map(Rent -> Vector(one(9, "10")))
     read.choices shouldBe ChoicesTold.Nothing
+  }
+
+  "Two payments of other accounts" should "have a choice each, whatever the order of the tables" in {
+    for (inA, inB) <- Vector(
+        Ours1 -> OtherShop,
+        OtherShop -> Ours1,
+        Ours1 -> Ours1.copy(own = "XX00EXAMPLE2")
+      )
+    do
+      val a = named("a.csv", full(2, "400").copy(accounts = inA))
+      val b = named("b.csv", full(5, "400").copy(accounts = inB))
+      val (nthOfA, nthOfB) = if inA == Ours1 then (Nth(1, 2), Nth(2, 2)) else (Nth(2, 2), Nth(1, 2))
+      for tables <- Vector(Vector(a, b), Vector(b, a)) do
+        withClue(tables.map(_.name)) {
+          listed()(tables*).map(of => of.table -> of.paid.map(_.nth)).toMap shouldBe
+            Map("a.csv" -> Some(nthOfA), "b.csv" -> Some(nthOfB))
+          val one = placed(onRent(nthOfA))(tables*)
+          sums(one) shouldBe Map(Rent -> Vector(this.one(2, "10")))
+          reasons(one) shouldBe Vector((NoLine, 1))
+          // What was said while there was one alone may be of either: a person is asked again.
+          val before = placed(onRent(Nth.Only))(tables*)
+          (before.spent.size, before.choices.otherNumber) shouldBe (0, 1)
+        }
+  }
+
+  it should "be told apart from one that may be either" in {
+    val a = named("a.csv", full(2, "400"))
+    val b =
+      named("b.csv", full(5, "400").copy(accounts = OtherShop), row(6, "400").copy(document = "17"))
+    for tables <- Vector(Vector(a, b), Vector(b, a)) do
+      val list = listed()(tables*)
+      list.map(of => (of.table, of.at) -> of.paid.map(_.nth)).toMap shouldBe Map(
+        ("a.csv", 2) -> Some(Nth(1, 2)),
+        ("b.csv", 5) -> Some(Nth(2, 2)),
+        ("b.csv", 6) -> Some(Nth(1, 2))
+      )
+      placed()(tables*).repeated.count(of => of.table != of.other) shouldBe 1
+  }
+
+  /** Whether what was spent of a fund, and of all of a currency, is at least that. */
+  private def atLeast(tables: TableOfExpenses*): (Map[String, Boolean], Map[String, Boolean]) =
+    val files = SpendingFiles(AtRate, Vector.empty, Vector.empty, Vector.empty, None)
+    val spending = Spending.of(tables.toVector.map(ChosenTable(_, true, false)), Ours, files, Today)
+    (
+      BudgetView
+        .of(Ours, Day.getYear, None, None, Some(spending))
+        .map(of => of.fund.id -> of.isSpentAtLeast)
+        .toMap,
+      spending.categories(Day.getYear, Ours).map(of => of.currency -> of.isAtLeast).toMap
+    )
+
+  "A payment that its tables have in two funds" should "leave both at least" in {
+    def counted(at: Int) = row(at, "40").copy(written = "1")
+    def ofMain(row: ExpenseRow) = lined(
+      named("a.csv", counted(8).on(LocalDate.of(2026, 1, 5)), row)
+    )
+    def ofCamp(row: ExpenseRow) = lined(
+      named("b.csv", counted(9).on(LocalDate.of(2026, 3, 2)), row)
+    ).copy(fund = Some("camp"))
+    val known = full(2, "400").copy(written = "1")
+    val both = Map("main" -> true, "camp" -> true) -> Map("USD" -> true, "EUR" -> true)
+    val neither = Map("main" -> false, "camp" -> false) -> Map("USD" -> false, "EUR" -> false)
+    atLeast(ofMain(known), ofCamp(counted(3))) shouldBe neither
+    for
+      (inMain, inCamp) <- Vector("1" -> "1", "1" -> "way", "way" -> "1", "way" -> "way", "" -> "")
+      a = ofMain(known.copy(written = inMain))
+      b = ofCamp(known.copy(written = inCamp))
+      tables <- Vector(Vector(a, b), Vector(b, a))
+    do withClue((inMain, inCamp, tables.map(_.name)))(atLeast(tables*) shouldBe both)
+    // Of the same fund it is that one's, and by one that names no line of the other's.
+    val same = ofMain(known.copy(written = "way")).copy(name = "c.csv")
+    atLeast(ofMain(known), same, ofCamp(counted(3))) shouldBe
+      (Map("main" -> true, "camp" -> false) -> Map("USD" -> true, "EUR" -> false))
+  }
+
+  it should "be of any year where they have it in two" in {
+    val ownYear = known2025
+    val a = lined(named("a.csv", ownYear))
+    val b = lined(named("b.csv", full(5, "400").copy(written = "way")))
+    for tables <- Vector(Vector(a, b), Vector(b, a)) do
+      placed()(tables*).uncounted.map(of => (of.fund, of.year)) shouldBe Set((Some("main"), None))
+      val camp = b.copy(fund = Some("camp"))
+      val others = tables.map(of => if of.name == "b.csv" then camp else of)
+      placed()(others*).uncounted.map(of => (of.fund, of.year)) shouldBe Set((None, None))
+  }
+
+  private def known2025: ExpenseRow = full(2, "400").copy(written = "1", year = Told.Is(2025))
+
+  "The sum of a payment in two tables" should "not depend on their order" in {
+    def inFund(name: String, sum: String) =
+      named(name, full(2, "400").copy(inFund = Told.Is(BigDecimal(sum))))
+    val eleven = inFund("a.csv", "11")
+    val rent = onRent(Nth.Only)
+    def both(other: TableOfExpenses, choice: PaymentChoice) =
+      Vector(Vector(eleven, other), Vector(other, eleven)).map(tables => placed(choice)(tables*))
+    // Neither a sum of another currency, nor none, nor one that did not read is in its place.
+    for
+      other <- Vector(
+        inFund("b.csv", "8").copy(fund = Some("camp")),
+        inFund("b.csv", "0"),
+        inFund("b.csv", "11.00"),
+        named("b.csv", full(2, "400").copy(inFund = Told.Unknown("?")))
+      )
+      read <- both(other, rent)
+    do withClue(other.fund)(sums(read) shouldBe Map(Rent -> Vector(one(2, "11"))))
+    // Two that differ: nobody knows which it is.
+    for read <- both(inFund("b.csv", "9"), rent) do
+      read.spent shouldBe empty
+      read.unused.map(of => (of.fund, of.year, of.reason)) shouldBe
+        Vector((Some("main"), Some(2026), SumsDiffer))
+      read.uncounted.map(_.fund) shouldBe Set(Some("main"))
+  }
+
+  it should "be told where a rate counts it in the place of a 0, by whichever table" in {
+    val zero = named("b.csv", full(2, "400").copy(inFund = Told.Is(BigDecimal(0))))
+    val bare = named("a.csv", full(2, "400"))
+    for tables <- Vector(Vector(bare, zero), Vector(zero, bare)) do
+      val read = placed(onRent(Nth.Only))(tables*)
+      (sums(read), read.zeroInFund) shouldBe
+        (Map(Rent -> Vector(one(2, "10"))), Map("b.csv" -> 1))
+    val known = named("a.csv", full(2, "400").copy(inFund = Told.Is(BigDecimal(11))))
+    placed(onRent(Nth.Only))(zero, known).zeroInFund shouldBe empty
   }
 
   "The line of a payment in two tables" should "be the one that either names" in {
@@ -219,10 +341,12 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
       counted + open shouldBe expected + apart
       // Each has a number of its own among those of its table.
       val list = listed()(tables*)
-      list
-        .flatMap(of =>
-          (of.table +: of.others.map(_.table)).flatMap(table => of.paid.map(table -> _))
-        )
+      val numbers = for
+        of <- list
+        table <- of.table +: of.others.map(_.table)
+        paid <- of.paid
+      yield table -> paid
+      numbers
         .groupBy(identity)
         .values
         .map(_.size)

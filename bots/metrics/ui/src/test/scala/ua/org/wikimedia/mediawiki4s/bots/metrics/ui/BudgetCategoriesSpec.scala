@@ -289,6 +289,18 @@ class BudgetCategoriesSpec extends AnyFlatSpec with StatementRequests:
     nothingOfPeople(of)
   }
 
+  "Payments of two accounts that are equal otherwise" should "each have a line of its own" in {
+    val of = twoStatements(
+      Vector(s"2026-01-20;60;12;$Accounts"),
+      Vector(s"2026-01-20;60;12;${Account}3;${Account}2")
+    )
+    val (first, second) = (payments(of)(0), payments(of)(1))
+    (first("nth").num, second("nth").num, second("of").num) shouldBe (1, 2, 2)
+    val after = ok(save(of, put(first, on("example-prizes")), put(second, on("example-postage"))))
+    (spent(after, "example-prizes"), spent(after, "example-postage")) shouldBe ("60", "60")
+    nothingOfPeople(of)
+  }
+
   "The columns of accounts" should "be proposed, with nothing of what they have" in {
     val of = planned()
     of.write(

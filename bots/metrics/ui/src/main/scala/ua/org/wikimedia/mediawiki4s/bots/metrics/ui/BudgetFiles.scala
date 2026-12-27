@@ -289,7 +289,8 @@ final class BudgetFiles private[ui] (
       Some(
         Unfit(
           s"columns of ${asked.name}: the payee, the purpose, the tax number and the accounts " +
-            "tell of people, so that the column of one of them cannot be another one too"
+            "tell of people, so that the column of one of them cannot be another one too: " +
+            "choose another column, or give it another heading in the file"
         )
       )
     else

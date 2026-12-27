@@ -1217,6 +1217,7 @@ export const unusedReasons = [
   'unknown-line',
   'line-gone',
   'lines-differ',
+  'sums-differ',
   'no-amount',
   'no-currency',
   'no-rate'
