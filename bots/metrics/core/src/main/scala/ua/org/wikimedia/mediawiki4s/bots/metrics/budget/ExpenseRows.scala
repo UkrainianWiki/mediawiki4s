@@ -1,34 +1,42 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import java.util.Locale
+/** A chosen column: its name and where it stands. */
+private[budget] final case class ChosenColumn(name: String, at: Int)
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
-
-/** Where the chosen columns stand. */
+/** The columns that a person chose, found in a table. */
 private[budget] final case class ExpensePlaces(
-    date: Int,
-    amount: Int,
-    line: Int,
-    currency: Option[Int],
-    inFund: Option[Int],
-    fund: Option[Int],
-    year: Option[Int]
-)
+    date: ChosenColumn,
+    amount: ChosenColumn,
+    line: ChosenColumn,
+    received: Option[ChosenColumn],
+    currency: Option[ChosenColumn],
+    inFund: Option[ChosenColumn],
+    fund: Option[ChosenColumn],
+    year: Option[ChosenColumn]
+):
+
+  val money: Vector[ChosenColumn] = amount +: (received ++ inFund).toVector
+
+  /** Those without which a row says nothing of an expense. */
+  val needed: Vector[ChosenColumn] = Vector(date, line) ++ money
 
 private[budget] object ExpensePlaces:
 
   def of(file: String, head: ExpenseHead, columns: Columns): Either[ExpenseProblem, ExpensePlaces] =
-    def optional(name: Option[String]): Either[ExpenseProblem, Option[Int]] =
-      name.fold(Right(None))(head.find(file, _).map(Some(_)))
+    def one(name: String): Either[ExpenseProblem, ChosenColumn] =
+      head.find(file, name).map(ChosenColumn(name, _))
+    def optional(name: Option[String]): Either[ExpenseProblem, Option[ChosenColumn]] =
+      name.fold(Right(None))(one(_).map(Some(_)))
     for
-      date <- head.find(file, columns.date)
-      amount <- head.find(file, columns.amount)
-      line <- head.find(file, columns.line)
+      date <- one(columns.date)
+      amount <- one(columns.amount)
+      line <- one(columns.line)
+      received <- optional(ExpenseRows.received(columns))
       currency <- optional(columns.currency)
       inFund <- optional(columns.inFund)
       fund <- optional(columns.fund)
       year <- optional(columns.year)
-    yield ExpensePlaces(date, amount, line, currency, inFund, fund, year)
+    yield ExpensePlaces(date, amount, line, received, currency, inFund, fund, year)
 
 /** Reads the rows of a table by its chosen columns alone. */
 private[budget] object ExpenseRows:
@@ -38,46 +46,37 @@ private[budget] object ExpenseRows:
       grid: ExpenseGrid,
       columns: Columns
   ): Either[ExpenseProblem, ExpensesRead] =
-    val head = ExpenseHead.having(grid, names(columns))
-    ExpensePlaces.of(file, head, columns).flatMap { places =>
-      val needed = Vector(places.date, places.amount, places.line) ++ places.inFund
-      val lines = grid.lines
-        .drop(head.line + 1)
-        .filterNot(line => needed.forall(line.cell(_).isEmpty))
-      ExpenseRows(lines, places, columns).read(file, grid.notes)
+    for
+      head <- columns.head.fold(
+        ExpenseHead.having(grid, names(columns)).toRight(ExpenseProblem.WhichRow(file))
+      )(ExpenseHead.told(file, grid, _))
+      places <- ExpensePlaces.of(file, head, columns)
+      (below, above) = grid.lines.partition(head.hasBelow)
+      (lines, others) = below.partition(line =>
+        places.needed.exists(column => line.cell(column.at).isOwn)
+      )
+      // Of a row that has nothing but merged cells the one above tells all.
+      aside = others.filterNot(line => places.money.exists(of => line.cell(of.at).isCovered))
+      read <- ExpenseRows(lines, places, columns)
+        .read(file, above.filterNot(line => head.row.contains(line.at)) ++ aside)
+    yield read.copy(notes = grid.notes ++ read.notes ++ amountsAbove(below, places))
+
+  private def amountsAbove(
+      lines: Vector[ExpenseLine],
+      places: ExpensePlaces
+  ): Vector[ExpenseNote] =
+    places.money.flatMap { column =>
+      val covered = lines.filter(_.cell(column.at).isCovered).map(_.at)
+      Option.when(covered.nonEmpty)(ExpenseNote.AmountAbove(column.name, covered))
     }
 
-  private def names(columns: Columns): Vector[String] =
-    Vector(columns.date, columns.amount, columns.line) ++
+  def received(columns: Columns): Option[String] = columns.payments.collect {
+    case Payments.OwnColumn(Some(received)) => received
+  }
+
+  def names(columns: Columns): Vector[String] =
+    Vector(columns.date, columns.amount, columns.line) ++ received(columns) ++
       columns.currency ++ columns.inFund ++ columns.fund ++ columns.year
-
-  /** What is asked of a column of dates. */
-  def askedOfDates(
-      heading: String,
-      cells: Vector[ExpenseCell],
-      dates: ColumnReading[?, ?]
-  ): Vector[ExpenseQuestion] =
-    dates.asked.map(at => ExpenseQuestion.DayOrMonth(heading, cells(at).shown)).toVector
-
-  def askedOfAmounts(
-      heading: String,
-      cells: Vector[ExpenseCell],
-      amounts: ColumnReading[?, ?]
-  ): Vector[ExpenseQuestion] =
-    amounts.asked.map(at => ExpenseQuestion.Thousands(heading, cells(at).shown)).toVector
-
-  /** What is asked where no amount is above zero and some are below, by the signs that they have
-    * whatever their marks mean.
-    */
-  def askedOfSigns(
-      heading: String,
-      cells: Vector[ExpenseCell],
-      signs: Vector[Option[Int]]
-  ): Option[ExpenseQuestion] =
-    Option
-      .when(signs.flatten.forall(_ <= 0))(signs.indexWhere(_.exists(_ < 0)))
-      .filter(_ >= 0)
-      .map(at => ExpenseQuestion.AllNegative(heading, cells(at).shown))
 
 /** The `lines` below the headings that have something in the columns that are needed. */
 private[budget] final class ExpenseRows(
@@ -86,102 +85,170 @@ private[budget] final class ExpenseRows(
     columns: Columns
 ):
 
-  private def cells(column: Int): Vector[ExpenseCell] = lines.map(_.cell(column))
+  private val all: Vector[Int] = lines.indices.toVector
 
-  private val dateCells = cells(places.date)
-  private val amountCells = cells(places.amount)
+  private def cells(column: ChosenColumn): Vector[ExpenseCell] = lines.map(_.cell(column.at))
 
-  private val currencies: Vector[Option[String]] =
-    places.currency.fold(lines.map(_ => None))(cells(_).map(filled(_).map(currency)))
+  private def series(column: ChosenColumn): AmountSeries =
+    AmountSeries(column.name, cells(column), columns.decimal)
 
-  private val dates = ColumnReading(dateCells.map(ExpenseDates.read), columns.dates)
-  private val amounts = ColumnReading(
-    amountCells.zip(currencies).map((cell, currency) => ExpenseAmounts.read(cell, currency)),
-    columns.decimal
-  )
-  // Its currency is the fund's, not the row's.
-  private val inFund = places.inFund.map(at =>
-    ColumnReading(cells(at).map(ExpenseAmounts.read(_, None)), columns.decimal)
-  )
+  private val dates =
+    DateSeries(places.date.name, cells(places.date), columns.dates, columns.trueDates)
+  private val amounts = series(places.amount)
+  private val received = places.received.map(series)
+  private val inFund = places.inFund.map(series)
 
-  def read(file: String, notes: Vector[ExpenseNote]): Either[ExpenseProblem, ExpensesRead] =
-    val asked = ExpenseRows.askedOfDates(columns.date, dateCells, dates) ++
-      ExpenseRows.askedOfAmounts(columns.amount, amountCells, amounts) ++
-      askedInFund
-    Either.cond(asked.isEmpty, result(notes), ExpenseProblem.Unanswered(file, asked))
-
-  private def askedInFund: Vector[ExpenseQuestion] =
-    for
-      heading <- columns.inFund.toVector
-      at <- places.inFund.toVector
-      amounts <- inFund.toVector
-      question <- ExpenseRows.askedOfAmounts(heading, cells(at), amounts)
-    yield question
-
-  private def result(notes: Vector[ExpenseNote]): ExpensesRead =
-    val found = ExpenseTotals.of(lines.indices.map(rowAt).toVector, inPlaceOfDay)
-    val kept = found.places
-    ExpensesRead(
-      rows = found.rows,
-      totals = found.totals,
-      asked = ExpenseRows
-        .askedOfSigns(
-          columns.amount,
-          kept.map(amountCells),
-          kept.map(amounts.values(_).map(_.signum))
-        )
-        .toVector,
-      notes = notes ++ otherForms ++ notRead(kept)
+  /** The numbers of the rows that are `aside` are told with those found here. */
+  def read(file: String, aside: Vector[ExpenseLine]): Either[ExpenseProblem, ExpensesRead] =
+    val found = ExpenseTotals.of(all.map(maybeAt))
+    val asked = dates.asked ++ amounts.asked ++ received.toVector.flatMap(_.asked) ++
+      inFund.toVector.flatMap(_.asked) ++ askedOfPayments(found.places)
+    val rows = found.rows.zip(found.places).map { (row, at) =>
+      if hasBoth(at) then row.copy(amount = None) else row
+    }
+    Either.cond(
+      asked.isEmpty,
+      ExpensesRead(rows, found.totals, notes(found, rows, aside.map(_.at))),
+      ExpenseProblem.Unanswered(file, asked)
     )
 
-  private def rowAt(at: Int): ExpenseRow =
+  /** By the rows that name a line, where any does: money received has none in a bank's statement.
+    */
+  private def askedOfPayments(rows: Vector[Int]): Option[ExpenseQuestion] =
+    val named = rows.filterNot(at => lines(at).cell(places.line.at).isBlank)
+    Option
+      .when(columns.payments.isEmpty)(if named.nonEmpty then named else rows)
+      .flatMap(amounts.askedOfSigns)
+
+  // Which sign stands for a payment in a column of its own, and for money received in its own.
+  private val paidSign: Int = signOf(amounts)
+  private val receivedSign: Int = received.fold(1)(signOf)
+
+  private def signOf(column: AmountSeries): Int = if column.isMostlyNegative(all) then -1 else 1
+
+  private def receivedAt(at: Int): Option[BigDecimal] =
+    received.flatMap(_.values(at)).map(_ * receivedSign)
+
+  /** Whether the row tells of both a payment and money received. */
+  private def hasBoth(at: Int): Boolean =
+    amounts.values(at).exists(_.signum != 0) && receivedAt(at).exists(_.signum != 0)
+
+  /** What was paid, less what was received. */
+  private def paid(at: Int): Option[BigDecimal] =
+    val amount = amounts.values(at)
+    columns.payments match
+      case None | Some(Payments.Positive) => amount
+      case Some(Payments.Negative)        => amount.map(-_)
+      case Some(Payments.OwnColumn(_))    =>
+        val own = amount.map(_ * paidSign)
+        receivedAt(at)
+          .filterNot(_ => amounts.isUnread(at))
+          .fold(own)(back => Some(own.getOrElse(BigDecimal(0)) - back))
+
+  private def maybeAt(at: Int): MaybeExpense =
     val line = lines(at)
-    ExpenseRow(
-      at = line.at,
-      date = dates.values(at),
-      amount = amounts.values(at),
-      currency = currencies(at),
-      inFund = inFund.flatMap(_.values(at)),
-      fund = places.fund.flatMap(column => filled(line.cell(column))),
-      written = filled(line.cell(places.line)).getOrElse(""),
-      year = places.year.flatMap(column => ExpenseYear.of(line.cell(column).text))
+    val amount = paid(at)
+    val written = line.cell(places.line.at)
+    MaybeExpense(
+      ExpenseRow(
+        at = line.at,
+        date = dates.values(at),
+        amount = amount,
+        currency = ExpenseMoney.of(
+          places.currency.map(column => line.cell(column.at)),
+          (amounts.marks(at) ++ received.toVector.flatMap(_.marks(at))).distinct
+        ),
+        inFund = inFund.fold(Told.NotChosen)(inFundAt(_, at, amount)),
+        fund = told(line, places.fund)(cell => Some(cell.text)),
+        written = if written.isBlank then "" else written.text,
+        year = told(line, places.year)(cell => ExpenseYear.of(cell.text))
+      ),
+      inPlaceOfDay(at),
+      isLineless = written.isBlank,
+      isAside = isAside(at)
     )
+
+  private def told[A](line: ExpenseLine, column: Option[ChosenColumn])(
+      read: ExpenseCell => Option[A]
+  ): Told[A] =
+    column.map(of => line.cell(of.at)) match
+      case None                         => Told.NotChosen
+      case Some(cell) if cell.isUnclear => Told.Unknown("")
+      case Some(cell) if cell.isBlank   => Told.Empty
+      case Some(cell)                   => read(cell).fold(Told.Unknown(cell.shown))(Told.Is(_))
+
+  /** With the sign of the row's own amount, whichever way the two are written. */
+  private def inFundAt(
+      column: AmountSeries,
+      at: Int,
+      amount: Option[BigDecimal]
+  ): Told[BigDecimal] =
+    val cell = column.cell(at)
+    column.values(at) match
+      case Some(sum) =>
+        amount.map(_.signum).filter(_ != 0) match
+          case Some(sign)                                           => Told.Is(sum.abs * sign)
+          case None if columns.payments.contains(Payments.Negative) => Told.Is(-sum)
+          case None                                                 => Told.Is(sum)
+      case None if cell.isCovered || cell.isUnclear => Told.Unknown("")
+      case None if cell.isBlank                     => Told.Empty
+      case None                                     => Told.Unknown(cell.shown)
+
+  /** The cell of a row without a day, unless it has a formula without a value. */
+  private def undated(at: Int): Option[ExpenseCell] =
+    Some(lines(at).cell(places.date.at))
+      .filter(cell => dates.values(at).isEmpty && !cell.isUnclear)
 
   /** Nothing, or a word for a total; anything else may be a day. */
   private def inPlaceOfDay(at: Int): Option[String] =
-    Some(dateCells(at))
-      .filter(cell => dates.values(at).isEmpty && !cell.isUnclear)
-      .map(_.text)
-      .filter(text => PublishedText.isBlank(text) || ExpenseWords.hasTotal(text))
+    undated(at).filter(cell => cell.isBlank || ExpenseWords.hasTotal(cell.text)).map(_.text)
+
+  /** Whether the row has neither a day nor a line nor any money, or tells a balance or a turnover:
+    * in place of its day, or anywhere where it has no line.
+    */
+  private def isAside(at: Int): Boolean =
+    undated(at).exists { cell =>
+      val line = lines(at)
+      val written = line.cell(places.line.at)
+      val isEmpty = written.isEmpty && places.money.forall(of => line.cell(of.at).isEmpty)
+      def isBalance = cell.isBlank && (written.isBlank || ExpenseWords.hasBalance(written.text)) &&
+        line.cells.values.exists(of => ExpenseWords.hasBalance(of.text))
+      isEmpty || ExpenseWords.hasBalance(cell.text) || isBalance
+    }
+
+  private def notes(
+      found: ExpenseTotals,
+      rows: Vector[ExpenseRow],
+      aside: Vector[Int]
+  ): Vector[ExpenseNote] =
+    val apart = (aside ++ found.aside).sorted
+    val unknown = rows.filter(row => isUnknown(row.currency)).map(_.at)
+    otherForms ++ notRead(found.places, rows) ++
+      Option.when(unknown.nonEmpty)(ExpenseNote.UnknownCurrency(unknown)) ++
+      inFund
+        .filter(_.allMarks.nonEmpty)
+        .map(column => ExpenseNote.MarksInFund(column.heading, column.allMarks)) ++
+      Option.when(apart.nonEmpty)(ExpenseNote.Aside(apart))
+
+  private def isUnknown(told: Told[?]): Boolean = told match
+    case Told.Unknown(_) => true
+    case _               => false
 
   private def otherForms: Vector[ExpenseNote] =
-    val named =
-      Vector(columns.date -> dates, columns.amount -> amounts) ++ columns.inFund.zip(inFund)
-    named.collect {
-      case (heading, column) if column.hasOtherForms => ExpenseNote.OtherForms(heading)
-    }
+    val ofAmounts = (amounts +: (received ++ inFund).toVector).filter(_.hasOtherForms)
+    (Option.when(dates.hasOtherForms)(places.date.name).toVector ++ ofAmounts.map(_.heading))
+      .map(ExpenseNote.OtherForms(_))
 
-  private def notRead(kept: Vector[Int]): Vector[ExpenseNote] =
-    def told(heading: String, isUnread: Int => Boolean): Option[ExpenseNote] =
-      Option(kept.filter(isUnread).map(lines(_).at))
-        .filter(_.nonEmpty)
-        .map(ExpenseNote.NotRead(heading, _))
-    val years = columns.year.zip(places.year).flatMap { (heading, column) =>
-      told(
-        heading,
-        at =>
-          val cell = lines(at).cell(column)
-          cell.isUnclear || (filled(cell).isDefined && ExpenseYear.of(cell.text).isEmpty)
-      )
-    }
-    told(columns.date, dates.isUnread).toVector ++ told(columns.amount, amounts.isUnread) ++
-      columns.inFund.zip(inFund).flatMap((heading, column) => told(heading, column.isUnread)) ++
-      years
-
-  private def filled(cell: ExpenseCell): Option[String] =
-    Some(cell.text).filterNot(PublishedText.isBlank)
-
-  /** A code in capitals; anything else as it is written. */
-  private def currency(text: String): String =
-    val code = text.toUpperCase(Locale.ROOT)
-    if BudgetMoney.isKnown(code) then code else text
+  private def notRead(kept: Vector[Int], rows: Vector[ExpenseRow]): Vector[ExpenseNote] =
+    def at(heading: String, isUnread: Int => Boolean): Option[ExpenseNote] =
+      told(heading, kept.filter(isUnread).map(lines(_).at))
+    def told(heading: String, rows: Vector[Int]): Option[ExpenseNote] =
+      Option.when(rows.nonEmpty)(ExpenseNote.NotRead(heading, rows))
+    def unknown(column: Option[ChosenColumn], of: ExpenseRow => Told[?]): Option[ExpenseNote] =
+      column.flatMap(one => told(one.name, rows.filter(row => isUnknown(of(row))).map(_.at)))
+    at(places.date.name, dates.isUnread).toVector ++
+      at(places.amount.name, row => amounts.isUnread(row) || hasBoth(row)) ++
+      received.flatMap(column => at(column.heading, column.isUnread)) ++
+      at(places.line.name, lines(_).cell(places.line.at).isUnclear) ++
+      inFund.flatMap(column => at(column.heading, column.isUnread)) ++
+      unknown(places.fund, _.fund) ++ unknown(places.year, _.year)

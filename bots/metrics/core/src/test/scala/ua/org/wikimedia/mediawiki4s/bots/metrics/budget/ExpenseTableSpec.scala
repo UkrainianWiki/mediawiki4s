@@ -16,11 +16,14 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   import ExpenseColumn as Role
   import ExpenseProblem.*
+  import Told.*
 
   private val Cyrillic = Charset.forName("windows-1251")
 
   private val Chosen =
-    Columns("Date", "Sum", "Line", None, None, None, None, None, None)
+    Columns(None, "Date", "Sum", "Line", None, None, None, None, None, None, None, None)
+
+  private val Signed = Chosen.copy(payments = Some(Payments.Positive))
 
   private def file(name: String, bytes: Array[Byte]): Path =
     Files.write(folder().resolve(name), bytes)
@@ -39,13 +42,24 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       .rows()
       .fold(identity, rows => fail(s"${rows.size} rows"))
 
-  private def headings(file: Path): Vector[ExpenseHeading] =
-    ExpenseTable.headings(file, None).fold(why => fail(why.text), identity)
+  private def headingsAt(file: Path, head: Option[HeadRow]): ExpenseHeadings =
+    ExpenseTable.headings(file, None, head).fold(why => fail(why.text), identity)
+
+  private def headings(file: Path): Vector[ExpenseHeading] = headingsAt(file, None).columns
 
   private def day(text: String): Option[LocalDate] = Some(LocalDate.parse(text))
 
   private def expense(at: Int, date: String, amount: String, line: String): ExpenseRow =
-    ExpenseRow(at, day(date), Some(BigDecimal(amount)), None, None, None, line, None)
+    ExpenseRow(
+      at,
+      day(date),
+      Some(BigDecimal(amount)),
+      NotChosen,
+      NotChosen,
+      NotChosen,
+      line,
+      NotChosen
+    )
 
   /** The amounts of a table with these texts in its column of sums. */
   private def amounts(columns: Columns, texts: String*): Vector[Option[BigDecimal]] =
@@ -84,7 +98,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
   "A table of expenses" should "be read from a .tsv file by the chosen columns" in {
     val table = tsv(
       "Date|Payee|Sum|Line|Currency|In fund|Fund|Budget year",
-      "2026-03-31|ExampleUser|1250|1.1 Rent|xyz|100|Main grant|2025",
+      "2026-03-31|ExampleUser|1250|1.1 Rent|XYZ|100|Main grant|2025",
       "2026-04-01|ExampleUser|40|2 Prizes|EUR|-||"
     )
     read(
@@ -101,15 +115,14 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
           2,
           day("2026-03-31"),
           Some(1250),
-          Some("xyz"),
-          Some(100),
-          Some("Main grant"),
+          Is("XYZ"),
+          Is(100),
+          Is("Main grant"),
           "1.1 Rent",
-          Some(2025)
+          Is(2025)
         ),
-        ExpenseRow(3, day("2026-04-01"), Some(40), Some("EUR"), None, None, "2 Prizes", None)
+        ExpenseRow(3, day("2026-04-01"), Some(40), Is("EUR"), Empty, Empty, "2 Prizes", Empty)
       ),
-      Vector.empty,
       Vector.empty,
       Vector.empty
     )
@@ -120,9 +133,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     val columns = Chosen.copy(date = "Дата", amount = "Сума", line = "Стаття")
     val rows = Vector(expense(2, "2026-03-31", "1234.56", "Оренда; зал"))
     read(file("a.csv", lines.getBytes(Cyrillic)), columns) shouldBe
-      ExpensesRead(rows, Vector.empty, Vector.empty, Vector(ExpenseNote.Windows1251))
+      ExpensesRead(rows, Vector.empty, Vector(ExpenseNote.Windows1251))
     read(file("a.CSV", ("\uFEFF" + lines).getBytes(UTF_8)), columns) shouldBe
-      ExpensesRead(rows, Vector.empty, Vector.empty, Vector.empty)
+      ExpensesRead(rows, Vector.empty, Vector.empty)
     read(csv("Date,Sum,Line", "2026-03-31,\"1,234.56\",Rent")).rows shouldBe
       Vector(expense(2, "2026-03-31", "1234.56", "Rent"))
     read(csv("Date\tSum\tLine", "2026-03-31\t12,50\tRent")).rows shouldBe
@@ -134,6 +147,19 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       csv("Example, expenses, of 2026, all", "", "Date;Sum, all;Line", "2026-03-31;5;Rent"),
       Chosen.copy(amount = "Sum, all")
     ).rows shouldBe Vector(expense(4, "2026-03-31", "5", "Rent"))
+  }
+
+  it should "not be parted by the commas of its amounts and of the lines above" in {
+    val table = csv(
+      "Example account, UAH",
+      "Example person, office",
+      "Balance: 100,00",
+      "Date;Sum;Line",
+      "2026-03-30;5,00;Rent",
+      "2026-03-31;6,00;Post"
+    )
+    headings(table).map(_.name) shouldBe Vector("Date", "Sum", "Line")
+    read(table).rows.map(_.amount) shouldBe sums("5", "6")
   }
 
   it should "be read from a workbook with its dates and numbers" in {
@@ -149,31 +175,93 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
         expense(4, "2026-04-01", "-1234.5", "Rent")
       ),
       Vector.empty,
+      Vector(ExpenseNote.Aside(Vector(1)))
+    )
+  }
+
+  /** The workbook with these ranges merged. */
+  private def merging(table: TestWorkbook, ranges: String*): Path =
+    val sheet = table.parts
+      .collectFirst { case (TestWorkbook.SheetPart, xml) => xml }
+      .getOrElse(fail("no sheet"))
+    val cells = ranges.map(range => s"""<mergeCell ref="$range"/>""")
+    val merged = table.having(
+      TestWorkbook.SheetPart,
+      sheet.replace(
+        "</sheetData>",
+        cells.mkString("</sheetData><mergeCells>", "", "</mergeCells>")
+      )
+    )
+    file("merged.xlsx", merged.bytes)
+
+  it should "count a merged amount once, on its first row" in {
+    val table = workbook(
+      row(text("Date"), text("Sum"), text("Line"), text("In fund")),
+      row(dated("46112"), number("10"), text("Rent"), number("2")),
+      row(dated("46112"), number("10"), text("Prizes"), number("2")),
+      row(dated("46112"), "<c><f>A1*2</f></c>", text("Travel"), number("1"))
+    )
+    val found =
+      read(merging(table, "B2:B3", "D2:D3"), Chosen.copy(inFund = Some("In fund")))
+    found.rows.map(_.amount) shouldBe Vector(Some(BigDecimal(10)), None, None)
+    found.rows.map(_.inFund) shouldBe Vector(Is(BigDecimal(2)), Unknown(""), Is(BigDecimal(1)))
+    found.notes shouldBe Vector(
+      ExpenseNote.NotRead("Sum", Vector(4)),
+      ExpenseNote.AmountAbove("Sum", Vector(3)),
+      ExpenseNote.AmountAbove("In fund", Vector(3))
+    )
+  }
+
+  it should "have a merged day, line, currency, fund or year in every row that it covers" in {
+    val table = workbook(
+      row(
+        Vector("Date", "Sum", "Line", "Currency", "Year", "Fund").map(text)*
+      ),
+      row(dated("46112"), number("10"), text("Rent"), text("USD"), number("2025"), text("Main")),
+      "<row><c/><c><v>10</v></c></row>",
+      "<row><c/><c><v>20</v></c></row>"
+    )
+    val columns = Chosen.copy(
+      currency = Some("Currency"),
+      year = Some("Year"),
+      fund = Some("Fund")
+    )
+    val found =
+      read(merging(table, "A2:A4", "C2:C4", "D2:D4", "E2:E4", "F2:F4"), columns)
+    def one(at: Int, sum: Int): ExpenseRow =
+      ExpenseRow(
+        at,
+        day("2026-03-31"),
+        Some(sum),
+        Is("USD"),
+        NotChosen,
+        Is("Main"),
+        "Rent",
+        Is(2025)
+      )
+    found shouldBe ExpensesRead(
+      Vector(one(2, 10), one(3, 10), one(4, 20)),
       Vector.empty,
       Vector.empty
     )
   }
 
-  it should "leave out what a workbook hides under merged cells, and not guess" in {
+  it should "tell a formula without a value in any column" in {
     val table = workbook(
-      row(text("Date"), text("Sum"), text("Line")),
-      row(dated("46112"), number("10"), text("Rent")),
-      row(dated("46112"), number("10"), text("Prizes")),
-      row(dated("46112"), "<c><f>A1*2</f></c>", text("Travel"))
+      row(Vector("Date", "Sum", "Line", "Currency", "Fund").map(text)*),
+      row(dated("46112"), number("10"), text("Rent"), text("USD"), text("Main")),
+      row("<c/>", number("10"), "<c><f>B1</f></c>", "<c><f>B1</f></c>", "<c><f>B1</f></c>")
     )
-    val merged = table.having(
-      TestWorkbook.SheetPart,
-      table.parts
-        .collectFirst { case (TestWorkbook.SheetPart, xml) => xml }
-        .getOrElse(fail("no sheet"))
-        .replace(
-          "</sheetData>",
-          """</sheetData><mergeCells><mergeCell ref="B2:B3"/></mergeCells>"""
-        )
+    val columns = Chosen.copy(currency = Some("Currency"), fund = Some("Fund"))
+    val found = read(file("formulas.xlsx", table.bytes), columns)
+    found.totals shouldBe empty
+    found.rows.map(_.currency) shouldBe Vector(Is("USD"), Unknown(""))
+    found.rows.map(_.fund) shouldBe Vector(Is("Main"), Unknown(""))
+    found.notes shouldBe Vector(
+      ExpenseNote.NotRead("Line", Vector(3)),
+      ExpenseNote.NotRead("Fund", Vector(3)),
+      ExpenseNote.UnknownCurrency(Vector(3))
     )
-    val found = read(file("merged.xlsx", merged.bytes))
-    found.rows.map(_.amount) shouldBe Vector(None, None, None)
-    found.notes shouldBe Vector(ExpenseNote.NotRead("Sum", Vector(2, 4)))
   }
 
   it should "ask for the sheet where a workbook has several" in {
@@ -195,8 +283,8 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       .having("xl/worksheets/sheet2.xml", TestWorkbook.sheet(row(text("Example"))))
     val table = file("two.xlsx", sheets.bytes)
     refused(table) shouldBe WhichSheet("two.xlsx", Vector("Expenses", "Notes"))
-    ExpenseTable.headings(table, Some("Gone")) shouldBe Left(NoSheet("two.xlsx", "Gone"))
-    ExpenseTable.headings(table, Some("Expenses")).map(_.map(_.name)) shouldBe
+    ExpenseTable.headings(table, Some("Gone"), None) shouldBe Left(NoSheet("two.xlsx", "Gone"))
+    ExpenseTable.headings(table, Some("Expenses"), None).map(_.columns.map(_.name)) shouldBe
       Right(Vector("Date", "Sum", "Line"))
   }
 
@@ -208,8 +296,13 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       "No|Date|Sum|Line",
       "1|2026-03-31|5|Rent"
     )
+    headingsAt(table, None).head shouldBe Some(HeadRow.At(4))
     headings(table).map(_.name) shouldBe Vector("No", "Date", "Sum", "Line")
-    read(table).rows shouldBe Vector(expense(5, "2026-03-31", "5", "Rent"))
+    read(table) shouldBe ExpensesRead(
+      Vector(expense(5, "2026-03-31", "5", "Rent")),
+      Vector.empty,
+      Vector(ExpenseNote.Aside(Vector(1, 2)))
+    )
   }
 
   "Dates" should "be read in the forms that tell the day" in {
@@ -257,6 +350,33 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     found.notes shouldBe Vector(ExpenseNote.OtherForms("Date"))
   }
 
+  it should "be asked about where a workbook has made dates of some" in {
+    val table = xlsx(
+      row(text("Date"), text("Sum"), text("Line")),
+      row(dated("46085"), number("5"), text("a")),
+      row(text("25/04/2026"), number("5"), text("a")),
+      row(dated("46112"), number("5"), text("a"))
+    )
+    refused(table) shouldBe Unanswered(
+      "expenses.xlsx",
+      Vector(ExpenseQuestion.TurnedDates("Date", "2026-03-04", "25/04/2026"))
+    )
+    headings(table).flatMap(_.asked) shouldBe
+      Vector(ExpenseQuestion.TurnedDates("Date", "2026-03-04", "25/04/2026"))
+    def dates(are: TrueDates) = read(table, Chosen.copy(trueDates = Some(are))).rows.map(_.date)
+    dates(TrueDates.Right) shouldBe
+      Vector(day("2026-03-04"), day("2026-04-25"), day("2026-03-31"))
+    dates(TrueDates.Turned) shouldBe
+      Vector(day("2026-04-03"), day("2026-04-25"), day("2026-03-31"))
+    read(
+      xlsx(
+        row(text("Date"), text("Sum"), text("Line")),
+        row(dated("46112"), number("5"), text("a")),
+        row(text("25/04/2026"), number("5"), text("a"))
+      )
+    ).rows should have size 2
+  }
+
   it should "be none where there is no such day, which is told" in {
     val found = read(tsv("Date|Sum|Line", "31.02.2026|5|Rent", "|6|Rent", "soon|7|Rent"))
     found.rows.map(_.date) shouldBe Vector(None, None, None)
@@ -265,21 +385,22 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   "Amounts" should "be read as people write them" in {
-    amounts(Chosen, "1 234,56", "1\u00a0234,56", "0,5", "12", "7,00 €") shouldBe
-      sums("1234.56", "1234.56", "0.5", "12", "7")
-    amounts(Chosen, "1,234.56", "1234.5", "$12.00") shouldBe sums("1234.56", "1234.5", "12")
+    amounts(Chosen, "1 234,56", "1\u00a0234,56", "0,5", "12", "7,00 €", "€ 8", "9 грн") shouldBe
+      sums("1234.56", "1234.56", "0.5", "12", "7", "8", "9")
+    amounts(Signed, "1,234.56", "1234.5", "$12.00", "-$3", "12.50 USD") shouldBe
+      sums("1234.56", "1234.5", "12", "-3", "12.5")
   }
 
   it should "be refunds with a minus or in brackets" in {
-    amounts(Chosen, "5", "(12.00)", "-12", "−1 234,56") shouldBe sums("5", "-12", "-12", "-1234.56")
+    amounts(Signed, "5", "(12.00)", "-12", "−1 234,56") shouldBe sums("5", "-12", "-12", "-1234.56")
   }
 
   it should "be asked about where a point may stand for thousands" in {
     Vector("1.234", "1,234", "(1.234)").foreach { text =>
-      refused(tsv("Date|Sum|Line", s"2026-03-31|$text|Rent")) shouldBe
+      refused(tsv("Date|Sum|Line", s"2026-03-31|$text|Rent"), Signed) shouldBe
         Unanswered("expenses.tsv", Vector(ExpenseQuestion.Thousands("Sum", text)))
     }
-    amounts(Chosen.copy(decimal = Some(',')), "1.234", "1,234", "(1.234)") shouldBe
+    amounts(Signed.copy(decimal = Some(',')), "1.234", "1,234", "(1.234)") shouldBe
       sums("1234", "1.234", "-1234")
     amounts(Chosen.copy(decimal = Some('.')), "1.234", "1,234") shouldBe sums("1.234", "1234")
   }
@@ -290,18 +411,157 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     amounts(Chosen, "1.234", "1.234.567") shouldBe sums("1234", "1234567")
   }
 
-  it should "be read beside the currency of their row" in {
-    val table = tsv("Date|Sum|Line|Currency", "2026-03-31|12.50 USD|Rent|usd")
-    val found = read(table, Chosen.copy(currency = Some("Currency"))).rows
-    found.map(_.amount) shouldBe sums("12.5")
-    found.map(_.currency) shouldBe Vector(Some("USD"))
+  private def currencies(rows: String*): ExpensesRead =
+    read(
+      tsv(
+        "Date|Sum|Line|Currency" +: rows.map(row => s"2026-03-31|${row.replace("/", "|Rent|")}")*
+      ),
+      Chosen.copy(currency = Some("Currency"))
+    )
+
+  "A currency" should "be told by its column, by a sign, or by both where they agree" in {
+    val found = currencies("12.50 USD/usd", "$12/USD", "5/₴", "5 грн/UAH", "€5/", "5/")
+    found.rows.map(_.currency) shouldBe
+      Vector(Is("USD"), Is("USD"), Is("UAH"), Is("UAH"), Is("EUR"), Empty)
+    found.rows.map(_.amount) shouldBe sums("12.5", "12", "5", "5", "5", "5")
+    found.notes shouldBe empty
   }
 
-  it should "not be turned where all are negative, which is asked" in {
-    val found = read(tsv("Date|Sum|Line", "2026-03-31|-5|Rent", "2026-03-31|-6.50|Rent"))
-    found.rows.map(_.amount) shouldBe sums("-5", "-6.5")
-    found.asked shouldBe Vector(ExpenseQuestion.AllNegative("Sum", "-5"))
-    read(tsv("Date|Sum|Line", "2026-03-31|-5|Rent", "2026-03-31|6|Rent")).asked shouldBe empty
+  it should "not be known where two are told, or none for certain" in {
+    val found = currencies("$12.00/UAH", "5/$", "5/Euro", "$5€/USD")
+    found.rows.map(_.currency) shouldBe
+      Vector(Unknown("UAH $"), Unknown("$"), Unknown("Euro"), Unknown("USD $ €"))
+    found.notes shouldBe Vector(ExpenseNote.UnknownCurrency(Vector(2, 3, 4, 5)))
+  }
+
+  it should "be the table's only where nothing tells another" in {
+    val found = read(
+      tsv("Date|Sum|Line", "2026-03-31|$12.00|a", "2026-03-31|12.00 €|a", "2026-03-31|100|a")
+    )
+    found.rows.map(_.currency) shouldBe Vector(Unknown("$"), Is("EUR"), NotChosen)
+    found.notes shouldBe Vector(ExpenseNote.UnknownCurrency(Vector(2)))
+  }
+
+  it should "be told where a sign stands in the fund's column" in {
+    val table = tsv("Date|Sum|Line|In fund", "2026-03-31|12|a|$5", "2026-03-31|12|a|6")
+    val found = read(table, Chosen.copy(inFund = Some("In fund")))
+    found.rows.map(_.inFund) shouldBe Vector(Is(BigDecimal(5)), Is(BigDecimal(6)))
+    found.notes shouldBe Vector(ExpenseNote.MarksInFund("In fund", Vector("$")))
+  }
+
+  "Payments" should "be asked about where most amounts are negative" in {
+    val table =
+      tsv(
+        "Date|Sum|Line",
+        "2026-03-31|-5|a",
+        "2026-03-31|-6.50|a",
+        "2026-03-31|3|a",
+        "2026-03-31|0|a"
+      )
+    refused(table) shouldBe
+      Unanswered("expenses.tsv", Vector(ExpenseQuestion.MostNegative("Sum", "-5")))
+    read(table, Signed).rows.map(_.amount) shouldBe sums("-5", "-6.5", "3", "0")
+    read(table, Chosen.copy(payments = Some(Payments.Negative))).rows.map(_.amount) shouldBe
+      sums("5", "6.5", "-3", "0")
+    read(tsv("Date|Sum|Line", "2026-03-31|-5|a", "2026-03-31|6|a")).rows should have size 2
+  }
+
+  it should "be asked about by the rows with a line, where some have one" in {
+    val rows = Vector("2026-03-31|-5|Rent", "2026-03-31|-6|Post", "2026-03-31|7|Rent")
+    val received = Vector.fill(5)("2026-03-31|100|")
+    refused(tsv("Date|Sum|Line" +: (rows ++ received)*)) shouldBe
+      Unanswered("expenses.tsv", Vector(ExpenseQuestion.MostNegative("Sum", "-5")))
+  }
+
+  it should "have a column of their own, whichever sign is written there" in {
+    val own = Chosen.copy(payments = Some(Payments.OwnColumn(Some("Received"))))
+    def paid(rows: String*): ExpensesRead =
+      read(tsv("Date|Sum|Line|Received" +: rows.map("2026-03-31|" + _)*), own)
+    paid("5|a|", "6|a|0.00", "|a|7", "0|a|8", "-1|a|").rows.map(_.amount) shouldBe
+      sums("5", "6", "-7", "-8", "-1")
+    paid("-5|a|", "-6|a|", "|a|7").rows.map(_.amount) shouldBe sums("5", "6", "-7")
+    val both = paid("5|a|7", "1|a|")
+    both.rows.map(_.amount) shouldBe Vector(None, Some(BigDecimal(1)))
+    both.notes shouldBe Vector(ExpenseNote.NotRead("Sum", Vector(2)))
+  }
+
+  it should "have the same sign in the fund's currency" in {
+    val table =
+      tsv("Date|Sum|Line|In fund", "2026-03-31|-50|a|5", "2026-03-31|-60|a|-6", "2026-03-31|10|a|1")
+    val found = read(
+      table,
+      Chosen.copy(inFund = Some("In fund"), payments = Some(Payments.Negative))
+    )
+    found.rows.map(_.amount) shouldBe sums("50", "60", "-10")
+    found.rows.map(_.inFund.known) shouldBe sums("5", "6", "-1")
+  }
+
+  "A bank's statement with a line added by hand" should "be read, and all else of it told" in {
+    val statement = csv(
+      "Виписка за рахунком;;;;;;;",
+      "Рахунок;000000;;Валюта;UAH;;;",
+      "Період;01.03.2026 - 31.03.2026;;;;;;",
+      "Вхідний залишок;;;;5000,00;;;",
+      "",
+      "Дата операції;Контрагент;Призначення;Валюта операції;Сума операції;Сума у валюті рахунку;Залишок;Стаття бюджету",
+      "02.03.2026 14:05;ExampleUser;Example, rent;UAH;-1 200,00;-1 200,00;3 800,00;1.1 Оренда",
+      "03.03.2026 09:00;ExampleUser;Example;UAH;-50,00;-50,00;3 750,00;",
+      "04.03.2026 10:30;ExampleUser;Example;EUR;-10,00;-500,00;3 250,00;2 Призи",
+      "05.03.2026 11:00;ExampleUser;Example;UAH;9 000,00;9 000,00;12 250,00;",
+      "06.03.2026 12:00;ExampleUser;Example;UAH;200,00;200,00;12 450,00;1.1 Оренда",
+      "Оборот за період;;;;;7 450,00;;",
+      "Вихідний залишок;;;;;12 450,00;;",
+      "Example Bank;;;;;;;"
+    )
+    val offered = headingsAt(statement, None)
+    offered.head shouldBe Some(HeadRow.At(6))
+    offered.columns.map(_.proposal) shouldBe Vector(
+      Some(Role.Date),
+      None,
+      None,
+      Some(Role.Currency),
+      None,
+      None,
+      None,
+      Some(Role.Line)
+    )
+    offered.columns.map(_.examples.size) shouldBe Vector(3, 0, 0, 2, 3, 3, 3, 2)
+    val columns = Chosen.copy(
+      date = "Дата операції",
+      amount = "Сума операції",
+      line = "Стаття бюджету",
+      currency = Some("Валюта операції")
+    )
+    refused(statement, columns) shouldBe Unanswered(
+      "expenses.csv",
+      Vector(ExpenseQuestion.MostNegative("Сума операції", "-1 200,00"))
+    )
+    val found = read(statement, columns.copy(payments = Some(Payments.Negative)))
+    found.rows shouldBe Vector(
+      expense(7, "2026-03-02", "1200", "1.1 Оренда").copy(currency = Is("UAH")),
+      expense(8, "2026-03-03", "50", "").copy(currency = Is("UAH")),
+      expense(9, "2026-03-04", "10", "2 Призи").copy(currency = Is("EUR")),
+      expense(10, "2026-03-05", "-9000", "").copy(currency = Is("UAH")),
+      expense(11, "2026-03-06", "-200", "1.1 Оренда").copy(currency = Is("UAH"))
+    )
+    found.totals shouldBe empty
+    found.notes shouldBe Vector(ExpenseNote.Aside(Vector(1, 2, 3, 4, 12, 13, 14)))
+    val ofAccount = columns.copy(
+      amount = "Сума у валюті рахунку",
+      currency = None,
+      payments = Some(Payments.Negative)
+    )
+    read(statement, ofAccount).rows.map(_.amount) shouldBe
+      sums("1200", "50", "500", "-9000", "-200")
+    read(statement, ofAccount).notes shouldBe
+      Vector(ExpenseNote.Aside(Vector(1, 2, 3, 4, 12, 13, 14)))
+  }
+
+  it should "be no reason to leave out an undated row with a line" in {
+    val found =
+      read(tsv("Date|Sum|Line|Purpose", "2026-03-31|5|a|x", "|6|Rent|balance of the rent"))
+    found.rows.map(_.at) shouldBe Vector(2, 3)
+    found.notes shouldBe empty
   }
 
   "What cannot be read" should "leave its row and be told" in {
@@ -312,8 +572,8 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
     val found = read(table, Chosen.copy(inFund = Some("In fund"), year = Some("Year")))
     found.rows.map(_.amount) shouldBe Vector(None, None)
-    found.rows.map(_.inFund) shouldBe Vector(None, Some(BigDecimal(3)))
-    found.rows.map(_.year) shouldBe Vector(None, Some(2026))
+    found.rows.map(_.inFund) shouldBe Vector(Unknown("about 3"), Is(BigDecimal(3)))
+    found.rows.map(_.year) shouldBe Vector(Unknown("next"), Is(2026))
     found.notes shouldBe Vector(
       ExpenseNote.NotRead("Sum", Vector(2)),
       ExpenseNote.NotRead("In fund", Vector(2)),
@@ -336,9 +596,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
     found.rows.map(_.at) shouldBe Vector(2, 3, 5, 6)
     found.totals shouldBe Vector(
-      ExpenseTotal(4, Some(BigDecimal("30.30")), isSumOfAbove = true),
-      ExpenseTotal(7, Some(4), isSumOfAbove = true),
-      ExpenseTotal(8, Some(BigDecimal("34.30")), isSumOfAbove = true)
+      ExpenseTotal(4, Some(BigDecimal("30.30")), Some(2)),
+      ExpenseTotal(7, Some(4), Some(5)),
+      ExpenseTotal(8, Some(BigDecimal("34.30")), Some(2))
     )
   }
 
@@ -348,11 +608,11 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       withClue(word) {
         val found = read(tsv("Date|Sum|Line", "2026-03-31|5|Rent", s"|7|$word"))
         found.rows.map(_.at) shouldBe Vector(2)
-        found.totals shouldBe Vector(ExpenseTotal(3, Some(7), isSumOfAbove = false))
+        found.totals shouldBe Vector(ExpenseTotal(3, Some(7), None))
       }
     }
     read(tsv("Date|Sum|Line", "2026-03-31|5|Rent", "Разом|5|")).totals shouldBe
-      Vector(ExpenseTotal(3, Some(5), isSumOfAbove = true))
+      Vector(ExpenseTotal(3, Some(5), Some(2)))
   }
 
   it should "be an expense with a day, with a line, or with another sum" in {
@@ -375,7 +635,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     read(table, Chosen.copy(inFund = Some("In fund"))).rows.map(_.at) shouldBe Vector(2, 3, 4)
     val total = tsv("Date|Sum|Line|In fund", "2026-03-30|10|Rent|1", "2026-03-31|8|Rent|2", "|||3")
     read(total, Chosen.copy(inFund = Some("In fund"))).totals shouldBe
-      Vector(ExpenseTotal(4, Some(3), isSumOfAbove = true))
+      Vector(ExpenseTotal(4, Some(3), Some(2)))
   }
 
   it should "not be a day that cannot be read" in {
@@ -393,6 +653,12 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     headings(table).map(_.name) shouldBe Vector("Date", "Sum (1)", "Sum (2)", "Line")
     read(table, Chosen.copy(amount = "Sum (2)")).rows.map(_.amount) shouldBe sums("6")
     refused(table) shouldBe HeadingTwice("expenses.tsv", "Sum")
+    val more = tsv("Date|Sum|Sum|Sum (2)|Line||C", "2026-03-31|5|6|7|Rent|x|y")
+    headings(more).map(_.name) shouldBe
+      Vector("Date", "Sum (1)", "Sum (3)", "Sum (2)", "Line", "F", "C")
+    read(more, Chosen.copy(amount = "Sum (2)")).rows.map(_.amount) shouldBe sums("7")
+    headings(tsv("Date|C||Sum", "2026-03-31|5|x|7")).map(_.name) shouldBe
+      Vector("Date", "C", "C (2)", "Sum")
   }
 
   it should "be a problem when it is gone, never another column" in {
@@ -415,6 +681,56 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     val table = tsv("Date|Sum|||Line", "2026-03-31|5|Example|| Rent ")
     headings(table).map(_.name) shouldBe Vector("Date", "Sum", "C", "Line")
     read(table, Chosen.copy(line = "C")).rows.map(_.written) shouldBe Vector("Example")
+  }
+
+  "A table whose headings are not known" should "be offered by letters, without a text of it" in {
+    val table = csv(
+      "Коли;Скільки;Призначення",
+      "31.03.2026;5;Example User, salary, March, main, office",
+      "01.04.2026;6;Example User, salary"
+    )
+    headingsAt(table, None) shouldBe ExpenseHeadings(
+      None,
+      Vector(
+        ExpenseHeading("A", Some(Role.Date), Vector("31.03.2026", "01.04.2026"), Vector.empty),
+        ExpenseHeading("B", Some(Role.Amount), Vector("5", "6"), Vector.empty),
+        ExpenseHeading("C", None, Vector.empty, Vector.empty)
+      )
+    )
+    val letters = Chosen.copy(date = "A", amount = "B", line = "C")
+    refused(table, letters) shouldBe WhichRow("expenses.csv")
+    headingsAt(table, Some(HeadRow.At(1))).columns.map(_.name) shouldBe
+      Vector("Коли", "Скільки", "Призначення")
+    val told = Chosen.copy(
+      head = Some(HeadRow.At(1)),
+      date = "Коли",
+      amount = "Скільки",
+      line = "Призначення"
+    )
+    read(table, told).rows.map(_.at) shouldBe Vector(2, 3)
+    read(table, told.copy(head = None)).rows.map(_.at) shouldBe Vector(2, 3)
+    refused(table, told.copy(head = Some(HeadRow.At(9)))) shouldBe NoRow("expenses.csv", 9)
+  }
+
+  it should "not have a row below its data taken for them" in {
+    val table =
+      tsv("Коли|2026|За що|Кому", "31.03.2026|5|Rent|ExampleUser", "Checked by|ExampleUser")
+    headingsAt(table, None).head shouldBe None
+    headingsAt(table, None).toString should not include "ExampleUser"
+  }
+
+  it should "lose no expense where it has none" in {
+    val table = tsv("2026-03-30|5|Rent|ExampleUser", "2026-03-31|6|Post|ExampleUser")
+    headingsAt(table, None).toString should not include "ExampleUser"
+    val columns = Chosen.copy(
+      head = Some(HeadRow.Nowhere),
+      date = "A",
+      amount = "B",
+      line = "C"
+    )
+    headingsAt(table, columns.head).columns.map(_.name) shouldBe Vector("A", "B", "C", "D")
+    read(table, columns).rows shouldBe
+      Vector(expense(1, "2026-03-30", "5", "Rent"), expense(2, "2026-03-31", "6", "Post"))
   }
 
   "The headings" should "be proposed by their words and values, in two languages" in {
@@ -440,10 +756,14 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "be proposed by the values alone where no word is known, and by no word alone" in {
-    headings(tsv("When|How much|What", "2026-03-31|5,50|Rent")).map(_.proposal) shouldBe
-      Vector(Some(Role.Date), Some(Role.Amount), None)
-    headings(tsv("When|Net|Gross", "2026-03-31|5,50|6,50")).map(_.proposal) shouldBe
-      Vector(Some(Role.Date), None, None)
+    headingsAt(tsv("When|How much|What", "2026-03-31|5,50|Rent"), Some(HeadRow.At(1))).columns
+      .map(_.proposal) shouldBe Vector(Some(Role.Date), Some(Role.Amount), None)
+    headingsAt(tsv("When|Net|Gross", "2026-03-31|5,50|6,50"), Some(HeadRow.At(1))).columns
+      .map(_.proposal) shouldBe Vector(Some(Role.Date), None, None)
+    headings(tsv("Date|Debit|Credit", "2026-03-31|5,50|", "2026-03-31||6,50")).map(
+      _.proposal
+    ) shouldBe
+      Vector(Some(Role.Date), Some(Role.Amount), Some(Role.Received))
     headings(tsv("Date|Sum|Line", "tomorrow|some|Rent")).map(_.proposal) shouldBe
       Vector(None, None, Some(Role.Line))
   }
@@ -469,6 +789,22 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
   }
 
+  it should "take no number of a person for an amount, nor show an empty example" in {
+    val phones = tsv(
+      "Date|Sum|Phone|Line",
+      "2026-03-31|5|380 501 234 567|Rent",
+      "2026-03-31|5|044 123 456|Rent"
+    )
+    headings(phones).map(_.examples) shouldBe
+      Vector(Vector("2026-03-31"), Vector("5"), Vector.empty, Vector("Rent"))
+    val table = xlsx(
+      row(text("Date"), text("Line")),
+      row(dated("46112"), text("Rent")),
+      row(dated("46112"), "<c><f>B1</f></c>")
+    )
+    headings(table).map(_.examples) shouldBe Vector(Vector("2026-03-31"), Vector("Rent"))
+  }
+
   it should "show a workbook's date as a day" in {
     val table = xlsx(row(text("Date"), text("Sum")), row(dated("46112"), number("5")))
     headings(table).flatMap(_.examples) shouldBe Vector("2026-03-31", "5")
@@ -478,7 +814,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     headings(tsv("Date|Sum|Line", "03/04/2026|-1.234|Rent")).flatMap(_.asked) shouldBe Vector(
       ExpenseQuestion.DayOrMonth("Date", "03/04/2026"),
       ExpenseQuestion.Thousands("Sum", "-1.234"),
-      ExpenseQuestion.AllNegative("Sum", "-1.234")
+      ExpenseQuestion.MostNegative("Sum", "-1.234")
     )
   }
 
@@ -495,7 +831,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       ExpenseTable.source(good, None, Chosen).read().toString,
       ExpenseTable.source(good, None, Chosen.copy(decimal = Some('.'))).read().toString,
       ExpenseTable.source(good, None, Chosen).toString,
-      ExpenseTable.headings(good, None).toString,
+      ExpenseTable.headings(good, None, None).toString,
       ExpenseTable
         .source(csv("Date;Sum;Line;Payee", s"2026-03-31;5;Rent;\"$secret"), None, Chosen)
         .read()
@@ -560,6 +896,25 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     read(table).rows.map(_.written) shouldBe Vector("\"Rent", "Prizes", "a")
     read(tsv("Date|Sum|Line", "2026-03-30|5|\"Rent\nand post\"", "2026-03-31|6|a")).rows
       .map(_.written) shouldBe Vector("Rent and post", "a")
+  }
+
+  it should "lose no row of a .tsv file to marks that go together by chance" in {
+    val lines = Vector(
+      "Date|Sum|Line|Payee",
+      "2026-03-30|5|\"Rent|ExampleUser",
+      "2026-03-31|6|Prizes|ExampleUser",
+      "2026-04-01|7|Post|ExampleUser",
+      "2026-04-02|8|x\"|ExampleUser",
+      "2026-04-03|9|y|ExampleUser"
+    )
+    val found = read(tsv(lines*))
+    found.rows.map(_.amount) shouldBe sums("5", "6", "7", "8", "9")
+    found.rows.map(_.written) shouldBe Vector("\"Rent", "Prizes", "Post", "x\"", "y")
+    found.notes shouldBe Vector(ExpenseNote.MarksAsWritten)
+    headings(tsv(lines*)).toString should not include "ExampleUser"
+    refused(csv(lines.map(_.replace("|", ";"))*)) shouldBe Quotes("expenses.csv", 2)
+    read(csv("Date;Sum;Line", "2026-03-31;5;\"Rent; hall\nand post\"")).rows.map(_.written) shouldBe
+      Vector("Rent; hall and post")
   }
 
   it should "be within bounds" in {

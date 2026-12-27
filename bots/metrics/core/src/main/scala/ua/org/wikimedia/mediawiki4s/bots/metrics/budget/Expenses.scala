@@ -4,46 +4,82 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.WorkbookError
 
-/** An expense as the accounting has it; a refund's amount is negative. What is `None` is not there
-  * or could not be read. `at` is the row's number as a spreadsheet program shows it, `inFund` the
-  * amount in the fund's currency, `written` how the table names the budget line, empty where it
-  * names none, and `year` the budget year where a column tells it.
+/** What a row tells of something that not every table has. Only [[Is]] may be counted by. */
+enum Told[+A]:
+
+  /** Nobody chose a column for it, nor does the row say anything of it. */
+  case NotChosen
+
+  /** The cell of the chosen column is empty. */
+  case Empty
+  case Is(value: A)
+
+  /** Something is there that does not tell it, or that tells two things; `seen` is what stands
+    * there, empty for a formula without a value and for a sum that the row above has for both.
+    */
+  case Unknown(seen: String)
+
+  def known: Option[A] = this match
+    case Is(value) => Some(value)
+    case _         => None
+
+/** An expense as the accounting has it: what was paid is positive, and a refund, or any other money
+  * received, negative. A `date` or an `amount` that is `None` is not there or could not be read.
+  * `at` is the row's number as a spreadsheet program shows it, `inFund` the amount in the fund's
+  * currency, `written` how the table names the budget line, empty where it names none, and `year`
+  * the budget year where a column tells it.
+  *
+  * The `currency` is [[Told.NotChosen]] only where no column was chosen for it and the amount has
+  * no sign of money: then it is the table's own.
   */
 final case class ExpenseRow(
     at: Int,
     date: Option[LocalDate],
     amount: Option[BigDecimal],
-    currency: Option[String],
-    inFund: Option[BigDecimal],
-    fund: Option[String],
+    currency: Told[String],
+    inFund: Told[BigDecimal],
+    fund: Told[String],
     written: String,
-    year: Option[Int]
+    year: Told[Int]
 )
 
-/** A row that adds up others and is no expense. `isSumOfAbove` is whether it is the sum of the rows
-  * above it, all or those since the total before; one that is not was known by its word alone.
+/** A row that adds up others and is no expense. `from` is the first of the rows above whose sum it
+  * is, `None` where it is known by its word alone and its sum is another.
   */
-final case class ExpenseTotal(at: Int, sum: Option[BigDecimal], isSumOfAbove: Boolean)
+final case class ExpenseTotal(at: Int, sum: Option[BigDecimal], from: Option[Int])
 
-/** What only a person can tell of a column, with a value of it as an example. */
+/** What only a person can tell of a column, with a value of it as an example. The answer is one of
+  * the [[Columns]].
+  */
 enum ExpenseQuestion:
 
-  /** Whether `03/04/2026` is in April or in March. */
+  /** Whether `03/04/2026` is in April or in March: `dates`. */
   case DayOrMonth(heading: String, example: String)
 
-  /** Whether `1.234` is more than a thousand or a little over one. */
+  /** Whether the workbook's own dates have day and month changed: `trueDates`. A program that reads
+    * the month first makes a date of `03/04/2026`, in March, and leaves `25/04/2026` a text, so
+    * that a column with both may have wrong months.
+    */
+  case TurnedDates(heading: String, date: String, text: String)
+
+  /** Whether `1.234` is more than a thousand or a little over one: `decimal`. */
   case Thousands(heading: String, example: String)
 
-  /** Whether amounts that are all negative are expenses, as in a list of payments, or refunds. They
-    * are given as they stand.
+  /** Whether the negative amounts, of which there are more, are the payments, as in a bank's
+    * statement, or refunds: `payments`.
     */
-  case AllNegative(heading: String, example: String)
+  case MostNegative(heading: String, example: String)
 
-/** What a person should know of a table that was read. */
+/** What a person should know of a table that was read. Cells are told by their rows alone. */
 enum ExpenseNote:
 
   /** The file is not UTF-8, and was read as Windows-1251. */
   case Windows1251
+
+  /** The quotation marks of the file do not go together, so that they were read as they stand, a
+    * row a line.
+    */
+  case MarksAsWritten
 
   /** The column has values in another form than the one by which those that could be read in two
     * ways were read.
@@ -52,6 +88,20 @@ enum ExpenseNote:
 
   /** Cells that have something else than their column should. */
   case NotRead(heading: String, rows: Vector[Int])
+
+  /** Rows whose currency is not known, though something is there. */
+  case UnknownCurrency(rows: Vector[Int])
+
+  /** Rows whose cell is merged with one above, which has the sum of them all. */
+  case AmountAbove(heading: String, rows: Vector[Int])
+
+  /** The signs or codes of money that stand in the column of the fund's currency. */
+  case MarksInFund(heading: String, marks: Vector[String])
+
+  /** Rows that are no part of the table: those above the headings, those with nothing in the chosen
+    * columns, and balances and turnovers.
+    */
+  case Aside(rows: Vector[Int])
 
 /** Why a table of expenses gives no rows. `text` names the file and the headings, never a cell. */
 enum ExpenseProblem(val text: String):
@@ -73,7 +123,9 @@ enum ExpenseProblem(val text: String):
   case NotText(file: String)
       extends ExpenseProblem(s"$file: the file is no text: save it as UTF-8, or as .xlsx")
 
-  /** The quotation marks of row `at` do not close, or do so in the middle of a cell. */
+  /** The quotation marks of row `at` do not go together: they do not close, do so in the middle of
+    * a cell, or hold other rows.
+    */
   case Quotes(file: String, at: Int)
       extends ExpenseProblem(s"$file: row ${at.toString}: its quotation marks do not match")
   case NotOpened(file: String, why: WorkbookError) extends ExpenseProblem(s"$file: ${why.text}")
@@ -84,6 +136,12 @@ enum ExpenseProblem(val text: String):
   case WhichSheet(file: String, sheets: Vector[String])
       extends ExpenseProblem(s"$file: it has several sheets: ${sheets.mkString(", ")}")
   case NoTable(file: String) extends ExpenseProblem(s"$file: it has no table")
+
+  /** No row was known for the headings, and nobody told which it is. */
+  case WhichRow(file: String)
+      extends ExpenseProblem(s"$file: it is not known which row has the headings")
+  case NoRow(file: String, row: Int)
+      extends ExpenseProblem(s"$file: row ${row.toString}, said to have the headings, is empty")
   case NoHeading(file: String, heading: String)
       extends ExpenseProblem(s"$file: it has no column \"$heading\"")
   case HeadingTwice(file: String, heading: String)
@@ -98,13 +156,10 @@ object ExpenseProblem:
   private[budget] val MostMegabytes = 20
   private[budget] val MostRows = 200_000
 
-/** What a table gives: its `rows`, the `totals` among them, what is `asked` though the rows were
-  * read, and the `notes`.
-  */
+/** What a table gives: its `rows`, the `totals` among them and the `notes`. */
 final case class ExpensesRead(
     rows: Vector[ExpenseRow],
     totals: Vector[ExpenseTotal],
-    asked: Vector[ExpenseQuestion],
     notes: Vector[ExpenseNote]
 )
 

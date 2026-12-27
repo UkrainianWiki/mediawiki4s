@@ -65,11 +65,15 @@ private[budget] object ExpenseDates:
   private val ThisCentury = 2000
   private val ShortYear = 2
 
-  def read(cell: ExpenseCell): CellReading[LocalDate, DateOrder] =
+  /** The date of a `cell`; one that a workbook has as a date is `turned` where day and month may
+    * have been changed.
+    */
+  def read(cell: ExpenseCell, isTurned: Boolean): CellReading[LocalDate, DateOrder] =
     val text = Time.replaceFirstIn(PublishedText.shortLine(cell.text), "")
     if cell.isUnclear then Unread()
-    else if cell.date.isDefined then sure(cell.date)
-    else if PublishedText.isBlank(text) then Blank()
+    else if cell.date.isDefined then
+      sure(cell.date.map(day => if isTurned then turned(day) else day))
+    else if cell.isBlank then Blank()
     else
       text match
         case YearFirst(year, _, month, day) => sure(date(year, month, day))
@@ -87,12 +91,22 @@ private[budget] object ExpenseDates:
             case _                     => Unread()
         case _ => Unread()
 
+  /** With day and month changed, or the same where that is no day. */
+  def turned(day: LocalDate): LocalDate =
+    Try(LocalDate.of(day.getYear, day.getDayOfMonth, day.getMonthValue)).getOrElse(day)
+
   private def sure(date: Option[LocalDate]): CellReading[LocalDate, DateOrder] =
     date.fold(Unread())(Sure(_, None))
 
   private def date(year: String, month: String, day: String): Option[LocalDate] =
     val whole = if year.length == ShortYear then ThisCentury + year.toInt else year.toInt
     Try(LocalDate.of(whole, month.toInt, day.toInt)).toOption
+
+/** What a cell says of an amount, with the marks of money that stood beside it. */
+private[budget] final case class AmountCell(
+    reading: CellReading[BigDecimal, Char],
+    marks: Vector[String]
+)
 
 /** Amounts as [[CellAmount]] reads them, and those in brackets, which are negative. The form is the
   * mark before the decimals.
@@ -107,20 +121,25 @@ private[budget] object ExpenseAmounts:
   private val InBrackets = """\((.+)\)""".r
   private val EitherWay = """-?[1-9][0-9]{0,2}[.,][0-9]{3}""".r
 
-  /** The amount of a `cell` whose row has this `currency`. */
-  def read(cell: ExpenseCell, currency: Option[String]): CellReading[BigDecimal, Char] =
-    val text = CellAmount.bare(PublishedText.shortLine(cell.text), currency)
-    if cell.isUnclear || cell.date.isDefined then Unread()
-    else if cell.number.isDefined then cell.number.fold(Unread())(Sure(_, None))
-    else if PublishedText.isBlank(text) then Blank()
+  /** A cell that is merged with one above is blank: that one has the amount. */
+  def read(cell: ExpenseCell): AmountCell =
+    if cell.isUnclear || cell.date.isDefined then unmarked(Unread())
+    else if cell.isCovered || cell.isBlank then unmarked(Blank())
+    else if cell.number.isDefined then unmarked(cell.number.fold(Unread())(Sure(_, None)))
     else
-      text match
-        case InBrackets(inside) =>
-          written(CellAmount.bare(inside, currency)) match
+      val outside = ExpenseMoney.split(cell.shown.replace('−', '-'))
+      outside.text match
+        case InBrackets(text) =>
+          val inside = ExpenseMoney.split(text)
+          val reading = written(inside.text) match
             case Sure(amount, form) if amount.signum >= 0 => Sure(-amount, form)
-            case Open(by) if !inside.contains('-')        => Open(by.andThen(-_))
+            case Open(by) if !inside.text.contains('-')   => Open(by.andThen(-_))
             case _                                        => Unread()
-        case _ => written(text)
+          AmountCell(reading, (outside.marks ++ inside.marks).distinct)
+        case text => AmountCell(written(text), outside.marks.distinct)
+
+  private def unmarked(reading: CellReading[BigDecimal, Char]): AmountCell =
+    AmountCell(reading, Vector.empty)
 
   /** The sign of an amount, the same however its marks are read. */
   def sign(reading: CellReading[BigDecimal, Char]): Option[Int] = reading match
@@ -149,21 +168,21 @@ private[budget] enum ExpenseLook:
 
 private[budget] object ExpenseLook:
 
-  /** So many digits without a mark are the number of a person, a document or an account. */
-  private val Code = """[0-9]{8,}""".r
+  /** So many digits without a mark, or any that begin with a zero, are the number of a person, a
+    * document or an account, however they are parted.
+    */
+  private val Code = """[0-9]{8,}|0[0-9]+""".r
 
   private val YearsOfNow = 2000 to 2099
-
-  private val Signs = Set("$", "€", "£", "₴", "грн", "грн.")
 
   /** `None` for a cell that is empty or anything else, a name perhaps. */
   def of(cell: ExpenseCell): Option[ExpenseLook] =
     val text = PublishedText.shortLine(cell.text)
-    if cell.isEmpty || cell.isUnclear || Code.matches(text) then None
-    else if isValue(ExpenseDates.read(cell)) then Some(Date)
+    if cell.isBlank || cell.isUnclear || Code.matches(text.replace(" ", "")) then None
+    else if isValue(ExpenseDates.read(cell, isTurned = false)) then Some(Date)
     else if ExpenseYear.of(text).exists(YearsOfNow.contains) then Some(Year)
-    else if BudgetMoney.isKnown(text) || Signs(text) then Some(Currency)
-    else Option.when(isValue(ExpenseAmounts.read(cell, None)))(Amount)
+    else if ExpenseMoney.isMark(text) then Some(Currency)
+    else Option.when(isValue(ExpenseAmounts.read(cell).reading))(Amount)
 
   private def isValue[A, F](reading: CellReading[A, F]): Boolean = reading match
     case CellReading.Sure(_, _) | CellReading.Open(_) => true

@@ -8,9 +8,6 @@ private[budget] object ExpenseProposals:
   /** The rows from which it is told what a column looks like. */
   private val Looked = 1000
 
-  /** Of five cells four at least: a table may have remarks and totals. */
-  private val Share = 5
-
   private val MostExamples = 3
 
   private final class Column(
@@ -21,9 +18,26 @@ private[budget] object ExpenseProposals:
 
     val word: Option[ExpenseColumn] = ExpenseWords.column(of.heading)
 
-  def of(grid: ExpenseGrid): Vector[ExpenseHeading] =
-    val head = ExpenseHead.of(grid)
-    val lines = grid.lines.drop(head.line + 1)
+  /** Where nobody told of a `head` and none is known, the columns by their letters. */
+  def of(
+      file: String,
+      grid: ExpenseGrid,
+      head: Option[HeadRow]
+  ): Either[ExpenseProblem, ExpenseHeadings] =
+    head match
+      case Some(told) =>
+        ExpenseHead.told(file, grid, told).map(of => ExpenseHeadings(head, headings(grid, of)))
+      case None =>
+        val known = ExpenseHead.known(grid)
+        Right(
+          ExpenseHeadings(
+            known.flatMap(_.row).map(HeadRow.At(_)),
+            headings(grid, known.getOrElse(ExpenseHead.lettered(grid)))
+          )
+        )
+
+  private def headings(grid: ExpenseGrid, head: ExpenseHead): Vector[ExpenseHeading] =
+    val lines = grid.lines.filter(head.hasBelow)
     val columns = head.columns.map { of =>
       val cells = lines.map(_.cell(of.at))
       Column(of, cells, lookOf(cells))
@@ -31,34 +45,35 @@ private[budget] object ExpenseProposals:
     val proposed = proposals(columns)
     columns.map { column =>
       val proposal = proposed.get(column.of.at)
-      ExpenseHeading(
-        column.of.name,
-        proposal,
-        examples(column, proposal),
-        asked(column)
-      )
+      ExpenseHeading(column.of.name, proposal, examples(column, proposal), asked(column))
     }
 
+  /** What half of the cells at least look like: a table may have remarks, totals and balances. */
   private def lookOf(cells: Vector[ExpenseCell]): Option[ExpenseLook] =
-    val some = cells.iterator.filterNot(_.isEmpty).take(Looked).map(ExpenseLook.of).toVector
+    val some = cells.iterator.filterNot(_.isBlank).take(Looked).map(ExpenseLook.of).toVector
     ExpenseLook.values.find { look =>
-      val others = some.count(!_.contains(look))
-      others < some.size && others * Share <= some.size
+      val same = some.count(_.contains(look))
+      same > 0 && same + same >= some.size
     }
 
   /** By a column's place: the first that has the word and the values for it; a day or an amount
-    * without a word where one column alone looks like it.
+    * without a word where one column alone looks like it. Of several with a word for amounts none
+    * is proposed: a bank tells one in the currency of the payment, and one in that of the account.
     */
   private def proposals(columns: Vector[Column]): Map[Int, ExpenseColumn] =
+    def withWord(role: ExpenseColumn): Vector[Column] =
+      columns.filter(column =>
+        column.word.contains(role) && lookFor(role).forall(column.look.contains)
+      )
     val byWord = ExpenseColumn.values.toVector
       .flatMap(role =>
-        columns
-          .find(column => column.word.contains(role) && lookFor(role).forall(column.look.contains))
+        withWord(role).headOption
+          .filterNot(_ => role == Amount && withWord(role).sizeIs > 1)
           .map(_.of.at -> role)
       )
       .toMap
     val byLook = Vector(Date, Amount)
-      .filterNot(role => byWord.valuesIterator.contains(role))
+      .filter(withWord(_).isEmpty)
       .flatMap(role =>
         columns
           .filter(column => column.look == lookFor(role) && !byWord.contains(column.of.at)) match
@@ -68,17 +83,17 @@ private[budget] object ExpenseProposals:
     byWord ++ byLook
 
   private def lookFor(role: ExpenseColumn): Option[ExpenseLook] = role match
-    case Date            => Some(ExpenseLook.Date)
-    case Amount | InFund => Some(ExpenseLook.Amount)
-    case Currency        => Some(ExpenseLook.Currency)
-    case Year            => Some(ExpenseLook.Year)
-    case Line | Fund     => None
+    case Date                       => Some(ExpenseLook.Date)
+    case Amount | InFund | Received => Some(ExpenseLook.Amount)
+    case Currency                   => Some(ExpenseLook.Currency)
+    case Year                       => Some(ExpenseLook.Year)
+    case Line | Fund                => None
 
   /** Of a column that looks like something only the cells that do: another may hold a name. */
   private def examples(column: Column, proposal: Option[ExpenseColumn]): Vector[String] =
     val isShown = proposal.exists(lookFor(_).isEmpty)
     column.cells.iterator
-      .filterNot(_.isEmpty)
+      .filterNot(_.text.isEmpty)
       .filter(cell => isShown || (column.look.isDefined && ExpenseLook.of(cell) == column.look))
       .map(_.shown)
       .distinct
@@ -86,16 +101,10 @@ private[budget] object ExpenseProposals:
       .toVector
 
   private def asked(column: Column): Vector[ExpenseQuestion] =
-    val name = column.of.name
     column.look match
       case Some(ExpenseLook.Date) =>
-        ExpenseRows.askedOfDates(
-          name,
-          column.cells,
-          ColumnReading(column.cells.map(ExpenseDates.read), None)
-        )
+        DateSeries(column.of.name, column.cells, None, None).asked
       case Some(ExpenseLook.Amount) =>
-        val readings = column.cells.map(ExpenseAmounts.read(_, None))
-        ExpenseRows.askedOfAmounts(name, column.cells, ColumnReading(readings, None)) ++
-          ExpenseRows.askedOfSigns(name, column.cells, readings.map(ExpenseAmounts.sign))
+        val amounts = AmountSeries(column.of.name, column.cells, None)
+        amounts.asked ++ amounts.askedOfSigns(column.cells.indices.toVector)
       case _ => Vector.empty

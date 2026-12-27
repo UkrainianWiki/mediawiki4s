@@ -1,15 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
+import scala.annotation.tailrec
+
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.CellRef
 
-/** A column by the name that a person chooses it by. */
+/** A column by the name that a person chooses it by; its `heading` is empty where it has none. */
 private[budget] final case class NamedColumn(at: Int, name: String, heading: String)
 
-/** The row of a table that names its columns. `line` is its place among the lines of the grid. */
-private[budget] final class ExpenseHead(
-    val line: Int,
-    val columns: Vector[NamedColumn]
-):
+/** The columns of a table. `row` has their headings, `None` where there are none. */
+private[budget] final class ExpenseHead(val row: Option[Int], val columns: Vector[NamedColumn]):
 
   /** The column of this name, only where there is no doubt which it is. */
   def find(file: String, name: String): Either[ExpenseProblem, Int] =
@@ -19,78 +18,87 @@ private[budget] final class ExpenseHead(
         Left(ExpenseProblem.NoHeading(file, name))
       case _ => Left(ExpenseProblem.HeadingTwice(file, name))
 
-  /** How many of these columns it has by a heading of their own. */
-  private def count(names: Vector[String]): Int =
-    columns.count(column => column.heading.nonEmpty && names.contains(column.name))
-
-/** How much some rows look like a table: the words of its headings that are known, and how many
-  * headings it has.
-  */
-private[budget] final case class HeadScore(words: Int, width: Int)
-
-private[budget] object HeadScore:
-
-  given Ordering[HeadScore] = Ordering.by(score => (score.words, score.width))
+  /** Whether a line stands below the headings. */
+  def hasBelow(line: ExpenseLine): Boolean = row.forall(line.at > _)
 
 private[budget] object ExpenseHead:
 
   /** How far down the headings are looked for. */
   val MostAbove: Int = 50
 
-  /** The row that has the most words for columns, two at least; else the first without a figure
-    * that is at least half as wide as the widest; else the first.
-    */
-  def of(grid: ExpenseGrid): ExpenseHead = at(grid, best(grid.lines.take(MostAbove)))
+  private val FewestWords = 2
+  private val Second = 2
 
-  /** The first row that has the most of these columns; the one that looks like headings where none
-    * has any.
+  /** The row where a person says that the headings are. */
+  def told(file: String, grid: ExpenseGrid, head: HeadRow): Either[ExpenseProblem, ExpenseHead] =
+    head match
+      case HeadRow.Nowhere => Right(lettered(grid))
+      case HeadRow.At(row) =>
+        grid.lines.find(_.at == row).map(of(grid, _)).toRight(ExpenseProblem.NoRow(file, row))
+
+  /** The first of the rows with the most words for columns, two at least, and no date or amount:
+    * nothing else is taken for headings, since it may be a payment, or name somebody.
     */
-  def having(grid: ExpenseGrid, names: Vector[String]): ExpenseHead =
+  def known(grid: ExpenseGrid): Option[ExpenseHead] =
     grid.lines
       .take(MostAbove)
-      .indices
-      .map(at(grid, _))
-      .maxByOption(_.count(names))
-      .filter(_.count(names) > 0)
-      .getOrElse(of(grid))
+      .filterNot(hasFigure)
+      .maxByOption(words)
+      .filter(words(_) >= FewestWords)
+      .map(of(grid, _))
 
-  def score(lines: Vector[ExpenseLine]): HeadScore =
-    lines.lift(best(lines)).fold(HeadScore(0, 0))(line => HeadScore(words(line), line.cells.size))
+  /** The first of the rows with the most of these columns by a heading of their own; the one that
+    * is [[known]] where none has any.
+    */
+  def having(grid: ExpenseGrid, names: Vector[String]): Option[ExpenseHead] =
+    grid.lines
+      .take(MostAbove)
+      .map(of(grid, _))
+      .maxByOption(countIn(_, names))
+      .filter(countIn(_, names) > 0)
+      .orElse(known(grid))
 
-  private val FewestWords = 2
+  /** All columns by their letters. */
+  def lettered(grid: ExpenseGrid): ExpenseHead =
+    ExpenseHead(None, grid.columns.map(at => NamedColumn(at, letter(at), "")))
 
-  private def best(lines: Vector[ExpenseLine]): Int =
-    val known = lines.map(words)
-    val most = known.maxOption.getOrElse(0)
-    if most >= FewestWords then known.indexOf(most)
-    else
-      val widest = lines.map(_.cells.size).maxOption.getOrElse(0)
-      lines
-        .indexWhere(line => line.cells.size + line.cells.size >= widest && !hasFigure(line))
-        .max(0)
+  /** How many of these columns a line has as they are written. */
+  def count(line: ExpenseLine, names: Vector[String]): Int =
+    line.cells.values.count(cell => names.contains(cell.text))
 
-  private def words(line: ExpenseLine): Int =
+  /** How many sorts of columns the words of a line tell. */
+  def words(line: ExpenseLine): Int =
     line.cells.values.flatMap(cell => ExpenseWords.column(cell.text)).toSet.size
 
-  private def hasFigure(line: ExpenseLine): Boolean =
-    line.cells.values.exists(cell => ExpenseLook.of(cell).isDefined)
+  private def countIn(head: ExpenseHead, names: Vector[String]): Int =
+    head.columns.count(column => column.heading.nonEmpty && names.contains(column.name))
 
-  private def at(grid: ExpenseGrid, line: Int): ExpenseHead =
-    val headings = grid.columns.map(at => at -> grid.lines(line).cell(at).text)
-    val repeated = headings
-      .groupMap((_, heading) => heading)((at, _) => at)
-      .filter((_, places) => places.sizeIs > 1)
-    ExpenseHead(
-      line,
-      headings.map { (at, heading) =>
-        val name =
-          if heading.isEmpty then letter(at)
-          else
-            repeated
-              .get(heading)
-              .fold(heading)(places => s"$heading (${(places.indexOf(at) + 1).toString})")
-        NamedColumn(at, name, heading)
-      }
-    )
+  private def hasFigure(line: ExpenseLine): Boolean =
+    line.cells.values
+      .flatMap(ExpenseLook.of)
+      .exists(look => look == ExpenseLook.Date || look == ExpenseLook.Amount)
+
+  private def of(grid: ExpenseGrid, line: ExpenseLine): ExpenseHead =
+    val headings = grid.columns.map(at => NamedColumn(at, "", line.cell(at).text))
+    val once = headings
+      .groupBy(_.heading)
+      .collect { case (heading, Vector(_)) if heading.nonEmpty => heading }
+      .toSet
+    val named = headings.foldLeft(Vector.empty[NamedColumn]) { (before, column) =>
+      val taken = once ++ before.map(_.name)
+      val name =
+        if once(column.heading) then column.heading
+        else if column.heading.nonEmpty then free(column.heading, 1, taken)
+        else
+          Some(letter(column.at)).filterNot(taken).getOrElse(free(letter(column.at), Second, taken))
+      before :+ column.copy(name = name)
+    }
+    ExpenseHead(Some(line.at), named)
+
+  /** A name with its place, or the next one where a heading is written so itself. */
+  @tailrec
+  private def free(name: String, place: Int, taken: Set[String]): String =
+    val placed = s"$name (${place.toString})"
+    if taken(placed) then free(name, place + 1, taken) else placed
 
   private def letter(column: Int): String = CellRef(column, 0).text.dropRight(1)

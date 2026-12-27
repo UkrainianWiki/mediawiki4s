@@ -6,10 +6,41 @@ import java.nio.file.{Files, Path}
 enum DateOrder:
   case DayFirst, MonthFirst
 
-/** The columns that a person chose, each by its name among the [[ExpenseTable.headings]]. `dates`
-  * and `decimal`, a point or a comma, settle only what can be read in two ways.
+/** What the dates are that a workbook has as dates, not as texts: right, or with day and month
+  * changed wherever they could be.
+  */
+enum TrueDates:
+  case Right, Turned
+
+/** Which amounts are payments. */
+enum Payments:
+
+  /** The positive ones; the negative are refunds. */
+  case Positive
+
+  /** The negative ones, as in a bank's statement; the positive are money received. */
+  case Negative
+
+  /** All of the chosen column, whichever sign most of them have; what was `received` may stand in
+    * another one.
+    */
+  case OwnColumn(received: Option[String])
+
+/** Where a table has its headings. */
+enum HeadRow:
+
+  /** The row's number, as a spreadsheet program shows it. */
+  case At(row: Int)
+
+  /** It has none: its columns are called by their letters. */
+  case Nowhere
+
+/** The columns that a person chose, each by its name among the [[ExpenseTable.headings]], and the
+  * answers to what was asked. `dates` and `decimal`, a point or a comma, settle only what can be
+  * read in two ways. `head` is `None` where the headings are found by their words.
   */
 final case class Columns(
+    head: Option[HeadRow],
     date: String,
     amount: String,
     line: String,
@@ -17,13 +48,17 @@ final case class Columns(
     inFund: Option[String],
     fund: Option[String],
     year: Option[String],
+    payments: Option[Payments],
     dates: Option[DateOrder],
+    trueDates: Option[TrueDates],
     decimal: Option[Char]
 )
 
-/** What a column of a table of expenses can be. */
+/** What a column of a table of expenses can be; `Received` is what came in where the payments have
+  * a column of their own.
+  */
 enum ExpenseColumn:
-  case Date, Amount, Line, Currency, InFund, Fund, Year
+  case Date, Amount, Received, Line, Currency, InFund, Fund, Year
 
 /** A column to choose from. `name` is its heading, with its place among those of the same heading
   * (`Sum (2)`), or its letter where it has none. The `examples`, three at most, are only of a
@@ -37,7 +72,13 @@ final case class ExpenseHeading(
     asked: Vector[ExpenseQuestion]
 )
 
-/** Tables of expenses that some accounting program saved as `.tsv`, `.csv` or `.xlsx`. */
+/** The columns of a table. Without a `head` no row was known for the headings: the columns are
+  * called by their letters, and a person has to tell which row it is.
+  */
+final case class ExpenseHeadings(head: Option[HeadRow], columns: Vector[ExpenseHeading])
+
+/** Tables of expenses that some accounting program, or a bank, saved as `.tsv`, `.csv` or `.xlsx`.
+  */
 object ExpenseTable:
 
   /** Whether a file may be offered as a table: not one that an office program keeps beside an open
@@ -46,13 +87,17 @@ object ExpenseTable:
   def isOffered(file: Path): Boolean = ExpenseFormat.of(file.getFileName.toString).isDefined
 
   /** The columns of the table in a `file`, of a workbook in its `sheet`, which may be left out
-    * where it has one alone. Nothing is chosen by a proposal.
+    * where it has one alone. `head` is where a person says that the headings are. Nothing is chosen
+    * by a proposal.
     */
   def headings(
       file: Path,
-      sheet: Option[String]
-  ): Either[ExpenseProblem, Vector[ExpenseHeading]] =
-    ExpenseGrid.read(file, sheet, Files.readAllBytes).map(ExpenseProposals.of)
+      sheet: Option[String],
+      head: Option[HeadRow]
+  ): Either[ExpenseProblem, ExpenseHeadings] =
+    ExpenseGrid
+      .read(file, sheet, Vector.empty, Files.readAllBytes)
+      .flatMap(ExpenseProposals.of(file.getFileName.toString, _, head))
 
   /** The expenses of a table by the `columns` chosen; what others hold is never given. */
   def source(file: Path, sheet: Option[String], columns: Columns): ExpenseSource =
@@ -66,5 +111,5 @@ object ExpenseTable:
       bytes: Path => Array[Byte]
   ): ExpenseSource = () =>
     ExpenseGrid
-      .read(file, sheet, bytes)
+      .read(file, sheet, ExpenseRows.names(columns), bytes)
       .flatMap(ExpenseRows.read(file.getFileName.toString, _, columns))

@@ -18,7 +18,8 @@ private[budget] object ExpenseWords:
     InFund -> """.*\b(?:(?:fund|grant)(?:'s)? currency|валюті (?:гранту|фонду))\b.*""",
     Year -> """.*\b(?:year|рік)\b.*""",
     Date -> """.*\b(?:date|дата)\b.*""",
-    Amount -> """.*\b(?:amount|sum|сума)\b.*""",
+    Received -> """.*\b(?:received|credit|кредит|надходження|зараховано)\b.*""",
+    Amount -> """.*\b(?:amount|sum|debit|сума|дебет|видаток|списано)\b.*""",
     Currency -> """.*\b(?:currency|валюта)\b.*""",
     Line -> ("""(?:(?:budget|expense) )?(?:line|category)(?: (?:name|number|code))?|""" +
       """(?:стаття|рядок|категорія)(?: (?:бюджету|витрат|кошторису))?"""),
@@ -29,9 +30,16 @@ private[budget] object ExpenseWords:
   private val Total =
     """(?iU)\b(?:(?:sub-?)?totals?|разом|всього|усього|підсумок)\b""".r
 
+  private val Balance =
+    ("""(?iU)\b(?:balance|turnovers?|залишок|залишки|залишку|сальдо|""" +
+      """оборот|обороти|оборотів)\b""").r
+
   /** What a column is by its heading. */
   def column(heading: String): Option[ExpenseColumn] =
     val name = PublishedText.name(PublishedText.shortLine(heading))
     Headings.collectFirst { case (column, words) if words.matches(name) => column }
+
+  /** Whether a text tells what an account had, or what went through it. */
+  def hasBalance(text: String): Boolean = Balance.findFirstIn(text).isDefined
 
   def hasTotal(text: String): Boolean = Total.findFirstIn(text).isDefined
