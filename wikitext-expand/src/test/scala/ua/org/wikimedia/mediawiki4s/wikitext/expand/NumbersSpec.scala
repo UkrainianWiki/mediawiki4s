@@ -46,5 +46,6 @@ class NumbersSpec extends AnyFlatSpec with Matchers:
     on("MediaWiki:Sunday/en").text shouldBe "12,345"
     on("MediaWiki:Sunday").text shouldBe "12\u00a0345"
     on("MediaWiki:Sunday/pl").problems.map(_.kind.toString) shouldBe Vector("NoLanguage(pl)")
+    on("MediaWiki:Sunday/EN").problems.map(_.kind.toString) shouldBe Vector("NoLanguage(EN)")
     on("Example/en").text shouldBe "12\u00a0345"
   }

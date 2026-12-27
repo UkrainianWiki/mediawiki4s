@@ -11,10 +11,16 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
   /** What the module does not have, by design. */
   private val NotYet = "not-yet"
 
+  /** Pages that ask for the gender of accounts, two of which have told theirs. */
+  private val Accounts = "account"
+
+  /** The forms that MediaWiki gives for those two. */
+  private val Told = Set("m", "f")
+
   for
     (wiki, answers) <- Vector("Ukrainian" -> Answers.saved, "English" -> Answers.savedInEnglish)
     byGroup = answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
-    group <- (byGroup.keySet - NotYet).toVector.sorted
+    group <- (byGroup.keySet - NotYet - Accounts).toVector.sorted
   do
     s"The $wiki pages $group" should "be as MediaWiki has them" in {
       val compared = byGroup(group).map(Compared.of(_, answers))
@@ -22,3 +28,13 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
       val wrong = compared.flatMap(_.difference)
       withClue(wrong.take(5).mkString("\n", "\n", "\n"))(wrong.size shouldBe 0)
     }
+
+  "What an account has told of itself" should "be a problem, and never another form" in {
+    for answers <- Vector(Answers.saved, Answers.savedInEnglish) do
+      val compared =
+        answers.pages.filter(_.page.id.startsWith(Accounts)).map(Compared.of(_, answers))
+      val (told, others) = compared.partition(one => Told(one.answer.expanded))
+      told.size should be > 5
+      told.filterNot(_.waits).map(_.answer.page.id) shouldBe empty
+      others.filterNot(_.waits).flatMap(_.difference) shouldBe empty
+  }

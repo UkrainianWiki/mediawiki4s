@@ -69,14 +69,20 @@ private[expand] object LanguageRules:
 
   private val Tens = 10
   private val Hundreds = 100
-  private val Few = 2L to 4L
+  private val TwoToFour = 2L to 4L
+
+  // The forms of a word in Ukrainian, in the order in which they are given.
+  private val One = 0
+  private val Few = 1
+  private val Many = 2
+  private val Other = 3
 
   private def pluralInUkrainian(number: Long): Int =
     val last = number % Tens
     val isTeen = number % Hundreds / Tens == 1
-    if last == 1 && !isTeen then 0
-    else if Few.contains(last) && !isTeen then 1
-    else 2
+    if last == 1 && !isTeen then One
+    else if TwoToFour.contains(last) && !isTeen then Few
+    else Many
 
   /** `languages/data/grammarTransformations/uk.json`. */
   private val UkrainianCases = Map(
@@ -103,7 +109,7 @@ private[expand] object LanguageRules:
     group = "\u00a0",
     leastGrouped = 5,
     plural = pluralInUkrainian,
-    fractionForm = 3,
+    fractionForm = Other,
     cases = UkrainianCases
   )
 
@@ -134,4 +140,4 @@ private[expand] object LanguageRules:
       .filter(last => last.length < name.length && LanguageCode.matches(last))
       .getOrElse(language)
 
-  private val LanguageCode = "[a-z]{2,}(?:-[a-z0-9]+)*".r
+  private val LanguageCode = "(?i)[a-z]{2,}(?:-[a-z0-9]+)*".r

@@ -67,12 +67,13 @@ private[expand] final class Numbers(rules: LanguageRules, notANumber: => String)
       val decimal = BigDecimal(value.toString).abs
       number match
         case Numbers.Plain(whole, fraction) =>
-          val places = Option(fraction).fold(0)(_.length - 1)
+          val places = (fraction.length - 1).max(0)
+          val least = if whole.length > Numbers.MostPadded then 1 else whole.length
           // Zeros are added to the text: a page may ask for a million of them.
           val known = places.min(decimal.scale.max(0))
           val rounded = decimal.setScale(known, RoundingMode.HALF_EVEN)
-          val point = if fraction == null then "" else rules.decimal
-          sign + joined(rounded, whole.length, point) + "0" * (places - known)
+          val point = if fraction.isEmpty then "" else rules.decimal
+          sign + joined(rounded, least, point) + "0" * (places - known)
         case _ =>
           val rounded = decimal.setScale(Numbers.MostPlaces, RoundingMode.HALF_EVEN)
           val short = rounded.stripTrailingZeros
@@ -104,7 +105,11 @@ private[expand] object Numbers:
 
   private def isDigit(char: Char): Boolean = char >= '0' && char <= '9'
 
-  private val Plain = """-?([0-9]*)(\.[0-9]*)?""".r
+  /** The digits before the point up to which a number keeps the zeros that it begins with. */
+  private val MostPadded = 999
+
+  /** A line may end after the number, as before a tag. */
+  private val Plain = """-?([0-9]*)((?:\.[0-9]*)?)\n?""".r
 
   private val InText =
     """(?:-(?=[0-9.]))?(?:[0-9]+|(?=\.[0-9]))(?:\.[0-9]*)?(?:[Ee][-+]?[0-9]+)?""".r
@@ -113,18 +118,22 @@ private[expand] object Numbers:
 
   private def formatted(call: PlainCall): Result =
     val numbers = call.run.numbers
-    val written = option(call, 1).toSet ++ option(call, 2)
+    val written = Places.flatMap(option(call, _))
     val change: String => String =
-      if written("rawsuffix") then numbers.read
+      if written.contains("rawsuffix") then numbers.read
       else
-        val write = if written("nocommafysuffix") then numbers.ungrouped else numbers.written
-        if written("lossless") then number => lossless(number, numbers, write) else write
+        val write =
+          if written.contains("nocommafysuffix") then numbers.ungrouped else numbers.written
+        if written.contains("lossless") then number => lossless(number, numbers, write) else write
     Result.Text(Marks.around(call.first)(change))
 
   /** `number` written, unless it could not be read back. */
   private def lossless(number: String, numbers: Numbers, write: String => String): String =
     val written = write(number)
     if numbers.read(written) == number then written else number
+
+  /** Where an option may stand among the arguments. */
+  private val Places = Vector(1, 2)
 
   private val Options = Vector("rawsuffix", "nocommafysuffix", "lossless")
 

@@ -42,12 +42,15 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - `formatnum`, `plural` and `grammar` have the rules of **Ukrainian and English**. On a wiki in another language, and in a text of the interface for one
   (`MediaWiki:Sunday/pl`), they are the problem `NoLanguage`.
-- They were compared with MediaWiki on 60,000 random numbers and 30,000 random calls of `plural` and `grammar` in each of the two languages, with no
+- They were compared with MediaWiki in each of the two languages on 60,000 random numbers and 30,000 random calls of `plural` and `grammar`, with no
   difference. What looks like a mistake is MediaWiki's: `{{formatnum:1e20}}` stays `1e20` in Ukrainian, and `{{formatnum:12345678901234567890}}` ends with
   three zeros.
-- `{{plural:}}` knows a form for one number (`0=none`) but no names of forms: `few=b` is a plain form with that text.
+- `{{plural:}}` knows a form for one number (`0=none`) but no names of forms: `few=b` is a plain form with that text. So it is
+  while `$wgUseLeximorph` is off, as it is by default in 1.47.
 - `{{gender:Name|a|b|c}}` is a problem for a name that an account may have, since only the wiki knows what the account has told of itself. For an address, a
-  name that no account may have or no name it is the form of somebody who has told nothing. With one form or none it is that form.
+  name that no account may have or no name it is the form of somebody who has told nothing. With one form or none it is that form. The names that
+  MediaWiki takes for accounts though they look like an address with an empty part (`1:2:3:4:5:6:7:`) are taken for addresses.
+- `{{formatnum:abc}}` puts a page into the wiki's category for numbers that cannot be read. `Expansion.categories` does not have it.
 - `{{grammar:@metadata|…}}` is a problem: MediaWiki takes the names of the authors of its rules for a rule.
 
 ## The start of a line

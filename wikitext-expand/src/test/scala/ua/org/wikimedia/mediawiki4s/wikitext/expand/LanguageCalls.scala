@@ -22,7 +22,16 @@ private[expand] final class LanguageCalls(random: Random):
 
   private def piece: String = random.nextInt(8) match
     case 0 => oneOf("INF", "NAN", "∞", "-INF", "\u2212∞", "Не число", "a", "–", "&nbsp;", "%")
-    case 1 => oneOf("<ref>12345</ref>", "<nowiki>12345</nowiki>", " ", "\n", "<!-- 1 -->")
+    case 1 =>
+      oneOf(
+        "\n<ref>1</ref>",
+        "\n<nowiki/>",
+        "<ref>12345</ref>",
+        "<nowiki>12345</nowiki>",
+        " ",
+        "\n",
+        "<!-- 1 -->"
+      )
     case _ => anyNumber
 
   private def some(most: Int)(make: => String): String =

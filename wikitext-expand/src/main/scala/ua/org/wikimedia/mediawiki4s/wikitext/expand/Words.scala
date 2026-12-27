@@ -11,7 +11,9 @@ private[expand] object Words:
 
   /** The form for a number (`Language::convertPlural`). */
   private def plural(call: PlainCall): Result =
-    val count = counted(call.run.numbers.read(call.first))
+    // Without a digit it is 0, and the wiki's words for what is no number need not be known.
+    val hasDigit = call.first.exists(char => char >= '0' && char <= '9')
+    val count = if hasDigit then counted(call.run.numbers.read(call.first)) else "0"
     val (numbered, forms) = call.rest.partition(isNumbered)
     val exact = numbered.find(form => form.substring(0, form.indexOf('=')) == count)
     Result.Text:
@@ -53,7 +55,10 @@ private[expand] object Words:
   /** Which form is for somebody who has told nothing. */
   private val Neutral = 2
 
+  /** Whether an account may be called so. What stands after the prefix of another wiki, `w:Name`,
+    * is taken for an account of this one, as in MediaWiki.
+    */
   private def mayBeAccount(title: Title): Boolean =
     val name = title.text.value
-    title.interwiki.isEmpty && title.ns == Namespace.User && name.nonEmpty &&
+    (title.interwiki.nonEmpty || title.ns == Namespace.User) && name.nonEmpty &&
     !name.contains('/') && !UserTarget.Ip.isLike(name)

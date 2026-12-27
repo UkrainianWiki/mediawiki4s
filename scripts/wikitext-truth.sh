@@ -152,6 +152,11 @@ $wgLocaltimezone = 'Europe/Kyiv';
 $wgNamespacesWithSubpages = array_fill(0, 16, true);
 END
     fail "the wiki could not be set up"
+  # Two accounts that have told their gender, for {{gender:}}.
+  docker exec -i -w /var/www/html "$NAME" php maintenance/run.php eval > /dev/null << 'END' ||
+foreach ( [ 'ExampleWoman' => 'female', 'Example man' => 'male' ] as $name => $gender ) { $user = MediaWiki\User\User::createNew( $name ); MediaWiki\MediaWikiServices::getInstance()->getUserOptionsManager()->setOption( $user, 'gender', $gender ); $user->saveSettings(); }
+END
+    fail "the accounts could not be made"
 }
 
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.

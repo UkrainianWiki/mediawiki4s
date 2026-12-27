@@ -34,3 +34,11 @@ class WordsSpec extends AnyFlatSpec with Matchers:
     val page = expand("{{gender:ExampleUser|a|b|c}}")
     page.problems.map(_.kind) shouldBe Vector(Kind.NoFunction("gender"))
   }
+
+  "A count without a number" should "not ask for the wiki's words" in {
+    val bare = Expanding.site.copy(messages = Map.empty)
+    val page = Expander(bare, Expanding.templates())
+      .expand(Expanding.Page, "{{plural:x|a|b|c}}", Answers.saved.at)
+    page.text shouldBe "c"
+    page.problems shouldBe empty
+  }
