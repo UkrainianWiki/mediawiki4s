@@ -441,7 +441,8 @@ private[budget] final class ExpensePlacing(
     row.choice.isEmpty && withoutLines(row.table) && !tellsFund
 
   /** A row whose budget year is not known tells nothing of any. One for which a person chose tells
-    * of what its table has too: that this is known until its day.
+    * of what its table has too: that this is known until its day. A payment that a person put on
+    * another fund than its row's tells the days of that one only where no row of its own does.
     */
   private def until(rows: Vector[Looked]): Map[FundAt, LocalDate] =
     val days = for
@@ -450,10 +451,11 @@ private[budget] final class ExpensePlacing(
       (of, year) <- (row.fund -> row.year) +: row.parts.map(part => part.fund -> part.year)
       fund <- of
       if year.isDefined || !fund.byYear
-    yield FundAt(fund.id, year) -> day
-    days.groupMapReduce((of, _) => of)((_, day) => day)((one, other) =>
-      if one.isAfter(other) then one else other
-    )
+    yield (FundAt(fund.id, year), row.fund.contains(fund), day)
+    days.groupBy((of, _, _) => of).map { (of, all) =>
+      val own = all.filter((_, isOwn, _) => isOwn)
+      of -> (if own.isEmpty then all else own).map((_, _, day) => day).max
+    }
 
 private[budget] object ExpensePlacing:
 

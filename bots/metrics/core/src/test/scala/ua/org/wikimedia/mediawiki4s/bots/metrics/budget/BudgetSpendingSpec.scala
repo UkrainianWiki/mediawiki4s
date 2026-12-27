@@ -431,6 +431,32 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       .map(_.isSpentAtLeast) shouldBe Vector(false, true)
   }
 
+  it should "not tell the days of a fund that has a table of its own" in {
+    def day(month: Int, of: Int) = Some(LocalDate.of(2025, month, of))
+    def camp(views: Vector[FundView]) =
+      views.headOption.map(of => (of.since, of.until, of.beginLate, of.isSpentAtLeast))
+    val ofMain = paid("2025-01-10", "10") -> Prizes
+    val ofJune = table("camp.tsv", Some("camp"), inEuro("2025-06-02", "tents", "5"))
+    camp(both(ofMain)(statement(inEuro("2025-01-10", "", "10")), ofJune)) shouldBe
+      Some((day(6, 2), day(6, 2), true, true))
+    // Nor its last day, though a payment of the statement is on its line.
+    val inDecember = paid("2025-12-20", "10") -> Tents
+    val year = statement(inEuro("2025-01-10", "", "-1"), inEuro("2025-12-20", "", "10"))
+    val seen = both(inDecember)(year, OfCamp)
+    camp(seen) shouldBe Some((day(1, 2), day(1, 2), false, false))
+    seen.headOption.flatMap(_.total.spent) shouldBe sum("15")
+    // Without such a table the statement tells them, late as it may begin.
+    camp(both(inDecember)(year)) shouldBe Some((day(1, 10), day(12, 20), false, false))
+    val late = statement(inEuro("2025-06-20", "", "10"))
+    camp(both(paid("2025-06-20", "10") -> Tents)(late)) shouldBe
+      Some((day(6, 20), day(6, 20), true, true))
+    // One whose rows all are of days before the fund tells nothing of it.
+    val before = table("camp.tsv", Some("camp"), inEuro("2024-06-02", "tents", "5"))
+    camp(both(paid("2025-06-20", "10") -> Tents)(late, before)).map((since, _, isLate, _) =>
+      (since, isLate)
+    ) shouldBe Some((day(6, 20), true))
+  }
+
   "A choice without its payment" should "make its fund uncertain while a table did not read" in {
     val put = paid("2025-01-10", "10") -> Tents
     val lost = notRead("a.tsv", Some("main"))

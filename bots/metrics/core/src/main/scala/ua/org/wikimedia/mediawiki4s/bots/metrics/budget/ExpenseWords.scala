@@ -37,7 +37,8 @@ private[budget] object ExpenseWords:
     * `ФВ` and `ФО` are those who really paid and received, and `СПП` is of their taxes.
     */
   private val Private: Regex =
-    val anywhere = """account(?!ing)|card|payee|birth|born|iban|passport|(?<!роз)рахун|""" +
+    val anywhere = """account(?!ing)|card|payee|recipient|beneficiary|counterparty|birth|""" +
+      """born|iban|passport|(?<!роз)рахун|""" +
       """народж|народив|народил|паспорт|єдрпоу|рнокпп|кореспонд|контрагент|отримувач|""" +
       """одержувач|платник|найменуван|призначен|картк|карток"""
     val atStart = "description|project|purpose|details|опис|про[єе]кт"

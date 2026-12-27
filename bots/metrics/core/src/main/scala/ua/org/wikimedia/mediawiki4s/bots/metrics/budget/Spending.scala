@@ -26,9 +26,16 @@ final case class AllSpent(
 ) extends Unshown
 
 /** The days that a table covers: from that of its first row to that of its last, of whatever fund
-  * these are, days after today left out. The `fund` is `None` where the table may be of any.
+  * these are, days after today left out. The `fund` is `None` where a column tells it. A table that
+  * `isStatement` names no lines: a person may put its payments on any fund, but it covers the days
+  * of another one than its own only where no table of that fund does.
   */
-final case class Covered(fund: Option[String], first: LocalDate, last: LocalDate)
+final case class Covered(
+    fund: Option[String],
+    isStatement: Boolean,
+    first: LocalDate,
+    last: LocalDate
+)
 
 /** What is known `today` of the money spent. `local` is the local currency, and `read` and
   * `notRead` have the fund of each table that was read and of each that was not, `None` for one
@@ -63,8 +70,9 @@ final case class Spending(
     since(fund, year).exists(isLate(_, Spending.firstDay(fund, year)))
 
   private def coveredFrom(fund: String, first: LocalDate): Option[LocalDate] =
-    covered
-      .filter(of => of.fund.forall(_ == fund) && !of.last.isBefore(first))
+    val told = covered.filterNot(_.last.isBefore(first))
+    val own = told.filter(_.fund.forall(_ == fund))
+    (if own.isEmpty then told.filter(_.isStatement) else own)
       .map(of => if of.first.isBefore(first) then first else of.first)
       .minOption
 
@@ -145,25 +153,27 @@ object Spending:
       Expenses.placed(tables.map(_.table), budget, files.pairs, files.choices, files.rates, today)
     val (read, notRead) =
       tables.filterNot(of => placed.replaced.contains(of.table.name)).partition(_.isRead)
-    def fundOf(of: ChosenTable) =
-      of.table.fund.filterNot(_ => of.hasFunds || !of.table.namesLines)
+    def ownOf(of: ChosenTable) = of.table.fund.filterNot(_ => of.hasFunds)
+    def fundOf(of: ChosenTable) = ownOf(of).filter(_ => of.table.namesLines)
     Spending(
       placed,
       localOf(files.rates, tables),
       read.map(fundOf),
       notRead.map(fundOf),
-      read.flatMap(of => coveredBy(of.table.rows, fundOf(of), today)),
+      read.flatMap(of => coveredBy(of.table, ownOf(of), today)),
       today
     )
 
   /** `None` for rows of which none has a day until `today`. */
   private def coveredBy(
-      rows: Vector[ExpenseRow],
+      table: TableOfExpenses,
       fund: Option[String],
       today: LocalDate
   ): Option[Covered] =
-    val days = rows.flatMap(_.date).filterNot(_.isAfter(today))
-    days.minOption.zip(days.maxOption).map((first, last) => Covered(fund, first, last))
+    val days = table.rows.flatMap(_.date).filterNot(_.isAfter(today))
+    days.minOption
+      .zip(days.maxOption)
+      .map((first, last) => Covered(fund, !table.namesLines, first, last))
 
   /** The one local money of the rates, or else the one currency of the tables. */
   private def localOf(rates: Rates, tables: Vector[ChosenTable]): Option[String] =

@@ -561,7 +561,7 @@ class BudgetPaymentsSpec extends AnyFlatSpec with Matchers with InputFiles:
     def refused(change: (String, ujson.Value)*) =
       withClue(change) {
         val said = why(choose(of, having(Chosen, "columns" -> having(Columns, change*))), 422)
-        said should startWith("columns: ")
+        said should startWith(s"columns of $Statement: ")
         for (_, heading) <- change do said should not include heading.str
       }
     val others = Vector("document", "line", "fund", "currency", "year", "inFund", "date", "amount")
@@ -574,11 +574,28 @@ class BudgetPaymentsSpec extends AnyFlatSpec with Matchers with InputFiles:
       other <- others
       heading <- Vector("Payee", "Payee (2)", "Purpose of payment", "Код ЄДРПОУ отримувача")
     do refused(other -> heading)
-    refused("document" -> "Account")
+    for heading <- Vector(
+        "Account",
+        "Recipient's name",
+        "Counterparty bank",
+        "Beneficiary's tax no"
+      )
+    do refused("document" -> heading)
     val received = having(Columns, "payments" -> "own-column", "received" -> "Tax")
-    why(choose(of, having(Chosen, "columns" -> received)), 422) should startWith("columns: ")
+    why(choose(of, having(Chosen, "columns" -> received)), 422) should
+      startWith(s"columns of $Statement: ")
     view(of)("tables")("chosen") shouldBe ujson.Arr()
     ok(choose(of, Chosen)): Unit
+    // One chosen earlier that another table is to be saved beside.
+    val other = "other.csv"
+    of.write(other, of.text(Statement))
+    val settings = ujson.read(of.text(Settings))
+    settings("expenses")(0)("columns")("document") = "To whom"
+    of.write(Settings, ujson.write(settings))
+    val before = view(of)("tables")("chosen")(0)("asked")
+    before("columns")("document").str shouldBe "To whom"
+    why(choose(of, having(Chosen, "file" -> other), before), 422) should
+      startWith(s"columns of $Statement: ")
   }
 
   "Whom somebody paid" should "be in no other answer, refusal or file" in {

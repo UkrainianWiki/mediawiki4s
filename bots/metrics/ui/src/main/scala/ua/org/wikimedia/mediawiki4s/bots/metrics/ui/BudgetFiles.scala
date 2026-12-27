@@ -281,8 +281,8 @@ final class BudgetFiles private[ui] (
     else if columns.columns.exists(_.showsPeople) then
       Some(
         Unfit(
-          "columns: the payee, the purpose and the tax number tell of people, so that the column " +
-            "of one of them cannot be another one too"
+          s"columns of ${asked.name}: the payee, the purpose and the tax number tell of people, " +
+            "so that the column of one of them cannot be another one too"
         )
       )
     else
