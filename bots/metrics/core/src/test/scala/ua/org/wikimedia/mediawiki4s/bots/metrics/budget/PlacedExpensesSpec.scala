@@ -644,7 +644,13 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       row.amount
         .zip(currency)
         .map(Money(_, _))
-        .orElse(row.inFund.known.zip(fund.flatMap(currencies.get)).map(Money(_, _)))
+        .orElse(
+          row.inFund.known
+            // A 0 beside an amount is none.
+            .filter(_.signum != 0 || row.amount.forall(_.signum == 0))
+            .zip(fund.flatMap(currencies.get))
+            .map(Money(_, _))
+        )
     val pairs = Vector(
       LinePair("main", Some(2026), "way", keyOf("gifts")),
       LinePair("main", Some(2026), "gone", keyOf("no-more"))

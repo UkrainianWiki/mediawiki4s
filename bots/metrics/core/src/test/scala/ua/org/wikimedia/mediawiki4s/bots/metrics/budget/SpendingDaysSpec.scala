@@ -336,6 +336,24 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
       Some((Vector.empty, false))
   }
 
+  it should "not be known by one on no line of which two tables tell two years, paid or received" in {
+    for
+      amount <- Vector(-7, 7)
+      // On no line, and on one of each year.
+      written <- Vector("", "room")
+    do
+      val paid = row(2, JanuaryDay, written, amount)
+        .copy(document = "17", accounts = PaymentAccounts("XX00EXAMPLE1", "XX00SHOP1"))
+      val books = table("books.csv", "club", namesLines = true)(paid.copy(year = Told.Is(Year)))
+      val bank = table("bank.csv", "club", namesLines = true)(paid)
+      for tables <- Vector(books, bank).permutations do
+        withClue((amount, written, tables.map(_.table.name))) {
+          isMissed(ofNextYear()(tables*)) shouldBe Some((Vector("club"), true))
+        }
+      // Where the statement alone has it, it is of the year of its day.
+      isMissed(ofNextYear()(bank)).map((missing, _) => missing) shouldBe Some(Vector.empty)
+  }
+
   it should "not be known by a payment that a person put on a line of last year" in {
     val bank = table("bank.csv", "club", namesLines = false)(row(2, JanuaryDay, "", 7))
     isMissed(ofNextYear(put(JanuaryDay, 7, Room))(bank)) shouldBe Some((Vector("club"), true))

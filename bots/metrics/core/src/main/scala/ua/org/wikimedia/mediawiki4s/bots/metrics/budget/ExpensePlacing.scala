@@ -188,14 +188,19 @@ private[budget] final class ExpensePlacing(
     yield LineAt(of.id, place.year, key) -> day
     ReadRow(table, tableAt, at, row, fund, year, way, moneyOf(table, row, fund), line)
 
-  /** As it was paid, else in the currency of its `fund`. */
+  /** As it was paid, else in the currency of its `fund`, where a 0 beside an amount is none: by it
+    * a payment and a refund would be equal.
+    */
   private def moneyOf(
       table: TableOfExpenses,
       row: ExpenseRow,
       fund: Option[Fund]
   ): Option[Money] =
     ownMoney(table, row).orElse(
-      row.inFund.known.zip(fund).map((sum, of) => Money(sum, of.currency))
+      row.inFund.known
+        .filterNot(_ => hasZeroBeside(row))
+        .zip(fund)
+        .map((sum, of) => Money(sum, of.currency))
     )
 
   /** A person's choice comes before what is written. */
@@ -622,7 +627,8 @@ private[budget] final class ExpensePlacing(
   /** A row whose budget year is not known tells nothing of a fund that is looked at by year. A
     * payment is of each table that has it, and one that a person put on a line is, in a table whose
     * row is of that line's fund, that fund's own. Its year is that in which it counts, which
-    * another table or a person may tell: a row alone may have only the year of its day.
+    * another table or a person may tell: a row alone may have only the year of its day. Where its
+    * tables tell two, it tells of neither.
     */
   private def covered(rows: Vector[Looked]): Vector[Covered] =
     val paid = for
@@ -630,7 +636,11 @@ private[budget] final class ExpensePlacing(
       day <- payment.row.date.toVector
       row <- payment.rows
       known = payment.parts.filter(part => part.fund == row.fund && part.year.isDefined)
-      own = if known.isEmpty then Vector(row.year) else known.map(_.year)
+      isOfTwo = payment.parts.exists(part =>
+        part.isAsWritten && part.fund == row.fund && yearOfItself(payment, part).isEmpty
+      )
+      own =
+        if known.nonEmpty then known.map(_.year) else Vector(row.year.filterNot(_ => isOfTwo))
       (of, told) <- own.map(row.fund -> _) ++
         payment.parts.filterNot(_.isAsWritten).map(part => part.fund -> part.year)
       fund <- of
