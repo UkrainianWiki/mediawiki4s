@@ -214,23 +214,31 @@ test('of made-up pages in every form each change passes the guard and leaves the
 
 describe('a long page made to hold up the reader', () => {
   const call = `{{Monument|${from}}}`
-  const many = 40000
-  test.each([
-    ['of tags that hide', '<includeonly>x</includeonly>'.repeat(many) + call, true],
-    ['of tags without an end', '<ref>'.repeat(many) + call, true],
-    ['of tags that nothing closes', call + '<includeonly '.repeat(many), true],
-    ['of tags within a tag', `${'<ref '.repeat(many)}></ref>${call}`, true],
-    ['of comments without an end in a call', `{{Monument|${from}|<nowiki>${'<!--'.repeat(many)}</nowiki>}}`, false],
-    ['of blanks', `{{Monument|1${' '.repeat(5 * many)}x}}{{Monument|a${' '.repeat(5 * many)}b=1|${from}}}`, true],
-    ['of calls within calls', `{{Monument|${from}|`.repeat(many / 4) + '}}'.repeat(many / 4), false]
-  ])('%s is read and looked at within a second', (_, text, passes) => {
-    const start = performance.now()
-    expect(idsIn(text, names)).toContain(from)
-    const made = change(text)
-    expect(made).not.toBeNull()
-    expect(onlyIdChanged(text, made!, names, from, to)).toBe(passes)
-    expect(performance.now() - start).toBeLessThan(1000)
-  })
+  /** The fastest of three runs, which a busy machine slows the least. */
+  const timed = (text: string, passes: boolean): number =>
+    Math.min(
+      ...[1, 2, 3].map(() => {
+        const started = performance.now()
+        expect(idsIn(text, names)).toContain(from)
+        const made = change(text)
+        expect(made).not.toBeNull()
+        expect(onlyIdChanged(text, made!, names, from, to)).toBe(passes)
+        return performance.now() - started
+      })
+    )
+  test.each<[string, (many: number) => string, boolean]>([
+    ['of tags that hide', many => '<includeonly>x</includeonly>'.repeat(many) + call, true],
+    ['of tags without an end', many => '<ref>'.repeat(many) + call, true],
+    ['of tags that nothing closes', many => call + '<includeonly '.repeat(many), true],
+    ['of tags within a tag', many => `${'<ref '.repeat(many)}></ref>${call}`, true],
+    ['of comments without an end in a call', many => `{{Monument|${from}|<nowiki>${'<!--'.repeat(many)}</nowiki>}}`, false],
+    ['of blanks', many => `{{Monument|1${' '.repeat(5 * many)}x}}{{Monument|a${' '.repeat(5 * many)}b=1|${from}}}`, true],
+    ['of calls within calls', many => `{{Monument|${from}|`.repeat(many / 4) + '}}'.repeat(many / 4), false]
+  ])('%s is read and looked at in time that grows with its length', (_, text, passes) => {
+    const few = timed(text(4000), passes)
+    // Ten times the length: about ten times the time, a hundred were it read anew at each place.
+    expect(timed(text(40000), passes)).toBeLessThan(40 * Math.max(few, 1))
+  }, 60_000)
 
   test('is cut at the first tag that nothing closes, and no earlier', () => {
     const old = `{{Monument|${from}}}`
