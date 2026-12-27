@@ -14,8 +14,7 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
   outside Wikimedia's wikis registers without it is read as a template.
 - **A name with `#` first** is always a function's. The wiki shows `{{#nosuch:x}}` as text, but `WikiSyntax.wikimedia` does not know the words of a wiki's own
   language, so it could not tell `{{#якщо:x}}` from that.
-- **`subst:`, `safesubst:`, `msg:`, `msgnw:`, `raw:`** are known in English only. A call with the wiki's own word for one reads as a template of that
-  name.
+- **`subst:`, `safesubst:`, `msg:`, `msgnw:`, `raw:`** are read by the wiki's own words. `WikiSyntax.wikimedia` knows the English ones only.
 - **Capital letters and length:** on a wiki whose template namespace alone keeps the case of the first letter, a name of nearly 255 bytes whose capital
   takes more bytes is read as no page's, unless `Template:` stands before it.
 
@@ -49,8 +48,8 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 - **`link=` of a file** is a part of the file and no link of its own, though MediaWiki records its page as linked.
 - **`[[Category:A|]]`** is no link in MediaWiki, so it gives no category.
 - **A sort key** is given as written, its calls and markup too.
-- **Redirects:** `categories` gives the target of `#REDIRECT [[Category:Example files]]`, though MediaWiki does not put the page there: the wiki's words
-  for a redirect are not known.
+- **Redirects:** `categories` gives the target of `#REDIRECT [[Category:Example files]]`, though MediaWiki does not put the page there.
+  `Wikitext.redirect` tells whether a page is one.
 
 ### Headings
 

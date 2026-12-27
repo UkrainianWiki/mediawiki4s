@@ -14,7 +14,7 @@ class MarkupWordsIntegrationSpec extends AnyFlatSpec with Matchers:
     s"The functions of $host" should "be called in one way only" taggedAs Integration in {
       val wiki = Wiki(host)
       // Each word as it is not to be called.
-      val calls = wiki.site.markupWords.functions.toVector.map: word =>
+      val calls = wiki.site.markupWords.functions.values.flatten.toVector.map: word =>
         if word.text.startsWith("#") then s"{{${word.text.drop(1)}:zz}}"
         else s"{{#${word.text}:zz}}"
       val expanded = wiki.call(ExpandTemplates(calls.mkString(Between))).wikitext.split(Between)

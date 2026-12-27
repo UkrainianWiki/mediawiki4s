@@ -35,7 +35,7 @@ private[wikitext] object TemplateNames:
     * wiki.
     */
   def title(name: String, syntax: WikiSyntax): Option[PageTitle] =
-    val called = withoutModifiers(withoutSubst(trimmed(name)))
+    val called = withoutModifiers(withoutSubst(trimmed(name), syntax), syntax)
     if isFunction(called, syntax) then None
     else
       pageOf(called, syntax) match
@@ -54,21 +54,21 @@ private[wikitext] object TemplateNames:
   /** What `call`, a node of `source` with its links read, calls. */
   def of(source: String, call: Node.Template, syntax: WikiSyntax): CalledName =
     if call.arguments.isEmpty && isVariable(source, call, syntax) then CalledName.Function
-    else if isFunction(withoutModifiers(startOf(source, call.name)), syntax) then
+    else if isFunction(withoutModifiers(startOf(source, call.name, syntax), syntax), syntax) then
       CalledName.Function
     else if call.name.nodes.exists(holdsCall) then CalledName.Unread
     else
       val text = call.name.nodes.map(textOf(source, _)).mkString
-      pageOf(withoutModifiers(withoutSubst(trimmed(text))), syntax)
+      pageOf(withoutModifiers(withoutSubst(trimmed(text), syntax), syntax), syntax)
 
   /** Whether `call` is of a variable when it has no arguments. */
   def isVariable(source: String, call: Node.Template, syntax: WikiSyntax): Boolean =
-    isText(call.name) && syntax.isVariable(startOf(source, call.name))
+    isText(call.name) && syntax.variableId(startOf(source, call.name, syntax)).isDefined
 
   /** The text before the first node that is not text: the whole name, when there is none. */
-  private def startOf(source: String, name: Part): String =
+  private def startOf(source: String, name: Part, syntax: WikiSyntax): String =
     val texts = name.nodes.takeWhile(isPlain).collect { case Node.Text(span) => span.in(source) }
-    withoutSubst(trimmed(Siblings.readFrom(texts.mkString)))
+    withoutSubst(trimmed(Siblings.readFrom(texts.mkString)), syntax)
 
   private def isPlain(node: Node): Boolean = node match
     case _: (Node.Text | Node.Comment | Node.Ignored) => true
@@ -98,23 +98,20 @@ private[wikitext] object TemplateNames:
     case _: (Node.Comment | Node.Ignored) => ""
     case _                                => "["
 
-  private val Substitutions = Vector("safesubst:", "subst:")
-  private val Messages = Vector("msgnw:", "msg:")
-  private val Raw = Vector("raw:")
+  private val Substitutions = Vector("safesubst", "subst")
+  private val Messages = Vector("msgnw", "msg")
+  private val Raw = Vector("raw")
 
-  /** The words are those of English, which every wiki takes: the wiki's words of its own language
-    * are not among its [[ua.org.wikimedia.mediawiki4s.title.MarkupWords]].
-    */
-  private def withoutSubst(name: String): String = trimmed(without(name, Substitutions))
+  private def withoutSubst(name: String, syntax: WikiSyntax): String =
+    trimmed(without(name, Substitutions, syntax))
 
   /** `msg:`, `msgnw:` and `raw:` say how the page is put in, not which. */
-  private def withoutModifiers(name: String): String = without(without(name, Messages), Raw)
+  private def withoutModifiers(name: String, syntax: WikiSyntax): String =
+    without(without(name, Messages, syntax), Raw, syntax)
 
-  /** `name` without the first of `prefixes` that it begins with, in any case. */
-  private def without(name: String, prefixes: Vector[String]): String =
-    prefixes
-      .find(prefix => name.regionMatches(true, 0, prefix, 0, prefix.length))
-      .fold(name)(prefix => name.substring(prefix.length))
+  /** `name` without the word of the first of `ids` that it begins with. */
+  private def without(name: String, ids: Vector[String], syntax: WikiSyntax): String =
+    ids.flatMap(syntax.afterWord(_, name)).headOption.getOrElse(name)
 
   /** No page has a name with `#` first, so such a name is a function's even if the wiki's words are
     * not all known.
@@ -122,7 +119,7 @@ private[wikitext] object TemplateNames:
   private def isFunction(name: String, syntax: WikiSyntax): Boolean =
     name.startsWith("#") || {
       val colon = name.indexWhere(char => char == ':' || char == '\uff1a')
-      colon >= 0 && syntax.isFunction(name.substring(0, colon))
+      colon >= 0 && syntax.functionId(name.substring(0, colon)).isDefined
     }
 
   private val SubpageStarts = Vector("/", "../")

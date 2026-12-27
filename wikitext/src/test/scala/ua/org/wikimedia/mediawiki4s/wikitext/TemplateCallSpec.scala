@@ -277,18 +277,46 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
   }
 
   private def ofWords(source: String, functions: String*): Vector[TemplateCall] =
-    val words = MarkupWords(
+    ofWiki(source, functions.map(word => word -> Vector(word)).toMap, Map.empty)
+
+  private def ofWiki(
+      source: String,
+      functions: Map[String, Vector[String]],
+      others: Map[String, Vector[String]]
+  ): Vector[TemplateCall] =
+    def words(texts: Vector[String]) = texts.map(MarkupWords.Word(_, caseSensitive = false)).toSet
+    val magicWords = MarkupWords(
       Set.empty,
-      functions.map(MarkupWords.Word(_, caseSensitive = false)).toSet,
-      Set.empty,
+      functions.view.mapValues(words).toMap,
+      Map.empty,
+      others.view.mapValues(words).toMap,
       Vector.empty
     )
-    Wikitext.parse(source, WikiSyntax.of(TitleCodec(namespaces), words)).templates
+    Wikitext.parse(source, WikiSyntax.of(TitleCodec(namespaces), magicWords)).templates
 
   it should "go by the wiki's own words" in {
     val calls = ofWords("{{#якщо:a|b}}{{#ЯКЩО:a|b}}{{якщо:a|b}}", "#якщо")
     calls.map(_.isFunction) shouldBe Vector(true, true, false)
     calls.flatMap(_.title) shouldBe Vector(PageTitle("Шаблон:Якщо:a"))
+  }
+
+  it should "go by the wiki's own words for how a page is put in" in {
+    val others = Map(
+      "subst" -> Vector("ПІДСТ:", "SUBST:"),
+      "msgnw" -> Vector("НОВНУТР:"),
+      "raw" -> Vector("СИРИЙ:")
+    )
+    Vector("{{ПІДСТ:А}}", "{{ підст: А }}", "{{subst:А}}", "{{новнутр:А}}", "{{НОВНУТР:Сирий:А}}")
+      .foreach: source =>
+        withClue(s"$source: "):
+          ofWiki(source, Map.empty, others).flatMap(_.title) shouldBe Vector(PageTitle("Шаблон:А"))
+    ofWiki("{{msgnw:А}}", Map.empty, others).flatMap(_.title) shouldBe
+      Vector(PageTitle("Шаблон:Msgnw:А"))
+  }
+
+  it should "take the English words where the wiki's are not given" in {
+    ofWiki("{{subst:А}}{{msg:А}}", Map.empty, Map.empty).flatMap(_.title) shouldBe
+      Vector(PageTitle("Шаблон:А"), PageTitle("Шаблон:А"))
   }
 
   it should "be true for a function's word that is a namespace's name too" in {
