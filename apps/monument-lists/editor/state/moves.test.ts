@@ -222,6 +222,39 @@ describe('two tabs of a page that was moved', () => {
     expect(offered(await open(y))).toEqual([])
   })
 
+  test('the first to be pressed only after work there leaves that work as it is', async () => {
+    const { wiki, storage, open } = setting()
+    const old = await open(x)
+    set(old, 0, 'mine')
+    wiki.move(x, y)
+    // The move has a revision of its own, to which the changes are carried.
+    wiki.change(y, text => `${text}\n`)
+    set(await open(y), 1, 'more')
+    const record = storage.getItem(numbered(101))
+    expect(await old.save('s')).toEqual({ kind: 'away' })
+    expect(old.away.value).toMatchObject({ kept: 'kept' })
+    expect(storage.getItem(numbered(101))).toBe(record)
+    const last = await open(y)
+    expect(last.changes.value).toMatchObject([{ to: 'mine' }, { to: 'more' }])
+    expect(last.unapplied.value).toEqual([])
+  })
+
+  test('of which one goes on after the page is deleted too keep what the other has', async () => {
+    const { wiki, storage, open } = setting()
+    const [a, b] = [await open(x), await open(x)]
+    set(a, 0, 'of a')
+    set(b, 1, 'of b')
+    wiki.move(x, y)
+    wiki.remove(x)
+    await a.save('s')
+    wiki.remove(y)
+    await a.save('s')
+    expect(a.away.value).toEqual({ kind: 'deleted' })
+    set(a, 2, 'more')
+    const all = kept(storage).map(key => storage.getItem(key)).join()
+    for (const one of ['of a', 'of b', 'more']) expect(all).toContain(one)
+  })
+
   test('a second press leaves alone what is done under the new title', async () => {
     const { wiki, storage, open } = setting()
     const old = await open(x)

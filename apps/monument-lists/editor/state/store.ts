@@ -162,6 +162,16 @@ export function storeOf(storage: Storage, key: string) {
     return true
   }
 
+  /**
+   * The record that is here now was not made of the one that this tab last had: a note that is
+   * missing in it was not dropped, and what this tab was told of may stand nowhere else.
+   */
+  function anew(): void {
+    had = new Set()
+    known.clear()
+    noted.clear()
+  }
+
   /** What is kept, here and in the places given; nothing when the browser refuses. */
   function read(from: readonly string[] = []): InStore | undefined {
     try {
@@ -268,11 +278,8 @@ export function storeOf(storage: Storage, key: string) {
       // Of the records that stay where they are, this tab has its own alone.
       for (const other of kept) if (other !== old || !same) left.delete(other)
       if (stays) seen = null
-      // Another tab may have brought the record here first. What this one held without its changes,
-      // or was told and no longer has, is not dropped there: it is told anew.
-      had = new Set()
-      known.clear()
-      noted.clear()
+      // Another tab may have brought the record here first.
+      anew()
       seenAt = place()
     } catch {
       // Nothing was removed, and the next write tells that the browser refuses.
@@ -288,12 +295,26 @@ export function storeOf(storage: Storage, key: string) {
     }
   }
 
-  /** Whether the record is as this tab last had it. */
-  function isSeen(): boolean {
+  /** The record as another tab left it since this one last had it; null when it is gone. */
+  function changed(): string | null | undefined {
     try {
-      return storage.getItem(place()) === seen
+      const text = storage.getItem(place())
+      return text === seen ? undefined : text
     } catch {
-      return true
+      return undefined
+    }
+  }
+
+  /** Puts such a record in the place of the one that this tab wrote over it. */
+  function putBack(text: string | null): void {
+    try {
+      const at = place()
+      if (storage.getItem(at) !== seen) return
+      if (text === null) storage.removeItem(at)
+      else storage.setItem(at, text)
+      anew()
+    } catch {
+      // The one written since stays, which has the other's changes set apart.
     }
   }
 
@@ -307,5 +328,5 @@ export function storeOf(storage: Storage, key: string) {
     }
   }
 
-  return { read, write, remove, moveTo, has, isSeen, dropNewer }
+  return { read, write, remove, moveTo, has, changed, putBack, dropNewer }
 }

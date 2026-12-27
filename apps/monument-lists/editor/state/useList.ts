@@ -260,8 +260,8 @@ export function useList(
   /** The place of the page's record, once its number is known, and that number. */
   let store: ReturnType<typeof storeOf> | undefined
   let storeOfPage = 0
-  /** Of the save on its way: another tab had done with the record, which was kept anew for it. */
-  let doneElsewhere = false
+  /** Of the save on its way: the record as another tab had left it, null when it was done with. */
+  let elsewhere: string | null | undefined
   /** The other places from which the record is taken as it is first read. */
   let bringing: string[] = []
   const written = layoutOf(config)
@@ -479,7 +479,8 @@ export function useList(
     // The browser may have room again.
     if (storageFailed.value && base.value) persist()
     const place = enter(page)
-    if (doneElsewhere) place.remove()
+    // What this tab has was in the record that the other found, so nothing of it is lost.
+    if (elsewhere !== undefined) place.putBack(elsewhere)
     if (!base.value && !restored) {
       const { stored, full } = place.read(bringing) ?? {}
       return full ? 'not' : stored ? 'kept' : 'none'
@@ -567,7 +568,7 @@ export function useList(
         )
       }
       if (redirect) return leave({ kind: 'redirect' }, anew)
-      if (away.value?.kind === 'moved' && !storageFailed.value && !store?.isSeen()) {
+      if (away.value?.kind === 'moved' && !storageFailed.value && store?.changed() !== undefined) {
         forget()
         current = undefined
       }
@@ -1352,7 +1353,7 @@ export function useList(
       left: leftOf(sheet.read, sheet, entries.value, mends.value, text, config),
       items: itemsOf(sheet.page, changes.value, config)
     }
-    doneElsewhere = !store!.isSeen() && !store!.has()
+    elsewhere = storageFailed.value ? undefined : store!.changed()
     // Kept before it is sent, so that a page closed meanwhile can still tell whether it arrived.
     persist(sending)
     let result: Saved
@@ -1394,7 +1395,8 @@ export function useList(
       outcome.value = result
       return result
     } finally {
-      saving = doneElsewhere = false
+      saving = false
+      elsewhere = undefined
     }
   }
 
