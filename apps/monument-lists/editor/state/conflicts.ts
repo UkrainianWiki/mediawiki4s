@@ -185,6 +185,33 @@ function ofSameRow(pending: Pending[], own: Pending, asks: (c: Conflict) => bool
   )
 }
 
+/**
+ * The other conflicts that one answer goes for: 'theirs' drops what waits for this one, and of a
+ * row that was not found every change that waits for that row; choosing row `at` chooses it for
+ * each change of the row that asks for it.
+ */
+function alongside(pending: Pending[], own: Pending, side: 'mine' | 'theirs', at?: number) {
+  if (side === 'mine') {
+    return at === undefined
+      ? []
+      : ofSameRow(pending, own, c => asksRow(c) && c.candidates!.includes(at))
+  }
+  const same = rowLost(own.conflict) ? ofSameRow(pending, own, rowLost) : []
+  return [...same, ...[own, ...same].flatMap(p => waiting(pending, p.conflict))]
+}
+
+/** The changes that some answer to the conflict settles beside its own. */
+export function changesAlong(pending: Pending[], conflict: Conflict): Change[] {
+  const own = pending.find(p => p.conflict === conflict)
+  if (!own) return []
+  const rows = asksRow(own.conflict) ? own.conflict.candidates! : []
+  const all = [
+    ...alongside(pending, own, 'theirs'),
+    ...rows.flatMap(at => alongside(pending, own, 'mine', at))
+  ]
+  return [...new Set(all)].map(p => p.conflict.change)
+}
+
 /** What the row has in the field, as the changes made already leave it. */
 function current(sheet: Sheet, entries: Entry[], row: number, field: string): string {
   for (const { change } of entries) {
@@ -291,8 +318,7 @@ export function settle(
   const without = (settled: Pending[]): Pending[] => pending.filter(p => !settled.includes(p))
   const done: Resolution = { kind: 'done' }
   if (side === 'theirs') {
-    const gone = [own, ...(rowLost(own.conflict) ? ofSameRow(pending, own, rowLost) : [])]
-    const all = [...gone, ...gone.flatMap(p => waiting(pending, p.conflict))]
+    const all = [own, ...alongside(pending, own, 'theirs')]
     return { resolution: done, next: { entries, pending: without(all) } }
   }
   const { because } = own.conflict
@@ -304,10 +330,7 @@ export function settle(
   /** The row of the page that was chosen, when that was the question. */
   const at =
     asksRow(own.conflict) && choice && 'row' in choice ? choice.row : undefined
-  const siblings =
-    at === undefined
-      ? []
-      : ofSameRow(pending, own, c => asksRow(c) && c.candidates!.includes(at))
+  const siblings = alongside(pending, own, 'mine', at)
   /** Those left, of which what waited for a settled one waits no more and is asked for by itself. */
   const release = (settled: Pending[]): Pending[] =>
     without(settled).map(p => {

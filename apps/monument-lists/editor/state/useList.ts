@@ -33,6 +33,7 @@ import {
 } from './carry.ts'
 import {
   refusalOf,
+  changesAlong,
   mendedRow,
   settle,
   type Choice,
@@ -1016,6 +1017,9 @@ export function useList(
     return resolution
   }
 
+  /** The person's other changes that an answer to the conflict settles too. */
+  const along = (conflict: Conflict): Change[] => changesAlong(pending.value, conflict)
+
   /** The same answer to several conflicts, as one step of `undo`. */
   function resolveAll(all: Conflict[], side: 'mine' | 'theirs'): Resolution {
     const sheet = editable()
@@ -1240,6 +1244,7 @@ export function useList(
     canUndo,
     resolve,
     resolveAll,
+    along,
     placeIn,
     diff,
     original,

@@ -114,6 +114,7 @@
 	"conflicts-drop": "Button: the person's change is dropped.",
 	"conflicts-mine-all": "Button: the same answer for equal clashes. $1 is their number.",
 	"conflicts-theirs-all": "Button: the same answer for equal clashes. $1 is their number.",
+	"conflicts-along": "Heading of the list of the person's other changes that the answer settles. $1 is their number.",
 	"conflicts-done": "Said after a clash is settled. $1 is the number left.",
 	"conflicts-stayed": "Told where an answer did not make all of the changes. $1 is their number.",
 	"conflicts-removed": "Told when the chosen row was removed by the person.",

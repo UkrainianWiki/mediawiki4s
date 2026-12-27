@@ -252,3 +252,16 @@ test('a row removed meanwhile is told: nothing was made', async () => {
   await press('Review the changes')
   expect(shownText()).not.toBe('')
 })
+
+test('an answer that goes for other changes of the row too says so beforehand', async () => {
+  const park = row('01-003', 'Park', { note: 'By the road' })
+  const both = (opening: Opening) => {
+    rename(opening)
+    opening.list.set(opening.list.rows.value[0]!.key, 'note', 'Old mill')
+  }
+  const { list } = await clashing(both, () => listOf(mill, mill, church, park), listOf(mill, church, park))
+  await begin()
+  expect(dialog()!.querySelector('.ml-conflicts__along')!.textContent).toContain('Note: Old mill')
+  await press('None of these')
+  expect(list.conflicts.value).toEqual([])
+})

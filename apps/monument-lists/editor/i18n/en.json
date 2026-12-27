@@ -114,6 +114,7 @@
 	"conflicts-drop": "Drop my change",
 	"conflicts-mine-all": "{{PLURAL:$1|Use my value in $1 row|Use my value in all $1 rows}}",
 	"conflicts-theirs-all": "{{PLURAL:$1|Keep the page’s value in $1 row|Keep the page’s value in all $1 rows}}",
+	"conflicts-along": "{{PLURAL:$1|Your answer goes for this other change too:|Your answer goes for these $1 other changes too:}}",
 	"conflicts-done": "Settled. $1 left.",
 	"conflicts-stayed": "{{PLURAL:$1|$1 change was not made and is asked about again.|$1 changes were not made and are asked about again.}}",
 	"conflicts-removed": "You have removed this row, so nothing was made.",

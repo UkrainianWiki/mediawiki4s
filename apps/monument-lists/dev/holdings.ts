@@ -17,7 +17,39 @@ const file = (n: number) => ({
   text: `99-999-${String(n).padStart(4, '0')}`
 })
 
+const claim = (value: unknown, more: object = {}) => ({
+  rank: 'normal',
+  mainsnak: { datavalue: { value } },
+  ...more
+})
+
+const entities: Holdings['entities'] = {
+  // Differs in most fields, with two addresses of which one has qualifiers.
+  Q99999901: {
+    claims: {
+      P2186: [claim('UA-99-999-0001')],
+      P18: [claim('Приклад із двору.jpg')],
+      P373: [claim('Приклад, будинок із крамницями')],
+      P625: [claim({ latitude: 49.0031, longitude: 31.001 })],
+      P6375: [
+        claim({ text: 'Соборна площа, 3а', language: 'uk' }),
+        claim({ text: 'Базарна площа, 3', language: 'uk' }, { qualifiers: { P582: [] } })
+      ]
+    }
+  },
+  // Of another monument.
+  Q99999902: {
+    claims: { P2186: [claim('UA-99-999-0900')], P373: [claim('Зовсім інший будинок')] }
+  },
+  // A redirect.
+  Q99999903: {
+    redirect: 'Q99999905',
+    claims: { P6375: [claim({ text: 'Zrazkova St, 3', language: 'en' })] }
+  }
+}
+
 export const holdings: Holdings = {
+  entities,
   // Of the numbered houses every other one that a list names is there, so that both are seen.
   files: {
     'Приклад.jpg': file(1),

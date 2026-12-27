@@ -253,6 +253,15 @@ const equal = computed(() => {
   return found.length > 1 ? found : []
 })
 
+/** The person's other changes that an answer here goes for, told before it is given. */
+const along = computed(() =>
+  props.list.along(current.value!).map(change => {
+    const of = conflicts.value.find(one => one.change === change)!
+    if (change.kind === 'set') return `${labelOf(change.field)}: ${change.to || msg('review-empty')}`
+    return msg(`conflicts-did-${change.kind}`, nameOf(of))
+  })
+)
+
 /** What was made of an answer, and what is shown next. */
 async function after(resolution: Resolution, asked: ListConflict, index: number): Promise<void> {
   told.value = undefined
@@ -392,6 +401,12 @@ function toOther(change: Change): void {
         {{ msg('conflicts-show-all', candidates.length) }}
       </CdxButton>
 
+      <div v-if="along.length" class="ml-conflicts__along">
+        <p>{{ msg('conflicts-along', along.length) }}</p>
+        <ul>
+          <li v-for="(line, at) in along" :key="at">{{ line }}</li>
+        </ul>
+      </div>
       <div class="ml-conflicts__answers">
         <CdxButton
           v-if="current.reason === 'row-broken' && current.row !== undefined"

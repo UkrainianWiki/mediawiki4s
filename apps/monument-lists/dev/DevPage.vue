@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { configFor } from '../config/lists.ts'
 import { memoryWiki } from '../editor/testing/memory.ts'
 import ListEditor from '../editor/ui/ListEditor.vue'
+import { clash } from './clashes.ts'
 import { holdings, ordersPage } from './holdings.ts'
 import { answering, mistaken, outcomes, type Outcome } from './outcomes.ts'
 import { pages } from './pages.ts'
@@ -22,7 +23,14 @@ const wiki = memoryWiki(
   holdings
 )
 const answers = answering(wiki, props.save, shown.title)
-const apis = { list: answers, commons: wiki, wikidata: wiki }
+if (props.page === 'clashes') clash(wiki)
+// One item that Wikidata never answers about, to see that.
+const wikidata = {
+  ...wiki,
+  get: (params: Parameters<typeof wiki.get>[0]) =>
+    params.ids === 'Q99999909' ? Promise.reject(new Error('offline')) : wiki.get(params)
+}
+const apis = { list: answers, commons: wiki, wikidata }
 /** What the editor told as it was closed. */
 const told = ref<string>()
 
