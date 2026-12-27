@@ -1,0 +1,117 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
+
+import java.nio.file.Path
+import java.time.LocalDate
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, Register}
+
+/** A grant, or the affiliate's own money. `byYear` is of one that is looked at by calendar year,
+  * whose lines each have a year; the lines of another have none.
+  */
+final case class Fund(
+    id: String,
+    name: String,
+    currency: String,
+    first: LocalDate,
+    last: LocalDate,
+    byYear: Boolean
+)
+
+/** What a line pays for: programmes, all of a direction, or nothing that is said. The programmes
+  * and the direction are by their ids.
+  */
+enum LineOf:
+  case Programmes(ids: Vector[String])
+  case Direction(id: String)
+  case Nothing
+
+/** Where a line's name and each of its known sums came from. */
+final case class Origins(
+    name: SourceId,
+    requested: Option[SourceId],
+    granted: Option[SourceId],
+    reported: Option[SourceId]
+)
+
+/** A line of a fund's budget, a heading too, or the workbook's own total by [[LineKey.Total]]. It
+  * stands `under` another of the same fund and year. The sums are in the fund's currency; one that
+  * is not known is `None`, and one of nothing `0`.
+  */
+final case class Line(
+    fund: String,
+    year: Option[Int],
+    key: LineKey,
+    under: Option[LineKey],
+    number: Option[String],
+    name: String,
+    requested: Option[BigDecimal],
+    granted: Option[BigDecimal],
+    reported: Option[BigDecimal],
+    of: LineOf,
+    activity: Option[String],
+    note: Option[String],
+    from: Origins
+):
+
+  def isTotal: Boolean = key == LineKey.Total
+
+/** A line with those that stand under it, in the order of the file. */
+final case class LineNode(line: Line, under: Vector[LineNode])
+
+/** What a source is: a public `Address`, a `File` of the project's folder, or a person's typing. */
+enum SourceOf:
+  case Address(url: String)
+  case File(name: String)
+  case Typed
+
+/** Where names and sums were read, and on which day. */
+final case class Source(id: SourceId, of: SourceOf, sheet: Option[String], readOn: LocalDate):
+
+  /** Whether anybody may see what was read there: at a public address, and nowhere else. */
+  def isPublished: Boolean = of match
+    case SourceOf.Address(_)               => true
+    case SourceOf.File(_) | SourceOf.Typed => false
+
+/** The project's budget: the lines of all funds and years, in the order of the file. */
+final case class Budget(funds: Vector[Fund], lines: Vector[Line], sources: Vector[Source]):
+
+  /** The lines of a fund and year as they stand under each other, without its [[total]]. */
+  def tree(fund: String, year: Option[Int]): Vector[LineNode] =
+    val under = linesOf(fund, year).filterNot(_.isTotal).groupBy(_.under)
+    def nodes(above: Option[LineKey]): Vector[LineNode] =
+      under.getOrElse(above, Vector.empty).map(line => LineNode(line, nodes(Some(line.key))))
+    nodes(None)
+
+  /** The total that the workbooks of a fund and year have themselves. */
+  def total(fund: String, year: Option[Int]): Option[Line] = linesOf(fund, year).find(_.isTotal)
+
+  /** Whether a sum made of parts `from` these sources is published: when each of them is. */
+  def isPublished(from: Vector[SourceId]): Boolean = from.nonEmpty && from.forall(published)
+
+  private lazy val published: Set[SourceId] = sources.filter(_.isPublished).map(_.id).toSet
+
+  private def linesOf(fund: String, year: Option[Int]): Vector[Line] =
+    lines.filter(line => line.fund == fund && line.year == year)
+
+/** The three files of a budget in the project's folder: `funds.tsv`, `lines.tsv` and `sources.tsv`,
+  * TSV files that staff may edit. The header of each must have every column, so that a misspelt one
+  * is not read as empty; other columns are not read.
+  */
+object Budget:
+
+  val Empty: Budget = Budget(Vector.empty, Vector.empty, Vector.empty)
+
+  /** The budget in `folder`, [[Empty]] where it has none of the files, or every problem of all of
+    * them. A problem names its file without the folder, and quotes no cell.
+    */
+  def read(folder: Path, affiliate: Affiliate, register: Register): Checked[Budget] =
+    KeptBudget.read(folder, affiliate, register)
+
+  /** The text of `lines.tsv`. */
+  def write(lines: Vector[Line]): String = KeptBudget.write(lines)
+
+  /** The text of `funds.tsv`. */
+  def writeFunds(funds: Vector[Fund]): String = KeptBudget.writeFunds(funds)
+
+  /** The text of `sources.tsv`. */
+  def writeSources(sources: Vector[Source]): String = KeptBudget.writeSources(sources)
