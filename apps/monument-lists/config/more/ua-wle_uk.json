@@ -1,4 +1,6 @@
 {
+  "photoTemplates": ["UkrainianNaturalHeritageSite"],
+  "areaField": "площа",
   "summaryTag": "#monumentlists",
   "displayOptions": ["міні", "мініатюра", "рамка", "безрамки", "ліворуч", "праворуч", "центр"],
   "aliases": { "row": ["WLE-рядок", "WLE рядок"], "header": ["WLE-шапка"] },

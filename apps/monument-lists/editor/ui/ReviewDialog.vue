@@ -280,13 +280,19 @@ const staleWords = computed(() => {
   return msg(others.value ? 'review-stale-read' : 'review-stale')
 })
 
+/** Why nothing was saved, where the page had it all. */
+const unchanged = computed(() => {
+  const already = result.value?.kind === 'unchanged' ? result.value.already : undefined
+  return msg(already ? `review-already-${already}` : 'review-unchanged')
+})
+
 /** What is said aloud of the save; an error says itself. */
 const announced = computed(() => {
   if (saving.value) return msg('review-saving')
   if (props.list.uncertain.value) return msg('outcome-unknown')
   const kind = result.value?.kind
   if (kind === 'saved') return msg('review-saved')
-  if (kind === 'unchanged') return msg('review-unchanged')
+  if (kind === 'unchanged') return unchanged.value
   if (kind === 'away') return pageNote(msg, props.list).join(' ')
   if (!stale.value) return ''
   return others.value ? `${saversText(msg, others.value)} ${staleWords.value}` : staleWords.value
@@ -479,7 +485,7 @@ const secondary = computed(() => ({
         </p>
       </CdxMessage>
       <CdxMessage v-if="result?.kind === 'unchanged'" type="notice" class="ml-review__outcome">
-        {{ msg('review-unchanged') }}
+        {{ unchanged }}
       </CdxMessage>
       <CdxMessage v-if="result?.kind === 'unmeant'" type="error" class="ml-review__outcome">
         <p>{{ msg('review-unmeant') }}</p>

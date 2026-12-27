@@ -19,6 +19,13 @@ test('reads parameters with links, templates and refs whole', () => {
   expect(p.tables).toEqual([{ heading: 'A', header: { start: 8, end: 16 }, rows: [0] }])
 })
 
+test('the parts without a name are told whole', () => {
+  const unnamed = (text: string) =>
+    row(text).unnamed?.map(({ start, end }) => text.slice(start, end))
+  expect(unnamed('{{Row| 1 <!-- x -->|a=b|{{c|d}}|}}')).toEqual([' 1 <!-- x -->', '{{c|d}}', ''])
+  expect(unnamed('{{Row|1=a}}')).toBeUndefined()
+})
+
 test('every span gives its text back', () => {
   const p = readPage(one, T)
   for (const x of p.rows[0]!.params) {

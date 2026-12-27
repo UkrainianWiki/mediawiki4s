@@ -310,6 +310,18 @@ describe('where the wiki can be asked for a free id', () => {
     expect(rows(editor)[0]!.text()).toContain('Could not check whether 01-050 is used elsewhere')
   })
 
+  test('tells it of the id of a removed row too, with a way to try again', async () => {
+    const { editor, searched } = await openAsking({ down: 'search' })
+    const { list } = editor.vm as unknown as { list: List }
+    list.remove(list.rows.value[0]!.key)
+    await settle()
+    const told = editor.findAll('.cdx-message').find(one => one.text().includes('Could not check whether 01-001'))!
+    const asked = searched.length
+    await told.find('button').trigger('click')
+    await settle()
+    expect(searched.length).toBeGreaterThan(asked)
+  })
+
   test('asks nothing of the ids that nobody touched', async () => {
     const { searched } = await openAsking({ lists: ['01-001'] })
     await settle()

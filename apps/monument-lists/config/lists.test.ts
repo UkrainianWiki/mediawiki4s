@@ -329,6 +329,19 @@ test('the Ukrainian lists show the gallery right after the photo', () => {
   }
 })
 
+describe('the photos of a list', () => {
+  test('of Ukraine hold the id in these templates', () => {
+    const [built, natural] = ['ВЛП-рядок', 'ВЛЗ-рядок'].map(row => configFor('uk.wikipedia.org', [row])!)
+    expect(built!.photoTemplates).toEqual(['Monument Ukraine', "Пам'ятка України"])
+    expect(natural!.photoTemplates).toEqual(['UkrainianNaturalHeritageSite'])
+    expect(natural!.areaField).toBe('площа')
+  })
+
+  test('are refused an area in a field that is not there', () => {
+    expect(() => listConfig(source, { areaField: 'nothing' })).toThrow('unknown area field: nothing')
+  })
+})
+
 describe('the settings of a save', () => {
   test.each(['tag', '#two words', '#'])('refuse %s as a hashtag', summaryTag => {
     expect(() => listConfig(source, { summaryTag })).toThrow('summaryTag')

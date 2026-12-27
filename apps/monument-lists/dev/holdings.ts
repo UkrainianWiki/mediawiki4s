@@ -48,8 +48,43 @@ const entities: Holdings['entities'] = {
   }
 }
 
+/** The pages of photos that carry ids of the small list, to see what follows when one is changed. */
+const carriers: Record<string, { ids: number[] } & NonNullable<Holdings['about']>[string]> = {
+  'File:Приклад.jpg': { ids: [1], categories: ['Приклад, будинок із крамницями'], point: [49.0011, 31.001] },
+  'File:Приклад із двору.jpg': { ids: [1], categories: ['Приклад, будинок із крамницями'] },
+  'File:Дім із крамницями, вигляд із Соборної площі після відновлення даху, літо.jpg': {
+    ids: [1],
+    categories: ['Будинки', 'Крамниці', 'Площі', 'Зразкова область', 'Літо', 'Приклад (село)'],
+    point: [49.004, 31.002]
+  },
+  'File:Без координат.jpg': { ids: [1] },
+  'File:Далекий млин.jpg': { ids: [1], categories: ['Млини'], point: [49.2, 31.4] },
+  'File:З обома ідентифікаторами.jpg': { ids: [1, 777], point: [49.001, 31.001] },
+  'Category:Приклад, будинок із крамницями': { ids: [1] },
+  'File:Приклад будинку 8.jpg': { ids: [8], point: [49.0081, 31.008] },
+  'File:Будинок 8.jpg': { ids: [8], point: [49.008, 31.008] },
+  'File:Будинок 8, брама.jpg': { ids: [8], point: [49.009, 31.008] },
+  'File:Будинок 8 здалеку.jpg': { ids: [8], point: [49.3, 31.008] }
+}
+const numbered = (n: number): string => `99-999-${String(n).padStart(4, '0')}`
+/** A photo on the list's own wiki. */
+export const herePhoto = 'File:Лише тут.jpg'
+
+export const photoPages = Object.fromEntries(
+  Object.entries(carriers).map(([title, { ids }]) => [
+    title,
+    `Вигадане фото.\n${ids.map(n => `{{Monument Ukraine|${numbered(n)}}}`).join('\n')}\n`
+  ])
+)
+
 export const holdings: Holdings = {
   entities,
+  about: Object.fromEntries(
+    Object.entries(carriers).map(([title, { ids: _, ...more }], at) => [
+      title,
+      { ...more, ...(title.startsWith('File:') && { thumb: drawing((at * 83) % 360) }) }
+    ])
+  ),
   // Of the numbered houses every other one that a list names is there, so that both are seen.
   files: {
     'Приклад.jpg': file(1),

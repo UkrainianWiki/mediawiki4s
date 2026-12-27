@@ -26,8 +26,10 @@ import {
   arrivalOf,
   beyond,
   madeOf,
+  ownSave,
   readGroups,
   reapplyGroups,
+  sameText,
   without,
   type Carried,
   type Doubt,
@@ -48,6 +50,7 @@ import { damage, rowStarts } from '../damage.ts'
 import { pieces } from '../detect.ts'
 import { signsOf } from '../signs.ts'
 import { findingsOf, type ListFinding } from './findings.ts'
+import { changedIds, type IdChange } from './idChange.ts'
 import { mendsOf, remapped, type Edit } from './mending.ts'
 import { itemsOf, leftOf, type Item } from './left.ts'
 import { offersOf, type Offer } from './offers.ts'
@@ -140,7 +143,12 @@ export interface Write {
 }
 
 export type SaveOutcome =
-  | Exclude<Saved, { kind: 'stale' }>
+  | Exclude<Saved, { kind: 'stale' | 'unchanged' }>
+  /**
+   * There was nothing to save; with `already` the page had all of it by an edit that was not this
+   * save, somebody else's, or it cannot be told whose.
+   */
+  | { kind: 'unchanged'; already?: 'other' | 'unknown' }
   /** The page had moved on: the changes are reapplied to it and nothing is saved. */
   | { kind: 'stale' }
   /** The page is no longer the list that was opened, which `away` tells more of. */
@@ -246,12 +254,18 @@ export function useList(
   storage: Storage,
   {
     page: opened,
-    textMaker
+    textMaker,
+    onSaved
   }: {
     /** The number of the page, where it is known: its title may be another's by now. */
     page?: number
     /** What makes the text of the changes; given to see that a mistake in it is refused. */
     textMaker?: typeof applyChanges
+    /**
+     * Told the ids that a save has changed, once the page is known to have it: with a lost answer
+     * that is at a later reading. The account is the one that it was sent as.
+     */
+    onSaved?: (ids: readonly IdChange[], account?: string) => void
   } = {}
 ) {
   const prefix = `monument-lists:${config.wiki}#`
@@ -582,6 +596,7 @@ export function useList(
           put({ entries: [], mends: [] })
           history.value = []
           arrivedAs(arrival.revision)
+          tellIds(unanswered!)
         } else if (unanswered) {
           doubt.value = { ...unanswered, verdict: arrival!.kind }
         }
@@ -670,6 +685,7 @@ export function useList(
           else doubt.value = { ...about, verdict: arrival.kind as Doubt['verdict'] }
         }
         if (arrived && !left) arrivedAs((arrival as { revision: number }).revision)
+        if (arrived && about) tellIds(about)
         if (about !== undefined) {
           unsettle()
           persist()
@@ -710,6 +726,29 @@ export function useList(
       status.value = base.value ? 'ready' : 'failed'
       return undefined
     }
+  }
+
+  /**
+   * Who made the page as a save was to leave it, where the wiki said that this changed nothing: a
+   * browser sends a request anew by itself when its connection was cut, and then the first one was
+   * the save.
+   */
+  async function whose(sending: Sent): Promise<SaveOutcome> {
+    const fresh = base.value?.revision
+    if (fresh?.id === sending.revision) {
+      // Nobody has saved since: the wiki composes the letters of a text, or this reading lags behind.
+      return { kind: 'unchanged', ...(!sameText(fresh.text, sending.text) && { already: 'unknown' }) }
+    }
+    const made = fresh && (await ownSave(apis.list, title, config, sending, fresh).catch(() => undefined))
+    if (made?.kind === 'arrived') {
+      const { revision, over } = made
+      return { kind: 'saved', revision, ...(over !== undefined && { over }) }
+    }
+    return { kind: 'unchanged', already: made?.kind === 'not-arrived' ? 'other' : 'unknown' }
+  }
+
+  function tellIds({ ids, account }: Sent): void {
+    if (ids?.length) onSaved?.(ids, account)
   }
 
   function arrivedAs(revision: number): void {
@@ -1351,7 +1390,8 @@ export function useList(
       account: shown?.account,
       made: madeOf(changes.value, mends.value),
       left: leftOf(sheet.read, sheet, entries.value, mends.value, text, config),
-      items: itemsOf(sheet.page, changes.value, config)
+      items: itemsOf(sheet.page, changes.value, config),
+      ids: changedIds(sheet.read, sheet, changes.value, text, config)
     }
     elsewhere = storageFailed.value ? undefined : store!.changed()
     // Kept before it is sent, so that a page closed meanwhile can still tell whether it arrived.
@@ -1374,10 +1414,14 @@ export function useList(
       doubt.value = undefined
       afterSave.value = true
       history.value = []
+      // The list has the new ids, whoever saved them. They are told before the record that holds
+      // them is given up, so that a page closed at any moment does not lose them.
+      tellIds(sending)
       persist()
       await load(true)
       afterSave.value = false
-      return result
+      const sentIt = text !== sheet.revision.text
+      return result.kind === 'unchanged' && sentIt ? whose(sending) : result
     }
     persist()
     if (result.kind === 'stale') return stale()

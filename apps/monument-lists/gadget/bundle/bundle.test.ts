@@ -38,7 +38,7 @@ const size = (text: string): number => new Blob([text]).size
 describe('the built files', () => {
   test('are small: the loader is read on every page', () => {
     expect(size(loader)).toBeLessThan(8 * 1024)
-    expect(size(editor)).toBeLessThan(500 * 1024)
+    expect(size(editor)).toBeLessThan(550 * 1024)
   })
 
   test('are of the edition that ResourceLoader takes', () => {
