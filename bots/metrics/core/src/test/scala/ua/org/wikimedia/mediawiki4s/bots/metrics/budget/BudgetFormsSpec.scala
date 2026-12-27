@@ -4,7 +4,6 @@ import java.time.LocalDate
 
 import scala.concurrent.duration.*
 
-import org.scalatest.concurrent.TimeLimits.failAfter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
@@ -41,16 +40,45 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
     private def merging(range: String): Sheet =
       sheet.copy(merged = sheet.merged ++ CellRange.read(range))
 
-  private def read(sheets: Sheet*): BudgetRead =
+  /** Without the check of a whole workbook, for one that has something wrong or missing. */
+  private def readAsIs(sheets: Sheet*): BudgetRead =
     BudgetForms.read(sheets.toVector, Year).fold(why => fail(s"not read: $why"), identity)
 
-  private def fund(sheet: Sheet): ReadFund = read(sheet).funds match
+  private def fund(sheet: Sheet): ReadFund = only(read(sheet))
+
+  private def fundAsIs(sheet: Sheet): ReadFund = only(readAsIs(sheet))
+
+  private def only(read: BudgetRead): ReadFund = read.funds match
     case Vector(one) => one
     case several     => fail(s"${several.size} funds")
 
-  /** Each line's row, and the row that it stands under. */
+  /** Each line's row, and that of the line that it stands under. */
   private def tree(lines: Vector[ReadLine]): Vector[(Int, Option[Int])] =
-    lines.map(line => line.at -> line.under)
+    lines.map(line => line.at -> line.under.map(lines(_).at))
+
+  private def read(sheets: Sheet*): BudgetRead = whole(readAsIs(sheets*))
+
+  /** What a line comes to, one without a sum of its own by those that stand under it. */
+  private def amount(lines: Vector[ReadLine], of: Int): BigDecimal =
+    lines(of).budgeted.getOrElse(
+      lines.indices.filter(lines(_).under.contains(of)).map(amount(lines, _)).sum
+    )
+
+  /** That nothing of a whole workbook is lost or counted twice: the lines under none add up to the
+    * total of their fund, and no line is a mere total.
+    */
+  private def whole(read: BudgetRead): BudgetRead =
+    read.funds.foreach { of =>
+      withClue(s"${of.name}: ${of.lines.mkString("\n", "\n", "\n")}") {
+        val tops = of.lines.indices.filter(of.lines(_).under.isEmpty)
+        of.budgeted shouldBe Some(tops.map(amount(of.lines, _)).sum)
+        (of.revenues ++ of.lines).map(_.name) should not contain "Total"
+        Vector(of.revenues, of.lines).foreach(lines =>
+          lines.flatMap(_.under).filterNot(lines.indices.contains) shouldBe empty
+        )
+      }
+    }
+    read
 
   private def told(read: BudgetRead): Vector[(String, String)] =
     read.notRead.map(of => of.place -> of.reason.id)
@@ -99,11 +127,11 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
     )
     of.lines shouldBe Vector(
       ReadLine(10, None, Some("1"), "Example contests", sum("600"), None, None),
-      ReadLine(11, Some(10), Some("1.1"), "Example prizes", sum("400"), None, None),
-      ReadLine(12, Some(10), Some("1.2"), "Example postage", sum("205"), None, Some("By weight")),
-      ReadLine(13, Some(10), Some("1.X"), "Example reserve", sum("-5"), None, None),
+      ReadLine(11, Some(0), Some("1.1"), "Example prizes", sum("400"), None, None),
+      ReadLine(12, Some(0), Some("1.2"), "Example postage", sum("205"), None, Some("By weight")),
+      ReadLine(13, Some(0), Some("1.X"), "Example reserve", sum("-5"), None, None),
       ReadLine(14, None, Some("2"), "Example lessons", sum("400"), None, None),
-      ReadLine(15, Some(14), Some("2.1"), "Example room", sum("400"), None, None),
+      ReadLine(15, Some(4), Some("2.1"), "Example room", sum("400"), None, None),
       ReadLine(16, None, Some("3"), "Example volunteers", sum("0"), None, Some("Nobody is paid"))
     )
   }
@@ -113,7 +141,7 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "take a number that stands before the name" in {
-    val lines = fund(
+    val lines = fundAsIs(
       grid(
         "Example",
         row("Item", "Total"),
@@ -146,10 +174,10 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
     )
     fund(sheet).lines shouldBe Vector(
       ReadLine(2, None, None, "Example programmes", sum("30"), None, None),
-      ReadLine(3, Some(2), None, "Example prizes", sum("20"), None, None),
-      ReadLine(4, Some(2), None, "Example postage", sum("10"), None, None),
+      ReadLine(3, Some(0), None, "Example prizes", sum("20"), None, None),
+      ReadLine(4, Some(0), None, "Example postage", sum("10"), None, None),
       ReadLine(6, None, None, "Example office", None, None, None),
-      ReadLine(7, Some(6), None, "Example rent", sum("40"), None, None)
+      ReadLine(7, Some(3), None, "Example rent", sum("40"), None, None)
     )
     read(sheet).notes shouldBe empty
     fund(sheet.withoutFormulas) shouldBe fund(sheet)
@@ -163,12 +191,12 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Example lessons", "400"),
       row("Total", "1000")
     )
-    Vector(read(sums, Plan), read(Plan, sums)).foreach { both =>
-      both.funds shouldBe read(Plan).funds
+    Vector(readAsIs(sums, Plan), readAsIs(Plan, sums)).foreach { both =>
+      both.funds shouldBe readAsIs(Plan).funds
       both.notes shouldBe Vector("Summary: it repeats the sums of Example budget, and is not read")
     }
     withClue("alone it is a plan too:") {
-      fund(sums).lines.map(_.name) shouldBe Vector("Example contests", "Example lessons")
+      fundAsIs(sums).lines.map(_.name) shouldBe Vector("Example contests", "Example lessons")
     }
     withClue("with a sum of its own it repeats nothing:") {
       BudgetForms.read(
@@ -215,15 +243,17 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Example prizes", "prize", "60"),
       row("Total", "", "60")
     )
-    fund(sheet) shouldBe ReadFund(
-      "Example budget",
-      Some("USD"),
-      None,
-      None,
-      Vector(ReadLine(3, None, None, "Example grant", sum("70"), None, None)),
-      Vector(ReadLine(7, None, None, "Example prizes", sum("60"), None, None)),
-      sum("60"),
-      None
+    read(sheet).funds shouldBe Vector(
+      ReadFund(
+        "Example budget",
+        Some("USD"),
+        None,
+        None,
+        Vector(ReadLine(3, None, None, "Example grant", sum("70"), None, None)),
+        Vector(ReadLine(7, None, None, "Example prizes", sum("60"), None, None)),
+        sum("60"),
+        None
+      )
     )
   }
 
@@ -275,8 +305,8 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Example guests", "some", "to be agreed", ""),
       row("Example prizes", "2", "10", "20")
     )
-    fund(sheet).lines.map(_.at) shouldBe Vector(3)
-    read(sheet).notes shouldBe Vector(
+    fundAsIs(sheet).lines.map(_.at) shouldBe Vector(3)
+    readAsIs(sheet).notes shouldBe Vector(
       "Example: row 2: without a figure, and taken for one that explains the headings"
     )
   }
@@ -286,15 +316,15 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       "Example",
       row("", "Item", "Unit", "Total"),
       row("", "Example prizes", "prize", "60")
-    ).having("A2", SheetCell("46112", None, None, Some(LocalDate.of(2026, 3, 31))))
-    fund(sheet).lines.map(line => (line.number, line.name)) shouldBe
+    ).having("A2", SheetCell("46112", None, None, Some(LocalDate.of(2026, 3, 31)), false))
+    fundAsIs(sheet).lines.map(line => (line.number, line.name)) shouldBe
       Vector(None -> "Example prizes")
-    read(sheet).notes shouldBe
+    readAsIs(sheet).notes shouldBe
       Vector("Example!A2: a date stands where a name or a number should")
   }
 
   "A sheet of many lines and sums" should "be read in little time" in {
-    val size = 16_000
+    val size = 4_000
     val lines = Vector.tabulate(size)(at =>
       row(
         s"${(at / 100 + 1).toString}.${(at % 100).toString}",
@@ -303,10 +333,24 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val sheet = grid("Example", row("", "Item", "Total") +: lines*)
-    failAfter(20.seconds) {
-      fund(sheet).lines.size should be > 15_000
-      fund(sheet.withoutFormulas).lines.size should be > 15_000
-    }
+    Vector(sheet, sheet.withoutFormulas).foreach(of =>
+      LargeTable.worked(fundAsIs(of).lines.size should be > 3_700) should be < 5.seconds.toNanos
+    )
+  }
+
+  "A sheet of many tables" should "be read in little time" in {
+    val tables = Vector
+      .tabulate(1_000)(at =>
+        Vector(
+          row(s"Example programme $at"),
+          row("Item", "Unit", "Total"),
+          row("Example", "", "1"),
+          row("Total", "", "1")
+        )
+      )
+      .flatten
+    val sheet = grid("Example", tables :+ row("Expenses in USD", "", "1000")*)
+    LargeTable.worked(fund(sheet).lines.size shouldBe 2_000) should be < 5.seconds.toNanos
   }
 
   // Sums.
@@ -321,16 +365,16 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Example ticket", "", "1,234"),
       row("Example guests", "", "-"),
       row("Example hall", "", "7")
-    ).having("C8", SheetCell("46112", None, None, Some(LocalDate.of(2026, 3, 31))))
+    ).having("C8", SheetCell("46112", None, None, Some(LocalDate.of(2026, 3, 31)), false))
       .having("A8", SheetCell("Example day", None, None))
-    told(read(sheet)) shouldBe Vector(
+    told(readAsIs(sheet)) shouldBe Vector(
       "Example!C2" -> "not-amount",
       "Example!C3" -> "not-amount",
       "Example!C4" -> "no-value",
       "Example!C5" -> "not-amount",
       "Example!C8" -> "not-amount"
     )
-    fund(sheet).lines.map(line => line.at -> line.budgeted) shouldBe
+    fundAsIs(sheet).lines.map(line => line.at -> line.budgeted) shouldBe
       Vector(2, 3, 4, 5, 6).map(_ -> None) ++ Vector(7 -> sum("7"), 8 -> None)
   }
 
@@ -352,8 +396,8 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       "Example",
       row("Item", "Total (USD)") +: written.map((text, _) => row("Example", text))*
     )
-    fund(sheet).lines.map(_.budgeted) shouldBe written.map((_, is) => sum(is))
-    read(sheet).notRead shouldBe empty
+    fundAsIs(sheet).lines.map(_.budgeted) shouldBe written.map((_, is) => sum(is))
+    readAsIs(sheet).notRead shouldBe empty
   }
 
   "Rows without a name or a sum" should "be no lines, one with a sum told" in {
@@ -365,8 +409,22 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("", "", "", "", "15"),
       row("", "", "", "", "0")
     )
-    fund(sheet).lines.map(_.at) shouldBe Vector(2)
-    told(read(sheet)) shouldBe Vector("Example!A4" -> "nameless")
+    fundAsIs(sheet).lines.map(_.at) shouldBe Vector(2)
+    told(readAsIs(sheet)) shouldBe Vector("Example!A4" -> "nameless")
+  }
+
+  it should "be told of a table that has no others" in {
+    val sheet = grid(
+      "Example",
+      row("Item", "Unit", "Total"),
+      row("Example prizes", "", "10"),
+      row("Total", "", "10"),
+      Empty,
+      row("Example lessons"),
+      row("Item", "Unit", "Total"),
+      row("", "", "15")
+    )
+    told(read(sheet)) shouldBe Vector("Example!A7" -> "nameless")
   }
 
   "Two columns of one meaning" should "both be told and not read" in {
@@ -376,9 +434,9 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Example prizes", "1", "2"),
       row("Example postage", "3", "4")
     )
-    told(read(sheet)) shouldBe
+    told(readAsIs(sheet)) shouldBe
       Vector("Example!B1" -> "same-meaning", "Example!C1" -> "same-meaning")
-    fund(sheet).lines.flatMap(_.budgeted) shouldBe empty
+    fundAsIs(sheet).lines.flatMap(_.budgeted) shouldBe empty
   }
 
   // An expense report.
@@ -411,8 +469,8 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
         Vector.empty,
         Vector(
           ReadLine(2, None, Some("1"), "Example contests", sum("100"), sum("80"), None),
-          ReadLine(3, Some(2), Some("1.1"), "Example prizes", sum("60"), sum("40"), None),
-          ReadLine(4, Some(2), Some("1.2"), "Example postage", sum("40"), sum("40"), None)
+          ReadLine(3, Some(0), Some("1.1"), "Example prizes", sum("60"), sum("40"), None),
+          ReadLine(4, Some(0), Some("1.2"), "Example postage", sum("40"), sum("40"), None)
         ),
         sum("100"),
         sum("80")
@@ -424,7 +482,7 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell a rate that could be read in two ways" in {
-    val all = read(
+    val all = readAsIs(
       report("Spent (USD, 1,234 XYZ per 1 USD)", row("1", "Example prizes", "60", "500", "40"))
     )
     all.notes shouldBe Vector("Example report!E1: it cannot be told what rate this is")
@@ -485,9 +543,9 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Example postage", "40", "600", "40"),
       row("Example room", "10.1", "126", "10")
     )
-    read(sheet).notes shouldBe
+    readAsIs(sheet).notes shouldBe
       Vector("Example!C3: 40 USD and 600 XYZ differ by the rate of 12.5 XYZ per 1 USD")
-    fund(sheet).lines.map(_.budgeted) shouldBe Vector(sum("60"), sum("40"), sum("10.1"))
+    fundAsIs(sheet).lines.map(_.budgeted) shouldBe Vector(sum("60"), sum("40"), sum("10.1"))
   }
 
   it should "tell sums that it has in local money alone" in {
@@ -497,8 +555,8 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Example prizes", "60", "500", ""),
       row("Example postage", "60", "0", "")
     )
-    fund(sheet).lines.flatMap(_.spent) shouldBe empty
-    read(sheet).notes shouldBe Vector("Example!C2: a sum in XYZ alone, which is not read")
+    fundAsIs(sheet).lines.flatMap(_.spent) shouldBe empty
+    readAsIs(sheet).notes shouldBe Vector("Example!C2: a sum in XYZ alone, which is not read")
   }
 
   it should "not guess which of two currencies is the fund's" in {
@@ -507,10 +565,10 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("Item", "Budgeted (USD)", "Budgeted (XYZ)", "Spent (USD)", "Spent (XYZ)"),
       row("Example prizes", "60", "750", "40", "500")
     )
-    val of = fund(sheet)
+    val of = fundAsIs(sheet)
     (of.currency, of.local, of.rate) shouldBe (None, None, None)
     of.lines.flatMap(line => line.budgeted ++ line.spent) shouldBe empty
-    read(sheet).notes shouldBe Vector(
+    readAsIs(sheet).notes shouldBe Vector(
       "Example!A1: it cannot be told which currency is the fund's (USD, XYZ), so no sum is read"
     )
   }
@@ -551,7 +609,7 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be told by numbers without formulas, and a number of two lines told" in {
-    val all = read(Numbered.withoutFormulas)
+    val all = readAsIs(Numbered.withoutFormulas)
     tree(all.funds.flatMap(_.lines)) shouldBe Vector(
       2 -> None,
       3 -> Some(2),
@@ -571,7 +629,7 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "compare numbers part by part" in {
-    val lines = fund(
+    val lines = fundAsIs(
       grid(
         "Example",
         row("", "Item", "Unit", "Total"),
@@ -595,8 +653,8 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("1.3", "Example jury", "", "30"),
       row("", "Total", "", "=D2+D5 -> 40")
     )
-    tree(fund(sheet).lines) shouldBe Vector(2 -> None, 3 -> Some(2), 4 -> None, 5 -> None)
-    read(sheet).notes shouldBe Vector("Example: row 4: not taken by any sum of the sheet")
+    tree(fundAsIs(sheet).lines) shouldBe Vector(2 -> None, 3 -> Some(2), 4 -> None, 5 -> None)
+    readAsIs(sheet).notes shouldBe Vector("Example: row 4: not taken by any sum of the sheet")
   }
 
   it should "go through sums that take each other in a circle" in {
@@ -606,8 +664,8 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       row("", "Example contests", "", "=D3 -> 10"),
       row("", "Example prizes", "", "=D2 -> 10")
     )
-    tree(fund(sheet).lines) shouldBe Vector(2 -> None, 3 -> Some(2))
-    read(sheet).notes shouldBe Vector("Example: row 2: a sum that takes itself in a circle")
+    tree(fundAsIs(sheet).lines) shouldBe Vector(2 -> None, 3 -> Some(2))
+    readAsIs(sheet).notes shouldBe Vector("Example: row 2: a sum that takes itself in a circle")
   }
 
   it should "take the nearest of several sums, and headings that have none along" in {
@@ -675,12 +733,12 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
 
   private val ApplicationLines = Vector(
     ReadLine(4, None, None, "Travel", None, None, None),
-    ReadLine(4, Some(4), None, "Example train", sum("100"), None, None),
-    ReadLine(5, Some(4), None, "Example bus", sum("30"), None, None),
+    ReadLine(4, Some(0), None, "Example train", sum("100"), None, None),
+    ReadLine(5, Some(0), None, "Example bus", sum("30"), None, None),
     ReadLine(6, None, None, "Venue", None, None, None),
-    ReadLine(6, Some(6), None, "Example hall", sum("200"), None, None),
-    ReadLine(7, Some(9), None, "Example organiser", sum("100"), None, None),
-    ReadLine(8, Some(9), None, "Example helper", sum("50"), None, None),
+    ReadLine(6, Some(3), None, "Example hall", sum("200"), None, None),
+    ReadLine(7, Some(7), None, "Example organiser", sum("100"), None, None),
+    ReadLine(8, Some(7), None, "Example helper", sum("50"), None, None),
     ReadLine(9, None, None, "Total staff costs", sum("150"), None, None)
   )
 
@@ -702,7 +760,7 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       .having("B12", SheetCell("Example garden", None, None))
       .having("F12", SheetCell("0", None, None))
     fund(each).lines shouldBe
-      ApplicationLines :+ ReadLine(12, Some(6), None, "Example garden", sum("0"), None, None)
+      ApplicationLines :+ ReadLine(12, Some(3), None, "Example garden", sum("0"), None, None)
   }
 
   it should "take a type merged over its rows, and a total above the lines that it adds" in {
@@ -723,14 +781,14 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       5 -> Some(4),
       6 -> Some(4)
     )
-    tree(fund(sheet).lines) shouldBe rows
-    tree(fund(sheet.withoutFormulas).lines) shouldBe rows
+    tree(fundAsIs(sheet).lines) shouldBe rows
+    tree(fundAsIs(sheet.withoutFormulas).lines) shouldBe rows
   }
 
   it should "tell a total of which it is not known what it adds" in {
     val sheet = Application.withoutFormulas.having("F9", SheetCell("151", None, None))
-    fund(sheet).lines.filter(_.at == 9).map(_.budgeted) shouldBe Vector(sum("151"))
-    read(sheet).notes shouldBe
+    fundAsIs(sheet).lines.filter(_.at == 9).map(_.budgeted) shouldBe Vector(sum("151"))
+    readAsIs(sheet).notes shouldBe
       Vector("Application: row 9: a total of which it is not known what it adds up")
   }
 
@@ -746,10 +804,10 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
     )
     fund(sheet).lines.map(line => (line.at, line.under, line.name, line.budgeted)) shouldBe Vector(
       (2, None, "Travel", sum("60")),
-      (2, Some(2), "Example train", sum("50")),
-      (3, Some(2), "Example bus", sum("10")),
+      (2, Some(0), "Example train", sum("50")),
+      (3, Some(0), "Example bus", sum("10")),
       (5, None, "Venue", None),
-      (5, Some(5), "Example hall", sum("30"))
+      (5, Some(3), "Example hall", sum("30"))
     )
     read(sheet).notes shouldBe empty
   }
@@ -761,9 +819,9 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       .having("G4", SheetCell("500", None, None))
       .having("B12", SheetCell("Total", None, None))
       .having("F12", SheetCell("480", Some("SUM(F4:F6)+F9"), None))
-    fund(sheet).lines shouldBe ApplicationLines
-    fund(sheet).budgeted shouldBe None
-    read(sheet).notes shouldBe Vector(
+    fundAsIs(sheet).lines shouldBe ApplicationLines
+    fundAsIs(sheet).budgeted shouldBe None
+    readAsIs(sheet).notes shouldBe Vector(
       "Application: row 3: without a figure, and taken for one that explains the headings",
       "Application: it has several totals, and which is right is not known"
     )
@@ -799,6 +857,492 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
     of.budgeted shouldBe sum("290")
   }
 
+  // As real workbooks have them.
+
+  "A share of another line" should "not hold this line" in {
+    val sheet = grid(
+      "Example",
+      row("", "Item", "Unit", "Total"),
+      row("1", "Example contests", "", "=SUM(D3:D4) -> 110"),
+      row("1.1", "Example salary", "", "100"),
+      row("1.2", "Example tax", "", "=D3*0.1 -> 10"),
+      row("2", "Example administration", "", "=D2*0.1 -> 11"),
+      row("", "Total", "", "=D2+D5 -> 121")
+    )
+    val all = read(sheet)
+    tree(all.funds.flatMap(_.lines)) shouldBe
+      Vector(2 -> None, 3 -> Some(2), 4 -> Some(2), 5 -> None)
+    all.notes shouldBe empty
+  }
+
+  "A line with the sum of another" should "not hold this line" in {
+    val sheet = grid(
+      "Example",
+      row("", "Item", "Unit", "Total"),
+      row("1", "Example contests", "", "=SUM(D3:D3) -> 10"),
+      row("1.1", "Example prizes", "", "10"),
+      row("2", "Example lessons", "", "=SUM(D5:D5) -> 10"),
+      row("2.1", "Example books", "", "=D3 -> 10"),
+      row("", "Total", "", "=D2+D4 -> 20")
+    )
+    tree(read(sheet).funds.flatMap(_.lines)) shouldBe
+      Vector(2 -> None, 3 -> Some(2), 4 -> None, 5 -> Some(4))
+  }
+
+  private def twoFunds(titles: Vector[String]): Sheet = grid(
+    "Example",
+    row(titles(0)),
+    row("Expenses", "Unit", "Total (USD)"),
+    row("Example prizes", "prize", "60"),
+    row("Total", "", "60"),
+    Empty,
+    row(titles(1)),
+    row("Revenues", "", "Total (USD)"),
+    row("Example grant", "", "80"),
+    row("Total", "", "80"),
+    Empty,
+    row("Expenses", "Unit", "Total (USD)"),
+    row("Example hall", "day", "70"),
+    row("Total", "", "70")
+  )
+
+  "Two funds with revenues in tables of their own" should "each have its own" in {
+    val all = read(twoFunds(Vector("Example fund A", "Example fund B")))
+    all.funds.map(of => (of.name, of.revenues.map(_.at), of.lines.map(_.at))) shouldBe Vector(
+      ("Example fund A", Vector.empty, Vector(3)),
+      ("Example fund B", Vector(8), Vector(12))
+    )
+    all.notes shouldBe empty
+    withClue("without a name for the second:") {
+      val unnamed = read(twoFunds(Vector("Example fund A", "")))
+      unnamed.funds.map(of => of.revenues.map(_.at) -> of.lines.map(_.at)) shouldBe
+        Vector(Vector.empty -> Vector(3), Vector(8) -> Vector(12))
+      unnamed.notes shouldBe Vector(
+        "Example: row 7: revenues between two tables of expenses, read as those of the lower one"
+      )
+    }
+  }
+
+  "Revenues below the expenses" should "be the fund's where nothing follows them" in {
+    val sheet = grid(
+      "Example",
+      row("Expenses", "Unit", "Total (USD)"),
+      row("Example prizes", "prize", "60"),
+      row("Total", "", "60"),
+      Empty,
+      row("Revenues", "", "Total (USD)"),
+      row("Example grant", "", "80"),
+      row("Total", "", "80")
+    )
+    read(sheet).funds.map(of => of.revenues.map(_.at) -> of.lines.map(_.at)) shouldBe
+      Vector(Vector(6) -> Vector(2))
+  }
+
+  "The currency and the rate of a fund" should "be those of any of its tables" in {
+    val sheet = grid(
+      "Example",
+      row("Example budget"),
+      row("Revenues", "", "Total (USD, 12.5 XYZ per 1 USD)"),
+      row("Example grant", "", "70"),
+      row("Total", "", "70"),
+      row("Expenses", "Unit", "Total"),
+      row("Example prizes", "prize", "60"),
+      row("Total", "", "60")
+    )
+    val of = fund(sheet)
+    (of.currency, of.local, of.rate) shouldBe (Some("USD"), Some("XYZ"), sum("12.5"))
+    withClue("in headings that are repeated without it:") {
+      fund(
+        grid(
+          "Example",
+          row("Item", "Unit", "Total (USD)"),
+          row("Example prizes", "prize", "60"),
+          row("Item", "Unit", "Total"),
+          row("Example postage", "parcel", "10"),
+          row("Total", "", "70")
+        )
+      ).currency shouldBe Some("USD")
+    }
+  }
+
+  "Groups that each end with their total" should "give the fund none, and that is told" in {
+    val sheet = grid(
+      "Example",
+      row("Item", "Unit", "Total"),
+      row("Example prizes", "", "10"),
+      row("Example postage", "", "20"),
+      row("Total", "", "=SUM(C2:C3) -> 30"),
+      row("Example room", "", "15"),
+      row("Example books", "", "25"),
+      row("Total", "", "=SUM(C5:C6) -> 40")
+    )
+    Vector(sheet, sheet.withoutFormulas).foreach { of =>
+      fundAsIs(of).budgeted shouldBe None
+      readAsIs(of).notes shouldBe
+        Vector("Example: rows 4, 7: totals of which none adds up the others, so the fund has none")
+    }
+  }
+
+  it should "give it that of the last which adds up the others" in {
+    val sheet = grid(
+      "Example",
+      row("Item", "Unit", "Total"),
+      row("Example contests"),
+      row("Example prizes", "", "10"),
+      row("Example postage", "", "20"),
+      row("Total", "", "=SUM(C3:C4) -> 30"),
+      row("Example lessons"),
+      row("Example room", "", "15"),
+      row("Example books", "", "25"),
+      row("Total", "", "=SUM(C7:C8) -> 40"),
+      row("Total", "", "=C5+C9 -> 70")
+    )
+    Vector(sheet, sheet.withoutFormulas).foreach { of =>
+      val all = read(of)
+      all.funds.map(_.budgeted) shouldBe Vector(sum("70"))
+      all.funds.flatMap(_.lines).map(line => (line.at, line.under, line.budgeted)) shouldBe Vector(
+        (2, None, sum("30")),
+        (3, Some(0), sum("10")),
+        (4, Some(0), sum("20")),
+        (6, None, sum("40")),
+        (7, Some(3), sum("15")),
+        (8, Some(3), sum("25"))
+      )
+      all.notes shouldBe empty
+    }
+  }
+
+  "A total of nothing" should "be the fund's, and no line" in {
+    val sheet = grid(
+      "Example",
+      row("Item", "Unit", "Total"),
+      row("Example prizes", "", "0"),
+      row("Total", "", "=SUM(C2:C2) -> 0")
+    )
+    read(sheet).funds.map(_.budgeted) shouldBe Vector(sum("0"))
+  }
+
+  "A text that may be thousands" should "be told, and a number with three decimals read" in {
+    val sheet = grid(
+      "Example",
+      row("Item", "Unit", "Total"),
+      row("Example prizes", "", "1.234"),
+      row("Example postage", "", "1.234"),
+      row("Example room", "", "0.125")
+    ).having("C2", SheetCell("1.234", None, None).copy(isNumberAsText = true))
+      .having("C4", SheetCell("0.125", None, None).copy(isNumberAsText = true))
+    fundAsIs(sheet).lines.map(_.budgeted) shouldBe Vector(None, sum("1.234"), sum("0.125"))
+    told(readAsIs(sheet)) shouldBe Vector("Example!C2" -> "not-amount")
+  }
+
+  "A row without a name that has a sum in local money alone" should "be told" in {
+    val sheet = grid(
+      "Example",
+      row("Item", "Budgeted (USD)", "Spent (XYZ)", Rated),
+      row("Example prizes", "60", "500", "40"),
+      row("", "", "700", "")
+    )
+    readAsIs(sheet).notes shouldBe Vector("Example!C3: a sum in XYZ alone, which is not read")
+  }
+
+  "A template's first line without figures" should "be told where it may be a line" in {
+    val sheet = grid(
+      "Application",
+      TemplateHead,
+      row("Travel", "Example train", "ticket", "some", "to be agreed", ""),
+      row("Travel", "Example bus", "ticket", "1", "10", "10")
+    )
+    readAsIs(sheet).notes shouldBe Vector(
+      "Application: row 2: without a figure, and taken for one that explains the headings"
+    )
+  }
+
+  // One heading, numbered lines with sums of their own, then a total.
+
+  "A heading without a sum" should "have the total below its lines, and them under it" in {
+    val sheet = grid(
+      "Example",
+      row("", "Item", "Unit", "Total (USD)"),
+      row("", "Example programme one"),
+      row("1.1", "Example contests", "", "=SUM(D4:D5) -> 30"),
+      row("1.1.1", "Example prizes", "", "10"),
+      row("1.1.2", "Example postage", "", "20"),
+      row("1.2", "Example lessons", "", "=SUM(D7:D7) -> 5"),
+      row("1.2.1", "Example room", "", "5"),
+      row("1.X", "Example reserve", "", "7"),
+      row("", "Total", "", "=D3+D6+D8 -> 42")
+    )
+    val rows =
+      Vector(2 -> None, 3 -> Some(2), 4 -> Some(3), 5 -> Some(3), 6 -> Some(2), 7 -> Some(6)) :+
+        (8 -> Some(2))
+    Vector(sheet, sheet.withoutFormulas).foreach { of =>
+      val all = read(of)
+      tree(all.funds.flatMap(_.lines)) shouldBe rows
+      all.funds.flatMap(_.lines.map(_.budgeted)).headOption shouldBe Some(sum("42"))
+      all.funds.map(_.budgeted) shouldBe Vector(sum("42"))
+      all.notes shouldBe empty
+    }
+  }
+
+  it should "leave out, and tell, a line that its total does not take" in {
+    val sheet = grid(
+      "Example",
+      row("", "Item", "Unit", "Total"),
+      row("", "Example programme one"),
+      row("1.1", "Example contests", "", "10"),
+      row("1.2", "Example lessons", "", "5"),
+      row("1.3", "Example camps", "", "7"),
+      row("", "Total", "", "=D3+D5 -> 17"),
+      row("", "Example programme two"),
+      row("2.1", "Example books", "", "3"),
+      row("", "Total", "", "=D8 -> 3"),
+      row("", "Expenses in USD", "", "=D6+D9 -> 20")
+    )
+    val of = fundAsIs(sheet)
+    tree(of.lines) shouldBe
+      Vector(2 -> None, 3 -> Some(2), 4 -> None, 5 -> Some(2), 7 -> None, 8 -> Some(7))
+    of.budgeted shouldBe sum("20")
+    readAsIs(sheet).notes shouldBe Vector("Example: row 4: not taken by any sum of the sheet")
+  }
+
+  /** Revenues without the heading of the sums, and programmes each with its table and total. */
+  private val Programmes = grid(
+    "Plan",
+    row("Draft for the members"),
+    row("2026 Budget plan - Example (in USD)"),
+    Empty,
+    row("REVENUES"),
+    row("Item", "", "", "", "", "Notes"),
+    row("Example grant", "", "", "", "90", "Asked for"),
+    row("Example donations", "", "", "", "10"),
+    row("Total revenues", "", "", "", "=SUM(E6:E7) -> 100"),
+    Empty,
+    row("Example programme one"),
+    row("Item", "Unit", "No of units", "Price", "", "Notes"),
+    row("Example gaps"),
+    row("1.1 Example contests", "", "", "", "=SUM(E14:E15) -> 30"),
+    row("1.1.1 Example prizes", "prize", "2", "5", "=C14*D14 -> 10"),
+    row("1.1.2 Example postage", "parcel", "4", "5", "=C15*D15 -> 20", "By weight"),
+    row("1.2 Example lessons", "lesson", "1", "5", "=C16*D16 -> 5"),
+    row("Total", "", "", "", "=E13+E16 -> 35"),
+    Empty,
+    row("Example programme two"),
+    row("Item", "Unit", "No of units", "Price", "Total", "Notes"),
+    row("Example camps"),
+    row("2.1 Example tents", "tent", "2", "10", "=C22*D22 -> 20"),
+    row("Example walks"),
+    row("2.2 Example maps", "map", "5", "1", "=C24*D24 -> 5"),
+    row("Total", "", "", "", "=E22+E24 -> 25"),
+    Empty,
+    row("Expenses in USD", "", "", "", "=E17+E25 -> 60"),
+    row("", "", "", "", "=E8-E27 -> 40"),
+    row("", "", "", "", "=E27 -> 60")
+  )
+
+  "A plan of programmes with a table each" should "be one fund, by the line that adds them" in {
+    Vector(Programmes, Programmes.withoutFormulas).foreach { sheet =>
+      val all = read(sheet)
+      (all.notes, all.notRead) shouldBe (Vector.empty, Vector.empty)
+      all.funds.map(of => (of.name, of.currency, of.budgeted)) shouldBe
+        Vector(("2026 Budget plan - Example (in USD)", Some("USD"), sum("60")))
+      all.funds.flatMap(_.revenues) shouldBe Vector(
+        ReadLine(6, None, None, "Example grant", sum("90"), None, Some("Asked for")),
+        ReadLine(7, None, None, "Example donations", sum("10"), None, None)
+      )
+      all.funds.flatMap(_.lines) shouldBe Vector(
+        ReadLine(10, None, None, "Example programme one", sum("35"), None, None),
+        ReadLine(12, Some(0), None, "Example gaps", None, None, None),
+        ReadLine(13, Some(1), Some("1.1"), "Example contests", sum("30"), None, None),
+        ReadLine(14, Some(2), Some("1.1.1"), "Example prizes", sum("10"), None, None),
+        ReadLine(15, Some(2), Some("1.1.2"), "Example postage", sum("20"), None, Some("By weight")),
+        ReadLine(16, Some(1), Some("1.2"), "Example lessons", sum("5"), None, None),
+        ReadLine(19, None, None, "Example programme two", sum("25"), None, None),
+        ReadLine(21, Some(6), None, "Example camps", None, None, None),
+        ReadLine(22, Some(7), Some("2.1"), "Example tents", sum("20"), None, None),
+        ReadLine(23, Some(6), None, "Example walks", None, None, None),
+        ReadLine(24, Some(9), Some("2.2"), "Example maps", sum("5"), None, None)
+      )
+    }
+  }
+
+  "Programmes in one table" should "each have its total, and the fund the line that adds them" in {
+    val sheet = grid(
+      "Report",
+      row("", "Example grant", "Budgeted (USD)", "Spent (USD)"),
+      row("", "Example programme one"),
+      row("1.1", "Example contests", "=SUM(C4:C5) -> 30", "=SUM(D4:D5) -> 25"),
+      row("1.1.1", "Example prizes", "10", "10"),
+      row("1.1.2", "Example postage", "20", "15"),
+      row("1.X", "Example reserve", "5", "0"),
+      row("", "Total", "=C3+C6 -> 35", "=D3+D6 -> 25"),
+      row("", "Example programme two"),
+      row("2.1", "Example camps", "7", "8"),
+      row("", "Total", "=C9 -> 7", "=D9 -> 8"),
+      row("", "Example programme three"),
+      row("3.1", "Example books", "3", "2"),
+      row("", "Total", "=C12 -> 3", "=D12 -> 2"),
+      row("", "Expenses in USD", "=C7+C13+C10 -> 45", "=D7+D13+D10 -> 35"),
+      row("", "", "=C14 -> 45"),
+      row("", "Example grant's amount", "50")
+    )
+    Vector(sheet, sheet.withoutFormulas).foreach { of =>
+      val all = read(of)
+      all.funds.map(fund => fund.budgeted -> fund.spent) shouldBe Vector(sum("45") -> sum("35"))
+      all.funds
+        .flatMap(_.lines)
+        .filter(_.under.isEmpty)
+        .map(line => (line.name, line.budgeted, line.spent)) shouldBe Vector(
+        ("Example programme one", sum("35"), sum("25")),
+        ("Example programme two", sum("7"), sum("8")),
+        ("Example programme three", sum("3"), sum("2"))
+      )
+      tree(all.funds.flatMap(_.lines)).take(5) shouldBe
+        Vector(2 -> None, 3 -> Some(2), 4 -> Some(3), 5 -> Some(3), 6 -> Some(2))
+      all.notRead shouldBe empty
+      all.notes shouldBe Vector("Report: row 16: below the total, and not read")
+    }
+  }
+
+  "The title of the workbook" should "name the fund, and a text left out be told" in {
+    val sheet = grid(
+      "Example",
+      row("2026 Budget plan - Example (in USD)"),
+      row("Example programme one"),
+      row("Item", "Unit", "Total"),
+      row("Example prizes", "", "100 USD"),
+      row("Total", "", "100")
+    )
+    val all = read(sheet)
+    all.funds.map(of => of.name -> of.currency) shouldBe
+      Vector("2026 Budget plan - Example (in USD)" -> Some("USD"))
+    all.notes shouldBe Vector("Example: row 2: a text above the headings, which is no line")
+  }
+
+  // The template in two currencies.
+
+  private val TwoMoneyHead = row(
+    "Expense type",
+    "Details",
+    "Unit",
+    "Number of units",
+    "Unit Price (Local)",
+    "Unit Price (USD)",
+    "Expense Total (Local)",
+    "Expense Total (USD)"
+  )
+
+  private val Lists = row("", "", "Expense type", "Currency codes")
+
+  private def asked(label: String, code: String, times: Int): Sheet =
+    def of(sum: Int): String = (sum * times).toString
+    grid(
+      "Application",
+      row("Example conference: budget"),
+      row(label, code) ++ row("", "", "", "", "", "", "", "", "EUR"),
+      TwoMoneyHead ++ Lists,
+      row("Travel", "Example train", "ticket", "2", of(5), "5", s"=D4*E4 -> ${of(10)}", "10") ++
+        row("", "", "Travel", "USD"),
+      row("Travel", "Example bus", "ticket", "1", of(4), "4", s"=D5*E5 -> ${of(4)}", "4") ++
+        row("", "", "Venue", "XYZ"),
+      row("Total travel", "", "", "", "", "", s"=G4+G5 -> ${of(14)}", "=H4+H5 -> 14"),
+      row("", "Example helper", "hour", "3", of(2), "2", s"=D7*E7 -> ${of(6)}", "6") ++
+        row("", "", "Staff"),
+      row("Total Staff costs", "", "", "", "", "", s"=G7 -> ${of(6)}", "=H7 -> 6"),
+      row("Total requested", "", "", "", "", "", s"=G6+G8 -> ${of(20)}", "=H6+H8 -> 20") ++
+        row("", "", "Other", "ABC")
+    )
+
+  "A template in two currencies" should "be read in that of its headings" in {
+    val all = read(asked("Local currency", "XYZ", 2))
+    (all.notes, all.notRead) shouldBe (Vector.empty, Vector.empty)
+    val lines = Vector(
+      ReadLine(4, None, None, "Travel", sum("14"), None, None),
+      ReadLine(4, Some(0), None, "Example train", sum("10"), None, None),
+      ReadLine(5, Some(0), None, "Example bus", sum("4"), None, None),
+      ReadLine(7, Some(4), None, "Example helper", sum("6"), None, None),
+      ReadLine(8, None, None, "Total Staff costs", sum("6"), None, None)
+    )
+    val name = "Example conference: budget"
+    all.funds shouldBe Vector(
+      ReadFund(name, Some("USD"), Some("XYZ"), None, Vector.empty, lines, sum("20"), None)
+    )
+    withClue("without formulas:") {
+      read(asked("Local currency", "XYZ", 2).withoutFormulas) shouldBe all
+    }
+    val withoutLocal = all.copy(funds = all.funds.map(_.copy(local = None)))
+    withClue("where the local money is the same:") {
+      read(asked("Local currency", "USD", 1)) shouldBe withoutLocal
+    }
+    withClue("and has other sums:") {
+      read(
+        asked("Local currency", "USD", 1).having("G5", SheetCell("9", None, None))
+      ).notes shouldBe
+        Vector("Application!G5: 4 USD and 9 USD should be one sum")
+    }
+    withClue("where the currency's cell has the fund's alone:") {
+      read(asked("Currency", "USD", 1)) shouldBe withoutLocal
+      read(asked("Currency", "USD", 2)) shouldBe withoutLocal
+        .copy(notes = Vector("Application!G3: which money the local one is, is not told"))
+    }
+  }
+
+  "A template's report" should "have the whole total beside its first line alone" in {
+    val sheet = grid(
+      "Report",
+      row("Example conference: report"),
+      Empty,
+      row("Expense type", "Details", "Date", "Receipt") ++
+        row("Amount (Local)", "Amount (USD)", "Notes", "", "Total spent (Local)") ++
+        row("Total spent (USD)"),
+      row("Travel", "Example train", "", "", "20", "10", "", "", "=SUM(E4:E9) -> 44") ++
+        row("=SUM(F4:F9) -> 22"),
+      row("Travel", "Example bus", "", "", "8", "4"),
+      row("Venue", "Example hall", "", "", "16", "8", "Paid late")
+    )
+    val all = read(sheet)
+    read(sheet.withoutFormulas) shouldBe all
+    all.notRead shouldBe empty
+    all.notes shouldBe Vector("Report!E3: which money the local one is, is not told")
+    all.form shouldBe BudgetForm.FundTemplate
+    all.funds.map(of => (of.currency, of.budgeted, of.spent)) shouldBe
+      Vector((Some("USD"), sum("22"), None))
+    all.funds.flatMap(_.lines) shouldBe Vector(
+      ReadLine(4, None, None, "Travel", None, None, None),
+      ReadLine(4, Some(0), None, "Example train", sum("10"), None, None),
+      ReadLine(5, Some(0), None, "Example bus", sum("4"), None, None),
+      ReadLine(6, None, None, "Venue", None, None, None),
+      ReadLine(6, Some(3), None, "Example hall", sum("8"), None, Some("Paid late"))
+    )
+  }
+
+  // Lines that a sum leaves out.
+
+  private def leftOut(last: String): Sheet = grid(
+    "Example",
+    row("", "Item", "Budgeted (USD)", "Spent (USD)"),
+    row("1.3", "Example contests", "=C3+C6 -> 40", "=D3+D6 -> 30"),
+    row("1.3.1", "Example photo contest", "30", "20"),
+    row("1.3.1-6", "Example prizes", "10", "5"),
+    row("1.3.7", "Example jury", "20", last),
+    row("1.3.2", "Example article contest", "10", "10"),
+    row("", "Total", "=C2 -> 40", "=D2 -> 30")
+  )
+
+  "Lines that a sum leaves out" should "stand under the line above whose sum they are" in {
+    val all = read(leftOut("15"))
+    tree(all.funds.flatMap(_.lines)) shouldBe
+      Vector(2 -> None, 3 -> Some(2), 4 -> Some(3), 5 -> Some(3), 6 -> Some(2))
+    all.funds.flatMap(_.lines.flatMap(_.number)) should contain("1.3.1-6")
+    all.notes shouldBe empty
+  }
+
+  it should "stand at the top, and be told, where one of its sums differs" in {
+    val all = readAsIs(leftOut("14"))
+    tree(all.funds.flatMap(_.lines)) shouldBe
+      Vector(2 -> None, 3 -> Some(2), 4 -> None, 5 -> None, 6 -> Some(2))
+    all.notes shouldBe Vector("Example: rows 4, 5: not taken by any sum of the sheet")
+  }
+
   // Neither.
 
   "A workbook without a budget" should "be told so" in {
@@ -823,4 +1367,7 @@ class BudgetFormsSpec extends AnyFlatSpec with Matchers:
       Vector.tabulate(50_001)(at => CellRef(0, at) -> SheetCell("x", None, None)).toMap
     )
     told(read(large, Plan)) shouldBe Vector("Large" -> "large-sheet")
+    withClue("alone:") {
+      BudgetForms.read(Vector(large), Year) shouldBe Left(FormProblem.TooLarge(Vector("Large")))
+    }
   }

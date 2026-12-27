@@ -296,6 +296,8 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     strings(form("values")) shouldBe Vector("One", "Two")
     told(ReadProblem.Form(FormProblem.Several(Vector("One", "Two"))))("reason").str shouldBe
       "several-forms"
+    told(ReadProblem.Form(FormProblem.TooLarge(Vector("One"))))("reason").str shouldBe
+      "large-sheet"
     files(of) shouldBe before
   }
 

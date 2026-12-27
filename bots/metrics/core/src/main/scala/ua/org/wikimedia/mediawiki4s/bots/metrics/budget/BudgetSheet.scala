@@ -45,38 +45,88 @@ private[budget] object BudgetSheet:
     val heads = BudgetHead.all(sheet)
     val formulas = SheetFormulas(sheet)
     val tops = heads.zip(-1 +: heads.map(_.row)).map { case (head, above) =>
-      Top(head, title(sheet, above, head.row))
+      Top(head, title(sheet, above, head))
     }
+    val own = heads.headOption.flatMap(titleOf(sheet, _))
+    val money = heads.headOption.flatMap(BudgetMoney.of(sheet, _))
     val ends = tops.drop(1).map(of => of.title.fold(of.head.row)(_.row)) :+ Int.MaxValue
-    val blocks = tops.zip(ends).map { case (top, end) =>
+    val tables = tops.zip(ends).map { case (top, end) =>
       val rows = sheet.rows.map((row, _) => row).filter(row => row > top.head.row && row < end)
-      BudgetBlock(sheet, formulas, top.head, rows, top.title.map(_.text)).read
+      val title = top.title.orElse(own).flatMap(of => BudgetMoney.inTitle(of.text))
+      val above = MoneyAbove(
+        own = money
+          .filterNot(_.isLocal)
+          .map(_.code)
+          .orElse(title)
+          .orElse(own.flatMap(of => BudgetMoney.inTitle(of.text))),
+        local = money.filter(_.isLocal).map(_.code)
+      )
+      BudgetTable(sheet, formulas, top.head, rows, top.title, above)
     }
-    val joined = blocks
-      .foldLeft(Vector.empty[BlockRead]) { (before, next) =>
-        before.lastOption.flatMap(_.joined(next)).fold(before :+ next)(before.init :+ _)
-      }
-      .filter(block => linesOf(block.fund).nonEmpty)
-    val notRead = joined.flatMap(_.notRead) ++
+    val (empty, filled) = tables.partition(_.isEmpty)
+    val groups = BudgetTables.funds(filled)
+    val funds = groups.zipWithIndex.map((of, at) => fund(sheet, of, own, at, groups.size))
+    val nameless = for
+      table <- empty
+      row <- table.nameless
+      if row.hasSum
+    yield NotRead(table.nameOf(row), Reason.Nameless)
+    val notRead = funds.flatMap(_.notRead) ++ nameless ++
       Option.when(formulas.isSpent)(NotRead(sheet.name, Reason.ManyFormulas))
-    val told = joined.flatMap(_.told)
-    val hasSums = joined.exists(block =>
-      linesOf(block.fund).exists(line => line.budgeted.isDefined || line.spent.isDefined)
+    val told = funds.flatMap(_.told)
+    val hasSums = funds.exists(of =>
+      linesOf(of.fund).exists(line => line.budgeted.isDefined || line.spent.isDefined)
     )
-    Option.when(joined.nonEmpty && (hasSums || notRead.nonEmpty || told.nonEmpty))(
+    Option.when(funds.nonEmpty && (hasSums || notRead.nonEmpty || told.nonEmpty))(
       BudgetSheet(
         sheet.name,
         formOf(heads),
         heads.exists(_.hasPrices),
-        joined.map(_.fund),
+        funds.map(_.fund),
         notRead,
         otherYear(sheet, tops, year).toVector ++ told
       )
     )
 
-  private final case class Title(row: Int, text: String)
-
   private final case class Top(head: BudgetHead, title: Option[Title])
+
+  /** Reads the fund that stands `at` among `count` ones, `own` the title of the workbook. The only
+    * one is called by this title; tables that each have a title are the parts of a fund, called by
+    * theirs.
+    */
+  private def fund(
+      sheet: SheetView,
+      of: FundTables,
+      own: Option[Title],
+      at: Int,
+      count: Int
+  ): FundRead =
+    val expenses = of.tables.filter(_.hasExpenses)
+    val titled = expenses.filter(_.title.exists(of => of.isName && !own.contains(of)))
+    val isInParts =
+      titled.sizeIs > 1 || titled.exists(table => !expenses.headOption.contains(table))
+    val headings = if isInParts then titled.flatMap(_.title) else Vector.empty
+    val title = of.tables.flatMap(_.title).filter(_.isName).filterNot(headings.contains).headOption
+    val names = if count == 1 then own.orElse(title) else title.orElse(own.filter(_ => at == 0))
+    val ownName = of.tables.flatMap(_.head.ownName).headOption
+    val read = BudgetFund(
+      sheet.name,
+      ownName.orElse(names.map(_.text)).getOrElse(sheet.name),
+      of.tables,
+      headings
+    ).read
+    val left = of.tables
+      .flatMap(_.title)
+      .filter(title => title.isName && !headings.contains(title) && !own.contains(title))
+      .filterNot(title => ownName.isDefined || names.contains(title))
+      .map(title =>
+        s"${sheet.name}: row ${title.row + 1}: a text above the headings, which is no line"
+      )
+    val unsure = Option.when(of.isUnsure)(
+      s"${sheet.name}: row ${of.tables.map(_.head.row).min + 1}: revenues between two tables of " +
+        "expenses, read as those of the lower one"
+    )
+    read.copy(told = left ++ unsure ++ read.told)
 
   private def formOf(heads: Vector[BudgetHead]): BudgetForm =
     val forms = heads.map(_.form)
@@ -84,19 +134,45 @@ private[budget] object BudgetSheet:
       .find(forms.contains)
       .getOrElse(BudgetForm.Plan)
 
-  /** The nearest title between two rows: a short text alone in its row, below all figures. */
-  private def title(sheet: SheetView, after: Int, before: Int): Option[Title] =
+  /** The nearest title between a row and a head: a short text alone in its row, below all figures.
+    */
+  private def title(sheet: SheetView, after: Int, head: BudgetHead): Option[Title] =
     sheet.rows
-      .filter((row, _) => row > after && row < before)
+      .filter((row, _) => row > after && row < head.row)
       .reverse
-      .map((row, columns) => columns.map(CellRef(_, row)).filterNot(sheet.isBlank))
+      .map((row, columns) => cells(sheet, head, row, columns))
       .takeWhile(cells =>
         after < 0 || !cells.exists(at => CellAmount.of(sheet, at, None).sum.isDefined)
       )
-      .collectFirst {
-        case Vector(one) if isTitle(sheet.cell(one).fold("")(_.value)) =>
-          Title(one.row, PublishedText.line(sheet.text(one)))
-      }
+      .collectFirst(Function.unlift(alone(sheet, _)))
+
+  /** The title of the workbook above its first head: one that says so, before all one that tells
+    * the money or the year.
+    */
+  private def titleOf(sheet: SheetView, head: BudgetHead): Option[Title] =
+    val all = sheet.rows
+      .takeWhile((row, _) => row < head.row)
+      .map((row, columns) => cells(sheet, head, row, columns))
+      .collect(Function.unlift(alone(sheet, _)))
+      .filter(of => of.isName && OfBudget.findFirstIn(PublishedText.name(of.text)).isDefined)
+    all
+      .find(of => BudgetMoney.inTitle(of.text).isDefined)
+      .orElse(all.find(of => PublishedText.years(of.text).nonEmpty))
+      .orElse(all.headOption)
+
+  private def alone(sheet: SheetView, cells: Vector[CellRef]): Option[Title] =
+    Option(cells).collect {
+      case Vector(one) if isTitle(sheet.cell(one).fold("")(_.value)) =>
+        Title(one.row, PublishedText.line(sheet.text(one)))
+    }
+
+  private def cells(
+      sheet: SheetView,
+      head: BudgetHead,
+      row: Int,
+      columns: Vector[Int]
+  ): Vector[CellRef] =
+    columns.filter(_ <= head.edge).map(CellRef(_, row)).filterNot(sheet.isBlank)
 
   private val LongestTitle = 100
 

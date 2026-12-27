@@ -2,11 +2,12 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 
-/** A line of a budget as a workbook has it. `at` is its row, from 1, and `under` that of the line
-  * that it is a part of. A sum that is not known is `None`, and one of nothing is `0`.
+/** A line of a budget as a workbook has it. `at` is its row, from 1, and `under` the place of the
+  * line that it is a part of, among the fund's `lines` or its `revenues`, from 0. A sum that is not
+  * known is `None`, and one of nothing is `0`.
   *
   * Two lines can have one row: a template names an expense type beside the first line of this type.
-  * The type is then a line of its own, right before the other, which stands `under` its own row.
+  * The type is then a line of its own, right before the other, which stands `under` it.
   */
 final case class ReadLine(
     at: Int,
@@ -79,6 +80,7 @@ object BudgetForms:
           s"${of.sheet.name}: it repeats the sums of ${of.whole}, and is not read"
         )
         Right(BudgetRead(one.form, one.funds, large ++ one.notRead, left ++ one.notes))
+      case Vector() if large.nonEmpty => Left(FormProblem.TooLarge(large.map(_.place)))
       case Vector() => Left(FormProblem.Unknown(BudgetForm.values.toVector.map(_.text)))
       case several  => Left(FormProblem.Several(several.map(_.name)))
 

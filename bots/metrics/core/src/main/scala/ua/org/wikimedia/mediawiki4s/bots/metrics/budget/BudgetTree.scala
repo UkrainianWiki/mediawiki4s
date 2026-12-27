@@ -5,17 +5,30 @@ import scala.annotation.tailrec
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
 
 /** The lines of a section, each with what it stands under, and what of their places is told. */
-private[budget] final case class PlacedLines(lines: Vector[ReadLine], told: Vector[String])
+private[budget] final case class PlacedLines(lines: Vector[ReadLine], told: Vector[String]):
+
+  /** What the lines under none come to, one without a sum by those that stand under it. */
+  def sum: BigDecimal =
+    val under = lines.indices.groupBy(lines(_).under)
+    def of(above: Option[Int]): BigDecimal = under
+      .getOrElse(above, Vector.empty)
+      .map(at => lines(at).budgeted.orElse(lines(at).spent).getOrElse(of(Some(at))))
+      .sum
+    of(None)
 
 /** Finds what each line stands under. The workbook's own sums decide: a line stands under the one
   * whose formula takes it, whatever its number. One that no formula takes stands under its expense
-  * type, else under the line that its number names, else under the heading above it. A total among
-  * the lines that takes all that a heading without a sum has is this heading's sum, and no line of
-  * its own.
+  * type, else under the line that its number names, else under the heading above it. Lines that
+  * every sum leaves out stand under the line right above them where they add up to this one. A
+  * total among the lines that takes what a heading without a sum has is this heading's sum, and no
+  * line of its own.
   *
-  * `rows` are those of the section without its own total, and `total` the rows that this one takes.
+  * `rows` are those of the section without its own `total`, which is that of the only heading too.
   */
-private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: Set[Int]):
+private[budget] final class BudgetTree private (
+    rows: Vector[BudgetRow],
+    total: Option[BudgetRow]
+):
 
   import BudgetTree.*
 
@@ -31,6 +44,9 @@ private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: 
 
   private val lines: Vector[Int] = nodes.indices.filterNot(nodes(_).isType).toVector
 
+  /** Where each line stands among the lines. */
+  private val place: Map[Int, Int] = lines.zipWithIndex.toMap
+
   private val byRow: Map[Int, Int] = lines.map(of => row(of).row -> of).toMap
 
   private val byType: Map[String, Int] =
@@ -44,12 +60,20 @@ private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: 
   private val written: Map[Int, Set[Int]] =
     lines
       .map(of => of -> row(of).takes.flatMap(byRow.get))
-      .filter { case (_, of) =>
-        of.nonEmpty
-      }
+      .filter { case (of, taken) => taken.nonEmpty && !isSameAs(of, taken) }
       .toMap
 
-  private val totalled: Set[Int] = total.flatMap(byRow.get)
+  /** Whether a line only has the sum of another one, which stands elsewhere by its number. */
+  private def isSameAs(of: Int, taken: Set[Int]): Boolean =
+    taken.sizeIs == 1 && taken.forall { other =>
+      val parts = for
+        own <- row(of).number
+        its <- row(other).number
+      yield !its.parts.startsWith(own.parts)
+      !row(of).isTotal && !lines.lift(place(of) + 1).contains(other) && parts.contains(true)
+    }
+
+  private val totalled: Set[Int] = total.fold(Set.empty)(_.takes.flatMap(byRow.get))
 
   private def row(of: Int): BudgetRow = nodes(of).row
 
@@ -68,17 +92,25 @@ private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: 
   private def isLeftOut(of: Int): Boolean =
     numbered.get(of).exists(above => written.get(above).exists(!_(of)))
 
-  /** The heading above each line, up to the next heading, total or sum of others. */
+  /** The heading above each line, up to the next heading, total or sum of lines above it. A table's
+    * title is that of the headings in the table too.
+    */
   private val headed: Map[Int, Int] =
+    val parts = written.view.filterKeys(!row(_).isTotal).values.flatten.toSet
     lines
-      .foldLeft(Headed(None, Map.empty)) { (before, of) =>
-        if row(of).isAlone && !row(of).isTotal then before.copy(heading = Some(of))
-        else if row(of).isTotal || written.contains(of) then before.copy(heading = None)
-        else
+      .foldLeft(Headed(None, None, Map.empty)) { (before, of) =>
+        def under(above: Option[Int]): Map[Int, Int] =
           // Two numbers would tell it themselves.
-          val own = before.heading
+          before.found ++ above
             .filterNot(above => row(above).number.isDefined && row(of).number.isDefined)
-          before.copy(found = before.found ++ own.map(of -> _))
+            .filterNot(_ => parts(of))
+            .map(of -> _)
+        if row(of).isTitle then Headed(Some(of), None, before.found)
+        else if row(of).isTotal || written.get(of).exists(_.exists(_ < of)) then
+          val isEnd = BudgetWords.isOverall(row(of).name)
+          before.copy(title = before.title.filterNot(_ => isEnd), heading = None)
+        else if row(of).isAlone then before.copy(heading = Some(of), found = under(before.title))
+        else before.copy(found = under(before.heading.orElse(before.title)))
       }
       .found
 
@@ -102,10 +134,11 @@ private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: 
     * can be.
     */
   private def added(total: Int): Option[Set[Int]] =
-    val at = lines.indexOf(total)
+    val at = place(total)
     val found = Vector(lines.take(at).reverse, lines.drop(at + 1)).flatMap { beside =>
       val run = beside
-        .takeWhile(of => !row(of).isTotal && !row(of).isAlone)
+        // The headings in a table have one total, that of the table.
+        .takeWhile(of => !row(of).isTotal && (!row(of).isAlone || headed.contains(of)))
         // The parts of a line are in its own sum.
         .filterNot(of => natural.get(of).exists(row(_).hasSum && !isType(natural(of))))
       val sums = run.scanLeft(BigDecimal(0))((sum, of) => sum + row(of).sum.getOrElse(0)).drop(1)
@@ -149,16 +182,66 @@ private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: 
     Taken(by, lifted(by, takes(by).filter(takers(_) == Vector(by))))
   }
 
-  /** The totals that are the sum of a heading, each with this heading. */
-  private val merged: Map[Int, Int] = byFormula.collect {
-    case Taken(by, of) if row(by).isTotal && of.sizeIs == 1 && of.forall(!hasSum(_)) =>
-      by -> of.head
+  /** The totals that are the sum of a heading, each with this heading. One called just a total is
+    * that also where it leaves out some of the lines.
+    */
+  private val merged: Map[Int, Int] = byFormula.flatMap { case Taken(by, of) =>
+    of.toVector match
+      case Vector(one) if row(by).isTotal && !hasSum(one) => Some(by -> one)
+      case all if BudgetWords.isOverall(row(by).name)     =>
+        all.map(natural.get).distinct match
+          case Vector(Some(one)) if !hasSum(one) && !isType(one) => Some(by -> one)
+          case _                                                 => None
+      case _ => None
   }.toMap
+
+  /** What the total of its heading leaves out. */
+  private val omitted: Set[Int] = byFormula.flatMap { case Taken(by, of) =>
+    merged
+      .get(by)
+      .filterNot(of)
+      .toVector
+      .flatMap(under.getOrElse(_, Vector.empty))
+      .filterNot(part => of(part) || takers(part).nonEmpty)
+  }.toSet
+
+  /** The lines with a sum that no other sum has, though the sheet has sums. */
+  private val untaken: Vector[Int] = lines.filter(of =>
+    row(of).hasSum && !takes.contains(of) && !isPlaced(of) && !natural.get(of).exists(hasSum) &&
+      (totalled.nonEmpty || isLeftOut(of) || omitted(of))
+  )
+
+  private def isPlaced(of: Int): Boolean = totalled(of) || takers(of).nonEmpty
+
+  /** The lines that all sums leave out, each under the line above whose sum they are together. */
+  private val belonging: Map[Int, Int] =
+    val left = untaken.toSet
+    lines
+      .foldLeft(Vector.empty[Vector[Int]]) { (before, of) =>
+        if left(of) && before.nonEmpty then before.init :+ (before.last :+ of)
+        else before :+ Vector(of)
+      }
+      .collect {
+        case above +: parts
+            if parts.sizeIs > 1 && isPlaced(above) && !takes.contains(above) &&
+              isSumOf(above, parts) =>
+          parts.map(_ -> above)
+      }
+      .flatten
+      .toMap
+
+  /** Whether the parts add up to a line in each sort of sums. */
+  private def isSumOf(of: Int, parts: Vector[Int]): Boolean =
+    def isIn(sort: BudgetRow => CellAmount): Boolean =
+      val sums = parts.map(row).flatMap(sort(_).sum)
+      sort(row(of)).sum
+        .fold(sums.isEmpty)(own => (own - sums.sum).abs < Penny * (parts.size + 1))
+    row(of).hasSum && isIn(_.budgeted) && isIn(_.spent)
 
   private val placed: Map[Int, Int] =
     val sums =
       byFormula.filterNot(of => merged.contains(of.by)).flatMap(of => of.lines.map(_ -> of.by))
-    val all = natural ++ sums
+    val all = natural -- omitted ++ sums ++ belonging
     // A heading that has the sum of a total stands where this one does.
     val moved = merged.flatMap { case (total, heading) =>
       all
@@ -187,11 +270,16 @@ private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: 
   private def result: PlacedLines =
     val parents = placed -- cut
     val above = parents.values.toSet
-    val sumsOf = merged.map { case (total, heading) => heading -> row(total) }
     val shown =
       nodes.indices.toVector.filterNot(merged.contains).filter(of => !isType(of) || above(of))
+    val own = merged.map { case (total, heading) => heading -> row(total) }
+    val sumsOf = shown.filterNot(parents.contains) match
+      case Vector(one) if !isType(one) && !hasSum(one) && !own.contains(one) && above(one) =>
+        own ++ total.map(one -> _)
+      case _ => own
+    val at = shown.zipWithIndex.toMap
     PlacedLines(
-      shown.map(of => line(of, parents.get(of).map(row(_).at), sumsOf.get(of))),
+      shown.map(of => line(of, parents.get(of).map(at), sumsOf.get(of))),
       told.map((of, why) => s"${rowsOf(of.map(row(_).at))}: $why")
     )
 
@@ -214,27 +302,23 @@ private[budget] final class BudgetTree private (rows: Vector[BudgetRow], total: 
 
   /** What is told of some lines, those first. */
   private def told: Vector[(Vector[Int], String)] =
-    def isPlaced(of: Int): Boolean = totalled(of) || takers(of).nonEmpty
     val repeated = byNumber.values.toVector
       .filter(of => of.sizeIs > 1 && !of.forall(isPlaced))
       .sortBy(_.min)
       .map(_ -> "one number of several lines, so what stands under what is not certain")
     val several = lines.filter(takers(_).sizeIs > 1)
     val unknown = totals.filterNot(takes.contains)
-    val untaken = lines.filter(of =>
-      row(of).hasSum && !takes.contains(of) && !isPlaced(of) && !natural.get(of).exists(hasSum) &&
-        (totalled.nonEmpty || isLeftOut(of))
-    )
     repeated ++ Vector(
       several -> "taken by several sums, so what it stands under is not certain",
       unknown -> "a total of which it is not known what it adds up",
-      untaken -> "not taken by any sum of the sheet",
+      untaken.filterNot(belonging.contains) -> "not taken by any sum of the sheet",
       cut -> "a sum that takes itself in a circle"
     ).filter { case (of, _) => of.nonEmpty }
 
 private[budget] object BudgetTree:
 
-  def of(rows: Vector[BudgetRow], total: Set[Int]): PlacedLines = BudgetTree(rows, total).result
+  def of(rows: Vector[BudgetRow], total: Option[BudgetRow]): PlacedLines =
+    BudgetTree(rows, total).result
 
   /** Some rows as a person is told of them. */
   def rowsOf(rows: Vector[Int]): String =
@@ -245,7 +329,11 @@ private[budget] object BudgetTree:
   /** A line, or the expense type that the row names first. */
   private final case class Node(row: BudgetRow, isType: Boolean)
 
-  private final case class Headed(heading: Option[Int], found: Map[Int, Int])
+  private final case class Headed(
+      title: Option[Int],
+      heading: Option[Int],
+      found: Map[Int, Int]
+  )
 
   private final case class Taken(by: Int, lines: Set[Int])
 

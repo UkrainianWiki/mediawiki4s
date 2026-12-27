@@ -96,6 +96,20 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Map("A1" -> typed("a\tb_x0009_"))
   }
 
+  it should "tell a text that looks like a number from one" in {
+    cellsOf(
+      TestWorkbook(
+        """<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>1.234</v></c>
+          |<c r="C1" t="inlineStr"><is><t>Example 1</t></is></c></row>""".stripMargin,
+        "<t>1.234</t>"
+      )
+    ) shouldBe Map(
+      "A1" -> typed("1.234").copy(isNumberAsText = true),
+      "B1" -> typed("1.234"),
+      "C1" -> typed("Example 1")
+    )
+  }
+
   it should "have its sheets in their order, each by the file that the workbook names for it" in {
     val two = TestWorkbook("""<row r="1"><c r="A1"><v>1</v></c></row>""")
       .having(
@@ -306,7 +320,7 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
       .having("xl/notes/example.xml", comments)
 
   private def commentsOf(workbook: TestWorkbook): Map[String, String] =
-    cellsOf(workbook).collect { case (at, SheetCell(_, _, Some(text), _)) => at -> text }
+    cellsOf(workbook).collect { case (at, SheetCell(_, _, Some(text), _, _)) => at -> text }
 
   "A comment" should "be its text alone, without its author, found by the sheet's links" in {
     val workbook = noted(

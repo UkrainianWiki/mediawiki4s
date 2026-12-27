@@ -26,8 +26,28 @@ private[budget] final case class Heading(
   /** Whether it tells a rate that could be read in two ways. */
   def isRateUnclear: Boolean = rate.isEmpty && BudgetHead.hasRate(text)
 
-/** A row that names the columns of a budget. */
-private[budget] final case class BudgetHead(row: Int, headings: Vector[Heading]):
+  /** Whether its sums are in the money of the country, whichever this is. */
+  def isLocal: Boolean = currency.isEmpty && BudgetHead.isLocal(text)
+
+/** A row that names the columns of a budget. `borrowedFrom` is the row of another head of the
+  * sheet, whose heading of the sums this one lacks and has from there.
+  */
+private[budget] final case class BudgetHead(
+    row: Int,
+    headings: Vector[Heading],
+    borrowedFrom: Option[Int]
+):
+
+  /** The last column that is known. */
+  val last: Int = headings.filter(_.role.isDefined).map(_.at).maxOption.getOrElse(0)
+
+  /** The last column of the table: that of the headings right beside the known ones. What stands
+    * farther to the right, as a list to choose from, is nothing of the budget.
+    */
+  val edge: Int =
+    headings.map(_.at).filter(_ > last).sorted.foldLeft(last) { (edge, at) =>
+      if at == edge + 1 then at else edge
+    }
 
   def of(roles: ColumnRole*): Vector[Heading] =
     headings.filter(_.role.exists(roles.contains))
@@ -62,15 +82,32 @@ private[budget] object BudgetHead:
   def all(sheet: SheetView): Vector[BudgetHead] =
     val rows = sheet.rows
       .map((row, columns) =>
-        row -> columns.map(CellRef(_, row)).filterNot(sheet.isBlank).map(heading(sheet, _))
+        BudgetHead(
+          row,
+          withoutLists(
+            columns.map(CellRef(_, row)).filterNot(sheet.isBlank).map(heading(sheet, _))
+          ),
+          None
+        )
       )
-      .filter((_, headings) => headings.nonEmpty)
+      .filter(_.headings.nonEmpty)
+    val whole = among(rows, Some(_).filter(isHead))
+    lent(whole).fold(whole)(lender =>
+      among(rows, head => Some(head).filter(isHead).orElse(borrowed(head, lender, whole)))
+    )
+
+  private def among(
+      rows: Vector[BudgetHead],
+      read: BudgetHead => Option[BudgetHead]
+  ): Vector[BudgetHead] =
     rows
-      .foldLeft(Found(Vector.empty, isRightBelow = false)) { case (before, (row, headings)) =>
-        val head = BudgetHead(row, headings)
-        if !before.isRightBelow && isHead(head) then
-          Found(before.heads :+ head, isRightBelow = true)
-        else before.copy(isRightBelow = false)
+      .foldLeft(Found(Vector.empty, isRightBelow = false)) { (before, row) =>
+        Option
+          .unless(before.isRightBelow)(row)
+          .flatMap(read)
+          .fold(before.copy(isRightBelow = false))(head =>
+            Found(before.heads :+ head, isRightBelow = true)
+          )
       }
       .heads
 
@@ -80,7 +117,53 @@ private[budget] object BudgetHead:
     val sums = head.of(Total, Budgeted)
     val isReport = head.of(Budgeted).nonEmpty && head.of(Spent).nonEmpty
     val isPlan = sums.nonEmpty && head.of(Number, Name, Type, Details, Units, Price).nonEmpty
-    (isReport || isPlan) && !head.headings.exists(of => CellAmount.read(of.text, None).isDefined)
+    (isReport || isPlan) && !hasFigure(head)
+
+  private def hasFigure(head: BudgetHead): Boolean = head.headings
+    .filter(_.at <= head.edge)
+    .exists(of => CellAmount.read(of.text, None).isDefined)
+
+  /** The heading of the sums, for the heads that lack it: only where all others have one alone, in
+    * one column and of one currency.
+    */
+  private def lent(heads: Vector[BudgetHead]): Option[Heading] =
+    val sums = heads.map(_.of(Total, Budgeted, Spent))
+    val all = sums.flatten
+    val isOne = sums.forall(_.sizeIs == 1) && all.map(_.at).distinct.sizeIs == 1 &&
+      all.flatMap(_.currency).distinct.sizeIs <= 1
+    all.find(_.currency.isDefined).orElse(all.headOption).filter(_ => isOne)
+
+  /** A row that has two headings or more, all in their places in another head, and nothing where
+    * this one has its sums.
+    */
+  private def borrowed(
+      head: BudgetHead,
+      sums: Heading,
+      whole: Vector[BudgetHead]
+  ): Option[BudgetHead] =
+    def isIn(other: BudgetHead): Boolean =
+      val roles = other.headings.map(of => of.at -> of.role).toMap
+      head.headings.forall(of => of.role.isDefined && roles.get(of.at).contains(of.role))
+    Option
+      .when(head.headings.sizeIs > 1 && !head.headings.exists(_.at == sums.at))(head)
+      .filter(_.of(Name, Details, Type).nonEmpty)
+      .flatMap(_ => whole.filter(isIn).minByOption(other => (other.row - head.row).abs))
+      .map(lender => BudgetHead(head.row, (head.headings :+ sums).sortBy(_.at), Some(lender.row)))
+
+  /** Without the lists to choose from that stand right of a table under a heading which the table
+    * has too.
+    */
+  private def withoutLists(headings: Vector[Heading]): Vector[Heading] =
+    val sums = headings.filter(_.role.exists(Sums)).map(_.at)
+    val lists = headings.filter(of =>
+      of.role.exists(Texts) && sums.nonEmpty && sums.forall(_ < of.at) &&
+        headings.exists(other => other.at < of.at && other.role == of.role)
+    )
+    lists.map(_.at).minOption.fold(headings)(first => headings.filter(_.at < first))
+
+  private val Sums: Set[ColumnRole] = Set(Total, Budgeted, Spent)
+
+  private val Texts: Set[ColumnRole] = Set(Number, Name, Type, Details, Unit)
 
   /** By the first that fits a heading without its parentheses. */
   private val Words: Vector[(Regex, ColumnRole)] = Vector(
@@ -122,6 +205,10 @@ private[budget] object BudgetHead:
     (s"""(?<![0-9]|[0-9][.,]|[0-9]\\s)$Figure\\s*$Code\\s*""" +
       s"""(?:per|for|/|=)\\s*(?:1\\s*)?$Code""").r.unanchored
   private val OneIs = s"""(?<![0-9.,])1\\s*$Code\\s*=\\s*$Figure\\s*$Code""".r.unanchored
+
+  private val Local = """(?i)\blocal\b""".r
+
+  def isLocal(text: String): Boolean = Local.findFirstIn(text).isDefined
 
   private val AnyCode = """(?<!\p{L})[A-Z]{3}(?!\p{L})""".r
   private val InParentheses = """\(([^()]*)\)""".r

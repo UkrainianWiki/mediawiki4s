@@ -45,6 +45,11 @@ private[budget] object BudgetWords:
   /** Any total. */
   def isTotal(name: String): Boolean = has(name, SomeTotal)
 
+  private val Total = """(?i)\btotal\b""".r
+
+  /** Whether a heading has the word in it. */
+  def hasTotal(text: String): Boolean = Total.findFirstIn(text).isDefined
+
   /** Without what stands in parentheses. */
   def bare(text: String): String =
     PublishedText.name(Parentheses.replaceAllIn(PublishedText.line(text), " "))

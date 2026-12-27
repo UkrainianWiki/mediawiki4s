@@ -14,10 +14,13 @@ private[budget] final case class LineNumber(
 private[budget] object LineNumber:
 
   private val Part = "(?:[0-9]{1,4}|[XxХх])"
-  private val Alone = s"""($Part(?:\\.$Part)*)[.)]?""".r
-  private val Before = s"""($Part(?:\\.$Part)*)([.)]?)\\s+(\\S.*)""".r
+  private val Whole = s"$Part(?:\\.$Part)*(?:(?<=\\.[0-9]{1,4})[-–][0-9]{1,4})?"
+  private val Alone = s"""($Whole)[.)]?""".r
+  private val Before = s"""($Whole)([.)]?)\\s+(\\S.*)""".r
 
-  /** `1.3.2`, or `1.X` for what is kept apart, where the letter may be a Cyrillic one. */
+  /** `1.3.2`, `1.3.2-6` for several in one, or `1.X` for what is kept apart, where the letter may
+    * be a Cyrillic one.
+    */
   def read(text: String): Option[LineNumber] = text match
     case Alone(number) if number.exists(_.isDigit) => Some(of(number, isSure = true))
     case _                                         => None

@@ -95,6 +95,9 @@ enum FormProblem:
   /** All of these; of a budget, all of these sheets. */
   case Several(names: Vector[String])
 
+  /** These sheets are too large to be read, and nothing else has a budget. */
+  case TooLarge(names: Vector[String])
+
 object PublishedForm:
 
   val All: Vector[PublishedForm] = Vector(FundReport, ProgrammeSheet)

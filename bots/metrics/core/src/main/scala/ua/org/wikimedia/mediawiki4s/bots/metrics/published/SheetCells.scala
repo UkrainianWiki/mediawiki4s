@@ -77,7 +77,8 @@ private[published] final class SheetCells private (
       case Number => dates.ofNumber(text, style)
       case "d"    => SheetDates.ofText(text)
       case _      => None
-    val cell = SheetCell(text, found.formula, None, date)
+    val isAsText = Texts(kind) && Decimal.matches(text.trim)
+    val cell = SheetCell(text, found.formula, None, date, isAsText)
     if cell != Empty || sharing.contains(place) then
       parts.things.take(1)
       if cells.put(place, cell).isDefined then throw damaged
@@ -123,6 +124,9 @@ private[published] object SheetCells:
 
   /** The kind of a cell that is a number. */
   private val Number = "n"
+
+  /** The kinds of a cell that is a text. */
+  private val Texts = Set("s", "str", "inlineStr")
 
   private val Normal = "normal"
   private val Shared = "shared"

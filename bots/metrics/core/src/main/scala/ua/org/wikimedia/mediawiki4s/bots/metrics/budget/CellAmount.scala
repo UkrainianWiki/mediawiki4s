@@ -29,11 +29,12 @@ private[budget] enum CellAmount:
 
 /** Reads sums from the texts of cells, never by way of a `Double`. A number that has three digits
   * after its only comma could be read in two ways, so it is not read; one with a point is what the
-  * file has for a number of its own.
+  * file has for a number of its own, and not read either where the cell is a text.
   */
 private[budget] object CellAmount:
 
   private val Plain = """-?[0-9]+(?:\.[0-9]+)?""".r
+  private val Thousands = """-?[1-9][0-9]{0,2}\.[0-9]{3}""".r
   private val DecimalComma = """-?[0-9]+,(?:[0-9]{1,2}|[0-9]{4,})|-?0,[0-9]+""".r
   private val Commas = """-?[0-9]{1,3}(?:(?:,[0-9]{3})+\.[0-9]+|(?:,[0-9]{3}){2,})""".r
   private val Points = """-?[0-9]{1,3}(?:(?:\.[0-9]{3})+,[0-9]+|(?:\.[0-9]{3}){2,})""".r
@@ -47,6 +48,8 @@ private[budget] object CellAmount:
     else if sheet.isBlank(at) then Blank
     else if sheet.cell(at).exists(_.date.isDefined) then Unclear(Reason.NotAmount)
     else if sheet.merge(at).exists(_.isTall) then Unclear(Reason.Merged)
+    else if sheet.cell(at).exists(_.isNumberAsText) && Thousands.matches(sheet.text(at).trim) then
+      Unclear(Reason.NotAmount)
     else read(sheet.text(at), currency).fold(Unclear(Reason.NotAmount))(Sum(_))
 
   /** The number that a text is, alone or beside a sign of money or the code of its `currency`. */

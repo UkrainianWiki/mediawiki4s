@@ -10,7 +10,8 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
 
 /** A row of a budget's table. `takes` are the rows that its formula adds up; `isAlone` is of a name
   * with nothing beside it, as a heading has; `hasFigure` counts the numbers and prices of units
-  * too, and `hasWords` tells of words in place of these.
+  * too, and `hasWords` tells of words in place of these, `isExplained` that all of these are words.
+  * One that `isTitle` stood above the headings of a table, and is the heading of all its lines.
   */
 private[budget] final case class BudgetRow(
     row: Int,
@@ -25,6 +26,8 @@ private[budget] final case class BudgetRow(
     isAlone: Boolean,
     hasFigure: Boolean,
     hasWords: Boolean,
+    isExplained: Boolean,
+    isTitle: Boolean,
     notRead: Vector[NotRead],
     told: Vector[String]
 ):
@@ -39,10 +42,37 @@ private[budget] final case class BudgetRow(
   /** Without anything that could make it a line. */
   def isEmpty: Boolean = !isNamed && typed.isEmpty && !hasSum
 
+  /** Whether it tells a sum at all, one of nothing too. */
+  def tellsSum: Boolean = hasSum || budgeted.sum.isDefined || spent.sum.isDefined
+
   def isTotal: Boolean = BudgetWords.isTotal(name)
 
   /** What its sums are held against others by. */
   def sum: Option[BigDecimal] = budgeted.sum.orElse(spent.sum)
+
+private[budget] object BudgetRow:
+
+  /** The title of a table as the heading of its lines. */
+  def ofTitle(row: Int, text: String): BudgetRow =
+    val (number, name) = LineNumber.before(text)
+    BudgetRow(
+      row = row,
+      number = number,
+      name = name,
+      typed = None,
+      isTypeMerged = false,
+      note = None,
+      budgeted = CellAmount.Blank,
+      spent = CellAmount.Blank,
+      takes = Set.empty,
+      isAlone = true,
+      hasFigure = false,
+      hasWords = false,
+      isExplained = false,
+      isTitle = true,
+      notRead = Vector.empty,
+      told = Vector.empty
+    )
 
 /** Reads the rows of one table. */
 private[budget] final class BudgetRows(
@@ -68,6 +98,8 @@ private[budget] final class BudgetRows(
     val figures = (columns.quantities ++ columns.sums).map(cell)
     val notes = columns.notes.map(cell).filterNot(sheet.isBlank).map(full)
     val note = Some((more ++ notes).mkString("; ")).filter(_.nonEmpty)
+    val inWords =
+      columns.quantities.map(cell).map(at => Letters.findFirstIn(sheet.text(at)).isDefined)
     val dated = texts.find(at => sheet.cell(at).exists(_.date.isDefined))
     BudgetRow(
       row = row,
@@ -82,8 +114,9 @@ private[budget] final class BudgetRows(
       isAlone = name.nonEmpty && note.isEmpty && beside.isEmpty &&
         columns.sums.forall(at => sheet.isBlank(cell(at))),
       hasFigure = figures.exists(at => CellAmount.of(sheet, at, None).sum.exists(_.signum != 0)),
-      hasWords =
-        columns.quantities.map(cell).exists(at => Letters.findFirstIn(sheet.text(at)).isDefined),
+      hasWords = inWords.contains(true),
+      isExplained = inWords.nonEmpty && !inWords.contains(false),
+      isTitle = false,
       notRead = budgeted.notRead ++ spent.notRead,
       told = budgeted.told ++ spent.told ++
         dated.map(at => s"${sheet.place(at)}: a date stands where a name or a number should")
@@ -93,9 +126,9 @@ private[budget] final class BudgetRows(
   def nameOf(row: Int): String =
     sheet.place(CellRef(columns.names.headOption.orElse(columns.typed).getOrElse(0), row))
 
-  /** Other rows of the same column. */
+  /** Other rows of the same column, none for a share of them. */
   private def takes(at: CellRef): Set[Int] =
-    formulas.of(at).fold(Set.empty) { sum =>
+    formulas.of(at).filter(_.times.isEmpty).fold(Set.empty) { sum =>
       sum.plus.filter(of => of.column == at.column && of.row != at.row).map(_.row).toSet --
         sum.minus.map(_.row)
     }
@@ -128,6 +161,13 @@ private[budget] final class BudgetRows(
     ): Option[String] =
       val codes = columns.currency.zip(columns.local)
       (own, local) match
+        case (CellAmount.Sum(sum), CellAmount.Sum(other)) if sort.isOneMoney =>
+          val code = columns.currency.getOrElse("")
+          sort.local
+            .filter(_ => (other - sum).abs >= Tolerance)
+            .map(at =>
+              s"${place(at, row)}: ${shown(sum)} $code and ${shown(other)} $code should be one sum"
+            )
         case (CellAmount.Sum(sum), CellAmount.Sum(other)) =>
           for
             (currency, code) <- codes
@@ -138,7 +178,7 @@ private[budget] final class BudgetRows(
             s"the rate of ${shown(rate)} $code per 1 $currency"
         case (CellAmount.Blank, some) if some.isSomething && sort.own.isDefined =>
           sort.local.map(at =>
-            s"${place(at, row)}: a sum in ${columns.local.getOrElse("")} alone, which is not read"
+            s"${place(at, row)}: a sum in ${columns.local.getOrElse("local money")} alone, which is not read"
           )
         case (CellAmount.Sum(_), CellAmount.Unclear(_)) =>
           sort.local.map(at => s"${place(at, row)}: it cannot be told what sum this is")

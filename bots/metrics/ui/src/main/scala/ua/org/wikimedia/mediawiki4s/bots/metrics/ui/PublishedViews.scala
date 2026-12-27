@@ -472,6 +472,8 @@ object ReadProblemView:
       ReadProblemView(Page, UnknownForm, known, "the page is of no form that the bot knows")
     case ReadProblem.Form(FormProblem.Several(names)) =>
       ReadProblemView(Page, SeveralForms, names, "the page is of several forms")
+    case ReadProblem.Form(FormProblem.TooLarge(names)) =>
+      ofReason(Page, Reason.LargeSheet).copy(values = names)
 
   private[ui] def of(problem: WorkbookError): ReadProblemView = ofReason(
     Workbook,

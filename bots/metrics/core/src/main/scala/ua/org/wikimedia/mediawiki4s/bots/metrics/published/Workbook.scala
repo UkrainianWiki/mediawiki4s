@@ -12,19 +12,23 @@ import java.time.LocalDate
   *
   * A cell that is shown as a date has that `date` beside its value, the number of a day; the time
   * of the day is left out, and a cell that shows a time alone has none.
+  *
+  * One that `isNumberAsText` looks like a number and is a text, in which somebody may have meant
+  * something else: `1.234` for thousands.
   */
 final case class SheetCell(
     value: String,
     formula: Option[String],
     comment: Option[String],
-    date: Option[LocalDate]
+    date: Option[LocalDate],
+    isNumberAsText: Boolean
 )
 
 object SheetCell:
 
-  /** That is not shown as a date. */
+  /** That is not shown as a date, and no number that is a text. */
   def apply(value: String, formula: Option[String], comment: Option[String]): SheetCell =
-    SheetCell(value, formula, comment, None)
+    SheetCell(value, formula, comment, None, isNumberAsText = false)
 
 /** A sheet of a workbook. A cell that has nothing but its look is not among the `cells`. Of the
   * cells of a `merged` range only the first is shown.
