@@ -20,3 +20,30 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **The stack of the computer's thread** may end before Lua's 16,384 calls. The program is then stopped, and no `pcall` catches it: what it gave would else
   depend on the computer. A caller that wants all calls runs it on a thread with a stack of its own, 1 GB being more than enough.
 - **An error in the handler of an `xpcall`** ends the program, as in LuaSandbox, and no `pcall` around catches it.
+
+## The libraries
+
+- `math.sin`, `exp`, `log`, `pow` and their like are Java's, whose last bit may be another than that of the C library. A number as text has 14 digits,
+  which hide it but for one that is nearly a half of the last digit.
+- `math.random` gives the numbers of MediaWiki, those of glibc's `rand_r`.
+- `os.time` and `os.date` know only UTC, whatever the wiki's own zone is.
+- `loadstring`, `load`, `coroutine`, `io` and what else LuaSandbox does not give is not there. What Lua's own tests ask of it is left out of the suite,
+  each place with its reason in `src/test/resources/suites/lua-5.1.tsv`.
+
+## The limits of work and memory
+
+- **Work is counted, not timed**: a step is what LuaSandbox does in about 10 ns, so 1,000,000,000 of them stand for Wikimedia's 10 s. The same page gives the
+  same on a slow computer. The count is an estimate: a module near the limit may be stopped here and not in MediaWiki, or the other way round. A loop with
+  nothing in it is stopped in less than half the time that LuaSandbox gives it.
+- What takes Java much longer than C (an error that is caught, `string.format`, a number read from a text) counts for more, so that no program runs long past
+  the 10 s. Of 27 endless ones each ended within 20 s.
+- **Memory is what a program still uses**, found by walking all that it can reach whenever it has taken another quarter of the limit; the walk counts as work.
+  C counts what the garbage collector has not taken away yet as well, so a wasteful program may go on here and be stopped there.
+- The arguments of a call count until it ends, also when the function no longer uses them. What only a weak table holds counts, and a weak table never loses
+  a value: in Lua too nobody can tell when it would.
+- Nothing catches a passed limit, neither `pcall` nor `xpcall`, and each later module of the page is stopped at once.
+- The limits cost about a tenth of the time (ten small programs, JDK 21, December 2026: 12 % in the mean, `string.format` up to a half).
+
+## Not there yet
+
+- Scribunto: `mw`, `require`, `#invoke`. Until then only `LuaLimits` is public, and `mediawiki4s-wikitext-expand` leaves `#invoke` as it is written.

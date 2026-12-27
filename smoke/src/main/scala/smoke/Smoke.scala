@@ -32,6 +32,7 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, PageSource}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 
 /** A consumer's view of the published artifacts: public API only. */
 @main def smoke(): Unit =
@@ -201,6 +202,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Pa
     Expander(ExpansionSite(example, words, Map.empty, ZoneOffset.UTC), PageSource.of(Map.empty))
       .expand(PageTitle("Example page"), "{{#if:a|{{SITENAME}}}}", Instant.EPOCH)
   require(expanded.text == "Example", s"wikitext-expand: ${expanded.problems}")
+
+  // mediawiki4s-wikitext-lua: how much the modules of a page may do
+  require(LuaLimits.Default.work > 0, "wikitext-lua")
 
   // the effect adapters compile against the published artifacts
   locally:
