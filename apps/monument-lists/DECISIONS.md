@@ -94,7 +94,8 @@ These are the only edits beyond the list, so what is not certain is left alone a
 - **A block, a limit, a lost session or a lost answer ends all**; a page that is protected, deleted, renamed or edited since it was shown is passed over,
   and so is one that a block of some pages alone is of (`blockpartial` in the wiki's answer). A failure within the wiki (`internal_api_error_…`) may come after the
   edit was made, so it counts as a lost answer. After a lost answer the page is read before anything is sent to it. One at which
-  the wiki fails so again is passed over, and the others go on.
+  the wiki fails so again is passed over, and the others go on. One at which the server gives an HTTP error (5xx) each time
+  stops them each time, since that is mostly the whole site; a person can then only drop what is left.
 - **A save that the browser sent twice:** where a connection is cut without a byte of an answer, Chromium sends the request again by itself, and the wiki answers that nothing
   was changed. The editor then looks in the history: its own save is told as saved, somebody else's same change as theirs. The photos are offered in either case, since the list has the new ids.
 - **An edit of the same account from elsewhere**, a lost one that arrives late among them, may come between the last look at a photo's page and the edit. That gap is
