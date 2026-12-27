@@ -5,6 +5,8 @@ export interface Revision {
   title: string
   /** The number of its page, which stays when the page gets another title. */
   page: number
+  /** The number of its namespace, where the wiki told it. */
+  namespace?: number
   id: number
   text: string
 }
@@ -63,6 +65,7 @@ interface Answered {
 
 interface PageAnswered {
   pageid: number
+  ns?: number
   title: string
   missing?: boolean
   invalid?: boolean
@@ -94,11 +97,11 @@ function pageOf(answer: PageAnswer): PageAnswered & { revisions: Answered[] } {
   return { ...page, revisions: page.revisions ?? [] }
 }
 
-function revisionOf({ title, pageid, revisions }: ReturnType<typeof pageOf>): Revision {
+function revisionOf({ title, pageid, ns, revisions }: ReturnType<typeof pageOf>): Revision {
   const { revid, slots } = revisions[0]!
   const text = slots?.main.content
   if (text === undefined) throw new WikiError('texthidden', `no text of ${revid}`)
-  return { title, page: pageid, id: revid, text }
+  return { title, page: pageid, ...(ns !== undefined && { namespace: ns }), id: revid, text }
 }
 
 const isMissing = (error: unknown): boolean =>
@@ -152,6 +155,17 @@ async function isNewest(api: WikiApi, { title, page, id }: Revision): Promise<bo
     return now.title === title && now.lastrevid === id
   } catch (error) {
     if (isMissing(error)) return false
+    throw error
+  }
+}
+
+/** Whether there is no page of a number any more. */
+export async function isGone(api: WikiApi, page: number): Promise<boolean> {
+  try {
+    pageOf(await api.get({ action: 'query', prop: 'info', pageids: page }))
+    return false
+  } catch (error) {
+    if (isMissing(error)) return true
     throw error
   }
 }

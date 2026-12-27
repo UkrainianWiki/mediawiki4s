@@ -88,6 +88,7 @@ export function memoryWiki(
         pages: [
           {
             pageid: page,
+            ns: title.startsWith('User:') ? 2 : 0,
             title,
             ...(String(params.prop).includes('info') && {
               lastrevid: all.at(-1)!.id,

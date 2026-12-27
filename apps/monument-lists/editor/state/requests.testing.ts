@@ -23,7 +23,7 @@ export const config = listConfig(
 )
 
 export const title = 'List of things'
-export const key = 'monument-lists:en.wikipedia.org:List of things'
+export const key = 'monument-lists:en.wikipedia.org#101'
 
 export const row = (id: string, name: string, more = ''): string =>
   `{{Row\n| ID = ${id}\n| name = ${name}\n| town = Sometown\n${more}}}\n`

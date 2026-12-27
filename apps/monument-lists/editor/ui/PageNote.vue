@@ -16,7 +16,10 @@ const { address } = useEditor()
 const told = computed(() => pageNote(msg, props.list))
 const moved = computed(() => {
   const away = props.list.away.value
-  return away?.kind === 'moved' ? away.title : undefined
+  if (away?.kind !== 'moved') return undefined
+  const { title, outside } = away
+  // Where no editor opens, the address is not to ask for it.
+  return { title, href: `${address(title)}${outside ? '' : '#monument-lists'}` }
 })
 </script>
 
@@ -27,8 +30,8 @@ const moved = computed(() => {
     <a
       v-if="moved !== undefined"
       class="cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--action-progressive"
-      :href="`${address(moved)}#monument-lists`"
-      >{{ msg('moved-open', moved) }}</a
+      :href="moved.href"
+      >{{ msg('moved-open', moved.title) }}</a
     >
   </CdxMessage>
 </template>

@@ -33,7 +33,7 @@ describe('a page that was moved', () => {
     await press('Save')
     expect(asked(wiki, 'edit')).toEqual([])
     expect(shownText()).toContain(`The page was moved meanwhile, to “${moved}”.`)
-    expect(shownText()).toContain('Your changes are kept for the new title')
+    expect(shownText()).toContain('you will find them under the new title')
     const way = link(dialog()!, `Open “${moved}”`)
     expect(way.getAttribute('href')).toBe('/made-up/List of other things#monument-lists')
     expect(way.target).toBe('')
@@ -55,6 +55,35 @@ describe('a page that was moved', () => {
     expect(bar(editor)).toContain(`to “${moved}”`)
     expect(bar(editor)).not.toContain('could not be read')
   })
+})
+
+test('a page moved to where no editor opens says so, and leaves the changes to be copied', async () => {
+  const { editor, wiki } = await reviewed()
+  const there = 'User:ExampleUser/List'
+  wiki.move(title, there)
+  await press('Save')
+  expect(shownText()).toContain(`to “${there}”. This editor does not open under the new title.`)
+  expect(shownText()).toContain('copy your changes in the window of changes')
+  expect(shownText()).not.toContain('you will find them')
+  expect(dialog()!.querySelector<HTMLTextAreaElement>('.ml-as-text textarea')!.value).toContain(
+    'Water mill'
+  )
+  expect(link(dialog()!, `Open “${there}”`).getAttribute('href')).toBe(`/made-up/${there}`)
+
+  shut(editor)
+  const { editor: again } = await openEditor('', { wiki, given: { page: 101 } })
+  expect(bar(again)).toContain('This editor does not open under the new title.')
+  expect(bar(again)).not.toContain('in the window of changes')
+  expect(again.find('.ml-unapplied').text()).toContain('Water mill')
+})
+
+test('the first opening of a page that was deleted offers what is kept as text', async () => {
+  const { editor, wiki } = await reviewed()
+  shut(editor)
+  wiki.remove(title)
+  const { editor: again } = await openEditor('', { wiki, given: { page: 101 } })
+  expect(bar(again)).toContain('Your changes are kept in this browser.')
+  expect(again.find('.ml-unapplied').text()).toContain('“Mill” → “Water mill”')
 })
 
 test('a page that was deleted: the changes are kept, and it can be tried again', async () => {
@@ -211,9 +240,9 @@ test('what another tab has saved since is not offered once the person comes back
   one.list.set(one.list.rows.value[0]!.key, 'name', 'Water mill')
   two.list.set(two.list.rows.value[1]!.key, 'name', 'Cathedral')
   await settle()
-  expect(bar(two.editor)).toContain('This list is open in another tab too')
+  expect(bar(two.editor)).toContain('other unsaved changes of this list too')
   one.wiki.change(title, all => all.replace('Mill', 'Water mill'))
   window.dispatchEvent(new Event('focus'))
   await settle()
-  expect(bar(two.editor)).not.toContain('This list is open in another tab too')
+  expect(bar(two.editor)).not.toContain('other unsaved changes of this list too')
 })

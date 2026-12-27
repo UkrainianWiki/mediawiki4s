@@ -9,6 +9,7 @@ import { isLocked, labelOf } from '../fields.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import {
+  isGone,
   readNow,
   save as savePage,
   UnknownOutcome,
@@ -64,7 +65,7 @@ import {
   type Entry,
   type Sheet
 } from './rows.ts'
-import { storeOf, type Copied } from './store.ts'
+import { besideOf, keptFor, storeOf } from './store.ts'
 import { editedRows, fullSummary, summaryOf } from './summary.ts'
 import { rowViews, valuesOf, type RowView } from './views.ts'
 
@@ -176,8 +177,11 @@ export type Arrival = 'unread' | 'arrived' | Doubt['verdict']
 
 /** What became of the page that was opened, where it is no longer the list under its title. */
 export type Away =
-  /** `kept` says what became of the unsaved changes, which open with the page of the new title. */
-  | { kind: 'moved'; title: string; kept: Copied }
+  /**
+   * `kept` says whether the browser keeps unsaved changes, which open with the page under its new
+   * title; 'not' where it could not. `outside` is there where no editor opens under that title.
+   */
+  | { kind: 'moved'; title: string; kept: 'none' | 'kept' | 'not'; outside?: true }
   | { kind: 'redirect' }
   | { kind: 'deleted' }
 
@@ -250,8 +254,16 @@ export function useList(
     textMaker?: typeof applyChanges
   } = {}
 ) {
-  const keyFor = (title: string): string => `monument-lists:${config.wiki}:${title}`
-  const store = storeOf(storage, keyFor(title))
+  const prefix = `monument-lists:${config.wiki}#`
+  /** Where records were kept before they were known by the number of the page. */
+  const former = `monument-lists:${config.wiki}:${title}`
+  /** The place of the page's record, once its number is known, and that number. */
+  let store: ReturnType<typeof storeOf> | undefined
+  let storeOfPage = 0
+  /** Of the save on its way: another tab had done with the record, which was kept anew for it. */
+  let doneElsewhere = false
+  /** The other places from which the record is taken as it is first read. */
+  let bringing: string[] = []
   const written = layoutOf(config)
 
   /** One value, as its parts change together: a step back brings all of them back. */
@@ -304,12 +316,16 @@ export function useList(
   const newKey = (): number => nextKey++
 
   function persist(sending: Sent | undefined = sent.value): void {
+    // The page is worked on under its new title now: what was saved or undone there must not come
+    // back from here.
+    if (!store || (away.value?.kind === 'moved' && !storageFailed.value)) return
     const held = new Map<number, Change[]>()
     for (const { revision, conflict } of pending.value) {
       held.set(revision, [...(held.get(revision) ?? []), conflict.change])
     }
     const own = afterSave.value ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
     const kept = store.write({
+      ...(base.value && { title: base.value.revision.title }),
       revision: base.value?.revision.id ?? 0,
       changes: own.entries.map(entry => entry.change),
       ...(own.mends.length > 0 && { mends: own.mends }),
@@ -325,7 +341,7 @@ export function useList(
       ...(apart.value.length > 0 && { apart: apart.value })
     }, (found, gone) => {
       apart.value = [...apart.value.filter(one => !gone.includes(one)), ...found]
-    })
+    }, afterSave.value)
     storageFailed.value = !kept
   }
 
@@ -365,8 +381,9 @@ export function useList(
       }
     }
     if (restored) return { groups: [], apart: apart.value, newer: newer.value }
-    const kept = store.read()
-    if (!kept) storageFailed.value = true
+    if (!store) return { groups: [] }
+    const kept = store.read(bringing)
+    if (!kept || kept.full) storageFailed.value = true
     const { stored, newer: theirs } = kept ?? {}
     storedDrafts = stored?.drafts ?? []
     doubt.value = stored?.doubt ?? theirs?.doubt
@@ -395,7 +412,7 @@ export function useList(
     if (status.value !== 'ready') return
     let gone = true
     if (isNewer) {
-      gone = store.dropNewer()
+      gone = store?.dropNewer() ?? true
       newer.value = undefined
     } else apart.value = apart.value.filter(one => one !== what)
     // With nothing left that a save may have held, whether it arrived matters no more.
@@ -408,10 +425,78 @@ export function useList(
   function leave(to: Away, anew: boolean): Read {
     // Of a page that was saved the changes are done with.
     if (anew) put({ base: undefined, entries: [], mends: [] })
+    // Without the page there is nothing to put the changes on: they are told as text.
+    else if (!base.value && (to.kind !== 'moved' || to.kept === 'not' || to.outside)) {
+      tellHeld()
+    }
     away.value = to
     failure.value = null
     status.value = base.value ? 'ready' : 'failed'
     return 'away'
+  }
+
+  function tellHeld(): void {
+    const { groups, apart: before = [], newer: theirs } = held()
+    const own = groups.filter(({ changes, mends = [] }) => changes.length + mends.length > 0)
+    const rest = storedDrafts.map(draft => draft.text)
+    apart.value =
+      own.length + rest.length > 0 ? [...before, { groups: own, rest }] : before
+    newer.value = theirs
+  }
+
+  /** The place of the record of a page whose number is known before the page is read. */
+  function enter(page: number): NonNullable<typeof store> {
+    if (store) return store
+    bringing = [former, besideOf(former)]
+    storeOfPage = page
+    return (store = storeOf(storage, `${prefix}${page}`))
+  }
+
+  /**
+   * Takes the place of the record of the page that was read, with what is kept for pages that had
+   * its title and are no more: nobody would find it. What is of a page that has another title now
+   * is left for it. `gone` is a page known to be no more.
+   */
+  async function settleStore({ page, title: now }: Revision, gone?: number): Promise<void> {
+    if (restored && storeOfPage === page) return
+    const run = reads
+    const others = gone ? [`${prefix}${gone}`, besideOf(`${prefix}${gone}`)] : []
+    for (const one of keptFor(storage, prefix, now)) {
+      if (one.page === page || one.page === gone) continue
+      if (await isGone(apis.list, one.page).catch(() => false)) others.push(one.key)
+    }
+    if (run !== reads) return
+    if (store && restored) store.moveTo(`${prefix}${page}`, others)
+    else {
+      store = storeOf(storage, `${prefix}${page}`)
+      bringing = [former, besideOf(former), ...others]
+    }
+    storeOfPage = page
+  }
+
+  /** Whether the changes will be found where the page is now. */
+  function keptOf(page: number): 'none' | 'kept' | 'not' {
+    // The browser may have room again.
+    if (storageFailed.value && base.value) persist()
+    const place = enter(page)
+    if (doneElsewhere) place.remove()
+    if (!base.value && !restored) {
+      const { stored, full } = place.read(bringing) ?? {}
+      return full ? 'not' : stored ? 'kept' : 'none'
+    }
+    const has = isListed.value || lost.value.length > 0 || !!drafts.value?.length
+    if (storageFailed.value) return has ? 'not' : 'none'
+    return place.has() ? 'kept' : 'none'
+  }
+
+  /** What this tab holds was worked on elsewhere since: the record is what counts. */
+  function forget(): void {
+    put({ base: undefined, entries: [], pending: [], mends: [] })
+    history.value = []
+    lost.value = []
+    apart.value = []
+    newer.value = drafts.value = sent.value = doubt.value = undefined
+    restored = false
   }
 
   /** Whether changes of another tab, told here, are still to be saved. */
@@ -459,8 +544,9 @@ export function useList(
     const run = ++reads
     status.value = 'loading'
     try {
-      const current = base.value
+      let current = base.value
       const number = current?.revision.page ?? opened
+      if (number && !store) enter(number)
       let now: Now
       try {
         now = await readNow(apis.list, title, number)
@@ -472,10 +558,19 @@ export function useList(
       const { revision: fresh, redirect, remade } = now
       // Asked by its title, a page may have it written otherwise.
       if (number && !remade && fresh.title !== (current?.revision.title ?? title)) {
-        const kept = store.copyTo(keyFor(fresh.title))
-        return leave({ kind: 'moved', title: fresh.title, kept }, anew)
+        const outside =
+          fresh.namespace !== undefined && !config.namespaces.includes(fresh.namespace)
+        const kept = keptOf(number)
+        return leave(
+          { kind: 'moved', title: fresh.title, kept, ...(outside && { outside }) },
+          anew
+        )
       }
       if (redirect) return leave({ kind: 'redirect' }, anew)
+      if (away.value?.kind === 'moved' && !storageFailed.value && !store?.isSeen()) {
+        forget()
+        current = undefined
+      }
       away.value = undefined
       locked.value = now.locked ?? false
       if (!anew && current && current.revision.id === fresh.id) {
@@ -498,6 +593,8 @@ export function useList(
         }
         return arrival?.kind === 'arrived' ? 'arrived' : 'same'
       }
+      await settleStore(fresh, remade ? number : undefined)
+      if (run !== reads) return undefined
       const page = readPage(fresh.text, config.templates)
       /** What the wiki itself answered with is its failure, not the record's. */
       let refused: unknown
@@ -585,7 +682,7 @@ export function useList(
           apart.value.length === 0
         ) {
           // The page has every change already: kept longer, they would be asked about again.
-          if (!store.remove()) storageFailed.value = true
+          if (!store?.remove()) storageFailed.value = true
         }
         return arrived && !left ? 'arrived' : 'newer'
       } catch (error) {
@@ -1224,7 +1321,8 @@ export function useList(
   }
 
   async function attempt(summaryText: string, shown?: Shown): Promise<SaveOutcome> {
-    if (sent.value !== undefined) {
+    // Of a page that was moved nothing is written, here or there, until it has its title back.
+    if (sent.value !== undefined || away.value?.kind === 'moved') {
       const read = await load()
       if (read === undefined) return { kind: 'failed', code: failure.value?.code }
       if (read === 'arrived') return outcome.value!
@@ -1254,6 +1352,7 @@ export function useList(
       left: leftOf(sheet.read, sheet, entries.value, mends.value, text, config),
       items: itemsOf(sheet.page, changes.value, config)
     }
+    doneElsewhere = !store!.isSeen() && !store!.has()
     // Kept before it is sent, so that a page closed meanwhile can still tell whether it arrived.
     persist(sending)
     let result: Saved
@@ -1295,7 +1394,7 @@ export function useList(
       outcome.value = result
       return result
     } finally {
-      saving = false
+      saving = doneElsewhere = false
     }
   }
 

@@ -21,7 +21,6 @@ import { memory } from './testing.ts'
 import { useList } from './useList.ts'
 
 const moved = 'List of other things'
-const movedKey = `monument-lists:${config.wiki}:${moved}`
 const missing = { query: { pages: [{ pageid, missing: true }] } }
 const isGone = get({ action: 'query', prop: 'info', pageids: pageid }, missing)
 const goneById = get({ ...now, pageids: pageid }, missing)
@@ -44,15 +43,14 @@ const sent = text.replace('Mill', 'x')
 describe('a page that got another title', () => {
   const asked = [latest(2, { title: moved }), newest(2, text, { title: moved })]
 
-  test('is not saved, and its changes are kept for the new title too', async () => {
+  test('is not saved, and its changes stay with the page', async () => {
     const { wiki, storage, list } = await changed(...asked)
     const before = storage.getItem(key)
     expect(await list.save('s')).toEqual({ kind: 'away' })
     wiki.done()
-    expect(list.away.value).toEqual({ kind: 'moved', title: moved, kept: 'copied' })
-    expect(storage.getItem(movedKey)).toBe(before)
+    expect(list.away.value).toEqual({ kind: 'moved', title: moved, kept: 'kept' })
     expect(storage.getItem(key)).toBe(before)
-    // More changes would be kept under the old title alone.
+    expect(storage.length).toBe(1)
     list.set(list.rows.value[1]!.key, 'name', 'late')
     expect(list.changes.value).toHaveLength(1)
   })
@@ -63,38 +61,22 @@ describe('a page that got another title', () => {
     const again = listOver(wiki, storage, pageid)
     await again.ready
     wiki.done()
-    expect(again.away.value).toMatchObject({ kind: 'moved', kept: 'copied' })
-    expect(storage.getItem(movedKey)).toBe(storage.getItem(key))
+    expect(again.away.value).toMatchObject({ kind: 'moved', kept: 'kept' })
   })
 
-  test('has both where changes are kept there already, and twice adds nothing', async () => {
-    const { storage, list } = await changed(...asked, ...asked)
-    const theirs = {
-      version: 1,
-      revision: 1,
-      changes: [{ kind: 'delete', row: 2, source: { kind: 'person' } }],
-      held: []
+  test.each([[2, true], [0, undefined], [undefined, undefined]])(
+    'to the namespace %s: whether an editor opens there',
+    async (ns, outside) => {
+      const { list } = await changed(asked[0]!, newest(2, text, { title: moved, ns }))
+      await list.save('s')
+      expect(list.away.value).toEqual({
+        kind: 'moved',
+        title: moved,
+        kept: 'kept',
+        ...(outside && { outside })
+      })
     }
-    storage.setItem(movedKey, JSON.stringify(theirs))
-    await list.save('s')
-    expect(list.away.value).toMatchObject({ kept: 'beside' })
-    const record = storage.getItem(movedKey)!
-    expect(JSON.parse(record)).toEqual({
-      ...theirs,
-      apart: [{ groups: [{ revision: 1, changes: list.changes.value }], rest: [] }]
-    })
-    await list.save('s')
-    expect(list.away.value).toMatchObject({ kept: 'beside' })
-    expect(storage.getItem(movedKey)).toBe(record)
-  })
-
-  test('leaves alone what a newer editor keeps there, and says that nothing was copied', async () => {
-    const { storage, list } = await changed(...asked)
-    storage.setItem(movedKey, '{"version":99}')
-    await list.save('s')
-    expect(list.away.value).toMatchObject({ kept: 'not' })
-    expect(storage.getItem(movedKey)).toBe('{"version":99}')
-  })
+  )
 
   test('has nothing to be kept after a save that arrived', async () => {
     const { storage, list } = await changed(
@@ -104,7 +86,7 @@ describe('a page that got another title', () => {
     )
     expect(await list.save('s')).toMatchObject({ kind: 'saved' })
     expect(list.away.value).toEqual({ kind: 'moved', title: moved, kept: 'none' })
-    expect(storage.getItem(movedKey)).toBeNull()
+    expect(storage.length).toBe(0)
     expect(list.count.value).toBe(0)
   })
 

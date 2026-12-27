@@ -41,9 +41,14 @@ What was decided while building it, where the choice was open, and what it does 
 - **A row moved to the start of a section** whose heading somebody removed meanwhile may go, unasked, to the start of the section that took one of its rows.
 - **Two tabs:** a change undone in one tab while the other still holds it can come back or be gone. What another tab has saved is offered no more once the person
   comes back to this one, or it reads the page.
-- **A page is known by its number, not by its title.** Moved meanwhile, it is told as moved and nothing goes to the old title, where a redirect may stand: the changes
-  are copied to the new title and stay under the old one too. Where the new title has changes of its own, those copied are shown there as text. What was kept
-  for a page that was moved while the editor was closed is not found, as it lies under the old title.
+- **A page is known by its number, not by its title**, and so are the unsaved changes that the browser keeps for it. A page that was moved, once, twice or back, or
+  while the editor was closed, has them under whatever title it is opened by, and they are offered once. Moved meanwhile, it is told as moved and nothing goes to the
+  old title, where a redirect may stand; the tab that was open changes nothing more, neither on the wiki nor in what is kept.
+- **What was kept for a page that is no more** is offered at the page that has its title now, as text or, in a tab that was open, as changes; the wiki is asked first
+  whether the page is gone. While the page has another title, it is left for it there. Nothing is removed before it stands in its new place.
+- **Some of another tab's changes are told although they are saved:** those of a row in which nothing is as it was, so that it is not recognised, and those made on a
+  page that was deleted since, which nobody can read. They are text to copy or to dismiss.
+- **Moved to a namespace without the editor**, a page is told so, and the changes are offered as text.
 - **Who saved meanwhile is named**, up to three of them, from the page's history, with the difference; the names are never kept. A name that the wiki hides is told as hidden.
 - **A page protected meanwhile** is told so before the edit is sent, with the changes as text to copy: such a page has no button afterwards.
 
