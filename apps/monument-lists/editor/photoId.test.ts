@@ -109,6 +109,42 @@ describe('the guard refuses', () => {
     expect(onlyIdChanged(before, after, names, from, to)).toBe(false)
   })
 
+  // Each has the id changed, and nothing else.
+  test.each([
+    ['a second parameter', '{{Monument|X|ID}}'],
+    ['the second after an empty one', '{{Monument||ID}}'],
+    ['one overridden by a number', '{{Monument|ID|1=9}}'],
+    ['one overridden by a number with blanks', '{{Monument|ID|a={{x|y}}|\n 1 = 9}}'],
+    ['one overridden by a later one without a number', '{{Monument|1=ID|9}}'],
+    ['another number', '{{Monument|2=ID}}'],
+    ['a parameter that a template may name', '{{Monument|ID|{{x}}=9}}'],
+    ['a number beside a tag', '{{Monument|ID|<b/>1=9}}'],
+    ['a number behind a tag that is closed at once', '{{Monument|ID<ref name=a/>|1=9<ref>x</ref>}}'],
+    ['a call within a link', '{{Monument|x=[[a|1=ID]]}}'],
+    ['a call without an end', '{{Monument|ID|[[a}}'],
+    ['a parameter of a template', '{{{Monument|ID}}}'],
+    ['a call after <includeonly> without an end', '<includeonly>{{Monument|ID}}'],
+    ['the same with a blank', 'a <includeonly >b\n{{Monument|ID}}']
+  ])('the id of %s', (_, text) => {
+    const [had, has] = [text.replace('ID', from), text.replace('ID', to)]
+    expect(onlyIdChanged(had, has, names, from, to)).toBe(false)
+  })
+
+  test.each([
+    ['a number before it', '{{Monument|2=9|x=[y]|ID|3={{z|1=9}}|[[File:a|1=b]]}}'],
+    ['a number that overrides', '{{Monument|9|1=ID|x=1}}'],
+    ['a part that is left out, with an end', '<includeonly>x</includeonly>{{Monument|ID}}']
+  ])('not the first parameter with %s', (_, text) => {
+    const [had, has] = [text.replace('ID', from), text.replace('ID', to)]
+    expect(onlyIdChanged(had, has, names, from, to)).toBe(true)
+  })
+
+  test('an id that would be more than one', () => {
+    for (const given of ['9|1=8', '9}}', 'a=9', '<!--']) {
+      expect(onlyIdChanged(`{{Monument|${from}}}`, `{{Monument|${given}}}`, names, from, given), given).toBe(false)
+    }
+  })
+
   test('takes a shorter id in two calls', () => {
     const page = (id: string): string => `{{Monument|${id}}} {{Monument|${id}}}`
     expect(onlyIdChanged(page('01-001-00012'), page('1'), names, '01-001-00012', '1')).toBe(true)
@@ -172,6 +208,6 @@ test('of made-up pages in every form each change passes the guard and leaves the
   }
   // What stands beside a comment or a template in the same call.
   expect(refused).toBeLessThan(changed / 3)
-  expect(changed).toBeGreaterThan(1500)
+  expect(changed).toBeGreaterThan(1400)
   expect(out).toBeGreaterThan(25)
 })

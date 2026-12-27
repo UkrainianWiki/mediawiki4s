@@ -4,12 +4,74 @@
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** The text with all that is no wikitext blotted out, of the same length. */
+/** The text with all that is no wikitext blotted out, of the same length; what follows an <includeonly> without an end is none. */
 const visible = (text: string): string =>
   text.replace(
-    /<!--[^]*?(?:-->|$)|<(nowiki|pre|includeonly|gallery|math|syntaxhighlight|source|ref|poem)\b[^>]*>[^]*?<\/\1\s*>/gi,
+    /<!--[^]*?(?:-->|$)|<(nowiki|pre|includeonly|gallery|math|chem|ce|score|timeline|templatedata|syntaxhighlight|source|ref|poem|indicator|imagemap|inputbox|mapframe|maplink|graph|hiero|categorytree)\b[^>]*>[^]*?<\/\1\s*>|<includeonly\b[^>]*>[^]*$/gi,
     hidden => ' '.repeat(hidden.length)
   )
+
+const comment = /<!--[^]*?-->/g
+/** Without the blanks that the wiki takes off a parameter. */
+const trimmed = (text: string): string => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+
+interface Part {
+  text: string
+  at: number
+  equals: number
+}
+
+/** The parts of the call that opens at `start`, between its bars, each with its place and that of its first sign of equality, as far as they are not within a template or a link in it; none where it has no end or holds what is not known here. */
+function partsOf(text: string, seen: string, start: number): Part[] | undefined {
+  if (seen[start - 1] === '{') return undefined
+  const parts: Part[] = []
+  let equals = -1
+  const open: string[] = []
+  let from = start + 2
+  for (let at = from; at < seen.length; at++) {
+    const two = seen.slice(at, at + 2)
+    const ends = open.length > 0 ? two === open.at(-1) : two === '}}'
+    if (ends || (open.length === 0 && two[0] === '|')) {
+      if (open.length === 0) parts.push({ text: seen.slice(from, at), at: from, equals })
+      if (open.length === 0 && ends) {
+        // A tag may hide a bar, and only a comment is known to be nothing.
+        return text.slice(start, at).replace(comment, '').includes('<') ? undefined : parts
+      }
+      if (open.length === 0) {
+        from = at + 1
+        equals = -1
+      } else {
+        open.pop()
+        at++
+      }
+    } else if (two === '{{' || two === '[[') {
+      if (seen[at + 2] === '{') return undefined
+      open.push(two === '{{' ? '}}' : ']]')
+      at++
+    } else if (two === '-{') return undefined
+    else if (open.length === 0 && two[0] === '=' && equals < 0) equals = at - from
+  }
+  return undefined
+}
+
+/** Whether what stands at `place` is the whole of the parameter that the wiki takes for the first of the call around it. */
+function isFirst(text: string, seen: string, name: RegExp, place: number, length: number): boolean {
+  const [called, ...parts] = partsOf(text, seen, seen.lastIndexOf('{{', place)) ?? []
+  if (!called || !name.test(called.text)) return false
+  let unnamed = 0
+  /** Of a number given twice the later one counts. */
+  let first: { value: string; at: number } | undefined
+  for (const part of parts) {
+    const { equals } = part
+    const key = equals < 0 ? String(++unnamed) : trimmed(part.text.slice(0, equals))
+    // A name that a template makes may be any.
+    if (/[{}[\]]/.test(key)) return false
+    if (key === '1') first = { value: part.text.slice(equals + 1), at: part.at + equals + 1 }
+  }
+  if (!first) return false
+  const value = trimmed(first.value)
+  return first.at + first.value.indexOf(value) === place && value.length === length
+}
 
 function namePattern({ names, prefixes = [] }: { names: readonly string[]; prefixes?: readonly string[] }): string {
   const spaces = '[ _\\t\\u00a0]'
@@ -32,7 +94,7 @@ export function onlyIdChanged(
   from: string,
   to: string
 ): boolean {
-  if (before === after || !from || !to) return false
+  if (before === after || !from || !to || /[{}[\]<>|=\n]/.test(to)) return false
   const seen = visible(before)
   const name = namePattern(templates)
   return changed(before, after, seen, name, from, to) || takenOut(before, after, seen, name, from, to)
@@ -43,6 +105,7 @@ function takenOut(before: string, after: string, seen: string, name: string, fro
   // One bare call, with nothing beside it but the blanks of its line.
   if (!call(to).test(visible(after))) return false
   return [...seen.matchAll(call(from))].some(({ index, 0: found }) => {
+    if (seen[index - 1] === '{') return false
     const head = before.slice(0, index)
     const tail = before.slice(index + found.length)
     const own = /(?:^|\n)([ \t]*)$/.exec(head)
@@ -52,7 +115,7 @@ function takenOut(before: string, after: string, seen: string, name: string, fro
 }
 
 function changed(before: string, after: string, seen: string, name: string, from: string, to: string): boolean {
-  const opening = new RegExp(`^\\{\\{${name}(?:\\|[^{}|]*)*\\|\\s*(?:1\\s*=\\s*)?$`, 'u')
+  const called = new RegExp(`^${name}$`, 'u')
   const pieces = before.split(from)
   let at = 0
   let place = 0
@@ -65,9 +128,7 @@ function changed(before: string, after: string, seen: string, name: string, from
     const kept = after.startsWith(from + pieces[n + 1]!, at)
     if (!kept) {
       if (!after.startsWith(to, at)) return false
-      const start = seen.lastIndexOf('{{', place)
-      const rest = seen.slice(place + from.length)
-      if (start < 0 || !opening.test(seen.slice(start, place)) || !/^\s*(?:\||\}\})/.test(rest)) return false
+      if (!isFirst(before, seen, called, place, from.length)) return false
       count += 1
     }
     at += (kept ? from : to).length
