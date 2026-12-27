@@ -101,16 +101,23 @@ export function summaryOf(
 const tagged = (tag: string): RegExp =>
   new RegExp(`${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')
 
-const graphemes = new Intl.Segmenter()
+/**
+ * A text's characters as they are read. Firefox tells them only since 125: before it they are code
+ * points, so that a joined emoji may be parted, though never a character in two halves.
+ */
+const charactersOf = (text: string): string[] =>
+  'Segmenter' in Intl
+    ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+    : [...text]
 
 /** As much of the beginning as `room` code points take, no character of it parted. */
 function cut(text: string, room: number): string {
   let kept = ''
   let size = 0
-  for (const { segment } of graphemes.segment(text)) {
-    size += [...segment].length
+  for (const character of charactersOf(text)) {
+    size += [...character].length
     if (size > room) break
-    kept += segment
+    kept += character
   }
   return kept
 }

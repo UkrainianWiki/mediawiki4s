@@ -20,7 +20,8 @@ const lists = countries.map(({ wiki, namespaces, templates }) => ({
 const buttonTexts = (texts: typeof en) => ({
   edit: texts['script-edit'],
   loading: texts['script-loading'],
-  failed: texts['script-failed']
+  failed: texts['script-failed'],
+  old: texts['script-old']
 })
 
 /** Puts the names that the modules take of Vue, and the properties given to Codex, into the file. */

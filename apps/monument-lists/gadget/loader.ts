@@ -18,6 +18,8 @@ export interface Texts {
   edit: string
   loading: string
   failed: string
+  /** In a browser that the editor would not run in. */
+  old: string
 }
 
 const templateNamespace = 10
@@ -139,6 +141,13 @@ async function editorOf(mw: Mw, own: string | undefined): Promise<Editor> {
   return mw.monumentLists
 }
 
+/**
+ * Whether the editor runs here: these came with Chrome 110, Firefox 115 and Safari 16, and nothing
+ * that it uses is newer (`bundle/floor.ts`). By what the browser has, as its name may say anything.
+ */
+const capable = (): boolean =>
+  ['toSorted', 'toSpliced', 'toReversed', 'with'].every(name => name in Array.prototype)
+
 const minerva = (mw: Mw): boolean => mw.config.get('skin') === 'minerva'
 
 interface Button {
@@ -224,6 +233,10 @@ export function start(
     let asked: Pick<Asked, 'id'> = {}
     const open = async (now: Pick<Asked, 'id'>): Promise<void> => {
       if (busy) return
+      if (!capable()) {
+        mw.notify(text.old, { type: 'error', tag })
+        return
+      }
       asked = now
       busy = true
       button.say(text.loading)

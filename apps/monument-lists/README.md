@@ -27,6 +27,10 @@ the page is read anew. In a frame of another page there is neither the button no
 `{page}#monument-lists` opens the editor at once, `#monument-lists={id}` at the first row with that
 id; when the address comes to name another id, the open editor goes there.
 
+**Browsers.** The editor runs in Chrome and Edge 110, Firefox 115, Safari 16 (on iOS too) and newer. In
+an older one the button is there and a click says so; the loader itself runs wherever MediaWiki 1.47
+runs scripts. `gadget/bundle/floor.ts` names what is newer, and a test looks for it in the built files.
+
 **As a script of one account.** A line in `common.js` that loads a page of somebody else gives that
 person the use of one's account: whatever they write there runs with all its rights, now and after
 every later change. So the three pages are to be one's own, made of files that one has built.

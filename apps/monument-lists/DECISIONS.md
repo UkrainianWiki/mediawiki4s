@@ -43,6 +43,17 @@ What was decided while building it, where the choice was open, and what it does 
 - A list whose config has no `wikidataPrefix` (the Dutch one) says that nothing can tell whether the item is of the monument.
 - References of statements are not shown.
 
+## Browsers
+
+- **The oldest are Chrome and Edge 110, Firefox 115 and Safari 16**, by the versions of
+  [MDN's data](https://github.com/mdn/browser-compat-data) (8.1.14). `toSorted`, `toSpliced`, `toReversed` and `with` of arrays set all three, and the loader
+  looks for these. [MediaWiki counts more as modern](https://www.mediawiki.org/wiki/Template:Compatibility_browser), Safari from 12.1 and Chrome 109 among
+  them; for those the editor's code would have to be written in an older way throughout.
+- **Three things that Firefox 115 or Safari 16.0 lack are not used**, though most browsers have them: a lookbehind in an expression, `:has()` in the styles (a
+  menu marks what holds it, `useOpenMark`), and `Intl.Segmenter` without another way. Without the last, in Firefox before 125, a summary that is too long
+  may be cut within a joined emoji, never within a character.
+- **A row of the types' `lib`** (`ES2023`) holds the language's own functions, and the list of `gadget/bundle/floor.ts`, kept by hand, those of browsers and styles.
+
 ## The script on a wiki
 
 What wikis have, looked up on 2026-12-27:

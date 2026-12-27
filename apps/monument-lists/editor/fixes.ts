@@ -169,11 +169,11 @@ function closing(text: string, from: number, piece: string): number {
 /** The closing of a link: the one bracket that is missing where the other is there. */
 function linkClosing(text: string, start: number, end: number): Fix[] {
   const close = closing(text, end, '[[')
-  // A single `]` that closes no link of its own.
+  // A single `]` that closes no link of its own. No lookbehind: Safari has it only since 16.4.
   const outer = text.slice(end, close).replace(/\[[^[\]]*\]/g, found => ' '.repeat(found.length))
-  const half = /(?<![\]])\](?!\])/.exec(outer)
+  const half = /(?:^|[^\]])\](?!\])/.exec(outer)
   if (half) {
-    const at = end + half.index + 1
+    const at = end + half.index + half[0].length
     return [fix('close', [edit(at, at, ']')], { values: { text: ']' } })]
   }
   // A third bracket is no closing.

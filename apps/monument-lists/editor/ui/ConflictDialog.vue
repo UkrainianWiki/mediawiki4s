@@ -415,7 +415,7 @@ function toOther(change: Change): void {
     :lang="language"
     @update:open="emit('close')"
   >
-    <div class="ml-conflicts__settled">
+    <div class="ml-conflicts__settled" :class="{ 'ml-conflicts__settled--told': settled }">
       <span role="status">{{ settled }}</span>
       <CdxButton v-if="settled && list.canUndo.value" weight="quiet" @click="takeBack">
         {{ msg('undo') }}
@@ -565,7 +565,7 @@ function toOther(change: Change): void {
   gap: 0.5rem;
 }
 
-.ml-conflicts__settled:has(span:not(:empty)) {
+.ml-conflicts__settled--told {
   margin-bottom: 0.5rem;
 }
 

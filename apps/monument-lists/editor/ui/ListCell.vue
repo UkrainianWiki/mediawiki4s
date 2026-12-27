@@ -239,7 +239,7 @@ function focusout(event: FocusEvent): void {
       @chosen="end('enter')"
       @told="tellOf"
     />
-    <div v-else class="ml-cell__content">
+    <div v-else class="ml-cell__content" :class="{ 'ml-cell__content--two': lines > 1 }">
       <Thumb v-if="column.field.kind === 'photo' && value" :name="value" />
       <!-- A Tab stop with its cell alone, as the sign of a warning is. -->
       <CdxButton

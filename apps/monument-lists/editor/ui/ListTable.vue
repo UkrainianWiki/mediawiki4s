@@ -872,7 +872,7 @@ function follow(event: Event): void {
 }
 
 /* Room for the menu of a row on a page of few rows. */
-.ml-body:has(.ml-rowmenu [aria-expanded='true']) {
+.ml-body[data-ml-row] {
   min-height: 24rem;
 }
 
@@ -954,7 +954,7 @@ function follow(event: Event): void {
 
 @media (hover: hover) {
   .ml-grid .ml-row:not(:hover, :focus-within, .ml-row--removed)
-    .ml-rowmenu:not(:has([aria-expanded='true'])) {
+    .ml-rowmenu:not([data-ml-row]) {
     opacity: 0;
   }
 }
@@ -969,7 +969,7 @@ function follow(event: Event): void {
 }
 
 /* The open menu lies over the rows below, whose own numbers would else cover it. */
-.ml-grid .ml-cell--number:has([aria-expanded='true']) {
+.ml-grid .ml-cell--number[data-ml-row] {
   z-index: 5;
 }
 
@@ -1134,15 +1134,15 @@ function follow(event: Event): void {
 }
 
 /* A menu of fixes is not cut by its cell, and lies over the cells around it. */
-.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) {
+.ml-grid .ml-cell[data-ml-fix] {
   z-index: 4;
 }
 
-.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) > .ml-cell__content {
+.ml-grid .ml-cell[data-ml-fix] > .ml-cell__content {
   overflow: visible;
 }
 
-.ml-grid .ml-below:has(.ml-quickfix [aria-expanded='true']) {
+.ml-grid .ml-below[data-ml-fix] {
   z-index: 4;
   overflow: visible;
 }
@@ -1215,7 +1215,7 @@ function follow(event: Event): void {
 }
 
 /* A long value is read the easier across more than its column. */
-.ml-grid .ml-cell:focus > .ml-cell__content:has(.ml-cell__value--two) {
+.ml-grid .ml-cell:focus > .ml-cell__content--two {
   right: auto;
   width: max(100%, 18rem);
 }
@@ -1247,7 +1247,7 @@ function follow(event: Event): void {
 }
 
 /* A photo's input with its search lies over the rows below, as a menu does. */
-.ml-grid .ml-cell__input:has(.ml-photo__search) {
+.ml-grid .ml-cell__input.ml-photo--search {
   top: 0;
   inset-inline-start: 0;
   box-sizing: border-box;
@@ -1257,11 +1257,11 @@ function follow(event: Event): void {
   box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.06));
 }
 
-.ml-grid .ml-cell__input:has(.ml-found) {
+.ml-grid .ml-cell__input.ml-photo--found {
   width: max(100%, 24rem);
 }
 
-.ml-grid--narrow .ml-cell__input:has(.ml-photo__search) {
+.ml-grid--narrow .ml-cell__input.ml-photo--search {
   max-width: calc(100cqw - var(--ml-ids));
 }
 
@@ -1345,11 +1345,11 @@ function follow(event: Event): void {
 }
 
 /* The menu of fixes lies over the rows around. */
-.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) {
+.ml-grid .ml-broken[data-ml-fix] {
   z-index: 5;
 }
 
-.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) .ml-broken__inner {
+.ml-grid .ml-broken[data-ml-fix] .ml-broken__inner {
   overflow: visible;
 }
 

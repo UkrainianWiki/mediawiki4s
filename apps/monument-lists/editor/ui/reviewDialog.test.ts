@@ -328,8 +328,11 @@ describe('closing the editor', () => {
     expect(editor.emitted('close')).toBeUndefined()
     expect(document.body.textContent).toContain('Close and lose them?')
     const event = new Event('beforeunload', { cancelable: true })
+    // A text in browsers, where Chrome before 119 asks by it alone; jsdom has the old property.
+    Object.defineProperty(event, 'returnValue', { value: '', writable: true })
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
+    expect(event.returnValue).toBeTruthy()
     ;[...document.querySelectorAll('button')]
       .find(one => one.textContent!.trim() === 'Close and lose')!
       .click()

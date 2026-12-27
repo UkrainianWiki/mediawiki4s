@@ -674,7 +674,10 @@ function lose(): void {
   emit('close')
 }
 const leaving = (event: BeforeUnloadEvent): void => {
-  if (losing.value) event.preventDefault()
+  if (!losing.value) return
+  event.preventDefault()
+  // Chrome before 119 asks by this alone.
+  event.returnValue = true
 }
 onMounted(() => window.addEventListener('beforeunload', leaving))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', leaving))

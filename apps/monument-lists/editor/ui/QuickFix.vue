@@ -12,7 +12,7 @@ import { useMessages } from '../i18n/messages.ts'
 import type { Fix } from '../signs.ts'
 import type { Action } from './actions.ts'
 import { whenIdle } from './idle.ts'
-import { markFirst } from './menus.ts'
+import { markFirst, useOpenMark } from './menus.ts'
 
 const props = withDefaults(
   defineProps<{
@@ -94,7 +94,11 @@ function choose(value: unknown): void {
   else offered[value as number]!.run()
 }
 
+const root = useTemplateRef<HTMLElement>('root')
+const mark = useOpenMark(root, 'fix', '.ml-cell, .ml-below, .ml-short__entry')
+
 function expanded(open: boolean): void {
+  mark(open)
   if (open) {
     // At each opening: the page may be another than the last time.
     actions.value = props.ask()
@@ -107,7 +111,6 @@ function expanded(open: boolean): void {
 }
 
 // The menu tells what is chosen but not what is looked at: its highlighted entry is read off it.
-const root = useTemplateRef<HTMLElement>('root')
 let looked: Fix | undefined
 function look(fix: Fix | undefined): void {
   if (fix === looked) return

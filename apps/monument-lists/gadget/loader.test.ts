@@ -5,8 +5,8 @@ import { siblings, start, type Texts } from './loader.ts'
 import { lists, madeUpMw } from './testing.ts'
 
 const texts: Record<string, Texts> = {
-  en: { edit: 'Edit the list', loading: 'Loading…', failed: 'It did not load.' },
-  uk: { edit: 'Редагувати список', loading: 'Завантаження…', failed: 'Не завантажилося.' }
+  en: { edit: 'Edit the list', loading: 'Loading…', failed: 'It did not load.', old: 'Too old.' },
+  uk: { edit: 'Редагувати список', loading: 'Завантаження…', failed: 'Не завантажилося.', old: 'Застарий.' }
 }
 const own =
   'https://uk.wikipedia.org/w/index.php?title=User:ExampleUser/monument-lists/loader.js&action=raw&ctype=text/javascript'
@@ -229,6 +229,25 @@ describe('a click', () => {
     button()!.click()
     await settle()
     expect([made.told, loaded()]).toEqual([['It did not load.'], []])
+  })
+
+  test('says in a browser that is too old that it is, and loads nothing', async () => {
+    const made = await run(madeUpMw())
+    const before = made.modules.length
+    const { toSpliced } = Array.prototype
+    Reflect.deleteProperty(Array.prototype, 'toSpliced')
+    try {
+      button()!.click()
+      await settle()
+    } finally {
+      Object.defineProperty(Array.prototype, 'toSpliced', {
+        value: toSpliced,
+        configurable: true,
+        writable: true
+      })
+    }
+    expect([made.told, loaded(), made.modules.length]).toEqual([['Too old.'], [], before])
+    expect(button()!.textContent).toBe('Edit the list')
   })
 
   test('takes the address that the page gives rather than its own', async () => {

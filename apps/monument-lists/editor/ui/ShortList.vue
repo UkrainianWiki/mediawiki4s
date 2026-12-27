@@ -394,7 +394,7 @@ defineExpose({ focusRow, refocus })
 }
 
 /* The entry is no higher than what it says: its open menu reaches out of it. */
-.ml-short__entry:has([aria-expanded='true']) {
+.ml-short__entry:is([data-ml-row], [data-ml-fix]) {
   z-index: 3;
   overflow: visible;
 }
@@ -501,11 +501,6 @@ defineExpose({ focusRow, refocus })
 .ml-short__wrong .ml-quickfix {
   position: relative;
   z-index: 1;
-}
-
-.ml-short__entry:has(.ml-quickfix [aria-expanded='true']) {
-  z-index: 3;
-  overflow: visible;
 }
 
 .ml-short__wrong .cdx-icon {

@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { parse } from 'acorn'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
+import { beyond, beyondInStyle, newer } from './floor.ts'
+
 const out = mkdtempSync(join(tmpdir(), 'monument-lists-'))
 let loader = ''
 let editor = ''
@@ -45,6 +47,14 @@ describe('the built files', () => {
     }
     // The parser does refuse what is newer.
     expect(() => parse('a?.b', { ecmaVersion: 2019 })).toThrow()
+  })
+
+  // Raising it leaves people behind: see DECISIONS.md, "Browsers", and the loader's own test.
+  test('ask for no newer browser than is said', () => {
+    // Each of these two is used only where it is there.
+    expect(beyond(editor, newer.editor)).toEqual(['Segmenter', 'requestIdleCallback'])
+    expect(beyond(loader, newer.loader)).toEqual([])
+    expect(beyondInStyle(style)).toEqual([])
   })
 
   test('have neither Vue nor Codex, which are the wiki\u2019s', () => {

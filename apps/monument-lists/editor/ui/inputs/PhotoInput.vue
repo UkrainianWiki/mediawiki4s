@@ -115,7 +115,11 @@ function pick(file: string): void {
 </script>
 
 <template>
-  <div class="ml-photo" @paste="paste">
+  <div
+    class="ml-photo"
+    :class="{ 'ml-photo--search': full || finds, 'ml-photo--found': listed.length }"
+    @paste="paste"
+  >
     <img
       v-if="full && files.picture(committed ?? '')"
       :key="files.picture(committed ?? '')"
