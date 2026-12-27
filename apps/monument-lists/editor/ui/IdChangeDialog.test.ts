@@ -429,3 +429,13 @@ describe('the window', () => {
     expect(document.querySelector('.ml-photo-offers')).toBeNull()
   })
 })
+
+test('where the wiki failed within an edit, nothing says that no answer came', async () => {
+  commons.edit = () => Promise.reject(new WikiError('internal_api_error_X', 'Caught X'))
+  await looked()
+  await click(box('File:B.jpg'))
+  await press('Change on 1 page')
+  expect(page()).toContain('The wiki failed at the last edit')
+  expect(page()).toContain('may have been changed')
+  expect(page().toLowerCase()).not.toContain('no answer')
+})

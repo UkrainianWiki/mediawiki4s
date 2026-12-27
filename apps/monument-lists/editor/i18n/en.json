@@ -521,7 +521,7 @@
 	"photos-why-refused": "the wiki refused: $1",
 	"photos-why-failed": "the wiki failed at this edit ($1); the history of the page tells whether it was made",
 	"photos-still": "Not changed yet: $1",
-	"photos-sent": "may have been changed: no answer came",
+	"photos-sent": "may have been changed already",
 	"photos-halt-stopped": "Stopped.",
 	"photos-halt-other-tab": "Another tab is changing photos now. Nothing was changed from here.",
 	"photos-halt-unknown": "No answer came to the last edit, so it is not known whether it was made. When you go on, the page is read first.",

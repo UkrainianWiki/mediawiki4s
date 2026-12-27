@@ -521,7 +521,7 @@
 	"photos-why-refused": "Why a page was passed over. $1 is the wiki's own message.",
 	"photos-why-failed": "Why a page was passed over: the wiki answered with a failure of its own each time. $1 is its message.",
 	"photos-still": "Above a list of pages. $1 is their number.",
-	"photos-sent": "Beside a page in the list of those not changed yet.",
+	"photos-sent": "Beside a page in the list of those not changed yet: an edit was sent, and it is not known whether it was made, as no answer came or the wiki failed.",
 	"photos-halt-stopped": "Why the edits ended.",
 	"photos-halt-other-tab": "Why the edits did not begin.",
 	"photos-halt-unknown": "Why the edits ended.",
