@@ -318,7 +318,11 @@ final class BudgetFiles private[ui] (
           else
             waiting.set(Some(reading))
             reading.merged(budget, into) match
-              case (_, merged) => withChanges(bare, merged).copy(read = Some(reading.id))
+              case (_, merged) =>
+                withChanges(bare, merged).copy(
+                  read = Some(reading.id),
+                  totals = BudgetReading.totals(chosen, asked.fills, merged.leavesGranted)
+                )
 
   private def withChanges(preview: BudgetPreviewAnswer, merged: Merged): BudgetPreviewAnswer =
     def view(line: Line) = PreviewLineView.of(line)

@@ -17,6 +17,12 @@
   "currency": "USD",
   "local": null,
   "rate": null,
+  "totals": [
+    {
+      "of": "granted",
+      "sum": "1000"
+    }
+  ],
   "added": [
     {
       "key": "example-contests",

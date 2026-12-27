@@ -12,7 +12,18 @@ import type {
   ReportView
 } from '../api/types'
 import { msg } from '../i18n/messages'
-import { allLines, lineId, type LineSaid, totalKey, useBudget } from '../state/useBudget'
+import {
+  afterRefusal,
+  allLines,
+  detailsId,
+  isSame,
+  lineId,
+  type LineSaid,
+  lineSaid,
+  lineWithChanges,
+  totalKey,
+  useBudget
+} from '../state/useBudget'
 import type { Tree } from '../state/useTree'
 import BudgetLineForm from './BudgetLineForm.vue'
 import { resultsOf } from './budgetResults'
@@ -21,6 +32,7 @@ import {
   allColumns,
   allPaysText,
   columnText,
+  lineSaidText,
   lineText,
   paysTexts,
   sourceText,
@@ -55,6 +67,8 @@ interface Row {
   sums: Partial<Record<BudgetFills, BudgetSumView | null>>
   note: string | null
   line?: BudgetLineView
+  /** The columns in which a line above has a sum of its own, not made of those under it. */
+  parted: BudgetFills[]
   /** The line above that says what this one pays for. */
   from?: BudgetLineView
   /** What the lines above pay for, in words. */
@@ -89,6 +103,9 @@ function rowsOf(line: BudgetLineView, above: BudgetLineView[]): Row[] {
     sums: line,
     note,
     line,
+    parted: columns.value.filter((column) =>
+      above.some((one) => one[column] !== null && !one[column].atLeast)
+    ),
     from: line.pays?.inherited ? says : undefined,
     above: says && allPaysText({ pays: says.pays, activity: null }, props.view)
   }
@@ -99,7 +116,13 @@ function rowsOf(line: BudgetLineView, above: BudgetLineView[]): Row[] {
 function totalRow(): Row {
   const { total } = props.shown
   const name = msg(total.own ? 'budget-total' : 'budget-total-made')
-  return { key: totalKey, id: idOf(totalKey), name, depth: 0, sums: total, note: total.note }
+  return { key: totalKey, id: idOf(totalKey), name, depth: 0, sums: total, note: total.note, parted: [] }
+}
+
+/** A sum that is not known is so at least for the whole when a line above has one. */
+function cellText({ sums, parted }: Row, column: BudgetFills): string {
+  const sum = sums[column] ?? null
+  return sum === null && parted.includes(column) ? msg('budget-not-parted') : sumText(sum)
 }
 
 function idOf(key: string): string {
@@ -107,7 +130,7 @@ function idOf(key: string): string {
 }
 
 function detailsKey(row: Row): string {
-  return `details ${row.id}`
+  return detailsId(row.id)
 }
 
 /** A note tells why nothing was given; that of another sum is among the details. */
@@ -148,19 +171,32 @@ function nameOf({ line, name }: Row): string {
 }
 
 function saidOf({ line, note }: Row): LineSaid {
-  const pays = line?.pays?.inherited ? null : line?.pays
-  const isOf = pays?.programmes.length ? 'programmes' : 'nothing'
-  return {
-    of: pays && pays.direction !== null ? 'direction' : isOf,
-    programmes: pays?.programmes ?? [],
-    direction: pays?.direction ?? null,
-    activity: line?.activity ?? null,
-    note: note ?? ''
-  }
+  return lineSaid({ pays: line?.pays ?? null, activity: line?.activity ?? null, note })
+}
+
+/** What the budget has of the line now, in words, when that is not what the form began from. */
+function changedOf(row: Row): string | undefined {
+  const now = saidOf(row)
+  const own = changes.get(row.id)
+  if (!own || own.isSaving || isSame(now, own.basis)) return undefined
+  return lineSaidText(now, props.view) || msg('budget-pair-nothing')
+}
+
+/** Goes on from what the budget has now, which is taken where the person said nothing. */
+function take(row: Row): void {
+  const own = changes.get(row.id)!
+  const now = saidOf(row)
+  changes.set(row.id, { ...own, said: lineWithChanges(own.said, own.basis, now), basis: now })
+}
+
+/** Goes on from what the budget has now, with the form as it is. */
+function leave(row: Row): void {
+  changes.set(row.id, { ...changes.get(row.id)!, basis: saidOf(row) })
 }
 
 function change(row: Row): void {
-  changes.set(row.id, { said: saidOf(row), isSaving: false })
+  const said = saidOf(row)
+  changes.set(row.id, { said, basis: said, title: row.name, isSaving: false })
 }
 
 async function close(row: Row): Promise<void> {
@@ -172,14 +208,15 @@ async function close(row: Row): Promise<void> {
 async function save(row: Row): Promise<void> {
   const now = changes.get(row.id)
   if (!now || now.isSaving) return
-  changes.set(row.id, { said: now.said, isSaving: true })
-  const problem = await setLine(props.shown.fund, row.key, now.said)
+  const { said, basis, title } = now
+  changes.set(row.id, { said, basis, title, isSaving: true })
+  const problem = await setLine(props.shown.fund, row.key, said, basis)
   if (problem === undefined) changes.delete(row.id)
-  else changes.set(row.id, { said: now.said, isSaving: false, problem })
+  else changes.set(row.id, { said, basis, title, isSaving: false, problem })
   await nextTick()
   // The focus is lost with the fields that could not be used, unless a person went elsewhere.
   if (document.activeElement !== document.body) return
-  await focusIn(row, problem === undefined ? '[data-change]' : '[type=submit]')
+  await focusIn(row, problem === undefined ? '[data-change]' : afterRefusal)
 }
 
 async function focusIn(row: Row, what: string): Promise<void> {
@@ -200,7 +237,7 @@ function openAll(): void {
 /** Closes what is open in this fund. */
 function closeAll(): void {
   for (const key of [totalKey, ...allLines(props.shown.lines).map((line) => line.key)]) {
-    for (const one of [idOf(key), `details ${idOf(key)}`]) {
+    for (const one of [idOf(key), detailsId(idOf(key))]) {
       if (props.tree.isOpen(one)) props.tree.toggle(one)
     }
   }
@@ -295,7 +332,7 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
                 :class="{ 'budget-tree__far': !row.sums[column] }"
                 :data-column="columnText(column)"
               >
-                {{ sumText(row.sums[column] ?? null) }}
+                {{ cellText(row, column) }}
               </td>
               <td role="cell" class="budget-tree__pays" :data-column="msg('budget-pays')">
                 <template v-if="row.line">
@@ -374,6 +411,9 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
                     :is-saving="changes.get(row.id)!.isSaving"
                     :problem="changes.get(row.id)!.problem"
                     @update:model-value="changes.get(row.id)!.said = $event"
+                    :changed="changedOf(row)"
+                    @take="take(row)"
+                    @leave="leave(row)"
                     @save="save(row)"
                     @close="close(row)"
                   />

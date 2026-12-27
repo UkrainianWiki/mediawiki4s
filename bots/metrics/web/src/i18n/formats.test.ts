@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { decimalText, moneyText } from './formats'
+import { decimalText, moneyText, rateText } from './formats'
 import { setLanguage } from './messages'
 
 afterEach(() => setLanguage('en'))
@@ -46,5 +46,18 @@ describe('A sum of money', () => {
     expect(moneyText('-0.5')).toBe('-0.50')
     expect(moneyText('-1234.565')).toBe('-1,234.57')
     expect(moneyText('-0.004')).toBe('0.00')
+  })
+
+  it.each(['', 'x', '1,5', 'NaN'])('is never 0 for a text that is no number: “%s”', (words) => {
+    expect(moneyText(words)).toBe('not known')
+  })
+
+  it.each([
+    ['1.2345678901234', '1.2346'],
+    ['41.5', '41.5'],
+    ['2.00004', '2'],
+    ['0.00001234', '0.00001234']
+  ])('has a rate with four digits after the point at most: %s', (rate, words) => {
+    expect(rateText(rate)).toBe(words)
   })
 })

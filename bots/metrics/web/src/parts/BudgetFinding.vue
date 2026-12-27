@@ -4,7 +4,8 @@ import { computed, nextTick, useId, useTemplateRef } from 'vue'
 
 import type { BudgetFindingView } from '../api/types'
 import { msg } from '../i18n/messages'
-import { useBudget } from '../state/useBudget'
+import { findingBasis, reasonId, takenBack as back, useBudget } from '../state/useBudget'
+import BudgetChanged from './BudgetChanged.vue'
 import { findingText } from './budgetTexts'
 import NotSavedText from './NotSavedText.vue'
 
@@ -20,23 +21,37 @@ const props = defineProps<{
   saved: () => void
 }>()
 
-/** Stands for a reason while an explanation is taken back, which opens no form. */
-const back = '\0'
-
 const { reasons, explain } = useBudget()
 const id = useId()
 const root = useTemplateRef('root')
 
 const title = computed(() => findingText(props.finding, props.line))
-const key = computed(() =>
-  JSON.stringify([props.year, props.reason === undefined, props.finding.key])
-)
+const key = computed(() => reasonId(props.year, props.reason, props.finding.key))
 const change = computed(() => reasons.get(key.value))
 /** A reason typed is asked for in the form; taking one back has none. */
 const isOpen = computed(() => change.value !== undefined && change.value.said !== back)
 
+/** What the reason is given for: the sums, and what was said of them before. */
+const basis = computed(() => findingBasis(props.finding, props.reason))
+/** What there is now, in words, when the form began from something else. */
+const changed = computed(() => {
+  const own = change.value
+  if (!own || own.isSaving || own.basis === basis.value) return undefined
+  const { reason } = props
+  return reason === undefined ? title.value : `${title.value} ${msg('explained-as', reason)}`
+})
+
+function goOn(said: string): void {
+  reasons.set(key.value, { ...change.value!, said, basis: basis.value })
+}
+
 async function open(): Promise<void> {
-  reasons.set(key.value, { said: props.reason ?? '', isSaving: false })
+  reasons.set(key.value, {
+    said: props.reason ?? '',
+    basis: basis.value,
+    title: title.value,
+    isSaving: false
+  })
   await nextTick()
   root.value?.querySelector('input')?.focus()
 }
@@ -51,22 +66,25 @@ async function close(): Promise<void> {
 async function give(said: string): Promise<void> {
   if (change.value?.isSaving) return
   const mine = key.value
-  reasons.set(mine, { said, isSaving: true })
-  const problem = await explain(props.finding, said === back ? '' : said.trim())
+  // Who takes one back sees what is there, and has no form that began from something else.
+  const from = said === back ? basis.value : (change.value?.basis ?? basis.value)
+  const own = { said, basis: from, title: title.value }
+  reasons.set(mine, { ...own, isSaving: true })
+  const problem = await explain(props.finding, said === back ? '' : said.trim(), from)
   if (problem === undefined) {
     reasons.delete(mine)
     props.saved()
     return
   }
-  reasons.set(mine, { said, isSaving: false, problem })
+  reasons.set(mine, { ...own, isSaving: false, problem })
   await nextTick()
   if (document.activeElement !== document.body) return
-  root.value?.querySelector<HTMLElement>('input, [data-explain]')?.focus()
+  root.value?.querySelector<HTMLElement>('[data-changed] button, input, [data-explain]')?.focus()
 }
 
 function submit(): void {
   const said = change.value?.said
-  if (said?.trim()) void give(said)
+  if (said?.trim() && changed.value === undefined) void give(said)
 }
 </script>
 
@@ -85,12 +103,19 @@ function submit(): void {
         @update:model-value="change!.said = String($event)"
       />
       <p :id="`${id}-means`" class="finding__means">{{ msg('explain-means') }}</p>
+      <budget-changed
+        v-if="changed !== undefined"
+        :now="changed"
+        :taking="reason === undefined ? undefined : msg('budget-changed-theirs')"
+        @take="goOn(reason ?? '')"
+        @leave="goOn(change!.said)"
+      />
       <p class="finding__buttons">
         <cdx-button
           type="submit"
           action="progressive"
           weight="primary"
-          :disabled="change!.isSaving || !change!.said.trim()"
+          :disabled="change!.isSaving || !change!.said.trim() || changed !== undefined"
         >
           {{ msg('save') }}
         </cdx-button>
@@ -123,7 +148,9 @@ function submit(): void {
       </cdx-button>
     </p>
     <p v-if="change?.isSaving" role="status">{{ msg('being-saved') }}</p>
-    <p v-if="change?.problem !== undefined" class="finding__problem" role="alert">
+    <p
+      v-if="change?.problem !== undefined && !(isOpen && changed !== undefined && change.problem === 'changed')"
+      class="finding__problem" role="alert">
       <not-saved-text of="explain" :problem="change.problem" />
     </p>
   </li>

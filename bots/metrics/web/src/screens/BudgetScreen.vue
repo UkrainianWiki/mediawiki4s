@@ -5,13 +5,15 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { BudgetReadRequest, ProjectView } from '../api/types'
 import { msg } from '../i18n/messages'
 import BudgetFund from '../parts/BudgetFund.vue'
+import BudgetLost from '../parts/BudgetLost.vue'
 import BudgetPreview from '../parts/BudgetPreview.vue'
 import BudgetReadForm from '../parts/BudgetReadForm.vue'
+import ConfirmDialog from '../parts/ConfirmDialog.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
 import WithReason from '../parts/WithReason.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useAddress } from '../state/address'
-import { type FundSaid, useBudget } from '../state/useBudget'
+import { newDraft, useBudget } from '../state/useBudget'
 import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
 import { useReport } from '../state/useReport'
@@ -25,7 +27,7 @@ defineProps<{ project: ProjectView }>()
 
 const { reportYear: year, pick } = useProject()
 const budget = useBudget()
-const { view, refused, reading, wantedFund } = budget
+const { view, refused, asking, reading, isWaiting: hasWaiting, isNews, wantedFund } = budget
 const { view: report, missing: noReport, again: readReport } = useReport(year)
 const { parts } = useAddress()
 const tree = useTree()
@@ -36,7 +38,18 @@ const preview = useTemplateRef('preview')
 const funds = useTemplateRef('funds')
 const opener = useTemplateRef<{ $el: HTMLElement }>('opener')
 
-const formAsked = ref(false)
+/** What a person wants to read in place of what waits, and was not asked about yet. */
+const instead = ref<BudgetReadRequest>()
+/** The year and the key of a line that the address names and the budget does not have. */
+const missing = ref<{ year: number; line: string }>()
+
+/** Whether the form was opened in the year that is shown. */
+const formAsked = computed({
+  get: () => year.value !== undefined && budget.draftOf(year.value).isAsked,
+  set: (now) => {
+    if (year.value !== undefined) budget.draftOf(year.value).isAsked = now
+  }
+})
 
 const hasLines = computed(() => view.value?.shown.some(({ lines }) => lines.length) ?? false)
 /** The funds of the year, each with what it is. */
@@ -49,12 +62,25 @@ const shown = computed(() =>
 /** The reading, where it is of the year that is shown. */
 const now = computed(() => (reading.value?.asked.year === year.value ? reading.value : undefined))
 const answer = computed(() => now.value?.answer)
+/** What is to be looked at in another year than the one shown. */
+const elsewhere = computed(() => {
+  const { asked, answer, notKept } = reading.value ?? {}
+  if (!asked || now.value || (!answer && notKept === undefined)) return undefined
+  if (hasWaiting.value) return { year: asked.year, message: 'budget-waits-elsewhere' } as const
+  const message = answer ? 'budget-news-read' : 'budget-news-not-kept'
+  return { year: asked.year, message } as const
+})
+/** Why nothing was read, with the year that a person asked in when another is shown. */
+const failed = computed(() => {
+  const { failed, from } = asking.value ?? {}
+  return failed && { why: failed, elsewhere: from === year.value ? undefined : from }
+})
 /** What waits to be kept has the place of the form, which is needed where it cannot be. */
 const isWaiting = computed(() => typeof answer.value?.read === 'string')
 const showsForm = computed(() => !isWaiting.value && (formAsked.value || !hasLines.value))
 /** What a screen reader is told of the reading, and everybody sees. */
 const told = computed(() => {
-  if (reading.value?.isOn) return msg('budget-reading')
+  if (asking.value?.isOn) return msg('budget-reading')
   if (now.value?.end && !formAsked.value) return msg(now.value.end === 'kept' ? 'budget-kept' : 'budget-dropped')
   return ''
 })
@@ -76,20 +102,55 @@ async function closeForm(): Promise<void> {
   await toStart()
 }
 
-/** Reads, and shows the year that it is of. */
+/** Reads, but asks first when what waits would go. */
 async function read(asked: BudgetReadRequest): Promise<void> {
-  formAsked.value = true
-  await budget.read(asked)
-  if (reading.value?.answer) pick(asked.year)
+  if (hasWaiting.value) instead.value = asked
+  else await readNow(asked)
 }
 
-async function keep(fund: FundSaid | null): Promise<void> {
-  await budget.keep(fund)
+async function readInstead(): Promise<void> {
+  const asked = instead.value
+  instead.value = undefined
+  if (asked) await readNow(asked)
+}
+
+/** Reads, and shows the year that it is of to a person who waited for it here. */
+async function readNow(asked: BudgetReadRequest): Promise<void> {
+  const from = year.value
+  formAsked.value = true
+  await budget.read(asked)
+  if (asking.value || !reading.value?.answer || !isHere() || year.value !== from) return
+  if (from !== undefined && asked.year !== from) carryDraft(from, asked.year)
+  pick(asked.year)
+}
+
+/** Takes the form along to the year that was read, unless a person has begun one there. */
+function carryDraft(from: number, to: number): void {
+  const there = budget.draftOf(to)
+  if (JSON.stringify({ ...there, isAsked: false }) === JSON.stringify(newDraft())) {
+    Object.assign(there, budget.draftOf(from))
+  }
+}
+
+function isHere(): boolean {
+  return parts.value[0] === 'budget'
+}
+
+/** Goes to a year in which something waits. The button goes, and the preview takes the focus. */
+async function goTo(to: number): Promise<void> {
+  pick(to)
   await nextTick()
-  if (reading.value?.end === 'kept') {
-    formAsked.value = false
-    heading.value?.focus()
-  } else if (document.activeElement === document.body) {
+  if (document.activeElement === document.body) heading.value?.focus()
+}
+
+async function keep(): Promise<void> {
+  const of = reading.value?.asked.year
+  await budget.keep()
+  await nextTick()
+  if (reading.value?.end === 'kept' && of !== undefined) budget.draftOf(of).isAsked = false
+  if (!isHere() || document.activeElement !== document.body) return
+  if (reading.value?.end === 'kept') heading.value?.focus()
+  else {
     const button = document.querySelector<HTMLElement>('[data-keep]')
     if (button) button.focus()
     else form.value?.focus()
@@ -109,8 +170,25 @@ async function toStart(): Promise<void> {
   else form.value?.focus()
 }
 
-// It may take a while to be there, and is what a person waits for.
-watch(preview, (there) => there?.focus(), { flush: 'post' })
+// It may take a while to be there, and is what a person waits for, unless they do something else.
+watch(
+  preview,
+  (there) => {
+    const now = document.activeElement
+    const isFree = now === document.body || now === heading.value || form.value?.has(now)
+    if (there && isFree) there.focus()
+  },
+  { flush: 'post' }
+)
+
+/** What came of a reading is no news once it is drawn here. */
+watch(
+  [isNews, parts, now, failed, elsewhere],
+  () => {
+    if (isHere() && (now.value || failed.value || elsewhere.value)) isNews.value = false
+  },
+  { immediate: true, flush: 'post' }
+)
 
 /** The line that the address names was shown; it is again once the address changed. */
 let isShown = false
@@ -118,19 +196,24 @@ let isShown = false
 watch(
   [parts, view],
   async ([[tab, line], there], [before]) => {
-    if (before?.[0] !== tab || before?.[1] !== line) isShown = false
+    if (before?.[0] !== tab || before?.[1] !== line) {
+      isShown = false
+      missing.value = undefined
+    }
     if (tab !== 'budget' || !line || !there || isShown) return
     await nextTick()
     const own = funds.value ?? []
     const first = shown.value.findIndex(({ fund }) => fund.id === wantedFund.value)
     // The fund whose link was followed comes first, as another may have a line of that key.
     const inOrder = first < 0 ? own : [own[first], ...own.filter((_, at) => at !== first)]
+    // It is looked for once: later a person is at something else.
+    isShown = true
+    let isThere = false
     for (const fund of inOrder) {
-      if (await fund?.show(decoded(line))) {
-        isShown = true
-        break
-      }
+      isThere = (await fund?.show(decoded(line))) ?? false
+      if (isThere) break
     }
+    missing.value = isThere ? undefined : { year: there.year, line }
     wantedFund.value = undefined
   },
   { immediate: true, flush: 'post' }
@@ -179,18 +262,37 @@ usePageSeen(() => {
         <p>{{ msg('decisions-mend') }}</p>
       </template>
       <template v-else-if="view">
+        <cdx-message v-if="missing?.year === year" type="warning" class="budget__notice">
+          {{ msg('budget-line-missing', year) }}
+        </cdx-message>
+        <cdx-message v-if="elsewhere" type="notice" class="budget__notice">
+          <p>{{ msg(elsewhere.message, elsewhere.year) }}</p>
+          <cdx-button @click="goTo(elsewhere.year)">
+            {{ msg('budget-go-to', elsewhere.year) }}
+          </cdx-button>
+        </cdx-message>
+        <budget-lost :view="view" :tree="tree" @dismissed="heading?.focus()" />
         <p v-if="!hasLines && !isWaiting">{{ msg('budget-none', year) }}</p>
         <p role="status" :class="{ page__unseen: !told }">{{ told }}</p>
         <cdx-message v-if="lost !== undefined" type="error" class="budget__notice">
-          {{ lost }}
+          <p>{{ lost }}</p>
+          <cdx-button :disabled="asking?.isOn" @click="read(now!.asked)">
+            {{ msg('budget-read-again') }}
+          </cdx-button>
         </cdx-message>
-        <cdx-message v-if="now?.failed" type="error" class="budget__notice">
-          <template v-if="now.failed === 'no-answer'">{{ msg('budget-no-answer') }}</template>
-          <with-reason v-else message="budget-not-read" :why="now.failed.why" />
+        <cdx-message v-if="failed" type="error" class="budget__notice">
+          <template v-if="failed.why === 'no-answer'">{{ msg('budget-no-answer') }}</template>
+          <with-reason v-else message="budget-not-read" :why="failed.why.why" />
+          <p v-if="failed.elsewhere !== undefined">
+            <cdx-button @click="goTo(failed.elsewhere)">
+              {{ msg('budget-go-to', failed.elsewhere) }}
+            </cdx-button>
+          </p>
         </cdx-message>
         <budget-preview
           v-if="now && answer"
           ref="preview"
+          :key="answer.read ?? JSON.stringify(now.asked)"
           :reading="now"
           :answer="answer"
           :view="view"
@@ -204,12 +306,13 @@ usePageSeen(() => {
         <budget-read-form
           v-show="showsForm"
           ref="form"
+          :key="year"
           :view="view"
           :project="project"
           :year="year"
           @read="read"
         >
-          <cdx-button v-if="hasLines" type="button" :disabled="reading?.isOn" @click="closeForm">
+          <cdx-button v-if="hasLines" type="button" :disabled="asking?.isOn" @click="closeForm">
             {{ msg('cancel') }}
           </cdx-button>
         </budget-read-form>
@@ -227,6 +330,16 @@ usePageSeen(() => {
           />
         </template>
       </template>
+      <confirm-dialog
+        v-if="instead"
+        :title="msg('budget-instead-title')"
+        :action="msg('budget-instead')"
+        destructive
+        @confirm="readInstead"
+        @close="instead = undefined"
+      >
+        {{ msg('budget-instead-means', reading!.asked.year) }}
+      </confirm-dialog>
     </template>
   </div>
 </template>
@@ -252,5 +365,9 @@ usePageSeen(() => {
 
 .budget__notice {
   margin: 0.75rem 0;
+}
+
+.budget__notice p {
+  margin: 0 0 0.5rem;
 }
 </style>

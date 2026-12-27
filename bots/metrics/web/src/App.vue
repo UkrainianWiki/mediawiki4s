@@ -38,16 +38,14 @@ provide(projectKey, projectState)
 provide(runKey, runState)
 provide(checkKey, newCheck(bot, projectState.year))
 provide(publishedKey, newPublished(bot, projectState.reportYear))
-provide(
-  budgetKey,
-  newBudget(bot, {
-    year: projectState.reportYear,
-    run: runState.run,
-    refresh: runState.refresh,
-    // The results link to its lines.
-    isOpen: computed(() => tab.value === 'budget' || tab.value === 'results')
-  })
-)
+const budget = newBudget(bot, {
+  year: projectState.reportYear,
+  run: runState.run,
+  refresh: runState.refresh,
+  // The results link to its lines.
+  isOpen: computed(() => tab.value === 'budget' || tab.value === 'results')
+})
+provide(budgetKey, budget)
 const decisions = newDecisions(bot, {
   year: projectState.reportYear,
   run: runState.run,
@@ -78,6 +76,17 @@ async function toDecisions(year: number): Promise<void> {
   await nextTick()
   if (tab.value === 'decisions') decisionsScreen.value?.focusYear()
 }
+
+/** What came of a spreadsheet while another tab was open, with the year to look at. */
+const budgetNews = computed(() => {
+  if (tab.value === 'budget' || !budget.isNews.value) return undefined
+  const { failed, from } = budget.asking.value ?? {}
+  if (failed) return { message: 'budget-news-not-read', of: budget.asking.value!.asked.year, to: from! } as const
+  const of = budget.reading.value?.asked.year
+  if (of === undefined) return undefined
+  const isKept = budget.reading.value?.notKept === undefined
+  return { message: isKept ? 'budget-news-read' : 'budget-news-not-kept', of, to: of } as const
+})
 
 /** Whether the register still has `year`, so that its decisions can be opened. */
 function hasYear(year: number): boolean {
@@ -134,6 +143,11 @@ onMounted(() => {
         <p>{{ msg('unsaved-year-gone', year) }}</p>
         <p><cdx-button @click="drop(year)">{{ msg('drop-mine') }}</cdx-button></p>
       </template>
+    </cdx-message>
+    <!-- It names nothing of the budget, since the results are shown to others. -->
+    <cdx-message v-if="budgetNews" type="notice" class="page__failure">
+      {{ msg(budgetNews.message, budgetNews.of) }}{{ ' ' }}
+      <a class="page__link" href="#budget" @click="pick(budgetNews.to)">{{ msg('to-budget') }}</a>
     </cdx-message>
     <main>
       <cdx-tabs

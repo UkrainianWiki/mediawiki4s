@@ -17,6 +17,7 @@
   "currency": null,
   "local": null,
   "rate": null,
+  "totals": [],
   "added": [],
   "changed": [],
   "sourcesOnly": 0,

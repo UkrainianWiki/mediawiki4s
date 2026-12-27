@@ -10,8 +10,9 @@ import {
   type PaysForView,
   type PreviewLineView
 } from '../api/types'
-import { dayText, listText, moneyText } from '../i18n/formats'
+import { dayText, daysText, listText, moneyText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
+import type { FundSaid, LineSaid } from '../state/useBudget'
 import { reasonText } from './findingTexts'
 import { programmeText } from './names'
 
@@ -161,6 +162,31 @@ function bareName(name: string): string {
 export function alikeOf<A extends { name: string }>(name: string, ours: A[]): A[] {
   const key = bareName(name)
   return key ? ours.filter((one) => bareName(one.name) === key) : []
+}
+
+/** What a person says of a line, or of the total, in words. */
+export function lineSaidText(said: LineSaid, known: Known): string {
+  const { of, programmes, direction, activity, note } = said
+  const own = {
+    programmes: of === 'programmes' ? programmes : [],
+    direction: of === 'direction' ? direction : null,
+    inherited: false
+  }
+  const pays = allPaysText({ pays: own, activity }, known)
+  return [
+    ...(pays === undefined ? [] : [msg('budget-gone-pays', pays)]),
+    ...(note.trim() ? [msg('budget-gone-note', note.trim())] : [])
+  ].join(' ')
+}
+
+/** What a person says of a fund, in words. */
+export function fundSaidText({ name, currency, first, last, byYear }: FundSaid): string {
+  const days = first && last ? [daysText(first, last)] : []
+  return listText([
+    msg('budget-fund-of', name, currency),
+    ...days,
+    msg(byYear ? 'budget-is-by-year' : 'budget-is-whole')
+  ])
 }
 
 /** All that a line pays for, in one text, or `undefined` for nothing. */

@@ -250,6 +250,7 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       ("Example lessons", Null, "300"),
       ("Total", Null, "800")
     )
+    preview("totals") shouldBe ujson.Arr(ujson.Obj("of" -> "reported", "sum" -> "800"))
     preview("leavesGranted").bool shouldBe true
     preview("grantedDiffers").arr.map(one =>
       (one("line")("name").str, one("line")("granted").str, one("budgeted").str)
@@ -363,6 +364,60 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     strings(second("otherFunds")) shouldBe Vector("Example grant")
     asked("fundInSheet") = "Nowhere"
     ok(of.post("read", asked))("problem")("reason").str shouldBe "no-such-fund"
+  }
+
+  it should "tell the totals of the workbook, of what it fills" in {
+    val of = fixture()
+    of.book("plan.xlsx", Plan)
+    of.book("report.xlsx", Report)
+    def totals(file: String, fills: String): Vector[(String, String)] =
+      ok(of.post("read", asking(file, Null, fills)))("totals").arr.toVector
+        .map(one => (one("of").str, one("sum").str))
+    totals("plan.xlsx", "requested") shouldBe Vector(("requested", "1000"))
+    totals("plan.xlsx", "reported") shouldBe Vector(("reported", "1000"))
+    totals("report.xlsx", "reported") shouldBe Vector(("granted", "1000"), ("reported", "800"))
+  }
+
+  it should "propose the name of a new fund without the year and the currency of a sheet" in {
+    val of = fixture()
+    def proposed(title: String): (String, String) =
+      val rows = Vector(
+        row(title),
+        row("Item", "Budgeted (USD)", "Spent (USD)"),
+        row("Example prizes", "60", "40"),
+        row("Total", "60", "40")
+      )
+      of.book("report.xlsx", sheet("Report 2026", rows*))
+      val preview = ok(of.post("read", asking("report.xlsx", Null, "reported")))
+      (preview("fund")("name").str, preview("fundInSheet").str)
+    for title <- Vector(
+        "2026 Example grant (in USD)",
+        "2026 Example grant (USD)",
+        "2026-2028: Example grant, USD",
+        "Example grant"
+      )
+    do withClue(title)(proposed(title) shouldBe ("Example grant", title))
+    for title <- Vector("2026 (USD)", "20260 Example grants") do
+      withClue(title)(proposed(title) shouldBe (title, title))
+  }
+
+  it should "find the fund of a name that was proposed by the sheet's own" in {
+    val of = planned()
+    val several = sheet(
+      "Report 2026",
+      row("2026 Example conference (in USD)"),
+      row("Item", "Budgeted (USD)", "Spent (USD)"),
+      row("Example hall", "70", "50"),
+      row("Total", "70", "50"),
+      row(),
+      row("2026 Main (in USD)"),
+      row("Item", "Budgeted (USD)", "Spent (USD)"),
+      row("Example prizes", "60", "40"),
+      row("Total", "60", "40")
+    )
+    of.book("report.xlsx", several)
+    val preview = ok(of.post("read", asking("report.xlsx", "main", "reported")))
+    preview("fundInSheet").str shouldBe "2026 Main (in USD)"
   }
 
   it should "find no workbook outside the folder or behind a link" in {

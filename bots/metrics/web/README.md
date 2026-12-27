@@ -64,6 +64,9 @@ program on this computer: stop it when you are done.
 - The budget is one state too, `src/state/useBudget.ts`, held in memory alone. It is asked for only while the tab
   "Budget" or "Results" is open, and nothing of it but the numbers and keys of lines stands outside its own screen:
   the results are shown to others. Its sums are texts of digits (`moneyText`), never numbers of JavaScript.
+  What was typed and not saved outlives another tab or year. Each form remembers what the budget had when it was opened
+  (`basis`): when that changed, it says so and saves only after a choice, and what was typed for a line that is gone
+  stays in `BudgetLost.vue`. A reading that waits to be kept is replaced only once a person agreed and the next one was read.
 - The published report is one state too, `src/state/usePublished.ts`: a reading goes on while another tab or year
   is shown, what was typed or chosen and not saved outlives both, and each save has the version of the last answer.
   When no answer came, the state is read anew before the page says whether something was saved. `PublishedTab.vue`

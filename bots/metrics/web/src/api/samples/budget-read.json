@@ -17,6 +17,12 @@
   "currency": "USD",
   "local": null,
   "rate": null,
+  "totals": [
+    {
+      "of": "reported",
+      "sum": "800"
+    }
+  ],
   "added": [],
   "changed": [
     {

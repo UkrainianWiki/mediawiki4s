@@ -53,6 +53,19 @@ private[ui] object BudgetReading:
   /** The number of the second thing of one name. */
   private val Second = 2
 
+  /** The year or the years at the beginning of a sheet's title. */
+  private val YearBefore = """^20\d\d(?:\s*[-–—/]\s*(?:20)?\d\d)?(?![\p{L}\p{N}])[\s:.,–—-]*""".r
+
+  /** The currency at its end, as in `(in USD)`, `(USD)` and `, USD`. */
+  private val CurrencyAfter = """\s*(?:\((?:(?:in|у|в)\s+)?[A-Z]{3}\)|,\s*[A-Z]{3})\s*$""".r
+
+  /** What a fund may be called by the `title` of its sheet, which often has the year and the
+    * currency too. A title of nothing else stays as it is.
+    */
+  private def nameBy(title: String): String =
+    val bare = YearBefore.replaceFirstIn(CurrencyAfter.replaceFirstIn(title, ""), "").trim
+    if bare.isEmpty then title else bare
+
   /** `name`, or with a number when it is one of those `taken`. */
   private def free(name: String, taken: Set[String]): String =
     (name +: LazyList.from(Second).map(number => s"$name-${number.toString}"))
@@ -82,15 +95,18 @@ private[ui] object BudgetReading:
   /** The funds of a sheet by the names that tell them apart. */
   final case class Funds(named: Vector[(String, ReadFund)]):
 
-    /** The one `asked` for by its name. Else the one for the project's `fund`: of its name, or the
-      * only one in its currency; and else the first.
+    /** The one `asked` for by its name. Else the one for the project's `fund`: of its name, also
+      * when the year and the currency are left out, or the only one in its currency; and else the
+      * first.
       */
     def choose(
         asked: Option[String],
         fund: Option[Fund]
     ): Either[BudgetProblemView, (String, ReadFund)] =
       def key(name: String) = PublishedText.name(name)
-      val ofName = fund.flatMap(of => named.find((name, _) => key(name) == key(of.name)))
+      def called(of: Fund, by: String => String) =
+        named.find((name, _) => key(by(name)) == key(of.name))
+      val ofName = fund.flatMap(of => called(of, identity).orElse(called(of, nameBy)))
       val ofCurrency = fund
         .map(of => named.filter((_, read) => read.currency.contains(of.currency)))
         .collect { case Vector(one) => one }
@@ -110,14 +126,27 @@ private[ui] object BudgetReading:
   /** The fund that a workbook of the `year` is of, for a person to correct; its currency is empty
     * where the workbook does not tell it.
     */
-  def proposed(read: ReadFund, year: Int, taken: Vector[Fund]): Fund = Fund(
-    fundId(read.name, taken),
-    read.name,
-    read.currency.getOrElse(""),
-    LocalDate.of(year, Month.JANUARY, 1),
-    LocalDate.of(year, Month.DECEMBER, Month.DECEMBER.maxLength),
-    byYear = true
-  )
+  def proposed(read: ReadFund, year: Int, taken: Vector[Fund]): Fund =
+    val name = nameBy(read.name)
+    Fund(
+      fundId(name, taken),
+      name,
+      read.currency.getOrElse(""),
+      LocalDate.of(year, Month.JANUARY, 1),
+      LocalDate.of(year, Month.DECEMBER, Month.DECEMBER.maxLength),
+      byYear = true
+    )
+
+  /** The workbook's own totals of what it `fills`, as [[Merge]] puts them. */
+  def totals(read: ReadFund, fills: Fills, leavesGranted: Boolean): Vector[ReadTotalView] =
+    val byFills =
+      if fills != Fills.Reported || read.hasOneColumn then Vector(fills -> read.budgeted)
+      else
+        Vector(
+          Fills.Granted -> read.budgeted.filterNot(_ => leavesGranted),
+          Fills.Reported -> read.spent
+        )
+    byFills.flatMap((of, sum) => sum.map(ReadTotalView(FillsView.of(of), _)))
 
   /** Why what was read cannot be kept in the project's `fund`. */
   def problem(read: ReadFund, fund: Fund, year: Int): Option[BudgetProblemView] =

@@ -131,9 +131,7 @@ private final class Merge(
 
   private val ofKept: Vector[Named] = namedKept(own)
 
-  /** Whether a report tells what was spent only as its budgeted sums. */
-  private val hasOneColumn =
-    read.spent.isEmpty && (read.lines ++ read.revenues).forall(_.spent.isEmpty)
+  private val hasOneColumn = read.hasOneColumn
 
   private val hasBudgeted = read.budgeted.isDefined || read.lines.exists(_.budgeted.isDefined)
 

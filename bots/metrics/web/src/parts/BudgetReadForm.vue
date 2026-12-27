@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { CdxButton, CdxField, CdxMessage, CdxRadio, CdxSelect, CdxTextInput } from '@wikimedia/codex'
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, toRef, useId, useTemplateRef, watch } from 'vue'
 
 import type {
   BudgetAnswer,
-  BudgetFills,
   BudgetReadRequest,
   OfferedSheetView,
   ProjectView
 } from '../api/types'
 import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { useBudget } from '../state/useBudget'
+import { type ReadDraft, useBudget } from '../state/useBudget'
 import { allColumns, fillsBy, problemReason, yearBy } from './budgetTexts'
 import { notReadText, reasonText } from './findingTexts'
 import { linksOf } from './links'
@@ -23,8 +22,7 @@ import WithReason from './WithReason.vue'
  */
 const props = defineProps<{ view: BudgetAnswer; project: ProjectView; year: number }>()
 
-type Way = 'offered' | 'address' | 'file'
-const ways: Way[] = ['offered', 'address', 'file']
+const ways: ReadDraft['way'][] = ['offered', 'address', 'file']
 
 /** In the choices: that the bot finds the sheet, and that the fund is new. */
 const anySheet = ''
@@ -32,22 +30,26 @@ const newFund = ''
 
 const emit = defineEmits<{ read: [asked: BudgetReadRequest] }>()
 
-const { offer, reading, look } = useBudget()
+const { offers, asking, reading, look, draftOf } = useBudget()
 const id = useId()
 const root = useTemplateRef('root')
 
-const way = ref<Way>('offered')
-const offered = ref<string>()
-const address = ref('')
-const file = ref<string | null>(null)
-const sheet = ref<string | number | null>(anySheet)
-/** What a person chose; what is proposed holds until then. */
-const fillsChosen = ref<BudgetFills>()
-const yearChosen = ref<number>()
-const fundChosen = ref<string>()
+/** What a person chose is kept for its year; the form is made anew for another. */
+const draft = draftOf(props.year)
+const way = toRef(draft, 'way')
+const offered = toRef(draft, 'offered')
+const address = toRef(draft, 'address')
+const file = toRef(draft, 'file')
+const sheet = toRef(draft, 'sheet')
+const fillsChosen = toRef(draft, 'fills')
+const yearChosen = toRef(draft, 'year')
+const fundChosen = toRef(draft, 'fund')
 
+const offer = computed(() => offers.get(props.year))
+/** The bot opens the pages of one year at a time. */
+const isLooking = computed(() => [...offers.values()].some(({ isOn }) => isOn))
 const pages = computed(() => linksOf(props.project.settings, props.year))
-const isBusy = computed(() => reading.value?.isOn === true || reading.value?.isKeeping === true)
+const isBusy = computed(() => asking.value?.isOn === true || reading.value?.isKeeping === true)
 const chosen = computed(() =>
   way.value === 'offered'
     ? offer.value?.answer?.sheets.find((one) => one.address === offered.value)
@@ -112,9 +114,9 @@ watch([way, offered, file], () => {
 })
 
 function originText({ from }: OfferedSheetView): string {
-  const of = offer.value!.year
-  if (from.length > 1) return msg('budget-from-both', of)
-  return from[0] === 'grant' ? msg('budget-from-grant') : msg('budget-from-report', of)
+  const { year } = props
+  if (from.length > 1) return msg('budget-from-both', year)
+  return from[0] === 'grant' ? msg('budget-from-grant') : msg('budget-from-report', year)
 }
 
 /** The title, else what a link to it says, else its address. */
@@ -152,7 +154,7 @@ function submit(): void {
 function focus(): void {
   root.value?.querySelector<HTMLElement>('input')?.focus()
 }
-defineExpose({ focus })
+defineExpose({ focus, has: (one: Element | null) => root.value?.contains(one) ?? false })
 </script>
 
 <template>
@@ -169,10 +171,10 @@ defineExpose({ focus })
               {{ msg('budget-no-pages', year) }}{{ ' ' }}
               <a class="page__link" href="#check">{{ msg('to-check') }}</a>
             </p>
-            <cdx-button v-else type="button" data-look :disabled="offer?.isOn" @click="lookNow">
+            <cdx-button v-else type="button" data-look :disabled="isLooking" @click="lookNow">
               {{ msg(offer && !offer.isOn ? 'budget-look-again' : 'budget-look') }}
             </cdx-button>
-            <p v-if="offer?.isOn" role="status">{{ msg('budget-looking') }}</p>
+            <p v-if="isLooking" role="status">{{ msg('budget-looking') }}</p>
             <cdx-message v-if="offer?.failed" type="error" class="read__notice">
               <template v-if="offer.failed === 'no-answer'">{{ msg('budget-no-answer') }}</template>
               <with-reason v-else message="budget-look-failed" :why="offer.failed.why" />
@@ -180,7 +182,7 @@ defineExpose({ focus })
             <template v-if="offer?.answer">
               <p v-if="!offer.answer.sheets.length">{{ msg('budget-look-none') }}</p>
               <div v-else role="group" :aria-labelledby="`${id}-found`" data-offered>
-                <p :id="`${id}-found`">{{ msg('budget-found-of', offer.year) }}</p>
+                <p :id="`${id}-found`">{{ msg('budget-found-of', year) }}</p>
                 <cdx-radio
                   v-for="found in offer.answer.sheets"
                   :key="found.address"
@@ -199,7 +201,7 @@ defineExpose({ focus })
                     lost.place === 'grant' || lost.place === 'report'
                       ? msg(
                           'not-read-line',
-                          lost.place === 'grant' ? msg('link-grant') : msg('link-report', offer.year),
+                          lost.place === 'grant' ? msg('link-grant') : msg('link-report', year),
                           reasonText(lost)
                         )
                       : notReadText(lost)

@@ -1400,6 +1400,8 @@ export interface BudgetPreviewAnswer {
   currency: string | null
   local: string | null
   rate: Amount | null
+  /** The workbook's own totals of what it fills. */
+  totals: { of: BudgetFills; sum: Amount }[]
   added: PreviewLineView[]
   changed: ChangedLineView[]
   /** Of how many other lines nothing changes but that what they have is public now. */

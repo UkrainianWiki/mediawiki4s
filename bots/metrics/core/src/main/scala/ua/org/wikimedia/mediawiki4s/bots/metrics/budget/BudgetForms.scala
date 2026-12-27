@@ -31,7 +31,10 @@ final case class ReadFund(
     lines: Vector[ReadLine],
     budgeted: Option[BigDecimal],
     spent: Option[BigDecimal]
-)
+):
+
+  /** Whether it has no sum of what was spent: a report then tells it as its budgeted sums. */
+  def hasOneColumn: Boolean = spent.isEmpty && (lines ++ revenues).forall(_.spent.isEmpty)
 
 /** What a workbook gives as a budget: the name of the `sheet` that was read, `notRead` what gave no
   * sum or no line, and `notes` what else is to be known, in English.

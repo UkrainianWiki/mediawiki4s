@@ -8,15 +8,16 @@ import type {
   BudgetReadRequest,
   PreviewLineView
 } from '../api/types'
-import { decimalText, numberText } from '../i18n/formats'
+import { isSameAmount, listText, moneyText, numberText, rateText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { type BudgetReading, type FundSaid, useBudget } from '../state/useBudget'
+import { allLines, type BudgetReading, type FundSaid, useBudget } from '../state/useBudget'
 import BudgetFundFields from './BudgetFundFields.vue'
 import {
   allColumns,
   allPaysText,
   amountText,
   columnText,
+  lineText,
   previewLineText,
   problemText
 } from './budgetTexts'
@@ -28,26 +29,25 @@ import TableBox from './TableBox.vue'
 
 /** What a workbook would change in the budget, for a person to look at before it is kept. */
 const props = defineProps<{ reading: BudgetReading; answer: BudgetPreviewAnswer; view: BudgetAnswer }>()
-const emit = defineEmits<{ keep: [fund: FundSaid | null]; drop: []; read: [asked: BudgetReadRequest] }>()
+const emit = defineEmits<{ keep: []; drop: []; read: [asked: BudgetReadRequest] }>()
 
 /** So many rows are seen at a glance; more are behind their heading. */
 const few = 12
 
-const { offer } = useBudget()
+const { offers, asking, sayFund } = useBudget()
 const id = useId()
 const heading = useTemplateRef('heading')
 
 /** The parts that are not as they were at first. */
 const turned = ref(new Set<string>())
 const showsAll = ref(false)
-const fund = ref<FundSaid | null>(proposed())
-
-function proposed(): FundSaid | null {
-  const { newFund, fund } = props.answer
-  if (!newFund || !fund) return null
-  const { name, currency, first, last, byYear } = fund
-  return { name, currency, first, last, byYear }
-}
+/** The new fund, which is kept with the reading while another year or another tab is open. */
+const fund = computed({
+  get: () => props.reading.fund,
+  set: (said: FundSaid | undefined) => said && sayFund(said)
+})
+/** Nothing can be done with it as it is being kept, or as another is read in its place. */
+const isBusy = computed(() => props.reading.isKeeping === true || asking.value?.isOn === true)
 
 const isFundGiven = computed(() => {
   if (!fund.value) return true
@@ -59,14 +59,62 @@ const isFundGiven = computed(() => {
 const book = computed(() => {
   const { asked } = props.reading
   if ('file' in asked) return asked.file
-  return offer.value?.answer?.sheets.find((one) => one.address === asked.address)?.title ?? asked.address
+  const sheets = [...offers.values()].flatMap(({ answer }) => answer?.sheets ?? [])
+  return sheets.find((one) => one.address === asked.address)?.title ?? asked.address
 })
+
+/** The workbook's own totals, each with the one that the budget has when that is another. */
+const totals = computed(() => {
+  const words = { requested: 'budget-sum-requested', granted: 'budget-sum-granted', reported: 'budget-sum-reported' } as const
+  const { totals, changed } = props.answer
+  const before = changed.find(({ now }) => now.total)?.before
+  return totals.map(({ of, sum }) => {
+    const text = msg(words[of], moneyText(sum))
+    const kept = before?.[of] ?? null
+    return kept === null || isSameAmount(kept, sum) ? text : msg('budget-until-now', text, moneyText(kept))
+  })
+})
+
+/** The lines of which something changes: a sum that is only written otherwise does not. */
+const changed = computed(() =>
+  props.answer.changed.filter(({ before, now }) => {
+    const bare = { requested: null, granted: null, reported: null }
+    return (
+      allColumns.some((column) => !isSameAmount(before[column], now[column])) ||
+      JSON.stringify({ ...before, ...bare }) !== JSON.stringify({ ...now, ...bare })
+    )
+  })
+)
+
+/** The names of the lines by their keys, those of the budget and those of the workbook. */
+const namesNow = computed(() => {
+  const { added, changed } = props.answer
+  return new Map([
+    ...namesBefore.value,
+    ...[...added, ...changed.map(({ now }) => now)].map((line) => [line.key, previewLineText(line)] as const)
+  ])
+})
+const namesBefore = computed(() => {
+  const { changed, gone, fund } = props.answer
+  const own = props.view.shown.find((one) => one.fund === fund?.id)?.lines ?? []
+  return new Map([
+    ...allLines(own).map((line) => [line.key, lineText(line)] as const),
+    ...[...gone, ...changed.map(({ before }) => before)].map(
+      (line) => [line.key, previewLineText(line)] as const
+    )
+  ])
+})
+
+/** Where a line stands. */
+function placeText(under: string | null, names: Map<string, string>): string {
+  return under === null ? msg('budget-place-top') : msg('budget-place-under', names.get(under) ?? under)
+}
 
 /** Each sum that is another than it was, those that were not known apart. */
 const sums = computed(() =>
-  props.answer.changed.flatMap(({ before, now }) =>
+  changed.value.flatMap(({ before, now }) =>
     allColumns
-      .filter((column) => before[column] !== now[column])
+      .filter((column) => !isSameAmount(before[column], now[column]))
       .map((column) => ({
         key: `${now.key} ${column}`,
         line: previewLineText(now),
@@ -77,12 +125,20 @@ const sums = computed(() =>
   )
 )
 const tables = computed(() => {
-  const others = props.answer.changed.flatMap(({ before, now }) => {
-    const key = `${now.key} text`
+  const others = changed.value.flatMap(({ before, now }) => {
     const line = previewLineText(before)
-    const texts = previewLineText(now) === line ? [] : [{ key, line, now: previewLineText(now) }]
-    if (before.note === now.note) return texts
-    return [...texts, { key: `${now.key} note`, line, now: msg('budget-gone-note', now.note ?? '–') }]
+    const place = msg(
+      'budget-moved',
+      placeText(now.under, namesNow.value),
+      placeText(before.under, namesBefore.value)
+    )
+    return [
+      ...(previewLineText(now) === line ? [] : [{ key: 'text', now: previewLineText(now) }]),
+      ...(before.under === now.under ? [] : [{ key: 'place', now: place }]),
+      ...(before.note === now.note
+        ? []
+        : [{ key: 'note', now: msg('budget-gone-note', now.note ?? '–') }])
+    ].map((one) => ({ line, now: one.now, key: `${now.key} ${one.key}` }))
   })
   return [
     {
@@ -111,8 +167,16 @@ const tables = computed(() => {
 })
 
 const added = computed(() => props.answer.added.filter(({ total }) => !total))
-const top = computed(() => added.value.filter(({ under }) => under === null))
-const addedShown = computed(() => (showsAll.value ? added.value : top.value))
+const newTotal = computed(() => props.answer.added.filter(({ total }) => total))
+/** Those of the new lines that stand under no other new one. */
+const top = computed(() => {
+  const keys = new Set(added.value.map(({ key }) => key))
+  return added.value.filter(({ under }) => under === null || !keys.has(under))
+})
+const addedShown = computed(() => [
+  ...(showsAll.value ? added.value : top.value),
+  ...newTotal.value
+])
 const addedColumns = computed(() =>
   allColumns.filter((column) => props.answer.added.some((line) => line[column] !== null))
 )
@@ -124,29 +188,30 @@ const same = computed(() => {
   if (view.year !== reading.asked.year || !own) return 0
   const count = (lines: typeof own.lines): number =>
     lines.reduce((sum, line) => sum + 1 + count(line.under), 0)
-  const { changed, gone, sourcesOnly } = answer
+  const { gone, sourcesOnly } = answer
+  const others = [...changed.value.map(({ now }) => now), ...gone]
   // The total is counted among those of which only the source changes, and is no line.
   const isTotalSame =
-    own.total.own && ![...changed.map(({ now }) => now), ...gone].some(({ total }) => total)
+    own.total.own && !others.some(({ total }) => total)
   const all = count(own.lines) + (isTotalSame && sourcesOnly ? 1 : 0)
-  const others = [...changed.map(({ now }) => now), ...gone].filter(({ total }) => !total)
-  return Math.max(0, all - others.length - sourcesOnly)
+  return Math.max(0, all - others.filter(({ total }) => !total).length - sourcesOnly)
 })
-const counts = computed(() =>
-  (
+const counts = computed(() => [
+  ...(
     [
       ['added', added.value.length],
-      ['changed', props.answer.changed.filter(({ now }) => !now.total).length],
+      ['changed', changed.value.filter(({ now }) => !now.total).length],
       ['gone', props.answer.gone.filter(({ total }) => !total).length],
       ['same', same.value]
     ] as const
   )
     .filter(([, count]) => count)
-    .map(([name, count]) => msg(`budget-count-${name}`, count))
-)
+    .map(([name, count]) => msg(`budget-count-${name}`, count)),
+  ...(newTotal.value.length ? [msg('budget-total-new')] : [])
+])
 const isNothing = computed(() => {
-  const { added, changed, gone, sourcesOnly } = props.answer
-  return !added.length && !changed.length && !gone.length && !sourcesOnly
+  const { added, gone, sourcesOnly } = props.answer
+  return !added.length && !changed.value.length && !gone.length && !sourcesOnly
 })
 const isLeftOut = computed(() => {
   const { leavesGranted, revenues, otherFunds } = props.answer
@@ -167,8 +232,7 @@ function goneText({ pays, activity }: PreviewLineView): string {
 }
 
 function keep(): void {
-  if (props.reading.isKeeping || !isFundGiven.value) return
-  emit('keep', fund.value)
+  if (!isBusy.value && isFundGiven.value) emit('keep')
 }
 
 defineExpose({ focus: () => heading.value?.focus() })
@@ -187,8 +251,9 @@ defineExpose({ focus: () => heading.value?.focus() })
         {{ msg('budget-read-fund', answer.fund.name) }}
       </template>
     </p>
+    <p v-if="totals.length">{{ msg('budget-totals', listText(totals)) }}</p>
     <p v-if="answer.local !== null && answer.rate !== null">
-      {{ msg('budget-rate', answer.currency ?? '', decimalText(answer.rate), answer.local) }}
+      {{ msg('budget-rate', answer.currency ?? '', rateText(answer.rate), answer.local) }}
     </p>
 
     <cdx-message v-if="answer.problem" type="warning" class="preview__notice">
@@ -200,6 +265,7 @@ defineExpose({ focus: () => heading.value?.focus() })
         <cdx-button
           v-for="value in answer.problem.values"
           :key="value"
+          :disabled="isBusy"
           @click="
             emit(
               'read',
@@ -240,7 +306,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <template v-if="fund">
         <h4>{{ msg('budget-fund-new') }}</h4>
         <p>{{ msg('budget-fund-means') }}</p>
-        <budget-fund-fields v-model="fund" :disabled="reading.isKeeping === true" />
+        <budget-fund-fields v-model="fund" :disabled="isBusy" />
       </template>
 
       <p v-if="isNothing">{{ msg('budget-nothing-new') }}</p>
@@ -320,7 +386,7 @@ defineExpose({ focus: () => heading.value?.focus() })
         </table-box>
       </template>
 
-      <template v-if="added.length">
+      <template v-if="addedShown.length">
         <h4>{{ msg('budget-added') }}</h4>
         <table-box :label="msg('budget-added')" low>
           <thead>
@@ -333,7 +399,7 @@ defineExpose({ focus: () => heading.value?.focus() })
           </thead>
           <tbody>
             <tr v-for="line in addedShown" :key="line.key">
-              <th scope="row" :class="{ preview__strong: showsAll && line.under === null }">
+              <th scope="row" :class="{ preview__strong: line.total || (showsAll && top.includes(line)) }">
                 {{ previewLineText(line) }}
               </th>
               <td v-for="column in addedColumns" :key="column" class="preview__number">
@@ -377,6 +443,7 @@ defineExpose({ focus: () => heading.value?.focus() })
             <cdx-button
               v-for="value in answer.otherFunds"
               :key="value"
+              :disabled="isBusy"
               @click="emit('read', { ...reading.asked, fundInSheet: value })"
             >
               {{ msg('budget-read-this', value) }}
@@ -398,12 +465,12 @@ defineExpose({ focus: () => heading.value?.focus() })
             action="progressive"
             weight="primary"
             data-keep
-            :disabled="reading.isKeeping || !isFundGiven"
+            :disabled="isBusy || !isFundGiven"
             @click="keep"
           >
             {{ msg('budget-keep') }}
           </cdx-button>
-          <cdx-button :disabled="reading.isKeeping" @click="emit('drop')">
+          <cdx-button :disabled="isBusy" @click="emit('drop')">
             {{ msg('budget-drop') }}
           </cdx-button>
         </template>

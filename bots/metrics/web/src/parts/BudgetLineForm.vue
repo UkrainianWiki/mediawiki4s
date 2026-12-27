@@ -5,6 +5,7 @@ import { computed, onMounted, useId, useTemplateRef } from 'vue'
 import type { BudgetAnswer } from '../api/types'
 import { msg } from '../i18n/messages'
 import type { BudgetNotSaved, LineSaid } from '../state/useBudget'
+import BudgetChanged from './BudgetChanged.vue'
 import { alikeOf } from './budgetTexts'
 import { programmeText } from './names'
 import NotSavedText from './NotSavedText.vue'
@@ -21,9 +22,11 @@ const props = defineProps<{
   above?: string
   isSaving: boolean
   problem?: BudgetNotSaved
+  /** What the budget has now, in words, when that changed since the form was opened. */
+  changed?: string
 }>()
 const said = defineModel<LineSaid>({ required: true })
-const emit = defineEmits<{ save: []; close: [] }>()
+const emit = defineEmits<{ save: []; close: []; take: []; leave: [] }>()
 
 /** In the choice of an activity: none of them. */
 const none = ''
@@ -98,7 +101,7 @@ function take(change: Parameters<typeof put>[0]): void {
 }
 
 function submit(): void {
-  if (!props.isSaving && isGiven.value) emit('save')
+  if (!props.isSaving && isGiven.value && props.changed === undefined) emit('save')
 }
 
 /** Escape closes the form, but first a list of choices that is open in it. */
@@ -195,12 +198,19 @@ onMounted(() => {
         @update:model-value="put({ note: String($event) })"
       />
     </cdx-field>
+    <budget-changed
+      v-if="changed !== undefined"
+      :now="changed"
+      :taking="msg(name === undefined ? 'budget-changed-theirs' : 'budget-changed-take')"
+      @take="emit('take')"
+      @leave="emit('leave')"
+    />
     <p class="said__buttons">
       <cdx-button
         type="submit"
         action="progressive"
         weight="primary"
-        :disabled="isSaving || !isGiven"
+        :disabled="isSaving || !isGiven || changed !== undefined"
       >
         {{ msg('save') }}
       </cdx-button>
@@ -209,7 +219,7 @@ onMounted(() => {
       </cdx-button>
     </p>
     <p v-if="isSaving" role="status">{{ msg('being-saved') }}</p>
-    <p v-if="problem !== undefined" class="said__problem" role="alert">
+    <p v-if="problem !== undefined && !(changed !== undefined && problem === 'changed')" class="said__problem" role="alert">
       <not-saved-text of="line" :problem="problem" />
     </p>
   </form>

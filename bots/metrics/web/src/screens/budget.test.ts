@@ -415,6 +415,7 @@ describe('What was read', () => {
     ])
     expect(shown()).toContain('3 lines of income')
     await press('Read “Another grant”')
+    await press('Read the other')
     expect(bot.bodies(read).at(-1)).toMatchObject({ fundInSheet: 'Another grant' })
   })
 
@@ -464,7 +465,7 @@ describe('What was read', () => {
     await readPlan(preview)
     bot.replies[keep] = () => [412, { why: 'changed' }]
     await press('Keep')
-    expect(shown()).toContain('was changed elsewhere meanwhile. Read the spreadsheet again')
+    expect(shown()).toContain('the budget was changed since the spreadsheet was read')
     expect(allByRole('button', 'Keep')).toEqual([])
     byRole('button', 'Read the spreadsheet')
   })
@@ -788,6 +789,513 @@ describe('The results', () => {
     await opened()
     await press('Open all')
     expect(allByRole('link', /In the budget/)).toEqual([])
+  })
+})
+
+/** The person comes back to the page, which then looks at the files anew. */
+async function comeBack(): Promise<void> {
+  document.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('focus'))
+  await flushPromises()
+}
+
+async function chooseYear(year: number): Promise<void> {
+  await click(byRole('combobox', 'Year'))
+  // The form for reading has a choice of a year too, after this one.
+  await click(allByRole('option', String(year))[0]!)
+}
+
+async function follow(name: string): Promise<void> {
+  const changed = new Promise((done) => window.addEventListener('hashchange', done, { once: true }))
+  await click(byRole('link', name))
+  await changed
+  await flushPromises()
+}
+
+async function toTab(name: string): Promise<void> {
+  await click(byRole('tab', name))
+}
+
+function valueOf(name: string | RegExp): string {
+  return (byRole('textbox', name) as HTMLInputElement).value
+}
+
+/** That the button with `name` can be pressed. */
+function isReady(name: string): boolean {
+  return !(byRole('button', name) as HTMLButtonElement).disabled
+}
+
+describe('A form that is open while the budget changes', () => {
+  const paired: BudgetLineView = {
+    ...lessons,
+    pays: { programmes: ['talks'], direction: null, inherited: false },
+    activity: 'week'
+  }
+
+  async function noted(): Promise<void> {
+    bot.replies[setLine] = () => [200, budget]
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    await type('Note', 'By hand')
+    has({ version: 'newer', shown: [{ ...main, lines: [contests, paired] }] })
+    await comeBack()
+  }
+
+  it('says what the line is now, and saves nothing before a person chose', async () => {
+    await noted()
+    expect(shown()).toContain('changed elsewhere since you opened this')
+    expect(shown()).toContain('Example talks and activity “Example week”')
+    expect(isReady('Save')).toBe(false)
+    expect(valueOf('Note')).toBe('By hand')
+  })
+
+  it('leads to the choice when the bot refuses for that reason', async () => {
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    await type('Note', 'By hand')
+    bot.replies[setLine] = () => {
+      // A browser takes the focus from a button that cannot be used, and jsdom does not.
+      ;(document.activeElement as HTMLElement).blur()
+      has({ version: 'newer', shown: [{ ...main, lines: [contests, paired] }] })
+      return [412, { why: 'changed' }]
+    }
+    await press('Save')
+    expect(focused()).toBe('Take what changed, keep what I typed')
+  })
+
+  it('takes what changed and leaves what was typed', async () => {
+    await noted()
+    await press('Take what changed, keep what I typed')
+    expect(isReady('Save')).toBe(true)
+    await press('Save')
+    expect(bot.bodies(setLine)).toEqual([
+      { version: 'newer', year: 2026, programmes: ['talks'], activity: 'week', note: 'By hand' }
+    ])
+  })
+
+  it('stays as it is when a person wants that', async () => {
+    await noted()
+    await press('Leave my form as it is')
+    await press('Save')
+    expect(bot.bodies(setLine)[0]).toMatchObject({ programmes: [], activity: null, note: 'By hand' })
+  })
+
+  it('is not in the way when something else changed', async () => {
+    bot.replies[setLine] = () => [200, budget]
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    has({ version: 'newer' })
+    await comeBack()
+    expect(isReady('Save')).toBe(true)
+  })
+
+  it('sends nothing that was pressed as the newer budget was on its way', async () => {
+    bot.replies[setLine] = () => [200, budget]
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    await type('Note', 'By hand')
+    const { reply, answer } = held()
+    bot.replies[get] = () => reply
+    await comeBack()
+    await press('Save')
+    await answer({ ...budget, version: 'newer', shown: [{ ...main, lines: [contests, paired] }] })
+    expect(bot.count(setLine)).toBe(0)
+    expect(shown()).toContain('changed elsewhere since you opened this')
+    expect(valueOf('Note')).toBe('By hand')
+  })
+
+  it('says it of a fund too', async () => {
+    bot.replies[setFunds] = () => [200, budget]
+    await opened()
+    await press('Main: Change the fund')
+    await type('Name of the fund', 'Example')
+    const longer = { ...budget.funds[0]!, last: '2028-12-31' }
+    has({ version: 'newer', funds: [longer] })
+    await comeBack()
+    expect(shown()).toContain('changed elsewhere since you opened this')
+    expect(isReady('Save')).toBe(false)
+    await press('Take what changed, keep what I typed')
+    await press('Save')
+    expect(bot.bodies(setFunds)).toEqual([
+      { version: 'newer', year: 2026, funds: [{ ...longer, name: 'Example' }] }
+    ])
+  })
+
+  it('says it of an explanation too', async () => {
+    bot.replies[explained] = () => [200, budget]
+    await opened()
+    await press('Explained (1)')
+    await press(/: Change the reason$/)
+    await type(/^Reason/, 'Mine')
+    const [one] = main.explained
+    hasFund({ explained: [{ ...one!, reason: 'Theirs' }] })
+    await comeBack()
+    expect(shown()).toContain('changed elsewhere since you opened this')
+    expect(isReady('Save')).toBe(false)
+    await press('Leave my form as it is')
+    await press('Save')
+    expect(bot.bodies(explained)[0]).toMatchObject({ reason: 'Mine' })
+  })
+})
+
+describe('What has no place any more', () => {
+  it.each([409, 412])('a line that went as it was saved is told with what was typed: %i', async (code) => {
+    bot.replies[setLine] = () => {
+      hasFund({ lines: [contests] })
+      return [code, { why: 'the reason' }]
+    }
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    await pick('radio', 'Programmes')
+    await pick('checkbox', 'Example talks')
+    await type('Note', 'By hand')
+    await press('Save')
+    expect(shown()).toContain('2 Example lessons')
+    expect(shown()).toContain('the budget does not have this any more')
+    expect(shown()).toContain('What you typed: “It pays for: Example talks. Note: By hand”')
+    await press('2 Example lessons: Dismiss')
+    expect(shown()).not.toContain('By hand')
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('a line that went under an open form is told too', async () => {
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    await type('Note', 'By hand')
+    hasFund({ lines: [contests] })
+    await comeBack()
+    expect(shown()).toContain('Note: By hand')
+  })
+
+  it('a difference that went is told with the reason', async () => {
+    bot.replies[explained] = () => {
+      hasFund({ findings: [] })
+      return [409, { why: 'the reason' }]
+    }
+    await opened()
+    await click(allByRole('button', /: explain$/)[0]!)
+    await type(/^Reason/, 'Rounded')
+    await press('Save')
+    expect(shown()).toContain('What you typed: “Rounded”')
+    expect(shown()).toContain('Not saved')
+  })
+
+  it('a fund that went is told too', async () => {
+    bot.replies[setFunds] = () => {
+      has({ funds: [], shown: [] })
+      return [412, { why: 'the reason' }]
+    }
+    await opened()
+    await press('Main: Change the fund')
+    await type('Name of the fund', 'Example')
+    await press('Save')
+    expect(shown()).toContain('What you typed: “Example')
+  })
+
+  it('a refusal of a line whose details were closed meanwhile is told', async () => {
+    const { reply, answer } = held()
+    bot.replies[setLine] = () => reply
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    await type('Note', 'By hand')
+    await press('Save')
+    await press('Example lessons: Details')
+    await answer({ why: 'the reason' }, 422)
+    expect(shown()).toContain('Not saved: the reason')
+    expect(shown()).toContain('Note: By hand')
+  })
+})
+
+describe('A reading that waits', () => {
+  const waiting: BudgetPreviewAnswer = { ...previewNew, otherFunds: ['Another grant'] }
+
+  async function typed(): Promise<void> {
+    await readPlan(waiting)
+    await type('Name of the fund', 'Typed by hand')
+  }
+
+  it('is asked about before another one takes its place', async () => {
+    await typed()
+    await press('Read “Another grant”')
+    expect(text(byRole('dialog'))).toContain('What was read is not kept yet')
+    await press('Cancel')
+    expect(bot.count(read)).toBe(1)
+    expect(valueOf('Name of the fund')).toBe('Typed by hand')
+    await press('Read “Another grant”')
+    await press('Read the other')
+    expect(bot.bodies(read).at(-1)).toMatchObject({ fundInSheet: 'Another grant' })
+  })
+
+  it('is still there when the other one fails', async () => {
+    await typed()
+    bot.replies[read] = () => [409, { why: 'a workbook is being read already' }]
+    await press('Read “Another grant”')
+    await press('Read the other')
+    expect(shown()).toContain('was not read: a workbook is being read already')
+    expect(valueOf('Name of the fund')).toBe('Typed by hand')
+    expect(isReady('Keep')).toBe(true)
+  })
+
+  it('is asked about before a spreadsheet of another year is read', async () => {
+    bot.replies['GET api/budget/2025'] = () => [200, { ...budget, ...none, year: 2025 }]
+    await typed()
+    await chooseYear(2025)
+    expect(shown()).toContain('What was read for 2026 waits to be kept')
+    await choosePlan()
+    await press('Read the spreadsheet')
+    expect(text(byRole('dialog'))).toContain('What was read is not kept yet')
+    await press('Cancel')
+    await press('Go to 2026')
+    expect(valueOf('Name of the fund')).toBe('Typed by hand')
+  })
+
+  it('needs no question when there is nothing to keep', async () => {
+    await readPlan({ ...preview, changed: [], leavesGranted: false, grantedDiffers: [], otherFunds: ['Another grant'] })
+    await press('Read “Another grant”')
+    expect(bot.count(read)).toBe(2)
+  })
+
+  it('has the fund as it was typed after another year and another tab', async () => {
+    bot.replies[keep] = () => [200, budget]
+    await typed()
+    await chooseYear(2025)
+    await toTab('Results')
+    await toTab('Budget')
+    await chooseYear(2026)
+    expect(valueOf('Name of the fund')).toBe('Typed by hand')
+    await press('Keep')
+    expect(bot.bodies(keep)[0]).toMatchObject({ fund: { name: 'Typed by hand' } })
+  })
+
+  it('has the fund as it was typed when it is read again after a change of the files', async () => {
+    await typed()
+    bot.replies[keep] = () => [412, { why: 'changed' }]
+    await press('Keep')
+    expect(shown()).toContain('changed since the spreadsheet was read')
+    await press('Read it again')
+    expect(valueOf('Name of the fund')).toBe('Typed by hand')
+  })
+
+  it('leaves the form of each year as it was', async () => {
+    has(none)
+    await opened()
+    await pick('radio', 'At another public address')
+    await type('Address of the spreadsheet', 'https://example.org/sheet')
+    await pick('radio', 'What was asked for')
+    await chooseYear(2025)
+    expect((byRole('radio', 'At another public address') as HTMLInputElement).checked).toBe(false)
+    await chooseYear(2026)
+    expect(valueOf('Address of the spreadsheet')).toBe('https://example.org/sheet')
+    expect((byRole('radio', 'What was asked for') as HTMLInputElement).checked).toBe(true)
+  })
+})
+
+describe('An answer that comes late', () => {
+  async function begun(): Promise<(view: object, status?: number) => Promise<void>> {
+    const { reply, answer } = held()
+    await opened()
+    await press('Read a spreadsheet')
+    await choosePlan()
+    bot.replies[read] = () => reply
+    await press('Read the spreadsheet')
+    return answer
+  }
+
+  it('leaves a person in the year that they chose, and tells where it is', async () => {
+    const answer = await begun()
+    await chooseYear(2025)
+    await answer(preview)
+    byRole('heading', 'Budget of 2025')
+    expect(shown()).toContain('What was read for 2026 waits to be kept')
+    await press('Go to 2026')
+    byRole('heading', 'Budget of 2026')
+    expect(focused()).toBe('What was read')
+  })
+
+  it('leaves a person on another tab, and tells there', async () => {
+    const answer = await begun()
+    await chooseYear(2025)
+    await toTab('Results')
+    await answer(preview)
+    expect(location.hash).toBe('#results')
+    expect(text(byRole('combobox', 'Year'))).toBe('2025')
+    expect(text(document.body)).toContain('The spreadsheet for the budget of 2026 was read')
+    await follow('Open the budget')
+    byRole('heading', 'Budget of 2026')
+    expect(text(document.body)).not.toContain('The spreadsheet for the budget of 2026 was read')
+  })
+
+  it('that is a refusal is told on another tab too', async () => {
+    const answer = await begun()
+    await toTab('Results')
+    await answer({ why: 'the reason' }, 422)
+    expect(text(document.body)).toContain('The spreadsheet for the budget of 2026 was not read')
+    await follow('Open the budget')
+    expect(shown()).toContain('was not read: the reason')
+  })
+
+  it('takes no focus from what a person is typing', async () => {
+    const answer = await begun()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    byRole('textbox', 'Note').focus()
+    await answer(preview)
+    expect(document.activeElement).toBe(byRole('textbox', 'Note'))
+  })
+})
+
+describe('What a preview tells', () => {
+  it('has the new total among the new lines', async () => {
+    const total = previewNew.added.find((one) => one.total)!
+    await readPlan({ ...preview, changed: [], added: [{ ...total, granted: null, reported: '7' }] })
+    expect(rows(table('New lines'))).toEqual([['Total', '7.00']])
+    expect(shown()).toContain('the total is new')
+  })
+
+  it('shows the topmost of new lines that all stand under old ones', async () => {
+    const added = [
+      line(11, { under: 'example-lessons' }),
+      line(12, { under: 'line-11' })
+    ]
+    await readPlan({ ...preview, changed: [], added })
+    expect(rows(table('New lines')).map(([name]) => name)).toEqual(['11 Example line 11'])
+    await press('Show all 2')
+    expect(rows(table('New lines'))).toHaveLength(2)
+  })
+
+  it('names a line that only stands elsewhere, with both places', async () => {
+    const before = preview.changed[1]!.before
+    const changed = [
+      { before, now: { ...before, under: 'example-lessons' } },
+      { before: { ...before, key: 'b' }, now: { ...before, key: 'b', under: null } }
+    ]
+    await readPlan({ ...preview, changed })
+    expect(rows(table(/^Names, numbers, places/)).map((row) => row[1])).toEqual([
+      'under “2 Example lessons”, and before under “1 Example contests”',
+      'among the top lines, and before under “1 Example contests”'
+    ])
+  })
+
+  it('does not take one sum written in two ways for a change', async () => {
+    const [first] = preview.changed
+    const { before, now } = first!
+    await readPlan({
+      ...preview,
+      changed: [{ before: { ...before, reported: '450' }, now: { ...now, reported: '450.00' } }]
+    })
+    expect(shown()).not.toContain('1 line changes')
+    expect(allByRole('region', 'Sums that change')).toEqual([])
+  })
+
+  it('begins with the totals that the spreadsheet gives', async () => {
+    const total = preview.changed.at(-1)!
+    const was = { before: { ...total.before, granted: '900', reported: '750' }, now: total.now }
+    const totals: BudgetPreviewAnswer['totals'] = [
+      { of: 'granted', sum: '1000' },
+      { of: 'reported', sum: '800' }
+    ]
+    await readPlan({ ...preview, totals, changed: [was] })
+    expect(shown()).toContain(
+      'The totals of the spreadsheet: granted 1,000.00 (until now 900.00) and spent 800.00 (until now 750.00).'
+    )
+  })
+
+  it('tells only the totals that it fills, and no older one that is not another', async () => {
+    await readPlan(preview)
+    expect(shown()).toContain('The totals of the spreadsheet: spent 800.00.')
+  })
+
+  it('tells the total also when it stays as it is', async () => {
+    await readPlan({ ...preview, changed: [], sourcesOnly: 3 })
+    expect(shown()).toContain('The totals of the spreadsheet: spent 800.00.')
+  })
+
+  it('has the rate with four digits after the point at most', async () => {
+    await readPlan({ ...preview, local: 'EUR', rate: '1.2345678901234' })
+    expect(shown()).toContain('1 USD is 1.2346 EUR')
+  })
+
+  it('calls no note the person’s own', async () => {
+    await readPlan({ ...preview, gone: [line(9, { note: 'By weight' })] })
+    expect(shown()).toContain('Note: By weight')
+    expect(shown()).not.toContain('Your note')
+  })
+})
+
+describe('The spreadsheets offered', () => {
+  it('are those of the year that they were looked for', async () => {
+    has(none)
+    bot.replies[offer] = () => [200, offeredSample]
+    await opened()
+    await press('Look for spreadsheets')
+    byRole('button', 'Look again')
+    await chooseYear(2025)
+    expect(allByRole('radio', 'Example 2026 budget')).toEqual([])
+    await press('Look for spreadsheets')
+    expect(shown()).toContain('Found on the pages of 2025')
+    await chooseYear(2026)
+    expect(shown()).toContain('Found on the pages of 2026')
+    byRole('radio', 'Example 2026 budget')
+  })
+})
+
+describe('Small things of the budget', () => {
+  it('has lines that are not broken down apart from those that are not known', async () => {
+    const [prizes, postage] = contests.under
+    hasFund({
+      lines: [
+        { ...contests, under: [{ ...prizes!, reported: null }, postage!] },
+        { ...lessons, reported: null, under: [{ ...prizes!, key: 'x', reported: null }] },
+        {
+          ...lessons,
+          key: 'least',
+          reported: sum('5', { atLeast: true }),
+          under: [{ ...prizes!, key: 'y', reported: null }]
+        }
+      ]
+    })
+    await opened()
+    await press('Open all')
+    const reported = rows().map((row) => row[2])
+    expect(reported[1]).toBe('not broken down')
+    expect(reported.slice(3, 7)).toEqual(['not known', 'not known', 'at least 5.00', 'not known'])
+  })
+
+  it('tells that a line of the address is not there, and tries it once', async () => {
+    history.replaceState(null, '', '#budget/no-such-line')
+    await opened()
+    expect(shown()).toContain('The budget of 2026 does not have the line of this link any more')
+    const other = byRole('button', 'Read a spreadsheet')
+    other.focus()
+    hasFund({ lines: [contests, lessons, { ...lessons, key: 'no-such-line' }] })
+    await comeBack()
+    expect(document.activeElement).toBe(other)
+  })
+
+  it('keeps the form of a fund when Escape closes a calendar', async () => {
+    await opened()
+    await press('Main: Change the fund')
+    const day = document.querySelector<HTMLInputElement>('input[type=date]')!
+    await new DOMWrapper(day).trigger('keydown', { key: 'Escape' })
+    byRole('textbox', 'Name of the fund')
+    await new DOMWrapper(byRole('textbox', 'Name of the fund')).trigger('keydown', { key: 'Escape' })
+    expect(allByRole('textbox', 'Name of the fund')).toEqual([])
+  })
+
+  it('tells that the published page has no total', async () => {
+    has({
+      shown: [{ ...main, findings: [], notCompared: null }],
+      page: { ...budget.page!, total: null, notRead: [] }
+    })
+    await opened()
+    expect(shown()).toContain('the page gives no total of what was spent')
   })
 })
 

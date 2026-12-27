@@ -419,6 +419,9 @@ final case class RewordedLineView(line: PreviewLineView, name: String) derives R
 /** A line of which a report's budgeted sum is not the one that is kept as granted. */
 final case class GrantedDiffersView(line: PreviewLineView, budgeted: BigDecimal) derives ReadWriter
 
+/** A workbook's own total `of` one of [[FillsView.All]]. */
+final case class ReadTotalView(of: String, sum: BigDecimal) derives ReadWriter
+
 /** What a workbook would change. Nothing is written yet.
   *
   * @param read
@@ -431,6 +434,8 @@ final case class GrantedDiffersView(line: PreviewLineView, budgeted: BigDecimal)
   *   the fund of the sheet that this is of, and `otherFunds` those that can be asked for instead
   * @param currency
   *   the workbook's, `None` where it does not tell one; one of it is `rate` of `local`
+  * @param totals
+  *   the workbook's own totals of what it fills, so without the budgeted one that `leavesGranted`
   * @param sourcesOnly
   *   of how many lines, which are not among the `changed`, nothing changes but that what they have
   *   is from a public address now
@@ -457,6 +462,7 @@ final case class BudgetPreviewAnswer(
     currency: Option[String],
     local: Option[String],
     rate: Option[BigDecimal],
+    totals: Vector[ReadTotalView],
     added: Vector[PreviewLineView],
     changed: Vector[ChangedLineView],
     sourcesOnly: Int,
@@ -485,6 +491,7 @@ object BudgetPreviewAnswer:
       currency = None,
       local = None,
       rate = None,
+      totals = Vector.empty,
       added = Vector.empty,
       changed = Vector.empty,
       sourcesOnly = 0,
