@@ -265,3 +265,18 @@ test('an answer that goes for other changes of the row too says so beforehand', 
   await press('None of these')
   expect(list.conflicts.value).toEqual([])
 })
+
+test('a value that is the person’s own other change is not told as the page’s', async () => {
+  const park = row('01-003', 'Park', { note: 'By the road' })
+  const { list } = await clashing(rename, () => listOf(mill, mill, church, park), listOf(mill, church, park))
+  list.set(list.rows.value[0]!.key, 'name', 'Old mill')
+  await flushPromises()
+  await begin()
+  dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[0]!.click()
+  await settle()
+  expect(said()).toContain('Another of your changes')
+  expect(said()).not.toMatch(/On the page now *Old mill/)
+  await press('Keep the other value')
+  expect(list.changes.value).toMatchObject([{ to: 'Old mill' }])
+  expect(list.conflicts.value).toEqual([])
+})

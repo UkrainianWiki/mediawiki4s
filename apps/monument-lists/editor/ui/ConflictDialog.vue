@@ -124,10 +124,21 @@ const rowUnknown = computed(() => {
   const { reason, candidates, mine } = conflict
   return !mine && candidates !== undefined && (reason === 'which-row' || reason === 'row-gone')
 })
+/**
+ * A value in the way that is not the page's: the person's own other change already gives the field
+ * of the chosen row, and only one of the two can stand.
+ */
+function isOwnValue({ change, reason, now, row }: ListConflict): boolean {
+  if (change.kind !== 'set' || reason !== 'value' || row === undefined) return false
+  return now !== (props.list.original(row).get(change.field) ?? '')
+}
+const ownValue = computed(() => isOwnValue(current.value!))
+
 const why = computed(() => {
   const conflict = current.value!
   const { reason, row, now, change } = conflict
   if (waitsFor.value) return msg('conflicts-why-waits', nameOf(waitsFor.value))
+  if (ownValue.value) return msg('conflicts-why-own')
   if (reason === 'value') {
     return msg(change.kind === 'delete' ? 'conflicts-why-value-row' : 'conflicts-why-value')
   }
@@ -156,7 +167,9 @@ const values = computed((): [string, string][] => {
   if (change.kind !== 'set') return []
   return [
     [msg('conflicts-yours'), change.to],
-    ...(pageValue.value === undefined ? [] : [[msg('conflicts-page'), pageValue.value]]),
+    ...(pageValue.value === undefined
+      ? []
+      : [[msg(ownValue.value ? 'conflicts-other' : 'conflicts-page'), pageValue.value]]),
     [msg('conflicts-read'), change.from]
   ] as [string, string][]
 })
@@ -231,7 +244,15 @@ const kindWords = computed(() => {
   const lost = !mine && (reason === 'row-gone' || reason === 'row-broken')
   return {
     mine: msg(`conflicts-mine-${change.kind}`),
-    theirs: msg(lost ? 'conflicts-drop' : rowUnknown.value ? 'conflicts-none' : `conflicts-theirs-${change.kind}`)
+    theirs: msg(
+      ownValue.value
+        ? 'conflicts-theirs-own'
+        : lost
+          ? 'conflicts-drop'
+          : rowUnknown.value
+            ? 'conflicts-none'
+            : `conflicts-theirs-${change.kind}`
+    )
   }
 })
 
@@ -239,6 +260,7 @@ const kindWords = computed(() => {
 const equal = computed(() => {
   const own = current.value!
   if (own.reason !== 'value' || own.change.kind !== 'set' || !own.mine || own.because) return []
+  if (ownValue.value) return []
   const { field, to } = own.change
   const found = conflicts.value.filter(
     ({ reason, change, mine, because, now }) =>
@@ -249,7 +271,7 @@ const equal = computed(() => {
       now === own.now &&
       mine !== undefined &&
       because === undefined
-  )
+  ).filter(one => !isOwnValue(one))
   return found.length > 1 ? found : []
 })
 
