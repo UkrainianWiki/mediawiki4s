@@ -9,73 +9,74 @@ final case class ChosenTable(table: TableOfExpenses, isRead: Boolean, hasFunds: 
     extends Unshown
 
 /** All that was spent of every fund in a year, in the local money that it was paid in: the `sum` of
-  * the rows that have such an amount, each as the accounting has it and never converted. `others`
-  * are the rows paid in another currency, or known in the fund's alone. The `currency` is `None`
-  * where neither the rates nor the tables tell which money is the local one, and then every row is
-  * among the others. `isAtLeast` where rows are not counted, or a table did not read.
+  * the rows that have such an amount, each as the accounting has it and never converted, so that
+  * those that lack only a rate are in it too. It is `None` where there is no such row. `others` are
+  * the rows paid in another currency, or known in the fund's alone. The `currency` is `None` where
+  * neither the rates nor the tables tell which money is the local one, and then every row is among
+  * the others. `isAtLeast` where other rows are not counted, or a table did not read.
   */
 final case class AllSpent(
     currency: Option[String],
-    sum: BigDecimal,
+    sum: Option[BigDecimal],
     rows: Int,
     others: Tally,
     isAtLeast: Boolean
 ) extends Unshown
 
-/** What is known `today` of the money spent. `local` is the local currency, `isAnyRead` whether
-  * there is a table that was read, `funds` those that such tables are of, and `notRead` the fund of
-  * each table that did not read, `None` for one that may be of any.
+/** What is known `today` of the money spent. `local` is the local currency, and `read` and
+  * `notRead` have the fund of each table that was read and of each that was not, `None` for one
+  * that may be of any.
   */
 final case class Spending(
     placed: PlacedExpenses,
     local: Option[String],
-    isAnyRead: Boolean,
-    funds: Set[String],
+    read: Vector[Option[String]],
     notRead: Vector[Option[String]],
     today: LocalDate
 ) extends Unshown:
 
-  /** Whether anything is known of what this fund spent, be it nothing. */
-  def isKnownOf(fund: String): Boolean = funds(fund)
+  /** The last day that the tables have of a fund and year, `None` where they have nothing of it:
+    * then what was spent is not known, and not nothing.
+    */
+  def until(fund: String, year: Option[Int]): Option[LocalDate] =
+    placed.until.get(FundAt(fund, year))
+
+  /** Whether a table, read or not, may have expenses of the fund. */
+  def hasTable(fund: String): Boolean = (read ++ notRead).exists(_.forall(_ == fund))
 
   /** Whether a table that did not read may have expenses of the fund. */
   def lacksTable(fund: String): Boolean = notRead.exists(_.forall(_ == fund))
 
-  /** Whether payments of a fund and year are not counted. What was received is none, and one whose
-    * fund is not known is told apart from every fund.
-    */
-  def lacksRows(fund: String, year: Option[Int]): Boolean =
-    placed.unused.exists(of =>
-      of.fund.contains(fund) && Spending.isIn(of.year, year) && of.paid.rows > 0
-    )
+  /** Whether payments that may be of a fund and year are not counted. What was received is none. */
+  def lacksRows(fund: Fund, year: Option[Int]): Boolean =
+    placed.uncounted.exists(_.mayBeOf(fund, year))
 
   /** What was spent in a `year`: the budget's for a fund that is looked at by year, and else that
-    * of the day. `None` where no table was read.
+    * of the day. `None` where no table has a row of it.
     */
   def all(year: Int, budget: Budget): Option[AllSpent] =
     val currencies = budget.funds.map(fund => fund.id -> fund.currency).toMap
     val rows = placed.spent.toVector.flatMap((at, rows) =>
       rows.filter(row => at.year.getOrElse(row.date.getYear) == year).map(at.fund -> _)
     )
-    val (ofLocal, others) =
-      rows.partition((_, row) => row.own.map(_.currency).exists(local.contains))
-    Option.when(isAnyRead)(
+    val inFund = rows.collect {
+      case (fund, row) if row.own.isEmpty =>
+        currencies.get(fund).map(Money(row.amount, _))
+    }
+    val paid = rows.flatMap((_, row) => row.own) ++ placed.withoutRate.getOrElse(year, Vector.empty)
+    val (ofLocal, others) = paid.partition(of => local.contains(of.currency))
+    Option.when(placed.years(year))(
       AllSpent(
         local,
-        ofLocal.flatMap((_, row) => row.own).map(_.amount).sum,
+        Option.when(ofLocal.nonEmpty)(ofLocal.map(_.amount).sum),
         ofLocal.size,
-        Tally.of(
-          others.map((fund, row) => row.own.orElse(currencies.get(fund).map(Money(row.amount, _))))
-        ),
+        Tally.of(others.map(Some(_)) ++ inFund),
         notRead.nonEmpty ||
-          placed.unused.exists(of => Spending.isIn(of.year, Some(year)) && of.paid.rows > 0)
+          placed.uncounted.exists(of => of.reason != UnusedReason.NoRate && of.mayBeIn(year))
       )
     )
 
 object Spending:
-
-  /** Whether rows of a year, which may not be known, may be in `year`. */
-  private def isIn(of: Option[Int], year: Option[Int]): Boolean = of.isEmpty || of == year
 
   /** Places the rows of the `tables` as [[Expenses.placed]] does. One that did not read still
     * stands in the place of those that it replaces, and one that is replaced is not missed.
@@ -90,14 +91,12 @@ object Spending:
       Expenses.placed(tables.map(_.table), budget, files.pairs, files.rates, today)
     val (read, notRead) =
       tables.filterNot(of => placed.replaced.contains(of.table.name)).partition(_.isRead)
-    val ofRows = placed.until.keySet ++ placed.spent.keySet.map(_.fund) ++
-      placed.unused.flatMap(_.fund)
+    def fundOf(of: ChosenTable) = of.table.fund.filterNot(_ => of.hasFunds)
     Spending(
       placed,
       localOf(files.rates, tables),
-      read.nonEmpty,
-      ofRows ++ read.flatMap(_.table.fund),
-      notRead.map(of => of.table.fund.filterNot(_ => of.hasFunds)),
+      read.map(fundOf),
+      notRead.map(fundOf),
       today
     )
 

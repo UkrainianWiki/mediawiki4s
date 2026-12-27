@@ -117,7 +117,10 @@ enum SpentNotCompared(val id: String):
   /** Payments of the fund and year are not counted. */
   case Unused extends SpentNotCompared("unused")
 
-  /** No table has a row of the fund's last day in the year, or of a later one. */
+  /** No table has a row of the fund and year. */
+  case NoRows extends SpentNotCompared("no-rows")
+
+  /** No row of the fund and year is of the fund's last month in the year, or of a later one. */
   case NotToTheEnd extends SpentNotCompared("not-to-the-end")
 
 /** The budget of one fund as it is shown in a year: of `year`, or `None` for one that is not looked
@@ -126,9 +129,9 @@ enum SpentNotCompared(val id: String):
   * was not held against the fund's, `None` where it was or where there is none, and
   * `spentNotCompared` the same of what was spent.
   *
-  * `until` is the last day that the tables have of the fund, in any year. Where `isSpentAtLeast`
-  * payments are not counted or a table did not read: every sum spent is the least that it can be,
-  * and what is left the most.
+  * `until` is the last day that the tables have of the fund and year; without one nothing is known
+  * of what was spent. Where `isSpentAtLeast` payments that may be of them are not counted, or a
+  * table did not read: every sum spent is the least that it can be, and what is left the most.
   */
 final case class FundView(
     fund: Fund,
@@ -159,9 +162,9 @@ final case class FundView(
   *     the page's currency.
   *   - What is left is what was granted and moved less what was spent, and not known where one of
   *     these is not. A line over what it may spend is told by itself, and one above it only when it
-  *     is over by more than those under it.
-  *   - What was reported is held against what was spent once the year is over and the tables have
-  *     all of it.
+  *     is over by more than those under it, each time from that same difference on.
+  *   - What was reported is held against what was spent once the year is over and the tables reach
+  *     its last month.
   */
 object BudgetView:
 
@@ -221,7 +224,7 @@ object BudgetView:
           Summed(Some(view.line), view.under, OfLine.Nothing)
         )
       ) ++ findings(BudgetCheck.TotalDiffers, None, total) ++
-        SpendingChecks(fund.id, own, outlay).of(lines, ownTotal, total.figures),
+        SpendingChecks(fund.id, own, outlay).of(lines, ownTotal, total.figures, total.atLeast),
       None,
       outlay.until,
       outlay.isAtLeast,
@@ -247,7 +250,7 @@ object BudgetView:
       summed.figures,
       summed.atLeast,
       under,
-      SpendingChecks.excess(summed.figures) > 0,
+      SpendingChecks.isOver(SpendingChecks.excess(summed.figures, summed.atLeast)),
       used.months,
       used.moves
     )

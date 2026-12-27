@@ -4,6 +4,7 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{Fills, HeadRow, LineOf, Rates, Separator}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PlainNumber
 
 /** Where a workbook is to be read. */
 enum BudgetFrom:
@@ -97,13 +98,13 @@ final case class LinePairsRequest(
 /** Puts `rates` in place of all of the project's. */
 final case class RatesRequest(version: String, year: Int, rates: Vector[Rates.Typed])
 
-/** A move as a person gives it. */
+/** A move as a person gives it; the `amount` is read by the budget's `Move.amount`. */
 final case class MoveAsked(
     fund: String,
     date: LocalDate,
     from: String,
     to: String,
-    amount: BigDecimal,
+    amount: String,
     reason: String
 )
 
@@ -176,7 +177,7 @@ private[ui] object BudgetRequests:
       json(VersionKey).str,
       year(json),
       json("findings").arr.toVector.map(one =>
-        BudgetFindingRef(one("key").str, BigDecimal(one("sum").str), BigDecimal(one("other").str))
+        BudgetFindingRef(one("key").str, sum(one("sum")), sum(one("other")))
       ),
       json("reason").str
     )
@@ -230,9 +231,13 @@ private[ui] object BudgetRequests:
     LocalDate.parse(json("date").str),
     json("from").str,
     json("to").str,
-    BigDecimal(json("amount").str),
+    json("amount").str,
     json("reason").str
   )
+
+  /** A sum as the bot gave it. */
+  private def sum(json: ujson.Value): BigDecimal =
+    PlainNumber.read(json.str).getOrElse(refused("it is a sum"))
 
   private def rowOf(json: ujson.Value): Int =
     val row = whole(json)

@@ -189,6 +189,13 @@ enum ExpenseProblem(val text: String):
   case Unanswered(file: String, questions: Vector[ExpenseQuestion])
       extends ExpenseProblem(s"$file: some values can be read in two ways")
 
+  /** The register, which may name the file as a list of accounts, does not read. */
+  case NotLookedAt(file: String)
+      extends ExpenseProblem(
+        s"$file: the file is not opened while the register does not read, since that may name it " +
+          "as a list of accounts"
+      )
+
 object ExpenseProblem:
 
   private[budget] val MostMegabytes = 20

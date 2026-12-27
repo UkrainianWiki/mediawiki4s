@@ -1192,7 +1192,15 @@ export const linkedFrom = ['grant', 'report'] as const
 export type LinkedFrom = (typeof linkedFrom)[number]
 
 /** Why what was reported was not compared with what was spent. */
-export const spentNotCompared = ['year-not-over', 'not-read', 'unused', 'not-to-the-end'] as const
+export const spentNotCompared = [
+  'year-not-over',
+  'not-read',
+  'unused',
+  /** No table has a row of the fund and year, so what was spent is not known. */
+  'no-rows',
+  /** The tables do not reach the last month. */
+  'not-to-the-end'
+] as const
 export type SpentNotCompared = (typeof spentNotCompared)[number]
 
 /** Why rows of a table of expenses are not counted. */
@@ -1248,9 +1256,15 @@ export const expenseProblems = [
   'no-row',
   'no-heading',
   'heading-twice',
-  'unanswered'
+  'unanswered',
+  /** The register does not read, which may name the file as a list of accounts. */
+  'not-looked-at'
 ] as const
 export type ExpenseProblem = (typeof expenseProblems)[number]
+
+/** Why no file is offered as a table of expenses. */
+export const expenseFilesProblems = ['register-not-read'] as const
+export type ExpenseFilesProblem = (typeof expenseFilesProblems)[number]
 
 /** What a person should know of a table that was read. */
 export const expenseNotes = [
@@ -1371,6 +1385,8 @@ export interface MoveView {
   to: string
   amount: Amount
   reason: string
+  /** Its day is none of the fund's, which may be a slip. */
+  outsideFund: boolean
 }
 
 export interface BudgetLineView {
@@ -1444,7 +1460,9 @@ export interface FundInYearView {
   findings: BudgetFindingView[]
   explained: BudgetExplainedView[]
   notCompared: PageNotCompared | null
-  /** The last day that the tables of expenses have of the fund, in any year. */
+  /** The last day that the tables of expenses have of the fund in the year; without one nothing is
+   * known of what was spent.
+   */
   until: Day | null
   spentNotCompared: SpentNotCompared | null
 }
@@ -1543,8 +1561,9 @@ export interface ExpenseTableView {
 export interface ExpenseTablesView {
   /** The tables' own version, which `ExpenseTablesRequest` gives back. */
   version: string
-  /** The files of the folder that can be chosen. */
+  /** The files of the folder that can be chosen, none where `filesProblem` tells why. */
   files: string[]
+  filesProblem: ExpenseFilesProblem | null
   chosen: ExpenseTableView[]
   /** Why the settings name none, in English. */
   problem: string | null
@@ -1600,7 +1619,8 @@ export interface RepeatedView {
 /** What was spent of all funds in the year, in local money as it was paid. */
 export interface AllSpentView {
   currency: string | null
-  sum: Amount
+  /** `null` where no row is in it, as without a currency. */
+  sum: Amount | null
   rows: number
   /** Those that are not in the sum. */
   others: TallyView
@@ -1670,7 +1690,7 @@ export interface BudgetAnswer {
   unused: UnusedView[]
   ways: WrittenWayView[]
   repeated: RepeatedView[]
-  /** `null` without a table that was read. */
+  /** `null` where no table that was read has a row of the year. */
   allSpent: AllSpentView | null
   /** All of the project's. */
   rates: RateView[]
@@ -1855,7 +1875,7 @@ export interface RatesRequest {
   rates: { currency: string; local: string; period: string; rate: string }[]
 }
 
-export interface MoveRequest extends Omit<MoveView, 'at'> {
+export interface MoveRequest extends Omit<MoveView, 'at' | 'outsideFund'> {
   version: string
   /** The year that is shown, also for a fund that is not looked at by year. */
   year: number

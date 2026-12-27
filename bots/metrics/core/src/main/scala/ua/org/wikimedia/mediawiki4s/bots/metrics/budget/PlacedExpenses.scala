@@ -82,6 +82,32 @@ final case class Unused(
     received: Tally
 )
 
+/** A fund with one of its budget years, `None` for a fund that is not looked at by year. */
+final case class FundAt(fund: String, year: Option[Int])
+
+/** What is known of a payment that is not counted, without its money. The `fund`, the budget `year`
+  * and the `day` are `None` where they are not known, the year also of a fund that is not looked at
+  * by year.
+  */
+final case class Uncounted(
+    fund: Option[String],
+    year: Option[Int],
+    day: Option[LocalDate],
+    reason: UnusedReason
+):
+
+  /** Whether it may be of the `fund`, in its budget `year` where it has years. One whose fund is
+    * not known may be of any that has its day.
+    */
+  def mayBeOf(fund: Fund, year: Option[Int]): Boolean =
+    val isOfFund = this.fund match
+      case Some(id) => id == fund.id
+      case None     => day.forall(of => !of.isBefore(fund.first) && !of.isAfter(fund.last))
+    isOfFund && year.forall(of => this.year.forall(_ == of))
+
+  /** Whether it may be of a `year`: the budget's, or else that of its day. */
+  def mayBeIn(year: Int): Boolean = this.year.orElse(day.map(_.getYear)).forall(_ == year)
+
 /** What a spreadsheet may have made of a line's number that somebody typed. `text` says so, and
   * what helps, without a value of the table.
   */
@@ -134,17 +160,24 @@ final case class Repeated(
 /** The expenses by budget line, and all that is to be told of the others.
   *
   * `spent` has a line's own rows, not those of the lines under it. `until` is the last day by fund
-  * that any of its rows has, counted or not, days after today left out. `gone` are the pairs whose
-  * line is not in the budget, with rows or without, and `replaced` the names of the tables that are
-  * left out, since another stands in their place. `zeroInFund` is by table how many rows are
-  * counted by a rate, or as they are, though they have a 0 in the fund's currency beside an amount.
-  * `maybeLostZero` has by table the numbers of the rows of [[ExpenseNote.MaybeLostZero]].
+  * and budget year that any of its rows has, counted or not, days after today left out: where it
+  * has none, nothing is known of that year. `years` are those of all such rows, of a fund that is
+  * not looked at by year those of their days. `uncounted` are the payments that are not counted,
+  * equal ones once, and `withoutRate` has by such a year the money of the rows that lack nothing
+  * but a rate, a refund negative. `gone` are the pairs whose line is not in the budget, with rows
+  * or without, and `replaced` the names of the tables that are left out, since another stands in
+  * their place. `zeroInFund` is by table how many rows are counted by a rate, or as they are,
+  * though they have a 0 in the fund's currency beside an amount. `maybeLostZero` has by table the
+  * numbers of the rows of [[ExpenseNote.MaybeLostZero]].
   */
 final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
     unused: Vector[Unused],
     ways: Vector[WrittenWay],
-    until: Map[String, LocalDate],
+    until: Map[FundAt, LocalDate],
+    years: Set[Int],
+    uncounted: Set[Uncounted],
+    withoutRate: Map[Int, Vector[Money]],
     repeated: Vector[Repeated],
     gone: Vector[LinePair],
     replaced: Vector[String],

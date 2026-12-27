@@ -226,13 +226,11 @@ final class BudgetFiles private[ui] (
 
   /** The columns of a file that may be a table of expenses. */
   def headings(asked: ExpenseHeadingsRequest): Either[BudgetRefusal, ExpenseHeadingsAnswer] =
-    Either.cond(
-      project.tables.contains(asked.file),
-      ExpenseHeadingsAnswer.of(
-        ExpenseTable
-          .headings(project.inRoot(asked.file), asked.sheet, asked.head, asked.separator)
-      ),
-      NoTable
+    for
+      files <- project.tables.toRight(Unread(Role.Register.file))
+      _ <- Either.cond(files.contains(asked.file), (), NoTable)
+    yield ExpenseHeadingsAnswer.of(
+      ExpenseTable.headings(project.inRoot(asked.file), asked.sheet, asked.head, asked.separator)
     )
 
   /** Puts other tables of expenses in place of those chosen. One that is gone may stay among them,
@@ -240,13 +238,14 @@ final class BudgetFiles private[ui] (
     */
   def setTables(asked: ExpenseTablesRequest): Either[BudgetRefusal, Unit] = changing {
     val before = project.expenses
-    val known = project.tables ++ before.tables.getOrElse(Vector.empty).map(_.file)
+    val offered = project.tables.getOrElse(Vector.empty)
+    val known = offered ++ before.tables.getOrElse(Vector.empty).map(_.file)
     val names = asked.tables.map(_.name)
     for
       _ <- Either.cond(asked.version == before.version, (), OtherTables)
       whole <- state().readable
       _ <- Either.cond(asked.tables.forall(of => known.contains(of.file)), (), NoTable)
-      _ <- Either.cond(names.distinct == names, (), Unfit("a table is given twice"))
+      _ <- Either.cond(!project.isTwice(asked.tables), (), Unfit(Twice))
       _ <- asked.tables.flatMap(unfit(_, names, whole.budget.funds)).headOption.toLeft(())
       _ <- project.chooseExpenses(asked.version, asked.tables).left.map {
         case NotSaved.NotWritten(why) => Unfit(why)
@@ -262,7 +261,9 @@ final class BudgetFiles private[ui] (
       funds: Vector[Fund]
   ): Option[BudgetRefusal] =
     val columns = asked.columns
-    if !asked.fund.forall(funds.map(_.id).contains) then Some(NoFund)
+    if asked.sheet.isDefined && ExpenseTable.isPlainText(asked.file) then
+      Some(Unfit("sheet: only a workbook has sheets"))
+    else if !asked.fund.forall(funds.map(_.id).contains) then Some(NoFund)
     else if asked.fund.isEmpty && columns.fund.isEmpty then
       Some(Unfit("fund: say of which fund the table is, or which column tells it"))
     else if !asked.currency.forall(Fund.Currency.matches) then
@@ -637,6 +638,7 @@ final class BudgetFiles private[ui] (
     val money = state.money(year)
     val files = state.whole.fold(_ => SpendingFiles.Empty, _.files)
     val spent = spendingOf(state)
+    val offered = project.tables
     val views = viewsOf(state, budget, year, spent)
     val placed = spent.spending.map(_.placed)
     val shown = views.map(view => view.fund.id -> view.year).toMap
@@ -662,7 +664,8 @@ final class BudgetFiles private[ui] (
       state.problems.map(of => problem(inFolder(of))),
       ExpenseTablesView(
         state.expenses.version,
-        project.tables,
+        offered.getOrElse(Vector.empty),
+        Option.when(offered.isEmpty)(ExpenseTablesView.RegisterNotRead),
         spent.tables.map(ExpenseTableView.of(_, placed)),
         state.expenses.tables.left.toOption
       ),
@@ -721,6 +724,8 @@ private[ui] object BudgetFiles:
     "the file's name begins or ends with a space, or has a tab or another character that the " +
       "budget's files do not keep: rename it"
   private val OfTotal = "the total takes a note alone: say what the lines pay for"
+  private val Twice =
+    "a table is given twice, or a workbook without its sheet beside another table of it"
   private val NoTotal =
     "the spreadsheet gave no total of its own, so that of the lines takes no note"
   private val NoSpreadsheet =
@@ -765,7 +770,11 @@ private[ui] object BudgetFiles:
         keys = keysOf(fund.id, own)
         from <- keys.get(asked.from).toRight(BudgetRefusal.NoLine)
         to <- keys.get(asked.to).toRight(BudgetRefusal.NoLine)
-      yield Move(asked.date, fund.id, own, from, to, asked.amount, KeptCell.line(asked.reason))
+        amount <- Move
+          .amount(asked.amount, Some(fund.currency))
+          .left
+          .map(why => BudgetRefusal.Unfit(why.text))
+      yield Move(asked.date, fund.id, own, from, to, amount, KeptCell.line(asked.reason))
 
   /** What each of the chosen tables gave, and what is known of the money by them. */
   private final case class Spent(tables: Vector[TableGave], spending: Option[Spending])

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
+import java.nio.file.Path
+
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
 import upickle.default.ReadWriter
 
@@ -119,6 +121,21 @@ final case class ExpenseTableAsked(
     * name of a file has.
     */
   private[ui] def name: String = sheet.fold(file)(of => s"$file / $of")
+
+  /** The sheet that is told of a workbook; a text has none. */
+  private def sheetOf: Option[String] = sheet.filterNot(_ => ExpenseTable.isPlainText(file))
+
+object ExpenseTableAsked:
+
+  /** Whether one of the `tables` may be there twice, so that every expense would count twice: the
+    * same sheet of a file, or a file without its sheet, which may be any, beside another of it.
+    * `place` tells names of one file.
+    */
+  private[ui] def isTwice(tables: Vector[ExpenseTableAsked])(place: String => Path): Boolean =
+    tables
+      .groupMap(of => place(of.file))(_.sheetOf)
+      .values
+      .exists(sheets => sheets.distinct != sheets || sheets.sizeIs > 1 && sheets.contains(None))
 
 /** The tables that `project.json` names, or why it names none that can be used. The `version` is of
   * what it has there, empty for nothing.

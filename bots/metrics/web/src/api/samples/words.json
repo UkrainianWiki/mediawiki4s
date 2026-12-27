@@ -330,6 +330,7 @@
     "year-not-over",
     "not-read",
     "unused",
+    "no-rows",
     "not-to-the-end"
   ],
   "unusedReasons": [
@@ -380,7 +381,8 @@
     "no-row",
     "no-heading",
     "heading-twice",
-    "unanswered"
+    "unanswered",
+    "not-looked-at"
   ],
   "expenseNotes": [
     "windows-1251",
@@ -393,6 +395,9 @@
     "marks-in-fund",
     "aside",
     "maybe-lost-zero"
+  ],
+  "expenseFilesProblems": [
+    "register-not-read"
   ],
   "separators": [
     "semicolon",

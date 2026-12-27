@@ -26,7 +26,7 @@ const budgetNone = {
   activities: [],
   files: [],
   problems: [],
-  tables: { version: '', files: [], chosen: [], problem: null },
+  tables: { version: '', files: [], filesProblem: null, chosen: [], problem: null },
   unused: [],
   ways: [],
   repeated: [],

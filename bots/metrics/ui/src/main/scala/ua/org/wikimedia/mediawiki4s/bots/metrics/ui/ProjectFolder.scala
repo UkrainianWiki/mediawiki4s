@@ -203,16 +203,27 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
 
   /** The names of the files of the folder that can be a table of expenses, in their order: as the
     * [[workbooks]], and none that the project has for something else, a list of accounts least of
-    * all.
+    * all, whatever link leads to it. `None` while the register does not read, since it may name any
+    * of them.
     */
-  private[ui] def tables: Vector[String] =
-    val others = Role.values.map(pathOf).toSet ++
-      ofRegister(register => Some(Register.accountFiles(register))).getOrElse(Vector.empty)
+  private[ui] def tables: Option[Vector[String]] = register.toOption.map { _ =>
+    val accounts = ofRegister(register => Some(Register.accountFiles(register)))
+    val others = (Role.values.map(pathOf) ++ accounts.getOrElse(Vector.empty)).map(placeOf).toSet
     entries
-      .filterNot(name => PublishedFiles.isTable(name) || others(root.resolve(name)))
+      .filterNot(name => PublishedFiles.isTable(name) || others(placeOf(root.resolve(name))))
       .filter(name => ExpenseTable.isOffered(root.resolve(name)))
       .filter(name => Files.isRegularFile(root.resolve(name)) && isInside(root.resolve(name)))
       .sorted
+  }
+
+  /** Whether one of these `tables` of the folder may be there twice. */
+  private[ui] def isTwice(tables: Vector[ExpenseTableAsked]): Boolean =
+    ExpenseTableAsked.isTwice(tables)(file => placeOf(root.resolve(file)))
+
+  /** Where a file really lies, links followed; of one that is not there its path without `..`. */
+  private def placeOf(file: Path): Path =
+    try file.toRealPath()
+    catch case _: IOException => file.toAbsolutePath.normalize
 
   /** The stamp of a file of the folder, links followed; `None` when it cannot be looked at. */
   private[ui] def stamp(name: String): Option[FileStamp] =
@@ -232,7 +243,8 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
         val tables =
           try
             val read = upickle.default.read[Vector[ExpenseTableAsked]](json)
-            Either.cond(read.forall(_.columns.columns.isDefined), read, NoExpenses)
+            val isUsable = read.forall(_.columns.columns.isDefined) && !isTwice(read)
+            Either.cond(isUsable, read, NoExpenses)
           catch case NonFatal(_) => Left(NoExpenses)
         ExpenseSettings(KeptFile.digest(ujson.write(json)), tables)
 

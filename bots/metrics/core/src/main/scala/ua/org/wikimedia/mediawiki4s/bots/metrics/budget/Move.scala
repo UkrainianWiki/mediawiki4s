@@ -25,6 +25,11 @@ enum MoveProblem(val text: String):
 
   /** The fund has no such line in the year, or it is the total. */
   case NoLine extends MoveProblem("the budget has no such line in this fund and year")
+  case NotAmount
+      extends MoveProblem(
+        "amount: the amount that is moved is a sum in the fund's currency with two digits at most " +
+          "after its point, as in 1234.50"
+      )
   case NotAbove extends MoveProblem("amount: the amount that is moved is a sum above 0")
   case NoReason extends MoveProblem("reason: a move needs its reason")
   case SameLine extends MoveProblem("to: the money is moved to the line that it is from")
@@ -77,6 +82,16 @@ object Move:
     else if move.amount.signum <= 0 then Some(MoveProblem.NotAbove)
     else Option.when(move.reason.isBlank)(MoveProblem.NoReason)
 
+  private val Cents = 2
+
+  /** The amount that somebody wrote, in the fund's `currency`; nobody moves a part of a cent. */
+  def amount(text: String, currency: Option[String]): Either[MoveProblem, BigDecimal] =
+    CellAmount
+      .read(text, currency)
+      .filter(_.bigDecimal.stripTrailingZeros.scale <= Cents)
+      .filterNot(_ => currency.exists(KeptBudget.isInOther(text, _)))
+      .toRight(MoveProblem.NotAmount)
+
   /** The file's text; a reason stands on one line. */
   def write(moves: Vector[Move]): String = Tsv.text(Written, moves)
 
@@ -120,16 +135,13 @@ object Move:
       record: Record,
       currency: Option[String]
   ): Either[ReadError, BigDecimal] =
-    val text = cell(record, AmountColumn)
-    CellAmount
-      .read(text, currency)
+    amount(cell(record, AmountColumn), currency).toOption
       .filter(_.signum > 0)
-      .filterNot(_ => currency.exists(KeptBudget.isInOther(text, _)))
       .toRight(
         problemOf(
           record,
           AmountColumn,
-          "amount is a sum above 0 in the fund's currency, as in 1234.50; one with three digits " +
-            "after a comma could be read in two ways"
+          "amount is a sum above 0 in the fund's currency, with two digits at most after its " +
+            "point, as in 1234.50"
         )
       )

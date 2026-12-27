@@ -104,6 +104,8 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
   private def paired(pairs: LinePair*)(tables: TableOfExpenses*): PlacedExpenses =
     Expenses.placed(tables.toVector, Ours, pairs.toVector, AtRate, Today)
 
+  private val OfMain = FundAt("main", Some(2026))
+
   private def at(key: String): LineAt = LineAt("main", Some(2026), keyOf(key))
 
   /** The amounts by the keys of their lines. */
@@ -363,10 +365,25 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         row("Food", "5").copy(fund = Is("camp"), date = Some(Day.minusDays(1)))
       )
     )
-    read.until shouldBe Map("main" -> Day.plusDays(3), "camp" -> Day.minusDays(1))
+    read.until shouldBe
+      Map(OfMain -> Day.plusDays(3), FundAt("camp", None) -> Day.minusDays(1))
     reasons(read) should contain(InFuture)
     placed().until shouldBe empty
-    placed(table(row("1.1", "5").copy(date = Some(Today)))).until shouldBe Map("main" -> Today)
+    placed(table(row("1.1", "5").copy(date = Some(Today)))).until shouldBe Map(OfMain -> Today)
+  }
+
+  it should "be told by budget year, also of a row that tells another than its day" in {
+    val before = Day.minusYears(1)
+    val rows = Vector(
+      row("1.1", "5"),
+      row("1.2", "5").copy(date = Some(before)),
+      row("1.2", "5").copy(year = Is(2025)),
+      // Nobody knows of which year this one is.
+      row("1.1", "5").copy(date = Some(Day.plusDays(1)), year = Unknown("soon"))
+    )
+    val read = placed(table(rows*))
+    read.until shouldBe Map(OfMain -> Day, FundAt("main", Some(2025)) -> Day)
+    read.years shouldBe Set(2025, 2026)
   }
 
   "Equal rows" should "be counted and told, by two tables and in one" in {

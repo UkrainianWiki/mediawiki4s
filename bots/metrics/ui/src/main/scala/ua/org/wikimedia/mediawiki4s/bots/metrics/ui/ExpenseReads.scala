@@ -37,15 +37,23 @@ private[ui] final class ExpenseReads(project: ProjectFolder):
   /** What each of the `tables` gives now. Those that are not among them are forgotten. */
   def read(tables: Vector[ExpenseTableAsked]): Vector[TableGave] =
     val before = kept.get()
-    val offered = project.tables.toSet
+    val offered = project.tables.map(_.toSet)
     val now = tables.map { asked =>
       val key = Key(asked.file, asked.sheet, asked.columns)
-      val stamp = Option.when(offered(asked.file))(asked.file).flatMap(project.stamp)
-      stamp.fold(Read(asked, None, Left(ExpenseProblem.NoFile(asked.file)))) { of =>
-        val gave =
-          before.get(key).filter(_.stamp == of).fold(readOf(asked))(old => old.gave)
-        Read(asked, Some(key -> Kept(of, gave)), gave)
-      }
+      val stamp = for
+        files <- offered.toRight(ExpenseProblem.NotLookedAt(asked.file))
+        of <- Some(asked.file)
+          .filter(files)
+          .flatMap(project.stamp)
+          .toRight(ExpenseProblem.NoFile(asked.file))
+      yield of
+      stamp.fold(
+        why => Read(asked, None, Left(why)),
+        of =>
+          val gave =
+            before.get(key).filter(_.stamp == of).fold(readOf(asked))(old => old.gave)
+          Read(asked, Some(key -> Kept(of, gave)), gave)
+      )
     }
     kept.set(now.flatMap(_.kept).filter((_, of) => isSettled(of.gave)).toMap)
     now.map(of => TableGave(of.asked, of.gave))

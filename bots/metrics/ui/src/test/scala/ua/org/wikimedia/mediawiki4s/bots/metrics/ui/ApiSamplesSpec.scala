@@ -82,6 +82,7 @@ private final case class Words(
     expenseQuestions: Vector[String],
     expenseProblems: Vector[String],
     expenseNotes: Vector[String],
+    expenseFilesProblems: Vector[String],
     separators: Vector[String],
     paymentKinds: Vector[String],
     dateOrders: Vector[String],
@@ -1238,7 +1239,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         LocalDate.parse("2026-01-31"),
         "example-lessons",
         "example-prizes",
-        BigDecimal("50.5"),
+        "50.5",
         "More prizes"
       )
       made(of.budget.addMove(MoveRequest(version, 2026, move)))
@@ -1417,6 +1418,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       expenseQuestions = ExpenseQuestionView.Questions,
       expenseProblems = ExpenseProblemView.Problems,
       expenseNotes = ExpenseNoteView.Notes,
+      expenseFilesProblems = ExpenseTablesView.FilesProblems,
       separators = ColumnsView.Separators,
       paymentKinds = ColumnsView.PaymentKinds,
       dateOrders = ColumnsView.DateOrders,

@@ -85,6 +85,12 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       case Some(one) => one
       case None      => fail("no fund")
 
+  private def viewIn(year: Int, of: Budget, tables: ChosenTable*): FundView =
+    BudgetView
+      .of(of, year, None, Some(Vector.empty), Some(spending(of, tables*)))
+      .find(_.fund.id == Main.id)
+      .getOrElse(fail("no fund"))
+
   private def all(lines: Vector[LineView]): Vector[LineView] =
     lines.flatMap(of => of +: all(of.under))
 
@@ -192,8 +198,9 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       granted("contests/prizes", "600"),
       granted("contests/post", "400")
     )
-    val seen = view(of, Vector(move("prizes", "post", "50")), ofMain())
-    money(one(seen, "contests").figures) shouldBe sums("0", "0", "1000")
+    val paid = ofMain(row("2025-05-04", "prizes", "1"))
+    val seen = view(of, Vector(move("prizes", "post", "50")), paid)
+    money(one(seen, "contests").figures) shouldBe sums("0", "1", "999")
     money(one(seen, "post").figures) shouldBe sums("50", "0", "450")
     one(seen, "contests").moves shouldBe empty
   }
@@ -225,10 +232,9 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
 
   "A line over its budget" should "be told, also when only moves make it so" in {
     val of = budget(granted("prizes", "100"), granted("room", "100"))
-    val spent = view(of, Vector.empty, ofMain(row("2025-05-04", "prizes", "100.01")))
-    told(spent) shouldBe Vector((OverBudget, "prizes", 100, BigDecimal("100.01")))
+    val spent = view(of, Vector.empty, ofMain(row("2025-05-04", "prizes", "101")))
+    told(spent) shouldBe Vector((OverBudget, "prizes", 100, 101))
     (one(spent, "prizes").isOver, one(spent, "room").isOver) shouldBe (true, false)
-    told(view(of, Vector.empty, ofMain(row("2025-05-04", "prizes", "100.004")))) shouldBe empty
     val moved = view(of, Vector(move("prizes", "room", "101")))
     told(moved) shouldBe Vector((OverBudget, "prizes", -1, 0))
     one(moved, "prizes").isOver shouldBe true
@@ -248,6 +254,95 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     over(first, row("2025-05-04", "post", "390")) shouldBe Vector("prizes")
     over(first, row("2025-05-04", "post", "390"), row("2025-05-04", "contests", "50")) shouldBe
       Vector("prizes", "contests")
+  }
+
+  it should "be so from a difference of 1 on, below which it is of rounding" in {
+    val of = budget(
+      granted("contests", "200"),
+      granted("contests/prizes", "100"),
+      granted("contests/post", "100"),
+      granted("total", "200")
+    )
+    val near = view(of, Vector.empty, ofMain(row("2025-05-04", "prizes", "100.99")))
+    told(near) shouldBe empty
+    one(near, "prizes").isOver shouldBe false
+    val moved = view(of, Vector(move("prizes", "post", "100.99")))
+    (told(moved), one(moved, "prizes").isOver) shouldBe (Vector.empty, false)
+    // Two that are over by rounding make one above them that is over by more.
+    val both = view(
+      of,
+      Vector.empty,
+      ofMain(row("2025-05-04", "prizes", "100.6"), row("2025-05-04", "post", "100.6"))
+    )
+    told(both) shouldBe Vector((OverBudget, "contests", 200, BigDecimal("201.2")))
+    def above(more: String) = told(
+      view(
+        of,
+        Vector.empty,
+        ofMain(
+          row("2025-05-04", "prizes", "150"),
+          row("2025-05-04", "post", "100"),
+          row("2025-05-04", "contests", more)
+        )
+      )
+    ).map((_, line, _, _) => line)
+    above("0.99") shouldBe Vector("prizes")
+    above("1") shouldBe Vector("prizes", "contests")
+  }
+
+  it should "not be told while only the least that was granted is known" in {
+    val of = budget(
+      granted("contests", ""),
+      granted("contests/prizes", "100"),
+      granted("contests/post", ""),
+      granted("room", "1")
+    )
+    val seen = view(of, Vector(move("contests", "room", "150")))
+    told(seen) shouldBe empty
+    one(seen, "contests").isOver shouldBe false
+  }
+
+  "A year without a payment" should "have nothing known of it, whatever another year has" in {
+    val of = budget(
+      line("prizes", "400", "390"),
+      line("room", "100", "95"),
+      line("prizes", "500", "7").copy(year = Some(2026))
+    )
+    def isUnknown(seen: FundView) =
+      money(one(seen, "prizes").figures) shouldBe sums("", "", "")
+      money(seen.total) shouldBe sums("", "", "")
+      (told(seen), seen.until) shouldBe (Vector.empty, None)
+      seen.spentNotCompared.map(_.id)
+    val later = ofMain(row("2026-01-04", "prizes", "5"))
+    isUnknown(viewIn(2025, of, later)) shouldBe Some("no-rows")
+    spending(of, later).all(2025, of) shouldBe None
+    viewIn(2026, of, later).until shouldBe Some(LocalDate.of(2026, 1, 4))
+    val before = ofMain(row("2025-12-04", "prizes", "390"))
+    isUnknown(viewIn(2026, of, before)) shouldBe Some("year-not-over")
+    spending(of, before).all(2026, of) shouldBe None
+    // A table of any fund that has nothing of this one, and one that is empty.
+    val anyFund = table("a.tsv", None).copy(hasFunds = true)
+    for none <- Vector(anyFund, ofMain()) do
+      isUnknown(viewIn(2025, of, none)) shouldBe Some("no-rows")
+    viewIn(2025, of, table("b.tsv", Some("camp"))).spentNotCompared shouldBe None
+  }
+
+  "A payment whose fund is not known" should "make every fund of its day uncertain" in {
+    val of = budget(line("prizes", "400", "100"))
+    val paid = row("2025-12-04", "prizes", "100")
+    def why(day: String, amount: String, change: ExpenseRow => ExpenseRow) =
+      val lost = change(row(day, "prizes", amount).copy(fund = Told.Is("nobody")))
+      val seen = viewIn(2025, of, ofMain(paid, lost).copy(hasFunds = true))
+      one(seen, "prizes").figures.left shouldBe sum("300")
+      (seen.isSpentAtLeast, seen.spentNotCompared)
+    why("2025-05-04", "50", identity) shouldBe (true, Some(Unused))
+    why("", "50", identity) shouldBe (true, Some(Unused))
+    why("2026-01-04", "50", _.copy(year = Told.Is(2025))) shouldBe (true, Some(Unused))
+    // Of another year, of a day before the fund, and money received.
+    why("2026-01-04", "50", identity) shouldBe (false, None)
+    why("2025-12-04", "50", _.copy(year = Told.Is(2026))) shouldBe (false, None)
+    why("2024-12-04", "50", identity) shouldBe (false, None)
+    why("2025-05-04", "-50", identity) shouldBe (false, None)
   }
 
   "What was reported" should "be held against what was spent once the year is over" in {
@@ -280,27 +375,37 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     why() shouldBe None
     view(budget(granted("prizes", "5")), Vector.empty, ofMain()).spentNotCompared shouldBe None
     SpentNotCompared.values.map(_.id) shouldBe
-      Array("year-not-over", "not-read", "unused", "not-to-the-end")
+      Array("year-not-over", "not-read", "unused", "no-rows", "not-to-the-end")
   }
 
-  it should "wait for the last day of the year, or of a fund that ends before" in {
+  it should "wait for the last month of the year, or of a fund that ends before" in {
     val of = budget(line("prizes", "", "101"))
-    val table = ofMain(row("2025-05-04", "prizes", "100"))
-    def on(day: LocalDate, budget: Budget) = BudgetView
+    def on(day: LocalDate, budget: Budget, paid: String*) = BudgetView
       .of(
         budget,
         Year,
         None,
         Some(Vector.empty),
-        Some(Spending.of(Vector(table), budget, SpendingFiles.Empty, day))
+        Some(
+          Spending.of(
+            Vector(ofMain(paid.map(row(_, "prizes", "100"))*)),
+            budget,
+            SpendingFiles.Empty,
+            day
+          )
+        )
       )
       .head
       .spentNotCompared
-    on(LocalDate.of(2025, 12, 31), of) shouldBe Some(YearNotOver)
-    on(LocalDate.of(2026, 1, 1), of) shouldBe Some(NotToTheEnd)
-    val short = of.copy(funds = Vector(Main.copy(last = LocalDate.of(2025, 5, 4))))
-    on(LocalDate.of(2025, 5, 4), short) shouldBe Some(YearNotOver)
-    on(LocalDate.of(2025, 5, 5), short) shouldBe None
+    on(LocalDate.of(2025, 12, 31), of, "2025-12-04") shouldBe Some(YearNotOver)
+    on(Today, of, "2025-12-01") shouldBe None
+    on(Today, of, "2025-11-30") shouldBe Some(NotToTheEnd)
+    // What was paid in another year tells nothing of this one.
+    on(Today, of, "2025-11-30", "2026-01-04") shouldBe Some(NotToTheEnd)
+    val short = of.copy(funds = Vector(Main.copy(last = LocalDate.of(2025, 5, 20))))
+    on(LocalDate.of(2025, 5, 20), short, "2025-05-01") shouldBe Some(YearNotOver)
+    on(LocalDate.of(2025, 5, 21), short, "2025-05-01") shouldBe None
+    on(LocalDate.of(2025, 5, 21), short, "2025-04-30") shouldBe Some(NotToTheEnd)
   }
 
   "All that was spent" should "be the local money as it was paid, with the others beside it" in {
@@ -333,16 +438,23 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     spent.all(2025, of) shouldBe Some(
       AllSpent(
         Some("XXX"),
-        BigDecimal("420.5"),
+        sum("420.5"),
         2,
         Tally(2, Map("USD" -> BigDecimal(35)), 0),
         isAtLeast = false
       )
     )
-    spent.all(2026, of).map(all => (all.sum, all.isAtLeast)) shouldBe Some((BigDecimal(8), true))
+    spent.all(2026, of).map(all => (all.sum, all.isAtLeast)) shouldBe Some((sum("8"), true))
     // Without rates the one currency of the tables is the local one.
-    spending(of, main).all(2025, of).map(all => (all.currency, all.sum)) shouldBe
-      Some((Some("USD"), BigDecimal(30)))
+    spending(of, main).all(2025, of) shouldBe Some(
+      AllSpent(
+        Some("USD"),
+        sum("30"),
+        1,
+        Tally(2, Map("USD" -> BigDecimal(5), "XXX" -> BigDecimal(400)), 0),
+        isAtLeast = false
+      )
+    )
     spending(of, notRead("a.tsv", None)).all(2025, of) shouldBe None
   }
 
@@ -379,6 +491,38 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
           Left(Vector((Some(2L), Some("rate"))))
       }
     typed(("", "", "", "")).isLeft shouldBe true
+  }
+
+  it should "not be lost where a rate is only blanks" in {
+    Rates.typed(Vector(Rates.Typed(" ", " ", "\t", " "))).isLeft shouldBe true
+  }
+
+  "A number of a file" should "have an end" in {
+    val most = "9" * 20
+    val long = s"${most}9"
+    def rate(of: String) = Rates.typed(Vector(Rates.Typed("USD", "XXX", "2025", of))).isRight
+    (rate(most), rate(long), rate(s"0.$most"), rate(s"0.$long")) shouldBe
+      (true, false, true, false)
+    val of = budget(granted("prizes", "400"), granted("room", "1"))
+    def moved(amount: String) = Move
+      .read(
+        Move
+          .write(Vector(move("prizes", "room", "777")))
+          .replace("777", amount)
+          .getBytes(UTF_8),
+        of
+      )
+      .left
+      .map(_.map(of => (of.line, of.column)))
+      .map(_.map(_.amount))
+    moved("50.25") shouldBe Right(Vector(BigDecimal("50.25")))
+    moved("50.500") shouldBe Right(Vector(BigDecimal("50.5")))
+    for wrong <- Vector("1.125", long, "1e999999999", "1e-999999999", "0") do
+      withClue(wrong)(moved(wrong) shouldBe Left(Vector((Some(2L), Some("amount")))))
+    // The cells of a table, also with marks of thousands.
+    for text <- Vector(long, s"1,${"234," * 9}567.5", s"0.$long", "9" * 100000) do
+      CellAmount.read(text, None) shouldBe None
+    CellAmount.read("1,234,567.5", None) shouldBe Some(BigDecimal("1234567.5"))
   }
 
   "A pair" should "take the place of that of the same words in its fund and year" in {

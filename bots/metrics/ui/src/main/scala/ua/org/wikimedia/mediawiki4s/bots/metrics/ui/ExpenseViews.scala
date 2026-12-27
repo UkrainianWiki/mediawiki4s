@@ -66,7 +66,8 @@ object ExpenseProblemView:
     "no-row",
     "no-heading",
     "heading-twice",
-    "unanswered"
+    "unanswered",
+    "not-looked-at"
   )
 
   private[ui] def of(problem: ExpenseProblem): ExpenseProblemView =
@@ -209,13 +210,23 @@ object ExpenseTableView:
 
 /** The tables of a project: the `version` that a change of them gives back, the `files` of the
   * folder that can be chosen, and the `problem` for which `project.json` names none, in English.
+  * `filesProblem` is one of [[ExpenseTablesView.FilesProblems]] where nobody can tell which files
+  * can be chosen: then none is offered.
   */
 final case class ExpenseTablesView(
     version: String,
     files: Vector[String],
+    filesProblem: Option[String],
     chosen: Vector[ExpenseTableView],
     problem: Option[String]
 ) derives ReadWriter
+
+object ExpenseTablesView:
+
+  /** The register does not read, which may name any file as a list of accounts. */
+  private[ui] val RegisterNotRead = "register-not-read"
+
+  val FilesProblems: Vector[String] = Vector(RegisterNotRead)
 
 final case class MoneyView(currency: String, amount: BigDecimal) derives ReadWriter
 
@@ -312,11 +323,11 @@ object RepeatedView:
   )
 
 /** What was spent of all funds in the year, in the local money that was paid; `others` are the rows
-  * that are not in the sum.
+  * that are not in the `sum`, which is `None` where no row is in it, as without a `currency`.
   */
 final case class AllSpentView(
     currency: Option[String],
-    sum: BigDecimal,
+    sum: Option[BigDecimal],
     rows: Int,
     others: TallyView,
     atLeast: Boolean
@@ -374,7 +385,8 @@ final case class LinePairView(
 ) derives ReadWriter
 
 /** Money moved between two lines, by their keys. `at` is its place in the file, which its removal
-  * gives back with all the rest.
+  * gives back with all but `outsideFund`: that tells a day before the fund's first or after its
+  * last, which may be a slip.
   */
 final case class MoveView(
     at: Int,
@@ -382,12 +394,20 @@ final case class MoveView(
     from: String,
     to: String,
     amount: BigDecimal,
-    reason: String
+    reason: String,
+    outsideFund: Boolean
 ) derives ReadWriter
 
 object MoveView:
-  private[ui] def of(move: Move, at: Int): MoveView =
-    MoveView(at, move.date, move.from.value, move.to.value, move.amount, move.reason)
+  private[ui] def of(move: Move, at: Int, fund: Fund): MoveView = MoveView(
+    at,
+    move.date,
+    move.from.value,
+    move.to.value,
+    move.amount,
+    move.reason,
+    move.date.isBefore(fund.first) || move.date.isAfter(fund.last)
+  )
 
 /** What was spent in a `month`, as `2026-03`. */
 final case class MonthView(month: String, amount: BigDecimal) derives ReadWriter

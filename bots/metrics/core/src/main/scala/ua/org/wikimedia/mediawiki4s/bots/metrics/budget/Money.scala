@@ -100,7 +100,9 @@ object Rates:
   def write(rates: Rates): String = Tsv.text(Written, rates.all)
 
   /** A rate as a person types it, each part a text. */
-  final case class Typed(currency: String, local: String, period: String, rate: String)
+  final case class Typed(currency: String, local: String, period: String, rate: String):
+    private[Rates] def isBlank: Boolean =
+      Vector(currency, local, period, rate).forall(_.isBlank)
 
   private val OfTyped = Columns[Typed](
     KeptBudget.text(KeptBudget.CurrencyColumn)(_.currency),
@@ -113,8 +115,10 @@ object Rates:
     * is the rate's place, the first 1.
     */
   def typed(typed: Vector[Typed]): Checked[Rates] =
-    val empty = typed.zipWithIndex.collect { case (Typed("", "", "", ""), at) =>
-      ReadError(FileName, Some(at + 1L), None, "a rate is empty")
+    // The file's reader passes over a row of blanks, which would be a rate lost without a word.
+    val empty = typed.zipWithIndex.collect {
+      case (of, at) if of.isBlank =>
+        ReadError(FileName, Some(at + 1L), None, "a rate is empty")
     }
     if empty.nonEmpty then Left(empty)
     else

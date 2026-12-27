@@ -93,7 +93,8 @@
                   "from": "example-lessons",
                   "to": "example-prizes",
                   "amount": "50.5",
-                  "reason": "More prizes"
+                  "reason": "More prizes",
+                  "outsideFund": false
                 }
               ],
               "pays": null,
@@ -175,7 +176,8 @@
               "from": "example-lessons",
               "to": "example-prizes",
               "amount": "50.5",
-              "reason": "More prizes"
+              "reason": "More prizes",
+              "outsideFund": false
             }
           ],
           "pays": null,
@@ -276,6 +278,7 @@
       "report.xlsx",
       "undated.csv"
     ],
+    "filesProblem": null,
     "chosen": [
       {
         "name": "expenses.tsv",

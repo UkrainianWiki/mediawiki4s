@@ -134,6 +134,7 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     before("tables") shouldBe ujson.Obj(
       "version" -> "",
       "files" -> ujson.Arr(Table, "plan.xlsx"),
+      "filesProblem" -> Null,
       "chosen" -> ujson.Arr(),
       "problem" -> Null
     )
@@ -189,6 +190,10 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     found("problem") shouldBe Null
     found("columns").arr.map(_("name").str) shouldBe Vector("Date", "Sum", "Item", "Who")
     found("columns")(0)("proposal").str shouldBe "date"
+    // Only the heading of a column that may name people.
+    val examples = found("columns").arr.map(of => (of("proposal"), of("examples").arr.size))
+    examples.map((_, size) => size) shouldBe Vector(1, 1, 0, 0)
+    examples.last shouldBe (Null, 0)
     for file <- Vector("programmes.tsv", "../other.tsv", "gone.tsv") do
       why(headings(file, Null), 404) should include("no such")
     ok(headings("plan.xlsx", "Nowhere"))("problem")("problem").str shouldBe "no-sheet"
@@ -210,6 +215,7 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     refused(422, "columns" -> having(Columns, "line" -> " ")) should include("columns")
     refused(400, "columns" -> having(Columns, "dates" -> "backwards"))
     why(choose(of, Chosen, Chosen), 422) should include("twice")
+    refused(422, "sheet" -> "Example sheet") should include("sheet")
     val old = ujson.Obj("version" -> "old", "year" -> 2026, "tables" -> ujson.Arr())
     why(of.put("expenses", old), 412) should include("tables")
     of.has(Settings) shouldBe false
@@ -225,8 +231,147 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     rows(of, "2026-01-10\t200\tExample prizes")
     Files.setLastModifiedTime(path, time)
     seen shouldBe "100"
+    rows(of, "2026-01-10\t3000\tExample prizes")
+    Files.setLastModifiedTime(path, time)
+    seen shouldBe "3000"
+  }
+
+  it should "be read again when only its time is another" in {
+    val of = spent("2026-01-10\t100\tExample prizes")
+    val path = of.path(Table)
+    def seen = line(view(of), "example-prizes")("spent")("amount").str
+    val (time, size) = (Files.getLastModifiedTime(path), Files.size(path))
+    seen shouldBe "100"
+    rows(of, "2026-01-10\t200\tExample prizes")
     Files.setLastModifiedTime(path, FileTime.fromMillis(time.toMillis + 1000))
+    Files.size(path) shouldBe size
     seen shouldBe "200"
+  }
+
+  it should "be chosen once, however its sheet is told" in {
+    val of = planned()
+    val sheets = Vector("One", "Two").map(name =>
+      sheet(name, row("Date", "Sum", "Item"), row("2026-01-10", "100", "Example prizes"))
+    )
+    of.book("one.xlsx", sheets.head)
+    of.book("two.xlsx", sheets*)
+    def table(file: String, name: ujson.Value) = having(Chosen, "file" -> file, "sheet" -> name)
+    why(choose(of, table("one.xlsx", Null), table("one.xlsx", "One")), 422) should include("twice")
+    why(choose(of, table("two.xlsx", "One"), table("two.xlsx", "One")), 422) should
+      include("twice")
+    of.has(Settings) shouldBe false
+    val both = ok(choose(of, table("two.xlsx", "One"), table("two.xlsx", "Two")))
+    line(both, "example-prizes")("spent") shouldBe atLeast("200", false)
+    // Another name of the same file.
+    Files.createSymbolicLink(of.path("link.xlsx"), of.path("one.xlsx"))
+    why(choose(of, table("one.xlsx", "One"), table("link.xlsx", "One")), 422) should
+      include("twice")
+    // Nor is it counted twice where somebody wrote it so into the settings.
+    val settings = ujson.read(of.text(Settings))
+    settings("expenses") = ujson.Arr(table("one.xlsx", Null), table("one.xlsx", "One"))
+    of.write(Settings, ujson.write(settings))
+    val seen = view(of)
+    seen("tables")("problem").str should include("project.json")
+    line(seen, "example-prizes")("spent") shouldBe Null
+  }
+
+  "A list of accounts" should "never be offered, whatever name the register gives it" in {
+    val of = planned()
+    of.write("people.tsv", s"$Payee\n")
+    of.write("lists/more.tsv", s"$Payee\n")
+    Files.createDirectory(of.path("sub")): Unit
+    Files.createSymbolicLink(of.path("inner.tsv"), of.path("people.tsv"))
+    Files.createSymbolicLink(of.path("other.tsv"), of.path("lists/more.tsv"))
+    rows(of)
+    val register = of.text("activities.tsv")
+    def named(file: String, id: String) =
+      s"$id\tExample $id\tphotos\t2026-03-10\t2026-03-20\t\taccounts\t$file\t\t\t\n"
+    of.write(
+      "activities.tsv",
+      register + named("sub/../people.tsv", "one") + named("lists/more.tsv", "two")
+    )
+    view(of)("tables")("files") shouldBe ujson.Arr(Table, "plan.xlsx")
+    for file <- Vector("people.tsv", "inner.tsv", "other.tsv") do
+      withClue(file)(why(choose(of, having(Chosen, "file" -> file)), 404) should include("no such"))
+  }
+
+  it should "keep every file from being offered while the register does not read" in {
+    val of = spent("2026-01-10\t100\tExample prizes")
+    val register = of.text("activities.tsv")
+    of.write("people.tsv", s"$Payee\n")
+    val broken = Vector(
+      "Nothing of a register\n",
+      register.replace("2026-03-10", "in March"),
+      // The row that names the accounts is the one that does not read.
+      s"${register}fest\tExample fest\tphotos\t2026-03-10\t2026-03-20\t\tAccounts\tpeople.tsv\t\t\t\n"
+    )
+    for text <- broken do
+      withClue(text) {
+        of.write("activities.tsv", text)
+        val tables = view(of)("tables")
+        (tables("files"), tables("filesProblem").str) shouldBe
+          (ujson.Arr(), "register-not-read")
+        tables("chosen")(0)("problem")("problem").str shouldBe "not-looked-at"
+        view(of)("allSpent") shouldBe Null
+        val asked = ujson.Obj("sheet" -> Null, "head" -> Null, "separator" -> Null)
+        why(
+          of.post("expenses/headings", having(asked, "file" -> "people.tsv")),
+          422
+        ) should include("activities.tsv")
+        why(choose(of, Chosen), 422) should include("activities.tsv")
+      }
+    of.write("activities.tsv", register)
+    line(view(of), "example-prizes")("spent") shouldBe atLeast("100", false)
+    // Without a register nothing names accounts.
+    Files.delete(of.path("activities.tsv"))
+    view(of)("tables")("files").arr should contain(ujson.Str("people.tsv"))
+  }
+
+  "Another year than that of the table" should "have nothing spent known, nor left" in {
+    val of = spent("2026-01-10\t100\tExample prizes")
+    val lines = of.text("budget/lines.tsv")
+    of.write(
+      "budget/lines.tsv",
+      lines + lines.linesIterator
+        .drop(1)
+        .mkString("", "\n", "\n")
+        .replace("\t2026\t", "\t2027\t")
+    )
+    val seen = ok(of.get(2027))
+    val prizes = line(seen, "example-prizes")
+    prizes("granted")("amount").str shouldBe "400.5"
+    for key <- Vector("spent", "left") do withClue(key)(prizes(key) shouldBe Null)
+    val fund = seen("shown")(0)
+    (fund("until"), fund("total")("spent"), seen("allSpent")) shouldBe (Null, Null, Null)
+  }
+
+  "Local money without a rate" should "be in all that was spent, and never be 0" in {
+    val of = planned()
+    rows(
+      of,
+      "2026-01-10\t400\tExample prizes",
+      "2026-01-11\t-50\tExample prizes",
+      "2026-01-11\t7\tSomething else"
+    )
+    val columns = having(Columns, "payments" -> "positive")
+    val chosen = having(Chosen, "currency" -> "XXX", "columns" -> columns)
+    val seen = ok(choose(of, chosen))("allSpent")
+    (seen("currency").str, seen("sum").str, seen("rows").num) shouldBe ("XXX", "350", 2)
+    seen("others")("rows").num shouldBe 0
+    // The one whose line is not known is not in it.
+    seen("atLeast").bool shouldBe true
+    rows(of, "2026-01-10\t400\tExample prizes")
+    view(of)("allSpent")("atLeast").bool shouldBe false
+  }
+
+  it should "have no sum where nobody told which money it is, nor where none was paid" in {
+    val of = planned()
+    rows(of, "2026-01-10\t400\tExample prizes")
+    val seen = ok(choose(of, having(Chosen, "currency" -> Null)))("allSpent")
+    (seen("currency"), seen("sum"), seen("atLeast").bool) shouldBe (Null, Null, true)
+    val kept = ok(of.put("rates", changing(of, "rates" -> ujson.Arr(rate("USD", "40")))))
+    kept("allSpent")("currency").str shouldBe "XXX"
+    kept("allSpent")("sum") shouldBe Null
   }
 
   it should "leave what was spent unknown when it is gone, and never nothing" in {
@@ -336,6 +481,8 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
         val told = why(put(rate("USD", "40"), rate("EUR", wrong)), 422)
         told should include("rate 2")
       }
+    val blank = ujson.Obj("currency" -> " ", "local" -> " ", "period" -> " ", "rate" -> " ")
+    why(put(blank), 422) should include("rate 1")
     of.text(Rates) shouldBe before
   }
 
@@ -400,7 +547,8 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
         "from" -> "example-prizes",
         "to" -> "example-lessons",
         "amount" -> "50.5",
-        "reason" -> "Fewer prizes"
+        "reason" -> "Fewer prizes",
+        "outsideFund" -> false
       )
     )
     val over = ok(of.post("moves", move(of, "amount" -> "300")))
@@ -424,9 +572,31 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     refused(409, "fund" -> "nobody")
     refused(409, "year" -> 2027)
     refused(412, "version" -> "old")
-    refused(400, "amount" -> "much")
+    val wrong = Vector(
+      "much",
+      "1.125",
+      "1,125",
+      "1e999999999",
+      "1e-999999999",
+      "1e30000000",
+      "1e100000",
+      "9" * 21,
+      "9" * 100000
+    )
+    for amount <- wrong do
+      withClue(amount.take(20))(refused(422, "amount" -> amount) should startWith("amount"))
     refused(400, "date" -> "tomorrow")
     of.has(Moves) shouldBe false
+  }
+
+  it should "keep one of a day that is not of the fund, and tell it" in {
+    val of = planned()
+    ok(of.post("moves", move(of, "date" -> "1999-01-01"))): Unit
+    ok(of.post("moves", move(of, "date" -> "2028-01-01"))): Unit
+    val seen = ok(of.post("moves", move(of)))
+    line(seen, "example-prizes")("moves").arr
+      .map(one => (one("date").str, one("outsideFund").bool)) shouldBe
+      Vector(("1999-01-01", true), ("2028-01-01", true), ("2026-02-01", false))
   }
 
   "POST api/budget/moves/remove" should "take back that very move" in {

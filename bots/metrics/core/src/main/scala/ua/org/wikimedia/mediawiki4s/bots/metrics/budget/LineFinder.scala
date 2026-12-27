@@ -256,7 +256,7 @@ private[budget] object LineFinder:
   private val MostLikely = 3
   private val Century = 100
 
-  private val Decimal = """[0-9]+(?:\.[0-9]+)?""".r
+  private val Decimal = """[0-9]{1,20}(?:\.[0-9]{1,20})?""".r
 
   /** What a spreadsheet takes a line's number for, `None` where it stays a text. */
   private def value(number: String): Option[BigDecimal] =

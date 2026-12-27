@@ -24,6 +24,12 @@ private[budget] final class ExpensePlacing(
       unused = unused(rows),
       ways = ways(rows),
       until = until(rows),
+      years = rows.filter(isPast).flatMap(anyYear).toSet,
+      uncounted = rows.flatMap(uncounted).toSet,
+      withoutRate = rows
+        .filter(_.spent.left.exists(_ == UnusedReason.NoRate))
+        .flatMap(row => anyYear(row).zip(row.money))
+        .groupMap((year, _) => year)((_, money) => money),
       repeated = repeated(read.map(_.name), comparable(rows)),
       gone = pairs.filterNot(pair => lineKeys(LineAt(pair.fund, pair.year, pair.key))),
       replaced = replaced.map(_.name),
@@ -244,12 +250,32 @@ private[budget] final class ExpensePlacing(
       line = row.spent.fold(_ => Left(row.year, row.way.key), of => Right(of.line))
     yield Comparable(row.table, Compared(fund.id, day, money, line))
 
-  private def until(rows: Vector[Looked]): Map[String, LocalDate] =
-    rows
-      .flatMap(row => row.fund.map(_.id).zip(row.row.date.filterNot(_.isAfter(today))))
-      .groupMapReduce((fund, _) => fund)((_, day) => day)((one, other) =>
-        if one.isAfter(other) then one else other
-      )
+  private def isPast(row: Looked): Boolean = row.row.date.exists(!_.isAfter(today))
+
+  /** The budget year of a row; where its fund is not known, the one that it would have. */
+  private def budgetYear(row: Looked): Option[Int] =
+    if row.fund.isEmpty then yearOf(row.row) else row.year
+
+  /** That year, or else that of the row's day. */
+  private def anyYear(row: Looked): Option[Int] =
+    budgetYear(row).orElse(row.row.date.map(_.getYear))
+
+  private def uncounted(row: Looked): Option[Uncounted] =
+    row.spent.left.toOption
+      .filterNot(_ => row.isReceived)
+      .map(Uncounted(row.fund.map(_.id), budgetYear(row), row.row.date, _))
+
+  /** A row whose budget year is not known tells nothing of any. */
+  private def until(rows: Vector[Looked]): Map[FundAt, LocalDate] =
+    val days = for
+      row <- rows.filter(isPast)
+      fund <- row.fund
+      if row.year.isDefined || !fund.byYear
+      day <- row.row.date
+    yield FundAt(fund.id, row.year) -> day
+    days.groupMapReduce((of, _) => of)((_, day) => day)((one, other) =>
+      if one.isAfter(other) then one else other
+    )
 
 private[budget] object ExpensePlacing:
 

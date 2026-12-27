@@ -964,6 +964,9 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       ),
       "reason" -> reason
     )
+    val huge = explaining(before, "a prize")
+    huge("findings")(0)("sum") = "1e999999999"
+    of.put("explained", huge).status shouldBe 400
     val said = ok(of.put("explained", explaining(before, "a prize\nwas returned")))
     shown(said)("findings") shouldBe ujson.Arr()
     val one = shown(said)("explained")(0)

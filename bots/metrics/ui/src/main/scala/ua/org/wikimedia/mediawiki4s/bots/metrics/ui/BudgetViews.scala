@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PublishedMoney, Reason}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PlainNumber, PublishedMoney, Reason}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, Register}
 import upickle.default.{ReadWriter, readwriter}
 
@@ -12,7 +12,10 @@ import upickle.default.{ReadWriter, readwriter}
   */
 private[ui] object BudgetJson:
   given ReadWriter[BigDecimal] =
-    readwriter[String].bimap[BigDecimal](_.bigDecimal.toPlainString, BigDecimal(_))
+    readwriter[String].bimap[BigDecimal](
+      _.bigDecimal.toPlainString,
+      PlainNumber.read(_).getOrElse(throw IllegalArgumentException("no number"))
+    )
   given ReadWriter[LocalDate] = readwriter[String].bimap[LocalDate](_.toString, LocalDate.parse(_))
 
 import BudgetJson.given
@@ -183,7 +186,7 @@ object BudgetLineView:
       sum(Fills.Reported),
       view.isOver,
       view.months.map(MonthView.of),
-      moves.filter((move, _) => view.moves.contains(move)).map(MoveView.of),
+      moves.filter((move, _) => view.moves.contains(move)).map(MoveView.of(_, _, fund.fund)),
       pays,
       line.activity,
       line.note,
@@ -231,9 +234,9 @@ object BudgetFindingView:
 final case class BudgetExplainedView(finding: BudgetFindingView, reason: String) derives ReadWriter
 
 /** The budget of a `fund`, by its id, in a year: `year` is `None` for one that is not looked at by
-  * year. `until` is the last day that the tables of expenses have of the fund, in any year.
-  * `notCompared` is the id of a [[PageNotCompared]], and `spentNotCompared` that of a
-  * [[SpentNotCompared]].
+  * year. `until` is the last day that the tables of expenses have of the fund in the year, and
+  * without one nothing is known of what was spent. `notCompared` is the id of a
+  * [[PageNotCompared]], and `spentNotCompared` that of a [[SpentNotCompared]].
   */
 final case class FundInYearView(
     fund: String,
@@ -334,7 +337,7 @@ object OurActivity:
   * @param ways
   *   those in which the tables name lines that are not known, to be paired
   * @param allSpent
-  *   `None` without a table that was read
+  *   `None` where no table that was read has a row of the year
   * @param rates
   *   all of the project's
   * @param proposedRates
