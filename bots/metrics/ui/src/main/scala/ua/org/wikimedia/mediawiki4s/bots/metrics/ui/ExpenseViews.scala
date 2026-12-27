@@ -109,20 +109,22 @@ object ExpenseNoteView:
     "amount-above",
     "unknown-sign",
     "marks-in-fund",
-    "aside"
+    "aside",
+    "maybe-lost-zero"
   )
 
   private[ui] def of(note: ExpenseNote): ExpenseNoteView =
     val (heading, rows, marks) = note match
       case ExpenseNote.Windows1251 | ExpenseNote.MarksAsWritten =>
         (None, Vector.empty, Vector.empty)
-      case ExpenseNote.OtherForms(heading)         => (Some(heading), Vector.empty, Vector.empty)
-      case ExpenseNote.NotRead(heading, rows)      => (Some(heading), rows, Vector.empty)
-      case ExpenseNote.UnknownCurrency(rows)       => (None, rows, Vector.empty)
-      case ExpenseNote.AmountAbove(heading, rows)  => (Some(heading), rows, Vector.empty)
-      case ExpenseNote.UnknownSign(heading, rows)  => (Some(heading), rows, Vector.empty)
-      case ExpenseNote.MarksInFund(heading, marks) => (Some(heading), Vector.empty, marks)
-      case ExpenseNote.Aside(rows)                 => (None, rows, Vector.empty)
+      case ExpenseNote.OtherForms(heading)          => (Some(heading), Vector.empty, Vector.empty)
+      case ExpenseNote.NotRead(heading, rows)       => (Some(heading), rows, Vector.empty)
+      case ExpenseNote.UnknownCurrency(rows)        => (None, rows, Vector.empty)
+      case ExpenseNote.AmountAbove(heading, rows)   => (Some(heading), rows, Vector.empty)
+      case ExpenseNote.UnknownSign(heading, rows)   => (Some(heading), rows, Vector.empty)
+      case ExpenseNote.MarksInFund(heading, marks)  => (Some(heading), Vector.empty, marks)
+      case ExpenseNote.Aside(rows)                  => (None, rows, Vector.empty)
+      case ExpenseNote.MaybeLostZero(heading, rows) => (Some(heading), rows, Vector.empty)
     ExpenseNoteView(Notes(note.ordinal), heading, rows.size, rows.take(MostRows), marks)
 
 /** A column to choose from, as [[ExpenseHeading]] has it; the `proposal` is one of
@@ -200,7 +202,9 @@ object ExpenseTableView:
       placed.exists(_.replaced.contains(name)),
       read.fold(0)(_.totals.size),
       placed.flatMap(_.zeroInFund.get(name)).getOrElse(0),
-      read.fold(Vector.empty)(_.notes.map(ExpenseNoteView.of))
+      (read.toVector.flatMap(_.notes) ++ placed
+        .flatMap(_.maybeLostZero.get(name))
+        .map(ExpenseNote.MaybeLostZero(table.asked.columns.line, _))).map(ExpenseNoteView.of)
     )
 
 /** The tables of a project: the `version` that a change of them gives back, the `files` of the

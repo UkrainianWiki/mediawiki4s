@@ -5,13 +5,15 @@ import java.time.LocalDate
 /** The rows read of one table, with what a person said of it. No two tables have one `name`.
   *
   * `fund` is the id of its fund, and `currency` its own, each for the rows that do not tell
-  * another. `replaces` are the names of the tables in whose place it stands.
+  * another. `replaces` are the names of the tables in whose place it stands. One that `isPlainText`
+  * is of a file that cannot tell a number from a text, as [[ExpenseTable.isPlainText]] says.
   */
 final case class TableOfExpenses(
     name: String,
     fund: Option[String],
     currency: Option[String],
     replaces: Set[String],
+    isPlainText: Boolean,
     rows: Vector[ExpenseRow]
 ) extends Unshown
 
@@ -136,6 +138,7 @@ final case class Repeated(
   * line is not in the budget, with rows or without, and `replaced` the names of the tables that are
   * left out, since another stands in their place. `zeroInFund` is by table how many rows are
   * counted by a rate, or as they are, though they have a 0 in the fund's currency beside an amount.
+  * `maybeLostZero` has by table the numbers of the rows of [[ExpenseNote.MaybeLostZero]].
   */
 final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
@@ -145,7 +148,8 @@ final case class PlacedExpenses(
     repeated: Vector[Repeated],
     gone: Vector[LinePair],
     replaced: Vector[String],
-    zeroInFund: Map[String, Int]
+    zeroInFund: Map[String, Int],
+    maybeLostZero: Map[String, Vector[Int]]
 ) extends Unshown
 
 object Expenses:

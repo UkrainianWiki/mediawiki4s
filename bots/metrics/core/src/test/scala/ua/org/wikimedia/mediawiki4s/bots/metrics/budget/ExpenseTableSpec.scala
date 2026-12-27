@@ -647,6 +647,34 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     both.notes shouldBe Vector(ExpenseNote.NotRead("Sum", Vector(2)))
   }
 
+  it should "have no sign from balances, turnovers and totals" in {
+    def amounts(received: Option[String], rows: String*): Vector[Option[BigDecimal]] =
+      read(
+        tsv("Date|Sum|Line|Received" +: rows*),
+        Chosen.copy(payments = Some(Payments.OwnColumn(received)))
+      ).rows.map(_.amount)
+    amounts(
+      None,
+      "Opening balance|5000||",
+      "2026-03-01|-100|a|",
+      "2026-03-02|-200|a|",
+      "2026-03-03|-300|a|",
+      "Turnover|600||",
+      "Closing balance|4400||"
+    ) shouldBe sums("100", "200", "300")
+    amounts(None, "2026-03-01|-10|a|", "Total|10||", "Total|10||") shouldBe sums("10")
+    // Known for a total by its sum alone.
+    amounts(None, "2026-03-01|-10|a|", "2026-03-02|-20|a|", "2026-03-03|50|a|", "|20||") shouldBe
+      sums("10", "20", "-50")
+    amounts(
+      Some("Received"),
+      "2026-03-01|5|a|",
+      "2026-03-02||a|7",
+      "Turnover|||-7",
+      "Closing balance|||-8"
+    ) shouldBe sums("5", "-7")
+  }
+
   it should "have the same sign in the fund's currency" in {
     val table =
       tsv("Date|Sum|Line|In fund", "2026-03-31|-50|a|5", "2026-03-31|-60|a|-6", "2026-03-31|10|a|1")
@@ -800,7 +828,16 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     val budget =
       Budget(Vector(fund), Vector("2.1", "2.10", "1.3", "1.3.2", "3.4").map(line), Vector.empty)
     val placed = Expenses.placed(
-      Vector(TableOfExpenses("a.xlsx", Some("main"), Some("USD"), Set.empty, read(table).rows)),
+      Vector(
+        TableOfExpenses(
+          "a.xlsx",
+          Some("main"),
+          Some("USD"),
+          Set.empty,
+          ExpenseTable.isPlainText("a.xlsx"),
+          read(table).rows
+        )
+      ),
       budget,
       Vector.empty,
       Rates(Vector.empty),

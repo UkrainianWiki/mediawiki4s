@@ -63,7 +63,7 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
 
   private def table(name: String, fund: Option[String], rows: ExpenseRow*): ChosenTable =
     ChosenTable(
-      TableOfExpenses(name, fund, Some("USD"), Set.empty, rows.toVector),
+      TableOfExpenses(name, fund, Some("USD"), Set.empty, isPlainText = false, rows.toVector),
       isRead = true,
       hasFunds = false
     )

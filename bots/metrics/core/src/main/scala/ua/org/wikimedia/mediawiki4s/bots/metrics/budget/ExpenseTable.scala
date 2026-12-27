@@ -102,6 +102,12 @@ object ExpenseTable:
     */
   def isOffered(file: Path): Boolean = ExpenseFormat.of(file.getFileName.toString).isDefined
 
+  /** Whether a file of this `name` has nothing but texts, so that a number that a spreadsheet
+    * changed looks as if somebody had typed it so.
+    */
+  def isPlainText(name: String): Boolean =
+    ExpenseFormat.of(name).exists(_ != ExpenseFormat.Xlsx)
+
   /** The columns of the table in a `file`, of a workbook in its `sheet`, which may be left out
     * where it has one alone. `head` is where a person says that the headings are, and `separator`
     * what a person says that parts the cells. Nothing is chosen by a proposal.

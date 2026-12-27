@@ -90,7 +90,14 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     )
 
   private def table(rows: ExpenseRow*): TableOfExpenses =
-    TableOfExpenses("a.tsv", Some("main"), Some("USD"), Set.empty, rows.toVector)
+    TableOfExpenses(
+      "a.tsv",
+      Some("main"),
+      Some("USD"),
+      Set.empty,
+      isPlainText = false,
+      rows.toVector
+    )
 
   private def placed(tables: TableOfExpenses*): PlacedExpenses = paired()(tables*)
 
@@ -461,6 +468,24 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     reasons(placed(table(numeric("2.1")))) shouldBe Vector(UnknownLine)
   }
 
+  "A number in a plain text" should "be of the line that has it, and told where it may be another" in {
+    val rows =
+      Vector("1.1", "1.10", "1.1 Prizes for photos", "3.1", "1.1", "2.1", "Gifts").zipWithIndex
+        .map((written, at) => row(written, "5").copy(at = at + 2))
+    val plain = table(rows*).copy(isPlainText = true)
+    val read = placed(plain)
+    read.maybeLostZero shouldBe Map("a.tsv" -> Vector(2, 6))
+    read.spent.get(at("prizes")).map(_.map(_.at)) shouldBe Some(Vector(2, 4, 6))
+    placed(table(rows*)).maybeLostZero shouldBe empty
+    // A person has told the line, and a row that is not counted is told by its reason.
+    val pair = LinePair("main", Some(2026), "1.1", keyOf("gifts"))
+    paired(pair)(plain).maybeLostZero shouldBe empty
+    placed(table(row("1.1", "")).copy(isPlainText = true)).maybeLostZero shouldBe empty
+    ExpenseTable.isPlainText("a.CSV") shouldBe true
+    ExpenseTable.isPlainText("a.tsv") shouldBe true
+    ExpenseTable.isPlainText("a.xlsx") shouldBe false
+  }
+
   "A date in the place of a line" should "be asked about by what may have been typed" in {
     val budget = having("1.3", "1.3.2", "12.4")
     val read = placedIn(budget)(
@@ -539,6 +564,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         one(Some("main"), Some("camp"), None),
         one(Some("USD"), Some("EUR"), None),
         one(Set.empty, Set.empty, Set("a"), Set("b")),
+        one(true, false),
         Vector.tabulate(random.nextInt(40))(anyRow)
       )
     val currencies = Map("main" -> "USD", "camp" -> "EUR")

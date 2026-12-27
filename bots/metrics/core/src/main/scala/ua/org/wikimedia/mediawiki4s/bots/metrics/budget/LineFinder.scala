@@ -140,11 +140,17 @@ private[budget] final class LineFinder(lines: Vector[Line], pairs: Map[String, L
 
   /** The numbers of several lines that a cell with a number may have had. */
   private def lostZero(written: WrittenLine): Option[Vector[String]] =
-    Option
-      .when(written.isNumber)(written.key)
-      .flatMap(LineFinder.value)
-      .flatMap(byValue.get)
-      .filter(_.sizeIs > 1)
+    Option.when(written.isNumber)(written.key).flatMap(sameValue)
+
+  private def sameValue(number: String): Option[Vector[String]] =
+    LineFinder.value(number).flatMap(byValue.get).filter(_.sizeIs > 1)
+
+  /** Whether a text that no pair settles is what a spreadsheet writes for the numbers of several
+    * lines: `2.1`, and not `2.10`.
+    */
+  def mayLackZero(written: WrittenLine): Boolean =
+    !pairs.contains(written.key) && sameValue(written.key).isDefined &&
+      LineFinder.value(written.key).exists(LineFinder.shown(_) == written.key)
 
   /** What a person may have typed for a date that stands in the place of a line, in the expenses of
     * a `year`: day and month in that year or beside it, or else day, month and year; for the first
@@ -255,6 +261,9 @@ private[budget] object LineFinder:
   /** What a spreadsheet takes a line's number for, `None` where it stays a text. */
   private def value(number: String): Option[BigDecimal] =
     Option.when(Decimal.matches(number))(BigDecimal(number))
+
+  private def shown(number: BigDecimal): String =
+    number.bigDecimal.stripTrailingZeros.toPlainString
 
   private def parts(number: String): Vector[String] =
     number.split('.').toVector.map(part => part.toIntOption.fold(part)(_.toString))

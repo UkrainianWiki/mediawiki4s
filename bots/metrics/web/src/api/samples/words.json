@@ -391,7 +391,8 @@
     "amount-above",
     "unknown-sign",
     "marks-in-fund",
-    "aside"
+    "aside",
+    "maybe-lost-zero"
   ],
   "separators": [
     "semicolon",

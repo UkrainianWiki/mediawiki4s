@@ -158,6 +158,26 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     after("version") shouldBe before("version")
   }
 
+  it should "tell the rows whose line may have lost a zero" in {
+    val of = planned()
+    val lines = "budget/lines.tsv"
+    val changed = of.text(lines).replace("\t1.2\t", "\t1.10\t")
+    changed should include("\t1.10\t")
+    of.write(lines, changed)
+    rows(of, "2026-01-10\t100.5\t1.1", "2026-01-11\t5\t1.10", "2026-01-12\t7\t1.1")
+    val after = ok(choose(of, Chosen))
+    line(after, "example-prizes")("spent") shouldBe atLeast("107.5", false)
+    after("tables")("chosen")(0)("notes") shouldBe ujson.Arr(
+      ujson.Obj(
+        "note" -> "maybe-lost-zero",
+        "heading" -> "Item",
+        "rows" -> 2,
+        "first" -> ujson.Arr(2, 4),
+        "marks" -> ujson.Arr()
+      )
+    )
+  }
+
   it should "have its columns proposed, without a row" in {
     val of = planned()
     rows(of, "2026-01-10\t100.5\tExample prizes")

@@ -29,7 +29,12 @@ private[budget] final class ExpensePlacing(
       replaced = replaced.map(_.name),
       zeroInFund = rows
         .filter(row => row.spent.isRight && hasZeroBeside(row.row))
-        .groupMapReduce(_.table)(_ => 1)(_ + _)
+        .groupMapReduce(_.table)(_ => 1)(_ + _),
+      maybeLostZero = read
+        .filter(_.isPlainText)
+        .map(table => table.name -> rows.filter(_.table == table.name).filter(mayLackZero))
+        .collect { case (name, of) if of.nonEmpty => name -> of.map(_.row.at) }
+        .toMap
     )
 
   /** Whether another table stands in the place of this one, also by way of a third, and is not
@@ -75,6 +80,12 @@ private[budget] final class ExpensePlacing(
       .toMap
 
   private def finder(place: Place): LineFinder = finders.getOrElse(place, NoLines)
+
+  /** Whether the row is counted on a line though a spreadsheet may have made its number of that of
+    * another.
+    */
+  private def mayLackZero(row: Looked): Boolean =
+    row.spent.exists(of => finder(Place(of.line.fund, of.line.year)).mayLackZero(row.way))
 
   private val written: Map[(String, LineCell), WrittenLine] =
     tables

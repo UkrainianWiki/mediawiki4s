@@ -78,6 +78,12 @@ private[budget] object ExpenseRows:
     Vector(columns.date, columns.amount, columns.line) ++ received(columns) ++
       columns.currency ++ columns.inFund ++ columns.fund ++ columns.year
 
+/** Which sign stands for a payment in a column of its own, and for money `received` in another. */
+private[budget] final case class ColumnSigns(paid: Int, received: Int)
+
+private[budget] object ColumnSigns:
+  val AsWritten: ColumnSigns = ColumnSigns(1, 1)
+
 /** The `lines` below the headings that have something in the columns that are needed. */
 private[budget] final class ExpenseRows(
     lines: Vector[ExpenseLine],
@@ -100,7 +106,7 @@ private[budget] final class ExpenseRows(
 
   /** The numbers of the rows that are `aside` are told with those found here. */
   def read(file: String, aside: Vector[ExpenseLine]): Either[ExpenseProblem, ExpensesRead] =
-    val found = ExpenseTotals.of(all.map(maybeAt))
+    val found = ExpenseTotals.of(all.map(maybeAt(_, signs)))
     val asked = dates.asked ++ amounts.asked ++ received.toVector.flatMap(_.asked) ++
       inFund.toVector.flatMap(_.asked) ++ askedOfPayments(found.places)
     val sign = signInFund(found.places)
@@ -133,28 +139,41 @@ private[budget] final class ExpenseRows(
     case Told.Is(sum) => Told.Unknown(sum.abs.toString)
     case other        => other
 
-  // Which sign stands for a payment in a column of its own, and for money received in another.
-  private val paidSign: Int = signOf(amounts)
-  private val receivedSign: Int = received.fold(1)(signOf)
+  /** The signs by the expenses alone: a total that no word tells is known by its sum, for which the
+    * signs of the others are needed first.
+    */
+  private lazy val signs: ColumnSigns = columns.payments match
+    case Some(Payments.OwnColumn(_)) =>
+      val maybes = all.map(at => at -> maybeAt(at, ColumnSigns.AsWritten))
+      val first =
+        signsBy(maybes.collect { case (at, of) if !of.isAside && !of.isCalledTotal => at })
+      signsBy(ExpenseTotals.of(all.map(maybeAt(_, first))).places)
+    case _ => ColumnSigns.AsWritten
 
-  private def signOf(column: AmountSeries): Int = if column.isMostlyNegative(all) then -1 else 1
+  private def signsBy(rows: Vector[Int]): ColumnSigns =
+    def of(column: AmountSeries): Int = if column.isMostlyNegative(rows) then -1 else 1
+    ColumnSigns(of(amounts), received.fold(1)(of))
 
-  private def receivedAt(at: Int): Option[BigDecimal] =
-    received.flatMap(_.values(at)).map(_ * receivedSign)
+  private def receivedAt(at: Int, by: ColumnSigns): Option[BigDecimal] =
+    received.flatMap(_.values(at)).map(_ * by.received)
+
+  private def receivedAt(at: Int): Option[BigDecimal] = receivedAt(at, signs)
 
   /** Whether the row tells of both a payment and money received. */
   private def hasBoth(at: Int): Boolean =
     amounts.values(at).exists(_.signum != 0) && receivedAt(at).exists(_.signum != 0)
 
   /** What was paid, less what was received. */
-  private def paid(at: Int): Option[BigDecimal] =
+  private def paid(at: Int): Option[BigDecimal] = paid(at, signs)
+
+  private def paid(at: Int, by: ColumnSigns): Option[BigDecimal] =
     val amount = amounts.values(at)
     columns.payments match
       case None | Some(Payments.Positive) => amount
       case Some(Payments.Negative)        => amount.map(-_)
       case Some(Payments.OwnColumn(_))    =>
-        val own = amount.map(_ * paidSign)
-        receivedAt(at)
+        val own = amount.map(_ * by.paid)
+        receivedAt(at, by)
           .filterNot(_ => amounts.isUnread(at))
           .fold(own)(back => Some(own.getOrElse(BigDecimal(0)) - back))
 
@@ -164,7 +183,7 @@ private[budget] final class ExpenseRows(
     * there is no negative sum at all, nor any received, there is but one way to write a payment.
     */
   private def signInFund(rows: Vector[Int]): Option[Int] =
-    def signs(of: Int => Option[BigDecimal]): Vector[Int] =
+    def signsOf(of: Int => Option[BigDecimal]): Vector[Int] =
       rows.flatMap(of(_)).map(_.signum).filter(_ != 0)
     val told = for
       at <- rows
@@ -173,14 +192,14 @@ private[budget] final class ExpenseRows(
       sign = sum.signum * amount.signum
       if sign != 0
     yield sign
-    val ofAmounts = signs(amounts.values(_))
-    val isAlone = ofAmounts.isEmpty && signs(receivedAt).isEmpty
-    val hasNegative = (ofAmounts ++ signs(at => inFund.flatMap(_.values(at)))).exists(_ < 0)
+    val ofAmounts = signsOf(amounts.values(_))
+    val isAlone = ofAmounts.isEmpty && signsOf(receivedAt).isEmpty
+    val hasNegative = (ofAmounts ++ signsOf(at => inFund.flatMap(_.values(at)))).exists(_ < 0)
     (told.distinct, columns.payments) match
       case (Vector(sign), _)                       => Some(sign)
       case (Vector(), Some(Payments.Negative))     => Option.when(isAlone)(-1)
       case (Vector(), Some(Payments.OwnColumn(_))) =>
-        Option.when(!hasNegative && signs(receivedAt).isEmpty)(1)
+        Option.when(!hasNegative && signsOf(receivedAt).isEmpty)(1)
       case (Vector(), _) => Option.when(isAlone || !hasNegative)(1)
       case _             => None
 
@@ -189,9 +208,9 @@ private[budget] final class ExpenseRows(
     sign.isEmpty && !hasBoth(at) && paid(at).forall(_.signum == 0) &&
       inFund.exists(_.values(at).exists(_.signum != 0))
 
-  private def maybeAt(at: Int): MaybeExpense =
+  private def maybeAt(at: Int, by: ColumnSigns): MaybeExpense =
     val line = lines(at)
-    val amount = paid(at)
+    val amount = paid(at, by)
     val written = line.cell(places.line.at)
     MaybeExpense(
       ExpenseRow(

@@ -122,6 +122,12 @@ enum ExpenseNote:
     */
   case Aside(rows: Vector[Int])
 
+  /** Rows of a `.tsv` or `.csv` file that are counted on the line whose number they have, 2.1,
+    * while the budget has 2.10 too: if 2.10 was typed in a spreadsheet, it may have become 2.1 when
+    * the file was saved. It is told once the lines are known, not of the table alone.
+    */
+  case MaybeLostZero(heading: String, rows: Vector[Int])
+
 /** Why a table of expenses gives no rows. `text` names the file and the headings, never a cell. */
 enum ExpenseProblem(val text: String):
   case NoFile(file: String) extends ExpenseProblem(s"$file: the file cannot be read")

@@ -10,7 +10,11 @@ private[budget] final case class MaybeExpense(
     inPlaceOfDay: Option[String],
     isLineless: Boolean,
     isAside: Boolean
-)
+):
+
+  /** Whether a word says that it is a total. */
+  def isCalledTotal: Boolean =
+    inPlaceOfDay.exists(text => Vector(row.written, text).exists(ExpenseWords.hasTotal))
 
 /** The rows of a table; `places` is where each stood among all of them, and `aside` the numbers of
   * those that are no part of it.
@@ -58,10 +62,8 @@ private[budget] object ExpenseTotals:
       .foldLeft(Found(none, Nothing, Nothing)) { case (found, (maybe, at)) =>
         val row = maybe.row
         val from = found.sinceTotal.of(row).orElse(found.all.of(row))
-        val isTotal = maybe.inPlaceOfDay.exists(text =>
-          Vector(row.written, text).exists(ExpenseWords.hasTotal) ||
-            (maybe.isLineless && from.isDefined)
-        )
+        val isTotal = maybe.isCalledTotal ||
+          (maybe.inPlaceOfDay.isDefined && maybe.isLineless && from.isDefined)
         val read = found.read
         if isTotal then
           val total = ExpenseTotal(row.at, row.amount.orElse(row.inFund.known), from)

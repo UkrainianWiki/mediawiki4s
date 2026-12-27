@@ -18,6 +18,7 @@ private[ui] final case class TableGave(
         asked.fund,
         asked.currency,
         asked.replaces.toSet,
+        ExpenseTable.isPlainText(asked.file),
         gave.fold(_ => Vector.empty, _.rows)
       ),
       gave.isRight,

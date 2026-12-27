@@ -1262,7 +1262,9 @@ export const expenseNotes = [
   'amount-above',
   'unknown-sign',
   'marks-in-fund',
-  'aside'
+  'aside',
+  /** Rows on line 2.1 of a file that cannot tell whether 2.10 was typed, which is a line too. */
+  'maybe-lost-zero'
 ] as const
 export type ExpenseNote = (typeof expenseNotes)[number]
 
