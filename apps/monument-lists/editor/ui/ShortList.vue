@@ -69,9 +69,7 @@ const rowActions = inject(rowsKey)
 const { files } = useEditor()
 
 const columns = computed(() => columnsOf(props.config, props.language, true))
-const nameField = computed(
-  () => columns.value.find(column => !column.id && column.field.kind === 'text')?.field.name
-)
+const nameField = computed(() => columns.value.find(column => column.isName)?.field.name)
 const fieldsOf = (kind: string): string[] =>
   props.config.fields.filter(field => field.kind === kind).map(field => field.name)
 const placeField = computed(() => fieldsOf('place')[0])

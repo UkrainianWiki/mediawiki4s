@@ -8,6 +8,8 @@ export interface Column {
   label: string
   /** Whether it stays in sight when the table is scrolled sideways. */
   id: boolean
+  /** Whether it holds the name by which a row is told. */
+  isName?: boolean
   /** What the wiki calls its files. */
   files?: readonly string[]
 }
@@ -28,6 +30,14 @@ export const isLocked = (
   field: string
 ): boolean => locked !== undefined && (locked.fields?.has(field) ?? true)
 
+/** The field of a monument's name: the list's, else the first of text in the order of its columns. */
+function nameFieldOf({ nameField, fields, columns = [], order, idFields }: ListConfig): string | undefined {
+  if (nameField !== undefined) return nameField
+  const texts = fields.filter(({ name, kind }) => kind === 'text' && !idFields.includes(name))
+  const names = texts.map(field => field.name)
+  return [...columns, ...order, ...names].find(name => names.includes(name))
+}
+
 /**
  * The fields to show, the id first; a hidden one has no column. At first those the list names as its
  * columns, else those of its order; `all` adds every other field.
@@ -41,11 +51,13 @@ export function columnsOf(config: ListConfig, language: string, all: boolean): C
   const shown = names
     .map(name => fields.get(name))
     .filter((field): field is Field => field !== undefined && field.kind !== 'hidden')
+  const named = nameFieldOf(config)
   const isId = (field: Field): boolean => config.idFields.includes(field.name)
   return [...shown.filter(isId), ...shown.filter(field => !isId(field))].map(field => ({
     field,
     label: labelIn(field.label, language, field.name),
     id: isId(field),
+    isName: field.name === named,
     files: config.filePrefixes
   }))
 }

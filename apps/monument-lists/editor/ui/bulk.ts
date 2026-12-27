@@ -5,11 +5,11 @@ import type { Field, ListConfig } from '../../config/lists.ts'
 import { shownText } from '../checks.ts'
 import { parseCoordinates } from '../coordinates.ts'
 import type { Msg } from '../i18n/messages.ts'
+import { namesOf } from '../state/review.ts'
 import type { RowView, Write } from '../state/useList.ts'
 import { trimmed, valueProblem } from '../wikitext/change.ts'
 import { isLocked, labelOf, monumentOf } from '../fields.ts'
 import { settled } from './drafting.ts'
-import { plain } from '../links.ts'
 
 /** Why a row takes no value: rows are hidden in it, its markup is broken, or it is being written. */
 export type Out = 'locked' | 'broken' | 'text'
@@ -134,13 +134,10 @@ function outOf(row: RowView, fields: string[], asText: ReadonlySet<number>): Out
 const none = (): Record<Out, number[]> => ({ locked: [], broken: [], text: [] })
 
 function pairOf(given: Given, row: RowView, field: string, from: string, to: string): Pair {
-  const { config } = given
-  const name = config.fields.find(one => one.kind === 'text' && !config.idFields.includes(one.name))
   return {
     key: row.key,
     number: given.numberOf(row.key),
-    id: monumentOf(row.values, config),
-    name: plain(row.values.get(name?.name ?? '') ?? '', config.filePrefixes).split('\n')[0]!,
+    ...namesOf(row.values, given.config),
     field,
     from,
     to

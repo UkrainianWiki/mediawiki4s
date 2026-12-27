@@ -108,13 +108,12 @@ function lines(hunks: Hunk[], read: string, now: string): Hunk[] {
   return wide
 }
 
-/** The id and name by which a row is told: its first column of text, without footnote and links. */
+/** The id and name by which a row is told, without footnote and links. */
 export function namesOf(
   values: ReadonlyMap<string, string>,
   config: ListConfig
 ): { id: string; name: string } {
-  const columns = columnsOf(config, config.lang, true)
-  const field = columns.find(one => !one.id && one.field.kind === 'text')?.field.name
+  const field = columnsOf(config, config.lang, true).find(column => column.isName)?.field.name
   const written = (values.get(field ?? '') ?? '').replace(footnote, '')
   return {
     id: monumentOf(values, config),

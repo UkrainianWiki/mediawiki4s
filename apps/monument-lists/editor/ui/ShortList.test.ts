@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { configFor } from '../../config/lists.ts'
 import { closeEditors, listOf, openEditor, row } from './testing.ts'
 
 afterEach(() => {
@@ -60,6 +61,15 @@ describe('a list with nothing to show', () => {
 })
 
 describe('a short entry', () => {
+  test('has the monument’s name where the list has other text before it', async () => {
+    room(360)
+    const settings = configFor('nl.wikipedia.org', ['Tabelrij rijksmonument'])!
+    const fields = 'objrijksnr = 99999 | prov-iso = NL-XX | objectnaam = Molen'
+    const text = `{{Tabelkop rijksmonumenten}}\n{{Tabelrij rijksmonument | ${fields}}}\n|}\n`
+    const { editor } = await openEditor(text, { settings })
+    expect(editor.find('.ml-short__name').text()).toBe('Molen')
+  })
+
   const height = (entry: { element: Element }): number =>
     parseFloat((entry.element as HTMLElement).style.height)
 
