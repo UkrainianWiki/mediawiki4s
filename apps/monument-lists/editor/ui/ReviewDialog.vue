@@ -239,6 +239,11 @@ function close(): void {
 
 const loggedOut = new Set(['assertuserfailed', 'assertnameduserfailed', 'notloggedin'])
 const blocked = new Set(['blocked', 'autoblocked'])
+/** Whether the refusal is of who saves, which may be otherwise by now. */
+const ofAccount = computed(() => {
+  const made = result.value
+  return made?.kind === 'refused' && (loggedOut.has(made.code) || blocked.has(made.code))
+})
 const refusal = computed(() => {
   const made = result.value
   if (made?.kind !== 'refused') return ''
@@ -353,7 +358,9 @@ const secondary = computed(() => ({
       </CdxMessage>
       <CdxMessage v-if="refusal" type="error" class="ml-review__outcome">
         <p>{{ refusal }}</p>
-        <CdxButton @click="askAccount">{{ msg('review-check-again') }}</CdxButton>
+        <CdxButton v-if="ofAccount" @click="askAccount">
+          {{ msg('review-check-again') }}
+        </CdxButton>
       </CdxMessage>
       <CdxMessage v-if="list.uncertain.value" type="warning" class="ml-review__outcome">
         <p>{{ msg('review-unknown') }}</p>
@@ -546,6 +553,11 @@ const secondary = computed(() => ({
 
 .ml-review .cdx-dialog__body {
   overflow-wrap: anywhere;
+}
+
+/* The browser's own blue cannot be read on a dark ground. */
+.ml-review a {
+  color: var(--color-progressive, #36c);
 }
 
 .ml-review .ml-review__status {

@@ -234,6 +234,8 @@ describe('the window of the changes', () => {
     expect(shownText()).toContain(words)
     expect(shownText()).toContain('<b>no</b>')
     expect(dialog()!.querySelector('.ml-review__outcome b')).toBeNull()
+    // Who is logged in is worth asking again only where that is what was refused.
+    expect(button('Check again') !== undefined).toBe(code !== 'abusefilter-disallowed')
   })
 
   test('after no answer offers no save, only to look first', async () => {
