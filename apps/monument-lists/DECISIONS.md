@@ -54,6 +54,14 @@ What was decided while building it, where the choice was open, and what it does 
   may be cut within a joined emoji, never within a character.
 - **A row of the types' `lib`** (`ES2023`) holds the language's own functions, and the list of `gadget/bundle/floor.ts`, kept by hand, those of browsers and styles.
 
+## The texts
+
+- **The files keep MediaWiki's form** (`{{PLURAL:$1|…}}`, in it `1=…` for one number alone, and `$1`), which translators know, and nothing more of it: a test
+  fails for any other. Forty lines read it, by the browser's own `Intl.PluralRules`, which banana-i18n asks too; without that library the script is 24 KB
+  smaller (10 KB packed), with the same texts for all numbers tried.
+- **A plural goes by the language of the text**, not of the reader: an English text for a reader of Russian says "21 changes". Readers of Rusyn get
+  the Ukrainian texts, as before.
+
 ## The script on a wiki
 
 What wikis have, looked up on 2026-12-27:
@@ -77,8 +85,8 @@ What was decided:
 - **Commons and Wikidata are read without the account**, since nothing there is private or written.
 - **Nothing in a frame**: the wiki lets its articles be shown within another site's page, where unseen clicks could be led to a save. The loader puts
   no button there, and the editor's file refuses too.
-- **The script is written so that saving does not change it**: MediaWiki turns every saved text into Unicode's NFC, by which an expression of banana-i18n's
-  would no longer be one. What would change is written by its number, and the build stops where that would not mean the same.
+- **The script is written so that saving does not change it**: MediaWiki turns every saved text into Unicode's NFC, by which an expression with a sign that this takes
+  apart would no longer be one (one of a library's was so). What would change is written by its number, and the build stops where that would not mean the same.
 - **An open menu of fixes stays as it was opened**, though a lookup answers meanwhile. The entries of a settlement's or an order's input still follow what is
   typed, and the wiki's articles come below the page's own a moment later; what is picked there is seen in the input.
 - **The address leads an open editor to another row**, once a window over the list is closed.

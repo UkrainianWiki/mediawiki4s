@@ -178,7 +178,7 @@ talking about before stage 2; stage 1 does not depend on it.
 | `apps/monument-lists/server` | Scala, unpublished: the copy of all lists, search, matching, documents | 2 |
 
 The names are my call. The npm side follows `bots/metrics/web`: Vue 3, Codex, Vite, TypeScript, vitest,
-banana-i18n, with the interface in English and Ukrainian first.
+MediaWiki's form of texts (`{{PLURAL:$1|…}}`), read by `editor/i18n/messages.ts`, with the interface in English and Ukrainian first.
 
 ## The editor
 

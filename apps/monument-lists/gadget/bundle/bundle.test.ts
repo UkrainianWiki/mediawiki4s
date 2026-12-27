@@ -96,7 +96,6 @@ describe('the built files', () => {
       expect(head).toContain('GPL-3.0-or-later')
     }
     const head = editor.slice(0, editor.indexOf('*/'))
-    expect(head).toContain('banana-i18n 2.4.1')
     expect(head).toContain('@wikimedia/codex-icons 2.9.0')
     expect(head).toMatch(/Permission is hereby granted/)
     expect(head).not.toMatch(/\nvue |@wikimedia\/codex 2/)
