@@ -154,7 +154,7 @@ describe('the edits', () => {
     times.slice(1).forEach((at, n) => expect(at - times[n]!).toBeGreaterThanOrEqual(5000))
     expect(there[0]).toMatchObject({
       action: 'edit', pageid: 101, baserevid: 1, nocreate: true, assert: 'user', assertuser: 'ExampleUser',
-      summary: `Monument ID ${from} → ${to}, as in the list [[:w:uk:${title}|${title}]] #Tag`
+      summary: `Monument ID ${from} → ${to}, while editing the list [[:w:uk:${title}|${title}]] #Tag`
     })
     expect(Object.keys(there[0]!)).not.toEqual(expect.arrayContaining(['bot']))
     expect(there[0]!.tags).toBeUndefined()

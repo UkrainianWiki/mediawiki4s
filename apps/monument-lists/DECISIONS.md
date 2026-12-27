@@ -52,6 +52,42 @@ What was decided while building it, where the choice was open, and what it does 
 - **Who saved meanwhile is named**, up to three of them, from the page's history, with the difference; the names are never kept. A name that the wiki hides is told as hidden.
 - **A page protected meanwhile** is told so before the edit is sent, with the changes as text to copy: such a page has no button afterwards.
 
+- **An old tab** may write a change that another tab has saved back into what the browser keeps, when the person types on in it before coming
+  back to the page. That change is then offered once more after a reopening, and is seen to be on the page already, or is asked about. To tell it apart
+  while typing, each keystroke would have to read the page anew.
+
+## Photos of a changed ID
+
+These are the only edits beyond the list, so what is not certain is left alone and told.
+
+- **Offered only for what a save changed:** the ids of the saved text against those of the text it was made on, not what was typed. Of a row
+  removed with its id the pages are only shown. An id changed twice is offered from what the photos have to what the list has now.
+- **A page counts by its own text**, not by the search: a call of a template of `photoTemplates` whose first parameter is the id, as MediaWiki
+  reads it (`1=` too, of two the later; comments left out). The names were looked up on 2026-12-27: `Monument Ukraine` and its redirect
+  `Пам'ятка України` on [Commons](https://commons.wikimedia.org/wiki/Template:Monument_Ukraine) and on the Ukrainian Wikipedia,
+  [`UkrainianNaturalHeritageSite`](https://commons.wikimedia.org/wiki/Template:UkrainianNaturalHeritageSite) on Commons for nature.
+  [`Ukrainian monument`](https://commons.wikimedia.org/wiki/Template:Ukrainian_monument) holds the number of another register. A new redirect is to be added by hand.
+- **Not seen:** a call within `<ref>` or `<gallery>`, an id that another template or a parameter gives, and a page that the search does not know yet.
+- **Two looks at each change** that share no code: the one that makes it, and a guard that knows only plain forms of a call. What the guard does not
+  know is passed over, to be changed by hand. Of 6,900 made-up pages, many of them broken, 2,735 had the old id as MediaWiki 1.47.1 reads them:
+  2,206 were changed, and none of these read otherwise than meant; 172 had two calls of which the old one could not be taken out for certain, the guard refused 41, and 316 gave the id
+  by a template or a parameter within the call.
+- **A page with both ids** loses the call of the old one, with its line where nothing else is on it; a call that has other parameters too is left for a person.
+- **Whose a photo is** is told by the row's photo and category, the border of the row's item, and the distance. The row's own photo that lies
+  too far away speaks against. Without the map server's answer the row's point is used, and the window says so.
+- **Nothing is ticked beforehand** when another row or list has the old id, or when the new one is of no row or of several.
+- **Another id** given to a photo is only held against the pattern of ids: it may be of a monument of another list.
+- **The account** is the one that saved the list. Commons is asked by `mw.ForeignApi` who the person is there, and each edit has `assertuser`, so none goes
+  out without an account or under another. After a reload the saver is not known, since no name is kept, and the account of the list's wiki is taken.
+- **At least five seconds** lie between two edits, those of other tabs and those refused included. One tab at a time edits, by a lock of the browser; where it has none, the
+  reading of each page before its edit is what keeps two tabs from editing one twice.
+- **A block, a limit, a lost session or a lost answer ends all**; a page that is protected, deleted, renamed or edited since it was shown is passed over. After a lost
+  answer the page is read before anything is sent to it.
+- **Closing the window or the editor stops the edits** after the one on its way. What is left is kept in the browser under the number of the list's page, and goes on only when the person says so.
+- **A page passed over is told only until the window is opened again**; it still has the old id, so looking for the photos finds it once more.
+- **The summary** on Commons is in English, on the list's wiki in its language. The change tag is only put on the latter, since it is one of that wiki.
+- **Over 200 pages** are given as a list, for a bot.
+
 ## Wikidata
 
 - Only shown. An id is copied only into an empty field, and no value is offered from an item with another monument's id.
@@ -112,7 +148,7 @@ What was decided:
 - **It does not open when the wiki's Vue or Codex lacks something it uses**, and names that. The build finds what is used in the templates, so nobody keeps
   a list. The same is done for events. A property whose meaning changed or a slot that is gone is not seen by this.
 - **Temporary accounts have no button**, as those who are not signed in.
-- **Commons and Wikidata are read without the account**, since nothing there is private or written.
+- **Commons and Wikidata are read without the account**, since nothing there is private. Commons is reached with it only for the photos of a changed id.
 - **Nothing in a frame**: the wiki lets its articles be shown within another site's page, where unseen clicks could be led to a save. The loader puts
   no button there, and the editor's file refuses too.
 - **The script is written so that saving does not change it**: MediaWiki turns every saved text into Unicode's NFC, by which an expression with a sign that this takes
@@ -131,7 +167,7 @@ What was decided:
 What it does not do:
 
 - The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
-- `monument-lists.js` is 475 KB (140 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- `monument-lists.js` is 525 KB (154 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
 - An address with an id finds the first of several rows with it.
 
 ## Not tried

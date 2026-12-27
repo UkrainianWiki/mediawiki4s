@@ -236,6 +236,9 @@ MediaWiki's form of texts (`{{PLURAL:$1|…}}`), read by `editor/i18n/messages.t
   an edit of the person's own account, at a gentle pace, only the id in the template changed; it can be stopped, says
   what was not done, and goes on from there later. When there are over 200, none is edited here and all are given as a list for a bot **(my call)**.
   The Wikidata item is shown with the value to change, by hand until stage 4.
+  As built (2026-12-27): a photo inside the sight's border is likely this monument too, by the rule below; the ids are those that the save itself changed; an id removed with its row only has its pages
+  shown; nothing is ticked either when another list has the old id. The rest is in
+  [DECISIONS.md](../../../apps/monument-lists/DECISIONS.md#photos-of-a-changed-id).
 - **How far is too far** depends on the size of the sight. Where [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) has its
   border, a photo is measured from the border: over 200 m outside speaks against, inside speaks for a sight whose border holds no
   other row's point. Else from the row's point: 1 km, plus the radius of a circle of the row's area where the row gives one
