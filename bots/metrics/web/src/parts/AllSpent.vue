@@ -4,6 +4,7 @@ import { computed } from 'vue'
 
 import type { AllSpentView, BudgetFundView } from '../api/types'
 import { msg } from '../i18n/messages'
+import { useBudget } from '../state/useBudget'
 import { moneyOf, tallyText } from './expenseTexts'
 
 /**
@@ -14,16 +15,22 @@ const props = defineProps<{ spent: AllSpentView; year: number; funds: BudgetFund
 /** A table is to be added for the fund of this id. */
 const emit = defineEmits<{ add: [fund: string] }>()
 
+const { view } = useBudget()
+
 const sum = computed(() => {
   const { sum, currency, atLeast } = props.spent
   if (sum === null || currency === null) return msg('mark-not-known')
   const text = moneyOf(sum, currency)
   return atLeast ? msg('budget-at-least', text) : text
 })
+/** With the tables of each that did not read, and are to be mended, not added again. */
 const missing = computed(() =>
   props.spent.missingFunds.map((id) => ({
     id,
-    name: props.funds.find((fund) => fund.id === id)?.name ?? id
+    name: props.funds.find((fund) => fund.id === id)?.name ?? id,
+    unread: (view.value?.tables.chosen ?? [])
+      .filter(({ problem, replaced, asked }) => problem !== null && !replaced && asked.fund === id)
+      .map((table) => table.name)
   }))
 )
 </script>
@@ -33,11 +40,14 @@ const missing = computed(() =>
     {{ msg('all-spent', year, sum) }}
     <template v-if="spent.others.rows">{{ msg('all-spent-others', tallyText(spent.others)) }}</template>
   </p>
-  <div v-for="{ id, name } in missing" :key="id" class="all-spent__missing">
-    <p>{{ msg('all-spent-missing', name) }}</p>
-    <cdx-button :aria-label="msg('finding-act', name, msg('all-spent-add'))" @click="emit('add', id)">
-      {{ msg('all-spent-add') }}
-    </cdx-button>
+  <div v-for="{ id, name, unread } in missing" :key="id" class="all-spent__missing">
+    <p v-for="table in unread" :key="table">{{ msg('all-spent-unread', table, name) }}</p>
+    <template v-if="!unread.length">
+      <p>{{ msg('all-spent-missing', name) }}</p>
+      <cdx-button :aria-label="msg('finding-act', name, msg('all-spent-add'))" @click="emit('add', id)">
+        {{ msg('all-spent-add') }}
+      </cdx-button>
+    </template>
   </div>
 </template>
 

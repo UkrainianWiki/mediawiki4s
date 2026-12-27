@@ -13,9 +13,11 @@ import { msg } from '../i18n/messages'
 const props = defineProps<{ view: BudgetAnswer; table: ExpenseTableView; disabled: boolean }>()
 const emit = defineEmits<{ replace: [other: string, isIn: boolean] }>()
 
-/** Those of the others with the same payments that this one may take the place of: a newer one of an
- * older, the last one chosen of two that end on one day. `rows` may be in both, and `joined` are. */
-const older = computed(() => {
+/**
+ * The others with the same payments: `rows` may be in both, and `joined` are. A newer table tells
+ * of an older one, the last one chosen of two that end on one day.
+ */
+const others = computed(() => {
   const all = props.view.tables.chosen
   const at = (name: string): number => all.findIndex((one) => one.name === name)
   const names = new Set([
@@ -23,22 +25,33 @@ const older = computed(() => {
     ...all.map(({ name }) => name).filter((name) => joinedWith(name))
   ])
   return [...names]
-    .filter((table) => {
-      const other = all[at(table)]
-      if (props.table.replaced || other?.replaced) return false
-      const [own, others] = [props.table.last ?? '', other?.last ?? '']
-      return own === others ? at(props.table.name) > at(table) : own > others
+    .filter((table) => !props.table.replaced && !all[at(table)]?.replaced)
+    .map((table) => {
+      const [own, last] = [props.table.last ?? '', all[at(table)]?.last ?? '']
+      const isNewer = own === last ? at(props.table.name) > at(table) : own > last
+      const rows = props.table.overlaps.find((one) => one.table === table)?.rows ?? 0
+      return { table, rows, joined: joinedWith(table), isNewer, isOffered: mayReplace(table, rows, isNewer) }
     })
-    .map((table) => ({
-      table,
-      rows: props.table.overlaps.find((one) => one.table === table)?.rows ?? 0,
-      joined: joinedWith(table)
-    }))
+    .filter(({ isNewer, isOffered }) => isNewer || isOffered)
 })
 /** Whether tables tell different things of one payment, which nothing here says of which tables. */
 const isDiffering = computed(() =>
   props.view.unused.some(({ reason }) => reason === 'lines-differ' || reason === 'sums-differ')
 )
+
+/**
+ * Whether this table is offered to take the place of `other`. One without a column for the line
+ * never is where the other has it: its payments would be on no line then. Where neither has one and
+ * they differ, either may be right.
+ */
+function mayReplace(other: string, rows: number, isNewer: boolean): boolean {
+  if (!rows && !isDiffering.value) return false
+  const own = props.table.asked.columns.line !== null
+  const others = props.view.tables.chosen.find(({ name }) => name === other)
+  const theirs = others ? others.asked.columns.line !== null : own
+  if (own !== theirs) return own
+  return isNewer || (!own && isDiffering.value && joinedWith(other) > 0)
+}
 
 /** How many payments are in `other` too for certain. */
 function joinedWith(other: string): number {
@@ -80,9 +93,9 @@ function restOf(other: string, rows: number): number {
 
 <template>
   <p v-if="table.again">{{ msg('expense-again', table.again) }}</p>
-  <div v-for="{ table: other, rows, joined } in older" :key="other">
-    <p v-if="joined">{{ msg('expense-joined', joined, other) }}</p>
-    <p v-if="rows">
+  <div v-for="{ table: other, rows, joined, isNewer, isOffered } in others" :key="other">
+    <p v-if="isNewer && joined">{{ msg('expense-joined', joined, other) }}</p>
+    <p v-if="isNewer && rows">
       <template v-if="joined">{{ msg('expense-overlaps-maybe', rows) }}</template>
       <template v-else-if="restOf(other, rows)">
         {{ msg('expense-overlaps', rows, other, rows + restOf(other, rows)) }}
@@ -96,10 +109,10 @@ function restOf(other: string, rows: number): number {
         {{ msg('expense-overlaps-told-twice', rowsIn(other, false)) }}
       </template>
     </p>
-    <p v-if="rows && !canJoin(other)">{{ msg('expense-joins-by') }}</p>
-    <template v-if="rows || isDiffering">
+    <p v-if="isNewer && rows && !canJoin(other)">{{ msg('expense-joins-by') }}</p>
+    <template v-if="isOffered">
       <p>
-        {{ msg('expense-newer') }}
+        {{ msg(isNewer && rows ? 'expense-newer' : 'expense-instead') }}
         <template v-if="restOf(other, rows + joined)">
           {{ msg('expense-newer-rest', restOf(other, rows + joined), other) }}
         </template>
