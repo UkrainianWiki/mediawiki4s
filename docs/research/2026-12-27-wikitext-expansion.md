@@ -38,7 +38,7 @@ number back between the pages of one process, so a page past the limit can diffe
 
 ## What real pages need that is not here
 
-Pages of the 23,563 with at least one call that the module cannot expand, Lua and Wikidata aside:
+Pages of the 23,563 with at least one call that the module could not expand then, Lua and Wikidata aside:
 
 | | pages | times |
 | --- | ---: | ---: |
@@ -53,6 +53,24 @@ Pages of the 23,563 with at least one call that the module cannot expand, Lua an
 | `filepath`, `#language`, the month's name in the genitive, a message | 14 | 14 |
 
 `plural` stands in the row of every list of monuments, so the functions of a language matter most for them.
+
+## With the functions of the language
+
+The same day the module got `formatnum`, `plural`, `grammar` and `#time` for Ukrainian and English ([plan](../superpowers/plans/2026-12-27-wikitext-language.md)),
+and the 23,563 pages were compared again as they are, without a stand-in. The clock of the container stood still, so that `now` was the same on both sides.
+
+| | pages with nothing cut out | outermost calls cut out, of 416,871 | pages that differ |
+| --- | ---: | ---: | ---: |
+| before | 17,604 | 129,357 | 1 |
+| with these functions | 23,360 | 225 | 1 |
+
+- The page that differs is the one with U+007F.
+- What is left are the rows of the table above from `pagesize` on, and one page each with `#time` in German, Belarusian and Russian (one of them by the code `ru-old`).
+- The dates that `#time` reads were compared with PHP 8.3 by themselves too: 1.2 million random ones, no difference. Of the functions 60,000 random calls of
+  `formatnum`, 30,000 of `plural` and `grammar` and 90,000 of `#time` in each language: no difference. In 269 of the last 90,000 the call was left as it is written: a
+  name of a zone in old years, or another calendar.
+- Time: the 23,563 pages take 90 to 110 s of our work. The longest list, now with its `plural`, takes a new `Expander` 223 to 353 ms and one that has its
+  templates 221 to 233 ms (medians of 15, five runs), on a computer that was less busy than for the numbers below.
 
 ## Time
 

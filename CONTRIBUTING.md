@@ -722,8 +722,19 @@ scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
 ```
 
-`WritePages` takes `expr`, `numbers` or `words` as a last word, for pages of nothing but `#expr`, `formatnum`, or `plural`
-and `grammar`.
+`WritePages` takes `expr`, `numbers`, `words` or `times` as a last word, for pages of nothing but `#expr`, `formatnum`,
+`plural` and `grammar`, or `#time`.
+
+How PHP reads a date is asked of PHP itself, in a container whose clock stands still, so that `now` and `next monday` have
+one answer. A new case goes into `wikitext-expand/src/test/resources/dates/cases.jsonl`:
+
+```bash
+scripts/php-dates.sh save 20261227                             # PHP's answers for PhpDateSpec
+sbt "wikitextExpand/Test/runMain $E.WriteDates {seed} 300000 $PWD/target/dates.jsonl"   # random dates; take a new seed
+scripts/php-dates.sh read target/dates.jsonl target/php.jsonl
+sbt "wikitextExpand/Test/runMain $E.CompareDates $PWD/target/php.jsonl $PWD/target/differences.txt"
+scripts/php-dates.sh zones                                     # writes the short names of zones that PHP knows to zones.tsv, which PhpZones reads
+```
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each

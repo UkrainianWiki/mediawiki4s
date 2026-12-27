@@ -7,6 +7,25 @@ private[expand] final class LanguageCalls(random: Random):
 
   private def oneOf(from: String*): String = from(random.nextInt(from.size))
 
+  private val dates = RandomDates(random)
+
+  /** `{{#time:…}}` or one of its kin. */
+  def time: String =
+    val letters = "dDjlFmMnYyaAgGhHiscreOPTwNzWtLoUIZ"
+    val format = some(6)(random.nextInt(4) match
+      case 0 => oneOf("xg", "xn", "xN", "xr", "xx", "x", "\\", "\"", "\" рік \"", "\\d", "\n", "xq")
+      case 1 => oneOf(" ", ".", "-", ":", "р.", "&nbsp;", "\u00a0", "<b>", "xg Y")
+      case _ => letters(random.nextInt(letters.length)).toString)
+    val date = oneOf("", dates.next(), dates.next(), dates.date, dates.date, dates.date)
+    val language = oneOf("", "", "", "|uk", "|en", "|", "|EN", "|мова")
+    random.nextInt(8) match
+      case 0 =>
+        val form = oneOf("time", "date", "both", "pretty", "", "Date", "x")
+        s"{{${oneOf("#timef", "#timefl")}:$date|$form$language}}"
+      case 1 | 2 => s"{{#timel:$format|$date$language}}"
+      case 3     => s"{{#time:$format|$date${if language.isEmpty then "|" else language}|1}}"
+      case _     => s"{{#time:$format|$date$language}}"
+
   private def digits(most: Int): String =
     Vector.fill(random.nextInt(most) + 1)(random.nextInt(10)).mkString
 

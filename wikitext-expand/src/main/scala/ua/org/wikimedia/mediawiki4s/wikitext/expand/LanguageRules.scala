@@ -20,6 +20,8 @@ import LanguageRules.{Whole, WordRule}
   *   which it has after any other number
   * @param cases
   *   the rules by which the names of projects and languages change, by the name of the case
+  * @param time
+  *   its names of months and days and its forms of a date
   */
 private[expand] final case class LanguageRules(
     code: String,
@@ -28,7 +30,8 @@ private[expand] final case class LanguageRules(
     leastGrouped: Int,
     plural: Long => Int,
     fractionForm: Int,
-    cases: Map[String, Vector[WordRule]]
+    cases: Map[String, Vector[WordRule]],
+    time: LanguageRules.TimeWords
 ):
 
   /** Which form a word has after `number`, as PHP writes it. */
@@ -55,6 +58,52 @@ private[expand] object LanguageRules:
       val least = ending.length + (if isPart then 1 else 0)
       Option.when(line.endsWith(ending) && line.length >= least):
         s"${text.substring(0, start)}$before${line.dropRight(ending.length)}$to${text.substring(end)}"
+
+  /** The names of months, after a day too (`monthsOf`), and of days, from Sunday on, as MediaWiki
+    * has them where a wiki does not change them, and the formats of `#timef` by their names.
+    */
+  final case class TimeWords(
+      months: Vector[String],
+      monthsOf: Vector[String],
+      shortMonths: Vector[String],
+      days: Vector[String],
+      shortDays: Vector[String],
+      formats: Map[String, String]
+  )
+
+  private def names(text: String): Vector[String] = text.split("\\s+").toVector
+
+  /** The formats for a date that is written as `date`. */
+  private def formats(date: String): Map[String, String] =
+    Map("time" -> "H:i", "date" -> date, "both" -> s"H:i, $date", "pretty" -> "j F")
+
+  private val UkrainianTimes = TimeWords(
+    months = names(
+      "січень лютий березень квітень травень червень липень серпень вересень жовтень листопад грудень"
+    ),
+    monthsOf = names(
+      "січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня"
+    ),
+    shortMonths = names("січ лют бер кві трав чер лип сер вер жов лис груд"),
+    days = names("неділя понеділок вівторок середа четвер п'ятниця субота"),
+    shortDays = names("Нд Пн Вт Ср Чт Пт Сб"),
+    formats = formats("j xg Y")
+  )
+
+  /** The letters of a short name in English. */
+  private val ShortName = 3
+
+  private val EnglishTimes =
+    val months = DateWords.Months.map(_.capitalize)
+    val days = DateWords.Days.map(_.capitalize)
+    TimeWords(
+      months = months,
+      monthsOf = months,
+      shortMonths = months.map(_.take(ShortName)),
+      days = days,
+      shortDays = days.map(_.take(ShortName)),
+      formats = formats("j F Y")
+    )
 
   private val Whole = "-?([0-9]+)".r
 
@@ -110,7 +159,8 @@ private[expand] object LanguageRules:
     leastGrouped = 5,
     plural = pluralInUkrainian,
     fractionForm = Other,
-    cases = UkrainianCases
+    cases = UkrainianCases,
+    time = UkrainianTimes
   )
 
   private val English = LanguageRules(
@@ -121,7 +171,8 @@ private[expand] object LanguageRules:
     leastGrouped = 0,
     plural = number => if number == 1 then 0 else 1,
     fractionForm = 1,
-    cases = Map.empty
+    cases = Map.empty,
+    time = EnglishTimes
   )
 
   private val ByCode: Map[String, LanguageRules] =

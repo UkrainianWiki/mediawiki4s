@@ -263,9 +263,10 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 `mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from your `PageSource`. That is a map of texts (`PageSource.of`), a dump, a database or, as here, the wiki itself. The source is asked for each template at every page, one after another, so let it keep its answers, as this one does; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
 
 ```scala
-import java.time.{Instant, ZoneOffset}
+import java.time.{Instant, ZoneId}
 import scala.collection.concurrent.TrieMap
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
@@ -284,7 +285,17 @@ val templates = new PageSource:
   def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = wiki.pages.exists(titles)
 
 val syntax = WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)
-val site = ExpansionSite(wiki.site.info.general, syntax, Map.empty, ZoneOffset.UTC)
+val messages = ExpansionSite.MessageKeys
+  .grouped(50)
+  .flatMap: keys =>
+    val asked = QueryParams().meta("allmessages").toParams ++
+      AllMessagesParams().messages(keys*).toParams
+    val answer = wiki.request(QueryParams.meta.request(asked)).body
+    for
+      message <- answer("query")("allmessages").arr
+      text <- message.obj.get("content")
+    yield message("name").str -> text.str
+val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneId.of("UTC"))
 val expander = Expander(site, templates)
 
 val title = PageTitle("File:Example.jpg")
@@ -294,7 +305,7 @@ println(page.categories.map(_.name)) // those that templates add too
 println(page.problems.map(_.kind)) // what could not be expanded, as NoFunction(invoke)
 ```
 
-No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), dates (`#time`), the gender that an account has told of itself, and `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes the texts of the wiki's interface that `{{int:…}}` and MediaWiki's notices of errors show; without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext-expand/DECISIONS.md).
+No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, as here, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext-expand/DECISIONS.md).
 
 ## Page views
 

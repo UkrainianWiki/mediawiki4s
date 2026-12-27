@@ -32,6 +32,11 @@ object Pages:
     val maker = LanguageCalls(Random(seed))
     cases(s"words-$seed", count)(maker.words -> Map.empty)
 
+  /** Pages of one `#time` or one of its kin each. */
+  def times(seed: Long, count: Int): Vector[PageCase] =
+    val maker = LanguageCalls(Random(seed))
+    cases(s"times-$seed", count)(maker.time -> Map.empty)
+
   private def cases(id: String, count: Int)(page: => (String, Map[String, String])) =
     Vector.tabulate(count): n =>
       val (text, pages) = page

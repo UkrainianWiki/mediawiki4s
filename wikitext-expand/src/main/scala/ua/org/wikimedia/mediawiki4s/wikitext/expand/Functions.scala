@@ -71,7 +71,7 @@ private[expand] final class PlainCall(val run: Run, val first: String, val rest:
 private[expand] object Functions:
 
   private val ById: Map[String, FunctionCall => Result] =
-    Conditions.ById ++ TagFunction.ById ++
+    Conditions.ById ++ TagFunction.ById ++ Times.ById ++
       Vector(
         Conditions.Plain,
         Paths.ById,
@@ -96,7 +96,7 @@ private[expand] object Variables:
 
   private val ById: Map[String, Run => String] =
     PageNames.Variables ++ Texts.Variables ++ Urls.Variables ++ Clock.Variables ++
-      PageFacts.Variables
+      Times.Variables ++ PageFacts.Variables
 
   def text(id: String, run: Run): String =
     ById.getOrElse(id, throw Unsupported(Problem.Kind.NoVariable(id)))(run)

@@ -43,8 +43,10 @@ private[expand] object Clock:
         throw Unsupported(Problem.Kind.NoVariable(name))
       else text(run)
 
-  /** Whether the year of `time` is written with four digits, in any time zone. */
-  private def hasFourDigits(time: Instant): Boolean = time.isAfter(First) && time.isBefore(Last)
+  /** Whether the year of `time` is written with four digits, in any time zone. Of a time beyond
+    * that nothing is written.
+    */
+  def hasFourDigits(time: Instant): Boolean = time.isAfter(First) && time.isBefore(Last)
 
   private val First = Instant.parse("0001-01-02T00:00:00Z")
   private val Last = Instant.parse("9999-12-31T00:00:00Z")

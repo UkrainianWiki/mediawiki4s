@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Changed while building it.** The English wiki has files of its own (`cases-en.jsonl`, `mediawiki-1.47-en.jsonl`) and the script a last word `en`, not a field `wiki`. `plural` follows `Language::convertPlural`, since 1.47 leaves Leximorph's handler off: names of forms (`few=…`) are plain forms. There is no enum `PluralForm`: the rules give the index of a form.
+> **Changed while building it.** The English wiki has files of its own (`cases-en.jsonl`, `mediawiki-1.47-en.jsonl`) and the script a last word `en`, not a field `wiki`. `plural` follows `Language::convertPlural`, since 1.47 leaves Leximorph's handler off: names of forms (`few=…`) are plain forms. There is no enum `PluralForm`: the rules give the index of a form. PHP's forms of a date are one table of small patterns (`DateForms`, `LongestMatch`) and not regular expressions, `PhpDate.read` gives an `Option`, and PHP's answers come from a script of their own, `scripts/php-dates.sh`, whose clock stands still.
 
 **Goal:** `mediawiki4s-wikitext-expand` writes numbers, plurals, cases and dates as MediaWiki 1.47 does on a Ukrainian or an English wiki.
 

@@ -152,6 +152,11 @@ $wgLocaltimezone = 'Europe/Kyiv';
 $wgNamespacesWithSubpages = array_fill(0, 16, true);
 END
     fail "the wiki could not be set up"
+  # What asks PHP for the time gets that at which Truth.php expands, 20260102030405.
+  docker cp -q docker/wikitext/clock.c "$NAME:/tmp/clock.c" &&
+    docker exec "$NAME" gcc -shared -fPIC -o /tmp/clock.so /tmp/clock.c ||
+    fail "the clock could not be made"
+  CLOCK="LD_PRELOAD=/tmp/clock.so"
   # Two accounts that have told their gender, for {{gender:}}.
   docker exec -i -w /var/www/html "$NAME" php maintenance/run.php eval > /dev/null << 'END' ||
 foreach ( [ 'ExampleWoman' => 'female', 'Example man' => 'male' ] as $name => $gender ) { $user = MediaWiki\User\User::createNew( $name ); MediaWiki\MediaWikiServices::getInstance()->getUserOptionsManager()->setOption( $user, 'gender', $gender ); $user->saveSettings(); }
@@ -161,7 +166,7 @@ END
 
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
-  docker exec -i -e "MODE=$1" -e "PART=$2" -e "OF=$3" -w /var/www/html "$NAME" \
+  docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" -w /var/www/html "$NAME" \
     php -d memory_limit=4G -d display_errors=stderr maintenance/run.php /tmp/Truth.php
 }
 
