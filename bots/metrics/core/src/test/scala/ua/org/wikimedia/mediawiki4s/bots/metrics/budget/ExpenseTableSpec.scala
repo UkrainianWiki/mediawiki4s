@@ -1179,6 +1179,18 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     headingsAt(table, None).toString should not include "ExampleUser"
   }
 
+  it should "not have a payment taken for them, whoever says so" in {
+    val table =
+      tsv("2026-03-30|5|Rent|ExampleUser", "Moved||Post|", "2026-03-31|6|Post|ExampleUser")
+    def told(row: Int) = ExpenseTable.headings(table, None, Some(HeadRow.At(row)), None)
+    for row <- Vector(1, 3) do told(row) shouldBe Left(PaymentRow("expenses.tsv", row))
+    told(2).map(_.columns.head.name) shouldBe Right("Moved")
+    PaymentRow("expenses.tsv", 1).text should not include "ExampleUser"
+    val columns = Chosen.copy(date = "2026-03-30", amount = "5", line = Some("Rent"))
+    refused(table, columns.copy(head = Some(HeadRow.At(1)))) shouldBe PaymentRow("expenses.tsv", 1)
+    refused(table, columns) shouldBe WhichRow("expenses.tsv")
+  }
+
   it should "lose no expense where it has none" in {
     val table = tsv("2026-03-30|5|Rent|ExampleUser", "2026-03-31|6|Post|ExampleUser")
     headingsAt(table, None).toString should not include "ExampleUser"

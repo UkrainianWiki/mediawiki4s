@@ -231,6 +231,21 @@ enum ExpenseProblem(val text: String):
       extends ExpenseProblem(s"$file: it is not known which row has the headings")
   case NoRow(file: String, row: Int)
       extends ExpenseProblem(s"$file: row ${row.toString}, said to have the headings, is empty")
+
+  /** The row that is said to have the headings has a day or a sum: it may be a payment, whose cells
+    * tell whom somebody paid, so that none of them is taken for the name of a column.
+    */
+  case PaymentRow(file: String, row: Int)
+      extends ExpenseProblem(
+        s"$file: row ${row.toString} has a day or a sum, so it is a payment and no row of " +
+          "headings: write 0 when the table has no headings"
+      )
+
+  /** Its columns were chosen by such a row, and are not shown. */
+  case ColumnsAgain(file: String)
+      extends ExpenseProblem(
+        s"$file: its columns were named by a payment, not by headings: choose them again"
+      )
   case NoHeading(file: String, heading: String)
       extends ExpenseProblem(s"$file: it has no column \"$heading\"")
   case HeadingTwice(file: String, heading: String)

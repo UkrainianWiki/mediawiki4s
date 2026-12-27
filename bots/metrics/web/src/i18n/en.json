@@ -1081,6 +1081,8 @@
 	"expense-problem-which-separator": "It is not clear what stands between the columns of the file.",
 	"expense-problem-which-row": "It is not clear which row has the headings.",
 	"expense-problem-no-row": "Row $1, which was to have the headings, is empty.",
+	"expense-problem-payment-row": "Row $1 has a day or a sum, so it is a payment, not headings. If the table has no headings, write 0.",
+	"expense-problem-columns-again": "A payment was taken for the headings of this table, so its columns have to be chosen again. Press “Change the columns”.",
 	"expense-problem-no-heading": "The table has no column “$1” any more.",
 	"expense-problem-heading-twice": "The table has several columns “$1”. Give each a name of its own in the file.",
 	"expense-problem-unanswered": "Some values can be read in two ways. Press “Change the columns” and answer the question there.",

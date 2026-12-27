@@ -94,6 +94,7 @@ private[ui] final class ExpenseReads(project: ProjectFolder):
   ): Either[ExpenseProblem, ExpensesRead] =
     asked.columns.columns
       .toRight(ExpenseProblem.NotTable(asked.file))
+      .filterOrElse(_ => !asked.columns.isAgain, ExpenseProblem.ColumnsAgain(asked.file))
       .flatMap(of => ExpenseTable.source(project.inRoot(asked.file), asked.sheet, only(of)).read())
 
 private object ExpenseReads:

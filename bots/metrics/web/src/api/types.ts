@@ -1264,6 +1264,8 @@ export const expenseProblems = [
   'which-separator',
   'which-row',
   'no-row',
+  'payment-row',
+  'columns-again',
   'no-heading',
   'heading-twice',
   'unanswered',

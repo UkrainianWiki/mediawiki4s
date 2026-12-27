@@ -68,6 +68,11 @@ final case class Columns(
   def withoutPeople: Columns =
     copy(described = described.copy(payee = None, purpose = None, taxNumber = None))
 
+  /** Whether they were chosen by a row that is a payment and no headings: one of them is a day or a
+    * sum, and any may tell whom somebody paid.
+    */
+  def areOfPayment: Boolean = ExpenseHead.areOfPayment(ExpenseRows.names(this))
+
   /** Whether a column that tells of people is chosen as another one too, whose values are kept or
     * shown: the payee's, the purpose's, the tax number's or an account's, by this choice or by its
     * heading. The document's is not to have any heading that may tell of people.

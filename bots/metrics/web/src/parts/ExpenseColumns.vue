@@ -209,7 +209,7 @@ watch(
   seen,
   (now) => {
     if (!now) return
-    const isProblem = ['which-row', 'no-row'].includes(now.problem?.problem ?? '')
+    const isProblem = ['which-row', 'no-row', 'payment-row'].includes(now.problem?.problem ?? '')
     if (isProblem || (!now.problem && now.head === null)) isRowAsked.value = true
     row.value = now.head === null ? row.value : String(now.head)
   },

@@ -30,12 +30,15 @@ private[budget] object ExpenseHead:
   val FewestWords: Int = 2
   private val Second = 2
 
-  /** The row where a person says that the headings are. */
+  /** The row where a person says that the headings are; none that may be a payment. */
   def told(file: String, grid: ExpenseGrid, head: HeadRow): Either[ExpenseProblem, ExpenseHead] =
     head match
       case HeadRow.Nowhere => Right(lettered(grid))
       case HeadRow.At(row) =>
-        grid.lines.find(_.at == row).map(of(grid, _)).toRight(ExpenseProblem.NoRow(file, row))
+        for
+          line <- grid.lines.find(_.at == row).toRight(ExpenseProblem.NoRow(file, row))
+          _ <- Either.cond(!hasFigure(line), (), ExpenseProblem.PaymentRow(file, row))
+        yield of(grid, line)
 
   /** The first of the rows with the most words for columns, two at least, and no date or amount:
     * nothing else is taken for headings, since it may be a payment, or name somebody.
@@ -48,12 +51,13 @@ private[budget] object ExpenseHead:
       .filter(words(_) >= FewestWords)
       .map(of(grid, _))
 
-  /** The first of the rows with the most of these columns by a heading of their own; the one that
-    * is [[known]] where none has any.
+  /** The first of the rows with the most of these columns by a heading of their own, and no date or
+    * amount; the one that is [[known]] where none has any.
     */
   def having(grid: ExpenseGrid, names: Vector[String]): Option[ExpenseHead] =
     grid.lines
       .take(MostAbove)
+      .filterNot(hasFigure)
       .map(of(grid, _))
       .maxByOption(countIn(_, names))
       .filter(countIn(_, names) > 0)
@@ -74,10 +78,17 @@ private[budget] object ExpenseHead:
   private def countIn(head: ExpenseHead, names: Vector[String]): Int =
     head.columns.count(column => column.heading.nonEmpty && names.contains(column.name))
 
-  private def hasFigure(line: ExpenseLine): Boolean =
-    line.cells.values
-      .flatMap(ExpenseLook.of)
-      .exists(look => look == ExpenseLook.Date || look == ExpenseLook.Amount)
+  /** Whether one of the `names` of columns is a day or a sum, so that all may be a payment's. */
+  def areOfPayment(names: Vector[String]): Boolean =
+    names.exists(name => isFigure(ExpenseCell.ofText(Placed.replaceFirstIn(name, ""))))
+
+  /** What [[free]] puts after a heading. */
+  private val Placed = """ \([0-9]+\)$""".r
+
+  private def hasFigure(line: ExpenseLine): Boolean = line.cells.values.exists(isFigure)
+
+  private def isFigure(cell: ExpenseCell): Boolean =
+    ExpenseLook.of(cell).exists(look => look == ExpenseLook.Date || look == ExpenseLook.Amount)
 
   private def of(grid: ExpenseGrid, line: ExpenseLine): ExpenseHead =
     val headings = grid.columns.map(at => NamedColumn(at, "", line.cell(at).text))

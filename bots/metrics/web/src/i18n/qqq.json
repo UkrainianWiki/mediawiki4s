@@ -1081,6 +1081,8 @@
 	"expense-problem-which-separator": "Why a table was not read. Followed by {{msg-mw|expense-separator}}, in the form.",
 	"expense-problem-which-row": "Why a table was not read.",
 	"expense-problem-no-row": "Why a table was not read. $1 is the number of a row.",
+	"expense-problem-payment-row": "Why a table was not read. $1 is the number of a row, which a person gave as that of the headings.",
+	"expense-problem-columns-again": "Why a table was not read.",
 	"expense-problem-no-heading": "Why a table was not read. $1 is the heading of a column.",
 	"expense-problem-heading-twice": "Why a table was not read. $1 is the heading of columns.",
 	"expense-problem-unanswered": "Why a table was not read. The button is {{msg-mw|expense-change}}.",

@@ -63,6 +63,32 @@ final case class ColumnsView(
       PaymentColumns(payee, purpose, taxNumber, document, ownAccount, otherAccount)
     )
 
+  /** The same with no column chosen, for a person to choose them again. */
+  private[ui] def again: ColumnsView = ColumnsView(
+    head = head,
+    separator = separator,
+    date = "",
+    amount = "",
+    line = None,
+    currency = None,
+    inFund = None,
+    fund = None,
+    year = None,
+    payments = None,
+    received = None,
+    dates = None,
+    trueDates = None,
+    decimal = None,
+    payee = None,
+    purpose = None,
+    taxNumber = None,
+    document = None,
+    ownAccount = None,
+    otherAccount = None
+  )
+
+  private[ui] def isAgain: Boolean = this == again
+
 object ColumnsView:
 
   /** The columns that tables chosen by an earlier version lack. */
@@ -135,12 +161,17 @@ final case class ExpenseTableAsked(
     */
   private[ui] def name: String = sheet.fold(file)(of => s"$file / $of")
 
+  /** The same with its columns to be chosen again. */
+  private[ui] def again: ExpenseTableAsked = copy(columns = columns.again)
+
   /** The sheet that is told of a workbook; a text has none. */
   private def sheetOf: Option[String] = sheet.filterNot(_ => ExpenseTable.isPlainText(file))
 
 object ExpenseTableAsked:
 
-  /** The tables of the settings, also those that an earlier version wrote. */
+  /** The tables of the settings, also those that an earlier version wrote. It took a payment for
+    * the headings where a person said so: what it wrote of that goes no further.
+    */
   private[ui] def kept(json: ujson.Value): Vector[ExpenseTableAsked] =
     val whole = ujson.copy(json)
     for
@@ -149,7 +180,9 @@ object ExpenseTableAsked:
       key <- ColumnsView.Later
       if !columns.contains(key)
     do columns(key) = ujson.Null
-    upickle.default.read[Vector[ExpenseTableAsked]](whole)
+    upickle.default
+      .read[Vector[ExpenseTableAsked]](whole)
+      .map(of => if of.columns.columns.exists(_.areOfPayment) then of.again else of)
 
   /** Whether one of the `tables` may be there twice, so that every expense would count twice: the
     * same sheet of a file, or a file without its sheet, which may be any, beside another of it.

@@ -481,6 +481,92 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
     spentOfMain(all) shouldBe ujson.Obj("amount" -> "100", "atLeast" -> false)
   }
 
+  /** A statement of two payments without headings, with the columns that its first row would name.
+    */
+  private def bare(of: BudgetFixture): ujson.Obj =
+    state(of, "2026-01-10;100.50;7", "2026-01-12;50;8")
+    of.write(Statement, of.text(Statement).linesWithSeparators.drop(1).mkString)
+    having(
+      Columns,
+      "head" -> 1,
+      "date" -> "2026-01-10",
+      "amount" -> "100.50",
+      "document" -> "7",
+      "payee" -> s"$Payee 1",
+      "purpose" -> s"$Purpose 1",
+      "taxNumber" -> s"${Tax}1",
+      "otherAccount" -> Account
+    )
+
+  private val Lettered = having(
+    Columns,
+    "head" -> 0,
+    "date" -> "A",
+    "amount" -> "B",
+    "document" -> "C",
+    "payee" -> "D",
+    "purpose" -> "E",
+    "taxNumber" -> "F",
+    "otherAccount" -> "G"
+  )
+
+  "A payment that a person takes for the headings" should "name no column, and be written nowhere" in {
+    val of = planned()
+    val columns = bare(of)
+    val headings =
+      ujson.Obj("file" -> Statement, "sheet" -> Null, "head" -> 1, "separator" -> Null)
+    val told = ok(of.post("expenses/headings", headings))
+    (told("problem")("problem").str, told("problem")("values"), told("columns")) shouldBe
+      ("payment-row", ujson.Arr("1"), ujson.Arr())
+    for head <- Vector[ujson.Value](1, Null, 2) do
+      withClue(head) {
+        val asked = having(Chosen, "columns" -> having(columns, "head" -> head))
+        val said = why(choose(of, asked), 422)
+        for word <- Vector("100.50", "2026-01-10") do said should not include word
+        of.has(Settings) shouldBe false
+      }
+    val seen = ok(choose(of, having(Chosen, "columns" -> Lettered)))
+    seen("tables")("chosen")(0)("rows").num shouldBe 2
+    nothingOfPeople(of)
+  }
+
+  it should "not be shown when it was written before, and its table asks for the columns again" in {
+    val of = planned()
+    val columns = bare(of)
+    val more = "more.csv"
+    of.write(more, "Day;Sum;Document\n2026-01-15;30;9\n")
+    val other = having(
+      Chosen,
+      "file" -> more,
+      "columns" -> having(Columns, "payee" -> Null, "purpose" -> Null, "taxNumber" -> Null)
+    )
+    val old = having(Chosen, "columns" -> columns)
+    ok(choose(of, other)): Unit
+    for (file, head) <- Vector[(Boolean, ujson.Value)]((true, 1), (true, Null), (false, 1)) do
+      withClue((file, head)) {
+        if !file then of.write(Statement, "Nothing;of;it\n")
+        val written = having(old, "columns" -> having(columns, "head" -> head))
+        val settings = ujson.read(of.text(Settings))
+        settings("expenses") = ujson.Arr(written)
+        of.write(Settings, ujson.write(settings))
+        val table = view(of)("tables")("chosen")(0)
+        (table("problem")("problem").str, table("rows").num) shouldBe ("columns-again", 0)
+        val shown = table("asked")("columns")
+        for key <- Vector("date", "amount") do withClue(key)(shown(key).str shouldBe "")
+        for key <- Vector("document", "payee", "purpose", "taxNumber", "otherAccount") do
+          withClue(key)(shown(key) shouldBe Null)
+        single(of)("tables")(0)("problem")("problem").str shouldBe "columns-again"
+        // Another table may be saved beside it, and nothing of the payment is left by that.
+        val both = ok(choose(of, table("asked"), other))
+        both("tables")("chosen").arr.map(_("rows").num) shouldBe Vector(0, 1)
+        nothingOfPeople(of)
+        of.text(Settings) should not include "100.50"
+      }
+    state(of, "2026-01-10;100.50;7")
+    val again = ok(choose(of, Chosen, other))
+    again("tables")("chosen")(0)("problem") shouldBe Null
+  }
+
   "A column that tells of people" should "be no other column too, and not be named" in {
     val of = planned()
     state(of, "2026-01-10;100;7")

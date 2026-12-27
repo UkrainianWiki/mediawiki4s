@@ -267,13 +267,35 @@ final class BudgetFiles private[ui] (
       whole <- state().readable
       _ <- Either.cond(asked.tables.forall(of => known.contains(of.file)), (), NoTable)
       _ <- Either.cond(!project.isTwice(asked.tables), (), Unfit(Twice))
-      _ <- asked.tables.flatMap(unfit(_, names, whole.budget.funds)).headOption.toLeft(())
+      // One whose columns are to be chosen again stays so beside others.
+      again = before.tables.getOrElse(Vector.empty).map(_.again).toSet
+      _ <- asked.tables
+        .filterNot(again)
+        .flatMap(table =>
+          unfit(table, names, whole.budget.funds)
+            .orElse(Some(table).filter(of => offered.contains(of.file)).flatMap(ofPayment))
+        )
+        .headOption
+        .toLeft(())
       _ <- project.chooseExpenses(asked.version, asked.tables).left.map {
         case NotSaved.NotWritten(why) => Unfit(why)
         case _                        => OtherTables
       }
     yield ()
   }
+
+  /** Why a table cannot be chosen when the row that a person takes for its headings is a payment.
+    */
+  private def ofPayment(asked: ExpenseTableAsked): Option[BudgetRefusal] =
+    val columns = asked.columns
+    val told = ExpenseTable.headings(
+      project.inRoot(asked.file),
+      asked.sheet,
+      ColumnsView.headOf(columns.head),
+      ColumnsView.separatorOf(columns.separator).flatten
+    )
+    told.left.toOption
+      .collect { case why: ExpenseProblem.PaymentRow => Unfit(why.text) }
 
   /** Why a table cannot be chosen so, of all that have the `names`. */
   private def unfit(
@@ -303,9 +325,11 @@ final class BudgetFiles private[ui] (
             "choose another column, or give it another heading in the file"
         )
       )
+    else if !asked.replaces.forall(of => of != asked.name && names.contains(of)) then
+      Some(Unfit("replaces: a table takes the place of another one that is chosen"))
     else
-      Option.unless(asked.replaces.forall(of => of != asked.name && names.contains(of)))(
-        Unfit("replaces: a table takes the place of another one that is chosen")
+      Option.when(columns.columns.exists(_.areOfPayment))(
+        Unfit(ExpenseProblem.ColumnsAgain(asked.file).text)
       )
 
   /** Pairs what the accounting writes with lines, or takes that back: all of it or nothing. */

@@ -247,13 +247,22 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
     held.json.objOpt.flatMap(_.get(ExpensesKey)) match
       case None       => ExpenseSettings("", Right(Vector.empty))
       case Some(json) =>
-        val tables =
-          try
-            val read = ExpenseTableAsked.kept(json)
-            val isUsable = read.forall(_.columns.columns.isDefined) && !isTwice(read)
-            Either.cond(isUsable, read, NoExpenses)
-          catch case NonFatal(_) => Left(NoExpenses)
-        ExpenseSettings(KeptFile.digest(ujson.write(json)), tables)
+        val tables = tablesOf(json)
+        ExpenseSettings(KeptFile.digest(ujson.write(withoutPayments(json, tables))), tables)
+
+  private def tablesOf(json: ujson.Value): Either[String, Vector[ExpenseTableAsked]] =
+    try
+      val read = ExpenseTableAsked.kept(json)
+      val isUsable = read.forall(_.columns.columns.isDefined) && !isTwice(read)
+      Either.cond(isUsable, read, NoExpenses)
+    catch case NonFatal(_) => Left(NoExpenses)
+
+  /** What the settings have of the `tables`, without the columns that a payment named. */
+  private def withoutPayments(
+      json: ujson.Value,
+      tables: Either[String, Vector[ExpenseTableAsked]]
+  ): ujson.Value =
+    tables.toOption.filter(_.exists(_.columns.isAgain)).fold(json)(upickle.default.writeJs(_))
 
   /** Puts these `tables` in place of those chosen, when these are still of the `version`, beside
     * what else the file of settings holds; or says why not.
@@ -748,6 +757,7 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
   private def written(settings: Settings, json: ujson.Value): Either[String, Unit] =
     json(ZoneKey) = settings.zone
     json(LanguageKey) = settings.language
+    for of <- json.obj.get(ExpensesKey) do json(ExpensesKey) = withoutPayments(of, tablesOf(of))
     Links.put(settings.links, json)
     try Right(replace(settingsFile, ujson.write(json, Indent) + "\n"))
     catch case e: IOException => Left(s"$SettingsFile cannot be written: ${SafeError.describe(e)}")

@@ -15,6 +15,7 @@ import type {
   ExpenseHeadingsAnswer,
   ExpenseHeadingView,
   ExpenseNoteView,
+  ExpenseProblemView,
   ExpenseTableView,
   ExpenseTablesRequest,
   FundInYearView,
@@ -27,6 +28,7 @@ import type {
   WrittenWayView
 } from '../api/types'
 import { setLanguage } from '../i18n/messages'
+import { noColumns } from '../state/spending'
 import { FakeBot } from '../testing/bot'
 import { allByRole, byRole, describedBy, text } from '../testing/find'
 
@@ -848,6 +850,35 @@ describe('The columns of a table', () => {
     await type('Which row has the headings?', '4')
     await press('Look at this row')
     expect(bot.bodies(headings).at(-1)).toMatchObject({ sheet: 'Two', head: 4 })
+  })
+
+  it('are never a payment that is said to be the headings, and are asked for again', async () => {
+    const problem = (of: ExpenseProblemView['problem'], values: string[] = []) => ({
+      problem: of,
+      values,
+      text: 'x',
+      questions: []
+    })
+    hasTable({
+      problem: problem('columns-again'),
+      asked: { ...table.asked, columns: { ...noColumns, head: 1 } }
+    })
+    bot.replies[headings] = () => [
+      200,
+      { problem: problem('payment-row', ['1']), head: null, separator: null, columns: [], notes: [] }
+    ]
+    await opened()
+    expect(shown()).toContain('its columns have to be chosen again')
+    await press('expenses.tsv: Change the columns')
+    expect(shown()).toContain('Row 1 has a day or a sum, so it is a payment, not headings.')
+    expect(allByRole('button', 'Count these payments')).toEqual([])
+    bot.replies[headings] = () => [200, { ...asked, head: 0 }]
+    await type('Which row has the headings?', '0')
+    await press('Look at this row')
+    expect(bot.bodies(headings).at(-1)).toMatchObject({ head: 0 })
+    // They are proposed as for a new table.
+    const date = asked.columns.find(({ proposal }) => proposal === 'date')!
+    expect(text(byRole('combobox', 'Day of the payment'))).toBe(date.name)
   })
 
   it('are changed from what they are', async () => {

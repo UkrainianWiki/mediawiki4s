@@ -63,6 +63,8 @@ object ExpenseProblemView:
     "which-separator",
     "which-row",
     "no-row",
+    "payment-row",
+    "columns-again",
     "no-heading",
     "heading-twice",
     "unanswered",
@@ -76,6 +78,7 @@ object ExpenseProblemView:
       case P.NoSheet(_, sheet)       => Vector(sheet)
       case P.WhichSheet(_, sheets)   => sheets
       case P.NoRow(_, row)           => Vector(row.toString)
+      case P.PaymentRow(_, row)      => Vector(row.toString)
       case P.NoHeading(_, heading)   => Vector(heading)
       case P.HeadingTwice(_, column) => Vector(column)
       case _                         => Vector.empty
@@ -258,9 +261,13 @@ object ExpenseTableView:
     val read = table.gave.toOption
     val rows = placed.flatMap(_.ofTables.get(name))
     val repeated = placed.fold(Vector.empty)(_.repeated)
+    // Who was paid may stand in the names of columns that a payment gave.
+    val asked = table.gave match
+      case Left(ExpenseProblem.PaymentRow(_, _)) => table.asked.again
+      case _                                     => table.asked
     ExpenseTableView(
       name,
-      table.asked,
+      asked,
       table.gave.left.toOption.map(ExpenseProblemView.of),
       read.fold(0)(_.rows.size),
       rows.fold(0)(_.onLines),
