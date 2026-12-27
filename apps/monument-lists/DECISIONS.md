@@ -98,6 +98,10 @@ These are the only edits beyond the list, so what is not certain is left alone a
 - **The editor dismisses no offer by itself**, only the person does. The search is behind the wiki: on 2026-12-27 none of 50 pages of
   [Commons](https://commons.wikimedia.org/wiki/Special:RecentChanges) edited 1 to 3 minutes before was found by its new text, and all but one of 50 edited 20 minutes before were. So photos just given an id
   that is then changed again are not found at once, and finding none, or changing all that were found, does not tell that none is left. The window says so.
+- **While an edit is on its way**, its token asked for included, a save in another tab no longer holds it back: the page gets the id it was approved for, and is offered again by
+  the change that took that id's place. If such an edit is then refused or fails, the number of pages taken out does not count it.
+- **A browser that keeps nothing** (its storage is full, which the editor says): each tab goes by its own record of the photos. A tab does not see then what another one took
+  out, may edit such a page with the id it was approved for, and may write its older record over the newer one once there is room again. The pause between the edits of two tabs is not kept then either.
 - **A row that loses its id** (emptied, removed, or given one that does not fit the pattern) while another row keeps the same one changes no offer and takes no waiting page out.
 - **An approval is for one page and one new id.** Once a save of the list, in this tab or another, changes that id, the pages still to get it are taken out and not edited: neither
   with the id that was chosen nor, unasked, with the one that came in its place, which may be that of another row with the same id. This is looked at anew right before each edit. The window tells how many were taken out;
