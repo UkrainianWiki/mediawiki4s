@@ -19,6 +19,10 @@ What was decided while building it, where the choice was open, and what it does 
   with it belongs to a complex, since half the warnings would be noise. A true duplicate within a complex is not seen.
 - **The next id** is read from the lists that hold its prefix and checked by the search, which lags behind the newest edits.
 
+- **The shared code names no field or template of a country,** which a test holds (`editor/layers.test.ts`). It does not hold
+  what a language writes: the Ukrainian letters for the sides of coordinates and `пкс` for a picture's pixels are in the code, and
+  no other language's are read.
+
 ## The table and the form
 
 - The form keeps the order of the wikitext and shows every field, the empty ones too: people come to fill those.

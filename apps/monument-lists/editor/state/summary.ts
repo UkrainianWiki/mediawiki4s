@@ -60,7 +60,7 @@ export function editedRows(
 }
 
 /**
- * «Фото: 3, адреса: 1; новий рядок 99-999-0010»: for each field the number of rows that it was
+ * «Photo: 3, Address: 1; new row 99-999-0010»: for each field the number of rows that it was
  * changed in, then the rows added, removed and moved.
  */
 export function summaryOf(

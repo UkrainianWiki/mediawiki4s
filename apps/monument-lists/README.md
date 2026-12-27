@@ -111,6 +111,46 @@ The namespace of templates must have the name that the country's file in `config
 does not open on a wiki in Ukrainian. For the gadget `common.js` is early enough too, but not with
 `?debug=1` or `2` in the address: then the gadget runs first, and there is no button.
 
+## Adding a country
+
+A country's lists are two files of `config/` and a few lines of code, where their rows are templates
+and the [monuments database](https://commons.wikimedia.org/wiki/Commons:Monuments_database) knows
+them. Its name below is `{country}_{lang}`.
+
+1. **The source,** `config/sources/{country}_{lang}.json`: the file of that name from the database's
+   configurations, unchanged, named in [its README](config/sources/README.md). It gives the wiki (by
+   `lang` and `project`), the namespaces, the row and header templates, the fields and the id. A source
+   without a `rowTemplate` is refused, and so is one whose `primkey` no field goes to.
+2. **What it does not say,** `config/more/{country}_{lang}.json`; `{}` will do at first, and
+   `MoreConfig` in `config/lists.ts` names every key. For a real list:
+   - `prefixes`, `filePrefixes`, `categoryPrefixes`, `displayOptions`: what the wiki calls templates,
+     files and categories, and the words that say how a file is shown;
+   - `fields`: a `label` for each, in the wiki's language and English, and a `kind` or `choices` where
+     the source's `dest` does not tell them;
+   - `nameField`, the monument's name, else the first column of text; `columns`, `order`;
+   - `bounds`, without which a latitude or longitude is only held against the globe's;
+   - `idPattern`, `wikidataPrefix`, `summaryTag` and the rest, each only where the country has such.
+3. **`config/lists.ts`:** import both files and add `listConfig(…)` of them to `countries`. Where two
+   lists of one wiki share a row template, the first is taken.
+4. **The tests:** add the country to the table of name fields in `editor/ui/names.test.ts` and to the
+   languages of labels in `config/lists.test.ts`.
+5. **A trial over real pages.** Save some as `*.jsonl`, a `{"title", "text"}` a line, outside the
+   repository, and run
+
+   ```bash
+   npm run corpus -- {folder} config/sources/{country}_{lang}.json config/more/{country}_{lang}.json
+   ```
+
+   It only reads. It changes a value of every sound row and puts it back, counts the rows with a
+   problem, names the pages that do not give their text again, and lists the fields that neither file
+   names; those in use go into `added`. `npm run broken` (below) looks for broken markup.
+6. **The script:** `npm run build:gadget` again; the button's namespaces and templates come from
+   `config/`.
+
+The editor's own texts are in English and Ukrainian, and readers of other languages get English. A
+further one is a file of `editor/i18n/`, named in `editor/i18n/messages.ts`. A pair of coordinates
+typed or pasted is read with the sides `N`, `S`, `E`, `W` and their Ukrainian letters, no others.
+
 ## Finding broken rows
 
 `editor/signs.ts` tells the signs that a list's markup is broken: a row that does not end, text
