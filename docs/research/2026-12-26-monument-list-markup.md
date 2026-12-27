@@ -35,6 +35,13 @@ what it understood, which is how an editor comes to change what nobody touched.
 | read and written back without a change, a page is the same to the byte | 2,359 pages of 108 sources, 203,853 rows | all the same |
 | each row is where another reader finds it | 2,510 broken old versions, 244,920 rows, against this project's Scala parser | they differ only after a `<ref>` without its end; on four such versions the wiki's own page showed the editor's reading right |
 | a change goes to the right row when others edited meanwhile | about 284,000 changes a run, replayed over the lists' real history, three runs | none on a wrong row; at most 1.7% asked about |
+| the text to save is what was meant | 4,137 right saves on 1,460 lists; 49,147 pages each damaged by one character | no right save refused; every damage found but 45, which were blanks |
+| a change waiting over a broken row is not lost | some 13,200 random sessions with such rows | none lost without being told |
+| two programs written apart make the same edit | about 580,000 simple edits, against this project's Scala parser | the same but for layout ([more](2026-12-26-editing-broken-wikitext.md)) |
+
+For scale: in June 2015 VisualEditor's own team wrote about 158,000 pages back without a change and 99.95% came back so
+([message](https://www.mail-archive.com/wikitech-l@lists.wikimedia.org/msg81569.html)). It rebuilds the text of all of Wikipedia's markup, which is a harder task than
+changing a value in a list, so the numbers do not compare the two; they show what kind of trial to ask an editor for.
 
 ## 3. What went wrong on the way
 
@@ -48,6 +55,7 @@ what it understood, which is how an editor comes to change what nobody touched.
 
 ## 4. What is not known yet
 
+- No edit has been saved with it yet, neither on a real wiki nor on a trial one.
 - Nobody but its makers has used the editor. The numbers are of its parts, on the lists' real text, not of people at work.
 - Firefox and Safari have not been tried.
 - The other countries' lists were only read and written back, 709 pages of them.

@@ -3,6 +3,11 @@
 An editor of the monument lists as tables. Run everything from this folder, with Node 26
 (`npm ci --ignore-scripts`, `npm test`, `npm run check`).
 
+`npm run dev` shows it in a browser on made-up lists; its bar has pages with conflicts, broken rows and items that differ from their
+Wikidata items, and how a save ends. It reaches no wiki. It is not on any wiki yet.
+
+What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
+
 ## Finding broken rows
 
 `editor/signs.ts` tells the signs that a list's markup is broken: a row that does not end, text
