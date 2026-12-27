@@ -19,6 +19,10 @@ What was decided while building it, where the choice was open, and what it does 
   with it belongs to a complex, since half the warnings would be noise. A true duplicate within a complex is not seen.
 - **The next id** is read from the lists that hold its prefix and checked by the search, which lags behind the newest edits.
 
+- **The shared code names no field or template of a country,** which a test holds (`editor/layers.test.ts`). It does not hold
+  what a language writes: the Ukrainian letters for the sides of coordinates and `пкс` for a picture's pixels are in the code, and
+  no other language's are read.
+
 ## The table and the form
 
 - The form keeps the order of the wikitext and shows every field, the empty ones too: people come to fill those.
@@ -35,7 +39,18 @@ What was decided while building it, where the choice was open, and what it does 
   since the wiki rewrites `[[A (b)|]]` when it saves.
 - **After reopening** a change that had waited over a mended row may be listed as made, when nothing speaks against it. It is in the list before the save.
 - **A row moved to the start of a section** whose heading somebody removed meanwhile may go, unasked, to the start of the section that took one of its rows.
-- **Two tabs:** a change undone in one tab while the other still holds it can come back or be gone.
+- **Two tabs:** a change undone in one tab while the other still holds it can come back or be gone. What another tab has saved is offered no more once the person
+  comes back to this one, or it reads the page.
+- **A page is known by its number, not by its title**, and so are the unsaved changes that the browser keeps for it. A page that was moved, once, twice or back, or
+  while the editor was closed, has them under whatever title it is opened by, and they are offered once. Moved meanwhile, it is told as moved and nothing goes to the
+  old title, where a redirect may stand; the tab that was open changes nothing more, neither on the wiki nor in what is kept.
+- **What was kept for a page that is no more** is offered at the page that has its title now, as text or, in a tab that was open, as changes; the wiki is asked first
+  whether the page is gone. While the page has another title, it is left for it there. Nothing is removed before it stands in its new place.
+- **Some of another tab's changes are told although they are saved:** those of a row in which nothing is as it was, so that it is not recognised, and those made on a
+  page that was deleted since, which nobody can read. They are text to copy or to dismiss.
+- **Moved to a namespace without the editor**, a page is told so, and the changes are offered as text.
+- **Who saved meanwhile is named**, up to three of them, from the page's history, with the difference; the names are never kept. A name that the wiki hides is told as hidden.
+- **A page protected meanwhile** is told so before the edit is sent, with the changes as text to copy: such a page has no button afterwards.
 
 ## Wikidata
 
@@ -43,7 +58,84 @@ What was decided while building it, where the choice was open, and what it does 
 - A list whose config has no `wikidataPrefix` (the Dutch one) says that nothing can tell whether the item is of the monument.
 - References of statements are not shown.
 
+## Browsers
+
+- **The oldest are Chrome and Edge 110, Firefox 115 and Safari 16**, by the versions of
+  [MDN's data](https://github.com/mdn/browser-compat-data) (8.1.14). `toSorted`, `toSpliced`, `toReversed` and `with` of arrays set all three, and the loader
+  looks for these. [MediaWiki counts more as modern](https://www.mediawiki.org/wiki/Template:Compatibility_browser), Safari from 12.1 and Chrome 109 among
+  them; for those the editor's code would have to be written in an older way throughout.
+- **Three things that Firefox 115 or Safari 16.0 lack are not used**, though most browsers have them: a lookbehind in an expression, `:has()` in the styles (a
+  menu marks what holds it, `useOpenMark`), and `Intl.Segmenter` without another way. Without the last, in Firefox before 125, a summary that is too long
+  may be cut within a joined emoji, never within a letter or its accent.
+- **A row of the types' `lib`** (`ES2023`) holds the language's own functions, and the list of `gadget/bundle/floor.ts`, kept by hand, those of browsers and styles.
+
+## The texts
+
+- **The files keep MediaWiki's form** (`{{PLURAL:$1|…}}`, in it `1=…` for one number alone, and `$1`), which translators know, and nothing more of it: a test
+  fails for any other. Forty lines read it, by the browser's own `Intl.PluralRules`, which banana-i18n asks too; without that library the script is 24 KB
+  smaller (10 KB packed), with the same texts for all numbers tried.
+- **A plural goes by the language of the text**, not of the reader: an English text for a reader of Russian says "21 changes". Readers of Rusyn get
+  the Ukrainian texts, as before.
+
+## Ours, and what others have
+
+- **Only the rows near the window are drawn, by our own code** (`virtual.ts`). A list of 592 rows was drawn in 0.7 s so, in 6.1 s with every row, and in 11.3 s
+  with every row under the browser's `content-visibility: auto`, which spares the painting and not the making of the rows (Chrome 159, 2026-12-27, on a
+  machine with other work: read them as proportions). The price is that the browser's own search does not find a row that is not drawn.
+- **Vue and Codex are the wiki's own in the script; the site is to have them, with Codex's tokens and icons, from npm in its bundle**, as
+  [Codex's guide](https://doc.wikimedia.org/codex/latest/using-codex/developing.html) says.
+- **No part of MediaWiki's core is copied** (its titles, messages, notices, widgets): the licence allows it, but each expects `mw`, jQuery and the wiki's data,
+  and we alone would follow its fixes.
+- **The site is to load nothing from a wiki's `load.php`.** Toolforge's rules [do not forbid it](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Web), though a
+  [draft policy](https://wikitech.wikimedia.org/wiki/Wikitech:Cloud_Services_Cross_Site_Policy) asks to keep such loads few. But the
+  [promise of stability](https://www.mediawiki.org/wiki/Stable_interface_policy/Frontend) is for code that runs on a wiki, the answer needs the wiki's own
+  start-up code, and the wiki would learn who reads the site.
+- **A monument's name in a list is the field that its configuration names** (`nameField`), else the first column of text: the Dutch lists have the province's code before it.
+
+## The script on a wiki
+
+What wikis have, looked up on 2026-12-27:
+
+- MediaWiki 1.47.1 has Vue 3.5.13 and Codex 2.7.0; the Ukrainian Wikipedia (1.48.0-wmf.9) Vue 3.5.45 and Codex 2.9.0
+  ([its list of libraries](https://raw.githubusercontent.com/wikimedia/mediawiki/wmf/1.48.0-wmf.9/resources/lib/foreign-resources.yaml)).
+  Both have every function, component, property and event that the editor uses. `@wikimedia/codex` is offered whole there, with its styles.
+- ResourceLoader parses the scripts of gadgets and of wiki pages as ES2019 and puts an error in the place of a newer one
+  ([Module.php](https://github.com/wikimedia/mediawiki/blob/wmf/1.48.0-wmf.9/includes/ResourceLoader/Module.php), `validateScriptFile`),
+  so that is what the build writes. 1.47's own parser and minifier take the files.
+- Only Vector 2022 and Minerva bring Codex's tokens and a dark mode. In Vector legacy, MonoBook and Timeless the light values beside
+  the tokens are seen; the build's test holds each to Codex's own.
+
+What was decided:
+
+- **The editor takes the whole page** and hides the rest, rather than lying in a layer that scrolls by itself: the table's sticky parts and its
+  drawing of only the rows in sight go by the window. Notices of the wiki stay in sight.
+- **It does not open when the wiki's Vue or Codex lacks something it uses**, and names that. The build finds what is used in the templates, so nobody keeps
+  a list. The same is done for events. A property whose meaning changed or a slot that is gone is not seen by this.
+- **Temporary accounts have no button**, as those who are not signed in.
+- **Commons and Wikidata are read without the account**, since nothing there is private or written.
+- **Nothing in a frame**: the wiki lets its articles be shown within another site's page, where unseen clicks could be led to a save. The loader puts
+  no button there, and the editor's file refuses too.
+- **The script is written so that saving does not change it**: MediaWiki turns every saved text into Unicode's NFC, by which an expression with a sign that this takes
+  apart would no longer be one (one of a library's was so). What would change is written by its number, and the build stops where that would not mean the same.
+- **An open menu of fixes stays as it was opened**, though a lookup answers meanwhile. The entries of a settlement's or an order's input still follow what is
+  typed, and the wiki's articles come below the page's own a moment later; what is picked there is seen in the input.
+- **While VisualEditor or the wiki's own wikitext editor in place is open, a click says to finish that first**, and the editor does not open over what is typed there.
+- **Links to the wiki's own pages have the address that the wiki itself gives**, so that they are right on a wiki for trials too.
+- **The address leads an open editor to another row**, once a window over the list is closed.
+- **The browser's Back**, while the editor is open: when it was opened by a link to `#monument-lists` on the page, the address changes and the editor stays (it goes to
+  the row that the earlier address names, if any); when by the button, the wiki's page is left as at any other time. The changes are kept in the browser.
+- **The loader is silent when its one question fails**: there is no button then, and nothing says why but the browser's list of requests.
+- **In Minerva** the button is an icon, as its neighbours are, and that it loads is said in a notice.
+- **In Vector 2022 on a narrow window** the skin itself puts the button into its menu "More".
+
+What it does not do:
+
+- The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
+- `monument-lists.js` is 475 KB (140 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- An address with an id finds the first of several rows with it.
+
 ## Not tried
 
-- No real save: that comes with the script for the wiki, on a disposable wiki. No regular editor has used it.
+- Wikipedia itself: the script was tried with real saves on a MediaWiki 1.47.1 of our own, in its five skins, with made-up lists and templates. It has no Wikidata, no
+  sign-in across wikis and no replicas that lag. No regular editor has used it.
 - Firefox, Safari and screen readers.

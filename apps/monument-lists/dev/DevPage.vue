@@ -32,6 +32,8 @@ const wikidata = {
   get: (params: Parameters<typeof wiki.get>[0]) =>
     params.ids === 'Q99999909' ? Promise.reject(new Error('offline')) : wiki.get(params)
 }
+const address = (page: string, params: Record<string, string> = {}): string =>
+  `https://${config.wiki}/w/index.php?${new URLSearchParams({ title: page, ...params })}`
 const apis = { list: answers, commons: wiki, wikidata }
 /** What the editor told as it was closed. */
 const told = ref<string>()
@@ -82,6 +84,7 @@ function choose(name: string, event: Event): void {
       :config="config"
       :title="shown.title"
       :language="language"
+      :address="address"
       :text-maker="save === 'guard refuses' ? mistaken : undefined"
       @close="(note?: string) => ((closed = true), (told = note))"
     />

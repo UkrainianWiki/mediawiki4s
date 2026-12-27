@@ -2,9 +2,10 @@
 // is drawn: the rows out of view are not drawn at all, and the rows in view are given these lines
 // and no more, so that what is drawn is as high as what was reckoned.
 import type { RowView } from '../state/useList.ts'
-import { thumb, type Column } from './columns.ts'
+import { thumb } from './columns.ts'
+import { type Column } from '../fields.ts'
 import type { Note, RowNotes } from './notes.ts'
-import { plain } from './links.ts'
+import { plain } from '../links.ts'
 import { linesIn, shownValue, smallSize, textWidth, valueSize } from './text.ts'
 
 export interface RowLayout {

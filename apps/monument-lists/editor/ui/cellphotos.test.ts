@@ -56,6 +56,21 @@ async function enter(element: Element): Promise<void> {
 }
 
 describe('a photo cell being edited', () => {
+  // The table's style asks for the marks on the input's own element, which lies over the rows.
+  test('is marked for the room that its search takes, and for the files found', async () => {
+    const { editor } = await openList([mill()])
+    await editPhoto(editor)
+    const classes = () => editor.find('.ml-grid .ml-cell__input').classes()
+    expect(classes()).toContain('ml-cell__input--search')
+    expect(classes()).not.toContain('ml-cell__input--found')
+    await searchButton(editor).trigger('click')
+    await flushPromises()
+    expect(classes()).toContain('ml-cell__input--found')
+    await press(editor, 'Escape')
+    await editPhoto(editor)
+    expect(classes()).not.toContain('ml-cell__input--found')
+  })
+
   test('searches only when asked, and takes the chosen file as one step', async () => {
     const { editor, wiki } = await openList([mill()])
     await editPhoto(editor)
@@ -112,7 +127,9 @@ describe('a photo cell being edited', () => {
       scrolled.length = 0
       tells.at(-1)!()
       await flushPromises()
-      expect(scrolled).toEqual([['ml-cell__input', { block: 'nearest', inline: 'nearest' }]])
+      expect(scrolled).toEqual([
+        [expect.stringContaining('ml-cell__input'), { block: 'nearest', inline: 'nearest' }]
+      ])
       // Told again of results no higher, as at each key typed, the page is left where it is.
       scrolled.length = 0
       tells.at(-1)!()

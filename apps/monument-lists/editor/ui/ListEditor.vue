@@ -40,12 +40,10 @@ import {
 import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { applyChanges } from '../wikitext/change.ts'
-import type { Span } from '../wikitext/page.ts'
-import { asking } from './asking.ts'
 import type { Given } from './bulk.ts'
-import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
-import { columnsOf, labelIn } from './columns.ts'
-import { contextKey } from './context.ts'
+import { fixLabel } from './broken.ts'
+import { columnsOf, labelOf } from '../fields.ts'
+import { contextKey, type Address } from './context.ts'
 import { useDrafts, type Draft } from './drafts.ts'
 import { useIdChecks } from './idChecks.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
@@ -53,11 +51,14 @@ import ArrivalNote from './ArrivalNote.vue'
 import ConflictDialog from './ConflictDialog.vue'
 import WikidataPanel from './WikidataPanel.vue'
 import ListTable from './ListTable.vue'
-import { findingText, rowNotes } from './notes.ts'
+import { findingText } from './notes.ts'
 import PasteDialog, { type Pasted } from './PasteDialog.vue'
 import ReviewDialog from './ReviewDialog.vue'
 import RowForm from './RowForm.vue'
+import { rowsTold } from './told.ts'
 import { blockedText, menuItems, rowsKey, type RowAction } from './rowMenu.ts'
+import PageNote from './PageNote.vue'
+import SaversLine from './SaversLine.vue'
 import SafeFixes from './SafeFixes.vue'
 import SetFieldDialog from './SetFieldDialog.vue'
 import ShortList from './ShortList.vue'
@@ -68,15 +69,21 @@ const props = defineProps<{
   apis: Apis
   config: ListConfig
   title: string
+  /** The number of the page, by which it is known though its title may be another's by now. */
+  page?: number
   language: string
+  /** The addresses of the wiki's pages. */
+  address: Address
+  /** The id of the row to go to first: any text, as an address may give it. */
+  openAt?: string
   /** See `useList`: for the page of `npm run dev` to show a refusal of the guard. */
   textMaker?: typeof applyChanges
 }>()
 const emit = defineEmits<{
   /** The editor is to be closed; with what the person should be told where it was. */
   close: [told?: string]
-  /** The person turns to a row's wikitext, at a piece of the page where one is known. */
-  mend: [key: number, span?: Span]
+  /** The page is saved, or may be, no answer having come: what the wiki shows of it is old. */
+  saved: []
 }>()
 const msg = messagesIn(() => props.language)
 provide(messagesKey, msg)
@@ -93,7 +100,10 @@ function browserStorage(): Storage {
   }
 }
 
-const list = useList(props.apis, props.config, props.title, browserStorage(), props.textMaker)
+const list = useList(props.apis, props.config, props.title, browserStorage(), {
+  page: props.page,
+  textMaker: props.textMaker
+})
 const {
   rows,
   listed,
@@ -107,6 +117,8 @@ const {
   failure,
   uncertain,
   arrival,
+  away,
+  meanwhile,
   unapplied,
   storageFailed,
   versionsUnused,
@@ -130,7 +142,13 @@ const {
   }
 )
 const files = fileLookups(props.apis, list.known)
-provide(contextKey, { apis: props.apis, config: props.config, rows, files })
+provide(contextKey, {
+  address: props.address,
+  apis: props.apis,
+  config: props.config,
+  rows,
+  files
+})
 void list.ready.then(() => lookUpOrders(props.apis, props.config, list.known))
 
 const query = ref('')
@@ -185,12 +203,22 @@ const shown = computed(() => {
   })
 })
 
-const readonly = computed(() => status.value !== 'ready' || uncertain.value)
+const moved = computed(() => away.value?.kind === 'moved')
+const readonly = computed(() => status.value !== 'ready' || uncertain.value || moved.value)
+/** The newest revision of others that the person was told of and wants told no more. */
+const seen = shallowRef<number>()
+const news = computed(() => {
+  const told = meanwhile.value
+  const has = count.value + conflicts.value.length > 0
+  return has && !away.value && told?.to !== seen.value ? told : undefined
+})
 
 /** By which a tick finds its row after a new reading: none where the row has no id of the form. */
 const idShape = props.config.idPattern === undefined ? undefined : new RegExp(props.config.idPattern)
+const idText = (row: RowView): string =>
+  props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join('-')
 function idOf(row: RowView): string {
-  const id = props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join('-')
+  const id = idText(row)
   return idShape && !idShape.test(id) ? '' : id
 }
 const ticks = useTicks(() => rows.value, idOf)
@@ -375,52 +403,28 @@ const beside = (step: 1 | -1): number | undefined => {
 }
 
 const columns = computed(() => columnsOf(props.config, props.language, true))
-const signsOfRows = computed(() => signsByRow(findings.value))
-const read = {
-  wikitext: list.wikitext,
-  offset: list.offset,
-  signs: (key: number) => signsOfRows.value.get(key)
-}
-const broken = computed(() => {
-  const row = openRow.value
-  // A row whose text is being written is shown as text wherever it is shown.
-  return row && row.row !== undefined && (row.problem || drafts.value.has(row.key))
-    ? brokenRow(row, columns.value, props.language, read)
-    : undefined
-})
-const faults = (row: RowView): string =>
-  brokenRow(row, columns.value, props.language, read)
-    .signs.map(sign => signText(msg, sign))
-    .join(' ')
-
-const noted = rowNotes()
-const shortNotes = computed(() =>
-  phone.value
-    ? noted(
-        rows.value,
-        findings.value,
-        columns.value,
-        props.config,
-        props.language,
-        msg,
-        numberOf
-      )
-    : new Map()
-)
-
-const { ask } = asking({
-  findings: () => findings.value,
+const told = rowsTold({
   rows: () => rows.value,
+  findings: () => findings.value,
+  columns: () => columns.value,
   config: props.config,
+  language: () => props.language,
   msg,
   numberOf,
+  wikitext: list.wikitext,
+  offset: list.offset,
   offers: list.offers,
   apply: offers => void apply(offers),
   commit: (key, field, value) => commit(key, field, value),
   go: key => (opened.value = key)
 })
-const fieldNames = computed(() => new Set(columns.value.map(column => column.field.name)))
-const askShort = (key: number, field?: string) => ask(key, fieldNames.value, field)
+const broken = computed(() => {
+  const row = openRow.value
+  // A row whose text is being written is shown as text wherever it is shown.
+  return row && row.row !== undefined && (row.problem || drafts.value.has(row.key))
+    ? told.broken(row)
+    : undefined
+})
 
 const short = useTemplateRef<InstanceType<typeof ShortList>>('short')
 
@@ -489,13 +493,31 @@ const comparing = ref<number>()
 async function closeWikidata(): Promise<void> {
   const key = comparing.value
   comparing.value = undefined
-  await nextTick()
-  // The dialog gives the focus back in its own time, and what opened it may be gone by then.
-  setTimeout(() => {
+  await afterDialog(() => {
     if (key !== undefined && opened.value !== key) void goOn(key, 'row')
     else keepFocus()
   })
 }
+/** How often the person was taken to a row that they or an address named. */
+let taken = 0
+/**
+ * `run` once a dialog that closes has given the focus back, which it does in its own time; not
+ * where the person is taken to a row meanwhile, which keeps the focus.
+ */
+async function afterDialog(run: () => void): Promise<void> {
+  const before = taken
+  await nextTick()
+  setTimeout(() => {
+    if (taken === before) run()
+  })
+}
+/** The window that a button opened is closed: the focus goes back to it. */
+const backTo = (button: InstanceType<typeof CdxButton> | null): Promise<void> =>
+  afterDialog(() => {
+    const opener = button?.$el as HTMLButtonElement | undefined
+    if (opener && !opener.disabled) opener.focus()
+    else keepFocus()
+  })
 
 function runRow(key: number, action: RowAction): void {
   done.value = ''
@@ -530,11 +552,13 @@ function runRow(key: number, action: RowAction): void {
 
 const rowsClosed = (): string | undefined => {
   if (!readonly.value) return undefined
+  if (moved.value) return msg('row-why-moved')
   return msg(uncertain.value ? 'row-why-uncertain' : 'row-why-saving')
 }
 
 provide(rowsKey, {
   closed: rowsClosed,
+  moved: () => moved.value,
   items: key => {
     const view = rows.value.find(row => row.key === key)
     if (!view) return []
@@ -560,30 +584,18 @@ const reviewable = computed(
     [...drafts.value.values()].some(draft => draft.text !== draft.from)
 )
 
-/** The window of the changes is closed: the focus goes back to its button. */
-async function closeReview(): Promise<void> {
+function closeReview(): void {
   reviewing.value = false
-  await nextTick()
-  // The dialog gives the focus back in its own time.
-  setTimeout(() => {
-    const opener = reviewButton.value?.$el as HTMLButtonElement | undefined
-    if (opener && !opener.disabled) opener.focus()
-    else keepFocus()
-  })
+  void backTo(reviewButton.value)
 }
 
 /** Whether the clashes are being settled. */
 const settling = ref(false)
 const settleButton = useTemplateRef<InstanceType<typeof CdxButton>>('settleButton')
 
-async function closeConflicts(): Promise<void> {
+function closeConflicts(): void {
   settling.value = false
-  await nextTick()
-  setTimeout(() => {
-    const opener = settleButton.value?.$el as HTMLButtonElement | undefined
-    if (opener) opener.focus()
-    else keepFocus()
-  })
+  void backTo(settleButton.value)
 }
 
 /** The window of review opens over the list; from it the clashes are settled. */
@@ -615,12 +627,49 @@ function toReview(): void {
 
 /** From the window to a row, which is shown whatever the search asks for. */
 async function goTo(key: number): Promise<void> {
+  taken++
   settling.value = false
   reviewing.value = false
   reveal()
+  // A removed row has no form: the one of another row gives way to the list.
+  if (!rows.value.some(row => row.key === key)) opened.value = undefined
   await nextTick()
   await goOn(key, 'row')
 }
+
+/** The id that an address asks for, until the person can be taken to its row. */
+let wantedId: string | undefined
+/** A window is open over the list: what is chosen or typed in it is not to be lost. */
+const busy = computed(
+  () =>
+    reviewing.value ||
+    settling.value ||
+    setting.value ||
+    askingClose.value ||
+    [pasting, moving, comparing, asked].some(one => one.value !== undefined)
+)
+async function goToWanted(): Promise<void> {
+  const id = wantedId
+  wantedId = undefined
+  if (!id || !revision.value) return
+  tell('')
+  await nextTick()
+  // One that will be saved before one that is removed.
+  const found = [...rows.value, ...listed.value].find(row => idText(row) === id)
+  if (found) await goTo(found.key)
+  else tell(msg('open-not-found', id))
+}
+async function goToId(id: string): Promise<void> {
+  wantedId = id
+  await list.ready
+  if (!busy.value) await goToWanted()
+}
+if (props.openAt) void goToId(props.openAt)
+defineExpose({ goToId })
+
+watch(list.outcome, outcome => {
+  if (outcome?.kind === 'saved' || outcome?.kind === 'unknown') emit('saved')
+})
 
 // Closing loses nothing where the browser keeps the changes: it is told, not asked. Where it
 // cannot, the person is asked first, also as the page is left.
@@ -635,35 +684,42 @@ function lose(): void {
   emit('close')
 }
 const leaving = (event: BeforeUnloadEvent): void => {
-  if (losing.value) event.preventDefault()
+  if (!losing.value) return
+  event.preventDefault()
+  // Chrome before 119 asks by this alone.
+  event.returnValue = true
 }
 onMounted(() => window.addEventListener('beforeunload', leaving))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', leaving))
+
+// Back from another tab of the list, which may have saved what is told here of it.
+const back = (): void => void list.lookAgain()
+onMounted(() => window.addEventListener('focus', back))
+onBeforeUnmount(() => window.removeEventListener('focus', back))
 
 /** Why the last fix, or the person's wikitext, was not made, or what of many was left. */
 const refused = shallowRef<Exclude<Rewritten | Partly, 'done'>>()
 
 const refusal = computed((): string => {
-  const told = refused.value
+  const why = refused.value
   // A question is asked in a dialog, not told here.
-  if (told === undefined) return ''
-  if (typeof told === 'string') return msg(told === 'conflicts' ? 'fix-wait' : 'fix-gone')
-  if (told.kind === 'left') {
-    const numbers = new Map(rows.value.map((row, i) => [row.key, i + 1]))
-    const places = told.offers.map(({ key, field, sign, fix }) => {
-      const number = numbers.get(key) ?? 0
+  if (why === undefined) return ''
+  if (moved.value) return msg('row-why-moved')
+  if (typeof why === 'string') return msg(why === 'conflicts' ? 'fix-wait' : 'fix-gone')
+  if (why.kind === 'left') {
+    const places = why.offers.map(({ key, field, sign, fix }) => {
+      const number = numberOf(key)
       const what = fixLabel(msg, sign, fix)
       if (field === undefined) return msg('fix-safe-row', number, what)
-      const found = props.config.fields.find(one => one.name === field)
-      return msg('fix-safe-item', number, found ? labelIn(found.label, props.language, field) : field, what)
+      return msg('fix-safe-item', number, labelOf(props.config, field, props.language), what)
     })
     return msg('fix-left', places.join('; '))
   }
-  if (told.kind === 'splits') return ''
-  if (told.kind === 'renumbers') return msg('mend-waits')
-  if (told.kind === 'held') return msg('rewrite-held', told.count)
-  return told.rows.length > 0
-    ? msg('rewrite-harms', told.rows.length, told.rows.join(', '))
+  if (why.kind === 'splits') return ''
+  if (why.kind === 'renumbers') return msg('mend-waits')
+  if (why.kind === 'held') return msg('rewrite-held', why.count)
+  return why.rows.length > 0
+    ? msg('rewrite-harms', why.rows.length, why.rows.join(', '))
     : msg('rewrite-around')
 })
 
@@ -715,6 +771,9 @@ async function closed(): Promise<void> {
 }
 /** The person's text that waits to be agreed to. */
 const asked = shallowRef<{ key: number; text: string; done: () => void; count: number }>()
+watch(busy, is => {
+  if (!is) void goToWanted()
+})
 
 function rewrite(key: number, text: string, done: () => void, agreed = false): void {
   asked.value = undefined
@@ -795,7 +854,7 @@ const found = computed(() => {
         ref="reviewButton"
         action="progressive"
         weight="primary"
-        :disabled="readonly || !reviewable"
+        :disabled="(readonly && !moved) || !reviewable"
         @click="reviewing = true"
       >
         {{ msg('review') }}
@@ -821,10 +880,15 @@ const found = computed(() => {
     <ArrivalNote
       :arrival="arrival"
       :beyond="list.beyond.value"
-      :wiki="config.wiki"
       :title="title"
       @read="list.reload"
     />
+    <PageNote :list="list" />
+    <CdxMessage v-if="news" class="ml-meanwhile">
+      <SaversLine :meanwhile="news" />
+      <p v-if="!conflicts.length">{{ msg('meanwhile-carried') }}</p>
+      <CdxButton @click="seen = news.to">{{ msg('dismiss') }}</CdxButton>
+    </CdxMessage>
     <CdxMessage v-if="conflicts.length" type="warning" class="ml-clashing">
       <p>{{ msg('conflicts', conflicts.length) }}</p>
       <CdxButton ref="settleButton" class="ml-settle" :disabled="readonly" @click="settling = true">
@@ -894,32 +958,33 @@ const found = computed(() => {
       <p v-else-if="shown.length === 0 && !openRow" class="ml-empty">{{ msg('no-rows-match') }}</p>
       <div class="ml-main" :class="{ 'ml-main--beside': openRow && !phone }">
         <template v-if="phone">
-          <ShortList
-            v-if="!openRow"
-            v-show="drawn"
-            ref="short"
-            :rows="shown"
-            :filtering="filtering"
-            :tables="tables"
-            :notes="shortNotes"
-            :faults="faults"
-            :number-of="numberOf"
-            :config="config"
-            :language="language"
-            :label="title"
-            :ask="askShort"
-            :drafts="drafts"
-            :ticked="ticks.ticked.value"
-            @tick="ticks.toggle"
-            @tick-all="ticks.set"
-            @open="opened = $event"
-          />
+          <div v-if="!openRow" v-show="drawn">
+            <ShortList
+              ref="short"
+              :rows="shown"
+              :filtering="filtering"
+              :tables="tables"
+              :notes="told.notes.value"
+              :faults="told.faults"
+              :number-of="numberOf"
+              :config="config"
+              :language="language"
+              :label="title"
+              :ask="told.ask"
+              :drafts="drafts"
+              :ticked="ticks.ticked.value"
+              @tick="ticks.toggle"
+              @tick-all="ticks.set"
+              @open="opened = $event"
+            />
+          </div>
         </template>
         <div v-else v-show="drawn" class="ml-main__table">
           <ListTable
             ref="table"
             :rows="listed"
             :shown="shown"
+            :number-of="numberOf"
             :filtering="filtering"
             :tables="tables"
             :findings="findings"
@@ -938,7 +1003,6 @@ const found = computed(() => {
             @tick-all="ticks.set"
             @paste="pasting = $event"
             @apply="apply"
-            @mend="(key: number, span?: Span) => emit('mend', key, span)"
             @draft="setDraft"
             @rewrite="rewrite"
             @reveal="reveal"
@@ -970,7 +1034,6 @@ const found = computed(() => {
           @commit="commitAll"
           @apply="apply"
           @draft="(draft?: Draft) => setDraft(openRow!.key, draft)"
-          @mend-at="(key: number, span?: Span) => emit('mend', key, span)"
         />
       </div>
     </template>
@@ -1191,7 +1254,7 @@ const found = computed(() => {
   gap: 0.5rem;
   padding: 0.5rem;
   border: 1px solid var(--border-color-progressive, #36c);
-  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+  background-color: var(--background-color-progressive-subtle, #e8eeff);
 }
 
 .ml-editor .ml-ticked__count {

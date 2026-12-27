@@ -22,7 +22,7 @@ afterEach(() => {
   closeEditors()
 })
 
-const main = 'monument-lists:en.wikipedia.org:List of things'
+const main = 'monument-lists:en.wikipedia.org#101'
 const notes = () =>
   [...document.querySelectorAll<HTMLElement>('.ml-unapplied')].map(
     note => `${note.textContent} ${note.querySelector('textarea')?.value ?? ''}`

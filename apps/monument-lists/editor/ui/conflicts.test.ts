@@ -380,7 +380,7 @@ describe('a row mended that holds what was read', () => {
     expect(list.conflicts.value).toMatchObject([{ reason: 'value' }])
     await begin()
     expect(said()).toContain(told)
-    expect(said()).not.toContain('Somebody changed')
+    expect(said()).not.toContain('This value was changed')
   })
 })
 

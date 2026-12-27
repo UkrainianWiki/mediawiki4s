@@ -65,11 +65,12 @@ Measured on 2026-12-26 over all current Ukrainian lists, unless said otherwise.
 over 200 KB. WLE: 90 pages with 9,206 rows. 344 ids stand in two or more rows, some on purpose.
 
 **Who edits, and what.** From the full history of all 4,362 pages (former lists among them), 119,668 revisions
-since March 2012: people made 52,411 edits that touched WLM rows, from 796 accounts. In a year between 32% and
-61% of the edits change one row and 13% to 34% change five or more. Yearly editors fell from 179 in 2012 to 45 in
-2026, and since 2022 one account makes 53% to 63% of the edits. The fields edited most often are the photo, name,
-address, gallery, year, settlement, reference and protection number. Since 2025 the reference is changed in more
-rows than any other field. WLE rows had 8,623 edits from 264 accounts, and 12 people edited them in 2026.
+since March 2012: people made 49,814 edits that touched WLM rows, from 794 accounts. Left out are accounts with "bot"
+in the name, those that are or were in the wiki's group of bots, and edits tagged as made with AutoWikiBrowser or
+QuickCategories. In a year between 31% and 60% of the edits change one row and 14% to 38% change five or more. Yearly editors
+fell from 178 in 2012 to 44 in 2026, and since 2022 one account makes 55% to 69% of the edits, by hand in the wiki's own
+wikitext editor. The fields edited most often are the name, photo, address, gallery, year, settlement, reference and protection number. Since 2025 the reference is changed in more
+rows than any other field. WLE rows had 8,604 edits from 262 accounts, and 12 people edited them in 2026.
 
 **Wikidata.** 115,695 WLM rows name an item that carries the row's id (P2186, written with the prefix `UA-`),
 412 rows have no item and 28 ids differ. The photo differs in 3,317 rows and is only in the list in 2,292.
@@ -178,7 +179,7 @@ talking about before stage 2; stage 1 does not depend on it.
 | `apps/monument-lists/server` | Scala, unpublished: the copy of all lists, search, matching, documents | 2 |
 
 The names are my call. The npm side follows `bots/metrics/web`: Vue 3, Codex, Vite, TypeScript, vitest,
-banana-i18n, with the interface in English and Ukrainian first.
+MediaWiki's form of texts (`{{PLURAL:$1|…}}`), read by `editor/i18n/messages.ts`, with the interface in English and Ukrainian first.
 
 ## The editor
 
@@ -193,9 +194,9 @@ banana-i18n, with the interface in English and Ukrainian first.
 
 - **Two ways to edit:** a click on a cell edits it in place, and a button of the row opens a form with every
   field, in the order in which the lists' wikitext has them. On a narrow screen only the form is used, with the rows as a list.
-- **What people edit** was counted in 43,635 edits of the WLM lists by 764 editors (each editor weighing the same, a share of their edits):
-  the photo 52%, the name 27%, the address 15%, coordinates 10%, the settlement 8%, the gallery and the year 7% each, the protection
-  number 2%, the kind 1%. By edits alone the gallery is in 22%, and 75% of the edits of one row change one field. So a photo is
+- **What people edit** was counted in 40,470 edits of the WLM lists by 762 editors (bots left out as above, and reverts; each editor weighing the same, a share of their edits):
+  the photo 52%, the name 27%, the address 16%, coordinates 10%, the settlement 8%, the gallery and the year 7% each, the protection
+  number 2%, the kind 1%. By edits alone the gallery is in 24%, and 72% of the edits of one row change one field. So a photo is
   searched for in its cell and the gallery is a column. For that column the one of Wikidata's items is past the edge of a 1280 px screen
   on 133 more of 1,560 lists.
 - **Fields know their kind:** a photo is picked from the Commons files that carry the id; coordinates are typed,
