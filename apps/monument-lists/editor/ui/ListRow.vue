@@ -9,14 +9,13 @@ import { computed } from 'vue'
 import { useMessages } from '../i18n/messages.ts'
 import type { Sign } from '../signs.ts'
 import type { RowView } from '../state/useList.ts'
-import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
 import BrokenRow from './BrokenRow.vue'
 import type { Draft } from './drafts.ts'
-import type { Column } from './columns.ts'
+import { isLocked as lockedIn, type Column } from '../fields.ts'
 import { belowOf, type RowLayout } from './layout.ts'
 import ListCell, { type Ending } from './ListCell.vue'
-import type { RowNotes } from './notes.ts'
+import { noteKeys, type RowNotes } from './notes.ts'
 import NoteText from './NoteText.vue'
 import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
@@ -71,7 +70,6 @@ const emit = defineEmits<{
   done: [key: number, col: number, how: Ending]
   open: [key: number]
   showAll: [key: number]
-  mend: [key: number, span?: Span]
   rewrite: [key: number, text: string]
   draft: [key: number, draft?: Draft]
   go: [key: number]
@@ -89,12 +87,10 @@ const below = computed(() =>
     ? belowOf(props.notes, props.columns, (label, text) => msg('row-word', label, text))
     : (props.notes?.row ?? [])
 )
+const keys = computed(() => noteKeys(below.value))
 
 /** Whether the rows held inside the row keep this field from being set. */
-const isLocked = (field: string): boolean => {
-  const locked = props.view.locked
-  return locked !== undefined && (locked.fields === undefined || locked.fields.has(field))
-}
+const isLocked = (field: string): boolean => lockedIn(props.view, field)
 
 /** By hand is in the cell of the field, where it has one, which a row shown as text has not. */
 function manualOf(field?: string): (() => void) | undefined {
@@ -184,7 +180,6 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :tabbable="active !== null && active > 0"
         :ask="(sign: Sign) => askSign(view.key, sign)"
         @show-all="emit('showAll', view.key)"
-        @mend="span => emit('mend', view.key, span)"
         @rewrite="text => emit('rewrite', view.key, text)"
       />
     </div>
@@ -219,7 +214,7 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
     <div v-if="below.length" class="ml-below" data-below role="gridcell">
       <p
         v-for="(note, at) in below"
-        :key="at"
+        :key="keys[at]"
         class="ml-note"
         :class="{ 'ml-note--stops': note.stops }"
         :style="{ '--ml-lines': layout.belows[at] }"

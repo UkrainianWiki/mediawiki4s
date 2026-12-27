@@ -2,8 +2,8 @@
 // every stretch of the page written anew, in the order of the page.
 import type { ListConfig } from '../../config/lists.ts'
 import { unlinked } from '../parts.ts'
-import { columnsOf, monumentOf } from '../ui/columns.ts'
-import { plain } from '../ui/links.ts'
+import { columnsOf, monumentOf } from '../fields.ts'
+import { plain } from '../links.ts'
 import type { Change } from '../wikitext/change.ts'
 import type { Mend } from '../wikitext/mend.ts'
 import type { Page } from '../wikitext/page.ts'
@@ -108,19 +108,26 @@ function lines(hunks: Hunk[], read: string, now: string): Hunk[] {
   return wide
 }
 
-/** The id and name by which a row is told: its first column of text, without footnote and links. */
+/** The id and name by which a row is told, without footnote and links. */
 export function namesOf(
   values: ReadonlyMap<string, string>,
   config: ListConfig
 ): { id: string; name: string } {
-  const columns = columnsOf(config, config.lang, true)
-  const field = columns.find(one => !one.id && one.field.kind === 'text')?.field.name
+  const field = columnsOf(config, config.lang, true).find(column => column.isName)?.field.name
   const written = (values.get(field ?? '') ?? '').replace(footnote, '')
   return {
     id: monumentOf(values, config),
     name: plain(written, config.filePrefixes).split('\n')[0]!
   }
 }
+
+/** A row in one line; '' where it has neither an id nor a name. */
+export const inLine = ({ id, name }: { id: string; name: string }): string =>
+  [id, name].filter(Boolean).join(' · ')
+
+/** A row in one line, by its values. */
+export const titleOf = (values: ReadonlyMap<string, string>, config: ListConfig): string =>
+  inLine(namesOf(values, config))
 
 export function reviewOf(list: Reviewed, config: ListConfig): ReviewItem[] {
   const written = list.written()

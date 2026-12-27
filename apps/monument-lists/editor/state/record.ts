@@ -14,6 +14,8 @@ export interface Group {
 }
 
 export interface Stored extends Group {
+  /** The title that the page had, by which another page made under it finds what was kept. */
+  title?: string
   /** The changes in conflict, which still speak of the revisions they were made on. */
   held: Group[]
   /** The text of a save that no answer has told the end of, and what else it is known by. */
@@ -146,7 +148,7 @@ function partsOf(value: Fields): Stored {
     damaged(part)
     return []
   }
-  const { version: _, held, sent, about, doubt, lost, drafts, apart, ...own } = value
+  const { version: _, title, held, sent, about, doubt, lost, drafts, apart, ...own } = value
   const [group = { revision: 0, changes: [] }] = groupOf(own)
   const others = whole(held, isObject).flatMap(groupOf)
   const mends = whole(lost, isMend)
@@ -160,6 +162,7 @@ function partsOf(value: Fields): Stored {
   } else if (sent !== undefined && !isText(sent)) open = untold()
   return {
     ...group,
+    ...(isText(title) && { title }),
     held: others,
     // Without what is known of it beside, a save is still told by its text.
     ...(isText(sent) && { sent, ...(isAbout(about) && { about }) }),

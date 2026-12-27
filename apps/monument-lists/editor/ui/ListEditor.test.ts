@@ -422,8 +422,10 @@ describe('what the state tells', () => {
     closeEditorOnly(first.editor)
     wiki.change(title, was => was.replace('Mill', 'Theirs'))
     const { editor } = await openEditor('', { wiki })
-    expect(notices(editor)).toHaveLength(1)
-    expect(notices(editor)[0]).toContain('1 change clashes')
+    expect(notices(editor)).toHaveLength(2)
+    expect(notices(editor)[0]).toContain('ExampleOther')
+    expect(notices(editor)[0]).not.toContain('carried over')
+    expect(notices(editor)[1]).toContain('1 change clashes')
   })
 })
 

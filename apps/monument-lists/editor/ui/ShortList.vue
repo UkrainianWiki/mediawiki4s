@@ -23,12 +23,12 @@ import { useMessages } from '../i18n/messages.ts'
 import { unlinked } from '../parts.ts'
 import type { RowView } from '../state/useList.ts'
 import type { Action } from './actions.ts'
-import { columnsOf, monumentOf } from './columns.ts'
+import { columnsOf, monumentOf } from '../fields.ts'
 import { useEditor } from './context.ts'
 import type { Draft } from './drafts.ts'
 import { belowOf } from './layout.ts'
-import { plain } from './links.ts'
-import type { Note, RowNotes } from './notes.ts'
+import { plain } from '../links.ts'
+import { noteKeys, type Note, type RowNotes } from './notes.ts'
 import { noteIcon } from './noteIcon.ts'
 import QuickFix from './QuickFix.vue'
 import { rowsKey } from './rowMenu.ts'
@@ -69,9 +69,7 @@ const rowActions = inject(rowsKey)
 const { files } = useEditor()
 
 const columns = computed(() => columnsOf(props.config, props.language, true))
-const nameField = computed(
-  () => columns.value.find(column => !column.id && column.field.kind === 'text')?.field.name
-)
+const nameField = computed(() => columns.value.find(column => column.isName)?.field.name)
 const fieldsOf = (kind: string): string[] =>
   props.config.fields.filter(field => field.kind === kind).map(field => field.name)
 const placeField = computed(() => fieldsOf('place')[0])
@@ -129,7 +127,8 @@ const shortOf = (row: RowView) => {
     place: plain(value(placeField.value)),
     photo: value(photoField.value),
     unfinished: props.drafts.has(row.key),
-    wrong
+    wrong,
+    keys: noteKeys(wrong)
   }
 }
 
@@ -314,7 +313,7 @@ defineExpose({ focusRow, refocus })
         <div :id="`${uid}-${item.row.key}-wrong`">
           <p
             v-for="(note, at) in item.entry.wrong"
-            :key="at"
+            :key="item.entry.keys[at]"
             class="ml-short__wrong"
             :class="{ 'ml-short__wrong--stops': note.stops }"
           >
@@ -393,7 +392,7 @@ defineExpose({ focusRow, refocus })
 }
 
 /* The entry is no higher than what it says: its open menu reaches out of it. */
-.ml-short__entry:has([aria-expanded='true']) {
+.ml-short__entry:is([data-ml-row], [data-ml-fix]) {
   z-index: 3;
   overflow: visible;
 }
@@ -500,11 +499,6 @@ defineExpose({ focusRow, refocus })
 .ml-short__wrong .ml-quickfix {
   position: relative;
   z-index: 1;
-}
-
-.ml-short__entry:has(.ml-quickfix [aria-expanded='true']) {
-  z-index: 3;
-  overflow: visible;
 }
 
 .ml-short__wrong .cdx-icon {

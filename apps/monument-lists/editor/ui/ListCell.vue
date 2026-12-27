@@ -15,10 +15,11 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import type { Action } from './actions.ts'
-import { choicesIn, type Column } from './columns.ts'
+import { choicesIn } from './columns.ts'
+import type { Column } from '../fields.ts'
 import { chooses, settled } from './drafting.ts'
 import FieldInput from './FieldInput.vue'
-import { linked } from './links.ts'
+import { linked } from '../links.ts'
 import type { Note } from './notes.ts'
 import NoteText from './NoteText.vue'
 import { noteIcon } from './noteIcon.ts'
@@ -66,6 +67,8 @@ const draft = ref('')
 const initial = ref('')
 /** Whether the cell is opened for its search, which is then made at once. */
 const seek = ref(false)
+/** Whether the search has listed photos. */
+const found = ref(false)
 function find(): void {
   seek.value = true
   emit('edit', props.index)
@@ -95,7 +98,7 @@ watch(
       // Closed without the cell having been left or ended: what was typed is taken all the same.
       // Escape and a picked file have ended it, so that this takes nothing after them.
       end('leave')
-      seek.value = false
+      seek.value = found.value = false
       return unheard()
     }
     edited = props.column
@@ -225,6 +228,7 @@ function focusout(event: FocusEvent): void {
       v-if="editing"
       v-model="draft"
       class="ml-cell__input"
+      :class="{ 'ml-cell__input--search': finds, 'ml-cell__input--found': found }"
       :field="column.field"
       :initial="initial"
       :language="language"
@@ -237,8 +241,9 @@ function focusout(event: FocusEvent): void {
       @more="more = true"
       @chosen="end('enter')"
       @told="tellOf"
+      @found="found = $event"
     />
-    <div v-else class="ml-cell__content">
+    <div v-else class="ml-cell__content" :class="{ 'ml-cell__content--two': lines > 1 }">
       <Thumb v-if="column.field.kind === 'photo' && value" :name="value" />
       <!-- A Tab stop with its cell alone, as the sign of a warning is. -->
       <CdxButton

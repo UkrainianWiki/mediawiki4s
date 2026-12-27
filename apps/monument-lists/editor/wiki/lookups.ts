@@ -1,6 +1,7 @@
 // What is looked up about the values of rows: photos, orders, the uses of an id and the next free
 // one, places and Wikidata's values.
 import type { IdSeries, ListConfig } from '../../config/lists.ts'
+import { shownText } from '../checks.ts'
 import { partsFrom, unlinked, type Part } from '../parts.ts'
 import { readPage, valueOf } from '../wikitext/page.ts'
 import { plainText, type Params, type WikiApi } from './api.ts'
@@ -16,14 +17,6 @@ export interface Apis {
 export interface Order {
   key: string
   title: string
-}
-
-export interface WikidataRow {
-  id?: string
-  image?: string
-  commonscat?: string
-  lat?: string
-  lon?: string
 }
 
 /** The most titles or items that one request may name. */
@@ -310,7 +303,7 @@ export async function idsOnLists(
       if (content === undefined) continue
       read.add(page.title)
       for (const row of readPage(content, templates).rows) {
-        const id = valueOf(row, idFields[0]!).replace(comment, '').trim()
+        const id = shownText(valueOf(row, idFields[0]!))
         if (id.startsWith(start)) ids.push(id)
       }
     }
@@ -349,7 +342,7 @@ export async function nextId(
   /** The running numbers of the series among the values that have the form of an id. */
   const numbersIn = (values: string[]): number[] =>
     values.flatMap(value => {
-      const id = value.replace(comment, '').trim()
+      const id = shownText(value)
       const digits = id.slice(start.length)
       if (!id.startsWith(start) || digits.length !== width || !/^\d+$/.test(digits)) return []
       const number = Number(digits)
@@ -424,51 +417,6 @@ interface Entity {
   missing?: unknown
   redirects?: { from: string; to: string }
   claims?: Partial<Record<string, Claim[]>>
-}
-
-/** The value of the best statement that has one: a preferred over a normal, no deprecated one. */
-function best(claims: Claim[] = []): unknown {
-  const preferred = claims.filter(claim => claim.rank === 'preferred')
-  const ranked = preferred.length ? preferred : claims.filter(claim => claim.rank === 'normal')
-  return ranked.find(claim => claim.mainsnak.datavalue)?.mainsnak.datavalue?.value
-}
-
-function rowOf({ claims = {} }: Entity): WikidataRow {
-  const id = best(claims.P2186) as string | undefined
-  const image = best(claims.P18) as string | undefined
-  const commonscat = best(claims.P373) as string | undefined
-  const at = best(claims.P625) as { latitude: number; longitude: number } | undefined
-  return {
-    ...(id !== undefined && { id }),
-    ...(image !== undefined && { image }),
-    ...(commonscat !== undefined && { commonscat }),
-    ...(at && { lat: String(at.latitude), lon: String(at.longitude) })
-  }
-}
-
-/**
- * What Wikidata says of the items, by the ids asked: a redirect has its target's values, a missing
- * item and a value that is no item's id have no entry.
- */
-export async function wikidataValues(
-  apis: Apis,
-  items: string[]
-): Promise<Map<string, WikidataRow>> {
-  // A number too high for an item's id would fail the whole request.
-  const ids = [...new Set(items)].filter(item => /^Q[1-9]\d{0,8}$/.test(item))
-  const rows = new Map<string, WikidataRow>()
-  for (const group of chunks(ids, namesAtOnce)) {
-    const { entities }: { entities: Partial<Record<string, Entity>> } = await apis.wikidata.get({
-      action: 'wbgetentities',
-      ids: group.join('|'),
-      props: 'claims'
-    })
-    for (const id of group) {
-      const entity = entities[id]
-      if (entity && entity.missing === undefined) rows.set(id, rowOf(entity))
-    }
-  }
-  return rows
 }
 
 /** What is compared of an item, by the property that each is. */

@@ -282,7 +282,6 @@ export interface Lock {
 }
 
 const rowOpening = /\{\{(?!\{)((?:<!--[\s\S]*?-->|[^|{}[\]<>])*)/g
-const comments = /<!--[\s\S]*?(?:-->|$)/g
 const startsOfPage = new WeakMap<Page, number[]>()
 
 /** Where the rows start that are written in a text, read as rows or not. */
@@ -311,7 +310,7 @@ export function lockOf(page: Page, row: Row): Lock | undefined {
   const at: number[] = []
   for (let i = low; i < all.length && all[i]! < end; i += 1) at.push(all[i]!)
   if (at.length === 0) return undefined
-  const hidden = [...page.text.slice(start, end).matchAll(comments)].map(found => ({
+  const hidden = [...page.text.slice(start, end).matchAll(comment)].map(found => ({
     start: start + found.index,
     end: start + found.index + found[0].length
   }))

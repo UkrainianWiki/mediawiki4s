@@ -2,7 +2,7 @@
 // marked pieces told apart, and what a fix would make of them.
 import type { Msg } from '../i18n/messages.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
-import { labelIn, type Column } from './columns.ts'
+import { labelIn, type Column } from '../fields.ts'
 import { linesIn } from './text.ts'
 import type { Fix, Sign } from '../signs.ts'
 
@@ -267,8 +267,7 @@ export function brokenRow(
   // A row that the reader refuses for what the signs do not name says why in general.
   const signs =
     read.signs(row.key) ?? (row.problem ? [{ kind: row.problem, row: at, text: '', at: [] }] : [])
-  // Its id and the name of the monument: the first field of text that is no id.
-  const name = columns.find(column => !column.id && column.field.kind === 'text')
+  const name = columns.find(column => column.isName)
   const known = [...columns.filter(column => column.id), name]
     .flatMap(column => {
       const value = column && row.values.get(column.field.name)

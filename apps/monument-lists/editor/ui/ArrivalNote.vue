@@ -8,12 +8,12 @@ import { computed } from 'vue'
 import { useMessages } from '../i18n/messages.ts'
 import type { Item } from '../state/left.ts'
 import type { Arrival } from '../state/useList.ts'
+import { useEditor } from './context.ts'
 
 const props = defineProps<{
   arrival: Arrival | undefined
   /** Of a save found late: what it held that the list had no more. */
   beyond?: Item[]
-  wiki: string
   title: string
 }>()
 defineEmits<{ read: [] }>()
@@ -33,10 +33,8 @@ const items = {
   removed: 'arrival-more-removed',
   moved: 'arrival-more-moved'
 } as const
-const history = computed(
-  () =>
-    `https://${props.wiki}/w/index.php?title=${encodeURIComponent(props.title)}&action=history`
-)
+const { address } = useEditor()
+const history = computed(() => address(props.title, { action: 'history' }))
 </script>
 
 <template>

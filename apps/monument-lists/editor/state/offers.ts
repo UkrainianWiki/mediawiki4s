@@ -49,7 +49,3 @@ export function offersOf(
     ...(value !== undefined && { value })
   }))
 }
-
-/** Whether the fixes have been asked for already, so that asking costs nothing. */
-export const isKnownOffer = (page: Page, sign: Sign): boolean =>
-  ofPage.get(page)?.has(sign) === true

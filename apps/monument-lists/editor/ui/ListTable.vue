@@ -24,20 +24,18 @@ import { useMessages } from '../i18n/messages.ts'
 import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { pastedLines } from '../paste.ts'
 import { unlinked } from '../parts.ts'
-import type { Span } from '../wikitext/page.ts'
-import type { Action } from './actions.ts'
-import { asking } from './asking.ts'
-import { brokenHeight, brokenRow, signLines, signsByRow } from './broken.ts'
+import { brokenHeight, signLines } from './broken.ts'
 import { outdated, type Draft } from './drafts.ts'
-import { columnsOf, monumentOf, sizeColumns } from './columns.ts'
+import { sizeColumns } from './columns.ts'
+import { columnsOf, isLocked, monumentOf } from '../fields.ts'
 import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
 import { framed, widthTaker } from './measure.ts'
-import { rowNotes } from './notes.ts'
 import { rowsKey } from './rowMenu.ts'
 import type { Pasted } from './PasteDialog.vue'
 import TickBox from './TickBox.vue'
+import { rowsTold } from './told.ts'
 import { useEditor } from './context.ts'
 import { useInView } from './virtual.ts'
 
@@ -56,6 +54,8 @@ const props = defineProps<{
   all: boolean
   /** Whether the page takes no change now. */
   readonly: boolean
+  /** A row's number on the page as it will be saved: a removed row has none. */
+  numberOf: (key: number) => number
   wikitext: (row: number) => string
   /** Where a row of the page as read begins in its text. */
   offset: (row: number) => number
@@ -73,7 +73,6 @@ const emit = defineEmits<{
   /** The person asks for the whole of a row, by its number. */
   open: [key: number]
   apply: [offers: Offer[]]
-  mend: [key: number, span?: Span]
   draft: [key: number, draft?: Draft]
   /** `done` closes the person's text, once it is taken. */
   rewrite: [key: number, text: string, done: () => void]
@@ -93,24 +92,21 @@ const uid = useId()
 const rowActions = inject(rowsKey)
 
 const columns = computed(() => columnsOf(props.config, props.language, props.all))
-// Those of the page as it will be saved: a removed row has none.
-const numbers = computed(
-  () => new Map(props.rows.filter(row => !row.removed).map((row, i) => [row.key, i + 1]))
-)
-const numberOf = (key: number): number => numbers.value.get(key) ?? 0
-
-const noted = rowNotes()
-const notes = computed(() =>
-  noted(
-    props.rows,
-    props.findings,
-    columns.value,
-    props.config,
-    props.language,
-    msg,
-    numberOf
-  )
-)
+const { notes, broken: toldOf, ask, askSign } = rowsTold({
+  rows: () => props.rows,
+  findings: () => props.findings,
+  columns: () => columns.value,
+  config: props.config,
+  language: () => props.language,
+  msg,
+  numberOf: key => props.numberOf(key),
+  wikitext: row => props.wikitext(row),
+  offset: row => props.offset(row),
+  offers: finding => props.offers(finding),
+  apply: offers => emit('apply', offers),
+  commit: (key, field, value) => commit(key, field, value),
+  go: key => void go(key)
+})
 
 // Read, never set: the page that holds the editor decides the size of the text.
 const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -155,32 +151,9 @@ function showAll(key: number): void {
   whole.value = next
 }
 
-const signsOfRows = computed(() => signsByRow(props.findings))
-
-const asked = asking({
-  findings: () => props.findings,
-  rows: () => props.rows,
-  config: props.config,
-  msg,
-  numberOf: key => numberOf(key),
-  offers: finding => props.offers(finding),
-  apply: offers => emit('apply', offers),
-  commit: (key, field, value) => commit(key, field, value),
-  go: key => void go(key)
-})
-const askSign = asked.askSign
-/** The ways to mend what is told at a cell, or without a field at the row's number. */
-function ask(key: number, field?: string): Action[] {
-  return asked.ask(key, new Set(columns.value.map(column => column.field.name)), field)
-}
-
 /** What a broken row shows. */
 function brokenOf(row: RowView) {
-  const told = brokenRow(row, columns.value, props.language, {
-    wikitext: props.wikitext,
-    offset: props.offset,
-    signs: key => signsOfRows.value.get(key)
-  })
+  const told = toldOf(row)
   // As many characters as the box holds, so that the fault is never out of sight to the side.
   const most = Math.max(24, Math.min(120, Math.floor((room.value - numberWidth.value - 3) / 0.46)))
   const across = room.value - numberWidth.value
@@ -488,9 +461,8 @@ async function edit(key: number, col: number): Promise<void> {
   // A row shown as text has no cell to type in, and nothing would end the editing begun.
   if (row && asText(row)) return
   if (row?.removed) return void focusOn({ key, col })
-  const locked = row?.locked
   const field = columns.value[col - 1]?.field.name
-  if (locked && field !== undefined && (locked.fields === undefined || locked.fields.has(field))) {
+  if (row && field !== undefined && isLocked(row, field)) {
     await focusOn({ key, col })
     return
   }
@@ -829,7 +801,6 @@ function follow(event: Event): void {
             @done="done"
             @open="emit('open', $event)"
             @show-all="showAll"
-            @mend="(key: number, span?: Span) => emit('mend', key, span)"
             @rewrite="(key: number, text: string) => emit('rewrite', key, text, () => emit('draft', key))"
             @draft="(key: number, draft?: Draft) => emit('draft', key, draft)"
             @go="go"
@@ -871,7 +842,7 @@ function follow(event: Event): void {
 }
 
 /* Room for the menu of a row on a page of few rows. */
-.ml-body:has(.ml-rowmenu [aria-expanded='true']) {
+.ml-body[data-ml-row] {
   min-height: 24rem;
 }
 
@@ -921,7 +892,7 @@ function follow(event: Event): void {
 }
 
 .ml-grid .ml-row--current .ml-cell:not(.ml-cell--noted) {
-  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+  background-color: var(--background-color-progressive-subtle, #e8eeff);
 }
 
 .ml-grid .ml-row--current .ml-cell--number {
@@ -953,7 +924,7 @@ function follow(event: Event): void {
 
 @media (hover: hover) {
   .ml-grid .ml-row:not(:hover, :focus-within, .ml-row--removed)
-    .ml-rowmenu:not(:has([aria-expanded='true'])) {
+    .ml-rowmenu:not([data-ml-row]) {
     opacity: 0;
   }
 }
@@ -968,7 +939,7 @@ function follow(event: Event): void {
 }
 
 /* The open menu lies over the rows below, whose own numbers would else cover it. */
-.ml-grid .ml-cell--number:has([aria-expanded='true']) {
+.ml-grid .ml-cell--number[data-ml-row] {
   z-index: 5;
 }
 
@@ -998,7 +969,7 @@ function follow(event: Event): void {
 }
 
 .ml-grid .ml-row--ticked .ml-cell--number {
-  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+  background-color: var(--background-color-progressive-subtle, #e8eeff);
 }
 
 .ml-grid .ml-cell--digits {
@@ -1133,15 +1104,15 @@ function follow(event: Event): void {
 }
 
 /* A menu of fixes is not cut by its cell, and lies over the cells around it. */
-.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) {
+.ml-grid .ml-cell[data-ml-fix] {
   z-index: 4;
 }
 
-.ml-grid .ml-cell:has(.ml-quickfix [aria-expanded='true']) > .ml-cell__content {
+.ml-grid .ml-cell[data-ml-fix] > .ml-cell__content {
   overflow: visible;
 }
 
-.ml-grid .ml-below:has(.ml-quickfix [aria-expanded='true']) {
+.ml-grid .ml-below[data-ml-fix] {
   z-index: 4;
   overflow: visible;
 }
@@ -1190,7 +1161,7 @@ function follow(event: Event): void {
   overflow: visible;
   outline: 2px solid var(--color-progressive, #36c);
   outline-offset: -2px;
-  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.2));
+  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.06));
 }
 
 .ml-grid .ml-cell:focus > .ml-cell__content :is(.ml-cell__value, .ml-tag) {
@@ -1214,7 +1185,7 @@ function follow(event: Event): void {
 }
 
 /* A long value is read the easier across more than its column. */
-.ml-grid .ml-cell:focus > .ml-cell__content:has(.ml-cell__value--two) {
+.ml-grid .ml-cell:focus > .ml-cell__content--two {
   right: auto;
   width: max(100%, 18rem);
 }
@@ -1246,21 +1217,21 @@ function follow(event: Event): void {
 }
 
 /* A photo's input with its search lies over the rows below, as a menu does. */
-.ml-grid .ml-cell__input:has(.ml-photo__search) {
+.ml-grid .ml-cell--photo .ml-cell__input--search {
   top: 0;
   inset-inline-start: 0;
   box-sizing: border-box;
   width: max(100%, 15rem);
   max-width: calc(100cqw - var(--ml-number) - var(--ml-ids));
   padding: 0.25rem;
-  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.2));
+  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.06));
 }
 
-.ml-grid .ml-cell__input:has(.ml-found) {
+.ml-grid .ml-cell--photo .ml-cell__input--found {
   width: max(100%, 24rem);
 }
 
-.ml-grid--narrow .ml-cell__input:has(.ml-photo__search) {
+.ml-grid--narrow .ml-cell--photo .ml-cell__input--search {
   max-width: calc(100cqw - var(--ml-ids));
 }
 
@@ -1344,11 +1315,11 @@ function follow(event: Event): void {
 }
 
 /* The menu of fixes lies over the rows around. */
-.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) {
+.ml-grid .ml-broken[data-ml-fix] {
   z-index: 5;
 }
 
-.ml-grid .ml-broken:has(.ml-quickfix [aria-expanded='true']) .ml-broken__inner {
+.ml-grid .ml-broken[data-ml-fix] .ml-broken__inner {
   overflow: visible;
 }
 

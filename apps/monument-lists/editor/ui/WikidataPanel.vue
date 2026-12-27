@@ -8,11 +8,12 @@ import { CdxButton, CdxDialog, CdxMessage, CdxProgressBar } from '@wikimedia/cod
 import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
-import { namesOf } from '../state/review.ts'
+import { titleOf } from '../state/review.ts'
 import type { useList } from '../state/useList.ts'
 import { compared, type Line, type Offered } from '../state/wikidata.ts'
 import { wikidataItem, type WikidataItem } from '../wiki/lookups.ts'
-import { labelIn } from './columns.ts'
+import { shownText } from '../checks.ts'
+import { labelOf } from '../fields.ts'
 import { useEditor } from './context.ts'
 import Thumb from './Thumb.vue'
 
@@ -31,9 +32,7 @@ const view = computed(() =>
   props.row === undefined ? undefined : props.list.rows.value.find(row => row.key === props.row)
 )
 const field = config.fields.find(one => one.kind === 'wikidata')?.name
-const written = computed(() =>
-  (view.value?.values.get(field ?? '') ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '').trim()
-)
+const written = computed(() => shownText(view.value?.values.get(field ?? '') ?? ''))
 /** The item that the row names, where what it names is an item's id. */
 const item = computed(() =>
   /^q[1-9]\d{0,8}$/i.test(written.value) ? written.value.toUpperCase() : undefined
@@ -78,13 +77,11 @@ const sections = computed(() => {
   ].filter(section => section.lines.length > 0)
 })
 
-const labelOf = (name: string): string =>
-  labelIn(config.fields.find(one => one.name === name)?.label ?? {}, props.language, name)
-const title = (line: Line): string => line.fields.map(labelOf).join(', ')
+const title = (line: Line): string =>
+  line.fields.map(name => labelOf(config, name, props.language)).join(', ')
 const heading = computed(() => {
   if (!view.value) return ''
-  const { id, name } = namesOf(view.value.values, config)
-  return [id, name].filter(Boolean).join(' · ') || msg('review-unnamed')
+  return titleOf(view.value.values, config) || msg('review-unnamed')
 })
 
 const pictures = computed(() => {
@@ -121,7 +118,9 @@ async function use(value: Offered): Promise<void> {
     @update:open="emit('close')"
   >
     <h3 ref="head" class="ml-wikidata__row" tabindex="0">{{ heading }}</h3>
-    <CdxMessage v-if="written === ''">{{ msg('wikidata-no-item', labelOf(field ?? '')) }}</CdxMessage>
+    <CdxMessage v-if="written === ''">
+      {{ msg('wikidata-no-item', labelOf(config, field ?? '', language)) }}
+    </CdxMessage>
     <CdxMessage v-else-if="!item" type="warning">{{ msg('wikidata-bad-item', written) }}</CdxMessage>
     <template v-else>
       <p>
