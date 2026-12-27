@@ -8,6 +8,7 @@ import { msg, type MessageKey } from '../i18n/messages'
 import type { Tree } from '../state/useTree'
 import ActivityDetails from './ActivityDetails.vue'
 import Bases, { type CountedFigure } from './Bases.vue'
+import BudgetLinks from './BudgetLinks.vue'
 import FailureReason from './FailureReason.vue'
 import FigureText from './Figure.vue'
 import { groupsOf, keyOf, type Part } from './groups'
@@ -413,6 +414,13 @@ function insteadOf({ nothing }: Line, cell: TargetCell): string | undefined {
                   {{ ' ' }}<mark-words :marks="line.activity.data.marks" />{{ ' ' }}
                   {{ daysText(line.activity.data.start, line.activity.data.end) }}
                 </span>
+                <budget-links
+                  v-if="line.programme !== undefined || line.activity"
+                  :programme="line.programme"
+                  :activity="line.activity?.id"
+                  :whose="line.name"
+                  :year="report?.year"
+                />
               </div>
             </th>
             <template v-if="line.cells || line.activity?.data">

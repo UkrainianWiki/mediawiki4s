@@ -17,7 +17,7 @@ object CellRef:
   private val Typed = """\$?([A-Za-z]{1,3})\$?([0-9]{1,7})""".r
 
   /** The cell that `text` names, in any case and with or without `$`. */
-  private[published] def read(text: String): Option[CellRef] = text match
+  private[metrics] def read(text: String): Option[CellRef] = text match
     case Typed(column, row) =>
       Some(CellRef(columnOf(column), row.toInt - 1)).filter(_.isInSheet)
     case _ => None
@@ -35,7 +35,7 @@ object CellRef:
     if column < Letters then all else letters(column / Letters - 1, all)
 
 /** The cells between two corners, both included. */
-private[published] final case class CellRange private (first: CellRef, last: CellRef):
+private[metrics] final case class CellRange private (first: CellRef, last: CellRef):
 
   def size: Long = (last.column - first.column + 1).toLong * (last.row - first.row + 1)
 
@@ -56,7 +56,7 @@ private[published] final case class CellRange private (first: CellRef, last: Cel
       column <- first.column to last.column
     yield CellRef(column, row)
 
-private[published] object CellRange:
+private[metrics] object CellRange:
 
   /** Between any two opposite corners. */
   def of(one: CellRef, other: CellRef): CellRange = CellRange(

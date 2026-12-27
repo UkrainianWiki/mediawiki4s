@@ -88,6 +88,29 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
     read.addresses shouldBe Vector(Export, Content)
   }
 
+  it should "have the document's title, which the last answer tells" in {
+    val answers = Iterator(
+      ResponseStub.adjust(
+        Array.emptyByteArray,
+        StatusCode.TemporaryRedirect,
+        Seq(Header(HeaderNames.Location, Content))
+      ),
+      ResponseStub.adjust(
+        Bytes,
+        StatusCode.Ok,
+        Seq(
+          Header(
+            HeaderNames.ContentDisposition,
+            "attachment; filename=\"ExampleBudget.xlsx\"; filename*=UTF-8''Example%20budget.xlsx"
+          )
+        )
+      )
+    )
+    val backend = SyncBackendStub.whenAnyRequest.thenRespondF(_ => answers.next())
+    PublishedFetch(backend, Agent).workbook(Tab) shouldBe
+      Right(PublishedWorkbook(Some("Example budget"), Sheets))
+  }
+
   it should "be asked for without cookies or credentials, naming the project's page alone" in {
     val sent = to(Content)
     val withCookie = sent.copy(headers = sent.headers :+ (HeaderNames.SetCookie -> "a=b"))

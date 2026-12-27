@@ -21,6 +21,13 @@ trait PublishedSource:
   /** The sheets of the workbook that has the tab; all of the document's without a tab. */
   def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]]
 
+  /** The same with the document's own title, for a source that knows it. */
+  def workbook(address: SheetAddress): Either[FetchProblem, PublishedWorkbook] =
+    sheet(address).map(PublishedWorkbook(None, _))
+
+/** The sheets of a spreadsheet, and its own title where the site told it. */
+final case class PublishedWorkbook(title: Option[String], sheets: Vector[Sheet])
+
 /** A page as it was read, by the `title` that the wiki gives it. */
 final case class PublishedPage(title: PageTitle, text: PageText)
 

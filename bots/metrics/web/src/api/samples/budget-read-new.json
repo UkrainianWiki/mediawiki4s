@@ -1,0 +1,102 @@
+{
+  "read": "00000000-0000-0000-0000-000000000001",
+  "problem": null,
+  "form": "budget's plan",
+  "sheet": "Budget 2026",
+  "newFund": true,
+  "fund": {
+    "id": null,
+    "name": "Example grant",
+    "currency": "USD",
+    "first": "2026-01-01",
+    "last": "2026-12-31",
+    "byYear": true
+  },
+  "fundInSheet": "Example grant",
+  "otherFunds": [],
+  "currency": "USD",
+  "local": null,
+  "rate": null,
+  "totals": [
+    {
+      "of": "granted",
+      "sum": "1000"
+    }
+  ],
+  "added": [
+    {
+      "key": "example-contests",
+      "under": null,
+      "total": false,
+      "number": "1",
+      "name": "Example contests",
+      "requested": null,
+      "granted": "600",
+      "reported": null,
+      "pays": null,
+      "activity": null,
+      "note": null
+    },
+    {
+      "key": "example-prizes",
+      "under": "example-contests",
+      "total": false,
+      "number": "1.1",
+      "name": "Example prizes",
+      "requested": null,
+      "granted": "400.5",
+      "reported": null,
+      "pays": null,
+      "activity": null,
+      "note": null
+    },
+    {
+      "key": "example-postage",
+      "under": "example-contests",
+      "total": false,
+      "number": "1.2",
+      "name": "Example postage",
+      "requested": null,
+      "granted": "199.5",
+      "reported": null,
+      "pays": null,
+      "activity": null,
+      "note": "By weight"
+    },
+    {
+      "key": "example-lessons",
+      "under": null,
+      "total": false,
+      "number": "2",
+      "name": "Example lessons",
+      "requested": null,
+      "granted": "400",
+      "reported": null,
+      "pays": null,
+      "activity": null,
+      "note": null
+    },
+    {
+      "key": "total",
+      "under": null,
+      "total": true,
+      "number": null,
+      "name": "Total",
+      "requested": null,
+      "granted": "1000",
+      "reported": null,
+      "pays": null,
+      "activity": null,
+      "note": null
+    }
+  ],
+  "changed": [],
+  "sourcesOnly": 0,
+  "gone": [],
+  "reworded": [],
+  "leavesGranted": false,
+  "grantedDiffers": [],
+  "revenues": 1,
+  "notRead": [],
+  "notes": []
+}

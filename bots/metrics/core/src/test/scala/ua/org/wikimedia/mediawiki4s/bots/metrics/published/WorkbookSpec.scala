@@ -96,6 +96,20 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Map("A1" -> typed("a\tb_x0009_"))
   }
 
+  it should "tell a text that looks like a number from one" in {
+    cellsOf(
+      TestWorkbook(
+        """<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>1.234</v></c>
+          |<c r="C1" t="inlineStr"><is><t>Example 1</t></is></c></row>""".stripMargin,
+        "<t>1.234</t>"
+      )
+    ) shouldBe Map(
+      "A1" -> typed("1.234").copy(isNumberAsText = true),
+      "B1" -> typed("1.234"),
+      "C1" -> typed("Example 1")
+    )
+  }
+
   it should "have its sheets in their order, each by the file that the workbook names for it" in {
     val two = TestWorkbook("""<row r="1"><c r="A1"><v>1</v></c></row>""")
       .having(
@@ -143,6 +157,87 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
       )
     )
     Vector("A1", "B1").foreach(at => cells(at).value shouldBe "x" * 32_767 + "…")
+  }
+
+  private def styled(styles: String, rows: String): TestWorkbook =
+    TestWorkbook(rows)
+      .having(
+        WorkbookLinks,
+        links(link("rId3", "worksheet", "worksheets/sheet1.xml"), link("s", "styles", "styles.xml"))
+      )
+      .having("xl/styles.xml", s"<styleSheet>$styles</styleSheet>")
+
+  private def datesOf(workbook: TestWorkbook): Map[String, String] =
+    cellsOf(workbook).flatMap((at, cell) => cell.date.map(at -> _.toString))
+
+  "A date" should "be told by the format of its cell, beside its number" in {
+    val styles =
+      """<numFmts count="6"><numFmt numFmtId="164" formatCode="dd\.mm\.yyyy"/>
+        |<numFmt numFmtId="165" formatCode="#,##0.00&quot; days&quot;"/>
+        |<numFmt numFmtId="166" formatCode="[Red]0;[h]:mm"/>
+        |<numFmt numFmtId="167" formatCode="hh:mm:ss.000"/>
+        |<numFmt numFmtId="168" formatCode="yyyy-mm-dd hh:mm:ss.000"/>
+        |<numFmt numFmtId="169" formatCode="[$-409]mmmm;@"/></numFmts>
+        |<cellStyleXfs><xf numFmtId="14"/></cellStyleXfs>
+        |<cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/>
+        |<xf numFmtId="166"/><xf numFmtId="167"/><xf numFmtId="168"/><xf numFmtId="169"/>
+        |<xf numFmtId="20"/><xf numFmtId="4"/></cellXfs>""".stripMargin
+    val dated = (0 to 9).map(style => s"""<c s="${style.toString}"><v>46112.75</v></c>""").mkString
+    val workbook =
+      styled(styles, s"""<row>$dated<c><v>46112</v></c><c s="99"><v>1</v></c></row>""")
+    datesOf(workbook) shouldBe Vector("B1", "C1", "G1", "H1").map(_ -> "2026-03-31").toMap
+    cellsOf(workbook)("B1").value shouldBe "46112.75"
+  }
+
+  it should "be none where the styles do not read, and the workbook be read all the same" in {
+    val rows = """<row><c s="1"><v>46112</v></c><c><v>7</v></c></row>"""
+    val whole = styled("""<cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs>""", rows)
+    datesOf(whole).keySet shouldBe Set("A1")
+    val linked = links(
+      link("rId3", "worksheet", "worksheets/sheet1.xml"),
+      link("s", "styles", "nowhere.xml")
+    )
+    for (what, workbook) <- Vector(
+        "a link to nothing" -> whole.having(WorkbookLinks, linked),
+        "another element" -> whole.having("xl/styles.xml", "<other/>"),
+        "no XML" -> whole.having("xl/styles.xml", "<styleSheet><cellXfs>")
+      )
+    do
+      withClue(s"$what: ") {
+        cellsOf(workbook).view.mapValues(_.value).toMap shouldBe Map("A1" -> "46112", "B1" -> "7")
+        datesOf(workbook) shouldBe empty
+      }
+  }
+
+  it should "be none for a text, an error or a number that is no day" in {
+    datesOf(
+      styled(
+        """<cellXfs><xf numFmtId="14"/></cellXfs>""",
+        """<row><c><v>1</v></c><c><v>59</v></c><c><v>60</v></c><c><v>61</v></c><c><v>0</v></c>
+          |<c><v>-5</v></c><c><v>2958465</v></c><c><v>2958466</v></c><c t="str"><v>46112</v></c>
+          |<c t="e"><v>#REF!</v></c><c t="d"><v>2026-03-31T00:00:00</v></c><c t="d"><v>x</v></c>
+          |</row>""".stripMargin
+      )
+    ) shouldBe Map(
+      "A1" -> "1900-01-01",
+      "B1" -> "1900-02-28",
+      "D1" -> "1900-03-01",
+      "G1" -> "9999-12-31",
+      "K1" -> "2026-03-31"
+    )
+  }
+
+  it should "be counted from 1904 where the workbook says so" in {
+    val old = styled(
+      """<cellXfs><xf numFmtId="14"/></cellXfs>""",
+      "<row><c><v>0</v></c><c><v>44650</v></c></row>"
+    ).having(
+      WorkbookPart,
+      TestWorkbook
+        .workbook("""<sheet name="Example" sheetId="7" r:id="rId3"/>""")
+        .replace("<sheets>", """<workbookPr date1904="1"/><sheets>""")
+    )
+    datesOf(old) shouldBe Map("A1" -> "1904-01-01", "B1" -> "2026-03-31")
   }
 
   "A shared formula" should "be given to each cell that shares it, moved" in {
@@ -245,7 +340,7 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
       .having("xl/notes/example.xml", comments)
 
   private def commentsOf(workbook: TestWorkbook): Map[String, String] =
-    cellsOf(workbook).collect { case (at, SheetCell(_, _, Some(text))) => at -> text }
+    cellsOf(workbook).collect { case (at, SheetCell(_, _, Some(text), _, _)) => at -> text }
 
   "A comment" should "be its text alone, without its author, found by the sheet's links" in {
     val workbook = noted(

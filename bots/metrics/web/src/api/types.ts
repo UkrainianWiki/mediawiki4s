@@ -18,8 +18,9 @@ export const roles = [
 export type Role = (typeof roles)[number]
 
 /** What a problem may be about: a file of the project, one of the report's folder, a list of
- * accounts that the register names, a table of the published reports, or another file. */
-export const problemRoles = [...roles, 'report', 'names', 'published', 'other'] as const
+ * accounts that the register names, a table of the published reports or of the budget, or another
+ * file. */
+export const problemRoles = [...roles, 'report', 'names', 'published', 'budget', 'other'] as const
 export type ProblemRole = (typeof problemRoles)[number]
 
 export const runStates = ['idle', 'counting', 'stopping', 'writing', 'ended'] as const
@@ -745,7 +746,7 @@ export const publishedSourceKinds = [
 export type PublishedSourceKind = (typeof publishedSourceKinds)[number]
 
 /** Why a published report cannot be read: the project's links have no address of it, or one that is
- * no page of a Wikimedia wiki, or no operator contact is set. */
+ * no page of a Wikimedia wiki, or the User-Agent is set without an operator contact. */
 export const cannotReadPublished = [
   'no-address',
   'not-wikimedia',
@@ -807,6 +808,7 @@ export const notReadReasons = [
   'other-host',
   'too-late',
   'too-many-tabs',
+  'too-many-spreadsheets',
   'no-tab',
   'no-year-in-name',
   'several-results',
@@ -839,10 +841,12 @@ export const notReadReasons = [
   'short-row',
   'nameless',
   'several-rows',
+  'no-total-row',
   'row-not-counted',
   'row-unknown',
   'merged',
   'not-whole',
+  'not-amount',
   'no-value',
   'own-formula',
   'by-order',
@@ -1147,5 +1151,329 @@ export type FindingRef = Pick<PublishedFindingView, 'key' | 'published' | 'count
 export interface ExplainRequest {
   version: string
   findings: FindingRef[]
+  reason: string
+}
+
+/** A sum of money as its digits, `1234.50`: a number of JavaScript is not exact. */
+export type Amount = string
+
+/** A day, `2026-01-31`. */
+export type Day = string
+
+/** The sums of a line that a workbook gives. */
+export const budgetFills = ['requested', 'granted', 'reported'] as const
+export type BudgetFills = (typeof budgetFills)[number]
+
+/** Where a line's name or sum was read; `typed` is what a person wrote. */
+export const budgetSourceKinds = ['address', 'file', 'typed'] as const
+export type BudgetSourceKind = (typeof budgetSourceKinds)[number]
+
+/** What two sums should be one; `BudgetCheck` of `BudgetView.scala` tells of each. */
+export const budgetChecks = ['parts-differ', 'total-differs', 'published-differs'] as const
+export type BudgetCheck = (typeof budgetChecks)[number]
+
+/** Why the total of the published report's page was not compared with a fund's. */
+export const pageNotCompared = [
+  'no-fund',
+  'several-funds',
+  'nothing-reported',
+  'not-in-full'
+] as const
+export type PageNotCompared = (typeof pageNotCompared)[number]
+
+/** The pages of an affiliate that link to spreadsheets: of the grant request and of the report. */
+export const linkedFrom = ['grant', 'report'] as const
+export type LinkedFrom = (typeof linkedFrom)[number]
+
+/** Why a workbook cannot be kept, beside a `NotReadReason`. */
+export const budgetProblemReasons = [
+  'other-currency',
+  'other-year',
+  'several-sheets',
+  'no-such-sheet',
+  'no-such-fund',
+  'unknown-form'
+] as const
+export type BudgetProblemReason = (typeof budgetProblemReasons)[number]
+
+export interface BudgetFundView {
+  /** `null` for one that a workbook proposes. */
+  id: string | null
+  name: string
+  currency: string
+  first: Day
+  last: Day
+  /** Whether it is looked at year by year. */
+  byYear: boolean
+}
+
+export interface BudgetSourceView {
+  id: string
+  kind: BudgetSourceKind
+  /** The address or the file's name; `null` for `typed`. */
+  where: string | null
+  sheet: string | null
+  readOn: Day
+  fills: BudgetFills | null
+  /** Whether anybody may see it. */
+  published: boolean
+}
+
+export interface BudgetSumView {
+  amount: Amount
+  /** The ids of its sources, or of those of the lines under it that make it up. */
+  sources: string[]
+  published: boolean
+  /** Some line's sum is not known. */
+  atLeast: boolean
+}
+
+/** What a line pays for, by ids: programmes, or all of a direction. */
+export interface PaysForView {
+  programmes: string[]
+  direction: string | null
+  /** It is said of a line above, not of this one. */
+  inherited: boolean
+}
+
+export interface BudgetLineView {
+  key: string
+  number: string | null
+  name: string
+  /** The id of the source of the name. */
+  nameFrom: string
+  namePublished: boolean
+  requested: BudgetSumView | null
+  granted: BudgetSumView | null
+  /** With `spent` and `left` always `null` until payments are read. */
+  moved: BudgetSumView | null
+  spent: BudgetSumView | null
+  left: BudgetSumView | null
+  reported: BudgetSumView | null
+  /** More was used than there was. */
+  over: boolean
+  pays: PaysForView | null
+  /** The id of an activity. */
+  activity: string | null
+  /** It has no source: never show it as published. */
+  note: string | null
+  under: BudgetLineView[]
+}
+
+export interface BudgetTotalView {
+  /** It is the workbook's own, not what the lines make. */
+  own: boolean
+  requested: BudgetSumView | null
+  granted: BudgetSumView | null
+  moved: BudgetSumView | null
+  spent: BudgetSumView | null
+  left: BudgetSumView | null
+  reported: BudgetSumView | null
+  note: string | null
+}
+
+/** Two sums that should be one. `key`, `sum` and `other` are given back to explain it. */
+export interface BudgetFindingView {
+  key: string
+  check: BudgetCheck
+  /** The key of a line; `null` for the whole fund. */
+  line: string | null
+  column: BudgetFills
+  sum: Amount
+  other: Amount
+  /** The other is at least what is given. */
+  atLeast: boolean
+}
+
+export interface BudgetExplainedView {
+  finding: BudgetFindingView
+  reason: string
+}
+
+/** The budget of a fund in the year. */
+export interface FundInYearView {
+  /** The id of the fund. */
+  fund: string
+  /** `null` for a fund that is not looked at by year. */
+  year: number | null
+  lines: BudgetLineView[]
+  total: BudgetTotalView
+  /** Those that nobody explained. */
+  findings: BudgetFindingView[]
+  explained: BudgetExplainedView[]
+  notCompared: PageNotCompared | null
+}
+
+/** What the page of the year's published report tells of the money spent, as it was last read. */
+export interface PageMoneyView {
+  /** Not certain where it is `null`, as the total: `notRead` tells why. */
+  currency: string | null
+  total: Amount | null
+  notRead: NotReadView[]
+}
+
+export interface OurActivity {
+  id: string
+  name: string
+}
+
+/** `GET api/budget/{year}`, and what each change of the budget is answered with. */
+export interface BudgetAnswer {
+  year: number
+  /** That of the three files of the budget together; a save gives it back. */
+  version: string
+  canSave: boolean
+  /** All of the project's. */
+  funds: BudgetFundView[]
+  /** Those with a day in the year. */
+  shown: FundInYearView[]
+  sources: BudgetSourceView[]
+  /** The version that `BudgetExplainRequest` gives back. */
+  explainedVersion: string
+  /** `null` when nothing is known of the page's money. */
+  page: PageMoneyView | null
+  ours: OursView
+  activities: OurActivity[]
+  /** The workbooks of the folder that can be read. */
+  files: string[]
+  problems: ProblemView[]
+}
+
+export interface BudgetProblemView {
+  reason: BudgetProblemReason | NotReadReason
+  /** Those of the reason's text: currencies, days, or names of sheets, funds or forms. */
+  values: string[]
+  /** The same in English. */
+  text: string
+}
+
+/** A line with its own sums alone, and what is said of itself and not of a line above. */
+export interface PreviewLineView {
+  key: string
+  /** The key of the line above. */
+  under: string | null
+  total: boolean
+  number: string | null
+  name: string
+  requested: Amount | null
+  granted: Amount | null
+  reported: Amount | null
+  pays: PaysForView | null
+  activity: string | null
+  note: string | null
+}
+
+export interface ChangedLineView {
+  before: PreviewLineView
+  now: PreviewLineView
+}
+
+/** A line that was found under another name, at which a person has to look. */
+export interface RewordedLineView {
+  line: PreviewLineView
+  /** Its name in the workbook. */
+  name: string
+}
+
+/** A line of which a report's budgeted sum is not the one kept as granted. */
+export interface GrantedDiffersView {
+  line: PreviewLineView
+  budgeted: Amount
+}
+
+/** `POST api/budget/read`: what a workbook would change. Nothing is written yet. */
+export interface BudgetPreviewAnswer {
+  /** The id by which it is kept; `null` when it cannot be, for the `problem`. */
+  read: string | null
+  problem: BudgetProblemView | null
+  /** The name of the workbook's form, in English. */
+  form: string | null
+  sheet: string | null
+  /** `fund` is a proposal, which a person may correct. */
+  newFund: boolean
+  /** The currency of a proposal is empty where the workbook does not tell it. */
+  fund: BudgetFundView | null
+  /** The fund of the sheet that this is of, and the others that can be asked for. */
+  fundInSheet: string | null
+  otherFunds: string[]
+  /** The workbook's; `null` where it does not tell it. One of it is `rate` of `local`. */
+  currency: string | null
+  local: string | null
+  rate: Amount | null
+  /** The workbook's own totals of what it fills. */
+  totals: { of: BudgetFills; sum: Amount }[]
+  added: PreviewLineView[]
+  changed: ChangedLineView[]
+  /** Of how many other lines nothing changes but that what they have is public now. */
+  sourcesOnly: number
+  /** They go with what a person said of them, `pays`, `activity` and `note`. */
+  gone: PreviewLineView[]
+  reworded: RewordedLineView[]
+  /** The budgeted sums of a report were left out; `grantedDiffers` has those that differ. */
+  leavesGranted: boolean
+  grantedDiffers: GrantedDiffersView[]
+  /** How many revenues were read, which are not kept. */
+  revenues: number
+  notRead: NotReadView[]
+  /** What else is to be known, in English. */
+  notes: string[]
+}
+
+export interface OfferedSheetView {
+  address: string
+  /** The document's own, where the site told it. */
+  title: string | null
+  /** Those of the links. */
+  names: string[]
+  from: LinkedFrom[]
+  tabs: string[]
+  /** Why the tabs are not known. */
+  problem: BudgetProblemView | null
+}
+
+/** `POST api/budget/offered`. */
+export interface BudgetOfferedAnswer {
+  sheets: OfferedSheetView[]
+  /** The place is one of `linkedFrom`, or in a page. */
+  notRead: NotReadView[]
+}
+
+/** Asks for the workbook of a `file` of the folder, or of the `address` of a public spreadsheet. */
+export type BudgetReadRequest = ({ file: string } | { address: string }) & {
+  sheet?: string | null
+  year: number
+  /** The id of a fund; `null` for a new one. */
+  fund: string | null
+  fundInSheet?: string | null
+  fills: BudgetFills
+}
+
+/** `fund` for a new one alone, as the person has it. */
+export interface BudgetKeepRequest {
+  read: string
+  fund?: Omit<BudgetFundView, 'id'> | null
+}
+
+/** Says what a line pays for: `programmes`, none of them for nothing, or a `direction`. */
+export type BudgetLineRequest = ({ programmes: string[] } | { direction: string }) & {
+  version: string
+  /** The year that is shown, also for a fund that is not looked at by year. */
+  year: number
+  activity: string | null
+  note: string | null
+}
+
+/** Puts these funds in place of the project's; a new one has no id. */
+export interface BudgetFundsRequest {
+  version: string
+  year: number
+  funds: BudgetFundView[]
+}
+
+/** Explains findings, all with one reason; an empty one takes that back. */
+export interface BudgetExplainRequest {
+  version: string
+  year: number
+  findings: Pick<BudgetFindingView, 'key' | 'sum' | 'other'>[]
   reason: string
 }
