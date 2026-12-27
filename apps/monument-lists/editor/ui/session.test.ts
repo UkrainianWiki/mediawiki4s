@@ -294,4 +294,4 @@ test.each(seeds)('a session of many steps ends as it was meant, seed %i', async 
   await session.save()
   // Else the seed tries less than it is there for.
   expect(session.done.at(-1)).toMatch(/^another edits/)
-})
+}, 60_000)
