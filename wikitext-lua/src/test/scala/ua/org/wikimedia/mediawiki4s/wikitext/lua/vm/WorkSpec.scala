@@ -69,6 +69,7 @@ class WorkSpec extends AnyFlatSpec, Matchers:
     "local x = ('%%'):rep(n):format()",
     "local x = ('%d'):format(s)",
     "local x = os.date(s)",
+    "local x = os.date(s, 1e300)",
     "local x = os.time({year = 2020, month = 1, day = s})",
     "local x = math.floor(s)",
     "pcall(error, s)",

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 import java.lang.{Double as JDouble, Long as JLong}
 import java.math.{BigDecimal as JBigDecimal, MathContext, RoundingMode}
+import java.util.Locale
 
 /** `string.format`: C's `printf`, a value at a time. */
 private[vm] object Formats:
@@ -43,8 +44,10 @@ private[vm] object Formats:
 
   // scalafix:off DisableSyntax.var
   def format(arguments: Arguments): Array[Value] =
-    val pattern = arguments.text(1).raw
     val meter = arguments.machine.meter
+    val asked = arguments.text(1)
+    meter.steps(asked.length / Meter.BytesEach)
+    val pattern = asked.raw
     val result = Buffer(arguments.machine)
     var at = 0
     var used = 1
@@ -85,7 +88,7 @@ private[vm] object Formats:
     def digits(at: Int) =
       at + (0 until MostDigits).takeWhile(offset => isDigit(letter(pattern, at + offset))).size
     var at = from
-    while Flags.indexOf(letter(pattern, at)) >= 0 do at += 1
+    while at - from <= Flags.length && Flags.indexOf(letter(pattern, at)) >= 0 do at += 1
     if at - from > Flags.length then arguments.fail("invalid format (repeated flags)")
     at = digits(at)
     if letter(pattern, at) == '.' then at = digits(at + 1)
@@ -136,10 +139,10 @@ private[vm] object Formats:
         val number = unsigned(arguments.number(used))
         val sign = if form.isFull && number != 0 then "0x" else ""
         val text = whole(form, sign, JLong.toHexString(number))
-        if letter == 'X' then text.toUpperCase else text
+        if letter == 'X' then text.toUpperCase(Locale.ROOT) else text
       case 'e' | 'f' | 'g' => decimal(form, letter, arguments.number(used))
       case 'E' | 'G'       =>
-        decimal(form, letter.toLower, arguments.number(used)).toUpperCase
+        decimal(form, letter.toLower, arguments.number(used)).toUpperCase(Locale.ROOT)
       case 'q' =>
         val text = arguments.text(used)
         arguments.machine.meter.steps(text.length)

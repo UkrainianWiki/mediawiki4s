@@ -22,7 +22,7 @@ private[vm] final class Live:
   private var values = 0L
 
   def add(value: Value): Unit = value match
-    case sized: Sized if sized.found != mark =>
+    case sized: Sized if sized.found != mark && sized.found != OfChunk =>
       sized.found = mark
       waiting.add(sized): Unit
     case _ => ()
@@ -60,5 +60,9 @@ private[vm] object Live:
   /** What a value takes where it is held. */
   val ValueBytes: Long = 16
 
-  /** Texts of a chunk may be used by several machines at once, so no two may have one mark. */
+  /** The mark of a text that stands in a chunk. Several machines may use it at once, and it is no
+    * more than the chunk's own text, so nobody counts it.
+    */
+  val OfChunk: Int = -1
+
   private val marks = AtomicInteger()

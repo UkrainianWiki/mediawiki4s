@@ -23,7 +23,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   /** Whether a loop with `function` can do without the call, for which there must be room. */
   private[vm] def walks(function: LuaFunction): Boolean =
-    walker.exists(_ eq function) && hostCalls < MostHostCalls - 1
+    walker.exists(_ eq function) && hostCalls < MostHostCalls - 1 && depth < mostFrames
 
   private var frames = new Array[Frame](FirstFrames)
   private var depth = 0

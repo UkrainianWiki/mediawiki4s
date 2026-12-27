@@ -237,11 +237,19 @@ private[lua] final class Matcher(
   def part(start: Int, end: Int): LuaString =
     text.part(start, end, arguments.machine)
 
-  def captures: Array[Value] = Array.tabulate(level)(capture(_, 0, 0))
+  def captures: Array[Value] = captured(level, 0, 0)
 
   /** The captures, or the whole match when the pattern has none. */
   def capturesOr(start: Int, end: Int): Array[Value] =
-    Array.tabulate(level.max(1))(capture(_, start, end))
+    captured(level.max(1), start, end)
+
+  private def captured(count: Int, start: Int, end: Int): Array[Value] =
+    val all = new Array[Value](count)
+    // Each may be as long as the text
+    arguments.machine.hold(all)
+    all.indices.foreach(index => all(index) = capture(index, start, end))
+    arguments.machine.release()
+    all
 
   def capture(index: Int, start: Int, end: Int): Value =
     if index >= level then

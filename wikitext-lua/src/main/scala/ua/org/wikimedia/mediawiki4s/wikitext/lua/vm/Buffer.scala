@@ -44,7 +44,10 @@ private[vm] final class Buffer(machine: Machine):
 
   def text: LuaString =
     meter.steps(size / Meter.BytesOfStep)
-    if size == 0 then LuaString.Empty else LuaString(Arrays.copyOf(made, size))
+    if size == 0 then LuaString.Empty
+    else
+      meter.take(Live.TextBytes)
+      LuaString(Arrays.copyOf(made, size))
 
 private object Buffer:
   private val FirstBytes = 32

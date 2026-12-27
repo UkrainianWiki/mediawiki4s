@@ -55,10 +55,12 @@ private[mediawiki4s] object NumberText:
 
   private val Space = "[ \\t\\n\\x0b\\f\\r]*"
 
-  /** What `strtod` reads and nothing else, between blanks. */
+  /** What `strtod` reads and nothing else, between blanks. Digits are never given back, or a long
+    * row of them before a wrong character would be tried at each length.
+    */
   private val Readable = (
-    s"$Space([+-]?)(?:(0[xX](?:[0-9a-fA-F]+\\.?[0-9a-fA-F]*|\\.[0-9a-fA-F]+)([pP][+-]?[0-9]+)?)" +
-      "|((?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)" +
+    s"$Space([+-]?)(?:(0[xX](?:[0-9a-fA-F]++(?:\\.[0-9a-fA-F]*+)?|\\.[0-9a-fA-F]++)([pP][+-]?[0-9]++)?)" +
+      "|((?:[0-9]++(?:\\.[0-9]*+)?|\\.[0-9]++)(?:[eE][+-]?[0-9]++)?)" +
       s"|((?i:inf(?:inity)?))|((?i:nan)(?:\\([0-9a-zA-Z_]*\\))?))$Space"
   ).r
 

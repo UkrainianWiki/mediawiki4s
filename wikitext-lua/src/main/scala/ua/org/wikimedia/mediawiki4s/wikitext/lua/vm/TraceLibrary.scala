@@ -35,7 +35,7 @@ private[vm] object TraceLibrary:
 
   private def line(level: Level): String = level match
     case Level.Running(frame, called) =>
-      val place = if frame.isHost then "[C]:" else frame.place.trim
+      val place = if frame.isHost then "[C]:" else frame.place.stripSuffix(" ")
       val what = called match
         case Some(name)           => s"in function '${name.text}'"
         case None if frame.isHost => "?"

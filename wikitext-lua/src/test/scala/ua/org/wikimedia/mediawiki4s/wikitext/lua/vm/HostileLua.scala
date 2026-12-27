@@ -70,7 +70,11 @@ object HostileLua:
       |  t[table.concat(k) .. a] = 1
       |end
       |local k = ('az'):rep(14) .. a
-      |while true do local x = t[k] end""".stripMargin
+      |while true do local x = t[k] end""".stripMargin,
+    "while true do tonumber(('1'):rep(20000) .. 'q') end",
+    "while true do tonumber('0x' .. ('1'):rep(20000) .. 'q') end",
+    "local s = ('0'):rep(1e6) while true do pcall(string.format, '%' .. s .. 'd', 1) end",
+    "local s = '\\0' .. ('x'):rep(1e7) while true do os.date(s, 0) end"
   )
 
   val Large: Vector[String] = Vector(
@@ -118,7 +122,11 @@ object HostileLua:
     "local s, t = ('x'):rep(1e6), {} for i = 1, 1e9 do t[i] = debug.traceback(s) end",
     "local s, t = ('x'):rep(1e6), {} for i = 1, 1e9 do t[i] = {s:match('((((((((((.*))))))))))')} end",
     "local s, t = ('x'):rep(1000), {} for i = 1, 1e9 do t[i] = s:match('^(.*)$') end",
-    "local s, x = {}, ('x'):rep(1e6) for i = 1, 5000 do s[i] = x end return debug.traceback(unpack(s))"
+    "local s, x = {}, ('x'):rep(1e6) for i = 1, 5000 do s[i] = x end return debug.traceback(unpack(s))",
+    "return #string.gmatch(('x'):rep(3e7), '.*')()",
+    "local t = {} for i = 1, 1.8e6 do t[i] = false end for i = 1, 1.8e6 do t[i] = ('%07d'):format(i) end return #t",
+    "local t = {} for i = 1, 7998 do t[i] = i end local function f(n) if n == 0 then return 0 end return f(n - 1, unpack(t)) + 1 end return f(500)",
+    "local s = ('x'):rep(1.6e7) return s:match(('(x'):rep(32) .. '.*' .. (')'):rep(32))"
   )
 
   val Wasteful: Vector[String] = Vector(

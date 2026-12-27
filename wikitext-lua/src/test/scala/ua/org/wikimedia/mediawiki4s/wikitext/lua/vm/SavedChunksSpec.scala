@@ -1,7 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
+import java.time.Instant
+import java.util.Locale
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 
 import SavedChunk.Answer
 
@@ -28,6 +33,27 @@ class SavedChunksSpec extends AnyFlatSpec with Matchers:
 
   "An error" should "name the variable and the line" in {
     failed("local t\nlocal x = t.y") shouldBe "case:2: attempt to index local 't' (a nil value)"
+  }
+
+  "A number" should "be written the same in every language of the computer" in {
+    val before = Locale.getDefault
+    Locale.setDefault(Locale.of("tr"))
+    try
+      RunLua("return ('%E %G %X'):format(1/0, 1/0, 250)") shouldBe
+        Answer.Results(Vector("string:INF INF FA"))
+    finally Locale.setDefault(before)
+  }
+
+  "A trace" should "have the name of a chunk as it is" in {
+    val chunk = SyntaxReader.read(LuaString.of("return debug.traceback()"), "= test")
+    val machine = Machine(Meter(LuaLimits.Default))
+    Libraries.open(machine, () => Instant.EPOCH)
+    val results = machine.call(
+      machine.load(chunk.fold(throw _, identity), machine.globals),
+      Array.empty
+    )
+    results.map { case text: LuaString => text.utf8; case other => other.kind }.mkString should
+      include("\n\t test:1: in main chunk")
   }
 
   "A chunk of 10,000 nested parentheses" should "be refused as in Lua" in {

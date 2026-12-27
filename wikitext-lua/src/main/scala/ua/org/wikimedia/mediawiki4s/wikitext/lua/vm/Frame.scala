@@ -42,6 +42,9 @@ private[lua] final class Frame(
 private[lua] object Frame:
   val NoValues: Array[Value] = Array.empty[Value]
 
+  /** So many arguments of one call are taken note of; fewer are soon found where they are. */
+  val Many: Int = 64
+
   /** A function of the host. */
   val Host: Frame = Frame(None, NoValues, NoValues, NoValues, 0)
 
@@ -78,6 +81,8 @@ private[lua] final class Code(
   // scalafix:off DisableSyntax.var
   /** A call with `arguments`. */
   def frame(closure: Closure, arguments: Array[Value], replaced: Int): Frame =
+    if arguments.length > Frame.Many then
+      closure.machine.meter.take(Live.ValueBytes * arguments.length)
     val values = new Array[Value](slots)
     var index = 0
     while index < parameters.length do
@@ -88,7 +93,7 @@ private[lua] final class Code(
     val more =
       if takesMore && arguments.length > parameters.length then
         val rest = arguments.slice(parameters.length, arguments.length)
-        if rest.length > Code.Many then
+        if rest.length > Frame.Many then
           closure.machine.meter.take(Live.ValueBytes * rest.length)
           closure.machine.meter.steps(rest.length / Meter.BytesEach)
         rest
@@ -101,9 +106,6 @@ private[lua] final class Code(
 
 private object Code:
   private val Count = LuaString.of("n")
-
-  /** So many values more than the parameters are taken note of. */
-  private val Many = 64
 
   /** The variable `arg` of old programs. */
   private def tableOf(machine: Machine, values: Array[Value]): LuaTable =

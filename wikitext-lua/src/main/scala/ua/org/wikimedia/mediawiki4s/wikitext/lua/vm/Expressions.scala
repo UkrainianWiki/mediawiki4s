@@ -548,7 +548,10 @@ private[vm] final class TableOf(fields: Array[FieldValue], isLastMultiple: Boole
   private val items = fields.count(_.key.isEmpty)
   private val listed = rounded(if isLastMultiple then items - 1 else items)
   private val named = rounded(fields.length - items)
-  private val isQuick = fields.forall(field => field.key.forall(_.isStill) && field.value.isStill)
+
+  /** Whether no other value is made while the fields are read. */
+  private val isQuick =
+    !isLastMultiple && fields.forall(field => field.key.forall(_.isStill) && field.value.isStill)
 
   // scalafix:off DisableSyntax.var
   def value(frame: Frame): Value =

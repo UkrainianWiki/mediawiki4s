@@ -93,7 +93,9 @@ private[lua] final class Tokens(source: Array[Byte], chunk: ChunkName):
   private val names = mutable.HashMap[LuaString, LuaString]()
 
   /** One object for equal texts, so that most comparisons need no look at the bytes. */
-  private def kept(text: LuaString): LuaString = names.getOrElseUpdate(text, text)
+  private def kept(text: LuaString): LuaString =
+    text.found = Live.OfChunk
+    names.getOrElseUpdate(text, text)
 
   def next(): Unit =
     lastLine = line

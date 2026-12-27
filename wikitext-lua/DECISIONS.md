@@ -45,6 +45,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Memory is what a program still uses**, found by walking all that it can reach whenever it has taken another quarter of the limit; the walk counts as work.
   C counts what the garbage collector has not taken away yet as well, so a wasteful program may go on here and be stopped there.
 - Equal texts count each time they are made; C keeps one of them. So `t[i] = s .. 'y'` for a long `s`, forty times, may pass the limit here alone.
+- The texts that stand in a chunk itself do not count: machines share them, and they are no more than the page of the module.
 - The arguments of a call count until it ends, also when the function no longer uses them. What only a weak table holds counts, and a weak table never loses
   a value: in Lua too nobody can tell when it would.
 - Nothing catches a passed limit, neither `pcall` nor `xpcall`, and each later module of the page is stopped at once.

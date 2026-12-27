@@ -847,3 +847,8 @@
 {"id": "library found 2", "lua": "return math.fmod(32,-(0/0)), math.fmod(-(0/0),32), math.fmod(0/0,-(0/0)), math.fmod(-(0/0),0/0)"}
 {"id": "library found 3", "lua": "return os.date('!%C|%Y|%F',-33727019745)"}
 {"id": "library found 4", "lua": "local p,m=-(0/0),0/0 local r={} for _,f in ipairs{'atan2','pow','fmod'} do for _,a in ipairs{{p,m},{m,p},{p,1},{1,p},{m,2},{2,m},{p,p},{m,m}} do r[#r+1]=f..a[1]..a[2]..'='..tostring(math[f](a[1],a[2])) end end return table.concat(r,' ')"}
+{"id": "run key in parentheses, assigned after", "lua": "local i = 1 local function keep() return i end local t = {} t[(i)], i = 10, 2 return t[1], t[2]"}
+{"id": "run table in parentheses, assigned after", "lua": "local t = {} local old = t local function keep() return t end (t)[1], t = 10, {} return old[1], t[1]"}
+{"id": "run key in two parentheses, assigned after", "lua": "local i = 1 local function keep() return i end local t = {} t[((i))], i = 10, 2 return t[1], t[2]"}
+{"id": "run tostring of its own", "lua": "tostring = function() return 'x' end return 1, true"}
+{"id": "run type of its own", "lua": "type = function() return 'x' end return 1, 'a'"}

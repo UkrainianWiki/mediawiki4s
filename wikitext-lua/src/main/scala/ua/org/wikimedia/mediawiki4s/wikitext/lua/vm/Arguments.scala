@@ -75,7 +75,9 @@ private[mediawiki4s] final class HostFunction private[vm] (
     machine.enter(Frame.Host)
     machine.meter.steps(Meter.StepsOfHost + arguments.length / Meter.BytesEach)
     val before = machine.holding
+    machine.hold(this)
     machine.hold(arguments)
+    if arguments.length > Frame.Many then machine.meter.take(Live.ValueBytes * arguments.length)
     val results = body(Arguments(machine, arguments))
     machine.meter.steps(results.length)
     machine.release(before)

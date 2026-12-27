@@ -42,6 +42,31 @@ class HostileLuaSpec extends AnyFlatSpec, Matchers:
       Vector(Answer.Results(Vector("number:301688895")), Answer.Results(Vector("number:3000")))
   }
 
+  "A table that is being made" should "count while it grows" in {
+    val fields = (1 to 512).map(n => s"k$n = 1").mkString(", ")
+    val lua = s"local function f(...) return {$fields, ...} end local t = {} " +
+      "for i = 1, 1000 do t[i] = i end return #f(unpack(t))"
+    // Without the table there is less than 80,000 bytes, with it more than 90,000
+    val limits = LuaLimits.Default.copy(bytes = 90_000)
+    RunLua(LuaString.of(lua), limits) shouldBe MemoryStopped
+  }
+
+  "A text of a chunk" should "count once also where two machines measure at once" in {
+    val chunk = SyntaxReader
+      .read(LuaString.of("return 'a text'"), "=case")
+      .fold(throw _, identity)
+    def made() =
+      val machine = Machine(Meter(LuaLimits.Default))
+      machine.call(machine.load(chunk, machine.globals), Array.empty)(0)
+    val (one, other) = (made(), made())
+    val (first, second, alone) = (Live(), Live(), Live())
+    alone.add(one)
+    first.add(one)
+    second.add(other)
+    first.add(one)
+    first.measured() shouldBe alone.measured()
+  }
+
   "Lua that was stopped" should "stay so for the rest of the page" in {
     val machine = Machine(Meter(1_000_000, 1 << 20))
     Libraries.open(machine, () => Instant.EPOCH)

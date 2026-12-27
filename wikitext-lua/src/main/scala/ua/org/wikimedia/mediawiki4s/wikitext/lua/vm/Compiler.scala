@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
+import scala.annotation.tailrec
+
 /** Makes of a function as it is written one that runs. */
 private[lua] final class Compiler(chunk: ChunkName):
   import Compiler.*
@@ -92,6 +94,12 @@ private[lua] final class Compiler(chunk: ChunkName):
     case Term.Single(inner)   => isLate(inner)
     case _                    => false
 
+  /** Without the parentheses around it. */
+  @tailrec
+  private def bare(term: Term): Term = term match
+    case Term.Single(inner) => bare(inner)
+    case other              => other
+
   /** Whether nothing happens when its value is found. */
   private def isStill(term: Term): Boolean = term match
     case _: Term.Constant | _: Term.Local | _: Term.Outer | _: Term.Function => true
@@ -181,9 +189,10 @@ private[lua] final class Compiler(chunk: ChunkName):
     */
   private def target(to: Term, after: Vector[Term]): SetAll.To = to match
     case Term.Index(table, key, _, line) =>
+      val changed = after.map(bare)
       val late = SetIndex.Late(
-        isLate(table) && !after.contains(table),
-        isLate(key) && !after.contains(key)
+        isLate(table) && !changed.contains(bare(table)),
+        isLate(key) && !changed.contains(bare(key))
       )
       SetAll.Index(expression(table), expression(key), late, table, line)
     case other => SetAll.Plain(variable(other))

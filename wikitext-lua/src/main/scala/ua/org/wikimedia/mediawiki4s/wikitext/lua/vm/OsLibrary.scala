@@ -26,7 +26,12 @@ private[vm] object OsLibrary:
     ): Unit
 
   private def date(arguments: Arguments, now: => Long): Array[Value] =
-    val format = if arguments.isNilOrNone(1) then "%c" else Raw.cString(arguments.text(1).raw)
+    val format =
+      if arguments.isNilOrNone(1) then "%c"
+      else
+        val asked = arguments.text(1)
+        arguments.machine.meter.steps(asked.length / Meter.BytesEach)
+        asked.untilZero.raw
     val time = if arguments.isNilOrNone(2) then now else Arithmetic.toLong(arguments.number(2))
     val wanted = format.stripPrefix("!")
     val zone = if wanted == format then "UTC" else "GMT"
