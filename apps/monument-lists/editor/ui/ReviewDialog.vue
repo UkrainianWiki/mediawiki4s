@@ -12,7 +12,7 @@ import {
   CdxTextArea,
   CdxToggleSwitch
 } from '@wikimedia/codex'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
@@ -204,6 +204,24 @@ async function save(): Promise<void> {
   shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
 }
 
+/** What is said aloud of the save; an error says itself. */
+const announced = computed(() => {
+  if (saving.value) return msg('review-saving')
+  if (props.list.uncertain.value) return msg('review-unknown')
+  const kind = result.value?.kind
+  if (kind === 'saved') return msg('review-saved')
+  if (kind === 'unchanged') return msg('review-unchanged')
+  return kind === 'stale' ? msg('review-stale') : ''
+})
+
+// The button that was pressed may go with its outcome, and the focus would be nowhere.
+const outcomes = useTemplateRef<HTMLElement>('outcomes')
+watch(
+  [result, () => props.list.uncertain.value],
+  () => result.value && outcomes.value?.focus(),
+  { flush: 'post' }
+)
+
 function close(): void {
   // Closing while the save is on its way would look as if it had not begun.
   if (!saving.value) emit('close')
@@ -293,7 +311,7 @@ const secondary = computed(() => ({
     @update:open="close"
   >
     <p class="ml-review__status" role="status">
-      {{ saving ? msg('review-saving') : result?.kind === 'saved' ? msg('review-saved') : '' }}
+      {{ announced }}
     </p>
     <CdxProgressBar v-if="saving" :aria-label="msg('review-saving')" />
     <!-- The first that takes the focus: the window opens at its top. -->
@@ -301,50 +319,52 @@ const secondary = computed(() => ({
       {{ msg('changes', list.count.value) }}
     </p>
 
-    <CdxMessage v-if="result?.kind === 'saved'" type="success" class="ml-review__outcome">
-      <p>{{ msg('review-saved') }}</p>
-      <p v-if="result.over !== undefined">{{ msg('review-merged') }}</p>
-      <p v-if="result.untagged">{{ msg('review-untagged') }}</p>
-      <p>
-        <a :href="diffLink" target="_blank" rel="noopener">{{ msg('review-saved-link') }}</a>
-      </p>
-    </CdxMessage>
-    <CdxMessage v-if="result?.kind === 'unchanged'" type="notice" class="ml-review__outcome">
-      {{ msg('review-unchanged') }}
-    </CdxMessage>
-    <CdxMessage v-if="result?.kind === 'unmeant'" type="error" class="ml-review__outcome">
-      <p>{{ msg('review-unmeant') }}</p>
-      <ul>
-        <li v-for="(one, at) in result.places" :key="at">{{ place(one) }}</li>
-      </ul>
-    </CdxMessage>
-    <CdxMessage v-if="result?.kind === 'stale'" type="warning" class="ml-review__outcome">
-      {{ msg('review-stale') }}
-    </CdxMessage>
-    <CdxMessage v-if="refusal" type="error" class="ml-review__outcome">
-      <p>{{ refusal }}</p>
-      <CdxButton @click="askAccount">{{ msg('review-check-again') }}</CdxButton>
-    </CdxMessage>
-    <CdxMessage v-if="list.uncertain.value" type="warning" class="ml-review__outcome">
-      <p>{{ msg('review-unknown') }}</p>
-      <p>
-        <a :href="historyLink" target="_blank" rel="noopener">{{ msg('review-history') }}</a>
-      </p>
-      <CdxButton @click="list.reload">{{ msg('read-again') }}</CdxButton>
-    </CdxMessage>
-    <CdxMessage
-      v-if="result?.kind === 'unknown' && !list.uncertain.value"
-      type="warning"
-      class="ml-review__outcome"
-    >
-      {{ msg('review-not-arrived') }}
-    </CdxMessage>
-    <CdxMessage v-if="result?.kind === 'failed'" type="error" class="ml-review__outcome">
-      {{ msg('review-failed', result.code ?? msg('no-answer')) }}
-    </CdxMessage>
-    <CdxMessage v-if="anew" type="warning" class="ml-review__anew">
-      {{ msg('review-anew') }}
-    </CdxMessage>
+    <div ref="outcomes" class="ml-review__outcomes" tabindex="-1">
+      <CdxMessage v-if="result?.kind === 'saved'" type="success" class="ml-review__outcome">
+        <p>{{ msg('review-saved') }}</p>
+        <p v-if="result.over !== undefined">{{ msg('review-merged') }}</p>
+        <p v-if="result.untagged">{{ msg('review-untagged') }}</p>
+        <p>
+          <a :href="diffLink" target="_blank" rel="noopener">{{ msg('review-saved-link') }}</a>
+        </p>
+      </CdxMessage>
+      <CdxMessage v-if="result?.kind === 'unchanged'" type="notice" class="ml-review__outcome">
+        {{ msg('review-unchanged') }}
+      </CdxMessage>
+      <CdxMessage v-if="result?.kind === 'unmeant'" type="error" class="ml-review__outcome">
+        <p>{{ msg('review-unmeant') }}</p>
+        <ul>
+          <li v-for="(one, at) in result.places" :key="at">{{ place(one) }}</li>
+        </ul>
+      </CdxMessage>
+      <CdxMessage v-if="result?.kind === 'stale'" type="warning" class="ml-review__outcome">
+        {{ msg('review-stale') }}
+      </CdxMessage>
+      <CdxMessage v-if="refusal" type="error" class="ml-review__outcome">
+        <p>{{ refusal }}</p>
+        <CdxButton @click="askAccount">{{ msg('review-check-again') }}</CdxButton>
+      </CdxMessage>
+      <CdxMessage v-if="list.uncertain.value" type="warning" class="ml-review__outcome">
+        <p>{{ msg('review-unknown') }}</p>
+        <p>
+          <a :href="historyLink" target="_blank" rel="noopener">{{ msg('review-history') }}</a>
+        </p>
+        <CdxButton @click="list.reload">{{ msg('read-again') }}</CdxButton>
+      </CdxMessage>
+      <CdxMessage
+        v-if="result?.kind === 'unknown' && !list.uncertain.value"
+        type="warning"
+        class="ml-review__outcome"
+      >
+        {{ msg('review-not-arrived') }}
+      </CdxMessage>
+      <CdxMessage v-if="result?.kind === 'failed'" type="error" class="ml-review__outcome">
+        {{ msg('review-failed', result.code ?? msg('no-answer')) }}
+      </CdxMessage>
+      <CdxMessage v-if="anew" type="warning" class="ml-review__anew">
+        {{ msg('review-anew') }}
+      </CdxMessage>
+    </div>
 
     <template v-if="result?.kind !== 'saved'">
       <CdxMessage v-if="anonymous" type="error">

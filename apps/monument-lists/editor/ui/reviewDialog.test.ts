@@ -127,6 +127,8 @@ describe('the window of the changes', () => {
     expect(dialog()!.querySelector('a')!.getAttribute('href')).toMatch(/Special:Diff\/\d+$/)
     expect(shownText()).toContain('Mill → Water mill')
     expect(button('Save')).toBeUndefined()
+    // The pressed button is gone: the focus is on what came of it.
+    expect(document.activeElement).toBe(dialog()!.querySelector('.ml-review__outcomes'))
   })
 
   test('sends what the person typed as the summary', async () => {
@@ -176,6 +178,7 @@ describe('the window of the changes', () => {
     wiki.change(title, old => old.replace('Church', 'Chapel'))
     await press('Save')
     expect(shownText()).toContain('Somebody saved the page meanwhile.')
+    expect(dialog()!.querySelector('[role="status"]')!.textContent).toContain('Somebody saved')
     expect(sent).toEqual([])
     // The window goes on with the page as it is now, its difference too.
     expect(dialog()!.querySelector('.ml-review__lines')).not.toBeNull()
@@ -190,6 +193,7 @@ describe('the window of the changes', () => {
     await press('Save')
     await press('Read the page again')
     expect(shownText()).toContain('the save had not arrived')
+    expect(document.activeElement).toBe(dialog()!.querySelector('.ml-review__outcomes'))
     expect(button('Save').disabled).toBe(false)
   })
 
