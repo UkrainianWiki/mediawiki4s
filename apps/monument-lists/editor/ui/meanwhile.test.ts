@@ -64,6 +64,8 @@ test('a page that was deleted: the changes are kept, and it can be tried again',
   expect(shownText()).toContain('The page was deleted meanwhile. Nothing was saved.')
   expect(shownText()).toContain('Your changes are kept in this browser.')
   expect(dialog()!.querySelector('.ml-as-text textarea')).not.toBeNull()
+  // The wiki compares nothing with a page that is gone, and nobody is to read that it can be saved.
+  expect(dialog()!.querySelector('.ml-review__diff')).toBeNull()
   expect(button('Save').disabled).toBe(false)
 })
 

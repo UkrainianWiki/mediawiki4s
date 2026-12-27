@@ -604,40 +604,43 @@ const secondary = computed(() => ({
     </ul>
 
     <template v-if="result?.kind !== 'saved'">
-      <CdxToggleSwitch v-model="showDiff" class="ml-review__switch">
-        {{ msg('review-show-diff') }}
-      </CdxToggleSwitch>
-      <div v-if="showDiff && stopping.length === 0" class="ml-review__diff">
-        <template v-if="difference === 'waiting'">
-          <CdxProgressBar :aria-label="msg('review-diff-waiting')" />
-          <p>{{ msg('review-diff-waiting') }}</p>
-        </template>
-        <CdxMessage v-else-if="difference === 'failed'" type="warning">
-          {{ msg('review-diff-failed') }}
-        </CdxMessage>
-        <p v-else-if="difference.length === 0">{{ msg('review-diff-none') }}</p>
-        <div v-else class="ml-review__lines" :lang="config.lang">
-          <template v-for="(line, at) in difference" :key="at">
-            <p v-if="line.kind === 'place'" class="ml-review__place" :lang="language">
-              {{ line.text }}
-            </p>
-            <div v-else class="ml-review__line" :class="`ml-review__line--${line.kind}`">
-              <span class="ml-review__sign" aria-hidden="true">{{
-                line.kind === 'removed' ? '−' : line.kind === 'added' ? '+' : ''
-              }}</span>
-              <span v-if="line.kind !== 'context'" class="ml-hidden">{{
-                msg(`review-line-${line.kind}`)
-              }}</span>
-              <span class="ml-review__text"
-                ><template v-for="(part, n) in line.parts" :key="n"
-                  ><mark v-if="part.changed">{{ part.text }}</mark
-                  ><template v-else>{{ part.text }}</template></template
-                ></span
-              >
-            </div>
+      <!-- With a page that was deleted the wiki compares nothing. -->
+      <template v-if="list.away.value?.kind !== 'deleted'">
+        <CdxToggleSwitch v-model="showDiff" class="ml-review__switch">
+          {{ msg('review-show-diff') }}
+        </CdxToggleSwitch>
+        <div v-if="showDiff && stopping.length === 0" class="ml-review__diff">
+          <template v-if="difference === 'waiting'">
+            <CdxProgressBar :aria-label="msg('review-diff-waiting')" />
+            <p>{{ msg('review-diff-waiting') }}</p>
           </template>
+          <CdxMessage v-else-if="difference === 'failed'" type="warning">
+            {{ msg('review-diff-failed') }}
+          </CdxMessage>
+          <p v-else-if="difference.length === 0">{{ msg('review-diff-none') }}</p>
+          <div v-else class="ml-review__lines" :lang="config.lang">
+            <template v-for="(line, at) in difference" :key="at">
+              <p v-if="line.kind === 'place'" class="ml-review__place" :lang="language">
+                {{ line.text }}
+              </p>
+              <div v-else class="ml-review__line" :class="`ml-review__line--${line.kind}`">
+                <span class="ml-review__sign" aria-hidden="true">{{
+                  line.kind === 'removed' ? '−' : line.kind === 'added' ? '+' : ''
+                }}</span>
+                <span v-if="line.kind !== 'context'" class="ml-hidden">{{
+                  msg(`review-line-${line.kind}`)
+                }}</span>
+                <span class="ml-review__text"
+                  ><template v-for="(part, n) in line.parts" :key="n"
+                    ><mark v-if="part.changed">{{ part.text }}</mark
+                    ><template v-else>{{ part.text }}</template></template
+                  ></span
+                >
+              </div>
+            </template>
+          </div>
         </div>
-      </div>
+      </template>
 
       <label class="ml-review__summary">
         <span>{{ msg('review-summary') }}</span>
