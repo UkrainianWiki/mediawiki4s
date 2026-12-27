@@ -87,14 +87,29 @@ function rewritten(text: string): string {
   return rows
 }
 
+const besideChanges: Change[] = [set(0, 'адреса', 'вул. Млинова, 1', 'вул. Гребельна, 2')]
+
+/** The row is given a field twice, and two copies of it as it was stand beside it. */
+function split(text: string): string {
+  const [head, mill, ...rest] = text.split('{{ВЛП-рядок') as [string, string, ...string[]]
+  const broken = mill
+    .replace('|назва = Млин\n', '|назва = Млин\n|назва = Вітряк\n')
+    .replace('вул. Млинова, 1', 'вул. Зруйнована')
+  return [head, broken, mill, mill, ...rest].join('{{ВЛП-рядок')
+}
+
 /** Puts the changes into the browser and the other's edits into the wiki, before the editor reads. */
 export function clash(
   wiki: { change(title: string, make: (text: string) => string): void },
-  page: 'clashes' | 'lost'
+  page: 'clashes' | 'lost' | 'beside'
 ): void {
   const { title } = pages[page]!
   const revision = Object.keys(pages).indexOf(page) + 1
-  const [mine, others] = page === 'lost' ? [lostChanges, rewritten] : [changes, theirs]
+  const [mine, others] = {
+    clashes: [changes, theirs] as const,
+    lost: [lostChanges, rewritten] as const,
+    beside: [besideChanges, split] as const
+  }[page]
   localStorage.setItem(
     `monument-lists:uk.wikipedia.org:${title}`,
     JSON.stringify({ version: 1, revision, held: [], changes: mine })

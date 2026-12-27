@@ -64,6 +64,10 @@ const lostRows =
     Array.from({ length: 17 }, (_, i) => row(31 + i, { назва: 'Хата', адреса: 'вул. Зразкова, 1' }))
   ) + table('Зразкове', [row(51, { назва: 'Народний дім' })])
 
+/** A row left broken, and beside it two that are as the one changed was. */
+const mill = row(61, { назва: 'Млин', адреса: 'вул. Млинова, 1' })
+const beside = table('Приклад', [mill, row(62, { назва: 'Церква' })])
+
 const names = ['Садиба', 'Церква', 'Млин', 'Школа', 'Лікарня', 'Вокзал', long, 'Народний дім']
 const big = Array.from({ length: 8 }, (_, t) =>
   table(
@@ -98,6 +102,7 @@ export const pages: Record<string, { title: string; text: string }> = {
   broken: { title: 'Вікіпедія:Пам\u2019ятки/Зламаний приклад', text: broken },
   changed: { title: 'Вікіпедія:Пам\u2019ятки/Приклад, який редагують', text: small },
   clashes: { title: 'Вікіпедія:Пам\u2019ятки/Приклад із конфліктами', text: clashing },
-  lost: { title: 'Вікіпедія:Пам\u2019ятки/Приклад із загубленими рядками', text: lostRows }
+  lost: { title: 'Вікіпедія:Пам\u2019ятки/Приклад із загубленими рядками', text: lostRows },
+  beside: { title: 'Вікіпедія:Пам\u2019ятки/Приклад зі зламаним рядком', text: beside }
 }
 
