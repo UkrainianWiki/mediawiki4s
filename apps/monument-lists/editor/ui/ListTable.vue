@@ -25,9 +25,7 @@ import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { pastedLines } from '../paste.ts'
 import { unlinked } from '../parts.ts'
 import type { Span } from '../wikitext/page.ts'
-import type { Action } from './actions.ts'
-import { asking } from './asking.ts'
-import { brokenHeight, brokenRow, signLines, signsByRow } from './broken.ts'
+import { brokenHeight, signLines } from './broken.ts'
 import { outdated, type Draft } from './drafts.ts'
 import { sizeColumns } from './columns.ts'
 import { columnsOf, isLocked, monumentOf } from '../fields.ts'
@@ -35,10 +33,10 @@ import { belowOf, rowLayout, type RowLayout } from './layout.ts'
 import type { Ending } from './ListCell.vue'
 import ListRow from './ListRow.vue'
 import { framed, widthTaker } from './measure.ts'
-import { rowNotes } from './notes.ts'
 import { rowsKey } from './rowMenu.ts'
 import type { Pasted } from './PasteDialog.vue'
 import TickBox from './TickBox.vue'
+import { rowsTold } from './told.ts'
 import { useEditor } from './context.ts'
 import { useInView } from './virtual.ts'
 
@@ -57,6 +55,8 @@ const props = defineProps<{
   all: boolean
   /** Whether the page takes no change now. */
   readonly: boolean
+  /** A row's number on the page as it will be saved: a removed row has none. */
+  numberOf: (key: number) => number
   wikitext: (row: number) => string
   /** Where a row of the page as read begins in its text. */
   offset: (row: number) => number
@@ -94,24 +94,21 @@ const uid = useId()
 const rowActions = inject(rowsKey)
 
 const columns = computed(() => columnsOf(props.config, props.language, props.all))
-// Those of the page as it will be saved: a removed row has none.
-const numbers = computed(
-  () => new Map(props.rows.filter(row => !row.removed).map((row, i) => [row.key, i + 1]))
-)
-const numberOf = (key: number): number => numbers.value.get(key) ?? 0
-
-const noted = rowNotes()
-const notes = computed(() =>
-  noted(
-    props.rows,
-    props.findings,
-    columns.value,
-    props.config,
-    props.language,
-    msg,
-    numberOf
-  )
-)
+const { notes, broken: toldOf, ask, askSign } = rowsTold({
+  rows: () => props.rows,
+  findings: () => props.findings,
+  columns: () => columns.value,
+  config: props.config,
+  language: () => props.language,
+  msg,
+  numberOf: key => props.numberOf(key),
+  wikitext: row => props.wikitext(row),
+  offset: row => props.offset(row),
+  offers: finding => props.offers(finding),
+  apply: offers => emit('apply', offers),
+  commit: (key, field, value) => commit(key, field, value),
+  go: key => void go(key)
+})
 
 // Read, never set: the page that holds the editor decides the size of the text.
 const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -156,32 +153,9 @@ function showAll(key: number): void {
   whole.value = next
 }
 
-const signsOfRows = computed(() => signsByRow(props.findings))
-
-const asked = asking({
-  findings: () => props.findings,
-  rows: () => props.rows,
-  config: props.config,
-  msg,
-  numberOf: key => numberOf(key),
-  offers: finding => props.offers(finding),
-  apply: offers => emit('apply', offers),
-  commit: (key, field, value) => commit(key, field, value),
-  go: key => void go(key)
-})
-const askSign = asked.askSign
-/** The ways to mend what is told at a cell, or without a field at the row's number. */
-function ask(key: number, field?: string): Action[] {
-  return asked.ask(key, new Set(columns.value.map(column => column.field.name)), field)
-}
-
 /** What a broken row shows. */
 function brokenOf(row: RowView) {
-  const told = brokenRow(row, columns.value, props.language, {
-    wikitext: props.wikitext,
-    offset: props.offset,
-    signs: key => signsOfRows.value.get(key)
-  })
+  const told = toldOf(row)
   // As many characters as the box holds, so that the fault is never out of sight to the side.
   const most = Math.max(24, Math.min(120, Math.floor((room.value - numberWidth.value - 3) / 0.46)))
   const across = room.value - numberWidth.value

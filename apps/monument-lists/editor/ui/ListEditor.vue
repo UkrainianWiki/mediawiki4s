@@ -41,9 +41,8 @@ import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { applyChanges } from '../wikitext/change.ts'
 import type { Span } from '../wikitext/page.ts'
-import { asking } from './asking.ts'
 import type { Given } from './bulk.ts'
-import { brokenRow, fixLabel, signsByRow, signText } from './broken.ts'
+import { fixLabel } from './broken.ts'
 import { columnsOf, labelOf } from '../fields.ts'
 import { contextKey } from './context.ts'
 import { useDrafts, type Draft } from './drafts.ts'
@@ -53,10 +52,11 @@ import ArrivalNote from './ArrivalNote.vue'
 import ConflictDialog from './ConflictDialog.vue'
 import WikidataPanel from './WikidataPanel.vue'
 import ListTable from './ListTable.vue'
-import { findingText, rowNotes } from './notes.ts'
+import { findingText } from './notes.ts'
 import PasteDialog, { type Pasted } from './PasteDialog.vue'
 import ReviewDialog from './ReviewDialog.vue'
 import RowForm from './RowForm.vue'
+import { rowsTold } from './told.ts'
 import { blockedText, menuItems, rowsKey, type RowAction } from './rowMenu.ts'
 import SafeFixes from './SafeFixes.vue'
 import SetFieldDialog from './SetFieldDialog.vue'
@@ -381,52 +381,28 @@ const beside = (step: 1 | -1): number | undefined => {
 }
 
 const columns = computed(() => columnsOf(props.config, props.language, true))
-const signsOfRows = computed(() => signsByRow(findings.value))
-const read = {
-  wikitext: list.wikitext,
-  offset: list.offset,
-  signs: (key: number) => signsOfRows.value.get(key)
-}
-const broken = computed(() => {
-  const row = openRow.value
-  // A row whose text is being written is shown as text wherever it is shown.
-  return row && row.row !== undefined && (row.problem || drafts.value.has(row.key))
-    ? brokenRow(row, columns.value, props.language, read)
-    : undefined
-})
-const faults = (row: RowView): string =>
-  brokenRow(row, columns.value, props.language, read)
-    .signs.map(sign => signText(msg, sign))
-    .join(' ')
-
-const noted = rowNotes()
-const shortNotes = computed(() =>
-  phone.value
-    ? noted(
-        rows.value,
-        findings.value,
-        columns.value,
-        props.config,
-        props.language,
-        msg,
-        numberOf
-      )
-    : new Map()
-)
-
-const { ask } = asking({
-  findings: () => findings.value,
+const told = rowsTold({
   rows: () => rows.value,
+  findings: () => findings.value,
+  columns: () => columns.value,
   config: props.config,
+  language: () => props.language,
   msg,
   numberOf,
+  wikitext: list.wikitext,
+  offset: list.offset,
   offers: list.offers,
   apply: offers => void apply(offers),
   commit: (key, field, value) => commit(key, field, value),
   go: key => (opened.value = key)
 })
-const fieldNames = computed(() => new Set(columns.value.map(column => column.field.name)))
-const askShort = (key: number, field?: string) => ask(key, fieldNames.value, field)
+const broken = computed(() => {
+  const row = openRow.value
+  // A row whose text is being written is shown as text wherever it is shown.
+  return row && row.row !== undefined && (row.problem || drafts.value.has(row.key))
+    ? told.broken(row)
+    : undefined
+})
 
 const short = useTemplateRef<InstanceType<typeof ShortList>>('short')
 
@@ -495,13 +471,23 @@ const comparing = ref<number>()
 async function closeWikidata(): Promise<void> {
   const key = comparing.value
   comparing.value = undefined
-  await nextTick()
-  // The dialog gives the focus back in its own time, and what opened it may be gone by then.
-  setTimeout(() => {
+  await afterDialog(() => {
     if (key !== undefined && opened.value !== key) void goOn(key, 'row')
     else keepFocus()
   })
 }
+/** `run` once a dialog that closes has given the focus back, which it does in its own time. */
+async function afterDialog(run: () => void): Promise<void> {
+  await nextTick()
+  setTimeout(run)
+}
+/** The window that a button opened is closed: the focus goes back to it. */
+const backTo = (button: InstanceType<typeof CdxButton> | null): Promise<void> =>
+  afterDialog(() => {
+    const opener = button?.$el as HTMLButtonElement | undefined
+    if (opener && !opener.disabled) opener.focus()
+    else keepFocus()
+  })
 
 function runRow(key: number, action: RowAction): void {
   done.value = ''
@@ -566,30 +552,18 @@ const reviewable = computed(
     [...drafts.value.values()].some(draft => draft.text !== draft.from)
 )
 
-/** The window of the changes is closed: the focus goes back to its button. */
-async function closeReview(): Promise<void> {
+function closeReview(): void {
   reviewing.value = false
-  await nextTick()
-  // The dialog gives the focus back in its own time.
-  setTimeout(() => {
-    const opener = reviewButton.value?.$el as HTMLButtonElement | undefined
-    if (opener && !opener.disabled) opener.focus()
-    else keepFocus()
-  })
+  void backTo(reviewButton.value)
 }
 
 /** Whether the clashes are being settled. */
 const settling = ref(false)
 const settleButton = useTemplateRef<InstanceType<typeof CdxButton>>('settleButton')
 
-async function closeConflicts(): Promise<void> {
+function closeConflicts(): void {
   settling.value = false
-  await nextTick()
-  setTimeout(() => {
-    const opener = settleButton.value?.$el as HTMLButtonElement | undefined
-    if (opener) opener.focus()
-    else keepFocus()
-  })
+  void backTo(settleButton.value)
 }
 
 /** The window of review opens over the list; from it the clashes are settled. */
@@ -686,25 +660,24 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', leaving))
 const refused = shallowRef<Exclude<Rewritten | Partly, 'done'>>()
 
 const refusal = computed((): string => {
-  const told = refused.value
+  const why = refused.value
   // A question is asked in a dialog, not told here.
-  if (told === undefined) return ''
-  if (typeof told === 'string') return msg(told === 'conflicts' ? 'fix-wait' : 'fix-gone')
-  if (told.kind === 'left') {
-    const numbers = new Map(rows.value.map((row, i) => [row.key, i + 1]))
-    const places = told.offers.map(({ key, field, sign, fix }) => {
-      const number = numbers.get(key) ?? 0
+  if (why === undefined) return ''
+  if (typeof why === 'string') return msg(why === 'conflicts' ? 'fix-wait' : 'fix-gone')
+  if (why.kind === 'left') {
+    const places = why.offers.map(({ key, field, sign, fix }) => {
+      const number = numberOf(key)
       const what = fixLabel(msg, sign, fix)
       if (field === undefined) return msg('fix-safe-row', number, what)
       return msg('fix-safe-item', number, labelOf(props.config, field, props.language), what)
     })
     return msg('fix-left', places.join('; '))
   }
-  if (told.kind === 'splits') return ''
-  if (told.kind === 'renumbers') return msg('mend-waits')
-  if (told.kind === 'held') return msg('rewrite-held', told.count)
-  return told.rows.length > 0
-    ? msg('rewrite-harms', told.rows.length, told.rows.join(', '))
+  if (why.kind === 'splits') return ''
+  if (why.kind === 'renumbers') return msg('mend-waits')
+  if (why.kind === 'held') return msg('rewrite-held', why.count)
+  return why.rows.length > 0
+    ? msg('rewrite-harms', why.rows.length, why.rows.join(', '))
     : msg('rewrite-around')
 })
 
@@ -944,13 +917,13 @@ const found = computed(() => {
               :rows="shown"
               :filtering="filtering"
               :tables="tables"
-              :notes="shortNotes"
-              :faults="faults"
+              :notes="told.notes.value"
+              :faults="told.faults"
               :number-of="numberOf"
               :config="config"
               :language="language"
               :label="title"
-              :ask="askShort"
+              :ask="told.ask"
               :drafts="drafts"
               :ticked="ticks.ticked.value"
               @tick="ticks.toggle"
@@ -964,6 +937,7 @@ const found = computed(() => {
             ref="table"
             :rows="listed"
             :shown="shown"
+            :number-of="numberOf"
             :filtering="filtering"
             :tables="tables"
             :findings="findings"
