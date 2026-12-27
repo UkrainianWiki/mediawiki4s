@@ -101,7 +101,7 @@ private[expand] object DateFormat:
     "i" -> padded(Pair)(_.getMinute),
     "s" -> padded(Pair)(_.getSecond),
     // Zones.
-    "e" -> word((time, _) => time.getZone.getId),
+    "e" -> word((time, _) => PhpZones.name(time)),
     "T" -> word((time, _) => PhpZones.shortName(time)),
     "O" -> formed("xx"),
     "P" -> formed("xxx"),

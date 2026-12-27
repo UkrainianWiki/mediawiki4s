@@ -43,7 +43,12 @@ private[expand] object Shape:
 
   /** `text` in capitals or not. */
   def word(text: String): Shape =
-    inOrder(text.map(char => One(Set(char.toLower, char.toUpper))))
+    // PHP folds the letters of ASCII alone: a `Μ` in Greek is no `µ`.
+    def both(char: Char) =
+      if char < FirstBeyondAscii then Set(char.toLower, char.toUpper) else Set(char)
+    inOrder(text.map(char => One(both(char))))
+
+  private val FirstBeyondAscii = '\u0080'
 
   /** One of `texts`, in capitals or not. */
   def words(texts: String*): Shape = texts.map(word).reduce(_ | _)
@@ -58,21 +63,20 @@ private[expand] object Shape:
   */
 private[expand] final class LongestMatch(shapes: Vector[Shape]):
 
-  import LongestMatch.{Ends, Found, None as NoState}
+  import LongestMatch.{Ends, Found, NoState, Place}
 
-  /** The places of the shapes: each a set of characters, or the end of a shape. */
-  private val places = mutable.ArrayBuffer.empty[Either[Int, Set[Char]]]
+  private val places = mutable.ArrayBuffer.empty[Place]
   private val following = mutable.ArrayBuffer.empty[BitSet]
 
   private val start: BitSet =
     shapes.zipWithIndex.foldLeft(BitSet.empty):
       case (all, (shape, index)) =>
         val ends = laidOut(shape)
-        val end = placeOf(Left(index))
+        val end = placeOf(Place.EndOf(index))
         follow(ends.last, BitSet(end))
         all ++ ends.first ++ (if ends.mayBeEmpty then BitSet(end) else BitSet.empty)
 
-  private def placeOf(what: Either[Int, Set[Char]]): Int =
+  private def placeOf(what: Place): Int =
     places += what
     following += BitSet.empty
     places.size - 1
@@ -83,7 +87,7 @@ private[expand] final class LongestMatch(shapes: Vector[Shape]):
   private def laidOut(shape: Shape): Ends = shape match
     case Shape.Empty      => Ends(BitSet.empty, BitSet.empty, mayBeEmpty = true)
     case Shape.One(chars) =>
-      val place = BitSet(placeOf(Right(chars)))
+      val place = BitSet(placeOf(Place.OneOf(chars)))
       Ends(place, place, mayBeEmpty = false)
     case Shape.Then(first, second) =>
       val (before, after) = (laidOut(first), laidOut(second))
@@ -107,7 +111,7 @@ private[expand] final class LongestMatch(shapes: Vector[Shape]):
 
   /** The characters that the shapes tell apart, each kind with one of its characters. */
   private val (kindOf: Map[Char, Int], examples: Vector[Char]) =
-    val sets = places.collect { case Right(chars) => chars }.distinct.toVector
+    val sets = places.collect { case Place.OneOf(chars) => chars }.distinct.toVector
     val kinds = sets.flatten.distinct.groupBy(char => sets.map(_.contains(char))).values.toVector
     val numbered = kinds.zipWithIndex.flatMap((chars, kind) => chars.map(_ -> kind)).toMap
     (numbered, kinds.map(_.head))
@@ -121,7 +125,7 @@ private[expand] final class LongestMatch(shapes: Vector[Shape]):
       val state = waiting.dequeue()
       table += examples
         .map: char =>
-          val reached = state.filter(place => places(place).exists(_.contains(char)))
+          val reached = state.filter(place => places(place).takes(char))
           val after = reached.foldLeft(BitSet.empty)((all, place) => all ++ following(place))
           if after.isEmpty then NoState
           else
@@ -133,7 +137,11 @@ private[expand] final class LongestMatch(shapes: Vector[Shape]):
             )
         .toArray
     val ends = numbers.keysIterator.map: state =>
-      state.iterator.flatMap(place => places(place).left.toOption).minOption.getOrElse(NoState)
+      state.iterator
+        .map(places)
+        .collect { case Place.EndOf(shape) => shape }
+        .minOption
+        .getOrElse(NoState)
     (table.result(), ends.toVector)
 
   /** The shape that takes most of `text` from `from` on, if any does. */
@@ -149,7 +157,17 @@ private[expand] final class LongestMatch(shapes: Vector[Shape]):
 
 private[expand] object LongestMatch:
 
-  private val None = -1
+  /** No state, or no shape that ends in one. */
+  private val NoState = -1
+
+  /** A place in the shapes: that of one character, or the end of the shape with a number. */
+  private enum Place:
+    case OneOf(chars: Set[Char])
+    case EndOf(shape: Int)
+
+    def takes(char: Char): Boolean = this match
+      case OneOf(chars) => chars.contains(char)
+      case EndOf(_)     => false
 
   /** The shape with the number `shape` takes the text up to `end`, which is one more than its
     * length when the shape takes the end of the text too.

@@ -60,7 +60,13 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   and the functions with MediaWiki on 90,000 random calls in each of the two languages, with no difference.
 - Four digits alone are a year (`{{#time:Y|2020}}`), as MediaWiki has it; for PHP they are an hour and minutes.
 - The parts of **other calendars** (`xj`, `xi`, `xm`, `xk`, `xo`, `xt` with a letter, and `xh`) are the problem `NoFunction("time")`.
-- The rules of the zones are Java's. They differ from PHP's for some zones before 1970, which Java's data has merged, and for Morocco in late 2026.
+- The rules of the zones are those of the **Java that runs the module**, which has them from the same database as PHP, but maybe from another year. So they
+  differ where a country has changed its clocks lately: Java's of 2026f and PHP's of 2026.1 for Morocco, much of Canada and Cuba, from the end of 2026 on. Before
+  1970 some zones differ, which Java's data has merged.
+- `I`, whether it is summer time, differs without a problem being told for Ireland, for Namibia from 1990 on and for Morocco from 2018 on.
+- At the ends of what a number holds (`@9223372036854775807`) the notice may be the one for a year too large where MediaWiki has that for one too small, or
+  the other way round.
+- For a time of the expansion outside the years 1 to 9999 whatever goes by it is a problem.
 - `T`, the short name of the zone, is a problem where Java and PHP may call it otherwise: before the zones had their present names, in Ukraine
   before July 1990. For the zones of Morocco, Türkiye, Belarus, Guam, Namibia, Palestine and a few islands and stations, and for `CET`, `EET`, `MET` and `WET`
   as names of zones, Java's name may differ from PHP's without a problem being told.

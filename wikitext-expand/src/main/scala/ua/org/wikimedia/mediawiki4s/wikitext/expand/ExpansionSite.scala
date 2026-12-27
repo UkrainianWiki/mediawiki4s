@@ -17,7 +17,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   latter one that is not here is written as MediaWiki has it for the language, a notice of an
   *   error in English, and a [[Problem]] tells so.
   * @param zone
-  *   its time zone, for `{{LOCALTIME}}` and its like
+  *   its time zone (`$wgLocaltimezone`), for `{{LOCALTIME}}`, `{{#timel:}}` and their like
   */
 final case class ExpansionSite(
     general: SiteInfo.General,

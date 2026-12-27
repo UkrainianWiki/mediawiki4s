@@ -4,7 +4,7 @@ package ua.org.wikimedia.mediawiki4s.examples
 object ExpandingWikitext:
 
   def categories(): Unit =
-    import java.time.{Instant, ZoneOffset}
+    import java.time.{Instant, ZoneId}
     import scala.collection.concurrent.TrieMap
     import ua.org.wikimedia.mediawiki4s.Wiki
     import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
@@ -36,7 +36,7 @@ object ExpandingWikitext:
           message <- answer("query")("allmessages").arr
           text <- message.obj.get("content")
         yield message("name").str -> text.str
-    val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneOffset.UTC)
+    val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneId.of("UTC"))
     val expander = Expander(site, templates)
 
     val title = PageTitle("File:Example.jpg")

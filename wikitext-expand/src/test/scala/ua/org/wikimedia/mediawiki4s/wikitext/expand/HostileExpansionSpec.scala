@@ -158,7 +158,7 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     for piece <- pieces do
       withClue(piece):
         val date = piece * (1_000_000 / piece.length)
-        soon(s"{{#time:Y|2020$date|en}}").text should not be empty
+        soon(s"{{#time:Y|2020$date|en}}").text should not startWith "{{"
         soon(s"{{#time:Y|2020$date?}}").text should include("error")
     soon("{{#time:Y|+999999999999999999 years}}").text should include("error")
     soon("{{#time:Y|2020-1-1}}" * 100_000).text shouldBe "2020" * 100_000

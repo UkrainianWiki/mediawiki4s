@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.format.DateTimeFormatter
 import java.time.{Instant, LocalDateTime, ZoneId, ZoneOffset, ZonedDateTime}
+import java.util.Locale
 
 import scala.collection.mutable
 
@@ -17,10 +19,12 @@ private[expand] final class Times(run: Run):
   private val known = mutable.HashMap.empty[Request, String]
   private var bytes = 0L // scalafix:ok DisableSyntax.var
 
+  private def now: Instant = if Clock.hasFourDigits(run.now) then run.now else throw NotHere
+
   /** What `request` asks for, or the notice why it cannot be had. */
   def written(request: Request): String =
     val asked =
-      if request.date.isEmpty then request.copy(date = timestamp(run.now)) else request
+      if request.date.isEmpty then request.copy(date = now.atZone(Utc).format(Stamp)) else request
     known.getOrElse(
       asked,
       seconds(request.date) match
@@ -36,9 +40,9 @@ private[expand] final class Times(run: Run):
 
   /** The seconds since 1970 of `date`. */
   private def seconds(date: String): Option[Long] =
-    if date.isEmpty then Some(run.now.getEpochSecond)
+    if date.isEmpty then Some(now.getEpochSecond)
     // PHP takes four digits for hours and minutes.
-    else PhpDate.read(if Year.matches(date) then s"00:00 $date" else date, run.now)
+    else PhpDate.read(if Year.matches(date) then s"00:00 $date" else date, now)
 
   private def inZone(request: Request, seconds: Long): Either[String, String] =
     val zone = if request.isLocal then run.site.zone else Utc
@@ -99,7 +103,8 @@ private[expand] object Times:
     */
   final case class Request(format: String, date: String, language: String, isLocal: Boolean)
 
-  /** A part of a time that is not here: one in another calendar, or a zone whose name is not known.
+  /** A part of a time that is not here: one in another calendar, a zone whose name is not known, or
+    * a time of the expansion beyond the years 1 to 9999.
     */
   def NotHere: Unsupported = Unsupported(Kind.NoFunction("time"))
 
@@ -117,10 +122,7 @@ private[expand] object Times:
 
   private val LongestKept = 1000
 
-  private def timestamp(now: Instant): String =
-    val time = now.atZone(Utc)
-    f"${time.getYear}%04d${time.getMonthValue}%02d${time.getDayOfMonth}%02d" +
-      f"${time.getHour}%02d${time.getMinute}%02d${time.getSecond}%02d"
+  private val Stamp = DateTimeFormatter.ofPattern("uuuuMMddHHmmss", Locale.ROOT)
 
   // Where the arguments stand.
   private val LanguageAt = 2
@@ -156,6 +158,10 @@ private[expand] object Times:
     val forms: Map[String, String] =
       Map("monthname" -> "F", "monthnamegen" -> "xg", "monthabbrev" -> "M", "dayname" -> "l")
     forms.flatMap: (id, format) =>
-      def text(zone: Run => ZoneId)(run: Run) =
+      def text(name: String, zone: Run => ZoneId)(run: Run) =
+        if !Clock.hasFourDigits(run.now) then throw Unsupported(Kind.NoVariable(name))
         DateFormat.written(format, run.now.atZone(zone(run)), run.times.names(run.language))
-      Map(s"current$id" -> text(_ => Utc), s"local$id" -> text(_.site.zone))
+      Map(
+        s"current$id" -> text(s"current$id", _ => Utc),
+        s"local$id" -> text(s"local$id", _.site.zone)
+      )

@@ -69,7 +69,9 @@ private[expand] final class DateWords(text: String):
   def fraction(): Long =
     pass(char => char != '.' && char != ':' && !isDigit(char))
     val written = taken(char => char == '.' || char == ':' || isDigit(char)).drop(1)
-    (PhpNumber.number(written) * math.pow(Ten, MillionthDigits - written.length)).toLong
+    val micros = PhpNumber.number(written) * math.pow(Ten, MillionthDigits - written.length)
+    // More than 308 digits are infinite, which PHP turns into its least number.
+    if micros.isNaN || micros.isInfinite then Long.MinValue else micros.toLong
 
   /** What is added to `hour` for `am` or `pm`. */
   def halfOfDay(hour: Long): Long =

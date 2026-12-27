@@ -308,6 +308,10 @@ class Truth extends Maintenance {
         $options->setCurrentRevisionRecordCallback(
             fn($page) => $pages[Title::newFromLinkTarget($page)->getPrefixedDBkey()] ?? false
         );
+        // Else a call that an earlier page made would not count here.
+        (static function () {
+            self::$mTimeCache = [];
+        })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         $title = Title::newFromTextThrow($case['title']);
         $text = $this->parser->preprocess($case['text'], $title, $options);
         $output = $this->parser->getOutput();

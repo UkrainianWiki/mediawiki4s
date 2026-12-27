@@ -363,12 +363,11 @@ private[expand] final class DateReading:
     case Some(Edge.Last)  => date.copy(day = 0, month = date.month + 1)
     case None             => date
 
-  /** The month in which a weekday is counted, or that has the edge. */
+  /** The month in which a weekday is counted, for which the added months count here, or that has
+    * the edge.
+    */
   private def atMonth(date: Civil): Civil =
-    def firstDay(after: Int) =
-      val months = added.months
-      added = added.copy(months = 0)
-      date.copy(day = 1, month = date.month + months + after)
+    def firstDay(after: Int) = date.copy(day = 1, month = date.month + added.months + after)
     val moved = special match
       case Some(Special.CountedInMonth) => firstDay(after = 0)
       case Some(Special.LastInMonth)    => firstDay(after = 1)
@@ -392,7 +391,11 @@ private[expand] final class DateReading:
         date.copy(day = date.day + ahead + (if isNextWeek then DaysOfWeek else 0))
     moved.normal
 
-  private def atAdded(date: Civil): Civil = atEdge(date.plus(added)).normal
+  private def atAdded(date: Civil): Civil =
+    val rest = special match
+      case Some(Special.CountedInMonth | Special.LastInMonth) => added.copy(months = 0)
+      case _                                                  => added
+    atEdge(date.plus(rest)).normal
 
   /** `date` with working days added. The days over a week are walked, the weeks jumped. */
   private def atWorkingDay(date: Civil): Civil = special match

@@ -263,7 +263,7 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 `mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from your `PageSource`. That is a map of texts (`PageSource.of`), a dump, a database or, as here, the wiki itself. The source is asked for each template at every page, one after another, so let it keep its answers, as this one does; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
 
 ```scala
-import java.time.{Instant, ZoneOffset}
+import java.time.{Instant, ZoneId}
 import scala.collection.concurrent.TrieMap
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
@@ -295,7 +295,7 @@ val messages = ExpansionSite.MessageKeys
       message <- answer("query")("allmessages").arr
       text <- message.obj.get("content")
     yield message("name").str -> text.str
-val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneOffset.UTC)
+val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneId.of("UTC"))
 val expander = Expander(site, templates)
 
 val title = PageTitle("File:Example.jpg")

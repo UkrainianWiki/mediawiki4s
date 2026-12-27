@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.{Instant, ZoneId, ZoneOffset}
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,6 +19,37 @@ class TimesSpec extends AnyFlatSpec with Matchers:
     expand("{{#time:d\".\"m|2020-3-1}}").text shouldBe "01.03"
     expand("{{#timel:H:i|2020-07-01 00:00}}").text shouldBe "03:00"
     expand("{{#time:F|now|pl}}").problems.map(_.kind) shouldBe Vector(Kind.NoLanguage("pl"))
+  }
+
+  it should "write the zone of the site as PHP does" in {
+    def zoneOf(zone: ZoneId) =
+      Expander(site.copy(zone = zone), templates())
+        .expand(Page, "{{#timel:e T O P|2020-7-1}}", Answers.saved.at)
+        .text
+    zoneOf(ZoneOffset.UTC) shouldBe "UTC UTC +0000 +00:00"
+    zoneOf(ZoneId.of("UTC")) shouldBe "UTC UTC +0000 +00:00"
+    zoneOf(ZoneOffset.ofHours(2)) shouldBe "+02:00 GMT+0200 +0200 +02:00"
+    zoneOf(ZoneOffset.ofHoursMinutes(-3, -30)) shouldBe "-03:30 GMT-0330 -0330 -03:30"
+    zoneOf(ZoneId.of("America/New_York")) shouldBe "America/New_York EDT -0400 -04:00"
+  }
+
+  it should "leave alone what goes by a time that is out of all years" in {
+    val far = Vector(Instant.MAX, Instant.MIN, Instant.ofEpochSecond(18446744073709L))
+    val calls = Vector(
+      "{{#time:Y}}",
+      "{{#timel:Y|now}}",
+      "{{#timef:}}",
+      "{{CURRENTMONTHNAME}}",
+      "{{LOCALDAYNAME}}"
+    )
+    for
+      now <- far
+      call <- calls
+    do
+      withClue(s"$now $call"):
+        val expansion = Expander(site, templates()).expand(Page, s"$call {{#time:Y|2020-1-1}}", now)
+        expansion.text shouldBe s"$call 2020"
+        expansion.problems should have size 1
   }
 
   it should "leave alone a call with another calendar" in {
