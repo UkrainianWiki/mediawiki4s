@@ -416,3 +416,77 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
         Vector(ExpenseNote.Windows1251, ExpenseNote.NoPayments)
       )
   }
+
+  private def table(lines: String*): Path =
+    Files.write(
+      folder().resolve("table.csv"),
+      lines.map(_.replace("|", ";")).mkString("", "\n", "\n").getBytes(UTF_8)
+    )
+
+  /** What the rows count by the proposals alone, nothing where no column is proposed for it. */
+  private def amountsAsProposed(file: Path): Vector[Option[BigDecimal]] =
+    val of = proposed(file)
+    of.get(Role.Amount).toVector.flatMap { _ =>
+      val received = of.get(Role.Received).map(name => Payments.OwnColumn(Some(name)))
+      read(file, asProposed(file).copy(payments = received)).rows.map(_.amount)
+    }
+
+  "The accounts of a payment" should "never be counted as its sum" in {
+    val accounts = Vector(
+      table(
+        "Дата|Дебет|Кредит|Оборот|Стаття",
+        "31.03.2026|3711|311|5,50|1.1",
+        "31.03.2026|92|311|6|1.1"
+      ),
+      table(
+        "Дата|Дебет|Кредит|Сума|Стаття",
+        "31.03.2026|3711|311|5 грн прибл|1.1",
+        "31.03.2026|92|311|6 грн прибл|1.1"
+      ),
+      table(
+        "Дата|Дебет|Кредит|Оборот|Стаття",
+        "31.03.2026|3711|311/1|5,50|1.1",
+        "31.03.2026|92|311/2|6|1.1"
+      ),
+      table("Date|Debit|Credit|Turned over|Line", "2026-03-31|3711|311|5.50|1.1")
+    )
+    for file <- accounts do
+      amountsAsProposed(file) shouldBe empty
+      proposed(file).keySet shouldBe Set(Role.Date, Role.Line)
+    val sums = table(
+      "Дата|Дебет|Кредит|Сума|Стаття",
+      "31.03.2026|371/1|311|5,50|1.1",
+      "31.03.2026|92/1|311|6|1.1"
+    )
+    amountsAsProposed(sums) shouldBe Vector(Some(BigDecimal("5.5")), Some(BigDecimal(6)))
+  }
+
+  "A debit" should "be what was paid where the table has no credit, or none yet" in {
+    val alone = table("Дата|Дебет|Стаття", "31.03.2026|5,50|1.1")
+    amountsAsProposed(alone) shouldBe Vector(Some(BigDecimal("5.5")))
+    val noneYet = table("Дата|Дебет|Кредит|Стаття", "31.03.2026|5,50||1.1")
+    amountsAsProposed(noneYet) shouldBe Vector(Some(BigDecimal("5.5")))
+  }
+
+  "A short statement" should "keep what was received beside its balances, turnovers and totals" in {
+    val lines = Vector(
+      "Дата|Дебет|Кредит|Стаття",
+      "Вхідний залишок|100|100|",
+      "31.03.2026|5,50||1.1",
+      "31.03.2026||2|1.1",
+      "Обороти за 31.03.2026|5,50|2|",
+      "01.04.2026|7||1.1",
+      "Обороти за 01.04.2026|7|0,00|",
+      "Обороти за період|12,50|2|",
+      "Разом|12,50|2|",
+      "Вихідний залишок|110,50|100|"
+    )
+    val of = proposed(table(lines*))
+    of.get(Role.Amount) shouldBe Some("Дебет")
+    of.get(Role.Received) shouldBe Some("Кредит")
+    // So few of its rows have a day that a person has to choose their column.
+    val chosen = asProposed(table("Дата|Дебет|Стаття", "31.03.2026|5,50|1.1"))
+      .copy(payments = Some(Payments.OwnColumn(of.get(Role.Received))))
+    read(table(lines*), chosen).rows.map(_.amount) shouldBe
+      Vector("5.5", "-2", "7").map(sum => Some(BigDecimal(sum)))
+  }

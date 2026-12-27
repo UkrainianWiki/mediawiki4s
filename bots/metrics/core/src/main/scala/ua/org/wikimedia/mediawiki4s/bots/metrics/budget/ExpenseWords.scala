@@ -48,6 +48,8 @@ private[budget] object ExpenseWords:
   private val OfCurrency = ("валют[аиуі] (?:рахунку|картки)|(?:account|card)(?:'s)? currency|" +
     "currency of (?:the )?(?:account|card)").r
 
+  private val Debit = "debit|дебет".r
+
   private val Total =
     """(?iU)\b(?:(?:sub-?)?totals?|разом|всього|усього|підсумок)\b""".r
 
@@ -106,6 +108,9 @@ private[budget] object ExpenseWords:
   def describing(heading: String): Option[ExpenseColumn] =
     val name = nameOf(heading)
     Describing.collectFirst { case (column, words) if words.matches(name) => column }
+
+  /** Whether a column has the debits, beside which a table has its credits. */
+  def isDebit(heading: String): Boolean = Debit.findFirstIn(nameOf(heading)).isDefined
 
   def isKindOfCost(heading: String): Boolean =
     KindOfCost.matches(nameOf(heading))
