@@ -9,8 +9,8 @@ import LuaString.*
 private[mediawiki4s] final class LuaString(val bytes: Array[Byte]) extends Sized:
 
   // scalafix:off DisableSyntax.var
+  /** 0 until it is made. One field, since machines on several threads may share a text. */
   private var made = 0
-  private var isMade = false
   // scalafix:on DisableSyntax.var
 
   def kind: String = "string"
@@ -21,10 +21,12 @@ private[mediawiki4s] final class LuaString(val bytes: Array[Byte]) extends Sized
     * second byte or fewer count.
     */
   def hash: Int =
-    if !isMade then
-      made = hashOf(bytes)
-      isMade = true
-    made
+    val known = made
+    if known != 0 then known
+    else
+      val hash = hashOf(bytes)
+      made = hash
+      hash
 
   override def hashCode: Int = hash
 
@@ -32,6 +34,19 @@ private[mediawiki4s] final class LuaString(val bytes: Array[Byte]) extends Sized
     case text: LuaString =>
       (text eq this) || (text.hash == hash && Arrays.equals(text.bytes, bytes))
     case _ => false
+
+  /** Up to the first zero byte, where a text ends for C. */
+  def untilZero: LuaString =
+    val end = indexOf(0)
+    if end < 0 then this else LuaString(Arrays.copyOf(bytes, end))
+
+  // scalafix:off DisableSyntax.var
+  /** Where `byte` is first, or -1. */
+  def indexOf(byte: Int): Int =
+    var index = 0
+    while index < bytes.length && bytes(index) != byte do index += 1
+    if index == bytes.length then -1 else index
+  // scalafix:on DisableSyntax.var
 
   /** The text, with U+FFFD for what is not UTF-8. */
   def utf8: String = String(bytes, UTF_8)
@@ -45,6 +60,8 @@ private[mediawiki4s] object LuaString:
 
   def of(text: String): LuaString = LuaString(text.getBytes(UTF_8))
 
+  /** Of a message that is short. A machine makes others by [[Machine.madeOf]], which counts them.
+    */
   def ofRaw(raw: String): LuaString = LuaString(Raw.bytes(raw))
 
   private val StepShift = 5

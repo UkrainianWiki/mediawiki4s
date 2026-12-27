@@ -68,7 +68,7 @@ private[mediawiki4s] object Meter:
     * for more here, so that every program ends in time. So many bytes of a text that is copied are
     * one.
     */
-  val BytesOfStep: Int = 64
+  val BytesOfStep: Int = 32
 
   /** So many bytes or values that are looked at one by one. */
   val BytesEach: Int = 4
@@ -81,6 +81,18 @@ private[mediawiki4s] object Meter:
 
   /** To read a number, beside its length. */
   val StepsOfReading: Int = 15
+
+  /** To join texts, and for each of them. */
+  val StepsOfJoin: Int = 2
+
+  /** For each match that `gsub` replaces, beside what it is replaced by. */
+  val StepsOfMatch: Int = 3
+
+  /** To look for the place of a key and then in the next table for it. */
+  val StepsOfSetting: Int = 3
+
+  /** To read a table of the parts of a time. */
+  val StepsOfTime: Int = 30
 
   /** To call a function of the host, beside what it does. */
   val StepsOfHost: Int = 8

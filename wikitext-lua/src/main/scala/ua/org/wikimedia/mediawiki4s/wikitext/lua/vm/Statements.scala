@@ -265,7 +265,7 @@ private[vm] final class Count(
   // scalafix:on DisableSyntax.var
 
   private def number(frame: Frame, value: Value, what: String): Double =
-    Arithmetic
+    frame.running.machine
       .number(value)
       .getOrElse:
         frame.at = this

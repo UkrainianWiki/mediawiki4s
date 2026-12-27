@@ -17,7 +17,9 @@ private[lua] object Raw:
   def bytes(raw: String): Array[Byte] = raw.getBytes(ISO_8859_1)
 
   /** Up to the first zero byte, where a text ends for C. */
-  def cString(raw: String): String = raw.takeWhile(_ != 0)
+  def cString(raw: String): String =
+    val end = raw.indexOf(0)
+    if end < 0 then raw else raw.substring(0, end)
 
 /** The name of a chunk, `=Module:Name` or `@mw.lua`, as messages show it. */
 private[lua] final class ChunkName(name: String):

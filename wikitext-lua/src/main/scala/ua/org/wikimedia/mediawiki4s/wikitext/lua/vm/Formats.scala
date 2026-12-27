@@ -44,16 +44,18 @@ private[vm] object Formats:
   // scalafix:off DisableSyntax.var
   def format(arguments: Arguments): Array[Value] =
     val pattern = arguments.text(1).raw
+    val meter = arguments.machine.meter
     val result = Buffer(arguments.machine)
     var at = 0
     var used = 1
     while at < pattern.length do
+      meter.step()
       val sign = pattern.indexOf('%', at)
       if sign < 0 then
         result.write(pattern.substring(at))
         at = pattern.length
       else
-        result.write(pattern.substring(at, sign))
+        if sign > at then result.write(pattern.substring(at, sign))
         if letter(pattern, sign + 1) == '%' then
           result.write('%')
           at = sign + 1 + 1
@@ -62,10 +64,13 @@ private[vm] object Formats:
           if !arguments.isGiven(used) then arguments.fail(used, "no value")
           val end = endOfForm(pattern, sign + 1, arguments)
           val form = formOf(pattern.substring(sign + 1, end))
-          val made = written(form, letter(pattern, end), arguments, used)
-          // A number with many digits takes much work
-          arguments.machine.meter.steps(made.length.min(MostWritten) * StepsOfDigit)
-          result.write(made)
+          longText(form, letter(pattern, end), arguments, used) match
+            case Some(text) => result.write(text)
+            case None       =>
+              val made = written(form, letter(pattern, end), arguments, used)
+              // A number with many digits takes much work
+              meter.steps(made.length.min(MostWritten) * StepsOfDigit)
+              result.write(made)
           at = end + 1
     Array(result.text)
 
@@ -103,6 +108,17 @@ private[vm] object Formats:
       precision = Option.when(sizes.contains('.'))(number(sizes.dropWhile(isDigit).drop(1)))
     )
 
+  /** What `%s` gives as it is. */
+  private def longText(
+      form: Form,
+      letter: Char,
+      arguments: Arguments,
+      used: Int
+  ): Option[LuaString] =
+    Option
+      .when(letter == 's' && form.precision.isEmpty)(arguments.text(used))
+      .filter(_.length >= LongText)
+
   private def written(form: Form, letter: Char, arguments: Arguments, used: Int): String =
     letter match
       case 'c' =>
@@ -129,11 +145,8 @@ private[vm] object Formats:
         arguments.machine.meter.steps(text.length)
         quoted(text.raw)
       case 's' =>
-        val text = arguments.text(used).raw
-        if form.precision.isEmpty && text.length >= LongText then text
-        else
-          val shown = Raw.cString(text)
-          form.padded(form.precision.fold(shown)(shown.take))
+        val shown = Raw.cString(arguments.text(used).raw)
+        form.padded(form.precision.fold(shown)(shown.take))
       case other =>
         arguments.fail(s"invalid option '%${Raw.cString(other.toString)}' to 'format'")
 

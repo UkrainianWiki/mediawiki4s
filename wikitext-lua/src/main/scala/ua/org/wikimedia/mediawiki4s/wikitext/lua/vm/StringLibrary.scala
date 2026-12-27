@@ -64,7 +64,7 @@ private[vm] object StringLibrary:
     val to = place(arguments.long(3, -1), text.length).min(text.length)
     if from > to then Array(LuaString.Empty)
     else if from == 1 && to == text.length then Array(text)
-    else made(arguments, text.bytes.slice(from.toInt - 1, to.toInt))
+    else Array(arguments.machine.cut(text.bytes, from.toInt - 1, to.toInt))
 
   private def repeated(arguments: Arguments): Array[Value] =
     val text = arguments.text(1)

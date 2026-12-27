@@ -13,25 +13,25 @@ private[vm] object TraceLibrary:
   private val Last = 10
 
   private def traceback(arguments: Arguments): Array[Value] =
-    val asked = Option.when(arguments.length > 1)(arguments(1 + 1)).flatMap(Arithmetic.number)
+    val asked =
+      Option.when(arguments.length > 1)(arguments(1 + 1)).flatMap(arguments.machine.number)
     val shown = if asked.isDefined then arguments.values.init else arguments.values
     // As in C, all texts that were given are joined, and what is no text comes back
     if shown.nonEmpty && Arithmetic.text(shown(0)).isEmpty then Array(shown.last)
     else
-      val message = shown.flatMap(Arithmetic.text).map(_.raw).mkString
-      val levels = lines(arguments.machine, asked.fold(1)(Arithmetic.toInt))
-      val text = s"$message${if shown.isEmpty then "" else "\n"}stack traceback:$levels"
-      Array(LuaString.ofRaw(text))
+      val machine = arguments.machine
+      val levels = lines(machine, asked.fold(1)(Arithmetic.toInt))
+      val trace = s"${if shown.isEmpty then "" else "\n"}stack traceback:$levels"
+      Array(machine.joined(shown.flatMap(machine.text) :+ LuaString.ofRaw(trace)))
 
   private def lines(machine: Machine, from: Int): String =
-    val levels =
-      if from < 0 then Vector.empty
-      else Iterator.from(from).map(machine.frame).takeWhile(_ != Level.None).toVector
+    val levels = if from < 0 then 0 until 0 else from until machine.levels
     val before = (First - from).max(0)
-    val told =
-      if levels.length <= before + Last then levels.map(line)
-      else levels.take(before).map(line) ++ ("..." +: levels.takeRight(Last).map(line))
-    told.map(line => s"\n\t$line").mkString
+    def told(some: Range) = some.map(level => line(machine.frame(level)))
+    val lines =
+      if levels.length <= before + Last then told(levels)
+      else told(levels.take(before)) ++ ("..." +: told(levels.takeRight(Last)))
+    lines.map(line => s"\n\t$line").mkString
 
   private def line(level: Level): String = level match
     case Level.Running(frame, called) =>

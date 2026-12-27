@@ -41,7 +41,10 @@ private[mediawiki4s] final class Arguments(val machine: Machine, val values: Arr
 
   /** An error with the place of the call. */
   def fail(message: String): Nothing =
-    machine.raise(LuaString.ofRaw(machine.place(1) + message))
+    machine.raise(machine.madeOf(machine.place(1) + message))
+
+  def fail(message: LuaString): Nothing =
+    machine.raise(machine.joined(Array(LuaString.ofRaw(machine.place(1)), message)))
 
   /** `bad argument #1 to 'name' (message)`. */
   def fail(number: Int, message: String): Nothing =

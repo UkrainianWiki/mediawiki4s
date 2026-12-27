@@ -300,6 +300,8 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   private def border(from: Int, to: Int): Int =
     var low = from
     var high = to
+    // Each look is a miss of the processor's cache at worst
+    meter.steps(Integer.SIZE - Integer.numberOfLeadingZeros(high - low))
     while high - low > 1 do
       val middle = (low + high) >>> 1
       if get(middle) eq Nil then high = middle else low = middle
@@ -309,13 +311,16 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
     var low = from
     var high = from + 1
     while high > 0 && (get(high) ne Nil) do
+      meter.step()
       low = high
       high <<= 1
     if high > 0 then border(low, high)
     else
       // Past the largest index: C counts one by one
       var index = 1
-      while get(index) ne Nil do index += 1
+      while get(index) ne Nil do
+        meter.step()
+        index += 1
       index - 1
   // scalafix:on DisableSyntax.var
 

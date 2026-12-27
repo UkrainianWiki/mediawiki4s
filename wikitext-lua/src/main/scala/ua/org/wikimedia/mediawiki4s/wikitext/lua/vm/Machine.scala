@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
+import java.util.Arrays
+
 import scala.annotation.tailrec
 
 import Machine.*
@@ -145,8 +147,10 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   /** Calls what is no function by its `__call`. `site` is where. */
   private[vm] def callOther(value: Value, arguments: Array[Value], site: Site): Array[Value] =
     metafield(value, Events.Call) match
-      case function: LuaFunction => function.call(value +: arguments)
-      case _                     => failOf("call", value, site.called)
+      case function: LuaFunction =>
+        meter.steps(arguments.length / Meter.BytesEach)
+        function.call(value +: arguments)
+      case _ => failOf("call", value, site.called)
 
   private[vm] def first(values: Array[Value]): Value = if values.length == 0 then Nil else values(0)
 
@@ -194,7 +198,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   /** An error with the place where the program is, when it is in Lua now. */
   private[vm] def fail(message: String): Nothing =
-    raise(LuaString.ofRaw(place(0) + message))
+    raise(madeOf(place(0) + message))
 
   /** `attempt to {what} local 'x' (a nil value)`. */
   private[vm] def failOf(what: String, value: Value, term: Term): Nothing =
@@ -208,6 +212,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   /** The call `level` calls up from the running one, 0. */
   private[vm] def frame(level: Int): Machine.Level =
+    meter.steps(level.max(0).min(depth) / Meter.BytesEach)
     @tailrec def up(index: Int, left: Int): Machine.Level =
       if index < 0 then Level.None
       else if left == 0 then Level.Running(frames(index), calledAs(index))
@@ -216,6 +221,11 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         val after = left - 1 - frames(index).replaced
         if after < 0 then Level.Gone else up(index - 1, after)
     up(depth - 1, level)
+
+  /** How many calls there are, those that others have replaced too. */
+  private[vm] def levels: Int =
+    meter.steps(depth / Meter.BytesEach)
+    frames.iterator.take(depth).map(_.replaced + 1).sum
 
   /** The place of the call at `level`, or nothing. */
   private[vm] def place(level: Int): String = frame(level) match
@@ -229,11 +239,46 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     if index < 1 || frames(index).replaced > 0 || frames(index - 1).isHost then None
     else frames(index - 1).at.called
 
-  /** A text that a function has made. */
+  // A text that a program may keep is made by one of these, which count it
+
+  private def count(length: Long): Unit =
+    meter.take(Live.TextBytes + length)
+    meter.steps(1 + length / Meter.BytesOfStep)
+
+  /** What a function has made. */
   private[vm] def made(bytes: Array[Byte]): LuaString =
-    meter.take(bytes.length)
-    meter.steps(bytes.length / Meter.BytesOfStep)
+    count(bytes.length)
     if bytes.length == 0 then LuaString.Empty else LuaString(bytes)
+
+  /** What a message is, with a character for each byte. */
+  private[vm] def madeOf(raw: String): LuaString =
+    count(raw.length)
+    LuaString.ofRaw(raw)
+
+  /** `bytes` from `from` until `until`. */
+  private[vm] def cut(bytes: Array[Byte], from: Int, until: Int): LuaString =
+    count(until - from)
+    if from == until then LuaString.Empty else LuaString(Arrays.copyOfRange(bytes, from, until))
+
+  // scalafix:off DisableSyntax.var
+  private[vm] def joined(texts: Array[LuaString]): LuaString =
+    var length = 0L
+    var index = 0
+    while index < texts.length do
+      length += texts(index).length
+      index += 1
+    meter.steps(texts.length + Meter.StepsOfJoin)
+    count(length)
+    val bytes = new Array[Byte](Math.toIntExact(length))
+    var at = 0
+    index = 0
+    while index < texts.length do
+      val text = texts(index)
+      System.arraycopy(text.bytes, 0, bytes, at, text.length)
+      at += text.length
+      index += 1
+    LuaString(bytes)
+  // scalafix:on DisableSyntax.var
 
   /** The place after `key` in a walk over `table`, or -1. */
   private[vm] def placeAfter(table: LuaTable, key: Value): Int =
@@ -276,7 +321,9 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         case Nil =>
           if base.isInstanceOf[LuaTable] then Nil else failOf("index", base, term)
         case function: LuaFunction => first(invoke(function, Array(base, key)))
-        case next                  => index(next, key, Nameless, left - 1)
+        case next                  =>
+          meter.step()
+          index(next, key, Nameless, left - 1)
 
   /** `base[key] = value`. */
   private[vm] def setIndex(base: Value, key: Value, value: Value, term: Term): Unit =
@@ -299,7 +346,9 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       handler match
         case Nil                   => failOf("index", base, term)
         case function: LuaFunction => invoke(function, Array(base, key, value)): Unit
-        case next                  => setIndex(next, key, value, Nameless, left - 1)
+        case next                  =>
+          meter.steps(Meter.StepsOfSetting)
+          setIndex(next, key, value, Nameless, left - 1)
 
   /** Without metamethods. */
   private[vm] def put(table: LuaTable, key: Value, value: Value): Unit =
@@ -343,16 +392,17 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   private[vm] def concat(values: Array[Value], terms: Array[Term]): Value =
     var last = values.length - 1
     while last > 0 do
-      val texts = Iterator
-        .iterate(last)(_ - 1)
-        .takeWhile(_ >= 0)
-        .map(n => text(values(n)))
-        .takeWhile(_.isDefined)
-        .flatten
-        .toVector
-      if texts.length > 1 then
-        last -= texts.length - 1
-        values(last) = Machine.joined(meter, texts.reverse)
+      var start = last
+      while start >= 0 && isTextual(values(start)) do start -= 1
+      start += 1
+      if start < last then
+        val texts = new Array[LuaString](last - start + 1)
+        var index = 0
+        while index < texts.length do
+          texts(index) = textOf(values(start + index))
+          index += 1
+        values(start) = joined(texts)
+        last = start
       else
         val (one, other) = (values(last - 1), values(last))
         values(last - 1) = metafield(one, other, Events.Concat) match
@@ -363,6 +413,15 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         last -= 1
     values(0)
   // scalafix:on DisableSyntax.var
+
+  private def isTextual(value: Value): Boolean = value match
+    case _: (LuaString | Num) => true
+    case _                    => false
+
+  /** Of a value that is a text or a number. */
+  private def textOf(value: Value): LuaString = value match
+    case text: LuaString => text
+    case other           => text(other).getOrElse(LuaString.Empty)
 
   /** `value` as `..` and the libraries take it. To write a number is much work. */
   private[vm] def text(value: Value): Option[LuaString] =
@@ -449,19 +508,6 @@ private[mediawiki4s] object Machine:
 
   /** A value that no message can name. */
   private val Nameless = Term.Constant(Nil)
-
-  // scalafix:off DisableSyntax.var
-  private[vm] def joined(meter: Meter, texts: Vector[LuaString]): LuaString =
-    val length = texts.iterator.map(_.length.toLong).sum
-    meter.take(length)
-    meter.steps(length / Meter.BytesOfStep)
-    val bytes = new Array[Byte](Math.toIntExact(length))
-    var at = 0
-    texts.foreach: text =>
-      System.arraycopy(text.bytes, 0, bytes, at, text.length)
-      at += text.length
-    LuaString(bytes)
-  // scalafix:on DisableSyntax.var
 
 /** The names of the metamethods. */
 private[lua] object Events:

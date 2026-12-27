@@ -1,25 +1,41 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
-import java.io.ByteArrayOutputStream
+import java.util.Arrays
+
+import Buffer.*
 
 /** A text that a function of the host is making, whose bytes count while it grows. */
 private[vm] final class Buffer(machine: Machine):
-  private val made = ByteArrayOutputStream()
+  private val meter = machine.meter
+
+  // scalafix:off DisableSyntax.var
+  private var made = new Array[Byte](FirstBytes)
+  private var size = 0
+  // scalafix:on DisableSyntax.var
 
   machine.hold(this)
 
-  def length: Int = made.size
+  def length: Int = size
 
   /** Counts the work of one part, of so many characters. */
-  def step(length: Int): Unit = machine.meter.steps(length.toLong * Meter.StepsOfReading)
+  def step(length: Int): Unit = meter.steps(length.toLong * Meter.StepsOfReading)
+
+  private def grow(count: Int): Unit =
+    meter.take(count)
+    val wanted = size.toLong + count
+    if wanted > made.length then
+      made = Arrays.copyOf(made, wanted.max(made.length.toLong << 1).min(MostBytes).toInt)
 
   def write(byte: Int): Unit =
-    machine.meter.take(1)
-    made.write(byte)
+    grow(1)
+    made(size) = byte.toByte
+    size += 1
 
   def write(bytes: Array[Byte], from: Int, count: Int): Unit =
-    machine.meter.take(count)
-    made.write(bytes, from, count)
+    meter.steps(1 + count / Meter.BytesOfStep)
+    grow(count)
+    System.arraycopy(bytes, from, made, size, count)
+    size += count
 
   def write(text: LuaString): Unit = write(text.bytes, 0, text.length)
 
@@ -27,5 +43,11 @@ private[vm] final class Buffer(machine: Machine):
   def write(raw: String): Unit = write(Raw.bytes(raw), 0, raw.length)
 
   def text: LuaString =
-    machine.meter.steps(made.size / Meter.BytesOfStep)
-    if made.size == 0 then LuaString.Empty else LuaString(made.toByteArray)
+    meter.steps(size / Meter.BytesOfStep)
+    if size == 0 then LuaString.Empty else LuaString(Arrays.copyOf(made, size))
+
+private object Buffer:
+  private val FirstBytes = 32
+
+  /** The longest array that Java has for sure. */
+  private val MostBytes = Int.MaxValue - 8L

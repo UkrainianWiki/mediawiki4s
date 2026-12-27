@@ -45,18 +45,24 @@ private[lua] object BaseLibrary:
   private def assert(arguments: Arguments): Array[Value] =
     if arguments.any(1).isTrue then arguments.values
     else
-      val message =
-        if arguments.isNilOrNone(2) then "assertion failed!" else arguments.text(2).raw
-      arguments.fail(Raw.cString(message))
+      arguments.machine.meter.steps(arguments(2) match
+        case text: LuaString => text.length / Meter.BytesSearched
+        case _               => 0)
+      arguments.fail(
+        if arguments.isNilOrNone(2) then LuaString.of("assertion failed!")
+        else arguments.text(2).untilZero
+      )
 
   private def error(arguments: Arguments): Array[Value] =
     val level = arguments.int(2, 1)
     val value = arguments(1)
     val placed =
       for
-        message <- Arithmetic.text(value)
+        message <- arguments.machine.text(value)
         if level > 0
-      yield LuaString.ofRaw(arguments.machine.place(level) + message.raw)
+      yield arguments.machine.joined(
+        Array(LuaString.ofRaw(arguments.machine.place(level)), message)
+      )
     arguments.machine.raise(placed.getOrElse(value))
 
   private def protectedCall(arguments: Arguments): Array[Value] =
@@ -180,7 +186,7 @@ private[lua] object BaseLibrary:
       else
         val text = arguments.text(1)
         if base < 2 || base > Character.MAX_RADIX then arguments.fail(2, "base out of range")
-        arguments.machine.meter.steps(text.length)
+        arguments.machine.meter.steps(Meter.StepsOfNumber + text.length)
         NumberText.readWhole(text, base)
     Array(number.fold(Nil)(Num(_)))
 
@@ -208,7 +214,7 @@ private[lua] object BaseLibrary:
       case closure: Closure => Some(closure)
       case _: LuaFunction   => None
       case _                => atLevel(arguments, arguments.int(1))
-    if Arithmetic.number(arguments(1)).contains(0.0) then
+    if arguments.machine.number(arguments(1)).contains(0.0) then
       arguments.machine.globals = table
       none
     else

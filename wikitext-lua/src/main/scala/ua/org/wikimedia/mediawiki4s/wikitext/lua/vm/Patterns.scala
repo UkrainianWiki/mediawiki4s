@@ -7,8 +7,8 @@ private[lua] abstract class Characters:
   /** The number of the character at `index`. */
   def apply(index: Int): Int
 
-  /** What is from `from` until `until`, as a value. */
-  def part(from: Int, until: Int): LuaString
+  /** What is from `from` until `until`, as a value for `machine`. */
+  def part(from: Int, until: Int, machine: Machine): LuaString
 
   /** Whether `character` is in the class of `%a`, `%d` and so on; `None` for a letter without one.
     */
@@ -19,7 +19,8 @@ private[lua] final class ByteCharacters(bytes: Array[Byte]) extends Characters:
 
   def length: Int = bytes.length
   def apply(index: Int): Int = bytes(index) & ByteMask
-  def part(from: Int, until: Int): LuaString = LuaString(bytes.slice(from, until))
+  def part(from: Int, until: Int, machine: Machine): LuaString =
+    machine.cut(bytes, from, until)
   def isIn(character: Int, letter: Int): Option[Boolean] =
     val mask = Masks(letter)
     if mask == 0 then None else Some((Kinds(character) & mask) != 0)
@@ -64,9 +65,9 @@ private[lua] object Patterns:
   private val Special = "^$*+?.([%-"
 
   /** For C a pattern ends at a zero byte. */
-  private def patternOf(text: LuaString): Array[Byte] =
-    val end = text.bytes.indexOf(0.toByte)
-    if end < 0 then text.bytes else text.bytes.take(end)
+  private def patternOf(text: LuaString, machine: Machine): Array[Byte] =
+    machine.meter.steps(text.length / Meter.BytesEach)
+    text.untilZero.bytes
 
   def find(arguments: Arguments): Array[Value] = search(arguments, isFind = true)
   def matched(arguments: Arguments): Array[Value] = search(arguments, isFind = false)
@@ -76,7 +77,7 @@ private[lua] object Patterns:
     val wanted = arguments.text(2)
     val from =
       (StringLibrary.place(arguments.long(3, 1), text.length) - 1).max(0).min(text.length).toInt
-    val pattern = patternOf(wanted)
+    val pattern = patternOf(wanted, arguments.machine)
     if isFind && (arguments(4).isTrue || !pattern.exists(Special.indexOf(_) >= 0)) then
       plain(text.bytes, wanted.bytes, from, arguments.machine.meter)
     else
@@ -91,19 +92,20 @@ private[lua] object Patterns:
   private def plain(text: Array[Byte], wanted: Array[Byte], from: Int, meter: Meter): Array[Value] =
     val last = text.length - wanted.length
     var at = from
-    while at <= last && !startsWith(text, wanted, at) do at += 1
+    while at <= last && !startsWith(text, wanted, at, meter) do at += 1
     meter.steps((at - from) / Meter.BytesSearched)
     if at > last then Array(Nil) else Array(Num(at + 1), Num(at + wanted.length))
 
-  private def startsWith(text: Array[Byte], wanted: Array[Byte], at: Int): Boolean =
+  private def startsWith(text: Array[Byte], wanted: Array[Byte], at: Int, meter: Meter): Boolean =
     var index = 0
     while index < wanted.length && text(at + index) == wanted(index) do index += 1
+    if index > Meter.BytesEach then meter.steps(index / Meter.BytesEach)
     index == wanted.length
 
   /** `gmatch`: a function that gives the next match at each call. */
   def walk(arguments: Arguments): Array[Value] =
     val text = arguments.text(1)
-    val pattern = ByteCharacters(patternOf(arguments.text(2)))
+    val pattern = ByteCharacters(patternOf(arguments.text(2), arguments.machine))
     var from = 0
     Array(LuaFunction.holding(arguments.machine, Array(text, arguments(2))): asked =>
       val matcher = Matcher(ByteCharacters(text.bytes), pattern, asked, mayAnchor = false)
@@ -116,24 +118,28 @@ private[lua] object Patterns:
   /** `gsub`. */
   def replace(arguments: Arguments): Array[Value] =
     val text = arguments.text(1)
-    val pattern = patternOf(arguments.text(2))
+    val pattern = patternOf(arguments.text(2), arguments.machine)
     val most = arguments.int(4, text.length + 1)
     val matcher = Matcher(ByteCharacters(text.bytes), ByteCharacters(pattern), arguments)
     val replacement = replacementOf(arguments, matcher)
+    val meter = arguments.machine.meter
     val result = Buffer(arguments.machine)
     var (at, count, isDone) = (0, 0, false)
+    // What is before was written
+    var kept = 0
     while count < most && !isDone do
       val end = matcher.matchAt(at)
       if end >= 0 then
         count += 1
+        meter.steps(Meter.StepsOfMatch)
+        if at > kept then result.write(text.bytes, kept, at - kept)
         result.write(replacement(at, end))
+        kept = end
       if end > at then at = end
-      else if at < text.length then
-        result.write(text.bytes(at))
-        at += 1
+      else if at < text.length then at += 1
       else isDone = true
       if matcher.isAnchored then isDone = true
-    result.write(text.bytes, at, text.length - at)
+    result.write(text.bytes, kept, text.length - kept)
     Array(result.text, Num(count))
   // scalafix:on DisableSyntax.var
 
@@ -143,14 +149,15 @@ private[lua] object Patterns:
     def orMatch(start: Int, end: Int, value: Value): LuaString =
       if !value.isTrue then matcher.part(start, end)
       else
-        Arithmetic
+        machine
           .text(value)
           .getOrElse(arguments.fail(s"invalid replacement value (a ${value.kind})"))
     arguments(3) match
       case _: (LuaString | Num) =>
-        val template = arguments.text(3).bytes
-        if !template.contains('%'.toByte) then (_, _) => LuaString(template)
-        else (start, end) => filled(template, start, end, matcher, machine)
+        val template = arguments.text(3)
+        machine.meter.steps(template.length / Meter.BytesEach)
+        if template.indexOf('%') < 0 then (_, _) => template
+        else (start, end) => filled(template.bytes, start, end, matcher, machine)
       case function: LuaFunction =>
         (start, end) =>
           val values = machine.invoke(function, matcher.capturesOr(start, end))
@@ -169,6 +176,7 @@ private[lua] object Patterns:
       machine: Machine
   ): LuaString =
     val result = Buffer(machine)
+    machine.meter.steps(template.length / Meter.BytesEach)
     var index = 0
     while index < template.length do
       if template(index) != '%' then result.write(template(index))
@@ -180,7 +188,7 @@ private[lua] object Patterns:
           val value =
             if letter == '0' then matcher.part(start, end)
             else matcher.capture(letter - '1', start, end)
-          Arithmetic.text(value).foreach(result.write)
+          machine.text(value).foreach(result.write)
       index += 1
     machine.release()
     result.text
@@ -226,7 +234,8 @@ private[lua] final class Matcher(
 
   // Captures
 
-  def part(start: Int, end: Int): LuaString = text.part(start, end)
+  def part(start: Int, end: Int): LuaString =
+    text.part(start, end, arguments.machine)
 
   def captures: Array[Value] = Array.tabulate(level)(capture(_, 0, 0))
 
@@ -299,6 +308,8 @@ private[lua] final class Matcher(
                 item = after
               else result = No
     depth -= 1
+    // What was passed without a call for it
+    meter.steps((item - at) >> 1)
     result
 
   /** As many of the item as there are, then fewer until the rest matches too. */
@@ -343,9 +354,12 @@ private[lua] final class Matcher(
     if index < 0 || index >= level || lengths(index) == Unfinished then
       arguments.fail("invalid capture index")
     val length = lengths(index)
-    val isSame = length >= 0 && text.length - start >= length &&
-      (0 until length).forall(offset => text(starts(index) + offset) == text(start + offset))
-    if isSame then start + length else No
+    if length < 0 || text.length - start < length then No
+    else
+      var same = 0
+      while same < length && text(starts(index) + same) == text(start + same) do same += 1
+      meter.steps(same / Meter.BytesEach)
+      if same == length then start + length else No
 
   /** After the closing one of `%b()`. */
   private def balanced(start: Int, item: Int): Int =
@@ -376,6 +390,7 @@ private[lua] final class Matcher(
         if letter(at) == End then arguments.fail("malformed pattern (missing ']')")
         // An escaped `]` does not end the set
         at += (if letter(at) == '%' && letter(at + 1) != End then 1 + 1 else 1)
+      meter.steps((at - from) / Meter.BytesEach)
       at + 1
     case _ => from + 1
 
@@ -408,6 +423,7 @@ private[lua] final class Matcher(
       else
         isFound = letter(at) == character
         at += 1
+    meter.steps((at - set) / Meter.BytesEach)
     isFound != isNegated
   // scalafix:on DisableSyntax.var
 

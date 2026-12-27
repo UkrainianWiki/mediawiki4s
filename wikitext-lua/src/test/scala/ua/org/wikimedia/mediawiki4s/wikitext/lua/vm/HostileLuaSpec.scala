@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
-import java.time.Instant
+import java.time.{Duration, Instant}
+
+import scala.util.{Success, Try}
 
 import org.scalatest.Assertion
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,15 +17,21 @@ import SavedChunk.Answer
   */
 class HostileLuaSpec extends AnyFlatSpec, Matchers:
 
+  /** Far more than any needs, and far less than one that is not stopped. */
+  private val Most = Duration.ofSeconds(15)
+
   private def stopped(programs: Vector[String], limits: LuaLimits, by: Answer): Assertion =
     programs.map { program =>
       program -> RunLua.onDeepStack(RunLua(LuaString.of(program), limits))
     } shouldBe programs.map(_ -> by)
 
   "An endless module" should "be stopped" in {
-    // A tenth of the time that a page has, for each
-    val limits = LuaLimits.Default.copy(work = LuaLimits.Default.work / 10)
-    stopped(HostileLua.Endless, limits, WorkStopped)
+    // With a twentieth of the work that a page has each takes 2 s at most on a quiet computer
+    val limits = LuaLimits.Default.copy(work = LuaLimits.Default.work / 20)
+    val goOn = HostileLua.Endless.filter: program =>
+      Try(RunLua.onDeepStack(Most)(RunLua(LuaString.of(program), limits))) !=
+        Success(WorkStopped)
+    goOn shouldBe Vector.empty
   }
 
   "A module that fills the memory" should "be stopped" in

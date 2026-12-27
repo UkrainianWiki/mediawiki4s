@@ -35,7 +35,42 @@ object HostileLua:
     s"while ${"1 == 1 and ".repeat(5000)} true do end",
     "while true do os.date('%c%c%c%c%c%c%c%c', 1e9) end",
     "while true do pcall(error, 'x') end",
-    "local function f(n) if n > 15000 then error('x') end return 1 + f(n + 1) end while true do pcall(f, 1) end"
+    "local function f(n) if n > 15000 then error('x') end return 1 + f(n + 1) end while true do pcall(f, 1) end",
+    "while true do local s = 'a' .. 'b' .. 'c' .. 'd' end",
+    "local function g(...) while true do local a, b = 1, ... end end g(unpack({}, 1, 7000))",
+    "local function f(n) if n == 0 then return end return 1, f(n - 1) end while true do f(7000) end",
+    """local t = {} for i = 1, 98 do t = setmetatable({}, {__index = t}) end
+      |while true do local x = t.x end""".stripMargin,
+    """local t = {} for i = 1, 98 do t = setmetatable({}, {__newindex = t}) end
+      |while true do t.x = nil end""".stripMargin,
+    """local t = {} for i = 1, 2 ^ 17 do t[i] = i end for k = 0, 13 do t[131073 * 2 ^ k] = 1 end
+      |while true do local n = #t end""".stripMargin,
+    "return ('b'):rep(1e6):find('[' .. ('a'):rep(1e6) .. ']')",
+    "return ('a'):rep(1e7):find(('a'):rep(5e6) .. 'b', 1, true)",
+    "return ('a'):rep(1e6):find(('a'):rep(1e5) .. '[b]')",
+    "return ('a'):rep(3e4):find('(a*)%1b')",
+    "return ('a'):rep(1e6):gsub('(a-)', ('%1'):rep(5e5))",
+    "local a, b = ('x'):rep(3e4), {} while true do a:gsub('.', b) end",
+    "local s = ('Слово  слово, '):rep(1.5e5) while true do s:gsub('%s+', ' ') end",
+    "local s = ('%%'):rep(5e6) while true do s:format() end",
+    "local s = ('x'):rep(1e7) while true do ('%s'):format(s) end",
+    "local s = ('1'):rep(1e7) while true do for i = s, 0 do end end",
+    "local s = ('1'):rep(1e7) while true do pcall(setfenv, s, {}) end",
+    "local s = ('x'):rep(1e7) while true do pcall(error, s) end",
+    "local s = ('x'):rep(1e7) while true do pcall(assert, false, s) end",
+    "local t = {year = 2020, month = 1, day = 1} while true do os.time(t) end",
+    "local s = ('z'):rep(60) while true do tonumber(s, 36) end",
+    "local function f(n) if n == 0 then while true do debug.traceback() end end return 1 + f(n - 1) end f(15000)",
+    "local function f(n) if n == 0 then while true do getfenv(14000) end end return 1 + f(n - 1) end f(15000)",
+    // Lua's hash of a long text reads only every second character
+    """local t, a = {}, ('a'):rep(33)
+      |for i = 0, 2 ^ 14 - 1 do
+      |  local k = {}
+      |  for b = 0, 13 do k[#k + 1] = (math.floor(i / 2 ^ b) % 2 == 0) and 'ax' or 'ay' end
+      |  t[table.concat(k) .. a] = 1
+      |end
+      |local k = ('az'):rep(14) .. a
+      |while true do local x = t[k] end""".stripMargin
   )
 
   val Large: Vector[String] = Vector(
@@ -77,7 +112,13 @@ object HostileLua:
       |return g(1)""".stripMargin,
     """local s = ('x'):rep(1e6)
       |local function g() return (s .. 'a'):gsub('a', function() return s .. g() end) end
-      |return g()""".stripMargin
+      |return g()""".stripMargin,
+    "local s, t = ('x'):rep(1e6), {} for i = 1, 1e9 do local _, e = pcall(error, s) t[i] = e end",
+    "local s, t = ('x'):rep(1e6), {} for i = 1, 1e9 do local _, e = pcall(assert, false, s) t[i] = e end",
+    "local s, t = ('x'):rep(1e6), {} for i = 1, 1e9 do t[i] = debug.traceback(s) end",
+    "local s, t = ('x'):rep(1e6), {} for i = 1, 1e9 do t[i] = {s:match('((((((((((.*))))))))))')} end",
+    "local s, t = ('x'):rep(1000), {} for i = 1, 1e9 do t[i] = s:match('^(.*)$') end",
+    "local s, x = {}, ('x'):rep(1e6) for i = 1, 5000 do s[i] = x end return debug.traceback(unpack(s))"
   )
 
   val Wasteful: Vector[String] = Vector(

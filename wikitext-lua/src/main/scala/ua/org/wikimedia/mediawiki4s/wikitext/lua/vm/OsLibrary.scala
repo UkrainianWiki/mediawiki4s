@@ -58,9 +58,10 @@ private[vm] object OsLibrary:
 
   private def timeOf(arguments: Arguments): Option[Long] =
     val table = arguments.table(1)
+    arguments.machine.meter.steps(Meter.StepsOfTime)
     def value(key: String) = arguments.machine.index(table, LuaString.of(key))
     def field(key: String, otherwise: Option[Int]): Int =
-      Arithmetic
+      arguments.machine
         .number(value(key))
         .map(Arithmetic.toInt)
         .orElse(otherwise)

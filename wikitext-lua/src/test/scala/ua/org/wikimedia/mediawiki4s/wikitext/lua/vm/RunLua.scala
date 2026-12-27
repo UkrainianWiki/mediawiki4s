@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.Instant
+import java.time.{Duration, Instant}
 import java.util.HexFormat
 import java.util.concurrent.atomic.AtomicReference
 
@@ -21,7 +21,10 @@ private[vm] object RunLua:
     Answer.Stopped("The maximum execution time for this script was exceeded")
   val MemoryStopped: Answer = Answer.Stopped("not enough memory")
 
-  def onDeepStack[A](run: => A): A =
+  def onDeepStack[A](run: => A): A = onDeepStack(Duration.ZERO)(run)
+
+  /** Fails when `run` takes longer than `most`; no `most` is as long as it takes. */
+  def onDeepStack[A](most: Duration)(run: => A): A =
     val answer = AtomicReference[Option[Either[Throwable, A]]](None)
     val runs: Runnable = () =>
       answer.set(
@@ -31,9 +34,11 @@ private[vm] object RunLua:
         )
       )
     val thread = Thread(None.orNull, runs, "lua", StackBytes)
+    // One that does not end must not hold up the end of the tests
+    thread.setDaemon(true)
     thread.start()
-    thread.join()
-    answer.get.fold(sys.error("no answer"))(_.fold(throw _, identity))
+    thread.join(most.toMillis)
+    answer.get.fold(sys.error(s"no answer in $most"))(_.fold(throw _, identity))
 
   def apply(lua: String): Answer = apply(LuaString.of(lua))
 

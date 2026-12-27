@@ -18,7 +18,11 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Lua's limits are kept**: 200 calls in one another by way of C ("C stack overflow"), 16,384 of Lua's own ("stack overflow"), 200 levels of syntax,
   200 variables and 60 variables of functions around in a function. A program can catch the first two, as there.
 - **The stack of the computer's thread** may end before Lua's 16,384 calls. The program is then stopped, and no `pcall` catches it: what it gave would else
-  depend on the computer. A caller that wants all calls runs it on a thread with a stack of its own, 1 GB being more than enough.
+  depend on the computer. On a thread as Java makes it that is after about 900 calls in one another. A caller that wants all of Lua's runs it on a thread
+  with a stack of its own, 1 GB being more than enough; the entry point for a page is to do so by itself.
+- After a first "stack overflow" LuaSandbox lets the next one come only after about 20,000 calls; here it is 16,384 each time.
+- **A function that needs over 250 registers** is refused there ("function or expression too complex"), as with 200 variables and a call with 60 arguments.
+  Here it runs.
 - **An error in the handler of an `xpcall`** ends the program, as in LuaSandbox, and no `pcall` around catches it.
 
 ## The libraries
@@ -35,10 +39,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Work is counted, not timed**: a step is what LuaSandbox does in about 10 ns, so 1,000,000,000 of them stand for Wikimedia's 10 s. The same page gives the
   same on a slow computer. The count is an estimate: a module near the limit may be stopped here and not in MediaWiki, or the other way round. A loop with
   nothing in it is stopped in less than half the time that LuaSandbox gives it.
-- What takes Java much longer than C (an error that is caught, `string.format`, a number read from a text) counts for more, so that no program runs long past
-  the 10 s. Of 27 endless ones each ended within 20 s.
+- What takes Java much longer than C (an error that is caught, `string.format`, a number read from a text) counts for more, so that a program does not run
+  long past the 10 s. That is no promise of a time: on one computer 51 endless programs, each written against one kind of work, ended within 20 s
+  (`HostileLua`). What reads or copies much must count by its size, which `WorkSpec` asks of each function of the libraries.
 - **Memory is what a program still uses**, found by walking all that it can reach whenever it has taken another quarter of the limit; the walk counts as work.
   C counts what the garbage collector has not taken away yet as well, so a wasteful program may go on here and be stopped there.
+- Equal texts count each time they are made; C keeps one of them. So `t[i] = s .. 'y'` for a long `s`, forty times, may pass the limit here alone.
 - The arguments of a call count until it ends, also when the function no longer uses them. What only a weak table holds counts, and a weak table never loses
   a value: in Lua too nobody can tell when it would.
 - Nothing catches a passed limit, neither `pcall` nor `xpcall`, and each later module of the page is stopped at once.

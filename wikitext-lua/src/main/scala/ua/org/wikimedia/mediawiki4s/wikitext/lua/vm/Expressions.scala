@@ -425,6 +425,8 @@ private[vm] object ArgumentList:
       val rest = last.values(frame)
       if !last.isStill then frame.running.machine.release()
       val all = Arrays.copyOf(values, values.length + rest.length)
+      if rest.length > Meter.BytesEach then
+        frame.running.machine.meter.steps(all.length / Meter.BytesEach)
       System.arraycopy(rest, 0, all, values.length, rest.length)
       all
   // scalafix:on DisableSyntax.var
