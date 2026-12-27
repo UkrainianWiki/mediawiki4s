@@ -413,5 +413,10 @@
 	"close-ask": "Asked when closing would lose changes.",
 	"close-lose": "Button.",
 	"close-stay": "Button.",
-	"review-not-arrived": "After a save without an answer, when the page read again does not have it."
+	"review-not-arrived": "After a save without an answer, when the page read again does not have it.",
+	"open-not-found": "Told when the address that opened the editor names an id that the list lacks. $1 is the id.",
+	"script-edit": "Button among the actions of a wiki page: opens the editor of the list on it.",
+	"script-loading": "On that button and in a notice, while the editor is being loaded.",
+	"script-failed": "Notice on the wiki page. The button stays.",
+	"script-lacks": "Notice on the wiki page. $1 is a list of names of components and their properties."
 }

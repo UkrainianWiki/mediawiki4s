@@ -413,5 +413,10 @@
 	"close-ask": "This browser cannot keep your changes. Close and lose them?",
 	"close-lose": "Close and lose",
 	"close-stay": "Stay",
-	"review-not-arrived": "The page was read again: the save had not arrived. Check the changes and save again."
+	"review-not-arrived": "The page was read again: the save had not arrived. Check the changes and save again.",
+	"open-not-found": "No row has the id $1.",
+	"script-edit": "Edit the list",
+	"script-loading": "Loading the editor…",
+	"script-failed": "The editor of lists did not load. Try again.",
+	"script-lacks": "The editor of lists does not work on this wiki now. Its version of Vue or Codex lacks: $1"
 }

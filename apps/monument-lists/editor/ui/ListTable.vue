@@ -922,7 +922,7 @@ function follow(event: Event): void {
 }
 
 .ml-grid .ml-row--current .ml-cell:not(.ml-cell--noted) {
-  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+  background-color: var(--background-color-progressive-subtle, #e8eeff);
 }
 
 .ml-grid .ml-row--current .ml-cell--number {
@@ -999,7 +999,7 @@ function follow(event: Event): void {
 }
 
 .ml-grid .ml-row--ticked .ml-cell--number {
-  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+  background-color: var(--background-color-progressive-subtle, #e8eeff);
 }
 
 .ml-grid .ml-cell--digits {
@@ -1191,7 +1191,7 @@ function follow(event: Event): void {
   overflow: visible;
   outline: 2px solid var(--color-progressive, #36c);
   outline-offset: -2px;
-  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.2));
+  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.06));
 }
 
 .ml-grid .ml-cell:focus > .ml-cell__content :is(.ml-cell__value, .ml-tag) {
@@ -1254,7 +1254,7 @@ function follow(event: Event): void {
   width: max(100%, 15rem);
   max-width: calc(100cqw - var(--ml-number) - var(--ml-ids));
   padding: 0.25rem;
-  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.2));
+  box-shadow: 0 2px 6px var(--box-shadow-color-alpha-base, rgba(0, 0, 0, 0.06));
 }
 
 .ml-grid .ml-cell__input:has(.ml-found) {

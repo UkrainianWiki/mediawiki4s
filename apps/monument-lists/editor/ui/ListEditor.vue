@@ -69,12 +69,16 @@ const props = defineProps<{
   config: ListConfig
   title: string
   language: string
+  /** The id of the row to go to first: any text, as an address may give it. */
+  openAt?: string
   /** See `useList`: for the page of `npm run dev` to show a refusal of the guard. */
   textMaker?: typeof applyChanges
 }>()
 const emit = defineEmits<{
   /** The editor is to be closed; with what the person should be told where it was. */
   close: [told?: string]
+  /** The page is saved: what the wiki shows of it is old. */
+  saved: []
   /** The person turns to a row's wikitext, at a piece of the page where one is known. */
   mend: [key: number, span?: Span]
 }>()
@@ -189,8 +193,10 @@ const readonly = computed(() => status.value !== 'ready' || uncertain.value)
 
 /** By which a tick finds its row after a new reading: none where the row has no id of the form. */
 const idShape = props.config.idPattern === undefined ? undefined : new RegExp(props.config.idPattern)
+const idText = (row: RowView): string =>
+  props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join('-')
 function idOf(row: RowView): string {
-  const id = props.config.idFields.map(field => shownText(row.values.get(field) ?? '')).join('-')
+  const id = idText(row)
   return idShape && !idShape.test(id) ? '' : id
 }
 const ticks = useTicks(() => rows.value, idOf)
@@ -621,6 +627,17 @@ async function goTo(key: number): Promise<void> {
   await nextTick()
   await goOn(key, 'row')
 }
+
+void list.ready.then(async () => {
+  if (!props.openAt || !revision.value) return
+  const found = rows.value.find(row => idText(row) === props.openAt)
+  await nextTick()
+  if (found) await goTo(found.key)
+  else tell(msg('open-not-found', props.openAt))
+})
+watch(list.outcome, outcome => {
+  if (outcome?.kind === 'saved') emit('saved')
+})
 
 // Closing loses nothing where the browser keeps the changes: it is told, not asked. Where it
 // cannot, the person is asked first, also as the page is left.
@@ -1191,7 +1208,7 @@ const found = computed(() => {
   gap: 0.5rem;
   padding: 0.5rem;
   border: 1px solid var(--border-color-progressive, #36c);
-  background-color: var(--background-color-progressive-subtle, #eaf3ff);
+  background-color: var(--background-color-progressive-subtle, #e8eeff);
 }
 
 .ml-editor .ml-ticked__count {
