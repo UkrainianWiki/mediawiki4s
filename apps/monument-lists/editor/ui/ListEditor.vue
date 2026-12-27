@@ -894,26 +894,26 @@ const found = computed(() => {
       <p v-else-if="shown.length === 0 && !openRow" class="ml-empty">{{ msg('no-rows-match') }}</p>
       <div class="ml-main" :class="{ 'ml-main--beside': openRow && !phone }">
         <template v-if="phone">
-          <ShortList
-            v-if="!openRow"
-            v-show="drawn"
-            ref="short"
-            :rows="shown"
-            :filtering="filtering"
-            :tables="tables"
-            :notes="shortNotes"
-            :faults="faults"
-            :number-of="numberOf"
-            :config="config"
-            :language="language"
-            :label="title"
-            :ask="askShort"
-            :drafts="drafts"
-            :ticked="ticks.ticked.value"
-            @tick="ticks.toggle"
-            @tick-all="ticks.set"
-            @open="opened = $event"
-          />
+          <div v-if="!openRow" v-show="drawn">
+            <ShortList
+              ref="short"
+              :rows="shown"
+              :filtering="filtering"
+              :tables="tables"
+              :notes="shortNotes"
+              :faults="faults"
+              :number-of="numberOf"
+              :config="config"
+              :language="language"
+              :label="title"
+              :ask="askShort"
+              :drafts="drafts"
+              :ticked="ticks.ticked.value"
+              @tick="ticks.toggle"
+              @tick-all="ticks.set"
+              @open="opened = $event"
+            />
+          </div>
         </template>
         <div v-else v-show="drawn" class="ml-main__table">
           <ListTable

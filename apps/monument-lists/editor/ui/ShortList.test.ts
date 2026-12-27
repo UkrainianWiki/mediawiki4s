@@ -43,6 +43,22 @@ describe('the layout', () => {
   })
 })
 
+describe('a list with nothing to show', () => {
+  test('is out of sight as the table is, though it stands, so that a row found again is there', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    room(360)
+    const { editor } = await openEditor(mills())
+    const list = () => editor.find('.ml-short')
+    expect(list().isVisible()).toBe(true)
+    await editor.find('.ml-bar__search input').setValue('no such thing')
+    expect(list().exists()).toBe(true)
+    expect(list().isVisible()).toBe(false)
+    await editor.find('.ml-bar__search input').setValue('Church')
+    expect(list().isVisible()).toBe(true)
+    expect(warned).not.toHaveBeenCalled()
+  })
+})
+
 describe('a short entry', () => {
   const height = (entry: { element: Element }): number =>
     parseFloat((entry.element as HTMLElement).style.height)
