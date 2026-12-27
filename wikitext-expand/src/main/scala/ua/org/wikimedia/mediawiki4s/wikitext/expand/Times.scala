@@ -147,6 +147,10 @@ private[expand] object Times:
   private val MonthOfKeys = DateWords.Months.map(name => s"$name-gen")
   private val ShortMonthKeys = DateWords.ShortMonths.filterNot(_ == "sept")
 
+  /** The messages with the names of months and days. */
+  def Keys: Vector[String] =
+    MonthKeys ++ MonthOfKeys ++ ShortMonthKeys ++ DateWords.Days ++ DateWords.ShortDays
+
   /** The variables with the names of the month and the day. */
   val Variables: Map[String, Run => String] =
     val forms: Map[String, String] =

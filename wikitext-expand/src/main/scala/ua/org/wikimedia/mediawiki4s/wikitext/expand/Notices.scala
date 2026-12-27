@@ -26,6 +26,9 @@ private[expand] object Notices:
       .Replacements(values.zipWithIndex.map((value, n) => s"$$${n + 1}" -> value)*)
       .in(text)
 
+  /** The messages that have a text here. */
+  def Keys: Vector[String] = English.keys.toVector
+
   private val English: Map[String, String] = Map(
     "parser-template-loop-warning" -> "Template loop detected: [[:$1]]",
     "parser-template-recursion-depth-warning" -> "Template recursion depth limit exceeded ($1)",
