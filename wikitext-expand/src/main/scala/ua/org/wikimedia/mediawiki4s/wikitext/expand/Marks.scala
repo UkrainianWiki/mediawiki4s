@@ -10,12 +10,15 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.*
 /** The tags of one expansion, which stand in its texts as marks, as MediaWiki's do. A page cannot
   * write a mark, so what looks at a text, such as `{{lc:…}}`, never sees or changes a tag.
   *
-  * @param notice
-  *   the text of a message with its number filled in
+  * @param passed
+  *   gives the notice for a limit that was passed: the message, its number and the limit's name
   */
-private[expand] final class Marks(notice: (String, String) => String):
+private[expand] final class Marks(limits: Limits, passed: (String, Long, String) => String):
 
   private val made = mutable.ArrayBuffer.empty[Tag]
+
+  /** How much has been written out. */
+  private var bytes = 0L // scalafix:ok DisableSyntax.var
 
   def tags: Vector[Tag] = made.toVector
 
@@ -24,36 +27,35 @@ private[expand] final class Marks(notice: (String, String) => String):
   /** Forgets the tags after the first `size`. */
   def cutTo(size: Int): Unit = made.takeInPlace(size)
 
-  /** Keeps `tag` and gives its mark. */
+  /** Keeps `tag`, with those in its attributes written out, and gives its mark. */
   def add(tag: Tag): String =
-    made += tag
+    made += tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
     f"$Prefix-${tag.name}-${made.size - 1}%08X$Suffix"
 
   /** `text` with the tags written out in place of their marks. Like MediaWiki it stops at tags that
     * are too deep in one another or too much text together, which `#tag` can make: each tag may
     * stand in the next one twice.
     */
-  def writtenOut(text: String): String =
-    var bytes = 0L // scalafix:ok DisableSyntax.var
-    def out(text: String, depth: Int): String =
-      if !text.contains(Prefix) then text
-      else
-        Mark.replaceAllIn(
-          text,
-          mark =>
-            val written = tagOf(mark) match
-              case None                          => OmittedNotice
-              case Some(_) if depth >= MostDepth =>
-                errorSpan(notice("unstrip-depth-warning", MostDepth.toString))
-              case Some(tag) =>
-                val inside = source(tag)
-                bytes += Escaping.bytes(inside)
-                if bytes > MostBytes then
-                  errorSpan(notice("unstrip-size-warning", MostBytes.toString))
-                else out(inside, depth + 1)
-            Matcher.quoteReplacement(written)
-        )
-    out(text, 0)
+  def writtenOut(text: String): String = writtenOut(text, 0)
+
+  private def writtenOut(text: String, depth: Int): String =
+    if !text.contains(Prefix) then text
+    else
+      Mark.replaceAllIn(
+        text,
+        mark =>
+          val written = tagOf(mark) match
+            case None                                    => OmittedNotice
+            case Some(_) if depth >= limits.unstripDepth =>
+              passed("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
+            case Some(tag) =>
+              val inside = source(tag)
+              bytes += Escaping.bytes(inside)
+              if bytes > limits.unstripBytes then
+                passed("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
+              else writtenOut(inside, depth + 1)
+          Matcher.quoteReplacement(written)
+      )
 
   /** The tag that `mark` stands for, `None` when it stands for [[Marks.OmittedNotice]]. */
   private def tagOf(mark: Regex.Match): Option[Tag] =
@@ -69,8 +71,7 @@ private[expand] final class Marks(notice: (String, String) => String):
     )
 
   private def source(tag: Tag): String =
-    val attributes = tag.attributes.map: (name, value) =>
-      attribute(name, writtenOut(value))
+    val attributes = tag.attributes.map(attribute(_, _))
     val opening = s"<${tag.name}${tag.attributeText}${attributes.mkString}"
     tag.content.fold(s"$opening/>")(content => s"$opening>$content${tag.close}")
 
@@ -89,10 +90,6 @@ private[expand] object Marks:
     s"$Prefix-(?:item-0-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
 
   private val Hexadecimal = 16
-
-  /** Those of MediaWiki's `StripState`. */
-  private val MostDepth = 20
-  private val MostBytes = 5_000_000
 
   /** `text` without its marks. */
   def removed(text: String): String =

@@ -202,3 +202,12 @@
 {"id": "lines-22", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "a\n{{г}}{{г}}\n{{г|1}}\n{{ґ}}\n{{е}}{{е|1}}", "pages": {"Шаблон:Г": "{{#switch:2|#default}}", "Шаблон:Ґ": "a{{#switch:2|#default}}", "Шаблон:Е": "{{#if:1|{{#if:1|# x}}}}"}}
 {"id": "lines-23", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{г}}\n{{raw:г}}{{raw:г|1}}", "pages": {"Шаблон:Г": "{{#switch:2|#default}}", "Шаблон:Ґ": "a{{#switch:2|#default}}", "Шаблон:Е": "{{#if:1|{{#if:1|# x}}}}"}}
 {"id": "paths-4", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{#titleparts:#a}}|{{#titleparts: #a|1}}|{{#titleparts::#a}}|{{#titleparts: : _#a}}|{{#titleparts:_#a}}|{{#titleparts::a}}|{{#ifexist:#a|y|n}}", "pages": {}}
+{"id": "tag-1", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{D|{{D|{{D|{{D|{{D|q}}}}}}}}}}", "pages": {"Шаблон:D": "{{#tag:ref||a={{{1}}}{{{1}}}}}"}}
+{"id": "tag-2", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{#tag:ПРИВІТ|a}}{{#tag:ReF|b}}", "pages": {}}
+{"id": "paths-5", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{#rel2abs:./a|{{#rel2abs:./b|{{#rel2abs:../c|d/e}}}}}}", "pages": {}}
+{"id": "switch-10", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{S}}", "pages": {"Шаблон:S": "{{#switch:a|a|{{#switch:|=}}=x|b=y}}"}}
+{"id": "expr-12", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{#expr:(trunc 9007199254740992 + trunc 1) = trunc 9007199254740992}}{{#expr:(trunc 9007199254740992 + trunc 1) > trunc 9007199254740992}}{{#expr:(trunc 9007199254740992 + trunc 1) <> 9007199254740992.0}}", "pages": {}}
+{"id": "redirects-10", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{R}}", "pages": {"Шаблон:R": "#REDIRECT [[Special:Mypage]] b"}}
+{"id": "redirects-11", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{R}}", "pages": {"Шаблон:R": "#REDIRECT [[Special:userlogout/x]] b"}}
+{"id": "redirects-12", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{R}}", "pages": {"Шаблон:R": "#REDIRECT [[Спеціальна:My_talk]] b"}}
+{"id": "redirects-13", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{R}}", "pages": {"Шаблон:R": "#REDIRECT [[Special:Mylog/a]] b"}}

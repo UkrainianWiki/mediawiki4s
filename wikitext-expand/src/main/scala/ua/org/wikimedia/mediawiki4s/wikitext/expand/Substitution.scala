@@ -90,7 +90,7 @@ private final class Substitution(call: Node.Template, frame: Frame):
   private def read(text: String, isPlain: Boolean): String =
     val document = Wikitext.parse(text, syntax)
     val opened = frame.called(document, call)
-    if isPlain then run.counted(text) else opened.expand(document.nodesWithoutLinks.iterator)
+    if isPlain then run.counted(text) else opened.called(document.nodesWithoutLinks.iterator)
 
   private def page(name: String, isPlain: Boolean): Replacement =
     val target = run.titles.onPage(run.page, name)

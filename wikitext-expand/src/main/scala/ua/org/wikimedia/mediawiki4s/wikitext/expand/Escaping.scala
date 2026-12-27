@@ -30,7 +30,7 @@ private[expand] object Escaping:
 
   /** The same but for what is written as a code already (`Message::escaped`). */
   def htmlOnce(text: String): String =
-    Bare.split(text).map(codesKept).mkString("&amp;")
+    Bare.pattern.split(text, -1).map(codesKept).mkString("&amp;")
 
   private def codesKept(text: String): String =
     text.split("&", -1).map(htmlWithApostrophe).mkString("&")

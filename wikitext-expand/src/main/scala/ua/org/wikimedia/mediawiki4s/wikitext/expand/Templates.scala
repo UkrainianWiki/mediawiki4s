@@ -6,8 +6,8 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Stretch, WikiSyntax, Wikitext}
 
 import Problem.Kind
 
@@ -39,20 +39,41 @@ private[expand] final class Templates(
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
   private val missing = mutable.Set.empty[PageTitle]
+  private val notKnown = mutable.Set.empty[PageTitle]
 
   def used(readsTime: Boolean): Used =
-    Used(pages.toMap, missing.toSet, asked.keySet.toSet, readsTime)
+    Used(pages.toMap, missing.toSet, asked.keySet.toSet, notKnown.toSet, readsTime)
 
-  /** Whether `title` is there, when that is known already. */
-  def askedBefore(title: Title): Option[Boolean] = asked.get(titles.pageTitle(title))
+  /** Whether `title` is there, when that is known already: also of one that was put in. */
+  def known(title: Title): Option[Boolean] =
+    val name = titles.pageTitle(title)
+    asked
+      .get(name)
+      .orElse(Option.when(pages.contains(name))(true))
+      .orElse(Option.when(missing(name))(false))
 
   /** Whether `title` is there. */
   def ask(title: Title): Boolean =
     val name = titles.pageTitle(title)
-    val isThere =
-      source.exist(Vector(name)).getOrElse(name, throw Unsupported(Kind.PageNotKnown(name)))
+    val isThere = source.exist(Vector(name)).getOrElse(name, notKnownTo(name))
     asked(name) = isThere
     isThere
+
+  /** Whether there is the file that `title` names, one of `Media:`. */
+  def askForFile(title: Title): Boolean =
+    val name = titles.pageTitle(title)
+    asked.getOrElse(
+      name, {
+        val file = FileName(title.text.value)
+        val isThere = source.filesExist(Vector(file)).getOrElse(file, notKnownTo(name))
+        asked(name) = isThere
+        isThere
+      }
+    )
+
+  private def notKnownTo(name: PageTitle): Nothing =
+    notKnown += name
+    throw Unsupported(Kind.PageNotKnown(name))
 
   /** What `{{title}}` puts in (`Parser::getTemplateDom`). */
   def template(title: Title): Reached =
@@ -77,7 +98,10 @@ private[expand] final class Templates(
           case None => Reached(title, Some(cache.read(name, text)))
 
   private def redirect(text: String): Option[Title] =
-    Wikitext.redirect(text, site.syntax).flatMap(target => titles.parsed(target))
+    Wikitext
+      .redirect(text, site.syntax)
+      .flatMap(target => titles.parsed(target))
+      .filterNot(Templates.isUnsafe)
 
   private def textOf(title: Title, name: PageTitle): Option[String] =
     if title.ns.value < Namespace.Main.value then None
@@ -89,7 +113,7 @@ private[expand] final class Templates(
         case Some(PageAnswer.Missing) =>
           missing += name
           Option.when(title.ns == Namespace.MediaWiki)(message(title))
-        case None => throw Unsupported(Kind.PageNotKnown(name))
+        case None => notKnownTo(name)
 
   /** A message that no page of the wiki changes still has its text. */
   private def message(title: Title): String =
@@ -97,6 +121,15 @@ private[expand] final class Templates(
     site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
 
 private[expand] object Templates:
+
+  /** Special pages that no redirect leads to (`$wgInvalidRedirectTargets`), by their English names.
+    */
+  private val Unsafe =
+    Set("userlogout", "logout", "filepath", "mypage", "mytalk", "redirect", "mylog", "mylogs")
+
+  private def isUnsafe(title: Title): Boolean =
+    title.ns == Namespace.Special &&
+      Unsafe(Stretch.lowerCase(title.text.value.takeWhile(_ != '/')))
 
   /** How many redirects MediaWiki follows before it takes the text it has reached. */
   private val Redirects = 2

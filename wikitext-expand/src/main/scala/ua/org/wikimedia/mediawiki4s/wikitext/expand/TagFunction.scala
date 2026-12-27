@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import java.util.Locale
-
 import scala.collection.immutable.VectorMap
+
+import ua.org.wikimedia.mediawiki4s.wikitext.Stretch
 
 import Result.Text
 
@@ -18,7 +18,7 @@ private[expand] object TagFunction:
   private val AttributesAt = 2
 
   private def tag(call: FunctionCall): Result =
-    val name = Php.trimmed(Marks.removed(call.first)).toLowerCase(Locale.ROOT)
+    val name = Stretch.lowerCase(Php.trimmed(Marks.removed(call.first)))
     val content = Option.when(call.has(1))(call.whole(1))
     val attributes = VectorMap.from:
       (AttributesAt until call.size).iterator

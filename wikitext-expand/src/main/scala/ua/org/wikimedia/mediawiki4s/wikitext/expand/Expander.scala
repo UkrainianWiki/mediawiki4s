@@ -9,8 +9,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{Siblings, Wikitext}
   * come from `source`. No page makes it fail: what cannot be expanded here is left as it is
   * written, and a [[Problem]] tells where and why. Only what `source` throws passes through.
   *
-  * It keeps the templates that it has read, so use one for all pages of a wiki. Several threads may
-  * use it at once.
+  * It keeps every template that it has read, so use one for all pages of a wiki. Several threads
+  * may use it at once.
   */
 final class Expander(site: ExpansionSite, source: PageSource, limits: Limits):
 

@@ -4,8 +4,8 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.Span
 
 /** Why a piece of a page is not as MediaWiki would have it. `call` is the outermost call or
-  * parameter of the page in which it happened: that is left as it was written, unless the
-  * [[Problem.Kind]] says otherwise.
+  * parameter of the page in which it happened, a tag of the page or the page as a whole: that is
+  * left as it was written, unless the [[Problem.Kind]] says otherwise.
   */
 final case class Problem(kind: Problem.Kind, call: Span)
 
@@ -35,7 +35,9 @@ object Problem:
     case MessageNotKnown(key: String)
 
     /** One of the [[Limits]] was passed, by its field's name. The text has MediaWiki's notice at
-      * that place, as the wiki's would; past `expensive`, `#ifexist` takes a page for a missing
-      * one, without a notice.
+      * that place, as the wiki's would, with its number written as 5000000; past `expensive`,
+      * `#ifexist` takes a page for a missing one, without a notice. For a text that is not a
+      * template's and grows past twenty times `includeBytes`, such as an argument, the call stays
+      * as it is written.
       */
     case OverLimit(limit: String)

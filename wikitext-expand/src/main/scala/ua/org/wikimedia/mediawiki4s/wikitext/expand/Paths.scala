@@ -5,7 +5,7 @@ import Result.Text
 /** The functions of ParserFunctions that take a title apart at its `/`. */
 private[expand] object Paths:
 
-  val ById: Map[String, FunctionCall => Result] =
+  val ById: Map[String, PlainCall => Result] =
     Map("titleparts" -> titleParts, "rel2abs" -> absolute)
 
   /** Which argument of `#titleparts` tells how many parts it gives, and which where they begin. */
@@ -15,7 +15,7 @@ private[expand] object Paths:
   /** Into how many parts `#titleparts` cuts a title at most. */
   private val MostParts = 25
 
-  private def titleParts(call: FunctionCall): Result =
+  private def titleParts(call: PlainCall): Result =
     val titles = call.run.titles
     Text(
       titles
@@ -38,7 +38,7 @@ private[expand] object Paths:
     else rest.take(math.min(length, rest.size).toInt)
 
   /** The path that `first` is when it is read from the page of the second argument. */
-  private def absolute(call: FunctionCall): Result =
+  private def absolute(call: PlainCall): Result =
     val from =
       if call(1).nonEmpty then call(1) else call.run.titles.format(call.run.page)
     val to =

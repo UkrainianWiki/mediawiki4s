@@ -15,22 +15,36 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
   * @param expensive
   *   how many pages `#ifexist` may ask for (`$wgExpensiveParserFunctionLimit`); after that each one
   *   counts as missing
+  * @param unstripDepth
+  *   how deep tags may stand in one another when they are written out, as `#tag` can make them
+  * @param unstripBytes
+  *   how many bytes all tags together may have when they are written out
   */
 final case class Limits(
     templateDepth: Int,
     expandDepth: Int,
     nodes: Int,
     includeBytes: Long,
-    expensive: Int
-)
+    expensive: Int,
+    unstripDepth: Int,
+    unstripBytes: Long
+):
+
+  /** How long a text may be that is held but is no template's, which MediaWiki does not bound. */
+  private[expand] def mostText: Long = includeBytes * Limits.HeldTimes
 
 object Limits:
 
-  /** MediaWiki's own, which are Wikimedia's too but for the last, 500 there. */
+  /** How many times `includeBytes` a text that no limit of MediaWiki counts may have. */
+  private val HeldTimes = 20
+
+  /** MediaWiki's own, which are Wikimedia's too but for `expensive`, 500 there. */
   val Default: Limits = Limits(
     templateDepth = 100,
     expandDepth = 100,
     nodes = 1_000_000,
     includeBytes = 2_097_152L,
-    expensive = 100
+    expensive = 100,
+    unstripDepth = 20,
+    unstripBytes = 5_000_000L
   )

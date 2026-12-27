@@ -184,16 +184,19 @@ private[expand] object Expression:
     case None if digits.real.isNaN => Real(Double.NaN)
     case None                      => if digits.real < 0 then Whole(0) else value
 
-  private def comparison(name: String)(holds: (Double, Double) => Boolean): (String, Binary) =
-    name -> Binary(name, ComparisonRank)((left, right) => ofBoolean(holds(left.real, right.real)))
+  private def comparison(name: String)(
+      whole: (Long, Long) => Boolean,
+      real: (Double, Double) => Boolean
+  ): (String, Binary) = name -> Binary(name, ComparisonRank):
+    case (Whole(left), Whole(right)) => ofBoolean(whole(left, right))
+    case (left, right)               => ofBoolean(real(left.real, right.real))
 
   private def binary(name: String, rank: Int)(
       apply: (Number, Number) => Number
   ): (String, Binary) = name -> Binary(name, rank)(apply)
 
   private val Divide = Binary("/", ProductRank)(divided)
-  private val NotEqual =
-    Binary("<>", ComparisonRank)((left, right) => ofBoolean(left.real != right.real))
+  private val NotEqual = comparison("<>")(_ != _, _ != _)
 
   /** The words and signs that stand between two numbers. */
   val Between: Map[String, Binary] = Map(
@@ -207,13 +210,13 @@ private[expand] object Expression:
     binary("+", SumRank)(arithmetic(math.addExact, _ + _)),
     binary("-", SumRank)(arithmetic(math.subtractExact, _ - _)),
     binary("round", RoundRank)(rounded),
-    comparison("=")(_ == _),
-    comparison("<")(_ < _),
-    comparison(">")(_ > _),
-    comparison("<=")(_ <= _),
-    comparison(">=")(_ >= _),
-    "<>" -> NotEqual,
-    "!=" -> NotEqual,
+    comparison("=")(_ == _, _ == _),
+    comparison("<")(_ < _, _ < _),
+    comparison(">")(_ > _, _ > _),
+    comparison("<=")(_ <= _, _ <= _),
+    comparison(">=")(_ >= _, _ >= _),
+    NotEqual,
+    "!=" -> NotEqual.last,
     binary("and", AndRank)((left, right) => ofBoolean(left.isTrue && right.isTrue)),
     binary("or", OrRank)((left, right) => ofBoolean(left.isTrue || right.isTrue)),
     binary("e", SignRank)((left, right) => times(left, power(Whole(10), right)))

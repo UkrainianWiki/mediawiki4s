@@ -19,6 +19,8 @@ private[expand] enum Result:
 /** An argument that is taken apart at its `=`; its value is expanded each time it is asked for. */
 private[expand] final class NamedValue(argument: Argument, frame: Frame):
 
+  def isNamed: Boolean = argument.name.isDefined
+
   /** The name, `None` for an argument without a `=`. */
   def name: Option[String] = argument.name.map(expanded)
 
@@ -56,11 +58,23 @@ private[expand] final class FunctionCall(
   /** Argument `n`, from 1. */
   def named(n: Int): NamedValue = NamedValue(arguments(n - 1), frame)
 
+/** A call of a function that MediaWiki gives all its arguments ready, those too that it does not
+  * use: `first` stands after the `:`, `rest` are the others.
+  */
+private[expand] final class PlainCall(val run: Run, val first: String, val rest: Vector[String]):
+
+  /** Argument `n`, from 0, empty when there is none. */
+  def apply(n: Int): String = if n == 0 then first else rest.lift(n - 1).getOrElse("")
+
 /** The parser functions by MediaWiki's ids. */
 private[expand] object Functions:
 
   private val ById: Map[String, FunctionCall => Result] =
-    Conditions.ById ++ Paths.ById ++ TagFunction.ById
+    Conditions.ById ++ TagFunction.ById ++
+      (Conditions.Plain ++ Paths.ById).map((id, function) => id -> withAllExpanded(function))
+
+  private def withAllExpanded(function: PlainCall => Result): FunctionCall => Result =
+    call => function(PlainCall(call.run, call.first, (1 until call.size).map(call(_)).toVector))
 
   def result(id: String, call: FunctionCall): Result =
     ById.getOrElse(id, throw Unsupported(Problem.Kind.NoFunction(id)))(call)

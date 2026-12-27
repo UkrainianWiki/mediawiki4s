@@ -23,7 +23,12 @@ private[expand] final class Run(
     at: Instant
 ):
   private val notices = Notices(site.messages)
-  val marks: Marks = Marks(notices.text(_, _))
+  val marks: Marks = Marks(
+    limits,
+    (key, number, limit) =>
+      note(Kind.OverLimit(limit))
+      Marks.errorSpan(notice(key, number.toString))
+  )
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
   // One thread runs one expansion.
@@ -40,10 +45,13 @@ private[expand] final class Run(
 
   def expansion(document: Document): Expansion =
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
+    call = Span(0, document.source.length)
+    val text = marks.writtenOut(marked)
     Expansion(
       site.syntax,
-      marks,
+      marks.tags,
       marked,
+      text,
       problems.toVector,
       pages.used(readsTime),
       facts.defaultSort,
@@ -55,14 +63,15 @@ private[expand] final class Run(
   def isThere(title: Title): Boolean =
     if title.interwiki.isDefined || title.text.value.isEmpty then false
     else if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
-    else
-      pages
-        .askedBefore(title)
-        .getOrElse:
-          expensive += 1
-          val isWithin = expensive <= limits.expensive
-          if !isWithin then note(Kind.OverLimit("expensive"))
-          isWithin && pages.ask(title)
+    else if title.ns == Namespace.Media then mayAsk() && pages.askForFile(title)
+    else pages.known(title).getOrElse(mayAsk() && pages.ask(title))
+
+  /** Counts a question of `#ifexist`, and tells whether it may be asked. */
+  private def mayAsk(): Boolean =
+    expensive += 1
+    val isWithin = expensive <= limits.expensive
+    if !isWithin then note(Kind.OverLimit("expensive"))
+    isWithin
 
   /** The time of the expansion. */
   def now: Instant =
@@ -92,6 +101,9 @@ private[expand] final class Run(
           false
     pieces += Piece(node.span, Span(from, out.length))
     isWhole
+
+  /** Tells that what follows stands in `node` of the page, which is no call. */
+  def outside(node: Node): Unit = call = node.span
 
   /** Tells `kind` of the outermost call, once. */
   def note(kind: Kind): Unit =

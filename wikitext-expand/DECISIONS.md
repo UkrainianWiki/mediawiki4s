@@ -43,3 +43,15 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - A call whose text begins with `{|`, `:`, `;`, `#` or `*` gets a new line before it, unless it stands first in a line. A template that is called at the
   start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
   wiki that turns it off gives one empty line more there.
+
+## Limits, files and redirects
+
+- A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may
+  be twenty times as long; past that its outermost call stays as it is written, where MediaWiki goes on until its memory ends.
+- The notices of `unstripDepth` and `unstripBytes` have the number without the language's blanks or commas (`5000000`).
+- `{{#ifexist:Media:a.jpg}}` asks `PageSource.filesExist`, since a file of a shared repository has no page on the wiki. A source that does not tell leaves
+  the call as it is written.
+- No redirect leads to `Special:Mypage` and the five like it (`$wgInvalidRedirectTargets`): such a page is put in as text. They are known by their English
+  names only.
+- A page of a namespace that the wiki does not let be transcluded (`$wgNonincludableNamespaces`) is put in, where MediaWiki writes a link.
+- The control character U+007F becomes `?` in the page as in its templates; `action=expandtemplates` keeps it in the page.

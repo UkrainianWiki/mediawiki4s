@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{CategoryLink, Span, WikiSyntax, Wi
   * @param attributeText
   *   what the opening tag has after its name
   * @param attributes
-  *   those that `#tag` was given, in place of a text
+  *   those that `#tag` was given, in place of a text; the tags in them are written out
   * @param content
   *   `None` for a tag that closes itself (`<ref />`); it may hold marks of other tags
   * @param close
@@ -25,7 +25,8 @@ final case class Tag(
     close: String
 )
 
-/** What an expansion has asked for: when nothing of this changes, neither does its result.
+/** What an expansion has asked its [[PageSource]] for: when nothing of this changes, and the wiki's
+  * [[ExpansionSite]] neither, the result stays the same.
   *
   * @param pages
   *   the pages that were put in and the redirects that led to them, with the revision that the
@@ -33,7 +34,9 @@ final case class Tag(
   * @param missing
   *   the pages that were called and are not there
   * @param askedFor
-  *   the pages of `#ifexist`
+  *   the pages of `#ifexist`, a file by its name with `Media:`
+  * @param notKnown
+  *   the pages that the source did not know about, so that a call stayed as it is written
   * @param readsTime
   *   whether the time was read
   */
@@ -41,6 +44,7 @@ final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
     missing: Set[PageTitle],
     askedFor: Set[PageTitle],
+    notKnown: Set[PageTitle],
     readsTime: Boolean
 )
 
@@ -52,12 +56,18 @@ final case class Piece(call: Span, result: Span)
 /** A page with its templates expanded; an [[Expander]] makes it. */
 final class Expansion private[expand] (
     syntax: WikiSyntax,
-    marks: Marks,
+    /** The tags of the page and of its templates, in the order in which they were read. */
+    val tags: Vector[Tag],
     /** The text with a mark in the place of each tag, which `n` in `…-0000000n-QINU…`, a
       * hexadecimal number, gives the place of in [[tags]]. One tag has several marks when a
-      * template without arguments is called again.
+      * template without arguments is called again. A mark without a number, `…--item-0--QINU…`,
+      * stands for no tag but for MediaWiki's comment that a template was left out.
       */
     val marked: String,
+    /** The page as `Special:ExpandTemplates` and `action=expandtemplates` give it, without
+      * comments: with its tags written out.
+      */
+    val text: String,
     /** The calls whose text is not MediaWiki's, in the order of the page. */
     val problems: Vector[Problem],
     val used: Used,
@@ -68,14 +78,6 @@ final class Expansion private[expand] (
     /** The page's outermost calls, in its order. */
     val pieces: Vector[Piece]
 ):
-
-  /** The tags of the page and of its templates, in the order in which they were read. */
-  def tags: Vector[Tag] = marks.tags
-
-  /** The page as `Special:ExpandTemplates` and `action=expandtemplates` give it, without comments:
-    * with its tags written out.
-    */
-  lazy val text: String = marks.writtenOut(marked)
 
   /** The categories of the page, those that templates add among them. */
   lazy val categories: Vector[CategoryLink] = Wikitext.parse(text, syntax).categories

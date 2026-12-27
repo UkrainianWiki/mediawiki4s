@@ -15,9 +15,12 @@ private[expand] object Conditions:
     "ifeq" -> ifEqual,
     "switch" -> switch,
     "iferror" -> ifError,
-    "expr" -> (call => Text(Expression.value(call.first).fold(message(call.run, _), identity))),
     "ifexpr" -> ifExpression,
     "ifexist" -> ifExists
+  )
+
+  val Plain: Map[String, PlainCall => Result] = Map(
+    "expr" -> (call => Text(Expression.value(call.first).fold(message(call.run, _), identity)))
   )
 
   /** `text` as it is compared: `&#97;` is `a`. */
@@ -58,26 +61,27 @@ private[expand] object Conditions:
       if n >= call.size then before.last.orElse(before.default.map(_.value)).getOrElse("")
       else
         val branch = call.named(n)
-        branch.name match
-          case None =>
-            val written = branch.value
-            val name = read(written)
-            val isFound = isSought(name)
-            from(
-              n + 1,
-              before.copy(
-                takesNext = before.takesNext || isFound,
-                nextIsDefault = before.nextIsDefault || (!isFound && isDefault(name)),
-                last = Some(written)
+        if branch.isNamed && before.takesNext then branch.value
+        else
+          branch.name match
+            case None =>
+              val written = branch.value
+              val name = read(written)
+              val isFound = isSought(name)
+              from(
+                n + 1,
+                before.copy(
+                  takesNext = before.takesNext || isFound,
+                  nextIsDefault = before.nextIsDefault || (!isFound && isDefault(name)),
+                  last = Some(written)
+                )
               )
-            )
-          case Some(_) if before.takesNext => branch.value
-          case Some(written)               =>
-            val name = read(written)
-            if isSought(name) then branch.value
-            else if before.nextIsDefault || isDefault(name) then
-              from(n + 1, Before(false, false, Some(branch), None))
-            else from(n + 1, before.copy(last = None))
+            case Some(written) =>
+              val name = read(written)
+              if isSought(name) then branch.value
+              else if before.nextIsDefault || isDefault(name) then
+                from(n + 1, Before(false, false, Some(branch), None))
+              else from(n + 1, before.copy(last = None))
 
     Text(from(1, Before(false, false, None, None)))
 

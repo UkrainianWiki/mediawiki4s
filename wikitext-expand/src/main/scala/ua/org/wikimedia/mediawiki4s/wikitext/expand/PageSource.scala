@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import scala.annotation.unused
+
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 
 /** What a [[PageSource]] knows about a page. */
 enum PageAnswer:
@@ -26,9 +28,15 @@ trait PageSource:
   /** Whether each of `titles` is there; one the source does not know about is left out. */
   def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean]
 
+  /** Whether there is a file of each of `names`, for `{{#ifexist:Media:…}}`: one that the wiki
+    * shows, so of a shared repository too, which has no page on the wiki itself. One the source
+    * does not know about is left out, and so is every one unless a source says otherwise.
+    */
+  def filesExist(@unused names: Vector[FileName]): Map[FileName, Boolean] = Map.empty
+
 object PageSource:
 
-  /** All the pages that a wiki has: any other is missing. */
+  /** All the pages that a wiki has: any other is missing. Of files it knows nothing. */
   def of(pages: Map[PageTitle, String]): PageSource = OfMap(pages)
 
   private final class OfMap(texts: Map[PageTitle, String]) extends PageSource:

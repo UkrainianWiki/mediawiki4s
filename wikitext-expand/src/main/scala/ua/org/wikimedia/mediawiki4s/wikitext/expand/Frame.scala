@@ -44,13 +44,29 @@ private[expand] final class Frame private (
         case call: (Node.Template | Node.Parameter) =>
           val before = bare
           if !run.outermost(call, source, out)(walk(Iterator(call), out)) then bare = before
-        case node => walk(Iterator(node), out)
+        case node =>
+          run.outside(node)
+          walk(Iterator(node), out)
       out.toString
 
   def expand(nodes: Iterator[Item]): String =
+    expand(nodes, text => if text.length > run.limits.mostText then throw TooLong)
+
+  /** The text that a call from outside puts in. One that is too long is not put in, so it is not
+    * held either: it is only seen to be too long.
+    */
+  def called(nodes: Iterator[Item]): String =
+    expand(
+      nodes,
+      text =>
+        if text.length > run.limits.includeBytes then
+          text.setLength(run.limits.includeBytes.toInt + 1)
+    )
+
+  private def expand(nodes: Iterator[Item], bound: StringBuilder => Unit): String =
     run.counted:
       val out = StringBuilder()
-      walk(nodes, out)
+      walk(nodes, out, bound)
       out.toString
 
   def expand(part: Part): String = expand(part.nodes.iterator)
@@ -58,10 +74,16 @@ private[expand] final class Frame private (
   /** An argument with its name. */
   def expand(argument: Argument): String = expand(items(argument))
 
-  private def walk(nodes: Iterator[Item], out: StringBuilder): Unit =
+  private def walk(
+      nodes: Iterator[Item],
+      out: StringBuilder,
+      bound: StringBuilder => Unit = _ => ()
+  ): Unit =
     val waiting = mutable.Stack(nodes)
     def put(replacement: Replacement): Unit = replacement match
-      case Replacement.Text(text)   => out ++= text
+      case Replacement.Text(text) =>
+        out ++= text
+        bound(out)
       case Replacement.Items(items) => waiting.push(items)
     while waiting.nonEmpty do
       if !waiting.top.hasNext then waiting.pop(): Unit
@@ -136,7 +158,7 @@ private[expand] final class Frame private (
     * arguments, as often as it may be, the caller keeps the text.
     */
   def whole(document: Document, name: PageTitle): String =
-    def text = expand(document.nodesWithoutLinks.iterator)
+    def text = called(document.nodesWithoutLinks.iterator)
     caller.filter(_ => arguments.isEmpty) match
       case None        => text
       case Some(frame) =>
@@ -155,6 +177,8 @@ private[expand] object Frame:
 
   /** An argument as it is written; one with a name loses the blanks around its value. */
   private final case class Given(value: Part, isNamed: Boolean)
+
+  private def TooLong = Unsupported(Problem.Kind.OverLimit("includeBytes"))
 
   private val ErrorStart = "<span class=\"error\">"
 
