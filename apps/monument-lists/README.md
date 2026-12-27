@@ -32,6 +32,8 @@ id; when the address comes to name another id, the open editor goes there.
 an older one the button is there and a click says so; the loader itself runs wherever MediaWiki 1.47
 runs scripts. `gadget/bundle/floor.ts` names what is newer, and a test looks for it in the built files.
 
+**Step by step,** for an editor of the lists of Ukrainian Wikipedia, in English and Ukrainian: [INSTALL.md](INSTALL.md).
+
 **As a script of one account.** A line in `common.js` that loads a page of somebody else gives that
 person the use of one's account: whatever they write there runs with all its rights, now and after
 every later change. So the three pages are to be one's own, made of files that one has built.
