@@ -391,6 +391,7 @@ lazy val examples = project
     pageviews,
     cache,
     wikitext,
+    wikitextExpand,
     dumpsCategories,
     dumpsHistory,
     dumpsPages,
