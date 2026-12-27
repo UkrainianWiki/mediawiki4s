@@ -370,11 +370,18 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         row("Food", "5").copy(fund = Is("camp"), date = Some(Day.minusDays(1)))
       )
     )
-    read.until shouldBe
-      Map(OfMain -> Day.plusDays(3), FundAt("camp", None) -> Day.minusDays(1))
+    read.covered shouldBe Vector(
+      Covered(
+        Day.minusDays(1),
+        Day.plusDays(3),
+        Map(OfMain -> Day.plusDays(3), FundAt("camp", None) -> Day.minusDays(1)),
+        Map.empty
+      )
+    )
     reasons(read) should contain(InFuture)
-    placed().until shouldBe empty
-    placed(table(row("1.1", "5").copy(date = Some(Today)))).until shouldBe Map(OfMain -> Today)
+    placed().covered shouldBe empty
+    placed(table(row("1.1", "5").copy(date = Some(Today)))).covered.map(_.own) shouldBe
+      Vector(Map(OfMain -> Today))
   }
 
   it should "be told by budget year, also of a row that tells another than its day" in {
@@ -387,7 +394,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       row("1.1", "5").copy(date = Some(Day.plusDays(1)), year = Unknown("soon"))
     )
     val read = placed(table(rows*))
-    read.until shouldBe Map(OfMain -> Day, FundAt("main", Some(2025)) -> Day)
+    read.covered.map(_.own) shouldBe Vector(Map(OfMain -> Day, FundAt("main", Some(2025)) -> Day))
     read.years shouldBe Set(2025, 2026)
   }
 

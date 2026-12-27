@@ -28,7 +28,7 @@ private[budget] final class ExpensePlacing(
         .groupMap(_.line)(_.spent),
       unused = unused(parts),
       ways = ways(rows),
-      until = until(rows),
+      covered = covered(rows),
       years = parts.filter((row, _) => isPast(row)).flatMap(anyYear).toSet,
       uncounted = parts.flatMap(uncounted).toSet,
       withoutRate = parts
@@ -573,22 +573,30 @@ private[budget] final class ExpensePlacing(
       case _          => false)
     part.isAsWritten && !payment.rows.exists(tellsFund)
 
-  /** A row whose budget year is not known tells nothing of any. One for which a person chose tells
-    * of what its table has too: that this is known until its day. A payment that a person put on
-    * another fund than its row's tells the days of that one only where no row of its own does.
+  /** A row whose budget year is not known tells nothing of any fund. A payment is of each table
+    * that has it, and one that a person put on a line is, in a table whose row is of that line's
+    * fund, that fund's own.
     */
-  private def until(rows: Vector[Looked]): Map[FundAt, LocalDate] =
-    val days = for
-      row <- rows.filter(isPast)
-      day <- row.row.date.toVector
-      (of, year) <- row.rows.map(own => own.fund -> own.year) ++
-        row.parts.map(part => part.fund -> part.year)
+  private def covered(rows: Vector[Looked]): Vector[Covered] =
+    val told = for
+      payment <- rows.filter(isPast)
+      day <- payment.row.date.toVector
+      row <- payment.rows
+      (of, year) <- (row.fund -> row.year) +:
+        payment.parts.filterNot(_.isAsWritten).map(part => part.fund -> part.year)
       fund <- of
       if year.isDefined || !fund.byYear
-    yield (FundAt(fund.id, year), row.rows.exists(_.fund.contains(fund)), day)
-    days.groupBy((of, _, _) => of).map { (of, all) =>
-      val own = all.filter((_, isOwn, _) => isOwn)
-      of -> (if own.isEmpty then all else own).map((_, _, day) => day).max
+    yield (row.tableAt, row.fund.contains(fund), FundAt(fund.id, year), day)
+    def latest(tableAt: Int, own: Boolean): Map[FundAt, LocalDate] = told
+      .collect { case (`tableAt`, `own`, of, day) => of -> day }
+      .groupMapReduce((of, _) => of)((_, day) => day)(Ordering[LocalDate].max)
+    read.zipWithIndex.flatMap { (table, tableAt) =>
+      val days = table.rows.flatMap(_.date).filterNot(_.isAfter(today))
+      days.minOption
+        .zip(days.maxOption)
+        .map((first, last) =>
+          Covered(first, last, latest(tableAt, own = true), latest(tableAt, own = false))
+        )
     }
 
 private[budget] object ExpensePlacing:

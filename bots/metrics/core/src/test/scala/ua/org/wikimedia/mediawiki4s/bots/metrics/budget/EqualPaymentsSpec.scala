@@ -187,8 +187,14 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
     def ofMain(row: ExpenseRow) = lined(
       named("a.csv", counted(8).on(LocalDate.of(2026, 1, 5)), row)
     )
+    // Until the camp's last month, so that none of it is missing.
     def ofCamp(row: ExpenseRow) = lined(
-      named("b.csv", counted(9).on(LocalDate.of(2026, 3, 2)), row)
+      named(
+        "b.csv",
+        counted(9).on(LocalDate.of(2026, 3, 2)),
+        row,
+        counted(10).on(LocalDate.of(2026, 4, 2))
+      )
     ).copy(fund = Some("camp"))
     val known = full(2, "400").copy(written = "1")
     val both = Map("main" -> true, "camp" -> true) -> Map("USD" -> true, "EUR" -> true)
@@ -373,6 +379,6 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
     val far = LocalDate.of(2026, 3, 20)
     val a = named("a.csv", full(2, "400").on(far))
     val b = named("b.csv", full(5, "400").on(far)).copy(fund = Some("camp"))
-    placed()(a, b).until shouldBe
-      Map(FundAt("main", Some(2026)) -> far, FundAt("camp", None) -> far)
+    placed()(a, b).covered.map(_.own) shouldBe
+      Vector(Map(FundAt("main", Some(2026)) -> far), Map(FundAt("camp", None) -> far))
   }

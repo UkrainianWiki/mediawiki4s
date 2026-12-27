@@ -493,9 +493,28 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     seen.flatMap(_.spentNotCompared) shouldBe None
     spending(year, later).all(Year, of).map(_.isAtLeast) shouldBe Some(false)
     // Where no statement tells of the year, its own table still tells that it lacks the year.
-    val ofOther = ofMain(row("2025-05-04", "prizes", "10"))
+    val ofOther = ofMain(row("2025-05-04", "prizes", "10"), row("2025-12-04", "prizes", "11"))
     spending(ofOther, later).all(Year, of).map(_.isAtLeast) shouldBe Some(true)
     spending(ofOther).all(Year, of).map(_.isAtLeast) shouldBe Some(false)
+    // Nor is the year whole by a statement that has nothing of the fund: both of its own tables,
+    // one with a payment of that budget year and one without, tell that its months are missing.
+    val ofYear = row("2026-01-20", "room", "5").copy(year = Told.Is(Year))
+    val onMain = files.copy(choices =
+      files.choices.map(one => one.copy(parts = one.parts.map(_.copy(on = PutOn.Line(Prizes)))))
+    )
+    for (own, since, why) <- Vector(
+        (ofYear, Some(LocalDate.of(2026, 1, 20)), NotFromTheStart),
+        (row("2026-03-02", "room", "5"), None, NoRows)
+      )
+    do
+      val missing =
+        Spending.of(Vector(year, table("club.tsv", Some(club.id), own)), of, onMain, autumn)
+      val told =
+        BudgetView.of(of, Year, None, Some(Vector.empty), Some(missing)).find(_.fund == club)
+      told.map(view => (view.since, view.beginLate, view.isSpentAtLeast)) shouldBe
+        Some((since, since.isDefined, since.isDefined))
+      told.flatMap(_.spentNotCompared) shouldBe Some(why)
+      missing.all(Year, of).map(_.isAtLeast) shouldBe Some(true)
   }
 
   "A choice without its payment" should "make its fund uncertain while a table did not read" in {

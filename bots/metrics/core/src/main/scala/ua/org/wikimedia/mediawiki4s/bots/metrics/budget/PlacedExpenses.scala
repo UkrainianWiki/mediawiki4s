@@ -117,6 +117,19 @@ object Unused:
 /** A fund with one of its budget years, `None` for a fund that is not looked at by year. */
 final case class FundAt(fund: String, year: Option[Int])
 
+/** The days of one table: from that of its `first` row to that of its `last`, of whatever fund
+  * these are and counted or not, days after today left out. With them the last day, by fund and
+  * budget year, of its payments: `own` of those that are of the fund by what the row or its table
+  * tells, and `put` of those that a person put on a line of another fund than that. A row whose
+  * budget year is not known tells of no fund.
+  */
+final case class Covered(
+    first: LocalDate,
+    last: LocalDate,
+    own: Map[FundAt, LocalDate],
+    put: Map[FundAt, LocalDate]
+)
+
 /** What is known of a payment that is not counted, without its money. The `fund`, the budget `year`
   * and the `day` are `None` where they are not known, the year also of a fund that is not looked at
   * by year.
@@ -207,17 +220,16 @@ object ChoicesTold:
 
 /** The expenses by budget line, and all that is to be told of the others.
   *
-  * `spent` has a line's own rows, not those of the lines under it. `until` is the last day by fund
-  * and budget year that any of its rows has, counted or not, days after today left out: where it
-  * has none, nothing is known of that year. What a person put there from another fund's table tells
-  * that day only where the fund has no row of its own. `years` are those of all such rows, of a
-  * fund that is not looked at by year those of their days. `uncounted` are the payments that are
-  * not counted, equal ones once, and `withoutRate` has by such a year the money of the rows that
-  * lack nothing but a rate, a refund negative. `gone` are the pairs whose line is not in the
-  * budget, with rows or without, and `replaced` the names of the tables that are left out, since
-  * another stands in their place. `zeroInFund` is by table how many rows are counted by a rate, or
-  * as they are, though they have a 0 in the fund's currency beside an amount. `maybeLostZero` has
-  * by table the numbers of the rows of [[ExpenseNote.MaybeLostZero]].
+  * `spent` has a line's own rows, not those of the lines under it. `covered` has the days of each
+  * table that has one, in the order of the tables: [[Spending]] tells by them from which day to
+  * which a fund is known. `years` are those of all rows until today whose year is known, of a fund
+  * that is not looked at by year those of their days. `uncounted` are the payments that are not
+  * counted, equal ones once, and `withoutRate` has by such a year the money of the rows that lack
+  * nothing but a rate, a refund negative. `gone` are the pairs whose line is not in the budget,
+  * with rows or without, and `replaced` the names of the tables that are left out, since another
+  * stands in their place. `zeroInFund` is by table how many rows are counted by a rate, or as they
+  * are, though they have a 0 in the fund's currency beside an amount. `maybeLostZero` has by table
+  * the numbers of the rows of [[ExpenseNote.MaybeLostZero]].
   *
   * `payments` has how each payment of the tables is known again, with how many equal ones there are
   * in one table; where two tables have another number of them, both. `ofNoGrant` are in no other
@@ -228,7 +240,7 @@ final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
     unused: Vector[Unused],
     ways: Vector[WrittenWay],
-    until: Map[FundAt, LocalDate],
+    covered: Vector[Covered],
     years: Set[Int],
     uncounted: Set[Uncounted],
     withoutRate: Map[Int, Vector[Money]],
