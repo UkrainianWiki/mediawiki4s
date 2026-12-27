@@ -143,6 +143,7 @@ async function use(value: Offered): Promise<void> {
         <CdxMessage v-if="answered?.redirected" type="warning">
           {{ msg('wikidata-redirect', item, answered.item) }}
         </CdxMessage>
+        <CdxMessage v-if="made.unchecked">{{ msg('wikidata-unchecked') }}</CdxMessage>
         <CdxMessage v-if="made.other" type="warning">
           {{ msg('wikidata-other', made.other.join(', ')) }}
         </CdxMessage>
@@ -190,6 +191,9 @@ async function use(value: Offered): Promise<void> {
                 </dd>
               </div>
             </dl>
+            <p v-if="line.unread">
+              <small>{{ msg('wikidata-unread') }}</small>
+            </p>
             <p v-if="line.marked && line.values.some(value => value.writes.length)">
               <small>{{ msg('wikidata-marked') }}</small>
             </p>

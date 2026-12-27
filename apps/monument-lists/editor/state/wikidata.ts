@@ -1,7 +1,7 @@
 // A row held against its Wikidata item: what differs, what is the same, and what can be copied into
 // the row. Neither side is taken to be right.
 import type { ListConfig } from '../../config/lists.ts'
-import { written } from '../coordinates.ts'
+import { parseCoordinates, written } from '../coordinates.ts'
 import { monumentOf } from '../ui/columns.ts'
 import { plain } from '../ui/links.ts'
 import type { Statement, WikidataItem, WikidataKey } from '../wiki/lookups.ts'
@@ -22,12 +22,16 @@ export interface Line {
   state: 'differs' | 'same' | 'none'
   /** The row's value holds markup or a footnote, which a copied value would take away. */
   marked: boolean
+  /** Something is written as the point of the row, and no point can be read from it. */
+  unread?: true
 }
 
 export interface Compared {
   lines: Line[]
   /** The ids of the item where none is the row's: it may be the item of another monument. */
   other?: string[]
+  /** The list ties no property to its ids: nothing tells whether the item is of this monument. */
+  unchecked?: true
 }
 
 /** Points nearer than this are of one place. */
@@ -37,14 +41,38 @@ const earthRadius = 6_371_000
 const comment = /<!--[\s\S]*?(?:-->|$)/g
 const footnote = /<ref[^>]*\/>|<ref[\s\S]*?(?:<\/ref>|$)/gi
 
-const text = (value: string): string =>
-  value.replace(comment, '').normalize('NFC').replace(/\s+/g, ' ').trim()
+const entities: Partial<Record<string, string>> = {
+  amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' '
+}
 
-/** A file or a category by its name alone, as a wiki takes it. */
+/** A character written by its name or number, as a wiki shows it. */
+const unescaped = (value: string): string =>
+  value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, code: string) => {
+    if (!code.startsWith('#')) return entities[code.toLowerCase()] ?? all
+    const number = Number(code.slice(1).replace(/^x/i, '0x'))
+    return number <= 0x10ffff ? String.fromCodePoint(number) : all
+  })
+
+const text = (value: string): string =>
+  unescaped(value.replace(comment, '')).normalize('NFC').replace(/\s+/g, ' ').trim()
+
+/** A link's `%20` and its like, where they are whole. */
+function decoded(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+const prefixes =
+  /^(?::\s*)?(?:commons\s*:\s*)?(?:(?:file|image|category|файл|зображення|категорія|bestand|categorie)\s*:\s*)?/i
+
+/** A file or a category by its name alone, however it is linked, as a wiki takes it. */
 function named(value: string): string {
-  const name = text(value)
-    .replaceAll('_', ' ')
-    .replace(/^:?(?:file|image|category|файл|зображення|категорія|bestand|categorie)\s*:\s*/i, '')
+  const written = text(value)
+  const target = /^\[\[([^\]|]*)(?:\|.*)?\]\]$/.exec(written)?.[1] ?? written
+  const name = decoded(target).replaceAll('_', ' ').trim().replace(prefixes, '')
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
@@ -56,8 +84,17 @@ function metres(a: { lat: number; lon: number }, b: { lat: number; lon: number }
   return Math.round(2 * earthRadius * Math.asin(Math.sqrt(half)))
 }
 
-const degrees = (value: string): number =>
-  text(value) === '' ? NaN : Number(text(value).replace(',', '.'))
+/** The point of a row, where its two values say it in one way only. */
+function pointOf(lat: string, lon: string): { lat: number; lon: number } | undefined {
+  const [a, b] = [text(lat), text(lon)]
+  if (a === '' || b === '') return undefined
+  const [north, east] = [a, b].map(one => Number(one.replace(',', '.').replace(/^[−–]/, '-')))
+  if (Math.abs(north!) <= 90 && Math.abs(east!) <= 180) return { lat: north!, lon: east! }
+  // A letter of the other side says that the two do not stand in their places.
+  if (/[EW]|сх|зх/i.test(a) || /[NS]|пн|пд/i.test(b)) return undefined
+  const read = parseCoordinates(`${a}; ${b}`)
+  return read ? { lat: Number(read.lat), lon: Number(read.lon) } : undefined
+}
 
 export function compared(
   values: ReadonlyMap<string, string>,
@@ -68,7 +105,9 @@ export function compared(
   const fieldOf = (kind: string): string | undefined =>
     config.fields.find(field => field.kind === kind)?.name
 
-  const id = monumentOf(values, config)
+  // A dash or a question mark in the place of an id says that there is none.
+  const read = monumentOf(values, config)
+  const id = /^[-–—?.\s]*$/.test(read) ? '' : read
   const prefix = config.wikidataPrefix
   const ids = item.claims.id.map(one => one.value)
   const other =
@@ -125,19 +164,20 @@ export function compared(
   }
   const [lat, lon] = [fieldOf('lat'), fieldOf('lon')]
   if (lat !== undefined && lon !== undefined) {
-    const here = { lat: degrees(of(lat)), lon: degrees(of(lon)) }
+    const here = pointOf(of(lat), of(lon))
     line('coordinates', [lat, lon], ({ point }) => {
-      const distance = metres(here, point!)
-      const known = !Number.isNaN(distance)
+      const distance = here && metres(here, point!)
       return {
-        same: known && distance < sameWithin,
+        same: distance !== undefined && distance < sameWithin,
         writes: [
           [lat, written(String(point!.lat))],
           [lon, written(String(point!.lon))]
         ],
-        ...(known && { distance })
+        ...(distance !== undefined && { distance })
       }
     })
+    const found = lines.at(-1)!
+    if (!here && found.values.length > 0 && text(of(lat) + of(lon)) !== '') found.unread = true
   }
   const address = config.addressField
   if (address !== undefined) {
@@ -147,5 +187,5 @@ export function compared(
       writes: [[address, value]]
     }))
   }
-  return { lines, ...(other && { other }) }
+  return { lines, ...(other && { other }), ...(prefix === undefined && { unchecked: true as const }) }
 }

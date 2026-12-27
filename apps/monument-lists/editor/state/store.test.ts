@@ -81,6 +81,19 @@ describe('the record in the browser', () => {
     expect(storeOf(storage, 'k').read()).toEqual({ stored: mine })
   })
 
+  test('keeps its notes when a newer editor takes its place', () => {
+    const storage = memory()
+    const store = storeOf(storage, 'k')
+    const noted = { ...mine, apart: [apart('a note')] }
+    store.read()
+    store.write(noted)
+    storage.setItem('k', '{"version":99}')
+    const told = heard()
+    expect(store.write(noted, told.hear)).toBe(true)
+    expect(told.gone).toEqual([])
+    expect(storeOf(storage, 'k').read()?.stored?.apart).toEqual([apart('a note')])
+  })
+
   test('keeps what another tab found that could not be put on the page', () => {
     const storage = memory()
     const store = storeOf(storage, 'k')

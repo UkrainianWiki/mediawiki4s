@@ -882,7 +882,7 @@ describe('conflicts', () => {
     const [conflict] = list.conflicts.value
     expect(conflict).toMatchObject({ reason: 'row-broken', row: 0 })
     const key = list.rows.value[0]!.key
-    expect(list.rewrite(key, '', true)).toBe('conflicts')
+    expect(list.rewrite(key, '', true)).toEqual({ kind: 'renumbers' })
     expect(list.rewrite(key, row('1', 'Mill').trimEnd())).toBe('done')
     expect(list.changes.value).toEqual([])
     const [asked] = list.conflicts.value
@@ -892,6 +892,49 @@ describe('conflicts', () => {
     list.undo()
     list.undo()
     expect(list.conflicts.value).toEqual([conflict])
+  })
+
+  test.each([
+    ['adds a table', (mill: string) => `${mill}== B ==\n{{Head}}`],
+    ['takes the row away', () => '']
+  ])('while changes wait, a mend that %s is refused', async (_, to) => {
+    const list = await conflicting(broken, ({ list, keys }) => {
+      list.set(keys[0]!, 'name', 'x')
+      list.set(keys[1]!, 'name', 'y')
+    })
+    const before = list.conflicts.value
+    const mill = row('1', 'Mill')
+    expect(list.rewrite(list.rows.value[0]!.key, to(mill), true)).toEqual({ kind: 'renumbers' })
+    expect(list.conflicts.value).toEqual(before)
+  })
+
+  /** The page keeps one row where the mended text starts, and yet the next one passes into it. */
+  test('while changes wait, a mend that runs into the next row is refused', async () => {
+    // Both rows are left open, the first by a template that takes what would close it.
+    const open = (of: string): string => of.replace('}}\n', '')
+    const mill = open(row('1', 'Mill').replace('| town', '{{x | town'))
+    const newer = text.replace(row('1', 'Mill'), mill).replace(row('2', 'Church'), open(row('2', 'Church')))
+    const list = await conflicting(newer, ({ list, keys }) => {
+      list.set(keys[1]!, 'name', 'y')
+      list.remove(keys[2]!)
+    })
+    const before = list.conflicts.value
+    const ids = list.rows.value.map(r => r.values.get('ID'))
+    expect(list.rewrite(list.rows.value[0]!.key, `${mill}}}`, true)).toEqual({ kind: 'renumbers' })
+    expect(list.conflicts.value).toEqual(before)
+    expect(list.rows.value.map(r => r.values.get('ID'))).toEqual(ids)
+  })
+
+  test('while changes wait, a comment left open is mended once they are given up', async () => {
+    const newer = text.replace('| name = Mill\n', '| name = Mill\n<!-- ')
+    const list = await conflicting(newer, ({ list, keys }) => list.set(keys[0]!, 'name', 'x'))
+    const key = list.rows.value[0]!.key
+    const mended = row('1', 'Mill') + church + school.trimEnd()
+    expect(list.conflicts.value).toMatchObject([{ reason: 'row-broken' }])
+    expect(list.rewrite(key, mended)).toEqual({ kind: 'renumbers' })
+    expect(list.resolve(list.conflicts.value[0]!, 'theirs')).toEqual({ kind: 'done' })
+    expect(list.rewrite(key, mended, true)).toBe('done')
+    expect(list.rows.value).toHaveLength(3)
   })
 
   test('that are answered together are one step of undo', async () => {

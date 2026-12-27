@@ -51,8 +51,9 @@ export function storeOf(storage: Storage, key: string) {
    * newer editor to find, in another tab or once it is back. No title has a `#`.
    */
   const beside = `${key}#${version}`
-  /** The record as this tab last read or wrote it. */
+  /** The record as this tab last read or wrote it, and the key it stood under. */
   let seen: string | null = null
+  let seenAt = key
   /** All that this tab has had in `apart`, dropped or not, and all that stood in those notes. */
   const known = new Set<string>()
   const noted = new Set<string>()
@@ -90,7 +91,8 @@ export function storeOf(storage: Storage, key: string) {
   function read(): InStore | undefined {
     try {
       const newer = newerText()
-      seen = storage.getItem(place())
+      seenAt = place()
+      seen = storage.getItem(seenAt)
       const found = seen === null ? undefined : readRecord(seen)
       const stored = found && 'stored' in found ? found.stored : undefined
       stored?.apart?.forEach(isNew)
@@ -115,11 +117,13 @@ export function storeOf(storage: Storage, key: string) {
       const found: Apart[] = []
       let gone: Apart[] = []
       const theirs = there === null || there === seen ? undefined : readRecord(there)
-      // Written or removed by another tab since this one last saw it.
-      if (there !== seen && (there === null || (theirs && 'stored' in theirs))) {
+      // Written or removed by another tab since this one last saw it. Where ours moves beside the
+      // record of a newer editor, nothing that is missing there was dropped by anybody.
+      const last = at === seenAt ? seen : null
+      if (there !== last && (there === null || (theirs && 'stored' in theirs))) {
         const stored = theirs && 'stored' in theirs ? theirs.stored : undefined
         const left = new Set(stored?.apart?.map(textOf))
-        gone = apart.filter(one => had.has(textOf(one)) && !left.has(textOf(one)))
+        if (at === seenAt) gone = apart.filter(one => had.has(textOf(one)) && !left.has(textOf(one)))
         apart = apart.filter(one => !gone.includes(one))
         unsaid = unsaid.filter(one => left.has(textOf(one)))
         const mine = new Set(groupsOf(record).flatMap(keysOf))
@@ -138,6 +142,7 @@ export function storeOf(storage: Storage, key: string) {
       if (text === null) storage.removeItem(at)
       else storage.setItem(at, text)
       seen = text
+      seenAt = at
       had = new Set(all.map(textOf))
       if (found.length + gone.length > 0) told?.(found, gone)
       return true

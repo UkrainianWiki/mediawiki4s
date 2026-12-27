@@ -1,15 +1,18 @@
 <script setup lang="ts">
 /**
- * Rows side by side, field by field. Where the first is what the others are held against, what
- * differs from it is marked. Nothing is chosen until a button is pressed.
+ * Rows held against each other, field by field: side by side, or on a phone one under another,
+ * since columns are cut just where ids differ. Where the first is what the others are held
+ * against, what differs from it is marked. Nothing is chosen until a button is pressed.
  */
 import { CdxButton } from '@wikimedia/codex'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, shallowRef } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 
 export interface ComparedRow {
   title: string
+  /** The id and name, for a row that stands by itself. */
+  name?: string
   values: ReadonlyMap<string, string>
   /** For a row that does not read as fields. */
   wikitext?: string
@@ -30,13 +33,75 @@ const msg = useMessages()
 const lines = computed(() =>
   props.fields.filter(({ name }) => props.rows.some(row => (row.values.get(name) ?? '') !== ''))
 )
+const valueOf = (at: number, name: string): string => props.rows[at]!.values.get(name) ?? ''
 const differs = (at: number, name: string): boolean =>
-  props.marked && at > 0 && (props.rows[at]!.values.get(name) ?? '') !== (props.rows[0]!.values.get(name) ?? '')
+  props.marked && at > 0 && valueOf(at, name) !== valueOf(0, name)
+
+const phone = window.matchMedia?.('(max-width: 40rem)')
+const narrow = shallowRef(phone?.matches ?? false)
+const turned = (): void => void (narrow.value = phone!.matches)
+phone?.addEventListener('change', turned)
+onBeforeUnmount(() => phone?.removeEventListener('change', turned))
+
+/** A row by itself: against the first, what differs and then what is the same. */
+const blocks = computed(() => {
+  const held = props.marked && props.rows.length > 1
+  return props.rows.slice(held ? 1 : 0).map((row, index) => {
+    const at = held ? index + 1 : index
+    const shown = lines.value.filter(({ name }) => !held || differs(at, name))
+    const same = held
+      ? lines.value.filter(({ name }) => !differs(at, name) && valueOf(at, name) !== '')
+      : []
+    return {
+      ...row,
+      at,
+      shown: held ? shown : shown.filter(({ name }) => valueOf(at, name) !== ''),
+      same: same.map(field => field.label).join(', '),
+      held
+    }
+  })
+})
 </script>
 
 <template>
   <div class="ml-compare" tabindex="-1">
-    <table>
+    <template v-if="narrow">
+      <p v-if="blocks.some(block => block.held && block.shown.length)" class="ml-compare__legend">
+        {{ msg('conflicts-compare-legend') }}
+      </p>
+      <section v-for="block in blocks" :key="block.at" class="ml-compare__row">
+        <h4>{{ [block.title, block.name].filter(Boolean).join(' · ') }}</h4>
+        <dl v-if="block.shown.length">
+          <template v-for="field in block.shown" :key="field.name">
+            <dt>
+              {{ field.label }}
+              <span v-if="block.held" class="ml-hidden">{{ msg('conflicts-differs') }}</span>
+            </dt>
+            <dd :lang="lang">
+              <template v-if="block.held">
+                {{ valueOf(0, field.name) || msg('review-empty') }} →
+                <mark>{{ valueOf(block.at, field.name) || msg('review-empty') }}</mark>
+              </template>
+              <template v-else>{{ valueOf(block.at, field.name) }}</template>
+            </dd>
+          </template>
+        </dl>
+        <p v-if="block.same" class="ml-compare__same">
+          {{ msg('conflicts-compare-same', block.same) }}
+        </p>
+        <pre v-if="block.wikitext !== undefined" :lang="lang">{{ block.wikitext }}</pre>
+        <CdxButton
+          v-if="block.pick"
+          class="ml-compare__pick"
+          action="progressive"
+          :aria-label="`${block.pick}: ${block.title}`"
+          @click="$emit('pick', block.at)"
+        >
+          {{ block.pick }}
+        </CdxButton>
+      </section>
+    </template>
+    <table v-else>
       <thead>
         <tr>
           <td />
@@ -129,24 +194,30 @@ const differs = (at: number, name: string): boolean =>
   white-space: pre-wrap;
 }
 
-/* On a phone the row as read and one other stand in sight together. */
-@media (max-width: 40rem) {
-  .ml-compare table {
-    font-size: 0.875rem;
-  }
+.ml-compare__row {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color-subtle, #c8ccd1);
+}
 
-  .ml-compare th,
-  .ml-compare td {
-    padding: 0.25rem 0.375rem;
-  }
+.ml-compare__row h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
 
-  .ml-compare td,
-  .ml-compare thead th {
-    min-width: 5rem;
-  }
+.ml-compare__row dl {
+  margin: 0 0 0.5rem;
+}
 
-  .ml-compare tbody th {
-    max-width: 5.5rem;
-  }
+.ml-compare__row dt,
+.ml-compare__same,
+.ml-compare__legend {
+  color: var(--color-subtle, #54595d);
+  font-size: 0.875rem;
+}
+
+.ml-compare__row dd {
+  margin: 0 0 0.25rem;
+  white-space: pre-wrap;
 }
 </style>

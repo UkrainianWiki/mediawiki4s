@@ -106,3 +106,63 @@ test('a value whose writing would drop markup says so', () => {
   const found = line({ 'адреса': '[[Main street]], 1' }, { address: [of('Old street, 1')] }, 'address')
   expect(found.marked).toBe(true)
 })
+
+describe('one thing written in another way is not told as differing', () => {
+  test.each([
+    '[[Файл:A mill.jpg|міні]]',
+    '[[:File:A mill.jpg]]',
+    'A%20mill.jpg',
+    'A&#32;mill.jpg',
+    'commons:File:A_mill.jpg'
+  ])('a file: %s', written => {
+    expect(line({ 'фото': written }, { image: [of('A mill.jpg')] }, 'image').state).toBe('same')
+  })
+
+  test.each([
+    '[[:Category:Old & new]]',
+    'commons:Category:Old & new',
+    'Old &amp; new',
+    'Old%20&%20new'
+  ])('a category: %s', written => {
+    const found = line({ 'галерея': written }, { commonscat: [of('Old & new')] }, 'commonscat')
+    expect(found.state).toBe('same')
+  })
+
+  test.each([
+    ['50°00′00″', '30°00′00″'],
+    ['50°00′00″ пн. ш.', '30°00′00″ сх. д.'],
+    ['50.0 N', '30.0 E'],
+    ['50,0', '30,0']
+  ])('a point: %s %s', (lat, lon) => {
+    const found = line({ 'широта': lat, 'довгота': lon }, { coordinates: [at(50, 30)] }, 'coordinates')
+    expect(found).toMatchObject({ state: 'same', values: [{ distance: 0 }] })
+  })
+
+  test.each([
+    ['fifty', '30'],
+    ['30 E', '50 N'],
+    ['500', '30'],
+    ['50.0', '']
+  ])('what is no point, %s %s, is told as not read', (lat, lon) => {
+    const found = line({ 'широта': lat, 'довгота': lon }, { coordinates: [at(50, 30)] }, 'coordinates')
+    expect(found).toMatchObject({ state: 'differs', unread: true })
+    expect(found.values[0]!.distance).toBeUndefined()
+  })
+
+  test('nothing written is no failure to read', () => {
+    expect(line({}, { coordinates: [at(50, 30)] }, 'coordinates').unread).toBeUndefined()
+  })
+})
+
+test.each(['-', '—', '?'])('an id written as %s is no id', none => {
+  const found = compared(row({ ID: none }), config, item({ id: [of('UA-99-999-0002')] }))
+  expect(found.other).toBeUndefined()
+  expect(found.lines[0]!.values[0]!.writes).toEqual([['ID', '99-999-0002']])
+})
+
+test('a list that ties no property to its ids says that the item cannot be checked', () => {
+  const { wikidataPrefix: _, ...without } = config
+  const found = compared(row({}), without, item({ id: [of('UA-99-999-0002')] }))
+  expect(found.unchecked).toBe(true)
+  expect(compared(row({}), config, item({})).unchecked).toBeUndefined()
+})

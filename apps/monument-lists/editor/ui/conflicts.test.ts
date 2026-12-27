@@ -1,12 +1,25 @@
 // Settling the changes that clash with somebody else's edits: nothing is settled but by the
 // person's own answer.
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { opened, reviewButton, settle, shownText } from './review.testing.ts'
 import { closeEditors, listOf, row, title } from './testing.ts'
 
-afterEach(closeEditors)
+// A press right after a conflict comes up is not taken: a person's press comes later than that.
+let later = 0
+const clock = performance.now.bind(performance)
+beforeEach(() => {
+  vi.spyOn(performance, 'now').mockImplementation(() => clock() + later)
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  closeEditors()
+})
+const click = (found: HTMLElement) => {
+  later += 1000
+  found.click()
+}
 
 // Enough values besides the name that a renamed row is still known for itself.
 const mill = row('01-001', 'Mill', { note: 'By the river', type: 'A' })
@@ -20,7 +33,7 @@ const button = (label: string): HTMLButtonElement | undefined =>
 const press = async (label: string) => {
   const found = button(label)
   if (!found) throw new Error(`no button ${label}: ${said()}`)
-  found.click()
+  click(found)
   await settle()
 }
 const settleButton = (): HTMLButtonElement | null =>
@@ -176,7 +189,7 @@ describe('a row that is not found for sure', () => {
   test('takes the one chosen', async () => {
     const { list } = await clashing(rename, () => twins, start)
     await begin()
-    dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[1]!.click()
+    click(dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[1]!)
     await settle()
     expect(list.changes.value).toMatchObject([{ kind: 'set', row: 1, to: 'Water mill' }])
   })
@@ -205,7 +218,7 @@ describe('a row that is not found for sure', () => {
     const changed = listOf(mill.replace('Mill', 'Barn'), mill.replace('Mill', 'Shed'), church, park)
     const { list } = await clashing(rename, () => changed, start)
     await begin()
-    dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[0]!.click()
+    click(dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[0]!)
     await settle()
     expect(list.changes.value).toEqual([])
     expect(said()).toContain('not made')
@@ -245,7 +258,7 @@ test('a row removed meanwhile is told: nothing was made', async () => {
   list.remove(list.rows.value[0]!.key)
   await flushPromises()
   await begin()
-  dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[0]!.click()
+  click(dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[0]!)
   await settle()
   expect(said()).toContain('nothing was made')
   expect(said()).toContain('No clashes are left')
@@ -272,11 +285,134 @@ test('a value that is the person’s own other change is not told as the page’
   list.set(list.rows.value[0]!.key, 'name', 'Old mill')
   await flushPromises()
   await begin()
-  dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[0]!.click()
+  click(dialog()!.querySelectorAll<HTMLButtonElement>('.ml-compare__pick')[0]!)
   await settle()
   expect(said()).toContain('Another of your changes')
   expect(said()).not.toMatch(/On the page now *Old mill/)
   await press('Keep the other value')
   expect(list.changes.value).toMatchObject([{ to: 'Old mill' }])
   expect(list.conflicts.value).toEqual([])
+})
+
+describe('a second press meant for the answer before', () => {
+  const park = row('01-003', 'Park', { note: 'By the road', type: 'H' })
+  const three = () =>
+    clashing(
+      opening => {
+        rename(opening, 0, 'One')
+        rename(opening, 1, 'Two')
+        rename(opening, 2, 'Three')
+      },
+      wikitext => wikitext.replace('Mill', 'M2').replace('Church', 'C2').replace('Park', 'P2'),
+      listOf(mill, church, park)
+    )
+
+  test('is not taken for the next one, and is once it has been seen', async () => {
+    const { list } = await three()
+    await begin()
+    await press('Keep the page’s value')
+    later += 100
+    button('Keep the page’s value')!.click()
+    await settle()
+    expect(list.conflicts.value).toHaveLength(2)
+    await press('Keep the page’s value')
+    expect(list.conflicts.value).toHaveLength(1)
+  })
+
+  test('the answer just given is told where it is seen, and can be taken back', async () => {
+    const { list } = await three()
+    await begin()
+    const first = dialog()!.querySelector('.ml-conflicts__did')!.textContent
+    await press('Use my value')
+    const line = dialog()!.querySelector('.ml-conflicts__settled')!
+    expect(line.textContent).toContain('Settled. 2 left.')
+    expect(line.closest('.ml-hidden')).toBeNull()
+    await press('Undo')
+    expect(list.conflicts.value).toHaveLength(3)
+    expect(list.changes.value).toEqual([])
+    expect(dialog()!.querySelector('.ml-conflicts__did')!.textContent).toBe(first)
+  })
+})
+
+describe('a row with the same id that cannot be changed, among rows that may be the one', () => {
+  // The row is left with a field written twice, and beside it stand two rows that are as the one changed was.
+  const broken = mill.replace('| name = Mill\n', '| name = Mill\n| name = Other\n')
+  const split = () =>
+    clashing(
+      ({ list }) => list.set(list.rows.value[0]!.key, 'note', 'Mine'),
+      wikitext => wikitext.replace(mill, broken.replace('By the river', 'Gone') + mill + mill)
+    )
+
+  test('is told of, and no value is called the page’s', async () => {
+    const { list } = await split()
+    expect(list.conflicts.value).toMatchObject([{ reason: 'which-row', row: 0 }])
+    await begin()
+    expect(said()).not.toContain('On the page now')
+    expect(said()).toContain('Row 1 has the same id and cannot be changed as it is written.')
+    expect(button('Open the row')).toBeDefined()
+  })
+
+  test('is among them once it is mended', async () => {
+    const { list } = await split()
+    expect(list.rewrite(list.rows.value[0]!.key, mill.replace('By the river', 'Gone').trimEnd())).toBe(
+      'done'
+    )
+    expect(list.conflicts.value).toMatchObject([{ reason: 'which-row', candidates: [0, 1, 2] }])
+    expect(list.conflicts.value[0]!.row).toBeUndefined()
+    await begin()
+    expect(said()).not.toContain('has the same id')
+  })
+})
+
+describe('a row mended that holds what was read', () => {
+  const broken = mill.replace('| name = Mill\n', '| name = Mill\n| town = A\n| town = B\n')
+  test.each([
+    ['set', (o: Opening) => rename(o), 'The value is on the page as you read it.'],
+    [
+      'delete',
+      ({ list }: Opening) => list.remove(list.rows.value[0]!.key),
+      'The row is on the page as you read it.'
+    ]
+  ])('is not told as changed by somebody (%s)', async (_, make, told) => {
+    const opening = await clashing(make, wikitext => wikitext.replace(mill, broken))
+    const { list } = opening
+    expect(list.rewrite(list.rows.value[0]!.key, mill.trimEnd())).toBe('done')
+    expect(list.conflicts.value).toMatchObject([{ reason: 'value' }])
+    await begin()
+    expect(said()).toContain(told)
+    expect(said()).not.toContain('Somebody changed')
+  })
+})
+
+describe('on a phone', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const narrow = () =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 40rem)',
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }))
+
+  test('each row that may be the one stands by itself, with what differs', async () => {
+    narrow()
+    // Two rows are alike, and neither is quite the one that was read.
+    const like = mill.replace('type = A', 'type = B')
+    const broken = mill.replace('| name = Mill\n', '| name = Mill\n| name = Other\n')
+    const { list } = await clashing(
+      ({ list }) => list.set(list.rows.value[0]!.key, 'note', 'Mine'),
+      wikitext => wikitext.replace(mill, broken.replace('By the river', 'Gone') + like + like)
+    )
+    await begin()
+    expect(dialog()!.querySelector('table')).toBeNull()
+    const blocks = [...dialog()!.querySelectorAll('.ml-compare__row')]
+    expect(blocks).toHaveLength(2)
+    const first = blocks[0]!.textContent!.replace(/\s+/g, ' ')
+    expect(first).toContain('Row 2 · 01-001 · Mill')
+    expect(first).toContain('Type differs:A → B')
+    expect(first).toContain('The same: ID, Name, Note')
+    click(blocks[1]!.querySelector<HTMLButtonElement>('.ml-compare__pick')!)
+    await settle()
+    expect(list.changes.value).toMatchObject([{ kind: 'set', to: 'Mine' }])
+  })
 })

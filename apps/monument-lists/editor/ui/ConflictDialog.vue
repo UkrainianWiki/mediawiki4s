@@ -52,6 +52,8 @@ interface Told {
 }
 const told = shallowRef<Told>()
 const settled = ref('')
+/** The conflict of the last answer and where it stood, to come back to when that is undone. */
+const answered = shallowRef<{ change: Change; index: number }>()
 const all = ref(false)
 const heading = useTemplateRef<HTMLElement>('heading')
 
@@ -59,6 +61,23 @@ function show(change: Change | undefined, index: number): void {
   shownChange.value = change
   shownAt = index
   all.value = false
+}
+
+/**
+ * A press this soon after another conflict came up was meant for what stood there before: the
+ * second of a double click, or a key held down.
+ */
+const settling = 500
+let cameUp = 0
+watch(current, () => (cameUp = performance.now()), { flush: 'sync' })
+const tooSoon = (): boolean => performance.now() - cameUp < settling
+
+/** Another conflict has other elements, so that no button stands for two of them. */
+const keys = new WeakMap<Change, number>()
+let made = 0
+function keyOf(change: Change): number {
+  if (!keys.has(change)) keys.set(change, made++)
+  return keys.get(change)!
 }
 
 async function focusHeading(): Promise<void> {
@@ -134,13 +153,27 @@ function isOwnValue({ change, reason, now, row }: ListConflict): boolean {
 }
 const ownValue = computed(() => isOwnValue(current.value!))
 
+/** Whether every value of a row of the page is as the person read it. */
+function asRead(row: number): boolean {
+  const now = props.list.original(row)
+  const { was } = current.value!
+  return [...new Set([...now.keys(), ...was.keys()])].every(
+    name => (now.get(name) ?? '') === (was.get(name) ?? '')
+  )
+}
+
 const why = computed(() => {
   const conflict = current.value!
   const { reason, row, now, change } = conflict
   if (waitsFor.value) return msg('conflicts-why-waits', nameOf(waitsFor.value))
   if (ownValue.value) return msg('conflicts-why-own')
   if (reason === 'value') {
-    return msg(change.kind === 'delete' ? 'conflicts-why-value-row' : 'conflicts-why-value')
+    // Asked again after a mend: nothing may have changed since the person saw it.
+    if (change.kind === 'delete') {
+      return msg(asRead(row!) ? 'conflicts-why-row-as-read' : 'conflicts-why-value-row')
+    }
+    const same = change.kind === 'set' && now === change.from
+    return msg(same ? 'conflicts-why-value-as-read' : 'conflicts-why-value')
   }
   if (reason === 'id-taken') return msg('conflicts-why-id-taken', now!)
   if (reason === 'row-broken') return msg('conflicts-why-row-broken', numberOfRow(row!))
@@ -154,7 +187,13 @@ const pageValue = computed(() => {
   const { change, reason, now, row } = current.value!
   if (change.kind !== 'set') return undefined
   if (reason === 'value') return now
-  return row === undefined ? undefined : (props.list.original(row).get(change.field) ?? '')
+  // While it is asked which row is meant, no value can be called the page's.
+  return reason === 'which-row' || row === undefined ? undefined : (props.list.original(row).get(change.field) ?? '')
+})
+/** A row with the change's id that is none of the candidates, as it cannot be changed. */
+const brokenBeside = computed(() => {
+  const { reason, row } = current.value!
+  return reason === 'which-row' ? row : undefined
 })
 /** Three values of a set, or the values of a row to be added. */
 const values = computed((): [string, string][] => {
@@ -174,11 +213,16 @@ const values = computed((): [string, string][] => {
   ] as [string, string][]
 })
 
+const namedAs = (values: ReadonlyMap<string, string>): string => {
+  const { id, name } = namesOf(values, props.config)
+  return [id, name].filter(Boolean).join(' · ')
+}
 const rowAsRead = (): ComparedRow => ({ title: msg('conflicts-read'), values: current.value!.was })
 function rowOfPage(row: number, pick?: string): ComparedRow {
   const broken = viewOf(row)?.problem !== undefined
   return {
     title: rowTitle(row),
+    name: namedAs(props.list.original(row)),
     values: props.list.original(row),
     ...(broken && { wikitext: props.list.wikitext(row) }),
     ...(pick && { pick })
@@ -323,20 +367,33 @@ async function after(resolution: Resolution, asked: ListConflict, index: number)
 }
 
 function answer(side: 'mine' | 'theirs', choice?: Choice): void {
+  if (tooSoon()) return
   const asked = current.value!
   const index = at.value
+  answered.value = { change: asked.change, index }
   void after(props.list.resolve(asked, side, choice), asked, index)
 }
 
 function answerEqual(side: 'mine' | 'theirs'): void {
+  if (tooSoon()) return
   const asked = current.value!
   const index = at.value
+  answered.value = { change: asked.change, index }
   void after(props.list.resolveAll(equal.value, side), asked, index)
 }
 
 function pick(position: number): void {
   // Beside the row as read, the first button is the second column.
   answer('mine', { row: offered.value[position - (rowUnknown.value ? 1 : 0)]! })
+}
+
+async function takeBack(): Promise<void> {
+  if (tooSoon()) return
+  props.list.undo()
+  settled.value = ''
+  told.value = undefined
+  show(answered.value!.change, answered.value!.index)
+  await focusHeading()
 }
 
 function toOther(change: Change): void {
@@ -358,7 +415,12 @@ function toOther(change: Change): void {
     :lang="language"
     @update:open="emit('close')"
   >
-    <p class="ml-hidden" role="status">{{ settled }}</p>
+    <div class="ml-conflicts__settled">
+      <span role="status">{{ settled }}</span>
+      <CdxButton v-if="settled && list.canUndo.value" weight="quiet" @click="takeBack">
+        {{ msg('undo') }}
+      </CdxButton>
+    </div>
     <h3 ref="heading" class="ml-conflicts__at" tabindex="0">
       {{ current ? msg('conflicts-at', at + 1, conflicts.length) : msg('conflicts-none-left') }}
     </h3>
@@ -374,7 +436,7 @@ function toOther(change: Change): void {
     <CdxButton v-if="!current" action="progressive" weight="primary" @click="emit('done')">
       {{ msg('conflicts-review') }}
     </CdxButton>
-    <template v-else>
+    <div v-else :key="keyOf(current.change)">
       <div v-if="conflicts.length > 1" class="ml-conflicts__steps">
         <CdxButton :disabled="at === 0" @click="step(-1)">{{ msg('conflicts-previous') }}</CdxButton>
         <CdxButton :disabled="at === conflicts.length - 1" @click="step(1)">
@@ -385,6 +447,12 @@ function toOther(change: Change): void {
         <b>{{ did }}</b>
       </p>
       <p class="ml-conflicts__why">{{ why }}</p>
+      <div v-if="brokenBeside !== undefined" class="ml-conflicts__beside">
+        <p>{{ msg('conflicts-beside-broken', numberOfRow(brokenBeside)) }}</p>
+        <CdxButton action="progressive" @click="toMend(brokenBeside)">
+          {{ msg('conflicts-open-row') }}
+        </CdxButton>
+      </div>
       <CdxButton v-if="waitsFor" class="ml-conflicts__go" @click="toOther(waitsFor.change)">
         {{ msg('conflicts-to-other') }}
       </CdxButton>
@@ -456,7 +524,7 @@ function toOther(change: Change): void {
           {{ msg('conflicts-theirs-all', equal.length) }}
         </CdxButton>
       </div>
-    </template>
+    </div>
   </CdxDialog>
 </template>
 
@@ -488,6 +556,17 @@ function toOther(change: Change): void {
 
 .ml-conflicts p {
   margin: 0 0 0.5rem;
+}
+
+.ml-conflicts__settled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ml-conflicts__settled:has(span:not(:empty)) {
+  margin-bottom: 0.5rem;
 }
 
 .ml-conflicts__steps,

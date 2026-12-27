@@ -441,8 +441,14 @@ export function mendedRow(sheet: Sheet, pending: Pending[], row: number): Pendin
   const { page } = sheet
   if (unchangeable(page).has(row)) return pending
   return pending.map(p => {
-    const { change, reason, mine, because, was } = p.conflict
-    if (p.conflict.row !== row || reason !== 'row-broken' || mine || because) return p
+    const { change, reason, mine, because, was, candidates } = p.conflict
+    if (p.conflict.row !== row) return p
+    // A row with the change's id that could not be chosen can be now. The person still says which.
+    if (reason === 'which-row' && candidates) {
+      const { row: _, ...rest } = p.conflict
+      return { ...p, conflict: { ...rest, candidates: [row, ...candidates] } }
+    }
+    if (reason !== 'row-broken' || mine || because) return p
     const asked = (conflict: Omit<ListConflict, 'change' | 'row' | 'was'>): Pending => ({
       ...p,
       conflict: { ...conflict, change, row, was }

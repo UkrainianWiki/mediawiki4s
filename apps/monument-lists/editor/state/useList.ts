@@ -90,6 +90,8 @@ export type Rewritten =
   | Applied
   | { kind: 'harms'; rows: number[]; around: boolean }
   | { kind: 'splits'; count: number }
+  /** While changes wait, the page would not keep its rows and tables by their numbers. */
+  | { kind: 'renumbers' }
   /** The text is without `count` of the rows that the row holds inside. */
   | { kind: 'held'; count: number }
 
@@ -940,7 +942,7 @@ export function useList(
   /**
    * The person's own wikitext in the place of a row's. Nothing but that row may change; that it is
    * to be gone, or become several, is made only once `agreed`. While changes wait to be settled,
-   * which speak of rows by number, the row can only be mended into one row.
+   * which speak of rows and tables by number, the text must leave every number where it was.
    */
   function rewrite(key: number, text: string, agreed = false): Rewritten {
     const sheet = editable()
@@ -961,8 +963,10 @@ export function useList(
     const count = next.base.page.rows.filter(
       r => r.span.start >= span.start && r.span.start < span.start + text.length
     ).length
-    // A row mended into anything but one row would renumber those that the conflicts speak of.
-    if (pending.value.length > 0 && count !== 1) return 'conflicts'
+    // Changes that wait speak of rows and tables by number: no number may pass to another.
+    if (pending.value.length > 0 && !(count === 1 && sameNumbers(sheet.page, next.base.page, row!))) {
+      return { kind: 'renumbers' }
+    }
     if (count !== 1 && !agreed) return { kind: 'splits', count }
     act({
       base: next.base,
@@ -971,6 +975,24 @@ export function useList(
       pending: mendedRow(next.base, pending.value, row!)
     })
     return 'done'
+  }
+
+  /** Whether a page has its rows and tables as the other has them, but for the text of one row. */
+  function sameNumbers(was: Page, now: Page, mended: number): boolean {
+    const table = (page: Page, row: number): number =>
+      page.tables.findIndex(one => one.rows.includes(row))
+    const text = (page: Page, row: number): string => {
+      const { start, end } = page.rows[row]!.span
+      return page.text.slice(start, end)
+    }
+    return (
+      now.rows.length === was.rows.length &&
+      now.tables.length === was.tables.length &&
+      was.rows.every(
+        (_, row) =>
+          table(now, row) === table(was, row) && (row === mended || text(now, row) === text(was, row))
+      )
+    )
   }
 
   /** What the person's text in the place of a row would do beside it. */
