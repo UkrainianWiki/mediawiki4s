@@ -11,11 +11,13 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
   /** What the module does not have, by design. */
   private val NotYet = "not-yet"
 
-  private val byGroup = Answers.saved.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
-
-  (byGroup.keySet - NotYet).toVector.sorted.foreach: group =>
-    s"The pages $group" should "be as MediaWiki has them" in {
-      val compared = byGroup(group).map(Compared.of(_, Answers.saved))
+  for
+    (wiki, answers) <- Vector("Ukrainian" -> Answers.saved, "English" -> Answers.savedInEnglish)
+    byGroup = answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
+    group <- (byGroup.keySet - NotYet).toVector.sorted
+  do
+    s"The $wiki pages $group" should "be as MediaWiki has them" in {
+      val compared = byGroup(group).map(Compared.of(_, answers))
       compared.filter(_.waits).map(_.answer.page.id) shouldBe empty
       val wrong = compared.flatMap(_.difference)
       withClue(wrong.take(5).mkString("\n", "\n", "\n"))(wrong.size shouldBe 0)

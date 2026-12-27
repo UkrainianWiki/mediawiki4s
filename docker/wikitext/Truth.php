@@ -55,6 +55,14 @@ class Truth extends Maintenance {
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
         'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
+        'pfunc_time_too_small', 'pfunc_timef_bad_format', 'january', 'february', 'march', 'april',
+        'may_long', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+        'january-gen', 'february-gen', 'march-gen', 'april-gen', 'may-gen', 'june-gen',
+        'july-gen', 'august-gen', 'september-gen', 'october-gen', 'november-gen', 'december-gen',
+        'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+        'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sun', 'mon', 'tue',
+        'wed', 'thu', 'fri', 'sat',
     ];
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.

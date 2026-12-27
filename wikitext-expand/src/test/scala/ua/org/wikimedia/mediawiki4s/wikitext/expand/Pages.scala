@@ -22,6 +22,11 @@ object Pages:
     val maker = Maker(Random(seed))
     cases(s"expr-$seed", count)(s"{{#expr:${maker.expression(Deepest)}}}" -> Map.empty)
 
+  /** Pages of one `formatnum` each. */
+  def numbers(seed: Long, count: Int): Vector[PageCase] =
+    val maker = LanguageCalls(Random(seed))
+    cases(s"numbers-$seed", count)(maker.number -> Map.empty)
+
   private def cases(id: String, count: Int)(page: => (String, Map[String, String])) =
     Vector.tabulate(count): n =>
       val (text, pages) = page

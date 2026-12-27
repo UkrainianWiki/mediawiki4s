@@ -88,6 +88,9 @@ private[expand] object PhpNumber:
       .filter(found => text.indexWhere(!Blank.contains(_), found.end) < 0)
       .map(read)
 
+  /** Whether `text` is a number, with blanks around it or not (`is_numeric`). */
+  def isNumeric(text: String): Boolean = numeric(text).isDefined
+
   /** `==` of two texts: two numbers are compared as such. */
   def looselyEqual(one: String, other: String): Boolean =
     one == other || {

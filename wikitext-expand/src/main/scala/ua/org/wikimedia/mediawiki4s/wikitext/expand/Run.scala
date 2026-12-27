@@ -33,6 +33,15 @@ private[expand] final class Run(
 
   /** The protocols of the wiki's addresses. */
   lazy val protocols: Protocols = Protocols(site.syntax.words.protocols)
+
+  /** The rules of the language that the page is written in. */
+  lazy val language: LanguageRules =
+    val code = LanguageRules.codeOf(page, site.general.lang)
+    LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code)))
+
+  /** The numbers of that language. */
+  lazy val numbers: Numbers = Numbers(language, notice("formatnum-nan"))
+
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]

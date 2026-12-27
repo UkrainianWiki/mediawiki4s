@@ -47,6 +47,7 @@ private[expand] object Notices:
     "pfunc_expr_invalid_argument" -> "Invalid argument for $1: less than -1 or greater than 1.",
     "pfunc_expr_invalid_argument_ln" -> "Invalid argument for ln: less than or equal to 0.",
     "pfunc_expr_not_a_number" -> "In $1: Result is not a number.",
+    "formatnum-nan" -> "Not a Number",
     "unstrip-depth-warning" -> "Unstrip depth limit exceeded ($1)",
     "unstrip-size-warning" -> "Unstrip size limit exceeded ($1)"
   )

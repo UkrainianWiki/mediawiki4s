@@ -1,0 +1,130 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.math.{BigDecimal, RoundingMode}
+
+import scala.util.matching.Regex
+
+/** Numbers as MediaWiki writes and reads them in a language (`Language::formatNum`).
+  *
+  * @param notANumber
+  *   the wiki's words for what PHP calls `NAN`
+  */
+private[expand] final class Numbers(rules: LanguageRules, notANumber: => String):
+
+  /** `text` with its numbers written in groups. */
+  def written(text: String): String = eachNumber(text)(grouped)
+
+  /** `text` with its numbers as they are, but for the sign. */
+  def ungrouped(text: String): String = eachNumber(text)(identity)
+
+  /** What `written` was before it was written so. */
+  def read(written: String): String =
+    if written == Numbers.Infinite then "INF"
+    else
+      val signed = written.replace(Numbers.Minus, "-")
+      if signed == s"-${Numbers.Infinite}" then "-INF"
+      else if mayBeNotANumber(written) && written == notANumber then "NAN"
+      else unseparated(signed)
+
+  /** Whether it is worth asking for the wiki's words: they hold no digit and are no empty text. */
+  private def mayBeNotANumber(text: String): Boolean =
+    text.nonEmpty && !text.exists(char => char >= '0' && char <= '9')
+
+  private def unseparated(text: String): String =
+    if rules.decimal == "." then text.replace(rules.group, "")
+    else text.replace(",", ".").replace(rules.group, "")
+
+  /** `text` with `write` made on it when it is a number, else on each number in it. */
+  private def eachNumber(text: String)(write: String => String): String =
+    def signed(number: String) = write(number).replace("-", Numbers.Minus)
+    text match
+      case ""                             => ""
+      case "NAN"                          => notANumber
+      case "INF"                          => Numbers.Infinite
+      case "-INF"                         => s"${Numbers.Minus}${Numbers.Infinite}"
+      case _ if PhpNumber.isNumeric(text) => signed(text)
+      case _                              =>
+        Numbers.InText.replaceAllIn(
+          text,
+          number =>
+            Regex.quoteReplacement(if number.matched.isEmpty then "" else signed(number.matched))
+        )
+
+  private def grouped(number: String): String =
+    val digits = number.stripPrefix("-").iterator.takeWhile(Numbers.isDigit)
+    val isShort = digits.take(rules.leastGrouped).size < rules.leastGrouped
+    if isShort || number == "-0" then number.replace(".", rules.decimal)
+    else formatted(number)
+
+  /** `number` as ICU's formatter writes it, with as many digits as it has, or, when it is not
+    * plain, as `1e5`, with up to three after the point.
+    */
+  private def formatted(number: String): String =
+    val value = number.trim.toDouble
+    val sign = if value < 0 || 1 / value < 0 then "-" else ""
+    if value.isInfinite then sign + Numbers.Infinite
+    else
+      val decimal = BigDecimal(value.toString).abs
+      number match
+        case Numbers.Plain(whole, fraction) =>
+          val places = Option(fraction).fold(0)(_.length - 1)
+          val rounded = decimal.setScale(places, RoundingMode.HALF_EVEN)
+          val point = if fraction == null then "" else rules.decimal
+          sign + joined(rounded, whole.length, point)
+        case _ =>
+          val rounded = decimal.setScale(Numbers.MostPlaces, RoundingMode.HALF_EVEN)
+          val short = rounded.stripTrailingZeros
+          val isWhole = short.scale <= 0
+          sign + joined(
+            if isWhole then short.setScale(0) else short,
+            1,
+            if isWhole then "" else rules.decimal
+          )
+
+  /** `number` in groups, with `least` digits before the `point` at least. */
+  private def joined(number: BigDecimal, least: Int, point: String): String =
+    val text = number.toPlainString
+    val (whole, fraction) = text.span(_ != '.')
+    val digits = whole.dropWhile(_ == '0')
+    val padded = "0" * (least - digits.length) + digits
+    val first = padded.length % Numbers.GroupSize
+    val groups = padded.take(first) +: padded.drop(first).grouped(Numbers.GroupSize).toVector
+    groups.filter(_.nonEmpty).mkString(rules.group) + point + fraction.drop(1)
+
+private[expand] object Numbers:
+
+  private val Minus = "\u2212"
+  private val Infinite = "∞"
+  private val GroupSize = 3
+
+  /** The digits after the point of a number that is not plain. */
+  private val MostPlaces = 3
+
+  private def isDigit(char: Char): Boolean = char >= '0' && char <= '9'
+
+  private val Plain = """-?([0-9]*)(\.[0-9]*)?""".r
+
+  private val InText =
+    """(?:-(?=[0-9.]))?(?:[0-9]+|(?=\.[0-9]))(?:\.[0-9]*)?(?:[Ee][-+]?[0-9]+)?""".r
+
+  val ById: Map[String, PlainCall => Result] = Map("formatnum" -> formatted)
+
+  private def formatted(call: PlainCall): Result =
+    val numbers = call.run.numbers
+    val written = option(call, 1).toSet ++ option(call, 2)
+    val change: String => String =
+      if written("rawsuffix") then numbers.read
+      else
+        val write = if written("nocommafysuffix") then numbers.ungrouped else numbers.written
+        if written("lossless") then number => lossless(number, numbers, write) else write
+    Result.Text(Marks.around(call.first)(change))
+
+  /** `number` written, unless it could not be read back. */
+  private def lossless(number: String, numbers: Numbers, write: String => String): String =
+    val written = write(number)
+    if numbers.read(written) == number then written else number
+
+  private val Options = Vector("rawsuffix", "nocommafysuffix", "lossless")
+
+  private def option(call: PlainCall, n: Int): Option[String] =
+    Options.find(call.run.site.syntax.isWord(_, call(n)))

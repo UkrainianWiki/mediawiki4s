@@ -1,0 +1,39 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expanding.expand
+
+class NumbersSpec extends AnyFlatSpec with Matchers:
+
+  private def written(number: String): String = expand(s"{{formatnum:$number}}").text
+
+  private def read(number: String): String = expand(s"{{formatnum:$number|R}}").text
+
+  "Ukrainian numbers" should "be written as MediaWiki does" in {
+    written("1234") shouldBe "1234"
+    written("12345.6789") shouldBe "12\u00a0345,6789"
+    written("-12345") shouldBe "\u221212\u00a0345"
+    written("007") shouldBe "007"
+    written("1234567.") shouldBe "1\u00a0234\u00a0567,"
+    written("12345678901234567890") shouldBe
+      "12\u00a0345\u00a0678\u00a0901\u00a0234\u00a0567\u00a0000"
+    written("від 10000 до 20000") shouldBe "від 10\u00a0000 до 20\u00a0000"
+    written("") shouldBe ""
+    written("INF") shouldBe "∞"
+  }
+
+  it should "be read back" in {
+    read("12\u00a0345,5") shouldBe "12345.5"
+    read("\u2212∞") shouldBe "-INF"
+  }
+
+  "A number in another language" should "be a problem that names it" in {
+    val site = Expanding.site
+    val polish = site.copy(general = site.general.copy(lang = "pl"))
+    val page = Expander(polish, Expanding.templates())
+      .expand(Expanding.Page, "a {{formatnum:12345}}", Answers.saved.at)
+    page.text shouldBe "a {{formatnum:12345}}"
+    page.problems.map(_.kind.toString) shouldBe Vector("NoLanguage(pl)")
+  }

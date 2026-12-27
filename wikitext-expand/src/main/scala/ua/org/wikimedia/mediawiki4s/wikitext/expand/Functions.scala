@@ -72,7 +72,15 @@ private[expand] object Functions:
 
   private val ById: Map[String, FunctionCall => Result] =
     Conditions.ById ++ TagFunction.ById ++
-      Vector(Conditions.Plain, Paths.ById, PageNames.ById, Texts.ById, Urls.ById, PageFacts.ById)
+      Vector(
+        Conditions.Plain,
+        Paths.ById,
+        Numbers.ById,
+        PageNames.ById,
+        Texts.ById,
+        Urls.ById,
+        PageFacts.ById
+      )
         .reduce(_ ++ _)
         .map((id, function) => id -> withAllExpanded(function))
 
