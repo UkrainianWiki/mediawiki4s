@@ -24,10 +24,11 @@ class SavedChunksSpec extends AnyFlatSpec with Matchers:
       if ours != chunk.answer
     yield s"${chunk.id}: ${chunk.lua.take(300)}\n  ours: $ours\n  Lua's: ${chunk.answer}"
 
+  // Every case has its group, also those named with a colon
   Vector("syntax", "run error", "run", "library").foreach: group =>
     s"The saved chunks named '$group …'" should "give what they give in MediaWiki" in {
       SavedChunks.all.count(_.id.startsWith(group)) should be > 80
-      val all = different(s"$group ")
+      val all = different(group)
       withClue(all.mkString("\n", "\n", "\n"))(all.size shouldBe 0)
     }
 

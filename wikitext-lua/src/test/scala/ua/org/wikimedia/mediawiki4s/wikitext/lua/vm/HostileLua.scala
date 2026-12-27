@@ -74,7 +74,8 @@ object HostileLua:
     "while true do tonumber(('1'):rep(20000) .. 'q') end",
     "while true do tonumber('0x' .. ('1'):rep(20000) .. 'q') end",
     "local s = ('0'):rep(1e6) while true do pcall(string.format, '%' .. s .. 'd', 1) end",
-    "local s = '\\0' .. ('x'):rep(1e7) while true do os.date(s, 0) end"
+    "local s = '\\0' .. ('x'):rep(1e7) while true do os.date(s, 0) end",
+    "local s = ('x'):rep(1e7) while true do ('%.20s'):format(s) end"
   )
 
   val Large: Vector[String] = Vector(

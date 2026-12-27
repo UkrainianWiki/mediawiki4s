@@ -852,3 +852,18 @@
 {"id": "run key in two parentheses, assigned after", "lua": "local i = 1 local function keep() return i end local t = {} t[((i))], i = 10, 2 return t[1], t[2]"}
 {"id": "run tostring of its own", "lua": "tostring = function() return 'x' end return 1, true"}
 {"id": "run type of its own", "lua": "type = function() return 'x' end return 1, 'a'"}
+{"id": "library trace 1", "lua": "local ok, a = pcall(debug.traceback, 'm', true) return ok, a"}
+{"id": "library trace 2", "lua": "local ok, a = pcall(debug.traceback, 'm', nil) return ok, a"}
+{"id": "library trace 3", "lua": "local ok, a = pcall(debug.traceback, 'm', {}) return ok, a"}
+{"id": "library trace 4", "lua": "local ok, a = pcall(debug.traceback, 'm', 'x') return ok, a"}
+{"id": "library trace 5", "lua": "local ok, a = pcall(debug.traceback, 'm', 'x', true) return ok, a"}
+{"id": "library trace 6", "lua": "local ok, a = pcall(debug.traceback, 'm', true, 'x') return ok, a"}
+{"id": "library trace 7", "lua": "local ok, a = pcall(debug.traceback, 'm', 1, true) return ok, a"}
+{"id": "library trace 8", "lua": "local ok, a = pcall(debug.traceback, 'm', 1, 'x', 'y') return ok, a"}
+{"id": "library trace 9", "lua": "local ok, a = pcall(debug.traceback, 'm', 'x', 1) return ok, a"}
+{"id": "library trace 10", "lua": "local ok, a = pcall(debug.traceback, true, true) return ok, a"}
+{"id": "library trace 11", "lua": "local ok, a = pcall(debug.traceback, 'm', 3) return ok, a"}
+{"id": "library trace 12", "lua": "local ok, a = pcall(debug.traceback, 5, 1) return ok, a"}
+{"id": "library trace 13", "lua": "local ok, a = pcall(debug.traceback, 'm', '1', 'z') return ok, a"}
+{"id": "library trace 14", "lua": "local ok, a = pcall(debug.traceback, 'm', setmetatable({}, {__concat = function(a, b) return type(a) .. type(b) end})) return ok, a"}
+{"id": "library trace 15", "lua": "local ok, a = pcall(debug.traceback, 'm', setmetatable({}, {__concat = function(a, b) return a end})) return ok, a"}

@@ -386,6 +386,10 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         case function => first(invoke(function, Array(value, value)))
 
   // scalafix:off DisableSyntax.var
+  /** `values` joined where the program has no name for them. */
+  private[vm] def concat(values: Array[Value]): Value =
+    concat(values, Array.fill(values.length)(Term.Constant(Nil)))
+
   /** `values` joined from the last on, as many at once as are texts or numbers. `values` is
     * changed.
     */

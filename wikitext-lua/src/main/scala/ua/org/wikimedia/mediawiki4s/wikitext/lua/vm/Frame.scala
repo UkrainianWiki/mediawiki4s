@@ -81,8 +81,13 @@ private[lua] final class Code(
   // scalafix:off DisableSyntax.var
   /** A call with `arguments`. */
   def frame(closure: Closure, arguments: Array[Value], replaced: Int): Frame =
-    if arguments.length > Frame.Many then
-      closure.machine.meter.take(Live.ValueBytes * arguments.length)
+    val machine = closure.machine
+    val before = machine.holding
+    // The call is not in the list of those that run yet
+    if arguments.length > Frame.Many || oldArguments.isDefined then
+      machine.hold(closure)
+      machine.hold(arguments)
+    if arguments.length > Frame.Many then machine.meter.take(Live.ValueBytes * arguments.length)
     val values = new Array[Value](slots)
     var index = 0
     while index < parameters.length do
@@ -94,13 +99,14 @@ private[lua] final class Code(
       if takesMore && arguments.length > parameters.length then
         val rest = arguments.slice(parameters.length, arguments.length)
         if rest.length > Frame.Many then
-          closure.machine.meter.take(Live.ValueBytes * rest.length)
-          closure.machine.meter.steps(rest.length / Meter.BytesEach)
+          machine.meter.take(Live.ValueBytes * rest.length)
+          machine.meter.steps(rest.length / Meter.BytesEach)
         rest
       else Frame.NoValues
     oldArguments.foreach: variable =>
-      val old = if usesMore then Nil else Code.tableOf(closure.machine, more)
+      val old = if usesMore then Nil else Code.tableOf(machine, more)
       values(variable.slot) = if variable.isCaptured then Cell(old) else old
+    machine.release(before)
     Frame(closure.itself, values, more, arguments, replaced)
   // scalafix:on DisableSyntax.var
 

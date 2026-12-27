@@ -148,8 +148,9 @@ private[vm] object Formats:
         arguments.machine.meter.steps(text.length)
         quoted(text.raw)
       case 's' =>
-        val shown = Raw.cString(arguments.text(used).raw)
-        form.padded(form.precision.fold(shown)(shown.take))
+        // No more is looked at than is shown: the text may be long
+        val bytes = arguments.text(used).bytes
+        form.padded(Raw.cString(Raw.of(form.precision.fold(bytes)(bytes.take))))
       case other =>
         arguments.fail(s"invalid option '%${Raw.cString(other.toString)}' to 'format'")
 

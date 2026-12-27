@@ -51,6 +51,16 @@ class HostileLuaSpec extends AnyFlatSpec, Matchers:
     RunLua(LuaString.of(lua), limits) shouldBe MemoryStopped
   }
 
+  "The arguments of a call" should "count with what they hold" in {
+    val machine = Machine(Meter(LuaLimits.Default.copy(bytes = 10_000)))
+    val chunk = SyntaxReader.read(LuaString.of("return 1"), "=case").fold(throw _, identity)
+    // Neither the text nor the list of the arguments is over the limit alone
+    val text: Value = LuaString.of("x" * 8000)
+    intercept[Meter.Stopped](
+      machine.call(machine.load(chunk, machine.globals), text +: Array.fill[Value](200)(Num(1)))
+    ).limit shouldBe Meter.Limit.Memory
+  }
+
   "A text of a chunk" should "count once also where two machines measure at once" in {
     val chunk = SyntaxReader
       .read(LuaString.of("return 'a text'"), "=case")

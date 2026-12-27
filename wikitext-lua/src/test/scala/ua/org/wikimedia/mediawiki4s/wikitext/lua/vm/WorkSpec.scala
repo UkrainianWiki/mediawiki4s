@@ -65,6 +65,7 @@ class WorkSpec extends AnyFlatSpec, Matchers:
     "local x = ('a'):gsub('a', {a = s})",
     "local x = ('%s'):format(s)",
     "local x = ('%q'):format(s)",
+    "local x = ('%s'):format(s:sub(2))",
     "local x = (s .. '%d'):format(1)",
     "local x = ('%%'):rep(n):format()",
     "local x = ('%d'):format(s)",
