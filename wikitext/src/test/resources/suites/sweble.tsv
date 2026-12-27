@@ -89,6 +89,7 @@ nopkg-regression/issue-91-pre-at-cell-start	stage 3		attributes, a table, prefor
 nopkg-regression/issue-91-table-markers	stage 3		a table, preformatted lines	
 nopkg-regression/issue54	stage 2		a tag	
 nopkg-regression/link-in-table-crashes	stage 3		a table	
+nopkg-regression/links-entities	stage 2		an entity in a link's target	
 nopkg-regression/list-1	stage 3		a list	
 nopkg-regression/list-with-templates-1	stage 3		a list	
 nopkg-regression/nesting-7	exception	headings:1	a heading's line that goes on in a link's label	the preprocessor reads a heading, which the parser follows by design; the page shows none
