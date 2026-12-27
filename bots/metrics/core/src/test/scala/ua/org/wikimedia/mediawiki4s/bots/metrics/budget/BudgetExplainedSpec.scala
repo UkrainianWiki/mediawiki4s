@@ -64,4 +64,8 @@ class BudgetExplainedSpec extends AnyFlatSpec with Matchers with EitherValues:
     BudgetExplained.having(Vector(Rounded, other), changed) shouldBe Vector(changed, other)
     BudgetExplained.having(Vector(Rounded, other), Rounded.copy(reason = " \n")) shouldBe
       Vector(other)
+    // Nothing would be read back of these.
+    for reason <- Vector("\u0000", "\u0001\t\u0000", "\u001f") do
+      BudgetExplained.having(Vector(Rounded, other), Rounded.copy(reason = reason)) shouldBe
+        Vector(other)
   }

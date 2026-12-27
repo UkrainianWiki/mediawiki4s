@@ -61,11 +61,11 @@ object BudgetExplained:
   def write(all: Vector[BudgetExplained]): String = Tsv.text(Written, all)
 
   /** `all` with `one` in place of what was said of the same finding with the same sums; a reason
-    * with no text takes that back.
+    * with no text, as one of control characters alone, takes that back.
     */
   def having(all: Vector[BudgetExplained], one: BudgetExplained): Vector[BudgetExplained] =
     val at = all.indexWhere(_.isOfSame(one))
-    if one.reason.isBlank then all.filterNot(_.isOfSame(one))
+    if KeptCell.line(one.reason).isBlank then all.filterNot(_.isOfSame(one))
     else if at < 0 then all :+ one
     else all.updated(at, one)
 

@@ -11,9 +11,10 @@ enum Fills:
 /** What reading a workbook makes of the lines kept. `lines` are all lines of the file as they are
   * to be written when the person agrees, those of other funds and years as they were.
   *
-  * `added` are new, and `changed` as they were and as they are. `gone` are those that the workbook
-  * has no more and no other has: `lines` has them only where a move or a pair names them, or one
-  * that stands under them.
+  * `added` are new, and `changed` as they were and as they are. `sourcesOnly` counts the lines of
+  * which nothing but the sources changes: what they have was read at a public address now. `gone`
+  * are those that the workbook has no more and no other has: `lines` has them only where a move or
+  * a pair names them, or one that stands under them.
   *
   * `reworded` are the lines that were found under another name, by their number and sum or by alike
   * words: each as it was, with its name in the workbook, also one that is not `changed` itself. A
@@ -27,6 +28,7 @@ final case class Merged(
     lines: Vector[Line],
     added: Vector[Line],
     changed: Vector[(Line, Line)],
+    sourcesOnly: Int,
     gone: Vector[Line],
     reworded: Vector[(Line, String)],
     leavesGranted: Boolean,
@@ -46,6 +48,9 @@ final case class Merged(
   *     while it has others or came from another sort.
   *   - A name keeps its spelling, unless it came from a workbook that filled the same sums. A
   *     number does so too, and a note is only put where there is none.
+  *   - What a workbook at a public address has as it is kept is from there, where it came from a
+  *     file or a person before; never the other way. It is so of names and of the sums that the
+  *     reading fills, not of the budgeted ones that a report only repeats.
   *   - The revenues are not kept: the lines are of expenses.
   */
 object Merge:
@@ -65,7 +70,10 @@ object Merge:
       named: Set[LineKey]
   ): Merged =
     val sorts = sources.flatMap(of => of.fills.map(of.id -> _)).toMap + (source.id -> fills)
-    Merge(kept, sorts, read, source.id, fund.id, year, fills, named).merged
+    val hidden =
+      if source.isPublished then sources.filterNot(_.isPublished).map(_.id).toSet
+      else Set.empty[SourceId]
+    Merge(kept, sorts, hidden, read, source.id, fund.id, year, fills, named).merged
 
   private val TotalName = "Total"
 
@@ -102,6 +110,8 @@ object Merge:
 private final class Merge(
     kept: Vector[Line],
     sorts: Map[SourceId, Fills],
+    /** The sources in whose place this one comes where it has the same. */
+    hidden: Set[SourceId],
     read: ReadFund,
     source: SourceId,
     fund: String,
@@ -149,11 +159,17 @@ private final class Merge(
     )
     val total = totalLine
     val lines = among(placed.lines ++ total)
-    val changed = (placed.changed ++ ownTotal.zip(total)).filter((before, line) => before != line)
+    // The sources that change by the address alone are looked at last: they make no other line.
+    def openly(line: Line): Line =
+      if line.isTotal then withSource(line, None, givenBy(read.budgeted, read.spent))
+      else placed.readAs(line.key).fold(line)(at => withSource(line, Some(at), sums(at)))
+    val (same, changed) =
+      (placed.changed ++ ownTotal.zip(total)).partition((before, line) => before == line)
     Merged(
-      lines = lines,
+      lines = lines.map(line => if isOwn(line) then openly(line) else line),
       added = placed.added ++ total.filter(_ => ownTotal.isEmpty),
-      changed = changed,
+      changed = changed.map((before, line) => before -> openly(line)),
+      sourcesOnly = same.count((_, line) => openly(line) != line),
       gone = placed.gone,
       reworded = if lines == kept then Vector.empty else placed.reworded,
       leavesGranted = leavesGranted,
@@ -162,6 +178,23 @@ private final class Merge(
           placed.budgeted.appendedAll(ownTotal.zip(read.budgeted)).filter(isOtherGranted)
         else Vector.empty
     )
+
+  /** `line` with this source for what it has as the line read `at` this position has it, where a
+    * hidden one gave it. The source of a name is that of its number too, so both are the same.
+    */
+  private def withSource(line: Line, at: Option[Int], sums: Given): Line =
+    def isHere(of: Fills, sum: Option[BigDecimal]) =
+      sum.isDefined && line.sum(of) == sum && line.source(of).exists(hidden)
+    val hasName = hidden(line.from.name) && at.exists(of =>
+      KeptCell.line(read.lines(of).name) == line.name &&
+        ofRead(of).number.forall(line.number.contains)
+    )
+    val named = if hasName then line.copy(from = line.from.copy(name = source)) else line
+    val filled =
+      if isHere(fills, sums.sum) then named.withSum(fills, sums.sum, Some(source)) else named
+    if isHere(Fills.Granted, sums.granted) then
+      filled.withSum(Fills.Granted, sums.granted, Some(source))
+    else filled
 
   private def isOtherGranted(line: Line, budgeted: BigDecimal): Boolean =
     line.granted.exists(sum => (sum - budgeted).abs >= BudgetRows.Tolerance)
@@ -243,6 +276,11 @@ private final class Merge(
 
     private val news: Map[Int, Line] =
       read.lines.indices.filterNot(lineOf.contains).map(at => at -> newLine(at, keys)).toMap
+
+    private val byKey: Map[LineKey, Int] = lineOf.map((at, of) => own(of).key -> at)
+
+    /** The position in the workbook of a line that was kept. */
+    def readAs(key: LineKey): Option[Int] = byKey.get(key)
 
     def added: Vector[Line] = read.lines.indices.toVector.flatMap(news.get)
 

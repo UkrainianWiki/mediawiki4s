@@ -5,7 +5,6 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.locks.ReentrantLock
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
@@ -87,10 +86,9 @@ final class BudgetFiles private[ui] (
   import BudgetFiles.*
   import BudgetRefusal.*
 
-  /** Held while the files are read or written, so that what is told is of one state of them. */
-  private val files = ReentrantLock()
-
-  private val doing = AtomicReference[Doing](Doing.Nothing)
+  private val one = OneReading[BudgetRefusal](Busy, Ending)
+  import one.{changing, locked, reading}
+  export one.end
 
   /** The reading that a person is shown, the last one alone. */
   private val waiting = AtomicReference(Option.empty[BudgetReading])
@@ -125,6 +123,7 @@ final class BudgetFiles private[ui] (
         offered.sheets.map(sheet =>
           OfferedSheetView(
             sheet.address.url,
+            sheet.title,
             sheet.names,
             sheet.from.map(_.id),
             sheet.tabs.getOrElse(Vector.empty),
@@ -167,8 +166,10 @@ final class BudgetFiles private[ui] (
         line.fund == fund && line.year == year && line.key.value == key
       )
       _ <- Either.cond(at >= 0, (), NoLine)
-      _ <- state.ours(asked)
       line = budget.lines(at)
+      isBare = asked.of == LineOf.Nothing && asked.activity.isEmpty
+      _ <- Either.cond(isBare || !line.isTotal, (), Unfit(OfTotal))
+      _ <- state.ours(asked)
       note = asked.note.map(KeptCell.line).filter(_.nonEmpty)
       changed = line.copy(of = asked.of, activity = asked.activity, note = note)
       _ <- save(state, budget, budget.copy(lines = budget.lines.updated(at, changed)))
@@ -219,49 +220,29 @@ final class BudgetFiles private[ui] (
         .foldLeft(said)(
           BudgetExplained.having
         )
-      _ <- written(Vector(HeldWrite(ExplainedFile, state.explained, BudgetExplained.write(now))))
+      text = BudgetExplained.write(now)
+      _ <- Either.cond(
+        BudgetExplained.read(text.getBytes(UTF_8)).exists(_.size == now.size),
+        (),
+        Unfit("the reason has characters that the file does not keep")
+      )
+      _ <- written(Vector(HeldWrite(ExplainedFile, state.explained, text)))
     yield ()
   }
 
-  /** Ends a reading that is under way, and lets none begin. Nothing is written once it is back. */
-  def end(): Unit =
-    doing.getAndSet(Doing.Ended) match
-      case Doing.Reading(thread) => thread.interrupt()
-      case _                     => ()
-    // A change that is being written is let finish.
-    locked(())
-
-  private def isEnded: Boolean = doing.get() == Doing.Ended
-
-  private def changing[A](change: => Either[BudgetRefusal, A]): Either[BudgetRefusal, A] =
-    locked(if isEnded then Left(Ending) else change)
-
-  private def locked[A](act: => A): A =
-    files.lock()
-    try act
-    finally files.unlock()
-
-  /** What `act` gives, which asks others and may be interrupted: one at a time. */
-  private def reading[A](act: => A): Either[BudgetRefusal, A] =
-    val began = Doing.Reading(Thread.currentThread)
-    if !doing.compareAndSet(Doing.Nothing, began) then Left(if isEnded then Ending else Busy)
-    else
-      try
-        val had = act
-        Either.cond(!isEnded, had, Ending)
-      // Whatever the interrupt of [[end]] became is no failure to tell.
-      catch case _: Throwable if isEnded => Left(Ending)
-      finally doing.compareAndSet(began, Doing.Nothing): Unit
-
   /** The fund of an id, `None` for a new one, in a budget that can be changed. */
   private def fundOf(id: Option[String]): Either[BudgetRefusal, Option[Fund]] =
-    state().readable.flatMap(budget =>
+    state().changeable.flatMap(budget =>
       id.fold(Right(None))(of => budget.funds.find(_.id == of).map(Some(_)).toRight(NoFund))
     )
 
   private def sourceOf(from: BudgetFrom): Either[BudgetRefusal, SourceOf] = from match
     case BudgetFrom.File(name) =>
-      Either.cond(project.ownWorkbooks.contains(name), SourceOf.File(name), NoWorkbook)
+      for
+        _ <- Either.cond(project.ownWorkbooks.contains(name), (), NoWorkbook)
+        of = SourceOf.File(name)
+        _ <- Either.cond(Budget.keeps(of), (), Unfit(NameNotKept))
+      yield of
     case BudgetFrom.Address(url) =>
       SheetAddress.of(url).map(of => SourceOf.Address(of.url)).toRight(Unfit(NoSpreadsheet))
 
@@ -343,6 +324,7 @@ final class BudgetFiles private[ui] (
       changed = merged.changed.map((before, line) => ChangedLineView(view(before), view(line))),
       gone = merged.gone.map(view),
       reworded = merged.reworded.map((line, name) => RewordedLineView(view(line), name)),
+      sourcesOnly = merged.sourcesOnly,
       leavesGranted = merged.leavesGranted,
       grantedDiffers = merged.grantedDiffers.map((line, sum) => GrantedDiffersView(view(line), sum))
     )
@@ -443,11 +425,12 @@ final class BudgetFiles private[ui] (
 
   /** The budget's files as they are now, each read once. */
   private def state(): State =
-    val hasBoth = project.has(Role.Programmes) && project.has(Role.Directions)
+    val missing = Vector(Role.Programmes, Role.Directions).filterNot(project.has)
     State(
       BudgetFile.values.map(file => file -> held.held(nameOf(file.fileName))).toMap,
       held.held(ExplainedFile),
-      if hasBoth then project.affiliate else Right(NoAffiliate),
+      if missing.isEmpty then project.affiliate else Right(NoAffiliate),
+      missing.map(role => project.inRoot(role.file)),
       project.register,
       year => held.held(ProjectFolder.readingName(year))
     )
@@ -499,6 +482,10 @@ private[ui] object BudgetFiles:
 
   private val NoLinks =
     "the project's links have no address of the grant request, nor of this year's report"
+  private val NameNotKept =
+    "the file's name begins or ends with a space, or has a tab or another character that the " +
+      "budget's files do not keep: rename it"
+  private val OfTotal = "the total takes a note alone: say what the lines pay for"
   private val NoContact = "no operator contact is set, without which no wiki is asked"
   private val NoSpreadsheet =
     "the address is not that of a Google spreadsheet; save the workbook in the project's folder"
@@ -522,17 +509,12 @@ private[ui] object BudgetFiles:
   ): Either[BudgetRefusal, Vector[A]] =
     all.collectFirst { case Left(why) => why }.toLeft(all.flatMap(_.toOption))
 
-  /** What the one reading at a time is doing. */
-  private enum Doing:
-    case Nothing
-    case Reading(thread: Thread)
-    case Ended
-
   /** The files of the budget, and those of the project that its lines name. */
   private final case class State(
       files: Map[BudgetFile, HeldFile],
       explained: HeldFile,
       affiliate: Checked[Affiliate],
+      missing: Vector[Path],
       register: Checked[Register],
       reading: Int => HeldFile
   ):
@@ -555,7 +537,24 @@ private[ui] object BudgetFiles:
         case _                                =>
           Left(Vector(affiliate, register).flatMap(_.left.getOrElse(Vector.empty)))
 
-    lazy val budget: Checked[Budget] = read(content)
+    lazy val budget: Checked[Budget] = read(content).left.map(withMissing)
+
+    /** The `problems`, where a line that is paired cannot be looked at for want of a file with that
+      * file in the place of those of such lines.
+      */
+    private def withMissing(problems: Vector[ReadError]): Vector[ReadError] =
+      val (pairs, others) = problems.partition(Budget.isOfPair)
+      if missing.isEmpty || pairs.isEmpty then problems
+      else
+        missing.map(file =>
+          ReadError(
+            file.toString,
+            None,
+            None,
+            s"${file.getFileName.toString} is not there, and ${BudgetFile.Lines.fileName} needs " +
+              "it: it has lines that pay for programmes or a direction"
+          )
+        ) ++ others
 
     lazy val said: Checked[Vector[BudgetExplained]] = explained match
       case HeldFile.Missing     => Right(Vector.empty)
@@ -576,13 +575,16 @@ private[ui] object BudgetFiles:
       BudgetRefusal.Unread(file.fold(Folder)(_.toString))
     }
 
-    /** The budget, when a save asked for against the version `asked` may replace it. */
-    def writable(asked: String): Either[BudgetRefusal, Budget] =
+    /** The budget, when nothing of its files would be lost by a save. */
+    def changeable: Either[BudgetRefusal, Budget] =
       for
-        _ <- Either.cond(asked == version, (), BudgetRefusal.OtherVersion)
         budget <- readable
         _ <- withMore.map(of => BudgetRefusal.WouldLose(of.fileName)).toLeft(())
       yield budget
+
+    /** The same, when the save is asked for against the version `asked`. */
+    def writable(asked: String): Either[BudgetRefusal, Budget] =
+      Either.cond(asked == version, (), BudgetRefusal.OtherVersion).flatMap(_ => changeable)
 
     /** Whether the project has what a line is said to be of. */
     def ours(asked: BudgetLineRequest): Either[BudgetRefusal, Unit] =
@@ -593,6 +595,14 @@ private[ui] object BudgetFiles:
         case LineOf.Nothing         => true
       val activities = register.fold(_ => Vector.empty, _.activities.map(_.id))
       for
+        _ <- missing.headOption
+          .filterNot(_ => asked.of == LineOf.Nothing)
+          .map(file =>
+            BudgetRefusal.Unfit(
+              s"the project has no ${file.getFileName.toString}, by which a line is paired"
+            )
+          )
+          .toLeft(())
         _ <- Either.cond(
           isOurs,
           (),

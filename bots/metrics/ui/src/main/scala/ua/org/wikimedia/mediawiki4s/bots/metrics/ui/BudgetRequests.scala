@@ -68,7 +68,7 @@ final case class BudgetExplainRequest(
 
 /** The bodies of the budget's requests; `None` for one that is not what is asked. */
 private[ui] object BudgetRequests:
-  import Api.{parsed, unlessNull, year}
+  import Api.{parsed, unlessNull}
 
   private val YearKey = "year"
   private val VersionKey = "version"
@@ -86,14 +86,14 @@ private[ui] object BudgetRequests:
     BudgetReadRequest(
       from,
       text(json, "sheet"),
-      year(json, YearKey),
+      year(json),
       unlessNull(json(FundKey))(_.str),
       text(json, "fundInSheet"),
       FillsView.read(json("fills").str).getOrElse(refused("a workbook fills one sort of sums"))
     )
   }
 
-  def yearAsked(body: Vector[Byte]): Option[Int] = parsed(body)(year(_, YearKey))
+  def yearAsked(body: Vector[Byte]): Option[Int] = parsed(body)(year)
 
   def keep(body: Vector[Byte]): Option[BudgetKeepRequest] =
     parsed(body)(json => BudgetKeepRequest(json("read").str, under(json, FundKey).map(fund)))
@@ -108,7 +108,7 @@ private[ui] object BudgetRequests:
       case _                => refused("a line is of programmes or of a direction")
     BudgetLineRequest(
       json(VersionKey).str,
-      year(json, YearKey),
+      year(json),
       of,
       unlessNull(json("activity"))(_.str),
       unlessNull(json("note"))(_.str)
@@ -118,7 +118,7 @@ private[ui] object BudgetRequests:
   def funds(body: Vector[Byte]): Option[BudgetFundsRequest] = parsed(body)(json =>
     BudgetFundsRequest(
       json(VersionKey).str,
-      year(json, YearKey),
+      year(json),
       json("funds").arr.toVector.map(one => unlessNull(one("id"))(_.str) -> fund(one))
     )
   )
@@ -127,7 +127,7 @@ private[ui] object BudgetRequests:
   def explain(body: Vector[Byte]): Option[BudgetExplainRequest] = parsed(body)(json =>
     BudgetExplainRequest(
       json(VersionKey).str,
-      year(json, YearKey),
+      year(json),
       json("findings").arr.toVector.map(one =>
         BudgetFindingRef(one("key").str, BigDecimal(one("sum").str), BigDecimal(one("other").str))
       ),
@@ -142,6 +142,11 @@ private[ui] object BudgetRequests:
     LocalDate.parse(json("last").str),
     json("byYear").bool
   )
+
+  /** One of four digits, as in an address. */
+  private def year(json: ujson.Value): Int =
+    val year = Api.year(json, YearKey)
+    if Api.FourDigits.matches(year.toString) then year else refused("a year has four digits")
 
   /** What stands under a key that may be left out. */
   private def under(json: ujson.Value, key: String): Option[ujson.Value] =

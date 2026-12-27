@@ -763,6 +763,7 @@
 	"not-read-other-host": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
 	"not-read-too-late": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",
 	"not-read-too-many-tabs": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}. $1 and $2 are numbers.",
+	"not-read-too-many-spreadsheets": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}. $1 and $2 are numbers.",
 	"not-read-no-tab": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}. $1 is the year.",
 	"not-read-no-year-in-name": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}. $1 is the year.",
 	"not-read-several-results": "Why something of the published report was not read, or what is to be known of it; it stands as the second part of {{msg-mw|not-read-line}}.",

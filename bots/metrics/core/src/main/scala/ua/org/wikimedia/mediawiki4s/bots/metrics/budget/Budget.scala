@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.io.IOException
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.LocalDate
 
@@ -154,6 +155,22 @@ object Budget:
     catch
       case _: NoSuchFileException => Right(None)
       case _: IOException         => Left(file.notRead)
+
+  /** Whether `sources.tsv` gives the place of a workbook back as it is: the name of a file may have
+    * what no cell keeps.
+    */
+  def keeps(of: SourceOf): Boolean =
+    val source = Source(SourceId("source"), of, None, LocalDate.EPOCH, Some(Fills.Granted))
+    val text = writeSources(Vector(source)).getBytes(UTF_8)
+    def held(file: BudgetFile) = Right(Option.when(file == BudgetFile.Sources)(text))
+    Budget
+      .of(held, Affiliate(Vector.empty, Vector.empty, Vector.empty), Register(Vector.empty))
+      .exists(_.sources == Vector(source))
+
+  /** Whether a problem is of what a line pays for. */
+  def isOfPair(problem: ReadError): Boolean =
+    problem.file == BudgetFile.Lines.fileName &&
+      problem.column.contains(KeptBudget.ProgrammeColumn)
 
   /** The text of `lines.tsv`. */
   def write(lines: Vector[Line]): String = KeptBudget.write(lines)

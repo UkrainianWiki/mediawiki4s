@@ -29,6 +29,14 @@
         "requested": null,
         "granted": "600",
         "reported": null,
+        "pays": {
+          "programmes": [
+            "photos"
+          ],
+          "direction": null,
+          "inherited": false
+        },
+        "activity": "week",
         "note": null
       },
       "now": {
@@ -40,6 +48,14 @@
         "requested": null,
         "granted": "600",
         "reported": "500",
+        "pays": {
+          "programmes": [
+            "photos"
+          ],
+          "direction": null,
+          "inherited": false
+        },
+        "activity": "week",
         "note": null
       }
     },
@@ -53,6 +69,8 @@
         "requested": null,
         "granted": "400.5",
         "reported": null,
+        "pays": null,
+        "activity": null,
         "note": null
       },
       "now": {
@@ -64,6 +82,8 @@
         "requested": null,
         "granted": "400.5",
         "reported": "350.25",
+        "pays": null,
+        "activity": null,
         "note": null
       }
     },
@@ -77,6 +97,8 @@
         "requested": null,
         "granted": "199.5",
         "reported": null,
+        "pays": null,
+        "activity": null,
         "note": "By weight"
       },
       "now": {
@@ -88,6 +110,8 @@
         "requested": null,
         "granted": "199.5",
         "reported": "149.75",
+        "pays": null,
+        "activity": null,
         "note": "By weight"
       }
     },
@@ -101,6 +125,8 @@
         "requested": null,
         "granted": "400",
         "reported": null,
+        "pays": null,
+        "activity": null,
         "note": null
       },
       "now": {
@@ -112,6 +138,8 @@
         "requested": null,
         "granted": "400",
         "reported": "300",
+        "pays": null,
+        "activity": null,
         "note": null
       }
     },
@@ -125,6 +153,8 @@
         "requested": null,
         "granted": "1000",
         "reported": null,
+        "pays": null,
+        "activity": null,
         "note": null
       },
       "now": {
@@ -136,10 +166,13 @@
         "requested": null,
         "granted": "1000",
         "reported": "800",
+        "pays": null,
+        "activity": null,
         "note": null
       }
     }
   ],
+  "sourcesOnly": 0,
   "gone": [],
   "reworded": [],
   "leavesGranted": true,
@@ -154,6 +187,8 @@
         "requested": null,
         "granted": "400.5",
         "reported": null,
+        "pays": null,
+        "activity": null,
         "note": null
       },
       "budgeted": "390.5"
@@ -168,6 +203,8 @@
         "requested": null,
         "granted": "199.5",
         "reported": null,
+        "pays": null,
+        "activity": null,
         "note": "By weight"
       },
       "budgeted": "209.5"

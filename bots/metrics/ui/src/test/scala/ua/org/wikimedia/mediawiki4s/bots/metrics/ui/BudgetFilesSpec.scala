@@ -275,6 +275,31 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(("Example postage", "Parcels of prizes"))
   }
 
+  it should "tell what a person said of a line that goes" in {
+    val of = planned()
+    val asked = lineAsked(of, "programmes" -> ujson.Arr("photos"), "activity" -> "week")
+    ok(of.put("lines/main/example-lessons", asked)): Unit
+    of.book(
+      "plan-2.xlsx",
+      sheet(
+        "Budget 2026",
+        row("Example grant"),
+        row("No.", "Item", "Total (USD)"),
+        row("1", "Example contests", "600"),
+        row("1.1", "Example prizes", "400.5"),
+        row("1.2", "Example postage", "199.5"),
+        row("3", "Courses for teachers", "350"),
+        row("", "Total", "950")
+      )
+    )
+    val preview = ok(of.post("read", asking("plan-2.xlsx", "main", "granted")))
+    val gone = preview("gone")(0)
+    (gone("name").str, gone("activity").str) shouldBe ("Example lessons", "week")
+    gone("pays") shouldBe
+      ujson.Obj("programmes" -> ujson.Arr("photos"), "direction" -> Null, "inherited" -> false)
+    (preview("added")(0)("pays"), preview("added")(0)("activity")) shouldBe (Null, Null)
+  }
+
   it should "say why a workbook cannot be kept, without an id" in {
     val of = planned()
     def why(sheets: Sheet*)(change: (String, ujson.Value)*): (String, Vector[String]) =
@@ -381,6 +406,62 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     refused(of, of.post("read", asked), 422): Unit
   }
 
+  /** Gives this spreadsheet, and no page. */
+  private def giving(sheets: => Vector[Sheet]): PublishedSource = new PublishedSource:
+    def page(address: PageAddress): Either[FetchProblem, PublishedPage] =
+      fail("no page is asked for")
+    def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] = Right(sheets)
+
+  private def askingAddress(fund: ujson.Value): ujson.Obj =
+    ujson.Obj("address" -> Address, "year" -> 2026, "fund" -> fund, "fills" -> "granted")
+
+  it should "have its address as the source of what was read of the same workbook before" in {
+    val of = planned()
+    of.source.set(giving(Vector(Plan)))
+    val preview = ok(of.post("read", askingAddress("main")))
+    for key <- Vector("added", "changed", "gone", "reworded") do
+      withClue(key)(preview(key) shouldBe ujson.Arr())
+    preview("sourcesOnly").num shouldBe 5
+    val view = keep(of, preview, Null)
+    val prizes = line(view, "example-prizes")
+    (prizes("namePublished").bool, prizes("granted")("published").bool) shouldBe (true, true)
+    shown(view)("total")("granted")("published").bool shouldBe true
+    val before = files(of)
+    for asked <- Vector(askingAddress("main"), asking("plan.xlsx", "main", "granted")) do
+      val again = ok(of.post("read", asked))
+      again("sourcesOnly").num shouldBe 0
+      keep(of, again, Null): Unit
+      files(of) shouldBe before
+  }
+
+  it should "refuse a file whose name could not be kept" in {
+    val of = fixture()
+    for name <- Vector(" plan.xlsx", "a\tplan.xlsx") do
+      of.book(name, Plan)
+      withClue(name)(
+        refused(of, of.post("read", asking(name, Null, "granted")), 422) should include("rename")
+      )
+    of.book("План (2) \"of\" 'us'.xlsx", Plan)
+    ok(of.post("read", asking("План (2) \"of\" 'us'.xlsx", Null, "granted")))("read") should
+      not be Null
+  }
+
+  it should "take a year of four digits alone, as the address does" in {
+    val of = planned()
+    for year <- Vector(2000000000, 10000, 999, 0, -5) do
+      withClue(year) {
+        val asked = asking("plan.xlsx", "main", "granted")
+        asked("year") = year
+        of.post("read", asked).status shouldBe 400
+        of.post("offered", ujson.Obj("year" -> year)).status shouldBe 400
+        val line = lineAsked(of, "programmes" -> ujson.Arr(), "year" -> year)
+        of.put("lines/main/example-prizes", line).status shouldBe 400
+        val funds = fundsAsked(of)
+        funds("year") = year
+        of.put("funds", funds).status shouldBe 400
+      }
+  }
+
   it should "refuse a request of another form, and a fund that is not there" in {
     val of = planned()
     of.post("read", ujson.Obj("year" -> 2026)).status shouldBe 400
@@ -436,11 +517,14 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
           )
         def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
           Right(Vector(Plan, Report))
+        override def workbook(address: SheetAddress): Either[FetchProblem, PublishedWorkbook] =
+          sheet(address).map(PublishedWorkbook(Some("Example budget"), _))
     )
     val offered = ok(of.post("offered", asked))
     offered("sheets") shouldBe ujson.Arr(
       ujson.Obj(
         "address" -> "https://docs.google.com/spreadsheets/d/Example_Sheet-1/edit",
+        "title" -> "Example budget",
         "names" -> ujson.Arr("the budget"),
         "from" -> ujson.Arr("grant"),
         "tabs" -> ujson.Arr("Budget 2026", "Report 2026"),
@@ -563,13 +647,8 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     of.write(Funds, of.text(Funds).linesIterator.map(_ + "\town").mkString("", "\n", "\n"))
     val before = files(of)
     ok(of.get(2026))("canSave").bool shouldBe false
-    of.book("report.xlsx", Report)
-    val preview = ok(of.post("read", asking("report.xlsx", "main", "reported")))
-    refused(
-      of,
-      of.post("keep", ujson.Obj("read" -> preview("read"), "fund" -> Null)),
-      422
-    ) should include("funds.tsv")
+    // Nothing is asked of a site for it.
+    refused(of, of.post("read", askingAddress("main")), 422) should include("funds.tsv")
     files(of) shouldBe before
   }
 
@@ -627,6 +706,47 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     of.put(prizes, lineAsked(of, "programmes" -> ujson.Arr(), "direction" -> "contests"))
       .status shouldBe 400
     files(of) shouldBe before
+  }
+
+  it should "take a note of the total, and nothing else" in {
+    val of = planned()
+    val before = files(of)
+    for change <- Vector[(String, ujson.Value)](
+        "programmes" -> ujson.Arr("photos"),
+        "direction" -> "contests",
+        "activity" -> "week"
+      )
+    do
+      val asked = lineAsked(of, change)
+      if change match
+          case (key, _) => key == "activity"
+      then asked("programmes") = ujson.Arr()
+      withClue(change)(refused(of, of.put("lines/main/total", asked), 422) should include("note"))
+    files(of) shouldBe before
+    val asked = lineAsked(of, "programmes" -> ujson.Arr(), "note" -> "In two parts")
+    shown(ok(of.put("lines/main/total", asked)))("total")("note").str shouldBe "In two parts"
+  }
+
+  "A budget whose lines are paired" should "tell which of the two files is missing" in {
+    for (name, role) <- Vector("programmes.tsv" -> "programmes", "directions.tsv" -> "directions")
+    do
+      val of = planned()
+      ok(
+        of.put(
+          "lines/main/example-prizes",
+          lineAsked(of, "programmes" -> ujson.Arr("photos"))
+        )
+      ): Unit
+      Files.delete(of.path(name))
+      val view = ok(of.get(2026))
+      view("shown") shouldBe ujson.Arr()
+      view("problems").arr.map(one => one("role").str -> one("file").str) shouldBe
+        Vector(role -> name)
+      view("problems")(0)("message").str should include("is not there")
+      // One that names nothing of them reads, but takes no pair.
+      of.write(Lines, of.text(Lines).replace("\tphotos\t", "\t\t"))
+      val asked = lineAsked(of, "programmes" -> ujson.Arr("photos"))
+      refused(of, of.put("lines/main/example-prizes", asked), 422) should include(name)
   }
 
   private def fundsAsked(of: BudgetFixture, funds: ujson.Value*): ujson.Obj = ujson.Obj(
@@ -699,8 +819,9 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     shown(changed)("findings").arr should have size 1
     refused(of, of.put("explained", explaining(changed, "why")), 409): Unit
     of.write(Lines, text)
-    val back = ok(of.put("explained", explaining(ok(of.get(2026)), " ")))
+    val back = ok(of.put("explained", explaining(ok(of.get(2026)), "\u0000\u0001")))
     (shown(back)("findings").arr.size, shown(back)("explained")) shouldBe (1, ujson.Arr())
+    (back("problems"), of.text(Said).linesIterator.size) shouldBe (ujson.Arr(), 1)
   }
 
   "Every change of the budget" should "be refused while a count runs" in {

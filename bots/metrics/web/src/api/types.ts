@@ -808,6 +808,7 @@ export const notReadReasons = [
   'other-host',
   'too-late',
   'too-many-tabs',
+  'too-many-spreadsheets',
   'no-tab',
   'no-year-in-name',
   'several-results',
@@ -1346,7 +1347,7 @@ export interface BudgetProblemView {
   text: string
 }
 
-/** A line with its own sums alone. */
+/** A line with its own sums alone, and what is said of itself and not of a line above. */
 export interface PreviewLineView {
   key: string
   /** The key of the line above. */
@@ -1357,6 +1358,8 @@ export interface PreviewLineView {
   requested: Amount | null
   granted: Amount | null
   reported: Amount | null
+  pays: PaysForView | null
+  activity: string | null
   note: string | null
 }
 
@@ -1399,6 +1402,9 @@ export interface BudgetPreviewAnswer {
   rate: Amount | null
   added: PreviewLineView[]
   changed: ChangedLineView[]
+  /** Of how many other lines nothing changes but that what they have is public now. */
+  sourcesOnly: number
+  /** They go with what a person said of them, `pays`, `activity` and `note`. */
   gone: PreviewLineView[]
   reworded: RewordedLineView[]
   /** The budgeted sums of a report were left out; `grantedDiffers` has those that differ. */
@@ -1413,6 +1419,8 @@ export interface BudgetPreviewAnswer {
 
 export interface OfferedSheetView {
   address: string
+  /** The document's own, where the site told it. */
+  title: string | null
   /** Those of the links. */
   names: string[]
   from: LinkedFrom[]

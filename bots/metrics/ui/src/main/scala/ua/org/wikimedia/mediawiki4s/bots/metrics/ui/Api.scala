@@ -512,6 +512,9 @@ object Api:
     try Some(read(ujson.read(body.toArray)))
     catch case NonFatal(_) => None
 
+  /** A year in an address, and in the bodies that hold one of the budget. */
+  private[ui] val FourDigits = "([1-9][0-9]{3})".r
+
   private[ui] def year(json: ujson.Value, key: String): Int =
     val number = json(key).num
     if number != number.toInt.toDouble then

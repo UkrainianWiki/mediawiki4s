@@ -1200,6 +1200,14 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     "budget-read",
     ofBudget { of =>
       keepPlan(of)
+      val line = BudgetLineRequest(
+        budgetOf(of).version,
+        2026,
+        LineOf.Programmes(Vector("photos")),
+        Some("week"),
+        None
+      )
+      made(of.budget.setLine("main", "example-contests", line))
       readBudget(of, "report.xlsx", Some("main"), Fills.Reported)
         .copy(read = Some("00000000-0000-0000-0000-000000000001"))
     }
@@ -1228,6 +1236,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       Vector(
         OfferedSheetView(
           "https://docs.google.com/spreadsheets/d/Example_Sheet-1/edit",
+          Some("Example 2026 budget"),
           Vector("the budget"),
           Vector(LinkedFrom.Grant.id, LinkedFrom.Report.id),
           Vector("Budget 2026", "Report 2026"),
@@ -1235,6 +1244,7 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
         ),
         OfferedSheetView(
           "https://docs.google.com/spreadsheets/d/Example_Sheet-2/edit",
+          None,
           Vector.empty,
           Vector(LinkedFrom.Grant.id),
           Vector.empty,

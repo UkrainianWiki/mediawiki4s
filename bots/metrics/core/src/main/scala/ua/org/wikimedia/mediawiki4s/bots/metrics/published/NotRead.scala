@@ -37,6 +37,11 @@ enum Reason(val id: String, val text: String):
         "too-many-tabs",
         "the page links to $1 tabs; only the first $2 were asked for"
       )
+  case TooManySpreadsheets
+      extends Reason(
+        "too-many-spreadsheets",
+        "the pages link to $1 spreadsheets; only the first $2 were asked for"
+      )
 
   // Of the tabs of a year.
   case NoTab extends Reason("no-tab", "it has no tab of $1 in a form that the bot knows")

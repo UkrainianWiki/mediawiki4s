@@ -15,7 +15,13 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     Fund("main", "Example grant", "USD", LocalDate.of(2025, 1, 1), LocalDate.of(2027, 1, 1), true)
 
   private def source(id: String, fills: Fills): Source =
-    Source(SourceId(id), SourceOf.File(s"$id.xlsx"), None, LocalDate.of(2026, 3, 1), Some(fills))
+    val of =
+      if id.startsWith(Public) then SourceOf.Address(s"https://example.org/$id")
+      else SourceOf.File(s"$id.xlsx")
+    Source(SourceId(id), of, None, LocalDate.of(2026, 3, 1), Some(fills))
+
+  /** The ids of the sources that anybody may see begin so. */
+  private val Public = "public"
 
   /** What was read in a test by now, as `sources.tsv` would have it. */
   private val sources = mutable.Map.empty[String, Source]
@@ -85,7 +91,7 @@ class MergeSpec extends AnyFlatSpec with Matchers:
 
   private def unchanged(merged: Merged, kept: Vector[Line]) =
     merged.copy(leavesGranted = false, grantedDiffers = Vector.empty) shouldBe
-      Merged(kept, Vector.empty, Vector.empty, Vector.empty, Vector.empty, false, Vector.empty)
+      Merged(kept, Vector.empty, Vector.empty, 0, Vector.empty, Vector.empty, false, Vector.empty)
 
   /** So many that the random test takes a few seconds. */
   private val Rounds = 20000
@@ -179,9 +185,16 @@ class MergeSpec extends AnyFlatSpec with Matchers:
         val now = merge(kept, read, s"book-${at.toString}", fills).lines
         withClue(
           s"${kept.mkString("\n")}\n--${read.lines.mkString("\n")}\n$fills\n${now.mkString("\n")}\n"
-        )(
+        ) {
           unchanged(merge(now, read, "again", fills), now)
-        )
+          if round % 4 == 0 then
+            val public = merge(now, read, "public", fills)
+            (public.added, public.changed, public.gone, public.reworded) shouldBe
+              (Vector.empty, Vector.empty, Vector.empty, Vector.empty)
+            public.lines.map(_.copy(from = Nowhere)) shouldBe now.map(_.copy(from = Nowhere))
+            unchanged(merge(public.lines, read, "public-again", fills), public.lines)
+            unchanged(merge(public.lines, read, "again", fills), public.lines)
+        }
         now
       }
     }
@@ -702,6 +715,66 @@ class MergeSpec extends AnyFlatSpec with Matchers:
     // What a person pairs or unpairs in the year is not taken over again.
     val unpaired = merged.lines.map(line => line.copy(of = LineOf.Nothing, activity = None))
     unchanged(mergeIn(2027, unpaired, next, "next", Fills.Granted), unpaired)
+  }
+
+  private val Nowhere = Origins(SourceId("nowhere"), None, None, None)
+
+  "A workbook read again at a public address" should "be the source of what is the same" in {
+    val open = SourceId("public")
+    val merged = merge(Planned, Plan, "public", Fills.Granted)
+    (merged.added, merged.changed, merged.gone, merged.reworded) shouldBe
+      (Vector.empty, Vector.empty, Vector.empty, Vector.empty)
+    merged.sourcesOnly shouldBe Planned.size
+    merged.lines.filterNot(_.isTotal).map(_.from.name).distinct shouldBe Vector(open)
+    merged.lines.flatMap(_.from.granted).distinct shouldBe Vector(open)
+    merged.lines.map(_.copy(from = Nowhere)) shouldBe Planned.map(_.copy(from = Nowhere))
+    unchanged(merge(merged.lines, Plan, "public-2", Fills.Granted), merged.lines)
+    unchanged(merge(merged.lines, Plan, "file", Fills.Granted), merged.lines)
+  }
+
+  it should "not be that of other sums, nor of those that it only repeats" in {
+    val other = Plan.copy(lines =
+      Plan.lines.map(line =>
+        if line.name == "Example postage" then line.copy(budgeted = sum(101)) else line
+      )
+    )
+    val merged = merge(Planned, other, "public", Fills.Granted)
+    merged.changed.map((before, now) => before.name -> now.granted) shouldBe
+      Vector("Example postage" -> sum(101))
+    merged.sourcesOnly shouldBe Planned.size - 1
+    // A name is not without its number, which would be another at the next reading.
+    val asked = merge(Vector.empty, Plan, "asked", Fills.Requested).lines
+    val renumbered = Plan.copy(lines =
+      Plan.lines.map(line =>
+        if line.name == "Example postage" then line.copy(number = Some("9.9")) else line
+      )
+    )
+    val granted = merge(asked, renumbered, "public", Fills.Granted).lines
+    one(granted, "example-postage").from.name shouldBe SourceId("asked")
+    one(granted, "example-prizes").from.name shouldBe SourceId("public")
+    unchanged(merge(granted, renumbered, "public", Fills.Granted), granted)
+    // What a report repeats of the grant stays the grant's.
+    val report = merge(Planned, Report, "public-report", Fills.Reported)
+    report.lines.flatMap(_.from.granted).distinct shouldBe Vector(SourceId("plan"))
+    val prizes = one(report.lines, "example-prizes")
+    // Another spelling is not the same name.
+    prizes.from.name shouldBe SourceId("plan")
+    one(report.lines, "example-room").from.name shouldBe SourceId("public-report")
+  }
+
+  it should "take the place of what a person typed" in {
+    val typed = SourceId("typed")
+    sources.update(
+      "typed",
+      Source(typed, SourceOf.Typed, None, LocalDate.of(2026, 3, 1), None)
+    )
+    val byHand = Planned.map(line =>
+      line.copy(from = line.from.copy(name = typed, granted = line.granted.map(_ => typed)))
+    )
+    val merged = merge(byHand, Plan, "public", Fills.Granted)
+    merged.lines.flatMap(_.from.granted).distinct shouldBe Vector(SourceId("public"))
+    merged.sourcesOnly shouldBe Planned.size
+    unchanged(merge(byHand, Plan, "file", Fills.Granted), byHand)
   }
 
   "A total asked for twice" should "be the later one, the earlier in its note" in {

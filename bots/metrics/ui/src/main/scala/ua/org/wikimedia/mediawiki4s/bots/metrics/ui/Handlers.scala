@@ -139,7 +139,7 @@ final class Handlers(
         Vector(Route(Method.Get, _ => decisions(year)), Route(Method.Put, decide(year)))
       case Vector("api", "reports", year, "decisions", "restore") =>
         Vector(Route(Method.Post, restore(year)))
-      case Vector("api", "reports", FourDigits(year), "published", rest*) =>
+      case Vector("api", "reports", Api.FourDigits(year), "published", rest*) =>
         publishedRoute(year.toInt, rest.toVector).toVector
       case Vector("api", "budget", rest*) => budgetRoute(rest.toVector).toVector
       case _                              => route(path).toVector
@@ -201,7 +201,7 @@ final class Handlers(
       )
     )
     path match
-      case Vector(FourDigits(year)) =>
+      case Vector(Api.FourDigits(year)) =>
         Some(Route(Method.Get, _ => answered(Ok, budgetView(year.toInt))))
       case Vector("read") =>
         Some(
@@ -509,8 +509,6 @@ object Handlers:
     case NotSaved.NoneKept => refused(NotFound, "no table of an earlier count was kept aside")
     case NotSaved.NotWritten(error) =>
       refused(Unprocessable, s"the table of differences cannot be written: $error")
-
-  private val FourDigits = "([1-9][0-9]{3})".r
 
   /** Why nothing of the published report was read or saved. */
   private def notDone(why: PublishedRefusal): Response = refused(statusOf(why), told(why))

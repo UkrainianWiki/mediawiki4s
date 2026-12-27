@@ -5,7 +5,6 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.locks.ReentrantLock
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, InputFile, ReportData, Target}
@@ -92,10 +91,9 @@ final class PublishedFiles private[ui] (
   import PublishedFiles.*
   import PublishedRefusal.*
 
-  /** Held while the files are read or written, so that what is told is of one state of them. */
-  private val files = ReentrantLock()
-
-  private val doing = AtomicReference[Doing](Doing.Nothing)
+  private val one = OneReading[PublishedRefusal](Busy, Ending)
+  import one.{changing, locked, reading}
+  export one.end
 
   /** What findings were made of the last time. */
   private val compared = AtomicReference(Option.empty[Compared])
@@ -109,19 +107,12 @@ final class PublishedFiles private[ui] (
 
   /** Reads the report of `year` and keeps it, unless a person is to be asked first. */
   def read(year: Int): Either[PublishedRefusal, ReadAnswer] =
-    val began = Doing.Reading(Thread.currentThread)
     for
       page <- page(year).left.map(CannotRead(_))
       // The site is not asked for what could not be kept.
       _ <- locked(replaceable(year))
-      _ <- Either.cond(
-        doing.compareAndSet(Doing.Nothing, began),
-        (),
-        if isEnded then Ending else Busy
-      )
-      answer <-
-        try fetched(year, page).flatMap(had => locked(taken(year, had, began)))
-        finally doing.updateAndGet(of => if of == Doing.Ended then of else Doing.Nothing): Unit
+      had <- reading(fetched(year, page))
+      answer <- changing(taken(year, had))
     yield answer
 
   /** Keeps the reading of the id `read`, which waits, and gives the names whose pairs it dropped,
@@ -182,27 +173,6 @@ final class PublishedFiles private[ui] (
     yield ()
   }
 
-  /** Ends a reading that is under way, and lets none begin. Nothing is written once it is back. */
-  def end(): Unit =
-    doing.getAndSet(Doing.Ended) match
-      case Doing.Reading(thread) => thread.interrupt()
-      case _                     => ()
-    // A change that is being written is let finish.
-    locked(())
-
-  private def isEnded: Boolean = doing.get() == Doing.Ended
-
-  /** Every change but that of a reading, which [[taken]] looks after, goes through this: once the
-    * server ends none begins.
-    */
-  private def changing[A](change: => Either[PublishedRefusal, A]): Either[PublishedRefusal, A] =
-    locked(if isEnded then Left(Ending) else change)
-
-  private def locked[A](act: => A): A =
-    files.lock()
-    try act
-    finally files.unlock()
-
   /** The page of the year's report, or why it cannot be read. */
   private def page(year: Int): Either[String, PageAddress] =
     for
@@ -214,34 +184,25 @@ final class PublishedFiles private[ui] (
   private def addressOf(year: Int): Option[String] = project.settings.links.reports.get(year)
 
   /** What a reading had, from which `workbook`, or why it had nothing. */
-  private def fetched(year: Int, page: PageAddress): Either[PublishedRefusal, Had] =
+  private def fetched(year: Int, page: PageAddress): Had =
     val workbook = project.workbook(year)
-    try
-      val report = for
-        sheets <- workbook.fold(Right(None))(WorkbookFile.sheets(project, _).map(Some(_)))
-        report <- readReport(page, year, sheets).left.map(ReadProblemView.of)
-      yield report
-      Right(Had(workbook, report))
-    // Whatever the interrupt of [[end]] became is no failure to tell.
-    catch case _: Throwable if isEnded => Left(Ending)
+    val report = for
+      sheets <- workbook.fold(Right(None))(WorkbookFile.sheets(project, _).map(Some(_)))
+      report <- readReport(page, year, sheets).left.map(ReadProblemView.of)
+    yield report
+    Had(workbook, report)
 
   /** Keeps what was had, or has it wait for a person. */
-  private def taken(
-      year: Int,
-      had: Had,
-      began: Doing
-  ): Either[PublishedRefusal, ReadAnswer] =
-    if !doing.compareAndSet(began, Doing.Saving) then Left(Ending)
-    else
-      had.report match
-        case Left(problem) => Right(ReadAnswer.failed(problem))
-        case Right(report) =>
-          for
-            table <- replaceable(year)
-            version = versionOf(table)
-            pending = Pending(newId(), year, now(), report, had.workbook, version)
-            answer <- answered(pending)
-          yield answer
+  private def taken(year: Int, had: Had): Either[PublishedRefusal, ReadAnswer] =
+    had.report match
+      case Left(problem) => Right(ReadAnswer.failed(problem))
+      case Right(report) =>
+        for
+          table <- replaceable(year)
+          version = versionOf(table)
+          pending = Pending(newId(), year, now(), report, had.workbook, version)
+          answer <- answered(pending)
+        yield answer
 
   /** The table of `year`, when it and the file of its reading can be opened, or are not there. */
   private def replaceable(year: Int): Either[PublishedRefusal, HeldFile] =
@@ -484,13 +445,6 @@ object PublishedFiles:
     Either.cond(file.version.isDefined, file, PublishedRefusal.Unread(name))
 
   private def newId(): String = UUID.randomUUID.toString
-
-  /** What the one reading at a time is doing. */
-  private enum Doing:
-    case Nothing
-    case Reading(thread: Thread)
-    case Saving
-    case Ended
 
   /** What a reading had, and the `workbook` that it was given. */
   private final case class Had(

@@ -29,7 +29,7 @@ private[budget] object KeptBudget:
   private val RequestedColumn = "requested"
   private val GrantedColumn = "granted"
   private val ReportedColumn = "reported"
-  private val ProgrammeColumn = "programme"
+  val ProgrammeColumn: String = "programme"
   private val ActivityColumn = "activity"
   private val NoteColumn = "note"
   private val NameFromColumn = "name_from"

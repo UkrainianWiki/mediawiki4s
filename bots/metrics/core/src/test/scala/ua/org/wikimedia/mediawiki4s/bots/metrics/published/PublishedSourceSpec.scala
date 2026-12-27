@@ -533,6 +533,8 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
       address.tab shouldBe None
       sheets(address.document)
+    override def workbook(address: SheetAddress): Either[FetchProblem, PublishedWorkbook] =
+      sheet(address).map(PublishedWorkbook(Some(s"Title of ${address.document}"), _))
 
   private def place(title: String): PageAddress = PageAddress("meta.wikimedia", PageTitle(title))
 
@@ -555,12 +557,14 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
       Vector(
         OfferedSheet(
           SheetAddress("Example_Budget", None),
+          Some("Title of Example_Budget"),
           Vector("budget of 2025", "what was spent"),
           Vector(LinkedFrom.Grant, LinkedFrom.Report),
           Right(Vector("2025 Plan", "2025 Results"))
         ),
         OfferedSheet(
           SheetAddress("Example_Gone-1", None),
+          None,
           Vector.empty,
           Vector(LinkedFrom.Grant),
           Left(FetchProblem.NotPublic.reason)
@@ -593,7 +597,7 @@ class PublishedSourceSpec extends AnyFlatSpec with Matchers:
     val offered = OfferedSheets.of(source, pages)
     offered.sheets should have size 20
     offered.notRead shouldBe
-      Vector(NotRead("Spreadsheet", Reason.TooManyTabs, Vector("31", "20")))
+      Vector(NotRead("Spreadsheet", Reason.TooManySpreadsheets, Vector("31", "20")))
     val times = Iterator(0.seconds) ++ Iterator.continually(1.hour)
     OfferedSheets.of(source, pages, () => times.next()).sheets.map(_.tabs.isLeft).distinct shouldBe
       Vector(true)

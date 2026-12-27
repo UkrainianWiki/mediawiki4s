@@ -763,6 +763,7 @@
 	"not-read-other-host": "its address leads to a site that the bot does not open",
 	"not-read-too-late": "reading had taken too long by then, so it was not opened",
 	"not-read-too-many-tabs": "the page links to $1 sheets, and only the first $2 were opened",
+	"not-read-too-many-spreadsheets": "the pages link to $1 spreadsheets, and only the first $2 were opened",
 	"not-read-no-tab": "it has no sheet of $1 in a form that the bot knows",
 	"not-read-no-year-in-name": "its name has no year, so it was not read as that of $1",
 	"not-read-several-results": "several sheets have the results of the year",

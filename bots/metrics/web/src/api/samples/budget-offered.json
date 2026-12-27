@@ -2,6 +2,7 @@
   "sheets": [
     {
       "address": "https://docs.google.com/spreadsheets/d/Example_Sheet-1/edit",
+      "title": "Example 2026 budget",
       "names": [
         "the budget"
       ],
@@ -17,6 +18,7 @@
     },
     {
       "address": "https://docs.google.com/spreadsheets/d/Example_Sheet-2/edit",
+      "title": null,
       "names": [],
       "from": [
         "grant"

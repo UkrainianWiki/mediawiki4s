@@ -7,11 +7,12 @@ enum LinkedFrom(val id: String):
   case Grant extends LinkedFrom("grant")
   case Report extends LinkedFrom("report")
 
-/** A spreadsheet that the pages link to: the `names` of the links, which may be none, the pages,
-  * and the names of its tabs or why it was not had.
+/** A spreadsheet that the pages link to: its own `title` where the site told it, the `names` of the
+  * links, which may be none, the pages, and the names of its tabs or why it was not had.
   */
 final case class OfferedSheet(
     address: SheetAddress,
+    title: Option[String],
     names: Vector[String],
     from: Vector[LinkedFrom],
     tabs: Either[Reason, Vector[String]]
@@ -54,20 +55,21 @@ object OfferedSheets:
     val sheets = documents.take(MostSheets).map { document =>
       val same = links.filter(_.document == document)
       val address = SheetAddress(document, None)
-      val tabs =
+      val had =
         if clock() - began > Patience then Left(Reason.TooLate)
-        else source.sheet(address).left.map(_.reason)
+        else source.workbook(address).left.map(_.reason)
       OfferedSheet(
         address,
+        had.toOption.flatMap(_.title),
         same.flatMap(_.name).distinct,
         same.map(_.from).distinct,
-        tabs.map(_.map(sheet => PublishedText.tab(sheet.name)))
+        had.map(_.sheets.map(sheet => PublishedText.tab(sheet.name)))
       )
     }
     val more = Option.when(documents.sizeIs > MostSheets)(
       NotRead(
         Spreadsheet,
-        Reason.TooManyTabs,
+        Reason.TooManySpreadsheets,
         Vector(documents.size.toString, MostSheets.toString)
       )
     )

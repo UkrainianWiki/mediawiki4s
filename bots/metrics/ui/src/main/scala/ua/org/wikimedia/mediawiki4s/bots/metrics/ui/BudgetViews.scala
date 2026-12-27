@@ -379,8 +379,8 @@ object BudgetProblemView:
   private[ui] def of(reason: Reason): BudgetProblemView =
     BudgetProblemView(reason.id, Vector.empty, reason.text)
 
-/** A line as it is in the files or would be, with its own sums alone; `under` is the key of the
-  * line above.
+/** A line as it is in the files or would be, with its own sums alone and what is said of itself;
+  * `under` is the key of the line above.
   */
 final case class PreviewLineView(
     key: String,
@@ -391,6 +391,8 @@ final case class PreviewLineView(
     requested: Option[BigDecimal],
     granted: Option[BigDecimal],
     reported: Option[BigDecimal],
+    pays: Option[PaysForView],
+    activity: Option[String],
     note: Option[String]
 ) derives ReadWriter
 
@@ -404,6 +406,8 @@ object PreviewLineView:
     line.requested,
     line.granted,
     line.reported,
+    PaysForView.of(line.of),
+    line.activity,
     line.note
   )
 
@@ -427,6 +431,11 @@ final case class GrantedDiffersView(line: PreviewLineView, budgeted: BigDecimal)
   *   the fund of the sheet that this is of, and `otherFunds` those that can be asked for instead
   * @param currency
   *   the workbook's, `None` where it does not tell one; one of it is `rate` of `local`
+  * @param sourcesOnly
+  *   of how many lines, which are not among the `changed`, nothing changes but that what they have
+  *   is from a public address now
+  * @param gone
+  *   the lines that go, with what a person said of them, which goes too
   * @param reworded
   *   the lines found under another name, at which a person has to look
   * @param leavesGranted
@@ -450,6 +459,7 @@ final case class BudgetPreviewAnswer(
     rate: Option[BigDecimal],
     added: Vector[PreviewLineView],
     changed: Vector[ChangedLineView],
+    sourcesOnly: Int,
     gone: Vector[PreviewLineView],
     reworded: Vector[RewordedLineView],
     leavesGranted: Boolean,
@@ -477,6 +487,7 @@ object BudgetPreviewAnswer:
       rate = None,
       added = Vector.empty,
       changed = Vector.empty,
+      sourcesOnly = 0,
       gone = Vector.empty,
       reworded = Vector.empty,
       leavesGranted = false,
@@ -486,11 +497,13 @@ object BudgetPreviewAnswer:
       notes = Vector.empty
     )
 
-/** A spreadsheet that the affiliate's pages link to, by the `names` of the links; `from` are the
-  * ids of the pages' kinds (`LinkedFrom`). `problem` tells why its tabs are not known.
+/** A spreadsheet that the affiliate's pages link to, by its own `title` where the site told it and
+  * the `names` of the links; `from` are the ids of the pages' kinds (`LinkedFrom`). `problem` tells
+  * why its tabs are not known.
   */
 final case class OfferedSheetView(
     address: String,
+    title: Option[String],
     names: Vector[String],
     from: Vector[String],
     tabs: Vector[String],
