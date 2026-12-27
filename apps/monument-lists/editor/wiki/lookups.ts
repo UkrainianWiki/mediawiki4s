@@ -12,6 +12,10 @@ export interface Apis {
   list: WikiApi
   commons: WikiApi
   wikidata: WikiApi
+  /** Commons with the reader's account, for edits alone; without it nothing is changed there. */
+  signed?: WikiApi
+  /** Where the borders of Wikidata's items are asked for; without it no border is known. */
+  borders?: string
 }
 
 export interface Order {
@@ -26,7 +30,7 @@ const titlesShown = 50
 const placesShown = 10
 const thumbWidth = 250
 /** The width of the picture beside a file's name, in a table and in a form. */
-const smallWidth = 120
+export const smallWidth = 120
 /** The keys of the category that are asked, so that one of another form does not stop it. */
 const keysAsked = 10
 /** The most parts of the category that are asked while none holds a key of an id. */
@@ -35,8 +39,8 @@ const mostParts = 5
 const mostTried = 3
 
 const itemNamespace = '0'
-const fileAndCategory = '6|14'
-const fileNamespace = 6
+export const fileAndCategory = '6|14'
+export const fileNamespace = 6
 
 const comment = /<!--[\s\S]*?(?:-->|$)/g
 
@@ -47,11 +51,11 @@ function chunks<T>(all: T[], size: number): T[][] {
 }
 
 /** An id as it can stand in a phrase of the search. */
-const cleanId = (id: string): string => id.replace(/"/g, '').trim()
+export const cleanId = (id: string): string => id.replace(/"/g, '').trim()
 
 // A phrase matches words, so it also finds an id inside a longer number. That is not checked: a
 // false hit only makes a proposed number be passed over.
-const phrase = (id: string): string => `insource:"${id}"`
+export const phrase = (id: string): string => `insource:"${id}"`
 
 /** The files of Commons whose text has the id, 50 at most; some have no thumbnail. */
 export async function photosFor(
@@ -214,6 +218,33 @@ async function search(api: WikiApi, srsearch: string, srnamespace: string, srlim
   return { total: query.searchinfo.totalhits, titles: query.search.map(hit => hit.title) }
 }
 
+export interface Use {
+  pages: number
+  lists: string[]
+  /** Files and categories of Commons. */
+  photos: number
+  /** Files and categories of the list's wiki, where the config names the templates of photos. */
+  files?: number
+  items: string[]
+}
+
+/** The pages with a row template that have an id. */
+export async function listsWith(apis: Apis, { namespaces, templates }: ListConfig, id: string): Promise<string[]> {
+  const asked = cleanId(id)
+  if (asked === '') return []
+  // The bar is the search's "or".
+  const sought = `${phrase(asked)} hastemplate:"${templates.row.join('|')}"`
+  return (await search(apis.list, sought, namespaces.join('|'), titlesShown)).titles
+}
+
+/** The items of Wikidata that have an id of the config's register. */
+export async function itemsWith(apis: Apis, { wikidataPrefix }: ListConfig, id: string): Promise<string[]> {
+  const asked = cleanId(id)
+  if (asked === '' || wikidataPrefix === undefined) return []
+  const sought = `haswbstatement:P2186=${wikidataPrefix}${asked}`
+  return (await search(apis.wikidata, sought, itemNamespace, titlesShown)).titles
+}
+
 /**
  * Where an id is used: how many pages of the list's wiki have it, and which of them are lists, with
  * a row template; how many files and categories of Commons; which items of Wikidata. A page that is
@@ -224,31 +255,23 @@ export async function idTaken(
   apis: Apis,
   config: ListConfig,
   id: string
-): Promise<{ pages: number; lists: string[]; photos: number; items: string[] }> {
+): Promise<Use> {
   const asked = cleanId(id)
   if (asked === '') return { pages: 0, lists: [], photos: 0, items: [] }
-  const { namespaces, templates, wikidataPrefix } = config
-  const inNamespaces = namespaces.join('|')
-  // Bots' reports and talk of the project name ids too. The bar is the search's "or".
-  const listed = `${phrase(asked)} hastemplate:"${templates.row.join('|')}"`
-  const [pages, lists, commons, items] = await Promise.all([
-    search(apis.list, phrase(asked), inNamespaces, 1),
-    search(apis.list, listed, inNamespaces, titlesShown),
+  // Bots' reports and talk of the project name ids too.
+  const [pages, lists, commons, items, files] = await Promise.all([
+    search(apis.list, phrase(asked), config.namespaces.join('|'), 1),
+    listsWith(apis, config, id),
     search(apis.commons, phrase(asked), fileAndCategory, 1),
-    wikidataPrefix === undefined
-      ? undefined
-      : search(
-          apis.wikidata,
-          `haswbstatement:P2186=${wikidataPrefix}${asked}`,
-          itemNamespace,
-          titlesShown
-        )
+    itemsWith(apis, config, id),
+    config.photoTemplates && search(apis.list, phrase(asked), fileAndCategory, 1)
   ])
   return {
     pages: pages.total,
-    lists: lists.titles,
+    lists,
     photos: commons.total,
-    items: items?.titles ?? []
+    ...(files && { files: files.total }),
+    items
   }
 }
 
@@ -386,8 +409,8 @@ export async function nextId(
       throw new Error(`no free id of ${prefix}: ${mostTried} numbers in use`)
     }
     // Any page, not the lists alone: an archived list's ids are not to be given again.
-    const { pages, photos, items } = await idTaken(apis, config, idOf(number))
-    if (pages === 0 && photos === 0 && items.length === 0) return idOf(number)
+    const { pages, photos, items, files = 0 } = await idTaken(apis, config, idOf(number))
+    if (pages === 0 && photos === 0 && files === 0 && items.length === 0) return idOf(number)
     taken(idOf(number))
   }
   throw new Error(`no free id of ${prefix}: the series is full`)
@@ -499,7 +522,7 @@ export async function wikidataItem(
 
 /** The account that the wiki sees in this session: its name, or that nobody is logged in. */
 export async function account(
-  apis: Apis
+  apis: Pick<Apis, 'list'>
 ): Promise<{ name: string; anonymous?: undefined } | { anonymous: true; name?: undefined }> {
   const answer: { query: { userinfo: { name: string; anon?: boolean } } } = await apis.list.get({
     action: 'query',

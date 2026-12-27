@@ -1,4 +1,5 @@
 {
+  "photoTemplates": ["Monument Ukraine", "Пам'ятка України"],
   "summaryTag": "#monumentlists",
   "addressField": "адреса",
   "displayOptions": ["міні", "мініатюра", "рамка", "безрамки", "ліворуч", "праворуч", "центр"],

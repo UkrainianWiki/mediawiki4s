@@ -272,14 +272,22 @@ describe('the wikis', () => {
     expect(given()).toEqual([
       [{ userAgent: tool }],
       ['https://commons.wikimedia.org/w/api.php', { userAgent: tool, anonymous: true }],
-      ['https://www.wikidata.org/w/api.php', { userAgent: tool, anonymous: true }]
+      ['https://www.wikidata.org/w/api.php', { userAgent: tool, anonymous: true }],
+      // For the edits of photos, as the person.
+      ['https://commons.wikimedia.org/w/api.php', { userAgent: tool }]
     ])
+  })
+
+  test('are asked for borders at the wikis\u2019 own map server', () => {
+    expect(apisOf(madeUpMw().mw).borders).toBe('https://maps.wikimedia.org/geoshape')
+    const places = { borders: 'http://localhost:8080/map' }
+    expect(apisOf(madeUpMw({ monumentListsPlaces: places }).mw).borders).toBe(places.borders)
   })
 
   test('are a trial\u2019s where it names them', () => {
     const one = 'http://localhost:8080/api.php'
     const places = { wiki: listPage.wgServerName, commons: one, wikidata: one }
-    expect(given({ monumentListsPlaces: places }).slice(1).map(([url]) => url)).toEqual([one, one])
+    expect(given({ monumentListsPlaces: places }).slice(1).map(([url]) => url)).toEqual([one, one, one])
   })
 
   test('answer with an error as the editor reads it', async () => {

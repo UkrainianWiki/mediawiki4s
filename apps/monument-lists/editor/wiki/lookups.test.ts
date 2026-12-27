@@ -621,7 +621,7 @@ describe('the account the wiki sees', () => {
   const asked = { action: 'query', meta: 'userinfo' }
   const answering = async (userinfo: object) => {
     const api = scripted(get(asked, { query: { userinfo } }))
-    const found = await account({ list: api, commons: api, wikidata: api })
+    const found = await account({ list: api })
     api.done()
     return found
   }

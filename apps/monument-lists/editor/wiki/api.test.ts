@@ -50,6 +50,17 @@ describe('mw.Api as a WikiApi', () => {
     expect(error).toMatchObject({ code: 'blocked', message: 'You are blocked & cannot edit.', html })
   })
 
+  test('tells a block that is of some pages alone', async () => {
+    const told = async (blockinfo?: object) => {
+      const data = { errors: [{ code: 'blocked', html: 'x', ...(blockinfo && { data: { blockinfo } }) }] }
+      const { api } = answering({ failure: ['blocked', data] })
+      return (await api.edit({}).catch((e: unknown) => e)) as WikiError
+    }
+    expect((await told({ blockid: 7, blockpartial: true })).partial).toBe(true)
+    expect((await told({ blockid: 7, blockpartial: false })).partial).toBeUndefined()
+    expect((await told()).partial).toBeUndefined()
+  })
+
   test('tells an error in the older form', async () => {
     const { api } = answering({ failure: ['readonly', { error: { info: 'Read only.' } }] })
     await expect(api.get({})).rejects.toMatchObject({ code: 'readonly', message: 'Read only.' })
