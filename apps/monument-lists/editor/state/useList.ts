@@ -38,7 +38,6 @@ import {
   settle,
   type Choice,
   type ListConflict,
-  type Pending,
   type Resolution,
   type State
 } from './conflicts.ts'
@@ -204,6 +203,9 @@ function placeable(sheet: Sheet, entries: Entry[], layout: Layout): boolean {
   return refusalOf(sheet, places, layout) === undefined
 }
 
+/** The page as read and all that is done to it. */
+type Work = State & { base?: Base; mends: Mend[] }
+
 /**
  * The page is read at once; `ready` is over when that has ended, however it did.
  *
@@ -227,10 +229,15 @@ export function useList(
   const store = storeOf(storage, `monument-lists:${config.wiki}:${title}`)
   const written = layoutOf(config)
 
-  const base = shallowRef<Base>()
-  const entries = shallowRef<Entry[]>([])
-  const pending = shallowRef<Pending[]>([])
-  const mends = shallowRef<Mend[]>([])
+  /** One value, as its parts change together: a step back brings all of them back. */
+  const work = shallowRef<Work>({ entries: [], pending: [], mends: [] })
+  const base = computed(() => work.value.base)
+  const entries = computed(() => work.value.entries)
+  const pending = computed(() => work.value.pending)
+  const mends = computed(() => work.value.mends)
+  const put = (next: Partial<Work>): void => {
+    work.value = { ...work.value, ...next }
+  }
   /** Mends that found no place in a newer page, to be told. */
   const lost = shallowRef<Mend[]>([])
   const status = shallowRef<Status>('loading')
@@ -247,7 +254,7 @@ export function useList(
   const known = shallowRef<Known>({ missingFiles: new Set() })
 
   /** The states before each step, the last step last. */
-  const history = shallowRef<(State & { base: Base; mends: Mend[] })[]>([])
+  const history = shallowRef<Work[]>([])
   let nextKey = 0
   let reads = 0
   let saving = false
@@ -381,8 +388,7 @@ export function useList(
         const arrival = unanswered && (await arrivalOf(apis.list, title, config, unanswered, fresh))
         if (run !== reads) return undefined
         if (arrival?.kind === 'arrived') {
-          entries.value = []
-          mends.value = []
+          put({ entries: [], mends: [] })
           history.value = []
           arrivedAs(arrival.revision)
         } else if (unanswered) {
@@ -492,11 +498,8 @@ export function useList(
       if (run !== reads) return undefined
       failure.value = { code: codeOf(error) }
       // What was read before is still good to work on, unless it was to be replaced.
-      if (anew) base.value = undefined
-      if (afterSave.value) {
-        entries.value = []
-        mends.value = []
-      }
+      if (anew) put({ base: undefined })
+      if (afterSave.value) put({ entries: [], mends: [] })
       status.value = base.value ? 'ready' : 'failed'
       return undefined
     }
@@ -519,11 +522,9 @@ export function useList(
     const sheet = { page, first: nextKey }
     nextKey += page.rows.length
     const carried = reapplyGroups(sheet, read, config, written, newKey, saved)
-    base.value = { ...carried.sheet, revision, read: page }
-    mends.value = carried.mends
+    const { entries, pending, mends } = carried
+    put({ base: { ...carried.sheet, revision, read: page }, entries, pending, mends })
     lost.value = [...before, ...carried.lost]
-    entries.value = carried.entries
-    pending.value = carried.pending
     origins = carried.origins
     versionsUnused.value = carried.versionsUnused
     history.value = []
@@ -573,24 +574,12 @@ export function useList(
   const editable = (): Base | undefined =>
     status.value === 'ready' && sent.value === undefined ? base.value : undefined
 
-  function act(next: Partial<State & { base: Base; mends: Mend[] }>): void {
-    const before = {
-      entries: entries.value,
-      pending: pending.value,
-      base: base.value!,
-      mends: mends.value
-    }
-    const after = { ...before, ...next }
-    const same = (Object.keys(before) as (keyof typeof before)[]).every(
-      key => after[key] === before[key]
-    )
-    if (same) return
+  function act(next: Partial<Work>): void {
+    const before = work.value
+    if ((Object.keys(next) as (keyof Work)[]).every(key => next[key] === before[key])) return
     found.value = false
     history.value = [...history.value, before]
-    entries.value = after.entries
-    pending.value = after.pending
-    base.value = after.base
-    mends.value = after.mends
+    put(next)
     persist()
   }
 
@@ -816,10 +805,7 @@ export function useList(
     const before = history.value.at(-1)
     if (!before) return
     history.value = history.value.slice(0, -1)
-    entries.value = before.entries
-    pending.value = before.pending
-    base.value = before.base
-    mends.value = before.mends
+    work.value = before
     persist()
   }
 
