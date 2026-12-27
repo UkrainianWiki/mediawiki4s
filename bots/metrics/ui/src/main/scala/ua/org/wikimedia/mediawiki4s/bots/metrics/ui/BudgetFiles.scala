@@ -44,6 +44,9 @@ enum BudgetRefusal:
   /** The `file` does not read, or is not opened. */
   case Unread(file: String)
 
+  /** The project has no `file`, which the budget's lines need. */
+  case NotThere(file: String)
+
   /** The `file` has columns of a person's own. */
   case WouldLose(file: String)
 
@@ -571,8 +574,10 @@ private[ui] object BudgetFiles:
       BudgetFile.values.find(file => hasMore(files(file), file.columns))
 
     def readable: Either[BudgetRefusal, Budget] = budget.left.map { problems =>
-      val file = problems.headOption.flatMap(of => Option(Path.of(of.file).getFileName))
-      BudgetRefusal.Unread(file.fold(Folder)(_.toString))
+      val first = problems.headOption.map(of => Path.of(of.file))
+      val file = first.flatMap(of => Option(of.getFileName)).fold(Folder)(_.toString)
+      if first.exists(missing.contains) then BudgetRefusal.NotThere(file)
+      else BudgetRefusal.Unread(file)
     }
 
     /** The budget, when nothing of its files would be lost by a save. */

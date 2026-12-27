@@ -564,7 +564,9 @@ object Handlers:
     case BudgetRefusal.NoFinding    => "nothing is found any more of this with these sums"
     case BudgetRefusal.OtherVersion =>
       "the budget's files were changed since they were read: nothing was saved"
-    case BudgetRefusal.Unread(file)    => unread(file)
+    case BudgetRefusal.Unread(file)   => unread(file)
+    case BudgetRefusal.NotThere(file) =>
+      s"$file is not there, and the budget's lines need it: put it back first"
     case BudgetRefusal.WouldLose(file) => wouldLose(file)
     case BudgetRefusal.NoWorkbook => "the project's folder has no such .xlsx file, or it is a link"
     case BudgetRefusal.Unfit(why) => why

@@ -743,6 +743,8 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       view("problems").arr.map(one => one("role").str -> one("file").str) shouldBe
         Vector(role -> name)
       view("problems")(0)("message").str should include("is not there")
+      val why = refused(of, of.post("read", asking("plan.xlsx", "main", "granted")), 422)
+      why should include(s"$name is not there")
       // One that names nothing of them reads, but takes no pair.
       of.write(Lines, of.text(Lines).replace("\tphotos\t", "\t\t"))
       val asked = lineAsked(of, "programmes" -> ujson.Arr("photos"))
