@@ -50,8 +50,6 @@ private[ui] final case class BudgetReading(
 
 private[ui] object BudgetReading:
 
-  /** The number of the second thing of one name. */
-
   /** The year or the years at the beginning of a sheet's title. */
   private val YearBefore = """^20\d\d(?:\s*[-–—/]\s*(?:20)?\d\d)?(?![\p{L}\p{N}])[\s:.,–—-]*""".r
 
