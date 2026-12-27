@@ -10,8 +10,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.ReadReport
-import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ReadPublished
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PublishedSource, ReadReport}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{AskPublished, ReadPublished}
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
@@ -88,14 +88,20 @@ private[cli] object Counting:
           case Right(replicas) =>
             counted(options, env, dumps, replicas, backend, tell, warn, control)
 
-  /** Reads a published report, each time with a backend of its own, closed however that ends. No
-    * credentials are used. Without a contact in `env` it must not be asked for ([[cannotCount]]).
-    */
+  /** Reads a published report as [[askPublished]] does. */
   def readPublished(env: Map[String, String], backend: () => Backend[Identity]): ReadPublished =
-    (page, year, workbook) =>
-      val connected = backend()
-      try ReadReport.of(PublishedFetch(connected, agent(env)), page, year, workbook)
-      finally connected.close()
+    val ask = askPublished(env, backend)
+    (page, year, workbook) => ask(ReadReport.of(_, page, year, workbook))
+
+  /** Asks for pages and sheets, each time with a backend of its own, closed however that ends. No
+    * credentials are used. Without a contact in `env` no page must be asked for ([[cannotCount]]).
+    */
+  def askPublished(env: Map[String, String], backend: () => Backend[Identity]): AskPublished =
+    new AskPublished:
+      def apply[A](use: PublishedSource => A): A =
+        val connected = backend()
+        try use(PublishedFetch(connected, agent(env)))
+        finally connected.close()
 
   private def access(options: Options, env: Map[String, String]): Either[String, Option[Access]] =
     if options.replicas then ReplicaChoice.of(env, Path.of(sys.props("user.home")))

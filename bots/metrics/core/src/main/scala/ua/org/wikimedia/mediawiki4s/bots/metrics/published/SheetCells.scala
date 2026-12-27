@@ -12,7 +12,8 @@ private[published] final case class SheetContent(
 private[published] final class SheetCells private (
     xml: PartXml,
     parts: WorkbookParts,
-    strings: Vector[String]
+    strings: Vector[String],
+    dates: SheetDates
 ):
 
   import SheetCells.*
@@ -62,6 +63,7 @@ private[published] final class SheetCells private (
     val at = xml.attribute("r").fold(Some(next))(CellRef.read).filter(_.isInSheet)
     val place = at.getOrElse(throw damaged)
     val kind = xml.attribute("t").getOrElse(Number)
+    val style = xml.attribute("s").fold(0)(_.toIntOption.getOrElse(-1))
     val found = xml.children(Found(None, None)) {
       case (before, "v")  => before.copy(value = Some(value(kind, xml.text())))
       case (before, "is") => before.copy(value = Some(xml.richText()))
@@ -70,11 +72,13 @@ private[published] final class SheetCells private (
         xml.skip()
         before
     }
-    val cell = SheetCell(
-      PublishedText.cut(found.value.getOrElse(""), Workbook.MostLetters),
-      found.formula,
-      None
-    )
+    val text = PublishedText.cut(found.value.getOrElse(""), Workbook.MostLetters)
+    val date = kind match
+      case Number => dates.ofNumber(text, style)
+      case "d"    => SheetDates.ofText(text)
+      case _      => None
+    val isAsText = Texts(kind) && Decimal.matches(text.trim)
+    val cell = SheetCell(text, found.formula, None, date, isAsText)
     if cell != Empty || sharing.contains(place) then
       parts.things.take(1)
       if cells.put(place, cell).isDefined then throw damaged
@@ -109,9 +113,10 @@ private[published] object SheetCells:
   def read(
       parts: WorkbookParts,
       part: String,
-      strings: Vector[String]
+      strings: Vector[String],
+      dates: SheetDates
   ): SheetContent =
-    PartXml.read(parts.take(part), "worksheet")(SheetCells(_, parts, strings).read())
+    PartXml.read(parts.take(part), "worksheet")(SheetCells(_, parts, strings, dates).read())
 
   private final case class Found(value: Option[String], formula: Option[String])
 
@@ -119,6 +124,9 @@ private[published] object SheetCells:
 
   /** The kind of a cell that is a number. */
   private val Number = "n"
+
+  /** The kinds of a cell that is a text. */
+  private val Texts = Set("s", "str", "inlineStr")
 
   private val Normal = "normal"
   private val Shared = "shared"

@@ -30,8 +30,6 @@ object Explained:
   private val CountedColumn = "counted"
   private val ReasonColumn = "reason"
 
-  private val FourDigits = "[1-9][0-9]{3}".r
-
   private def text(name: String)(of: Explained => String): Column[Explained] =
     Column.text(name)(row => KeptCell.written(of(row)))
 
@@ -50,11 +48,11 @@ object Explained:
   def write(all: Vector[Explained]): String = Tsv.text(Written, all)
 
   /** `all` with `one` in place of what was said of the same finding with the same figures; a reason
-    * with no text takes that back.
+    * with no text, as one of control characters alone, takes that back.
     */
   def having(all: Vector[Explained], one: Explained): Vector[Explained] =
     val at = all.indexWhere(_.isOf(one))
-    if one.reason.isBlank then all.filterNot(_.isOf(one))
+    if KeptCell.line(one.reason).isBlank then all.filterNot(_.isOf(one))
     else if at < 0 then all :+ one
     else all.updated(at, one)
 
@@ -76,7 +74,7 @@ object Explained:
 
   private def explained(record: Record): Checked[Explained] =
     val year = Some(InputFile.cell(record, YearColumn))
-      .filter(FourDigits.matches)
+      .filter(InputFile.FourDigits.matches)
       .map(_.toInt)
       .toRight(InputFile.problem(record, YearColumn, "year is a year of four digits, as in 2025"))
     val finding = InputFile.filled(record, FindingColumn)

@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-26-metrics-budget-design.md`
 
+**State, 2026-12-27:** pull request A (Tasks 1 to 5) is built. Where its tasks below say something else, the design's section "Decided while building" holds: 412 in place of 409 for a changed file, a tolerance of 1 in place of 0.5, `currencies-differ` only as a note while reading, `PUT api/budget/explained`. Its interfaces changed too: `Merge.of` takes the `Source` of the reading and the sources kept, `Budget` has `sources`, `ReadLine.under` is a position among the lines and no row, and `LineView` and `FundView` have `atLeast`. For pull request B: a rate is read and shown but written nowhere yet, and `LineFigures.moved`, `spent` and `left` are there, always `None`.
+
 ## Global Constraints
 
 - All of `2026-12-25-metrics-ui.md`'s Global Constraints hold, and those of `2026-12-26-metrics-published.md` on addresses, sizes and time.

@@ -391,8 +391,13 @@ object PublishedView:
   /** The address is no page of a Wikimedia wiki. */
   val NotWikimedia: String = "not-wikimedia"
 
-  /** No operator contact is set, without which no wiki is asked. */
+  /** The User-Agent is set without an operator contact, and no wiki is asked so. */
   val NoContact: String = "no-contact"
+
+  /** That in words, for a refusal. */
+  private[ui] val NoContactText: String =
+    "MEDIAWIKI4S_USER_AGENT is set without an operator contact: set it with one, or remove it, " +
+      "and start the bot again"
 
   val CannotRead: Vector[String] = Vector(NoAddress, NotWikimedia, NoContact)
 
@@ -472,6 +477,8 @@ object ReadProblemView:
       ReadProblemView(Page, UnknownForm, known, "the page is of no form that the bot knows")
     case ReadProblem.Form(FormProblem.Several(names)) =>
       ReadProblemView(Page, SeveralForms, names, "the page is of several forms")
+    case ReadProblem.Form(FormProblem.TooLarge(names)) =>
+      ofReason(Page, Reason.LargeSheet).copy(values = names)
 
   private[ui] def of(problem: WorkbookError): ReadProblemView = ofReason(
     Workbook,

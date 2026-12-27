@@ -26,7 +26,18 @@ class ReadingFileSpec extends AnyFlatSpec with Matchers with OptionValues:
         NotRead("2025 Results!B4", Reason.NotWhole),
         NotRead("2025 Results", Reason.ByOrder, Vector("direction 1, direction 2"))
       )
-    )
+    ),
+    None
+  )
+  private val Money = PublishedMoney(
+    2025,
+    Some("USD"),
+    Vector(
+      PublishedSpent("Example rooms", Some(BigDecimal("1234.50"))),
+      PublishedSpent("Example travel", None)
+    ),
+    Some(BigDecimal("0.10")),
+    Vector(NotRead("Budget overview: Example travel", Reason.NotAmount))
   )
 
   private def changed(change: ujson.Value => Unit): Option[ReadingFile] =
@@ -43,6 +54,20 @@ class ReadingFileSpec extends AnyFlatSpec with Matchers with OptionValues:
   it should "know nothing of what was not read when one reason is not known" in {
     changed(_("notRead")(0)("reason") = "of-a-later-bot").value shouldBe Read.copy(notRead = None)
     changed(_("notRead")(1)("values") = "x").value shouldBe Read.copy(notRead = None)
+  }
+
+  it should "have the money of the page, exactly, and none in a file from before it was kept" in {
+    val having = Read.copy(money = Some(Money))
+    ReadingFile.read(ReadingFile.write(having)).value shouldBe having
+    val bare = Read.copy(money = Some(PublishedMoney(2025, None, Vector.empty, None, Vector.empty)))
+    ReadingFile.read(ReadingFile.write(bare)).value shouldBe bare
+    ReadingFile.write(Read) should not include "money"
+  }
+
+  it should "know nothing of the money when something of it does not read" in {
+    val json = ujson.read(ReadingFile.write(Read.copy(money = Some(Money))))
+    json("money")("notRead")(0)("reason") = "of-a-later-bot"
+    ReadingFile.read(ujson.write(json)).value shouldBe Read
   }
 
   it should "not read in another form, or broken" in {

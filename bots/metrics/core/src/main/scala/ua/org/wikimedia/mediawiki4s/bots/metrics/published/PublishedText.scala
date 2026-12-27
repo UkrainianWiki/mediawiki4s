@@ -12,7 +12,7 @@ private[published] enum CellFigure:
   case Unclear
 
 /** How the names and numbers of a published document are read. */
-private[published] object PublishedText:
+private[metrics] object PublishedText:
 
   private val OtherSpace = """[\u00a0\u2009\u202f\u0085\u2028\u2029\p{Cntrl}]|&nbsp;|<br\s*/?>""".r
   private val Spaces = """\s+""".r

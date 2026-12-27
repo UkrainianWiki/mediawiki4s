@@ -457,6 +457,204 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
     told(Text + Others) shouldBe Vector("Other Metrics" -> "the page has several such tables")
   }
 
+  private val Money =
+    """{| class="wikitable"
+      ||+ '''Budget overview (Year 2)'''
+      |! Category !! Amount (USD) !! Amount spent (USD)
+      ||-
+      || Example staff || 13,000 || 12,345
+      ||-
+      || Example programmes || 9,000 || $8,400.50
+      ||-
+      || Example travel || || N/A
+      ||-
+      || '''Total''' || 22,000 || '''20,746'''
+      ||-
+      || Other revenue || 500 ||
+      ||-
+      || Remaining funds || || 1,254
+      ||}
+      |""".stripMargin
+
+  private def money(table: String): PublishedMoney =
+    reading(Text + table).money.getOrElse(fail("no money"))
+
+  private def toldOf(table: String): Vector[(String, String)] =
+    money(table).notRead.map(of => of.place -> of.reason.id)
+
+  private val InMoney = "Budget overview"
+
+  "The table of money" should "give what was spent by its rows, and their total" in {
+    money(Money) shouldBe PublishedMoney(
+      2025,
+      Some("USD"),
+      Vector(
+        PublishedSpent("Example staff", Some(BigDecimal(12345))),
+        PublishedSpent("Example programmes", Some(BigDecimal("8400.50"))),
+        PublishedSpent("Example travel", None)
+      ),
+      Some(BigDecimal(20746)),
+      Vector.empty
+    )
+  }
+
+  it should "leave all else that the page gives as it is" in {
+    reading(Text).money shouldBe None
+    val others = Vector(
+      Money,
+      Money + Money,
+      Money.replace("20,746", "about 20"),
+      Money.replace("(Year 2)", "(Year 1)")
+    )
+    for table <- others do reading(Text + table).copy(money = None) shouldBe reading(Text)
+    read(Projects + Money) shouldBe None
+  }
+
+  it should "be found by its column where its caption is another" in {
+    val other = Money.replace("Budget overview (Year 2)", "Example costs")
+    money(other).total shouldBe Some(BigDecimal(20746))
+    // Prose with these words is no table.
+    reading(Text + "Budget overview: the amount spent (USD) was 5.").money shouldBe None
+    // Of two, the one that has the caption.
+    money(other.replace("20,746", "7") + Money).total shouldBe Some(BigDecimal(20746))
+  }
+
+  it should "be read with its columns in another order, by the names of its total" in {
+    val moved =
+      """{|
+        |! Amount spent (EUR, Year 2) !! Item
+        ||-
+        || colspan=2 | Example programmes
+        ||-
+        || 12 345,67 EUR || Prizes
+        ||-
+        || 12 346 || Total expenses (Year 2)
+        ||}
+        |""".stripMargin
+    money(moved) shouldBe PublishedMoney(
+      2025,
+      Some("EUR"),
+      Vector(PublishedSpent("Prizes", Some(BigDecimal("12345.67")))),
+      Some(BigDecimal(12346)),
+      Vector.empty
+    )
+    for name <- Vector("Total", "TOTAL:", "Total spent", "Total amount spent", "Grand total") ++
+        Vector("Total amount", "Total for Year 2", "Total amount (USD) in 2025")
+    do
+      withClue(name)(
+        money(Money.replace("Total", name)).total shouldBe Some(BigDecimal(20746))
+      )
+    for name <- Vector("Total revenue", "Total remaining") do
+      withClue(name)(money(Money.replace("Total", name)).total shouldBe None)
+  }
+
+  it should "not take a column of numbers for the names" in {
+    def numbered(heading: String, total: String) =
+      s"""{|
+         |! $heading !! Category !! Amount spent (USD)
+         ||-
+         || 1 || Example staff || 5
+         ||-
+         || 2. || Example travel || 6
+         ||-
+         |$total || 11
+         ||}
+         |""".stripMargin
+    val rows = Vector(
+      PublishedSpent("Example staff", Some(BigDecimal(5))),
+      PublishedSpent("Example travel", Some(BigDecimal(6)))
+    )
+    for
+      heading <- Vector("#", "No.", "No", "Nr.", "№", "Number", "")
+      total <- Vector("| || Total", "| Total || ", "| colspan=2 | Total")
+    do
+      withClue(s"$heading $total") {
+        val read = money(numbered(heading, total))
+        (read.rows, read.total, read.notRead) shouldBe
+          (rows, Some(BigDecimal(11)), Vector.empty)
+      }
+    // Names under a blank heading are names.
+    val blank = money(Money.replace("! Category", "! "))
+    (blank.rows.map(_.name), blank.total) shouldBe
+      (money(Money).rows.map(_.name), Some(BigDecimal(20746)))
+  }
+
+  it should "read US$ as USD, and tell a $ alone" in {
+    for heading <- Vector("(US$)", "(US $, Year 2)", "in US$", "(US$, USD)") do
+      withClue(heading) {
+        val read = money(
+          Money.replace("spent (USD)", s"spent $heading").replace("12,345", "US$12,345")
+        )
+        read.currency shouldBe Some("USD")
+        read.rows.headOption.flatMap(_.spent) shouldBe Some(BigDecimal(12345))
+        read.notRead shouldBe empty
+      }
+    for heading <- Vector("($)", "in $", "(AUS$)") do
+      withClue(heading) {
+        val table = Money.replace("spent (USD)", s"spent $heading")
+        money(table).currency shouldBe None
+        toldOf(table) shouldBe Vector(s"$InMoney, Amount spent" -> "not-amount")
+      }
+  }
+
+  it should "tell what is not certain, and guess no sum" in {
+    val total = s"$InMoney: Total"
+    for sum <- Vector("about 20", "20.746", "20,7461", "-5", "") do
+      withClue(sum) {
+        val table = Money.replace("20,746", sum)
+        money(table).total shouldBe None
+        toldOf(table) shouldBe Vector(total -> "not-amount")
+      }
+    val none = Money.replace("Total", "Example rest")
+    money(none).total shouldBe None
+    toldOf(none) shouldBe Vector(total -> "no-total-row")
+    toldOf(Money.replace("Other revenue", "Total")) shouldBe Vector(total -> "several-rows")
+    toldOf(Money.replace("12,345", "12.345")) shouldBe
+      Vector(s"$InMoney: Example staff" -> "not-amount")
+    toldOf(Money.replace("13,000 || 12,345", "12,345")) shouldBe
+      Vector(s"$InMoney: Example staff" -> "short-row")
+    toldOf(Money.replace("22,000 || ", "colspan=2 | ")) shouldBe Vector(total -> "merged")
+    toldOf(Money + Money) shouldBe Vector(InMoney -> "several-tables")
+  }
+
+  it should "tell a column that is not there alone, and one without its currency" in {
+    val column = s"$InMoney, Amount spent"
+    val none = Money.replace("Amount spent (USD)", "Spent by all")
+    val inTwoCurrencies = Money.replace("Amount (USD)", "Amount spent (EUR)")
+    for table <- Vector(none, inTwoCurrencies) do
+      money(table).total shouldBe None
+      toldOf(table) shouldBe Vector(column -> "no-column")
+    val bare = Money.replace("spent (USD)", "spent")
+    (money(bare).currency, money(bare).total) shouldBe (None, Some(BigDecimal(20746)))
+    toldOf(bare) shouldBe Vector(column -> "not-amount")
+  }
+
+  it should "be read soon, whatever it repeats" in {
+    val size = 100_000
+    def many(part: String) = part * (size / part.length)
+    def table(rows: String) =
+      s"$Text{|\n|+ Budget overview\n! Item !! Amount spent (USD)\n$rows\n|}"
+    val texts = Vector("Year 2 ", "6 ", "6.", "total ", "(", "&nbsp;").flatMap(part =>
+      Vector(
+        table(s"|-\n| ${many(part)} || ${many(part)}"),
+        table(s"|-\n| rowspan=9999 | ${many(part)} || 1\n${many("|-\n| 1\n")}"),
+        table(s"|-\n| Total || rowspan=9999 | ${many(part)}\n${many("|-\n| a\n")}"),
+        s"$Text{|\n|+ ${many(part)}\n! Item !! Amount spent ${many(part)}\n|}"
+      )
+    )
+    val most = Duration.ofSeconds(5).toNanos
+    for (text, at) <- texts.zipWithIndex do
+      withClue(at)(LargeTable.worked(read(text)) should be < most)
+  }
+
+  it should "tell another year that it names beside its sums" in {
+    val old = Money.replace("(Year 2)", "(Year 1)")
+    money(old).total shouldBe Some(BigDecimal(20746))
+    money(old).notRead.map(_.why) shouldBe Vector("they name Year 1, Year 2; read as 2025")
+    money(Money.replace("(Year 2)", "2024")).notRead.map(_.why) shouldBe
+      Vector("they name 2024; read as 2025")
+  }
+
   "A document" should "be read by the only form that knows it" in {
     val page = Document.Page(PageTitle(Title), Text)
     PublishedForm.read(page, 2025).map(_.form) shouldBe Right(FundReport.name)
