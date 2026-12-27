@@ -6,6 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.PaymentId
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, InputFile, Labels, Options, Report}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
@@ -266,6 +267,13 @@ final class Handlers(
         saving(Method.Put, BudgetRequests.categories)(asked =>
           budget.setCategories(asked).map(_ => asked.year)
         )
+      case Vector("payments", "sums") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.paymentsToSum)(asked => answered(Ok, PaidSumsView.of(asked)))
+          )
+        )
       case Vector("moves") =>
         saving(Method.Post, BudgetRequests.move)(asked =>
           budget.addMove(asked).map(_ => asked.year)
@@ -521,6 +529,9 @@ object Handlers:
   private val Busy = "a count is running, or something is being saved"
   private val ServerEnds = "the page's server ends"
 
+  /** So many payments are named at most where some are refused. */
+  private val NamedPayments = 5
+
   /** A route of the API: the one method it takes, and its answer. */
   private final case class Route(method: Method, answer: Request => Response)
 
@@ -604,13 +615,24 @@ object Handlers:
         BudgetRefusal.NoMove | BudgetRefusal.NoPayment | BudgetRefusal.NoCategory |
         BudgetRefusal.CategoryInUse(_) =>
       Conflict
+    case BudgetRefusal.OfPayments(of, _)                        => statusOf(of)
     case BudgetRefusal.OtherVersion | BudgetRefusal.OtherTables => PreconditionFailed
     case BudgetRefusal.NoWorkbook | BudgetRefusal.NoTable       => NotFound
     case _                                                      => Unprocessable
 
+  /** Payments by day and sum alone, a few of them. */
+  private def named(payments: Vector[PaymentId]): String =
+    val first = payments
+      .take(NamedPayments)
+      .map(of => s"${of.day.toString}, ${of.amount.bigDecimal.toPlainString} ${of.currency}")
+      .mkString("; ")
+    val more = payments.size - NamedPayments
+    if more > 0 then s"$first and $more more" else first
+
   private def told(why: BudgetRefusal): String = why match
-    case BudgetRefusal.Busy         => "a workbook is being read already"
-    case BudgetRefusal.Ending       => ServerEnds
+    case BudgetRefusal.OfPayments(of, payments) => s"${named(payments)}: ${told(of)}"
+    case BudgetRefusal.Busy                     => "a workbook is being read already"
+    case BudgetRefusal.Ending                   => ServerEnds
     case BudgetRefusal.NoReading    => "no such reading waits to be kept: read the workbook again"
     case BudgetRefusal.NoFund       => "the budget has no such fund any more"
     case BudgetRefusal.NoLine       => "the budget has no such line any more in this year"

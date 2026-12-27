@@ -10,6 +10,9 @@ import ua.org.wikimedia.mediawiki4s.bots.ui.Method
 class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
   import BudgetFixture.*
 
+  /** A line that the budget does not have, as the file of the choices has it. */
+  private val Gone = "\tmain\t2026\texample-old"
+
   "A statement without a line" should "be chosen, and tell its payments in one answer alone" in {
     val of = stated("2026-01-10;100.50;7", "2026-01-12;-20;8", ";5;9")
     val seen = view(of)
@@ -43,11 +46,13 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
       ),
       "choice" -> Null,
       "suggested" -> ujson.Arr(),
-      "suggestedCategories" -> ujson.Arr()
+      "suggestedCategories" -> ujson.Arr(),
+      "lacks" -> ujson.Arr()
     )
     // Nobody can choose for a payment without its day.
     val undated = answer("payments")(2)
     (undated("day"), undated("nth"), undated("of")) shouldBe (Null, Null, Null)
+    undated("lacks") shouldBe ujson.Arr("day")
     single(of, 2027)("payments").arr.map(_("document").str) shouldBe Vector("9")
     of.has(Choices) shouldBe false
     nothingOfPeople(of)
@@ -274,6 +279,49 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
     why(of.put("payments", gone), 409) should include("payment")
   }
 
+  it should "keep the line that a payment has, though the budget has it no more" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;50;8")
+    ok(
+      save(
+        of,
+        put(paid(of, "7"), on("example-prizes")),
+        put(paid(of, "8"), on("example-prizes"))
+      )
+    ): Unit
+    of.write(Choices, of.text(Choices).replace("8\t\tmain\t2026\texample-prizes", s"8\t$Gone"))
+    of.write(Choices, of.text(Choices).replace("7\t\tmain\t2026\texample-prizes", s"7\t$Gone"))
+    val old = on("example-old")
+    paid(of, "8")("choice") shouldBe ujson.Arr(old)
+    val withCategory = having(old, "category" -> "food")
+    def saved(chosen: ujson.Value*) =
+      of.put("payments", having(asked(of, chosen*), "offered" -> "en"))
+    ok(saved(put(paid(of, "7"), withCategory), put(paid(of, "8"), withCategory))): Unit
+    of.text(Choices).linesIterator.count(_.contains(Gone)) shouldBe 2
+    // On another line it goes, and an undo puts it back.
+    val moved = saved(put(paid(of, "7"), on("example-prizes")), put(paid(of, "8"), withCategory))
+    ok(moved): Unit
+    ok(saved(put(paid(of, "7"), withCategory))): Unit
+    paid(of, "7")("choice") shouldBe ujson.Arr(withCategory)
+    // Another payment does not get it by that.
+    state(of, "2026-01-10;100;7", "2026-01-12;50;8", "2026-01-15;30;9")
+    why(save(of, put(paid(of, "9"), old)), 409) should include("line")
+  }
+
+  it should "tell by day and sum of which payments it is refused" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;50;8", "2026-01-13;30.50;9")
+    val chosen = put(paid(of, "7"), on("example-prizes"))
+    val line = why(
+      save(of, chosen, put(paid(of, "8"), on("nothing")), put(paid(of, "9"), on("nothing"))),
+      409
+    )
+    line should include("2026-01-12, 50 USD; 2026-01-13, 30.50 USD")
+    line should not include "2026-01-10"
+    val category = put(paid(of, "8"), part("category" -> "nothing"))
+    why(save(of, chosen, category), 409) should include("2026-01-12, 50 USD")
+    val none = put(having(paid(of, "8").obj, "amount" -> "51"), on("example-prizes"))
+    why(save(of, chosen, none), 409) should include("2026-01-12, 51 USD")
+  }
+
   it should "be refused with a field that it does not know, whatever it holds" in {
     val of = stated("2026-01-10;100;7")
     val whole = put(paid(of, "7"), on("example-prizes"))
@@ -340,12 +388,53 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
     of.text(Choices).linesIterator.size shouldBe many + 1
   }
 
-  it should "take its own method, and the answer with single payments its own" in {
+  "POST api/budget/payments/sums" should "add up payments, each currency by itself" in {
+    val of = stated("2026-01-10;100.50;7", "2026-01-12;-20;8", "2026-01-13;5;9")
+    def sums(all: ujson.Value*) = of.post("payments/sums", ujson.Obj("payments" -> ujson.Arr(all*)))
+    val names = payments(of).map(of => ujson.Obj.from(Named.map(key => key -> of(key))))
+    def tally(rows: Int, of: (String, String)*) = ujson.Obj(
+      "rows" -> rows,
+      "sums" -> ujson.Arr.from(
+        of.map((currency, amount) => ujson.Obj("currency" -> currency, "amount" -> amount))
+      ),
+      "unsummed" -> 0
+    )
+    ok(sums(names*)) shouldBe
+      ujson.Obj("paid" -> tally(2, "USD" -> "105.50"), "received" -> tally(1, "USD" -> "20"))
+    val other = having(names(0), "currency" -> "EUR", "amount" -> "1")
+    ok(sums(names(2), other))("paid") shouldBe tally(2, "EUR" -> "1", "USD" -> "100.50")
+    answer(sums(having(names(0), "payee" -> s"$Payee 1")), 400): Unit
+    answer(sums(), 400): Unit
+    of.has(Choices) shouldBe false
+  }
+
+  "PUT api/budget/payments" should "take its own method, and the answer with single payments its own" in {
     val of = planned()
     of.post("payments", Null).status shouldBe 405
     of.put("payments", Null).status shouldBe 400
     of.put("payments/2026", Null).status shouldBe 405
     of.request(Method.Get, "api/budget/payments", Null).status shouldBe 405
+  }
+
+  "A payment whose money is not certain" should "tell what it lacks" in {
+    val of = planned()
+    of.write(Statement, "Day;Sum;Money;Own\n2026-01-30;7;;0\n2026-01-31;;USD;\n;8;?;0\n")
+    val columns = having(
+      Columns,
+      "currency" -> "Money",
+      "inFund" -> "Own",
+      "payee" -> Null,
+      "purpose" -> Null,
+      "taxNumber" -> Null,
+      "document" -> Null
+    )
+    ok(choose(of, having(Chosen, "columns" -> columns, "currency" -> Null))): Unit
+    val seen = payments(of).map(of => (of("row").num, of("nth"), of("lacks")))
+    seen should contain theSameElementsAs Vector(
+      (2.0, Null, ujson.Arr("currency")),
+      (3.0, Null, ujson.Arr("amount")),
+      (4.0, Null, ujson.Arr("day", "currency"))
+    )
   }
 
   "The list of a year" should "have every payment that the year's numbers tell" in {

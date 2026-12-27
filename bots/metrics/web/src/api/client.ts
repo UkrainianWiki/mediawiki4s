@@ -26,6 +26,8 @@ import type {
   MoveTriedView,
   NamesView,
   PairRequest,
+  PaidSumsView,
+  PaymentName,
   PaymentsAnswer,
   PaymentsRequest,
   PeopleView,
@@ -311,6 +313,11 @@ export function getPayments(year: number): Promise<PaymentsAnswer> {
 /** Says for some payments which lines and categories they are of, for all of them or for none. */
 export function putPayments(asked: PaymentsRequest): Promise<BudgetAnswer> {
   return ask('PUT', ['budget', 'payments'], asked)
+}
+
+/** What payments come to. Nothing is kept, so it is answered during a count too. */
+export function sumPayments(payments: PaymentName[]): Promise<PaidSumsView> {
+  return ask('POST', ['budget', 'payments', 'sums'], { payments })
 }
 
 /** Puts another list in place of the project's categories. */

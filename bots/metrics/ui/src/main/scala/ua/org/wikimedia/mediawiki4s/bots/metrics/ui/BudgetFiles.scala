@@ -18,7 +18,9 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 trait AskPublished:
   def apply[A](use: PublishedSource => A): A
 
-/** Why something of the budget was not done. No case holds a path, a line's name or a sum. */
+/** Why something of the budget was not done. No case holds a path, a line's name or a sum, but for
+  * the payments of [[OfPayments]].
+  */
 enum BudgetRefusal:
 
   /** A workbook is being read. */
@@ -59,6 +61,9 @@ enum BudgetRefusal:
 
   /** The project's list has no such category. */
   case NoCategory
+
+  /** So it is, for `why`, with these `payments`, which are told by day and sum. */
+  case OfPayments(why: BudgetRefusal, payments: Vector[PaymentId])
 
   /** A category that is to go has so many `payments`, which was not said. */
   case CategoryInUse(payments: Int)
@@ -119,6 +124,11 @@ final class BudgetFiles private[ui] (
 
   /** The rates of the workbooks that were kept, by their year. */
   private val found = AtomicReference(Vector.empty[(Int, ProposedRateView)])
+
+  /** What the payments of the last save had before it: an undo may put it back, though a line or a
+    * category of it is gone.
+    */
+  private val replaced = AtomicReference(Vector.empty[PaymentChoice])
 
   private val reads = ExpenseReads(project)
 
@@ -368,16 +378,21 @@ final class BudgetFiles private[ui] (
       _ <- Either.cond(named.distinct == named, (), Unfit("a payment is given twice"))
       offered = asked.offered.fold(Vector.empty)(CategoriesView.offeredIn)
       categories = whole.files.categories.getOrElse(offered)
-      chosen <- firstOf(
+      before = whole.files.choices
+      had = (before ++ replaced.get()).groupBy(_.payment)
+      chosen <- choicesOf(
         asked.payments
           .filter((_, parts) => parts.nonEmpty)
-          .map((payment, parts) => whole.choiceOf(payment, parts, categories))
+          .map((payment, parts) =>
+            payment -> whole
+              .choiceOf(payment, parts, categories, had.getOrElse(payment, Vector.empty))
+          )
       )
       spent = spendingOf(state)
       there = placedOf(spent, whole).payments
       isThere = (of: NumberedPayment) => there.get(of.id).exists(_(of.nth.of))
-      _ <- Either.cond(chosen.forall(one => isThere(one.payment)), (), NoPayment)
-      before = whole.files.choices
+      nowhere = chosen.map(_.payment).filterNot(isThere)
+      _ <- Either.cond(nowhere.isEmpty, (), OfPayments(NoPayment, nowhere.map(_.id)))
       // Nobody needs what was said of two equal payments once it is said of the three there are,
       // but a table that did not read may have the two.
       areAllRead = spent.tables.forall(_.gave.isRight)
@@ -386,11 +401,21 @@ final class BudgetFiles private[ui] (
       takenBack = named.toSet -- chosen.map(_.payment) ++ old
       choices = PaymentChoice.having(before, chosen, takenBack)
       listed =
-        if chosen.exists(_.categories.nonEmpty) then Some(categories) else whole.files.categories
+        if categories.nonEmpty && chosen.exists(_.categories.nonEmpty) then Some(categories)
+        else whole.files.categories
       files = whole.files.copy(choices = choices, categories = listed)
       _ <- save(state, whole, whole.having(files))
-    yield ()
+    yield replaced.set(before.filter(one => named.contains(one.payment)))
   }
+
+  /** All of them, or why the first is refused with every payment of which that is so. */
+  private def choicesOf(
+      all: Vector[(NumberedPayment, Either[BudgetRefusal, PaymentChoice])]
+  ): Either[BudgetRefusal, Vector[PaymentChoice]] =
+    val chosen = all.map((_, choice) => choice)
+    firstOf(chosen).left.map { why =>
+      OfPayments(why, all.collect { case (payment, Left(`why`)) => payment.id })
+    }
 
   /** Puts other categories in place of the project's. A payment keeps the key of one that goes, and
     * is told with it.
@@ -948,20 +973,22 @@ private[ui] object BudgetFiles:
         .map(line => line.key.value -> line.key)
         .toMap
 
-    /** What a person chose for a `payment`, or why it cannot be. */
+    /** What a person chose for a `payment`, or why it cannot be. What it `had` may stay. */
     def choiceOf(
         payment: NumberedPayment,
         parts: Vector[PaymentPartAsked],
-        categories: Vector[Category]
+        categories: Vector[Category],
+        had: Vector[PaymentChoice]
     ): Either[BudgetRefusal, PaymentChoice] =
       for
         chosen <- firstOf(
           parts.map(part =>
-            putOn(part).map(PaymentPart(_, part.category, part.part.getOrElse(payment.id.amount)))
+            putOn(part, had.flatMap(_.lines))
+              .map(PaymentPart(_, part.category, part.part.getOrElse(payment.id.amount)))
           )
         )
         choice = PaymentChoice(payment, chosen)
-        _ <- PaymentChoice.problem(choice, budget, categories).map(refusalOf).toLeft(())
+        _ <- PaymentChoice.problem(choice, budget, categories, had).map(refusalOf).toLeft(())
       yield choice
 
     private def refusalOf(why: ChoiceProblem): BudgetRefusal = why match
@@ -969,16 +996,24 @@ private[ui] object BudgetFiles:
       case ChoiceProblem.NoCategory                       => BudgetRefusal.NoCategory
       case ChoiceProblem.NotWhole | ChoiceProblem.Nothing => BudgetRefusal.Unfit(why.text)
 
-    private def putOn(asked: PaymentPartAsked): Either[BudgetRefusal, PutOn] =
+    private def putOn(
+        asked: PaymentPartAsked,
+        had: Vector[LineAt]
+    ): Either[BudgetRefusal, PutOn] =
       asked.line match
-        case Some(line)                => lineOf(line).map(PutOn.Line(_))
+        case Some(line)                => lineOf(line, had).map(PutOn.Line(_))
         case None if asked.isOfNoGrant => Right(PutOn.NoGrant)
         case None                      => Right(PutOn.AsWritten)
 
-    private def lineOf(asked: LineAsked): Either[BudgetRefusal, LineAt] =
+    private def lineOf(asked: LineAsked, had: Vector[LineAt]): Either[BudgetRefusal, LineAt] =
       keysOf(asked.fund, asked.year)
         .get(asked.key)
         .map(LineAt(asked.fund, asked.year, _))
+        .orElse(
+          had.find(line =>
+            line.fund == asked.fund && line.year == asked.year && line.key.value == asked.key
+          )
+        )
         .toRight(BudgetRefusal.NoLine)
 
     /** The move that a person gives, in the budget of the `year` that is shown. */

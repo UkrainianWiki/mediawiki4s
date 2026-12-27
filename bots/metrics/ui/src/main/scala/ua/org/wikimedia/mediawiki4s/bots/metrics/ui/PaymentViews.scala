@@ -73,7 +73,8 @@ final case class PaymentRowView(table: String, row: Int, written: String) derive
   * in a [[PaymentsRequest]]; `nth` and `of` are `None` where its day or its money is not known, so
   * that nobody can choose. `written` is how the table names its line, and `others` are the rows of
   * other tables that are the same payment, which is counted once. `choice` is what a person chose.
-  * `suggested` lines and `suggestedCategories` count nothing until a person takes one.
+  * `suggested` lines and `suggestedCategories` count nothing until a person takes one. Where nobody
+  * can choose, it `lacks` what has to be told first, by the ids of [[PaymentLack]].
   */
 final case class PaymentView(
     table: String,
@@ -91,7 +92,8 @@ final case class PaymentView(
     parts: Vector[PlacedPartView],
     choice: Option[Vector[ChosenPartView]],
     suggested: Vector[LineAtView],
-    suggestedCategories: Vector[String]
+    suggestedCategories: Vector[String],
+    lacks: Vector[String]
 ) derives ReadWriter
 
 object PaymentView:
@@ -111,7 +113,8 @@ object PaymentView:
     payment.parts.map(PlacedPartView.of),
     payment.choice.map(ChosenPartView.of),
     payment.suggested.map(LineAtView.of),
-    payment.suggestedCategories.map(_.value)
+    payment.suggestedCategories.map(_.value),
+    payment.lacks.map(_.id)
   )
 
 /** A choice that counts nowhere, since its payment is in no table or has another number of equal
@@ -169,6 +172,20 @@ final case class PaymentsAnswer(
     payments: Vector[PaymentView],
     unused: Vector[UnusedChoiceView]
 ) derives ReadWriter
+
+/** What payments that a person looks at come to, each currency by itself, apart from what was
+  * `received`.
+  */
+final case class PaidSumsView(paid: TallyView, received: TallyView) derives ReadWriter
+
+object PaidSumsView:
+  private[ui] def of(payments: Vector[NumberedPayment]): PaidSumsView =
+    val (received, paid) =
+      payments.map(of => Money(of.id.amount, of.id.currency)).partition(_.amount.signum < 0)
+    PaidSumsView(
+      TallyView.of(Tally.of(paid.map(Some(_)))),
+      TallyView.of(Tally.of(received.map(of => Some(of.copy(amount = -of.amount)))))
+    )
 
 /** Money of a year that a person said was not paid from a grant, apart from what was `received`. */
 final case class NoGrantView(paid: TallyView, received: TallyView) derives ReadWriter

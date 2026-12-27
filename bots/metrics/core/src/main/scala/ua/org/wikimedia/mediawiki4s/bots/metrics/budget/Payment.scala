@@ -30,12 +30,19 @@ final case class PlacedPart(
 /** Where a payment stands again: `at` this number of another `table`, which names its line so. */
 final case class PaymentRow(table: String, at: Int, written: String) extends Unshown
 
+/** What a person cannot choose for a payment without. The `id` is what an answer has. */
+enum PaymentLack(val id: String):
+  case Day extends PaymentLack("day")
+  case Amount extends PaymentLack("amount")
+  case Currency extends PaymentLack("currency")
+
 /** A payment as a person sees it who puts it on a line: the row `at` this number of a `table`, with
   * its `words`. `paid` is how a choice names it, `None` where its day or its money is not known, so
   * that nobody can choose, and `document` the number of its document. `written` is how the table
   * names its line, and `others` are the rows of other tables that are the same payment. On a
   * `suggested` line nothing counts until a person takes it, and there is one only for a payment
-  * that is on none; so it is with the `suggestedCategories` of one that has none.
+  * that is on none; so it is with the `suggestedCategories` of one that has none. It `lacks`
+  * something exactly where it has no `paid`.
   */
 final case class Payment(
     table: String,
@@ -50,7 +57,8 @@ final case class Payment(
     parts: Vector[PlacedPart],
     choice: Option[PaymentChoice],
     suggested: Vector[LineAt],
-    suggestedCategories: Vector[CategoryKey]
+    suggestedCategories: Vector[CategoryKey],
+    lacks: Vector[PaymentLack]
 ) extends Unshown:
 
   /** Whether it is shown with a `year`: that of its day or of a line that a person put it on, or

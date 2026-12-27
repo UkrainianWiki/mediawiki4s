@@ -4,6 +4,7 @@ import budgetHeadingsProblem from './samples/budget-headings-problem.json'
 import budgetHeadings from './samples/budget-headings.json'
 import budgetMoveTried from './samples/budget-move-tried.json'
 import budgetOffered from './samples/budget-offered.json'
+import budgetPaymentSums from './samples/budget-payment-sums.json'
 import budgetPayments from './samples/budget-payments.json'
 import budgetProblems from './samples/budget-problems.json'
 import budgetReadNew from './samples/budget-read-new.json'
@@ -108,6 +109,7 @@ import {
   type HeldReportView,
   type LiveReportView,
   type NamesView,
+  type PaidSumsView,
   type PaymentsAnswer,
   type PeopleView,
   type ProjectView,
@@ -180,6 +182,7 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof budgetReadRefused, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetOffered, BudgetOfferedAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetMoveTried, MoveTriedView>>,
+  true satisfies NoneOf<Unknown<typeof budgetPaymentSums, PaidSumsView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -397,6 +400,12 @@ describe('The samples of the API', () => {
     const { from, to } = budgetMoveTried satisfies Json<MoveTriedView>
     expect(from).toMatchObject({ granted: '350.0', over: false })
     expect(to.left).toEqual({ amount: '450.5', atMost: true })
+  })
+
+  it('of what payments come to keep received money and currencies apart', () => {
+    const { paid, received } = budgetPaymentSums satisfies Json<PaidSumsView>
+    expect(paid.sums.map(({ currency }) => currency)).toEqual(['EUR', 'USD'])
+    expect(received).toMatchObject({ rows: 1, sums: [{ currency: 'USD', amount: '20' }] })
   })
 
   it('of the payments of a statement tell where each stands, and the budget their sums', () => {

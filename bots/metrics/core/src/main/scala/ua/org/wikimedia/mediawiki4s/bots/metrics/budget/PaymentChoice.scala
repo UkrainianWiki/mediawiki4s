@@ -97,6 +97,8 @@ enum ChoiceProblem(val text: String):
 final case class PaymentChoice(payment: NumberedPayment, parts: Vector[PaymentPart])
     extends Unshown:
 
+  def lines: Vector[LineAt] = parts.flatMap(_.line)
+
   /** Each once. */
   def categories: Vector[CategoryKey] = parts.flatMap(_.category).distinct
 
@@ -168,15 +170,19 @@ object PaymentChoice:
       )
     )
 
-  /** Why a `choice` that a person gives cannot be made in the `budget`, with these `categories`. */
+  /** Why a `choice` that a person gives cannot be made in the `budget`, with these `categories`.
+    * The lines and categories of the choices that the payment `had` may stay, though they are gone.
+    */
   def problem(
       choice: PaymentChoice,
       budget: Budget,
-      categories: Vector[Category]
+      categories: Vector[Category],
+      had: Vector[PaymentChoice]
   ): Option[ChoiceProblem] =
-    if !choice.parts.flatMap(_.line).forall(budget.linesAt) then Some(ChoiceProblem.NoLine)
-    else if !choice.categories.forall(categories.map(_.key).contains) then
-      Some(ChoiceProblem.NoCategory)
+    val lines = budget.linesAt ++ had.flatMap(_.lines)
+    val keys = categories.map(_.key) ++ had.flatMap(_.categories)
+    if !choice.lines.forall(lines) then Some(ChoiceProblem.NoLine)
+    else if !choice.categories.forall(keys.contains) then Some(ChoiceProblem.NoCategory)
     else unfit(choice)
 
   /** Why the parts of a `choice` are none. */

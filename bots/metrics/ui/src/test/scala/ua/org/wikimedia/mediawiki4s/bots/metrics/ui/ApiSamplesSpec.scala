@@ -1324,6 +1324,20 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
 
   sample("budget-payments", stated(_.budget.payments(2026, of => fail(of.message))))
 
+  /** What a few payments that a person ticked come to, one of them received. */
+  sample(
+    "budget-payment-sums",
+    PaidSumsView.of(
+      Vector((60, "USD", "13"), (90, "USD", "12"), (25, "EUR", "15"), (-20, "USD", "16")).map {
+        (amount, currency, document) =>
+          NumberedPayment(
+            PaymentId.of(LocalDate.parse("2026-01-20"), Money(amount, currency), document),
+            Nth.Only
+          )
+      }
+    )
+  )
+
   /** A second fund with the lines of the plan, of whose spending no table tells anything. */
   sample(
     "budget-missing",

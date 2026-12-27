@@ -92,9 +92,19 @@ private[budget] final class ExpensePlacing(
         else Vector.empty,
         if row.paid.isDefined && row.parts.exists(_.lacksCategory) then
           suggested.categories(row.words)
-        else Vector.empty
+        else Vector.empty,
+        lacking(row.rows.head)
       )
     }
+
+  /** What is to be told of a row before a person can choose for it. */
+  private def lacking(of: ReadRow): Vector[PaymentLack] =
+    val hasMoney = of.money.isDefined
+    Vector(
+      Option.when(of.row.date.isEmpty)(PaymentLack.Day),
+      Option.when(!hasMoney && of.row.amount.isEmpty)(PaymentLack.Amount),
+      Option.when(!hasMoney && currencyOf(of.table, of.row).isEmpty)(PaymentLack.Currency)
+    ).flatten
 
   /** The same line in the budget year of the `row`, where it is there. */
   private def inYearOf(row: ExpenseRow, line: LineAt): Option[LineAt] =

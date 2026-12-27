@@ -1911,6 +1911,16 @@ export interface PaymentView {
   suggested: LineAt[]
   /** The same of categories, by their keys. */
   suggestedCategories: string[]
+  /** What has to be told before anybody can choose: something exactly where `nth` is `null`. */
+  lacks: PaymentLack[]
+}
+
+export type PaymentLack = 'day' | 'amount' | 'currency'
+
+/** What payments come to, apart from money that was received. */
+export interface PaidSumsView {
+  paid: TallyView
+  received: TallyView
 }
 
 /**

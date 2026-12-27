@@ -235,6 +235,20 @@ class BudgetCategoriesSpec extends AnyFlatSpec with StatementRequests:
     categories(back)("unknown") shouldBe ujson.Arr()
   }
 
+  it should "leave a removed one to the payments that have it, also when they are saved" in {
+    val of = stated("2026-01-10;100;7", "2026-01-12;50;8")
+    val chosen = having(on("example-prizes"), "category" -> "prizes")
+    ok(saveIn(of, "en", put(paid(of, "7"), chosen))): Unit
+    ok(change(of, "prizes" -> 1)(entry("food", "Food"))): Unit
+    val moved = having(on("example-postage"), "category" -> "prizes")
+    ok(save(of, put(paid(of, "7"), moved), put(paid(of, "8"), on("example-postage")))): Unit
+    ok(save(of, put(paid(of, "7"), having(moved, "category" -> "food")))): Unit
+    // An undo gives it back; nobody else gets it.
+    ok(save(of, put(paid(of, "7"), moved))): Unit
+    paid(of, "7")("choice") shouldBe ujson.Arr(moved)
+    why(save(of, put(paid(of, "8"), moved)), 409) should include("2026-01-12, 50 USD")
+  }
+
   it should "be refused on another version, with a key not known, twice, or without a name" in {
     val of = stated("2026-01-10;100;7")
     ok(change(of)(entry("food", "Food"))): Unit

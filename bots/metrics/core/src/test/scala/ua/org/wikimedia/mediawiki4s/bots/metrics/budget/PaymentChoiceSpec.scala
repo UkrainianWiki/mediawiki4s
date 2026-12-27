@@ -204,7 +204,8 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers with PaymentTables:
   }
 
   it should "be refused where its parts do not make it" in {
-    def problem(choice: PaymentChoice) = PaymentChoice.problem(choice, Ours, Vector.empty)
+    def problem(choice: PaymentChoice) =
+      PaymentChoice.problem(choice, Ours, Vector.empty, Vector.empty)
     problem(divided("400", Some(Rent) -> "100", None -> "300")) shouldBe None
     problem(put("0", Rent)) shouldBe None
     for parts <- Vector(
@@ -410,7 +411,9 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers with PaymentTables:
           PaymentChoice(of, Vector(quarter, part(one(lines*), of.id.amount * 3 / 4)))
         )
       }
-      choices.flatMap(PaymentChoice.problem(_, Ours, Vector.empty)).toSet should not contain
+      choices
+        .flatMap(PaymentChoice.problem(_, Ours, Vector.empty, Vector.empty))
+        .toSet should not contain
         ChoiceProblem.NotWhole
       val read = placed(choices*)(table(rows*))
       def sumOf(money: Vector[Money]) =

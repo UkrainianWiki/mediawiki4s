@@ -139,7 +139,8 @@ class CategorySpec extends AnyFlatSpec with Matchers with PaymentTables:
   }
 
   "A choice" should "be refused with a category that the list lacks, or with nothing" in {
-    def problem(choice: PaymentChoice) = PaymentChoice.problem(choice, Ours, Vector(Mail))
+    def problem(choice: PaymentChoice) =
+      PaymentChoice.problem(choice, Ours, Vector(Mail), Vector.empty)
     problem(only(paid("400"), Mail)) shouldBe None
     problem(inCategory(put("400", Rent), Prizes)) shouldBe Some(ChoiceProblem.NoCategory)
     val nothing = PaymentPart(PutOn.AsWritten, None, BigDecimal(400))

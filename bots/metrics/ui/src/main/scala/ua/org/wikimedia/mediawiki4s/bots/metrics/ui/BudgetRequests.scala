@@ -165,6 +165,9 @@ private[ui] object BudgetRequests:
   private val KeyKey = "key"
   private val PaymentsKey = "payments"
 
+  /** By what a payment is named. */
+  private val NameKeys = Vector("day", "amount", "currency", "document", "nth", "of")
+
   def read(body: Vector[Byte]): Option[BudgetReadRequest] = parsed(body) { json =>
     val from = (text(json, FileKey), text(json, AddressKey)) match
       case (Some(name), None) => BudgetFrom.File(name)
@@ -278,6 +281,15 @@ private[ui] object BudgetRequests:
     )
   }.filter(_.payments.nonEmpty)
 
+  /** Payments whose sum is asked for; none that has another field. */
+  def paymentsToSum(body: Vector[Byte]): Option[Vector[NumberedPayment]] = parsed(body) { json =>
+    exactly(json, PaymentsKey)
+    json(PaymentsKey).arr.toVector.map { one =>
+      exactly(one, NameKeys*)
+      nameOf(one)
+    }
+  }.filter(_.nonEmpty)
+
   def categories(body: Vector[Byte]): Option[CategoriesRequest] = parsed(body) { json =>
     exactly(json, VersionKey, YearKey, "categories", "removed")
     CategoriesRequest(
@@ -301,7 +313,10 @@ private[ui] object BudgetRequests:
     CategoryKey.read(json.str).getOrElse(refused("a category is a key"))
 
   private def paymentOf(json: ujson.Value): (NumberedPayment, Vector[PaymentPartAsked]) =
-    exactly(json, "day", "amount", "currency", "document", "nth", "of", "parts")
+    exactly(json, NameKeys :+ "parts"*)
+    nameOf(json) -> json("parts").arr.toVector.map(partOf)
+
+  private def nameOf(json: ujson.Value): NumberedPayment =
     val currency = json("currency").str
     val nth = Nth(whole(json("nth")), whole(json("of")))
     if !Fund.Currency.matches(currency) then refused("a currency is a code")
@@ -311,7 +326,7 @@ private[ui] object BudgetRequests:
       Money(sum(json("amount")), currency),
       json("document").str
     )
-    NumberedPayment(id, nth) -> json("parts").arr.toVector.map(partOf)
+    NumberedPayment(id, nth)
 
   private def partOf(json: ujson.Value): PaymentPartAsked =
     exactly(json, FundKey, YearKey, KeyKey, "noGrant", "category", "part")
