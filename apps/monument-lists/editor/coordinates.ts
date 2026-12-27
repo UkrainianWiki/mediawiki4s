@@ -15,7 +15,7 @@ const mostDecimals = 6
 const decimals = (number: string): number => number.split('.')[1]?.length ?? 0
 
 /** The number as a list writes it: its own digits, or rounded where it has too many. */
-function written(number: string): string {
+export function written(number: string): string {
   return decimals(number) > mostDecimals ? Number(number).toFixed(mostDecimals) : number
 }
 

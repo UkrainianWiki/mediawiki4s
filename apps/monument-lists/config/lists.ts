@@ -88,6 +88,8 @@ export interface ListConfig {
   references?: { template: string; titlesFrom: string }[]
   /** The field filled for the parts of a complex, which may share a register number. */
   complexField?: string
+  /** The field of the street address, held against Wikidata's. */
+  addressField?: string
 }
 
 /** What is read of a configuration of the monuments database. */
@@ -124,6 +126,7 @@ export interface MoreConfig
     | 'bounds'
     | 'references'
     | 'complexField'
+    | 'addressField'
   > {
   /** The local names of the template namespace. */
   prefixes?: string[]
@@ -179,7 +182,7 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   const { columns = [] } = rest
   refuse(id, 'unknown columns', columns.filter(name => !names.includes(name)))
   refuse(id, 'columns given twice', columns.filter((name, i) => columns.indexOf(name) !== i))
-  const { complexField, summaryTag, changeTag } = more
+  const { complexField, addressField, summaryTag, changeTag } = more
   if (summaryTag !== undefined && !/^#[^\s#]+$/.test(summaryTag)) {
     throw new Error(`${id}: summaryTag is no hashtag: ${summaryTag}`)
   }
@@ -188,6 +191,9 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   }
   if (complexField !== undefined && !names.includes(complexField)) {
     refuse(id, 'unknown complex field', [complexField])
+  }
+  if (addressField !== undefined && !names.includes(addressField)) {
+    refuse(id, 'unknown address field', [addressField])
   }
   for (const { name, kind, choices = [] } of fields) {
     if (!kinds.includes(kind)) throw new Error(`${id}: ${name} is of an unknown kind, ${kind}`)

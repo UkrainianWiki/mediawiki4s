@@ -9,7 +9,7 @@ import {
   cdxIconNext,
   cdxIconPrevious
 } from '@wikimedia/codex-icons'
-import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
@@ -24,6 +24,7 @@ import { outdated, type Draft } from './drafts.ts'
 import FieldNotes from './FieldNotes.vue'
 import FormField from './FormField.vue'
 import RowMenu from './RowMenu.vue'
+import { rowsKey } from './rowMenu.ts'
 import CoordinateInput, { type Axis } from './inputs/CoordinateInput.vue'
 import { rowNotes, type Note } from './notes.ts'
 
@@ -61,6 +62,8 @@ const emit = defineEmits<{
 
 const msg = useMessages()
 const { config } = useEditor()
+const rowsOf = inject(rowsKey)
+const itemField = config.fields.some(field => field.kind === 'wikidata')
 
 /** The fields to show: the list's in its order, then those of the row that it does not name. */
 const fields = computed((): { field: Field; label: string }[] => {
@@ -280,6 +283,13 @@ function keydown(event: KeyboardEvent): void {
       </CdxButton>
     </header>
     <div v-for="row in [view]" :key="row.key" class="ml-form__body">
+      <CdxButton
+        v-if="itemField"
+        class="ml-form__wikidata"
+        @click="rowsOf!.run(row.key, 'wikidata')"
+      >
+        {{ msg('row-wikidata') }}
+      </CdxButton>
       <p v-if="row.added || row.moved" class="ml-form__state">
         {{ msg(row.added ? 'row-new' : 'row-moved') }}
       </p>
@@ -359,6 +369,10 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style>
+.ml-form__wikidata {
+  margin-bottom: 0.5rem;
+}
+
 .ml-form {
   box-sizing: border-box;
   min-width: 0;

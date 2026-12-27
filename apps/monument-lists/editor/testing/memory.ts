@@ -22,6 +22,8 @@ export interface Holdings {
   files?: Record<string, { thumb: string; text?: string }>
   /** The titles of articles. */
   articles?: string[]
+  /** Items of Wikidata by id, with their claims as the wiki gives them; `redirect` is its target. */
+  entities?: Record<string, { claims: object; redirect?: string }>
 }
 
 interface Saved {
@@ -33,7 +35,7 @@ interface Saved {
 
 export function memoryWiki(
   pages: Record<string, string>,
-  { files = {}, articles = [] }: Holdings = {}
+  { files = {}, articles = [], entities = {} }: Holdings = {}
 ): MemoryWiki {
   let last = 0
   const revisions = new Map(
@@ -121,6 +123,19 @@ export function memoryWiki(
     return { query: { prefixsearch: found.map(title => ({ title })) } }
   }
 
+  function items(params: Params): unknown {
+    const made = String(params.ids)
+      .split('|')
+      .map(id => {
+        const found = entities[id]
+        if (!found) return [id, { id, missing: '' }]
+        const { claims, redirect } = found
+        const redirects = redirect && { redirects: { from: id, to: redirect } }
+        return [redirect ?? id, { id: redirect ?? id, claims, ...redirects }]
+      })
+    return { entities: Object.fromEntries(made) }
+  }
+
   const asked: Params[] = []
 
   const wiki: MemoryWiki = {
@@ -128,6 +143,7 @@ export function memoryWiki(
     listed: 500,
     async get(params) {
       asked.push(params)
+      if (params.action === 'wbgetentities') return items(params)
       if (params.action === 'query') {
         if (params.meta === 'userinfo') return { query: { userinfo: { id: 1, name: 'ExampleUser' } } }
         if (params.prop === 'revisions') return query(params)

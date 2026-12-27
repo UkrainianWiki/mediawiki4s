@@ -15,7 +15,7 @@ import {
   type Revision,
   type Saved
 } from '../wiki/pages.ts'
-import { takesAt, type applyChanges, type Change, type Layout, type Place } from '../wikitext/change.ts'
+import { takesAt, type applyChanges, type Change, type Layout, type Place, type Source } from '../wikitext/change.ts'
 import { mendedText, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page, type Span } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
@@ -613,7 +613,7 @@ export function useList(
    * Many values at once, as one step, as a preview has told them: none of them is written where a
    * row or a value is no longer as the preview found it, or a row takes none.
    */
-  function setEach(writes: readonly Write[]): Applied {
+  function setEach(writes: readonly Write[], source?: Source): Applied {
     const sheet = editable()
     if (!sheet) return 'busy'
     const views = new Map(rows.value.map(view => [view.key, view]))
@@ -625,7 +625,8 @@ export function useList(
     if (stale) return 'gone'
     edit((sheet, list) =>
       writes.reduce(
-        (made, { key, field, to }) => setValue(sheet, made, written.order, key, field, to),
+        (made, { key, field, to }) =>
+          setValue(sheet, made, written.order, key, field, to, source),
         list
       )
     )

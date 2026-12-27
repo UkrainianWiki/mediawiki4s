@@ -7,7 +7,7 @@ import type { MessageKey, Msg } from '../i18n/messages.ts'
 import type { Blocked, RowBlocks, RowView } from '../state/useList.ts'
 import { idIn } from './notes.ts'
 
-export type RowAction = keyof RowBlocks | 'restore'
+export type RowAction = keyof RowBlocks | 'restore' | 'wikidata'
 
 /** How a row's menu reaches the list, wherever in the editor it stands. */
 export interface Rows {
@@ -45,11 +45,16 @@ export function menuItems(
   config: ListConfig,
   closed?: string
 ): MenuButtonItemData[] {
-  return entries.map(([value, label]) => {
+  const made: MenuButtonItemData[] = entries.map(([value, label]) => {
     const why = blocks[value]
     const note = value === 'duplicate' ? msg('row-duplicate-note') : undefined
     const description = closed ?? (why ? blockedText(msg, why, view, config) : note)
     const disabled = !!closed || !!why
     return { value, label: msg(label), ...(description && { description }), disabled }
   })
+  // Looking is always possible; only a copied value changes the row.
+  if (config.fields.some(field => field.kind === 'wikidata')) {
+    made.push({ value: 'wikidata', label: msg('row-wikidata') })
+  }
+  return made
 }

@@ -51,6 +51,7 @@ import { useIdChecks } from './idChecks.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
 import ArrivalNote from './ArrivalNote.vue'
 import ConflictDialog from './ConflictDialog.vue'
+import WikidataPanel from './WikidataPanel.vue'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
 import PasteDialog, { type Pasted } from './PasteDialog.vue'
@@ -483,6 +484,19 @@ function addNew(key: number | undefined, table: number): void {
   if (why) tell(blockedText(msg, why))
 }
 
+/** The row that is held against its Wikidata item. */
+const comparing = ref<number>()
+async function closeWikidata(): Promise<void> {
+  const key = comparing.value
+  comparing.value = undefined
+  await nextTick()
+  // The dialog gives the focus back in its own time, and what opened it may be gone by then.
+  setTimeout(() => {
+    if (key !== undefined && opened.value !== key) void goOn(key, 'row')
+    else keepFocus()
+  })
+}
+
 function runRow(key: number, action: RowAction): void {
   done.value = ''
   const view = listed.value.find(row => row.key === key)
@@ -498,6 +512,8 @@ function runRow(key: number, action: RowAction): void {
   } else if (action === 'toSection') {
     section.value = null
     moving.value = key
+  } else if (action === 'wikidata') {
+    comparing.value = key
   } else if (action === 'restore') {
     list.restore(key)
     void goOn(key, 'row')
@@ -1004,6 +1020,13 @@ const found = computed(() => {
       @close="closeReview"
       @go="goTo"
       @settle="toConflicts"
+    />
+    <WikidataPanel
+      :row="comparing"
+      :list="list"
+      :language="language"
+      :readonly="readonly"
+      @close="closeWikidata"
     />
     <ConflictDialog
       :open="settling"

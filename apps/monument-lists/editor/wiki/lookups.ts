@@ -416,10 +416,12 @@ export async function places(apis: Apis, typed: string): Promise<string[]> {
 interface Claim {
   rank: 'preferred' | 'normal' | 'deprecated'
   mainsnak: { datavalue?: { value: unknown } }
+  qualifiers?: Record<string, unknown>
 }
 
 interface Entity {
   missing?: unknown
+  redirects?: { from: string; to: string }
   claims?: Partial<Record<string, Claim[]>>
 }
 
@@ -466,6 +468,84 @@ export async function wikidataValues(
     }
   }
   return rows
+}
+
+/** What is compared of an item, by the property that each is. */
+const properties = {
+  id: 'P2186',
+  image: 'P18',
+  commonscat: 'P373',
+  coordinates: 'P625',
+  address: 'P6375'
+} as const
+
+export type WikidataKey = keyof typeof properties
+
+export interface Statement {
+  value: string
+  point?: { lat: number; lon: number }
+  /** The language of a text, where it is not the one asked for. */
+  lang?: string
+  preferred?: true
+  /** It has qualifiers, which may narrow what it says. */
+  qualified?: true
+}
+
+export interface WikidataItem {
+  /** The item that answered: another than the one asked, where that is a redirect. */
+  item: string
+  redirected?: true
+  claims: Record<WikidataKey, Statement[]>
+}
+
+function statementOf(claim: Claim): Statement | undefined {
+  const value = claim.mainsnak.datavalue?.value
+  if (value === undefined || claim.rank === 'deprecated') return undefined
+  const more = {
+    ...(claim.rank === 'preferred' && { preferred: true as const }),
+    ...(claim.qualifiers && Object.keys(claim.qualifiers).length && { qualified: true as const })
+  }
+  if (typeof value === 'string') return { value, ...more }
+  const { latitude, longitude, text, language } = value as Partial<{
+    latitude: number
+    longitude: number
+    text: string
+    language: string
+  }>
+  if (text !== undefined) return { value: text, lang: language, ...more }
+  if (latitude === undefined || longitude === undefined) return undefined
+  return { value: `${latitude}, ${longitude}`, point: { lat: latitude, lon: longitude }, ...more }
+}
+
+/**
+ * All that an item says of what a row is compared by, asked of Wikidata once; nothing where there
+ * is no such item. Of the texts, those of `language` where it has any.
+ */
+export async function wikidataItem(
+  apis: Apis,
+  item: string,
+  language: string
+): Promise<WikidataItem | undefined> {
+  const { entities }: { entities: Record<string, Entity> } = await apis.wikidata.get({
+    action: 'wbgetentities',
+    ids: item,
+    props: 'claims'
+  })
+  const entity = Object.values(entities)[0]
+  if (!entity || entity.missing !== undefined) return undefined
+  const claims = Object.fromEntries(
+    Object.entries(properties).map(([key, property]) => [
+      key,
+      (entity.claims?.[property] ?? []).flatMap(claim => statementOf(claim) ?? [])
+    ])
+  ) as WikidataItem['claims']
+  const own = claims.address.filter(one => one.lang === language)
+  if (own.length) claims.address = own.map(({ lang: _, ...statement }) => statement)
+  return {
+    item: entity.redirects?.to ?? item,
+    ...(entity.redirects && { redirected: true as const }),
+    claims
+  }
 }
 
 /** The account that the wiki sees in this session: its name, or that nobody is logged in. */
