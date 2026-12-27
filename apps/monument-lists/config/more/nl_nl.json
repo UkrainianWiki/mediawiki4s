@@ -1,4 +1,9 @@
 {
+  "summaryTag": "#monumentlists",
+  "addressField": "adres",
+  "displayOptions": ["miniatuur", "links", "rechts", "gecentreerd"],
+  "filePrefixes": ["Bestand", "Afbeelding"],
+  "categoryPrefixes": ["Categorie"],
   "prefixes": [
     "Sjabloon",
     "Template"

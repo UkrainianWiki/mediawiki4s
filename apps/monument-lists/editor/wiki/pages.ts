@@ -15,7 +15,7 @@ export interface Revision {
  * next save.
  */
 export type Saved =
-  | { kind: 'saved'; revision: number; over?: number }
+  | { kind: 'saved'; revision: number; over?: number; untagged?: true }
   | { kind: 'unchanged' }
   | { kind: 'stale' }
   | { kind: 'refused'; code: string; message: string }
@@ -39,6 +39,9 @@ const content = { prop: 'revisions', rvprop: 'ids|content', rvslots: 'main' }
 
 interface Answered {
   revid: number
+  /** Absent when hidden from the reader, as `comment` is. */
+  user?: string
+  comment?: string
   /** Without content when the text is hidden from the reader. */
   slots?: { main: { content?: string } }
 }
@@ -126,6 +129,39 @@ export async function revisionsBetween(
   return ids.map(id => ({ title, id, text: texts.get(id)! }))
 }
 
+/** A revision by who made it and with what summary; neither where it is hidden from the reader. */
+export interface Signed {
+  id: number
+  user?: string
+  comment?: string
+}
+
+/**
+ * The revisions of a page after one up to another, oldest first, with their users and summaries.
+ * `all` is false where the wiki did not list them all at once.
+ */
+export async function savesSince(
+  api: WikiApi,
+  title: string,
+  after: number,
+  until: number
+): Promise<{ revisions: Signed[]; all: boolean }> {
+  const answer: PageAnswer = await api.get({
+    action: 'query',
+    prop: 'revisions',
+    titles: title,
+    rvprop: 'ids|user|comment',
+    rvdir: 'newer',
+    rvstartid: after,
+    rvendid: until,
+    rvlimit: 'max'
+  })
+  const revisions = pageOf(answer)
+    .revisions.filter(({ revid }) => revid !== after)
+    .map(({ revid: id, user, comment }) => ({ id, user, comment }))
+  return { revisions, all: answer.continue === undefined }
+}
+
 interface Edited {
   edit?: {
     result?: string
@@ -142,15 +178,28 @@ function refused({ code, message }: WikiError): Saved {
   return { kind: 'refused', code, message }
 }
 
+export interface SaveOptions {
+  /** The account that the save is to be made as: the wiki refuses it from another one. */
+  account?: string
+  /** A change tag to mark the edit with. */
+  tag?: string
+}
+
+/** Refusals of the tag alone, made before anything is saved. */
+const tagRefused = (error: unknown): boolean =>
+  error instanceof WikiError && /^(badtags|tags-apply-)/.test(error.code)
+
 /**
  * Saves the text of a page over the revision it was made from, as one edit. Rejects with
- * UnknownOutcome when no answer told how the edit ended; it is not sent again.
+ * UnknownOutcome when no answer told how the edit ended; it is not sent again. An edit that the
+ * wiki refuses for its tag is sent once more without it, which the answer tells as `untagged`.
  */
 export async function save(
   api: WikiApi,
   base: Revision,
   text: string,
-  summary: string
+  summary: string,
+  { account, tag }: SaveOptions = {}
 ): Promise<Saved> {
   try {
     if ((await latestRevision(api, base.title)) !== base.id) return { kind: 'stale' }
@@ -159,17 +208,26 @@ export async function save(
     throw error
   }
   if (text === base.text) return { kind: 'unchanged' }
+  const params: Params = {
+    action: 'edit',
+    title: base.title,
+    text,
+    summary,
+    baserevid: base.id,
+    nocreate: true,
+    assert: 'user',
+    ...(account !== undefined && { assertuser: account })
+  }
   let answer: Edited
+  let untagged = false
   try {
-    answer = await api.edit({
-      action: 'edit',
-      title: base.title,
-      text,
-      summary,
-      baserevid: base.id,
-      nocreate: true,
-      assert: 'user'
-    })
+    try {
+      answer = await api.edit(tag === undefined ? params : { ...params, tags: tag })
+    } catch (error) {
+      if (tag === undefined || !tagRefused(error)) throw error
+      untagged = true
+      answer = await api.edit(params)
+    }
   } catch (error) {
     if (error instanceof WikiError) {
       return error.code === 'editconflict' ? { kind: 'stale' } : refused(error)
@@ -187,6 +245,7 @@ export async function save(
   return {
     kind: 'saved',
     revision: newrevid!,
-    ...(oldrevid !== undefined && oldrevid !== base.id && { over: oldrevid })
+    ...(oldrevid !== undefined && oldrevid !== base.id && { over: oldrevid }),
+    ...(untagged && { untagged: true as const })
   }
 }

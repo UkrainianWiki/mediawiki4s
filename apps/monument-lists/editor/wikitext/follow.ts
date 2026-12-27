@@ -27,8 +27,6 @@ interface Following {
 /** The same, with the table of the new page that one of the old is, when that can be told. */
 interface Followed extends Following {
   tableThrough: (table: number) => number | undefined
-  /** Whether ids are a placeholder, which tells no row: see placeholders. */
-  placeholder: (ids: string[]) => boolean
   /** Set when the versions in between were left out, since following them would take too long. */
   versionsIgnored?: true
 }
@@ -58,13 +56,14 @@ type State = { at: number } | { may: number[] } | { lost: Seen; spoilt: boolean 
  *
  * Rows are followed from each version to the next, and the steps composed: a row in doubt at one
  * step stays in doubt, a row gone at one stays gone, but in two cases.
- * - A row that went comes back in a row that can be changed, that no row of the version before was
- *   followed to and under whose ids no other row stood there, with no value of the row as the
- *   person saw it replaced by another: every value as it was last seen or
- *   as the person saw it, or as it was last seen but for values left out or added, one of them
- *   telling: a value no other row of either page has, of a field whose values are not common by
- *   nature (`commonFields`: towns, choices and the like, which on a short page one row may hold
- *   alone). A corrected id is followed by such a value too.
+ * - A row that went comes back in a row that can be changed, or in one that cannot and has every
+ *   value as the person saw it, that no row of the version before was followed to and under whose
+ *   ids no other row stood there, with no value of the row as the person saw it replaced by
+ *   another: every value as it was last seen or as the person saw it, or as it was last seen but
+ *   for values left out or added, one of them telling: a value no other row of either page has, of
+ *   a field whose values are not common by nature (`commonFields`: towns, choices and the like,
+ *   which on a short page one row may hold alone). A corrected id is followed by such a value
+ *   too.
  * - A row spoilt (not changeable, as with a stray parameter) is followed again once it is mended.
  *
  * Where the steps and the comparison of `old` with `fresh` alone disagree, the person is asked, with
@@ -98,7 +97,7 @@ export function followThrough(
     const following = step(old, fresh, seen)
     const tableThrough = (table: number): number | undefined =>
       tableIn(old, fresh, table, following.found)
-    return { ...following, tableThrough, placeholder }
+    return { ...following, tableThrough }
   }
   if (pages.length <= 2) return ends()
   const persons = old.rows.map(seen)
@@ -162,7 +161,6 @@ export function followThrough(
   return {
     found,
     tableThrough,
-    placeholder,
     likely: from => {
       const state = states[from]!
       if ('at' in state) return [state.at]
@@ -175,7 +173,10 @@ export function followThrough(
  * Which ids are written in place of one, as `S/N` on many rows, and tell no row by themselves:
  * those not of the pattern, or, without one, those that stand on two rows of a page or more.
  */
-function placeholders({ idFields, idPattern }: RowRules, pages: Page[]): (ids: string[]) => boolean {
+export function placeholders(
+  { idFields, idPattern }: RowRules,
+  pages: Page[]
+): (ids: string[]) => boolean {
   if (idPattern !== undefined) {
     const pattern = new RegExp(idPattern)
     return ids => !pattern.test(ids.join('-'))
