@@ -44,8 +44,8 @@ private[budget] final class BudgetFund(
         currency = tables.flatMap(_.columns.currency).headOption,
         local = tables.flatMap(_.columns.local).headOption,
         rate = Option(rates).collect { case Vector(one) => one },
-        revenues = revenues.lines,
-        lines = expenses.lines,
+        revenues = revenues.placed.lines,
+        lines = expenses.placed.lines,
         budgeted = budgeted.sum,
         spent = spent.sum
       ),
@@ -57,8 +57,27 @@ private[budget] final class BudgetFund(
       told = tables.flatMap(_.told) ++
         Option.when(rates.sizeIs > 1)(s"$sheet: the tables of $name have several rates") ++
         unheaded(parts) ++ rows.flatten.flatMap(_.told) ++ nameless.flatMap(_.row.told) ++
-        revenues.told ++ expenses.told ++ (budgeted.told ++ spent.told).toVector.distinct
+        revenues.told ++ expenses.told ++ (budgeted.told ++ spent.told).toVector.distinct ++
+        unequal("budgeted", _.budgeted, revenues, revenues.total.flatMap(_.budgeted.sum)) ++
+        unequal("budgeted", _.budgeted, expenses, budgeted.sum) ++
+        unequal("spent", _.spent, revenues, revenues.total.flatMap(_.spent.sum)) ++
+        unequal("spent", _.spent, expenses, spent.sum)
     )
+
+  /** What is told of a total that is another than the sum of the lines under none. */
+  private def unequal(
+      sort: String,
+      sumOf: PlacedLines => Option[BigDecimal],
+      of: SectionRead,
+      total: Option[BigDecimal]
+  ): Option[String] =
+    for
+      sum <- total
+      lines <- sumOf(of.placed)
+      why <- BudgetTree.differing(sort, sum, lines)
+    yield
+      val place = of.total.fold("beside the lines")(row => s"row ${row.at}")
+      s"$sheet: $place: $why"
 
   private def rowsOf(table: BudgetTable): Vector[BudgetRow] =
     table.title.filter(headings.contains).map(of => BudgetRow.ofTitle(of.row, of.text)).toVector ++
@@ -103,7 +122,7 @@ private[budget] final class BudgetFund(
     val placed = BudgetTree.of(own, total)
     val left = others.filter(_.hasSum)
     SectionRead(
-      placed.lines,
+      placed,
       total,
       isLast,
       placed.told.map(why => s"$sheet: $why") ++ Option.when(left.nonEmpty)(
@@ -147,7 +166,7 @@ private[budget] final class BudgetFund(
 private[budget] object BudgetFund:
 
   private final case class SectionRead(
-      lines: Vector[ReadLine],
+      placed: PlacedLines,
       total: Option[BudgetRow],
       isTotalLast: Boolean,
       told: Vector[String]

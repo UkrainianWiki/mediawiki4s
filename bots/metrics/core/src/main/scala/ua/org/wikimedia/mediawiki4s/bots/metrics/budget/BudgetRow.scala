@@ -8,10 +8,11 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
   SheetView
 }
 
-/** A row of a budget's table. `takes` are the rows that its formula adds up; `isAlone` is of a name
-  * with nothing beside it, as a heading has; `hasFigure` counts the numbers and prices of units
-  * too, and `hasWords` tells of words in place of these, `isExplained` that all of these are words.
-  * One that `isTitle` stood above the headings of a table, and is the heading of all its lines.
+/** A row of a budget's table. `takes` are the rows that its formula adds up, one alone where it
+  * `isCopy` of the sum there; `isAlone` is of a name with nothing beside it, as a heading has;
+  * `hasFigure` counts the numbers and prices of units too, and `hasWords` tells of words in place
+  * of these, `isExplained` that all of these are words. One that `isTitle` stood above the headings
+  * of a table, and is the heading of all its lines.
   */
 private[budget] final case class BudgetRow(
     row: Int,
@@ -23,6 +24,7 @@ private[budget] final case class BudgetRow(
     budgeted: CellAmount,
     spent: CellAmount,
     takes: Set[Int],
+    isCopy: Boolean,
     isAlone: Boolean,
     hasFigure: Boolean,
     hasWords: Boolean,
@@ -65,6 +67,7 @@ private[budget] object BudgetRow:
       budgeted = CellAmount.Blank,
       spent = CellAmount.Blank,
       takes = Set.empty,
+      isCopy = false,
       isAlone = true,
       hasFigure = false,
       hasWords = false,
@@ -98,6 +101,8 @@ private[budget] final class BudgetRows(
     val figures = (columns.quantities ++ columns.sums).map(cell)
     val notes = columns.notes.map(cell).filterNot(sheet.isBlank).map(full)
     val note = Some((more ++ notes).mkString("; ")).filter(_.nonEmpty)
+    val summed = columns.sums.map(cell).filter(takes(_).nonEmpty)
+    val adding = summed.find(!isCopy(_)).orElse(summed.headOption)
     val inWords =
       columns.quantities.map(cell).map(at => Letters.findFirstIn(sheet.text(at)).isDefined)
     val dated = texts.find(at => sheet.cell(at).exists(_.date.isDefined))
@@ -110,7 +115,8 @@ private[budget] final class BudgetRows(
       note = note,
       budgeted = budgeted.own,
       spent = spent.own,
-      takes = columns.sums.map(at => takes(cell(at))).find(_.nonEmpty).getOrElse(Set.empty),
+      takes = adding.fold(Set.empty)(takes),
+      isCopy = adding.exists(isCopy),
       isAlone = name.nonEmpty && note.isEmpty && beside.isEmpty &&
         columns.sums.forall(at => sheet.isBlank(cell(at))),
       hasFigure = figures.exists(at => CellAmount.of(sheet, at, None).sum.exists(_.signum != 0)),
@@ -132,6 +138,10 @@ private[budget] final class BudgetRows(
       sum.plus.filter(of => of.column == at.column && of.row != at.row).map(_.row).toSet --
         sum.minus.map(_.row)
     }
+
+  /** Whether a formula is another cell alone, `=E2`, and no sum of it. */
+  private def isCopy(at: CellRef): Boolean =
+    sheet.cell(at).flatMap(_.formula).exists(text => Copy.matches(text.trim))
 
   private def full(at: CellRef): String =
     sheet.cell(at).fold("")(of => PublishedText.line(of.value))
@@ -188,6 +198,8 @@ private[budget] object BudgetRows:
 
   /** Below it two sums differ by the rounding of a workbook alone. */
   val Tolerance: BigDecimal = BigDecimal("0.5")
+
+  private val Copy = """\+?\$?[A-Za-z]{1,3}\$?[0-9]{1,7}""".r
 
   private val Letters = """\p{L}{2}""".r
 

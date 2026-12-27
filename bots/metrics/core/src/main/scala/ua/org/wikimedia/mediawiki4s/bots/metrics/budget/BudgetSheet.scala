@@ -84,9 +84,40 @@ private[budget] object BudgetSheet:
         heads.exists(_.hasPrices),
         funds.map(_.fund),
         notRead,
-        otherYear(sheet, tops, year).toVector ++ told
+        otherYear(sheet, tops, year).toVector ++
+          apart(sheet, groups, funds.map(_.fund.name), own) ++ told
       )
     )
+
+  /** What is told of several funds: that some may be the parts of one, and that none has the
+    * workbook's title.
+    */
+  private def apart(
+      sheet: SheetView,
+      funds: Vector[FundTables],
+      names: Vector[String],
+      own: Option[Title]
+  ): Vector[String] =
+    // A fund for certain is one that the heading of the names tells, or with revenues of its own.
+    val unsure = funds.zipWithIndex.collect {
+      case (of, at)
+          if of.tables
+            .forall(_.head.ownName.isEmpty) && (at == 0 || of.tables.forall(_.hasExpenses)) =>
+        of
+    }
+    val currencies = unsure.map(_.tables.flatMap(_.columns.currency).headOption)
+    val isOneMoney = currencies.distinct.sizeIs < currencies.size ||
+      (currencies.sizeIs > 1 && currencies.contains(None))
+    Option
+      .when(isOneMoney)(
+        s"${sheet.name}: read as ${funds.size} funds, since no line adds up the totals of its tables"
+      )
+      .toVector ++ own
+      .filter(title => funds.sizeIs > 1 && !names.contains(title.text))
+      .map(title =>
+        s"${sheet.name}: row ${title.row + 1}: the title of the workbook, which is that of none " +
+          "of the funds"
+      )
 
   private final case class Top(head: BudgetHead, title: Option[Title])
 

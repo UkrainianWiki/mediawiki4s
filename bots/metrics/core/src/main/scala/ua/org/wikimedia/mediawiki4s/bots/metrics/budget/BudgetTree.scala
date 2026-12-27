@@ -4,8 +4,15 @@ import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
 
-/** The lines of a section, each with what it stands under, and what of their places is told. */
-private[budget] final case class PlacedLines(lines: Vector[ReadLine], told: Vector[String]):
+/** The lines of a section, each with what it stands under, and what of their places is told.
+  * `budgeted` and `spent` are what the lines under none add up to, where that is known.
+  */
+private[budget] final case class PlacedLines(
+    lines: Vector[ReadLine],
+    budgeted: Option[BigDecimal],
+    spent: Option[BigDecimal],
+    told: Vector[String]
+):
 
   /** What the lines under none come to, one without a sum by those that stand under it. */
   def sum: BigDecimal =
@@ -59,19 +66,11 @@ private[budget] final class BudgetTree private (
 
   private val written: Map[Int, Set[Int]] =
     lines
+      // A line that has the sum of another does not hold it.
+      .filter(of => row(of).isTotal || !row(of).isCopy)
       .map(of => of -> row(of).takes.flatMap(byRow.get))
-      .filter { case (of, taken) => taken.nonEmpty && !isSameAs(of, taken) }
+      .filter { case (_, taken) => taken.nonEmpty }
       .toMap
-
-  /** Whether a line only has the sum of another one, which stands elsewhere by its number. */
-  private def isSameAs(of: Int, taken: Set[Int]): Boolean =
-    taken.sizeIs == 1 && taken.forall { other =>
-      val parts = for
-        own <- row(of).number
-        its <- row(other).number
-      yield !its.parts.startsWith(own.parts)
-      !row(of).isTotal && !lines.lift(place(of) + 1).contains(other) && parts.contains(true)
-    }
 
   private val totalled: Set[Int] = total.fold(Set.empty)(_.takes.flatMap(byRow.get))
 
@@ -93,7 +92,8 @@ private[budget] final class BudgetTree private (
     numbered.get(of).exists(above => written.get(above).exists(!_(of)))
 
   /** The heading above each line, up to the next heading, total or sum of lines above it. A table's
-    * title is that of the headings in the table too.
+    * title is that of the headings in the table too, and so is a heading right above another one,
+    * up to its total.
     */
   private val headed: Map[Int, Int] =
     val parts = written.view.filterKeys(!row(_).isTotal).values.flatten.toSet
@@ -107,12 +107,25 @@ private[budget] final class BudgetTree private (
             .map(of -> _)
         if row(of).isTitle then Headed(Some(of), None, before.found)
         else if row(of).isTotal || written.get(of).exists(_.exists(_ < of)) then
-          val isEnd = BudgetWords.isOverall(row(of).name)
-          before.copy(title = before.title.filterNot(_ => isEnd), heading = None)
-        else if row(of).isAlone then before.copy(heading = Some(of), found = under(before.title))
+          before.copy(
+            title = before.title.filterNot(isEnded(_, before.heading, of)),
+            heading = None
+          )
+        else if row(of).isAlone then
+          before.heading.filter(above => place(above) + 1 == place(of)) match
+            case Some(above) if !before.title.exists(row(_).isTitle) =>
+              val outer = before.copy(title = Some(above), found = before.found - above)
+              outer.copy(heading = Some(of), found = under(outer.title) - above)
+            case _ => before.copy(heading = Some(of), found = under(before.title))
         else before.copy(found = under(before.heading.orElse(before.title)))
       }
       .found
+
+  /** Whether a total is that of a title with headings, and not of the last of these alone. */
+  private def isEnded(title: Int, heading: Option[Int], total: Int): Boolean =
+    val name = BudgetWords.bare(row(total).name)
+    BudgetWords.isOverall(name) || name.contains(BudgetWords.bare(row(title).name)) ||
+    heading.exists(of => written.get(total).exists(_.exists(part => part > title && part < of)))
 
   /** Where a line stands by all but the formulas. */
   private val natural: Map[Int, Int] = lines.flatMap { of =>
@@ -278,10 +291,60 @@ private[budget] final class BudgetTree private (
         own ++ total.map(one -> _)
       case _ => own
     val at = shown.zipWithIndex.toMap
+    val sums = Vector(
+      Sort("budgeted", _.budgeted),
+      Sort("spent", _.spent)
+    ).map(sort => added(shown, parents, sumsOf, sort))
     PlacedLines(
       shown.map(of => line(of, parents.get(of).map(at), sumsOf.get(of))),
-      told.map((of, why) => s"${rowsOf(of.map(row(_).at))}: $why")
+      budgeted = sums.headOption.flatMap(_.top),
+      spent = sums.lastOption.flatMap(_.top),
+      told.map((of, why) => s"${rowsOf(of.map(row(_).at))}: $why") ++ sums.flatMap(_.told)
     )
+
+  /** What the lines come to in one sort of sums, and the lines whose own sum is another than that
+    * of those under them.
+    */
+  private def added(
+      shown: Vector[Int],
+      parents: Map[Int, Int],
+      sumsOf: Map[Int, BudgetRow],
+      sort: Sort
+  ): Added =
+    val under = shown.groupBy(parents.get)
+    def of(above: Int): Vector[Int] = under.getOrElse(Some(above), Vector.empty)
+    val levels = Iterator
+      .iterate(under.getOrElse(None, Vector.empty))(_.flatMap(of))
+      .takeWhile(_.nonEmpty)
+      .toVector
+    // From the lowest, so that the parts of each are known before it.
+    val all = levels.reverse.flatten.foldLeft(Added(Map.empty, Vector.empty, None)) {
+      (before, line) =>
+        val own = sumsOf.get(line).orElse(Option.unless(isType(line))(row(line)))
+        val parts = sumOf(of(line), before.known)
+        val known = own.map(sort.ofRow).getOrElse(CellAmount.Blank) match
+          case CellAmount.Sum(sum)   => Some(sum)
+          case CellAmount.Blank      => parts
+          case CellAmount.Unclear(_) => None
+        val differs = for
+          from <- own
+          sum <- sort.ofRow(from).sum
+          other <- parts
+          why <- differing(sort.name, sum, other)
+        yield s"row ${from.at}: $why"
+        before.copy(known = before.known ++ known.map(line -> _), told = before.told ++ differs)
+    }
+    all.copy(top = sumOf(under.getOrElse(None, Vector.empty), all.known))
+
+  /** The sum of lines, `None` where that of one is not known. An empty heading has nothing. */
+  private def sumOf(lines: Vector[Int], known: Map[Int, BigDecimal]): Option[BigDecimal] =
+    val sums = lines.flatMap(known.get)
+    val isKnown =
+      lines.forall(of => known.contains(of) || (isEmptyHeading(of) && !under.contains(of)))
+    Option.when(sums.nonEmpty && isKnown)(sums.sum)
+
+  private def isEmptyHeading(of: Int): Boolean =
+    !isType(of) && row(of).isAlone && row(of).number.isEmpty
 
   private def line(of: Int, under: Option[Int], total: Option[BudgetRow]): ReadLine =
     val own = row(of)
@@ -293,6 +356,8 @@ private[budget] final class BudgetTree private (
       number = own.number.filterNot(_ => isType(of)).map(_.written),
       name =
         if isType(of) then own.typed.getOrElse("")
+        else if own.isTotal && types.nonEmpty && takes.contains(of) then
+          BudgetWords.ofTotal(own.name)
         else if own.name.nonEmpty then own.name
         else own.typed.orElse(own.number.map(_.written)).getOrElse(""),
       budgeted = sums.flatMap(_.budgeted.sum),
@@ -323,6 +388,27 @@ private[budget] object BudgetTree:
   /** Some rows as a person is told of them. */
   def rowsOf(rows: Vector[Int]): String =
     s"${if rows.sizeIs == 1 then "row" else "rows"} ${rows.sorted.mkString(", ")}"
+
+  /** What a sum and that of its lines are told by, `None` where rounding explains it. */
+  def differing(sort: String, sum: BigDecimal, lines: BigDecimal): Option[String] =
+    Option.when((sum - lines).abs >= Whole)(
+      s"${shown(sum)} $sort, while its lines add up to ${shown(lines)}"
+    )
+
+  private def shown(sum: BigDecimal): String =
+    sum.bigDecimal.stripTrailingZeros.toPlainString
+
+  /** One of any currency. */
+  private val Whole = BigDecimal(1)
+
+  /** What is budgeted or what is spent, as a note calls it. */
+  private final case class Sort(name: String, ofRow: BudgetRow => CellAmount)
+
+  private final case class Added(
+      known: Map[Int, BigDecimal],
+      told: Vector[String],
+      top: Option[BigDecimal]
+  )
 
   private val Penny = BigDecimal("0.01")
 
