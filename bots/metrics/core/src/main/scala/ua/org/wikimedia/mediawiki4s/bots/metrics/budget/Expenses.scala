@@ -36,11 +36,22 @@ enum LineCell:
   /** A date, which `1.3` becomes where a day is written so. */
   case Day(of: LocalDate)
 
+/** What a payment's row says of it in the columns that only a person may see who puts the payment
+  * on a line: whom it was paid to, for what, and that one's tax number, each empty where nothing
+  * tells it.
+  */
+final case class PaymentWords(payee: String, purpose: String, taxNumber: String) extends Unshown
+
+object PaymentWords:
+  val Nothing: PaymentWords = PaymentWords("", "", "")
+
 /** An expense as the accounting has it: what was paid is positive, and a refund, or any other money
   * received, negative. A `date` or an `amount` that is `None` is not there or could not be read.
   * `at` is the row's number as a spreadsheet program shows it, `inFund` the amount in the fund's
   * currency, `written` how the table names the budget line, empty where it names none, which stands
-  * there `as` a text or something else, and `year` the budget year where a column tells it.
+  * there `as` a text or something else, and `year` the budget year where a column tells it. The
+  * `document` is its number, empty without one, and the `words` are [[PaymentWords.Nothing]] unless
+  * they were asked for.
   *
   * The `currency` is [[Told.NotChosen]] only where no column was chosen for it and the amount has
   * no sign of money: then it is the table's own.
@@ -54,7 +65,9 @@ final case class ExpenseRow(
     fund: Told[String],
     written: String,
     as: LineCell,
-    year: Told[Int]
+    year: Told[Int],
+    document: String,
+    words: PaymentWords
 ) extends Unshown
 
 /** A row that adds up others and is no expense. `from` is the first of the rows above whose sum it

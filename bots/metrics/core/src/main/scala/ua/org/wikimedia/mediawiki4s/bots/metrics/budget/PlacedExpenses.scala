@@ -48,7 +48,7 @@ enum UnusedReason(val id: String):
   /** Something else stands in the place of its budget year. */
   case NoYear extends UnusedReason("no-year")
 
-  /** The table names no line. */
+  /** The table names no line, and nobody chose one. */
   case NoLine extends UnusedReason("no-line")
 
   /** A spreadsheet may have made one number of those of several lines: one of the
@@ -60,6 +60,7 @@ enum UnusedReason(val id: String):
   case UnknownLine extends UnusedReason("unknown-line")
 
   /** What is written was paired with a line that is there no more: one of [[PlacedExpenses.gone]].
+    * Or a person put the payment on such a line.
     */
   case LineGone extends UnusedReason("line-gone")
 
@@ -157,6 +158,18 @@ final case class Repeated(
     rows: Int
 )
 
+/** The payments of a `year`, by their days, that a person said were not paid from a grant. */
+final case class OfNoGrant(year: Int, paid: Tally, received: Tally)
+
+/** How many choices count nowhere, or not whole: those `withoutPayment` in any table given, those
+  * of `otherNumber`, since more or fewer payments than then are equal to theirs, so that a person
+  * is asked again; and those of which a line is `gone` from the budget.
+  */
+final case class ChoicesTold(withoutPayment: Int, otherNumber: Int, gone: Int)
+
+object ChoicesTold:
+  val Nothing: ChoicesTold = ChoicesTold(0, 0, 0)
+
 /** The expenses by budget line, and all that is to be told of the others.
   *
   * `spent` has a line's own rows, not those of the lines under it. `until` is the last day by fund
@@ -169,6 +182,11 @@ final case class Repeated(
   * their place. `zeroInFund` is by table how many rows are counted by a rate, or as they are,
   * though they have a 0 in the fund's currency beside an amount. `maybeLostZero` has by table the
   * numbers of the rows of [[ExpenseNote.MaybeLostZero]].
+  *
+  * `payments` has how each payment of the tables is known again, with how many equal ones there are
+  * in one table; where two tables have another number of them, both. `ofNoGrant` are in no other
+  * sum here, and `choices` tells of those that count nowhere. The parts of a divided payment count
+  * each as a row.
   */
 final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
@@ -182,7 +200,10 @@ final case class PlacedExpenses(
     gone: Vector[LinePair],
     replaced: Vector[String],
     zeroInFund: Map[String, Int],
-    maybeLostZero: Map[String, Vector[Int]]
+    maybeLostZero: Map[String, Vector[Int]],
+    payments: Map[PaymentId, Set[Int]],
+    ofNoGrant: Vector[OfNoGrant],
+    choices: ChoicesTold
 ) extends Unshown
 
 object Expenses:
@@ -190,6 +211,7 @@ object Expenses:
   /** Finds the budget line and the sum in the fund's currency of every row of the `tables`, as it
     * is known `today`.
     *
+    *   - A person's choice for a payment comes first, with its fund and year.
     *   - A line is found by the `pairs`, which are each of one fund and year; else by a number, a
     *     name or both that exactly one line has. What fits two, or none, is asked about.
     *   - A sum is the row's own in the fund's currency, else its amount in that currency or by the
@@ -199,7 +221,19 @@ object Expenses:
       tables: Vector[TableOfExpenses],
       budget: Budget,
       pairs: Vector[LinePair],
+      choices: Vector[PaymentChoice],
       rates: Rates,
       today: LocalDate
   ): PlacedExpenses =
-    ExpensePlacing(tables, budget, pairs, rates, today).placed
+    ExpensePlacing(tables, budget, pairs, choices, rates, today).placed
+
+  /** Every row of the `tables` with where [[placed]] has it, and what may help a person to put it
+    * on a line. Its words are there only where the tables were read with them.
+    */
+  def payments(
+      tables: Vector[TableOfExpenses],
+      budget: Budget,
+      files: SpendingFiles,
+      today: LocalDate
+  ): Vector[Payment] =
+    ExpensePlacing(tables, budget, files.pairs, files.choices, files.rates, today).payments

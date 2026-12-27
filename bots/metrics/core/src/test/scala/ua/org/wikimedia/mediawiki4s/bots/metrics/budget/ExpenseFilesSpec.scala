@@ -71,7 +71,7 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       None,
       needed(Role.Date),
       needed(Role.Amount),
-      needed(Role.Line),
+      of.get(Role.Line),
       of.get(Role.Currency),
       of.get(Role.InFund),
       of.get(Role.Fund),
@@ -79,7 +79,13 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       None,
       None,
       None,
-      None
+      None,
+      PaymentColumns(
+        of.get(Role.Payee),
+        of.get(Role.Purpose),
+        of.get(Role.TaxNumber),
+        of.get(Role.Document)
+      )
     )
 
   private def read(file: Path, columns: Columns): ExpensesRead =
@@ -90,6 +96,7 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       TableOfExpenses("a.csv", Some("main"), Some("UAH"), Set.empty, isPlainText = true, rows.rows)
     ),
     Ours,
+    Vector.empty,
     Vector.empty,
     AtRate,
     LocalDate.of(2026, 10, 1)
@@ -168,8 +175,8 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     (offered.head, offered.separator) shouldBe (Some(HeadRow.At(6)), Some(Separator.Semicolon))
     offered.columns.map(_.proposal) shouldBe Vector(
       Some(Role.Date),
-      None,
-      None,
+      Some(Role.Payee),
+      Some(Role.Purpose),
       Some(Role.Amount),
       Some(Role.Received),
       None,
@@ -294,7 +301,11 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     Role.Date -> "Дата операцiї",
     Role.Currency -> "Валюта",
     Role.Amount -> "Дебет",
-    Role.Received -> "Кредит"
+    Role.Received -> "Кредит",
+    Role.Payee -> "Кореспондент",
+    Role.Purpose -> "Призначення платежу",
+    Role.TaxNumber -> "ЄДРПОУ кореспондента",
+    Role.Document -> "Номер документа"
   ) ++ line.map(Role.Line -> _)
 
   "A bank's export" should "have its columns proposed" in {
@@ -316,7 +327,13 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
         payment("01.04.2026", "", "80.00", "1.1")
       )
       val shown = headings(file).columns.filter(of => of.examples.nonEmpty || of.asked.nonEmpty)
-      shown.map(_.name).toSet shouldBe ofBank(Some(ByHand)).values.toSet
+      shown.map(_.name).toSet shouldBe
+        (ofBank(Some(ByHand)) -- Vector(
+          Role.Payee,
+          Role.Purpose,
+          Role.TaxNumber,
+          Role.Document
+        )).values.toSet
       headings(file).columns.flatMap(_.asked) shouldBe empty
       Secret.foreach(headings(file).toString should not include _)
   }
@@ -347,6 +364,45 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       spent(of) shouldBe Map("rent" -> Vector((2, BigDecimal(100)), (3, BigDecimal(-2))))
       of.unused.map(one => (one.reason, one.paid.sums)) shouldBe
         Vector((NoLine, Map("UAH" -> BigDecimal("12.5"))))
+  }
+
+  it should "give the payments that name no line, and their words only where they are asked for" in {
+    for headed <- Vector(Short, Long) do
+      val file = statement(
+        headed,
+        payment("31.03.2026", "4000.00", "", "") ++ Map(
+          "Кореспондент" -> "Example Shop",
+          "Призначення платежу" -> "Example,  balance of March",
+          "ЄДРПОУ кореспондента" -> "7654321",
+          "Номер документа" -> "0012"
+        ),
+        payment("01.04.2026", "", "80.00", "") + ("Номер документа" -> "")
+      )
+      val chosen = asProposed(file).copy(payments = Some(Payments.OwnColumn(Some("Кредит"))))
+      chosen.line shouldBe None
+      val found = read(file, chosen)
+      found.notes shouldBe Vector(ExpenseNote.Windows1251)
+      found.rows.map(row => (row.at, row.amount, row.written, row.document)) shouldBe Vector(
+        (2, Some(BigDecimal(4000)), "", "0012"),
+        (3, Some(BigDecimal(-80)), "", "")
+      )
+      found.rows.headOption.map(_.words) shouldBe
+        Some(PaymentWords("Example Shop", "Example, balance of March", "7654321"))
+      val without = read(file, chosen.withoutPeople)
+      without.rows.map(_.words) shouldBe Vector.fill(2)(PaymentWords.Nothing)
+      without.rows.map(_.document) shouldBe Vector("0012", "")
+      placed(without).unused.map(one => (one.reason, one.paid.rows, one.received.rows)) shouldBe
+        Vector((NoLine, 1, 1))
+      Vector(found.toString, without.toString).foreach(_ should not include "Example")
+  }
+
+  it should "not be read while a column of its payees is gone, and say which" in {
+    val file = statement(Short.filter(_ != "Кореспондент"), payment("31.03.2026", "5", "", ""))
+    val columns = asProposed(file)
+    val gone = columns.copy(described = columns.described.copy(payee = Some("Кореспондент")))
+    ExpenseTable.source(file, None, gone).rows().left.map(_.text) shouldBe
+      Left("statement.csv: it has no column \"Кореспондент\"")
+    ExpenseTable.source(file, None, gone.withoutPeople).rows().map(_.size) shouldBe Right(1)
   }
 
   it should "be told as having no payments yet where it has its headings alone" in {

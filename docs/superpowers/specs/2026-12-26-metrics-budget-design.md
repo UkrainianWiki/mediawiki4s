@@ -30,9 +30,10 @@ In `budget/` of the project's folder, TSV read as the other tables are, problems
 | `expense-lines.tsv` | how the accounting names a line | `fund`, `year`, `written`, `key` |
 | `rates.tsv` | a rate | `currency`, `local`, `period` (`2026-03` or `2026`), `rate`: how much local money is one of `currency` (12.5) |
 | `moves.tsv` | money moved | `date`, `fund`, `year`, `from`, `to`, `amount`, `reason` |
+| `payments.tsv` | a payment that a person put on a line | `day`, `amount`, `currency`, `document`, `nth`, `fund`, `year`, `key`, `part` |
 | `explained.tsv` | what a person said of a finding | `year`, `finding`, `sum`, `other`, `reason`: it holds while both sums stay the same |
 
-`expense-lines.tsv`, `rates.tsv` and `moves.tsv` come with step 2.
+`expense-lines.tsv`, `rates.tsv`, `moves.tsv` and `payments.tsv` come with step 2.
 
 All sums of `lines.tsv` are in the fund's currency. Empty is not known, `0` is nothing; a zero with a note shows the note.
 
@@ -61,7 +62,7 @@ The page offers the spreadsheets that the project's grant and report pages link 
 
 ## Expenses
 
-One table or several, each named once with its sheet, its fund (or the column that tells it) and its columns: date, amount and line are needed; currency, an amount in the fund's currency and a budget year may be there. Kept in `project.json`. Other columns are not read. `.tsv`, `.csv`, `.xlsx`; read again when the file changes, never copied.
+One table or several, each named once with its sheet, its fund (or the column that tells it) and its columns: date and amount are needed; a line, currency, an amount in the fund's currency and a budget year may be there, and four by which a person knows a payment (see "Payments without a line"). Kept in `project.json`. Other columns are not read. `.tsv`, `.csv`, `.xlsx`; read again when the file changes, never copied.
 
 - **Dates and numbers**: `2026-03-31`, `31.03.2026` and a workbook's dates are read; a column that could be read in two ways (`03/04/2026`, `1.234`) is asked about once, with an example.
 - **The year** is the budget year of the row, else that of the date.
@@ -69,6 +70,23 @@ One table or several, each named once with its sheet, its fund (or the column th
 - **Money**: the row's own amount in the fund's currency; else by the month's rate; else the year's; else not converted.
 - **Not in `spent`, and told beside it**: how many rows and their sum, by reason: no line, no date or amount read, outside the fund's days, no rate. A minus is a refund.
 - **Twice**: a table named twice is refused. When two tables of a fund share days, the page tells how many rows are equal in date, sum and line, and counts them all until the person says that one table takes the place of the other.
+
+## Payments without a line
+
+A bank's statement names no budget line. A person puts each payment on a line, once; newer statements ask only about new payments.
+
+- **The line column is not needed** for a table. A row with a line written is placed as any other; a person's choice for the payment comes before what is written, with its fund and budget year.
+- **Four more columns** may be chosen: the payee, the purpose, the payee's tax number and the document's number. They are proposed by their headings alone; no example, question, note, refusal or log line has a value of them. The settings keep the headings.
+- **The choices** are in `payments.tsv`, which a person may edit. `amount` has the sign that it has after the table's settings, paid positive and received negative, so that a statement with one signed column and one with two know the same payment as the same. `document` is empty without such a column. `fund`, `year` and `key` empty together: not from a grant. `part` is empty for the whole payment; several rows with a `part` divide one, and must make its amount.
+- **Never kept, nor written anywhere: the payee, the purpose, an account.**
+- **A payment is known again** by day, amount, currency and document, whichever table it stands in, so that overlapping and newer exports, short or long, keep the choices. A document of digits is compared without the zeros before it, which a spreadsheet takes away. Payments equal in all four in one table are told apart by their order, and only while their number is the one that was there when the choice was made: `nth` is `2 of 3`, and empty for a payment like which there is no other. Else the choice is not used, and the person is asked again. Two equal ones in different tables take the same choice and stay told as standing twice.
+- **A choice that counts nowhere** stays in the file and is told by number: its payment is in no table given, or has another number of equal ones now. One whose line is gone is told too, and its payment is not counted.
+- **Not from a grant** is a choice of its own, out of the sums and out of "not placed yet", and told as a sum of its year.
+- **The answer with single payments** (day, amount, currency, payee, purpose, what is written, the choice, a suggestion) is one request of its own, read from the files each time, asked for only while its screen is open, `no-store`. No other answer, refusal, log line or report has any of it. The budget's own answer is computed without reading the payees' columns at all.
+- **The saving request** has no field for a payee or a purpose, and is refused with one field more than it knows: a hosted page may later read the statement in the browser and send the same request.
+- **A suggestion** is the line of the latest payment to the same payee (by the tax number where the table gives it, else by the name) that a person put on a line whole, in the tables given; where the last three were on two lines, both are offered. It is made in memory, and never counts until a person takes it, also not when many are taken at once.
+
+Limits: equal payments to two payees change places when a newer export has the other order of rows. A statement without the document's number does not know the choices made with one, and the other way round: the person is asked again.
 
 ## What is computed
 

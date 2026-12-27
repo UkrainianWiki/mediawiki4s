@@ -4,11 +4,12 @@ import java.time.LocalDate
 
 import scala.annotation.tailrec
 
-/** Does the work of [[Expenses.placed]]. */
+/** Does the work of [[Expenses.placed]] and [[Expenses.payments]]. */
 private[budget] final class ExpensePlacing(
     tables: Vector[TableOfExpenses],
     budget: Budget,
     pairs: Vector[LinePair],
+    choices: Vector[PaymentChoice],
     rates: Rates,
     today: LocalDate
 ):
@@ -16,32 +17,71 @@ private[budget] final class ExpensePlacing(
   import ExpensePlacing.*
 
   def placed: PlacedExpenses =
-    val (replaced, read) = tables.partition(isReplaced)
-    val rows = read.flatMap(table => table.rows.map(looked(table, _)))
-    val spent = rows.flatMap(row => row.spent.toOption)
+    val parts = rows.flatMap(row => row.parts.map(row -> _))
+    val numbers = rows
+      .flatMap(_.paid)
+      .groupMap(_.id)(_.nth.of)
+      .map((id, all) => id -> all.toSet)
     PlacedExpenses(
-      spent = spent.groupMap(_.line)(_.spent),
-      unused = unused(rows),
+      spent = parts
+        .flatMap((_, part) => part.spent)
+        .groupMap(_.line)(_.spent),
+      unused = unused(parts),
       ways = ways(rows),
       until = until(rows),
-      years = rows.filter(isPast).flatMap(anyYear).toSet,
-      uncounted = rows.flatMap(uncounted).toSet,
-      withoutRate = rows
-        .filter(_.spent.left.exists(_ == UnusedReason.NoRate))
-        .flatMap(row => anyYear(row).zip(row.money))
+      years = parts.filter((row, _) => isPast(row)).flatMap(anyYear).toSet,
+      uncounted = parts.flatMap(uncounted).toSet,
+      withoutRate = parts
+        .filter((_, part) => part.reason.contains(UnusedReason.NoRate))
+        .flatMap((row, part) => anyYear(row, part).zip(part.money))
         .groupMap((year, _) => year)((_, money) => money),
-      repeated = repeated(read.map(_.name), comparable(rows)),
+      repeated = repeated(read.map(_.name), rows.flatMap(comparable)),
       gone = pairs.filterNot(pair => lineKeys(LineAt(pair.fund, pair.year, pair.key))),
       replaced = replaced.map(_.name),
       zeroInFund = rows
-        .filter(row => row.spent.isRight && hasZeroBeside(row.row))
+        .filter(row => row.isCounted && hasZeroBeside(row.row))
         .groupMapReduce(_.table)(_ => 1)(_ + _),
       maybeLostZero = read
         .filter(_.isPlainText)
         .map(table => table.name -> rows.filter(_.table == table.name).filter(mayLackZero))
         .collect { case (name, of) if of.nonEmpty => name -> of.map(_.row.at) }
-        .toMap
+        .toMap,
+      payments = numbers,
+      ofNoGrant = ofNoGrant(parts),
+      choices = ChoicesTold(
+        choices.count(one => !numbers.contains(one.payment.id)),
+        choices.count(one => numbers.get(one.payment.id).exists(!_(one.payment.nth.of))),
+        choices.count(_.parts.flatMap(_.line).exists(!lineKeys(_)))
+      )
     )
+
+  /** Every row of the tables as a person sees it who puts it on a line. */
+  def payments: Vector[Payment] =
+    val suggested = PaymentSuggestions(rows.flatMap(of => of.choice.map(of.row -> _)))
+    rows.map { row =>
+      val isOpen = row.choice.isEmpty && !row.isCounted && row.paid.isDefined
+      Payment(
+        row.table,
+        row.row.at,
+        row.row.date,
+        row.money,
+        row.paid,
+        row.row.words,
+        row.row.written,
+        row.parts.map(part => PlacedPart(part.place, part.money)),
+        row.choice,
+        if isOpen then suggested.of(row.row).flatMap(inYearOf(row.row, _)).distinct
+        else Vector.empty
+      )
+    }
+
+  /** The same line in the budget year of the `row`, where it is there. */
+  private def inYearOf(row: ExpenseRow, line: LineAt): Option[LineAt] =
+    byId.get(line.fund).flatMap { fund =>
+      val year = if fund.byYear then yearOf(row) else None
+      Some(line.copy(year = year))
+        .filter(of => lineKeys(of) && row.date.exists(dayOf(_, fund).isRight))
+    }
 
   /** Whether another table stands in the place of this one, also by way of a third, and is not
     * itself said to be replaced by it.
@@ -59,8 +99,9 @@ private[budget] final class ExpensePlacing(
       if more == found then found else all(more)
     direct.map((name, of) => name -> all(of))
 
-  private val lineKeys: Set[LineAt] =
-    budget.lines.filterNot(_.isTotal).map(line => LineAt(line.fund, line.year, line.key)).toSet
+  private lazy val (replaced, read) = tables.partition(isReplaced)
+
+  private val lineKeys: Set[LineAt] = budget.linesAt
 
   private val byId: Map[String, Fund] = budget.funds.map(fund => fund.id -> fund).toMap
 
@@ -91,7 +132,9 @@ private[budget] final class ExpensePlacing(
     * another.
     */
   private def mayLackZero(row: Looked): Boolean =
-    row.spent.exists(of => finder(Place(of.line.fund, of.line.year)).mayLackZero(row.way))
+    row.choice.isEmpty && row.parts
+      .flatMap(_.spent)
+      .exists(of => finder(Place(of.line.fund, of.line.year)).mayLackZero(row.way))
 
   private val written: Map[(String, LineCell), WrittenLine] =
     tables
@@ -100,25 +143,107 @@ private[budget] final class ExpensePlacing(
       .map((text, as) => (text, as) -> new WrittenLine(text, as))
       .toMap
 
-  private def looked(table: TableOfExpenses, row: ExpenseRow): Looked =
-    val fund = fundOf(table, row)
-    val year = fund.filter(_.byYear).flatMap(_ => yearOf(row))
-    val own = ownMoney(table, row)
-    val way = written((row.written, row.as))
-    val spent = for
-      of <- fund.toRight(UnusedReason.NoFund)
-      day <- dayOf(row, of)
-      place <- placeOf(of, year)
-      key <- keyOf(place, way)
-      sum <- sumOf(table, row, of, day)
-    yield OfLine(
-      LineAt(of.id, place.year, key),
-      Spent(table.name, row.at, day, sum, own)
-    )
-    val money = own.orElse(
+  private val chosen: Map[NumberedPayment, PaymentChoice] =
+    choices.map(one => one.payment -> one).toMap
+
+  private lazy val rows: Vector[Looked] = read.flatMap { table =>
+    val ids = table.rows.map(idOf(table, _))
+    val number = ids.flatten.groupMapReduce(identity)(_ => 1)(_ + _)
+    val before = ids
+      .scanLeft(Map.empty[PaymentId, Int])((seen, id) =>
+        id.fold(seen)(of => seen.updated(of, seen.getOrElse(of, 0) + 1))
+      )
+      .drop(1)
+    table.rows
+      .lazyZip(ids)
+      .lazyZip(before)
+      .map((row, id, seen) =>
+        looked(table, row, id.map(of => NumberedPayment(of, Nth(seen(of), number(of)))))
+      )
+  }
+
+  /** `None` for a row whose day or money is not known: nobody can choose for it. */
+  private def idOf(table: TableOfExpenses, row: ExpenseRow): Option[PaymentId] =
+    row.date
+      .zip(moneyOf(table, row, fundOf(table, row)))
+      .map((day, money) => PaymentId.of(day, money, row.document))
+
+  /** As it was paid, else in the currency of its `fund`. */
+  private def moneyOf(
+      table: TableOfExpenses,
+      row: ExpenseRow,
+      fund: Option[Fund]
+  ): Option[Money] =
+    ownMoney(table, row).orElse(
       row.inFund.known.zip(fund).map((sum, of) => Money(sum, of.currency))
     )
-    Looked(table.name, row, fund, year, way, money, spent)
+
+  /** A person's choice comes before what is written. */
+  private def looked(
+      table: TableOfExpenses,
+      row: ExpenseRow,
+      paid: Option[NumberedPayment]
+  ): Looked =
+    val fund = fundOf(table, row)
+    val year = fund.filter(_.byYear).flatMap(_ => yearOf(row))
+    val way = written((row.written, row.as))
+    val money = moneyOf(table, row, fund)
+    val choice = paid.flatMap(chosen.get)
+    val parts = choice.zip(money).fold(Vector(asWritten(table, row, fund, year, way, money))) {
+      (of, whole) => of.parts.map(chosenPart(table, row, fund, whole, _))
+    }
+    Looked(table.name, row, fund, year, way, money, paid, choice, parts)
+
+  private def asWritten(
+      table: TableOfExpenses,
+      row: ExpenseRow,
+      fund: Option[Fund],
+      year: Option[Int],
+      way: WrittenLine,
+      money: Option[Money]
+  ): Part =
+    val spent = for
+      of <- fund.toRight(UnusedReason.NoFund)
+      day <- dayIn(row, of)
+      place <- placeOf(of, year)
+      key <- keyOf(place, way)
+      sum <- sumOf(table, row, of, day, fund)
+    yield OfLine(
+      LineAt(of.id, place.year, key),
+      Spent(table.name, row.at, day, sum, ownMoney(table, row))
+    )
+    Part(fund, year, money, spent.fold(Outcome.Not(_), Outcome.On(_)))
+
+  /** A part of a row whose money is `whole`, where a person put it. */
+  private def chosenPart(
+      table: TableOfExpenses,
+      row: ExpenseRow,
+      own: Option[Fund],
+      whole: Money,
+      part: PaymentPart
+  ): Part =
+    val money = Some(whole.copy(amount = part.amount))
+    def share(sum: BigDecimal): BigDecimal =
+      if part.amount == whole.amount then sum else sum * part.amount / whole.amount
+    part.line.fold(Part(None, None, money, Outcome.OfNoGrant)) { line =>
+      val fund = byId.get(line.fund)
+      val spent = for
+        of <- fund.toRight(UnusedReason.NoFund)
+        day <- dayIn(row, of)
+        _ <- Either.cond(lineKeys(line), (), UnusedReason.LineGone)
+        sum <- sumOf(table, row, of, day, own)
+      yield OfLine(
+        line,
+        Spent(
+          table.name,
+          row.at,
+          day,
+          share(sum),
+          ownMoney(table, row).map(_.copy(amount = part.amount))
+        )
+      )
+      Part(fund, line.year, money, spent.fold(Outcome.Not(_), Outcome.On(_)))
+    }
 
   private def fundOf(table: TableOfExpenses, row: ExpenseRow): Option[Fund] = row.fund match
     case Told.Is(name)               => byId.get(name).orElse(byName.get(WrittenLine(name).key))
@@ -130,9 +255,11 @@ private[budget] final class ExpensePlacing(
     case Told.Unknown(_)             => None
     case Told.NotChosen | Told.Empty => row.date.map(_.getYear)
 
-  private def dayOf(row: ExpenseRow, fund: Fund): Either[UnusedReason, LocalDate] =
+  private def dayIn(row: ExpenseRow, fund: Fund): Either[UnusedReason, LocalDate] =
+    row.date.toRight(UnusedReason.NoDate).flatMap(dayOf(_, fund))
+
+  private def dayOf(day: LocalDate, fund: Fund): Either[UnusedReason, LocalDate] =
     for
-      day <- row.date.toRight(UnusedReason.NoDate)
       _ <- Either.cond(!day.isAfter(today), (), UnusedReason.InFuture)
       isInside = !day.isBefore(fund.first) && !day.isAfter(fund.last)
       _ <- Either.cond(isInside, (), UnusedReason.OutsideFund)
@@ -158,14 +285,18 @@ private[budget] final class ExpensePlacing(
         case FoundLine.LostZero => Left(UnusedReason.LostZero)
         case FoundLine.Unknown  => Left(UnusedReason.UnknownLine)
 
-  /** The row's sum in the fund's currency. A 0 beside an amount is none, and told. */
+  /** The row's sum in the currency of a `fund`. A 0 beside an amount is none, and told. What the
+    * row has in the currency of its `own` fund is no sum of a fund with another.
+    */
   private def sumOf(
       table: TableOfExpenses,
       row: ExpenseRow,
       fund: Fund,
-      day: LocalDate
+      day: LocalDate,
+      own: Option[Fund]
   ): Either[UnusedReason, BigDecimal] =
-    val inFund = row.inFund.known.filterNot(_ => hasZeroBeside(row))
+    val isInSame = own.exists(_.currency == fund.currency)
+    val inFund = row.inFund.known.filter(_ => isInSame && !hasZeroBeside(row))
     def converted: Either[UnusedReason, BigDecimal] =
       for
         amount <- row.amount.toRight(UnusedReason.NoAmount)
@@ -174,7 +305,7 @@ private[budget] final class ExpensePlacing(
           .convert(amount, currency, fund.currency, day)
           .toRight(UnusedReason.NoRate)
       yield sum
-    if isUnknown(row.inFund) then Left(UnusedReason.NoAmount)
+    if isInSame && isUnknown(row.inFund) then Left(UnusedReason.NoAmount)
     else if isUnknown(row.currency) && currencyOf(table, row).isEmpty then
       Left(UnusedReason.NoCurrency)
     else inFund.fold(converted)(Right(_))
@@ -192,31 +323,48 @@ private[budget] final class ExpensePlacing(
     case Told.Unknown(_) => true
     case _               => false
 
-  private def unused(rows: Vector[Looked]): Vector[Unused] =
-    inOrder(rows.flatMap(row => row.spent.left.toOption.map(_ -> row))) { (reason, row) =>
-      (row.fund.map(_.id), row.year, reason)
-    }.map { case ((fund, year, reason), same) =>
-      val (received, paid) = same.map((_, row) => row).partition(_.isReceived)
-      Unused(
-        fund,
-        year,
-        reason,
-        Tally.of(paid.map(_.money)),
-        Tally.of(received.map(_.money.map(of => of.copy(amount = -of.amount))))
-      )
+  private def unused(parts: Vector[(Looked, Part)]): Vector[Unused] =
+    val notCounted = parts.flatMap((row, part) => part.reason.map((_, row, part)))
+    inOrder(notCounted)((reason, _, part) => (part.fund.map(_.id), part.year, reason)).map {
+      case ((fund, year, reason), same) =>
+        val (paid, received) = tallies(same.map((_, row, part) => (row, part)))
+        Unused(fund, year, reason, paid, received)
     }
+
+  /** What was paid, and what was received with positive sums. */
+  private def tallies(parts: Vector[(Looked, Part)]): (Tally, Tally) =
+    val (received, paid) = parts.partition((row, _) => row.isReceived)
+    (
+      Tally.of(paid.map((_, part) => part.money)),
+      Tally.of(received.map((_, part) => part.money.map(of => of.copy(amount = -of.amount))))
+    )
+
+  private def ofNoGrant(parts: Vector[(Looked, Part)]): Vector[OfNoGrant] =
+    val chosen = for
+      (row, part) <- parts
+      if part.outcome == Outcome.OfNoGrant
+      day <- row.row.date
+    yield (day.getYear, row, part)
+    chosen
+      .groupBy((year, _, _) => year)
+      .toVector
+      .sortBy((year, _) => year)
+      .map { (year, same) =>
+        val (paid, received) = tallies(same.map((_, row, part) => (row, part)))
+        OfNoGrant(year, paid, received)
+      }
 
   /** The ways of the rows whose line is not known, or gone. */
   private def ways(rows: Vector[Looked]): Vector[WrittenWay] =
     val asked = for
       row <- rows
-      if row.spent.left.exists(Asked)
+      if row.choice.isEmpty && row.parts.flatMap(_.reason).exists(Asked)
       fund <- row.fund
       day <- row.row.date
     yield (Place(fund.id, row.year), row, day)
     val all = inOrder(asked) { (place, row, _) =>
       // The same number as a text is another way where it may have lost a zero.
-      (place, row.way.key, row.way.day, row.spent.left.toOption.contains(UnusedReason.LostZero))
+      (place, row.way.key, row.way.day, row.parts.exists(_.reason.contains(UnusedReason.LostZero)))
     }
     val looked = all.zipWithIndex
       .sortBy { case ((_, same), _) => -same.size }
@@ -240,39 +388,48 @@ private[budget] final class ExpensePlacing(
       }
     }
 
-  /** The rows that have a fund, a day and money, as they are compared with others. */
-  private def comparable(rows: Vector[Looked]): Vector[Comparable] =
+  /** A row that has a fund, a day and money, as it is compared with others; a divided one is one
+    * row, of the fund of its first part, and one that is of no grant is counted nowhere.
+    */
+  private def comparable(row: Looked): Option[Comparable] =
     for
-      row <- rows
-      fund <- row.fund
+      fund <- row.parts.flatMap(_.fund).headOption
       day <- row.row.date
       money <- row.money
-      line = row.spent.fold(_ => Left(row.year, row.way.key), of => Right(of.line))
+      line = Either.cond(
+        row.isCounted,
+        row.parts.flatMap(_.spent).map(_.line),
+        row.year -> row.way.key
+      )
     yield Comparable(row.table, Compared(fund.id, day, money, line))
 
   private def isPast(row: Looked): Boolean = row.row.date.exists(!_.isAfter(today))
 
-  /** The budget year of a row; where its fund is not known, the one that it would have. */
-  private def budgetYear(row: Looked): Option[Int] =
-    if row.fund.isEmpty then yearOf(row.row) else row.year
+  /** The budget year of a part of a row; where its fund is not known, the one that it would have.
+    */
+  private def budgetYear(row: Looked, part: Part): Option[Int] =
+    if part.fund.isEmpty then yearOf(row.row) else part.year
 
   /** That year, or else that of the row's day. */
-  private def anyYear(row: Looked): Option[Int] =
-    budgetYear(row).orElse(row.row.date.map(_.getYear))
+  private def anyYear(row: Looked, part: Part): Option[Int] =
+    budgetYear(row, part).orElse(row.row.date.map(_.getYear))
 
-  private def uncounted(row: Looked): Option[Uncounted] =
-    row.spent.left.toOption
+  private def uncounted(row: Looked, part: Part): Option[Uncounted] =
+    part.reason
       .filterNot(_ => row.isReceived)
-      .map(Uncounted(row.fund.map(_.id), budgetYear(row), row.row.date, _))
+      .map(Uncounted(part.fund.map(_.id), budgetYear(row, part), row.row.date, _))
 
-  /** A row whose budget year is not known tells nothing of any. */
+  /** A row whose budget year is not known tells nothing of any. One for which a person chose tells
+    * of what its table has too: that this is known until its day.
+    */
   private def until(rows: Vector[Looked]): Map[FundAt, LocalDate] =
     val days = for
       row <- rows.filter(isPast)
-      fund <- row.fund
-      if row.year.isDefined || !fund.byYear
-      day <- row.row.date
-    yield FundAt(fund.id, row.year) -> day
+      day <- row.row.date.toVector
+      (of, year) <- (row.fund -> row.year) +: row.parts.map(part => part.fund -> part.year)
+      fund <- of
+      if year.isDefined || !fund.byYear
+    yield FundAt(fund.id, year) -> day
     days.groupMapReduce((of, _) => of)((_, day) => day)((one, other) =>
       if one.isAfter(other) then one else other
     )
@@ -293,12 +450,40 @@ private[budget] object ExpensePlacing:
 
   private final case class OfLine(line: LineAt, spent: Spent)
 
-  /** What equal rows have in common: the `line` that was found, or the year and what is written. */
+  /** What becomes of a row, or of a part of it. */
+  private enum Outcome:
+    case On(of: OfLine)
+    case Not(why: UnusedReason)
+
+    /** A person said that it was not paid from a grant. */
+    case OfNoGrant
+
+  /** A row, or a part of one that a person divided, with its fund and budget year. */
+  private final case class Part(
+      fund: Option[Fund],
+      year: Option[Int],
+      money: Option[Money],
+      outcome: Outcome
+  ):
+    def spent: Option[OfLine] = outcome match
+      case Outcome.On(of) => Some(of)
+      case _              => None
+
+    def reason: Option[UnusedReason] = outcome match
+      case Outcome.Not(why) => Some(why)
+      case _                => None
+
+    def place: PaymentPlace = outcome match
+      case Outcome.On(of)    => PaymentPlace.On(of.line)
+      case Outcome.Not(why)  => PaymentPlace.NotCounted(why)
+      case Outcome.OfNoGrant => PaymentPlace.OfNoGrant
+
+  /** What equal rows have in common: the lines that were found, or the year and what is written. */
   private final case class Compared(
       fund: String,
       day: LocalDate,
       money: Money,
-      line: Either[(Option[Int], String), LineAt]
+      line: Either[(Option[Int], String), Vector[LineAt]]
   )
 
   private final case class Comparable(table: String, by: Compared)
@@ -307,8 +492,9 @@ private[budget] object ExpensePlacing:
   private def hasZeroBeside(row: ExpenseRow): Boolean =
     row.inFund.known.exists(_.signum == 0) && row.amount.exists(_.signum != 0)
 
-  /** A row with all that is known of it: its `money` as it was paid, else in the fund's currency,
-    * and what is `spent`, or why nothing is.
+  /** A row with all that is known of it: the `fund` and the `year` that it or its table tells, its
+    * `money` as it was paid, else in that fund's currency, and what becomes of its `parts`, one
+    * alone unless a person's `choice` divides it.
     */
   private final case class Looked(
       table: String,
@@ -317,8 +503,12 @@ private[budget] object ExpensePlacing:
       year: Option[Int],
       way: WrittenLine,
       money: Option[Money],
-      spent: Either[UnusedReason, OfLine]
+      paid: Option[NumberedPayment],
+      choice: Option[PaymentChoice],
+      parts: Vector[Part]
   ):
+    def isCounted: Boolean = parts.forall(_.spent.isDefined)
+
     def isReceived: Boolean = row.amount
       .filter(_.signum != 0)
       .orElse(row.inFund.known)

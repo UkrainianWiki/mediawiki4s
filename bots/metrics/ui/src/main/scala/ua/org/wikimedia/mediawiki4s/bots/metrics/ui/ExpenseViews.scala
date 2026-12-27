@@ -150,7 +150,20 @@ object ExpenseHeadingView:
 
   /** The names of the columns in a [[ColumnsView]]. */
   val Columns: Vector[String] =
-    Vector("date", "amount", "received", "line", "currency", "inFund", "fund", "year")
+    Vector(
+      "date",
+      "amount",
+      "received",
+      "line",
+      "currency",
+      "inFund",
+      "fund",
+      "year",
+      "payee",
+      "purpose",
+      "taxNumber",
+      "document"
+    )
 
   private[ui] def of(heading: ExpenseHeading): ExpenseHeadingView = ExpenseHeadingView(
     heading.name,

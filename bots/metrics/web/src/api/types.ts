@@ -1231,7 +1231,11 @@ export const expenseColumns = [
   'currency',
   'inFund',
   'fund',
-  'year'
+  'year',
+  'payee',
+  'purpose',
+  'taxNumber',
+  'document'
 ] as const
 export type ExpenseColumn = (typeof expenseColumns)[number]
 
@@ -1690,7 +1694,7 @@ export interface OurActivity {
 /** `GET api/budget/{year}`, and what each change of the budget is answered with. */
 export interface BudgetAnswer {
   year: number
-  /** That of the six files of the budget together; a save gives it back. */
+  /** That of the seven files of the budget together; a save gives it back. */
   version: string
   canSave: boolean
   /** All of the project's. */

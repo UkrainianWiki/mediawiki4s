@@ -116,6 +116,10 @@ final case class Budget(funds: Vector[Fund], lines: Vector[Line], sources: Vecto
   /** The total that the workbooks of a fund and year have themselves. */
   def total(fund: String, year: Option[Int]): Option[Line] = linesOf(fund, year).find(_.isTotal)
 
+  /** The lines of all funds and years, without the totals. */
+  private[budget] lazy val linesAt: Set[LineAt] =
+    lines.filterNot(_.isTotal).map(line => LineAt(line.fund, line.year, line.key)).toSet
+
   /** Whether a sum made of parts `from` these sources is published: when each of them is. */
   def isPublished(from: Vector[SourceId]): Boolean = from.nonEmpty && from.forall(published)
 
@@ -138,6 +142,9 @@ enum BudgetFile(val fileName: String, val columns: Vector[String]):
 
   /** The [[Move]]s. */
   case Moves extends BudgetFile(Move.FileName, Move.Header)
+
+  /** The [[PaymentChoice]]s. */
+  case Payments extends BudgetFile(PaymentChoice.FileName, PaymentChoice.Header)
 
   /** The problem of one that is there and cannot be read. */
   def notRead: Vector[ReadError] =

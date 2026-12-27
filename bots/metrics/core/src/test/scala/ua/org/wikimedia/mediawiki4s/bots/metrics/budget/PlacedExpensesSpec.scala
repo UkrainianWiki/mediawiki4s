@@ -87,7 +87,9 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       NotChosen,
       written,
       LineCell.Text,
-      NotChosen
+      NotChosen,
+      "",
+      PaymentWords.Nothing
     )
 
   private def table(rows: ExpenseRow*): TableOfExpenses =
@@ -103,7 +105,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
   private def placed(tables: TableOfExpenses*): PlacedExpenses = paired()(tables*)
 
   private def paired(pairs: LinePair*)(tables: TableOfExpenses*): PlacedExpenses =
-    Expenses.placed(tables.toVector, Ours, pairs.toVector, AtRate, Today)
+    Expenses.placed(tables.toVector, Ours, pairs.toVector, Vector.empty, AtRate, Today)
 
   private val OfMain = FundAt("main", Some(2026))
 
@@ -447,7 +449,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     )
 
   private def placedIn(budget: Budget, pairs: LinePair*)(rows: ExpenseRow*): PlacedExpenses =
-    Expenses.placed(Vector(table(rows*)), budget, pairs.toVector, AtRate, Today)
+    Expenses.placed(Vector(table(rows*)), budget, pairs.toVector, Vector.empty, AtRate, Today)
 
   private def numeric(number: String): ExpenseRow = row(number, "5").copy(as = LineCell.Number)
 
@@ -574,7 +576,9 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         one(NotChosen, NotChosen, Empty, Is("camp"), Is("other"), Unknown("")),
         one("", "-", "1.1", "1.10", "2.1", "Gifts", "1.10 Gifts", "Food", "way", "gone", "3.1"),
         one(LineCell.Text, LineCell.Text, LineCell.Number, LineCell.Day(Day)),
-        one(NotChosen, NotChosen, Empty, Is(2025), Is(2030), Unknown("y"))
+        one(NotChosen, NotChosen, Empty, Is(2025), Is(2030), Unknown("y")),
+        "",
+        PaymentWords.Nothing
       )
     def anyTable(name: String): TableOfExpenses =
       TableOfExpenses(
@@ -648,7 +652,8 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       val rows = Vector.tabulate(10_000)(at => row(s"Costs number ${at % of} for examples", "12.1"))
       def once(): (Long, Vector[WrittenWay]) =
         val began = threads.getCurrentThreadCpuTime
-        val read = Expenses.placed(Vector(table(rows*)), budget, Vector.empty, AtRate, Today)
+        val read =
+          Expenses.placed(Vector(table(rows*)), budget, Vector.empty, Vector.empty, AtRate, Today)
         (threads.getCurrentThreadCpuTime - began, read.ways)
       val (nanos, read) = Vector.fill(3)(once()).minBy((nanos, _) => nanos)
       nanos should be < 1.second.toNanos

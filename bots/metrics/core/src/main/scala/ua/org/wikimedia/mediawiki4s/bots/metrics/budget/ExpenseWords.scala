@@ -86,10 +86,33 @@ private[budget] object ExpenseWords:
     val name = nameOf(heading)
     Headings.collectFirst { case (column, words) if words.matches(name) => column }
 
+  /** The [[PaymentColumns]] by their headings. They are told apart from the others, since most of
+    * them tell of people, and no table is known by them.
+    */
+  private val Describing: Vector[(ExpenseColumn, Regex)] =
+    val person = "(?:payee|recipient|beneficiary|counterparty)"
+    val ofPerson = "(?:кореспондент|контрагент|отримувач|одержувач)а"
+    Vector(
+      TaxNumber -> (s"$person(?:'s)? tax (?:number|code|id)|" +
+        s"(?:код )?(?:єдрпоу|рнокпп|іпн) $ofPerson"),
+      Payee -> (s"$person(?: name)?|(?:(?:назва|найменування) )?$ofPerson|" +
+        "кореспондент|контрагент|отримувач|одержувач"),
+      Purpose -> ("(?:payment )?purpose|purpose of (?:the )?payment|" +
+        "призначення(?: платежу)?"),
+      Document -> "document (?:number|no\\.?)|(?:номер|№) документа?"
+    ).map((column, words) => column -> s"(?U)$words".r)
+
+  /** Which of the [[PaymentColumns]] a column is by its heading. */
+  def describing(heading: String): Option[ExpenseColumn] =
+    val name = nameOf(heading)
+    Describing.collectFirst { case (column, words) if words.matches(name) => column }
+
   def isKindOfCost(heading: String): Boolean =
     KindOfCost.matches(nameOf(heading))
 
-  /** Whether nothing of a column may be shown, nor the column proposed. */
+  /** Whether nothing of a column may be shown, nor the column proposed but as one of the
+    * [[PaymentColumns]].
+    */
   def isPrivate(heading: String): Boolean =
     // An English word such as `payee` may have only letters that look Cyrillic.
     Vector(plainName(heading), nameOf(heading)).exists(name =>

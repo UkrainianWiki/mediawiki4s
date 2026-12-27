@@ -44,14 +44,15 @@ enum Separator(val sign: Char):
 /** The columns that a person chose, each by its name among the [[ExpenseTable.headings]], and the
   * answers to what was asked. `dates` and `decimal`, a point or a comma, settle only what can be
   * read in two ways. `head` is `None` where the headings are found by their words, and `separator`
-  * where the table itself tells it.
+  * where the table itself tells it. Without a `line` nothing names the budget lines, as in a bank's
+  * statement: a person puts each payment on its line.
   */
 final case class Columns(
     head: Option[HeadRow],
     separator: Option[Separator],
     date: String,
     amount: String,
-    line: String,
+    line: Option[String],
     currency: Option[String],
     inFund: Option[String],
     fund: Option[String],
@@ -59,14 +60,34 @@ final case class Columns(
     payments: Option[Payments],
     dates: Option[DateOrder],
     trueDates: Option[TrueDates],
-    decimal: Option[Char]
+    decimal: Option[Char],
+    described: PaymentColumns
+):
+
+  /** The same without the columns that tell of people. */
+  def withoutPeople: Columns =
+    copy(described = PaymentColumns(None, None, None, described.document))
+
+/** The columns by which a person knows a payment, none of which has to be there; `taxNumber` is the
+  * payee's, and `document` the number of the payment's document.
+  */
+final case class PaymentColumns(
+    payee: Option[String],
+    purpose: Option[String],
+    taxNumber: Option[String],
+    document: Option[String]
 )
 
+object PaymentColumns:
+  val Nothing: PaymentColumns = PaymentColumns(None, None, None, None)
+
 /** What a column of a table of expenses can be; `Received` is what came in where the payments have
-  * a column of their own.
+  * a column of their own. The last four are the [[PaymentColumns]], proposed by their headings
+  * alone and never shown.
   */
 enum ExpenseColumn:
-  case Date, Amount, Received, Line, Currency, InFund, Fund, Year
+  case Date, Amount, Received, Line, Currency, InFund, Fund, Year, Payee, Purpose, TaxNumber,
+    Document
 
 /** A column to choose from. `name` is its heading, with its place among those of the same heading
   * (`Sum (2)`), or its letter where it has none. The `examples`, three at most, are only of a
@@ -131,7 +152,9 @@ object ExpenseTable:
       .read(file, sheet, ExpenseParting(separator, head, Vector.empty), Files.readAllBytes)
       .flatMap(ExpenseProposals.of(file.getFileName.toString, _, head))
 
-  /** The expenses of a table by the `columns` chosen; what others hold is never given. */
+  /** The expenses of a table by the `columns` chosen; what others hold is never given. The words of
+    * the payments are read only by the [[PaymentColumns]] that are there.
+    */
   def source(file: Path, sheet: Option[String], columns: Columns): ExpenseSource =
     source(file, sheet, columns, Files.readAllBytes)
 

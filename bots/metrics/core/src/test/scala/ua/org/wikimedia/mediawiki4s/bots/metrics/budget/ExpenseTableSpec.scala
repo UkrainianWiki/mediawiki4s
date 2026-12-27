@@ -21,7 +21,22 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
   private val Cyrillic = Charset.forName("windows-1251")
 
   private val Chosen =
-    Columns(None, None, "Date", "Sum", "Line", None, None, None, None, None, None, None, None)
+    Columns(
+      None,
+      None,
+      "Date",
+      "Sum",
+      Some("Line"),
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      PaymentColumns.Nothing
+    )
 
   private val Signed = Chosen.copy(payments = Some(Payments.Positive))
 
@@ -59,7 +74,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       NotChosen,
       line,
       LineCell.Text,
-      NotChosen
+      NotChosen,
+      "",
+      PaymentWords.Nothing
     )
 
   /** The amounts of a table with these texts in its column of sums. */
@@ -121,7 +138,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
           Is("Main grant"),
           "1.1 Rent",
           LineCell.Text,
-          Is(2025)
+          Is(2025),
+          "",
+          PaymentWords.Nothing
         ),
         ExpenseRow(
           3,
@@ -132,7 +151,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
           Empty,
           "2 Prizes",
           LineCell.Text,
-          Empty
+          Empty,
+          "",
+          PaymentWords.Nothing
         )
       ),
       Vector.empty,
@@ -142,7 +163,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "be read from a .csv file with any separator and from Windows-1251, which is told" in {
     val lines = "Дата;Сума;Стаття\r\n31.03.2026;\"1 234,56\";\"Оренда; зал\"\r\n"
-    val columns = Chosen.copy(date = "Дата", amount = "Сума", line = "Стаття")
+    val columns = Chosen.copy(date = "Дата", amount = "Сума", line = Some("Стаття"))
     val rows = Vector(expense(2, "2026-03-31", "1234.56", "Оренда; зал"))
     read(file("a.csv", lines.getBytes(Cyrillic)), columns) shouldBe
       ExpensesRead(rows, Vector.empty, Vector(ExpenseNote.Windows1251))
@@ -189,7 +210,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     offered.separator shouldBe Some(Separator.Semicolon)
     offered.columns.map(_.name) shouldBe Vector("Дата", "Опис", "Сума", "Залишок", "Стаття")
     offered.toString should not include "ExampleUser"
-    val columns = Signed.copy(date = "Дата", amount = "Сума", line = "Стаття")
+    val columns = Signed.copy(date = "Дата", amount = "Сума", line = Some("Стаття"))
     read(table, columns).rows.map(_.amount) shouldBe Vector.fill(6)(Some(BigDecimal("-1234.5")))
   }
 
@@ -221,7 +242,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     val table = csv("30.03.2026;5,00;Rent", "31.03.2026;6,00;Post")
     val nowhere = Some(HeadRow.Nowhere)
     ExpenseTable.headings(table, None, nowhere, None) shouldBe Left(WhichSeparator("expenses.csv"))
-    val letters = Chosen.copy(head = nowhere, date = "A", amount = "B", line = "C")
+    val letters = Chosen.copy(head = nowhere, date = "A", amount = "B", line = Some("C"))
     refused(table, letters) shouldBe WhichSeparator("expenses.csv")
     val semicolon = Some(Separator.Semicolon)
     ExpenseTable.headings(table, None, nowhere, semicolon).map(_.columns.map(_.name)) shouldBe
@@ -241,7 +262,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       "31.03.2026;6,00;Post"
     )
     ExpenseTable.headings(table, None, None, None) shouldBe Left(WhichSeparator("expenses.csv"))
-    val columns = Chosen.copy(date = "Коли", amount = "Скільки", line = "Куди")
+    val columns = Chosen.copy(date = "Коли", amount = "Скільки", line = Some("Куди"))
     read(table, columns).rows should have size 4
   }
 
@@ -321,7 +342,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
         Is("Main"),
         "Rent",
         LineCell.Text,
-        Is(2025)
+        Is(2025),
+        "",
+        PaymentWords.Nothing
       )
     found shouldBe ExpensesRead(
       Vector(one(2, 10), one(3, 10), one(4, 20)),
@@ -840,6 +863,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       ),
       budget,
       Vector.empty,
+      Vector.empty,
       Rates(Vector.empty),
       LocalDate.of(2026, 10, 1)
     )
@@ -882,8 +906,8 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     offered.head shouldBe Some(HeadRow.At(6))
     offered.columns.map(_.proposal) shouldBe Vector(
       Some(Role.Date),
-      None,
-      None,
+      Some(Role.Payee),
+      Some(Role.Purpose),
       Some(Role.Currency),
       None,
       None,
@@ -894,7 +918,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     val columns = Chosen.copy(
       date = "Дата операції",
       amount = "Сума операції",
-      line = "Стаття бюджету",
+      line = Some("Стаття бюджету"),
       currency = Some("Валюта операції")
     )
     refused(statement, columns) shouldBe Unanswered(
@@ -1037,16 +1061,16 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
 
   it should "be told as gone by its own name where no word of the table is known" in {
     val table = tsv("Example title", "When|How much|What", "2026-03-31|5|Rent")
-    val columns = Chosen.copy(date = "When", amount = "How much", line = "Where")
+    val columns = Chosen.copy(date = "When", amount = "How much", line = Some("Where"))
     refused(table, columns) shouldBe NoHeading("expenses.tsv", "Where")
-    read(table, columns.copy(line = "What")).rows shouldBe
+    read(table, columns.copy(line = Some("What"))).rows shouldBe
       Vector(expense(3, "2026-03-31", "5", "Rent"))
   }
 
   it should "be a letter where the column has none" in {
     val table = tsv("Date|Sum|||Line", "2026-03-31|5|Example|| Rent ")
     headings(table).map(_.name) shouldBe Vector("Date", "Sum", "C", "Line")
-    read(table, Chosen.copy(line = "C")).rows.map(_.written) shouldBe Vector("Example")
+    read(table, Chosen.copy(line = Some("C"))).rows.map(_.written) shouldBe Vector("Example")
   }
 
   "A table whose headings are not known" should "be offered by letters, without a text of it" in {
@@ -1065,7 +1089,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       ),
       Vector.empty
     )
-    val letters = Chosen.copy(date = "A", amount = "B", line = "C")
+    val letters = Chosen.copy(date = "A", amount = "B", line = Some("C"))
     refused(table, letters) shouldBe WhichRow("expenses.csv")
     headingsAt(table, Some(HeadRow.At(1))).columns.map(_.name) shouldBe
       Vector("Коли", "Скільки", "Призначення")
@@ -1073,7 +1097,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       head = Some(HeadRow.At(1)),
       date = "Коли",
       amount = "Скільки",
-      line = "Призначення"
+      line = Some("Призначення")
     )
     read(table, told).rows.map(_.at) shouldBe Vector(2, 3)
     read(table, told.copy(head = None)).rows.map(_.at) shouldBe Vector(2, 3)
@@ -1094,7 +1118,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       head = Some(HeadRow.Nowhere),
       date = "A",
       amount = "B",
-      line = "C"
+      line = Some("C")
     )
     headingsAt(table, columns.head).columns.map(_.name) shouldBe Vector("A", "B", "C", "D")
     read(table, columns).rows shouldBe
@@ -1108,7 +1132,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     )
     headings(english).map(_.proposal) shouldBe Vector(
       Some(Role.Date),
-      None,
+      Some(Role.Payee),
       Some(Role.Amount),
       Some(Role.Currency),
       Some(Role.InFund),
@@ -1167,7 +1191,15 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     found.map(_.examples.size) shouldBe Vector(1, 0, 0, 0, 0, 0, 1)
     found.flatMap(_.asked) shouldBe empty
     found.map(_.proposal) shouldBe
-      Vector(Some(Role.Date), None, None, None, None, None, Some(Role.Amount))
+      Vector(
+        Some(Role.Date),
+        None,
+        None,
+        None,
+        None,
+        Some(Role.Purpose),
+        Some(Role.Amount)
+      )
   }
 
   it should "show nothing of an account wherever the word stands, and propose the sum beside it" in {
@@ -1371,7 +1403,10 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
         .source(csv("Date;Sum;Line;Payee", s"2026-03-31;5;Rent;\"$secret"), None, Chosen)
         .read()
         .fold(why => why.toString + why.text, _.toString),
-      ExpenseTable.source(good, None, Chosen.copy(line = "Gone")).read().fold(_.text, _.toString)
+      ExpenseTable
+        .source(good, None, Chosen.copy(line = Some("Gone")))
+        .read()
+        .fold(_.text, _.toString)
     )
     results.foreach(_ should not include secret)
     results.lift(1).getOrElse("") should (include("ExpenseRow") and not include "1.234")

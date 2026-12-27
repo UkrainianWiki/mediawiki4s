@@ -133,7 +133,7 @@ object Spending:
       today: LocalDate
   ): Spending =
     val placed =
-      Expenses.placed(tables.map(_.table), budget, files.pairs, files.rates, today)
+      Expenses.placed(tables.map(_.table), budget, files.pairs, files.choices, files.rates, today)
     val (read, notRead) =
       tables.filterNot(of => placed.replaced.contains(of.table.name)).partition(_.isRead)
     def fundOf(of: ChosenTable) = of.table.fund.filterNot(_ => of.hasFunds)

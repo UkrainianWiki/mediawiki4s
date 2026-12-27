@@ -43,7 +43,7 @@ final case class ColumnsView(
       parted,
       date,
       amount,
-      line,
+      Some(line),
       currency,
       inFund,
       fund,
@@ -51,7 +51,8 @@ final case class ColumnsView(
       paid,
       order,
       right,
-      point
+      point,
+      PaymentColumns.Nothing
     )
 
 object ColumnsView:

@@ -3,25 +3,34 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 /** A chosen column: its name and where it stands. */
 private[budget] final case class ChosenColumn(name: String, at: Int)
 
+/** Where the [[PaymentColumns]] stand. */
+private[budget] final case class DescribedPlaces(
+    payee: Option[ChosenColumn],
+    purpose: Option[ChosenColumn],
+    taxNumber: Option[ChosenColumn],
+    document: Option[ChosenColumn]
+)
+
 /** The columns that a person chose, found in a table; `otherFunds` are those that have the fund by
   * their headings and are not chosen for it.
   */
 private[budget] final case class ExpensePlaces(
     date: ChosenColumn,
     amount: ChosenColumn,
-    line: ChosenColumn,
+    line: Option[ChosenColumn],
     received: Option[ChosenColumn],
     currency: Option[ChosenColumn],
     inFund: Option[ChosenColumn],
     fund: Option[ChosenColumn],
     year: Option[ChosenColumn],
+    described: DescribedPlaces,
     otherFunds: Vector[ChosenColumn]
 ):
 
   val money: Vector[ChosenColumn] = amount +: (received ++ inFund).toVector
 
   /** Those without which a row says nothing of an expense. */
-  val needed: Vector[ChosenColumn] = Vector(date, line) ++ money
+  val needed: Vector[ChosenColumn] = (date +: line.toVector) ++ money
 
 private[budget] object ExpensePlaces:
 
@@ -33,17 +42,32 @@ private[budget] object ExpensePlaces:
     for
       date <- one(columns.date)
       amount <- one(columns.amount)
-      line <- one(columns.line)
+      line <- optional(columns.line)
       received <- optional(ExpenseRows.received(columns))
       currency <- optional(columns.currency)
       inFund <- optional(columns.inFund)
       fund <- optional(columns.fund)
       year <- optional(columns.year)
+      payee <- optional(columns.described.payee)
+      purpose <- optional(columns.described.purpose)
+      taxNumber <- optional(columns.described.taxNumber)
+      document <- optional(columns.described.document)
       otherFunds = head.columns
         .filter(of => ExpenseWords.column(of.heading).contains(ExpenseColumn.Fund))
         .map(of => ChosenColumn(of.name, of.at))
         .filterNot(fund.contains)
-    yield ExpensePlaces(date, amount, line, received, currency, inFund, fund, year, otherFunds)
+    yield ExpensePlaces(
+      date,
+      amount,
+      line,
+      received,
+      currency,
+      inFund,
+      fund,
+      year,
+      DescribedPlaces(payee, purpose, taxNumber, document),
+      otherFunds
+    )
 
 /** Reads the rows of a table by its chosen columns alone. */
 private[budget] object ExpenseRows:
@@ -85,8 +109,10 @@ private[budget] object ExpenseRows:
   }
 
   def names(columns: Columns): Vector[String] =
-    Vector(columns.date, columns.amount, columns.line) ++ received(columns) ++
-      columns.currency ++ columns.inFund ++ columns.fund ++ columns.year
+    val described = columns.described
+    Vector(columns.date, columns.amount) ++ columns.line ++ received(columns) ++
+      columns.currency ++ columns.inFund ++ columns.fund ++ columns.year ++ described.payee ++
+      described.purpose ++ described.taxNumber ++ described.document
 
 /** Which sign stands for a payment in a column of its own, and for money `received` in another. */
 private[budget] final case class ColumnSigns(paid: Int, received: Int)
@@ -221,7 +247,7 @@ private[budget] final class ExpenseRows(
   private def maybeAt(at: Int, by: ColumnSigns): MaybeExpense =
     val line = lines(at)
     val amount = paid(at, by)
-    val written = line.cell(places.line.at)
+    val written = lineCell(line)
     MaybeExpense(
       ExpenseRow(
         at = line.at,
@@ -235,12 +261,28 @@ private[budget] final class ExpenseRows(
         fund = told(line, places.fund)(cell => Some(cell.text)),
         written = if written.isBlank then "" else ExpenseLineCell.written(written),
         as = ExpenseLineCell.of(written),
-        year = told(line, places.year)(cell => ExpenseYear.of(cell.text))
+        year = told(line, places.year)(cell => ExpenseYear.of(cell.text)),
+        document = text(line, places.described.document),
+        words = PaymentWords(
+          text(line, places.described.payee),
+          text(line, places.described.purpose),
+          text(line, places.described.taxNumber)
+        )
       ),
       inPlaceOfDay(at),
       isLineless = written.isBlank,
       isAside = isAside(at)
     )
+
+  /** The cell that names the budget line, an empty one where no column does. */
+  private def lineCell(line: ExpenseLine): ExpenseCell =
+    places.line.fold(ExpenseCell.Empty)(of => line.cell(of.at))
+
+  private def text(line: ExpenseLine, column: Option[ChosenColumn]): String =
+    column
+      .map(of => line.cell(of.at))
+      .filterNot(cell => cell.isBlank || cell.isUnclear)
+      .fold("")(cell => cell.date.fold(cell.text)(_.toString))
 
   private def told[A](line: ExpenseLine, column: Option[ChosenColumn])(
       read: ExpenseCell => Option[A]
@@ -292,7 +334,7 @@ private[budget] final class ExpenseRows(
   private def isAside(at: Int): Boolean =
     undated(at).exists { cell =>
       val line = lines(at)
-      val written = line.cell(places.line.at)
+      val written = lineCell(line)
       val isEmpty = written.isEmpty && places.money.forall(of => line.cell(of.at).isEmpty)
       def isBalance = cell.isBlank && (written.isBlank || ExpenseWords.hasBalance(written.text)) &&
         line.cells.values.exists(of => ExpenseWords.hasBalance(of.text))
@@ -350,6 +392,6 @@ private[budget] final class ExpenseRows(
     at(places.date.name, dates.isUnread).toVector ++
       at(places.amount.name, row => amounts.isUnread(row) || hasBoth(row)) ++
       received.flatMap(column => at(column.heading, column.isUnread)) ++
-      at(places.line.name, lines(_).cell(places.line.at).isUnclear) ++
+      places.line.flatMap(of => at(of.name, lines(_).cell(of.at).isUnclear)) ++
       inFund.flatMap(column => at(column.heading, column.isUnread)) ++
       unknown(places.fund, _.fund) ++ unknown(places.year, _.year)

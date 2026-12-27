@@ -71,9 +71,9 @@ enum BudgetRefusal:
   case NotWritten(file: String, why: String, left: Vector[String])
 
 /** The budget of a project: workbooks are read, shown to a person and put into its files, which lie
-  * in `budget`: the six of [[BudgetFile]] and `explained.tsv`. The tables of expenses that a person
-  * chose lie in the project's folder and are only read. A count reads none of them. Nothing of a
-  * line or a sum is told anywhere but in the answers of this class, and of the tables no row.
+  * in `budget`: the seven of [[BudgetFile]] and `explained.tsv`. The tables of expenses that a
+  * person chose lie in the project's folder and are only read. A count reads none of them. Nothing
+  * of a line or a sum is told anywhere but in the answers of this class, and of the tables no row.
   *
   * @param cannotAsk
   *   why no wiki can be asked, when none can; a spreadsheet can all the same
@@ -564,7 +564,8 @@ final class BudgetFiles private[ui] (
       changed(BudgetFile.LocalRates, _.files.rates)(Rates.write),
       changed(BudgetFile.Lines, _.budget.lines)(Budget.write),
       changed(BudgetFile.LinePairs, _.files.pairs)(LinePair.write),
-      changed(BudgetFile.Moves, _.files.moves)(Move.write)
+      changed(BudgetFile.Moves, _.files.moves)(Move.write),
+      changed(BudgetFile.Payments, _.files.choices)(PaymentChoice.write)
     ).flatten
     val written = texts.toMap
     val again = state.readWhole(file =>
@@ -751,7 +752,7 @@ private[ui] object BudgetFiles:
   ): Either[BudgetRefusal, Vector[A]] =
     all.collectFirst { case Left(why) => why }.toLeft(all.flatMap(_.toOption))
 
-  /** What the six files of a budget hold. */
+  /** What the seven files of a budget hold. */
   private final case class Whole(budget: Budget, files: SpendingFiles):
 
     def having(files: SpendingFiles): Whole = copy(files = files)
@@ -791,7 +792,7 @@ private[ui] object BudgetFiles:
       reading: Int => HeldFile
   ):
 
-    /** One version for the six files, empty when none is there. */
+    /** One version for the seven files, empty when none is there. */
     val version: String =
       val all = BudgetFile.values.toVector.map(files)
       if all.forall(_ == HeldFile.Missing) then ""

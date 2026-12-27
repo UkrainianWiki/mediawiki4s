@@ -15,7 +15,11 @@ private[budget] object ExpenseProposals:
       val cells: Vector[ExpenseCell]
   ):
 
-    private val isPrivate: Boolean = ExpenseWords.isPrivate(of.heading)
+    /** Which of the [[PaymentColumns]] it is by its heading. */
+    val describing: Option[ExpenseColumn] = ExpenseWords.describing(of.heading)
+
+    private val isPrivate: Boolean =
+      describing.isDefined || ExpenseWords.isPrivate(of.heading)
 
     /** What half of the cells look like; nothing is told of a private column. */
     val look: Option[ExpenseLook] = if isPrivate then None else lookOf(cells)
@@ -125,24 +129,36 @@ private[budget] object ExpenseProposals:
           case Vector(one) => Some(one.of.at -> role)
           case _           => None
       )
-    byWord ++ byLook
+    byWord ++ byLook ++ described(columns)
+
+  /** The first of each of the [[PaymentColumns]] that has a value, or else the first. */
+  private def described(columns: Vector[Column]): Map[Int, ExpenseColumn] =
+    columns
+      .filter(_.describing.isDefined)
+      .groupBy(_.describing)
+      .toVector
+      .flatMap((role, same) =>
+        role.zip(same.find(!_.isBlank).orElse(same.headOption)).map((of, one) => one.of.at -> of)
+      )
+      .toMap
 
   private def isMoney(role: ExpenseColumn): Boolean =
     lookFor(role).contains(ExpenseLook.Amount)
 
   private def lookFor(role: ExpenseColumn): Option[ExpenseLook] = role match
-    case Date                       => Some(ExpenseLook.Date)
-    case Amount | InFund | Received => Some(ExpenseLook.Amount)
-    case Currency                   => Some(ExpenseLook.Currency)
-    case Year                       => Some(ExpenseLook.Year)
-    case Line | Fund                => None
+    case Date                                   => Some(ExpenseLook.Date)
+    case Amount | InFund | Received             => Some(ExpenseLook.Amount)
+    case Currency                               => Some(ExpenseLook.Currency)
+    case Year                                   => Some(ExpenseLook.Year)
+    case Line | Fund                            => None
+    case Payee | Purpose | TaxNumber | Document => None
 
   /** Only of a column that is proposed or harmless, and of one that looks like something only the
     * cells that do: another may hold a name.
     */
   private def examples(column: Column, proposal: Option[ExpenseColumn]): Vector[String] =
     val mayShow = column.look.isDefined && (proposal.isDefined || column.isHarmless)
-    val isShown = proposal.exists(lookFor(_).isEmpty)
+    val isShown = proposal.exists(of => of == Line || of == Fund)
     column.cells.iterator
       .filterNot(_.text.isEmpty)
       .filter(cell => isShown || (mayShow && ExpenseLook.of(cell) == column.look))

@@ -315,7 +315,7 @@ object OurActivity:
 /** What the project has of its budget, seen in a year.
   *
   * @param version
-  *   that of the six files of the budget together, empty without any, which a save gives back
+  *   that of the seven files of the budget together, empty without any, which a save gives back
   * @param canSave
   *   whether there can be a save: not when a file does not read or has columns of a person's own
   * @param funds

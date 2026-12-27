@@ -58,7 +58,9 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     Told.NotChosen,
     line,
     LineCell.Text,
-    Told.NotChosen
+    Told.NotChosen,
+    "",
+    PaymentWords.Nothing
   )
 
   private def table(name: String, fund: Option[String], rows: ExpenseRow*): ChosenTable =
@@ -564,20 +566,29 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     val of = budget(granted("prizes", "400"), granted("room", "1"))
     val pair = LinePair("main", Some(Year), "Example fees", key("post"))
     val rates = Rates(Vector(LocalRate("USD", "XXX", RatePeriod.Year(2025), BigDecimal("12.5"))))
-    val files = SpendingFiles(rates, Vector(pair), Vector(move("prizes", "room", "5")))
+    val chosen = PaymentChoice(
+      NumberedPayment(PaymentId.of(Today, Money(BigDecimal(-5), "XXX"), "12"), Nth(2, 3)),
+      Vector(
+        PaymentPart(Some(LineAt("main", Some(Year), key("gifts"))), BigDecimal(-3)),
+        PaymentPart(None, BigDecimal(-2))
+      )
+    )
+    val files =
+      SpendingFiles(rates, Vector(pair), Vector(move("prizes", "room", "5")), Vector(chosen))
     val texts = Map(
       BudgetFile.LocalRates -> Rates.write(files.rates),
       BudgetFile.LinePairs -> LinePair.write(files.pairs),
-      BudgetFile.Moves -> Move.write(files.moves)
+      BudgetFile.Moves -> Move.write(files.moves),
+      BudgetFile.Payments -> PaymentChoice.write(files.choices)
     )
     def read(change: String => String) =
       SpendingFiles.of(file => Right(texts.get(file).map(change(_).getBytes(UTF_8))), of)
     read(identity) shouldBe Right(files)
-    files.named("main", Some(Year)) shouldBe Set("post", "prizes", "room").map(key)
+    files.named("main", Some(Year)) shouldBe Set("post", "prizes", "room", "gifts").map(key)
     files.named("main", None) shouldBe empty
     SpendingFiles.of(_ => Right(None), of) shouldBe Right(SpendingFiles.Empty)
     read(_.replace("main", "gone").replace("12.5", "0")).left.map(_.map(_.file)) shouldBe
-      Left(Vector("rates.tsv", "expense-lines.tsv", "moves.tsv"))
+      Left(Vector("rates.tsv", "expense-lines.tsv", "moves.tsv", "payments.tsv"))
   }
 
   "Rates that a person typed" should "be read by the rules of the file" in {

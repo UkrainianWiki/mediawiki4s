@@ -356,7 +356,11 @@
     "currency",
     "inFund",
     "fund",
-    "year"
+    "year",
+    "payee",
+    "purpose",
+    "taxNumber",
+    "document"
   ],
   "expenseQuestions": [
     "day-or-month",
