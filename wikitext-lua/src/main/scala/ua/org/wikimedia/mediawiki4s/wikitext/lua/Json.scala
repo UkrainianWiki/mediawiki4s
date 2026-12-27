@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
+import java.util.Locale
+
 import scala.collection.mutable
 import scala.util.control.NoStackTrace
+import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.PhpArray.Key
 
@@ -81,22 +84,25 @@ private final class JsonReader(text: String):
     name -> value()
 
   private def word(): Json =
-    val found = JsonReader.Word.findPrefixOf(text.substring(at, (at + 5).min(text.length)))
+    val found = here(JsonReader.Word)
     found match
       case Some(word) =>
         at += word.length
-        word.toLowerCase(java.util.Locale.ROOT) match
+        word.toLowerCase(Locale.ROOT) match
           case "null" => Null
           case other  => Truth(other == "true")
       case None => number()
 
   private def number(): Json =
-    val matcher = JsonReader.Number.pattern.matcher(text).region(at, text.length)
-    if !matcher.lookingAt() then throw NoJson
-    at = matcher.end
-    val written = matcher.group.toDouble
+    val written = here(JsonReader.Number).getOrElse(throw NoJson)
+    at += written.length
     // PHP reads -0 as a whole number, of which there is only one
-    Number(if written == 0 && matcher.group == "-0" then 0 else written)
+    Number(if written == "-0" then 0 else written.toDouble)
+
+  /** What matches `pattern` from here on. */
+  private def here(pattern: Regex): Option[String] =
+    val matcher = pattern.pattern.matcher(text).region(at, text.length)
+    Option.when(matcher.lookingAt())(matcher.group)
 
   private def quoted(): String =
     val out = StringBuilder()
@@ -118,8 +124,8 @@ private final class JsonReader(text: String):
       if Character.isLowSurrogate(unit) then throw NoJson
       out += unit
       if Character.isHighSurrogate(unit) then
-        if !text.startsWith("\\u", at) then throw NoJson
-        at += 2
+        if !text.startsWith(JsonReader.Unit, at) then throw NoJson
+        at += JsonReader.Unit.length
         val low = hexadecimal()
         if !Character.isLowSurrogate(low) then throw NoJson
         out += low
@@ -129,15 +135,19 @@ private final class JsonReader(text: String):
       out += JsonReader.Escaped.charAt(index)
 
   private def hexadecimal(): Char =
-    val digits = JsonReader.Digits.findPrefixOf(text.substring(at, (at + 4).min(text.length)))
-    at += 4
-    digits.fold(throw NoJson)(Integer.parseInt(_, 16).toChar)
+    val digits = here(JsonReader.Digits).getOrElse(throw NoJson)
+    at += digits.length
+    Integer.parseInt(digits, JsonReader.Hexadecimal).toChar
 
 private object JsonReader:
   private val Blanks = " \t\n\r"
   private val Escapes = "\"\\/bfnrt"
   private val Escaped = "\"\\/\b\f\n\r\t"
   private val MostDepth = 512
+  private val Hexadecimal = 16
+
+  /** What begins a unit of UTF-16. */
+  private val Unit = "\\u"
 
   private val Word = "(?i)(?:null|true|false)".r
   private val Number = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?".r

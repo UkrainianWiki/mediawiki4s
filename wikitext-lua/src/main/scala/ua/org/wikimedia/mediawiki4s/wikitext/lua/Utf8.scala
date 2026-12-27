@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
 import java.nio.ByteBuffer
-import java.nio.charset.{CharacterCodingException, CodingErrorAction}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
+import java.nio.charset.{CharacterCodingException, CodingErrorAction}
 import java.text.Normalizer
 
 import scala.annotation.tailrec

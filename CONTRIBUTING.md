@@ -736,6 +736,16 @@ sbt "wikitextExpand/Test/runMain $E.CompareDates $PWD/target/php.jsonl $PWD/targ
 scripts/php-dates.sh zones                                     # writes the short names of zones that PHP knows to zones.tsv, which PhpZones reads
 ```
 
+Pages that call modules are compared as the pages with templates are. A new case goes into
+`wikitext-lua/src/test/resources/modules/cases.jsonl` (made-up modules only). Scribunto is taken at one pinned commit, by
+`scripts/scribunto-source.sh`, both for the wiki that answers and for its Lua files in the module's resources, which are
+never edited by hand:
+
+```bash
+scripts/wikitext-truth.sh save-modules wikitext-lua/src/test/resources/modules/mediawiki-1.47.jsonl
+scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
+```
+
 `mediawiki4s-wikitext-lua` is compared with the Lua of MediaWiki, its LuaSandbox, by what small chunks give. Its decisions and
 gaps are in [wikitext-lua/DECISIONS.md](wikitext-lua/DECISIONS.md). A new case goes into
 `wikitext-lua/src/test/resources/lua/cases.jsonl`, and the answers beside it are written again, never by hand:

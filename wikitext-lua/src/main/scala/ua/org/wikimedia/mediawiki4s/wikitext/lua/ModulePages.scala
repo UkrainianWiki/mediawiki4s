@@ -3,12 +3,22 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua
 import java.util.regex.Pattern
 
 import scala.annotation.tailrec
+import scala.collection.mutable
+import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.ScriptPage
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Chunk, LuaError}
 
-/** The pages that modules and their data are on, of one expansion. */
-private[lua] final class ModulePages(page: ScriptPage):
+/** The modules and their data in one expansion.
+  *
+  * @param read
+  *   gives the module of a name and a text
+  */
+private[lua] final class ModulePages(
+    page: ScriptPage,
+    read: (String, String) => Either[LuaError, Chunk]
+):
   import ModulePages.*
 
   private val titles = page.titles
@@ -29,18 +39,28 @@ private[lua] final class ModulePages(page: ScriptPage):
         (title.ns == Namespace.User && title.text.value.contains('/')))
 
   /** The names of pages about modules, by the wiki's message, unless it is turned off. */
-  private lazy val documentation: Option[scala.util.matching.Regex] =
+  private lazy val documentation: Option[Regex] =
     Option(page.message("scribunto-doc-page-name"))
       .filterNot(text => text.isEmpty || text == "-")
       .flatMap(titles.readPlain)
       .map: title =>
         titles.format(title).split("\\$1", -1).map(Pattern.quote).mkString("(.+)").r
 
-  /** The text of the module `title`, with the name of the page that has it. */
-  def module(title: Title): Option[(String, String)] =
-    Option.when(isModule(title))(title).flatMap(followed(_, MostRedirects))
+  private val modules = mutable.HashMap.empty[String, Option[Either[LuaError, Chunk]]]
 
-  @tailrec private def followed(title: Title, redirects: Int): Option[(String, String)] =
+  /** The module on the page `title`, or the error in its text. */
+  def module(title: Title): Option[Either[LuaError, Chunk]] =
+    if !isModule(title) then None
+    else
+      modules.getOrElseUpdate(
+        titles.format(title),
+        followed(title, MostRedirects).map(read.tupled)
+      )
+
+  /** The text of the module `title`, with the name of the page that has it. */
+
+  @tailrec
+  private def followed(title: Title, redirects: Int): Option[(String, String)] =
     page.source(title) match
       case None       => None
       case Some(text) =>

@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.{CountDownLatch, FutureTask}
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -146,4 +149,27 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     a[Lost] shouldBe thrownBy:
       Expander(saved.site, lost, Limits.Default, LuaModules())
         .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+  }
+
+  "An interrupt of the caller" should "reach the source, and stay" in {
+    val asked = CountDownLatch(1)
+    val seen = AtomicReference("nothing")
+    val waiting = new PageSource:
+      def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+        asked.countDown()
+        try CountDownLatch(1).await()
+        catch case _: InterruptedException => seen.set("the interrupt")
+        titles.map(_ -> PageAnswer.Missing).toMap
+      def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty
+    val task = FutureTask: () =>
+      val text = Expander(saved.site, waiting, Limits.Default, LuaModules())
+        .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+        .text
+      text.contains("scribunto-error") -> Thread.currentThread.isInterrupted
+    val caller = Thread(task)
+    caller.start()
+    asked.await()
+    caller.interrupt()
+    task.get() shouldBe (true, true)
+    seen.get shouldBe "the interrupt"
   }
