@@ -43,7 +43,40 @@ What was decided while building it, where the choice was open, and what it does 
 - A list whose config has no `wikidataPrefix` (the Dutch one) says that nothing can tell whether the item is of the monument.
 - References of statements are not shown.
 
+## The script on a wiki
+
+What wikis have, looked up on 2026-12-27:
+
+- MediaWiki 1.47.1 has Vue 3.5.13 and Codex 2.7.0; the Ukrainian Wikipedia (1.48.0-wmf.9) Vue 3.5.45 and Codex 2.9.0
+  ([its list of libraries](https://raw.githubusercontent.com/wikimedia/mediawiki/wmf/1.48.0-wmf.9/resources/lib/foreign-resources.yaml)).
+  Both have every function, component and property that the editor uses. `@wikimedia/codex` is offered whole there, with its styles.
+- ResourceLoader parses the scripts of gadgets and of wiki pages as ES2019 and puts an error in the place of a newer one
+  ([Module.php](https://github.com/wikimedia/mediawiki/blob/wmf/1.48.0-wmf.9/includes/ResourceLoader/Module.php), `validateScriptFile`),
+  so that is what the build writes. 1.47's own parser and minifier take the files.
+- Only Vector 2022 and Minerva bring Codex's tokens and a dark mode. In Vector legacy, MonoBook and Timeless the light values beside
+  the tokens are seen; the build's test holds each to Codex's own.
+
+What was decided:
+
+- **The editor takes the whole page** and hides the rest, rather than lying in a layer that scrolls by itself: the table's sticky parts and its
+  drawing of only the rows in sight go by the window. Notices of the wiki stay in sight.
+- **It does not open when the wiki's Vue or Codex lacks something it uses**, and names that. The build finds what is used in the templates, so nobody keeps
+  a list. A property whose meaning changed, an event or a slot that is gone is not seen by this.
+- **Temporary accounts have no button**, as those who are not signed in.
+- **Commons and Wikidata are read without the account**, since nothing there is private or written.
+- **The loader is silent when its one question fails**: there is no button then, and nothing says why but the browser's list of requests.
+- **In Minerva** the button is an icon, as its neighbours are, and that it loads is said in a notice.
+- **In Vector 2022 on a narrow window** the skin itself puts the button into its menu "More".
+
+What it does not do:
+
+- The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
+- `monument-lists.js` is 478 KB (144 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
+- Codex's few own words (`mw.msg`) are in the wiki's language only as far as its module brings them.
+- An address with an id finds the first of several rows with it.
+
 ## Not tried
 
-- No real save: that comes with the script for the wiki, on a disposable wiki. No regular editor has used it.
+- No real save and no real wiki: the script was tried on a static page with the frames and styles of the Ukrainian Wikipedia's five skins and a made-up `mw`.
+  No regular editor has used it.
 - Firefox, Safari and screen readers.

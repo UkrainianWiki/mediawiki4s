@@ -4,9 +4,66 @@ An editor of the monument lists as tables. Run everything from this folder, with
 (`npm ci --ignore-scripts`, `npm test`, `npm run check`).
 
 `npm run dev` shows it in a browser on made-up lists; its bar has pages with conflicts, broken rows and items that differ from their
-Wikidata items, and how a save ends. It reaches no wiki. It is not on any wiki yet.
+Wikidata items, and how a save ends. It reaches no wiki. The editor is not on any wiki yet; how it is put on one is below.
 
 What was decided and what is missing is in [DECISIONS.md](DECISIONS.md).
+
+## On a wiki
+
+`npm run build:gadget` writes `dist/gadget/`:
+
+| File | What it is | Size (gzip) |
+| --- | --- | --- |
+| `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 6 KB (3 KB) |
+| `monument-lists.js` | the editor, loaded by a click | 478 KB (144 KB) |
+| `monument-lists.css` | its styles | 30 KB (6 KB) |
+
+The button is there for a signed-in reader (not a temporary account) who views the current text of
+a wikitext page that they can probably edit, in a namespace of the lists of `config/`, when it uses
+one of their row templates. The last is one request to the wiki; on any other page nothing is asked.
+Vue and Codex are the wiki's own (`vue` and `@wikimedia/codex`). The editor lies over the page, whose
+place, focus and scroll come back when it is closed; after a save the page is read anew.
+`{page}#monument-lists` opens the editor at once, `#monument-lists={id}` at the first row with that id.
+
+**As a script of one account.** Make three pages with the files' text under one's own user page (a
+page whose name ends in `.js` or `.css` can be edited by its owner and the interface administrators
+alone):
+
+- `User:{name}/monument-lists/loader.js`
+- `User:{name}/monument-lists/monument-lists.js`
+- `User:{name}/monument-lists/monument-lists.css`
+
+and one line in `User:{name}/common.js`:
+
+```js
+mw.loader.load( '/w/index.php?title=User:{name}/monument-lists/loader.js&action=raw&ctype=text/javascript' );
+```
+
+The names of the three files must stay as they are, since the loader finds the others beside itself.
+Where it cannot tell its own address, `mw.config.set( 'monumentListsFrom', '{address of loader.js}' )`
+before it says it. A new version of a page may take five minutes to be seen, as browsers keep these
+files so long. The loader and the editor do not compare their versions: change the three pages together.
+
+**As a gadget.** ResourceLoader loads the files, and the loader fetches nothing itself. In
+`MediaWiki:Gadgets-definition`, with the files as `MediaWiki:Gadget-{file}`:
+
+```
+* monument-lists[ResourceLoader|dependencies=mediawiki.util,mediawiki.api]|monument-lists-loader.js
+* monument-lists-editor[ResourceLoader|hidden|dependencies=vue,@wikimedia/codex,mediawiki.api,mediawiki.ForeignApi]|monument-lists.js|monument-lists.css
+```
+
+`loader.js` becomes `MediaWiki:Gadget-monument-lists-loader.js`. The second gadget must keep its name,
+by which the loader finds it.
+
+**On a wiki for trials**, before the loader:
+
+```js
+mw.config.set( 'monumentListsPlaces', {
+  wiki: 'uk.wikipedia.org', // whose lists the wiki has, by the name in config/
+  commons: '{address of an api.php}',
+  wikidata: '{address of an api.php}'
+} );
+```
 
 ## Finding broken rows
 
