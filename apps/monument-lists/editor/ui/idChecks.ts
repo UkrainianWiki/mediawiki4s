@@ -238,15 +238,18 @@ export function useIdChecks(
 
   const spaced = (name: string): string => name.replaceAll('_', ' ')
 
+  /** That an id could not be checked, with the way to try again. */
+  function failedOf(at: Pick<ListFinding, 'row' | 'field' | 'gone'>, id: string): ListFinding {
+    // With the wiki busy there is one button for all of them.
+    const retry = busy.value ? undefined : () => check(id)
+    return { ...at, kind: 'id-unchecked', stops: false, id, ...(retry && { retry }) }
+  }
+
   const elsewhere = computed((): ListFinding[] =>
     touched.value.flatMap(({ row, id }): ListFinding[] => {
       const use = uses.value.get(id)
       const at = { row, field: field!, stops: false }
-      if (use === 'failed') {
-        // With the wiki busy there is one button for all of them.
-        const retry = busy.value ? undefined : () => check(id)
-        return [{ ...at, kind: 'id-unchecked', id, ...(retry && { retry }) }]
-      }
+      if (use === 'failed') return [failedOf(at, id)]
       if (use === undefined || use === 'running') return []
       const lists = use.lists.filter(name => spaced(name) !== spaced(title))
       // The page itself is found where it was read with the id.
@@ -262,12 +265,13 @@ export function useIdChecks(
   const changed = computed((): ListFinding[] =>
     former.value.flatMap(({ row, id }): ListFinding[] => {
       const use = uses.value.get(id)
+      const at = row === undefined ? { gone: id } : { row, field: field! }
+      if (use === 'failed') return [failedOf(at, id)]
       if (typeof use !== 'object') return []
       const lists = use.lists.filter(name => spaced(name) !== spaced(title))
       const { photos, files = 0, items } = use
       if (lists.length + photos + files + items.length === 0) return []
       // The page's own hit is among the pages; which others there are is not certain.
-      const at = row === undefined ? { gone: id } : { row, field: field! }
       return [{ ...at, kind: 'id-changed', stops: false, id, use: { ...use, lists, pages: 0 } }]
     })
   )

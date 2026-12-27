@@ -6,7 +6,7 @@ import { cdxIconClose } from '@wikimedia/codex-icons'
 import { useMessages } from '../i18n/messages.ts'
 import type { IdChange } from '../state/useIdChange.ts'
 
-defineProps<{ changes: readonly IdChange[]; left: number }>()
+defineProps<{ changes: readonly IdChange[]; left: number; unkept: boolean }>()
 const emit = defineEmits<{ open: [change?: IdChange]; dismiss: [change: IdChange] }>()
 const msg = useMessages()
 </script>
@@ -35,6 +35,7 @@ const msg = useMessages()
         </CdxButton>
       </li>
     </ul>
+    <p v-if="unkept">{{ msg('photos-offer-unkept') }}</p>
   </CdxMessage>
 </template>
 

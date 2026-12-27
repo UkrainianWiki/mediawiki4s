@@ -162,7 +162,7 @@ const photos = useIdChange({
   page: () => revision.value?.page ?? props.page,
   sights: () => sightsOf(savedRows.value, props.config)
 })
-const { changes: idChanges, left: photosLeft } = photos
+const { changes: idChanges, left: photosLeft, storageFailed: photosUnkept } = photos
 void list.ready.then(photos.refresh)
 onMounted(() => window.addEventListener('storage', photos.refresh))
 onBeforeUnmount(() => {
@@ -926,6 +926,7 @@ const found = computed(() => {
     <PhotoOffers
       :changes="idChanges"
       :left="photosLeft.length"
+      :unkept="photosUnkept"
       @open="openPhotos"
       @dismiss="photos.dismiss"
     />
@@ -995,9 +996,10 @@ const found = computed(() => {
     <CdxMessage
       v-for="(finding, at) in pageFindings"
       :key="at"
-      :type="finding.kind === 'id-changed' ? 'warning' : 'error'"
+      :type="finding.stops ? 'error' : 'warning'"
     >
-      {{ findingText(msg, finding, () => 0) }}
+      <p>{{ findingText(msg, finding, () => 0) }}</p>
+      <CdxButton v-if="finding.retry" @click="finding.retry">{{ msg('try-again') }}</CdxButton>
     </CdxMessage>
 
     <div v-if="status === 'loading'" class="ml-loading">

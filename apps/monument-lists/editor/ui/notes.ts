@@ -83,7 +83,10 @@ export function findingText(
   if (kind === 'id-used' || kind === 'id-changed') {
     const { lists, pages, photos, files = 0, items } = finding.use!
     if (finding.calm) {
-      const where = photos + files ? (items.length ? 'both' : 'photos') : 'items'
+      // Files of this wiki alone are not said to be on Commons.
+      const where = photos
+        ? (items.length ? 'both' : 'photos')
+        : files ? (items.length ? 'files-items' : 'files') : 'items'
       return msg(`finding-id-known-${where}`)
     }
     const where = [

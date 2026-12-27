@@ -152,6 +152,22 @@ describe('an id that a row had', () => {
     expect(findings.value[0]!.row).toBeUndefined()
   })
 
+  test('that could not be checked is told so, of a changed and of a removed row, and can be tried again', async () => {
+    let fails = true
+    const wiki = { ...known, fail: () => (fails ? new WikiError('internal_api_error_X', 'x') : undefined) }
+    const removed = { ...view(2, '01-002'), changed: new Set<string>(), removed: true as const }
+    const { findings } = checking(wiki, [view(1, '01-004'), removed], undefined, row => [`01-00${row.key}`])
+    await settle()
+    const failed = findings.value.filter(one => one.kind === 'id-unchecked')
+    expect(failed).toMatchObject([
+      { row: 1, id: '01-004' }, { row: 1, field: 'ID', id: '01-001' }, { id: '01-002', gone: '01-002' }
+    ])
+    fails = false
+    for (const { retry } of failed) retry!()
+    await settle()
+    expect(findings.value).toMatchObject([{ kind: 'id-changed', id: '01-001' }])
+  })
+
   test('is not told while another row has it, or where nothing else does', async () => {
     const other = checking(known, [view(1, '01-004'), view(10, '01-001')], undefined, before)
     const unused = checking({}, [view(1, '01-004')], undefined, before)

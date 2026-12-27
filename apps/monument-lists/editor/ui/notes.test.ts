@@ -28,6 +28,18 @@ test('an id changed or gone tells where else it is', () => {
   )
 })
 
+test.each([
+  [2, 1, [], 'Is on Commons.'],
+  [2, 0, ['Q1'], 'Is on Commons and in Wikidata.'],
+  [0, 1, [], 'Is in files of this wiki.'],
+  [0, 1, ['Q1'], 'Is in files of this wiki and in Wikidata.'],
+  [0, 0, ['Q1'], 'Is in Wikidata.']
+])('files on this wiki alone are not said to be on Commons: %i, %i, %j', (photos, files, items, told) => {
+  const use = { lists: [], pages: 0, photos, files, items }
+  const finding = { kind: 'id-used', id: '01-001', use, stops: false, calm: true } as const
+  expect(findingText(messagesIn(() => 'en'), finding, () => 0)).toBe(told)
+})
+
 test('the next id offered to a twin passes over one that has a comment by it', () => {
   const view = (key: number, id: string) => ({ key, values: new Map([['ID', id]]) }) as unknown as RowView
   const rows = [view(1, '01-001'), view(2, '01-001 <!-- old -->'), view(3, '01-002<!-- new -->')]
