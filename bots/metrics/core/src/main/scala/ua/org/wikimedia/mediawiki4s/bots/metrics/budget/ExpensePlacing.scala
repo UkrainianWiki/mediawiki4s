@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import java.time.LocalDate
+import java.time.{LocalDate, YearMonth}
 
 import scala.annotation.tailrec
 
@@ -35,6 +35,8 @@ private[budget] final class ExpensePlacing(
         .filter((_, part) => part.reason.contains(UnusedReason.NoRate))
         .flatMap((row, part) => anyYear(row, part).zip(part.money))
         .groupMap((year, _) => year)((_, money) => money),
+      ratesLacking = ratesLacking(parts),
+      ofTables = ofTables,
       repeated = repeated(read.map(_.name), rows.flatMap(comparable)),
       gone = pairs.filterNot(pair => lineKeys(LineAt(pair.fund, pair.year, pair.key))),
       replaced = replaced.map(_.name),
@@ -362,6 +364,36 @@ private[budget] final class ExpensePlacing(
         val (paid, received) = tallies(same.map((_, row, part) => (row, part)))
         OfNoGrant(year, paid, received)
       }
+
+  private def ratesLacking(parts: Vector[(Looked, Part)]): Vector[RateLacking] =
+    val lacking = for
+      (row, part) <- parts
+      if part.reason.contains(UnusedReason.NoRate)
+      fund <- part.fund
+      money <- part.money
+      day <- row.row.date
+    yield RateLacking(fund.id, part.year, money.currency, YearMonth.from(day), 1)
+    lacking
+      .groupMapReduce(identity)(_.rows)(_ + _)
+      .toVector
+      .map((of, rows) => of.copy(rows = rows))
+      .sortBy(of => (of.fund, of.year, of.currency, of.month))
+
+  private def ofTables: Map[String, RowsPlaced] =
+    val byTable = rows.groupBy(_.table)
+    read
+      .map(_.name)
+      .map { name =>
+        val own = byTable.getOrElse(name, Vector.empty)
+        val days = own.filter(isPast).flatMap(_.row.date)
+        name -> RowsPlaced(
+          own.count(_.isCounted),
+          own.count(row => !row.isReceived && row.parts.exists(_.reason.isDefined)),
+          days.minOption,
+          days.maxOption
+        )
+      }
+      .toMap
 
   /** The ways of the rows whose line is not known, or gone. */
   private def ways(rows: Vector[Looked]): Vector[WrittenWay] =

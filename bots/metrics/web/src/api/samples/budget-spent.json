@@ -314,9 +314,15 @@
         },
         "problem": null,
         "rows": 7,
+        "onLines": 4,
+        "notOnLines": 3,
+        "first": "2026-01-10",
+        "last": "2026-01-23",
         "replaced": false,
         "totals": 0,
         "zeroInFund": 0,
+        "again": 1,
+        "overlaps": [],
         "notes": []
       },
       {
@@ -363,9 +369,15 @@
           ]
         },
         "rows": 0,
+        "onLines": 0,
+        "notOnLines": 0,
+        "first": null,
+        "last": null,
         "replaced": false,
         "totals": 0,
         "zeroInFund": 0,
+        "again": 0,
+        "overlaps": [],
         "notes": []
       }
     ],
@@ -413,7 +425,43 @@
       }
     }
   ],
+  "uncounted": {
+    "paid": {
+      "rows": 3,
+      "sums": [
+        {
+          "currency": "XXX",
+          "amount": "600"
+        }
+      ],
+      "unsummed": 0
+    },
+    "received": {
+      "rows": 0,
+      "sums": [],
+      "unsummed": 0
+    }
+  },
   "ways": [
+    {
+      "fund": "main",
+      "year": 2026,
+      "written": "2.1",
+      "rows": {
+        "rows": 1,
+        "sums": [
+          {
+            "currency": "XXX",
+            "amount": "300"
+          }
+        ],
+        "unsummed": 0
+      },
+      "first": "2026-01-23",
+      "last": "2026-01-23",
+      "changed": null,
+      "likely": []
+    },
     {
       "fund": "main",
       "year": 2026,
@@ -436,25 +484,6 @@
         "example-prizes",
         "example-postage"
       ]
-    },
-    {
-      "fund": "main",
-      "year": 2026,
-      "written": "2.1",
-      "rows": {
-        "rows": 1,
-        "sums": [
-          {
-            "currency": "XXX",
-            "amount": "300"
-          }
-        ],
-        "unsummed": 0
-      },
-      "first": "2026-01-23",
-      "last": "2026-01-23",
-      "changed": null,
-      "likely": []
     }
   ],
   "repeated": [
@@ -485,6 +514,7 @@
       "rate": "40"
     }
   ],
+  "ratesNeeded": [],
   "proposedRates": [],
   "pairs": [
     {

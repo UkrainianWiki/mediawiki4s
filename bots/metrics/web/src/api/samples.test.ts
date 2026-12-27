@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import budgetHeadingsProblem from './samples/budget-headings-problem.json'
 import budgetHeadings from './samples/budget-headings.json'
+import budgetMoveTried from './samples/budget-move-tried.json'
 import budgetOffered from './samples/budget-offered.json'
 import budgetPayments from './samples/budget-payments.json'
 import budgetProblems from './samples/budget-problems.json'
@@ -99,6 +100,7 @@ import {
   type BudgetOfferedAnswer,
   type BudgetPreviewAnswer,
   type ExpenseHeadingsAnswer,
+  type MoveTriedView,
   type CheckView,
   type DecisionsView,
   type DocumentView,
@@ -176,6 +178,7 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof budgetReadNew, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetReadRefused, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetOffered, BudgetOfferedAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetMoveTried, MoveTriedView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -382,10 +385,17 @@ describe('The samples of the API', () => {
       for (const key of way.likely ?? []) expect(known).toContain(key)
     }
     expect(sample.repeated).toHaveLength(1)
+    expect(sample.uncounted.paid.rows).toBe(3)
     const [read, undated] = sample.tables.chosen
     expect(read!.problem).toBeNull()
     expect(undated!.problem!.problem).toBe('unanswered')
     for (const one of undated!.problem!.questions) expect(expenseQuestions).toContain(one.question)
+  })
+
+  it('of a move that is tried tell what both lines have after it', () => {
+    const { from, to } = budgetMoveTried satisfies Json<MoveTriedView>
+    expect(from).toMatchObject({ granted: '350.0', over: false })
+    expect(to.left).toEqual({ amount: '450.5', atMost: true })
   })
 
   it('of the payments of a statement tell where each stands, and the budget their sums', () => {

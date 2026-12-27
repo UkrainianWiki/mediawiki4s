@@ -314,10 +314,23 @@
     "problem": null
   },
   "unused": [],
+  "uncounted": {
+    "paid": {
+      "rows": 0,
+      "sums": [],
+      "unsummed": 0
+    },
+    "received": {
+      "rows": 0,
+      "sums": [],
+      "unsummed": 0
+    }
+  },
   "ways": [],
   "repeated": [],
   "allSpent": null,
   "rates": [],
+  "ratesNeeded": [],
   "proposedRates": [],
   "pairs": [],
   "payments": {

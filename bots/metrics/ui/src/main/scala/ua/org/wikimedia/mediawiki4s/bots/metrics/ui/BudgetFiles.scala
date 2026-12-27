@@ -416,14 +416,35 @@ final class BudgetFiles private[ui] (
     for
       whole <- state.writable(asked.version)
       move <- whole.moveOf(asked.move, asked.year)
-      _ <- Move
-        .problem(move, whole.budget)
-        .map(why => if why == MoveProblem.NoLine then NoLine else Unfit(why.text))
-        .toLeft(())
+      _ <- unfit(move, whole.budget).toLeft(())
       files = whole.files
       _ <- save(state, whole, whole.having(files.copy(moves = files.moves :+ move)))
     yield ()
   }
+
+  /** What both lines would have after a move, of which nothing is kept; it needs no reason yet. */
+  def tryMove(asked: MoveRequest): Either[BudgetRefusal, MoveTriedView] = locked {
+    val state = this.state()
+    for
+      whole <- state.readable
+      _ <- Either.cond(asked.version == state.version, (), OtherVersion)
+      move <- whole.moveOf(asked.move, asked.year)
+      _ <- unfit(move, whole.budget).filterNot(_ == Unfit(MoveProblem.NoReason.text)).toLeft(())
+      moves = Some(whole.files.moves :+ move)
+      spending = spendingOf(state).spending
+      after <- BudgetView
+        .of(whole.budget, asked.year, None, moves, spending)
+        .find(view => view.fund.id == move.fund && view.year == move.year)
+        .toRight(NoLine)
+      from <- after.line(move.from).toRight(NoLine)
+      to <- after.line(move.to).toRight(NoLine)
+    yield MoveTriedView(LineAfterView.of(from, after), LineAfterView.of(to, after))
+  }
+
+  private def unfit(move: Move, budget: Budget): Option[BudgetRefusal] =
+    Move
+      .problem(move, budget)
+      .map(why => if why == MoveProblem.NoLine then NoLine else Unfit(why.text))
 
   /** Takes a move back, when it is still at its place as the page had it. */
   def removeMove(asked: MoveRemoval): Either[BudgetRefusal, Unit] = changing {
@@ -744,6 +765,7 @@ final class BudgetFiles private[ui] (
     val offered = project.tables
     val views = viewsOf(state, budget, year, spent)
     val placed = spent.spending.map(_.placed)
+    val unused = placed.fold(Vector.empty)(_.unused.filter(_.isToldIn(year, budget)))
     val shown = views.map(view => view.fund.id -> view.year).toMap
     def isShown(fund: String, of: Option[Int]) = shown.get(fund).contains(of)
     BudgetAnswer(
@@ -767,15 +789,20 @@ final class BudgetFiles private[ui] (
         spent.tables.map(ExpenseTableView.of(_, placed)),
         state.expenses.tables.left.toOption
       ),
-      placed.fold(Vector.empty)(_.unused.filter(_.isToldIn(year, budget)).map(UnusedView.of)),
+      unused.map(UnusedView.of),
+      UncountedView.of(unused),
       placed.fold(Vector.empty)(
-        _.ways.filter(way => isShown(way.fund, way.year)).map(WrittenWayView.of)
+        _.ways
+          .filter(way => isShown(way.fund, way.year))
+          .sortBy(way => -way.rows.most)
+          .map(WrittenWayView.of)
       ),
       placed.fold(Vector.empty)(
         _.repeated.filter(of => shown.contains(of.fund)).map(RepeatedView.of)
       ),
       spent.spending.flatMap(_.all(year, budget)).map(AllSpentView.of),
       files.rates.all.map(RateView.of),
+      spent.spending.fold(Vector.empty)(RateNeededView.of(_, year, budget)),
       found.get().collect { case (`year`, rate) if !hasRate(files.rates, rate) => rate }.distinct,
       files.pairs
         .filter(pair => isShown(pair.fund, pair.year))

@@ -234,11 +234,13 @@ object BudgetFindingView:
 final case class BudgetExplainedView(finding: BudgetFindingView, reason: String) derives ReadWriter
 
 /** The budget of a `fund`, by its id, in a year: `year` is `None` for one that is not looked at by
-  * year. `until` is the last day that the tables of expenses have of the fund in the year, and
-  * without one nothing is known of what was spent. `since` is the first day of the fund in the year
-  * that they cover, and they `beginLate` where that is after its first month there: then what was
-  * spent is at least what is known. `notCompared` is the id of a [[PageNotCompared]], and
-  * `spentNotCompared` that of a [[SpentNotCompared]].
+  * year. `until` is the last day that the tables of expenses have of the fund's year, and without
+  * one nothing is known of what was spent; it may be after the year, of a payment made later.
+  * `since` is the first day of the fund in the year that they cover, `None` also where they all end
+  * before that day though there is an `until`, and it may be after the year too. They `beginLate`
+  * where it is after the fund's first month there: then what was spent is at least what is known.
+  * `notCompared` is the id of a [[PageNotCompared]], and `spentNotCompared` that of a
+  * [[SpentNotCompared]].
   */
 final case class FundInYearView(
     fund: String,
@@ -340,12 +342,16 @@ object OurActivity:
   *   the tables of expenses
   * @param unused
   *   the rows that are not counted, of the shown funds and years and of those that no fund has
+  * @param uncounted
+  *   the same all together
   * @param ways
-  *   those in which the tables name lines that are not known, to be paired
+  *   those in which the tables name lines that are not known, to be paired, the most money first
   * @param allSpent
   *   `None` where no table that was read has a row of the year
   * @param rates
   *   all of the project's
+  * @param ratesNeeded
+  *   those that payments of the year lack
   * @param proposedRates
   *   those of the workbooks kept since the server began for the year, which no rate is of yet
   * @param pairs
@@ -368,10 +374,12 @@ final case class BudgetAnswer(
     problems: Vector[ProblemView],
     tables: ExpenseTablesView,
     unused: Vector[UnusedView],
+    uncounted: UncountedView,
     ways: Vector[WrittenWayView],
     repeated: Vector[RepeatedView],
     allSpent: Option[AllSpentView],
     rates: Vector[RateView],
+    ratesNeeded: Vector[RateNeededView],
     proposedRates: Vector[ProposedRateView],
     pairs: Vector[LinePairView],
     payments: PaymentSumsView

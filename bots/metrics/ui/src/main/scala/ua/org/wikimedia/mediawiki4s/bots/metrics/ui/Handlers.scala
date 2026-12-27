@@ -266,6 +266,13 @@ final class Handlers(
         saving(Method.Post, BudgetRequests.move)(asked =>
           budget.addMove(asked).map(_ => asked.year)
         )
+      case Vector("moves", "tried") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.move)(budget.tryMove(_).fold(notDone, answered(Ok, _)))
+          )
+        )
       case Vector("moves", "remove") =>
         saving(Method.Post, BudgetRequests.removal)(asked =>
           budget.removeMove(asked).map(_ => asked.year)

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.lang.management.ManagementFactory
-import java.time.LocalDate
+import java.time.{LocalDate, YearMonth}
 
 import scala.concurrent.duration.DurationInt
 import scala.util.Random
@@ -426,6 +426,35 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     val read = placed(one, two)
     sums(read) shouldBe Map(at("prizes") -> amounts("5", "6"))
     read.replaced shouldBe empty
+  }
+
+  it should "tell how many of its rows are on lines, and the days that it reaches" in {
+    val late = row("1.1", "5").copy(date = Some(Day.plusDays(9)))
+    val received = row("nowhere", "-7")
+    val slip = row("1.1", "5").copy(date = Some(Today.plusYears(1)))
+    val read = placed(table(row("1.1", "5"), late, row("nowhere", "6"), received, slip))
+    read.ofTables shouldBe
+      Map("a.tsv" -> RowsPlaced(2, 2, Some(Day), Some(Day.plusDays(9))))
+    placed(table(row("1.1", "5").copy(date = None))).ofTables shouldBe
+      Map("a.tsv" -> RowsPlaced(0, 1, None, None))
+    placed(
+      table().copy(replaces = Set("b.tsv")),
+      table(row("1.1", "5")).copy(name = "b.tsv")
+    ).ofTables shouldBe Map("a.tsv" -> RowsPlaced(0, 0, None, None))
+  }
+
+  "A rate that lacks" should "be told by its currencies and month" in {
+    val local = table(
+      row("1.1", "5").copy(date = Some(Day.minusYears(1)), year = Is(2026)),
+      row("1.1", "6").copy(date = Some(Day.minusYears(1)), year = Is(2026)),
+      row("1.1", "7").copy(date = Some(Day.minusYears(1).minusMonths(1)), year = Is(2026)),
+      row("1.1", "8"),
+      row("nowhere", "8").copy(date = Some(Day.minusYears(1)), year = Is(2026))
+    ).copy(currency = Some("XYZ"))
+    placed(local).ratesLacking shouldBe Vector(
+      RateLacking("main", Some(2026), "XYZ", YearMonth.of(2025, 2), 1),
+      RateLacking("main", Some(2026), "XYZ", YearMonth.of(2025, 3), 2)
+    )
   }
 
   "What is placed" should "be shown by no text of it" in {

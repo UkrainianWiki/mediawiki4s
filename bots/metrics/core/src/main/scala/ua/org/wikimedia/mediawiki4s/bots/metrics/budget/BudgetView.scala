@@ -154,6 +154,10 @@ final case class FundView(
     spentNotCompared: Option[SpentNotCompared]
 ):
 
+  /** The line of a `key`, wherever it stands. */
+  def line(key: LineKey): Option[LineView] =
+    BudgetView.withUnder(lines).find(_.line.key == key)
+
   /** Where the total came from, as [[LineView.sources]]. */
   def sources(of: Fills): Vector[SourceId] = BudgetView.sources(own, lines, of)
 

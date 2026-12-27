@@ -16,7 +16,17 @@ final case class Money(amount: BigDecimal, currency: String) extends Unshown
 /** Rows added up: their number, their `sums` by currency, and how many of them are in no sum, since
   * their amount or its currency is not known.
   */
-final case class Tally(rows: Int, sums: Map[String, BigDecimal], unsummed: Int) extends Unshown
+final case class Tally(rows: Int, sums: Map[String, BigDecimal], unsummed: Int) extends Unshown:
+
+  /** Both together. */
+  def +(other: Tally): Tally = Tally(
+    rows + other.rows,
+    (sums.toVector ++ other.sums).groupMapReduce((currency, _) => currency)((_, sum) => sum)(_ + _),
+    unsummed + other.unsummed
+  )
+
+  /** The most money of one currency, whatever that is worth: by it the greater comes first. */
+  def most: BigDecimal = sums.values.map(_.abs).maxOption.getOrElse(BigDecimal(0))
 
 object Tally:
 

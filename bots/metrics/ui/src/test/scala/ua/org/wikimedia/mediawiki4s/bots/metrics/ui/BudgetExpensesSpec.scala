@@ -158,6 +158,8 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     val table = after("tables")("chosen")(0)
     (table("name").str, table("rows").num, table("problem")) shouldBe (Table, 2, Null)
     table("asked") shouldBe Chosen
+    (table("onLines").num, table("notOnLines").num) shouldBe (2, 0)
+    (table("first").str, table("last").str) shouldBe ("2026-01-10", "2026-01-20")
     (after("allSpent")("currency").str, after("allSpent")("sum").str) shouldBe ("USD", "107.5")
     ujson.read(of.text(Settings))("expenses") shouldBe ujson.Arr(Chosen)
     of.text(Settings) should not include "100.5"
@@ -416,6 +418,31 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     view(of)("allSpent")("atLeast").bool shouldBe false
   }
 
+  it should "tell which rate it needs, that of the fund's money in the local one" in {
+    val of = planned()
+    rows(of, "2026-01-10\t400\tExample prizes", "2026-01-11\t40\tExample prizes")
+    val seen = ok(choose(of, having(Chosen, "currency" -> "XXX")))
+    seen("ratesNeeded") shouldBe ujson.Arr(
+      ujson.Obj(
+        "currency" -> "USD",
+        "local" -> "XXX",
+        "rows" -> 2,
+        "months" -> ujson.Arr(ujson.Obj("month" -> "2026-01", "rows" -> 2))
+      )
+    )
+    ok(of.put("rates", changing(of, "rates" -> ujson.Arr(rate("USD", "40")))))(
+      "ratesNeeded"
+    ) shouldBe ujson.Arr()
+  }
+
+  it should "need the rate of another money in the local one, where the fund is in that" in {
+    val of = planned()
+    of.write(Rates, "currency\tlocal\tperiod\trate\nEUR\tUSD\t2026\t2\n")
+    rows(of, "2026-01-10\t400\tExample prizes")
+    ok(choose(of, having(Chosen, "currency" -> "GBP")))("ratesNeeded")(0)("currency").str shouldBe
+      "GBP"
+  }
+
   it should "have no sum where nobody told which money it is, nor where none was paid" in {
     val of = planned()
     rows(of, "2026-01-10\t400\tExample prizes")
@@ -462,6 +489,57 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     line(seen, "example-prizes")("spent") shouldBe Null
     rows(of, "2026-01-10\t100\tExample prizes")
     ok(choose(of, Chosen))("tables")("problem") shouldBe Null
+  }
+
+  "Another table with the same payments" should "be told beside each, the likeliest first" in {
+    val of = planned()
+    val day = "2026-01-10\t100\tExample prizes"
+    val other = "2026-01-11\t7\tSomething else"
+    rows(of, day, day, other, "2026-01-12\t5\tExample prizes")
+    val head = "Date\tSum\tItem\tWho\n"
+    of.write("newer.tsv", s"$head$day\t\n$day\t\n$other\t\n")
+    of.write("small.tsv", s"$head$day\t\n")
+    val newer = having(Chosen, "file" -> "newer.tsv")
+    val small = having(Chosen, "file" -> "small.tsv")
+    def told(seen: ujson.Value) = seen("tables")("chosen").arr.toVector.map(table =>
+      (
+        table("again").num,
+        table("overlaps").arr.toVector.map(one => (one("table").str, one("rows").num))
+      )
+    )
+    told(ok(choose(of, Chosen, small, newer))) shouldBe Vector(
+      (1, Vector(("newer.tsv", 3), ("small.tsv", 1))),
+      (0, Vector((Table, 1), ("newer.tsv", 1))),
+      (1, Vector((Table, 3), ("small.tsv", 1)))
+    )
+    told(ok(choose(of, Chosen, having(newer, "replaces" -> ujson.Arr(Table))))) shouldBe
+      Vector((0, Vector.empty), (1, Vector.empty))
+  }
+
+  "All that is not counted" should "be told in one number, what was received apart" in {
+    val of = spent(
+      "2026-01-10\t100\tExample prizes",
+      "2026-01-11\t7\tSomething else",
+      "\t5\tExample prizes",
+      "2026-01-12\t-3\tNobody"
+    )
+    def usd(rows: Int, amount: String) = ujson.Obj(
+      "rows" -> rows,
+      "sums" -> ujson.Arr(ujson.Obj("currency" -> "USD", "amount" -> amount)),
+      "unsummed" -> 0
+    )
+    val columns = having(Columns, "payments" -> "positive")
+    val seen = ok(choose(of, having(Chosen, "columns" -> columns)))
+    seen("uncounted") shouldBe ujson.Obj("paid" -> usd(2, "12"), "received" -> usd(1, "3"))
+  }
+
+  "The ways to write a line" should "stand with the most money first" in {
+    val of = spent(
+      "2026-01-10\t100\tLess",
+      "2026-01-11\t700\tMost",
+      "2026-01-11\t60\tLess"
+    )
+    view(of)("ways").arr.map(_("written").str) shouldBe Vector("Most", "Less")
   }
 
   "A row that is not counted" should "be told by its reason, fund and year, and without itself" in {
@@ -651,6 +729,32 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(("1999-01-01", true), ("2028-01-01", true), ("2026-02-01", false))
   }
 
+  "POST api/budget/moves/tried" should "tell what both lines would have, and keep nothing" in {
+    val of = spent("2026-01-10\t100\tExample prizes")
+    def tried(change: (String, ujson.Value)*) =
+      val asked = move(of, ("reason" -> ujson.Str("")) +: change*)
+      ok(of.post("moves/tried", asked))
+    def after(granted: ujson.Value, left: ujson.Value, over: Boolean) =
+      ujson.Obj("granted" -> granted, "left" -> left, "over" -> over)
+    tried() shouldBe ujson.Obj(
+      "from" -> after("350.0", atMost("250.0", false), false),
+      "to" -> after("450.5", atMost("450.5", false), false)
+    )
+    tried("amount" -> "300.5")("from") shouldBe after("100.0", atMost("0.0", false), false)
+    tried("amount" -> "300.51")("from") shouldBe after("99.99", atMost("-0.01", false), false)
+    tried("amount" -> "302")("from") shouldBe after("98.5", atMost("-1.5", false), true)
+    of.has(Moves) shouldBe false
+    why(of.post("moves/tried", move(of, "amount" -> "much")), 422) should startWith("amount")
+    why(of.post("moves/tried", move(of, "to" -> "nowhere")), 409)
+    why(of.post("moves/tried", move(of, "version" -> "old")), 412)
+  }
+
+  it should "tell nothing left where nothing is known of what was spent" in {
+    val of = planned()
+    val from = ok(of.post("moves/tried", move(of)))("from")
+    (from("granted").str, from("left")) shouldBe ("350.0", Null)
+  }
+
   "POST api/budget/moves/remove" should "take back that very move" in {
     val of = planned()
     ok(of.post("moves", move(of))): Unit
@@ -725,7 +829,7 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     for path <- Vector("expenses", "expense-lines", "rates") do
       of.post(path, Null).status shouldBe 405
       of.put(path, Null).status shouldBe 400
-    for path <- Vector("expenses/headings", "moves", "moves/remove") do
+    for path <- Vector("expenses/headings", "moves", "moves/tried", "moves/remove") do
       of.put(path, Null).status shouldBe 405
       of.post(path, Null).status shouldBe 400
     of.request(Method.Get, "api/budget/expenses/headings", Null).status shouldBe 405

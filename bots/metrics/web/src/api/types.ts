@@ -1473,12 +1473,13 @@ export interface FundInYearView {
   findings: BudgetFindingView[]
   explained: BudgetExplainedView[]
   notCompared: PageNotCompared | null
-  /** The last day that the tables of expenses have of the fund in the year; without one nothing is
-   * known of what was spent.
+  /** The last day that the tables of expenses have of the fund's year; without one nothing is known
+   * of what was spent. It may be after the year: a payment of its budget made later.
    */
   until: Day | null
   /** The first day of the fund in the year that these tables cover, whatever fund their first rows
-   * are of.
+   * are of. `null` also where they all end before that day, though there is an `until`; and it may be
+   * after the year too.
    */
   since: Day | null
   /** They begin after the fund's first month in the year, so what was spent is at least that. */
@@ -1578,12 +1579,22 @@ export interface ExpenseTableView {
   asked: ExpenseTableAsked
   problem: ExpenseProblemView | null
   rows: number
+  /** Those counted on lines, and those of money paid that are not, or not whole. */
+  onLines: number
+  notOnLines: number
+  /** The days that it reaches; `null` where it is `replaced` or has no day until today. */
+  first: Day | null
+  last: Day | null
   /** Another stands in its place: none of its rows is counted. */
   replaced: boolean
   /** Rows that add up others, which are left out. */
   totals: number
   /** Rows counted by a rate, since they have a 0 in the fund's currency. */
   zeroInFund: number
+  /** Its rows that are equal to another one of it. */
+  again: number
+  /** The other tables that have rows of it, by their names, the one with the most first. */
+  overlaps: { table: string; rows: number }[]
   notes: ExpenseNoteView[]
 }
 
@@ -1645,6 +1656,24 @@ export interface RepeatedView {
   other: string
   counted: boolean
   rows: number
+}
+
+/** All rows of the year that are not counted: while something was `paid` among them, what was spent is
+ * at least what is known.
+ */
+export interface UncountedView {
+  paid: TallyView
+  received: TallyView
+}
+
+/** A rate that payments lack, as a `RateView` would have it. */
+export interface RateNeededView {
+  currency: string
+  local: string
+  /** Of all its months. */
+  rows: number
+  /** `2026-03`, with how many payments of it need one. */
+  months: { month: string; rows: number }[]
 }
 
 /** What was spent of all funds in the year, in local money as it was paid. */
@@ -1719,12 +1748,17 @@ export interface BudgetAnswer {
   problems: ProblemView[]
   tables: ExpenseTablesView
   unused: UnusedView[]
+  /** These all together. */
+  uncounted: UncountedView
+  /** The most money first. */
   ways: WrittenWayView[]
   repeated: RepeatedView[]
   /** `null` where no table that was read has a row of the year. */
   allSpent: AllSpentView | null
   /** All of the project's. */
   rates: RateView[]
+  /** Those that payments of the year lack. */
+  ratesNeeded: RateNeededView[]
   /** Those of the workbooks kept since the bot began, for a year without one. */
   proposedRates: ProposedRateView[]
   pairs: LinePairView[]
@@ -2021,4 +2055,17 @@ export interface MoveRequest extends Omit<MoveView, 'at' | 'outsideFund'> {
 /** Takes back the move as `MoveView` has it. */
 export interface MoveRemoval extends MoveRequest {
   at: number
+}
+
+/** What a line would have after a move: `granted` with all that was moved. */
+export interface LineAfterView {
+  granted: Amount | null
+  left: LeftView | null
+  over: boolean
+}
+
+/** `POST api/budget/moves/tried`, which takes a `MoveRequest`, also without a reason, and keeps nothing. */
+export interface MoveTriedView {
+  from: LineAfterView
+  to: LineAfterView
 }

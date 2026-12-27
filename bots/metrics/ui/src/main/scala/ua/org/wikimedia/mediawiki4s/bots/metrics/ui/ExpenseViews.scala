@@ -205,19 +205,48 @@ object ExpenseHeadingsAnswer:
           found.notes.map(ExpenseNoteView.of)
         )
 
+/** How many `rows` of a table stand in another `table` too, by its name. */
+final case class OverlapView(table: String, rows: Int) derives ReadWriter
+
+object OverlapView:
+
+  /** The other tables that have rows of the table of this `name`, the most rows first. */
+  private[ui] def of(name: String, repeated: Vector[Repeated]): Vector[OverlapView] =
+    repeated
+      .filter(of => of.table != of.other)
+      .collect {
+        case of if of.table == name => of.other -> of.rows
+        case of if of.other == name => of.table -> of.rows
+      }
+      .groupMapReduce((other, _) => other)((_, rows) => rows)(_ + _)
+      .toVector
+      .sortBy((other, rows) => (-rows, other))
+      .map(OverlapView(_, _))
+
 /** A table that was chosen, by the `name` that `replaces` of another has, with how many `rows` it
   * gave, or the `problem` for which it gave none. It is `replaced` when another stands in its
   * place, so that none of its rows is counted. `totals` are the rows that add up others, and
-  * `zeroInFund` those counted by a rate since they have a 0 in the fund's currency.
+  * `zeroInFund` those counted by a rate since they have a 0 in the fund's currency. `onLines` are
+  * the rows counted on lines, and `notOnLines` those of money paid that are not, or not whole; the
+  * others were received, or are not from a grant. `first` and `last` are the days that it reaches,
+  * `None` for one that is replaced or gave no day until today. `again` are its rows that are equal
+  * to another of it, and `overlaps` tells of those that other tables have too: a newer statement
+  * may take the place of an older one.
   */
 final case class ExpenseTableView(
     name: String,
     asked: ExpenseTableAsked,
     problem: Option[ExpenseProblemView],
     rows: Int,
+    onLines: Int,
+    notOnLines: Int,
+    first: Option[LocalDate],
+    last: Option[LocalDate],
     replaced: Boolean,
     totals: Int,
     zeroInFund: Int,
+    again: Int,
+    overlaps: Vector[OverlapView],
     notes: Vector[ExpenseNoteView]
 ) derives ReadWriter
 
@@ -225,14 +254,22 @@ object ExpenseTableView:
   private[ui] def of(table: TableGave, placed: Option[PlacedExpenses]): ExpenseTableView =
     val name = table.asked.name
     val read = table.gave.toOption
+    val rows = placed.flatMap(_.ofTables.get(name))
+    val repeated = placed.fold(Vector.empty)(_.repeated)
     ExpenseTableView(
       name,
       table.asked,
       table.gave.left.toOption.map(ExpenseProblemView.of),
       read.fold(0)(_.rows.size),
+      rows.fold(0)(_.onLines),
+      rows.fold(0)(_.notOnLines),
+      rows.flatMap(_.first),
+      rows.flatMap(_.last),
       placed.exists(_.replaced.contains(name)),
       read.fold(0)(_.totals.size),
       placed.flatMap(_.zeroInFund.get(name)).getOrElse(0),
+      repeated.filter(of => of.table == name && of.other == name).map(_.rows).sum,
+      OverlapView.of(name, repeated),
       (read.toVector.flatMap(_.notes) ++ placed
         .flatMap(_.maybeLostZero.get(name))
         .zip(table.asked.columns.line)
@@ -292,6 +329,17 @@ object UnusedView:
     unused.reason.id,
     TallyView.of(unused.paid),
     TallyView.of(unused.received)
+  )
+
+/** All rows of the year that are not counted, for whatever reason: while something was `paid` among
+  * them, what was spent is at least what is known.
+  */
+final case class UncountedView(paid: TallyView, received: TallyView) derives ReadWriter
+
+object UncountedView:
+  private[ui] def of(unused: Vector[Unused]): UncountedView = UncountedView(
+    TallyView.of(unused.map(_.paid).foldLeft(Tally.Nothing)(_ + _)),
+    TallyView.of(unused.map(_.received).foldLeft(Tally.Nothing)(_ + _))
   )
 
 /** What a spreadsheet made of a line's number: `kind` is a constant of
@@ -377,6 +425,49 @@ final case class RateView(currency: String, local: String, period: String, rate:
 object RateView:
   private[ui] def of(rate: LocalRate): RateView =
     RateView(rate.currency, rate.local, rate.period.written, rate.rate)
+
+/** How many `rows` of a `month`, as `2026-03`, are not counted for want of a rate. */
+final case class MonthRowsView(month: String, rows: Int) derives ReadWriter
+
+/** A rate that payments need, as a [[RateView]] would name it: how much of the `local` money is one
+  * of the `currency`, in each of these `months` or in their years. `rows` are those of them all.
+  */
+final case class RateNeededView(
+    currency: String,
+    local: String,
+    rows: Int,
+    months: Vector[MonthRowsView]
+) derives ReadWriter
+
+object RateNeededView:
+
+  /** Those of a `year`, where the project's `local` money is known by its rates or tables. */
+  private[ui] def of(spending: Spending, year: Int, budget: Budget): Vector[RateNeededView] =
+    val currencies = budget.funds.map(fund => fund.id -> fund.currency).toMap
+    val needed = for
+      lacking <- spending.placed.ratesLacking.filter(_.isToldIn(year, budget))
+      fund <- currencies.get(lacking.fund)
+      // One of the fund's money is so much of what was paid, unless the fund is in local money.
+      (currency, local) =
+        if spending.local.contains(fund) then (lacking.currency, fund)
+        else (fund, lacking.currency)
+    yield (currency, local, lacking.month, lacking.rows)
+    needed
+      .groupMap((currency, local, _, _) => (currency, local))((_, _, month, rows) => month -> rows)
+      .toVector
+      .sortBy((currencies, _) => currencies)
+      .map { case ((currency, local), all) =>
+        val months = all
+          .groupMapReduce((month, _) => month)((_, rows) => rows)(_ + _)
+          .toVector
+          .sortBy((month, _) => month)
+        RateNeededView(
+          currency,
+          local,
+          months.map((_, rows) => rows).sum,
+          months.map((month, rows) => MonthRowsView(month.toString, rows))
+        )
+      }
 
 /** A rate that a workbook has, for a person to keep: `where` is its address or the file's name. */
 final case class ProposedRateView(rate: RateView, where: String, sheet: String) derives ReadWriter
@@ -471,6 +562,27 @@ object LeftView:
       left <- figures.left
       spent <- figures.spent
     yield LeftView(inCents(left + spent - inCents(spent)), fund.isSpentAtLeast)
+
+/** What a line would have once a move is made: what was `granted` with all that was moved, and what
+  * is `left` of it, each `None` where it is not known. It is `over` as a line is.
+  */
+final case class LineAfterView(
+    granted: Option[BigDecimal],
+    left: Option[LeftView],
+    over: Boolean
+) derives ReadWriter
+
+object LineAfterView:
+  private[ui] def of(view: LineView, fund: FundView): LineAfterView = LineAfterView(
+    view.figures.granted
+      .filterNot(_ => view.atLeast(Fills.Granted))
+      .map(_ + view.figures.moved.getOrElse(BigDecimal(0))),
+    LeftView.of(view.figures, fund),
+    view.isOver
+  )
+
+/** A move that is not made yet: what the line `from` and the line `to` would have after it. */
+final case class MoveTriedView(from: LineAfterView, to: LineAfterView) derives ReadWriter
 
 private val Cents = 2
 

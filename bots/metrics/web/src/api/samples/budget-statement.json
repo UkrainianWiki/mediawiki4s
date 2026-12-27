@@ -283,9 +283,15 @@
         },
         "problem": null,
         "rows": 4,
+        "onLines": 2,
+        "notOnLines": 1,
+        "first": "2026-01-10",
+        "last": "2026-01-21",
         "replaced": false,
         "totals": 0,
         "zeroInFund": 0,
+        "again": 0,
+        "overlaps": [],
         "notes": []
       }
     ],
@@ -313,6 +319,23 @@
       }
     }
   ],
+  "uncounted": {
+    "paid": {
+      "rows": 1,
+      "sums": [
+        {
+          "currency": "USD",
+          "amount": "60"
+        }
+      ],
+      "unsummed": 0
+    },
+    "received": {
+      "rows": 0,
+      "sums": [],
+      "unsummed": 0
+    }
+  },
   "ways": [],
   "repeated": [],
   "allSpent": {
@@ -327,6 +350,7 @@
     "atLeast": true
   },
   "rates": [],
+  "ratesNeeded": [],
   "proposedRates": [],
   "pairs": [],
   "payments": {

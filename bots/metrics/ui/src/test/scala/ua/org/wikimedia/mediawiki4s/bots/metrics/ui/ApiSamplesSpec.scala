@@ -1251,6 +1251,21 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     }
   )
 
+  sample(
+    "budget-move-tried",
+    stated { of =>
+      val move = MoveAsked(
+        "main",
+        LocalDate.parse("2026-01-31"),
+        "example-prizes",
+        "example-lessons",
+        "50.5",
+        ""
+      )
+      made(of.budget.tryMove(MoveRequest(budgetOf(of).version, 2026, move)))
+    }
+  )
+
   /** A bank's statement whose payments are put on lines: one divided, one not from a grant. */
   private def stated[A](use: BudgetFixture => A): A = ofBudget { of =>
     keepPlan(of)
