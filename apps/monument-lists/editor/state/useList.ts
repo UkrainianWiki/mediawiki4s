@@ -283,6 +283,8 @@ export function useList(
       ...(lost.value.length > 0 && { lost: lost.value }),
       ...(drafts.value?.length && { drafts: [...drafts.value] }),
       ...(apart.value.length > 0 && { apart: apart.value })
+    }, (found, gone) => {
+      apart.value = [...apart.value.filter(one => !gone.includes(one)), ...found]
     })
     storageFailed.value = !kept
   }
@@ -1005,28 +1007,6 @@ export function useList(
     return resolution
   }
 
-  /** Forgets every change, the kept ones too. A save that is running is not stopped. */
-  function drop(): void {
-    if (status.value === 'loading' || status.value === 'saving') return
-    const sheet = base.value
-    if (sheet && mends.value.length > 0) {
-      base.value = { revision: sheet.revision, read: sheet.read, page: sheet.read, first: nextKey }
-      nextKey += sheet.read.rows.length
-    }
-    entries.value = []
-    mends.value = []
-    lost.value = []
-    pending.value = []
-    history.value = []
-    sent.value = undefined
-    doubt.value = undefined
-    found.value = false
-    apart.value = []
-    drafts.value = []
-    restored = true
-    persist()
-  }
-
   /**
    * Takes the wikitexts not applied, and writes them unless a save is on its way: the record then
    * tells what was sent, and is written again when the save ends.
@@ -1223,7 +1203,6 @@ export function useList(
     undo,
     canUndo,
     resolve,
-    drop,
     diff,
     original,
     wikitext,

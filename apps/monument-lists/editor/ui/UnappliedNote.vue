@@ -48,6 +48,10 @@ const lines = computed(() =>
     ...mends.map(({ from, to }) => msg('stored-mend', from, to))
   ])
 )
+const why = computed(() => {
+  if (props.unapplied.newer) return 'stored-newer'
+  return props.unapplied.what.other ? 'stored-other-tab' : 'stored-unapplied'
+})
 const rest = computed(() => props.unapplied.what.rest.join('\n'))
 
 // A browser may refuse the clipboard; the text stands there to be selected.
@@ -59,7 +63,7 @@ function copy(): void {
 
 <template>
   <CdxMessage type="error" class="ml-lost ml-unapplied">
-    <p>{{ msg(unapplied.newer ? 'stored-newer' : 'stored-unapplied') }}</p>
+    <p>{{ msg(why) }}</p>
     <ul v-if="lines.length" class="ml-unapplied__list">
       <li v-for="(line, at) in lines" :key="at">{{ line }}</li>
     </ul>

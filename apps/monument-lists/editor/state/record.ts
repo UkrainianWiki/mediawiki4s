@@ -35,6 +35,8 @@ export interface Apart {
   groups: Group[]
   /** What cannot be read as changes, as it was stored. */
   rest: string[]
+  /** The changes were made in another tab, whose place in the browser this tab's took. */
+  other?: boolean
 }
 
 /** A wikitext that the person is writing for a row. */

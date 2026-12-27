@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import type { Stored } from './record.ts'
+import type { Apart, Stored } from './record.ts'
 import { storeOf } from './store.ts'
 import { memory } from './testing.ts'
 
@@ -9,6 +9,24 @@ const empty: Stored = { revision: 5, changes: [], held: [] }
 const mine: Stored = { ...empty, changes: [{ kind: 'delete', row: 1, source }] }
 const theirs: Stored = { ...empty, changes: [{ kind: 'delete', row: 2, source }] }
 const apart = (text: string) => ({ groups: [], rest: [text] })
+
+function heard() {
+  const told = {
+    found: [] as Apart[],
+    gone: [] as Apart[],
+    hear: (found: Apart[], gone: Apart[]): void => {
+      told.found.push(...found)
+      told.gone.push(...gone)
+    }
+  }
+  return told
+}
+
+const overwritten = (changes: Stored['changes']) => ({
+  groups: [{ revision: 5, changes }],
+  rest: [],
+  other: true
+})
 
 describe('the record in the browser', () => {
   test('comes back as written, and goes when there is nothing to keep', () => {
@@ -68,9 +86,64 @@ describe('the record in the browser', () => {
     const store = storeOf(storage, 'k')
     store.write(mine)
     storage.setItem('k', '{cut')
-    store.write(theirs)
-    store.write(theirs)
+    const told = heard()
+    store.write(theirs, told.hear)
+    expect(told.found).toEqual([apart('{cut')])
     expect(storeOf(storage, 'k').read()!.stored!.apart).toEqual([apart('{cut')])
+  })
+
+  test('sets apart the changes of another tab that it writes over, and tells them once', () => {
+    const storage = memory()
+    const [a, b] = [storeOf(storage, 'k'), storeOf(storage, 'k')]
+    a.write(mine)
+    const told = heard()
+    b.write(theirs, told.hear)
+    expect(told.found).toEqual([overwritten(mine.changes)])
+    expect(storeOf(storage, 'k').read()!.stored).toEqual({ ...theirs, apart: told.found })
+    // The other tab, writing again, is told of what it writes over, not of its own.
+    const back = heard()
+    a.write(mine, back.hear)
+    expect(back.found).toEqual([overwritten(theirs.changes)])
+    const again = heard()
+    b.write({ ...theirs, apart: told.found }, again.hear)
+    expect(again.found).toEqual([])
+    expect(again.gone).toEqual([])
+  })
+
+  test('does not tell the changes that both tabs have', () => {
+    const storage = memory()
+    const [a, b] = [storeOf(storage, 'k'), storeOf(storage, 'k')]
+    a.write({ ...empty, held: [{ revision: 5, changes: mine.changes }] })
+    const told = heard()
+    b.write(mine, told.hear)
+    expect(told.found).toEqual([])
+    expect(storeOf(storage, 'k').read()!.stored).toEqual(mine)
+  })
+
+  test('sets apart the texts and the lost mends of another tab too', () => {
+    const storage = memory()
+    const [a, b] = [storeOf(storage, 'k'), storeOf(storage, 'k')]
+    const mend = { at: 1, from: 'a', to: 'b' }
+    a.write({ ...empty, lost: [mend], drafts: [{ text: 't', sign: 0, from: 'f', alone: true }] })
+    const told = heard()
+    b.write(mine, told.hear)
+    expect(told.found).toEqual([
+      { groups: [{ revision: 5, changes: [], mends: [mend] }], rest: ['t'], other: true }
+    ])
+  })
+
+  test('does not bring back a note that another tab dropped', () => {
+    const storage = memory()
+    const both = { ...mine, apart: [apart('x'), apart('y')] }
+    storeOf(storage, 'k').write(both)
+    const [a, b] = [storeOf(storage, 'k'), storeOf(storage, 'k')]
+    a.read()
+    const mineRead = b.read()!.stored!
+    a.write({ ...mine, apart: [both.apart[1]!] })
+    const told = heard()
+    b.write(mineRead, told.hear)
+    expect(told.gone).toEqual([apart('x')])
+    expect(storeOf(storage, 'k').read()!.stored!.apart).toEqual([apart('y')])
   })
 
   test('does not bring back what the person dropped, though another tab has it yet', () => {
@@ -82,6 +155,10 @@ describe('the record in the browser', () => {
     b.read()
     b.write({ ...both, changes: theirs.changes })
     a.write(mine)
-    expect(storeOf(storage, 'k').read()!.stored).toEqual(mine)
+    // The other tab's changes are what is set apart, not the note that was dropped here.
+    expect(storeOf(storage, 'k').read()!.stored).toEqual({
+      ...mine,
+      apart: [overwritten(theirs.changes)]
+    })
   })
 })

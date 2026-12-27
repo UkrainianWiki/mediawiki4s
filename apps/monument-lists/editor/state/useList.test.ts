@@ -340,9 +340,6 @@ describe('undo', () => {
     expect(list.canUndo.value).toBe(true)
     list.undo()
     expect(list.canUndo.value).toBe(false)
-    list.set(keys[0]!, 'name', 'x')
-    list.drop()
-    expect(list.canUndo.value).toBe(false)
   })
 })
 
@@ -586,6 +583,21 @@ describe('the stored changes', () => {
     expect(a.storage.getItem(key)).toBe(kept)
   })
 
+  test('of another tab that are written over are told in this one, and can be dropped', async () => {
+    const a = await opened()
+    const b = start(scripted(newest(1, text)), a.storage)
+    await b.ready
+    a.list.set(a.keys[0]!, 'name', 'x')
+    b.set(b.rows.value[1]!.key, 'name', 'y')
+    expect(b.unapplied.value).toMatchObject([{ what: { other: true } }])
+    expect(b.unapplied.value[0]!.what.groups[0]!.changes).toMatchObject([{ row: 0, to: 'x' }])
+    b.dropUnapplied(b.unapplied.value[0]!)
+    expect(b.unapplied.value).toEqual([])
+    b.set(b.rows.value[2]!.key, 'name', 'z')
+    expect(b.unapplied.value).toEqual([])
+    expect(a.storage.getItem(key)).not.toContain('"apart"')
+  })
+
   test('that could not use the versions between tell it', async () => {
     const { list, keys, storage } = await opened()
     list.set(keys[1]!, 'name', 'Chapel')
@@ -618,16 +630,6 @@ describe('the stored changes', () => {
     expect(list.changes.value).toHaveLength(1)
     expect(list.storageFailed.value).toBe(true)
   })
-
-  test('are gone after drop', async () => {
-    const { list, keys, storage } = await opened()
-    list.set(keys[0]!, 'name', 'x')
-    list.drop()
-    expect(list.changes.value).toEqual([])
-    expect(storage.getItem(key)).toBeNull()
-    list.undo()
-    expect(list.changes.value).toEqual([])
-  })
 })
 
 describe('saving', () => {
@@ -659,7 +661,6 @@ describe('saving', () => {
     const first = list.save('s')
     expect(await list.save('s')).toEqual({ kind: 'busy' })
     list.set(keys[1]!, 'name', 'late')
-    list.drop()
     await list.reload()
     expect(await first).toEqual({ kind: 'saved', revision: 11 })
     wiki.done()

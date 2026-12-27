@@ -71,6 +71,7 @@
 	"stored-drop": "Drop these changes",
 	"stored-unapplied": "Earlier unsaved changes of this page were found that could not be put on it. Here they are, by the row numbers of that time; they stay until you drop them:",
 	"stored-newer": "Unsaved changes of this page were found that a newer version of this editor made, and this one cannot put them on the page. They are kept for the newer version until you drop them. This is what can be read of them:",
+	"stored-other-tab": "This list is open in another tab too, and the browser keeps the unsaved changes of one of them only. Those of the other tab are here, by the row numbers of that time; copy what you need:",
 	"stored-rest": "What was kept, as it was stored:",
 	"row-ref": "row $1",
 	"broken-other": "The markup of the row is broken. Fix it in the page’s wikitext.",

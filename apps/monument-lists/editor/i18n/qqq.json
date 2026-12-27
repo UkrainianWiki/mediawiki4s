@@ -71,6 +71,7 @@
 	"stored-drop": "Button that forgets the kept changes for good.",
 	"stored-unapplied": "Above a list of changes, or a text field, with buttons to copy and to drop them.",
 	"stored-newer": "Above a list of changes, or a text field, with buttons to copy and to drop them.",
+	"stored-other-tab": "Above the changes of another tab of the same page, which the browser could not keep beside those of this tab.",
 	"stored-rest": "Above a text field with the technical text in which the browser kept the changes.",
 	"row-ref": "$1 is the number of a row. A link inside a warning.",
 	"broken-other": "A broken row whose fault is not known.",
