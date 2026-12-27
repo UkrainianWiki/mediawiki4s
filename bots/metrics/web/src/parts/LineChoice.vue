@@ -6,6 +6,8 @@ import type { BudgetLineView } from '../api/types'
 import { msg } from '../i18n/messages'
 import { lineText } from './budgetTexts'
 
+type Line = Pick<BudgetLineView, 'key' | 'number' | 'name'>
+
 /**
  * One of the lines of a fund, looked for by its number or its name. The likely ones stand first, and
  * nothing is chosen but by a person.
@@ -13,7 +15,7 @@ import { lineText } from './budgetTexts'
 const props = defineProps<{
   label: string
   /** In the order of the budget. */
-  lines: BudgetLineView[]
+  lines: Line[]
   /** The keys of the likely ones. */
   likely?: string[]
   disabled?: boolean
@@ -40,12 +42,12 @@ const items = computed(() => {
   ]
 })
 
-function itemOf(line: BudgetLineView): MenuItemData {
+function itemOf(line: Line): MenuItemData {
   return { value: line.key, label: lineText(line) }
 }
 
 /** By the beginning of its number, or by any words of its name. */
-function isFound({ number, name }: BudgetLineView): boolean {
+function isFound({ number, name }: Line): boolean {
   const typed = search.value.trim().toLocaleLowerCase()
   if (/^\d[\d.]*$/.test(typed)) return (number ?? '').startsWith(typed)
   const whole = `${number ?? ''} ${name}`.toLocaleLowerCase()
@@ -68,7 +70,8 @@ function choose(key: string | number | null): void {
 }
 
 watch(chosen, (key) => {
-  if (key !== null) words.value = textOf(key)
+  // What is typed leaves nothing chosen, and stays; what is taken away from outside goes with its name.
+  if (key !== null || !search.value) words.value = textOf(key)
 })
 </script>
 

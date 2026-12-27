@@ -7,6 +7,7 @@ import type {
   BudgetOfferedAnswer,
   BudgetPreviewAnswer,
   BudgetReadRequest,
+  CategoriesRequest,
   CheckView,
   DecisionRequest,
   DecisionsView,
@@ -25,6 +26,8 @@ import type {
   MoveTriedView,
   NamesView,
   PairRequest,
+  PaymentsAnswer,
+  PaymentsRequest,
   PeopleView,
   ProjectView,
   PublishedView,
@@ -298,6 +301,21 @@ export function tryMove(asked: MoveRequest): Promise<MoveTriedView> {
 /** Takes a move back, which is found by all that it has. */
 export function removeMove(asked: MoveRemoval): Promise<BudgetAnswer> {
   return ask('POST', ['budget', 'moves', 'remove'], asked)
+}
+
+/** The payments of `year`, with whom they were paid to: asked for only while their list is open. */
+export function getPayments(year: number): Promise<PaymentsAnswer> {
+  return ask('GET', ['budget', 'payments', `${year}`])
+}
+
+/** Says for some payments which lines and categories they are of, for all of them or for none. */
+export function putPayments(asked: PaymentsRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'payments'], asked)
+}
+
+/** Puts another list in place of the project's categories. */
+export function putCategories(asked: CategoriesRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'categories'], asked)
 }
 
 type Method = 'GET' | 'POST' | 'PUT'

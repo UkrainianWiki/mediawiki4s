@@ -5,6 +5,7 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import type { BudgetAnswer } from '../api/types'
 import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
+import { lineless } from '../state/payments'
 import { nameOf } from '../state/spending'
 import { afterRefusal, type BudgetNotSaved, useBudget } from '../state/useBudget'
 import type { Tree } from '../state/useTree'
@@ -23,6 +24,8 @@ import WrittenWays from './WrittenWays.vue'
  * tables are of all funds, so this stands once, before them.
  */
 const props = defineProps<{ view: BudgetAnswer; tree: Tree }>()
+/** To the list of single payments. */
+const emit = defineEmits<{ put: [] }>()
 
 const { spending } = useBudget()
 const { table: form, news } = spending
@@ -44,6 +47,12 @@ const countedAgain = computed(() => {
       !chosen.some(({ name, asked }) => name !== removed.value && asked.replaces.includes(other))
   )
 })
+/** How many payments wait for nothing but a line. */
+const waiting = computed(() =>
+  props.view.unused
+    .filter(({ reason }) => lineless.includes(reason))
+    .reduce((rows, { paid }) => rows + paid.rows, 0)
+)
 const isSaving = ref(false)
 const problem = ref<BudgetNotSaved>()
 
@@ -184,6 +193,11 @@ defineExpose({
     <spending-rates :view="view" @done="heading?.focus()" />
     <written-ways :view="view" :tree="tree" @done="heading?.focus()" />
     <unused-payments ref="unused" :view="view" />
+    <p v-if="tables.chosen.length">
+      <cdx-button data-payments @click="emit('put')">
+        {{ waiting ? msg('payments-open-waiting', waiting) : msg('payments-open') }}
+      </cdx-button>
+    </p>
     <confirm-dialog
       v-if="removed !== undefined"
       :title="msg('expense-remove-title', removed)"

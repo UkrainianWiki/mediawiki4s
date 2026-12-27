@@ -34,6 +34,7 @@ import type {
 } from '../api/types'
 import { askBeforeLeaving } from './askBeforeLeaving'
 import { inTurn, provided, type Asked, type Bot } from './bot'
+import { newPayments, type Payments } from './payments'
 import { newSpending, type Spending } from './spending'
 import type { NotDone, NotSaved, Saving } from './usePublished'
 import { isGoing } from './useRun'
@@ -148,6 +149,8 @@ export interface Budget {
   funds: Map<string, Change<FundSaid>>
   /** What a person says of the money that was spent. */
   spending: Spending
+  /** What a person says of single payments. */
+  payments: Payments
   /** The line whose link in the results was followed, until it is shown. */
   wanted: Ref<WantedLine | undefined>
   /** The form for reading of a year, as a person left it. */
@@ -487,10 +490,12 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
   }
 
   const spending = newSpending(bot, view, save)
+  const payments = newPayments(bot, year, view, save)
 
   const isTyped = computed(
     () =>
       spending.isTyped.value ||
+      payments.isTyped.value ||
       [...lines.values(), ...funds.values()].some(({ said, basis }) => !isSame(said, basis)) ||
       [...reasons.values()].some(({ said, basis }) => isReasonTyped(said, basis))
   )
@@ -526,6 +531,7 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
     reasons,
     funds,
     spending,
+    payments,
     wanted,
     draftOf,
     again,

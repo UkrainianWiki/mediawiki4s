@@ -67,7 +67,7 @@ const props = defineProps<{
   tree: Tree
 }>()
 /** To where it is told why payments are not counted. */
-const emit = defineEmits<{ why: [] }>()
+const emit = defineEmits<{ why: []; put: [] }>()
 
 /** A line in its place, or the total, which has no `line`. */
 interface Row {
@@ -407,6 +407,7 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
       :shown="shown"
       :is-at-least="isAtLeast"
       @why="emit('why')"
+      @put="emit('put')"
     />
     <p v-if="open.length || said.length || isFundOver" class="budget-tree__overs">
       <template v-if="!showsPayments">{{ msg('over-by-payments') }}{{ ' ' }}</template>

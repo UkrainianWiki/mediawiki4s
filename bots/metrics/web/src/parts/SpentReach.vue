@@ -4,14 +4,15 @@ import { computed, useId } from 'vue'
 import type { BudgetAnswer, FundInYearView } from '../api/types'
 import { dayText, daysText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
+import { lineless } from '../state/payments'
 
 /**
  * Up to which day it is known what was spent of a fund, and once for all sums why it is at least
  * that. A single line may have a later payment, from the table of another fund.
  */
 const props = defineProps<{ view: BudgetAnswer; shown: FundInYearView; isAtLeast: boolean }>()
-/** To where it is told why payments are not counted. */
-const emit = defineEmits<{ why: [] }>()
+/** To where it is told why payments are not counted, or to the list where they are put on lines. */
+const emit = defineEmits<{ why: []; put: [] }>()
 
 const id = useId()
 
@@ -41,6 +42,13 @@ const late = computed(() => {
 const uncounted = computed(() => rowsOf(props.shown.fund))
 const uncountedOfAny = computed(() => rowsOf(null))
 const isUncounted = computed(() => uncounted.value + uncountedOfAny.value > 0)
+/** Whether some of them only wait for a line. */
+const isWaiting = computed(() =>
+  props.view.unused.some(
+    ({ fund, reason, paid }) =>
+      (fund === null || fund === props.shown.fund) && lineless.includes(reason) && paid.rows > 0
+  )
+)
 const isOther = computed(() => !isUncounted.value && !unread.value.length && late.value === undefined)
 
 /** How many payments of a `fund` are not counted, `null` for those of which it is not known. */
@@ -62,6 +70,11 @@ function rowsOf(fund: string | null): number {
             {{ msg('spent-least-uncounted-any', uncountedOfAny) }}
           </template>
           <button type="button" class="reach__link" @click="emit('why')">{{ msg('spent-see') }}</button>
+          <template v-if="isWaiting">
+            {{ ' ' }}<button type="button" class="reach__link" @click="emit('put')">
+              {{ msg('payments-put-them') }}
+            </button>
+          </template>
         </li>
         <li v-for="{ name, isOfAny } in unread" :key="name">
           {{ msg(isOfAny ? 'spent-least-table-any' : 'spent-least-table', name) }}

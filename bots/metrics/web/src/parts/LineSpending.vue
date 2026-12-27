@@ -8,6 +8,7 @@ import { msg } from '../i18n/messages'
 import { noMove } from '../state/spending'
 import { afterRefusal, allLines, type BudgetNotSaved, lineId, useBudget } from '../state/useBudget'
 import { lineText } from './budgetTexts'
+import CategoryTotals from './CategoryTotals.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import { periodText } from './expenseTexts'
 import MoveForm from './MoveForm.vue'
@@ -114,6 +115,15 @@ async function focus(what: string): Promise<void> {
           </tr>
         </tbody>
       </table-box>
+    </template>
+    <template v-if="showsPayments && line.categories.some(({ category }) => category !== null)">
+      <p class="spending__heading">{{ msg('by-category') }}</p>
+      <category-totals
+        :view="view"
+        :sums="line.categories"
+        :currency="fund.currency"
+        :label="msg('finding-act', lineText(line), msg('by-category'))"
+      />
     </template>
     <template v-if="line.moves.length">
       <p :id="`${id}-moves`" class="spending__heading">{{ msg('moves-title') }}</p>

@@ -10,11 +10,14 @@ import BudgetLost from '../parts/BudgetLost.vue'
 import BudgetPreview from '../parts/BudgetPreview.vue'
 import BudgetReadForm from '../parts/BudgetReadForm.vue'
 import ConfirmDialog from '../parts/ConfirmDialog.vue'
+import PaymentList from '../parts/PaymentList.vue'
 import ProblemTable from '../parts/ProblemTable.vue'
 import SpendingPart from '../parts/SpendingPart.vue'
 import WithReason from '../parts/WithReason.vue'
+import YearCategories from '../parts/YearCategories.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useAddress } from '../state/address'
+import { isTypedIn, lineless } from '../state/payments'
 import { newDraft, useBudget } from '../state/useBudget'
 import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
@@ -30,7 +33,7 @@ defineProps<{ project: ProjectView }>()
 const { reportYear: year, pick } = useProject()
 const budget = useBudget()
 const { view, refused, asking, reading, isWaiting: hasWaiting, isNews } = budget
-const { isLooking, wanted } = budget
+const { isLooking, wanted, payments } = budget
 const { view: report, missing: noReport, again: readReport } = useReport(year)
 const { parts } = useAddress()
 const tree = useTree()
@@ -41,6 +44,11 @@ const preview = useTemplateRef('preview')
 const funds = useTemplateRef('funds')
 const spending = useTemplateRef('spending')
 const opener = useTemplateRef<{ $el: HTMLElement }>('opener')
+
+/** The open list of the year's payments, which stands in the place of the budget. */
+const list = computed(() => (year.value === undefined ? undefined : payments.lists.get(year.value)))
+/** From where it was opened, to come back to. */
+let cameFrom: HTMLElement | undefined
 
 /** What a person wants to read in place of what waits, and was not asked about yet. */
 const instead = ref<BudgetReadRequest>()
@@ -92,6 +100,21 @@ const lost = computed(() => {
   if (answer || notKept === undefined) return undefined
   return msg(notKept === 'changed' ? 'budget-keep-changed' : 'budget-keep-unknown')
 })
+
+function openList(): void {
+  const now = document.activeElement
+  cameFrom = now instanceof HTMLElement ? now : undefined
+  const isWaiting = view.value?.unused.some(({ reason }) => lineless.includes(reason))
+  payments.open(year.value!, isWaiting ? 'no-line' : 'all')
+}
+
+async function closeList(): Promise<void> {
+  payments.close(year.value!)
+  await nextTick()
+  const button = document.querySelector<HTMLElement>('[data-payments]')
+  ;(cameFrom?.isConnected ? cameFrom : (button ?? heading.value))?.focus()
+  cameFrom = undefined
+}
 
 async function openForm(): Promise<void> {
   formAsked.value = true
@@ -194,10 +217,13 @@ watch(
 
 /** Shows the line whose link was followed, once: later a person is at something else. */
 watch(
-  [wanted, parts, view],
+  [wanted, parts, view, list],
   async () => {
     const line = wanted.value
     if (!line || !isHere() || !view.value) return
+    // What is not saved in the list of payments is not dropped for it.
+    if (list.value && isTypedIn(list.value)) return
+    if (list.value) payments.close(view.value.year)
     wanted.value = undefined
     await nextTick()
     await funds.value?.find((one) => one?.isOf(line.fund))?.show(line.key)
@@ -238,7 +264,14 @@ usePageSeen(() => {
         />
         <p>{{ msg('decisions-mend') }}</p>
       </template>
-      <template v-else-if="view">
+      <payment-list
+        v-if="view?.canSave && list"
+        :key="view.year"
+        :view="view"
+        :list="list"
+        @close="closeList"
+      />
+      <div v-if="view?.canSave" :hidden="list !== undefined">
         <cdx-message v-if="elsewhere" type="notice" class="budget__notice">
           <p>{{ msg(elsewhere.message, elsewhere.year) }}</p>
           <cdx-button @click="goTo(elsewhere.year)">
@@ -292,7 +325,7 @@ usePageSeen(() => {
           </cdx-button>
         </budget-read-form>
         <template v-if="hasLines || view.funds.length">
-          <spending-part ref="spending" :key="year" :view="view" :tree="tree" />
+          <spending-part ref="spending" :key="year" :view="view" :tree="tree" @put="openList" />
           <budget-fund
             v-for="one in shown"
             :key="one.shown.fund"
@@ -304,6 +337,7 @@ usePageSeen(() => {
             :no-report="noReport"
             :tree="tree"
             @why="spending?.showWhy()"
+            @put="openList"
           />
           <all-spent
             v-if="view.allSpent"
@@ -312,8 +346,9 @@ usePageSeen(() => {
             :funds="view.funds"
             @add="spending?.addTable($event)"
           />
+          <year-categories :view="view" />
         </template>
-      </template>
+      </div>
       <confirm-dialog
         v-if="instead"
         :title="msg('budget-instead-title')"
