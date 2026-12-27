@@ -558,6 +558,7 @@ const rowsClosed = (): string | undefined => {
 
 provide(rowsKey, {
   closed: rowsClosed,
+  moved: () => moved.value,
   items: key => {
     const view = rows.value.find(row => row.key === key)
     if (!view) return []
@@ -703,6 +704,7 @@ const refusal = computed((): string => {
   const why = refused.value
   // A question is asked in a dialog, not told here.
   if (why === undefined) return ''
+  if (moved.value) return msg('row-why-moved')
   if (typeof why === 'string') return msg(why === 'conflicts' ? 'fix-wait' : 'fix-gone')
   if (why.kind === 'left') {
     const places = why.offers.map(({ key, field, sign, fix }) => {

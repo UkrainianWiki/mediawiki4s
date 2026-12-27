@@ -254,6 +254,36 @@ describe('a settlement', () => {
     expect(changes(editor)).toBe('1 change')
   })
 
+  test('stays where it is shown while the text is the same, new ones coming below', async () => {
+    const { editor, wiki } = await openList([mill()])
+    const get = wiki.get
+    let answer: (titles: string[]) => void = () => {}
+    wiki.get = params =>
+      params.list === 'prefixsearch'
+        ? new Promise(resolve => {
+            answer = titles =>
+              resolve({ query: { prefixsearch: titles.map(title => ({ title })) } })
+          })
+        : get(params)
+    const typed = async (text: string, ...titles: string[]) => {
+      answer = () => {}
+      const none = answer
+      await type(text)
+      const before = offered()
+      await vi.waitFor(() => expect(answer).not.toBe(none))
+      answer(titles)
+      await flushPromises()
+      return before
+    }
+    await openForm(editor)
+    inputOf(editor, 'Town').focus()
+    await typed('Oldf', 'Oldfield', 'Oldford', 'Oldfort')
+    expect(offered()).toEqual(['Oldfield', 'Oldford', 'Oldfort'])
+    // Those that begin so stay, and the answer changes none of their places.
+    expect(await typed('Oldfo', 'Oldfoot', 'Oldfort', 'Oldford')).toEqual(['Oldford', 'Oldfort'])
+    expect(offered()).toEqual(['Oldford', 'Oldfort', 'Oldfoot'])
+  })
+
   test('can always be typed as wikitext, also in a cell', async () => {
     const { editor } = await openList([mill()])
     await cell(editor, 0, 'Town').trigger('click')

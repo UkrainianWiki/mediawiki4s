@@ -20,7 +20,7 @@ import { useMessages } from '../i18n/messages.ts'
 import { inLine, reviewOf, titleOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
 import { longest, summaryToSend } from '../state/summary.ts'
 import type { ListFinding } from '../state/findings.ts'
-import type { Meanwhile, SaveOutcome, useList } from '../state/useList.ts'
+import type { ListConflict, Meanwhile, SaveOutcome, useList } from '../state/useList.ts'
 import { account, compare, type Apis, type DiffLine } from '../wiki/lookups.ts'
 import { saversBetween } from '../wiki/pages.ts'
 import type { Unmeant } from '../damage.ts'
@@ -152,6 +152,8 @@ const mustLook = computed(
 )
 /** Whether what is shown is not what was shown before. */
 const anew = ref(false)
+/** How often the window was opened: what is answered late is not of a later opening. */
+let openings = 0
 /** What the person has on the screen; only this is sent. */
 let shown: { revision: number; text: string } | undefined
 
@@ -170,6 +172,7 @@ watch(
   () => props.open,
   open => {
     if (!open) return
+    openings++
     result.value = saved.value = merged.value = undefined
     anew.value = sentAway.value = looked.value = false
     shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
@@ -254,13 +257,15 @@ async function save(): Promise<void> {
   // What the next save would send is what is on the screen now.
   shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
   if (outcome.kind === 'saved' && outcome.over !== undefined) {
+    const opening = openings
     // Without an answer it is told without names.
-    merged.value = await saversBetween(
+    const found = await saversBetween(
       props.apis.list,
       props.title,
       sent.revision,
       outcome.over
     ).catch(() => undefined)
+    if (opening === openings) merged.value = found
   }
 }
 
@@ -345,7 +350,20 @@ const stuck = computed(() => {
   if (props.list.locked.value || props.list.away.value) return true
   return made?.kind === 'refused' && made.code !== 'ratelimited' && !loggedOut.has(made.code)
 })
-/** The list below as plain text. */
+/** A change that waits for an answer, by the values that its row had. */
+function clashLines({ change, was }: ListConflict): string[] {
+  const row = titleOf(was, props.config) || msg('review-unnamed')
+  if (change.kind === 'set') return [row, `${fieldLabel(change.field)}: ${changedLine(change)}`]
+  if (change.kind !== 'add') {
+    return [`${row} (${msg(change.kind === 'delete' ? 'review-removed' : 'review-moved')})`]
+  }
+  const values = change.values.filter(([, text]) => text !== '')
+  return [
+    `${row} (${msg('review-new')})`,
+    ...values.map(([field, text]) => `${fieldLabel(field)}: ${value(text, field)}`)
+  ]
+}
+/** All that is not saved as plain text: the list below, what waits and what is not applied. */
 const asText = computed(() => {
   if (!stuck.value) return ''
   const lines = (item: ReviewItem): string[] => {
@@ -370,7 +388,14 @@ const asText = computed(() => {
       )
     ]
   }
-  return listed.value.map(item => lines(item).join('\n')).join('\n\n')
+  return [
+    ...listed.value.map(lines),
+    ...conflicts.value.map(clashLines),
+    ...unfinished.value.map(([key, draft]) => [unfinishedName(key), draft.text]),
+    ...props.orphans.filter(draft => draft.text !== draft.from).map(draft => [draft.text])
+  ]
+    .map(part => part.join('\n'))
+    .join('\n\n')
 })
 /** A row whose text is not applied, as the others are told, else by its number. */
 function unfinishedName(key: number): string {

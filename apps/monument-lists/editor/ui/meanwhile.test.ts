@@ -86,6 +86,56 @@ test('the first opening of a page that was deleted offers what is kept as text',
   expect(again.find('.ml-unapplied').text()).toContain('“Mill” → “Water mill”')
 })
 
+describe('a wikitext that is written for a broken row', () => {
+  const broken = listOf(
+    row('01-001', 'Mill').replace('}}\n', '| stray\n}}\n'),
+    row('01-002', 'Church')
+  )
+  const area = (editor: VueWrapper) => editor.find<HTMLTextAreaElement>('.ml-broken textarea')
+
+  async function written() {
+    const all = await opened(broken)
+    const { editor } = all
+    await editor.find('.ml-broken .ml-quickfix button').trigger('click')
+    await settle()
+    await editor
+      .findAll('.cdx-menu-item')
+      .find(one => one.text().startsWith('Fix by hand'))!
+      .trigger('click')
+    await settle()
+    await area(editor).setValue(`${area(editor).element.value}\nearly words`)
+    return all
+  }
+  const apply = (editor: VueWrapper) =>
+    editor.findAll('.ml-broken button').find(one => one.text() === 'Apply')!
+
+  test('takes no more once the page has another title', async () => {
+    const { editor, wiki, list } = await written()
+    list.set(list.rows.value[1]!.key, 'name', 'Chapel')
+    expect(area(editor).element.readOnly).toBe(false)
+    wiki.move(title, moved)
+    await list.save('s')
+    await settle()
+    expect(area(editor).element.readOnly).toBe(true)
+    expect(area(editor).element.value).toContain('early words')
+    expect(apply(editor).attributes('disabled')).toBeDefined()
+  })
+
+  test('is among the changes as text, as are those that wait for an answer', async () => {
+    const { wiki, list, review } = await written()
+    list.set(list.rows.value[1]!.key, 'name', 'Chapel')
+    wiki.change(title, all => all.replace('Church', 'Cathedral'))
+    await list.reload()
+    expect(list.conflicts.value).toHaveLength(1)
+    wiki.allow(title, false)
+    await list.reload()
+    await review()
+    const box = dialog()!.querySelector<HTMLTextAreaElement>('.ml-as-text textarea')!
+    expect(box.value).toContain('01-002 · Church\nName: Church → Chapel')
+    expect(box.value).toContain('early words')
+  })
+})
+
 test('a page that was deleted: the changes are kept, and it can be tried again', async () => {
   const { wiki } = await reviewed()
   wiki.remove(title)
@@ -145,6 +195,34 @@ test.each([
   await press('Save')
   expect(shownText()).toContain(told)
   expect(dialog()!.querySelector('.ml-as-text')).toBeNull()
+})
+
+test('who saved meanwhile is not told in a window that was opened since', async () => {
+  const { wiki, change, review } = await reviewed()
+  const [edit, get] = [wiki.edit.bind(wiki), wiki.get.bind(wiki)]
+  let user = 'ExampleFirst'
+  wiki.edit = params => {
+    wiki.change(title, all => `${all}<!-- -->\n`, { user, comment: '' })
+    return edit(params)
+  }
+  const answers: (() => void)[] = []
+  wiki.get = async params => {
+    if (params.rvdir === 'newer') await new Promise<void>(resolve => answers.push(resolve))
+    return get(params)
+  }
+  await press('Save')
+  await press('Close')
+  await change('Windmill')
+  await review()
+  answers.shift()!()
+  await settle()
+  user = 'ExampleSecond'
+  await press('Save')
+  expect(shownText()).toContain('the wiki merged')
+  expect(shownText()).not.toContain('ExampleFirst')
+  answers.shift()!()
+  await settle()
+  expect(shownText()).toContain('ExampleSecond')
 })
 
 describe('others who saved the page', () => {

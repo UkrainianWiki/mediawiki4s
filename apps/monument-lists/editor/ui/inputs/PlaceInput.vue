@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A settlement, written as a link: what other rows of the page have is offered first, then the
- * wiki's articles that begin as typed. The wikitext can always be typed instead.
+ * wiki's articles that begin as typed. The wikitext can always be typed instead. An entry that is
+ * shown stays in its place until the text changes, so that none moves from under the finger.
  */
 import { CdxCombobox } from '@wikimedia/codex'
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -59,15 +60,16 @@ const unhighlight = useUnhighlight('combobox')
 function input(event: Event): void {
   unhighlight()
   typed.value = (event.target as HTMLInputElement).value
+  // Those that still begin as typed stay; what the wiki answers comes below them.
+  found.value = found.value.filter(title => title.toLocaleLowerCase().startsWith(sought.value))
   clearTimeout(timer)
   const run = ++searches
   timer = setTimeout(async () => {
     try {
       const titles = await places(apis, sought.value)
-      if (run === searches) found.value = titles
+      if (run === searches) found.value = [...new Set([...found.value, ...titles])]
     } catch {
       // The page's own settlements are still offered, and any can be typed.
-      if (run === searches) found.value = []
     }
   }, pause)
 }

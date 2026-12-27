@@ -6,7 +6,7 @@
  */
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
 import { cdxIconAlert } from '@wikimedia/codex-icons'
-import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, shallowRef, useTemplateRef } from 'vue'
 
 import { useMessages } from '../i18n/messages.ts'
 import type { Fix, Sign } from '../signs.ts'
@@ -16,6 +16,7 @@ import { areaHeight, boxHeight, brokenLines, signText } from './broken.ts'
 import { outdated, type Draft } from './drafts.ts'
 import BrokenLines from './BrokenLines.vue'
 import QuickFix from './QuickFix.vue'
+import { rowsKey } from './rowMenu.ts'
 
 const props = defineProps<{
   wikitext: string
@@ -53,6 +54,8 @@ const emit = defineEmits<{
 const draft = defineModel<Draft | undefined>('draft')
 
 const msg = useMessages()
+const rows = inject(rowsKey, undefined)
+const moved = computed(() => rows?.moved?.() ?? false)
 
 const preview = shallowRef<Fix>()
 const shown = computed(() => ({
@@ -72,7 +75,7 @@ const area = useTemplateRef<HTMLTextAreaElement>('area')
 async function byHand(sign: Sign): Promise<void> {
   const span = sign.at[0]
   emit('mend', span)
-  if (props.outside) return
+  if (props.outside || moved.value) return
   draft.value = { text: props.wikitext, sign: props.signs.indexOf(sign), from: props.wikitext }
   await nextTick()
   const box = area.value
@@ -165,14 +168,14 @@ const marked = (sign: Sign) =>
         </template>
       </QuickFix>
       <span v-else-if="!outside && buttonsAt === at" class="ml-mend__buttons">
-        <CdxButton action="progressive" weight="primary" @click="take">
+        <CdxButton action="progressive" weight="primary" :disabled="moved" @click="take">
           {{ msg('mend-apply') }}
         </CdxButton>
         <CdxButton @click="leave">{{ msg('cancel') }}</CdxButton>
       </span>
     </div>
     <span v-if="!outside && draft !== undefined && signs.length === 0" class="ml-mend__buttons">
-      <CdxButton action="progressive" weight="primary" @click="take">
+      <CdxButton action="progressive" weight="primary" :disabled="moved" @click="take">
         {{ msg('mend-apply') }}
       </CdxButton>
       <CdxButton @click="leave">{{ msg('cancel') }}</CdxButton>
@@ -182,6 +185,7 @@ const marked = (sign: Sign) =>
       v-if="!outside && draft !== undefined"
       ref="area"
       :value="draft.text"
+      :readonly="moved"
       class="ml-mend__text"
       :style="{ height: `${areaHeight(wikitext)}rem` }"
       :aria-label="label"
