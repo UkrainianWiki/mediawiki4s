@@ -1,0 +1,42 @@
+{
+  "sheets": [
+    {
+      "address": "https://docs.google.com/spreadsheets/d/Example_Sheet-1/edit",
+      "title": "Example 2026 budget",
+      "names": [
+        "the budget"
+      ],
+      "from": [
+        "grant",
+        "report"
+      ],
+      "tabs": [
+        "Budget 2026",
+        "Report 2026"
+      ],
+      "problem": null
+    },
+    {
+      "address": "https://docs.google.com/spreadsheets/d/Example_Sheet-2/edit",
+      "title": null,
+      "names": [],
+      "from": [
+        "grant"
+      ],
+      "tabs": [],
+      "problem": {
+        "reason": "not-public",
+        "values": [],
+        "text": "it is not public"
+      }
+    }
+  ],
+  "notRead": [
+    {
+      "place": "report",
+      "reason": "other-host",
+      "values": [],
+      "text": "its address leads to a site that the bot does not ask"
+    }
+  ]
+}

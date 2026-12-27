@@ -24,6 +24,11 @@ object Problem:
       */
     case NoVariable(id: String)
 
+    /** A function that writes numbers, words or dates in the language `code`, whose rules this
+      * module does not have.
+      */
+    case NoLanguage(code: String)
+
     /** The [[PageSource]] does not know about this page, which `{{…}}` or `#ifexist` needs. */
     case PageNotKnown(title: PageTitle)
 

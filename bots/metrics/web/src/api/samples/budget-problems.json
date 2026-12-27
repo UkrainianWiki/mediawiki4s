@@ -1,0 +1,50 @@
+{
+  "year": 2026,
+  "version": "45ef3c8058dd1b0278bfed4b0a9b1b51c830234b7d551dbbbb8ea41196956671",
+  "canSave": false,
+  "funds": [],
+  "shown": [],
+  "sources": [],
+  "explainedVersion": "",
+  "page": null,
+  "ours": {
+    "programmes": [
+      {
+        "id": "photos",
+        "name": "Example photos",
+        "direction": "contests"
+      },
+      {
+        "id": "talks",
+        "name": "Example talks",
+        "direction": "contests"
+      }
+    ],
+    "directions": [
+      {
+        "id": "contests",
+        "name": "Example contests"
+      }
+    ]
+  },
+  "activities": [
+    {
+      "id": "week",
+      "name": "Example week"
+    }
+  ],
+  "files": [
+    "plan.xlsx",
+    "report.xlsx"
+  ],
+  "problems": [
+    {
+      "role": "budget",
+      "file": "lines.tsv",
+      "folder": "budget",
+      "line": 3,
+      "column": "granted",
+      "message": "granted is a sum, as in 1234.50; one with three digits after a comma could be read in two ways"
+    }
+  ]
+}

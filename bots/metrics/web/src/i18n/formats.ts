@@ -1,5 +1,5 @@
 import type { Long } from '../api/types'
-import { language } from './messages'
+import { language, msg } from './messages'
 
 /*
  * Numbers and dates as the language of the page writes them. A template that shows one is drawn
@@ -39,6 +39,61 @@ function plain(value: string): string {
   const at = Math.max(1, point)
   const rest = digits.slice(at)
   return digits.slice(0, at).padEnd(at, '0') + (rest && `.${rest}`)
+}
+
+/** The digits of a sum after the point. */
+const cents = 2
+
+/**
+ * A sum of money as the API writes it, such as `-1234.5`, with two digits after the point, rounded
+ * half up. A text that is no number is not known, and never 0.
+ */
+export function moneyText(amount: string): string {
+  const { sign, whole, fraction } = rounded(amount, cents) ?? {}
+  if (whole === undefined) return msg('mark-not-known')
+  return `${sign}${decimalText(`${whole}.${fraction}`)}`
+}
+
+/** The digits of a rate after the point. */
+const ofRate = 4
+
+/** What one money is in another, with four digits after the point at most. */
+export function rateText(rate: string): string {
+  const { whole, fraction } = rounded(plain(rate), ofRate) ?? {}
+  if (whole === undefined) return msg('mark-not-known')
+  const digits = fraction!.replace(/0+$/, '')
+  // A rate that would be 0 is shown as it is.
+  if (whole === '0' && !digits) return decimalText(rate)
+  return decimalText(digits ? `${whole}.${digits}` : whole)
+}
+
+/**
+ * A decimal with so many `digits` after the point, rounded half up; none for a text that is no
+ * decimal. It is never a number of JavaScript, which would not be exact.
+ */
+function rounded(value: string, digits: number) {
+  const [, sign, whole, fraction = ''] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value) ?? []
+  if (whole === undefined) return undefined
+  const all = fraction.padEnd(digits + 1, '0')
+  const sum = BigInt(whole + all.slice(0, digits)) + (all[digits]! >= '5' ? 1n : 0n)
+  const text = sum.toString().padStart(digits + 1, '0')
+  return {
+    sign: sum ? sign! : '',
+    whole: text.slice(0, -digits),
+    fraction: text.slice(-digits)
+  }
+}
+
+/** Whether two sums as the API writes them are one, however they are written. */
+export function isSameAmount(one: string | null, other: string | null): boolean {
+  return one === other || (one !== null && other !== null && bare(one) === bare(other))
+}
+
+/** A decimal without the zeros that say nothing. */
+function bare(amount: string): string {
+  const [, sign, whole, fraction = ''] = /^(-?)0*(\d+)(?:\.(\d*?)0*)?$/.exec(amount) ?? []
+  if (whole === undefined) return amount
+  return whole === '0' && !fraction ? '0' : `${sign}${whole}.${fraction}`
 }
 
 /** Two days as `2025-01-31`, or one when they are the same. */

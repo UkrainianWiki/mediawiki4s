@@ -16,10 +16,10 @@ class ProblemsSpec extends AnyFlatSpec with Matchers:
     def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty
 
   "An expansion" should "leave a call it cannot expand as it is written, and take back its tags" in {
-    val page = "a {{A|<ref>x</ref>{{formatnum:1}}}} <ref>y</ref>"
+    val page = "a {{A|<ref>x</ref>{{#language:1}}}} <ref>y</ref>"
     val expansion = expand(page, templates("A" -> "{{{1}}}"))
     expansion.text shouldBe page
-    expansion.problems shouldBe Vector(Problem(Kind.NoFunction("formatnum"), Span(2, 35)))
+    expansion.problems shouldBe Vector(Problem(Kind.NoFunction("language"), Span(2, 35)))
     expansion.tags.map(_.content) shouldBe Vector(Some("y"))
   }
 
@@ -31,14 +31,14 @@ class ProblemsSpec extends AnyFlatSpec with Matchers:
 
   it should "not reuse what a failed call has made" in {
     val source = templates("Ref" -> "<ref>r</ref>", "A" -> "{{{1}}}{{{2}}}")
-    val expansion = expand("{{A|{{Ref}}|{{formatnum:1}}}}<ref>a</ref>{{Ref}}", source)
-    expansion.text shouldBe "{{A|{{Ref}}|{{formatnum:1}}}}<ref>a</ref><ref>r</ref>"
+    val expansion = expand("{{A|{{Ref}}|{{#language:1}}}}<ref>a</ref>{{Ref}}", source)
+    expansion.text shouldBe "{{A|{{Ref}}|{{#language:1}}}}<ref>a</ref><ref>r</ref>"
     expansion.tags.map(_.content) shouldBe Vector(Some("a"), Some("r"))
   }
 
   it should "leave a parameter that needs such a call as it is written" in {
-    val expansion = expand("{{{x|{{formatnum:1}}}}} b")
-    expansion.text shouldBe "{{{x|{{formatnum:1}}}}} b"
+    val expansion = expand("{{{x|{{#language:1}}}}} b")
+    expansion.text shouldBe "{{{x|{{#language:1}}}}} b"
     expansion.problems.map(_.call) shouldBe Vector(Span(0, 23))
   }
 

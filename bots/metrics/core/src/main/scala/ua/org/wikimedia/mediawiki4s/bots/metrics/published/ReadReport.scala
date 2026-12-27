@@ -27,12 +27,14 @@ enum ReadProblem:
   case Form(problem: FormProblem)
 
 /** What the published report of a year says: the figures of its page and those of its sheets side
-  * by side, told apart by their `place`; where they were read; and what was not read.
+  * by side, told apart by their `place`; where they were read; what was not read; and what the page
+  * tells of the `money` spent, `None` where it has no such table.
   */
 final case class ReadReport(
     figures: Vector[PublishedFigure],
     sources: Vector[SourceRead],
-    notRead: Vector[NotRead]
+    notRead: Vector[NotRead],
+    money: Option[PublishedMoney]
 )
 
 object ReadReport:
@@ -99,7 +101,8 @@ object ReadReport:
           tabs.map(tab => SourceRead.Tab(tab.name, tab.address, tab.reading.form)),
         reading.notRead ++ had.tabs.notRead ++ unsure ++ unclear ++ tabs.flatMap(
           _.reading.notRead
-        ) ++ missing(figures)
+        ) ++ missing(figures),
+        reading.money
       )
 
   /** Tells it when no tab gave figures by programme, or only that of the results or the targets. */

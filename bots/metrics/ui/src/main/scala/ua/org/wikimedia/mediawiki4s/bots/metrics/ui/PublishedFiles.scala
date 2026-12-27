@@ -5,7 +5,6 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.locks.ReentrantLock
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, InputFile, ReportData, Target}
@@ -92,10 +91,9 @@ final class PublishedFiles private[ui] (
   import PublishedFiles.*
   import PublishedRefusal.*
 
-  /** Held while the files are read or written, so that what is told is of one state of them. */
-  private val files = ReentrantLock()
-
-  private val doing = AtomicReference[Doing](Doing.Nothing)
+  private val one = OneReading[PublishedRefusal](Busy, Ending)
+  import one.{changing, locked, reading}
+  export one.end
 
   /** What findings were made of the last time. */
   private val compared = AtomicReference(Option.empty[Compared])
@@ -109,19 +107,12 @@ final class PublishedFiles private[ui] (
 
   /** Reads the report of `year` and keeps it, unless a person is to be asked first. */
   def read(year: Int): Either[PublishedRefusal, ReadAnswer] =
-    val began = Doing.Reading(Thread.currentThread)
     for
       page <- page(year).left.map(CannotRead(_))
       // The site is not asked for what could not be kept.
       _ <- locked(replaceable(year))
-      _ <- Either.cond(
-        doing.compareAndSet(Doing.Nothing, began),
-        (),
-        if isEnded then Ending else Busy
-      )
-      answer <-
-        try fetched(year, page).flatMap(had => locked(taken(year, had, began)))
-        finally doing.updateAndGet(of => if of == Doing.Ended then of else Doing.Nothing): Unit
+      had <- reading(fetched(year, page))
+      answer <- changing(taken(year, had))
     yield answer
 
   /** Keeps the reading of the id `read`, which waits, and gives the names whose pairs it dropped,
@@ -182,27 +173,6 @@ final class PublishedFiles private[ui] (
     yield ()
   }
 
-  /** Ends a reading that is under way, and lets none begin. Nothing is written once it is back. */
-  def end(): Unit =
-    doing.getAndSet(Doing.Ended) match
-      case Doing.Reading(thread) => thread.interrupt()
-      case _                     => ()
-    // A change that is being written is let finish.
-    locked(())
-
-  private def isEnded: Boolean = doing.get() == Doing.Ended
-
-  /** Every change but that of a reading, which [[taken]] looks after, goes through this: once the
-    * server ends none begins.
-    */
-  private def changing[A](change: => Either[PublishedRefusal, A]): Either[PublishedRefusal, A] =
-    locked(if isEnded then Left(Ending) else change)
-
-  private def locked[A](act: => A): A =
-    files.lock()
-    try act
-    finally files.unlock()
-
   /** The page of the year's report, or why it cannot be read. */
   private def page(year: Int): Either[String, PageAddress] =
     for
@@ -214,43 +184,25 @@ final class PublishedFiles private[ui] (
   private def addressOf(year: Int): Option[String] = project.settings.links.reports.get(year)
 
   /** What a reading had, from which `workbook`, or why it had nothing. */
-  private def fetched(year: Int, page: PageAddress): Either[PublishedRefusal, Had] =
+  private def fetched(year: Int, page: PageAddress): Had =
     val workbook = project.workbook(year)
-    try
-      val report = for
-        sheets <- workbook.fold(Right(None))(sheetsOf(_).map(Some(_)))
-        report <- readReport(page, year, sheets).left.map(ReadProblemView.of)
-      yield report
-      Right(Had(workbook, report))
-    // Whatever the interrupt of [[end]] became is no failure to tell.
-    catch case _: Throwable if isEnded => Left(Ending)
-
-  private def sheetsOf(workbook: String): Either[ReadProblemView, Vector[Sheet]] =
-    for
-      bytes <- project
-        .workbookBytes(workbook, MostBytes + 1)
-        .toRight(ReadProblemView.ofReason(ReadProblemView.Workbook, Reason.Gone))
-      _ <- Either.cond(bytes.length <= MostBytes, (), ReadProblemView.of(WorkbookError.TooBig))
-      sheets <- Workbook.read(bytes).left.map(ReadProblemView.of)
-    yield sheets
+    val report = for
+      sheets <- workbook.fold(Right(None))(WorkbookFile.sheets(project, _).map(Some(_)))
+      report <- readReport(page, year, sheets).left.map(ReadProblemView.of)
+    yield report
+    Had(workbook, report)
 
   /** Keeps what was had, or has it wait for a person. */
-  private def taken(
-      year: Int,
-      had: Had,
-      began: Doing
-  ): Either[PublishedRefusal, ReadAnswer] =
-    if !doing.compareAndSet(began, Doing.Saving) then Left(Ending)
-    else
-      had.report match
-        case Left(problem) => Right(ReadAnswer.failed(problem))
-        case Right(report) =>
-          for
-            table <- replaceable(year)
-            version = versionOf(table)
-            pending = Pending(newId(), year, now(), report, had.workbook, version)
-            answer <- answered(pending)
-          yield answer
+  private def taken(year: Int, had: Had): Either[PublishedRefusal, ReadAnswer] =
+    had.report match
+      case Left(problem) => Right(ReadAnswer.failed(problem))
+      case Right(report) =>
+        for
+          table <- replaceable(year)
+          version = versionOf(table)
+          pending = Pending(newId(), year, now(), report, had.workbook, version)
+          answer <- answered(pending)
+        yield answer
 
   /** The table of `year`, when it and the file of its reading can be opened, or are not there. */
   private def replaceable(year: Int): Either[PublishedRefusal, HeldFile] =
@@ -349,43 +301,23 @@ final class PublishedFiles private[ui] (
       _ <- opened(reading, state.readingFile)
       pairs <- pairsAfter(pending, state)
       dropped = droppedBy(state, pairs)
-      writes = pairs.map(left => Write(NamesFile, state.names.was, Pairs.write(left))).toVector ++
+      writes = pairs
+        .map(left => HeldWrite(NamesFile, state.names.was, Pairs.write(left)))
+        .toVector ++
         Vector(
-          Write(table, state.figures.was, text),
-          Write(
+          HeldWrite(table, state.figures.was, text),
+          HeldWrite(
             reading,
             state.readingFile,
             ReadingFile.write(pending.kept(text))
           )
         )
-      _ <- writeAll(writes).left.map { failed =>
+      _ <- HeldWrite.all(held, writes).left.map { failed =>
+        val why = refusal(failed.file, failed.why)
         val lost = pairs.filter(_ => failed.left.exists(_.file == NamesFile))
-        lost.fold(failed.why)(after => PairsGone(failed.why, gone(state, after)))
+        lost.fold(why)(after => PairsGone(why, gone(state, after)))
       }
     yield dropped
-
-  /** Makes all the `writes` in their order. When one fails, those before it are undone, the last
-    * first, until one cannot be: that and those before it are `left`.
-    */
-  private def writeAll(writes: Vector[Write]): Either[Failed, Unit] =
-    val began: Either[Failed, List[Write]] = Right(Nil)
-    writes
-      .foldLeft(began) { (before, one) =>
-        before.flatMap(done =>
-          replace(one.file, versionOf(one.was), one.text)
-            .map(_ => one :: done)
-            .left
-            .map(why => Failed(why, done.dropWhile(isUndone)))
-        )
-      }
-      .map(_ => ())
-
-  /** Puts back what the file was; not over what somebody wrote since. */
-  private def isUndone(write: Write): Boolean =
-    val version = KeptFile.digest(write.text)
-    write.was match
-      case HeldFile.Read(bytes) => held.replaceHeld(write.file, version, bytes).isRight
-      case _                    => held.removeHeld(write.file, version).isRight
 
   /** Writes what `change` makes of the pairs, given the names of the report and of the pairs. It is
     * asked for against the `version` of their file and that of the table of `figures`: another
@@ -399,16 +331,17 @@ final class PublishedFiles private[ui] (
       pairs <- state.names.writable(NamesFile, version)
       _ <- Either.cond(figures == state.figures.version, (), OtherVersion(figuresFile(year)))
       names = Vector(PublishedNames.of(state.published), pairs.of(year).names)
-      changed <- change(names, pairs, state.affiliate.getOrElse(NoAffiliate))
+      changed <- change(names, pairs, state.affiliate.getOrElse(Affiliate.Nothing))
       _ <- replace(NamesFile, version, Pairs.write(changed))
     yield ()
   }
 
   private def replace(file: String, version: String, text: String): Either[PublishedRefusal, Unit] =
-    held.replaceHeld(file, version, text.getBytes(UTF_8)).left.map {
-      case NotSaved.NotWritten(why) => NotWritten(s"$file cannot be written: $why")
-      case _                        => OtherVersion(file)
-    }
+    held.replaceHeld(file, version, text.getBytes(UTF_8)).left.map(refusal(file, _))
+
+  private def refusal(file: String, why: NotSaved): PublishedRefusal = why match
+    case NotSaved.NotWritten(why) => NotWritten(s"$file cannot be written: $why")
+    case _                        => OtherVersion(file)
 
   /** The findings of `asked`, those made the last time when they were of the same: a save and the
     * view after it have them made once.
@@ -427,7 +360,7 @@ final class PublishedFiles private[ui] (
       held.held(readingFile(year)),
       table(NamesFile, Pairs.Empty, Pairs.Header)(Pairs.read(_, _)),
       table(ExplainedFile, Vector.empty, Explained.Header)(Explained.read(_, _)),
-      if hasBoth then project.affiliate else Right(NoAffiliate),
+      if hasBoth then project.affiliate else Right(Affiliate.Nothing),
       if hasBoth then project.targets(year) else Right(Vector.empty),
       if hasBoth then project.reportData(year) else None,
       findings
@@ -452,14 +385,14 @@ final class PublishedFiles private[ui] (
   private def viewOf(state: State, problem: ReadError => ProblemView): PublishedView =
     val year = state.year
     val pairs = state.pairs.of(year)
-    val affiliate = state.affiliate.getOrElse(NoAffiliate)
+    val affiliate = state.affiliate.getOrElse(Affiliate.Nothing)
     val pairing = pairs.pairing(state.published, affiliate)
     val (explained, open) = state.findings
       .map(finding => finding -> state.said.find(isSaid(_, finding)))
       .partition((_, said) => said.isDefined)
     val elsewhere = if state.names.isThere then namesElsewhere(year) else Vector.empty
     def shown(finding: Finding) = PublishedFindingView.of(finding)
-    val isOurs = affiliate != NoAffiliate
+    val isOurs = affiliate != Affiliate.Nothing
     PublishedView(
       year,
       addressOf(year),
@@ -496,11 +429,6 @@ object PublishedFiles:
   private[ui] val NamesFile = "published-names.tsv"
   private[ui] val ExplainedFile = "published-explained.tsv"
 
-  /** As much as is taken of a workbook that a site gives. */
-  private val MostBytes = 10_485_760
-
-  private val NoAffiliate = Affiliate(Vector.empty, Vector.empty, Vector.empty)
-
   private def figuresFile(year: Int): String = ProjectFolder.publishedName(year)
   private def readingFile(year: Int): String = ProjectFolder.readingName(year)
 
@@ -514,20 +442,7 @@ object PublishedFiles:
   private def opened(name: String, file: HeldFile): Either[PublishedRefusal, HeldFile] =
     Either.cond(file.version.isDefined, file, PublishedRefusal.Unread(name))
 
-  /** A file that is to be given the `text` in place of what it `was`. */
-  private final case class Write(file: String, was: HeldFile, text: String)
-
-  /** Why not all was written, and what of it was `left` so. */
-  private final case class Failed(why: PublishedRefusal, left: List[Write])
-
   private def newId(): String = UUID.randomUUID.toString
-
-  /** What the one reading at a time is doing. */
-  private enum Doing:
-    case Nothing
-    case Reading(thread: Thread)
-    case Saving
-    case Ended
 
   /** What a reading had, and the `workbook` that it was given. */
   private final case class Had(
@@ -545,7 +460,15 @@ object PublishedFiles:
       version: String
   ):
     def kept(table: String): ReadingFile =
-      ReadingFile(year, readAt, table, workbook, report.sources, Some(report.notRead))
+      ReadingFile(
+        year,
+        readAt,
+        table,
+        workbook,
+        report.sources,
+        Some(report.notRead),
+        report.money
+      )
 
   /** A file that a person may edit, as it was read once; `hasMore` tells of columns of their own.
     */

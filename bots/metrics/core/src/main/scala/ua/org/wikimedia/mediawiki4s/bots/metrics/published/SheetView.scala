@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 /** A sheet with its texts cut to what may be a name or a figure, so that no text of a file is
   * costly to look at, and with its merged cells by their rows.
   */
-private[published] final class SheetView private (
+private[metrics] final class SheetView private (
     sheet: Sheet,
     merged: Map[Int, Vector[CellRange]]
 ):
@@ -36,7 +36,7 @@ private[published] final class SheetView private (
   def merge(at: CellRef): Option[CellRange] =
     merged.get(at.row).flatMap(_.find(_.contains(at)))
 
-private[published] object SheetView:
+private[metrics] object SheetView:
 
   /** A tab by programmes has some thousands of cells; one with more than this is something else. */
   private val MostCells = 50_000

@@ -6,11 +6,13 @@ import { numberText, percentText } from './i18n/formats'
 import { language, msg } from './i18n/messages'
 import PageChoices from './parts/PageChoices.vue'
 import WithReason from './parts/WithReason.vue'
+import BudgetScreen from './screens/BudgetScreen.vue'
 import CheckScreen from './screens/CheckScreen.vue'
 import DecisionsScreen from './screens/DecisionsScreen.vue'
 import ResultsScreen from './screens/ResultsScreen.vue'
 import { useAddress } from './state/address'
 import { botKey, newBot } from './state/bot'
+import { budgetKey, newBudget } from './state/useBudget'
 import { checkKey, newCheck } from './state/useCheck'
 import { decisionsKey, newDecisions } from './state/useDecisions'
 import { newProject, projectKey } from './state/useProject'
@@ -19,7 +21,7 @@ import { isGoing, newRun, runKey } from './state/useRun'
 import { focusTab, useTabFocus } from './state/useTabFocus'
 import { useShownTab, useTabPanels } from './state/useTabPanels'
 
-const tabs = ['check', 'results', 'decisions'] as const
+const tabs = ['check', 'results', 'budget', 'decisions'] as const
 type Tab = (typeof tabs)[number]
 
 const bot = newBot()
@@ -36,6 +38,14 @@ provide(projectKey, projectState)
 provide(runKey, runState)
 provide(checkKey, newCheck(bot, projectState.year))
 provide(publishedKey, newPublished(bot, projectState.reportYear))
+const budget = newBudget(bot, {
+  year: projectState.reportYear,
+  run: runState.run,
+  refresh: runState.refresh,
+  // The results link to its lines.
+  isOpen: computed(() => tab.value === 'budget' || tab.value === 'results')
+})
+provide(budgetKey, budget)
 const decisions = newDecisions(bot, {
   year: projectState.reportYear,
   run: runState.run,
@@ -66,6 +76,17 @@ async function toDecisions(year: number): Promise<void> {
   await nextTick()
   if (tab.value === 'decisions') decisionsScreen.value?.focusYear()
 }
+
+/** What came of a spreadsheet while another tab was open, with the year to look at. */
+const budgetNews = computed(() => {
+  if (tab.value === 'budget' || !budget.isNews.value) return undefined
+  const { failed, from } = budget.asking.value ?? {}
+  if (failed) return { message: 'budget-news-not-read', of: budget.asking.value!.asked.year, to: from! } as const
+  const of = budget.reading.value?.asked.year
+  if (of === undefined) return undefined
+  const isKept = budget.reading.value?.notKept === undefined
+  return { message: isKept ? 'budget-news-read' : 'budget-news-not-kept', of, to: of } as const
+})
 
 /** Whether the register still has `year`, so that its decisions can be opened. */
 function hasYear(year: number): boolean {
@@ -123,6 +144,11 @@ onMounted(() => {
         <p><cdx-button @click="drop(year)">{{ msg('drop-mine') }}</cdx-button></p>
       </template>
     </cdx-message>
+    <!-- It names nothing of the budget, since the results are shown to others. -->
+    <cdx-message v-if="budgetNews" type="notice" class="page__failure">
+      {{ msg(budgetNews.message, budgetNews.of) }}{{ ' ' }}
+      <a class="page__link" href="#budget" @click="pick(budgetNews.to)">{{ msg('to-budget') }}</a>
+    </cdx-message>
     <main>
       <cdx-tabs
         ref="tabList"
@@ -135,6 +161,12 @@ onMounted(() => {
         </cdx-tab>
         <cdx-tab name="results" :label="msg('tab-results')">
           <results-screen v-if="project && tab === 'results'" :project="project" />
+        </cdx-tab>
+        <cdx-tab name="budget" :label="msg('tab-budget')">
+          <!-- It keeps what a person chose, opened and typed in it. -->
+          <keep-alive>
+            <budget-screen v-if="project && tab === 'budget'" :project="project" />
+          </keep-alive>
         </cdx-tab>
         <cdx-tab name="decisions" :label="decisionsLabel">
           <!-- It keeps what a person chose, opened and typed in it. -->

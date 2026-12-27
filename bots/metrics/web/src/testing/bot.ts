@@ -13,6 +13,21 @@ export type Reply = Answer | Promise<Answer>
 /** The years that tests show, of each of which is asked how many decisions wait. */
 const years = [2023, 2024, 2025, 2026]
 
+/** The budget of a project that has none. */
+const budgetNone = {
+  version: 'none',
+  canSave: true,
+  funds: [],
+  shown: [],
+  sources: [],
+  explainedVersion: '',
+  page: null,
+  ours: { programmes: [], directions: [] },
+  activities: [],
+  files: [],
+  problems: []
+}
+
 /** A request as the bot got it: the method with the address, and the body. */
 interface Request {
   route: string
@@ -51,6 +66,12 @@ export class FakeBot {
       years.map((year): [string, () => Reply] => [
         `GET api/reports/${year}/published`,
         () => [200, { ...publishedNone, year }]
+      ])
+    ),
+    ...Object.fromEntries(
+      years.map((year): [string, () => Reply] => [
+        `GET api/budget/${year}`,
+        () => [200, { ...budgetNone, year }]
       ])
     )
   }

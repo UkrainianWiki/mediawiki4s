@@ -6,11 +6,14 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 private[expand] final class Notices(messages: Map[String, String]):
 
   /** Whether the site has the text of `key`, and one that can be filled in here. */
-  def isKnown(key: String): Boolean = messages.get(key).exists(isPlain)
+  def isKnown(key: String): Boolean = own(key).isDefined
+
+  /** The wiki's own text of `key`. */
+  def own(key: String): Option[String] = messages.get(key).filter(isPlain)
 
   /** The text of `key` with `$1`, `$2` … filled in. */
   def text(key: String, values: String*): String =
-    val written = messages.get(key).filter(isPlain).getOrElse(Notices.English(key))
+    val written = own(key).getOrElse(Notices.English(key))
     Notices.filled(written, values*)
 
   /** Not one with a call in it, as `{{PLURAL:$1|…}}`. */
@@ -47,6 +50,7 @@ private[expand] object Notices:
     "pfunc_expr_invalid_argument" -> "Invalid argument for $1: less than -1 or greater than 1.",
     "pfunc_expr_invalid_argument_ln" -> "Invalid argument for ln: less than or equal to 0.",
     "pfunc_expr_not_a_number" -> "In $1: Result is not a number.",
+    "formatnum-nan" -> "Not a Number",
     "unstrip-depth-warning" -> "Unstrip depth limit exceeded ($1)",
     "unstrip-size-warning" -> "Unstrip size limit exceeded ($1)"
   )

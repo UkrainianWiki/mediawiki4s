@@ -94,7 +94,10 @@ final case class Affiliate(
   */
 object Affiliate:
 
-  import InputFile.{cell, filled, problem}
+  import InputFile.{FourDigits, cell, filled, problem}
+
+  /** That of a project without its files. */
+  val Nothing: Affiliate = Affiliate(Vector.empty, Vector.empty, Vector.empty)
 
   private val ProgrammeColumn = "programme"
   private val NameColumn = "name"
@@ -139,8 +142,6 @@ object Affiliate:
     "there is no column year, the year that a target is for: put \"year\" first in the header " +
       "and the year first in every other line, as in \"2026 files contests 500 method\", with a " +
       "tab, not a space, between the parts"
-
-  private val FourDigits = "[1-9][0-9]{3}".r
 
   private val UnknownProgramme = "programme is not a programme of the programmes file"
 

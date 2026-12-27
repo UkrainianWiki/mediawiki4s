@@ -5,7 +5,7 @@ import scala.collection.mutable
 /** The formulas of a sheet's totals, each read once, while they take no more cells than a sheet by
   * programmes could need.
   */
-private[published] final class SheetFormulas(sheet: SheetView):
+private[metrics] final class SheetFormulas(sheet: SheetView):
 
   private val read = mutable.HashMap.empty[CellRef, Option[SumFormula]]
 
@@ -35,7 +35,7 @@ private[published] final class SheetFormulas(sheet: SheetView):
           of(at).exists(sum => sum.times.isEmpty && sum.roundedTo.forall(_ == 1))
       )
 
-private[published] object SheetFormulas:
+private[metrics] object SheetFormulas:
 
   /** Whole numbers that a person added up in the cell itself. */
   private val Typed = """[0-9\s+-]+""".r

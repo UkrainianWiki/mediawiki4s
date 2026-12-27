@@ -4,7 +4,8 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.Metric
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The page of a yearly report of a Community Fund grant on Meta: a table of people, one of the
-  * projects' pages and one of metrics that the affiliate named. It has the year's totals alone.
+  * projects' pages, one of metrics that the affiliate named, and one of the money spent, whose
+  * notes are its own. It has the year's totals alone.
   *
   * The year is that of the page's title. A year in a heading or a caption decides nothing, since a
   * page is often copied from that of the year before: it is told once.
@@ -21,12 +22,14 @@ object FundReport extends PublishedForm:
       Option.when(found.exists((kind, own) => kind == FundTable.People && own.size == 1)) {
         val headed = found.flatMap((_, own) => own)
         val parts = found.map(readKind)
+        val named = yearsNamed(text, headed.flatMap(headingsOf), headed.flatMap(_.rows), year)
         Reading(
           name,
           parts.flatMap(_.found),
           headed.flatMap(sheets).distinct,
-          yearsNamed(text, headed, year).toVector ++ parts.flatMap(_.notRead),
-          None
+          named.toVector ++ parts.flatMap(_.notRead),
+          None,
+          moneyOf(tables, headed, text, year, named)
         )
       }
     case _ => None
@@ -191,15 +194,39 @@ object FundReport extends PublishedForm:
   /** How the template at the top of the page is given the year that it shows. */
   private val YearOfPage = """(?i)\|\s*year\s*=\s*(year\s*[0-9]{1,2})\s*[|}]""".r
 
-  /** The note that headings name another year, or not all the same `Year 2` of the grant. */
-  private def yearsNamed(text: String, tables: Vector[Headed], year: Int): Option[NotRead] =
-    val headings = tables
-      .flatMap(of => of.table.section.toVector ++ of.table.caption ++ of.header.map(_.text))
-      .distinct
+  private def headingsOf(of: Headed): Vector[String] =
+    of.table.section.toVector ++ of.table.caption ++ of.header.map(_.text)
+
+  /** The table of money, whose heading of another year is told only where the other tables, whose
+    * note is `named`, do not say the same.
+    */
+  private def moneyOf(
+      tables: Vector[PageTable],
+      headed: Vector[Headed],
+      text: String,
+      year: Int,
+      named: Option[NotRead]
+  ): Option[PublishedMoney] =
+    val own = FundMoney.tables(tables)
+    Option.when(own.nonEmpty) {
+      val headings = headed.flatMap(headingsOf) ++ own.flatMap(FundMoney.headings)
+      val withOwn = yearsNamed(text, headings, headed.flatMap(_.rows), year)
+      FundMoney.read(own, year, withOwn.filterNot(named.contains).toVector)
+    }
+
+  /** The note that headings name another year, or not all the same `Year 2` of the grant, as the
+    * `rows` below them may too.
+    */
+  private def yearsNamed(
+      text: String,
+      all: Vector[String],
+      rows: Vector[PageTableRow],
+      year: Int
+  ): Option[NotRead] =
+    val headings = all.distinct
     val others = headings.map(PublishedText.years).filterNot(_.contains(year)).flatten
     val switches = for
-      table <- tables
-      row <- table.rows
+      row <- rows
       cell <- row.cells.filterNot(_.isRepeated)
       switch <- SwitchedBy.findAllMatchIn(cell.source)
     yield switch.group(1)
@@ -215,22 +242,10 @@ object FundReport extends PublishedForm:
       NotRead("Headings", Reason.OtherYears, Vector(named.mkString(", "), year.toString))
     )
 
-  /** An id is longer than the `e` of a sheet that is published in another way. */
-  private val SheetLink =
-    """https?://docs\.google\.com/spreadsheets/(?:u/[0-9]+/)?d/([\w-]{10,})([^\s\]|<>"]*)""".r
-  private val Tab = """[#?&]gid=([0-9]{1,18})(?![0-9])""".r.unanchored
-
   /** The sheets that the texts of a table's cells link to. */
   private def sheets(table: Headed): Vector[SheetAddress] =
     for
       row <- table.rows
       cell <- row.cells.filterNot(_.isRepeated)
-      address <- SheetLink.findAllMatchIn(cell.text).collect { case SheetLink(document, rest) =>
-        SheetAddress(document, tab(rest))
-      }
+      address <- SheetAddress.in(cell.text)
     yield address
-
-  /** The tab of an address: a browser opens that of the fragment, where there are two. */
-  private def tab(rest: String): Option[Long] =
-    val (query, fragment) = rest.span(_ != '#')
-    Vector(fragment, query).collectFirst { case Tab(id) => id.toLong }

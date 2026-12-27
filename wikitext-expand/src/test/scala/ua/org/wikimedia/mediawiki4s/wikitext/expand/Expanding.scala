@@ -31,8 +31,8 @@ final case class Compared(answer: Answer, ours: Expansion):
   def waits: Boolean = ours.problems
     .map(_.kind)
     .exists:
-      case _: (Problem.Kind.NoFunction | Problem.Kind.NoVariable) => true
-      case _                                                      => false
+      case _: (Problem.Kind.NoFunction | Problem.Kind.NoVariable | Problem.Kind.NoLanguage) => true
+      case _                                                                                => false
 
   /** MediaWiki's text. A tag that `#tag:nowiki` was given stays a mark in it: when all around such
     * marks is the same, the text is ours.

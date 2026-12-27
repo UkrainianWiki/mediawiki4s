@@ -1,4 +1,12 @@
 import type {
+  BudgetAnswer,
+  BudgetExplainRequest,
+  BudgetFundsRequest,
+  BudgetKeepRequest,
+  BudgetLineRequest,
+  BudgetOfferedAnswer,
+  BudgetPreviewAnswer,
+  BudgetReadRequest,
   CheckView,
   DecisionRequest,
   DecisionsView,
@@ -207,6 +215,46 @@ export function putWorkbook(year: number, file: string | null): Promise<Publishe
 
 function published(year: number, ...path: string[]): string[] {
   return ['reports', `${year}`, 'published', ...path]
+}
+
+/** The budget of the project's funds in `year`. */
+export function getBudget(year: number): Promise<BudgetAnswer> {
+  return ask('GET', ['budget', `${year}`])
+}
+
+/** The spreadsheets that the pages of the grant and of the report of `year` link to. */
+export function getOfferedSheets(year: number): Promise<BudgetOfferedAnswer> {
+  return ask('POST', ['budget', 'offered'], { year })
+}
+
+/** Reads a workbook and gives what it would change. Nothing is saved, and the bot has only the last
+ * one waiting to be kept. */
+export function readBudget(asked: BudgetReadRequest): Promise<BudgetPreviewAnswer> {
+  return ask('POST', ['budget', 'read'], asked)
+}
+
+/** Keeps what was read. Refused with 412 when a file of the budget was changed meanwhile, and as
+ * every save of the budget with 409 while a count runs. */
+export function keepBudget(asked: BudgetKeepRequest): Promise<BudgetAnswer> {
+  return ask('POST', ['budget', 'keep'], asked)
+}
+
+/** Says what the line `key` of `fund` pays for; the total takes a note alone. */
+export function putBudgetLine(
+  fund: string,
+  key: string,
+  asked: BudgetLineRequest
+): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'lines', fund, key], asked)
+}
+
+export function putFunds(asked: BudgetFundsRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'funds'], asked)
+}
+
+/** Explains findings of the budget; an empty reason takes that back. */
+export function putBudgetExplained(asked: BudgetExplainRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'explained'], asked)
 }
 
 type Method = 'GET' | 'POST' | 'PUT'
