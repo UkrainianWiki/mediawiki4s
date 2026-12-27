@@ -1,0 +1,869 @@
+{"id": "nil takes a slot", "lua": "local t = {} t.a = nil t.b = nil t.c = 1 t.d = 1 local r = {} for k in pairs(t) do r[#r+1] = k end return table.concat(r, ' ')"}
+{"id": "negative zero as a key", "lua": "local t = {} t[0 * -1] = 1 local k = next(t) return k, t[0], 0 * -1, -0"}
+{"id": "NaN", "lua": "local z = 0 local h = math.huge return z/z, -(z/z), h-h, h*z, z/z + 1, -(z/z) + 1, z % z, h % 2, math.sqrt(-1), math.log(-1), math.fmod(1, 0), h, -h, math.acos(2), h-h == h-h, tonumber('nan'), tonumber('-nan'), (-1)^0.5, 5 % h, -5 % h"}
+{"id": "numbers read", "lua": "local r = {} for _, s in ipairs{'0x10', '0x1p4', ' 10 ', '1e2', '.5', '5.', '.', '', ' ', '0x', '1e', '1e+', 'inf', '-inf', 'infinity', 'infinit', 'nan(12)', 'nan(', '1_0', '1,5', '- 1', '+1', '--1', '0x.8', '0x1.8p1', '-0x10', '1e400', '1e-400', '\\t\\n\\v\\f\\r1\\t\\n\\v\\f\\r', '10\\0 20', '\\0', '1d', '1f', '0b1', '١', '0x1p', '0xg', '1 2', '-0', '9007199254740993', '0x1fffffffffffffffff', '1e99999999999'} do r[#r+1] = tostring(tonumber(s)) end return table.concat(r, ' ')"}
+{"id": "numbers written", "lua": "return 1/3, 1e14, 1e15, 100, 0.1, 123456789012345, 99999999999999, 1e100, 2^53, 1e-5, 0.0001, 1e-310, 5e-324, 1.5, 100000.5, 0.1 + 0.2, 1e300 * 1e10, 12345678901234.5, 2^63, -1e14, -1/3, 3.14159265358979"}
+{"id": "run error 1", "lua": "local t = {}\nlocal x = t\n  .y\n  .z\n  + 1"}
+{"id": "run error 2", "lua": "local t = {}\nreturn t.a\n +\n 1"}
+{"id": "run error 3", "lua": "local t = {}\nreturn 1 +\n t.a"}
+{"id": "run error 4", "lua": "local t = {}\nreturn t\n.a\n.b\n.c"}
+{"id": "run error 5", "lua": "local t = {}\nt.a.b\n = 1"}
+{"id": "run error 6", "lua": "local t = {}\nt.a\n .b = \n 1"}
+{"id": "run error 7", "lua": "local t\nf(1,\n t.x,\n 2)"}
+{"id": "run error 8", "lua": "local t = {}\nreturn t.a(\n1,\n2\n)"}
+{"id": "run error 9", "lua": "local t = {}\nreturn t\n.a\n(1)"}
+{"id": "run error 10", "lua": "local t = {}\nreturn (t\n.a\n)\n.b"}
+{"id": "run error 11", "lua": "local t = {}\nreturn t:x(\n)"}
+{"id": "run error 12", "lua": "local t = {}\nreturn t.a:x()"}
+{"id": "run error 13", "lua": "local t = {}\nreturn t.a\n:\nx()"}
+{"id": "run error 14", "lua": "for i = 1,\n 'x'\n do end"}
+{"id": "run error 15", "lua": "for k in\n nil do end"}
+{"id": "run error 16", "lua": "for k in\n pairs()\n do end"}
+{"id": "run error 17", "lua": "for i = 1, 2, {}\n do end"}
+{"id": "run error 18", "lua": "local t = {} t[1][2] = 3"}
+{"id": "run error 19", "lua": "local t = {} local i = 1 return t[i].x"}
+{"id": "run error 20", "lua": "local t = {} return t['a'].x"}
+{"id": "run error 21", "lua": "local a return (a or b)()"}
+{"id": "run error 22", "lua": "return (a or b)()"}
+{"id": "run error 23", "lua": "return (a and b)()"}
+{"id": "run error 24", "lua": "return (nil or b)()"}
+{"id": "run error 25", "lua": "return (true and b)()"}
+{"id": "run error 26", "lua": "local t = {} return (t.x or t.y).z"}
+{"id": "run error 27", "lua": "local t = {} return (t.x and t.y or t.z).w"}
+{"id": "run error 28", "lua": "local a return a..'x'"}
+{"id": "run error 29", "lua": "return 'x'..a..'y'"}
+{"id": "run error 30", "lua": "local t = {} return 'x'..t.b"}
+{"id": "run error 31", "lua": "local a = {} return a..a"}
+{"id": "run error 32", "lua": "return 1 ..{}"}
+{"id": "run error 33", "lua": "local a = {} return function() return a.b.c end"}
+{"id": "run error 34", "lua": "local a local function f() return a.b end f()"}
+{"id": "run error 35", "lua": "local a local function f() a() end f()"}
+{"id": "run error 36", "lua": "local a local function f() a.x = 1 end f()"}
+{"id": "run error 37", "lua": "local a = {} return -a"}
+{"id": "run error 38", "lua": "local a = {} return -a.b"}
+{"id": "run error 39", "lua": "return -b"}
+{"id": "run error 40", "lua": "return #b"}
+{"id": "run error 41", "lua": "local s = 'x' return s + 1"}
+{"id": "run error 42", "lua": "return 'x' + 1"}
+{"id": "run error 43", "lua": "return 1 + 'x'"}
+{"id": "run error 44", "lua": "local a = 1 return a + b"}
+{"id": "run error 45", "lua": "local a = 1 local b return a * b"}
+{"id": "run error 46", "lua": "return b < 1"}
+{"id": "run error 47", "lua": "return {} < {}"}
+{"id": "run error 48", "lua": "return {} <= 1"}
+{"id": "run error 49", "lua": "return nil > 1"}
+{"id": "run error 50", "lua": "return 'a' >= 1"}
+{"id": "run error 51", "lua": "return true < false"}
+{"id": "run error 52", "lua": "return print"}
+{"id": "run error 53", "lua": "return x.y.z"}
+{"id": "run error 54", "lua": "x.y = 1"}
+{"id": "run error 55", "lua": "x()"}
+{"id": "run error 56", "lua": "x.y()"}
+{"id": "library: run error 57", "lua": "local s = 'a' s.x.y = 1"}
+{"id": "run error 58", "lua": "local s = 'a' s.x = 1"}
+{"id": "library: run error 59", "lua": "return ('a').x.y"}
+{"id": "run error 60", "lua": "local n = 5 return n.x"}
+{"id": "run error 61", "lua": "local n = 5 n.x = 1"}
+{"id": "run error 62", "lua": "return (5)()"}
+{"id": "run error 63", "lua": "local f = 5 f()"}
+{"id": "run error 64", "lua": "local f = {} f.g.h()"}
+{"id": "library: run error 65", "lua": "local t = setmetatable({}, {__index = function(t, k) return k.x.y end}) return t.a"}
+{"id": "run error 66", "lua": "local t = setmetatable({}, {__index = function(t, k) error('no ' .. k, 2) end})\nlocal b\nb = t.a"}
+{"id": "run error 67", "lua": "error('x', 1)"}
+{"id": "run error 68", "lua": "error('x', 2)"}
+{"id": "run error 70", "lua": "local function f() error('x', 2) end\nf()"}
+{"id": "run error 71", "lua": "local function f() error('x', 2) end\nreturn f()"}
+{"id": "run error 72", "lua": "local function f() error('x', 3) end\nlocal function g()\nf() end\ng()"}
+{"id": "run error 73", "lua": "error({})"}
+{"id": "run error 74", "lua": "error(nil)"}
+{"id": "run error 75", "lua": "error(5)"}
+{"id": "run error 76", "lua": "error(true)"}
+{"id": "run error 77", "lua": "error()"}
+{"id": "run error 78", "lua": "error('')"}
+{"id": "library: string.rep()", "lua": "string.rep()"}
+{"id": "library: local r = string.rep r()", "lua": "local r = string.rep r()"}
+{"id": "library: ('x'):rep()", "lua": "('x'):rep()"}
+{"id": "library: ('x').rep()", "lua": "('x').rep()"}
+{"id": "library: local t = {f = string.rep} t.f()", "lua": "local t = {f = string.rep} t.f()"}
+{"id": "library: local t = {f = string.rep} t:f()", "lua": "local t = {f = string.rep} t:f()"}
+{"id": "library: local t = {f = string.rep} t:f(1)", "lua": "local t = {f = string.rep} t:f(1)"}
+{"id": "library: string.rep('x', {})", "lua": "string.rep('x', {})"}
+{"id": "library: string.rep('x', 'y')", "lua": "string.rep('x', 'y')"}
+{"id": "library: return string.rep()", "lua": "return string.rep()"}
+{"id": "library: local x = string.rep local function f() x() end f(", "lua": "local x = string.rep\nlocal function f() x() end f()"}
+{"id": "library: local t = setmetatable({}, {__index = string.rep})", "lua": "local t = setmetatable({}, {__index = string.rep}) return t.x"}
+{"id": "library: local t = setmetatable({}, {__call = string.rep}) ", "lua": "local t = setmetatable({}, {__call = string.rep}) return t(1)"}
+{"id": "library: local t = setmetatable({}, {__add = string.rep}) r", "lua": "local t = setmetatable({}, {__add = string.rep}) return t + 1"}
+{"id": "run error 93", "lua": "setmetatable(1, {})"}
+{"id": "run error 94", "lua": "setmetatable({})"}
+{"id": "run error 95", "lua": "setmetatable({}, 1)"}
+{"id": "run error 96", "lua": "local t = setmetatable({}, {}) getmetatable(t).__index = t return t.x"}
+{"id": "run error 97", "lua": "local t = setmetatable({}, {}) getmetatable(t).__newindex = t t.x = 1"}
+{"id": "run error 98", "lua": "local t = setmetatable({}, {__index = 5}) return t.x"}
+{"id": "run error 99", "lua": "local t = setmetatable({}, {__newindex = 5}) t.x = 1"}
+{"id": "run error 100", "lua": "local t = setmetatable({}, {__call = 5}) return t()"}
+{"id": "run error 101", "lua": "return #5"}
+{"id": "run error 102", "lua": "return #{} + #'абв'"}
+{"id": "run error 103", "lua": "next({}, 1)"}
+{"id": "run error 104", "lua": "for k in next, {}, 5 do end"}
+{"id": "run error 105", "lua": "return tostring()"}
+{"id": "run error 106", "lua": "local t = {} t[nil] = 1"}
+{"id": "run error 107", "lua": "local t = {} t[0/0] = 1"}
+{"id": "run error 108", "lua": "local t = setmetatable({}, {__newindex = function() end}) t[nil] = 1"}
+{"id": "run error 109", "lua": "local a, b, c = (function() return 1, 2, 3 end)() return a, b, c, (function() return 1, 2 end)(), (function() return 1, 2 end)()"}
+{"id": "run error 110", "lua": "return ((function() return 1, 2 end)())"}
+{"id": "run error 111", "lua": "goto = 1"}
+{"id": "run 1", "lua": "local x = 1 local function f() x = 5 return 1 end return x + f(), x"}
+{"id": "run 2", "lua": "local x = 1 local function f() x = 5 return 1 end return x .. f()"}
+{"id": "run 3", "lua": "local x = 1 local function f() x = 5 return 3 end return x < f(), x == f()"}
+{"id": "run 4", "lua": "local t, u = {1}, {2} local function f() t = u return 1 end return t[f()]"}
+{"id": "run 5", "lua": "local t, u = {}, {} local a = t local function f() t = u return 1 end t.x = f() return a.x, u.x"}
+{"id": "run 6", "lua": "local t, u = {}, {} local a = t local function f() t = u return 1, 2 end t.x, t.y = f() return a.x, u.x, a.y, u.y"}
+{"id": "run 7", "lua": "local i, a = 1, {} i, a[i] = i + 1, 20 return i, a[1], a[2]"}
+{"id": "run 8", "lua": "local a = {} local i = 3 i, a[i], i = 4, 5, 6 return i, a[3], a[4], a[6]"}
+{"id": "run 9", "lua": "local x, y = 1 return x, y"}
+{"id": "run 10", "lua": "local x, y, z = (function() return 1, 2, 3 end)() return x, y, z"}
+{"id": "run 11", "lua": "local x = 5 local x = x + 1 return x"}
+{"id": "run 12", "lua": "local function f(...) return arg.n, arg[1], #arg end return f(1, nil, 3)"}
+{"id": "run 13", "lua": "local function f(...) local a = arg return a, ... end return f(1)"}
+{"id": "run 14", "lua": "local function f(...) return select('#', ...), (...) end return f(nil, nil)"}
+{"id": "run 15", "lua": "local function f(a, ...) return a, ... end return f(1), f(1, 2), f(), (f(1, 2))"}
+{"id": "run 16", "lua": "return #{...}, select('#', ...)"}
+{"id": "run 17", "lua": "local r = {} for i = 1, 3 do r[i] = function() i = i + 1 return i end end return r[1](), r[1](), r[2](), r[3]()"}
+{"id": "run 18", "lua": "local r = {} for _, v in ipairs{1, 2} do r[#r + 1] = function() return v end end return r[1](), r[2]()"}
+{"id": "run 19", "lua": "local r = {} local i = 0 repeat local j = i r[#r + 1] = function() return j end i = i + 1 until j == 2 return r[1](), r[2](), r[3]()"}
+{"id": "run 20", "lua": "local r = {} local i = 0 while i < 3 do local j = i r[#r + 1] = function() j = j + 1 return j end i = i + 1 end return r[1](), r[1](), r[2]()"}
+{"id": "run 21", "lua": "local n = 0 for i = 10, 1, -3 do n = n * 10 + i end return n"}
+{"id": "run 22", "lua": "local n = 0 for i = 1, 0 do n = 1 end for i = 1, 3 do if i == 2 then break end n = i end return n"}
+{"id": "run 23", "lua": "local r = {} for i = 0.1, 1, 0.1 do r[#r + 1] = i end return #r, r[#r], r[3]"}
+{"id": "run 24", "lua": "local r = {} for i = 1e15, 1e15 + 1, 0.3 do r[#r + 1] = i end return #r"}
+{"id": "run 25", "lua": "for i = '1', '3', '1' do return i, type(i) end"}
+{"id": "run 26", "lua": "for i = 1, 3 do local i = i * 2 if i == 4 then return i end end"}
+{"id": "run 27", "lua": "return 2 ^ 3 ^ 2, -2 ^ 2, not nil == true, 1 .. 2 == '12', 2 * 3 % 4, 'a' .. 'b' .. 'c' == 'abc' and 1 or 2"}
+{"id": "run 28", "lua": "return 1 and 2, nil and 1, false or nil, nil or false, 1 or error('x'), not 0, not not nil"}
+{"id": "library: return 7 % 3, -7 % 3, 7 % -3, -7 % -3, 5.5 % 2, 1e", "lua": "return 7 % 3, -7 % 3, 7 % -3, -7 % -3, 5.5 % 2, 1e300 % 7, 5 % 0 ~= 5 % 0, -1 % math.huge, 1 % -math.huge"}
+{"id": "library: return 1 ^ math.huge, (-1) ^ math.huge, 1 ^ (0/0),", "lua": "return 1 ^ math.huge, (-1) ^ math.huge, 1 ^ (0/0), (0/0) ^ 0, (-8) ^ (1/3), 0 ^ -1, 2 ^ 0.5, 10 ^ 2, 10 ^ -2"}
+{"id": "run 31", "lua": "return '10' + 5, '0x10' * 2, '3' .. 4, 10 .. '', -'2', '2' ^ '3', ' 5 ' - 1, 10 == '10', '1e1' / 1"}
+{"id": "run 32", "lua": "return 'a' < 'b', 'a' < 'B', '' < 'a', 'a\\0b' < 'a\\0c', 'a' < 'a\\0', 'я' < 'а', 'Z' < 'a', 'a' <= 'a', 'b' >= 'a'"}
+{"id": "run 33", "lua": "local t = {f = 1, 2, 3, [2] = 'x', [10] = 5, n = nil} return t.f, t[1], t[2], t[10], #t"}
+{"id": "run 34", "lua": "local t = {[1] = 'a', 'b'} return t[1]"}
+{"id": "library: local s = 'return {' .. ('1,'):rep(3) .. '}' retur", "lua": "local s = 'return {' .. ('1,'):rep(3) .. '}' return #s"}
+{"id": "run 36", "lua": "local t = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,[1]='r'} return t[1], #t"}
+{"id": "run 37", "lua": "local t = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,[1]='r'} return t[1], #t"}
+{"id": "run 38", "lua": "local function f() return 1, 2, 3 end return #{f()}, #{f(), f()}, #{(f())}, #{f(), nil}, #{nil, f()}, #{f(), x = 1}"}
+{"id": "run 39", "lua": "local function f() return 1, nil, 3, nil end local t = {f()} return #t, t[3], #{0, f()}"}
+{"id": "run 40", "lua": "local function f() return nil end local t = {f(), f(), 1, f()} return #t"}
+{"id": "library: local r = {} for k in pairs({f = 1, 2, g = 3, 4, [", "lua": "local r = {} for k in pairs({f = 1, 2, g = 3, 4, [7] = 1, [3] = 2, [100] = 1}) do r[#r + 1] = tostring(k) end return table.concat(r, ' ')"}
+{"id": "library: local r = {} for k in pairs({(function() return 1,", "lua": "local r = {} for k in pairs({(function() return 1, 2, 3, 4, 5 end)()}) do r[#r + 1] = tostring(k) end return table.concat(r, ' ')"}
+{"id": "library: local t = setmetatable({}, {__newindex = function(", "lua": "local t = setmetatable({}, {__newindex = function(t, k, v) rawset(t, k .. '!', v) end}) t.a = 1 t.b = 2 t.c = 3 local r = {} for k in pairs(t) do r[#r + 1] = k end return table.concat(r, ' ')"}
+{"id": "library: local log = {} local function l(x) log[#log + 1] =", "lua": "local log = {} local function l(x) log[#log + 1] = x return x end local t = {} t[l('a')], t[l('b')] = l('c'), l('d') return table.concat(log)"}
+{"id": "library: local log = {} local mt = {__newindex = function(t", "lua": "local log = {} local mt = {__newindex = function(t, k) log[#log + 1] = k end} local t = setmetatable({}, mt) t.a, t.b, t.c = 1, 2, 3 return table.concat(log)"}
+{"id": "run 46", "lua": "local mt = {} for _, n in ipairs{'add', 'sub', 'mul', 'div', 'mod', 'pow', 'unm', 'concat'} do mt['__' .. n] = function(a, b) return n .. type(a) .. type(b) end end local t = setmetatable({}, mt) return t + 1, 1 - t, t * t, t / 'x', 2 % t, t ^ 2, -t, t .. 'x', 1 .. t, 'a' .. 'b' .. t, t .. 'a' .. 'b'"}
+{"id": "run 47", "lua": "local mt = {__eq = function() return 1 end, __lt = function() return nil end} local a, b = setmetatable({}, mt), setmetatable({}, mt) return a == b, a ~= b, a < b, a <= b, a > b, a >= b, a == 1, rawequal(a, b)"}
+{"id": "run 48", "lua": "local mt = {__le = function() return true end} local a, b = setmetatable({}, mt), setmetatable({}, mt) return a <= b, a >= b, pcall(function() return a < b end)"}
+{"id": "run 49", "lua": "local a, b = setmetatable({}, {__lt = function() return true end}), setmetatable({}, {__lt = function() return true end}) return pcall(function() return a < b end)"}
+{"id": "run 50", "lua": "local t = setmetatable({}, {__index = {a = 1}}) local u = setmetatable({}, {__index = t}) return u.a, u.b, rawget(u, 'a')"}
+{"id": "run 51", "lua": "local t = setmetatable({}, {__call = function(self, ...) return self, select('#', ...), ... end}) local a, b, c = t(5, 6) return a == t, b, c"}
+{"id": "run 52", "lua": "local t = setmetatable({}, {__index = function(t, k) return k, 2 end}) return t.x, t[1], (t.y)"}
+{"id": "run 53", "lua": "local t = {} function t.a.b() end"}
+{"id": "run 54", "lua": "local t = {a = {}} function t.a.b(x) return x end function t.a:c(x) return self == t.a, x end return t.a.b(5), t.a:c(6)"}
+{"id": "run 55", "lua": "local function f(n) if n == 0 then return 'end' end return f(n - 1) end return f(50000)"}
+{"id": "run 56", "lua": "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end return f(10000)"}
+{"id": "run 57", "lua": "local n = 0 local function f() n = n + 1 return 1 + f() end local ok, e = pcall(f) return ok, e, n > 10000, n < 20000"}
+{"id": "run 58", "lua": "local n = 0 local function f() n = n + 1 return pcall(f) end f() return n > 150, n < 200"}
+{"id": "run 59", "lua": "local t = setmetatable({}, {}) getmetatable(t).__index = function(t, k) return t[k .. 'x'] end return pcall(function() return t.a end)"}
+{"id": "run 60", "lua": "local a <const> = 1"}
+{"id": "library: return ('x'):rep(3), #('абв'), ('%d'):format(3)", "lua": "return ('x'):rep(3), #('абв'), ('%d'):format(3)"}
+{"id": "run 62", "lua": "do local a = 1 end return a"}
+{"id": "run 63", "lua": "local a = 0 return 1 / -0, -0"}
+{"id": "run 64", "lua": "local a = -0 return 1 / 0, 0"}
+{"id": "run 65", "lua": "return 0, -0, 0 * -1"}
+{"id": "run 66", "lua": "return -0, 0"}
+{"id": "run 67", "lua": "setfenv(1, {}) return x, tostring"}
+{"id": "run 68", "lua": "local function f() return y end y = 1 setfenv(f, {y = 2}) return f(), y"}
+{"id": "run 69", "lua": "local e = {} local f = setfenv(function() z = 5 return function() return z end end, e) return f()(), z, e.z"}
+{"id": "run 70", "lua": "return (function(...) return ... end)(1, nil, nil)"}
+{"id": "run 71", "lua": "local a = {} a.b = {} a.b.c = function(self, x) return x end return a.b:c(1), a.b.c(1, 2)"}
+{"id": "run 72", "lua": "local s = '' for i = 1, 3 do for j = 1, 3 do if j == 2 then break end s = s .. i .. j end end return s"}
+{"id": "run 73", "lua": "return\n;"}
+{"id": "run 74", "lua": "return;"}
+{"id": "run 75", "lua": "local x = 1; ; return x"}
+{"id": "run 76", "lua": ";"}
+{"id": "run 77", "lua": "return 1,"}
+{"id": "run 78", "lua": "break"}
+{"id": "run 79", "lua": "do break end"}
+{"id": "run 80", "lua": "while true do break end return 1"}
+{"id": "run 81", "lua": "for i = 1, 2 do local f = function() break end end"}
+{"id": "run 82", "lua": "x = 1 y = 2 return x, y"}
+{"id": "run 83", "lua": "local f = function() return 1 end return f\n()"}
+{"id": "run 84", "lua": "local a\n(b)()"}
+{"id": "run 85", "lua": "f\n(1)"}
+{"id": "run 86", "lua": "return 'a' 'b'"}
+{"id": "library: local s = string.format '%s' return s", "lua": "local s = string.format '%s' return s"}
+{"id": "run 88", "lua": "return type{} , type'x'"}
+{"id": "syntax 1", "lua": "x ="}
+{"id": "syntax 2", "lua": "x = = 1"}
+{"id": "syntax 3", "lua": "x = 1 1"}
+{"id": "syntax 4", "lua": "local 1"}
+{"id": "syntax 5", "lua": "local x = "}
+{"id": "syntax 6", "lua": "local function"}
+{"id": "syntax 7", "lua": "local function f"}
+{"id": "syntax 8", "lua": "local function f("}
+{"id": "syntax 9", "lua": "local function f(a"}
+{"id": "syntax 10", "lua": "local function f(a,"}
+{"id": "syntax 11", "lua": "local function f(..., a)"}
+{"id": "syntax 12", "lua": "local function f(a b)"}
+{"id": "syntax 13", "lua": "function f.1()"}
+{"id": "syntax 14", "lua": "function f:a.b()"}
+{"id": "syntax 15", "lua": "function f() "}
+{"id": "syntax 16", "lua": "function f()\n\n"}
+{"id": "syntax 17", "lua": "if x"}
+{"id": "syntax 18", "lua": "if x then"}
+{"id": "syntax 19", "lua": "if x then else"}
+{"id": "syntax 20", "lua": "if x then\n\nelse x = 1\n"}
+{"id": "syntax 21", "lua": "if x then elseif"}
+{"id": "syntax 22", "lua": "for"}
+{"id": "syntax 23", "lua": "for x"}
+{"id": "syntax 24", "lua": "for x ="}
+{"id": "syntax 25", "lua": "for x = 1"}
+{"id": "syntax 26", "lua": "for x = 1 do"}
+{"id": "syntax 27", "lua": "for x = 1, 2"}
+{"id": "syntax 28", "lua": "for x, y = 1, 2 do end"}
+{"id": "syntax 29", "lua": "for x in"}
+{"id": "syntax 30", "lua": "for x.y in z do end"}
+{"id": "syntax 31", "lua": "for 1"}
+{"id": "syntax 32", "lua": "while"}
+{"id": "syntax 33", "lua": "while x"}
+{"id": "syntax 34", "lua": "while x do"}
+{"id": "syntax 35", "lua": "repeat"}
+{"id": "syntax 36", "lua": "repeat x = 1"}
+{"id": "syntax 37", "lua": "do"}
+{"id": "syntax 38", "lua": "end"}
+{"id": "syntax 39", "lua": "return return"}
+{"id": "syntax 40", "lua": "return 1 x = 1"}
+{"id": "syntax 41", "lua": "local t = {"}
+{"id": "syntax 42", "lua": "local t = {1"}
+{"id": "syntax 43", "lua": "local t = {1 2}"}
+{"id": "syntax 44", "lua": "local t = {\n1,\n2"}
+{"id": "syntax 45", "lua": "local t = {[1]}"}
+{"id": "syntax 46", "lua": "local t = {[1] 2}"}
+{"id": "syntax 47", "lua": "local t = {a = }"}
+{"id": "syntax 48", "lua": "f("}
+{"id": "syntax 49", "lua": "f(1"}
+{"id": "syntax 50", "lua": "f(1,"}
+{"id": "syntax 51", "lua": "f(1\n"}
+{"id": "syntax 52", "lua": "f(1 2)"}
+{"id": "syntax 53", "lua": "f:"}
+{"id": "syntax 54", "lua": "f:a"}
+{"id": "syntax 55", "lua": "f:a.b()"}
+{"id": "syntax 56", "lua": "a."}
+{"id": "syntax 57", "lua": "a.1"}
+{"id": "syntax 58", "lua": "a["}
+{"id": "syntax 59", "lua": "a[1"}
+{"id": "syntax 60", "lua": "a[1]"}
+{"id": "syntax 61", "lua": "a"}
+{"id": "syntax 62", "lua": "a.b"}
+{"id": "syntax 63", "lua": "a,b"}
+{"id": "syntax 64", "lua": "a,b="}
+{"id": "syntax 65", "lua": "(a) = 1"}
+{"id": "syntax 66", "lua": "(a)"}
+{"id": "syntax 67", "lua": "a() = 1"}
+{"id": "syntax 68", "lua": "a().b"}
+{"id": "syntax 69", "lua": "f() g"}
+{"id": "syntax 70", "lua": "..."}
+{"id": "syntax 71", "lua": "x = ... "}
+{"id": "syntax 72", "lua": "function f() return ... end"}
+{"id": "syntax 73", "lua": "x = }"}
+{"id": "syntax 74", "lua": "x = @"}
+{"id": "syntax 75", "lua": "x = $a"}
+{"id": "syntax 76", "lua": "x = a ! b"}
+{"id": "syntax 77", "lua": "x = a != b"}
+{"id": "syntax 78", "lua": "x = \\"}
+{"id": "syntax 79", "lua": "x = й"}
+{"id": "syntax 80", "lua": "й = 1"}
+{"id": "syntax 81", "lua": "x = 1й"}
+{"id": "syntax 82", "lua": "x = \u0001"}
+{"id": "syntax 83", "lua": "x = ~"}
+{"id": "syntax 84", "lua": "x = a ~ b"}
+{"id": "syntax 85", "lua": "x = 'abc"}
+{"id": "syntax 86", "lua": "x = 'abc\ndef'"}
+{"id": "syntax 87", "lua": "x = \"abc\\"}
+{"id": "syntax 88", "lua": "x = 'a\\300'"}
+{"id": "syntax 89", "lua": "x = 'a\\30x'"}
+{"id": "syntax 90", "lua": "x = '\\q\\a\\065\\\nb' return x"}
+{"id": "syntax 91", "lua": "x = [[abc"}
+{"id": "syntax 92", "lua": "x = [==[abc]=]"}
+{"id": "syntax 93", "lua": "x = [=abc"}
+{"id": "syntax 94", "lua": "x = [[a[[b]]"}
+{"id": "syntax 95", "lua": "x = [=[a[[b]=] return x"}
+{"id": "syntax 96", "lua": "x = [[\n\na]] return x"}
+{"id": "syntax 97", "lua": "x = [[\r\na\r\nb\n\rc]] return x"}
+{"id": "syntax 98", "lua": "--[[ abc"}
+{"id": "syntax 99", "lua": "--[==[ a ]] ]==] return 1"}
+{"id": "syntax 100", "lua": "--[ a\nreturn 2"}
+{"id": "syntax 101", "lua": "-- a"}
+{"id": "syntax 102", "lua": "--"}
+{"id": "syntax 103", "lua": "x = 1..2"}
+{"id": "syntax 104", "lua": "x = 1...2"}
+{"id": "syntax 105", "lua": "x = 0x"}
+{"id": "syntax 106", "lua": "x = 1e"}
+{"id": "syntax 107", "lua": "x = 1e+"}
+{"id": "syntax 108", "lua": "x = 12abc"}
+{"id": "syntax 109", "lua": "x = 1.2.3"}
+{"id": "syntax 110", "lua": "x = 3 .. 4 return x"}
+{"id": "syntax 111", "lua": "x = 0xep1 return x"}
+{"id": "syntax 112", "lua": "x = .5 return x"}
+{"id": "syntax 113", "lua": "x = 1_000"}
+{"id": "syntax 114", "lua": "x = 'a\\0b' return #x"}
+{"id": "syntax 115", "lua": "x = 'a\\0b' 'c"}
+{"id": "syntax 116", "lua": "goto a"}
+{"id": "syntax 117", "lua": "::a::"}
+{"id": "syntax 118", "lua": "x = a // b"}
+{"id": "syntax 119", "lua": "x = a & b"}
+{"id": "syntax 120", "lua": "x += 1"}
+{"id": "syntax 121", "lua": "x++"}
+{"id": "syntax 122", "lua": "x = not"}
+{"id": "syntax 123", "lua": "x = #"}
+{"id": "syntax 124", "lua": "x = -"}
+{"id": "syntax 125", "lua": "x = - - 2 return x"}
+{"id": "syntax 126", "lua": "x = --2\n 3 return x"}
+{"id": "syntax 127", "lua": "x = a and"}
+{"id": "syntax 128", "lua": "x = a or or b"}
+{"id": "syntax 129", "lua": "x = function"}
+{"id": "syntax 130", "lua": "x = function()"}
+{"id": "syntax 131", "lua": "x = function() end end"}
+{"id": "syntax 132", "lua": "x = function(a) return a end return x(1)"}
+{"id": "syntax 133", "lua": "x = {a, b; c = 1, [2] = 3,} return #x"}
+{"id": "syntax 134", "lua": "x = {,}"}
+{"id": "syntax 135", "lua": "x = {;}"}
+{"id": "syntax 136", "lua": "x = {1,,2}"}
+{"id": "syntax 137", "lua": "return function() end, {}, nil"}
+{"id": "syntax 138", "lua": "local a, b, = 1"}
+{"id": "syntax 139", "lua": "local a.b = 1"}
+{"id": "syntax 140", "lua": "local a = 1, 2, 3 return a"}
+{"id": "syntax 141", "lua": "nil = 1"}
+{"id": "syntax 142", "lua": "true()"}
+{"id": "syntax 143", "lua": "'x'()"}
+{"id": "syntax 144", "lua": "('x')()"}
+{"id": "syntax 145", "lua": "{}.a = 1"}
+{"id": "syntax 146", "lua": "5 = 1"}
+{"id": "syntax 147", "lua": "return a.end"}
+{"id": "syntax 148", "lua": "return {end = 1}"}
+{"id": "syntax 149", "lua": "local end = 1"}
+{"id": "syntax 150", "lua": "and"}
+{"id": "syntax 151", "lua": "until"}
+{"id": "syntax 152", "lua": "then"}
+{"id": "syntax 153", "lua": "elseif"}
+{"id": "syntax 154", "lua": "else"}
+{"id": "syntax 155", "lua": "in"}
+{"id": "syntax 156", "lua": "return ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"}
+{"id": "syntax 157", "lua": "return ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"}
+{"id": "syntax 158", "lua": "return - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -1"}
+{"id": "syntax 159", "lua": "return {{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}"}
+{"id": "syntax 160", "lua": "return 'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'..'a'"}
+{"id": "syntax 161", "lua": "return 1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1"}
+{"id": "syntax 162", "lua": "do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do do end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end end "}
+{"id": "syntax 163", "lua": "return function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() function() "}
+{"id": "syntax 164", "lua": "local a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200"}
+{"id": "syntax 165", "lua": "local a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199 return 1"}
+{"id": "syntax 166", "lua": "local x = function() local a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200 end"}
+{"id": "syntax 167", "lua": "local a0 = 0\nlocal a1 = 1\nlocal a2 = 2\nlocal a3 = 3\nlocal a4 = 4\nlocal a5 = 5\nlocal a6 = 6\nlocal a7 = 7\nlocal a8 = 8\nlocal a9 = 9\nlocal a10 = 10\nlocal a11 = 11\nlocal a12 = 12\nlocal a13 = 13\nlocal a14 = 14\nlocal a15 = 15\nlocal a16 = 16\nlocal a17 = 17\nlocal a18 = 18\nlocal a19 = 19\nlocal a20 = 20\nlocal a21 = 21\nlocal a22 = 22\nlocal a23 = 23\nlocal a24 = 24\nlocal a25 = 25\nlocal a26 = 26\nlocal a27 = 27\nlocal a28 = 28\nlocal a29 = 29\nlocal a30 = 30\nlocal a31 = 31\nlocal a32 = 32\nlocal a33 = 33\nlocal a34 = 34\nlocal a35 = 35\nlocal a36 = 36\nlocal a37 = 37\nlocal a38 = 38\nlocal a39 = 39\nlocal a40 = 40\nlocal a41 = 41\nlocal a42 = 42\nlocal a43 = 43\nlocal a44 = 44\nlocal a45 = 45\nlocal a46 = 46\nlocal a47 = 47\nlocal a48 = 48\nlocal a49 = 49\nlocal a50 = 50\nlocal a51 = 51\nlocal a52 = 52\nlocal a53 = 53\nlocal a54 = 54\nlocal a55 = 55\nlocal a56 = 56\nlocal a57 = 57\nlocal a58 = 58\nlocal a59 = 59\nlocal a60 = 60 return function() return a0+a1+a2+a3+a4+a5+a6+a7+a8+a9+a10+a11+a12+a13+a14+a15+a16+a17+a18+a19+a20+a21+a22+a23+a24+a25+a26+a27+a28+a29+a30+a31+a32+a33+a34+a35+a36+a37+a38+a39+a40+a41+a42+a43+a44+a45+a46+a47+a48+a49+a50+a51+a52+a53+a54+a55+a56+a57+a58+a59+a60 end"}
+{"id": "syntax 168", "lua": "local a0 = 0\nlocal a1 = 1\nlocal a2 = 2\nlocal a3 = 3\nlocal a4 = 4\nlocal a5 = 5\nlocal a6 = 6\nlocal a7 = 7\nlocal a8 = 8\nlocal a9 = 9\nlocal a10 = 10\nlocal a11 = 11\nlocal a12 = 12\nlocal a13 = 13\nlocal a14 = 14\nlocal a15 = 15\nlocal a16 = 16\nlocal a17 = 17\nlocal a18 = 18\nlocal a19 = 19\nlocal a20 = 20\nlocal a21 = 21\nlocal a22 = 22\nlocal a23 = 23\nlocal a24 = 24\nlocal a25 = 25\nlocal a26 = 26\nlocal a27 = 27\nlocal a28 = 28\nlocal a29 = 29\nlocal a30 = 30\nlocal a31 = 31\nlocal a32 = 32\nlocal a33 = 33\nlocal a34 = 34\nlocal a35 = 35\nlocal a36 = 36\nlocal a37 = 37\nlocal a38 = 38\nlocal a39 = 39\nlocal a40 = 40\nlocal a41 = 41\nlocal a42 = 42\nlocal a43 = 43\nlocal a44 = 44\nlocal a45 = 45\nlocal a46 = 46\nlocal a47 = 47\nlocal a48 = 48\nlocal a49 = 49\nlocal a50 = 50\nlocal a51 = 51\nlocal a52 = 52\nlocal a53 = 53\nlocal a54 = 54\nlocal a55 = 55\nlocal a56 = 56\nlocal a57 = 57\nlocal a58 = 58\nlocal a59 = 59 return (function() return a0+a1+a2+a3+a4+a5+a6+a7+a8+a9+a10+a11+a12+a13+a14+a15+a16+a17+a18+a19+a20+a21+a22+a23+a24+a25+a26+a27+a28+a29+a30+a31+a32+a33+a34+a35+a36+a37+a38+a39+a40+a41+a42+a43+a44+a45+a46+a47+a48+a49+a50+a51+a52+a53+a54+a55+a56+a57+a58+a59 end)()"}
+{"id": "syntax 169", "lua": "return function(a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200) end"}
+{"id": "syntax 170", "lua": "a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a20,a21,a22,a23,a24,a25,a26,a27,a28,a29,a30,a31,a32,a33,a34,a35,a36,a37,a38,a39,a40,a41,a42,a43,a44,a45,a46,a47,a48,a49,a50,a51,a52,a53,a54,a55,a56,a57,a58,a59,a60,a61,a62,a63,a64,a65,a66,a67,a68,a69,a70,a71,a72,a73,a74,a75,a76,a77,a78,a79,a80,a81,a82,a83,a84,a85,a86,a87,a88,a89,a90,a91,a92,a93,a94,a95,a96,a97,a98,a99,a100,a101,a102,a103,a104,a105,a106,a107,a108,a109,a110,a111,a112,a113,a114,a115,a116,a117,a118,a119,a120,a121,a122,a123,a124,a125,a126,a127,a128,a129,a130,a131,a132,a133,a134,a135,a136,a137,a138,a139,a140,a141,a142,a143,a144,a145,a146,a147,a148,a149,a150,a151,a152,a153,a154,a155,a156,a157,a158,a159,a160,a161,a162,a163,a164,a165,a166,a167,a168,a169,a170,a171,a172,a173,a174,a175,a176,a177,a178,a179,a180,a181,a182,a183,a184,a185,a186,a187,a188,a189,a190,a191,a192,a193,a194,a195,a196,a197,a198,a199,a200,a201,a202,a203,a204,a205,a206,a207,a208,a209,a210,a211,a212,a213,a214,a215,a216,a217,a218,a219,a220,a221,a222,a223,a224,a225,a226,a227,a228,a229,a230,a231,a232,a233,a234,a235,a236,a237,a238,a239,a240,a241,a242,a243,a244,a245,a246,a247,a248,a249 = 1"}
+{"id": "syntax 171", "lua": "x = 'дуже довгий рядок, який не закінчується"}
+{"id": "syntax 172", "lua": "x = {a = 1, b\n= 2, c d}"}
+{"id": "syntax 173", "lua": "#!/bin/lua\nreturn 1"}
+{"id": "syntax 174", "lua": "﻿return 1"}
+{"id": "syntax 175", "lua": ""}
+{"id": "syntax 176", "lua": " "}
+{"id": "syntax 177", "lua": "return 1"}
+{"id": "syntax 178", "lua": "a.b:c = 1"}
+{"id": "syntax 179", "lua": "a.b['c'] = 1"}
+{"id": "syntax 180", "lua": "f{}.x = 1"}
+{"id": "syntax 181", "lua": "f'x':y{} return 1"}
+{"id": "library: setfenv(1, _G) return 1", "lua": "setfenv(1, _G) return 1"}
+{"id": "library: return tostring(setfenv), tostring(getfenv) ~= nil", "lua": "return tostring(setfenv), tostring(getfenv) ~= nil"}
+{"id": "library: local function f() return x end setfenv(f,{x=7}) r", "lua": "local function f() return x end setfenv(f,{x=7}) return f()"}
+{"id": "library: return unpack({1,2,3})", "lua": "return unpack({1,2,3})"}
+{"id": "library: return unpack({1,2,3}, nil, nil)", "lua": "return unpack({1,2,3}, nil, nil)"}
+{"id": "library: return string.gfind ~= nil, table.getn and table.g", "lua": "return string.gfind ~= nil, table.getn and table.getn({1,2}), table.maxn and table.maxn({1,2,[9]=1})"}
+{"id": "library: return loadstring(\"return 5\")()", "lua": "return loadstring(\"return 5\")()"}
+{"id": "library: return load ~= nil, table.unpack ~= nil, table.pac", "lua": "return load ~= nil, table.unpack ~= nil, table.pack ~= nil, bit32 ~= nil, utf8 ~= nil, math.mod ~= nil, math.log10 ~= nil, math.fmod ~= nil, math.pow ~= nil"}
+{"id": "library: return #arg", "lua": "return #arg"}
+{"id": "library: local function f(...) return arg ~= nil, select('#", "lua": "local function f(...) return arg ~= nil, select('#', ...) end return f(1,nil)"}
+{"id": "library: return tostring(1e15), tostring(1e14), tostring(12", "lua": "return tostring(1e15), tostring(1e14), tostring(123456789012345678), tostring(0.1), tostring(1/3), tostring(1e100), tostring(-0.0), tostring(1/0), tostring(-1/0), tostring(0/0)"}
+{"id": "library: return 2^53, 10/2, 7 % -3, -7 % 3, 5.5 % 2, 1e308*", "lua": "return 2^53, 10/2, 7 % -3, -7 % 3, 5.5 % 2, 1e308*10"}
+{"id": "library: return string.format(\"%d %5.2f %s %q %x %g %i\", 3.", "lua": "return string.format(\"%d %5.2f %s %q %x %g %i\", 3.0, 2.345, \"a\", 'b\"\\n', 255, 1e20, 4)"}
+{"id": "library: return pcall(string.format, \"%d\", 3.5)", "lua": "return pcall(string.format, \"%d\", 3.5)"}
+{"id": "library: return string.format(\"%s\", nil)", "lua": "return string.format(\"%s\", nil)"}
+{"id": "library: return pcall(string.format, \"%s\")", "lua": "return pcall(string.format, \"%s\")"}
+{"id": "library: return tonumber(\"0x10\"), tonumber(\"  5  \"), tonumb", "lua": "return tonumber(\"0x10\"), tonumber(\"  5  \"), tonumber(\"5a\"), tonumber(\"1e2\"), tonumber(\"z\",36), tonumber(\"0x1p4\"), tonumber(\"\"), tonumber(\"nan\"), tonumber(\"inf\")"}
+{"id": "library: return \"10\"+5, \"3\" * \"4\", 10 .. 20", "lua": "return \"10\"+5, \"3\" * \"4\", 10 .. 20"}
+{"id": "library: return pcall(function() return {} .. \"a\" end)", "lua": "return pcall(function() return {} .. \"a\" end)"}
+{"id": "library: return pcall(function() return nil + 1 end)", "lua": "return pcall(function() return nil + 1 end)"}
+{"id": "library: return pcall(function() local t t.x = 1 end)", "lua": "return pcall(function() local t t.x = 1 end)"}
+{"id": "library: return pcall(function() local t = {} t.x.y = 1 end", "lua": "return pcall(function() local t = {} t.x.y = 1 end)"}
+{"id": "library: return pcall(function() return foo.bar end)", "lua": "return pcall(function() return foo.bar end)"}
+{"id": "library: return pcall(function() return foo() end)", "lua": "return pcall(function() return foo() end)"}
+{"id": "library: return pcall(function() local a = {} return a < a ", "lua": "return pcall(function() local a = {} return a < a end)"}
+{"id": "library: return pcall(function() return 1 < \"2\" end)", "lua": "return pcall(function() return 1 < \"2\" end)"}
+{"id": "library: return pcall(error, {code=1})", "lua": "return pcall(error, {code=1})"}
+{"id": "library: return pcall(error, \"x\", 0)", "lua": "return pcall(error, \"x\", 0)"}
+{"id": "library: return pcall(function() error(\"x\") end)", "lua": "return pcall(function() error(\"x\") end)"}
+{"id": "library: return pcall(function() error(\"x\", 2) end)", "lua": "return pcall(function() error(\"x\", 2) end)"}
+{"id": "library: return pcall(function() error() end)", "lua": "return pcall(function() error() end)"}
+{"id": "library: return string.find(\"abc\", \"b\", 1, true), string.fi", "lua": "return string.find(\"abc\", \"b\", 1, true), string.find(\"abc\", \"(b)(c)\"), string.find(\"\", \"\"), string.find(\"a.b\", \".\", 1, true)"}
+{"id": "library: return string.gsub(\"hello world\", \"o\", \"0\", 1), st", "lua": "return string.gsub(\"hello world\", \"o\", \"0\", 1), string.gsub(\"abc\", \"%w\", \"%0%0\"), string.gsub(\"abc\", \"\", \"-\")"}
+{"id": "library: return pcall(string.gsub, \"abc\", \"b\", \"%2\")", "lua": "return pcall(string.gsub, \"abc\", \"b\", \"%2\")"}
+{"id": "library: return pcall(string.gsub, \"abc\", \"b\", \"%x\")", "lua": "return pcall(string.gsub, \"abc\", \"b\", \"%x\")"}
+{"id": "library: return pcall(string.find, \"a\", \"[a\")", "lua": "return pcall(string.find, \"a\", \"[a\")"}
+{"id": "library: return pcall(string.find, \"a\", \"%\")", "lua": "return pcall(string.find, \"a\", \"%\")"}
+{"id": "library: return string.gsub(\"THE (quick) fox\", \"%f[%a]%a+\",", "lua": "return string.gsub(\"THE (quick) fox\", \"%f[%a]%a+\", \"X\")"}
+{"id": "library: return string.find(\"a\\0b\", \"%z\"), string.find(\"a\\0", "lua": "return string.find(\"a\\0b\", \"%z\"), string.find(\"a\\0b\", \"\\0\"), #\"a\\0b\""}
+{"id": "library: return string.match(\"2020-01\", \"(%d+)-(%d+)\"), str", "lua": "return string.match(\"2020-01\", \"(%d+)-(%d+)\"), string.match(\"abc\", \"()b()\")"}
+{"id": "library: return string.rep(\"ab\", 3), pcall(string.rep, \"ab\"", "lua": "return string.rep(\"ab\", 3), pcall(string.rep, \"ab\", 3, \",\")"}
+{"id": "library: return (\"x\"):rep(0), (\"x\"):rep(-1), (\"abc\"):sub(-2", "lua": "return (\"x\"):rep(0), (\"x\"):rep(-1), (\"abc\"):sub(-2), (\"abc\"):sub(0), (\"abc\"):sub(2, 10), (\"abc\"):byte(1,-1)"}
+{"id": "library: return table.concat({1,2,3}, \",\"), pcall(table.con", "lua": "return table.concat({1,2,3}, \",\"), pcall(table.concat, {1,{},3}), table.concat({}, \"x\")"}
+{"id": "library: local t={3,1,2} table.sort(t) return t[1],t[2],t[3", "lua": "local t={3,1,2} table.sort(t) return t[1],t[2],t[3]"}
+{"id": "library: local t={3,1,2} table.sort(t, function(a,b) return", "lua": "local t={3,1,2} table.sort(t, function(a,b) return a>b end) return t[1],t[2],t[3]"}
+{"id": "library: return pcall(table.sort, {3,1,\"x\"})", "lua": "return pcall(table.sort, {3,1,\"x\"})"}
+{"id": "library: return pcall(function() local t={} for i=1,100 do ", "lua": "return pcall(function() local t={} for i=1,100 do t[i]=i%7 end table.sort(t, function() return true end) end)"}
+{"id": "library: local t={1,2,3} table.insert(t,2,9) return table.r", "lua": "local t={1,2,3} table.insert(t,2,9) return table.remove(t), table.remove(t,1), #t, table.remove({})"}
+{"id": "library: return pcall(table.insert, {1,2,3}, 6, \"x\")", "lua": "return pcall(table.insert, {1,2,3}, 6, \"x\")"}
+{"id": "library: return pcall(table.insert, {1,2,3}, 1, 2, 3)", "lua": "return pcall(table.insert, {1,2,3}, 1, 2, 3)"}
+{"id": "library: return #{1,2,nil,4}, #{nil,nil,3}, #{n=1}, #{1,nil", "lua": "return #{1,2,nil,4}, #{nil,nil,3}, #{n=1}, #{1,nil}"}
+{"id": "library: local t={} t[1]=1 t[2]=2 t[4]=4 return #t", "lua": "local t={} t[1]=1 t[2]=2 t[4]=4 return #t"}
+{"id": "library: local t={10,20,30,x=1,y=2} local r={} for k,v in p", "lua": "local t={10,20,30,x=1,y=2} local r={} for k,v in pairs(t) do r[#r+1]=tostring(k) end return table.concat(r,\" \")"}
+{"id": "library: local t={} for _,k in ipairs{\"name\",\"date\",\"url\",\"", "lua": "local t={} for _,k in ipairs{\"name\",\"date\",\"url\",\"title\",\"author\",\"year\",\"a\",\"b\",\"c\"} do t[k]=1 end local r={} for k in pairs(t) do r[#r+1]=k end return table.concat(r,\" \")"}
+{"id": "library: local t={} for i=20,1,-1 do t[i]=i end local r={} ", "lua": "local t={} for i=20,1,-1 do t[i]=i end local r={} for k in pairs(t) do r[#r+1]=k end return table.concat(r,\" \")"}
+{"id": "library: local t=setmetatable({}, {__len=function() return ", "lua": "local t=setmetatable({}, {__len=function() return 5 end}) return #t"}
+{"id": "library: local t=setmetatable({}, {__pairs=function() retur", "lua": "local t=setmetatable({}, {__pairs=function() return next, {a=1} end}) local n=0 for k in pairs(t) do n=n+1 end return n"}
+{"id": "library: local t=setmetatable({}, {__ipairs=function() retu", "lua": "local t=setmetatable({}, {__ipairs=function() return ipairs{1,2} end}) local n=0 for k in ipairs(t) do n=n+1 end return n"}
+{"id": "library: local t=setmetatable({}, {__index=function(t,k) if", "lua": "local t=setmetatable({}, {__index=function(t,k) if k<4 then return k end end}) local n=0 for i,v in ipairs(t) do n=n+1 end return n"}
+{"id": "library: local t=setmetatable({}, {__metatable=\"locked\"}) r", "lua": "local t=setmetatable({}, {__metatable=\"locked\"}) return getmetatable(t), pcall(setmetatable, t, {})"}
+{"id": "library: local a=setmetatable({}, {__eq=function() return t", "lua": "local a=setmetatable({}, {__eq=function() return true end}) local b=setmetatable({}, {__eq=function() return true end}) return a==b"}
+{"id": "library: local mt={__lt=function() return true end} local a", "lua": "local mt={__lt=function() return true end} local a,b=setmetatable({},mt),setmetatable({},mt) return a<b, pcall(function() return a<=b end)"}
+{"id": "library: local t=setmetatable({}, {__tostring=function() re", "lua": "local t=setmetatable({}, {__tostring=function() return \"T\" end}) return tostring(t), string.format(\"%s\", t)"}
+{"id": "library: goto = 5 return goto", "lua": "goto = 5 return goto"}
+{"id": "library: return pcall(loadstring, \"goto x ::x::\")", "lua": "return pcall(loadstring, \"goto x ::x::\")"}
+{"id": "library: return loadstring(\"goto x ::x::\") == nil", "lua": "return loadstring(\"goto x ::x::\") == nil"}
+{"id": "library: return loadstring(\"return 5 // 2\") == nil, loadstr", "lua": "return loadstring(\"return 5 // 2\") == nil, loadstring(\"return 5 & 2\") == nil, loadstring(\"return 1 ~ 2\") == nil"}
+{"id": "library: return loadstring(\"local x <const> = 1\") == nil, l", "lua": "return loadstring(\"local x <const> = 1\") == nil, loadstring(\"return '\\\\x41'\") and loadstring(\"return '\\\\x41'\")(), loadstring(\"return '\\\\z  a'\") and loadstring(\"return '\\\\z  a'\")(), loadstring(\"return '\\\\u{41}'\") and pcall(loadstring(\"return '\\\\u{41}'\"))"}
+{"id": "library: return loadstring(\"x = = 1\")", "lua": "return loadstring(\"x = = 1\")"}
+{"id": "library: return loadstring(\"for i = 1 do end\")", "lua": "return loadstring(\"for i = 1 do end\")"}
+{"id": "library: return loadstring(\"return 'abc\")", "lua": "return loadstring(\"return 'abc\")"}
+{"id": "library: return loadstring(\"f(\\n)\"), loadstring(\"local a = ", "lua": "return loadstring(\"f(\\n)\"), loadstring(\"local a = {} a\\n(1)\")"}
+{"id": "library: return loadstring(\"break\")", "lua": "return loadstring(\"break\")"}
+{"id": "library: return loadstring(\"return return\")", "lua": "return loadstring(\"return return\")"}
+{"id": "library: local t = {} t[1.0]=1 return t[1], next(t)", "lua": "local t = {} t[1.0]=1 return t[1], next(t)"}
+{"id": "library: return math.floor(-3.5), math.ceil(3.2), math.abs(", "lua": "return math.floor(-3.5), math.ceil(3.2), math.abs(-2), math.max(1,2), math.min(1,2), pcall(math.max), math.huge, math.pi"}
+{"id": "library: math.randomseed(1) local a = math.random(100) math", "lua": "math.randomseed(1) local a = math.random(100) math.randomseed(1) return a == math.random(100), a"}
+{"id": "library: return math.random(100), math.random(100)", "lua": "return math.random(100), math.random(100)"}
+{"id": "library: return pcall(math.random, 0), pcall(math.random, 2", "lua": "return pcall(math.random, 0), pcall(math.random, 2, 1)"}
+{"id": "library: return select(-1, 1, 2, 3), pcall(select, 0), sele", "lua": "return select(-1, 1, 2, 3), pcall(select, 0), select('#')"}
+{"id": "library: return tostring(nil), tostring(true), type(tostrin", "lua": "return tostring(nil), tostring(true), type(tostring(print)), pcall(tostring)"}
+{"id": "library: return next({}), type(next), rawequal({}, {}), raw", "lua": "return next({}), type(next), rawequal({}, {}), rawlen ~= nil, rawget({5},1)"}
+{"id": "library: return xpcall(function() error(\"a\") end, function(", "lua": "return xpcall(function() error(\"a\") end, function(m) return \"h:\" .. m end)"}
+{"id": "library: return xpcall(function(...) return select('#', ...", "lua": "return xpcall(function(...) return select('#', ...) end, print, 1, 2)"}
+{"id": "library: local co = coroutine.create(function(a) local b = ", "lua": "local co = coroutine.create(function(a) local b = coroutine.yield(a+1) return b*2 end) return coroutine.resume(co, 1), coroutine.resume(co, 5), coroutine.status(co)"}
+{"id": "library: return coroutine ~= nil, coroutine.running ~= nil,", "lua": "return coroutine ~= nil, coroutine.running ~= nil, coroutine.wrap ~= nil, coroutine.isyieldable ~= nil"}
+{"id": "library: return pcall(function() local function f() return ", "lua": "return pcall(function() local function f() return f() + 1 end return f() end)"}
+{"id": "library: return pcall(string.rep, \"x\", 1e10)", "lua": "return pcall(string.rep, \"x\", 1e10)"}
+{"id": "library: return (\"\"):format(), pcall((\"%\"):format)", "lua": "return (\"\"):format(), pcall((\"%\"):format)"}
+{"id": "library: return string.format(\"%5s|%-5s|%05d|%+d|%.3s|%c|%e", "lua": "return string.format(\"%5s|%-5s|%05d|%+d|%.3s|%c|%e|%G|%o|%X|%%\", \"a\",\"b\",42,5,\"abcdef\",65,12345.678,0.00001,8,255)"}
+{"id": "library: return string.format(\"%.14g\", 0.1), string.format(", "lua": "return string.format(\"%.14g\", 0.1), string.format(\"%.20f\", 0.1), string.format(\"%.0f\", 0.5), string.format(\"%.0f\", 1.5), string.format(\"%10.4f\", math.pi)"}
+{"id": "library: return (\"%d\"):format(\"10\"), pcall(string.format, \"", "lua": "return (\"%d\"):format(\"10\"), pcall(string.format, \"%d\", \"x\")"}
+{"id": "library: return (\"abc\"):upper(), (\"ABC\"):lower(), (\"абв\"):u", "lua": "return (\"abc\"):upper(), (\"ABC\"):lower(), (\"абв\"):upper(), #(\"абв\"), (\"abc\"):reverse(), (\"abc\"):len()"}
+{"id": "library: return string.find(\"абв\", \"%a\"), string.find(\"é\", ", "lua": "return string.find(\"абв\", \"%a\"), string.find(\"é\", \"%w\"), string.match(\" \\194\\160x\", \"%s*(.*)\") "}
+{"id": "library: return string.char(72,105), pcall(string.char, 256", "lua": "return string.char(72,105), pcall(string.char, 256), pcall(string.char, -1)"}
+{"id": "library: return string.dump ~= nil, os.exit ~= nil, io ~= n", "lua": "return string.dump ~= nil, os.exit ~= nil, io ~= nil, dofile ~= nil, loadfile ~= nil, package ~= nil, require ~= nil, debug ~= nil, collectgarbage ~= nil, newproxy ~= nil, print ~= nil, module ~= nil, gcinfo ~= nil, os.getenv ~= nil, os.rename ~= nil"}
+{"id": "library: return debug and debug.traceback ~= nil, debug and", "lua": "return debug and debug.traceback ~= nil, debug and debug.getinfo ~= nil, os.date ~= nil, os.time ~= nil, os.clock ~= nil, os.difftime ~= nil"}
+{"id": "library: return os.time{year=2020,month=1,day=1,hour=12}, o", "lua": "return os.time{year=2020,month=1,day=1,hour=12}, os.time{year=2020,month=14,day=35,hour=0}"}
+{"id": "library: return os.date(\"!%Y-%m-%d %H:%M:%S\", 0), os.date(\"", "lua": "return os.date(\"!%Y-%m-%d %H:%M:%S\", 0), os.date(\"!*t\", 86400).day, pcall(os.date, \"!%Ez\", 0)"}
+{"id": "library: return _VERSION", "lua": "return _VERSION"}
+{"id": "library: local a <close> = 1", "lua": "local a <close> = 1"}
+{"id": "library: return 0x10, 1e2, .5, 3., 0xA.8", "lua": "return 0x10, 1e2, .5, 3., 0xA.8"}
+{"id": "library: return (\"x\"):bad()", "lua": "return (\"x\"):bad()"}
+{"id": "library: return (nil)()", "lua": "return (nil)()"}
+{"id": "library: return #5", "lua": "return #5"}
+{"id": "library: return -{}", "lua": "return -{}"}
+{"id": "library: return {} + 1", "lua": "return {} + 1"}
+{"id": "library: local t = {} t[nil] = 1", "lua": "local t = {} t[nil] = 1"}
+{"id": "library: local t = {} t[0/0] = 1", "lua": "local t = {} t[0/0] = 1"}
+{"id": "library: for i = 1, 10, 0 do return i end return \"none\"", "lua": "for i = 1, 10, 0 do return i end return \"none\""}
+{"id": "library: for i = \"a\", 2 do end", "lua": "for i = \"a\", 2 do end"}
+{"id": "library: local s = 0 for i = 1, 0.5 do s = s + 1 end for i ", "lua": "local s = 0 for i = 1, 0.5 do s = s + 1 end for i = 0.1, 1, 0.1 do s = s + 1 end return s"}
+{"id": "library: return \"a\" < \"b\", \"a\" < \"B\", \"\" < \"a\", \"a\\0b\" < \"a", "lua": "return \"a\" < \"b\", \"a\" < \"B\", \"\" < \"a\", \"a\\0b\" < \"a\\0c\", \"я\" < \"а\""}
+{"id": "run calls of C: pcall", "lua": "local n=0 local function f() n=n+1 pcall(f) end f() return n"}
+{"id": "run calls of C: return pcall", "lua": "local n=0 local function f() n=n+1 return pcall(f) end f() return n"}
+{"id": "run calls of C: pcall, the error", "lua": "local n=0 local e local function f() n=n+1 local ok,m=pcall(f) if not ok then e=m end end f() return n,e"}
+{"id": "run calls of C: __index", "lua": "local n=0 local t t=setmetatable({},{__index=function(_,k) n=n+1 return t[k] end}) local ok,e=pcall(function() return t.x end) return n,ok,e"}
+{"id": "run calls of C: __add", "lua": "local n=0 local t t=setmetatable({},{__add=function(a,b) n=n+1 return a+b end}) local ok,e=pcall(function() return t+t end) return n,ok,e"}
+{"id": "run calls of C: xpcall", "lua": "local n,h=0,0 local e local function f() n=n+1 local ok,m=xpcall(f,function(m) h=h+1 return m end) if not ok then e=m end end f() return n,h,e"}
+{"id": "run calls of C: xpcall, a handler that calls", "lua": "local n,h=0,0 local e local function f() n=n+1 local ok,m=xpcall(f,function(m) h=h+1 return pcall(f) end) if not ok then e=m end end f() return n,h,e"}
+{"id": "run calls of C: xpcall, each fails", "lua": "local n,h=0,0 local function f() n=n+1 xpcall(f,function(m) h=h+1 return m end) error('x') end return pcall(f),n,h"}
+{"id": "run calls of C: for", "lua": "local n=0 local e local function f() n=n+1 for k in function() local ok,m=pcall(f) if not ok then e=m end end do end end f() return n,e"}
+{"id": "run calls of C: __pairs", "lua": "local n=0 local t t=setmetatable({},{__pairs=function() n=n+1 return pairs(t) end}) local ok,e=pcall(pairs,t) return n,ok,e"}
+{"id": "run calls of C: __tostring", "lua": "local n=0 local t t=setmetatable({},{__tostring=function() n=n+1 return tostring(t) end}) local ok,e=pcall(tostring,t) return n,ok,e"}
+{"id": "run calls of C: __call", "lua": "local n=0 local t t=setmetatable({},{__call=function() n=n+1 return pcall(t) end}) t() return n"}
+{"id": "run calls of C: __eq", "lua": "local n=0 local m={} m.__eq=function(a,b) n=n+1 return a==b end local a,b=setmetatable({},m),setmetatable({},m) local ok,e=pcall(function() return a==b end) return n,ok,e"}
+{"id": "run fatal: a handler that fails", "lua": "return pcall(xpcall, function() error('x') end, 5)"}
+{"id": "run fatal: a handler that throws a table", "lua": "return xpcall(function() error('x') end, function() error({}) end)"}
+{"id": "run calls of C: pairs", "lua": "local all='' local function f(n) local ok,e=pcall(function() local s='' for k in pairs({1}) do s=s..k end end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all"}
+{"id": "run calls of C: next in a for", "lua": "local all='' local function f(n) local ok,e=pcall(function() local s='' for k in next,{1} do s=s..k end end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all"}
+{"id": "run calls of C: __index at the end", "lua": "local all='' local function f(n) local ok,e=pcall(function() local s='' s=s..setmetatable({},{__index=function() return 'i' end}).x end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all"}
+{"id": "run calls of C: rawget as __index", "lua": "local all='' local function f(n) local ok,e=pcall(function() local s='' s=s..tostring(setmetatable({},{__index=rawget}).x) end) if not ok then all=all..n..':'..tostring(e)..';' end pcall(f,n+1) end f(0) return all"}
+{"id": "library format 1", "lua": "return string.format('%5d|%-5d|%05d|%+d|% d',1,2,3,4,5), string.format('%.3d|%8.3d|%-8.3d|%08.3d|',5,5,5,5), string.format('%.0d|%5.0d|',0,0), string.format('%+.0d|',0), string.format('%#x %#X %#o %#o',255,255,8,0), string.format('%x',-1), string.format('%u',-1), string.format('%o',2^63)"}
+{"id": "library format 2", "lua": "return string.format('%x',2^64), string.format('%x',0/0), string.format('%d',0/0), string.format('%d',1e300), string.format('%d',-1e300), string.format('%d',3.99), string.format('%d',-3.99), string.format('%i',7)"}
+{"id": "library format 3", "lua": "return string.format('%d','0x10'), string.format('%x',1e19), string.format('%#.3x|%#8x|%-#8x|%#08x',5,5,5,5), string.format('%# x|%+x|% o',5,5,5), string.format('%f',0.5), string.format('%.0f %.0f %.0f',0.5,1.5,2.5), string.format('%#.0f',3), string.format('%.20f',0.1)"}
+{"id": "library format 4", "lua": "return string.format('%.99f',1/3), string.format('%99.99f',-1e308), string.format('%f',1e308), string.format('%e',12345.678), string.format('%.0e',15), string.format('%.0e',25), string.format('%#.0e',25), string.format('%E',1e-10)"}
+{"id": "library format 5", "lua": "return string.format('%.3e',0), string.format('%e',-0), string.format('%e',1e100), string.format('%g',100000), string.format('%g',1e6), string.format('%g',1e-4), string.format('%g',1e-5), string.format('%#g',1)"}
+{"id": "library format 6", "lua": "return string.format('%#.3g',100), string.format('%.0g',123), string.format('%.3g',0.00012345), string.format('%G',1e-10), string.format('%g',0), string.format('%#g',0), string.format('%+g',1), string.format('% g',1)"}
+{"id": "library format 7", "lua": "return string.format('%010g',-1.5), string.format('%-10g|',1.5), string.format('%.10g',0.1), string.format('%.17g',0.1), string.format('%.30g',0.1), string.format('%g',2^53), string.format('%.14g',2^63), string.format('%f',1/0)"}
+{"id": "library format 8", "lua": "return string.format('%5.1f|',1/0), string.format('%05f|',-1/0), string.format('%+f',1/0), string.format('%F',1), string.format('%g',0/0), string.format('%+g',-(0/0)), string.format('%-8g|',0/0), string.format('%G',1/0)"}
+{"id": "library format 9", "lua": "return string.format('%E',0/0), string.format('% e',1/0), string.format('%08.2f',-3.14159), string.format('%+.2f',3.14159), string.format('%f',1e15), string.format('%.1f',0.25), string.format('%.1f',0.35), string.format('%.2f',1.005)"}
+{"id": "library format 10", "lua": "return string.format('%5.3f',2/3), string.format('%f',5e-324), string.format('%.3e',5e-324), string.format('%g',1.7976931348623157e308), string.format('%f','1e2'), string.format('%c%c%c',65,66,67), string.format('%5c|',65), string.format('%-5c|',65)"}
+{"id": "library format 11", "lua": "return string.format('%05c|',65), string.format('%.0c|',65), string.format('%c|',0), string.format('%5c|',0), string.format('%-5c|',0), string.format('%c',256+65), string.format('%c',-1), string.format('%c',2^32+65)"}
+{"id": "library format 12", "lua": "return string.format('%c',65.9), string.format('%c',1e300), string.format('%s|%s|%s','a',1,1.5), string.format('%5s|%-5s|%05s','ab','ab','ab'), string.format('%.2s|%5.1s|%.s','abc','abc','abc'), string.format('%s','a\\0b'), string.format('%q','a\\0b\\n\"\\\\\\r'), string.format('%5q','x')"}
+{"id": "library format 13", "lua": "return string.format('%q',12), string.format('%s',('x'):rep(120)..'\\0y'), string.format('%130s','a'), string.format('%99s','a'), string.format('%.99s',('x'):rep(120)), string.format('%.5s',('x'):rep(120)), string.format('%5s|',('x'):rep(100)), string.format('%s',('x'):rep(99)..'\\0y')"}
+{"id": "library format 14", "lua": "return string.format('%+s|%#s|% s','a','b','c'), string.format('%.3s','їжак'), string.format('%%'), string.format('%5%',1), string.format('100%'), string.format('a\\0b%d',1), string.format(''), string.format('%d%%',50)"}
+{"id": "library format 15", "lua": "return string.format(123)"}
+{"id": "library format 16", "lua": "return string.format('%')"}
+{"id": "library format 17", "lua": "return string.format('%y',1)"}
+{"id": "library format 18", "lua": "return string.format('%',1)"}
+{"id": "library format 19", "lua": "return string.format('%123d',1)"}
+{"id": "library format 20", "lua": "return string.format('%.123d',1)"}
+{"id": "library format 21", "lua": "return string.format('%-----d',1)"}
+{"id": "library format 22", "lua": "return string.format('%------d',1)"}
+{"id": "library format 23", "lua": "return string.format('%+-+-+-d',1)"}
+{"id": "library format 24", "lua": "return string.format('%ld',1)"}
+{"id": "library format 25", "lua": "return string.format('%a',1)"}
+{"id": "library format 26", "lua": "return string.format('%p',1)"}
+{"id": "library format 27", "lua": "return string.format('%n',1)"}
+{"id": "library format 28", "lua": "return string.format('%d')"}
+{"id": "library format 29", "lua": "return string.format('%d',nil)"}
+{"id": "library format 30", "lua": "return string.format('%d','x')"}
+{"id": "library format 31", "lua": "return string.format('%s')"}
+{"id": "library format 32", "lua": "return string.format('%s',nil)"}
+{"id": "library format 33", "lua": "return string.format('%s',true)"}
+{"id": "library format 34", "lua": "return string.format('%s',{})"}
+{"id": "library format 35", "lua": "return string.format('%q',nil)"}
+{"id": "library format 36", "lua": "return string.format('%5','a')"}
+{"id": "library format 37", "lua": "return string.format('%é',1)"}
+{"id": "library format 38", "lua": "return string.format('%\\0',1)"}
+{"id": "library format 39", "lua": "return string.format()"}
+{"id": "library format 40", "lua": "return string.format(nil)"}
+{"id": "library format 41", "lua": "return string.format({})"}
+{"id": "library format 42", "lua": "return string.format('%c','a')"}
+{"id": "library format 43", "lua": "return string.format('% 5 d',1)"}
+{"id": "library format 44", "lua": "return string.format('%-+ #0d',1)"}
+{"id": "library format 45", "lua": "return string.format('%0-+ #0d',1)"}
+{"id": "library format 46", "lua": "return ('%d'):format('x')"}
+{"id": "library format 47", "lua": "return ('%d').format()"}
+{"id": "library string 1", "lua": "return ('abc'):sub(2), ('abc'):sub(-2), ('abc'):sub(0), ('abc'):sub(2,-2), ('abc'):sub(-100,100), ('abc'):sub(3,2), ('abc'):sub(2^40), ('abc'):sub(-2^40,2^40)"}
+{"id": "library string 2", "lua": "return ('abc'):sub(1.9,2.9), ('abc'):sub('2'), ('abc'):sub(0/0), ('abc'):sub(1/0), ('abc'):sub(-1/0), ('x'):rep(0), ('x'):rep(-1), ('ab'):rep(3)"}
+{"id": "library string 3", "lua": "return ('ab'):rep(2.9), (''):rep(1e8), ('abc'):reverse(), (''):reverse(), ('AbЇ'):lower(), ('abї'):upper(), ('abc'):len(), #'a\\0b'"}
+{"id": "library string 4", "lua": "return string.len(12), string.char(), string.char(72,105), string.char('72'), string.char(0,255):byte(1,-1), ('abc'):byte(), ('abc'):byte(2), ('abc'):byte(-1)"}
+{"id": "library string 5", "lua": "return ('abc'):byte(1,-1), ('abc'):byte(10), ('abc'):byte(0), ('abc'):byte(3,1), ('abc'):byte(-10,2), string.byte(12)"}
+{"id": "library string 6", "lua": "return string.char(256)"}
+{"id": "library string 7", "lua": "return string.char(-1)"}
+{"id": "library string 8", "lua": "return string.char('a')"}
+{"id": "library string 9", "lua": "return string.char(2^32+65)"}
+{"id": "library string 10", "lua": "return string.char(1,2,300)"}
+{"id": "library string 11", "lua": "return ('x'):rep()"}
+{"id": "library string 12", "lua": "return ('x'):rep('a')"}
+{"id": "library string 13", "lua": "return string.sub()"}
+{"id": "library string 14", "lua": "return string.sub('a')"}
+{"id": "library string 15", "lua": "return string.upper()"}
+{"id": "library string 16", "lua": "return string.rep(nil,1)"}
+{"id": "library string 17", "lua": "return string.dump"}
+{"id": "library string 18", "lua": "return string.gfind == string.gmatch"}
+{"id": "library string 19", "lua": "return math.mod == math.fmod"}
+{"id": "library string 20", "lua": "return ('x'):foo()"}
+{"id": "library string 21", "lua": "return ('x').y"}
+{"id": "library string 22", "lua": "return #string.rep('x',8000)"}
+{"id": "library string 23", "lua": "return (('x'):rep(7998):byte(1,-1))"}
+{"id": "library string 24", "lua": "return (('x'):rep(7997):byte(1,-1))"}
+{"id": "library string 25", "lua": "return (('x'):rep(7996):byte(1,-1))"}
+{"id": "library string 26", "lua": "return select('#',('x'):rep(7990):byte(1,-1))"}
+{"id": "library string 27", "lua": "return getmetatable('').__index == string"}
+{"id": "library string 28", "lua": "return getmetatable('').__name"}
+{"id": "library string 29", "lua": "return string.byte({})"}
+{"id": "library string 30", "lua": "return string.reverse(true)"}
+{"id": "library string 31", "lua": "return string.lower(12)"}
+{"id": "library pattern 1", "lua": "return ('hello world'):find('wor'), ('hello'):find('l+'), ('hello'):find(''), ('hello'):find('',10), ('hello'):find('',6), ('hello'):find('h',-100), ('a.b'):find('.',1,true), ('a.b'):find('%.')"}
+{"id": "library pattern 2", "lua": "return ('a+b'):find('+',1,true), ('a+b'):find('a+b'), ('abc'):find('b',3), ('abc'):find('(b)(c)'), ('abc'):find('()b()'), ('abc'):match('()b()'), ('abc'):match('b'), ('abc'):match('(a)(b)(c)')"}
+{"id": "library pattern 3", "lua": "return ('abc'):match('^b'), ('abc'):match('^b',2), ('abc'):match('c$'), ('a$c'):match('$c'), ('abc'):match('b$'), ('aaa'):match('a-'), ('aaab'):match('a-b'), ('aaa'):match('a?a?a?a?')"}
+{"id": "library pattern 4", "lua": "return ('  x  '):match('^%s*(.-)%s*$'), ('f(a(b)c)d'):match('%b()'), ('f(a(b'):match('%b()'), ('THE (quick) fox'):find('%((%a+)%)'), ('THE (quick) fox'):gsub('%f[%a]%a+','X'), ('abcabc'):match('(abc)%1'), ('abcabd'):match('(abc)%1'), ('\"a\\'b\"'):match('([\"\\'])(.-)%1')"}
+{"id": "library pattern 5", "lua": "return ('a\\0b'):find('%z'), ('a\\0b'):find('\\0b'), ('a\\0b'):match('a.b'), ('a\\0b'):find('b'), ('x\\0%'):find('\\0%'), ('[]'):match('[]]'), ('a-b'):match('[a-]+'), ('a-b'):match('[-a]+')"}
+{"id": "library pattern 6", "lua": "return ('a^b'):match('[b^]+'), ('abc'):match('[^a]+'), ('abc'):match('[^%a]'), ('a]b'):match('[^]]+'), ('a%b'):match('[%%]'), ('ABC'):match('%u+'), ('abc'):match('%U+'), ('x9_'):match('%w+')"}
+{"id": "library pattern 7", "lua": "return ('x9_'):match('%W+'), ('a,b'):match('%p'), ('ї'):match('%a'), ('ї'):match('%A'), ('ff'):match('%x+'), ('a\\tb'):match('%c'), ('a\\11b'):find('%s'), ('\\127'):find('%c')"}
+{"id": "library pattern 8", "lua": "return ('aXb'):match('%X'), ('é'):find('.'), ('abc'):match('[a-c]+'), ('abc'):match('[c-a]+'), ('a%z'):match('[%z%%]'), ('ab'):match('[%a-z]+'), ('a-z'):match('[%a-z]+'), ('abc'):match('.-$')"}
+{"id": "library pattern 9", "lua": "return ('key = value'):match('^(%w+)%s*=%s*(%w+)$'), ('abc'):find('b',nil,true), ('abc'):find('b',-1), ('a.b.c'):gsub('%.','/'), ('a.b.c'):gsub('%.','/',1), ('a.b.c'):gsub('%.','/',0), ('a.b.c'):gsub('%.','/',-1), ('abc'):gsub('','-')"}
+{"id": "library pattern 10", "lua": "return ('abc'):gsub('.','%0%0'), ('abc'):gsub('(a)(b)','%2%1'), ('abc'):gsub('%w','%%'), ('abc'):gsub('b','%'), ('abc'):gsub('b','%x'), ('abc'):gsub('b',{b='X'}), ('abc'):gsub('b',{b=false}), ('abc'):gsub('b',{b=1})"}
+{"id": "library pattern 11", "lua": "return ('abc'):gsub('%w',function(c) if c=='b' then return 'X' end end), ('abc'):gsub('()b',function(n) return n end), ('abc'):gsub('()b','%1'), ('abc'):gsub('^a','x'), ('aaa'):gsub('^a','x'), ('hello'):gsub('l*','x'), ('abc'):gsub('b',12), ('abc'):gsub('b*','.')"}
+{"id": "library pattern 12", "lua": "return ('$name$'):gsub('%$(%w+)%$',{name='v'}), ('abc'):gsub('(b)()',{b='q'}), ('abc'):gsub('b',setmetatable({},{__index=function(t,k) return k..k end})), ('aaaa'):gsub('a','b',2.9), ('abc'):match('((a)(b))'), ('ab'):gsub('a%z*','x'), ('0x1F'):match('^0[xX](%x+)$'), ('abc'):match('%f[%w]%w+')"}
+{"id": "library pattern 13", "lua": "return ('abc'):find('%f[%z]'), ('a b'):find('%f[%s]'), ('äö'):gsub('[ä]','x')"}
+{"id": "library pattern 14", "lua": "return ('abc'):match('(')"}
+{"id": "library pattern 15", "lua": "return ('abc'):match(')')"}
+{"id": "library pattern 16", "lua": "return ('abc'):match('(b')"}
+{"id": "library pattern 17", "lua": "return ('abc'):find('%')"}
+{"id": "library pattern 18", "lua": "return ('abc'):find('[a')"}
+{"id": "library pattern 19", "lua": "return ('abc'):find('[a%')"}
+{"id": "library pattern 20", "lua": "return ('abc'):find('[]')"}
+{"id": "library pattern 21", "lua": "return ('abc'):find('[^]')"}
+{"id": "library pattern 22", "lua": "return ('abc'):find('%b')"}
+{"id": "library pattern 23", "lua": "return ('abc'):find('%bx')"}
+{"id": "library pattern 24", "lua": "return ('abc'):find('%f')"}
+{"id": "library pattern 25", "lua": "return ('abc'):find('%fa')"}
+{"id": "library pattern 26", "lua": "return ('abc'):find('%1')"}
+{"id": "library pattern 27", "lua": "return ('abc'):find('%0')"}
+{"id": "library pattern 28", "lua": "return ('abc'):find('(%1)')"}
+{"id": "library pattern 29", "lua": "return ('abc'):gsub('b','%1')"}
+{"id": "library pattern 30", "lua": "return ('abc'):gsub('b','%2')"}
+{"id": "library pattern 31", "lua": "return ('abc'):gsub('b','%9')"}
+{"id": "library pattern 32", "lua": "return ('abc'):gsub('(b)','%2')"}
+{"id": "library pattern 33", "lua": "return ('abc'):gsub('b')"}
+{"id": "library pattern 34", "lua": "return ('abc'):gsub('b',nil)"}
+{"id": "library pattern 35", "lua": "return ('abc'):gsub('b',true)"}
+{"id": "library pattern 36", "lua": "return ('abc'):gsub('b',{b={}})"}
+{"id": "library pattern 37", "lua": "return ('abc'):gsub('b',function() return {} end)"}
+{"id": "library pattern 38", "lua": "return ('abc'):gsub('b',function() return true end)"}
+{"id": "library pattern 39", "lua": "return ('abc'):gsub('b',function() error('x') end)"}
+{"id": "library pattern 40", "lua": "return ('abc'):gsub('(b','x')"}
+{"id": "library pattern 41", "lua": "return ('abc'):gsub()"}
+{"id": "library pattern 42", "lua": "return ('abc'):find()"}
+{"id": "library pattern 43", "lua": "return ('abc'):find(nil)"}
+{"id": "library pattern 44", "lua": "return ('abc'):find({})"}
+{"id": "library pattern 45", "lua": "return ('a'):rep(300000):match('.-b')"}
+{"id": "library pattern 46", "lua": "return ('a'):rep(19999):match(('a?'):rep(1)..'.-b')"}
+{"id": "library pattern 47", "lua": "return #('a'):rep(25000):match('(.-)$')"}
+{"id": "library pattern 48", "lua": "return pcall(string.match,('a'):rep(3),('(a?)'):rep(33))"}
+{"id": "library pattern 49", "lua": "return ('a'):rep(40):match(('(a)'):rep(32))"}
+{"id": "library pattern 50", "lua": "return pcall(string.find,('x'):rep(21000),('x?'):rep(21000))"}
+{"id": "library pattern 51", "lua": "return (pcall(string.find,('x'):rep(19990),('x?'):rep(19990)))"}
+{"id": "library pattern 52", "lua": "return select('#',('x'):rep(40):find(('(x)'):rep(32)))"}
+{"id": "library pattern 53", "lua": "return string.gmatch('abc')"}
+{"id": "library pattern 54", "lua": "return string.gmatch()"}
+{"id": "library pattern 55", "lua": "return ('abc'):match('b',{})"}
+{"id": "library pattern 56", "lua": "return ('abc'):gsub('b','x','y')"}
+{"id": "library pattern 57", "lua": "local r='' for w in ('one two  three'):gmatch('%a+') do r=r..w..'|' end return r"}
+{"id": "library pattern 58", "lua": "local r='' for k,v in ('a=1, b=2'):gmatch('(%w+)=(%w+)') do r=r..k..v end return r"}
+{"id": "library pattern 59", "lua": "local r=0 for w in ('abc'):gmatch('') do r=r+1 end return r"}
+{"id": "library pattern 60", "lua": "local r='' for p in ('abc'):gmatch('()') do r=r..p end return r"}
+{"id": "library pattern 61", "lua": "local r='' for w in ('^a^a'):gmatch('^a') do r=r..w end return r"}
+{"id": "library pattern 62", "lua": "local f=('abc'):gmatch('.') return f(),f(),f(),f(),f()"}
+{"id": "library pattern 63", "lua": "local f=('abc'):gmatch('%') return f()"}
+{"id": "library pattern 64", "lua": "for a in ('abc'):gmatch('(') do end"}
+{"id": "library pattern 65", "lua": "local f=string.gmatch(123,2) return f()"}
+{"id": "library pattern 66", "lua": "local r='' for a,b in ('a1b2'):gmatch('(%a)(%d)') do r=r..b..a end return r"}
+{"id": "library table 1", "lua": "local t={1,2,3} table.insert(t,4) return table.concat(t,',')"}
+{"id": "library table 2", "lua": "local t={1,2,3} table.insert(t,1,0) return table.concat(t,',')"}
+{"id": "library table 3", "lua": "local t={1,2,3} table.insert(t,4,9) return table.concat(t,',')"}
+{"id": "library table 4", "lua": "local t={1,2,3} table.insert(t,6,9) return table.concat(t,',')"}
+{"id": "library table 5", "lua": "local t={1,2,3} table.insert(t,0,9) return table.concat(t,',')"}
+{"id": "library table 6", "lua": "local t={1,2,3} table.insert(t,-1,9) return table.concat(t,',')"}
+{"id": "library table 7", "lua": "local t={1,2,3} table.insert(t,'2',9) return table.concat(t,',')"}
+{"id": "library table 8", "lua": "local t={1,2,3} table.insert(t,2.9,9) return table.concat(t,',')"}
+{"id": "library table 9", "lua": "local t={1,2,3} table.insert(t) return table.concat(t,',')"}
+{"id": "library table 10", "lua": "local t={1,2,3} table.insert(t,1,2,3) return table.concat(t,',')"}
+{"id": "library table 11", "lua": "local t={1,2,3} table.insert(t,nil) return table.concat(t,',')"}
+{"id": "library table 12", "lua": "local t={1,2,3} table.insert(t,nil,1) return table.concat(t,',')"}
+{"id": "library table 13", "lua": "local t={1,2,3} table.remove(t) return table.concat(t,',')"}
+{"id": "library table 14", "lua": "local t={1,2,3} table.remove(t,1) return table.concat(t,',')"}
+{"id": "library table 15", "lua": "local t={1,2,3} table.remove(t,4) return table.concat(t,',')"}
+{"id": "library table 16", "lua": "local t={1,2,3} table.remove(t,0) return table.concat(t,',')"}
+{"id": "library table 17", "lua": "local t={} table.remove(t) return table.concat(t,',')"}
+{"id": "library table 18", "lua": "local t={1,2,3} table.remove(t,'x') return table.concat(t,',')"}
+{"id": "library table 19", "lua": "local t={3,1,2} table.sort(t) return table.concat(t,',')"}
+{"id": "library table 20", "lua": "local t={'b','a','c'} table.sort(t) return table.concat(t,',')"}
+{"id": "library table 21", "lua": "local t={3,1,2} table.sort(t,function(a,b) return a>b end) return table.concat(t,',')"}
+{"id": "library table 22", "lua": "local t={3,'a',2} table.sort(t) return table.concat(t,',')"}
+{"id": "library table 23", "lua": "local t={{},{}} table.sort(t) return table.concat(t,',')"}
+{"id": "library table 24", "lua": "local t={3,1,2} table.sort(t,5) return table.concat(t,',')"}
+{"id": "library table 25", "lua": "local t={3,1,2} table.sort(t,nil) return table.concat(t,',')"}
+{"id": "library table 26", "lua": "local t={5,3,1,4,2,6,8,7} table.sort(t,function(a,b) return true end) return table.concat(t,',')"}
+{"id": "library table 27", "lua": "local t={5,3,1,4,2,6,8,7} table.sort(t,function(a,b) return false end) return table.concat(t,',')"}
+{"id": "library table 28", "lua": "local t={1,1,1,1,1,1} table.sort(t,function(a,b) return a<=b end) return table.concat(t,',')"}
+{"id": "library table 29", "lua": "local t={1,1,1} table.sort(t,function(a,b) return a<=b end) return table.concat(t,',')"}
+{"id": "library table 30", "lua": "local t={true,false} table.sort(t) return table.concat(t,',')"}
+{"id": "library table 31", "lua": "local t={5,3,1,4,2} table.sort(t,function(a,b) if a==4 then error('x') end return a<b end) return table.concat(t,',')"}
+{"id": "library table 32", "lua": "local t={3,1,2} table.setn(t,2) return table.concat(t,',')"}
+{"id": "library table 33", "lua": "return table.concat({1,2,3})"}
+{"id": "library table 34", "lua": "return table.concat({1,2,3},', ')"}
+{"id": "library table 35", "lua": "return table.concat({1,2,3},', ',2)"}
+{"id": "library table 36", "lua": "return table.concat({1,2,3},', ',2,3)"}
+{"id": "library table 37", "lua": "return table.concat({1,2,3},', ',3,2)"}
+{"id": "library table 38", "lua": "return table.concat({1,2,3},', ',1,4)"}
+{"id": "library table 39", "lua": "return table.concat({1,{},3})"}
+{"id": "library table 40", "lua": "return table.concat({1,nil,3})"}
+{"id": "library table 41", "lua": "return table.concat({},'x')"}
+{"id": "library table 42", "lua": "return table.concat({},'x',1,1)"}
+{"id": "library table 43", "lua": "return table.concat({'a',1.5,-0})"}
+{"id": "library table 44", "lua": "return table.concat()"}
+{"id": "library table 45", "lua": "return table.concat('x')"}
+{"id": "library table 46", "lua": "return table.concat({1},{})"}
+{"id": "library table 47", "lua": "return table.concat({1},'',nil,nil)"}
+{"id": "library table 48", "lua": "return table.concat({true})"}
+{"id": "library table 49", "lua": "return table.concat({[0]='z','a'},'-',0)"}
+{"id": "library table 50", "lua": "return table.getn({1,2,3})"}
+{"id": "library table 51", "lua": "return table.getn()"}
+{"id": "library table 52", "lua": "return table.getn({n=5})"}
+{"id": "library table 53", "lua": "return table.maxn({1,2,[10]=1})"}
+{"id": "library table 54", "lua": "return table.maxn({[1.5]=1})"}
+{"id": "library table 55", "lua": "return table.maxn({[-1]=1})"}
+{"id": "library table 56", "lua": "return table.maxn({})"}
+{"id": "library table 57", "lua": "return table.maxn('x')"}
+{"id": "library table 58", "lua": "return table.foreachi({1,2,3},function(i,v) if v==2 then return i*10 end end)"}
+{"id": "library table 59", "lua": "return table.foreachi({1,2,3},function() end)"}
+{"id": "library table 60", "lua": "return table.foreach({a=1},function(k,v) return k..v end)"}
+{"id": "library table 61", "lua": "return table.foreach({1},print)"}
+{"id": "library table 62", "lua": "return table.foreach({1})"}
+{"id": "library table 63", "lua": "return table.foreachi(1,2)"}
+{"id": "library table 64", "lua": "return table.insert(1,2)"}
+{"id": "library table 65", "lua": "return table.insert()"}
+{"id": "library table 66", "lua": "return table.remove()"}
+{"id": "library table 67", "lua": "return table.sort()"}
+{"id": "library table 68", "lua": "return table.unpack"}
+{"id": "library table 69", "lua": "return table.pack"}
+{"id": "library table 70", "lua": "return table.setn()"}
+{"id": "library math 1", "lua": "return math.abs(-3), math.ceil(1.2), math.ceil(-1.2), math.ceil(-0.5), math.floor(1.7), math.floor(-1.2), math.floor(-0), math.sqrt(16)"}
+{"id": "library math 2", "lua": "return math.sqrt(-1), math.pow(2,10), math.pow(-8,1/3), math.pow(0,0), math.fmod(7,3), math.fmod(-7,3), math.fmod(7,-3), math.fmod(1,0)"}
+{"id": "library math 3", "lua": "return math.fmod(1/0,1), math.fmod(1,1/0), math.mod(7,3), math.log(1), math.log(0), math.log(-1), math.log10(1000), math.exp(0)"}
+{"id": "library math 4", "lua": "return math.exp(1), math.exp(1000), math.sin(0), math.sin(1), math.cos(1), math.tan(1), math.sin(1/0), math.asin(2)"}
+{"id": "library math 5", "lua": "return math.acos(2), math.asin(1), math.acos(0), math.atan(1), math.atan2(1,-1), math.atan2(0,-1), math.atan2(-0,-1), math.sinh(1)"}
+{"id": "library math 6", "lua": "return math.cosh(1), math.tanh(1), math.deg(math.pi), math.rad(180), math.pi, math.huge, -math.huge, math.modf(3.7)"}
+{"id": "library math 7", "lua": "return math.modf(-3.7), math.modf(-3), math.modf(1/0), math.modf(-1/0), math.modf(0/0), math.frexp(8), math.frexp(0), math.frexp(-0.1)"}
+{"id": "library math 8", "lua": "return math.frexp(1/0), math.frexp(0/0), math.frexp(5e-324), math.ldexp(1,10), math.ldexp(1,2000), math.ldexp(1,-1074), math.ldexp(0.7,-1074), math.ldexp(3,1.9)"}
+{"id": "library math 9", "lua": "return math.max(1,3,2), math.min(1,3,2), math.max(0/0,1), math.max(1,0/0), math.min(0/0,1), math.max(-0,0), math.min(0,-0), math.max('10',9)"}
+{"id": "library math 10", "lua": "return math.abs('-5'), math.log(10), math.log10(2), math.exp(-1), math.sin(1e10), math.floor(2^53+0.5), math.abs(0/0), math.abs(-(0/0))"}
+{"id": "library math 11", "lua": "return math.ceil(0/0), math.sqrt(2)"}
+{"id": "library math 12", "lua": "return math.max()"}
+{"id": "library math 13", "lua": "return math.min()"}
+{"id": "library math 14", "lua": "return math.floor()"}
+{"id": "library math 15", "lua": "return math.floor('x')"}
+{"id": "library math 16", "lua": "return math.floor({})"}
+{"id": "library math 17", "lua": "return math.pow(2)"}
+{"id": "library math 18", "lua": "return math.random(0)"}
+{"id": "library math 19", "lua": "return math.random(2,1)"}
+{"id": "library math 20", "lua": "return math.random(1,2,3)"}
+{"id": "library math 21", "lua": "return math.random('x')"}
+{"id": "library math 22", "lua": "return math.randomseed()"}
+{"id": "library math 23", "lua": "return math.random(100),math.random(100),math.random()"}
+{"id": "library math 24", "lua": "return math.round"}
+{"id": "library math 25", "lua": "return math.cot"}
+{"id": "library math 26", "lua": "return math.randomseed(5)"}
+{"id": "library math 27", "lua": "return math.atan2(1)"}
+{"id": "library math 28", "lua": "return math.ldexp(1)"}
+{"id": "library math 29", "lua": "math.randomseed(1) return math.random(100),math.random(100),math.random()"}
+{"id": "library math 30", "lua": "math.randomseed(-5) return math.random(-10,10),math.random(5,5),math.random(1,2^31-1)"}
+{"id": "library math 31", "lua": "math.randomseed(42.7) return math.random(),math.random(),math.random()"}
+{"id": "library math 32", "lua": "math.randomseed(1) local s=0 for i=1,1000 do s=s+math.random(6) end return s"}
+{"id": "library math 33", "lua": "math.randomseed(3) return math.random(-2^31,2^31-1),math.random(2^31-1),math.random(-2^31,0)"}
+{"id": "library math 34", "lua": "math.randomseed(2^32+1) return math.random(100)"}
+{"id": "library os 1", "lua": "return os.date('[%a]',1577934245), os.date('[%b]',1577934245), os.date('[%c]',1577934245), os.date('[%d]',1577934245), os.date('[%e]',1577934245), os.date('[%f]',1577934245)"}
+{"id": "library os 2", "lua": "return os.date('[%g]',1577934245), os.date('[%h]',1577934245), os.date('[%i]',1577934245), os.date('[%j]',1577934245), os.date('[%k]',1577934245), os.date('[%l]',1577934245)"}
+{"id": "library os 3", "lua": "return os.date('[%m]',1577934245), os.date('[%n]',1577934245), os.date('[%o]',1577934245), os.date('[%p]',1577934245), os.date('[%q]',1577934245), os.date('[%r]',1577934245)"}
+{"id": "library os 4", "lua": "return os.date('[%s]',1577934245), os.date('[%t]',1577934245), os.date('[%u]',1577934245), os.date('[%v]',1577934245), os.date('[%w]',1577934245), os.date('[%x]',1577934245)"}
+{"id": "library os 5", "lua": "return os.date('[%y]',1577934245), os.date('[%z]',1577934245), os.date('[%A]',1577934245), os.date('[%B]',1577934245), os.date('[%C]',1577934245), os.date('[%D]',1577934245)"}
+{"id": "library os 6", "lua": "return os.date('[%E]',1577934245), os.date('[%F]',1577934245), os.date('[%G]',1577934245), os.date('[%H]',1577934245), os.date('[%I]',1577934245), os.date('[%J]',1577934245)"}
+{"id": "library os 7", "lua": "return os.date('[%K]',1577934245), os.date('[%L]',1577934245), os.date('[%M]',1577934245), os.date('[%N]',1577934245), os.date('[%O]',1577934245), os.date('[%P]',1577934245)"}
+{"id": "library os 8", "lua": "return os.date('[%Q]',1577934245), os.date('[%R]',1577934245), os.date('[%S]',1577934245), os.date('[%T]',1577934245), os.date('[%U]',1577934245), os.date('[%V]',1577934245)"}
+{"id": "library os 9", "lua": "return os.date('[%W]',1577934245), os.date('[%X]',1577934245), os.date('[%Y]',1577934245), os.date('[%Z]',1577934245), os.date('[%%]',1577934245), os.date('[%+]',1577934245)"}
+{"id": "library os 10", "lua": "return os.date('[%-]',1577934245), os.date('[%_]',1577934245), os.date('[%0]',1577934245), os.date('[%^]',1577934245), os.date('[%#]',1577934245), os.date('[%5]',1577934245)"}
+{"id": "library os 11", "lua": "return os.date('[% ]',1577934245), os.date('[%.]',1577934245), os.date('[%!]',1577934245), os.date('[%é]',1577934245)"}
+{"id": "library os 12", "lua": "return os.date('!%Z %z %s',1577934245)"}
+{"id": "library os 13", "lua": "return os.date('!%c',0), os.date('%c',-1), os.date('!%c',1e12)"}
+{"id": "library os 14", "lua": "return os.date('%Y-%m-%d',0), os.date('%d.%m.%Y %H:%M',1577934245), os.date('!%H',1577934245), os.date('100%',0), os.date('',0), os.date('a\\0b',0), os.date('%Y',1e11), os.date('%Y',1e13)"}
+{"id": "library os 15", "lua": "return os.date('%Y',1e17), os.date('%Y',1e18), os.date('%Y',-1e11), os.date('%C %y',-7e10), os.date('%F',-62167219201), os.date('%C|%y|%G|%Y',-1e13), os.date('%j',1577934245), os.date('%U %W %V %G %g',1609459199)"}
+{"id": "library os 16", "lua": "return os.date('%U %W %V %G %g',1609459200), os.date('%V %G',1483228800), os.date('%I %p %l',43200), os.date('%I %p %l',0), os.date('%Y','0'), os.date('%Y',1.9), os.date('%Y',0/0), os.date('%Ey %Od',0)"}
+{"id": "library os 17", "lua": "return os.date('%10Y',0), os.date('%%Y',0)"}
+{"id": "library os 18", "lua": "local d=os.date('*t',1577934245) return d.year,d.month,d.day,d.hour,d.min,d.sec,d.wday,d.yday,d.isdst"}
+{"id": "library os 19", "lua": "local d=os.date('!*t',0) return d.year,d.month,d.day,d.wday,d.yday,d.isdst"}
+{"id": "library os 20", "lua": "local d=os.date('*tx',0) return d"}
+{"id": "library os 21", "lua": "return os.date('*t',1e300)"}
+{"id": "library os 22", "lua": "return os.time({year=2020,month=1,day=2}), os.time({year=2020,month=1,day=2,hour=0}), os.time({year=2020,month=1,day=2,hour=3,min=4,sec=5}), os.time({year=2020,month=13,day=32}), os.time({year=2020,month=0,day=0}), os.time({year=2020,month=-10,day=-10}), os.time({year='2020',month='1',day='2'}), os.time({year=2020.9,month=1.9,day=2.9})"}
+{"id": "library os 23", "lua": "return os.time({year=1970,month=1,day=1,hour=0}), os.time({year=1969,month=12,day=31,hour=23,min=59,sec=59}), os.time({year=1969,month=12,day=31,hour=23,min=59,sec=58}), os.time({year=2020,month=7,day=1,isdst=true}), os.time({year=2020,month=7,day=1,isdst=false}), os.time({year=2020,month=2,day=30}), os.time({year=1900,month=2,day=29}), os.time({year=0,month=1,day=1})"}
+{"id": "library os 24", "lua": "return os.time({year=-1,month=1,day=1}), os.time({year=99999,month=1,day=1}), os.time({year=2^31,month=1,day=1}), os.time({year=2147483647,month=12,day=31}), os.time({year=2020,month=1,day=1e6}), os.time({year=2020,month=1,day=1,sec=1e9}), os.time({year=2020,month=1,day=1,hour=-1e6})"}
+{"id": "library os 25", "lua": "return os.time({})"}
+{"id": "library os 26", "lua": "return os.time({year=2020})"}
+{"id": "library os 27", "lua": "return os.time({year=2020,month=1})"}
+{"id": "library os 28", "lua": "return os.time({year=2020,day=1})"}
+{"id": "library os 29", "lua": "return os.time({year={},month=1,day=1})"}
+{"id": "library os 30", "lua": "return os.time('x')"}
+{"id": "library os 31", "lua": "return os.time(5)"}
+{"id": "library os 32", "lua": "return os.time({year=2020,month='x',day=1})"}
+{"id": "library os 33", "lua": "return os.time({year=2020,month=1,day=1,hour='x'})"}
+{"id": "library os 34", "lua": "return os.time(setmetatable({},{__index=function(_,k) return 1 end}))"}
+{"id": "library os 35", "lua": "return type(os.time())"}
+{"id": "library os 36", "lua": "return type(os.clock())"}
+{"id": "library os 37", "lua": "return os.difftime(5,3)"}
+{"id": "library os 38", "lua": "return os.difftime(5)"}
+{"id": "library os 39", "lua": "return os.difftime()"}
+{"id": "library os 40", "lua": "return os.difftime(5.9,3.1)"}
+{"id": "library os 41", "lua": "return os.getenv"}
+{"id": "library os 42", "lua": "return os.date({})"}
+{"id": "library os 43", "lua": "return os.date('%Y',{})"}
+{"id": "library os 44", "lua": "return os.date(5,0)"}
+{"id": "library global 1", "lua": "local r={} for k in pairs(_G) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')"}
+{"id": "library global 2", "lua": "local r={} for k in pairs(string) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')"}
+{"id": "library global 3", "lua": "local r={} for k in pairs(table) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')"}
+{"id": "library global 4", "lua": "local r={} for k in pairs(math) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')"}
+{"id": "library global 5", "lua": "local r={} for k in pairs(os) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')"}
+{"id": "library global 6", "lua": "local r={} for k in pairs(debug) do r[#r+1]=k end table.sort(r) return table.concat(r,' ')"}
+{"id": "library debug 1", "lua": "return debug.traceback()"}
+{"id": "library debug 2", "lua": "return debug.traceback('m')"}
+{"id": "library debug 3", "lua": "return debug.traceback('m',0)"}
+{"id": "library debug 4", "lua": "return debug.traceback('m',1)"}
+{"id": "library debug 5", "lua": "return debug.traceback('m',2)"}
+{"id": "library debug 6", "lua": "return debug.traceback('m',9)"}
+{"id": "library debug 7", "lua": "return debug.traceback(nil)"}
+{"id": "library debug 8", "lua": "return debug.traceback({})"}
+{"id": "library debug 9", "lua": "return debug.traceback(5)"}
+{"id": "library debug 10", "lua": "return debug.traceback({},'x')"}
+{"id": "library debug 11", "lua": "return debug.traceback(nil,1)"}
+{"id": "library debug 12", "lua": "return debug.traceback('a','b')"}
+{"id": "library debug 13", "lua": "return debug.traceback('a','2')"}
+{"id": "library debug 14", "lua": "local function f() local s=debug.traceback() return s end\nlocal s=f()\nreturn s"}
+{"id": "library debug 15", "lua": "function g() local s=debug.traceback() return s end\nlocal s=g()\nreturn s"}
+{"id": "library debug 16", "lua": "local function f() return debug.traceback() end\nlocal s=f()\nreturn s"}
+{"id": "library debug 17", "lua": "local t={f=function() local s=debug.traceback() return s end}\nlocal s=t.f()\nlocal u=t:f()\nreturn s,u"}
+{"id": "library debug 18", "lua": "local s\ntable.foreach({1},function() s=debug.traceback() end)\nreturn s"}
+{"id": "library debug 19", "lua": "local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(8) return s"}
+{"id": "library debug 20", "lua": "local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(30) return s"}
+{"id": "library debug 21", "lua": "local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(18) return s"}
+{"id": "library debug 22", "lua": "local function f(n) if n==0 then local s=debug.traceback() return s end\nlocal s=f(n-1) return s end\nlocal s=f(19) return s"}
+{"id": "library debug 23", "lua": "local s\nxpcall(function() error('x') end,function(m) s=debug.traceback(m) end)\nreturn s"}
+{"id": "library debug 24", "lua": "local s\nxpcall(function() local x=nil; x.y=1 end,function(m) s=debug.traceback(m,2) end)\nreturn s"}
+{"id": "library debug 25", "lua": "local s for i in function() s=debug.traceback() end do end return s"}
+{"id": "library debug 26", "lua": "local s=setmetatable({},{__index=function() local s=debug.traceback() return s end}).x return s"}
+{"id": "run folded 1", "lua": "local function f() return 1,2,3 end local a,b=3 and f() return a,b,select('#',nil or f()),(select('#',f()))"}
+{"id": "run folded 2", "lua": "local function f(...) return 1 and ... end return select('#',f(1,2)),select('#',f())"}
+{"id": "run folded 3", "lua": "local function f(...) return nil or ... end local t={f(1,2)} return #t"}
+{"id": "run folded 4", "lua": "local function f() return 1,2 end local t={true and f()} local u={false or f(),f()} return #t,#u"}
+{"id": "run folded 5", "lua": "local s local function g() s=debug.traceback() return 1 end local function f() return nil or g() end f() return s"}
+{"id": "library found 1", "lua": "return tonumber('-0x1155g0',35), tonumber('0x6d',36), tonumber('0x6d',33), tonumber('0x6d',16), tonumber('0x',36)"}
+{"id": "library found 2", "lua": "return math.fmod(32,-(0/0)), math.fmod(-(0/0),32), math.fmod(0/0,-(0/0)), math.fmod(-(0/0),0/0)"}
+{"id": "library found 3", "lua": "return os.date('!%C|%Y|%F',-33727019745)"}
+{"id": "library found 4", "lua": "local p,m=-(0/0),0/0 local r={} for _,f in ipairs{'atan2','pow','fmod'} do for _,a in ipairs{{p,m},{m,p},{p,1},{1,p},{m,2},{2,m},{p,p},{m,m}} do r[#r+1]=f..a[1]..a[2]..'='..tostring(math[f](a[1],a[2])) end end return table.concat(r,' ')"}
+{"id": "run key in parentheses, assigned after", "lua": "local i = 1 local function keep() return i end local t = {} t[(i)], i = 10, 2 return t[1], t[2]"}
+{"id": "run table in parentheses, assigned after", "lua": "local t = {} local old = t local function keep() return t end (t)[1], t = 10, {} return old[1], t[1]"}
+{"id": "run key in two parentheses, assigned after", "lua": "local i = 1 local function keep() return i end local t = {} t[((i))], i = 10, 2 return t[1], t[2]"}
+{"id": "run tostring of its own", "lua": "tostring = function() return 'x' end return 1, true"}
+{"id": "run type of its own", "lua": "type = function() return 'x' end return 1, 'a'"}
+{"id": "library trace 1", "lua": "local ok, a = pcall(debug.traceback, 'm', true) return ok, a"}
+{"id": "library trace 2", "lua": "local ok, a = pcall(debug.traceback, 'm', nil) return ok, a"}
+{"id": "library trace 3", "lua": "local ok, a = pcall(debug.traceback, 'm', {}) return ok, a"}
+{"id": "library trace 4", "lua": "local ok, a = pcall(debug.traceback, 'm', 'x') return ok, a"}
+{"id": "library trace 5", "lua": "local ok, a = pcall(debug.traceback, 'm', 'x', true) return ok, a"}
+{"id": "library trace 6", "lua": "local ok, a = pcall(debug.traceback, 'm', true, 'x') return ok, a"}
+{"id": "library trace 7", "lua": "local ok, a = pcall(debug.traceback, 'm', 1, true) return ok, a"}
+{"id": "library trace 8", "lua": "local ok, a = pcall(debug.traceback, 'm', 1, 'x', 'y') return ok, a"}
+{"id": "library trace 9", "lua": "local ok, a = pcall(debug.traceback, 'm', 'x', 1) return ok, a"}
+{"id": "library trace 10", "lua": "local ok, a = pcall(debug.traceback, true, true) return ok, a"}
+{"id": "library trace 11", "lua": "local ok, a = pcall(debug.traceback, 'm', 3) return ok, a"}
+{"id": "library trace 12", "lua": "local ok, a = pcall(debug.traceback, 5, 1) return ok, a"}
+{"id": "library trace 13", "lua": "local ok, a = pcall(debug.traceback, 'm', '1', 'z') return ok, a"}
+{"id": "library trace 14", "lua": "local ok, a = pcall(debug.traceback, 'm', setmetatable({}, {__concat = function(a, b) return type(a) .. type(b) end})) return ok, a"}
+{"id": "library trace 15", "lua": "local ok, a = pcall(debug.traceback, 'm', setmetatable({}, {__concat = function(a, b) return a end})) return ok, a"}

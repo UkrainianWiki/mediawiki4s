@@ -736,6 +736,27 @@ sbt "wikitextExpand/Test/runMain $E.CompareDates $PWD/target/php.jsonl $PWD/targ
 scripts/php-dates.sh zones                                     # writes the short names of zones that PHP knows to zones.tsv, which PhpZones reads
 ```
 
+`mediawiki4s-wikitext-lua` is compared with the Lua of MediaWiki, its LuaSandbox, by what small chunks give. Its decisions and
+gaps are in [wikitext-lua/DECISIONS.md](wikitext-lua/DECISIONS.md). A new case goes into
+`wikitext-lua/src/test/resources/lua/cases.jsonl`, and the answers beside it are written again, never by hand:
+
+```bash
+L=ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
+scripts/lua-truth.sh save 20261227                             # LuaSandbox's answers for SavedChunksSpec
+sbt "wikitextLua/Test/runMain $L.WritePrograms {seed} 3000 $PWD/target/lua.jsonl"      # random programs; take a new seed
+sbt "wikitextLua/Test/runMain $L.WriteCalls {seed} 60000 $PWD/target/lua.jsonl"        # or random calls of the library
+scripts/lua-truth.sh run target/lua.jsonl target/lua-c.jsonl
+sbt "wikitextLua/Test/runMain $L.ComparePrograms $PWD/target/lua-c.jsonl $PWD/target/differences.txt"   # expects 0 differ
+```
+
+A change to what counts as work is tried with `HostileLua {number}`, which runs one of the programs that never end or fill the
+memory with a page's whole limits, in a JVM of its own (`-Xmx512m`): each must end within 20 s. `LuaCosts {file}` prints, for chunks that
+return the seconds they took, those of LuaSandbox, those counted and those that Java takes.
+
+`LuaSuiteSpec` runs the tests of Lua 5.1 itself, downloaded once from lua.org and kept as the two suites below are. What they ask of
+functions that LuaSandbox does not give is left out, each place with a line in `wikitext-lua/src/test/resources/suites/lua-5.1.tsv`, and a
+line that is not needed fails.
+
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each
 suite once from GitHub, at a pinned commit, into `$XDG_CACHE_HOME/mediawiki4s/suites/{name}-{commit}/` (else

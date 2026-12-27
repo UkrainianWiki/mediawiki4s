@@ -20,7 +20,7 @@ class SuiteFilesSpec extends AnyFlatSpec with Matchers:
 
   private val files = Map("a.txt" -> "one", "b/c.txt" -> "two")
 
-  private val suite = Suite(
+  private val suite = Suite.gitHub(
     name = "example",
     repository = "example/parser",
     commit = "0123abcd",
