@@ -344,6 +344,7 @@
     "lost-zero",
     "unknown-line",
     "line-gone",
+    "lines-differ",
     "no-amount",
     "no-currency",
     "no-rate"
@@ -360,7 +361,9 @@
     "payee",
     "purpose",
     "taxNumber",
-    "document"
+    "document",
+    "ownAccount",
+    "otherAccount"
   ],
   "expenseQuestions": [
     "day-or-month",

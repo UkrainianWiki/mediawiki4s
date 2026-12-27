@@ -400,6 +400,26 @@ describe('The samples of the API', () => {
     expect(divided!.choice!.map((of) => of.part)).toEqual(['350', '50'])
     expect(budget.payments.noGrant!.paid.sums).toEqual([{ currency: 'USD', amount: '5' }])
     expect(JSON.stringify(budget)).not.toContain(open!.payee)
+    // One of them is in two statements, and no account is told.
+    expect(budget.joined).toEqual([{ table: 'statement.csv', other: 'later.csv', payments: 1 }])
+    expect(open!.others).toEqual([{ table: 'later.csv', row: 2, written: '' }])
+    expect(JSON.stringify([sample, budget])).not.toContain('XX00')
+  })
+
+  it('of categories make what was spent, and the budget has their names', () => {
+    const budget = budgetStatement satisfies Json<BudgetAnswer>
+    const [all] = budget.byCategory
+    expect(all!.sums).toEqual([
+      { category: 'postage', amount: '90' },
+      { category: 'prizes', amount: '350' },
+      { category: null, amount: '50' }
+    ])
+    expect(budget.shown[0]!.total.categories).toEqual(all!.sums)
+    expect(budget.categories.all[0]).toEqual({ key: 'prizes', name: 'Prizes', payments: 1 })
+    expect(budget.categories.offered).toEqual([])
+    expect(budgetSpent.categories.offered.map((of) => of.language)).toEqual(['en', 'uk'])
+    const divided = budgetPayments.payments[3]!
+    expect(divided.parts.map((of) => of.category)).toEqual(['prizes', null])
   })
 
   it('of the columns of a table have proposals, or say why there are none', () => {
