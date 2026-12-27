@@ -1,0 +1,95 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.lang.Byte as JByte
+import java.nio.charset.StandardCharsets.UTF_8
+
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
+
+/** Addresses of pages, and texts as they stand in an address. */
+private[expand] object Urls:
+
+  /** An address of a page, with the query that follows it. */
+  private type Address = (Title, String, Run) => String
+
+  private val OfPage: Map[String, Address] =
+    Map("localurl" -> local, "fullurl" -> full, "canonicalurl" -> canonical)
+
+  val ById: Map[String, PlainCall => Result] =
+    OfPage.flatMap: (id, address) =>
+      Map(
+        id -> ((call: PlainCall) => written(call, address)(identity)),
+        s"${id}e" -> ((call: PlainCall) => written(call, address)(Escaping.html))
+      )
+    ++ Map(
+      "urlencode" -> ((call: PlainCall) => Result.Text(encoded(call))),
+      "anchorencode" -> ((call: PlainCall) =>
+        Result.Text(Anchors.inAttribute(call.first, call.run))
+      )
+    )
+
+  val Variables: Map[String, Run => String] = Map(
+    "server" -> (_.site.general.server),
+    "servername" -> (run => HostOf.findFirstMatchIn(run.site.general.server).fold("")(_.group(1))),
+    "scriptpath" -> (_.site.general.scriptpath),
+    "articlepath" -> (_.site.general.articlepath)
+  )
+
+  private val HostOf = "^(?:[A-Za-z][A-Za-z0-9+.-]*+:)?+//([^/:]++)".r
+
+  /** `name`, a page's, as it stands in an address (`wfUrlencode`). */
+  def ofPage(name: String): String = percent(name.replace(' ', '_'), "-_.~;@$!*(),/:")
+
+  /** The bytes of `text` as `%XX`, but for letters, digits and those of `kept`. */
+  private def percent(text: String, kept: String): String =
+    val out = StringBuilder()
+    text
+      .getBytes(UTF_8)
+      .foreach: byte =>
+        val char = JByte.toUnsignedInt(byte).toChar
+        if isPlain(char) || kept.indexOf(char) >= 0 then out += char
+        else out ++= f"%%${char.toInt}%02X"
+    out.toString
+
+  private def isPlain(char: Char): Boolean =
+    (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9')
+
+  /** `{{urlencode:}}`: as in a query unless its second argument says otherwise. */
+  private def encoded(call: PlainCall): String =
+    val text = Marks.removed(call.first)
+    def isWord(id: String) = call.run.site.syntax.isWord(id, call(1))
+    if isWord("url_wiki") then ofPage(text)
+    else if isWord("url_path") then percent(text, "-_.~")
+    else percent(text, "-_. ").replace(' ', '+')
+
+  private def written(call: PlainCall, address: Address)(write: String => String): Result =
+    titleOf(call.first, call.run.titles) match
+      case None        => Result.NotFound
+      case Some(title) =>
+        title.interwiki.foreach(name => throw Unsupported(Problem.Kind.OtherWiki(name)))
+        val page = if title.ns == Namespace.Media then Title(Namespace.File, title.text) else title
+        Result.Text(write(address(page, call(1), call.run)))
+
+  /** The title that `text` names, or that it names once it is read as a part of an address. */
+  private def titleOf(text: String, titles: Titles): Option[Title] =
+    titles.read(text).orElse(titles.readPlain(Escapes.percentDecoded(text.replace('+', ' '))))
+
+  private def local(title: Title, query: String, run: Run): String =
+    val general = run.site.general
+    val name = ofPage(run.titles.format(title))
+    val address =
+      if query.isEmpty then general.articlepath.replace("$1", name)
+      else s"${general.scriptpath}/index.php?title=$name&${if query == "-" then "" else query}"
+    if address.startsWith("//") then s"/%2F${address.stripPrefix("//")}" else address
+
+  private def full(title: Title, query: String, run: Run): String =
+    run.site.general.server + local(title, query, run) + section(title)
+
+  /** The same with the protocol of the wiki's own address, when `server` has none. */
+  private def canonical(title: Title, query: String, run: Run): String =
+    val address = full(title, query, run)
+    if address.startsWith("//") then run.site.general.base.takeWhile(_ != '/') + address
+    else address
+
+  private def section(title: Title): String =
+    title.fragment.filterNot(_.isEmpty).fold("")(name => s"#${Anchors.id(name)}")

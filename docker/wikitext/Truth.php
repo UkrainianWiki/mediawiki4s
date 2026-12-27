@@ -53,7 +53,8 @@ class Truth extends Maintenance {
         'pfunc_expr_missing_operand', 'pfunc_expr_unexpected_closing_bracket',
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
-        'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number', 'sunday', 'parentheses',
+        'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
+        'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
     ];
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.

@@ -8,3 +8,8 @@ import scala.util.control.NoStackTrace
 private[expand] final class Unsupported(val kind: Problem.Kind)
     extends RuntimeException(kind.toString)
     with NoStackTrace
+
+private[expand] object Unsupported:
+
+  /** For a text that is too long to be held, and that is no template's, which would be left out. */
+  def TooLong: Unsupported = Unsupported(Problem.Kind.OverLimit("includeBytes"))

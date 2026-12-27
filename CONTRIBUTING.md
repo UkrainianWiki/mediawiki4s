@@ -707,6 +707,19 @@ the random texts on which a parser of the research note differed from MediaWiki.
 throw-away wiki knows are listed in `docker/wikitext/Truth.php`; they are those of `WikiSyntax.wikimedia`, which
 `SavedTreesSpec` checks.
 
+`mediawiki4s-wikitext-expand` is compared in the same way, by the text of whole pages with their templates expanded. Its
+decisions and gaps are in [wikitext-expand/DECISIONS.md](wikitext-expand/DECISIONS.md). A new case goes into
+`wikitext-expand/src/test/resources/expansions/cases.jsonl` (made-up texts only), and MediaWiki's answers beside it are
+written again, never by hand:
+
+```bash
+E=ua.org.wikimedia.mediawiki4s.wikitext.expand
+scripts/wikitext-truth.sh save-expansions 20261227 wikitext-expand/src/test/resources/expansions/mediawiki-1.47.jsonl
+sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
+scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
+sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
+```
+
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each
 suite once from GitHub, at a pinned commit, into `$XDG_CACHE_HOME/mediawiki4s/suites/{name}-{commit}/` (else

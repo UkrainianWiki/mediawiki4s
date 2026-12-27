@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import scala.annotation.unused
-
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Part}
 
 /** What a parser function gives. */
@@ -66,12 +64,17 @@ private[expand] final class PlainCall(val run: Run, val first: String, val rest:
   /** Argument `n`, from 0, empty when there is none. */
   def apply(n: Int): String = if n == 0 then first else rest.lift(n - 1).getOrElse("")
 
+  /** Whether there is an argument `n`. */
+  def has(n: Int): Boolean = n <= rest.size
+
 /** The parser functions by MediaWiki's ids. */
 private[expand] object Functions:
 
   private val ById: Map[String, FunctionCall => Result] =
     Conditions.ById ++ TagFunction.ById ++
-      (Conditions.Plain ++ Paths.ById).map((id, function) => id -> withAllExpanded(function))
+      Vector(Conditions.Plain, Paths.ById, PageNames.ById, Texts.ById, Urls.ById, PageFacts.ById)
+        .reduce(_ ++ _)
+        .map((id, function) => id -> withAllExpanded(function))
 
   private def withAllExpanded(function: PlainCall => Result): FunctionCall => Result =
     call => function(PlainCall(call.run, call.first, (1 until call.size).map(call(_)).toVector))
@@ -82,5 +85,9 @@ private[expand] object Functions:
 /** The variables by MediaWiki's ids. */
 private[expand] object Variables:
 
-  def text(id: String, @unused run: Run): String =
-    throw Unsupported(Problem.Kind.NoVariable(id))
+  private val ById: Map[String, Run => String] =
+    PageNames.Variables ++ Texts.Variables ++ Urls.Variables ++ Clock.Variables ++
+      PageFacts.Variables
+
+  def text(id: String, run: Run): String =
+    ById.getOrElse(id, throw Unsupported(Problem.Kind.NoVariable(id)))(run)

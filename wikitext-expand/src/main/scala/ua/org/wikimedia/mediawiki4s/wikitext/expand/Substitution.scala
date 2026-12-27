@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Node, Wikitext}
 
 import Frame.Item
@@ -18,7 +18,7 @@ private[expand] object Substitution:
     val written = frame.expand(parameter.name)
     frame.argument(Php.trimmed(written)) match
       case Some(value) if frame.run.takesArgument(value) => Replacement.Text(value)
-      case Some(value) => Replacement.Text(s"$value$ArgumentOmitted")
+      case Some(value) => Replacement.Items(Iterator(value, ArgumentOmitted))
       case None        =>
         parameter.defaults.headOption match
           case Some(default) => Replacement.Items(Frame.items(default))
@@ -41,7 +41,55 @@ private[expand] object Substitution:
         Iterator(close)
     )
 
-/** One call, read in the order of `Parser::braceSubstitution`. */
+/** What the name of a call turns out to be. */
+private[expand] enum Called:
+
+  /** No call: it stays as it is, but for what is in it. */
+  case Unchanged
+  case Variable(id: String)
+
+  /** @param text
+    *   the name without the words before it, for a page's when the function takes it for one
+    * @param isPlain
+    *   whether the text is to be shown as it is (`msgnw:`)
+    */
+  case Function(id: String, first: String, text: String, isPlain: Boolean)
+  case Page(title: Title, name: PageTitle, isPlain: Boolean)
+
+private[expand] object Called:
+
+  /** Reads `whole`, in the order of `Parser::braceSubstitution`. */
+  def read(whole: String, hasArguments: Boolean, run: Run): Called =
+    val syntax = run.site.syntax
+    def after(word: String, text: String) = syntax.afterWord(word, text).getOrElse(text)
+    if syntax.afterWord("subst", whole).isDefined then Unchanged
+    else
+      val name = Php.trimmed(after("safesubst", whole))
+      Option
+        .when(!hasArguments)(syntax.variableId(name))
+        .flatten
+        .map(Variable(_))
+        .getOrElse:
+          val plain = syntax.afterWord("msgnw", name)
+          val called = after("raw", plain.getOrElse(after("msg", name)))
+          function(called, plain.isDefined, run).getOrElse(page(called, plain.isDefined, run))
+
+  private def function(text: String, isPlain: Boolean, run: Run): Option[Called] =
+    val colon = text.indexWhere(char => char == ':' || char == '\uff1a')
+    Option
+      .when(colon >= 0)(run.site.syntax.functionId(text.substring(0, colon)))
+      .flatten
+      .map(Function(_, Php.trimmed(text.substring(colon + 1)), text, isPlain))
+
+  /** The page called `text`. */
+  def page(text: String, isPlain: Boolean, run: Run): Called =
+    val target = run.titles.onPage(run.page, text)
+    val namespace = if target == text then Namespace.Template else run.page.ns
+    run.titles
+      .read(target, namespace)
+      .fold(Unchanged)(title => Page(title, run.titles.pageTitle(title), isPlain))
+
+/** One call (`Parser::braceSubstitution`). */
 private final class Substitution(call: Node.Template, frame: Frame):
 
   private val run = frame.run
@@ -49,42 +97,18 @@ private final class Substitution(call: Node.Template, frame: Frame):
   private val written = frame.expand(call.name)
   private val whole = Php.trimmed(written)
 
-  def replacement: Replacement =
-    if syntax.afterWord("subst", whole).isDefined then unchanged
-    else
-      val name = Php.trimmed(after("safesubst", whole))
-      Option
-        .when(call.arguments.isEmpty)(syntax.variableId(name))
-        .flatten
-        .fold(otherThanVariable(name))(id => finished(Variables.text(id, run)))
+  def replacement: Replacement = of(run.called(whole, call.arguments.nonEmpty))
 
-  private def unchanged: Replacement =
-    Substitution.asWritten("{{", written, call.arguments, "}}")
-
-  private def after(word: String, text: String): String =
-    syntax.afterWord(word, text).getOrElse(text)
-
-  private def otherThanVariable(name: String): Replacement =
-    val plain = syntax.afterWord("msgnw", name)
-    val called = after("raw", plain.getOrElse(after("msg", name)))
-    function(called, plain.isDefined).getOrElse(page(called, plain.isDefined))
-
-  /** The text of a parser function; `None` when `name` calls none.
-    *
-    * @param isPlain
-    *   whether the text is to be shown as it is (`msgnw:`)
-    */
-  private def function(name: String, isPlain: Boolean): Option[Replacement] =
-    val colon = name.indexWhere(char => char == ':' || char == '\uff1a')
-    Option
-      .when(colon >= 0)(syntax.functionId(name.substring(0, colon)))
-      .flatten
-      .flatMap: id =>
-        val first = Php.trimmed(name.substring(colon + 1))
-        Functions.result(id, FunctionCall(first, call.arguments, frame)) match
-          case Result.Text(text)     => Some(finished(text, isPlain, None))
-          case Result.Wikitext(text) => Some(finished(read(text, isPlain), isPlain, None))
-          case Result.NotFound       => None
+  private def of(called: Called): Replacement = called match
+    case Called.Unchanged    => Substitution.asWritten("{{", written, call.arguments, "}}")
+    case Called.Variable(id) => finished(Variables.text(id, run))
+    case Called.Function(id, first, text, isPlain) =>
+      Functions.result(id, FunctionCall(first, call.arguments, frame)) match
+        case Result.Text(result)     => finished(result, isPlain, None)
+        case Result.Wikitext(result) => finished(read(result, isPlain), isPlain, None)
+        case Result.NotFound         => of(Called.page(text, isPlain, run))
+    case Called.Page(title, name, isPlain) =>
+      finished(textOf(title, name, isPlain), isPlain, Some(name))
 
   /** A text that a function gives to be read as a page's. */
   private def read(text: String, isPlain: Boolean): String =
@@ -92,14 +116,7 @@ private final class Substitution(call: Node.Template, frame: Frame):
     val opened = frame.called(document, call)
     if isPlain then run.counted(text) else opened.called(document.nodesWithoutLinks.iterator)
 
-  private def page(name: String, isPlain: Boolean): Replacement =
-    val target = run.titles.onPage(run.page, name)
-    val namespace = if target == name then Namespace.Template else run.page.ns
-    run.titles
-      .read(target, namespace)
-      .fold(unchanged)(title => finished(textOf(title, isPlain), isPlain, Some(title)))
-
-  private def textOf(title: Title, isPlain: Boolean): String =
+  private def textOf(title: Title, name: PageTitle, isPlain: Boolean): String =
     if frame.depth >= run.limits.templateDepth then
       run.note(Kind.OverLimit("templateDepth"))
       val limit = run.limits.templateDepth.toString
@@ -107,13 +124,13 @@ private final class Substitution(call: Node.Template, frame: Frame):
     else
       title.interwiki.foreach(name => throw Unsupported(Kind.OtherWiki(name)))
       if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
-      val name = run.titles.pageTitle(title)
-      val reached = run.pages.template(title)
-      val page = run.titles.pageTitle(reached.title)
+      val reached = run.pages.template(title, name)
+      val page = reached.name
       if frame.isOpen(page) then
         reached.page.foreach(frame.called(_, page, call))
         Marks.errorSpan(run.notice("parser-template-loop-warning", name.value))
       else
+        if reached.page.isEmpty then run.missing(name)
         reached.page.fold(link(name.value)): document =>
           val opened = frame.called(document, page, call)
           if isPlain then run.counted(document.source) else opened.whole(document, name)
@@ -122,16 +139,14 @@ private final class Substitution(call: Node.Template, frame: Frame):
 
   private def finished(text: String): Replacement = finished(text, isPlain = false, None)
 
-  /** `text` as it is put in for the call of `title`, or of what is no page. */
-  private def finished(text: String, isPlain: Boolean, title: Option[Title]): Replacement =
-    val put =
-      if isPlain then Escaping.wikitext(text, syntax.words.protocols)
-      else if beginsLine(text) && !frame.isAtLineStart(call) then s"\n$text"
-      else text
-    if run.takesTemplate(put) then Replacement.Text(put)
+  /** `text` as it is put in for the call of `page`, or of what is no page. */
+  private def finished(text: String, isPlain: Boolean, page: Option[PageTitle]): Replacement =
+    val put = if isPlain then run.escaped(text) else text
+    val line = if !isPlain && beginsLine(text) && !frame.isAtLineStart(call) then "\n" else ""
+    if run.takesTemplate(line, put) then Replacement.Items(Iterator(line, put))
     else
-      val name = title.fold(whole.stripPrefix(":"))(run.titles.format)
-      Replacement.Text(s"${link(name)}${Marks.Omitted}")
+      val name = page.fold(whole.stripPrefix(":"))(_.value)
+      Replacement.Text(s"${link(name)}${run.marks.omitted()}")
 
   /** Whether `text` begins with what means something only at the start of a line. */
   private def beginsLine(text: String): Boolean =

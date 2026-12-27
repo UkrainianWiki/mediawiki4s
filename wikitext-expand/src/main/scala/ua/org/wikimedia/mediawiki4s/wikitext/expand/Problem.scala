@@ -14,10 +14,14 @@ object Problem:
   /** More cases may come in any release, so a `match` needs a last `case _`. */
   enum Kind:
 
-    /** A parser function that this module does not have, by MediaWiki's id (`invoke`). */
+    /** A parser function that this module does not have, or not for what the call gives it, by
+      * MediaWiki's id (`invoke`; `displaytitle` for a title with markup).
+      */
     case NoFunction(id: String)
 
-    /** A variable that this module does not have, by MediaWiki's id (`numberofarticles`). */
+    /** A variable that this module does not have, or not for the wiki's language or the time, by
+      * MediaWiki's id (`numberofarticles`; `currentyear` in Arabic).
+      */
     case NoVariable(id: String)
 
     /** The [[PageSource]] does not know about this page, which `{{…}}` or `#ifexist` needs. */
@@ -33,6 +37,12 @@ object Problem:
       * MediaWiki's English then; a call that asks for the message itself is left as written.
       */
     case MessageNotKnown(key: String)
+
+    /** There is no page `title`, which `{{…}}` or `#ifexist` names. A wiki whose language has
+      * variants, as Serbian in two scripts, would look for it by its name in the others too; the
+      * text is as if it had found none.
+      */
+    case Variants(title: PageTitle)
 
     /** One of the [[Limits]] was passed, by its field's name. The text has MediaWiki's notice at
       * that place, as the wiki's would, with its number written as 5000000; past `expensive`,

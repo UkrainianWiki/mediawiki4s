@@ -37,7 +37,10 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
       "#REDIRECT [[a]]" -> "A",
       "\n #перенаправлення: [[:Template:B|x]] text" -> "Шаблон:B",
       "#redirect[[A%20b#c]]" -> "A b",
-      "#REDIRECT\n[[a_b]]" -> "A b"
+      "#REDIRECT\n[[a_b]]" -> "A b",
+      "#REDIRECT [[a|b|c]] [[d]]" -> "A",
+      "#REDIRECT [[a]]]" -> "A",
+      "#REDIRECT [[a|b\u2028c]]" -> "A"
     ).foreach: (source, target) =>
       withClue(s"$source: ")(
         Wikitext.redirect(source, syntax) shouldBe Some(PageTitle(target))
@@ -52,7 +55,15 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
       "x #REDIRECT [[a]]",
       "#REDIRECT [[<]]",
       "#REDIRECT [[a\n]]",
-      "#REDIRECT [[]]"
+      "#REDIRECT [[]]",
+      "#REDIRECT [[a|b\n]]",
+      "#REDIRECT [[a]"
     ).foreach: source =>
       withClue(s"$source: ")(Wikitext.redirect(source, syntax) shouldBe None)
+  }
+
+  it should "read a link that nothing closes once" in {
+    val started = System.nanoTime
+    Wikitext.redirect("#REDIRECT [[A" + "|" * 200_000, syntax) shouldBe None
+    (System.nanoTime - started) / 1_000_000 should be < 5_000L
   }

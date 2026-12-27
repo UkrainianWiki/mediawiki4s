@@ -148,12 +148,13 @@ private[expand] object Expression:
 
   private def power(left: Number, right: Number): Number = (left, right) match
     case (Whole(base), Whole(exponent)) if exponent >= 0 =>
-      val exact = math.pow(base.toDouble, exponent.toDouble)
-      if math.abs(exact) < TooLong && exponent <= LongBits then
-        Whole(BigInt(base).pow(exponent.toInt).toLong)
-      else if math.abs(base) <= 1 then
-        Whole(if base < 0 && (exponent & 1) == 1 then -1 else base * base)
-      else Real(exact)
+      if base >= -1 && base <= 1 then
+        Whole(if exponent == 0 then 1 else if (exponent & 1) == 1 then base else base * base)
+      else
+        Option
+          .when(exponent <= LongBits)(BigInt(base).pow(exponent.toInt))
+          .filter(_.isValidLong)
+          .fold(Real(math.pow(base.toDouble, exponent.toDouble)))(exact => Whole(exact.toLong))
     case _ => Real(power(left.real, right.real))
 
   /** C's `pow`: 1 to any power is 1, also to what is no number, and so is -1 to an endless one. */

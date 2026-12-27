@@ -50,7 +50,12 @@ private[expand] final class Frame private (
       out.toString
 
   def expand(nodes: Iterator[Item]): String =
-    expand(nodes, text => if text.length > run.limits.mostText then throw TooLong)
+    expand(
+      nodes,
+      (out, text) =>
+        if out.length + text.length > run.limits.mostText then throw Unsupported.TooLong
+        out ++= text
+    )
 
   /** The text that a call from outside puts in. One that is too long is not put in, so it is not
     * held either: it is only seen to be too long.
@@ -58,15 +63,15 @@ private[expand] final class Frame private (
   def called(nodes: Iterator[Item]): String =
     expand(
       nodes,
-      text =>
-        if text.length > run.limits.includeBytes then
-          text.setLength(run.limits.includeBytes.toInt + 1)
+      (out, text) =>
+        val room = run.limits.includeBytes + 1 - out.length
+        out ++= (if text.length <= room then text else text.substring(0, room.toInt.max(0)))
     )
 
-  private def expand(nodes: Iterator[Item], bound: StringBuilder => Unit): String =
+  private def expand(nodes: Iterator[Item], add: (StringBuilder, String) => Unit): String =
     run.counted:
       val out = StringBuilder()
-      walk(nodes, out, bound)
+      walk(nodes, out, add)
       out.toString
 
   def expand(part: Part): String = expand(part.nodes.iterator)
@@ -74,29 +79,30 @@ private[expand] final class Frame private (
   /** An argument with its name. */
   def expand(argument: Argument): String = expand(items(argument))
 
+  private def walk(nodes: Iterator[Item], out: StringBuilder): Unit = walk(nodes, out, _ ++= _)
+
+  /** Puts the text of `nodes` in `out` by `add`. */
   private def walk(
       nodes: Iterator[Item],
       out: StringBuilder,
-      bound: StringBuilder => Unit = _ => ()
+      add: (StringBuilder, String) => Unit
   ): Unit =
     val waiting = mutable.Stack(nodes)
     def put(replacement: Replacement): Unit = replacement match
-      case Replacement.Text(text) =>
-        out ++= text
-        bound(out)
+      case Replacement.Text(text)   => add(out, text)
       case Replacement.Items(items) => waiting.push(items)
     while waiting.nonEmpty do
       if !waiting.top.hasNext then waiting.pop(): Unit
       else
         waiting.top.next() match
-          case text: String                     => out ++= text
-          case Node.Text(span)                  => out ++= span.in(source)
+          case text: String                     => add(out, text)
+          case Node.Text(span)                  => add(out, span.in(source))
           case _: (Node.Comment | Node.Ignored) => ()
           case call: Node.Template              => put(Substitution.of(call, this))
           case parameter: Node.Parameter        => put(Substitution.of(parameter, this))
-          case tag: Node.Extension              => out ++= mark(tag)
+          case tag: Node.Extension              => add(out, mark(tag))
           case Node.Heading(_, _, children)     => waiting.push(children.iterator)
-          case node: Node                       => out ++= node.span.in(source)
+          case node: Node                       => add(out, node.span.in(source))
 
   /** Whether `call` stands first in its line. */
   def isAtLineStart(call: Node): Boolean =
@@ -104,6 +110,7 @@ private[expand] final class Frame private (
 
   /** Keeps a tag (`Parser::extensionSubstitution`), whose pieces MediaWiki expands one by one. */
   private def mark(tag: Node.Extension): String =
+    run.hold((tag.span.end - tag.span.start).toLong)
     val opening = source.substring(tag.span.start + 1, tag.content.fold(tag.span.end)(_.start))
     val inside = opening.stripSuffix(">").stripSuffix(if tag.content.isEmpty then "/" else "")
     val name = tag.span.in(source).slice(1, 1 + tag.tag.length)
@@ -177,8 +184,6 @@ private[expand] object Frame:
 
   /** An argument as it is written; one with a name loses the blanks around its value. */
   private final case class Given(value: Part, isNamed: Boolean)
-
-  private def TooLong = Unsupported(Problem.Kind.OverLimit("includeBytes"))
 
   private val ErrorStart = "<span class=\"error\">"
 
