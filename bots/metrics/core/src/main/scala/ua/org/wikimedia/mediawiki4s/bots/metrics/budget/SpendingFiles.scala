@@ -2,15 +2,21 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Checked
 
-/** What a project keeps beside the lines of its budget once it follows the money spent: four TSV
-  * files that staff may edit, none of which has to be there.
+/** What a project keeps beside the lines of its budget once it follows the money spent: five TSV
+  * files that staff may edit, none of which has to be there. The `categories` are `None` without
+  * their file, unlike a list from which a person took them all.
   */
 final case class SpendingFiles(
     rates: Rates,
     pairs: Vector[LinePair],
     moves: Vector[Move],
-    choices: Vector[PaymentChoice]
+    choices: Vector[PaymentChoice],
+    categories: Option[Vector[Category]]
 ):
+
+  /** How many payments have each category, also those that count nowhere now. */
+  def paymentsByCategory: Map[CategoryKey, Int] =
+    choices.flatMap(_.categories).groupMapReduce(identity)(_ => 1)(_ + _)
 
   /** The moves of a fund and year. */
   def movesOf(fund: String, year: Option[Int]): Vector[Move] =
@@ -37,10 +43,10 @@ final case class SpendingFiles(
 object SpendingFiles:
 
   val Empty: SpendingFiles =
-    SpendingFiles(Rates.Empty, Vector.empty, Vector.empty, Vector.empty)
+    SpendingFiles(Rates.Empty, Vector.empty, Vector.empty, Vector.empty, None)
 
   /** What the files have of a `budget`, by the bytes that `held` gives of each, `None` for one that
-    * is not there; or every problem of all four, which quotes no cell.
+    * is not there; or every problem of all five, which quotes no cell.
     */
   def of(
       held: BudgetFile => Checked[Option[Array[Byte]]],
@@ -52,7 +58,12 @@ object SpendingFiles:
     val pairs = file(BudgetFile.LinePairs, Vector.empty)(LinePair.read(_, budget))
     val moves = file(BudgetFile.Moves, Vector.empty)(Move.read(_, budget))
     val choices = file(BudgetFile.Payments, Vector.empty)(PaymentChoice.read(_, budget))
-    (rates, pairs, moves, choices) match
-      case (Right(of), Right(paired), Right(moved), Right(chosen)) =>
-        Right(SpendingFiles(of, paired, moved, chosen))
-      case _ => Left(Vector(rates, pairs, moves, choices).flatMap(_.left.getOrElse(Vector.empty)))
+    val categories =
+      file(BudgetFile.Categories, Option.empty[Vector[Category]])(Category.read(_).map(Some(_)))
+    (rates, pairs, moves, choices, categories) match
+      case (Right(of), Right(paired), Right(moved), Right(chosen), Right(listed)) =>
+        Right(SpendingFiles(of, paired, moved, chosen, listed))
+      case _ =>
+        Left(
+          Vector(rates, pairs, moves, choices, categories).flatMap(_.left.getOrElse(Vector.empty))
+        )

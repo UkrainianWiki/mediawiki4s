@@ -133,7 +133,8 @@ object PaysForView:
   *
   * What was `moved`, `spent` and is `left` is of the line and of those under it, each `None` where
   * it is not known, and `moved` also where nothing was moved in the fund. The `months` are those of
-  * what was spent, and the `moves` the line's own.
+  * what was spent, and the `moves` the line's own. The `categories` make what was spent, by their
+  * keys, and are at least that where it is.
   */
 final case class BudgetLineView(
     key: String,
@@ -149,6 +150,7 @@ final case class BudgetLineView(
     reported: Option[BudgetSumView],
     over: Boolean,
     months: Vector[MonthView],
+    categories: Vector[CategorySumView],
     moves: Vector[MoveView],
     pays: Option[PaysForView],
     activity: Option[String],
@@ -186,6 +188,7 @@ object BudgetLineView:
       sum(Fills.Reported),
       view.isOver,
       view.months.map(MonthView.of),
+      CategorySumView.of(view.categories),
       moves.filter((move, _) => view.moves.contains(move)).map(MoveView.of(_, _, fund.fund)),
       pays,
       line.activity,
@@ -202,7 +205,8 @@ final case class BudgetTotalView(
     spent: Option[SpentView],
     left: Option[LeftView],
     reported: Option[BudgetSumView],
-    note: Option[String]
+    note: Option[String],
+    categories: Vector[CategorySumView]
 ) derives ReadWriter
 
 /** Two sums that should be one: `check` is the id of a [[BudgetCheck]], `line` the key of a line,
@@ -281,7 +285,8 @@ object FundInYearView:
         view.total.spent.map(SpentView.of(_, view)),
         LeftView.of(view.total, view),
         sum(Fills.Reported),
-        view.own.flatMap(_.note)
+        view.own.flatMap(_.note),
+        CategorySumView.of(view.categories)
       ),
       open.map((finding, _) => BudgetFindingView.of(finding)),
       explained.flatMap((finding, reason) =>
@@ -317,7 +322,7 @@ object OurActivity:
 /** What the project has of its budget, seen in a year.
   *
   * @param version
-  *   that of the seven files of the budget together, empty without any, which a save gives back
+  *   that of the eight files of the budget together, empty without any, which a save gives back
   * @param canSave
   *   whether there can be a save: not when a file does not read or has columns of a person's own
   * @param funds
@@ -358,6 +363,12 @@ object OurActivity:
   *   those of the shown funds and years
   * @param payments
   *   what a person chose for single payments, which [[PaymentsAnswer]] alone tells
+  * @param joined
+  *   the payments that two tables have, of all years
+  * @param categories
+  *   the project's list
+  * @param byCategory
+  *   what was spent in the year, one for each currency of the funds
   */
 final case class BudgetAnswer(
     year: Int,
@@ -382,7 +393,10 @@ final case class BudgetAnswer(
     ratesNeeded: Vector[RateNeededView],
     proposedRates: Vector[ProposedRateView],
     pairs: Vector[LinePairView],
-    payments: PaymentSumsView
+    payments: PaymentSumsView,
+    joined: Vector[JoinedView],
+    categories: CategoriesView,
+    byCategory: Vector[CategoryTotalsView]
 ) derives ReadWriter
 
 /** Why a workbook is not to be kept: `reason` is the id of a [[Reason]] or a constant of

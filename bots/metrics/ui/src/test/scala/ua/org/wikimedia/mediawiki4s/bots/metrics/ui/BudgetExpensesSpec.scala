@@ -70,7 +70,9 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     "payee" -> Null,
     "purpose" -> Null,
     "taxNumber" -> Null,
-    "document" -> Null
+    "document" -> Null,
+    "ownAccount" -> Null,
+    "otherAccount" -> Null
   )
 
   private def having(of: ujson.Obj, change: (String, ujson.Value)*): ujson.Obj =
@@ -161,6 +163,7 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     (table("onLines").num, table("notOnLines").num) shouldBe (2, 0)
     (table("first").str, table("last").str) shouldBe ("2026-01-10", "2026-01-20")
     (after("allSpent")("currency").str, after("allSpent")("sum").str) shouldBe ("USD", "107.5")
+    after("allSpent")("missingFunds") shouldBe ujson.Arr()
     ujson.read(of.text(Settings))("expenses") shouldBe ujson.Arr(Chosen)
     of.text(Settings) should not include "100.5"
     after("version") shouldBe before("version")

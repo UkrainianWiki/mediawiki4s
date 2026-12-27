@@ -37,7 +37,8 @@ private[budget] object ExpenseWords:
     * `ФВ` and `ФО` are those who really paid and received, and `СПП` is of their taxes.
     */
   private val Private: Regex =
-    val anywhere = """account(?!ing)|card|payee|birth|born|iban|passport|(?<!роз)рахун|""" +
+    val anywhere = """account(?!ing)|card|payee|recipient|beneficiary|counterparty|birth|""" +
+      """born|iban|passport|(?<!роз)рахун|""" +
       """народж|народив|народил|паспорт|єдрпоу|рнокпп|кореспонд|контрагент|отримувач|""" +
       """одержувач|платник|найменуван|призначен|картк|карток"""
     val atStart = "description|project|purpose|details|опис|про[єе]кт"
@@ -110,6 +111,10 @@ private[budget] object ExpenseWords:
         "кореспондент|контрагент|отримувач|одержувач"),
       Purpose -> ("(?:payment )?purpose|purpose of (?:the )?payment|" +
         "призначення(?: платежу)?"),
+      OtherAccount -> (s"$person(?:'s)? (?:account(?: (?:number|no\\.?))?|iban)|" +
+        s"(?:(?:номер|№) )?рахун(?:ок|ку) $ofPerson"),
+      OwnAccount -> ("(?:(?:own|our|payer(?:'s)?) )?account(?: (?:number|no\\.?))?|" +
+        "(?:(?:номер|№) )?рахун(?:ок|ку)(?: (?:платника|клієнта|власника))?"),
       Document -> "document (?:number|no\\.?)|(?:номер|№) документа?"
     ).map((column, words) => column -> s"(?U)$words".r)
 
@@ -121,9 +126,15 @@ private[budget] object ExpenseWords:
   /** The place of a column among those of the same heading, in its name. */
   private val Place = """ \([0-9]+\)$""".r
 
-  /** Whether the column of this `name` is the payee's, the purpose's or the tax number's. */
-  def isOfPeople(name: String): Boolean =
-    describing(Place.replaceFirstIn(name.trim, "")).exists(_ != Document)
+  /** Whether the column of this `name` is one of the [[PaymentColumns]] but the document's. */
+  def isOfPeople(name: String): Boolean = describingIn(name).exists(_ != Document)
+
+  /** Whether the column of this `name` has accounts. */
+  def isAccount(name: String): Boolean =
+    describingIn(name).exists(of => of == OwnAccount || of == OtherAccount)
+
+  private def describingIn(name: String): Option[ExpenseColumn] =
+    describing(Place.replaceFirstIn(name.trim, ""))
 
   /** Whether a column has the debits, beside which a table has its credits. */
   def isDebit(heading: String): Boolean = Debit.findFirstIn(nameOf(heading)).isDefined

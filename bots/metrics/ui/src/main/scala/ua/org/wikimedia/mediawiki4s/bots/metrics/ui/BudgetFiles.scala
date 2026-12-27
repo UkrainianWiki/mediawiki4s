@@ -6,6 +6,7 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
+import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, InputFile, Register}
@@ -56,6 +57,12 @@ enum BudgetRefusal:
   /** No table that was chosen has such a payment now, or it has another number of equal ones. */
   case NoPayment
 
+  /** The project's list has no such category. */
+  case NoCategory
+
+  /** A category that is to go has so many `payments`, which was not said. */
+  case CategoryInUse(payments: Int)
+
   /** The project has no `file`, which the budget's lines need. */
   case NotThere(file: String)
 
@@ -74,7 +81,7 @@ enum BudgetRefusal:
   case NotWritten(file: String, why: String, left: Vector[String])
 
 /** The budget of a project: workbooks are read, shown to a person and put into its files, which lie
-  * in `budget`: the seven of [[BudgetFile]] and `explained.tsv`. The tables of expenses that a
+  * in `budget`: the eight of [[BudgetFile]] and `explained.tsv`. The tables of expenses that a
   * person chose lie in the project's folder and are only read. A count reads none of them. Nothing
   * of a line or a sum is told anywhere but in the answers of this class, and of the tables no row
   * but by [[payments]].
@@ -281,8 +288,9 @@ final class BudgetFiles private[ui] (
     else if columns.columns.exists(_.showsPeople) then
       Some(
         Unfit(
-          "columns: the payee, the purpose and the tax number tell of people, so that the column " +
-            "of one of them cannot be another one too"
+          s"columns of ${asked.name}: the payee, the purpose, the tax number and the accounts " +
+            "tell of people, so that the column of one of them cannot be another one too: " +
+            "choose another column, or give it another heading in the file"
         )
       )
     else
@@ -358,10 +366,12 @@ final class BudgetFiles private[ui] (
       _ <- Either.cond(asked.version == state.choicesVersion, (), OtherVersion)
       whole <- state.changeable
       _ <- Either.cond(named.distinct == named, (), Unfit("a payment is given twice"))
+      offered = asked.offered.fold(Vector.empty)(CategoriesView.offeredIn)
+      categories = whole.files.categories.getOrElse(offered)
       chosen <- firstOf(
         asked.payments
           .filter((_, parts) => parts.nonEmpty)
-          .map((payment, parts) => whole.choiceOf(payment, parts))
+          .map((payment, parts) => whole.choiceOf(payment, parts, categories))
       )
       spent = spendingOf(state)
       there = placedOf(spent, whole).payments
@@ -375,7 +385,51 @@ final class BudgetFiles private[ui] (
       old = before.map(_.payment).filter(of => ids(of.id) && !isThere(of))
       takenBack = named.toSet -- chosen.map(_.payment) ++ old
       choices = PaymentChoice.having(before, chosen, takenBack)
-      _ <- save(state, whole, whole.having(whole.files.copy(choices = choices)))
+      listed =
+        if chosen.exists(_.categories.nonEmpty) then Some(categories) else whole.files.categories
+      files = whole.files.copy(choices = choices, categories = listed)
+      _ <- save(state, whole, whole.having(files))
+    yield ()
+  }
+
+  /** Puts other categories in place of the project's. A payment keeps the key of one that goes, and
+    * is told with it.
+    */
+  def setCategories(asked: CategoriesRequest): Either[BudgetRefusal, Unit] = changing {
+    val state = this.state()
+    val stay = asked.categories.flatMap((key, _) => key)
+    for
+      _ <- Either.cond(asked.version == state.categoriesVersion, (), OtherVersion)
+      whole <- state.changeable
+      used = whole.files.paymentsByCategory
+      listed = whole.files.categories.map(_.map(_.key))
+      known = listed.getOrElse(CategoriesView.offeredIn(Messages.English).map(_.key)).toSet ++
+        used.keySet
+      _ <- Either.cond(stay.forall(known), (), NoCategory)
+      _ <- Either.cond(stay.distinct == stay, (), Unfit("a category is given twice"))
+      going = listed.getOrElse(Vector.empty).filterNot(stay.contains)
+      _ <- going
+        .flatMap(key => used.get(key).filterNot(of => asked.removed.contains(key -> of)))
+        .headOption
+        .map(CategoryInUse(_))
+        .toLeft(())
+      taken = used.keySet ++ stay ++ going
+      categories = asked.categories.foldLeft(Vector.empty[Category]) {
+        case (before, (key, typed)) =>
+          val name = KeptCell.line(typed)
+          before :+ Category(
+            key.getOrElse(CategoryKey.of(name, taken ++ before.map(_.key))),
+            name
+          )
+      }
+      _ <- Either.cond(categories.forall(_.name.nonEmpty), (), Unfit("a category needs a name"))
+      _ <- Either.cond(
+        !Category.haveOneName(categories),
+        (),
+        Unfit("two categories have one name")
+      )
+      files = whole.files.copy(categories = Some(categories))
+      _ <- save(state, whole, whole.having(files))
     yield ()
   }
 
@@ -687,6 +741,9 @@ final class BudgetFiles private[ui] (
       changed(BudgetFile.Lines, _.budget.lines)(Budget.write),
       changed(BudgetFile.LinePairs, _.files.pairs)(LinePair.write),
       changed(BudgetFile.Moves, _.files.moves)(Move.write),
+      changed(BudgetFile.Categories, _.files.categories)(of =>
+        Category.write(of.getOrElse(Vector.empty))
+      ),
       changed(BudgetFile.Payments, _.files.choices)(PaymentChoice.write)
     ).flatten
     val written = texts.toMap
@@ -815,7 +872,10 @@ final class BudgetFiles private[ui] (
             !Whole(budget, files).keysOf(pair.fund, pair.year).contains(pair.key.value)
           )
         ),
-      PaymentSumsView.of(state.choicesVersion, year, placedOf(spent, whole))
+      PaymentSumsView.of(state.choicesVersion, year, placedOf(spent, whole)),
+      placed.fold(Vector.empty)(_.joined.map(JoinedView.of)),
+      CategoriesView.of(state.categoriesVersion, files),
+      spent.spending.fold(Vector.empty)(_.categories(year, budget).map(CategoryTotalsView.of))
     )
 
   /** Whether the rates have one of the currencies and the period of `proposed`. */
@@ -876,7 +936,7 @@ private[ui] object BudgetFiles:
   ): Either[BudgetRefusal, Vector[A]] =
     all.collectFirst { case Left(why) => why }.toLeft(all.flatMap(_.toOption))
 
-  /** What the seven files of a budget hold. */
+  /** What the eight files of a budget hold. */
   private final case class Whole(budget: Budget, files: SpendingFiles):
 
     def having(files: SpendingFiles): Whole = copy(files = files)
@@ -891,20 +951,29 @@ private[ui] object BudgetFiles:
     /** What a person chose for a `payment`, or why it cannot be. */
     def choiceOf(
         payment: NumberedPayment,
-        parts: Vector[PaymentPartAsked]
+        parts: Vector[PaymentPartAsked],
+        categories: Vector[Category]
     ): Either[BudgetRefusal, PaymentChoice] =
       for
-        lines <- firstOf(parts.map(_.line.fold(Right(None))(lineOf(_).map(Some(_)))))
-        amounts = parts.map(_.part.getOrElse(payment.id.amount))
-        choice = PaymentChoice(payment, lines.zip(amounts).map(PaymentPart(_, _)))
-        _ <- PaymentChoice
-          .problem(choice, budget)
-          .map(why =>
-            if why == ChoiceProblem.NoLine then BudgetRefusal.NoLine
-            else BudgetRefusal.Unfit(why.text)
+        chosen <- firstOf(
+          parts.map(part =>
+            putOn(part).map(PaymentPart(_, part.category, part.part.getOrElse(payment.id.amount)))
           )
-          .toLeft(())
+        )
+        choice = PaymentChoice(payment, chosen)
+        _ <- PaymentChoice.problem(choice, budget, categories).map(refusalOf).toLeft(())
       yield choice
+
+    private def refusalOf(why: ChoiceProblem): BudgetRefusal = why match
+      case ChoiceProblem.NoLine                           => BudgetRefusal.NoLine
+      case ChoiceProblem.NoCategory                       => BudgetRefusal.NoCategory
+      case ChoiceProblem.NotWhole | ChoiceProblem.Nothing => BudgetRefusal.Unfit(why.text)
+
+    private def putOn(asked: PaymentPartAsked): Either[BudgetRefusal, PutOn] =
+      asked.line match
+        case Some(line)                => lineOf(line).map(PutOn.Line(_))
+        case None if asked.isOfNoGrant => Right(PutOn.NoGrant)
+        case None                      => Right(PutOn.AsWritten)
 
     private def lineOf(asked: LineAsked): Either[BudgetRefusal, LineAt] =
       keysOf(asked.fund, asked.year)
@@ -940,7 +1009,7 @@ private[ui] object BudgetFiles:
       reading: Int => HeldFile
   ):
 
-    /** One version for the seven files, empty when none is there. */
+    /** One version for the eight files, empty when none is there. */
     val version: String =
       val all = BudgetFile.values.toVector.map(files)
       if all.forall(_ == HeldFile.Missing) then ""
@@ -948,6 +1017,8 @@ private[ui] object BudgetFiles:
 
     /** That of the choices for payments alone. */
     def choicesVersion: String = versionOf(files(BudgetFile.Payments))
+
+    def categoriesVersion: String = versionOf(files(BudgetFile.Categories))
 
     /** Whether nothing of the files hinders a save. */
     def canSave: Boolean = whole.isRight && withMore.isEmpty

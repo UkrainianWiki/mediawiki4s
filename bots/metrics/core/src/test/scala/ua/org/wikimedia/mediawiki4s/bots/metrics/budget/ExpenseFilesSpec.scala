@@ -84,7 +84,9 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
         of.get(Role.Payee),
         of.get(Role.Purpose),
         of.get(Role.TaxNumber),
-        of.get(Role.Document)
+        of.get(Role.Document),
+        of.get(Role.OwnAccount),
+        of.get(Role.OtherAccount)
       )
     )
 
@@ -136,7 +138,7 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       ("Grant", Some(Role.Fund), 2),
       ("GrantItem", Some(Role.Line), 3),
       ("Amount", Some(Role.Amount), 3),
-      ("Account", None, 0),
+      ("Account", Some(Role.OwnAccount), 0),
       ("Description", None, 0)
     )
     headings(file).columns.flatMap(_.asked) shouldBe empty
@@ -313,7 +315,9 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     Role.Payee -> "Кореспондент",
     Role.Purpose -> "Призначення платежу",
     Role.TaxNumber -> "ЄДРПОУ кореспондента",
-    Role.Document -> "Номер документа"
+    Role.Document -> "Номер документа",
+    Role.OwnAccount -> "Рахунок",
+    Role.OtherAccount -> "Рахунок кореспондента"
   ) ++ line.map(Role.Line -> _)
 
   "A bank's export" should "have its columns proposed" in {
@@ -341,7 +345,9 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
           Role.Payee,
           Role.Purpose,
           Role.TaxNumber,
-          Role.Document
+          Role.Document,
+          Role.OwnAccount,
+          Role.OtherAccount
           // Nothing but short numbers stand in that of the local money.
         )).values.toSet + InLocal
       headings(file).columns.flatMap(_.asked) shouldBe empty

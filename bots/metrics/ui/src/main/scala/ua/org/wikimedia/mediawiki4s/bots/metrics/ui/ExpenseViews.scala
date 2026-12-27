@@ -162,7 +162,9 @@ object ExpenseHeadingView:
       "payee",
       "purpose",
       "taxNumber",
-      "document"
+      "document",
+      "ownAccount",
+      "otherAccount"
     )
 
   private[ui] def of(heading: ExpenseHeading): ExpenseHeadingView = ExpenseHeadingView(
@@ -385,7 +387,9 @@ object WrittenWayView:
     way.likely.map(_.map(_.value))
   )
 
-/** How many `rows` of a fund stand in two tables, or again in one, whose name is then both. */
+/** How many `rows` of a fund may stand in two tables, which is not known, so that all are counted,
+  * or again in one, whose name is then both.
+  */
 final case class RepeatedView(
     fund: String,
     table: String,
@@ -403,20 +407,36 @@ object RepeatedView:
     repeated.rows
   )
 
+/** So many `payments` stand in both tables for certain, and are counted once. */
+final case class JoinedView(table: String, other: String, payments: Int) derives ReadWriter
+
+object JoinedView:
+  private[ui] def of(joined: Joined): JoinedView =
+    JoinedView(joined.table, joined.other, joined.payments)
+
 /** What was spent of all funds in the year, in the local money that was paid; `others` are the rows
   * that are not in the `sum`, which is `None` where no row is in it, as without a `currency`.
+  * `missingFunds` are the ids of the funds that have a line in the year and of whose spending no
+  * table tells anything: with one of them the sum is `atLeast` what is given.
   */
 final case class AllSpentView(
     currency: Option[String],
     sum: Option[BigDecimal],
     rows: Int,
     others: TallyView,
+    missingFunds: Vector[String],
     atLeast: Boolean
 ) derives ReadWriter
 
 object AllSpentView:
-  private[ui] def of(all: AllSpent): AllSpentView =
-    AllSpentView(all.currency, all.sum, all.rows, TallyView.of(all.others), all.isAtLeast)
+  private[ui] def of(all: AllSpent): AllSpentView = AllSpentView(
+    all.currency,
+    all.sum,
+    all.rows,
+    TallyView.of(all.others),
+    all.missing,
+    all.isAtLeast
+  )
 
 /** One of a `currency` is `rate` of the `local` one in a `period`, `2026-03` or `2026`. */
 final case class RateView(currency: String, local: String, period: String, rate: BigDecimal)
@@ -587,5 +607,5 @@ final case class MoveTriedView(from: LineAfterView, to: LineAfterView) derives R
 private val Cents = 2
 
 /** A sum that a rate made has many digits, of which none after the cents says anything. */
-private def inCents(sum: BigDecimal): BigDecimal =
+private[ui] def inCents(sum: BigDecimal): BigDecimal =
   if sum.scale > Cents then sum.setScale(Cents, RoundingMode.HALF_UP) else sum

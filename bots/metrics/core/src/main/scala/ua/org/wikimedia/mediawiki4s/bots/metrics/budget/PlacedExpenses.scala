@@ -24,15 +24,16 @@ final case class TableOfExpenses(
 final case class LineAt(fund: String, year: Option[Int], key: LineKey)
 
 /** An expense of a line, by its table and its row there. The `amount` is in the fund's currency, a
-  * refund negative; `own` is the row's money as it was paid, `None` where only the amount in the
-  * fund's currency is known.
+  * refund negative; its `category` is by a person's word, and `own` is the row's money as it was
+  * paid, `None` where only the amount in the fund's currency is known.
   */
 final case class Spent(
     table: String,
     at: Int,
     date: LocalDate,
     amount: BigDecimal,
-    own: Option[Money]
+    own: Option[Money],
+    category: Option[CategoryKey]
 ) extends Unshown
 
 /** Why a row is not counted, the first of these that holds; `id` is its name in the data. */
@@ -66,6 +67,12 @@ enum UnusedReason(val id: String):
     * Or a person put the payment on such a line.
     */
   case LineGone extends UnusedReason("line-gone")
+
+  /** Its tables name different lines, and nobody chose one. */
+  case LinesDiffer extends UnusedReason("lines-differ")
+
+  /** Its tables have different sums of it in the fund's currency. */
+  case SumsDiffer extends UnusedReason("sums-differ")
 
   /** It has no amount, or one that could not be read. */
   case NoAmount extends UnusedReason("no-amount")
@@ -109,6 +116,25 @@ object Unused:
 
 /** A fund with one of its budget years, `None` for a fund that is not looked at by year. */
 final case class FundAt(fund: String, year: Option[Int])
+
+/** A fund with the year of one of its payments: the budget year for a fund that is looked at by
+  * year, and else that of the payment's day.
+  */
+final case class PaidIn(fund: String, year: Int)
+
+/** The days of one `table`, by its name: from that of its `first` row to that of its `last`, of
+  * whatever fund these are and counted or not, days after today left out. With them the last day,
+  * by fund and year, of its payments: `own` of those that are of the fund by what the row or its
+  * table tells, and `put` of those that a person put on a line of another fund than that. A row
+  * whose budget year is not known tells of no fund that is looked at by year.
+  */
+final case class Covered(
+    table: String,
+    first: LocalDate,
+    last: LocalDate,
+    own: Map[PaidIn, LocalDate],
+    put: Map[PaidIn, LocalDate]
+)
 
 /** What is known of a payment that is not counted, without its money. The `fund`, the budget `year`
   * and the `day` are `None` where they are not known, the year also of a fund that is not looked at
@@ -183,6 +209,9 @@ final case class Repeated(
     rows: Int
 )
 
+/** How many `payments` stand in both of two tables for certain, and are counted once. */
+final case class Joined(table: String, other: String, payments: Int)
+
 /** The payments of a `year`, by their days, that a person said were not paid from a grant. */
 final case class OfNoGrant(year: Int, paid: Tally, received: Tally)
 
@@ -223,17 +252,18 @@ final case class RateLacking(
 
 /** The expenses by budget line, and all that is to be told of the others.
   *
-  * `spent` has a line's own rows, not those of the lines under it. `until` is the last day by fund
-  * and budget year that any of its rows has, counted or not, days after today left out: where it
-  * has none, nothing is known of that year. `years` are those of all such rows, of a fund that is
-  * not looked at by year those of their days. `uncounted` are the payments that are not counted,
-  * equal ones once, and `withoutRate` has by such a year the money of the rows that lack nothing
-  * but a rate, a refund negative; `ratesLacking` tells those rates. `ofTables` has the rows of each
-  * table that is read by its name. `gone` are the pairs whose line is not in the budget, with rows
-  * or without, and `replaced` the names of the tables that are left out, since another stands in
-  * their place. `zeroInFund` is by table how many rows are counted by a rate, or as they are,
-  * though they have a 0 in the fund's currency beside an amount. `maybeLostZero` has by table the
-  * numbers of the rows of [[ExpenseNote.MaybeLostZero]].
+  * `spent` has a line's own rows, not those of the lines under it. `covered` has the days of each
+  * table that has one, in the order of the tables: [[Spending]] tells by them from which day to
+  * which a fund is known. `years` are those of all rows until today whose year is known, of a fund
+  * that is not looked at by year those of their days. `uncounted` are the payments that are not
+  * counted, equal ones once, and `withoutRate` has by such a year the money of the rows that lack
+  * nothing but a rate, a refund negative; `ratesLacking` tells those rates. `ofTables` has the rows
+  * of each table that is read by its name: a payment of two tables is a row of each. `gone` are the
+  * pairs whose line is not in the budget, with rows or without, and `replaced` the names of the
+  * tables that are left out, since another stands in their place. `zeroInFund` is by table how many
+  * rows are counted by a rate, or as they are, though they have a 0 in the fund's currency beside
+  * an amount. `maybeLostZero` has by table the numbers of the rows of
+  * [[ExpenseNote.MaybeLostZero]].
   *
   * `payments` has how each payment of the tables is known again, with how many equal ones there are
   * in one table; where two tables have another number of them, both. `ofNoGrant` are in no other
@@ -244,13 +274,14 @@ final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
     unused: Vector[Unused],
     ways: Vector[WrittenWay],
-    until: Map[FundAt, LocalDate],
+    covered: Vector[Covered],
     years: Set[Int],
     uncounted: Set[Uncounted],
     withoutRate: Map[Int, Vector[Money]],
     ratesLacking: Vector[RateLacking],
     ofTables: Map[String, RowsPlaced],
     repeated: Vector[Repeated],
+    joined: Vector[Joined],
     gone: Vector[LinePair],
     replaced: Vector[String],
     zeroInFund: Map[String, Int],
@@ -291,4 +322,5 @@ object Expenses:
       files: SpendingFiles,
       today: LocalDate
   ): Vector[Payment] =
-    ExpensePlacing(tables, budget, files.pairs, files.choices, files.rates, today).payments
+    ExpensePlacing(tables, budget, files.pairs, files.choices, files.rates, today)
+      .payments(files.categories.getOrElse(Vector.empty))

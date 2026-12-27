@@ -1,6 +1,6 @@
 {
   "year": 2026,
-  "version": "27a71b865faeb4481b0044156f1c327d43d70c33d29f3e5d73ec6c7592360d9c",
+  "version": "f07e81e1684ab5255d6308ddb6ea84b357e38d5ae9a20196cd6bbb14022006d5",
   "canSave": true,
   "funds": [
     {
@@ -49,6 +49,20 @@
               "amount": "490"
             }
           ],
+          "categories": [
+            {
+              "category": "postage",
+              "amount": "90"
+            },
+            {
+              "category": "prizes",
+              "amount": "350"
+            },
+            {
+              "category": null,
+              "amount": "50"
+            }
+          ],
           "moves": [],
           "pays": null,
           "activity": null,
@@ -83,6 +97,12 @@
               "months": [
                 {
                   "month": "2026-01",
+                  "amount": "350"
+                }
+              ],
+              "categories": [
+                {
+                  "category": "prizes",
                   "amount": "350"
                 }
               ],
@@ -124,6 +144,16 @@
                   "amount": "140"
                 }
               ],
+              "categories": [
+                {
+                  "category": "postage",
+                  "amount": "90"
+                },
+                {
+                  "category": null,
+                  "amount": "50"
+                }
+              ],
               "moves": [],
               "pays": null,
               "activity": null,
@@ -159,6 +189,7 @@
           "reported": null,
           "over": false,
           "months": [],
+          "categories": [],
           "moves": [],
           "pays": null,
           "activity": null,
@@ -187,7 +218,21 @@
           "atMost": true
         },
         "reported": null,
-        "note": null
+        "note": null,
+        "categories": [
+          {
+            "category": "postage",
+            "amount": "90"
+          },
+          {
+            "category": "prizes",
+            "amount": "350"
+          },
+          {
+            "category": null,
+            "amount": "50"
+          }
+        ]
       },
       "findings": [],
       "explained": [],
@@ -243,8 +288,9 @@
   ],
   "problems": [],
   "tables": {
-    "version": "c057b2c703378f81e3d40c4fe299bcce33da6fcec83a0a52712fb63b82f8b2f4",
+    "version": "ca1b779f3d41bee462c7897651e34e10d42dc0719e586e9809240d733e49c641",
     "files": [
+      "later.csv",
       "plan.xlsx",
       "report.xlsx",
       "statement.csv"
@@ -278,7 +324,9 @@
             "payee": "To whom",
             "purpose": "What for",
             "taxNumber": null,
-            "document": "Document"
+            "document": "Document",
+            "ownAccount": "Account",
+            "otherAccount": "Payee account"
           }
         },
         "problem": null,
@@ -287,6 +335,50 @@
         "notOnLines": 1,
         "first": "2026-01-10",
         "last": "2026-01-21",
+        "replaced": false,
+        "totals": 0,
+        "zeroInFund": 0,
+        "again": 0,
+        "overlaps": [],
+        "notes": []
+      },
+      {
+        "name": "later.csv",
+        "asked": {
+          "file": "later.csv",
+          "sheet": null,
+          "fund": "main",
+          "currency": "USD",
+          "replaces": [],
+          "columns": {
+            "head": null,
+            "separator": null,
+            "date": "Day",
+            "amount": "Sum",
+            "line": null,
+            "currency": null,
+            "inFund": null,
+            "fund": null,
+            "year": null,
+            "payments": "positive",
+            "received": null,
+            "dates": null,
+            "trueDates": null,
+            "decimal": null,
+            "payee": "To whom",
+            "purpose": "What for",
+            "taxNumber": null,
+            "document": "Document",
+            "ownAccount": "Account",
+            "otherAccount": "Payee account"
+          }
+        },
+        "problem": null,
+        "rows": 1,
+        "onLines": 0,
+        "notOnLines": 1,
+        "first": "2026-01-20",
+        "last": "2026-01-20",
         "replaced": false,
         "totals": 0,
         "zeroInFund": 0,
@@ -347,6 +439,7 @@
       "sums": [],
       "unsummed": 0
     },
+    "missingFunds": [],
     "atLeast": true
   },
   "rates": [],
@@ -354,7 +447,7 @@
   "proposedRates": [],
   "pairs": [],
   "payments": {
-    "version": "3283b9e0db4245090d5157e68f789e357b9c9ccf7ad1dbb046d00aa6a7b2338f",
+    "version": "f9fd60a30fd1b69c33af19a2e0ec6c724b917a8a8c41fe082dcc2b1a1d94aa2b",
     "noGrant": {
       "paid": {
         "rows": 1,
@@ -375,5 +468,87 @@
     "withoutPayment": 0,
     "otherNumber": 0,
     "gone": 0
-  }
+  },
+  "joined": [
+    {
+      "table": "statement.csv",
+      "other": "later.csv",
+      "payments": 1
+    }
+  ],
+  "categories": {
+    "version": "814aa66270df7500d8ef355fb6863ff038b2327d206802d2c9900d8431b9e378",
+    "all": [
+      {
+        "key": "prizes",
+        "name": "Prizes",
+        "payments": 1
+      },
+      {
+        "key": "souvenirs",
+        "name": "Souvenirs",
+        "payments": 0
+      },
+      {
+        "key": "travel",
+        "name": "Travel",
+        "payments": 0
+      },
+      {
+        "key": "accommodation",
+        "name": "Accommodation",
+        "payments": 0
+      },
+      {
+        "key": "food",
+        "name": "Food",
+        "payments": 0
+      },
+      {
+        "key": "printing",
+        "name": "Printing",
+        "payments": 0
+      },
+      {
+        "key": "postage",
+        "name": "Postage",
+        "payments": 1
+      },
+      {
+        "key": "services",
+        "name": "Services",
+        "payments": 0
+      },
+      {
+        "key": "bank-fees",
+        "name": "Bank fees",
+        "payments": 0
+      }
+    ],
+    "unknown": [],
+    "offered": []
+  },
+  "byCategory": [
+    {
+      "currency": "USD",
+      "funds": [
+        "main"
+      ],
+      "sums": [
+        {
+          "category": "postage",
+          "amount": "90"
+        },
+        {
+          "category": "prizes",
+          "amount": "350"
+        },
+        {
+          "category": null,
+          "amount": "50"
+        }
+      ],
+      "atLeast": true
+    }
+  ]
 }

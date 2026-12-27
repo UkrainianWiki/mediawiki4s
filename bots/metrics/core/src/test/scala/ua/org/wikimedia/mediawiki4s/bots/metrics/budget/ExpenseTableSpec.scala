@@ -76,6 +76,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       LineCell.Text,
       NotChosen,
       "",
+      PaymentAccounts.Nothing,
       PaymentWords.Nothing
     )
 
@@ -140,6 +141,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
           LineCell.Text,
           Is(2025),
           "",
+          PaymentAccounts.Nothing,
           PaymentWords.Nothing
         ),
         ExpenseRow(
@@ -153,6 +155,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
           LineCell.Text,
           Empty,
           "",
+          PaymentAccounts.Nothing,
           PaymentWords.Nothing
         )
       ),
@@ -344,6 +347,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
         LineCell.Text,
         Is(2025),
         "",
+        PaymentAccounts.Nothing,
         PaymentWords.Nothing
       )
     found shouldBe ExpensesRead(
@@ -1228,7 +1232,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(
         Some(Role.Date),
         None,
-        None,
+        Some(Role.OwnAccount),
         None,
         None,
         Some(Role.Purpose),
@@ -1582,6 +1586,81 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     results.lift(1).getOrElse("") should (include("ExpenseRow") and not include "1.234")
     read(good, Chosen.copy(decimal = Some('.'))).rows.flatMap(_.amount) should
       contain(BigDecimal("1.234"))
+  }
+
+  "Accounts" should "be proposed by their headings alone, and told apart" in {
+    val file = csv(
+      "Дата;Номер документа;Рахунок;Рахунок кореспондента;Сума",
+      "31.03.2026;17;XX00EXAMPLE1;XX00EXAMPLE2;5"
+    )
+    headings(file).map(_.proposal) shouldBe Vector(
+      Some(Role.Date),
+      Some(Role.Document),
+      Some(Role.OwnAccount),
+      Some(Role.OtherAccount),
+      Some(Role.Amount)
+    )
+    headings(file).flatMap(_.examples).mkString should not include "EXAMPLE"
+    for (heading, role) <- Vector(
+        "Account" -> Role.OwnAccount,
+        "Own account" -> Role.OwnAccount,
+        "Payer's account" -> Role.OwnAccount,
+        "Рахунок платника" -> Role.OwnAccount,
+        "Beneficiary account" -> Role.OtherAccount,
+        "Payee's IBAN" -> Role.OtherAccount,
+        "Рахунок отримувача" -> Role.OtherAccount,
+        "№ рахунку контрагента" -> Role.OtherAccount
+      )
+    do withClue(heading)(ExpenseWords.describing(heading) shouldBe Some(role))
+    for heading <- Vector("Account manager", "Дебет рахунок", "Валюта рахунку", "Account name") do
+      withClue(heading)(ExpenseWords.describing(heading) shouldBe None)
+  }
+
+  it should "be read as they are compared, and none that is not certain" in {
+    val columns = Chosen.copy(described =
+      PaymentColumns.Nothing.copy(ownAccount = Some("Own"), otherAccount = Some("Other"))
+    )
+    def of(own: String, other: String) =
+      read(tsv("Date|Sum|Line|Own|Other", s"2026-03-31|5|1.1|$own|$other"), columns).rows
+        .map(_.accounts)
+    of("xx00 exam-ple1", "XX00EXAMPLE2") shouldBe
+      Vector(PaymentAccounts("XX00EXAMPLE1", "XX00EXAMPLE2"))
+    for text <- Vector("", "-", "none", "0000000", "2.6E+13", "17", "Example Shop 12, room 3") do
+      withClue(text)(of(text, text) shouldBe Vector(PaymentAccounts.Nothing))
+    of("XX00EXAMPLE1", "XX00EXAMPLE2").toString should not include "EXAMPLE"
+    // A workbook's number of so many digits has lost its last ones.
+    val book = xlsx(
+      row(text("Date"), text("Sum"), text("Line"), text("Own"), text("Other")),
+      row(
+        text("2026-03-31"),
+        number("5"),
+        text("1"),
+        number("26001234567890123"),
+        number("26001234")
+      )
+    )
+    read(book, columns).rows.map(_.accounts) shouldBe Vector(PaymentAccounts("", "26001234"))
+  }
+
+  it should "be in a column that is no other, by the choice or by its heading" in {
+    val own = Some("Own")
+    val fit = Chosen.copy(described =
+      PaymentColumns.Nothing.copy(ownAccount = own, otherAccount = Some("Other"))
+    )
+    fit.showsPeople shouldBe false
+    fit.withoutPeople shouldBe fit
+    for columns <- Vector(
+        fit.copy(line = own),
+        fit.copy(fund = own),
+        fit.copy(described = fit.described.copy(payee = own)),
+        fit.copy(described = fit.described.copy(purpose = own)),
+        fit.copy(described = fit.described.copy(taxNumber = own)),
+        fit.copy(described = fit.described.copy(document = own)),
+        fit.copy(described = fit.described.copy(otherAccount = own)),
+        Chosen.copy(described = PaymentColumns.Nothing.copy(payee = Some("Рахунок"))),
+        Chosen.copy(described = PaymentColumns.Nothing.copy(document = Some("Рахунок")))
+      )
+    do withClue(columns)(columns.showsPeople shouldBe true)
   }
 
   "A file" should "be read again when it is asked again" in {

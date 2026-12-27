@@ -1,6 +1,6 @@
 {
   "year": 2026,
-  "version": "1b802495736a40e579bc5ffae4bfc9004d9eedeaf72a53fd7d1aa71186908e7c",
+  "version": "534111f68c3ef74a7d716cb583da50980cbb793c15893d2837a8f1f4709075d5",
   "canSave": true,
   "funds": [
     {
@@ -49,6 +49,12 @@
               "amount": "562.5"
             }
           ],
+          "categories": [
+            {
+              "category": null,
+              "amount": "562.5"
+            }
+          ],
           "moves": [],
           "pays": null,
           "activity": null,
@@ -83,6 +89,12 @@
               "months": [
                 {
                   "month": "2026-01",
+                  "amount": "100"
+                }
+              ],
+              "categories": [
+                {
+                  "category": null,
                   "amount": "100"
                 }
               ],
@@ -134,6 +146,12 @@
                   "amount": "462.5"
                 }
               ],
+              "categories": [
+                {
+                  "category": null,
+                  "amount": "462.5"
+                }
+              ],
               "moves": [],
               "pays": null,
               "activity": null,
@@ -169,6 +187,7 @@
           "reported": null,
           "over": false,
           "months": [],
+          "categories": [],
           "moves": [
             {
               "at": 0,
@@ -207,7 +226,13 @@
           "atMost": true
         },
         "reported": null,
-        "note": null
+        "note": null,
+        "categories": [
+          {
+            "category": null,
+            "amount": "562.5"
+          }
+        ]
       },
       "findings": [
         {
@@ -273,7 +298,7 @@
   ],
   "problems": [],
   "tables": {
-    "version": "ee3e84fd993e1165eb8149aaeffc3f9f94c226bc42a266f93219c1f3e4abaa12",
+    "version": "273a402bda20a056bf929345fcc02a229cd88572ce86e5c944aa152f1570e0db",
     "files": [
       "expenses.tsv",
       "plan.xlsx",
@@ -309,7 +334,9 @@
             "payee": null,
             "purpose": null,
             "taxNumber": null,
-            "document": null
+            "document": null,
+            "ownAccount": null,
+            "otherAccount": null
           }
         },
         "problem": null,
@@ -351,7 +378,9 @@
             "payee": null,
             "purpose": null,
             "taxNumber": null,
-            "document": null
+            "document": null,
+            "ownAccount": null,
+            "otherAccount": null
           }
         },
         "problem": {
@@ -504,6 +533,7 @@
       "sums": [],
       "unsummed": 0
     },
+    "missingFunds": [],
     "atLeast": true
   },
   "rates": [
@@ -531,5 +561,110 @@
     "withoutPayment": 0,
     "otherNumber": 0,
     "gone": 0
-  }
+  },
+  "joined": [],
+  "categories": {
+    "version": "",
+    "all": [],
+    "unknown": [],
+    "offered": [
+      {
+        "language": "en",
+        "categories": [
+          {
+            "key": "prizes",
+            "name": "Prizes"
+          },
+          {
+            "key": "souvenirs",
+            "name": "Souvenirs"
+          },
+          {
+            "key": "travel",
+            "name": "Travel"
+          },
+          {
+            "key": "accommodation",
+            "name": "Accommodation"
+          },
+          {
+            "key": "food",
+            "name": "Food"
+          },
+          {
+            "key": "printing",
+            "name": "Printing"
+          },
+          {
+            "key": "postage",
+            "name": "Postage"
+          },
+          {
+            "key": "services",
+            "name": "Services"
+          },
+          {
+            "key": "bank-fees",
+            "name": "Bank fees"
+          }
+        ]
+      },
+      {
+        "language": "uk",
+        "categories": [
+          {
+            "key": "prizes",
+            "name": "Призи"
+          },
+          {
+            "key": "souvenirs",
+            "name": "Сувеніри"
+          },
+          {
+            "key": "travel",
+            "name": "Проїзд"
+          },
+          {
+            "key": "accommodation",
+            "name": "Проживання"
+          },
+          {
+            "key": "food",
+            "name": "Харчування"
+          },
+          {
+            "key": "printing",
+            "name": "Друк"
+          },
+          {
+            "key": "postage",
+            "name": "Поштові витрати"
+          },
+          {
+            "key": "services",
+            "name": "Послуги"
+          },
+          {
+            "key": "bank-fees",
+            "name": "Банківські комісії"
+          }
+        ]
+      }
+    ]
+  },
+  "byCategory": [
+    {
+      "currency": "USD",
+      "funds": [
+        "main"
+      ],
+      "sums": [
+        {
+          "category": null,
+          "amount": "562.5"
+        }
+      ],
+      "atLeast": true
+    }
+  ]
 }

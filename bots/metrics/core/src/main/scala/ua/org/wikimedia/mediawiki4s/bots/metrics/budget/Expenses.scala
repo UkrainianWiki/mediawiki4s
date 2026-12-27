@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.time.LocalDate
+import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{Workbook, WorkbookError}
 
@@ -45,6 +46,25 @@ final case class PaymentWords(payee: String, purpose: String, taxNumber: String)
 object PaymentWords:
   val Nothing: PaymentWords = PaymentWords("", "", "")
 
+/** The accounts of a payment: `own` is the affiliate's, and `other` that of whom it was paid to or
+  * received from, each empty where nothing tells it for certain. They are only compared, by which a
+  * payment is known in two statements, and never told, kept or shown.
+  */
+final case class PaymentAccounts(own: String, other: String) extends Unshown
+
+object PaymentAccounts:
+  val Nothing: PaymentAccounts = PaymentAccounts("", "")
+
+  private val Between = """[\s\p{Z}-]+""".r
+
+  /** With a digit: a name is no account. `2.6E+13` is of many. */
+  private val Account = "(?=.*[0-9])[A-Z0-9]{5,34}".r
+
+  /** An account as it is compared, empty for a text that is none, as `000000`. */
+  private[budget] def account(text: String): String =
+    val bare = Between.replaceAllIn(text, "").toUpperCase(Locale.ROOT)
+    if Account.matches(bare) && bare.distinct.sizeIs > 1 then bare else ""
+
 /** An expense as the accounting has it: what was paid is positive, and a refund, or any other money
   * received, negative. A `date` or an `amount` that is `None` is not there or could not be read.
   * `at` is the row's number as a spreadsheet program shows it, `inFund` the amount in the fund's
@@ -67,6 +87,7 @@ final case class ExpenseRow(
     as: LineCell,
     year: Told[Int],
     document: String,
+    accounts: PaymentAccounts,
     words: PaymentWords
 ) extends Unshown
 

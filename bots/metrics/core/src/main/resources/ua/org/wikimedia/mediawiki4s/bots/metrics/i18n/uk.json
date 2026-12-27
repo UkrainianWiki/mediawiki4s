@@ -181,5 +181,14 @@
 	"metrics-date-history": "Редагування взято зі щомісячних файлів історії редагувань Вікімедіа, версія $1. Вони показують вікі такими, якими ті були на час створення файлів, на початку наступного місяця.",
 	"metrics-date-history-wikis": "Редагування для цих заходів взято не з файлів: $1.",
 	"metrics-date-history-partly": "Частину редагувань для цих заходів взято не з файлів: $1.",
-	"metrics-date-changing": "Згодом сторінки вилучають, а облікові записи перейменовують, тож інший підрахунок може дати інші числа."
+	"metrics-date-changing": "Згодом сторінки вилучають, а облікові записи перейменовують, тож інший підрахунок може дати інші числа.",
+	"metrics-category-prizes": "Призи",
+	"metrics-category-souvenirs": "Сувеніри",
+	"metrics-category-travel": "Проїзд",
+	"metrics-category-accommodation": "Проживання",
+	"metrics-category-food": "Харчування",
+	"metrics-category-printing": "Друк",
+	"metrics-category-postage": "Поштові витрати",
+	"metrics-category-services": "Послуги",
+	"metrics-category-bank-fees": "Банківські комісії"
 }

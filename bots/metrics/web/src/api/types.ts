@@ -1216,6 +1216,8 @@ export const unusedReasons = [
   'lost-zero',
   'unknown-line',
   'line-gone',
+  'lines-differ',
+  'sums-differ',
   'no-amount',
   'no-currency',
   'no-rate'
@@ -1235,7 +1237,9 @@ export const expenseColumns = [
   'payee',
   'purpose',
   'taxNumber',
-  'document'
+  'document',
+  'ownAccount',
+  'otherAccount'
 ] as const
 export type ExpenseColumn = (typeof expenseColumns)[number]
 
@@ -1422,6 +1426,8 @@ export interface BudgetLineView {
   /** What was spent by month, in their order. */
   months: MonthView[]
   /** Those from the line itself and to it. */
+  /** They make what was `spent`, and are at least that where it is. */
+  categories: CategorySumView[]
   moves: MoveView[]
   pays: PaysForView | null
   /** The id of an activity. */
@@ -1441,6 +1447,8 @@ export interface BudgetTotalView {
   left: LeftView | null
   reported: BudgetSumView | null
   note: string | null
+  /** They make what was `spent`. */
+  categories: CategorySumView[]
 }
 
 /** Two sums that do not go together. `key`, `sum` and `other` are given back to explain it. */
@@ -1507,11 +1515,18 @@ export interface ExpenseColumns {
   dates: DateOrder | null
   trueDates: TrueDateKind | null
   decimal: Decimal | null
-  /** The last four are those by which a person knows a payment: `PaymentsAnswer` alone has them. */
+  /**
+   * The last six are those by which a payment is known. `PaymentsAnswer` alone tells what the first
+   * four of them have, and no answer what the accounts are, which are only compared.
+   */
   payee: string | null
   purpose: string | null
   taxNumber: string | null
   document: string | null
+  /** The payer's own. */
+  ownAccount: string | null
+  /** The payee's. */
+  otherAccount: string | null
 }
 
 /** A table that is chosen; every key has to be there. */
@@ -1649,7 +1664,7 @@ export interface ChangedNumberView {
   text: string
 }
 
-/** Rows of a fund that stand in two tables, or again in one, whose name is then both. */
+/** Rows of a fund that may stand in two tables, or again in one, whose name is then both. */
 export interface RepeatedView {
   fund: string
   table: string
@@ -1676,6 +1691,47 @@ export interface RateNeededView {
   months: { month: string; rows: number }[]
 }
 
+/** Payments that stand in both tables for certain: they are counted once. */
+export interface JoinedView {
+  table: string
+  other: string
+  payments: number
+}
+
+/** What was spent of a `category` by its key; `null` for the payments without one. */
+export interface CategorySumView {
+  category: string | null
+  amount: Amount
+}
+
+/** What was spent of all funds of a currency in the year, by category. */
+export interface CategoryTotalsView {
+  currency: string
+  /** Their ids. */
+  funds: string[]
+  sums: CategorySumView[]
+  atLeast: boolean
+}
+
+export interface CategoryView {
+  key: string
+  name: string
+  /** How many of all years and tables a person put in it. */
+  payments: number
+}
+
+/** The project's categories of payments. */
+export interface CategoriesView {
+  /** That of their file, empty without one; `CategoriesRequest` gives it back. */
+  version: string
+  /** In the order of the list. */
+  all: CategoryView[]
+  /** Keys that payments have and the list lacks. */
+  unknown: { key: string; payments: number }[]
+  /** Lists to begin with, one a language, with the same keys; empty once the project has one. */
+  offered: { language: string; categories: { key: string; name: string }[] }[]
+}
+
 /** What was spent of all funds in the year, in local money as it was paid. */
 export interface AllSpentView {
   currency: string | null
@@ -1684,6 +1740,9 @@ export interface AllSpentView {
   rows: number
   /** Those that are not in the sum. */
   others: TallyView
+  /** The ids of the funds that have a line in the year and of whose spending no table tells. */
+  missingFunds: string[]
+  /** Also with a missing fund. */
   atLeast: boolean
 }
 
@@ -1729,7 +1788,7 @@ export interface OurActivity {
 /** `GET api/budget/{year}`, and what each change of the budget is answered with. */
 export interface BudgetAnswer {
   year: number
-  /** That of the seven files of the budget together; a save gives it back. */
+  /** That of the eight files of the budget together; a save gives it back. */
   version: string
   canSave: boolean
   /** All of the project's. */
@@ -1764,6 +1823,11 @@ export interface BudgetAnswer {
   pairs: LinePairView[]
   /** What was chosen for single payments, which `PaymentsAnswer` tells. */
   payments: PaymentSumsView
+  /** Of all years. */
+  joined: JoinedView[]
+  categories: CategoriesView
+  /** One for each currency of the funds, never two together. */
+  byCategory: CategoryTotalsView[]
 }
 
 /** What the budget tells of the choices for payments, by sums and numbers alone. */
@@ -1787,11 +1851,17 @@ export interface LineAt {
   key: string
 }
 
-/** What a person chose for a payment or a part of it; without a fund and a key: not from a grant. */
+/**
+ * What a person chose for a payment or a part of it: a line, or `noGrant`, or neither, which leaves
+ * it where its table has it and needs a category.
+ */
 export interface ChosenPart {
   fund: string | null
   year: number | null
   key: string | null
+  noGrant: boolean
+  /** The key of a category. */
+  category: string | null
   /** With the payment's sign; `null` for the whole payment. */
   part: Amount | null
 }
@@ -1809,6 +1879,8 @@ export interface PaymentName {
 /** Where a payment, or a part of it, stands now: one of the last three is there. */
 export interface PlacedPartView {
   amount: Amount | null
+  /** The key of its category, which the project's list may lack. */
+  category: string | null
   line: LineAt | null
   noGrant: boolean
   /** Why it is not counted. */
@@ -1830,11 +1902,15 @@ export interface PaymentView {
   purpose: string
   /** How the table names its line. */
   written: string
+  /** The rows of other tables that are the same payment. A choice is for all of them. */
+  others: { table: string; row: number; written: string }[]
   parts: PlacedPartView[]
   /** `null` where nobody chose. */
   choice: ChosenPart[] | null
   /** The likeliest first; nothing counts there until a person takes one. */
   suggested: LineAt[]
+  /** The same of categories, by their keys. */
+  suggestedCategories: string[]
 }
 
 /**
@@ -2035,6 +2111,22 @@ export interface PaymentsRequest {
   version: string
   year: number
   payments: (PaymentName & { parts: ChosenPart[] })[]
+  /**
+   * The language of the offered list that becomes the project's when a category is chosen before
+   * there is one; `null` where no offered category is.
+   */
+  offered: string | null
+}
+
+/** `PUT api/budget/categories`: the whole list in its new order. */
+export interface CategoriesRequest {
+  /** That of `CategoriesView`, not the budget's. */
+  version: string
+  year: number
+  /** A new one has no `key`; a list to begin with may take the offered keys. */
+  categories: { key: string | null; name: string }[]
+  /** Those that go though payments have them, each with the number of these; else it is refused. */
+  removed: { key: string; payments: number }[]
 }
 
 /** Puts these rates in place of all of the project's. */

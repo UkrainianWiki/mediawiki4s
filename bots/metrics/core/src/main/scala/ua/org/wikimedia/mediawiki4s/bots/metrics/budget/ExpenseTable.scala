@@ -64,42 +64,49 @@ final case class Columns(
     described: PaymentColumns
 ):
 
-  /** The same without the columns that tell of people. */
+  /** The same without the columns whose values a person sees with a payment. */
   def withoutPeople: Columns =
-    copy(described = PaymentColumns(None, None, None, described.document))
+    copy(described = described.copy(payee = None, purpose = None, taxNumber = None))
 
   /** Whether a column that tells of people is chosen as another one too, whose values are kept or
-    * shown: the payee's, the purpose's or the tax number's, by this choice or by its heading. The
-    * document's is not to have any heading that may tell of people.
+    * shown: the payee's, the purpose's, the tax number's or an account's, by this choice or by its
+    * heading. The document's is not to have any heading that may tell of people.
     */
   def showsPeople: Boolean =
-    val ofPeople = Vector(described.payee, described.purpose, described.taxNumber).flatten.toSet
+    val accounts = Vector(described.ownAccount, described.otherAccount).flatten
+    val shown = Vector(described.payee, described.purpose, described.taxNumber).flatten
+    val ofPeople = (shown ++ accounts).toSet
     val received = payments.collect { case Payments.OwnColumn(of) => of }.flatten
     val others = Vector(date, amount) ++
       Vector(line, currency, inFund, fund, year, received, described.document).flatten
     others.exists(name => ofPeople(name) || ExpenseWords.isOfPeople(name)) ||
+    shown.exists(name => accounts.contains(name) || ExpenseWords.isAccount(name)) ||
+    accounts.distinct != accounts ||
     described.document.exists(ExpenseWords.isPrivate)
 
 /** The columns by which a person knows a payment, none of which has to be there; `taxNumber` is the
-  * payee's, and `document` the number of the payment's document.
+  * payee's, `document` the number of the payment's document, `ownAccount` the affiliate's account
+  * and `otherAccount` that of the payee, or of whom money was received from.
   */
 final case class PaymentColumns(
     payee: Option[String],
     purpose: Option[String],
     taxNumber: Option[String],
-    document: Option[String]
+    document: Option[String],
+    ownAccount: Option[String],
+    otherAccount: Option[String]
 )
 
 object PaymentColumns:
-  val Nothing: PaymentColumns = PaymentColumns(None, None, None, None)
+  val Nothing: PaymentColumns = PaymentColumns(None, None, None, None, None, None)
 
 /** What a column of a table of expenses can be; `Received` is what came in where the payments have
-  * a column of their own. The last four are the [[PaymentColumns]], proposed by their headings
-  * alone and never shown.
+  * a column of their own. The last six are the [[PaymentColumns]], proposed by their headings alone
+  * and never shown.
   */
 enum ExpenseColumn:
   case Date, Amount, Received, Line, Currency, InFund, Fund, Year, Payee, Purpose, TaxNumber,
-    Document
+    Document, OwnAccount, OtherAccount
 
 /** A column to choose from. `name` is its heading, with its place among those of the same heading
   * (`Sum (2)`), or its letter where it has none. The `examples`, three at most, are only of a

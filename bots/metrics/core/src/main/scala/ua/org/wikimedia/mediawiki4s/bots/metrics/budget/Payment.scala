@@ -17,6 +17,7 @@ enum PaymentPlace:
   */
 final case class PlacedPart(
     place: PaymentPlace,
+    category: Option[CategoryKey],
     money: Option[Money],
     fund: Option[String],
     year: Option[Int]
@@ -26,11 +27,15 @@ final case class PlacedPart(
     case PaymentPlace.NotCounted(_) => true
     case _                          => false
 
+/** Where a payment stands again: `at` this number of another `table`, which names its line so. */
+final case class PaymentRow(table: String, at: Int, written: String) extends Unshown
+
 /** A payment as a person sees it who puts it on a line: the row `at` this number of a `table`, with
   * its `words`. `paid` is how a choice names it, `None` where its day or its money is not known, so
   * that nobody can choose, and `document` the number of its document. `written` is how the table
-  * names its line, and `suggested` are lines on which nothing counts until a person takes one: only
-  * of a payment that is on none.
+  * names its line, and `others` are the rows of other tables that are the same payment. On a
+  * `suggested` line nothing counts until a person takes it, and there is one only for a payment
+  * that is on none; so it is with the `suggestedCategories` of one that has none.
   */
 final case class Payment(
     table: String,
@@ -41,9 +46,11 @@ final case class Payment(
     document: String,
     words: PaymentWords,
     written: String,
+    others: Vector[PaymentRow],
     parts: Vector[PlacedPart],
     choice: Option[PaymentChoice],
-    suggested: Vector[LineAt]
+    suggested: Vector[LineAt],
+    suggestedCategories: Vector[CategoryKey]
 ) extends Unshown:
 
   /** Whether it is shown with a `year`: that of its day or of a line that a person put it on, or
@@ -55,31 +62,51 @@ final case class Payment(
         Unused.isToldIn(year, budget, part.fund, part.year)
     )
 
-/** Suggests lines by the payments that a person put on one, each with its row. */
-private[budget] final class PaymentSuggestions(chosen: Vector[(ExpenseRow, PaymentChoice)]):
+/** Suggests lines, and `known` categories, by what a person chose for payments, each with its
+  * words.
+  */
+private[budget] final class PaymentSuggestions(
+    chosen: Vector[(PaymentWords, PaymentChoice)],
+    known: Vector[Category]
+):
 
   import PaymentSuggestions.*
 
-  private val byPayee: Map[Payee, Vector[LineAt]] =
+  /** What the latest payments to each payee were put on, or not from a grant. */
+  private val linesOf: Map[Payee, Vector[LineAt]] =
+    latest(part => Option.when(part.on != PutOn.AsWritten)(part.line)).view
+      .mapValues(_.flatten.distinct)
+      .toMap
+
+  private val categoriesOf: Map[Payee, Vector[CategoryKey]] =
+    val keys = known.map(_.key).toSet
+    latest(_.category).view.mapValues(_.distinct.filter(keys)).toMap
+
+  /** What `of` gives of the latest whole payments to each payee, that of the last one first. */
+  private def latest[A](of: PaymentPart => Option[A]): Map[Payee, Vector[A]] =
     val whole = for
-      (row, choice) <- chosen
-      payee <- payeeOf(row.words)
+      (words, choice) <- chosen
+      payee <- payeeOf(words)
       if choice.parts.sizeIs == 1
-      line <- choice.parts.headOption
-    yield (payee, choice.payment, line.line)
+      told <- choice.parts.headOption.flatMap(of)
+    yield (payee, choice.payment, told)
     whole.groupBy((payee, _, _) => payee).map { (payee, same) =>
       payee -> same
         .distinctBy((_, payment, _) => payment)
         .sortBy((_, payment, _) => payment.id.day)
         .takeRight(Latest)
         .reverse
-        .flatMap((_, _, line) => line)
-        .distinct
+        .map((_, _, told) => told)
     }
 
-  /** The lines of the latest payments to the payee of the `row`, that of the last one first. */
-  def of(row: ExpenseRow): Vector[LineAt] =
-    payeeOf(row.words).flatMap(byPayee.get).getOrElse(Vector.empty)
+  /** The lines of the latest payments to the payee, that of the last one first. */
+  def lines(words: PaymentWords): Vector[LineAt] = of(words, linesOf)
+
+  /** Their categories. */
+  def categories(words: PaymentWords): Vector[CategoryKey] = of(words, categoriesOf)
+
+  private def of[A](words: PaymentWords, all: Map[Payee, Vector[A]]): Vector[A] =
+    payeeOf(words).flatMap(all.get).getOrElse(Vector.empty)
 
 private[budget] object PaymentSuggestions:
 

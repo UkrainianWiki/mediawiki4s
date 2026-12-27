@@ -9,6 +9,7 @@ import budgetProblems from './samples/budget-problems.json'
 import budgetReadNew from './samples/budget-read-new.json'
 import budgetReadRefused from './samples/budget-read-refused.json'
 import budgetRead from './samples/budget-read.json'
+import budgetMissing from './samples/budget-missing.json'
 import budgetSpent from './samples/budget-spent.json'
 import budgetStatement from './samples/budget-statement.json'
 import budget from './samples/budget.json'
@@ -410,6 +411,39 @@ describe('The samples of the API', () => {
     expect(divided!.choice!.map((of) => of.part)).toEqual(['350', '50'])
     expect(budget.payments.noGrant!.paid.sums).toEqual([{ currency: 'USD', amount: '5' }])
     expect(JSON.stringify(budget)).not.toContain(open!.payee)
+    // One of them is in two statements, and no account is told.
+    expect(budget.joined).toEqual([{ table: 'statement.csv', other: 'later.csv', payments: 1 }])
+    expect(open!.others).toEqual([{ table: 'later.csv', row: 2, written: '' }])
+    expect(JSON.stringify([sample, budget])).not.toContain('XX00')
+  })
+
+  it('of categories make what was spent, and the budget has their names', () => {
+    const budget = budgetStatement satisfies Json<BudgetAnswer>
+    const [all] = budget.byCategory
+    expect(all!.sums).toEqual([
+      { category: 'postage', amount: '90' },
+      { category: 'prizes', amount: '350' },
+      { category: null, amount: '50' }
+    ])
+    expect(budget.shown[0]!.total.categories).toEqual(all!.sums)
+    expect(budget.categories.all[0]).toEqual({ key: 'prizes', name: 'Prizes', payments: 1 })
+    expect(budget.categories.offered).toEqual([])
+    expect(budgetSpent.categories.offered.map((of) => of.language)).toEqual(['en', 'uk'])
+    const divided = budgetPayments.payments[3]!
+    expect(divided.parts.map((of) => of.category)).toEqual(['prizes', null])
+  })
+
+  it('of all that was spent name the funds of which no table tells', () => {
+    const sample = budgetMissing satisfies Json<BudgetAnswer>
+    expect(sample.allSpent).toMatchObject({ missingFunds: ['camp'], atLeast: true })
+    // The page can name it, and shows nothing as spent of it.
+    expect(sample.funds.find((of) => of.id === 'camp')).toMatchObject({ name: 'Camp' })
+    const camp = sample.shown.find((of) => of.fund === 'camp')
+    expect(camp).toMatchObject({ until: null, total: { spent: null } })
+    expect(sample.byCategory[0]).toMatchObject({ funds: ['main'], atLeast: true })
+    for (const other of [budgetSpent, budgetStatement]) {
+      expect(other.allSpent.missingFunds).toEqual([])
+    }
   })
 
   it('of the columns of a table have proposals, or say why there are none', () => {

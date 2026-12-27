@@ -26,8 +26,8 @@ final case class LineFigures(
   * and moved to it.
   *
   * What was moved and spent is of the line and of all those under it, as are the `months`, which
-  * are those in which something was spent, in their order. The `moves` are the line's own, in and
-  * out.
+  * are those in which something was spent, in their order, and the `categories`, which make what
+  * was spent: those of its payments, and what has none. The `moves` are the line's own, in and out.
   */
 final case class LineView(
     line: Line,
@@ -36,7 +36,8 @@ final case class LineView(
     under: Vector[LineView],
     isOver: Boolean,
     months: Vector[(YearMonth, BigDecimal)],
-    moves: Vector[Move]
+    moves: Vector[Move],
+    categories: Vector[CategorySum]
 ):
 
   /** Where its sum came from: its own source, or those of the lines under it that make it up. */
@@ -128,9 +129,9 @@ enum SpentNotCompared(val id: String):
 
 /** The budget of one fund as it is shown in a year: of `year`, or `None` for one that is not looked
   * at by year and is there whole. The `total` is the workbook's `own` where that is known, else
-  * that of the lines, and `atLeast` as of a [[LineView]]. `notCompared` tells why the page's total
-  * was not held against the fund's, `None` where it was or where there is none, and
-  * `spentNotCompared` the same of what was spent.
+  * that of the lines, its `categories` make what was spent, and `atLeast` as of a [[LineView]].
+  * `notCompared` tells why the page's total was not held against the fund's, `None` where it was or
+  * where there is none, and `spentNotCompared` the same of what was spent.
   *
   * `until` is the last day that the tables have of the fund and year; without one nothing is known
   * of what was spent. `since` is the first day of the fund in the year that they cover, as
@@ -144,6 +145,7 @@ final case class FundView(
     lines: Vector[LineView],
     own: Option[Line],
     total: LineFigures,
+    categories: Vector[CategorySum],
     atLeast: Set[Fills],
     checks: Vector[BudgetFinding],
     notCompared: Option[PageNotCompared],
@@ -216,7 +218,8 @@ object BudgetView:
     val own = Option.when(fund.byYear)(year)
     val lines = budget.tree(fund.id, own).map(lineOf(_, outlay))
     val ownTotal = budget.total(fund.id, own)
-    val total = Summed(ownTotal, lines, outlay.ofAll(lines))
+    val used = outlay.ofAll(lines)
+    val total = Summed(ownTotal, lines, used)
     def findings(check: BudgetCheck, line: Option[LineKey], of: Summed) =
       of.differing.map((column, sum, other) =>
         BudgetFinding(check, fund.id, own, line, column, sum, other.sum, other.isAtLeast)
@@ -227,6 +230,7 @@ object BudgetView:
       lines,
       ownTotal,
       total.figures,
+      used.categories,
       total.atLeast,
       withUnder(lines).flatMap(view =>
         findings(
@@ -265,7 +269,8 @@ object BudgetView:
       under,
       SpendingChecks.isOver(SpendingChecks.excess(summed.figures, summed.atLeast)),
       used.months,
-      used.moves
+      used.moves,
+      used.categories
     )
 
   private[budget] def withUnder(lines: Vector[LineView]): Vector[LineView] =

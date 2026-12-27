@@ -89,6 +89,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       LineCell.Text,
       NotChosen,
       "",
+      PaymentAccounts.Nothing,
       PaymentWords.Nothing
     )
 
@@ -108,7 +109,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
   private def paired(pairs: LinePair*)(tables: TableOfExpenses*): PlacedExpenses =
     Expenses.placed(tables.toVector, Ours, pairs.toVector, Vector.empty, AtRate, Today)
 
-  private val OfMain = FundAt("main", Some(2026))
+  private val OfMain = PaidIn("main", 2026)
 
   private def at(key: String): LineAt = LineAt("main", Some(2026), keyOf(key))
 
@@ -369,11 +370,19 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         row("Food", "5").copy(fund = Is("camp"), date = Some(Day.minusDays(1)))
       )
     )
-    read.until shouldBe
-      Map(OfMain -> Day.plusDays(3), FundAt("camp", None) -> Day.minusDays(1))
+    read.covered shouldBe Vector(
+      Covered(
+        "a.tsv",
+        Day.minusDays(1),
+        Day.plusDays(3),
+        Map(OfMain -> Day.plusDays(3), PaidIn("camp", 2026) -> Day.minusDays(1)),
+        Map.empty
+      )
+    )
     reasons(read) should contain(InFuture)
-    placed().until shouldBe empty
-    placed(table(row("1.1", "5").copy(date = Some(Today)))).until shouldBe Map(OfMain -> Today)
+    placed().covered shouldBe empty
+    placed(table(row("1.1", "5").copy(date = Some(Today)))).covered.map(_.own) shouldBe
+      Vector(Map(OfMain -> Today))
   }
 
   it should "be told by budget year, also of a row that tells another than its day" in {
@@ -386,7 +395,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       row("1.1", "5").copy(date = Some(Day.plusDays(1)), year = Unknown("soon"))
     )
     val read = placed(table(rows*))
-    read.until shouldBe Map(OfMain -> Day, FundAt("main", Some(2025)) -> Day)
+    read.covered.map(_.own) shouldBe Vector(Map(OfMain -> Day, PaidIn("main", 2025) -> Day))
     read.years shouldBe Set(2025, 2026)
   }
 
@@ -608,6 +617,7 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
         one(LineCell.Text, LineCell.Text, LineCell.Number, LineCell.Day(Day)),
         one(NotChosen, NotChosen, Empty, Is(2025), Is(2030), Unknown("y")),
         "",
+        PaymentAccounts.Nothing,
         PaymentWords.Nothing
       )
     def anyTable(name: String): TableOfExpenses =
@@ -669,7 +679,8 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       }
       .flatten
       .toSet
-    seen shouldBe UnusedReason.values.toSet
+    // That needs rows that are known to be one payment.
+    seen shouldBe UnusedReason.values.toSet - LinesDiffer - SumsDiffer
   }
 
   "Ten thousand rows" should "find their lines among two hundred within a second" in {

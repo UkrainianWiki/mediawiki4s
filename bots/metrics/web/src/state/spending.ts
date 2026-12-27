@@ -158,7 +158,9 @@ export const noColumns: ExpenseColumns = {
   payee: null,
   purpose: null,
   taxNumber: null,
-  document: null
+  document: null,
+  ownAccount: null,
+  otherAccount: null
 }
 
 export function newSpending(
@@ -543,7 +545,9 @@ function withProposals(
       payee: other('payee'),
       purpose: other('purpose'),
       taxNumber: other('taxNumber'),
-      document: other('document')
+      document: other('document'),
+      ownAccount: other('ownAccount'),
+      otherAccount: other('otherAccount')
     }
   }
 }

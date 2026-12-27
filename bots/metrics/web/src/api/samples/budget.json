@@ -1,6 +1,6 @@
 {
   "year": 2026,
-  "version": "efe5722f6574b4c822d08aed746784c5c7f8d658abcbf3b08981777b302b9e57",
+  "version": "4874c09c58fdb69ec123f5d8be700c913933c284897a8c7270c228c0f8b9baa0",
   "canSave": true,
   "funds": [
     {
@@ -45,6 +45,7 @@
           },
           "over": false,
           "months": [],
+          "categories": [],
           "moves": [],
           "pays": {
             "programmes": [
@@ -84,6 +85,7 @@
               },
               "over": false,
               "months": [],
+              "categories": [],
               "moves": [],
               "pays": {
                 "programmes": [
@@ -124,6 +126,7 @@
               },
               "over": false,
               "months": [],
+              "categories": [],
               "moves": [],
               "pays": {
                 "programmes": [
@@ -166,6 +169,7 @@
           },
           "over": false,
           "months": [],
+          "categories": [],
           "moves": [],
           "pays": null,
           "activity": null,
@@ -195,7 +199,8 @@
           "published": false,
           "atLeast": false
         },
-        "note": null
+        "note": null,
+        "categories": []
       },
       "findings": [
         {
@@ -339,5 +344,96 @@
     "withoutPayment": 0,
     "otherNumber": 0,
     "gone": 0
-  }
+  },
+  "joined": [],
+  "categories": {
+    "version": "",
+    "all": [],
+    "unknown": [],
+    "offered": [
+      {
+        "language": "en",
+        "categories": [
+          {
+            "key": "prizes",
+            "name": "Prizes"
+          },
+          {
+            "key": "souvenirs",
+            "name": "Souvenirs"
+          },
+          {
+            "key": "travel",
+            "name": "Travel"
+          },
+          {
+            "key": "accommodation",
+            "name": "Accommodation"
+          },
+          {
+            "key": "food",
+            "name": "Food"
+          },
+          {
+            "key": "printing",
+            "name": "Printing"
+          },
+          {
+            "key": "postage",
+            "name": "Postage"
+          },
+          {
+            "key": "services",
+            "name": "Services"
+          },
+          {
+            "key": "bank-fees",
+            "name": "Bank fees"
+          }
+        ]
+      },
+      {
+        "language": "uk",
+        "categories": [
+          {
+            "key": "prizes",
+            "name": "Призи"
+          },
+          {
+            "key": "souvenirs",
+            "name": "Сувеніри"
+          },
+          {
+            "key": "travel",
+            "name": "Проїзд"
+          },
+          {
+            "key": "accommodation",
+            "name": "Проживання"
+          },
+          {
+            "key": "food",
+            "name": "Харчування"
+          },
+          {
+            "key": "printing",
+            "name": "Друк"
+          },
+          {
+            "key": "postage",
+            "name": "Поштові витрати"
+          },
+          {
+            "key": "services",
+            "name": "Послуги"
+          },
+          {
+            "key": "bank-fees",
+            "name": "Банківські комісії"
+          }
+        ]
+      }
+    ]
+  },
+  "byCategory": []
 }

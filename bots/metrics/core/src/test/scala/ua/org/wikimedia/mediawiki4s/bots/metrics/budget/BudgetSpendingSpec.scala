@@ -60,6 +60,7 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     LineCell.Text,
     Told.NotChosen,
     "",
+    PaymentAccounts.Nothing,
     PaymentWords.Nothing
   )
 
@@ -387,7 +388,7 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       choices = put.toVector.map((payment, line) =>
         PaymentChoice(
           NumberedPayment(payment, Nth.Only),
-          Vector(PaymentPart(Some(line), payment.amount))
+          Vector(PaymentPart(PutOn.Line(line), None, payment.amount))
         )
       )
     )
@@ -429,6 +430,93 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     // An empty cell of a table that names lines is of the table's fund.
     both()(table("a.tsv", Some("main"), inEuro("2025-01-10", "", "7")), OfCamp)
       .map(_.isSpentAtLeast) shouldBe Vector(false, true)
+  }
+
+  it should "not tell the days of a fund that has a table of its own" in {
+    def day(month: Int, of: Int) = Some(LocalDate.of(2025, month, of))
+    def camp(views: Vector[FundView]) =
+      views.headOption.map(of => (of.since, of.until, of.beginLate, of.isSpentAtLeast))
+    val ofMain = paid("2025-01-10", "10") -> Prizes
+    val ofJune = table("camp.tsv", Some("camp"), inEuro("2025-06-02", "tents", "5"))
+    camp(both(ofMain)(statement(inEuro("2025-01-10", "", "10")), ofJune)) shouldBe
+      Some((day(6, 2), day(6, 2), true, true))
+    // Nor its last day, though a payment of the statement is on its line.
+    val inDecember = paid("2025-12-20", "10") -> Tents
+    val year = statement(inEuro("2025-01-10", "", "-1"), inEuro("2025-12-20", "", "10"))
+    val seen = both(inDecember)(year, OfCamp)
+    camp(seen) shouldBe Some((day(1, 2), day(1, 2), false, false))
+    seen.headOption.flatMap(_.total.spent) shouldBe sum("15")
+    // Without such a table the statement tells them, late as it may begin.
+    camp(both(inDecember)(year)) shouldBe Some((day(1, 10), day(12, 20), false, false))
+    val late = statement(inEuro("2025-06-20", "", "10"))
+    camp(both(paid("2025-06-20", "10") -> Tents)(late)) shouldBe
+      Some((day(6, 20), day(6, 20), true, true))
+    // One whose rows all are of days before the fund tells nothing of it.
+    val before = table("camp.tsv", Some("camp"), inEuro("2024-06-02", "tents", "5"))
+    camp(both(paid("2025-06-20", "10") -> Tents)(late, before)).map((since, _, isLate, _) =>
+      (since, isLate)
+    ) shouldBe Some((day(6, 20), true))
+  }
+
+  it should "tell a year in which a fund had no table of its own yet" in {
+    val club = fund("club", "USD", byYear = true)
+    val room = granted("room", "90").copy(fund = club.id)
+    val of = Budget(
+      Vector(Main, club),
+      Vector(granted("prizes", "400"), room.copy(reported = sum("20"))),
+      Vector.empty
+    )
+    val autumn = LocalDate.of(2026, 9, 1)
+    val days = Vector("2025-01-10", "2025-12-20")
+    val files = SpendingFiles.Empty.copy(choices =
+      days.map(day =>
+        PaymentChoice(
+          NumberedPayment(
+            PaymentId.of(LocalDate.parse(day), Money(BigDecimal(10), "USD"), ""),
+            Nth.Only
+          ),
+          Vector(
+            PaymentPart(PutOn.Line(LineAt(club.id, Some(Year), room.key)), None, BigDecimal(10))
+          )
+        )
+      )
+    )
+    val later = table("club.tsv", Some(club.id), row("2026-03-02", "room", "5"))
+    val year = statement(days.map(row(_, "", "10"))*)
+    def spending(tables: ChosenTable*) = Spending.of(tables.toVector, of, files, autumn)
+    val seen = BudgetView
+      .of(of, Year, None, Some(Vector.empty), Some(spending(year, later)))
+      .find(_.fund == club)
+    seen.map(view => (view.since, view.until, view.beginLate, view.isSpentAtLeast)) shouldBe Some(
+      (Some(LocalDate.of(2025, 1, 10)), Some(LocalDate.of(2025, 12, 20)), false, false)
+    )
+    seen.flatMap(_.spentNotCompared) shouldBe None
+    spending(year, later).all(Year, of).map(_.isAtLeast) shouldBe Some(false)
+    // Where no statement tells of the year, its own table still tells that it lacks the year.
+    val ofOther = ofMain(row("2025-05-04", "prizes", "10"), row("2025-12-04", "prizes", "11"))
+    spending(ofOther, later).all(Year, of).map(_.isAtLeast) shouldBe Some(true)
+    // Without any table the fund, which has a line in the year, is named as missing in the sum.
+    spending(ofOther).all(Year, of).map(all => (all.missing, all.isAtLeast)) shouldBe
+      Some((Vector(club.id), true))
+    // Nor is the year whole by a statement that has nothing of the fund: both of its own tables,
+    // one with a payment of that budget year and one without, tell that its months are missing.
+    val ofYear = row("2026-01-20", "room", "5").copy(year = Told.Is(Year))
+    val onMain = files.copy(choices =
+      files.choices.map(one => one.copy(parts = one.parts.map(_.copy(on = PutOn.Line(Prizes)))))
+    )
+    for (own, since, why) <- Vector(
+        (ofYear, Some(LocalDate.of(2026, 1, 20)), NotFromTheStart),
+        (row("2026-03-02", "room", "5"), None, NoRows)
+      )
+    do
+      val missing =
+        Spending.of(Vector(year, table("club.tsv", Some(club.id), own)), of, onMain, autumn)
+      val told =
+        BudgetView.of(of, Year, None, Some(Vector.empty), Some(missing)).find(_.fund == club)
+      told.map(view => (view.since, view.beginLate, view.isSpentAtLeast)) shouldBe
+        Some((since, since.isDefined, since.isDefined))
+      told.flatMap(_.spentNotCompared) shouldBe Some(why)
+      missing.all(Year, of).map(_.isAtLeast) shouldBe Some(true)
   }
 
   "A choice without its payment" should "make its fund uncertain while a table did not read" in {
@@ -637,18 +725,21 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
         sum("420.5"),
         2,
         Tally(2, Map("USD" -> BigDecimal(35)), 0),
+        Vector.empty,
         isAtLeast = false
       )
     )
     spent.all(2026, of).map(all => (all.sum, all.isAtLeast)) shouldBe Some((sum("8"), true))
-    // Without rates the one currency of the tables is the local one.
+    // Without rates the one currency of the tables is the local one. Of the camp, which has a
+    // line, no table tells anything now.
     spending(of, main).all(2025, of) shouldBe Some(
       AllSpent(
         Some("USD"),
         sum("30"),
         1,
         Tally(2, Map("USD" -> BigDecimal(5), "XXX" -> BigDecimal(400)), 0),
-        isAtLeast = false
+        Vector("camp"),
+        isAtLeast = true
       )
     )
     spending(of, notRead("a.tsv", None)).all(2025, of) shouldBe None
@@ -658,20 +749,31 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     val of = budget(granted("prizes", "400"), granted("room", "1"))
     val pair = LinePair("main", Some(Year), "Example fees", key("post"))
     val rates = Rates(Vector(LocalRate("USD", "XXX", RatePeriod.Year(2025), BigDecimal("12.5"))))
+    val prizes = Category(CategoryKey.of("Prizes", Set.empty), "Example prizes")
     val chosen = PaymentChoice(
       NumberedPayment(PaymentId.of(Today, Money(BigDecimal(-5), "XXX"), "12"), Nth(2, 3)),
       Vector(
-        PaymentPart(Some(LineAt("main", Some(Year), key("gifts"))), BigDecimal(-3)),
-        PaymentPart(None, BigDecimal(-2))
+        PaymentPart(
+          PutOn.Line(LineAt("main", Some(Year), key("gifts"))),
+          Some(prizes.key),
+          BigDecimal(-3)
+        ),
+        PaymentPart(PutOn.NoGrant, None, BigDecimal(-2))
       )
     )
-    val files =
-      SpendingFiles(rates, Vector(pair), Vector(move("prizes", "room", "5")), Vector(chosen))
+    val files = SpendingFiles(
+      rates,
+      Vector(pair),
+      Vector(move("prizes", "room", "5")),
+      Vector(chosen),
+      Some(Vector(prizes))
+    )
     val texts = Map(
       BudgetFile.LocalRates -> Rates.write(files.rates),
       BudgetFile.LinePairs -> LinePair.write(files.pairs),
       BudgetFile.Moves -> Move.write(files.moves),
-      BudgetFile.Payments -> PaymentChoice.write(files.choices)
+      BudgetFile.Payments -> PaymentChoice.write(files.choices),
+      BudgetFile.Categories -> "key\tname\nprizes\tExample prizes\n"
     )
     def read(change: String => String) =
       SpendingFiles.of(file => Right(texts.get(file).map(change(_).getBytes(UTF_8))), of)
@@ -679,8 +781,9 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     files.named("main", Some(Year)) shouldBe Set("post", "prizes", "room", "gifts").map(key)
     files.named("main", None) shouldBe empty
     SpendingFiles.of(_ => Right(None), of) shouldBe Right(SpendingFiles.Empty)
-    read(_.replace("main", "gone").replace("12.5", "0")).left.map(_.map(_.file)) shouldBe
-      Left(Vector("rates.tsv", "expense-lines.tsv", "moves.tsv", "payments.tsv"))
+    read(_.replace("main", "gone").replace("12.5", "0").replace("prizes\tEx", "\tEx")).left
+      .map(_.map(_.file)) shouldBe
+      Left(Vector("rates.tsv", "expense-lines.tsv", "moves.tsv", "payments.tsv", "categories.tsv"))
   }
 
   "Rates that a person typed" should "be read by the rules of the file" in {
