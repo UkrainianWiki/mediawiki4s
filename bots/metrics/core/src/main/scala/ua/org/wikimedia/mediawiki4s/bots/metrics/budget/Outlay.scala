@@ -1,0 +1,114 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
+
+import java.time.{LocalDate, Month, YearMonth}
+
+/** What was moved and spent of a line, or of a whole fund, with all that stands under it. `change`
+  * is what the moves make, 0 without any, and `None` where they are not known; it is shown as
+  * `moved` where the fund has moves. `moves` are the line's own.
+  */
+private[budget] final case class OfLine(
+    change: Option[BigDecimal],
+    moved: Option[BigDecimal],
+    spent: Option[BigDecimal],
+    months: Vector[(YearMonth, BigDecimal)],
+    moves: Vector[Move]
+):
+
+  /** What is left of what was `granted`, where all that it is made of is known. */
+  def left(granted: Option[BigDecimal]): Option[BigDecimal] =
+    for
+      had <- granted
+      more <- change
+      used <- spent
+    yield had + more - used
+
+private[budget] object OfLine:
+  val Nothing: OfLine = OfLine(None, None, None, Vector.empty, Vector.empty)
+
+/** The money moved and spent of one fund, or of one of its years: the `moves` and the `rows` by
+  * line, each `None` where it is not known. The others are as [[FundView]] has them.
+  */
+private[budget] final case class Outlay(
+    moves: Option[Vector[Move]],
+    rows: Option[Map[LineKey, Vector[Spent]]],
+    until: Option[LocalDate],
+    isAtLeast: Boolean,
+    notCompared: Option[SpentNotCompared]
+):
+
+  /** Of the line of this `key` with those `under` it. */
+  def of(key: LineKey, under: Vector[LineView]): OfLine =
+    val own = moves.getOrElse(Vector.empty).filter(move => move.from == key || move.to == key)
+    val change = own.map(move => if move.to == key then move.amount else -move.amount).sum
+    summed(own, change, rows.flatMap(_.get(key)).getOrElse(Vector.empty), under)
+
+  /** Of all the `lines` that stand under none. */
+  def ofAll(lines: Vector[LineView]): OfLine =
+    summed(Vector.empty, BigDecimal(0), Vector.empty, lines)
+
+  private def summed(
+      own: Vector[Move],
+      change: BigDecimal,
+      spent: Vector[Spent],
+      under: Vector[LineView]
+  ): OfLine =
+    val all = moves.map(_ => change + under.flatMap(_.figures.moved).sum)
+    val months = spent.map(row => YearMonth.from(row.date) -> row.amount) ++
+      under.flatMap(_.months)
+    OfLine(
+      all,
+      all.filter(_ => moves.exists(_.nonEmpty)),
+      rows.map(_ => spent.map(_.amount).sum + under.flatMap(_.figures.spent).sum),
+      months
+        .groupMapReduce((month, _) => month)((_, sum) => sum)(_ + _)
+        .toVector
+        .sortBy((month, _) => month),
+      own
+    )
+
+private[budget] object Outlay:
+
+  /** Of a `fund` as it is shown in a `year`. */
+  def of(
+      fund: Fund,
+      year: Int,
+      moves: Option[Vector[Move]],
+      spending: Option[Spending]
+  ): Outlay =
+    val own = Option.when(fund.byYear)(year)
+    val rows = spending
+      .filter(_.isKnownOf(fund.id))
+      .map(_.placed.spent.collect { case (LineAt(fund.id, `own`, key), same) => key -> same })
+    val until = spending.flatMap(_.placed.until.get(fund.id))
+    val isAtLeast =
+      spending.exists(of => of.lacksTable(fund.id) || of.lacksRows(fund.id, own))
+    Outlay(
+      moves.map(_.filter(move => move.fund == fund.id && move.year == own)),
+      rows,
+      until,
+      isAtLeast,
+      spending
+        .filter(of => of.isKnownOf(fund.id) || of.lacksTable(fund.id))
+        .flatMap(notCompared(_, fund, own, lastDay(fund, own)))
+    )
+
+  /** The fund's last day, in its `year` where it is looked at by year. */
+  private def lastDay(fund: Fund, year: Option[Int]): LocalDate =
+    year
+      .map(LocalDate.of(_, Month.DECEMBER, Month.DECEMBER.maxLength))
+      .filter(_.isBefore(fund.last))
+      .getOrElse(fund.last)
+
+  private def notCompared(
+      spending: Spending,
+      fund: Fund,
+      year: Option[Int],
+      last: LocalDate
+  ): Option[SpentNotCompared] =
+    if !last.isBefore(spending.today) then Some(SpentNotCompared.YearNotOver)
+    else if spending.lacksTable(fund.id) then Some(SpentNotCompared.NotRead)
+    else if spending.lacksRows(fund.id, year) then Some(SpentNotCompared.Unused)
+    else
+      Option.when(spending.placed.until.get(fund.id).forall(_.isBefore(last)))(
+        SpentNotCompared.NotToTheEnd
+      )

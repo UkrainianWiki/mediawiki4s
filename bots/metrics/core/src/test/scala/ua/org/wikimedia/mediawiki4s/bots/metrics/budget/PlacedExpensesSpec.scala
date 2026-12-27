@@ -493,6 +493,14 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       Set(at("more-1-3"))
   }
 
+  it should "be of a month and a year too on the first day of a month" in {
+    val read = placedIn(having("1.13"))(dated(LocalDate.of(2013, 1, 1)))
+    read.ways.flatMap(_.changed) shouldBe Vector(ChangedNumber.Date(Vector("1.1", "1.13")))
+    read.ways.map(likelyOf) shouldBe Vector(Vector("prizes", "more-1-13"))
+    val second = placedIn(having("1.13"))(dated(LocalDate.of(2013, 1, 2)))
+    second.ways.flatMap(likelyOf) should not contain "more-1-13"
+  }
+
   "The likely lines" should "have the number that stands in what is written, not its digits" in {
     val written = Vector("№ 1.10", "(1.10)", "1,10", "line 1.10", "№ 10", "Costs for 10 workshops")
     placed(table(written.map(row(_, "5"))*)).ways.map(likelyOf) shouldBe Vector(

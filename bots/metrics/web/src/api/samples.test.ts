@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
+import budgetHeadingsProblem from './samples/budget-headings-problem.json'
+import budgetHeadings from './samples/budget-headings.json'
 import budgetOffered from './samples/budget-offered.json'
 import budgetProblems from './samples/budget-problems.json'
 import budgetReadNew from './samples/budget-read-new.json'
 import budgetReadRefused from './samples/budget-read-refused.json'
 import budgetRead from './samples/budget-read.json'
+import budgetSpent from './samples/budget-spent.json'
 import budget from './samples/budget.json'
 import checkNone from './samples/check-none.json'
 import checkNotUsed from './samples/check-not-used.json'
@@ -76,10 +79,23 @@ import {
   pageNotCompared,
   linkedFrom,
   budgetProblemReasons,
+  spentNotCompared,
+  unusedReasons,
+  expenseColumns,
+  expenseQuestions,
+  expenseProblems,
+  expenseNotes,
+  separators,
+  paymentKinds,
+  dateOrders,
+  trueDateKinds,
+  decimals,
+  changedNumberKinds,
   type BudgetAnswer,
   type BudgetLineView,
   type BudgetOfferedAnswer,
   type BudgetPreviewAnswer,
+  type ExpenseHeadingsAnswer,
   type CheckView,
   type DecisionsView,
   type DocumentView,
@@ -149,6 +165,9 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof publishedReadFailed, ReadAnswer>>,
   true satisfies NoneOf<Unknown<typeof budget, BudgetAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetProblems, BudgetAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetSpent, BudgetAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetHeadings, ExpenseHeadingsAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetHeadingsProblem, ExpenseHeadingsAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetRead, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetReadNew, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetReadRefused, BudgetPreviewAnswer>>,
@@ -345,6 +364,37 @@ describe('The samples of the API', () => {
     expect(sample.problems[0]).toMatchObject({ role: 'budget', file: 'lines.tsv' })
   })
 
+  it('of what was spent tell what is counted, what is not and what is to be paired', () => {
+    const sample = budgetSpent satisfies Json<BudgetAnswer>
+    const lines = sample.shown[0]!.lines satisfies Json<BudgetLineView>[]
+    const [contests, lessons] = lines
+    expect(contests!.under[1]).toMatchObject({ over: true, spent: { atLeast: true } })
+    expect(contests!.under[1]!.left!.amount).toMatch(/^-/)
+    expect(lessons!.moves).toEqual(contests!.under[0]!.moves)
+    expect(sample.shown[0]!.findings.map((of) => of.check)).toContain('over-budget')
+    for (const one of sample.unused) expect(unusedReasons).toContain(one.reason)
+    const known = lines.flatMap((line) => [line, ...line.under]).map((line) => line.key)
+    for (const way of sample.ways) {
+      for (const key of way.likely ?? []) expect(known).toContain(key)
+    }
+    expect(sample.repeated).toHaveLength(1)
+    const [read, undated] = sample.tables.chosen
+    expect(read!.problem).toBeNull()
+    expect(undated!.problem!.problem).toBe('unanswered')
+    for (const one of undated!.problem!.questions) expect(expenseQuestions).toContain(one.question)
+  })
+
+  it('of the columns of a table have proposals, or say why there are none', () => {
+    const sample = budgetHeadings satisfies Json<ExpenseHeadingsAnswer>
+    expect(sample.columns.map((column) => column.proposal)).toEqual(['date', 'amount', null])
+    for (const column of sample.columns.slice(0, 2)) {
+      expect(expenseColumns).toContain(column.proposal)
+    }
+    const problem = budgetHeadingsProblem satisfies Json<ExpenseHeadingsAnswer>
+    expect(problem.columns).toEqual([])
+    expect(expenseProblems).toContain(problem.problem.problem)
+  })
+
   it('of a workbook have the id to keep it by, or say why there is none', () => {
     const report = budgetRead satisfies Json<BudgetPreviewAnswer>
     expect(report).toMatchObject({ newFund: false, leavesGranted: true, problem: null })
@@ -404,7 +454,19 @@ describe('The samples of the API', () => {
       budgetChecks,
       pageNotCompared,
       linkedFrom,
-      budgetProblemReasons
+      budgetProblemReasons,
+      spentNotCompared,
+      unusedReasons,
+      expenseColumns,
+      expenseQuestions,
+      expenseProblems,
+      expenseNotes,
+      separators,
+      paymentKinds,
+      dateOrders,
+      trueDateKinds,
+      decimals,
+      changedNumberKinds
     })
   })
 

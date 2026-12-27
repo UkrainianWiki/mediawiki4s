@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 import java.nio.file.Path
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile.{cell, filled, problem}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile.{cell, filled, problem as problemOf}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
@@ -19,6 +19,22 @@ final case class Move(
     amount: BigDecimal,
     reason: String
 ) extends Unshown
+
+/** Why a person cannot move money so. `text` names no line and no sum. */
+enum MoveProblem(val text: String):
+
+  /** The fund has no such line in the year, or it is the total. */
+  case NoLine extends MoveProblem("the budget has no such line in this fund and year")
+  case NotAbove extends MoveProblem("amount: the amount that is moved is a sum above 0")
+  case NoReason extends MoveProblem("reason: a move needs its reason")
+  case SameLine extends MoveProblem("to: the money is moved to the line that it is from")
+
+  /** Of the two lines one stands under the other. */
+  case OnePart
+      extends MoveProblem(
+        "to: one of the lines is a part of the other, whose sum has it already: choose two lines " +
+          "of which none stands under the other"
+      )
 
 /** The TSV file of the moves, `moves.tsv` in the budget's folder. A person may edit it. */
 object Move:
@@ -43,6 +59,23 @@ object Move:
 
   /** The columns of the file. */
   val Header: Vector[String] = Written.headers
+
+  /** Why a `move` that a person gives cannot be made in the `budget`. One that leaves a line less
+    * than nothing can be: [[BudgetCheck.OverBudget]] tells it.
+    */
+  def problem(move: Move, budget: Budget): Option[MoveProblem] =
+    val above = budget.lines
+      .filter(line => line.fund == move.fund && line.year == move.year && !line.isTotal)
+      .map(line => line.key -> line.under)
+      .toMap
+    def isUnder(line: LineKey, other: LineKey): Boolean =
+      above.get(line).flatten.exists(of => of == other || isUnder(of, other))
+    if !above.contains(move.from) || !above.contains(move.to) then Some(MoveProblem.NoLine)
+    else if move.from == move.to then Some(MoveProblem.SameLine)
+    else if isUnder(move.from, move.to) || isUnder(move.to, move.from) then
+      Some(MoveProblem.OnePart)
+    else if move.amount.signum <= 0 then Some(MoveProblem.NotAbove)
+    else Option.when(move.reason.isBlank)(MoveProblem.NoReason)
 
   /** The file's text; a reason stands on one line. */
   def write(moves: Vector[Move]): String = Tsv.text(Written, moves)
@@ -70,12 +103,12 @@ object Move:
         .flatMap(KeptBudget.keyOf(record, column, _))
         .filterOrElse(
           key => place.forall((of, in) => lines(LineAt(of.id, in, key))),
-          problem(record, column, s"$column is not the key of a line of this fund and year")
+          problemOf(record, column, s"$column is not the key of a line of this fund and year")
         )
     val from = line(FromColumn)
     val to = line(ToColumn).filterOrElse(
       key => !from.contains(key),
-      problem(record, ToColumn, "the money is moved to the line that it is from")
+      problemOf(record, ToColumn, "the money is moved to the line that it is from")
     )
     val amount = amountOf(record, fund.toOption.map(_.currency))
     (date, fund, year, from, to, amount) match
@@ -93,7 +126,7 @@ object Move:
       .filter(_.signum > 0)
       .filterNot(_ => currency.exists(KeptBudget.isInOther(text, _)))
       .toRight(
-        problem(
+        problemOf(
           record,
           AmountColumn,
           "amount is a sum above 0 in the fund's currency, as in 1234.50; one with three digits " +

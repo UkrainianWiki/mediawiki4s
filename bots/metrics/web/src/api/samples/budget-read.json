@@ -180,6 +180,7 @@
   ],
   "sourcesOnly": 0,
   "gone": [],
+  "staying": [],
   "reworded": [],
   "leavesGranted": true,
   "grantedDiffers": [
@@ -218,5 +219,6 @@
   ],
   "revenues": 0,
   "notRead": [],
-  "notes": []
+  "notes": [],
+  "proposedRate": null
 }

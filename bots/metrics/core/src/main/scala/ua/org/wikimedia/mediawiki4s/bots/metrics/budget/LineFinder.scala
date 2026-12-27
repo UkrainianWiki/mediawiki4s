@@ -147,13 +147,17 @@ private[budget] final class LineFinder(lines: Vector[Line], pairs: Map[String, L
       .filter(_.sizeIs > 1)
 
   /** What a person may have typed for a date that stands in the place of a line, in the expenses of
-    * a `year`: day and month in that year or beside it, or else day, month and year. Those that are
-    * numbers of lines, or all where none is.
+    * a `year`: day and month in that year or beside it, or else day, month and year; for the first
+    * day of a month its month and year too, as `1.13` for January 2013. Those that are numbers of
+    * lines, or all where none is.
     */
   private def typed(day: LocalDate, year: Int): Vector[String] =
-    val short = s"${day.getDayOfMonth.toString}.${day.getMonthValue.toString}"
-    val whole = s"$short.${(day.getYear % LineFinder.Century).toString}"
-    val ways = if (day.getYear - year).abs <= 1 then Vector(short, whole) else Vector(whole, short)
+    val month = day.getMonthValue.toString
+    val inCentury = (day.getYear % LineFinder.Century).toString
+    val short = s"${day.getDayOfMonth.toString}.$month"
+    val whole = s"$short.$inCentury"
+    val ofDay = if (day.getYear - year).abs <= 1 then Vector(short, whole) else Vector(whole, short)
+    val ways = ofDay ++ Option.when(day.getDayOfMonth == 1)(s"$month.$inCentury")
     Some(ways.filter(isNumbered)).filter(_.nonEmpty).getOrElse(ways)
 
   private def isNumbered(number: String): Boolean = own.exists(hasParts(_, number))

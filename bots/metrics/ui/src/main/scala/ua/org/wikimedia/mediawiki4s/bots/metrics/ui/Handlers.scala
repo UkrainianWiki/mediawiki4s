@@ -230,6 +230,35 @@ final class Handlers(
         saving(Method.Put, BudgetRequests.explain)(asked =>
           budget.explain(asked).map(_ => asked.year)
         )
+      case Vector("expenses", "headings") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.headings)(
+              budget.headings(_).fold(notDone, answered(Ok, _))
+            )
+          )
+        )
+      case Vector("expenses") =>
+        saving(Method.Put, BudgetRequests.tables)(asked =>
+          budget.setTables(asked).map(_ => asked.year)
+        )
+      case Vector("expense-lines") =>
+        saving(Method.Put, BudgetRequests.pairs)(asked =>
+          budget.setPairs(asked).map(_ => asked.year)
+        )
+      case Vector("rates") =>
+        saving(Method.Put, BudgetRequests.rates)(asked =>
+          budget.setRates(asked).map(_ => asked.year)
+        )
+      case Vector("moves") =>
+        saving(Method.Post, BudgetRequests.move)(asked =>
+          budget.addMove(asked).map(_ => asked.year)
+        )
+      case Vector("moves", "remove") =>
+        saving(Method.Post, BudgetRequests.removal)(asked =>
+          budget.removeMove(asked).map(_ => asked.year)
+        )
       case _ => None
 
   private def budgetView(year: Int): BudgetAnswer =
@@ -549,11 +578,12 @@ object Handlers:
 
   private def statusOf(why: BudgetRefusal): Int = why match
     case BudgetRefusal.Busy | BudgetRefusal.Ending | BudgetRefusal.NoReading |
-        BudgetRefusal.NoFund | BudgetRefusal.NoLine | BudgetRefusal.NoFinding =>
+        BudgetRefusal.NoFund | BudgetRefusal.NoLine | BudgetRefusal.NoFinding |
+        BudgetRefusal.NoMove =>
       Conflict
-    case BudgetRefusal.OtherVersion => PreconditionFailed
-    case BudgetRefusal.NoWorkbook   => NotFound
-    case _                          => Unprocessable
+    case BudgetRefusal.OtherVersion | BudgetRefusal.OtherTables => PreconditionFailed
+    case BudgetRefusal.NoWorkbook | BudgetRefusal.NoTable       => NotFound
+    case _                                                      => Unprocessable
 
   private def told(why: BudgetRefusal): String = why match
     case BudgetRefusal.Busy         => "a workbook is being read already"
@@ -564,6 +594,11 @@ object Handlers:
     case BudgetRefusal.NoFinding    => "nothing is found any more of this with these sums"
     case BudgetRefusal.OtherVersion =>
       "the budget's files were changed since they were read: nothing was saved"
+    case BudgetRefusal.NoMove      => "the file has no such move any more at this place"
+    case BudgetRefusal.OtherTables =>
+      "the tables of expenses were chosen otherwise since they were read: nothing was saved"
+    case BudgetRefusal.NoTable =>
+      "the project's folder has no such .tsv, .csv or .xlsx file that can be a table of expenses"
     case BudgetRefusal.Unread(file)   => unread(file)
     case BudgetRefusal.NotThere(file) =>
       s"$file is not there, and the budget's lines need it: put it back first"

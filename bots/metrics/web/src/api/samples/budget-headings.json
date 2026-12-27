@@ -1,0 +1,50 @@
+{
+  "problem": null,
+  "head": 1,
+  "separator": "semicolon",
+  "columns": [
+    {
+      "name": "Date",
+      "proposal": "date",
+      "examples": [
+        "01/02/2026",
+        "03/02/2026"
+      ],
+      "questions": [
+        {
+          "question": "day-or-month",
+          "heading": "Date",
+          "examples": [
+            "01/02/2026"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sum",
+      "proposal": "amount",
+      "examples": [
+        "1.500",
+        "2.500"
+      ],
+      "questions": [
+        {
+          "question": "thousands",
+          "heading": "Sum",
+          "examples": [
+            "1.500"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Item",
+      "proposal": null,
+      "examples": [
+        "1.1",
+        "1.2"
+      ],
+      "questions": []
+    }
+  ]
+}

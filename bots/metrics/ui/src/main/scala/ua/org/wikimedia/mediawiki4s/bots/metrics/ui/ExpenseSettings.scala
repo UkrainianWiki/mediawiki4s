@@ -1,0 +1,129 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import upickle.default.ReadWriter
+
+/** The [[Columns]] of a table as the page and `project.json` name them: `head` is the row of the
+  * headings, [[ColumnsView.NoHead]] where the table has none and `None` where the bot finds them by
+  * their words, and `received` the column of the money received where the payments have a column of
+  * their own. The words of the others are constants of [[ColumnsView$ ColumnsView]].
+  */
+final case class ColumnsView(
+    head: Option[Int],
+    separator: Option[String],
+    date: String,
+    amount: String,
+    line: String,
+    currency: Option[String],
+    inFund: Option[String],
+    fund: Option[String],
+    year: Option[String],
+    payments: Option[String],
+    received: Option[String],
+    dates: Option[String],
+    trueDates: Option[String],
+    decimal: Option[String]
+) derives ReadWriter:
+
+  /** The columns, or `None` where one of the words is not known. */
+  private[ui] def columns: Option[Columns] =
+    import ColumnsView.*
+    for
+      parted <- known(separator, SeparatorWords)
+      paid <- known(payments, PaymentWords(received))
+      _ <- Option.when(received.isEmpty || payments.contains(OwnColumn))(())
+      order <- known(dates, DateWords)
+      right <- known(trueDates, TrueDateWords)
+      point <- known(decimal, DecimalWords)
+      _ <- Option.when(head.forall(_ >= NoHead))(())
+    yield Columns(
+      headOf(head),
+      parted,
+      date,
+      amount,
+      line,
+      currency,
+      inFund,
+      fund,
+      year,
+      paid,
+      order,
+      right,
+      point
+    )
+
+object ColumnsView:
+
+  /** In the place of the row of the headings. */
+  val NoHead: Int = 0
+
+  private val OwnColumn = "own-column"
+
+  private val SeparatorWords = Vector(
+    "semicolon" -> Separator.Semicolon,
+    "comma" -> Separator.Comma,
+    "tab" -> Separator.Tab
+  )
+  private def PaymentWords(received: Option[String]) = Vector(
+    "positive" -> Payments.Positive,
+    "negative" -> Payments.Negative,
+    OwnColumn -> Payments.OwnColumn(received)
+  )
+  private val DateWords =
+    Vector("day-first" -> DateOrder.DayFirst, "month-first" -> DateOrder.MonthFirst)
+  private val TrueDateWords =
+    Vector("right" -> TrueDates.Right, "turned" -> TrueDates.Turned)
+  private val DecimalWords = Vector("point" -> '.', "comma" -> ',')
+
+  val Separators: Vector[String] = SeparatorWords.map((word, _) => word)
+  val PaymentKinds: Vector[String] = PaymentWords(None).map((word, _) => word)
+  val DateOrders: Vector[String] = DateWords.map((word, _) => word)
+  val TrueDateKinds: Vector[String] = TrueDateWords.map((word, _) => word)
+  val Decimals: Vector[String] = DecimalWords.map((word, _) => word)
+
+  /** What a word that may be left out means; `None` for one that is not known. */
+  private def known[A](word: Option[String], words: Vector[(String, A)]): Option[Option[A]] =
+    word.fold(Some(None))(of => words.collectFirst { case (`of`, meant) => Some(meant) })
+
+  private def wordOf[A](of: A, words: Vector[(String, A)]): Option[String] =
+    words.collectFirst { case (word, `of`) => word }
+
+  private[ui] def headOf(head: Option[Int]): Option[HeadRow] =
+    head.map(row => if row == NoHead then HeadRow.Nowhere else HeadRow.At(row))
+
+  private[ui] def rowOf(head: Option[HeadRow]): Option[Int] = head.map {
+    case HeadRow.At(row) => row
+    case HeadRow.Nowhere => NoHead
+  }
+
+  private[ui] def separatorOf(word: Option[String]): Option[Option[Separator]] =
+    known(word, SeparatorWords)
+
+  private[ui] def wordOf(separator: Separator): Option[String] = wordOf(separator, SeparatorWords)
+
+/** A table of expenses that a person chose: a `file` of the project's folder, in a workbook a
+  * `sheet`, which may be left out where it has one alone. `fund` is the id of the fund, and
+  * `currency` the table's own, for the rows that tell no other. `replaces` are the
+  * [[ExpenseTableAsked.name names]] of the tables in whose place it stands.
+  */
+final case class ExpenseTableAsked(
+    file: String,
+    sheet: Option[String],
+    fund: Option[String],
+    currency: Option[String],
+    replaces: Vector[String],
+    columns: ColumnsView
+) derives ReadWriter:
+
+  /** By which the tables are told apart: the file's name, with the sheet's after a stroke, which no
+    * name of a file has.
+    */
+  private[ui] def name: String = sheet.fold(file)(of => s"$file / $of")
+
+/** The tables that `project.json` names, or why it names none that can be used. The `version` is of
+  * what it has there, empty for nothing.
+  */
+private[ui] final case class ExpenseSettings(
+    version: String,
+    tables: Either[String, Vector[ExpenseTableAsked]]
+)

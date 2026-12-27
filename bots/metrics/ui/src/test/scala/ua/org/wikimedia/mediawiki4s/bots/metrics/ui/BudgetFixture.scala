@@ -119,29 +119,73 @@ private object BudgetFixture:
     Files.writeString(dir.resolve(name), text, UTF_8): Unit
 
   /** A budget with one line of `year` in the folder of a project. */
-  def kept(dir: Path, year: Int): Unit =
+  def kept(dir: Path, year: Int): Unit = kept(dir, year, "Example prizes")
+
+  /** That and another line, with a move between the two, a rate, a pair, and a table of expenses
+    * with rows that are counted and one that is not.
+    */
+  def spent(dir: Path, year: Int): Unit =
+    kept(dir, year, "Example prizes", "Example postage")
+    val day = LocalDate.of(year, 1, 2)
+    val prizes = LineKey.of("Example prizes", Set.empty)
+    val postage = LineKey.of("Example postage", Set.empty)
+    val move = Move(day, "main", Some(year), prizes, postage, BigDecimal(5), "Example reason")
+    val pair = LinePair("main", Some(year), "Example parcels", postage)
+    val rate = LocalRate("USD", "XXX", RatePeriod.Year(year), BigDecimal(4))
+    write(dir, "budget/moves.tsv", Move.write(Vector(move)))
+    write(dir, "budget/expense-lines.tsv", LinePair.write(Vector(pair)))
+    write(dir, "budget/rates.tsv", Rates.write(Rates(Vector(rate))))
+    val rows = Vector("Example prizes", "Example parcels", "Something else")
+      .map(name => s"${day.toString}\t20\t$name\n")
+    write(dir, "expenses.tsv", rows.mkString("Date\tSum\tItem\n", "", ""))
+    val table =
+      ExpenseTableAsked("expenses.tsv", None, Some("main"), Some("XXX"), Vector.empty, Columns)
+    ProjectFolder(dir, dir.resolveSibling("cache")).chooseExpenses("", Vector(table)) match
+      case Right(_)  => ()
+      case Left(why) => throw IllegalStateException(why.toString)
+
+  /** The columns of a table with `Date`, `Sum` and `Item`. */
+  val Columns: ColumnsView = ColumnsView(
+    head = None,
+    separator = None,
+    date = "Date",
+    amount = "Sum",
+    line = "Item",
+    currency = None,
+    inFund = None,
+    fund = None,
+    year = None,
+    payments = None,
+    received = None,
+    dates = None,
+    trueDates = None,
+    decimal = None
+  )
+
+  private def kept(dir: Path, year: Int, names: String*): Unit =
     val plan = SourceId("plan")
     val day = LocalDate.of(year, 1, 1)
-    val key = LineKey.of("Example prizes", Set.empty)
-    val line = Line(
-      fund = "main",
-      year = Some(year),
-      key = key,
-      under = None,
-      number = None,
-      name = "Example prizes",
-      requested = None,
-      granted = Some(BigDecimal("123.45")),
-      reported = None,
-      of = LineOf.Nothing,
-      activity = None,
-      note = None,
-      from = Origins(plan, None, Some(plan), None)
+    val lines = names.toVector.map(name =>
+      Line(
+        fund = "main",
+        year = Some(year),
+        key = LineKey.of(name, Set.empty),
+        under = None,
+        number = None,
+        name = name,
+        requested = None,
+        granted = Some(BigDecimal("123.45")),
+        reported = None,
+        of = LineOf.Nothing,
+        activity = None,
+        note = None,
+        from = Origins(plan, None, Some(plan), None)
+      )
     )
     val fund = Fund("main", "Example grant", "USD", day, day.plusYears(1), byYear = true)
     val from =
       Source(plan, SourceOf.File("plan.xlsx"), Some("Plan"), day, Some(Fills.Granted))
-    write(dir, "budget/lines.tsv", Budget.write(Vector(line)))
+    write(dir, "budget/lines.tsv", Budget.write(lines))
     write(dir, "budget/funds.tsv", Budget.writeFunds(Vector(fund)))
     write(dir, "budget/sources.tsv", Budget.writeSources(Vector(from)))
 

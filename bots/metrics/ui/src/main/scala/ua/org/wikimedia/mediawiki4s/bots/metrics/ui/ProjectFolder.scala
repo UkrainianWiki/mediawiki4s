@@ -15,6 +15,7 @@ import scala.util.control.NonFatal
 import scala.util.{Try, Using}
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.ExpenseTable
 import ua.org.wikimedia.mediawiki4s.bots.{Messages, SafeError}
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
@@ -65,6 +66,9 @@ final case class YearReport(
     files: Vector[String],
     newer: Vector[String]
 )
+
+/** By which a file is known to be as it was. */
+private[ui] final case class FileStamp(size: Long, changed: Instant)
 
 /** A file of the project's folder as it was read once. */
 private[ui] enum HeldFile:
@@ -196,6 +200,59 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
         Using.resource(Files.newInputStream(root.resolve(name)))(_.readNBytes(most))
       )
     catch case _: IOException => None
+
+  /** The names of the files of the folder that can be a table of expenses, in their order: as the
+    * [[workbooks]], and none that the project has for something else, a list of accounts least of
+    * all.
+    */
+  private[ui] def tables: Vector[String] =
+    val others = Role.values.map(pathOf).toSet ++
+      ofRegister(register => Some(Register.accountFiles(register))).getOrElse(Vector.empty)
+    entries
+      .filterNot(name => PublishedFiles.isTable(name) || others(root.resolve(name)))
+      .filter(name => ExpenseTable.isOffered(root.resolve(name)))
+      .filter(name => Files.isRegularFile(root.resolve(name)) && isInside(root.resolve(name)))
+      .sorted
+
+  /** The stamp of a file of the folder, links followed; `None` when it cannot be looked at. */
+  private[ui] def stamp(name: String): Option[FileStamp] =
+    val file = root.resolve(name)
+    try Some(FileStamp(Files.size(file), Files.getLastModifiedTime(file).toInstant))
+    catch case _: IOException => None
+
+  /** The tables of expenses that a person chose, as `project.json` has them. */
+  private[ui] def expenses: ExpenseSettings = kept match
+    case Left(why)   => ExpenseSettings("", Left(why))
+    case Right(held) => expensesIn(held)
+
+  private def expensesIn(held: Kept): ExpenseSettings =
+    held.json.objOpt.flatMap(_.get(ExpensesKey)) match
+      case None       => ExpenseSettings("", Right(Vector.empty))
+      case Some(json) =>
+        val tables =
+          try
+            val read = upickle.default.read[Vector[ExpenseTableAsked]](json)
+            Either.cond(read.forall(_.columns.columns.isDefined), read, NoExpenses)
+          catch case NonFatal(_) => Left(NoExpenses)
+        ExpenseSettings(KeptFile.digest(ujson.write(json)), tables)
+
+  /** Puts these `tables` in place of those chosen, when these are still of the `version`, beside
+    * what else the file of settings holds; or says why not.
+    */
+  private[ui] def chooseExpenses(
+      version: String,
+      tables: Vector[ExpenseTableAsked]
+  ): Either[NotSaved, Unit] =
+    changingSettings {
+      for
+        held <- kept.left.map(NotSaved.NotWritten(_))
+        _ <- Either.cond(expensesIn(held).version == version, (), NotSaved.OtherVersion)
+        _ =
+          if tables.isEmpty then held.json.obj.remove(ExpensesKey): Unit
+          else held.json(ExpensesKey) = upickle.default.writeJs(tables)
+        _ <- written(held.settings, held.json).left.map(NotSaved.NotWritten(_))
+      yield ()
+    }
 
   /** The place of a file that lies in the folder itself. */
   private[ui] def inRoot(name: String): Path = root.resolve(name)
@@ -685,6 +742,9 @@ object ProjectFolder:
   private val ZoneKey = "zone"
   private val LanguageKey = "language"
   private val WorkbooksKey = "workbooks"
+  private val ExpensesKey = "expenses"
+  private val NoExpenses =
+    s"$SettingsFile does not hold the tables of expenses as the page writes them: choose them again"
 
   private val Xlsx = ".xlsx"
 

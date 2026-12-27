@@ -30,43 +30,43 @@ final case class Spent(
     own: Option[Money]
 ) extends Unshown
 
-/** Why a row is not counted, the first of these that holds. */
-enum UnusedReason:
+/** Why a row is not counted, the first of these that holds; `id` is its name in the data. */
+enum UnusedReason(val id: String):
 
   /** Neither the row nor its table tells a fund that is there. */
-  case NoFund
-  case NoDate
+  case NoFund extends UnusedReason("no-fund")
+  case NoDate extends UnusedReason("no-date")
 
   /** Its day is after today. */
-  case InFuture
+  case InFuture extends UnusedReason("in-future")
 
   /** Its day, or its budget year, is none of the fund's. */
-  case OutsideFund
+  case OutsideFund extends UnusedReason("outside-fund")
 
   /** Something else stands in the place of its budget year. */
-  case NoYear
+  case NoYear extends UnusedReason("no-year")
 
   /** The table names no line. */
-  case NoLine
+  case NoLine extends UnusedReason("no-line")
 
   /** A spreadsheet may have made one number of those of several lines: one of the
     * [[PlacedExpenses.ways]], which no pair settles.
     */
-  case LostZero
+  case LostZero extends UnusedReason("lost-zero")
 
   /** What is written fits no line for certain: one of the [[PlacedExpenses.ways]]. */
-  case UnknownLine
+  case UnknownLine extends UnusedReason("unknown-line")
 
   /** What is written was paired with a line that is there no more: one of [[PlacedExpenses.gone]].
     */
-  case LineGone
+  case LineGone extends UnusedReason("line-gone")
 
   /** It has no amount, or one that could not be read. */
-  case NoAmount
+  case NoAmount extends UnusedReason("no-amount")
 
   /** Something is there that does not tell its currency for certain, or nobody told the table's. */
-  case NoCurrency
-  case NoRate
+  case NoCurrency extends UnusedReason("no-currency")
+  case NoRate extends UnusedReason("no-rate")
 
 /** The rows of a fund and year that are not counted for one reason, those of money `received` with
   * positive sums and apart from what was `paid`. The `fund` or the `year` is `None` where it is not

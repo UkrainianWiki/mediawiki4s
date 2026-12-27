@@ -304,7 +304,9 @@
   "budgetChecks": [
     "parts-differ",
     "total-differs",
-    "published-differs"
+    "published-differs",
+    "spent-differs",
+    "over-budget"
   ],
   "pageNotCompared": [
     "no-fund",
@@ -323,5 +325,98 @@
     "no-such-sheet",
     "no-such-fund",
     "unknown-form"
+  ],
+  "spentNotCompared": [
+    "year-not-over",
+    "not-read",
+    "unused",
+    "not-to-the-end"
+  ],
+  "unusedReasons": [
+    "no-fund",
+    "no-date",
+    "in-future",
+    "outside-fund",
+    "no-year",
+    "no-line",
+    "lost-zero",
+    "unknown-line",
+    "line-gone",
+    "no-amount",
+    "no-currency",
+    "no-rate"
+  ],
+  "expenseColumns": [
+    "date",
+    "amount",
+    "received",
+    "line",
+    "currency",
+    "inFund",
+    "fund",
+    "year"
+  ],
+  "expenseQuestions": [
+    "day-or-month",
+    "turned-dates",
+    "thousands",
+    "negative"
+  ],
+  "expenseProblems": [
+    "no-file",
+    "changing",
+    "not-table",
+    "too-big",
+    "too-many-rows",
+    "not-text",
+    "quotes",
+    "big-workbook",
+    "not-opened",
+    "no-sheet",
+    "which-sheet",
+    "no-table",
+    "which-separator",
+    "which-row",
+    "no-row",
+    "no-heading",
+    "heading-twice",
+    "unanswered"
+  ],
+  "expenseNotes": [
+    "windows-1251",
+    "marks-as-written",
+    "other-forms",
+    "not-read",
+    "unknown-currency",
+    "amount-above",
+    "unknown-sign",
+    "marks-in-fund",
+    "aside"
+  ],
+  "separators": [
+    "semicolon",
+    "comma",
+    "tab"
+  ],
+  "paymentKinds": [
+    "positive",
+    "negative",
+    "own-column"
+  ],
+  "dateOrders": [
+    "day-first",
+    "month-first"
+  ],
+  "trueDateKinds": [
+    "right",
+    "turned"
+  ],
+  "decimals": [
+    "point",
+    "comma"
+  ],
+  "changedNumberKinds": [
+    "lost-zero",
+    "date"
   ]
 }

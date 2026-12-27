@@ -25,7 +25,15 @@ const budgetNone = {
   ours: { programmes: [], directions: [] },
   activities: [],
   files: [],
-  problems: []
+  problems: [],
+  tables: { version: '', files: [], chosen: [], problem: null },
+  unused: [],
+  ways: [],
+  repeated: [],
+  allSpent: null,
+  rates: [],
+  proposedRates: [],
+  pairs: []
 }
 
 /** A request as the bot got it: the method with the address, and the body. */

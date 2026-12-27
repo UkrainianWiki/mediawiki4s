@@ -1,0 +1,420 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+
+import java.time.{LocalDate, YearMonth}
+
+import scala.math.BigDecimal.RoundingMode
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import upickle.default.ReadWriter
+
+import BudgetJson.given
+
+/** What only a person can tell of a column, by the id of its `question`, with values of it as
+  * `examples`. The answer goes into the [[ColumnsView]].
+  */
+final case class ExpenseQuestionView(question: String, heading: String, examples: Vector[String])
+    derives ReadWriter
+
+object ExpenseQuestionView:
+  private val DayOrMonth = "day-or-month"
+  private val TurnedDates = "turned-dates"
+  private val Thousands = "thousands"
+  private val Negative = "negative"
+
+  val Questions: Vector[String] = Vector(DayOrMonth, TurnedDates, Thousands, Negative)
+
+  private[ui] def of(question: ExpenseQuestion): ExpenseQuestionView = question match
+    case ExpenseQuestion.DayOrMonth(heading, example) =>
+      ExpenseQuestionView(DayOrMonth, heading, Vector(example))
+    case ExpenseQuestion.TurnedDates(heading, date, text) =>
+      ExpenseQuestionView(TurnedDates, heading, Vector(date, text))
+    case ExpenseQuestion.Thousands(heading, example) =>
+      ExpenseQuestionView(Thousands, heading, Vector(example))
+    case ExpenseQuestion.Negative(heading, example) =>
+      ExpenseQuestionView(Negative, heading, Vector(example))
+
+/** Why a table of expenses gives nothing: the id of the `problem`, the `values` that a person needs
+  * beside it, `text` in English, and what is to be answered first. None of them has a cell but the
+  * examples of the questions.
+  */
+final case class ExpenseProblemView(
+    problem: String,
+    values: Vector[String],
+    text: String,
+    questions: Vector[ExpenseQuestionView]
+) derives ReadWriter
+
+object ExpenseProblemView:
+  import ExpenseProblem as P
+
+  /** The ids of the problems. */
+  val Problems: Vector[String] = Vector(
+    "no-file",
+    "changing",
+    "not-table",
+    "too-big",
+    "too-many-rows",
+    "not-text",
+    "quotes",
+    "big-workbook",
+    "not-opened",
+    "no-sheet",
+    "which-sheet",
+    "no-table",
+    "which-separator",
+    "which-row",
+    "no-row",
+    "no-heading",
+    "heading-twice",
+    "unanswered"
+  )
+
+  private[ui] def of(problem: ExpenseProblem): ExpenseProblemView =
+    val id = Problems(problem.ordinal)
+    val values = problem match
+      case P.Quotes(_, row)          => Vector(row.toString)
+      case P.NoSheet(_, sheet)       => Vector(sheet)
+      case P.WhichSheet(_, sheets)   => sheets
+      case P.NoRow(_, row)           => Vector(row.toString)
+      case P.NoHeading(_, heading)   => Vector(heading)
+      case P.HeadingTwice(_, column) => Vector(column)
+      case _                         => Vector.empty
+    val questions = problem match
+      case P.Unanswered(_, asked) => asked.map(ExpenseQuestionView.of)
+      case _                      => Vector.empty
+    ExpenseProblemView(id, values, problem.text, questions)
+
+/** What a person should know of a table that was read, by the id of the `note`: the `heading` of
+  * the column, how many `rows` it is of with the numbers of the `first` of them, and the `marks` of
+  * money. No cell is told.
+  */
+final case class ExpenseNoteView(
+    note: String,
+    heading: Option[String],
+    rows: Int,
+    first: Vector[Int],
+    marks: Vector[String]
+) derives ReadWriter
+
+object ExpenseNoteView:
+  private val MostRows = 10
+
+  /** The ids of the notes. */
+  val Notes: Vector[String] = Vector(
+    "windows-1251",
+    "marks-as-written",
+    "other-forms",
+    "not-read",
+    "unknown-currency",
+    "amount-above",
+    "unknown-sign",
+    "marks-in-fund",
+    "aside"
+  )
+
+  private[ui] def of(note: ExpenseNote): ExpenseNoteView =
+    val (heading, rows, marks) = note match
+      case ExpenseNote.Windows1251 | ExpenseNote.MarksAsWritten =>
+        (None, Vector.empty, Vector.empty)
+      case ExpenseNote.OtherForms(heading)         => (Some(heading), Vector.empty, Vector.empty)
+      case ExpenseNote.NotRead(heading, rows)      => (Some(heading), rows, Vector.empty)
+      case ExpenseNote.UnknownCurrency(rows)       => (None, rows, Vector.empty)
+      case ExpenseNote.AmountAbove(heading, rows)  => (Some(heading), rows, Vector.empty)
+      case ExpenseNote.UnknownSign(heading, rows)  => (Some(heading), rows, Vector.empty)
+      case ExpenseNote.MarksInFund(heading, marks) => (Some(heading), Vector.empty, marks)
+      case ExpenseNote.Aside(rows)                 => (None, rows, Vector.empty)
+    ExpenseNoteView(Notes(note.ordinal), heading, rows.size, rows.take(MostRows), marks)
+
+/** A column to choose from, as [[ExpenseHeading]] has it; the `proposal` is one of
+  * [[ExpenseHeadingView.Columns]].
+  */
+final case class ExpenseHeadingView(
+    name: String,
+    proposal: Option[String],
+    examples: Vector[String],
+    questions: Vector[ExpenseQuestionView]
+) derives ReadWriter
+
+object ExpenseHeadingView:
+
+  /** The names of the columns in a [[ColumnsView]]. */
+  val Columns: Vector[String] =
+    Vector("date", "amount", "received", "line", "currency", "inFund", "fund", "year")
+
+  private[ui] def of(heading: ExpenseHeading): ExpenseHeadingView = ExpenseHeadingView(
+    heading.name,
+    heading.proposal.map(of => Columns(of.ordinal)),
+    heading.examples,
+    heading.asked.map(ExpenseQuestionView.of)
+  )
+
+/** The columns of a file, or the `problem` for which they are not known. `head` and `separator` are
+  * those by which the file was read, which go into the [[ColumnsView]]; `head` is `None` where a
+  * person has to tell the row of the headings.
+  */
+final case class ExpenseHeadingsAnswer(
+    problem: Option[ExpenseProblemView],
+    head: Option[Int],
+    separator: Option[String],
+    columns: Vector[ExpenseHeadingView]
+) derives ReadWriter
+
+object ExpenseHeadingsAnswer:
+  private[ui] def of(read: Either[ExpenseProblem, ExpenseHeadings]): ExpenseHeadingsAnswer =
+    read match
+      case Left(why) =>
+        ExpenseHeadingsAnswer(Some(ExpenseProblemView.of(why)), None, None, Vector.empty)
+      case Right(found) =>
+        ExpenseHeadingsAnswer(
+          None,
+          ColumnsView.rowOf(found.head),
+          found.separator.flatMap(ColumnsView.wordOf),
+          found.columns.map(ExpenseHeadingView.of)
+        )
+
+/** A table that was chosen, by the `name` that `replaces` of another has, with how many `rows` it
+  * gave, or the `problem` for which it gave none. It is `replaced` when another stands in its
+  * place, so that none of its rows is counted. `totals` are the rows that add up others, and
+  * `zeroInFund` those counted by a rate since they have a 0 in the fund's currency.
+  */
+final case class ExpenseTableView(
+    name: String,
+    asked: ExpenseTableAsked,
+    problem: Option[ExpenseProblemView],
+    rows: Int,
+    replaced: Boolean,
+    totals: Int,
+    zeroInFund: Int,
+    notes: Vector[ExpenseNoteView]
+) derives ReadWriter
+
+object ExpenseTableView:
+  private[ui] def of(table: TableGave, placed: Option[PlacedExpenses]): ExpenseTableView =
+    val name = table.asked.name
+    val read = table.gave.toOption
+    ExpenseTableView(
+      name,
+      table.asked,
+      table.gave.left.toOption.map(ExpenseProblemView.of),
+      read.fold(0)(_.rows.size),
+      placed.exists(_.replaced.contains(name)),
+      read.fold(0)(_.totals.size),
+      placed.flatMap(_.zeroInFund.get(name)).getOrElse(0),
+      read.fold(Vector.empty)(_.notes.map(ExpenseNoteView.of))
+    )
+
+/** The tables of a project: the `version` that a change of them gives back, the `files` of the
+  * folder that can be chosen, and the `problem` for which `project.json` names none, in English.
+  */
+final case class ExpenseTablesView(
+    version: String,
+    files: Vector[String],
+    chosen: Vector[ExpenseTableView],
+    problem: Option[String]
+) derives ReadWriter
+
+final case class MoneyView(currency: String, amount: BigDecimal) derives ReadWriter
+
+/** Rows added up by currency, and how many have no sum that is known. */
+final case class TallyView(rows: Int, sums: Vector[MoneyView], unsummed: Int) derives ReadWriter
+
+object TallyView:
+  private[ui] def of(tally: Tally): TallyView = TallyView(
+    tally.rows,
+    tally.sums.toVector.sortBy((currency, _) => currency).map(MoneyView(_, _)),
+    tally.unsummed
+  )
+
+/** Rows that are not counted for one `reason`, the id of an [[UnusedReason]]; the money `received`
+  * is apart from what was `paid`. The `fund` and the `year` are `None` where they are not known,
+  * and the year for a fund that is not looked at by year.
+  */
+final case class UnusedView(
+    fund: Option[String],
+    year: Option[Int],
+    reason: String,
+    paid: TallyView,
+    received: TallyView
+) derives ReadWriter
+
+object UnusedView:
+  private[ui] def of(unused: Unused): UnusedView = UnusedView(
+    unused.fund,
+    unused.year,
+    unused.reason.id,
+    TallyView.of(unused.paid),
+    TallyView.of(unused.received)
+  )
+
+/** What a spreadsheet made of a line's number: `kind` is a constant of
+  * [[ChangedNumberView$ ChangedNumberView]], `numbers` what it may have been, and `text` says it in
+  * English, with what helps.
+  */
+final case class ChangedNumberView(kind: String, numbers: Vector[String], text: String)
+    derives ReadWriter
+
+object ChangedNumberView:
+  private val LostZero = "lost-zero"
+  private val Date = "date"
+
+  val Kinds: Vector[String] = Vector(LostZero, Date)
+
+  private[ui] def of(changed: ChangedNumber): ChangedNumberView = changed match
+    case ChangedNumber.LostZero(numbers) => ChangedNumberView(LostZero, numbers, changed.text)
+    case ChangedNumber.Date(typed)       => ChangedNumberView(Date, typed, changed.text)
+
+/** A way in which the tables name a line that is not known. `likely` are the keys of three lines at
+  * most, empty where none is alike and `None` where they were not looked for.
+  */
+final case class WrittenWayView(
+    fund: String,
+    year: Option[Int],
+    written: String,
+    rows: TallyView,
+    first: LocalDate,
+    last: LocalDate,
+    changed: Option[ChangedNumberView],
+    likely: Option[Vector[String]]
+) derives ReadWriter
+
+object WrittenWayView:
+  private[ui] def of(way: WrittenWay): WrittenWayView = WrittenWayView(
+    way.fund,
+    way.year,
+    way.written,
+    TallyView.of(way.rows),
+    way.first,
+    way.last,
+    way.changed.map(ChangedNumberView.of),
+    way.likely.map(_.map(_.value))
+  )
+
+/** How many `rows` of a fund stand in two tables, or again in one, whose name is then both. */
+final case class RepeatedView(
+    fund: String,
+    table: String,
+    other: String,
+    counted: Boolean,
+    rows: Int
+) derives ReadWriter
+
+object RepeatedView:
+  private[ui] def of(repeated: Repeated): RepeatedView = RepeatedView(
+    repeated.fund,
+    repeated.table,
+    repeated.other,
+    repeated.areCounted,
+    repeated.rows
+  )
+
+/** What was spent of all funds in the year, in the local money that was paid; `others` are the rows
+  * that are not in the sum.
+  */
+final case class AllSpentView(
+    currency: Option[String],
+    sum: BigDecimal,
+    rows: Int,
+    others: TallyView,
+    atLeast: Boolean
+) derives ReadWriter
+
+object AllSpentView:
+  private[ui] def of(all: AllSpent): AllSpentView =
+    AllSpentView(all.currency, all.sum, all.rows, TallyView.of(all.others), all.isAtLeast)
+
+/** One of a `currency` is `rate` of the `local` one in a `period`, `2026-03` or `2026`. */
+final case class RateView(currency: String, local: String, period: String, rate: BigDecimal)
+    derives ReadWriter
+
+object RateView:
+  private[ui] def of(rate: LocalRate): RateView =
+    RateView(rate.currency, rate.local, rate.period.written, rate.rate)
+
+/** A rate that a workbook has, for a person to keep: `where` is its address or the file's name. */
+final case class ProposedRateView(rate: RateView, where: String, sheet: String) derives ReadWriter
+
+object ProposedRateView:
+
+  /** The rate of the year in the workbook of a `reading`, unless `had` has one of these currencies
+    * for the year.
+    */
+  private[ui] def of(reading: BudgetReading, had: Rates): Option[ProposedRateView] =
+    val period = RatePeriod.Year(reading.year)
+    for
+      currency <- reading.read.currency
+      local <- reading.read.local
+      rate <- reading.read.rate
+      if rate.signum > 0 && currency != local
+      if !had.all.exists(of =>
+        of.period == period && Set(of.currency, of.local) == Set(currency, local)
+      )
+      where <- reading.of match
+        case SourceOf.Address(url) => Some(url)
+        case SourceOf.File(name)   => Some(name)
+        case SourceOf.Typed        => None
+    yield ProposedRateView(
+      RateView.of(LocalRate(currency, local, period, rate)),
+      where,
+      reading.sheet
+    )
+
+/** What the accounting writes for the line of a `key`, by a person's word; it is `gone` when the
+  * budget has no such line any more.
+  */
+final case class LinePairView(
+    fund: String,
+    year: Option[Int],
+    written: String,
+    key: String,
+    gone: Boolean
+) derives ReadWriter
+
+/** Money moved between two lines, by their keys. `at` is its place in the file, which its removal
+  * gives back with all the rest.
+  */
+final case class MoveView(
+    at: Int,
+    date: LocalDate,
+    from: String,
+    to: String,
+    amount: BigDecimal,
+    reason: String
+) derives ReadWriter
+
+object MoveView:
+  private[ui] def of(move: Move, at: Int): MoveView =
+    MoveView(at, move.date, move.from.value, move.to.value, move.amount, move.reason)
+
+/** What was spent in a `month`, as `2026-03`. */
+final case class MonthView(month: String, amount: BigDecimal) derives ReadWriter
+
+object MonthView:
+  private[ui] def of(month: YearMonth, amount: BigDecimal): MonthView =
+    MonthView(month.toString, inCents(amount))
+
+/** What was spent, `atLeast` this where payments are not counted or a table did not read. */
+final case class SpentView(amount: BigDecimal, atLeast: Boolean) derives ReadWriter
+
+object SpentView:
+  private[ui] def of(amount: BigDecimal, fund: FundView): SpentView =
+    SpentView(inCents(amount), fund.isSpentAtLeast)
+
+/** What is left, less than nothing where more was spent than there was. It is `atMost` this where
+  * what was spent is at least what is known.
+  */
+final case class LeftView(amount: BigDecimal, atMost: Boolean) derives ReadWriter
+
+object LeftView:
+
+  /** The sum is made with what was spent as [[SpentView]] shows it, so that they add up. */
+  private[ui] def of(figures: LineFigures, fund: FundView): Option[LeftView] =
+    for
+      left <- figures.left
+      spent <- figures.spent
+    yield LeftView(inCents(left + spent - inCents(spent)), fund.isSpentAtLeast)
+
+private val Cents = 2
+
+/** A sum that a rate made has many digits, of which none after the cents says anything. */
+private def inCents(sum: BigDecimal): BigDecimal =
+  if sum.scale > Cents then sum.setScale(Cents, RoundingMode.HALF_UP) else sum

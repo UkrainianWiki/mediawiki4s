@@ -11,7 +11,10 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
   BudgetCheck,
   Fills,
   LineOf,
-  PageNotCompared
+  PageNotCompared,
+  Rates,
+  SpentNotCompared,
+  UnusedReason
 }
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
   FetchProblem,
@@ -72,7 +75,19 @@ private final case class Words(
     budgetChecks: Vector[String],
     pageNotCompared: Vector[String],
     linkedFrom: Vector[String],
-    budgetProblemReasons: Vector[String]
+    budgetProblemReasons: Vector[String],
+    spentNotCompared: Vector[String],
+    unusedReasons: Vector[String],
+    expenseColumns: Vector[String],
+    expenseQuestions: Vector[String],
+    expenseProblems: Vector[String],
+    expenseNotes: Vector[String],
+    separators: Vector[String],
+    paymentKinds: Vector[String],
+    dateOrders: Vector[String],
+    trueDateKinds: Vector[String],
+    decimals: Vector[String],
+    changedNumberKinds: Vector[String]
 ) derives Writer
 
 /** The answers of the API as the web project reads them: each sample is rendered from made-up
@@ -1187,6 +1202,63 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
     }
   )
 
+  /** A table of expenses of the fund, with its columns and what is said of them. */
+  private def tableOf(file: String, columns: ColumnsView): ExpenseTableAsked =
+    ExpenseTableAsked(file, None, Some("main"), Some("XXX"), Vector.empty, columns)
+
+  sample(
+    "budget-spent",
+    ofBudget { of =>
+      keepPlan(of)
+      def version = budgetOf(of).version
+      val rates = Vector(Rates.Typed("USD", "XXX", "2026", "40"))
+      made(of.budget.setRates(RatesRequest(version, 2026, rates)))
+      of.write(
+        "expenses.tsv",
+        "Date\tSum\tItem\n" +
+          "2026-01-10\t4000\t1.1\n2026-01-20\t9000\tExample postage\n" +
+          "2026-01-21\t500\tExample parcels\n2026-01-22\t200\tExample price\n" +
+          "2026-01-23\t300\t2.1\n2026-01-20\t9000\tExample postage\n\t100\t2\n"
+      )
+      of.write("undated.csv", "Date;Sum;Item\n01/02/2026;5;2\n")
+      val columns = BudgetFixture.Columns
+      made(
+        of.budget.setTables(
+          ExpenseTablesRequest(
+            "",
+            2026,
+            Vector(tableOf("expenses.tsv", columns), tableOf("undated.csv", columns))
+          )
+        )
+      )
+      val pairs = Vector("Example parcels" -> Some("example-postage"))
+      made(of.budget.setPairs(LinePairsRequest(version, 2026, "main", pairs)))
+      val move = MoveAsked(
+        "main",
+        LocalDate.parse("2026-01-31"),
+        "example-lessons",
+        "example-prizes",
+        BigDecimal("50.5"),
+        "More prizes"
+      )
+      made(of.budget.addMove(MoveRequest(version, 2026, move)))
+      budgetOf(of)
+    }
+  )
+
+  private def headings(file: String, sheet: Option[String]): ExpenseHeadingsAnswer =
+    ofBudget { of =>
+      of.write(
+        "expenses.csv",
+        "Date;Sum;Item\n01/02/2026;1.500;1.1\n03/02/2026;2.500;1.2\n"
+      )
+      made(of.budget.headings(ExpenseHeadingsRequest(file, sheet, None, None)))
+    }
+
+  sample("budget-headings", headings("expenses.csv", None))
+
+  sample("budget-headings-problem", headings("plan.xlsx", Some("Expenses")))
+
   sample(
     "budget-problems",
     ofBudget { of =>
@@ -1338,6 +1410,18 @@ class ApiSamplesSpec extends AnyFlatSpec with Matchers:
       budgetChecks = BudgetCheck.values.toVector.map(_.id),
       pageNotCompared = PageNotCompared.values.toVector.map(_.id),
       linkedFrom = LinkedFrom.values.toVector.map(_.id),
-      budgetProblemReasons = BudgetProblemView.Reasons
+      budgetProblemReasons = BudgetProblemView.Reasons,
+      spentNotCompared = SpentNotCompared.values.toVector.map(_.id),
+      unusedReasons = UnusedReason.values.toVector.map(_.id),
+      expenseColumns = ExpenseHeadingView.Columns,
+      expenseQuestions = ExpenseQuestionView.Questions,
+      expenseProblems = ExpenseProblemView.Problems,
+      expenseNotes = ExpenseNoteView.Notes,
+      separators = ColumnsView.Separators,
+      paymentKinds = ColumnsView.PaymentKinds,
+      dateOrders = ColumnsView.DateOrders,
+      trueDateKinds = ColumnsView.TrueDateKinds,
+      decimals = ColumnsView.Decimals,
+      changedNumberKinds = ChangedNumberView.Kinds
     )
   )

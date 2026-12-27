@@ -32,6 +32,29 @@ object LinePair:
   /** The file's text. */
   def write(pairs: Vector[LinePair]): String = Tsv.text(Written, pairs)
 
+  /** `all` with one pair in place of that of the same `written` in its fund and year, in whatever
+    * case or spaces.
+    */
+  def having(all: Vector[LinePair], one: LinePair): Vector[LinePair] =
+    val at = all.indexWhere(isOfSame(_, one.fund, one.year, one.written))
+    if at < 0 then all :+ one else all.updated(at, one)
+
+  /** `all` without the pair of what is `written`. */
+  def without(
+      all: Vector[LinePair],
+      fund: String,
+      year: Option[Int],
+      written: String
+  ): Vector[LinePair] = all.filterNot(isOfSame(_, fund, year, written))
+
+  private def isOfSame(
+      pair: LinePair,
+      fund: String,
+      year: Option[Int],
+      written: String
+  ): Boolean = pair.fund == fund && pair.year == year &&
+    WrittenLine(pair.written).key == WrittenLine(written).key
+
   /** The pairs of the file's `bytes`, or every problem of it, which quotes no cell. A pair whose
     * line is not in the `budget` is none: [[PlacedExpenses.gone]] tells it.
     */

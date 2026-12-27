@@ -1,0 +1,13 @@
+{
+  "problem": {
+    "problem": "no-sheet",
+    "values": [
+      "Expenses"
+    ],
+    "text": "plan.xlsx: it has no sheet \"Expenses\"",
+    "questions": []
+  },
+  "head": null,
+  "separator": null,
+  "columns": []
+}

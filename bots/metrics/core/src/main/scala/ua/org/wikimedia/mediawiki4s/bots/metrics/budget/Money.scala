@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Path
 import java.time.{LocalDate, YearMonth}
 
@@ -97,6 +98,28 @@ object Rates:
 
   /** The file's text. */
   def write(rates: Rates): String = Tsv.text(Written, rates.all)
+
+  /** A rate as a person types it, each part a text. */
+  final case class Typed(currency: String, local: String, period: String, rate: String)
+
+  private val OfTyped = Columns[Typed](
+    KeptBudget.text(KeptBudget.CurrencyColumn)(_.currency),
+    KeptBudget.text(LocalColumn)(_.local),
+    KeptBudget.text(PeriodColumn)(_.period),
+    KeptBudget.text(RateColumn)(_.rate)
+  )
+
+  /** The rates that a person `typed`, or every problem of them by the rules of the file: its line
+    * is the rate's place, the first 1.
+    */
+  def typed(typed: Vector[Typed]): Checked[Rates] =
+    val empty = typed.zipWithIndex.collect { case (Typed("", "", "", ""), at) =>
+      ReadError(FileName, Some(at + 1L), None, "a rate is empty")
+    }
+    if empty.nonEmpty then Left(empty)
+    else
+      read(Tsv.text(OfTyped, typed).getBytes(UTF_8)).left
+        .map(_.map(problem => problem.copy(line = problem.line.map(_ - 1))))
 
   /** The rates of the file's `bytes`, or every problem of it, which quotes no cell. */
   def read(bytes: Array[Byte]): Checked[Rates] =

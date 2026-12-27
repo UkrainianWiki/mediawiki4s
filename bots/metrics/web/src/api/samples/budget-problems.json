@@ -1,6 +1,6 @@
 {
   "year": 2026,
-  "version": "45ef3c8058dd1b0278bfed4b0a9b1b51c830234b7d551dbbbb8ea41196956671",
+  "version": "8cd4bc470fb01c79b4ccdd0645a92c0ba9d0c765b2818b2c88a4ecadb8e46419",
   "canSave": false,
   "funds": [],
   "shown": [],
@@ -46,5 +46,21 @@
       "column": "granted",
       "message": "granted is a sum, as in 1234.50; one with three digits after a comma could be read in two ways"
     }
-  ]
+  ],
+  "tables": {
+    "version": "",
+    "files": [
+      "plan.xlsx",
+      "report.xlsx"
+    ],
+    "chosen": [],
+    "problem": null
+  },
+  "unused": [],
+  "ways": [],
+  "repeated": [],
+  "allSpent": null,
+  "rates": [],
+  "proposedRates": [],
+  "pairs": []
 }

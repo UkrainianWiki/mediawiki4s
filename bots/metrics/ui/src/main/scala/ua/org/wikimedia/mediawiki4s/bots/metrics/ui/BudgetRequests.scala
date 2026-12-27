@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{Fills, LineOf}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{Fills, HeadRow, LineOf, Rates, Separator}
 
 /** Where a workbook is to be read. */
 enum BudgetFrom:
@@ -66,6 +66,52 @@ final case class BudgetExplainRequest(
     findings: Vector[BudgetFindingRef],
     reason: String
 )
+
+/** Asks for the columns of a table: of a `file` of the folder, and of a workbook's `sheet`. `head`
+  * and `separator` are what a person says of it.
+  */
+final case class ExpenseHeadingsRequest(
+    file: String,
+    sheet: Option[String],
+    head: Option[HeadRow],
+    separator: Option[Separator]
+)
+
+/** Puts `tables` in place of those chosen, whose own `version` it is. */
+final case class ExpenseTablesRequest(
+    version: String,
+    year: Int,
+    tables: Vector[ExpenseTableAsked]
+)
+
+/** Pairs what the accounting writes with lines of a `fund` by their keys, `None` to take a pair
+  * back. The other pairs stay.
+  */
+final case class LinePairsRequest(
+    version: String,
+    year: Int,
+    fund: String,
+    pairs: Vector[(String, Option[String])]
+)
+
+/** Puts `rates` in place of all of the project's. */
+final case class RatesRequest(version: String, year: Int, rates: Vector[Rates.Typed])
+
+/** A move as a person gives it. */
+final case class MoveAsked(
+    fund: String,
+    date: LocalDate,
+    from: String,
+    to: String,
+    amount: BigDecimal,
+    reason: String
+)
+
+/** Adds a move of money, in the budget of the `year` that is shown. */
+final case class MoveRequest(version: String, year: Int, move: MoveAsked)
+
+/** Takes back the `move` that is `at` this place of the file, the first being 0. */
+final case class MoveRemoval(version: String, year: Int, at: Int, move: MoveAsked)
 
 /** The bodies of the budget's requests; `None` for one that is not what is asked. */
 private[ui] object BudgetRequests:
@@ -135,6 +181,66 @@ private[ui] object BudgetRequests:
       json("reason").str
     )
   ).filter(_.findings.nonEmpty)
+
+  def headings(body: Vector[Byte]): Option[ExpenseHeadingsRequest] = parsed(body)(json =>
+    ExpenseHeadingsRequest(
+      json(FileKey).str,
+      text(json, "sheet"),
+      ColumnsView.headOf(under(json, "head").map(rowOf)),
+      ColumnsView
+        .separatorOf(text(json, "separator"))
+        .getOrElse(refused("no such separator"))
+    )
+  )
+
+  def tables(body: Vector[Byte]): Option[ExpenseTablesRequest] = parsed(body) { json =>
+    val tables = upickle.default.read[Vector[ExpenseTableAsked]](json("tables"))
+    if tables.exists(_.columns.columns.isEmpty) then refused("a word is not known")
+    ExpenseTablesRequest(json(VersionKey).str, year(json), tables)
+  }
+
+  def pairs(body: Vector[Byte]): Option[LinePairsRequest] = parsed(body)(json =>
+    LinePairsRequest(
+      json(VersionKey).str,
+      year(json),
+      json(FundKey).str,
+      json("pairs").arr.toVector.map(one => one("written").str -> unlessNull(one("key"))(_.str))
+    )
+  ).filter(_.pairs.nonEmpty)
+
+  def rates(body: Vector[Byte]): Option[RatesRequest] = parsed(body)(json =>
+    RatesRequest(
+      json(VersionKey).str,
+      year(json),
+      json("rates").arr.toVector.map(one =>
+        Rates.Typed(one("currency").str, one("local").str, one("period").str, one("rate").str)
+      )
+    )
+  )
+
+  def move(body: Vector[Byte]): Option[MoveRequest] =
+    parsed(body)(json => MoveRequest(json(VersionKey).str, year(json), moveOf(json)))
+
+  def removal(body: Vector[Byte]): Option[MoveRemoval] = parsed(body)(json =>
+    MoveRemoval(json(VersionKey).str, year(json), whole(json("at")), moveOf(json))
+  )
+
+  private def moveOf(json: ujson.Value): MoveAsked = MoveAsked(
+    json(FundKey).str,
+    LocalDate.parse(json("date").str),
+    json("from").str,
+    json("to").str,
+    BigDecimal(json("amount").str),
+    json("reason").str
+  )
+
+  private def rowOf(json: ujson.Value): Int =
+    val row = whole(json)
+    if row < ColumnsView.NoHead then refused("a row has a number") else row
+
+  private def whole(json: ujson.Value): Int =
+    val number = json.num
+    if number.isValidInt then number.toInt else refused("it is a whole number")
 
   private def fund(json: ujson.Value): FundAsked = FundAsked(
     json("name").str,
