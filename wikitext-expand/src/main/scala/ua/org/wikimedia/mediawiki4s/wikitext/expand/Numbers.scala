@@ -6,10 +6,16 @@ import scala.util.matching.Regex
 
 /** Numbers as MediaWiki writes and reads them in a language (`Language::formatNum`).
   *
+  * @param ownNotANumber
+  *   the wiki's words for what PHP calls `NAN`, when the site gives them
   * @param notANumber
-  *   the wiki's words for what PHP calls `NAN`
+  *   those, or else the usual ones, which tells of a problem
   */
-private[expand] final class Numbers(rules: LanguageRules, notANumber: => String):
+private[expand] final class Numbers(
+    rules: LanguageRules,
+    ownNotANumber: Option[String],
+    notANumber: => String
+):
 
   /** `text` with its numbers written in groups. */
   def written(text: String): String = eachNumber(text)(grouped)
@@ -23,12 +29,16 @@ private[expand] final class Numbers(rules: LanguageRules, notANumber: => String)
     else
       val signed = written.replace(Numbers.Minus, "-")
       if signed == s"-${Numbers.Infinite}" then "-INF"
-      else if mayBeNotANumber(written) && written == notANumber then "NAN"
+      else if isNotANumber(written) then "NAN"
       else unseparated(signed)
 
-  /** Whether it is worth asking for the wiki's words: they hold no digit and are no empty text. */
-  private def mayBeNotANumber(text: String): Boolean =
-    text.nonEmpty && !text.exists(char => char >= '0' && char <= '9')
+  /** Whether `text` is the wiki's words for no number. When they are not known, a text with a digit
+    * is taken for a number, so that not every number tells of a problem.
+    */
+  private def isNotANumber(text: String): Boolean = ownNotANumber match
+    case Some(own) => text == own
+    case None      =>
+      text.nonEmpty && !text.exists(char => char >= '0' && char <= '9') && text == notANumber
 
   private def unseparated(text: String): String =
     if rules.decimal == "." then text.replace(rules.group, "")

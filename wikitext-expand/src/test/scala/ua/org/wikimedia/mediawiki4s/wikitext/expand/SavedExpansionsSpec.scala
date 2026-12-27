@@ -17,6 +17,9 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
   /** The forms that MediaWiki gives for those two. */
   private val Told = Set("m", "f")
 
+  /** Those of names that no account may have: they need no answer of the wiki. */
+  private val NoAccounts = Set("account-11", "account-14", "account-15", "account-16", "account-18")
+
   for
     (wiki, answers) <- Vector("Ukrainian" -> Answers.saved, "English" -> Answers.savedInEnglish)
     byGroup = answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
@@ -36,5 +39,6 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
       val (told, others) = compared.partition(one => Told(one.answer.expanded))
       told.size should be > 5
       told.filterNot(_.waits).map(_.answer.page.id) shouldBe empty
+      others.filterNot(_.waits).map(_.answer.page.id).toSet shouldBe NoAccounts
       others.filterNot(_.waits).flatMap(_.difference) shouldBe empty
   }

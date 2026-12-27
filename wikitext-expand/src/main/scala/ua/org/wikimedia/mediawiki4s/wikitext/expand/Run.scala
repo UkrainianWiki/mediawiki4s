@@ -40,7 +40,8 @@ private[expand] final class Run(
     LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code)))
 
   /** The numbers of that language. */
-  lazy val numbers: Numbers = Numbers(language, notice("formatnum-nan"))
+  lazy val numbers: Numbers =
+    Numbers(language, notices.own("formatnum-nan"), notice("formatnum-nan"))
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)

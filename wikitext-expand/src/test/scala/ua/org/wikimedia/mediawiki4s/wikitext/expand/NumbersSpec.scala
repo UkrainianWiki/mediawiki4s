@@ -49,3 +49,20 @@ class NumbersSpec extends AnyFlatSpec with Matchers:
     on("MediaWiki:Sunday/EN").problems.map(_.kind.toString) shouldBe Vector("NoLanguage(EN)")
     on("Example/en").text shouldBe "12\u00a0345"
   }
+
+  "The wiki's words for no number" should "be read back whatever they hold" in {
+    val own = Expanding.site.copy(messages = Expanding.site.messages + ("formatnum-nan" -> "NaN1"))
+    def shown(page: String) =
+      Expander(own, Expanding.templates()).expand(Expanding.Page, page, Answers.saved.at).text
+    shown("{{formatnum:NaN1|R}}") shouldBe "NAN"
+    shown("{{formatnum:NAN|LOSSLESS}}") shouldBe "NaN1"
+    shown("{{plural:NaN1|a|b|c}}") shouldBe "c"
+  }
+
+  it should "not be asked for where they cannot stand" in {
+    val bare = Expanding.site.copy(messages = Map.empty)
+    val page = "{{formatnum:12|R}}{{plural:2|a|b|c}}{{plural:|a|b|c}}"
+    Expander(bare, Expanding.templates())
+      .expand(Expanding.Page, page, Answers.saved.at)
+      .problems shouldBe empty
+  }
