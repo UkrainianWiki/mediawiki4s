@@ -32,12 +32,12 @@ export const mostUses = 200
 const pauseBetween = 5000
 
 /** Why a page was passed over: it stays as it was, and the others go on. */
-export type Why = 'gone' | 'moved' | 'changed' | 'protected' | 'blocked' | 'hidden' | 'unsure' | 'refused'
+export type Why = 'gone' | 'moved' | 'changed' | 'protected' | 'blocked' | 'hidden' | 'unsure' | 'refused' | 'failed'
 
 export interface Passed {
   task: Task
   why: Why
-  /** The wiki's own words of a refusal. */
+  /** The wiki's own words of a refusal or a failure. */
   message?: string
 }
 
@@ -54,6 +54,8 @@ export type Halt =
   | 'other-tab'
   /** Nobody can say yet whether the last edit was made. */
   | 'unknown'
+  /** The same, though the wiki answered: it failed within the edit. */
+  | 'failed'
   | 'no-answer'
   | 'blocked'
   | 'too-often'
@@ -324,7 +326,11 @@ export function useIdChange({
       if (error instanceof UnknownOutcome) {
         // It may have been made just now.
         last.now()
-        return 'unknown'
+        if (!error.answered) return 'unknown'
+        if (!task.sent) return 'failed'
+        // Sent before too, and the page still had the old text: it would hold up the others for good.
+        const { cause } = error
+        return void pass(task, 'failed', cause instanceof WikiError ? cause.message || cause.code : error.message)
       }
       // The look at the page before the edit failed: nothing was sent.
       settled()

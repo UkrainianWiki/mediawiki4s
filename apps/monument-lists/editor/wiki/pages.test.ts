@@ -368,7 +368,7 @@ describe('saving', () => {
       const api = failing(error)
       const failed = await saving(api).catch((e: unknown) => e)
       expect(failed).toBeInstanceOf(UnknownOutcome)
-      expect(failed).toMatchObject({ cause: error })
+      expect(failed).toMatchObject({ cause: error, answered: true })
       api.done()
     }
   )

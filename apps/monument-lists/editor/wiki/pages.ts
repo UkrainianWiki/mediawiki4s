@@ -43,9 +43,13 @@ export type Saved =
  * does not tell the two apart.
  */
 export class UnknownOutcome extends Error {
+  /** The wiki did answer, and its answer does not tell. */
+  readonly answered: boolean
+
   constructor(why: string, cause?: unknown) {
     super(`the outcome of the save is unknown: ${why}`, { cause })
     this.name = 'UnknownOutcome'
+    this.answered = cause === undefined || cause instanceof WikiError
   }
 }
 

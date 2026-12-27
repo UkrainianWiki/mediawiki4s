@@ -300,10 +300,42 @@ describe('after a lost answer', () => {
     refuse(commons, 1, new WikiError('internal_api_error_DBQueryError', 'x'), true)
     const tab = open()
     await run(tab)
-    expect([tab.halt.value, tab.passed.value]).toEqual(['unknown', []])
+    expect([tab.halt.value, tab.passed.value]).toEqual(['failed', []])
     expect(tab.left.value[0]).toMatchObject({ title: 'File:1.jpg', sent: true })
     await through(tab.run())
     expect(titles(tab.done.value)).toEqual(['File:1.jpg', 'File:2.jpg', 'File:3.jpg', 'File:Local.jpg'])
+  })
+
+  test('a page at which the wiki fails each time is passed over, and the others go on', async () => {
+    const edit = commons.edit
+    commons.edit = async params => {
+      if (params.pageid === 102) throw new WikiError('internal_api_error_X', 'Caught X')
+      return edit(params)
+    }
+    const made = edits(commons)
+    const tab = open()
+    await run(tab)
+    expect(tab.halt.value).toBe('failed')
+    await through(tab.run())
+    expect(tab.halt.value).toBeUndefined()
+    expect(tab.passed.value).toMatchObject([{ task: { title: 'File:2.jpg' }, why: 'failed', message: 'Caught X' }])
+    expect(titles(tab.done.value)).toEqual(['File:1.jpg', 'File:3.jpg', 'File:Local.jpg'])
+    expect(tab.left.value).toEqual([])
+    // The pause holds after the failure too.
+    const at = made.map(one => Number(one.at))
+    expect(at.slice(1).every((time, n) => time - at[n]! >= 5000)).toBe(true)
+  })
+
+  test('a page to which no answer comes again stays, and is not said to have failed', async () => {
+    const lost = async (): Promise<never> => {
+      throw new Error('timeout')
+    }
+    commons.edit = lost
+    const tab = open()
+    await run(tab)
+    await through(tab.run())
+    expect([tab.halt.value, tab.passed.value]).toEqual(['unknown', []])
+    expect(tab.left.value[0]).toMatchObject({ title: 'File:1.jpg', sent: true })
   })
 
   test('to a read nothing was sent, which is not told as unknown', async () => {

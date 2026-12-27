@@ -37,6 +37,7 @@ What was decided while building it, where the choice was open, and what it does 
   without an end; settling the questions first, or giving up the change that asks about that row, frees it.
 - **After a save without an answer** the changes are called saved only when each stands on the page. Of such saves that had arrived, 6.6% were told as "not known" in a trial, mostly
   since the wiki rewrites `[[A (b)|]]` when it saves.
+  A page whose whole text is the one sent is taken for the person's own save, without a look at whose it is.
 - **After reopening** a change that had waited over a mended row may be listed as made, when nothing speaks against it. It is in the list before the save.
 - **A row moved to the start of a section** whose heading somebody removed meanwhile may go, unasked, to the start of the section that took one of its rows.
 - **Two tabs:** a change undone in one tab while the other still holds it can come back or be gone. What another tab has saved is offered no more once the person
@@ -77,6 +78,8 @@ These are the only edits beyond the list, so what is not certain is left alone a
   them: 2,884 were changed, and none of these read otherwise than meant. 242 had both ids and the old call could not be taken out for certain, the guard refused 66, and in 413 the id was not seen, as where
   a template or a parameter within the call gives it.
 - **A page with both ids** loses the call of the old one, with its line where nothing else is on it; a call that has other parameters too is left for a person.
+  Where the call with the new id is one that the wiki does not show, as in `{{#if:|{{Monument|NEW}}}}{{Monument|OLD}}`, the only one shown is taken out. Taking a call out
+  may also join what stood on its two sides: `[{{Monument|OLD}}[x]]` becomes the link `[[x]]`.
 - **Whose a photo is** is told by the row's photo and category, the border of the row's item, and the distance. The row's own photo that lies
   too far away speaks against. A category or a photo that another row names too tells nothing between the two, neither for nor against: with no other sign for it the
   photo is not known. Without the map server's answer the row's point is used, and the window says so.
@@ -90,7 +93,8 @@ These are the only edits beyond the list, so what is not certain is left alone a
   reading of each page before its edit is what keeps two tabs from editing one twice.
 - **A block, a limit, a lost session or a lost answer ends all**; a page that is protected, deleted, renamed or edited since it was shown is passed over,
   and so is one that a block of some pages alone is of (`blockpartial` in the wiki's answer). A failure within the wiki (`internal_api_error_…`) may come after the
-  edit was made, so it counts as a lost answer. After a lost answer the page is read before anything is sent to it.
+  edit was made, so it counts as a lost answer. After a lost answer the page is read before anything is sent to it. One at which
+  the wiki fails so again is passed over, and the others go on.
 - **A save that the browser sent twice:** where a connection is cut without a byte of an answer, Chromium sends the request again by itself, and the wiki answers that nothing
   was changed. The editor then looks in the history: its own save is told as saved, somebody else's same change as theirs. The photos are offered in either case, since the list has the new ids.
 - **An edit of the same account from elsewhere**, a lost one that arrives late among them, may come between the last look at a photo's page and the edit. That gap is
