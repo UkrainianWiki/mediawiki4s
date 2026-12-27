@@ -64,6 +64,14 @@ final class Document private[wikitext] (
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
+  /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
+    * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
+    * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is
+    * written.
+    */
+  def target(link: Node.Link): String =
+    CharacterReferences.decodedInTarget(kept(link.target))
+
   /** The links that put the page in a category, at any depth and in the order of the text; a
     * category that is named twice is given twice. A link to a category's page,
     * `[[:Category:Example files]]`, is none of them.

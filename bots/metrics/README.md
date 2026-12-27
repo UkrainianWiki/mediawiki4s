@@ -1150,9 +1150,7 @@ Some more things to know:
   the same save is not counted either. Edits that were reverted never count.
 - A photo's author is read from the `{{Information}}` template of the file page, from links to user
   pages and user templates. In a template that is never closed, which the wiki shows as plain text,
-  nobody is named. Two things are read otherwise than the wiki reads them. A character written as a
-  code in a link's target (`%20`, `&#58;`) stays as written, so such a link names nobody, or an
-  account that does not exist. And when a page gives the author several times, once as `author` and
+  nobody is named. One thing is read otherwise than the wiki reads it: when a page gives the author several times, once as `author` and
   once as `Author`, it is not always the last one that the bot takes. A link to another Wikimedia wiki
   (`[[:de:Benutzer:…]]`) is read by what that wiki calls its user pages, so the bot asks it, and when
   that wiki does not answer the activity is not counted: run again later. Otherwise the uploader counts.
