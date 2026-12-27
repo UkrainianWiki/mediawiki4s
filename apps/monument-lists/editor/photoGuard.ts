@@ -4,16 +4,66 @@
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** The text with all that is no wikitext blotted out, of the same length; what follows an <includeonly> without an end is none. */
-const visible = (text: string): string =>
-  text.replace(
-    /<!--[^]*?(?:-->|$)|<(nowiki|pre|includeonly|gallery|math|chem|ce|score|timeline|templatedata|syntaxhighlight|source|ref|poem|indicator|imagemap|inputbox|mapframe|maplink|graph|hiero|categorytree)\b[^>]*>[^]*?<\/\1\s*>|<includeonly\b[^>]*>[^]*$/gi,
-    hidden => ' '.repeat(hidden.length)
-  )
+const hiding =
+  'nowiki|pre|includeonly|gallery|math|chem|ce|score|timeline|templatedata|syntaxhighlight|source|ref|' +
+  'poem|indicator|imagemap|inputbox|mapframe|maplink|graph|hiero|categorytree'
 
-const comment = /<!--[^]*?-->/g
+/**
+ * The text with all that is no wikitext blotted out, of the same length; what follows an
+ * <includeonly> without an end is none. No end is looked for twice, so that a page of many tags
+ * without one takes no longer than another.
+ */
+function visible(text: string): string {
+  const lastEnds = new Map<string, number>()
+  for (const { 1: name, index } of text.matchAll(new RegExp(`</(${hiding})\\s*>`, 'gi'))) {
+    lastEnds.set(name!.toLowerCase(), index)
+  }
+  const opening = new RegExp(`<!--|<(${hiding})\\b`, 'gi')
+  let made = ''
+  let from = 0
+  /** Past the first `>` from here on. */
+  let inner = 0
+  const past = (at: number): number => (at < 0 ? Infinity : at)
+  for (let found = opening.exec(text); found; found = opening.exec(text)) {
+    let end: number
+    if (found[1] === undefined) end = past(text.indexOf('-->', opening.lastIndex)) + 3
+    else {
+      const name = found[1].toLowerCase()
+      if (inner <= opening.lastIndex) inner = past(text.indexOf('>', opening.lastIndex)) + 1
+      if (inner <= (lastEnds.get(name) ?? -1)) {
+        const closing = new RegExp(`</${name}\\s*>`, 'gi')
+        closing.lastIndex = inner
+        closing.exec(text)
+        end = closing.lastIndex
+      } else if (name === 'includeonly' && inner < Infinity) end = text.length
+      else continue
+    }
+    end = Math.min(end, text.length)
+    made += text.slice(from, found.index) + ' '.repeat(end - found.index)
+    from = opening.lastIndex = end
+  }
+  return made + text.slice(from)
+}
+
+/** Whether a text has a sign of a tag; a comment is none. */
+function hasTag(text: string): boolean {
+  for (let at = text.indexOf('<'); at >= 0; at = text.indexOf('<', at)) {
+    const end = text.startsWith('<!--', at) ? text.indexOf('-->', at + 4) : -1
+    if (end < 0) return true
+    at = end + 3
+  }
+  return false
+}
+
 /** Without the blanks that the wiki takes off a parameter. */
-const trimmed = (text: string): string => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+function trimmed(text: string): string {
+  let end = text.length
+  while (end > 0 && ' \t\r\n'.includes(text[end - 1]!)) end--
+  return text.slice(0, end).replace(/^[ \t\r\n]+/, '')
+}
+
+/** How deep templates and links in a call may be: deeper ones would be gone through again for each call. */
+const deepest = 40
 
 interface Part {
   text: string
@@ -35,7 +85,7 @@ function partsOf(text: string, seen: string, start: number): Part[] | undefined 
       if (open.length === 0) parts.push({ text: seen.slice(from, at), at: from, equals })
       if (open.length === 0 && ends) {
         // A tag may hide a bar, and only a comment is known to be nothing.
-        return text.slice(start, at).replace(comment, '').includes('<') ? undefined : parts
+        return hasTag(text.slice(start, at)) ? undefined : parts
       }
       if (open.length === 0) {
         from = at + 1
@@ -45,7 +95,7 @@ function partsOf(text: string, seen: string, start: number): Part[] | undefined 
         at++
       }
     } else if (two === '{{' || two === '[[') {
-      if (seen[at + 2] === '{') return undefined
+      if (seen[at + 2] === '{' || open.length === deepest) return undefined
       open.push(two === '{{' ? '}}' : ']]')
       at++
     } else if (two === '-{') return undefined

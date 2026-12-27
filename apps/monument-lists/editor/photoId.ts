@@ -16,7 +16,18 @@ const markup = /[{}[\]<>|=\n]/
 const lineSign = /^(?:[*#:;=!|\n]|\{\||----)/
 
 const without = (text: string): string => text.replace(comment, '')
-const trimmed = (text: string): string => without(text).replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+/** One look over the text: a pattern for blanks at an end alone starts anew at every blank within. */
+const trimmed = (text: string): string => /^[ \t\r\n]*([^]*[^ \t\r\n])?/.exec(without(text))![1] ?? ''
+
+/** Where the wiki leaves out all that follows: at the first <includeonly> without an end after it. */
+function cutOf(text: string): number {
+  const closing = [...text.matchAll(/<\/includeonly\s*>/gi)].at(-1)?.index
+  // A tag that ends before the last closing one is closed; the text is gone through only once so.
+  const opening = /<includeonly(?=[\s/>])/gi
+  opening.lastIndex = closing === undefined ? 0 : text.lastIndexOf('>', closing) + 1
+  const at = opening.exec(text)?.index
+  return at !== undefined && text.includes('>', at) ? at : Infinity
+}
 
 interface Call {
   row: Row
@@ -27,8 +38,8 @@ interface Call {
 
 function callsOf(text: string, { names, prefixes = [] }: PhotoTemplates): Call[] {
   const { rows } = readPage(text, { row: [...names], header: [], prefixes: [...prefixes] })
-  // The wiki leaves out all that follows such a tag without an end, which the reader does not.
-  const cut = /<includeonly(?=[\s/>])[^>]*>(?![\s\S]*<\/includeonly\s*>)/i.exec(text)?.index ?? Infinity
+  // The reader does not know of it.
+  const cut = cutOf(text)
   return rows.flatMap((row): Call[] => {
     if (row.problem === 'unclosed' || row.span.end > cut) return []
     const named = row.params.filter(param => param.name === '1').map(param => param.valueSpan)

@@ -211,3 +211,37 @@ test('of made-up pages in every form each change passes the guard and leaves the
   expect(changed).toBeGreaterThan(1400)
   expect(out).toBeGreaterThan(25)
 })
+
+describe('a long page made to hold up the reader', () => {
+  const call = `{{Monument|${from}}}`
+  const many = 40000
+  test.each([
+    ['of tags that hide', '<includeonly>x</includeonly>'.repeat(many) + call, true],
+    ['of tags without an end', '<ref>'.repeat(many) + call, true],
+    ['of tags that nothing closes', call + '<includeonly '.repeat(many), true],
+    ['of tags within a tag', `${'<ref '.repeat(many)}></ref>${call}`, true],
+    ['of comments without an end in a call', `{{Monument|${from}|<nowiki>${'<!--'.repeat(many)}</nowiki>}}`, false],
+    ['of blanks', `{{Monument|1${' '.repeat(5 * many)}x}}{{Monument|a${' '.repeat(5 * many)}b=1|${from}}}`, true],
+    ['of calls within calls', `{{Monument|${from}|`.repeat(many / 4) + '}}'.repeat(many / 4), false]
+  ])('%s is read and looked at within a second', (_, text, passes) => {
+    const start = performance.now()
+    expect(idsIn(text, names)).toContain(from)
+    const made = change(text)
+    expect(made).not.toBeNull()
+    expect(onlyIdChanged(text, made!, names, from, to)).toBe(passes)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
+  test('is cut at the first tag that nothing closes, and no earlier', () => {
+    const old = `{{Monument|${from}}}`
+    for (const [text, ids] of [
+      [`<includeonly>a</includeonly>${old}<includeonly>b`, [from]],
+      [`<includeonly>a</includeonly><includeonly>b${old}`, []],
+      [`<includeonly>a<includeonly>b</INCLUDEONLY >${old}`, [from]],
+      [`<includeonly/>${old}`, []],
+      [`<includeonlyx>${old}`, [from]],
+      [`<includeonly </includeonly>${old}`, []],
+      [`<includeonly ${old}`, [from]]
+    ] as const) expect(idsIn(text, names)).toEqual(ids)
+  })
+})
