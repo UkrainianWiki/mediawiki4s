@@ -54,12 +54,18 @@ private[budget] object CellAmount:
 
   /** The number that a text is, alone or beside a sign of money or the code of its `currency`. */
   def read(text: String, currency: Option[String]): Option[BigDecimal] =
-    val line = PublishedText.line(text).replace('−', '-')
-    val bare = currency.fold(line)(code => line.stripPrefix(code).stripSuffix(code).trim)
-    Sign.replaceAllIn(bare, "") match
+    bare(text, currency) match
       case plain @ Plain()        => Some(BigDecimal(plain))
       case comma @ DecimalComma() => Some(BigDecimal(comma.replace(',', '.')))
       case commas @ Commas()      => Some(BigDecimal(commas.replace(",", "")))
       case points @ Points()      => Some(BigDecimal(points.replace(".", "").replace(',', '.')))
       case spaces @ Spaces()      => Some(BigDecimal(spaces.replace(" ", "").replace(',', '.')))
       case _                      => None
+
+  /** A text on one line without the sign or the code of its money, its minus a hyphen. */
+  def bare(text: String, currency: Option[String]): String =
+    val line = PublishedText.line(text).replace('−', '-')
+    Sign.replaceAllIn(
+      currency.fold(line)(code => line.stripPrefix(code).stripSuffix(code).trim),
+      ""
+    )
