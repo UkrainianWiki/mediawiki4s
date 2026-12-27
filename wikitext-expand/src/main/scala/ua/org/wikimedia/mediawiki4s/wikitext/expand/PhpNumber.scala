@@ -88,6 +88,9 @@ private[expand] object PhpNumber:
       .filter(found => text.indexWhere(!Blank.contains(_), found.end) < 0)
       .map(read)
 
+  /** Whether `text` is a number, with blanks around it or not (`is_numeric`). */
+  def isNumeric(text: String): Boolean = numeric(text).isDefined
+
   /** `==` of two texts: two numbers are compared as such. */
   def looselyEqual(one: String, other: String): Boolean =
     one == other || {
@@ -104,6 +107,10 @@ private[expand] object PhpNumber:
     else if one.isTooLong && other.isTooLong && one.value == other.value then false
     else if one.isWhole && other.isTooLong || other.isWhole && one.isTooLong then false
     else one.value == other.value && !one.value.isInfinite
+
+  /** `(float)`: the number that `text` begins with, 0 without one. */
+  def number(text: String): Double =
+    Number.findPrefixMatchOf(text).fold(0.0)(found => read(found).value)
 
   /** `(int)`: the whole number that `text` begins with, 0 without one and for one without an end.
     */

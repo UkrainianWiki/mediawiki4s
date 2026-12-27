@@ -138,6 +138,21 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     limitsOf(calls) shouldBe Set("includeBytes")
   }
 
+  "Long texts in the functions of the language" should "be read once" in {
+    val digits = "1" * 1_000_000
+    soon(s"{{formatnum:$digits}}").text shouldBe "∞"
+    soon(s"{{formatnum:0.$digits}}").text should have length 1_000_002
+    soon(s"{{formatnum:12345.$digits}}").text should startWith("12\u00a0345,1")
+    soon(s"{{formatnum:${"1." * 500_000}}}").text should have length 1_000_000
+    soon(s"{{formatnum:${"-" * 1_000_000}}}").text shouldBe "-" * 1_000_000
+    soon(s"{{formatnum:12345e$digits}}").text shouldBe "∞"
+    soon(s"{{plural:$digits|a|b|c}}").text shouldBe "c"
+    soon(s"{{plural:1|$digits|b}}").text shouldBe digits
+    soon(s"{{plural:1${"|1" * 300_000}}}").text shouldBe "1"
+    soon(s"{{grammar:genitive|${"а" * 900_000}ія}}").text should endWith("аії")
+    soon(s"{{grammar:genitive|${"\n" * 900_000}а}}").text should endWith("а")
+  }
+
   "What an expander keeps" should "be small" in {
     heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
   }

@@ -710,15 +710,20 @@ throw-away wiki knows are listed in `docker/wikitext/Truth.php`; they are those 
 `mediawiki4s-wikitext-expand` is compared in the same way, by the text of whole pages with their templates expanded. Its
 decisions and gaps are in [wikitext-expand/DECISIONS.md](wikitext-expand/DECISIONS.md). A new case goes into
 `wikitext-expand/src/test/resources/expansions/cases.jsonl` (made-up texts only), and MediaWiki's answers beside it are
-written again, never by hand:
+written again, never by hand. What goes by the language of the wiki has cases for an English one too, in `cases-en.jsonl`
+and `mediawiki-1.47-en.jsonl`, for which the script takes a last word `en`:
 
 ```bash
 E=ua.org.wikimedia.mediawiki4s.wikitext.expand
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext-expand/src/test/resources/expansions/mediawiki-1.47.jsonl
+scripts/wikitext-truth.sh save-expansions 20261227 wikitext-expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
 ```
+
+`WritePages` takes `expr`, `numbers` or `words` as a last word, for pages of nothing but `#expr`, `formatnum`, or `plural`
+and `grammar`.
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each

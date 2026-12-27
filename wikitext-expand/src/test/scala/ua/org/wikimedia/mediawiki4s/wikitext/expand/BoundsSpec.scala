@@ -87,7 +87,7 @@ class BoundsSpec extends AnyFlatSpec with Matchers:
   }
 
   "#switch" should "not expand a name that it skips" in {
-    val source = templates("A" -> "{{#switch:a|a|{{formatnum:1}}=x|b=y}}")
+    val source = templates("A" -> "{{#switch:a|a|{{#language:1}}=x|b=y}}")
     expand("{{A}}", source).text shouldBe "x"
     expand("{{#switch:a|a|<ref>q</ref>=x}}").tags shouldBe empty
   }
