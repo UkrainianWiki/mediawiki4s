@@ -56,6 +56,20 @@ describe('the window of the changes', () => {
     expect(dialog()!.querySelector<HTMLInputElement>('.ml-review__switch input')!.checked).toBe(false)
   })
 
+  test('shows no button to close it while it saves', async () => {
+    const wiki = memoryWiki({ [title]: text })
+    const { change, review } = await opened(text, wiki)
+    await change()
+    await review()
+    // Codex keeps the button and hides it by this class.
+    const hidden = () =>
+      dialog()!.querySelector('header')!.classList.contains('cdx-dialog__header--no-close-button')
+    expect(hidden()).toBe(false)
+    wiki.edit = () => new Promise(() => {})
+    await press('Save')
+    expect(hidden()).toBe(true)
+  })
+
   test('works while the difference is awaited, and when it fails', async () => {
     const wiki = memoryWiki({ [title]: text })
     let fail!: () => void

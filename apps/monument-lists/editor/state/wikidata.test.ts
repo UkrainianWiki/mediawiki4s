@@ -46,6 +46,18 @@ test('nothing on Wikidata is told apart, and nothing is offered', () => {
   expect(line({ 'галерея': 'Mill' }, {}, 'commonscat')).toMatchObject({ state: 'none', values: [] })
 })
 
+test('the wiki’s own names of the namespaces come from its config, beside the English ones', () => {
+  const own = { ...config, filePrefixes: ['Datoteko'], categoryPrefixes: ['Kategorio'] }
+  const state = (key: 'image' | 'commonscat', field: string, written: string) =>
+    compared(row({ [field]: written }), own, item({ [key]: [of('Mill')] })).lines.find(
+      one => one.key === key
+    )!.state
+  expect(state('image', 'фото', '[[datoteko:Mill]]')).toBe('same')
+  expect(state('image', 'фото', 'Image:Mill')).toBe('same')
+  expect(state('commonscat', 'галерея', '[[:Kategorio:Mill]]')).toBe('same')
+  expect(state('commonscat', 'галерея', 'Category:Mill')).toBe('same')
+})
+
 describe('coordinates', () => {
   const here = { 'широта': '50.000000', 'довгота': '30.000000' }
 

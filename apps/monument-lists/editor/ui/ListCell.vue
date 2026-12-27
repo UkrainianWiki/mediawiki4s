@@ -83,7 +83,11 @@ function tellOf(text: string): void {
 // Heard only while the cell is edited: the table has hundreds of cells.
 const leaving = (): void => end('leave')
 const unheard = (): void => window.removeEventListener('pagehide', leaving)
-onBeforeUnmount(unheard)
+// The cell may go while it is edited, as when the editor is removed or its layout changes.
+onBeforeUnmount(() => {
+  end('leave')
+  unheard()
+})
 watch(
   () => props.editing,
   editing => {

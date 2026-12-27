@@ -5,6 +5,7 @@
   "rows": ["WLM-рядок"],
   "aliases": { "row": ["WLM рядок"], "header": ["ВЛП-шапка"] },
   "filePrefixes": ["Файл", "Зображення"],
+  "categoryPrefixes": ["Категорія"],
   "prefixes": [
     "Шаблон",
     "Template"

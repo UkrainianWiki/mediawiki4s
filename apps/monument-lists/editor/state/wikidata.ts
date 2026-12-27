@@ -65,11 +65,20 @@ function decoded(value: string): string {
   }
 }
 
-const prefixes =
-  /^(?::\s*)?(?:commons\s*:\s*)?(?:(?:file|image|category|файл|зображення|категорія|bestand|categorie)\s*:\s*)?/i
-
 /** A file or a category by its name alone, however it is linked, as a wiki takes it. */
-function named(value: string): string {
+function named(value: string, config: ListConfig): string {
+  // The API's English names are known to every wiki, beside its own.
+  const namespaces = [
+    'File',
+    'Image',
+    'Category',
+    ...(config.filePrefixes ?? []),
+    ...(config.categoryPrefixes ?? [])
+  ].join('|')
+  const prefixes = new RegExp(
+    `^(?::\\s*)?(?:commons\\s*:\\s*)?(?:(?:${namespaces})\\s*:\\s*)?`,
+    'i'
+  )
   const written = text(value)
   const target = /^\[\[([^\]|]*)(?:\|.*)?\]\]$/.exec(written)?.[1] ?? written
   const name = decoded(target).replaceAll('_', ' ').trim().replace(prefixes, '')
@@ -158,7 +167,7 @@ export function compared(
   ] as const) {
     if (field === undefined) continue
     line(key, [field], ({ value }) => ({
-      same: named(of(field)) === named(value),
+      same: named(of(field), config) === named(value, config),
       writes: [[field, value]]
     }))
   }

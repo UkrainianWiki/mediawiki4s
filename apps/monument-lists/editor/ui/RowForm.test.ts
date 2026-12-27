@@ -13,7 +13,19 @@ import {
   openForm,
   openList
 } from './inputs/testing.ts'
-import { cell, changes, closeEditors, focused, press, row, rows, type } from './testing.ts'
+import {
+  cell,
+  changes,
+  closeEditors,
+  focused,
+  listOf,
+  openEditor,
+  press,
+  row,
+  rows,
+  shut,
+  type
+} from './testing.ts'
 
 afterEach(closeEditors)
 
@@ -254,6 +266,33 @@ describe('leaving the page', () => {
     window.dispatchEvent(new Event('pagehide'))
     await flushPromises()
     expect(changes(editor)).toBe('1 change')
+  })
+})
+
+describe('an editor that its host removes', () => {
+  /** Types in a cell, goes on as told, removes the editor and opens the page again. */
+  async function after(text: string, then = async (_: unknown) => {}) {
+    const { editor, wiki } = await openEditor(listOf(...three))
+    await cell(editor, 0, 'Name').trigger('click')
+    await type(text)
+    await then(editor)
+    shut(editor)
+    return (await openEditor(listOf(...three), { wiki })).editor
+  }
+
+  test('takes what is still typed in a cell, once', async () => {
+    const editor = await after('Barn')
+    expect(changes(editor)).toBe('1 change')
+    expect(cell(editor, 0, 'Name').text()).toContain('Barn')
+  })
+
+  test('takes nothing after Escape', async () => {
+    const editor = await after('Barn', async opened => void (await press(opened as never, 'Escape')))
+    expect(changes(editor)).toBe('')
+  })
+
+  test('takes nothing from a cell that is as it was', async () => {
+    expect(changes(await after('Mill'))).toBe('')
   })
 })
 

@@ -368,7 +368,7 @@ const secondary = computed(() => ({
     :open="open"
     :title="msg('review-title')"
     :use-close-button="!saving"
-    :close-button-label="msg('close')"
+    :close-button-label="saving ? '' : msg('close')"
     :primary-action="primary"
     :default-action="secondary"
     :lang="language"

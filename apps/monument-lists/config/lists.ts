@@ -56,6 +56,8 @@ export interface ListConfig {
   namespaces: number[]
   /** What the wiki calls its file namespace, beside `File` and `Image`. */
   filePrefixes?: string[]
+  /** What the wiki calls its category namespace, beside `Category`. */
+  categoryPrefixes?: string[]
   templates: Templates
   fields: Field[]
   order: string[]
@@ -121,6 +123,7 @@ export interface MoreConfig
     | 'summaryLink'
     | 'changeTag'
     | 'filePrefixes'
+    | 'categoryPrefixes'
     | 'displayOptions'
     | 'aliases'
     | 'bounds'

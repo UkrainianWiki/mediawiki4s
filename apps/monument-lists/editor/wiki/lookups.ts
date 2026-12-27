@@ -274,8 +274,9 @@ interface Listed {
 
 /**
  * The ids that the lists have under a prefix, read from the pages that one search finds with it;
- * `complete` unless there are more such pages than are read, or the text of one does not come. Numbers in use are so found with few
- * requests, where one asked of each in turn is many, and the search soon says it is too busy.
+ * `complete` unless there are more such pages than are read, or the text of one does not come.
+ * Numbers in use are so found with few requests, where one asked of each in turn is many, and the
+ * search soon says it is too busy.
  */
 export async function idsOnLists(
   apis: Apis,

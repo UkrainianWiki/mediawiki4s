@@ -57,8 +57,9 @@ export interface Conflict {
    * end) or have a value of it, of a field that is neither an id's nor common. Those with both come
    * first, then those with a value, the ones with more values before, then those in its place; in
    * page order otherwise. Left out is a row elsewhere that has one value of it only, when that
-   * value is on more than COMMON_HOLDERS such rows. Absent when there are none. A candidate may be broken (its row has a
-   * `problem`, or it stands in another): it is to be mended before the change can be made.
+   * value is on more than COMMON_HOLDERS such rows. Absent when there are none. A candidate may be
+   * broken (its row has a `problem`, or it stands in another): it is to be mended before the change
+   * can be made.
    */
   candidates?: number[]
   /**
