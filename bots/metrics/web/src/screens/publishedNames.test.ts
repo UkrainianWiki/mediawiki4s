@@ -574,6 +574,17 @@ describe('Saving', () => {
     expect(shown()).toMatch(/Fairs ?Not saved: the report has no such name any more\./)
   })
 
+  it('of a name that went can be dismissed, which leaves the focus on the page', async () => {
+    bot.replies[putName] = () => [404, { why: 'no such name' }]
+    await opened(both)
+    await chooseFor('Fairs', 'Spring fair')
+    has(viewOf({ programmes: ['Walks'] }))
+    await click(byRole('button', 'Save'))
+    await click(byRole('button', 'Fairs: Dismiss'))
+    expect(shown()).not.toContain('Not saved')
+    expect(focused()).toBe('Walks: choose')
+  })
+
   it('without an answer is settled by what the bot has', async () => {
     bot.replies[putName] = () => Promise.reject(new TypeError('no connection'))
     await opened(both)
@@ -639,6 +650,54 @@ describe('The matched names', () => {
     expect(row('Fairs')).toContain('2 figures wait')
     expect(status()).toContain('Fairs: no longer matched.')
     expect(focused()).toBe('Fairs: choose')
+  })
+
+  describe('whose change was refused', () => {
+    const list = 'Matched names (1)'
+    const view = viewOf({ programmes: ['Walks'], paired: [pair] }, { Fairs: ['fairs'] })
+
+    beforeEach(async () => {
+      bot.replies[putName] = () => [422, { why: 'the reason' }]
+      await opened(view)
+      await click(byRole('button', list))
+    })
+
+    async function change(): Promise<void> {
+      await click(byRole('button', 'Fairs: Change'))
+      await choose('Example talks')
+      await click(byRole('button', 'Save'))
+      expect(row('Fairs')).toContain('Not saved: the reason')
+      await click(byRole('button', list))
+      expect(shown()).toMatch(/Fairs ?Not saved: the reason/)
+    }
+
+    async function isKept(): Promise<void> {
+      expect(shown()).not.toContain('Not saved')
+      await click(byRole('button', list))
+      expect((byRole('checkbox', 'Example talks') as HTMLInputElement).checked).toBe(true)
+    }
+
+    it('keep what was chosen while the list is folded and another name is saved', async () => {
+      await change()
+      bot.replies[putName] = () => [200, view]
+      await chooseFor('Walks', 'Example photos')
+      await click(byRole('button', 'Save'))
+      await isKept()
+    })
+
+    it('keep it also when the warning is dismissed', async () => {
+      await change()
+      await click(byRole('button', 'Fairs: Dismiss'))
+      await isKept()
+    })
+
+    it('have a warning that can be dismissed when they were to be taken back', async () => {
+      await click(byRole('button', 'Fairs: Take back'))
+      expect(row('Fairs')).toContain('Not saved: the reason')
+      await click(byRole('button', 'Fairs: Dismiss'))
+      expect(row('Fairs')).not.toContain('Not saved')
+      expect(focused()).toBe('Fairs: Change')
+    })
   })
 
   describe('that hold for other years too', () => {

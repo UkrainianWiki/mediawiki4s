@@ -100,7 +100,6 @@ private[published] final class TargetFindings(
       place = None,
       remarks = Vector.empty,
       comments = Vector.empty,
-      isSmall = Finding.isSmall(all, all),
       figures = missing.flatMap(_.figures)
     )
 

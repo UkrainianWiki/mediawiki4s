@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { CdxMessage } from '@wikimedia/codex'
+import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 
 import type { ProblemView, ReportView } from '../api/types'
-import { numberText } from '../i18n/formats'
+import { numberText, percentText } from '../i18n/formats'
 import { msg, type MessageKey } from '../i18n/messages'
 import { usePageSeen } from '../state/usePageSeen'
 import { botKey, provided } from '../state/bot'
 import { usePublished, type NotSaved } from '../state/usePublished'
 import type { Tree } from '../state/useTree'
 import FindingCardView from './FindingCard.vue'
-import { cardsOf, draftKeyOf, explainedCardsOf, type FindingCard } from './findingCards'
+import {
+  cardsOf,
+  draftKeyOf,
+  explainedCardsOf,
+  type FindingCard,
+  smallBelow
+} from './findingCards'
 import { headingOf, notReadText, wordsFor } from './findingTexts'
 import GroupToggle from './GroupToggle.vue'
 import { placesOf } from './groups'
@@ -170,6 +176,18 @@ function shownCards(): HTMLElement[] {
   return [...(root.value?.querySelectorAll<HTMLElement>('[data-finding]') ?? [])]
 }
 
+/** Takes away what was not saved at a person's word, whose focus would be lost with the button. */
+async function dismiss(key: string): Promise<void> {
+  explaining.delete(key)
+  await nextTick()
+  const target =
+    lostWarning.value ??
+    ['.finding__heading', '[data-explained] button', 'button']
+      .map((one) => root.value?.querySelector<HTMLElement>(one))
+      .find((one) => one)
+  target?.focus()
+}
+
 /**
  * Saves the reason of `card`, which then goes to another list. The focus goes with it where it is
  * shown, else to the card after it, to the one before it, or to the explained ones; it stays with
@@ -281,6 +299,12 @@ watch(
             <p><strong>{{ one.heading }}</strong></p>
             <p><not-saved-text of="explain" :problem="one.problem" /></p>
             <p v-if="one.reason">{{ msg('explain-typed', one.reason) }}</p>
+            <cdx-button
+              :aria-label="msg('finding-act', one.heading, msg('dismiss'))"
+              @click="dismiss(one.key)"
+            >
+              {{ msg('dismiss') }}
+            </cdx-button>
           </cdx-message>
         </div>
 
@@ -303,7 +327,7 @@ watch(
           <template v-if="small.length">
             <h4 :id="`${id}-${name}-small`" class="published__low">
               <group-toggle
-                :name="msg('findings-small', numberText(small.length))"
+                :name="msg('findings-small', numberText(small.length), percentText(smallBelow[name]))"
                 :open="isOpen(name, small)"
                 @toggle="toggle(name, isOpen(name, small))"
               />

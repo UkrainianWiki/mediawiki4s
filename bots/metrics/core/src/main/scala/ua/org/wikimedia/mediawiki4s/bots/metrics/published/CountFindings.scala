@@ -203,7 +203,6 @@ private[published] object CountFindings:
     Vector.empty,
     None,
     Vector.empty,
-    false,
     Vector(Remark.NotCompared(figures)),
     Vector.empty
   )

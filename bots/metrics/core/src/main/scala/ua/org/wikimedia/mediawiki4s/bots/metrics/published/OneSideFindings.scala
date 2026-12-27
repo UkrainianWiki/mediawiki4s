@@ -86,7 +86,6 @@ private[published] final class OneSideFindings(
     Vector.empty,
     None,
     Vector.empty,
-    Finding.isSmall(value, value),
     Vector.empty,
     Vector.empty
   )
@@ -162,7 +161,6 @@ private[published] final class OneSideFindings(
       direction: Option[String],
       figures: Vector[(String, Long)]
   ): Finding =
-    val largest = figures.map((_, figure) => figure).max
     Finding(
       kind,
       Part.Result,
@@ -175,7 +173,6 @@ private[published] final class OneSideFindings(
       figures,
       None,
       Vector.empty,
-      Finding.isSmall(largest, largest),
       Vector.empty,
       Vector.empty
     )

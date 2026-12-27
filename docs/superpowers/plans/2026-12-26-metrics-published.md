@@ -165,7 +165,7 @@ object Findings:
   - `the bot counts a page once`: created and improved in two programmes: the finding's `names` give the part explained by it.
   - `one side only`; `none of ours` in neither.
   - `targets`: `pages:wikipedia` 1,000 published and none in `targets.tsv` → `target-differs` with other `None`; reached 600 + 500 of 1,000 is 110 %.
-  - `small`: a difference of 9, or below 1 %, `isSmall`; 10 and 1 % not.
+  - `small` (changed on 27 December, see the design): by the share of the larger figure; against the count and the targets below 10 % `isSmall` (101 and 109), 1 and 9 or 90 and 100 not; inside the report below 1 %; what one side alone has never, but for 0.
 - [ ] **Steps 2 to 4.** **Step 5:** two commits: `Metrics bot: a target of created and improved pages together`, `Metrics bot: what a published report does not add up to`.
 
 ### Task 6: Fetching
