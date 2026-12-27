@@ -1,8 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import scala.concurrent.{Await, Promise}
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import org.scalatest.compatible.Assertion
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,15 +14,7 @@ import Problem.Kind
 /** What a page may ask for on purpose or by accident: much text of little, or what is not told. */
 class BoundsSpec extends AnyFlatSpec with Matchers:
 
-  /** `body` within ten seconds. An expansion cannot be interrupted, so it has a thread to itself.
-    */
-  private def soon(body: => Assertion): Assertion =
-    val done = Promise[Assertion]()
-    val run: Runnable = () => done.complete(Try(body)): Unit
-    val thread = Thread(run, "expansion-bounds")
-    thread.setDaemon(true)
-    thread.start()
-    Await.result(done.future, 10.seconds)
+  private def soon(body: => Assertion): Assertion = Soon.within(10.seconds)(body)
 
   private def nested(times: Int, before: String, inside: String, after: String): String =
     before * times + inside + after * times

@@ -14,13 +14,35 @@ private[expand] final class Titles(codec: TitleCodec):
     val name = LinkTarget.decoded(text)
     if name.contains(Escapes.Unreadable) then None
     else if namespace == Namespace.Main && isSection(name) then
-      Some(Title(Namespace.Main, TitleText("")))
+      val section = name.substring(name.indexOf('#') + 1).replace('_', ' ').stripTrailing
+      Some(Title(Namespace.Main, TitleText("")).copy(fragment = Some(section)))
     else
-      LinkTarget
-        .titleOf(name, codec)
+      titled(name)
         .flatMap: title =>
           if namespace == Namespace.Main || !isBare(title) || beginsWithColon(name) then Some(title)
-          else LinkTarget.titleOf(s"${prefix(namespace)}$name", codec)
+          else titled(s"${prefix(namespace)}$name")
+
+  /** The title that `name` is, in which `&#97;` is no letter. */
+  def readPlain(name: String): Option[Title] = titled(name)
+
+  private def titled(name: String): Option[Title] =
+    LinkTarget.titleOf(name, codec).map(withAddress).orElse(ofAddress(name))
+
+  /** The page of a user whose address begins with `::`, as no other name may. */
+  private def ofAddress(name: String): Option[Title] =
+    for
+      at <- Option(name.indexOf("::")).filter(_ > 0)
+      namespace <- codec.namespaceId(name.substring(0, at))
+      address = Php.trimmed(name.substring(at + 1))
+      title = withAddress(Title(namespace, TitleText(address)))
+      if title.text.value != address
+    yield title
+
+  /** `title` with the address of a user written as the wiki writes it. */
+  private def withAddress(title: Title): Title =
+    if title.interwiki.isEmpty && (title.ns == Namespace.User || title.ns == Namespace.UserTalk)
+    then title.copy(text = TitleText(IpNames.written(title.text.value)))
+    else title
 
   /** Whether `name` has nothing before its `#`: that is a title too, of no page. */
   private def isSection(name: String): Boolean =
@@ -39,6 +61,33 @@ private[expand] final class Titles(codec: TitleCodec):
   def nameOf(namespace: Namespace): Option[String] =
     codec.namespace(namespace).map(_.name)
 
+  /** The namespace called `name`, by any of its names. */
+  def namespace(name: String): Option[Namespace] =
+    if name.isEmpty then Some(Namespace.Main) else codec.namespaceId(name)
+
+  /** The name of `title` after its last `/`, where pages have subpages. */
+  def lastPart(title: Title): String =
+    val text = title.text.value
+    divider(title)(_.lastIndexOf('/')).fold(text)(at => text.substring(at + 1))
+
+  /** The name of `title` before its last `/`. */
+  def withoutLastPart(title: Title): String =
+    val text = title.text.value
+    divider(title)(_.lastIndexOf('/')).fold(text)(text.substring(0, _))
+
+  /** The name of `title` before its first `/`, but for those that it begins with. */
+  def firstPart(title: Title): String =
+    val text = title.text.value
+    divider(title): name =>
+      name.indexOf('/', name.indexWhere(_ != '/').max(0))
+    .fold(text)(text.substring(0, _))
+
+  /** Where `find` finds a `/` in the name of `title`, not at its start. */
+  private def divider(title: Title)(find: String => Int): Option[Int] =
+    Option
+      .when(codec.namespace(title.ns).exists(_.subpages))(find(title.text.value))
+      .filter(_ > 0)
+
   private def prefix(namespace: Namespace): String =
     nameOf(namespace).filterNot(_.isEmpty).fold("")(_ + ":")
 
@@ -48,7 +97,7 @@ private[expand] final class Titles(codec: TitleCodec):
   def pageTitle(title: Title): PageTitle = PageTitle(format(title))
 
   /** The title that the wiki writes as `title`. */
-  def parsed(title: PageTitle): Option[Title] = codec.parse(title.value).toOption
+  def parsed(title: PageTitle): Option[Title] = codec.parse(title.value).toOption.map(withAddress)
 
   /** What `target` names on `page` when it begins with `/` or `../`
     * (`Linker::normalizeSubpageLink`); any other is given back, and so is every one where pages

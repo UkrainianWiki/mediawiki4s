@@ -26,7 +26,7 @@ private[expand] final class TemplateCache(syntax: WikiSyntax):
         document
 
 /** The page that a call reached, over redirects, and what it puts in; `None` when there is none. */
-private[expand] final case class Reached(title: Title, page: Option[Document])
+private[expand] final case class Reached(name: PageTitle, page: Option[Document])
 
 /** The pages that one expansion asks for, each of them once. */
 private[expand] final class Templates(
@@ -75,27 +75,26 @@ private[expand] final class Templates(
     notKnown += name
     throw Unsupported(Kind.PageNotKnown(name))
 
-  /** What `{{title}}` puts in (`Parser::getTemplateDom`). */
-  def template(title: Title): Reached =
-    val name = titles.pageTitle(title)
+  /** What `{{title}}` puts in, a page called `name` (`Parser::getTemplateDom`). */
+  def template(title: Title, name: PageTitle): Reached =
     reached.getOrElse(
       name, {
-        val found = follow(title, title, Templates.Redirects)
+        val found = follow(title, name, Templates.Redirects)
         reached(name) = found
         found
       }
     )
 
   /** `from` is the page before `title`, for which it stays when `title` is not there. */
-  @tailrec private def follow(title: Title, from: Title, redirects: Int): Reached =
+  @tailrec private def follow(title: Title, from: PageTitle, redirects: Int): Reached =
     val name = titles.pageTitle(title)
     textOf(title, name) match
       case None       => Reached(from, None)
       case Some(text) =>
         redirect(text).filter(_ => redirects > 0) match
-          case Some(target) if target.interwiki.isDefined => Reached(title, None)
-          case Some(target)                               => follow(target, title, redirects - 1)
-          case None => Reached(title, Some(cache.read(name, text)))
+          case Some(target) if target.interwiki.isDefined => Reached(name, None)
+          case Some(target)                               => follow(target, name, redirects - 1)
+          case None => Reached(name, Some(cache.read(name, text)))
 
   private def redirect(text: String): Option[Title] =
     Wikitext

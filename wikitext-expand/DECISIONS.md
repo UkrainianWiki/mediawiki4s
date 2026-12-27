@@ -55,3 +55,17 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   names only.
 - A page of a namespace that the wiki does not let be transcluded (`$wgNonincludableNamespaces`) is put in, where MediaWiki writes a link.
 - The control character U+007F becomes `?` in the page as in its templates; `action=expandtemplates` keeps it in the page.
+
+## Names, addresses and the time
+
+- Upper and lower case follow Unicode's own rules whatever the wiki's language: no language of MediaWiki 1.47 has others here. `{{ucfirst:}}` was compared
+  with PHP's on all 2,927 characters that have another case. The first letter of a **title** is `TitleCodec`'s, which differs for a few (`ა`, `ǆ`, `ﬁ`).
+- The page of a user without an account is written with the address in one form, as in MediaWiki: `User:2001:db8::1` is `User:2001:DB8:0:0:0:0:0:1`.
+- Addresses are those of a wiki whose script is `{scriptpath}/index.php` and whose `$wgFragmentMode` begins with `html5`, without `$wgActionPaths`,
+  `$wgVariantArticlePath` or `$wgMainPageIsDomainRoot`. An address of a page of another wiki is a problem.
+- `{{CURRENTYEAR}}` and its like are given for the languages that write them with the digits 0 to 9, and `{{CURRENTTIME}}` for those that write `03:04`; for
+  the others the variable is a problem. The two lists in `Clock` were measured with 1.47.
+- `{{DISPLAYTITLE:}}` with markup or `&`, `<`, `>` in it is a problem: it is read when the page's HTML is made.
+- The notice of a second sort key, and `{{anchorencode:}}` of such a notice, show nothing where a tag stood. MediaWiki shows its own mark there
+  (`UNIQ--ref-…-QINU`).
+- `{{#tag:syntaxhighlight|<nowiki>…</nowiki>}}` loses its `<nowiki>`, as on a wiki with the extension SyntaxHighlight.

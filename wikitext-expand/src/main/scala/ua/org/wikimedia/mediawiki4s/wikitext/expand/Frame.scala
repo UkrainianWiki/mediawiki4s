@@ -50,7 +50,12 @@ private[expand] final class Frame private (
       out.toString
 
   def expand(nodes: Iterator[Item]): String =
-    expand(nodes, text => if text.length > run.limits.mostText then throw TooLong)
+    expand(
+      nodes,
+      (out, text) =>
+        if out.length + text.length > run.limits.mostText then throw TooLong
+        out ++= text
+    )
 
   /** The text that a call from outside puts in. One that is too long is not put in, so it is not
     * held either: it is only seen to be too long.
@@ -58,15 +63,15 @@ private[expand] final class Frame private (
   def called(nodes: Iterator[Item]): String =
     expand(
       nodes,
-      text =>
-        if text.length > run.limits.includeBytes then
-          text.setLength(run.limits.includeBytes.toInt + 1)
+      (out, text) =>
+        val room = run.limits.includeBytes + 1 - out.length
+        out ++= (if text.length <= room then text else text.substring(0, room.toInt.max(0)))
     )
 
-  private def expand(nodes: Iterator[Item], bound: StringBuilder => Unit): String =
+  private def expand(nodes: Iterator[Item], add: (StringBuilder, String) => Unit): String =
     run.counted:
       val out = StringBuilder()
-      walk(nodes, out, bound)
+      walk(nodes, out, add)
       out.toString
 
   def expand(part: Part): String = expand(part.nodes.iterator)
@@ -74,16 +79,15 @@ private[expand] final class Frame private (
   /** An argument with its name. */
   def expand(argument: Argument): String = expand(items(argument))
 
+  /** Puts the text of `nodes` in `out`, that of calls by `add`. */
   private def walk(
       nodes: Iterator[Item],
       out: StringBuilder,
-      bound: StringBuilder => Unit = _ => ()
+      add: (StringBuilder, String) => Unit = _ ++= _
   ): Unit =
     val waiting = mutable.Stack(nodes)
     def put(replacement: Replacement): Unit = replacement match
-      case Replacement.Text(text) =>
-        out ++= text
-        bound(out)
+      case Replacement.Text(text)   => add(out, text)
       case Replacement.Items(items) => waiting.push(items)
     while waiting.nonEmpty do
       if !waiting.top.hasNext then waiting.pop(): Unit

@@ -128,6 +128,7 @@ start() {
 with_functions() {
   docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
 wfLoadExtension('ParserFunctions');
+wfLoadExtension('SyntaxHighlight_GeSHi');
 $wgSitename = 'ExampleWiki';
 $wgMetaNamespace = 'ExampleWiki';
 $wgServer = $wgCanonicalServer = 'https://wiki.example.org';

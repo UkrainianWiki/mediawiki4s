@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
 
 import Problem.Kind
+import Run.Facts
 
 /** One expansion of one page: what it has counted, made and asked for so far. One thread uses it.
   *
@@ -29,11 +30,13 @@ private[expand] final class Run(
       note(Kind.OverLimit(limit))
       Marks.errorSpan(notice(key, number.toString))
   )
+  private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
   // One thread runs one expansion.
   // scalafix:off DisableSyntax.var
-  private var facts = Run.Facts(None, None)
+  /** What the page has set for itself so far. */
+  var facts: Facts = Facts(None, None)
   private var call = Span(0, 0)
   private var nodes = 0
   private var depth = 0
@@ -72,6 +75,17 @@ private[expand] final class Run(
     val isWithin = expensive <= limits.expensive
     if !isWithin then note(Kind.OverLimit("expensive"))
     isWithin
+
+  /** What the name `whole` of a call is; a page calls most of its names many times. */
+  def called(whole: String, hasArguments: Boolean): Called =
+    val key = (whole, hasArguments)
+    names.getOrElse(
+      key, {
+        val called = Called.read(whole, hasArguments, this)
+        if whole.length <= Run.LongestKept && names.size < Run.MostKept then names(key) = called
+        called
+      }
+    )
 
   /** The time of the expansion. */
   def now: Instant =
@@ -116,6 +130,9 @@ private[expand] final class Run(
     if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
     notices.text(key, values*)
 
+  /** `text` so that a page shows it as it is. */
+  def escaped(text: String): String = Escaping.wikitext(text, site.syntax.words.protocols)
+
   /** One of MediaWiki's calls of `PPFrame::expand`: counted, and not done past a limit. */
   def counted(expand: => String): String =
     nodes += 1
@@ -132,19 +149,31 @@ private[expand] final class Run(
 
   /** Whether calls may put in `text` too. */
   def takesTemplate(text: String): Boolean =
-    val bytes = templateBytes + Escaping.bytes(text)
-    val fits = bytes <= limits.includeBytes
-    if fits then templateBytes = bytes else note(Kind.OverLimit("includeBytes"))
-    fits
+    val bytes = withText(templateBytes, text)
+    bytes.foreach(templateBytes = _)
+    bytes.isDefined
 
   /** Whether parameters may put in `text` too. */
   def takesArgument(text: String): Boolean =
-    val bytes = argumentBytes + Escaping.bytes(text)
-    val fits = bytes <= limits.includeBytes
-    if fits then argumentBytes = bytes else note(Kind.OverLimit("includeBytes"))
-    fits
+    val bytes = withText(argumentBytes, text)
+    bytes.foreach(argumentBytes = _)
+    bytes.isDefined
+
+  /** `bytes` and those of `text`, `None` when they are too many. */
+  private def withText(bytes: Long, text: String): Option[Long] =
+    // A text has a byte for each of its characters at least.
+    val whole =
+      Option
+        .when(bytes + text.length <= limits.includeBytes)(bytes + Escaping.bytes(text))
+        .filter(_ <= limits.includeBytes)
+    if whole.isEmpty then note(Kind.OverLimit("includeBytes"))
+    whole
 
 private[expand] object Run:
+
+  /** The names that are kept: no page's is longer, and so many are enough for any page. */
+  private val LongestKept = 255
+  private val MostKept = 10_000
 
   /** What a page sets for itself. */
   final case class Facts(defaultSort: Option[String], displayTitle: Option[String])

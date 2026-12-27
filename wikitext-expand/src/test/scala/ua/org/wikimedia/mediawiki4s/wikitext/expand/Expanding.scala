@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import java.util.regex.Pattern
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
 
 /** Expands pages of the wiki of the saved answers. */
 object Expanding:
@@ -48,10 +49,29 @@ final case class Compared(answer: Answer, ours: Expansion):
 
   private def MarkOfTruth = "\u007f'\"`UNIQ--([^\u007f]*?)-[0-9A-F]{8}-QINU`\"'\u007f"
 
+  /** MediaWiki shows its mark of a tag where a text with one is written as codes, as in the notice
+    * of a second sort key; we show nothing. Which characters are codes goes by what stands around
+    * them, so such a page is compared with all of them read.
+    */
+  private val showsMarks =
+    (Vector(answer.expanded) ++ answer.defaultSort).exists(ShownMark.findFirstIn(_).isDefined)
+
+  private def ShownMark = "\u007f&[^`\u007f]*`UNIQ-[^`]*-QINU`[^`\u007f]*\u007f".r
+
+  private def readable(text: String): String =
+    if showsMarks then
+      Iterator
+        .iterate(text)(written => Escapes.referencesDecoded(ShownMark.replaceAllIn(written, "")))
+        .drop(Compared.MostEscaped)
+        .next()
+    else text
+
   /** What is not the same, `None` when all is. */
   def difference: Option[String] =
-    val here = (ours.text, ours.defaultSort.map(Marks.removed), ours.displayTitle)
-    val theirs = (expanded, answer.defaultSort.map(Marks.removed), answer.displayTitle)
+    def seen(text: String, sort: Option[String], title: Option[String]) =
+      (readable(text), sort.map(key => readable(Marks.removed(key))), title)
+    val here = seen(ours.text, ours.defaultSort, ours.displayTitle)
+    val theirs = seen(expanded, answer.defaultSort, answer.displayTitle)
     Option.unless(here == theirs):
       s"""${answer.page.id}: ${answer.page.text}
          |  pages:  ${answer.page.pages}
@@ -60,6 +80,9 @@ final case class Compared(answer: Answer, ours: Expansion):
          |  ${ours.problems}""".stripMargin
 
 object Compared:
+
+  /** How often a text of the random pages is written as codes at most. */
+  private val MostEscaped = 5
 
   def of(answer: Answer, wiki: Answers): Compared =
     val page = answer.page

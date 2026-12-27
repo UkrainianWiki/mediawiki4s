@@ -94,9 +94,13 @@ private[expand] object Escaping:
       val whole =
         if inside.length == 1 then AtEnd.in(first)
         else first + inside.substring(1, inside.length - 1) + AtEnd.in(inside.takeRight(1))
-      protocols
-        .filter(_.endsWith(":"))
-        .foldLeft(whole)((escaped, protocol) => withoutProtocol(escaped, protocol.dropRight(1)))
+      withoutProtocols(whole, protocols)
+
+  /** `text` in which none of `protocols` that ends with a `:` begins an address. */
+  def withoutProtocols(text: String, protocols: Vector[String]): String =
+    protocols
+      .filter(_.endsWith(":"))
+      .foldLeft(text)((escaped, protocol) => withoutProtocol(escaped, protocol.dropRight(1)))
 
   private def withoutProtocol(text: String, name: String): String =
     val at = text.indexOf(':')

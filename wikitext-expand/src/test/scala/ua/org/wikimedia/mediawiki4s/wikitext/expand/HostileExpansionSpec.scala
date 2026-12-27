@@ -1,0 +1,94 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.lang.management.ManagementFactory
+
+import scala.concurrent.duration.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import Expanding.*
+import Problem.Kind
+
+/** Pages made to take much time, memory or stack. */
+class HostileExpansionSpec extends AnyFlatSpec with Matchers:
+
+  private def soon(page: String, texts: (String, String)*): Expansion =
+    Soon.within(5.seconds)(expand(page, templates(texts*)))
+
+  private def limitsOf(expansion: Expansion): Set[String] =
+    expansion.problems.map(_.kind).collect { case Kind.OverLimit(limit) => limit }.toSet
+
+  /** How much the heap has at most while `body` runs, beyond what it has before, in megabytes. */
+  private def heapFor(body: => Unit): Long =
+    val memory = ManagementFactory.getMemoryMXBean
+    System.gc()
+    val before = memory.getHeapMemoryUsage.getUsed
+    body
+    System.gc()
+    (memory.getHeapMemoryUsage.getUsed - before) >> 20
+
+  "Templates that each call the next twice" should "end at a limit" in {
+    val doubling = (0 until 40).map(n => s"T$n" -> s"{{T${n + 1}|a}}{{T${n + 1}|b}}")
+    limitsOf(soon("{{T0}}", doubling*)) should contain("nodes")
+  }
+
+  "A template that repeats its parameter" should "end at a limit" in {
+    val expansion = soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)
+    limitsOf(expansion) shouldBe Set("includeBytes")
+  }
+
+  "Parameters in one another" should "be read as deep as MediaWiki reads them" in {
+    def nested(depth: Int) = "{{{1|" * depth + "a" + "}}}" * depth
+    soon(nested(4999)).text shouldBe "a"
+    soon(nested(6000)).text shouldBe nested(1001)
+    soon(nested(100_000)).text shouldBe nested(95_001)
+  }
+
+  "Conditions in one another" should "end at a limit" in {
+    limitsOf(soon("{{#if:" * 100_000 + "a" + "|b}}" * 100_000)) should contain("expandDepth")
+    limitsOf(soon("{{#if:a|" * 100_000 + "b" + "}}" * 100_000)) should contain("expandDepth")
+  }
+
+  "Ten thousand calls of a template" should "be expanded" in {
+    soon("{{A|x}}{{A}}" * 5000, "A" -> "[{{{1|}}}]").text shouldBe "[x][]" * 5000
+  }
+
+  "A long #switch" should "be read to its end" in {
+    val cases = (0 until 100_000).map(n => s"|c$n=$n").mkString
+    soon(s"{{#switch:c99999$cases}}").text shouldBe "99999"
+  }
+
+  "Templates in a circle" should "end where they meet" in {
+    val circle = (0 until 50).map(n => s"C$n" -> s"$n {{C${(n + 1) % 50}|{{{1}}}}}")
+    val text = soon("{{C0|a}}", circle*).text
+    text should endWith("[[:Шаблон:C0]]</span>")
+    text should startWith("0 1 2 ")
+  }
+
+  "Pieces of marks" should "stay text" in {
+    val pieces = "\u007f'\"`UNIQ--ref-0000000" * 20_000 + "\u007f" * 20_000
+    val expansion = soon(s"$pieces<ref>a</ref>{{lc:$pieces}}")
+    expansion.tags should have size 1
+    expansion.text.count(_ == '\u007f') shouldBe 0
+  }
+
+  "Padding in padding" should "be bounded" in {
+    val nested = "{{padleft:|500|" * 90 + "ab" + "}}" * 90
+    soon(nested).text should have length 500
+  }
+
+  "Arguments that double" should "end at a limit" in {
+    val doubling = (0 until 40).map(n => s"T$n" -> s"{{T${n + 1}|{{{1}}}{{{1}}}}}")
+    limitsOf(soon("{{T0|a}}", doubling :+ ("T40" -> "{{{1}}}")*)) should contain("includeBytes")
+  }
+
+  "An expression" should "end whatever it has" in {
+    soon("{{#expr:" + "(" * 100_000 + "}}").text should include("error")
+    soon("{{#expr:" + "1+" * 100_000 + "1}}").text shouldBe "100001"
+    soon("{{#expr:9^9^9^9^9 mod 7}}").text should not be empty
+  }
+
+  "What an expander keeps" should "be small" in {
+    heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
+  }
