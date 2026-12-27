@@ -391,9 +391,7 @@
             {
               "question": "day-or-month",
               "heading": "Date",
-              "examples": [
-                "01/02/2026"
-              ]
+              "examples": []
             }
           ]
         },

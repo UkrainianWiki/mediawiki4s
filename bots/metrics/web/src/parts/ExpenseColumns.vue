@@ -55,7 +55,7 @@ const accounts = ['ownAccount', 'otherAccount'] as const satisfies ExpenseColumn
 /** In the place of values that the bot does not show. */
 const madeUp = {
   dates: ['03/04/2026'],
-  trueDates: ['2026-04-03', '25/04/2026'],
+  trueDates: ['2026-04-03'],
   decimal: ['1.234']
 }
 

@@ -127,6 +127,19 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
     placed()(named("a.csv", bare), named("b.csv", bare)).joined shouldBe empty
   }
 
+  it should "not be joined with a refund by a 0 in the fund's currency" in {
+    def zero(name: String, amount: String) = named(
+      name,
+      full(2, amount).copy(currency = Told.Unknown("?"), inFund = Told.Is(BigDecimal(0)))
+    ).copy(currency = None)
+    for tables <- Vector(zero("a.csv", "80"), zero("b.csv", "-80")).permutations do
+      withClue(tables.map(_.name)) {
+        val read = placed()(tables*)
+        read.joined shouldBe empty
+        read.unused.map(of => (of.paid.rows, of.received.rows)) shouldBe Vector((1, 1))
+      }
+  }
+
   it should "tell those that may be the same beside those that are" in {
     val a = named("a.csv", full(2, "400"), full(3, "400").copy(accounts = OtherShop))
     val b = named("b.csv", full(2, "400"), row(3, "400"))
@@ -352,6 +365,47 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
     val asked = placed()(a, unknown)
     reasons(asked) shouldBe Vector((UnknownLine, 1))
     asked.ways.map(_.written) shouldBe Vector("way")
+  }
+
+  it should "lack first what a person can put right, whatever the order of the tables" in {
+    val nowhere = lined(
+      named("a.csv", full(2, "400").copy(written = "1", fund = Told.Is("Example nowhere")))
+    )
+    val unknown = lined(named("b.csv", full(5, "400").copy(written = "way")))
+    for tables <- Vector(nowhere, unknown).permutations do
+      withClue(tables.map(_.name)) {
+        val read = placed()(tables*)
+        reasons(read) shouldBe Vector((UnknownLine, 1))
+        read.ways.map(_.written) shouldBe Vector("way")
+      }
+  }
+
+  it should "be told the same in every order of the tables" in {
+    val random = Random(20_261_228)
+    def one[A](of: A*): A = of(random.nextInt(of.size))
+    def anyRow(at: Int): ExpenseRow = full(at + 2, one("80", "80", "-80")).copy(
+      document = one("17", "17", "17", ""),
+      written = one("", "1", "2", "way"),
+      fund = one(Told.NotChosen, Told.NotChosen, Told.Is("camp"), Told.Is("Example nowhere")),
+      year = one(Told.NotChosen, Told.NotChosen, Told.Is(2025), Told.Unknown("?")),
+      currency = one(Told.NotChosen, Told.NotChosen, Told.Is("ABC"), Told.Unknown("?")),
+      inFund = one(Told.NotChosen, Told.NotChosen, Told.Unknown("?"), Told.Is(BigDecimal(0)))
+    )
+    def told(tables: Vector[TableOfExpenses]) =
+      val read = placed()(tables*)
+      (
+        read.unused.toSet,
+        read.repeated.map(of => of.copy(table = "", other = "") -> Set(of.table, of.other)).toSet,
+        read.ways.map(way => (way.fund, way.year, way.written, way.rows)).toSet,
+        read.joined.map(of => Set(of.table, of.other) -> of.payments).toSet,
+        read.covered.toSet
+      )
+    for _ <- 1 to 300 do
+      val tables = Vector("a.csv", "b.csv", "c.csv").map(name =>
+        lined(named(name, Vector.tabulate(random.nextInt(4))(anyRow)*))
+          .copy(currency = one(Some("XYZ"), None))
+      )
+      tables.permutations.map(told).toSet should have size 1
   }
 
   it should "join first the rows that name the same" in {

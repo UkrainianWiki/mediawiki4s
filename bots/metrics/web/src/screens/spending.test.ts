@@ -333,7 +333,7 @@ describe('Tables that have the same payments', () => {
     const joined = [{ table: 'older.tsv', other: table.name, payments: 3 }]
     has({ tables: { ...spent.tables, chosen: alone }, joined })
     await opened()
-    const words = '3 payments are in both statements, this one and “older.tsv”, and are counted once.'
+    const words = '3 payments are in both statements, this one and “older.tsv”. The bot takes such a payment as one, not two.'
     expect(shown().split(words)).toHaveLength(2)
     expect(shown()).not.toContain('twice')
     expect(allByRole('button', /takes the place of/)).toEqual([])
@@ -381,6 +381,58 @@ describe('Tables that have the same payments', () => {
     await opened()
     expect(shown()).toContain(words)
     expect(allByRole('button', /takes the place of/)).toHaveLength(1)
+  })
+
+  describe('and tell different things of one', () => {
+    const paid: TallyView = { rows: 1, sums: [], unsummed: 1 }
+    /** The older table and the newer one, each with a column for the line or without. */
+    const differing = (olderHas: boolean, newerHas: boolean) => {
+      const lines = [olderHas, newerHas]
+      has({
+        tables: {
+          ...spent.tables,
+          chosen: chosen.map((one, at) => ({
+            ...one,
+            overlaps: [],
+            asked: { ...one.asked, columns: { ...one.asked.columns, line: lines[at] ? 'Item' : null } }
+          }))
+        },
+        joined: [{ table: 'older.tsv', other: table.name, payments: 3 }],
+        unused: [{ fund: 'main', year: 2026, reason: 'sums-differ', paid, received: nothing }]
+      })
+    }
+    const place = (name: string) => `This statement takes the place of “${name}”`
+
+    it.each([
+      [true, false, [place('expenses.tsv')]],
+      [false, true, [place('older.tsv')]],
+      [false, false, [place('expenses.tsv'), place('older.tsv')]],
+      [true, true, [place('older.tsv')]]
+    ])('older with lines: %s, newer: %s, are offered %j', async (olderHas, newerHas, offers) => {
+      differing(olderHas, newerHas)
+      bot.replies[choose] = () => [200, spent]
+      await opened()
+      expect(allByRole('button', /takes the place of/).map(text)).toEqual(offers)
+      expect(shown().split('are in both statements')).toHaveLength(2)
+      await press(offers[0]!)
+      const [body] = bot.bodies(choose) as ExpenseTablesRequest[]
+      const [of, other] =
+        offers[0] === place('older.tsv') ? ['expenses.tsv', 'older.tsv'] : ['older.tsv', 'expenses.tsv']
+      expect(body!.tables.find(({ file }) => file === of)!.replaces).toEqual([other])
+    })
+  })
+
+  it('never offer the place of one with lines to one without, where they only look the same', async () => {
+    const without = { ...newer.asked, columns: { ...newer.asked.columns, line: null } }
+    has({
+      tables: { ...spent.tables, chosen: [chosen[0]!, { ...newer, asked: without }] },
+      repeated: [{ ...same, counted: false }]
+    })
+    await opened()
+    expect(allByRole('button', /takes the place of/).map(text)).toEqual([
+      'This statement takes the place of “expenses.tsv”'
+    ])
+    expect(shown()).not.toContain('If this is a newer statement')
   })
 
   it('name, before one is taken away, those that count again then', async () => {
@@ -520,7 +572,7 @@ describe('The columns of a table', () => {
     expect(isReady('Count these payments')).toBe(false)
     await pick('radio', 'A comma, as in 1234,50')
     await select('Day of the payment', 'Moved')
-    expect(shown()).toContain('such as 2026-04-03 and 25/04/2026. That is made up')
+    expect(shown()).toContain('such as 2026-04-03. That is made up')
     await select('Day of the payment', 'When')
     expect(shown()).toContain('such as 03/04/2026. That is made up')
     await pick('radio', 'The day, then the month')
@@ -1289,8 +1341,26 @@ describe('The budget of a running year', () => {
     expect(text(byRole('combobox', 'Fund of these payments'))).toContain('Camp')
   })
 
+  it('names the table of such a fund that did not read, which is not to be added again', async () => {
+    const missing = missingSample as unknown as BudgetAnswer
+    const unread = { ...undated, name: 'camp.csv', asked: { ...undated.asked, file: 'camp.csv', fund: 'camp' } }
+    const tables = { ...missing.tables, chosen: [...missing.tables.chosen, unread] }
+    bot.replies[get] = () => [200, { ...missing, tables }]
+    await opened()
+    expect(shown()).toContain('The table “camp.csv” of “Camp” could not be read, so there may be more.')
+    expect(shown()).not.toContain('Nothing is known of the spending of')
+    expect(allByRole('button', /Add a table of its payments/)).toEqual([])
+    // One that another stands for is not to be mended.
+    const replaced = { ...missing.tables, chosen: [{ ...unread, replaced: true }] }
+    bot.replies[get] = () => [200, { ...missing, tables: replaced }]
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(shown()).toContain('Nothing is known of the spending of “Camp”')
+  })
+
   it('names it also where nothing is known of any sum', async () => {
     has({
+      tables: { ...spent.tables, chosen: [table] },
       allSpent: { currency: null, sum: null, rows: 0, others: nothing, missingFunds: ['main'], atLeast: true }
     })
     await opened()

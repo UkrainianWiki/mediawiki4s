@@ -33,8 +33,8 @@ object ExpenseQuestionView:
     ExpenseQuestionView(id, heading, examples.filter(_.nonEmpty))
 
 /** Why a table of expenses gives nothing: the id of the `problem`, the `values` that a person needs
-  * beside it, `text` in English, and what is to be answered first. None of them has a cell but the
-  * examples of the questions.
+  * beside it, `text` in English, and what is to be answered first. None of them has a cell, and the
+  * questions have no examples: only the answer of the columns knows which may be shown.
   */
 final case class ExpenseProblemView(
     problem: String,
@@ -80,8 +80,9 @@ object ExpenseProblemView:
       case P.HeadingTwice(_, column) => Vector(column)
       case _                         => Vector.empty
     val questions = problem match
-      case P.Unanswered(_, asked) => asked.map(ExpenseQuestionView.of)
-      case _                      => Vector.empty
+      case P.Unanswered(_, asked) =>
+        asked.map(of => ExpenseQuestionView.of(of).copy(examples = Vector.empty))
+      case _ => Vector.empty
     ExpenseProblemView(id, values, problem.text, questions)
 
 /** What a person should know of a table that was read, by the id of the `note`: the `heading` of
