@@ -1,4 +1,11 @@
 {
+  "summaryTag": "#monumentlists",
+  "addressField": "адреса",
+  "displayOptions": ["міні", "мініатюра", "рамка", "безрамки", "ліворуч", "праворуч", "центр"],
+  "rows": ["WLM-рядок"],
+  "aliases": { "row": ["WLM рядок"], "header": ["ВЛП-шапка"] },
+  "filePrefixes": ["Файл", "Зображення"],
+  "categoryPrefixes": ["Категорія"],
   "prefixes": [
     "Шаблон",
     "Template"
@@ -24,6 +31,21 @@
     }
   ],
   "complexField": "комплекс",
+  "columns": [
+    "ID",
+    "фото",
+    "галерея",
+    "назва",
+    "рік",
+    "адреса",
+    "нас_пункт",
+    "тип",
+    "охоронний номер",
+    "ref-type",
+    "широта",
+    "довгота",
+    "wikidata"
+  ],
   "order": [
     "ID",
     "wikidata",

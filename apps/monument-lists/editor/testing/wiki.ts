@@ -2,7 +2,7 @@
 import type { Params, WikiApi } from '../wiki/api.ts'
 
 export interface Expected {
-  method: 'get' | 'edit'
+  method: 'get' | 'post' | 'edit'
   params: Params
   answer?: unknown
   /** What the request fails with, in place of an answer. */
@@ -15,6 +15,11 @@ export interface ScriptedWiki extends WikiApi {
 }
 
 export const get = (params: Params, answer: unknown): Expected => ({ method: 'get', params, answer })
+export const post = (params: Params, answer: unknown): Expected => ({
+  method: 'post',
+  params,
+  answer
+})
 export const edit = (params: Params, answer: unknown): Expected => ({
   method: 'edit',
   params,
@@ -28,7 +33,7 @@ export function scripted(...expected: Expected[]): ScriptedWiki {
   const left = [...expected]
   // Kept too, since the code under test may catch the failure.
   const unexpected: string[] = []
-  const answer = async (method: 'get' | 'edit', params: Params): Promise<unknown> => {
+  const answer = async (method: Expected['method'], params: Params): Promise<unknown> => {
     const made = written(method, params)
     const next = left.shift()
     if (next === undefined || written(next.method, next.params) !== made) {
@@ -41,6 +46,7 @@ export function scripted(...expected: Expected[]): ScriptedWiki {
   }
   return {
     get: params => answer('get', params),
+    post: params => answer('post', params),
     edit: params => answer('edit', params),
     done() {
       const missed = left.map(({ method, params }) => `not asked: ${written(method, params)}`)

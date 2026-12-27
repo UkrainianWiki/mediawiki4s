@@ -2,6 +2,7 @@
 // one, places and Wikidata's values.
 import type { IdSeries, ListConfig } from '../../config/lists.ts'
 import { partsFrom, unlinked, type Part } from '../parts.ts'
+import { readPage, valueOf } from '../wikitext/page.ts'
 import { plainText, type Params, type WikiApi } from './api.ts'
 import { readRevision } from './pages.ts'
 
@@ -31,12 +32,14 @@ const filesShown = 50
 const titlesShown = 50
 const placesShown = 10
 const thumbWidth = 250
+/** The width of the picture beside a file's name, in a table and in a form. */
+const smallWidth = 120
 /** The keys of the category that are asked, so that one of another form does not stop it. */
 const keysAsked = 10
 /** The most parts of the category that are asked while none holds a key of an id. */
 const mostParts = 5
 /** The most numbers in use that are passed over in search of a free one. */
-const mostInUse = 50
+const mostTried = 3
 
 const itemNamespace = '0'
 const fileAndCategory = '6|14'
@@ -87,7 +90,13 @@ export async function photosFor(
 interface Titles {
   query: {
     normalized?: { from: string; to: string }[]
-    pages: { title: string; missing?: boolean; known?: boolean; invalid?: boolean }[]
+    pages: {
+      title: string
+      missing?: boolean
+      known?: boolean
+      invalid?: boolean
+      imageinfo?: { thumburl?: string }[]
+    }[]
   }
 }
 
@@ -100,28 +109,48 @@ function fileTitle(value: string): string | undefined {
 }
 
 /**
- * Which of the files are neither on the wiki of the list nor on Commons, named as given. The wiki
- * of the list is asked alone: it says of a file of Commons that it is missing there but known.
+ * Which of the files are neither on the wiki of the list nor on Commons, and a small picture of
+ * those that have one, both named as given. The wiki of the list is asked alone: it says of a file
+ * of Commons that it is missing there but known, and gives its picture too.
  */
-export async function missingFiles(apis: Apis, files: string[]): Promise<Set<string>> {
+export async function lookUpFiles(
+  apis: Apis,
+  files: string[]
+): Promise<{ missing: Set<string>; thumbs: Map<string, string> }> {
   const asked = files.flatMap(file => {
     const title = fileTitle(file)
     return title === undefined ? [] : [{ file, title }]
   })
   // A bar would part the name in two, and no file's name has one.
   const titles = [...new Set(asked.map(a => a.title).filter(title => !title.includes('|')))]
-  const there = new Set<string>()
+  const there = new Map<string, string | undefined>()
   for (const group of chunks(titles, namesAtOnce)) {
-    const { query }: Titles = await apis.list.get({ action: 'query', titles: group.join('|') })
+    const { query }: Titles = await apis.list.get({
+      action: 'query',
+      titles: group.join('|'),
+      prop: 'imageinfo',
+      iiprop: 'url',
+      iiurlwidth: smallWidth
+    })
     // The wiki answers with titles as it writes them.
     const written = new Map(query.normalized?.map(({ from, to }) => [from, to]))
     const pages = new Map(query.pages.map(page => [page.title, page]))
     for (const title of group) {
       const page = pages.get(written.get(title) ?? title)
-      if (page && !page.invalid && (!page.missing || page.known)) there.add(title)
+      if (page && !page.invalid && (!page.missing || page.known)) {
+        there.set(title, page.imageinfo?.[0]?.thumburl)
+      }
     }
   }
-  return new Set(asked.filter(a => !there.has(a.title)).map(a => a.file))
+  return {
+    missing: new Set(asked.filter(a => !there.has(a.title)).map(a => a.file)),
+    thumbs: new Map(
+      asked.flatMap(({ file, title }) => {
+        const thumb = there.get(title)
+        return thumb === undefined ? [] : [[file, thumb] as const]
+      })
+    )
+  }
 }
 
 const switchStart = /\{\{\s*#switch\s*:/i
@@ -235,16 +264,74 @@ interface Members {
   continue?: Params
 }
 
+interface Listed {
+  query?: {
+    searchinfo?: { totalhits: number }
+    pages?: { title: string; revisions?: { slots: { main: { content?: string } } }[] }[]
+  }
+  continue?: Params
+}
+
 /**
- * The next free id of a series: one above the highest of the series on the page and on Commons,
- * or the first above that which nothing uses. It is a proposal, to be checked again before a save.
+ * The ids that the lists have under a prefix, read from the pages that one search finds with it;
+ * `complete` unless there are more such pages than are read, or the text of one does not come.
+ * Numbers in use are so found with few requests, where one asked of each in turn is many, and the
+ * search soon says it is too busy.
+ */
+export async function idsOnLists(
+  apis: Apis,
+  config: ListConfig,
+  prefix: string
+): Promise<{ ids: string[]; complete: boolean }> {
+  const { namespaces, templates, idFields } = config
+  const start = cleanId(prefix)
+  const asked = {
+    action: 'query',
+    generator: 'search',
+    gsrsearch: `${phrase(start)} hastemplate:"${templates.row.join('|')}"`,
+    gsrnamespace: namespaces.join('|'),
+    gsrlimit: titlesShown,
+    gsrinfo: 'totalhits',
+    gsrprop: '',
+    prop: 'revisions',
+    rvprop: 'content',
+    rvslots: 'main'
+  }
+  const ids: string[] = []
+  const named = new Set<string>()
+  const read = new Set<string>()
+  let more: Params | undefined = {}
+  // The pages' texts may come in parts. More pages than one search gives are not asked for.
+  for (let part = 0; more && !('gsroffset' in more) && part < mostParts; part++) {
+    const answer: Listed = await apis.list.get({ ...asked, ...more })
+    for (const page of answer.query?.pages ?? []) {
+      named.add(page.title)
+      const content = page.revisions?.[0]?.slots.main.content
+      if (content === undefined) continue
+      read.add(page.title)
+      for (const row of readPage(content, templates).rows) {
+        const id = valueOf(row, idFields[0]!).replace(comment, '').trim()
+        if (id.startsWith(start)) ids.push(id)
+      }
+    }
+    more = answer.continue
+  }
+  const complete = more === undefined && [...named].every(title => read.has(title))
+  return { ids, complete }
+}
+
+/**
+ * The next free id of a series: one above the highest of the series among `onPage` and on Commons,
+ * or the first above that which nothing uses, of a few. `taken` is told of each found in use, so
+ * that it is known though the search then fails. It is a proposal, to be checked before a save.
  */
 export async function nextId(
   apis: Apis,
   config: ListConfig,
   prefix: string,
   onPage: string[],
-  series: IdSeries | undefined = config.idSeries?.[0]
+  series: IdSeries | undefined = config.idSeries?.[0],
+  taken: (id: string) => void = () => {}
 ): Promise<string> {
   const { idPrefixLength, idSeries, idSeparator = '', commonsTrackerCategory } = config
   if (
@@ -298,14 +385,17 @@ export async function nextId(
     if (more) throw new Error(`no free id of ${prefix}: no key of an id in ${mostParts} parts`)
     return []
   }
-  const highest = Math.max(series.from - 1, ...numbersIn(onPage), ...(await numbersOnCommons()))
+  const onCommons = await numbersOnCommons()
+  for (const number of onCommons.slice(0, 1)) taken(idOf(number))
+  const highest = Math.max(series.from - 1, ...numbersIn(onPage), ...onCommons)
   for (let number = highest + 1; number <= series.to; number++) {
-    if (number > highest + mostInUse) {
-      throw new Error(`no free id of ${prefix}: ${mostInUse} numbers in use`)
+    if (number > highest + mostTried) {
+      throw new Error(`no free id of ${prefix}: ${mostTried} numbers in use`)
     }
     // Any page, not the lists alone: an archived list's ids are not to be given again.
     const { pages, photos, items } = await idTaken(apis, config, idOf(number))
     if (pages === 0 && photos === 0 && items.length === 0) return idOf(number)
+    taken(idOf(number))
   }
   throw new Error(`no free id of ${prefix}: the series is full`)
 }
@@ -327,10 +417,12 @@ export async function places(apis: Apis, typed: string): Promise<string[]> {
 interface Claim {
   rank: 'preferred' | 'normal' | 'deprecated'
   mainsnak: { datavalue?: { value: unknown } }
+  qualifiers?: Record<string, unknown>
 }
 
 interface Entity {
   missing?: unknown
+  redirects?: { from: string; to: string }
   claims?: Partial<Record<string, Claim[]>>
 }
 
@@ -377,4 +469,162 @@ export async function wikidataValues(
     }
   }
   return rows
+}
+
+/** What is compared of an item, by the property that each is. */
+const properties = {
+  id: 'P2186',
+  image: 'P18',
+  commonscat: 'P373',
+  coordinates: 'P625',
+  address: 'P6375'
+} as const
+
+export type WikidataKey = keyof typeof properties
+
+export interface Statement {
+  value: string
+  point?: { lat: number; lon: number }
+  /** The language of a text, where it is not the one asked for. */
+  lang?: string
+  preferred?: true
+  /** It has qualifiers, which may narrow what it says. */
+  qualified?: true
+}
+
+export interface WikidataItem {
+  /** The item that answered: another than the one asked, where that is a redirect. */
+  item: string
+  redirected?: true
+  claims: Record<WikidataKey, Statement[]>
+}
+
+function statementOf(claim: Claim): Statement | undefined {
+  const value = claim.mainsnak.datavalue?.value
+  if (value === undefined || claim.rank === 'deprecated') return undefined
+  const more = {
+    ...(claim.rank === 'preferred' && { preferred: true as const }),
+    ...(claim.qualifiers && Object.keys(claim.qualifiers).length && { qualified: true as const })
+  }
+  if (typeof value === 'string') return { value, ...more }
+  const { latitude, longitude, text, language } = value as Partial<{
+    latitude: number
+    longitude: number
+    text: string
+    language: string
+  }>
+  if (text !== undefined) return { value: text, lang: language, ...more }
+  if (latitude === undefined || longitude === undefined) return undefined
+  return { value: `${latitude}, ${longitude}`, point: { lat: latitude, lon: longitude }, ...more }
+}
+
+/**
+ * All that an item says of what a row is compared by, asked of Wikidata once; nothing where there
+ * is no such item. Of the texts, those of `language` where it has any.
+ */
+export async function wikidataItem(
+  apis: Apis,
+  item: string,
+  language: string
+): Promise<WikidataItem | undefined> {
+  const { entities }: { entities: Record<string, Entity> } = await apis.wikidata.get({
+    action: 'wbgetentities',
+    ids: item,
+    props: 'claims'
+  })
+  const entity = Object.values(entities)[0]
+  if (!entity || entity.missing !== undefined) return undefined
+  const claims = Object.fromEntries(
+    Object.entries(properties).map(([key, property]) => [
+      key,
+      (entity.claims?.[property] ?? []).flatMap(claim => statementOf(claim) ?? [])
+    ])
+  ) as WikidataItem['claims']
+  const own = claims.address.filter(one => one.lang === language)
+  if (own.length) claims.address = own.map(({ lang: _, ...statement }) => statement)
+  return {
+    item: entity.redirects?.to ?? item,
+    ...(entity.redirects && { redirected: true as const }),
+    claims
+  }
+}
+
+/** The account that the wiki sees in this session: its name, or that nobody is logged in. */
+export async function account(
+  apis: Apis
+): Promise<{ name: string; anonymous?: undefined } | { anonymous: true; name?: undefined }> {
+  const answer: { query: { userinfo: { name: string; anon?: boolean } } } = await apis.list.get({
+    action: 'query',
+    meta: 'userinfo'
+  })
+  const { name, anon } = answer.query.userinfo
+  return anon ? { anonymous: true } : { name }
+}
+
+export interface DiffPart {
+  text: string
+  changed?: true
+}
+
+export type DiffLine =
+  /** Where the lines after it stand, in the wiki's words. */
+  | { kind: 'place'; text: string }
+  | { kind: 'context' | 'removed' | 'added'; parts: DiffPart[] }
+
+/** The text of a cell of the difference, with what the wiki marks as changed in it. */
+function partsOf(cell: Element): DiffPart[] {
+  const parts: DiffPart[] = []
+  for (const node of (cell.querySelector('div') ?? cell).childNodes) {
+    const text = node.textContent ?? ''
+    if (text === '') continue
+    const changed = node.nodeName === 'DEL' || node.nodeName === 'INS'
+    parts.push(changed ? { text, changed } : { text })
+  }
+  return parts
+}
+
+/**
+ * The rows of the wiki's difference table as data. Only the text is taken from it, so that no
+ * markup of the answer reaches the page; a parsed document runs no script and loads nothing.
+ */
+function diffLines(body: string): DiffLine[] {
+  const parsed = new DOMParser().parseFromString(`<table><tbody>${body}</tbody></table>`, 'text/html')
+  const lines: DiffLine[] = []
+  for (const row of parsed.querySelectorAll('tr')) {
+    const cell = (kind: string): Element | null => row.querySelector(`td.diff-${kind}`)
+    const place = cell('lineno')
+    const context = cell('context')
+    if (place) lines.push({ kind: 'place', text: (place.textContent ?? '').trim() })
+    else if (context) lines.push({ kind: 'context', parts: partsOf(context) })
+    else {
+      const removed = cell('deletedline')
+      const added = cell('addedline')
+      if (removed) lines.push({ kind: 'removed', parts: partsOf(removed) })
+      if (added) lines.push({ kind: 'added', parts: partsOf(added) })
+    }
+  }
+  if (lines.length === 0 && body.trim() !== '') throw new Error('the difference cannot be read')
+  return lines
+}
+
+/**
+ * What a save of the text would change in the revision, as the wiki compares them, with what it
+ * does to a text before saving it, such as signatures.
+ */
+export async function compare(
+  apis: Apis,
+  revision: number,
+  text: string,
+  language: string
+): Promise<DiffLine[]> {
+  const answer: { compare: { body: string } } = await apis.list.post({
+    action: 'compare',
+    fromrev: revision,
+    toslots: 'main',
+    'totext-main': text,
+    topst: true,
+    prop: 'diff',
+    uselang: language
+  })
+  return diffLines(answer.compare.body)
 }

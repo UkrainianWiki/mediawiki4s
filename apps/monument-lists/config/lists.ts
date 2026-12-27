@@ -51,10 +51,18 @@ export interface IdSeries {
 export interface ListConfig {
   id: string
   wiki: string
+  /** The language of the wiki's own text. */
+  lang: string
   namespaces: number[]
+  /** What the wiki calls its file namespace, beside `File` and `Image`. */
+  filePrefixes?: string[]
+  /** What the wiki calls its category namespace, beside `Category`. */
+  categoryPrefixes?: string[]
   templates: Templates
   fields: Field[]
   order: string[]
+  /** The fields a screen shows at first, in its order; `order` where a country names none. */
+  columns?: string[]
   idFields: string[]
   idPattern?: string
   /** The length of the part before the running number. */
@@ -67,12 +75,23 @@ export interface ListConfig {
   commonsTrackerCategory?: string
   /** What stands before the id on Wikidata. */
   wikidataPrefix?: string
+  /** Added to the summary of every save, so that the tool's edits can be told apart. */
+  summaryTag?: string
+  /** A link to the tool's page, added to the summary beside the hashtag. */
   summaryLink?: string
+  /** A change tag of the wiki to mark the edits with, where it has one for the tool. */
+  changeTag?: string
+  /** The wiki's own words for how a file is shown, beside the English ones. */
+  displayOptions?: string[]
+  /** Other names of the list's templates, which old versions use; read by the finder alone. */
+  aliases?: { row: string[]; header: string[] }
   /** The country's box: south, west, north, east. */
   bounds?: [number, number, number, number]
   references?: { template: string; titlesFrom: string }[]
   /** The field filled for the parts of a complex, which may share a register number. */
   complexField?: string
+  /** The field of the street address, held against Wikidata's. */
+  addressField?: string
 }
 
 /** What is read of a configuration of the monuments database. */
@@ -100,18 +119,28 @@ export interface MoreConfig
     | 'idSeparator'
     | 'idSeries'
     | 'wikidataPrefix'
+    | 'summaryTag'
     | 'summaryLink'
+    | 'changeTag'
+    | 'filePrefixes'
+    | 'categoryPrefixes'
+    | 'displayOptions'
+    | 'aliases'
     | 'bounds'
     | 'references'
     | 'complexField'
+    | 'addressField'
   > {
   /** The local names of the template namespace. */
   prefixes?: string[]
+  /** Other templates of rows in use, beside the source's, which new rows are written with. */
+  rows?: string[]
   /** About fields of the source. */
   fields?: Record<string, FieldMore>
   /** Fields that the source lacks. */
   added?: Record<string, FieldMore>
   order?: string[]
+  columns?: string[]
 }
 
 const kindOfDest: Partial<Record<string, Kind>> = {
@@ -124,7 +153,8 @@ const kindOfDest: Partial<Record<string, Kind>> = {
 }
 
 export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListConfig {
-  const { prefixes, fields: changed = {}, added = {}, order, ...rest } = more
+  const { prefixes, rows = [], ...own } = more
+  const { fields: changed = {}, added = {}, order, ...rest } = own
   const id = `${source.country}_${source.lang}`
   if (source.rowTemplate === undefined) throw new Error(`${id} has no rowTemplate`)
   // A field may be listed several times, once for each place it goes to.
@@ -152,9 +182,21 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   })
   const names = fields.map(field => field.name)
   refuse(id, 'unknown fields in the order', (order ?? []).filter(name => !names.includes(name)))
-  const { complexField } = more
+  const { columns = [] } = rest
+  refuse(id, 'unknown columns', columns.filter(name => !names.includes(name)))
+  refuse(id, 'columns given twice', columns.filter((name, i) => columns.indexOf(name) !== i))
+  const { complexField, addressField, summaryTag, changeTag } = more
+  if (summaryTag !== undefined && !/^#[^\s#]+$/.test(summaryTag)) {
+    throw new Error(`${id}: summaryTag is no hashtag: ${summaryTag}`)
+  }
+  if (changeTag !== undefined && !/^[^|]+$/.test(changeTag)) {
+    throw new Error(`${id}: changeTag is no name of a tag: ${changeTag}`)
+  }
   if (complexField !== undefined && !names.includes(complexField)) {
     refuse(id, 'unknown complex field', [complexField])
+  }
+  if (addressField !== undefined && !names.includes(addressField)) {
+    refuse(id, 'unknown address field', [addressField])
   }
   for (const { name, kind, choices = [] } of fields) {
     if (!kinds.includes(kind)) throw new Error(`${id}: ${name} is of an unknown kind, ${kind}`)
@@ -167,9 +209,10 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   return {
     id,
     wiki: `${host}.org`,
+    lang: source.lang,
     namespaces: source.namespaces ?? [0],
     templates: {
-      row: [source.rowTemplate],
+      row: [source.rowTemplate, ...rows],
       header: source.headerTemplate === undefined ? [] : [source.headerTemplate],
       prefixes: prefixes ?? ['Template']
     },

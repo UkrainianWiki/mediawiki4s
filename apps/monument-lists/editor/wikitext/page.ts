@@ -51,14 +51,17 @@ export interface Templates {
 }
 
 /**
- * What is not closed yet, with the separators at its own level: a `{{`, `{{{` or `[[`, or a line
- * that starts with `=`, whose bracket is `=` and whose count is that of the `=`.
+ * What is not closed yet, with the separators at its own level: a `{{`, `{{{`, `[[` or `-{`
+ * (language conversion, whose bracket is `-`), or a line that starts with `=`, whose bracket is `=`
+ * and whose count is that of the `=`.
  */
 interface Open {
-  bracket: '{' | '[' | '='
+  bracket: '{' | '[' | '-' | '='
   start: number
   count: number
   template?: 'row' | 'header'
+  /** Braces that a `-` stands right before. */
+  dash?: true | boolean
   parts: Part[]
 }
 
@@ -144,6 +147,25 @@ export function readPage(text: string, templates: Templates): Page {
         fill()
         at = afterTag(text, at, tags)
       }
+    } else if (char === '-' && text[at + 1] === '{' && text[at + 2] !== '{') {
+      // Before two braces or more the `-` is text and they open as ever (Preprocessor_Hash).
+      fill()
+      stack.push({ bracket: '-', start: at, count: 2, parts: [] })
+      at += 2
+    } else if (char === '-' && text[at + 1] === '{') {
+      fill()
+      const count = runOf(text, at + 1, '{', text.length)
+      at += 1
+      const template = templateOf(nameAt(text, at + count))
+      if (template === 'row' && count === 2) {
+        if (openRow >= 0 && startsLine(text, at)) unclosedRow(at)
+        if (openRow < 0) openRow = stack.length
+      }
+      stack.push({ bracket: '{', start: at, count, template, parts: [], dash: true })
+      at += count
+    } else if (char === '}' && open?.bracket === '-' && text[at + 1] === '-') {
+      stack.pop()
+      at += 2
     } else if (char === '{' || char === '[') {
       fill()
       const count = runOf(text, at, char, text.length)
@@ -181,17 +203,24 @@ export function readPage(text: string, templates: Templates): Page {
       }
       // Braces left over open what now holds the closed element.
       const left = open.count - matched
-      if (left >= 2) stack.push({ bracket: open.bracket, start: open.start, count: left, parts: [] })
+      if (left >= 2) {
+        const { bracket, dash } = open
+        stack.push({ bracket, start: open.start, count: left, parts: [], dash })
+      } else if (left === 1 && open.dash) {
+        // The one brace left of `-{{{` is conversion markup with the `-`.
+        stack.push({ bracket: '-', start: open.start - 1, count: 2, parts: [] })
+      }
       at = end
     } else if (char === '\n' && open?.bracket === '=') {
       endHeading(at)
       at += 1
-    } else if (char === '|' && open?.bracket === '{') {
+    } else if (char === '|' && (open?.bracket === '{' || open?.bracket === '-')) {
       open.parts.push({ pipe: at })
       at += 1
     } else {
       if (!blank.includes(char)) fill()
-      const part = open?.bracket === '{' ? open.parts[open.parts.length - 1] : undefined
+      const part =
+        open?.bracket === '{' || open?.bracket === '-' ? open.parts[open.parts.length - 1] : undefined
       if (char === '=' && (at === 0 || text[at - 1] === '\n')) {
         const count = runOf(text, at, char, 6)
         // A single `=` that the part waits for separates it; any other starts a heading.
