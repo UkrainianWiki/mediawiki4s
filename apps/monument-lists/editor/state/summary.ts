@@ -101,13 +101,14 @@ const tagged = (tag: string): RegExp =>
   new RegExp(`${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')
 
 /**
- * A text's characters as they are read. Firefox tells them only since 125: before it they are code
- * points, so that a joined emoji may be parted, though never a character in two halves.
+ * A text's characters as they are read. Firefox tells them only since 125: before it they are a
+ * code point each with the marks set on it, so that a joined emoji may be parted, though never a
+ * letter from its accent.
  */
 const charactersOf = (text: string): string[] =>
   'Segmenter' in Intl
     ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
-    : [...text]
+    : (text.match(/[^]\p{M}*/gu) ?? [])
 
 /** As much of the beginning as `room` code points take, no character of it parted. */
 function cut(text: string, room: number): string {

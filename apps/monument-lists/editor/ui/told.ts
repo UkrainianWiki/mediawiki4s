@@ -1,5 +1,7 @@
 // What is told about the rows on the screen and what can be done about it: the same words and the
-// same ways to mend, for the table, for a phone's list and for the form.
+// same ways to mend, for the table and for a phone's list. The form of a row takes from here what a
+// broken row shows; of its own row alone, with fields that no column has, it asks `rowNotes` and
+// `asking` itself, which make the words.
 import { computed, type ComputedRef } from 'vue'
 
 import type { Column } from '../fields.ts'

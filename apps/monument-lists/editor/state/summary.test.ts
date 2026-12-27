@@ -89,6 +89,9 @@ test('where the browser cannot tell the characters, the cut still parts none in 
     const long = fullSummary(`${'ї'.repeat(494)}👨\u200d👩\u200d👧`, '#tag')
     expect(long).toBe(`${'ї'.repeat(494)}… #tag`)
     expect(fullSummary('𐐀'.repeat(600))).toBe(`${'𐐀'.repeat(499)}…`)
+    // A letter goes with the accents set on it.
+    expect(fullSummary('e\u0301\u0323'.repeat(200))).toBe(`${'e\u0301\u0323'.repeat(166)}…`)
+    expect(fullSummary('ab'.repeat(249) + 'e\u0301\u0323xyz')).toBe(`${'ab'.repeat(249)}…`)
   } finally {
     vi.unstubAllGlobals()
   }
