@@ -457,6 +457,44 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Some((day(6, 20), true))
   }
 
+  it should "tell a year in which a fund had no table of its own yet" in {
+    val club = fund("club", "USD", byYear = true)
+    val room = granted("room", "90").copy(fund = club.id)
+    val of = Budget(
+      Vector(Main, club),
+      Vector(granted("prizes", "400"), room.copy(reported = sum("20"))),
+      Vector.empty
+    )
+    val autumn = LocalDate.of(2026, 9, 1)
+    val days = Vector("2025-01-10", "2025-12-20")
+    val files = SpendingFiles.Empty.copy(choices =
+      days.map(day =>
+        PaymentChoice(
+          NumberedPayment(
+            PaymentId.of(LocalDate.parse(day), Money(BigDecimal(10), "USD"), ""),
+            Nth.Only
+          ),
+          Vector(PaymentPart(Some(LineAt(club.id, Some(Year), room.key)), BigDecimal(10)))
+        )
+      )
+    )
+    val later = table("club.tsv", Some(club.id), row("2026-03-02", "room", "5"))
+    val year = statement(days.map(row(_, "", "10"))*)
+    def spending(tables: ChosenTable*) = Spending.of(tables.toVector, of, files, autumn)
+    val seen = BudgetView
+      .of(of, Year, None, Some(Vector.empty), Some(spending(year, later)))
+      .find(_.fund == club)
+    seen.map(view => (view.since, view.until, view.beginLate, view.isSpentAtLeast)) shouldBe Some(
+      (Some(LocalDate.of(2025, 1, 10)), Some(LocalDate.of(2025, 12, 20)), false, false)
+    )
+    seen.flatMap(_.spentNotCompared) shouldBe None
+    spending(year, later).all(Year, of).map(_.isAtLeast) shouldBe Some(false)
+    // Where no statement tells of the year, its own table still tells that it lacks the year.
+    val ofOther = ofMain(row("2025-05-04", "prizes", "10"))
+    spending(ofOther, later).all(Year, of).map(_.isAtLeast) shouldBe Some(true)
+    spending(ofOther).all(Year, of).map(_.isAtLeast) shouldBe Some(false)
+  }
+
   "A choice without its payment" should "make its fund uncertain while a table did not read" in {
     val put = paid("2025-01-10", "10") -> Tents
     val lost = notRead("a.tsv", Some("main"))

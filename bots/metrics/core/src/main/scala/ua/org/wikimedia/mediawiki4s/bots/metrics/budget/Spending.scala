@@ -61,7 +61,7 @@ final case class Spending(
     * ends before that tells nothing. `None` where [[until]] is, or no table is left.
     */
   def since(fund: Fund, year: Option[Int]): Option[LocalDate] =
-    until(fund.id, year).flatMap(_ => coveredFrom(fund.id, Spending.firstDay(fund, year)))
+    until(fund.id, year).flatMap(_ => coveredFrom(fund, year))
 
   /** Whether the tables of a fund begin after its first month, in its `year` where it is looked at
     * by year, so that what was spent before is not known. Not every month begins with a payment.
@@ -69,10 +69,20 @@ final case class Spending(
   def beginLate(fund: Fund, year: Option[Int]): Boolean =
     since(fund, year).exists(isLate(_, Spending.firstDay(fund, year)))
 
-  private def coveredFrom(fund: String, first: LocalDate): Option[LocalDate] =
+  /** By the fund's own tables that have a day between its first and last, in its `year` where one
+    * is given; else by the statements that have one. Without any, by a table that begins after
+    * that: it tells that the beginning is not known.
+    */
+  private def coveredFrom(fund: Fund, year: Option[Int]): Option[LocalDate] =
+    val first = Spending.firstDay(fund, year)
+    val last = Spending.lastDay(fund, year)
     val told = covered.filterNot(_.last.isBefore(first))
-    val own = told.filter(_.fund.forall(_ == fund))
-    (if own.isEmpty then told.filter(_.isStatement) else own)
+    val (inside, later) = told.partition(!_.first.isAfter(last))
+    def ownOf(of: Vector[Covered]) = of.filter(_.fund.forall(_ == fund.id))
+    def statementsOf(of: Vector[Covered]) = of.filter(_.isStatement)
+    Vector(ownOf(inside), statementsOf(inside), ownOf(later), statementsOf(later))
+      .find(_.nonEmpty)
+      .getOrElse(Vector.empty)
       .map(of => if of.first.isBefore(first) then first else of.first)
       .minOption
 
@@ -127,8 +137,7 @@ final case class Spending(
     */
   private def lacksBeginning(year: Int, budget: Budget): Boolean =
     budget.funds.filter(_.hasDayIn(year)).exists { fund =>
-      val first = Spending.firstDay(fund, Some(year))
-      coveredFrom(fund.id, first).exists(isLate(_, first))
+      coveredFrom(fund, Some(year)).exists(isLate(_, Spending.firstDay(fund, Some(year))))
     }
 
 object Spending:
@@ -139,6 +148,13 @@ object Spending:
       .map(LocalDate.of(_, Month.JANUARY, 1))
       .filter(_.isAfter(fund.first))
       .getOrElse(fund.first)
+
+  /** The fund's last day, in the `year` where one is given. */
+  private[budget] def lastDay(fund: Fund, year: Option[Int]): LocalDate =
+    year
+      .map(LocalDate.of(_, Month.DECEMBER, Month.DECEMBER.maxLength))
+      .filter(_.isBefore(fund.last))
+      .getOrElse(fund.last)
 
   /** Places the rows of the `tables` as [[Expenses.placed]] does. One that did not read still
     * stands in the place of those that it replaces, and one that is replaced is not missed.

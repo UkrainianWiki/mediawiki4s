@@ -88,7 +88,7 @@ A bank's statement names no budget line. A person puts each payment on a line, o
 - **The saving request** has no field for a payee or a purpose, and is refused with one field more than it knows: a hosted page may later read the statement in the browser and send the same request.
 - **A suggestion** is the line of the latest payment to the same payee (by the tax number where the table gives it, else by the name) that a person put on a line whole, in the tables given; where the last three payments, each once in however many tables, were on several lines, all are offered. It is made in memory, and never counts until a person takes it, also not when many are taken at once.
 
-Limits: equal payments to two payees change places when a newer export has the other order of rows. A statement without the document's number does not know the choices made with one, and the other way round: the person is asked again.
+Limits: equal payments to two payees change places when a newer export has the other order of rows. A statement without the document's number does not know the choices made with one, and the other way round: the person is asked again. A fund that went over within a year from its own table to the statement of another fund is never compared with what was reported, though all its payments are counted: its own table ends in June, and nothing tells that from a missing second half. A column that tells the fund, in the statement, helps.
 
 ## What is computed
 

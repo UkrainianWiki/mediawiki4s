@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import java.time.{LocalDate, Month, YearMonth}
+import java.time.{LocalDate, YearMonth}
 
 /** What was moved and spent of a line, or of a whole fund, with all that stands under it. `change`
   * is what the moves make, 0 without any, and `None` where they are not known; it is shown as
@@ -93,15 +93,8 @@ private[budget] object Outlay:
       isAtLeast,
       spending
         .filter(_.hasTable(fund.id, own))
-        .flatMap(notCompared(_, fund, own, lastDay(fund, own)))
+        .flatMap(notCompared(_, fund, own, Spending.lastDay(fund, own)))
     )
-
-  /** The fund's last day, in its `year` where it is looked at by year. */
-  private def lastDay(fund: Fund, year: Option[Int]): LocalDate =
-    year
-      .map(LocalDate.of(_, Month.DECEMBER, Month.DECEMBER.maxLength))
-      .filter(_.isBefore(fund.last))
-      .getOrElse(fund.last)
 
   private def notCompared(
       spending: Spending,
