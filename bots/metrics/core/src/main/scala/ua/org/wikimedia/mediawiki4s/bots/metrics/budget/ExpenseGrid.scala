@@ -5,24 +5,21 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.charset.{CharacterCodingException, Charset}
 import java.nio.file.Path
 import java.time.LocalDate
-import java.util.regex.Pattern
 
-import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
-import scala.util.Using
 
-import de.siegmar.fastcsv.reader.{CsvParseException, CsvReader, FieldMismatchStrategy}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 
 /** A cell of a table: its `text` on one line, and the `date` or the `number` that a workbook has it
-  * as. One that `isUnclear` is a formula without a value, and one that `isCovered` is merged with a
-  * cell above, whose value it has.
+  * as, beside which it may show `marks`, of money. One that `isUnclear` is a formula without a
+  * value, and one that `isCovered` is merged with a cell above, whose value it has.
   */
 private[budget] final class ExpenseCell(
     val text: String,
     val date: Option[LocalDate],
     val number: Option[BigDecimal],
+    val marks: Vector[String],
     val isUnclear: Boolean,
     val isCovered: Boolean
 ):
@@ -35,7 +32,7 @@ private[budget] final class ExpenseCell(
   /** Whether it has something that is not of the row above. */
   def isOwn: Boolean = !isEmpty && !isCovered
 
-  def covered: ExpenseCell = ExpenseCell(text, date, number, isUnclear, isCovered = true)
+  def covered: ExpenseCell = ExpenseCell(text, date, number, marks, isUnclear, isCovered = true)
 
   /** As it is shown to a person. */
   def shown: String = date.fold(PublishedText.shortLine(text))(_.toString)
@@ -45,18 +42,37 @@ private[budget] object ExpenseCell:
   val Empty: ExpenseCell = ofText("")
 
   def ofText(text: String): ExpenseCell =
-    ExpenseCell(PublishedText.line(text), None, None, isUnclear = false, isCovered = false)
+    ExpenseCell(
+      PublishedText.line(text),
+      None,
+      None,
+      Vector.empty,
+      isUnclear = false,
+      isCovered = false
+    )
 
 /** A row with something in it; `at` is its number as a spreadsheet program shows it. */
 private[budget] final class ExpenseLine(val at: Int, val cells: Map[Int, ExpenseCell]):
 
   def cell(column: Int): ExpenseCell = cells.getOrElse(column, ExpenseCell.Empty)
 
-/** All cells of a table. They may name people, so that nothing here can be printed: these are no
-  * case classes.
+private[budget] object ExpenseLine:
+
+  def of(at: Int, cells: Vector[String]): ExpenseLine =
+    ExpenseLine(
+      at,
+      cells.zipWithIndex
+        .map((text, column) => column -> ExpenseCell.ofText(text))
+        .filterNot((_, cell) => cell.isEmpty)
+        .toMap
+    )
+
+/** All cells of a table, of a `.csv` file parted by its `separator`. They may name people, so that
+  * nothing here can be printed: these are no case classes.
   */
 private[budget] final class ExpenseGrid(
     val lines: Vector[ExpenseLine],
+    val separator: Option[Separator],
     val notes: Vector[ExpenseNote]
 ):
 
@@ -68,13 +84,12 @@ private[budget] object ExpenseGrid:
 
   import ExpenseProblem.*
 
-  /** The table of a `file`, of a workbook its `sheet`. `names` are the columns chosen, by which the
-    * separator of a `.csv` file is known better.
+  /** The table of a `file`, of a workbook its `sheet`, of a `.csv` file as `by` tells to part it.
     */
   def read(
       file: Path,
       sheet: Option[String],
-      names: Vector[String],
+      by: ExpenseParting,
       bytes: Path => Array[Byte]
   ): Either[ExpenseProblem, ExpenseGrid] =
     val name = file.getFileName.toString
@@ -84,7 +99,7 @@ private[budget] object ExpenseGrid:
       grid <- format match
         case ExpenseFormat.Xlsx => ofWorkbook(name, content, sheet)
         case ExpenseFormat.Csv  =>
-          decoded(name, content.bytes).flatMap(ofCsv(name, _, names))
+          decoded(name, content.bytes).flatMap(ofCsv(name, _, by))
         case ExpenseFormat.Tsv =>
           decoded(name, content.bytes).flatMap(ofTsv(name, _))
       _ <- Either.cond(grid.lines.nonEmpty, (), NoTable(name))
@@ -109,26 +124,23 @@ private[budget] object ExpenseGrid:
           Decoded(String(bytes, Charset.forName(Cyrillic)), Vector(ExpenseNote.Windows1251))
     Either.cond(!read.text.contains(NoLetter), read, NotText(name))
 
-  private val Tab = '\t'
-  private val Separators = Vector(';', ',', Tab)
-
   private def ofCsv(
       name: String,
       content: Decoded,
-      names: Vector[String]
+      by: ExpenseParting
   ): Either[ExpenseProblem, ExpenseGrid] =
-    val by = separator(content.text, names)
     for
-      rows <- records(content.text, by).left.map(Quotes(name, _))
-      _ <- swallowing(rows, by).map(at => Quotes(name, at + 1)).toLeft(())
-      grid <- of(name, rows, content.notes)
+      separator <- by.separator(content.text).toRight(WhichSeparator(name))
+      rows <- ExpenseRecords.quoted(content.text, separator.sign).left.map(Quotes(name, _))
+      _ <- swallowing(rows, separator.sign).map(at => Quotes(name, at + 1)).toLeft(())
+      grid <- of(name, rows, Some(separator), content.notes)
     yield grid
 
   /** The first row with a cell that holds line breaks and as many separators as a whole row has:
     * two marks that do not belong together have taken the rows between them.
     */
   private def swallowing(rows: Vector[Vector[String]], separator: Char): Option[Int] =
-    val width = commonWidth(rows).width
+    val width = ExpenseRecords.commonWidth(rows).width
     Option(
       rows.indexWhere(
         _.exists(cell =>
@@ -139,105 +151,40 @@ private[budget] object ExpenseGrid:
 
   private val Break = "[\r\n]".r
 
-  /** How many cells most rows have, of those with several, and how many rows these are. */
-  private final case class Width(width: Int, rows: Int)
-
-  private def commonWidth(rows: Vector[Vector[String]]): Width =
-    rows
-      .map(_.size)
-      .filter(_ > 1)
-      .groupMapReduce(identity)(_ => 1)(_ + _)
-      .map((width, rows) => Width(width, rows))
-      .maxByOption(of => (of.rows, of.width))
-      .getOrElse(Width(1, 0))
-
   /** A program may write quotation marks as in a `.csv` file, or as they are. A cell with a tab in
     * it is made by two marks that do not belong together: then each line is a row, so that no mark
     * can take the rows after it.
     */
   private def ofTsv(name: String, content: Decoded): Either[ExpenseProblem, ExpenseGrid] =
-    records(content.text, Tab).toOption.filterNot(_.exists(_.exists(_.contains(Tab)))) match
-      case Some(rows) => of(name, rows, content.notes)
+    val tab = Separator.Tab.sign
+    ExpenseRecords
+      .quoted(content.text, tab)
+      .toOption
+      .filterNot(_.exists(_.exists(_.contains(tab)))) match
+      case Some(rows) => of(name, rows, None, content.notes)
       case None       =>
         of(
           name,
-          simple(content.text.lines.iterator.asScala, Tab),
+          ExpenseRecords.plain(content.text.lines.iterator.asScala, tab),
+          None,
           content.notes :+ ExpenseNote.MarksAsWritten
         )
 
   private def of(
       name: String,
-      rows: Iterable[Vector[String]],
+      rows: Vector[Vector[String]],
+      separator: Option[Separator],
       notes: Vector[ExpenseNote]
   ): Either[ExpenseProblem, ExpenseGrid] =
     val lines = rows.iterator.zipWithIndex
-      .map((cells, before) => line(before + 1, cells))
+      .map((cells, before) => ExpenseLine.of(before + 1, cells))
       .filter(_.cells.nonEmpty)
       .toVector
-    within(name, lines, notes)
+    within(name, ExpenseGrid(lines, separator, notes))
 
-  private def within(
-      name: String,
-      lines: Vector[ExpenseLine],
-      notes: Vector[ExpenseNote]
-  ): Either[ExpenseProblem, ExpenseGrid] =
+  private def within(name: String, grid: ExpenseGrid): Either[ExpenseProblem, ExpenseGrid] =
     // One more for the headings.
-    Either.cond(lines.sizeIs <= MostRows + 1, ExpenseGrid(lines, notes), TooManyRows(name))
-
-  private def line(at: Int, cells: Vector[String]): ExpenseLine =
-    ExpenseLine(
-      at,
-      cells.zipWithIndex
-        .map((text, column) => column -> ExpenseCell.ofText(text))
-        .filterNot((_, cell) => cell.isEmpty)
-        .toMap
-    )
-
-  /** The rows by which a separator is chosen. */
-  private val Looked = 200
-
-  /** How well a separator parts a table: how many of the columns chosen it gives, how many times it
-    * stands in the rows of one width, so that the commas of amounts do not part it, and how many
-    * words for columns stand in one row.
-    */
-  private final case class Parting(names: Int, even: Int, words: Int)
-
-  private given Ordering[Parting] = Ordering.by(of => (of.names, of.even, of.words))
-
-  private def separator(text: String, names: Vector[String]): Char =
-    val first = text.lines.iterator.asScala.filterNot(_.isBlank).take(Looked).toVector
-    Separators.maxBy { by =>
-      val rows = records(first.mkString("\n"), by).getOrElse(simple(first.iterator, by))
-      val even = commonWidth(rows)
-      val lines = rows.take(ExpenseHead.MostAbove).map(line(1, _))
-      Parting(
-        lines.map(ExpenseHead.count(_, names)).maxOption.getOrElse(0),
-        even.rows * (even.width - 1),
-        lines.map(ExpenseHead.words).maxOption.getOrElse(0)
-      )
-    }
-
-  private def simple(lines: Iterator[String], separator: Char): Vector[Vector[String]] =
-    val by = Pattern.quote(separator.toString)
-    lines.map(_.split(by, -1).toVector.map(InputFile.unquoted)).toVector
-
-  /** The records of a text, blank ones too, or the number of the first that has quotation marks
-    * which do not match.
-    */
-  private def records(text: String, separator: Char): Either[Int, Vector[Vector[String]]] =
-    val read = mutable.ArrayBuffer.empty[Vector[String]]
-    val reader = CsvReader
-      .builder()
-      .fieldSeparator(separator)
-      .skipEmptyLines(false)
-      .extraFieldStrategy(FieldMismatchStrategy.IGNORE)
-      .missingFieldStrategy(FieldMismatchStrategy.IGNORE)
-      .allowUnclosedQuote(false)
-      .ofCsvRecord(text)
-    try
-      Using.resource(reader)(_.iterator.asScala.foreach(read += _.getFields.asScala.toVector))
-      Right(read.toVector)
-    catch case _: CsvParseException => Left(read.size + 1)
+    Either.cond(grid.lines.sizeIs <= MostRows + 1, grid, TooManyRows(name))
 
   private def ofWorkbook(
       name: String,
@@ -249,12 +196,13 @@ private[budget] object ExpenseGrid:
         .read(content.bytes)
         .left
         .map(why =>
-          if content.isFresh && why != WorkbookError.TooBig then Changing(name)
+          if why == WorkbookError.TooBig then BigWorkbook(name)
+          else if content.isFresh then Changing(name)
           else NotOpened(name, why)
         )
       one <- chosen(name, sheets, sheet)
-      _ <- Either.cond(isLookedAt(one), (), NotOpened(name, WorkbookError.TooBig))
-      grid <- within(name, linesOf(one), Vector.empty)
+      _ <- Either.cond(isLookedAt(one), (), BigWorkbook(name))
+      grid <- within(name, ExpenseGrid(linesOf(one), None, Vector.empty))
     yield grid
 
   private def chosen(
@@ -313,6 +261,7 @@ private[budget] object ExpenseGrid:
       PublishedText.line(cell.value),
       cell.date,
       Option.when(isNumber)(BigDecimal(cell.value)),
+      cell.units,
       isUnclear = cell.value.isBlank && cell.formula.isDefined,
       isCovered = false
     )

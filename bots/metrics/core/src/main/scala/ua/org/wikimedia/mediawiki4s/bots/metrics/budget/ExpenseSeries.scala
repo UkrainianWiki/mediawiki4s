@@ -65,8 +65,8 @@ private[budget] final class AmountSeries(
     val negative = some.count(_ < 0)
     negative + negative > some.size
 
+  /** Where one of the amounts at these places is negative. */
   def askedOfSigns(places: Vector[Int]): Option[ExpenseQuestion] =
     places
       .find(signs(_).exists(_ < 0))
-      .filter(_ => isMostlyNegative(places))
-      .map(at => ExpenseQuestion.MostNegative(heading, cells(at).shown))
+      .map(at => ExpenseQuestion.Negative(heading, cells(at).shown))

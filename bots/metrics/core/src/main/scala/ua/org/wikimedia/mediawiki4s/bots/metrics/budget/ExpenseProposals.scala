@@ -26,12 +26,15 @@ private[budget] object ExpenseProposals:
   ): Either[ExpenseProblem, ExpenseHeadings] =
     head match
       case Some(told) =>
-        ExpenseHead.told(file, grid, told).map(of => ExpenseHeadings(head, headings(grid, of)))
+        ExpenseHead
+          .told(file, grid, told)
+          .map(of => ExpenseHeadings(head, grid.separator, headings(grid, of)))
       case None =>
         val known = ExpenseHead.known(grid)
         Right(
           ExpenseHeadings(
             known.flatMap(_.row).map(HeadRow.At(_)),
+            grid.separator,
             headings(grid, known.getOrElse(ExpenseHead.lettered(grid)))
           )
         )
@@ -43,9 +46,17 @@ private[budget] object ExpenseProposals:
       Column(of, cells, lookOf(cells))
     }
     val proposed = proposals(columns)
+    // One column alone has the payments: where it is known, nothing is asked of another.
+    val paid = proposed.collectFirst { case (at, Amount) => at }
+    def mayBePaid(at: Int): Boolean = paid.fold(!proposed.contains(at))(_ == at)
     columns.map { column =>
       val proposal = proposed.get(column.of.at)
-      ExpenseHeading(column.of.name, proposal, examples(column, proposal), asked(column))
+      ExpenseHeading(
+        column.of.name,
+        proposal,
+        examples(column, proposal),
+        asked(column, mayBePaid(column.of.at))
+      )
     }
 
   /** What half of the cells at least look like: a table may have remarks, totals and balances. */
@@ -100,11 +111,12 @@ private[budget] object ExpenseProposals:
       .take(MostExamples)
       .toVector
 
-  private def asked(column: Column): Vector[ExpenseQuestion] =
+  private def asked(column: Column, mayBePaid: Boolean): Vector[ExpenseQuestion] =
     column.look match
       case Some(ExpenseLook.Date) =>
         DateSeries(column.of.name, column.cells, None, None).asked
       case Some(ExpenseLook.Amount) =>
         val amounts = AmountSeries(column.of.name, column.cells, None)
-        amounts.asked ++ amounts.askedOfSigns(column.cells.indices.toVector)
+        amounts.asked ++
+          Option.when(mayBePaid)(column.cells.indices.toVector).flatMap(amounts.askedOfSigns)
       case _ => Vector.empty

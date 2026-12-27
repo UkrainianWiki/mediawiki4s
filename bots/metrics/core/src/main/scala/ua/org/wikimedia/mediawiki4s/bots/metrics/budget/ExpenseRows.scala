@@ -104,7 +104,7 @@ private[budget] final class ExpenseRows(
     val asked = dates.asked ++ amounts.asked ++ received.toVector.flatMap(_.asked) ++
       inFund.toVector.flatMap(_.asked) ++ askedOfPayments(found.places)
     val rows = found.rows.zip(found.places).map { (row, at) =>
-      if hasBoth(at) then row.copy(amount = None) else row
+      if hasBoth(at) then row.copy(amount = None, inFund = ofBoth(row.inFund)) else row
     }
     Either.cond(
       asked.isEmpty,
@@ -112,16 +112,26 @@ private[budget] final class ExpenseRows(
       ExpenseProblem.Unanswered(file, asked)
     )
 
-  /** By the rows that name a line, where any does: money received has none in a bank's statement.
-    */
+  /** Once for a table; by the fund's currency only for the rows that have no other amount. */
   private def askedOfPayments(rows: Vector[Int]): Option[ExpenseQuestion] =
-    val named = rows.filterNot(at => lines(at).cell(places.line.at).isBlank)
-    Option
-      .when(columns.payments.isEmpty)(if named.nonEmpty then named else rows)
-      .flatMap(amounts.askedOfSigns)
+    def ofFund: Option[ExpenseQuestion] =
+      inFund.flatMap(_.askedOfSigns(rows.filter(amounts.values(_).forall(_.signum == 0))))
+    if columns.payments.isEmpty then amounts.askedOfSigns(rows).orElse(ofFund) else None
 
-  // Which sign stands for a payment in a column of its own, and for money received in its own.
+  /** A sum in the fund's currency that is of a payment and of money received together, or of one of
+    * them, which nothing tells.
+    */
+  private def ofBoth(inFund: Told[BigDecimal]): Told[BigDecimal] = inFund match
+    case Told.Is(sum) => Told.Unknown(sum.abs.toString)
+    case other        => other
+
+  // Which sign stands for a payment in a column of its own, for one where the row has only a sum in
+  // the fund's currency, and for money received in its own column.
   private val paidSign: Int = signOf(amounts)
+  private val writtenSign: Int = columns.payments match
+    case Some(Payments.Negative)        => -1
+    case Some(Payments.OwnColumn(_))    => paidSign
+    case None | Some(Payments.Positive) => 1
   private val receivedSign: Int = received.fold(1)(signOf)
 
   private def signOf(column: AmountSeries): Int = if column.isMostlyNegative(all) then -1 else 1
@@ -186,10 +196,8 @@ private[budget] final class ExpenseRows(
     val cell = column.cell(at)
     column.values(at) match
       case Some(sum) =>
-        amount.map(_.signum).filter(_ != 0) match
-          case Some(sign)                                           => Told.Is(sum.abs * sign)
-          case None if columns.payments.contains(Payments.Negative) => Told.Is(-sum)
-          case None                                                 => Told.Is(sum)
+        val sign = amount.map(_.signum).filter(_ != 0)
+        Told.Is(sign.fold(sum * writtenSign)(sum.abs * _))
       case None if cell.isCovered || cell.isUnclear => Told.Unknown("")
       case None if cell.isBlank                     => Told.Empty
       case None                                     => Told.Unknown(cell.shown)

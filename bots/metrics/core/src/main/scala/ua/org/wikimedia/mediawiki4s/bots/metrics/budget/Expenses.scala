@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.WorkbookError
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{Workbook, WorkbookError}
 
 /** What a row tells of something that not every table has. Only [[Is]] may be counted by. */
 enum Told[+A]:
@@ -65,10 +65,10 @@ enum ExpenseQuestion:
   /** Whether `1.234` is more than a thousand or a little over one: `decimal`. */
   case Thousands(heading: String, example: String)
 
-  /** Whether the negative amounts, of which there are more, are the payments, as in a bank's
-    * statement, or refunds: `payments`.
+  /** Whether the negative amounts are the payments, as in a bank's statement, or refunds:
+    * `payments`. It is asked wherever there is one, whatever the others are.
     */
-  case MostNegative(heading: String, example: String)
+  case Negative(heading: String, example: String)
 
 /** What a person should know of a table that was read. Cells are told by their rows alone. */
 enum ExpenseNote:
@@ -128,6 +128,13 @@ enum ExpenseProblem(val text: String):
     */
   case Quotes(file: String, at: Int)
       extends ExpenseProblem(s"$file: row ${at.toString}: its quotation marks do not match")
+
+  /** The bound is of all that the workbook holds, not of the rows of its table. */
+  case BigWorkbook(file: String)
+      extends ExpenseProblem(
+        s"$file: the workbook is too big: at most ${ExpenseProblem.MostCells.toString} cells " +
+          "and texts of all its sheets are read: save the sheet with the table as .csv"
+      )
   case NotOpened(file: String, why: WorkbookError) extends ExpenseProblem(s"$file: ${why.text}")
   case NoSheet(file: String, sheet: String)
       extends ExpenseProblem(s"$file: it has no sheet \"$sheet\"")
@@ -136,6 +143,12 @@ enum ExpenseProblem(val text: String):
   case WhichSheet(file: String, sheets: Vector[String])
       extends ExpenseProblem(s"$file: it has several sheets: ${sheets.mkString(", ")}")
   case NoTable(file: String) extends ExpenseProblem(s"$file: it has no table")
+
+  /** Two signs part the rows of a `.csv` file alike: a person has to tell which it is. */
+  case WhichSeparator(file: String)
+      extends ExpenseProblem(
+        s"$file: it is not known what parts its cells: a semicolon, a comma or a tab"
+      )
 
   /** No row was known for the headings, and nobody told which it is. */
   case WhichRow(file: String)
@@ -155,6 +168,7 @@ object ExpenseProblem:
 
   private[budget] val MostMegabytes = 20
   private[budget] val MostRows = 200_000
+  private[budget] val MostCells: Long = Workbook.MostThings
 
 /** What a table gives: its `rows`, the `totals` among them and the `notes`. */
 final case class ExpensesRead(

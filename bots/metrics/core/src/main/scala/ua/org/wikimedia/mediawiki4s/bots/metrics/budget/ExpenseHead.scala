@@ -26,7 +26,8 @@ private[budget] object ExpenseHead:
   /** How far down the headings are looked for. */
   val MostAbove: Int = 50
 
-  private val FewestWords = 2
+  /** That a row has to have to be known for the headings. */
+  val FewestWords: Int = 2
   private val Second = 2
 
   /** The row where a person says that the headings are. */

@@ -41,35 +41,8 @@ private[published] object SheetDates:
     Try(LocalDate.parse(value.trim.take(DayLength))).toOption
 
   /** The formats with a date that every program knows by their numbers. */
-  private val Known: Set[Int] = Set(14, 15, 16, 17, 22) ++ (27 to 31) ++ Set(36) ++ (50 to 54) ++
+  val Known: Set[Int] = Set(14, 15, 16, 17, 22) ++ (27 to 31) ++ Set(36) ++ (50 to 54) ++
     Set(57, 58)
-
-  /** The styles of cells that show a date, of a workbook's `styleSheet`. */
-  def styles(xml: PartXml): Set[Int] =
-    val read = xml.children(Styles(Map.empty, Vector.empty)) {
-      case (before, "numFmts") =>
-        before.copy(formats = xml.children(before.formats) { (formats, _) =>
-          val format = xml.attribute("numFmtId").flatMap(_.toIntOption)
-          val code = xml.attribute("formatCode").getOrElse("")
-          xml.skip()
-          formats ++ format.map(_ -> isDate(code))
-        })
-      case (before, "cellXfs") =>
-        before.copy(cells = xml.children(before.cells) { (cells, _) =>
-          val format = xml.attribute("numFmtId").flatMap(_.toIntOption).getOrElse(0)
-          xml.skip()
-          cells :+ format
-        })
-      case (before, _) =>
-        xml.skip()
-        before
-    }
-    read.cells.zipWithIndex.collect {
-      case (format, at) if read.formats.getOrElse(format, Known(format)) => at
-    }.toSet
-
-  /** Whether each format of the file's own is of a date, and the formats of the cells' styles. */
-  private final case class Styles(formats: Map[Int, Boolean], cells: Vector[Int])
 
   /** What a format shows as it stands, colours and languages, and fractions of a second. */
   private val Literal = """"[^"]*"?|\\.|_.|\*.|\[[^\]]*\]?|(?<=[sS])\.0+""".r
@@ -81,7 +54,7 @@ private[published] object SheetDates:
   /** By the format of numbers above 0, the first of its parts. An `m` beside hours or seconds is of
     * minutes.
     */
-  private def isDate(code: String): Boolean =
+  def isDate(code: String): Boolean =
     val shown = Literal.replaceAllIn(code, "").takeWhile(_ != ';')
     def has(what: Regex): Boolean = what.findFirstIn(shown).isDefined
     !has(Digit) && (has(DayOrYear) || (has(Month) && !has(Time)))

@@ -35,12 +35,20 @@ enum HeadRow:
   /** It has none: its columns are called by their letters. */
   case Nowhere
 
+/** What parts the cells of a `.csv` file. */
+enum Separator(val sign: Char):
+  case Semicolon extends Separator(';')
+  case Comma extends Separator(',')
+  case Tab extends Separator('\t')
+
 /** The columns that a person chose, each by its name among the [[ExpenseTable.headings]], and the
   * answers to what was asked. `dates` and `decimal`, a point or a comma, settle only what can be
-  * read in two ways. `head` is `None` where the headings are found by their words.
+  * read in two ways. `head` is `None` where the headings are found by their words, and `separator`
+  * where the table itself tells it.
   */
 final case class Columns(
     head: Option[HeadRow],
+    separator: Option[Separator],
     date: String,
     amount: String,
     line: String,
@@ -73,11 +81,19 @@ final case class ExpenseHeading(
 )
 
 /** The columns of a table. Without a `head` no row was known for the headings: the columns are
-  * called by their letters, and a person has to tell which row it is.
+  * called by their letters, and a person has to tell which row it is. `separator` is the one by
+  * which a `.csv` file was parted, `None` for any other.
   */
-final case class ExpenseHeadings(head: Option[HeadRow], columns: Vector[ExpenseHeading])
+final case class ExpenseHeadings(
+    head: Option[HeadRow],
+    separator: Option[Separator],
+    columns: Vector[ExpenseHeading]
+)
 
-/** Tables of expenses that some accounting program, or a bank, saved as `.tsv`, `.csv` or `.xlsx`.
+/** Tables of expenses that some accounting program, or a bank, saved as `.tsv`, `.csv` or `.xlsx`,
+  * of at most 20 MB and 200,000 rows. A workbook may hold 500,000 cells and texts, of all its
+  * sheets together, which is fewer rows where a table has more than two columns: a longer one has
+  * to be saved as `.csv`.
   */
 object ExpenseTable:
 
@@ -87,16 +103,17 @@ object ExpenseTable:
   def isOffered(file: Path): Boolean = ExpenseFormat.of(file.getFileName.toString).isDefined
 
   /** The columns of the table in a `file`, of a workbook in its `sheet`, which may be left out
-    * where it has one alone. `head` is where a person says that the headings are. Nothing is chosen
-    * by a proposal.
+    * where it has one alone. `head` is where a person says that the headings are, and `separator`
+    * what a person says that parts the cells. Nothing is chosen by a proposal.
     */
   def headings(
       file: Path,
       sheet: Option[String],
-      head: Option[HeadRow]
+      head: Option[HeadRow],
+      separator: Option[Separator]
   ): Either[ExpenseProblem, ExpenseHeadings] =
     ExpenseGrid
-      .read(file, sheet, Vector.empty, Files.readAllBytes)
+      .read(file, sheet, ExpenseParting(separator, head, Vector.empty), Files.readAllBytes)
       .flatMap(ExpenseProposals.of(file.getFileName.toString, _, head))
 
   /** The expenses of a table by the `columns` chosen; what others hold is never given. */
@@ -110,6 +127,7 @@ object ExpenseTable:
       columns: Columns,
       bytes: Path => Array[Byte]
   ): ExpenseSource = () =>
+    val by = ExpenseParting(columns.separator, columns.head, ExpenseRows.names(columns))
     ExpenseGrid
-      .read(file, sheet, ExpenseRows.names(columns), bytes)
+      .read(file, sheet, by, bytes)
       .flatMap(ExpenseRows.read(file.getFileName.toString, _, columns))

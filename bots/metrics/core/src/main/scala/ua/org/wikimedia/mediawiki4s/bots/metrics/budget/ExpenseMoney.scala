@@ -4,6 +4,8 @@ import java.util.Locale
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.SheetCell
+
 /** An amount's `text` without the `marks` of money that stood around it. */
 private[budget] final case class MarkedText(text: String, marks: Vector[String])
 
@@ -37,10 +39,12 @@ private[budget] object ExpenseMoney:
     next(MarkedText(text, Vector.empty))
 
   /** The currency of a row by the `cell` of its column, `None` where none was chosen, and by the
-    * marks beside its amount.
+    * marks `beside` its amount, of which the local money says nothing against another.
     */
-  def of(cell: Option[ExpenseCell], marks: Vector[String]): Told[String] =
+  def of(cell: Option[ExpenseCell], beside: Vector[String]): Told[String] =
     val own = cell.fold(Told.NotChosen)(ofCell)
+    val certain = beside.filterNot(_ == SheetCell.LocalMoney)
+    val marks = if certain.isEmpty && own.known.isEmpty then beside else certain
     own match
       case _ if marks.isEmpty                           => own
       case Told.Is(code) if marks.forall(fits(_, code)) => own

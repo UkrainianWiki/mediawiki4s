@@ -57,7 +57,10 @@ private[budget] object ExpenseDates:
 
   import CellReading.*
 
-  private val Time = """[T ,]+[0-9]{1,2}:[0-9]{2}.*$""".r
+  /** The time of a day with its zone; anything else after it may name somebody. */
+  private val Time = ("""[T ,]+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:[.,][0-9]{1,9})?)?""" +
+    """(?: ?[AaPp]\.?[Mm]\.?)?""" +
+    """(?: ?(?:Z|(?:UTC|GMT)?[+-][0-9]{1,2}(?::?[0-9]{2})?|UTC|GMT|EES?T))?$""").r
   private val YearFirst = """([0-9]{4})([-/.])([0-9]{1,2})\2([0-9]{1,2})""".r
   private val WithPoints = """([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4}|[0-9]{2})""".r
   private val EitherWay = """([0-9]{1,2})([-/])([0-9]{1,2})\2([0-9]{4}|[0-9]{2})""".r
@@ -125,7 +128,8 @@ private[budget] object ExpenseAmounts:
   def read(cell: ExpenseCell): AmountCell =
     if cell.isUnclear || cell.date.isDefined then unmarked(Unread())
     else if cell.isCovered || cell.isBlank then unmarked(Blank())
-    else if cell.number.isDefined then unmarked(cell.number.fold(Unread())(Sure(_, None)))
+    else if cell.number.isDefined then
+      AmountCell(cell.number.fold(Unread())(Sure(_, None)), cell.marks)
     else
       val outside = ExpenseMoney.split(cell.shown.replace('−', '-'))
       outside.text match
