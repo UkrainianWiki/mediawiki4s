@@ -19,14 +19,6 @@ export interface Order {
   title: string
 }
 
-export interface WikidataRow {
-  id?: string
-  image?: string
-  commonscat?: string
-  lat?: string
-  lon?: string
-}
-
 /** The most titles or items that one request may name. */
 const namesAtOnce = 50
 const filesShown = 50
@@ -425,51 +417,6 @@ interface Entity {
   missing?: unknown
   redirects?: { from: string; to: string }
   claims?: Partial<Record<string, Claim[]>>
-}
-
-/** The value of the best statement that has one: a preferred over a normal, no deprecated one. */
-function best(claims: Claim[] = []): unknown {
-  const preferred = claims.filter(claim => claim.rank === 'preferred')
-  const ranked = preferred.length ? preferred : claims.filter(claim => claim.rank === 'normal')
-  return ranked.find(claim => claim.mainsnak.datavalue)?.mainsnak.datavalue?.value
-}
-
-function rowOf({ claims = {} }: Entity): WikidataRow {
-  const id = best(claims.P2186) as string | undefined
-  const image = best(claims.P18) as string | undefined
-  const commonscat = best(claims.P373) as string | undefined
-  const at = best(claims.P625) as { latitude: number; longitude: number } | undefined
-  return {
-    ...(id !== undefined && { id }),
-    ...(image !== undefined && { image }),
-    ...(commonscat !== undefined && { commonscat }),
-    ...(at && { lat: String(at.latitude), lon: String(at.longitude) })
-  }
-}
-
-/**
- * What Wikidata says of the items, by the ids asked: a redirect has its target's values, a missing
- * item and a value that is no item's id have no entry.
- */
-export async function wikidataValues(
-  apis: Apis,
-  items: string[]
-): Promise<Map<string, WikidataRow>> {
-  // A number too high for an item's id would fail the whole request.
-  const ids = [...new Set(items)].filter(item => /^Q[1-9]\d{0,8}$/.test(item))
-  const rows = new Map<string, WikidataRow>()
-  for (const group of chunks(ids, namesAtOnce)) {
-    const { entities }: { entities: Partial<Record<string, Entity>> } = await apis.wikidata.get({
-      action: 'wbgetentities',
-      ids: group.join('|'),
-      props: 'claims'
-    })
-    for (const id of group) {
-      const entity = entities[id]
-      if (entity && entity.missing === undefined) rows.set(id, rowOf(entity))
-    }
-  }
-  return rows
 }
 
 /** What is compared of an item, by the property that each is. */

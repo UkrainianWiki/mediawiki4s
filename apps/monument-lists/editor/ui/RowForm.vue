@@ -56,8 +56,6 @@ const emit = defineEmits<{
   commit: [key: number, values: [string, string][]]
   apply: [offers: Offer[]]
   draft: [draft?: Draft]
-  /** The person turns to the row's wikitext, at a piece of the page where one is known. */
-  mendAt: [key: number, span?: Span]
 }>()
 
 const msg = useMessages()
@@ -189,7 +187,6 @@ async function giveUp(): Promise<void> {
 
 /** «By hand» leads to where it is done. */
 function byHand(span?: Span): void {
-  emit('mendAt', props.view.key, span)
   const box = area()
   if (!box) return
   box.focus()

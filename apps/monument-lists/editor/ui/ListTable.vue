@@ -24,7 +24,6 @@ import { useMessages } from '../i18n/messages.ts'
 import type { ListFinding, Offer, RowView } from '../state/useList.ts'
 import { pastedLines } from '../paste.ts'
 import { unlinked } from '../parts.ts'
-import type { Span } from '../wikitext/page.ts'
 import { brokenHeight, signLines } from './broken.ts'
 import { outdated, type Draft } from './drafts.ts'
 import { sizeColumns } from './columns.ts'
@@ -74,7 +73,6 @@ const emit = defineEmits<{
   /** The person asks for the whole of a row, by its number. */
   open: [key: number]
   apply: [offers: Offer[]]
-  mend: [key: number, span?: Span]
   draft: [key: number, draft?: Draft]
   /** `done` closes the person's text, once it is taken. */
   rewrite: [key: number, text: string, done: () => void]
@@ -803,7 +801,6 @@ function follow(event: Event): void {
             @done="done"
             @open="emit('open', $event)"
             @show-all="showAll"
-            @mend="(key: number, span?: Span) => emit('mend', key, span)"
             @rewrite="(key: number, text: string) => emit('rewrite', key, text, () => emit('draft', key))"
             @draft="(key: number, draft?: Draft) => emit('draft', key, draft)"
             @go="go"

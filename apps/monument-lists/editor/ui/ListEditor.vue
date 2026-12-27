@@ -40,7 +40,6 @@ import {
 import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { applyChanges } from '../wikitext/change.ts'
-import type { Span } from '../wikitext/page.ts'
 import type { Given } from './bulk.ts'
 import { fixLabel } from './broken.ts'
 import { columnsOf, labelOf } from '../fields.ts'
@@ -79,8 +78,6 @@ const emit = defineEmits<{
   close: [told?: string]
   /** The page is saved, or may be, no answer having come: what the wiki shows of it is old. */
   saved: []
-  /** The person turns to a row's wikitext, at a piece of the page where one is known. */
-  mend: [key: number, span?: Span]
 }>()
 const msg = messagesIn(() => props.language)
 provide(messagesKey, msg)
@@ -956,7 +953,6 @@ const found = computed(() => {
             @tick-all="ticks.set"
             @paste="pasting = $event"
             @apply="apply"
-            @mend="(key: number, span?: Span) => emit('mend', key, span)"
             @draft="setDraft"
             @rewrite="rewrite"
             @reveal="reveal"
@@ -988,7 +984,6 @@ const found = computed(() => {
           @commit="commitAll"
           @apply="apply"
           @draft="(draft?: Draft) => setDraft(openRow!.key, draft)"
-          @mend-at="(key: number, span?: Span) => emit('mend', key, span)"
         />
       </div>
     </template>

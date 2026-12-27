@@ -11,8 +11,6 @@ export interface InStore {
   newer?: { apart: Apart; doubt?: Doubt }
 }
 
-export type Store = ReturnType<typeof storeOf>
-
 /** What a write has found of another tab's: what it set apart, and the notes dropped there. */
 export type Told = (found: Apart[], gone: Apart[]) => void
 

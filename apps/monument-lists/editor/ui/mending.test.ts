@@ -132,7 +132,6 @@ describe('a broken row', () => {
     await idle()
     const broken = () => editor.find('.ml-broken')
     await choose(broken() as ReturnType<typeof cell>, 'Fix by hand')
-    expect(editor.emitted('mend')).toHaveLength(1)
     const area = broken().find('textarea')
     await area.setValue((area.element as HTMLTextAreaElement).value.replace('| stray\n', ''))
     await button(editor, 'Apply')!.trigger('click')

@@ -137,7 +137,6 @@ describe('the fixes in the form', () => {
     expect(document.activeElement).toBe(boxes[0]!.element)
     const box = boxes[0]!.element as HTMLTextAreaElement
     expect(box.value.slice(box.selectionStart, box.selectionEnd)).toContain('stray')
-    expect(editor.emitted('mend')).toHaveLength(1)
   })
 
   test('refuses what the table would, and keeps what was written', async () => {

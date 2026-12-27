@@ -9,7 +9,6 @@ import { computed } from 'vue'
 import { useMessages } from '../i18n/messages.ts'
 import type { Sign } from '../signs.ts'
 import type { RowView } from '../state/useList.ts'
-import type { Span } from '../wikitext/page.ts'
 import type { Action } from './actions.ts'
 import BrokenRow from './BrokenRow.vue'
 import type { Draft } from './drafts.ts'
@@ -71,7 +70,6 @@ const emit = defineEmits<{
   done: [key: number, col: number, how: Ending]
   open: [key: number]
   showAll: [key: number]
-  mend: [key: number, span?: Span]
   rewrite: [key: number, text: string]
   draft: [key: number, draft?: Draft]
   go: [key: number]
@@ -182,7 +180,6 @@ const done = (col: number, how: Ending): void => emit('done', props.view.key, co
         :tabbable="active !== null && active > 0"
         :ask="(sign: Sign) => askSign(view.key, sign)"
         @show-all="emit('showAll', view.key)"
-        @mend="span => emit('mend', view.key, span)"
         @rewrite="text => emit('rewrite', view.key, text)"
       />
     </div>
