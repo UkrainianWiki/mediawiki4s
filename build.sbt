@@ -90,6 +90,22 @@ lazy val wikitextExpand = project
     )
   )
 
+// The Lua modules of a wiki (Scribunto) run without it, by a Lua 5.1 of our own; its specs read
+// cases in JSON and unpack Lua's own test suite.
+lazy val wikitextLua = project
+  .in(file("wikitext-lua"))
+  .dependsOn(wikitextExpand)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-lua",
+    description := "The Lua modules of a wikitext page run without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
 // or JSON and read back from CSV or TSV by its header. The base module depends on nothing; CSV and
 // JSON are modules of their own, so a tool takes FastCSV or ujson only with the format it uses.
@@ -392,6 +408,7 @@ lazy val examples = project
     cache,
     wikitext,
     wikitextExpand,
+    wikitextLua,
     dumpsCategories,
     dumpsHistory,
     dumpsPages,
@@ -1021,6 +1038,7 @@ lazy val root = project
     model,
     wikitext,
     wikitextExpand,
+    wikitextLua,
     tables,
     core,
     testkit,

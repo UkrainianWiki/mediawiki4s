@@ -1,0 +1,41 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
+
+import java.nio.file.{Files, Path}
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Random
+
+/** `WriteLua {seed} {count} {file}`: writes random chunks, which `scripts/lua-truth.sh run` reads.
+  */
+object WriteLua:
+
+  def main(args: Array[String]): Unit = args.toVector match
+    case Vector(seed, count, file) =>
+      val chunks = RandomLua(Random(seed.toLong))
+      val lines = Vector.tabulate(count.toInt)(n =>
+        ujson.write(ujson.Obj("id" -> s"random ${n + 1}", "lua" -> chunks.next().lua))
+      )
+      Files.write(Path.of(file), lines.asJava): Unit
+    case _ => sys.error("usage: WriteLua {seed} {count} {file}")
+
+/** `CompareLua {seed} {file} {differences}`: compares the classes with the answers of
+  * `scripts/lua-truth.sh run` to the chunks that `WriteLua` made of the same seed.
+  */
+object CompareLua:
+
+  def main(args: Array[String]): Unit = args.toVector match
+    case Vector(seed, file, differences) =>
+      val chunks = RandomLua(Random(seed.toLong))
+      val saved = Files.readAllLines(Path.of(file)).asScala.toVector.map(SavedChunk.read)
+      val different = saved.flatMap(chunk => difference(chunks.next(), chunk))
+      Files.write(Path.of(differences), different.asJava): Unit
+      Console.out.println(
+        s"${saved.size} compared, ${different.size} differ"
+      ) // scalafix:ok DisableSyntax.println
+      if different.nonEmpty then sys.exit(1)
+    case _ => sys.error("usage: CompareLua {seed} {file} {differences}")
+
+  private[vm] def difference(chunk: RandomChunk, saved: SavedChunk): Option[String] =
+    require(chunk.lua == saved.lua, s"${saved.id} is of another seed")
+    val ours = SavedChunk.Answer.Results(chunk.ours())
+    Option.when(ours != saved.answer)(s"${saved.lua}\n  ours: $ours\n  Lua's: ${saved.answer}")
