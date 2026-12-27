@@ -58,20 +58,31 @@ private[budget] object ExpenseProposals:
     val proposed = proposals(columns)
     ExpenseHeadings(row, grid.separator, headings(columns, proposed), notes(columns, proposed))
 
-  /** Of every column with a word for the fund, whether or not it is proposed. */
+  /** Of every column with a word for the fund, whether or not it is proposed. Where a column is
+    * proposed as the day, a row without one is left out: it may add up others.
+    */
   private def notes(
       columns: Vector[Column],
       proposed: Map[Int, ExpenseColumn]
   ): Vector[ExpenseNote] =
     val money = columns
       .filter(column => (column.word ++ proposed.get(column.of.at)).exists(isMoney))
-      .map(column => AmountSeries(column.of.name, column.cells, None))
+      .map(amountsOf)
+    val days = columns.find(column => proposed.get(column.of.at).contains(Date)).map(_.cells)
+    def isExpense(at: Int): Boolean =
+      money.exists(_.hasMoney(at)) && days.forall(cells => mayBeDay(cells(at)))
     columns.filter(_.word.contains(Fund)).flatMap { column =>
       val cells = column.cells.zipWithIndex.collect {
-        case (cell, at) if money.exists(_.hasMoney(at)) => cell
+        case (cell, at) if isExpense(at) => cell
       }
       ExpenseFunds.several(column.of.name, cells)
     }
+
+  private def amountsOf(column: Column): AmountSeries =
+    AmountSeries(column.of.name, column.cells, None)
+
+  private def mayBeDay(cell: ExpenseCell): Boolean =
+    !cell.isBlank && !ExpenseWords.hasTotal(cell.text) && !ExpenseWords.hasBalance(cell.text)
 
   private def headings(
       columns: Vector[Column],
@@ -103,7 +114,8 @@ private[budget] object ExpenseProposals:
     * line only where nothing else is; a day or an amount without a word where one column alone
     * looks like it. An empty column is proposed only where all with its word are empty. Of several
     * with a word for amounts none is proposed: a bank tells one in the currency of the payment, and
-    * one in that of the account.
+    * one in that of the account. Money received only beside a column of payments that it is a
+    * [[isPair]] with.
     */
   private def proposals(columns: Vector[Column]): Map[Int, ExpenseColumn] =
     def withWord(role: ExpenseColumn): Vector[Column] =
@@ -129,7 +141,24 @@ private[budget] object ExpenseProposals:
           case Vector(one) => Some(one.of.at -> role)
           case _           => None
       )
-    byWord ++ byLook ++ described(columns)
+    val found = byWord ++ byLook
+    val paid = columns.filter(column => found.get(column.of.at).contains(Amount))
+    // Where none of several is proposed, a person chooses among them.
+    val maybePaid = if paid.isEmpty then withWord(Amount) else paid
+    val unpaired = columns.filter(column =>
+      found.get(column.of.at).contains(Received) && maybePaid.nonEmpty &&
+        !maybePaid.exists(isPair(_, column))
+    )
+    (found -- unpaired.map(_.of.at)) ++ described(columns)
+
+  /** Whether a row has money in one of the two or in the other, as what was paid and received. Two
+    * that both have it in most rows are something else: the accounts of a sum in a third one.
+    */
+  private def isPair(paid: Column, received: Column): Boolean =
+    val (one, other) = (amountsOf(paid), amountsOf(received))
+    val some = paid.cells.indices.filter(at => one.hasMoney(at) || other.hasMoney(at))
+    val both = some.count(at => one.hasMoney(at) && other.hasMoney(at))
+    both + both <= some.size
 
   /** The first of each of the [[PaymentColumns]] that has a value, or else the first. */
   private def described(columns: Vector[Column]): Map[Int, ExpenseColumn] =

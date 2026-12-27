@@ -12,7 +12,7 @@ private[budget] final case class DescribedPlaces(
 )
 
 /** The columns that a person chose, found in a table; `otherFunds` are those that have the fund by
-  * their headings and are not chosen for it.
+  * their headings, where none is chosen for it.
   */
 private[budget] final case class ExpensePlaces(
     date: ChosenColumn,
@@ -55,7 +55,7 @@ private[budget] object ExpensePlaces:
       otherFunds = head.columns
         .filter(of => ExpenseWords.column(of.heading).contains(ExpenseColumn.Fund))
         .map(of => ChosenColumn(of.name, of.at))
-        .filterNot(fund.contains)
+        .filter(_ => fund.isEmpty)
     yield ExpensePlaces(
       date,
       amount,

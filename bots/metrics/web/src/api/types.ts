@@ -1288,8 +1288,8 @@ export const expenseNotes = [
   /** Nothing of a payment stands in the chosen columns: headings alone, or others are to be chosen. */
   'no-payments',
   /**
-   * The column that tells the fund by its heading has several, and while it is not chosen all rows
-   * count on the table's one fund.
+   * The column that tells the fund by its heading has several, or one beside rows without any, and
+   * while no column is chosen as the fund all rows count on the table's one fund.
    */
   'several-funds'
 ] as const
@@ -1550,7 +1550,7 @@ export interface ExpenseNoteView {
   first: number[]
   /** Marks of money. */
   marks: string[]
-  /** How many funds the column has, by `several-funds` alone; else 0. */
+  /** How many funds the column has, rows without any as one more, by `several-funds` alone; else 0. */
   values: number
 }
 

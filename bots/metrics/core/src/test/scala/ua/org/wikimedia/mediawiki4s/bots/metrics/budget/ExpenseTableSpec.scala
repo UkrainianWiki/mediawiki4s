@@ -1223,6 +1223,50 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       }
   }
 
+  it should "take the currency of a card for that of its sums, not for a card" in {
+    val found = headings(
+      tsv(
+        "Дата|Сума в валюті картки (UAH)|Сума в валюті операції|Валюта картки|Номер картки",
+        "31.03.2026|5,50|6,50|UAH|1234567"
+      )
+    )
+    found.map(of => (of.proposal, of.examples.size)) shouldBe Vector(
+      (Some(Role.Date), 1),
+      (None, 1),
+      (None, 1),
+      (Some(Role.Currency), 1),
+      (None, 0)
+    )
+    for heading <- Vector("Card currency amount", "Amount in the currency of the card") do
+      headings(tsv(s"Date|$heading", "2026-03-31|5")).map(_.proposal) shouldBe
+        Vector(Some(Role.Date), Some(Role.Amount))
+  }
+
+  it should "not propose an account's code as money received beside a sum" in {
+    def proposed(heading: String, rows: String*): Vector[Option[ExpenseColumn]] =
+      headings(tsv(heading +: rows*)).map(_.proposal)
+    val day = Some(Role.Date)
+    proposed("Дата|Дебет|Кредит|Сума", "31.03.2026|3711|311|5,50", "31.03.2026|92|311|6") shouldBe
+      Vector(day, None, None, None)
+    proposed(
+      "Дата|Дебет|Кредит|Сума",
+      "31.03.2026|371/1|311|5,50",
+      "31.03.2026|92/1|311|6"
+    ) shouldBe
+      Vector(day, None, None, Some(Role.Amount))
+    proposed("Date|Credit|How much", "2026-03-31|311|5,50", "2026-03-31|311|6") shouldBe
+      Vector(day, None, Some(Role.Amount))
+    // A statement whose sums stand in one of two columns, once more in a third, or added up.
+    proposed(
+      "Дата|Сума|Дебет|Кредит",
+      "31.03.2026|5|5|0,00",
+      "31.03.2026|6||6",
+      "31.03.2026|7||7"
+    ) shouldBe Vector(day, None, None, Some(Role.Received))
+    proposed("Дата|Дебет|Кредит", "31.03.2026|5|0,00", "31.03.2026||6", "Разом|5|6") shouldBe
+      Vector(day, Some(Role.Amount), Some(Role.Received))
+  }
+
   it should "take no day or year of birth for one of a payment, however it is written" in {
     for heading <- Vector(
         "Дата народж.",
@@ -1363,14 +1407,39 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     def table(funds: String*): Path = tsv(
       "Date|Sum|Line|Grant" +: funds.map(fund => s"2026-03-31|5|Rent|$fund")*
     )
-    val two = Vector(ExpenseNote.SeveralFunds("Grant", 2))
+    def of(funds: Int) = Vector(ExpenseNote.SeveralFunds("Grant", funds))
     val several = table("Example_2025", "Example_2026", "", "example_2026", "-")
-    headingsAt(several, None).notes shouldBe two
-    read(several).notes shouldBe two
+    headingsAt(several, None).notes shouldBe of(3)
+    read(several).notes shouldBe of(3)
     read(several, Chosen.copy(fund = Some("Grant"))).notes shouldBe empty
-    val one = table("Example_2026", "", " example_2026")
-    headingsAt(one, None).notes shouldBe empty
-    read(one).notes shouldBe empty
+    val besideNone = table("Example_2026", "", " example_2026")
+    headingsAt(besideNone, None).notes shouldBe of(2)
+    read(besideNone).notes shouldBe of(2)
+    for same <- Vector(table("Example_2026", " example_2026"), table("", "-")) do
+      headingsAt(same, None).notes shouldBe empty
+      read(same).notes shouldBe empty
+  }
+
+  it should "not be told of a table once read where another column is chosen as the fund" in {
+    val table = tsv(
+      "Date|Sum|Line|Fund|Grant",
+      "2026-03-31|5|Rent|Main|Example_2025",
+      "2026-03-31|6|Rent|Main|Example_2026"
+    )
+    read(table, Chosen.copy(fund = Some("Fund"))).notes shouldBe empty
+    read(table).notes shouldBe Vector(ExpenseNote.SeveralFunds("Grant", 2))
+  }
+
+  it should "not be more for a row that adds up others, by a word or by its sum alone" in {
+    val table = tsv(
+      "Date|Sum|Line|Grant",
+      "2026-03-31|5|Rent|Example_2026",
+      "2026-03-31|6|Rent|Example_2026",
+      "Total|11||",
+      "|11||"
+    )
+    headingsAt(table, None).notes shouldBe empty
+    read(table).notes shouldBe empty
   }
 
   it should "be those of the rows with money alone" in {

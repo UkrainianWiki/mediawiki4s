@@ -44,9 +44,9 @@ private[budget] object ExpenseWords:
     val whole = """acct?|dob|рах|нар|мфо|іпн|спп[0-9]*|фв|фо|[др]\. ?н"""
     s"$anywhere|(?<!\\p{L})(?:$atStart|(?:$whole)(?!\\p{L}))".r
 
-  /** Tells which money a sum is in, not whose account it is. */
-  private val OfCurrency =
-    "валют[аиуі] рахунку|account(?:'s)? currency|currency of (?:the )?account".r
+  /** Tells which money a sum is in, not whose account or card it is. */
+  private val OfCurrency = ("валют[аиуі] (?:рахунку|картки)|(?:account|card)(?:'s)? currency|" +
+    "currency of (?:the )?(?:account|card)").r
 
   private val Total =
     """(?iU)\b(?:(?:sub-?)?totals?|разом|всього|усього|підсумок)\b""".r

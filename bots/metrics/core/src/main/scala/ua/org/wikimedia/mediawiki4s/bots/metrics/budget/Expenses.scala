@@ -147,7 +147,8 @@ enum ExpenseNote:
   case NoPayments
 
   /** A column that by its heading has the fund names this many different ones in the rows with
-    * money. While it is not chosen, they all count on the one fund of the table.
+    * money, where rows without any are one more. While no column is chosen as the fund, they all
+    * count on the one fund of the table.
     */
   case SeveralFunds(heading: String, funds: Int)
 

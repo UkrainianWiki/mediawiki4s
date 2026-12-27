@@ -144,7 +144,7 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     byGrant.ways.map(way => (way.written, way.likely.map(_.map(_.value)))) shouldBe
       Vector(("Bank fees", Some(Vector("fees", "fees-2"))))
     // Without the column all rows are of the one fund that a person gives the table.
-    val several = Vector(ExpenseNote.SeveralFunds("Grant", 2))
+    val several = Vector(ExpenseNote.SeveralFunds("Grant", 3))
     headings(file).notes shouldBe several
     val left = read(file, asProposed(file).copy(fund = None))
     left.notes shouldBe several
