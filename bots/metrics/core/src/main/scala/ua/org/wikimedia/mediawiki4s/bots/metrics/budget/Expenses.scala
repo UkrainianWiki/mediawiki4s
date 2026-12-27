@@ -96,8 +96,8 @@ final case class ExpenseRow(
   */
 final case class ExpenseTotal(at: Int, sum: Option[BigDecimal], from: Option[Int])
 
-/** What only a person can tell of a column, with a value of it as an example. The answer is one of
-  * the [[Columns]].
+/** What only a person can tell of a column, with a value of it as an example, which is empty where
+  * the values of the column are not to be shown. The answer is one of the [[Columns]].
   */
 enum ExpenseQuestion:
 
@@ -114,10 +114,15 @@ enum ExpenseQuestion:
   case Thousands(heading: String, example: String)
 
   /** Whether the negative amounts are the payments, as in a bank's statement, or refunds:
-    * `payments`. It is asked wherever there is one, whatever the others are. The example is empty
-    * where the values of the column are not to be shown.
+    * `payments`. It is asked wherever there is one, whatever the others are.
     */
   case Negative(heading: String, example: String)
+
+  private[budget] def withoutExample: ExpenseQuestion = this match
+    case DayOrMonth(heading, _)     => DayOrMonth(heading, "")
+    case TurnedDates(heading, _, _) => TurnedDates(heading, "", "")
+    case Thousands(heading, _)      => Thousands(heading, "")
+    case Negative(heading, _)       => Negative(heading, "")
 
 /** What a person should know of a table that was read. Cells are told by their rows alone. */
 enum ExpenseNote:

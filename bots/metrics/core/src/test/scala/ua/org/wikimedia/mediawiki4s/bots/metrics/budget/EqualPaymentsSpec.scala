@@ -265,6 +265,48 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
       read.uncounted.map(_.fund) shouldBe Set(Some("main"))
   }
 
+  it should "be the one with more digits where they are less than a cent apart" in {
+    def counted(sums: String*): Vector[PlacedExpenses] =
+      val tables = sums.toVector.zipWithIndex.map((sum, at) =>
+        named(s"$at.csv", full(2, "400").copy(inFund = Told.Is(BigDecimal(sum))))
+      )
+      tables.permutations.map(all => placed(onRent(Nth.Only))(all*)).toVector
+    for
+      (sums, expected) <- Vector(
+        Vector("11", "11.004") -> "11.004",
+        Vector("11", "10.996") -> "10.996",
+        // A zero at the end is no digit.
+        Vector("11.0000", "10.996") -> "10.996",
+        Vector("10.996", "11.004") -> "11.004",
+        Vector("-10.996", "-11.004") -> "-10.996",
+        Vector("11", "11.004", "11.0041") -> "11.0041"
+      )
+      read <- counted(sums*)
+    do
+      withClue(sums)(
+        this.sums(read)(Rent).map((_, sum) => sum) shouldBe Vector(BigDecimal(expected))
+      )
+    for
+      sums <- Vector(Vector("11", "11.01"), Vector("11", "11.006", "11.012"))
+      read <- counted(sums*)
+    do withClue(sums)(reasons(read) shouldBe Vector((SumsDiffer, 1)))
+  }
+
+  it should "lack a rate where either table lacks nothing but that" in {
+    val inOther = full(2, "400").copy(currency = Told.Is("ABC"))
+    val unread = named("a.csv", inOther.copy(inFund = Told.Unknown("?")))
+    val bare = named("b.csv", inOther)
+    val id = PaymentId.of(Day, Money(BigDecimal(400), "ABC"), "17")
+    val chosen = whole(NumberedPayment(id, Nth.Only), Some(Rent))
+    for tables <- Vector(Vector(unread, bare), Vector(bare, unread)) do
+      withClue(tables.map(_.name)) {
+        val read = placed(chosen)(tables*)
+        reasons(read) shouldBe Vector((NoRate, 1))
+        read.ratesLacking.map(of => (of.currency, of.rows)) shouldBe Vector(("ABC", 1))
+      }
+    reasons(placed(chosen)(unread)) shouldBe Vector((NoAmount, 1))
+  }
+
   it should "be told where a rate counts it in the place of a 0, by whichever table" in {
     val zero = named("b.csv", full(2, "400").copy(inFund = Told.Is(BigDecimal(0))))
     val bare = named("a.csv", full(2, "400"))

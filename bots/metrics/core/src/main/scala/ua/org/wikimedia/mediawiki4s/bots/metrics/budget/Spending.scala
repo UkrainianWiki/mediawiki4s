@@ -41,7 +41,8 @@ final case class CategoryTotals(
 
 /** What is known `today` of the money spent. `local` is the local currency, and `read` and
   * `notRead` have the fund of each table that was read and of each that was not, `None` for one
-  * that may be of any. `byColumn` are the names of the tables in which a column tells the fund.
+  * that may be of any. `byColumn` are the names of the tables in which a column tells the fund, and
+  * which name lines: a bank's statement is no part of an accounting.
   *
   * A table tells of a fund and year only by a payment of them: the budget year for a fund that is
   * looked at by year, and else that of the day. The fund's own tables do, whose rows are of it by
@@ -53,7 +54,7 @@ final case class CategoryTotals(
   * own tables tell that it is missing. By these alone the fund is known [[since]] a day and
   * [[until]] one, and what was spent is only the least where they begin after the first month; in
   * the sums of all funds also where they end before the last one of a year that is over, and for a
-  * fund that has a line in the year and no table at all.
+  * fund that has a line in the year of which no table has a payment.
   */
 final case class Spending(
     placed: PlacedExpenses,
@@ -210,11 +211,17 @@ final case class Spending(
     last.isBefore(today) && endEarly(fund, Some(year))
 
   /** Whether a fund has a line in the `year`, with a sum requested or granted, and no table tells
-    * anything of it.
+    * anything of it there: none has a payment of the year, and none of the accounting that has the
+    * fund a day in it.
     */
   private def isMissing(fund: Fund, year: Int, budget: Budget): Boolean =
     val own = Option.when(fund.byYear)(year)
-    fund.hasDayIn(year) && telling(fund, Some(year)).isEmpty && budget.lines.exists(line =>
+    val (first, last) = (Spending.firstDay(fund, Some(year)), Spending.lastDay(fund, Some(year)))
+    val isTold = telling(fund, Some(year)).exists(of =>
+      (of.own.keys ++ of.put.keys).exists(isOf(fund, Some(year))) ||
+        byColumn(of.table) && !of.last.isBefore(first) && !of.first.isAfter(last)
+    )
+    fund.hasDayIn(year) && !isTold && budget.lines.exists(line =>
       line.fund == fund.id && line.year == own &&
         (line.requested.isDefined || line.granted.isDefined)
     )
@@ -255,7 +262,7 @@ object Spending:
       localOf(files.rates, tables),
       read.map(fundOf),
       notRead.map(fundOf),
-      tables.filter(_.hasFunds).map(_.table.name).toSet,
+      tables.filter(of => of.hasFunds && of.table.namesLines).map(_.table.name).toSet,
       today
     )
 

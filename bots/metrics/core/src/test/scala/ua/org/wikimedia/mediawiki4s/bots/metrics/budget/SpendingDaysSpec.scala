@@ -166,18 +166,21 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
     Budget(Vector(Main, club), line("main", Some(Year), "prizes", None) +: lines, Vector.empty)
 
   /** What these tables tell beside the main fund's own. */
-  private def spent(budget: Budget, choices: Vector[PaymentChoice])(
+  private def spent(budget: Budget, choices: Vector[PaymentChoice], today: LocalDate = Today)(
       tables: ChosenTable*
   ): Spending =
     val files = SpendingFiles.Empty.copy(choices = choices)
-    Spending.of(OfMain +: tables.toVector, budget, files, Today)
+    Spending.of(OfMain +: tables.toVector, budget, files, today)
 
   /** What is told of the `club`, whose `lines` are in the budget, by these tables. */
-  private def told(club: Fund, lines: Vector[Line], choices: Vector[PaymentChoice])(
-      tables: ChosenTable*
-  ): Known =
+  private def told(
+      club: Fund,
+      lines: Vector[Line],
+      choices: Vector[PaymentChoice],
+      today: LocalDate = Today
+  )(tables: ChosenTable*): Known =
     val budget = budgetOf(club, lines)
-    val spending = spent(budget, choices)(tables*)
+    val spending = spent(budget, choices, today)(tables*)
     val view = BudgetView
       .of(budget, Year, None, Some(Vector.empty), Some(spending))
       .find(_.fund == club)
@@ -192,7 +195,13 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
     )
 
   /** The same of one case of the table: the payments of the club are on its line `room`. */
-  private def known(club: Fund, lines: Vector[Line], own: Own, statement: Statement): Known =
+  private def known(
+      club: Fund,
+      lines: Vector[Line],
+      own: Own,
+      statement: Statement,
+      today: LocalDate
+  ): Known =
     val room = LineAt(club.id, Option.when(club.byYear)(Year), key("room"))
     val ofClub = own.tables.zipWithIndex.map { (days, table) =>
       days.zipWithIndex.map { (day, at) =>
@@ -208,18 +217,19 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
     val tables = ofClub.zipWithIndex.map((rows, at) =>
       table(s"club-$at.tsv", club.id, namesLines = true)(rows*)
     ) ++ Option.when(ofBank.nonEmpty)(table("bank.csv", "main", namesLines = false)(ofBank*))
-    told(club, lines, choices.toVector)(tables.toVector*)
+    told(club, lines, choices.toVector, today)(tables.toVector*)
 
   /** Every case that gives another answer than the table has, with both. */
   private def differing(
       club: Fund,
       lines: Vector[Line],
-      cases: Vector[(Own, Vector[Known])]
+      cases: Vector[(Own, Vector[Known])],
+      today: LocalDate = Today
   ): Vector[(Own, Statement, Known, Known)] =
     for
       (own, told) <- cases
       (statement, expected) <- Statement.values.toVector.zipAll(told, Statement.Absent, Missing)
-      seen = known(club, lines, own, statement)
+      seen = known(club, lines, own, statement, today)
       if told.sizeIs != Statement.values.length || seen != expected
     yield (own, statement, expected, seen)
 
@@ -264,6 +274,36 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
     )
     cases.map((own, _) => own).toSet shouldBe Own.values.toSet
     differing(club, lines, cases) shouldBe empty
+  }
+
+  /** A day of the year that is shown, before its last. */
+  private val InYear = LocalDate.of(Year, 12, 28)
+
+  it should "be told as missing while the year runs too, until a table has a payment of it" in {
+    // Until its end nothing is compared, and no month is missing at the end.
+    def running(since: String, until: String, beginLate: Boolean = false): Known =
+      Known(since, until, beginLate, atLeast = beginLate, Some(YearNotOver), beginLate)
+    val byWhole = running("2025-01-10", "2025-12-20")
+    val byPart = running("2025-06-10", "2025-12-20", beginLate = true)
+    val byEarly = running("2025-01-10", "2025-03-20")
+    val none = running("", "").copy(allAtLeast = true)
+    val byStatement = Vector(none, byWhole, none, byPart, none, byEarly, none)
+    // A payment of the year whose day is still to come is not counted.
+    def withFuture(known: Known) = known.copy(atLeast = true, allAtLeast = true)
+    val cases = Vector(
+      Own.Absent -> (Missing +: byStatement.drop(1)),
+      Own.Whole -> always(running("2025-01-15", "2025-12-10")),
+      Own.Late -> always(running("2025-06-02", "2025-12-10", beginLate = true)),
+      Own.Early -> always(running("2025-01-15", "2025-06-02")),
+      Own.After -> byStatement,
+      Own.Before -> byStatement,
+      Own.OfLastYear -> byStatement,
+      Own.AfterOfYear -> byStatement.map(withFuture),
+      Own.EarlyAndAfterOfYear -> always(withFuture(running("2025-01-15", "2025-06-02"))),
+      Own.OfLastYearAndLate -> always(running("2025-06-02", "2025-12-10", beginLate = true))
+    )
+    cases.map((own, _) => own).toSet shouldBe Own.values.toSet
+    differing(ByYear, OfYears, cases, InYear) shouldBe empty
   }
 
   /** A club of 2025 and 2026 that is there whole: its last month is December 2026, and 2024 is
@@ -445,6 +485,22 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
     seen(half, other) shouldBe nothing(all = true)
   }
 
+  it should "be no accounting where they name no lines, as a bank's statement" in {
+    def ofFund(at: Int, day: String, fund: String, written: String) =
+      row(at, day, written, at + 20).copy(fund = Told.Is(fund))
+    val statement = table("bank.csv", "main", namesLines = false)(
+      ofFund(2, "2025-01-10", "main", ""),
+      ofFund(3, "2025-12-20", "main", "")
+    ).copy(hasFunds = true)
+    val exported = table("all.tsv", "main", namesLines = true)(
+      ofFund(4, "2025-07-07", "club", "room"),
+      ofFund(5, "2025-12-07", "main", "prizes")
+    ).copy(hasFunds = true)
+    for tables <- Vector(Vector(statement, exported), Vector(exported, statement)) do
+      told(ByYear, OfYears, Vector.empty)(tables*) shouldBe
+        late("2025-07-07", "2025-07-07").copy(atLeast = true)
+  }
+
   "A statement" should "tell of a year of a fund that is there whole by a payment of that year" in {
     val long = table("bank.csv", "main", namesLines = false)(
       row(2, "2025-01-10", "", 10),
@@ -489,4 +545,29 @@ class SpendingDaysSpec extends AnyFlatSpec with Matchers:
     val reported = OfYears.map(_.copy(granted = None))
     missing(ByYear, reported)() shouldBe none
     missing(ByYear, reported.map(_.copy(requested = Some(BigDecimal(9)))))() shouldBe named
+  }
+
+  it should "be so where its tables are of other years alone, also while the year runs" in {
+    def missing(today: LocalDate)(tables: ChosenTable*) =
+      val budget = budgetOf(ByYear, OfYears)
+      val spending = spent(budget, Vector.empty, today)(tables*)
+      (
+        spending.all(Year, budget).map(all => (all.missing, all.isAtLeast)),
+        spending.categories(Year, budget).map(_.isAtLeast)
+      )
+    val named = (Some((Vector("club"), true)), Vector(true))
+    val before = table("y2024.tsv", "club", namesLines = true)(
+      row(2, "2024-11-05", "room", 3),
+      row(3, "2025-01-20", "room", 4).copy(year = Told.Is(2024))
+    )
+    val after = table("y2026.tsv", "club", namesLines = true)(
+      row(2, "2025-12-15", "room", 5).copy(year = Told.Is(2026)),
+      row(3, "2026-03-02", "room", 6)
+    )
+    for today <- Vector(InYear, Today) do
+      withClue(today) {
+        missing(today)(before) shouldBe named
+        // Together they look like the whole year, and have no payment of it.
+        missing(today)(before, after) shouldBe named
+      }
   }

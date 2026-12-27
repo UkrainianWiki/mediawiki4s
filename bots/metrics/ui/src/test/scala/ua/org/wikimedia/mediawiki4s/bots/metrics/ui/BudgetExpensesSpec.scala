@@ -249,6 +249,33 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     of.has(Settings) shouldBe false
   }
 
+  it should "be asked about at each column that may be the sum, and read once it is answered" in {
+    val of = planned()
+    of.write(
+      Table,
+      s"Date\tSum\tPaid\tItem\n2026-01-20\t5\t1.234\t2.1\n2026-01-21\t5\t$Payee\t2.1\n"
+    )
+    val found = ok(
+      of.post(
+        "expenses/headings",
+        ujson.Obj("file" -> Table, "sheet" -> Null, "head" -> Null, "separator" -> Null)
+      )
+    )
+    val paid = found("columns")(2)
+    paid("examples").arr shouldBe empty
+    paid("questions") shouldBe ujson.Arr(
+      ujson.Obj("question" -> "thousands", "heading" -> "Paid", "examples" -> ujson.Arr())
+    )
+    def table(decimal: ujson.Value) = having(
+      Chosen,
+      "columns" -> having(Columns, "amount" -> "Paid", "decimal" -> decimal)
+    )
+    def chosen(decimal: ujson.Value) = ok(choose(of, table(decimal)))("tables")("chosen")(0)
+    chosen(Null)("problem")("problem").str shouldBe "unanswered"
+    val read = chosen("comma")
+    (read("problem"), read("rows").num) shouldBe (Null, 2)
+  }
+
   it should "be refused where it cannot be used so, and nothing be written" in {
     val of = planned()
     rows(of)

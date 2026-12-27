@@ -10,7 +10,7 @@ import upickle.default.ReadWriter
 import BudgetJson.given
 
 /** What only a person can tell of a column, by the id of its `question`, with values of it as
-  * `examples`. The answer goes into the [[ColumnsView]].
+  * `examples`, none where they are not to be shown. The answer goes into the [[ColumnsView]].
   */
 final case class ExpenseQuestionView(question: String, heading: String, examples: Vector[String])
     derives ReadWriter
@@ -23,15 +23,14 @@ object ExpenseQuestionView:
 
   val Questions: Vector[String] = Vector(DayOrMonth, TurnedDates, Thousands, Negative)
 
-  private[ui] def of(question: ExpenseQuestion): ExpenseQuestionView = question match
-    case ExpenseQuestion.DayOrMonth(heading, example) =>
-      ExpenseQuestionView(DayOrMonth, heading, Vector(example))
-    case ExpenseQuestion.TurnedDates(heading, date, text) =>
-      ExpenseQuestionView(TurnedDates, heading, Vector(date, text))
-    case ExpenseQuestion.Thousands(heading, example) =>
-      ExpenseQuestionView(Thousands, heading, Vector(example))
-    case ExpenseQuestion.Negative(heading, example) =>
-      ExpenseQuestionView(Negative, heading, Vector(example).filter(_.nonEmpty))
+  private[ui] def of(question: ExpenseQuestion): ExpenseQuestionView =
+    val (id, heading, examples) = question match
+      case ExpenseQuestion.DayOrMonth(heading, example) => (DayOrMonth, heading, Vector(example))
+      case ExpenseQuestion.TurnedDates(heading, date, text) =>
+        (TurnedDates, heading, Vector(date, text))
+      case ExpenseQuestion.Thousands(heading, example) => (Thousands, heading, Vector(example))
+      case ExpenseQuestion.Negative(heading, example)  => (Negative, heading, Vector(example))
+    ExpenseQuestionView(id, heading, examples.filter(_.nonEmpty))
 
 /** Why a table of expenses gives nothing: the id of the `problem`, the `values` that a person needs
   * beside it, `text` in English, and what is to be answered first. None of them has a cell but the

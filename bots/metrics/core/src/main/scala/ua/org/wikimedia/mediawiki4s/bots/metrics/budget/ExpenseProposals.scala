@@ -233,16 +233,16 @@ private[budget] object ExpenseProposals:
       .take(MostExamples)
       .toVector
 
-  /** Of the signs it is asked at every column that looks like amounts, since a person may choose
-    * any of them as the sum; where its values are not to be shown, without an example.
+  /** Of every column, since a person may choose any as the day or the sum, and is then to find the
+    * question here; without an example where its values are not to be shown. A column of the
+    * [[PaymentColumns]] is never chosen so.
     */
   private def asked(column: Column, isShown: Boolean): Vector[ExpenseQuestion] =
-    column.look match
-      case Some(ExpenseLook.Date) if isShown =>
-        DateSeries(column.of.name, column.cells, None, None).asked
-      case Some(ExpenseLook.Amount) =>
-        val amounts = AmountSeries(column.of.name, column.cells, None)
-        val ofSigns = amounts.askedOfSigns(column.cells.indices.toVector)
-        if isShown then amounts.asked ++ ofSigns
-        else ofSigns.map(_ => ExpenseQuestion.Negative(column.of.name, "")).toVector
-      case _ => Vector.empty
+    if column.describing.isDefined then Vector.empty
+    else
+      val ofDates = DateSeries(column.of.name, column.cells, None, None).asked
+      val amounts = AmountSeries(column.of.name, column.cells, None)
+      val ofAmounts = amounts.asked ++ amounts.askedOfSigns(column.cells.indices.toVector)
+      def told(asked: Vector[ExpenseQuestion], look: ExpenseLook) =
+        if isShown && column.look.contains(look) then asked else asked.map(_.withoutExample)
+      told(ofDates, ExpenseLook.Date) ++ told(ofAmounts, ExpenseLook.Amount)

@@ -695,6 +695,31 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     headings(table).last.asked shouldBe Vector(ExpenseQuestion.Negative("Paid", ""))
   }
 
+  it should "be read once it is answered what the chosen column can be asked about" in {
+    // Of none of these the values are shown, and each may be chosen.
+    val table = tsv(
+      "Date|Sum|Paid|Опис|Remark|When",
+      "2026-03-31|5|1.234|2.345|ExampleUser|03/04/2026",
+      "2026-04-01|5|-7|8|3.456|ExampleUser",
+      "2026-04-02|5|ExampleUser|9|ExampleUser|04/05/2026"
+    )
+    val of = headings(table).map(one => one.name -> one).toMap
+    val made = ExpenseQuestion.Thousands(_, "")
+    for name <- Vector("Paid", "Опис", "Remark", "When") do of(name).examples shouldBe empty
+    of("Paid").asked shouldBe Vector(made("Paid"), ExpenseQuestion.Negative("Paid", ""))
+    of("Опис").asked shouldBe Vector(made("Опис"))
+    of("Remark").asked shouldBe Vector(made("Remark"))
+    of("When").asked shouldBe Vector(ExpenseQuestion.DayOrMonth("When", ""))
+    val bare = Chosen.copy(line = None)
+    refused(table, bare.copy(amount = "Paid")) shouldBe a[Unanswered]
+    read(
+      table,
+      bare.copy(amount = "Paid", decimal = Some(','), payments = Some(Payments.Positive))
+    ).rows.map(_.amount) shouldBe Vector(Some(BigDecimal(1234)), Some(BigDecimal(-7)), None)
+    // The column of a payee is never chosen as the sum, so nothing is asked of it.
+    headings(tsv("Date|Sum|Payee", "2026-03-31|5|1.234")).last.asked shouldBe empty
+  }
+
   it should "have a column of their own, whichever sign is written there" in {
     val own = Chosen.copy(payments = Some(Payments.OwnColumn(Some("Received"))))
     def paid(rows: String*): ExpensesRead =
@@ -1324,11 +1349,14 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     do
       for value <- Vector("01.02.1980", "03/04/1980", "1980", "2001") do
         val found = headings(tsv(s"$heading|Сума|Стаття", s"$value|5|Rent"))
+        // What is asked of one that a person would choose all the same has no value of it.
+        val asked =
+          Vector(ExpenseQuestion.DayOrMonth(found.head.name, "")).filter(_ => value.contains('/'))
         withClue(s"$heading, $value") {
-          found.map(of => (of.proposal, of.examples, of.asked.size)) shouldBe Vector(
-            (None, Vector.empty, 0),
-            (Some(Role.Amount), Vector("5"), 0),
-            (Some(Role.Line), Vector("Rent"), 0)
+          found.map(of => (of.proposal, of.examples, of.asked)) shouldBe Vector(
+            (None, Vector.empty, asked),
+            (Some(Role.Amount), Vector("5"), Vector.empty),
+            (Some(Role.Line), Vector("Rent"), Vector.empty)
           )
         }
     headings(tsv("Дата народж.|Дата|Сума", "01.02.1980|31.03.2026|5")).map(_.proposal) shouldBe
@@ -1480,9 +1508,9 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       }
   }
 
-  it should "be asked about under a heading that is not known where its numbers are shown" in {
+  it should "be asked about under a heading that is not known, with its numbers where shown" in {
     headings(tsv("Date|Sum|Дт", "2026-03-31||1.234", "2026-03-31||x")).last.asked shouldBe
-      Vector.empty
+      Vector(ExpenseQuestion.Thousands("Дт", ""))
     headingsAt(tsv("When|Net|Gross", "2026-03-31|1.234|6,50"), Some(HeadRow.At(1))).columns
       .map(_.asked.size) shouldBe
       Vector(0, 1, 0)

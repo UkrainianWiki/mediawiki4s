@@ -298,19 +298,22 @@ private[budget] final class ExpensePlacing(
     )
 
   /** The sum of one payment in the currency of a `fund`: that which its tables have, whichever
-    * does, else by a rate. Where they have two, nobody knows which it is.
+    * does, else by a rate. Where they have two, nobody knows which it is. Where none has one that
+    * can be used, a rate is what is lacking if either lacks nothing else.
     */
   private def sumOf(
       rows: Vector[ReadRow],
       fund: Fund,
       day: LocalDate
   ): Either[UnusedReason, BigDecimal] =
-    rows.flatMap(sumIn(_, fund)).distinct match
-      case Vector(one) => Right(one)
-      case Vector()    =>
-        val sums = rows.map(converted(_, fund, day))
-        sums.find(_.isRight).getOrElse(sums.head)
-      case _ => Left(UnusedReason.SumsDiffer)
+    val own = rows.flatMap(sumIn(_, fund))
+    if own.nonEmpty then sameSum(own).toRight(UnusedReason.SumsDiffer)
+    else
+      val sums = rows.map(converted(_, fund, day))
+      sums
+        .find(_.isRight)
+        .orElse(sums.find(_ == Left(UnusedReason.NoRate)))
+        .getOrElse(sums.head)
 
   private def fundOf(table: TableOfExpenses, row: ExpenseRow): Option[Fund] = row.fund match
     case Told.Is(name)               => byId.get(name).orElse(byName.get(WrittenLine(name).key))
@@ -691,6 +694,16 @@ private[budget] object ExpensePlacing:
       money: Money,
       line: Either[(Option[Int], String), Vector[LineAt]]
   )
+
+  /** Below it two sums of one payment differ by rounding alone. */
+  private val Cent = BigDecimal("0.01")
+
+  /** The one that `sums` of a payment are, whatever their order: that with most digits after the
+    * point, which was rounded least, and of two such the greater. `None` where they differ.
+    */
+  private def sameSum(sums: Vector[BigDecimal]): Option[BigDecimal] =
+    def digits(sum: BigDecimal): Int = sum.bigDecimal.stripTrailingZeros.scale.max(0)
+    Option.when(sums.max - sums.min < Cent)(sums.maxBy(sum => (digits(sum), sum)))
 
   /** Whether the row has a sum of 0 in the fund's currency beside an amount that is none. */
   private def hasZeroBeside(row: ExpenseRow): Boolean =
