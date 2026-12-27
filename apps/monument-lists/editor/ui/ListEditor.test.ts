@@ -400,12 +400,13 @@ describe('what the state tells', () => {
     expect(rows(editor)).toHaveLength(4)
   })
 
-  test('is that stored changes cannot be read, which are listed before they are dropped', async () => {
+  test('is not that stored changes cannot be read, which are listed beside the rows', async () => {
     const change = { kind: 'set', row: 0, field: 'name', from: 'Mill', to: 'Kept', source: { kind: 'person' } }
     localStorage.setItem(key, JSON.stringify({ version: 1, revision: 77, held: [], changes: [change] }))
     const { editor } = await openEditor(text)
     expect(notices(editor).join()).toContain('unsaved changes')
-    expect(editor.text()).toContain('Kept')
+    expect(editor.text()).toContain('Row 1, field Name: “Mill” → “Kept”')
+    expect(rows(editor)).toHaveLength(4)
     await editor.findAll('button').find(b => b.text() === 'Drop these changes')!.trigger('click')
     await flushPromises()
     expect(rows(editor)).toHaveLength(4)

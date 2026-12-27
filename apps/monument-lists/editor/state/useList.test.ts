@@ -437,48 +437,54 @@ describe('the stored changes', () => {
     expect(JSON.parse(storage.getItem(key)!)).toMatchObject({ revision: 3 })
   })
 
-  test('of an old revision that cannot be read are given with the failure', async () => {
-    const { list, keys, storage } = await opened()
-    list.set(keys[1]!, 'name', 'Chapel')
-    const hidden = get({ ...content, revids: 1 }, answered([{ revid: 1, slots: { main: {} } }]))
-    const wiki = scripted(newest(3, `${text}x`), hidden)
-    const again = start(wiki, storage)
-    await again.ready
-    wiki.done()
-    expect(again.status.value).toBe('failed')
-    expect(again.failure.value).toEqual({
-      code: 'texthidden',
-      stored: { revision: 1, changes: list.changes.value },
-      kept: 0
-    })
-    // A newest text that is hidden fails with the same code, and says nothing of stored changes.
-    const newestHidden = start(
-      scripted(get({ ...content, titles: title }, answered([{ revid: 3, slots: { main: {} } }]))),
-      storage
-    )
-    await newestHidden.ready
-    expect(newestHidden.failure.value).toEqual({ code: 'texthidden' })
-    again.drop()
-    expect(storage.getItem(key)).toBeNull()
-  })
+  const hidden = get({ ...content, revids: 1 }, answered([{ revid: 1, slots: { main: {} } }]))
 
-  test('of an old revision that cannot be read are dropped without the texts not applied', async () => {
+  test('of an old revision that cannot be read are told beside the list, texts staying', async () => {
     const { list, keys, storage } = await opened()
     list.set(keys[1]!, 'name', 'Chapel')
     const draft = { text: 'half', sign: 0, from: row('1', 'Mill').trimEnd(), alone: true }
     list.keepDrafts([draft], true)
-    const hidden = get({ ...content, revids: 1 }, answered([{ revid: 1, slots: { main: {} } }]))
-    const wiki = scripted(newest(3, `${text}x`), hidden, newest(3, `${text}x`))
+    const before = storage.getItem(key)
+    const wiki = scripted(newest(3, `${text}x`), hidden)
     const again = start(wiki, storage)
     await again.ready
-    expect(again.failure.value).toMatchObject({ kept: 1 })
-    again.drop()
-    await again.reload()
-    expect(again.status.value).toBe('ready')
-    expect(again.changes.value).toEqual([])
-    expect(again.drafts.value).toEqual([draft])
-    expect(JSON.parse(storage.getItem(key)!).drafts).toEqual([draft])
     wiki.done()
+    expect(again.status.value).toBe('ready')
+    expect(again.failure.value).toBeNull()
+    expect(again.storageFailed.value).toBe(false)
+    const kept = { groups: [{ revision: 1, changes: list.changes.value }], rest: [] }
+    expect(again.unapplied.value).toEqual([{ what: kept, newer: false }])
+    expect(again.drafts.value).toEqual([draft])
+    // Nothing is written by the reading: the revision may be readable another time.
+    expect(storage.getItem(key)).toBe(before)
+    again.set(again.rows.value[0]!.key, 'name', 'x')
+    expect(JSON.parse(storage.getItem(key)!)).toMatchObject({ revision: 3, apart: [kept] })
+    again.dropUnapplied(again.unapplied.value[0]!)
+    expect(storage.getItem(key)).not.toContain('Chapel')
+    expect(again.changes.value).toHaveLength(1)
+  })
+
+  test('stay as they are while the wiki does not answer, and are taken at the next try', async () => {
+    const { list, keys, storage } = await opened()
+    list.set(keys[1]!, 'name', 'Chapel')
+    const before = storage.getItem(key)
+    const newer = `${text}x`
+    const silent = { ...byId(1, text), error: new Error('offline') }
+    const wiki = scripted(
+      newest(3, newer),
+      silent,
+      newest(3, newer),
+      byId(1, text),
+      listing(1, 3, [1, 3])
+    )
+    const again = start(wiki, storage)
+    await again.ready
+    expect(again.status.value).toBe('failed')
+    expect(again.unapplied.value).toEqual([])
+    expect(storage.getItem(key)).toBe(before)
+    await again.reload()
+    wiki.done()
+    expect(again.changes.value).toMatchObject([{ to: 'Chapel' }])
   })
 
   test('keep what can be read beside a damaged text, and tell of it', async () => {
@@ -491,7 +497,8 @@ describe('the stored changes', () => {
     await again.ready
     expect(again.changes.value).toEqual(list.changes.value)
     expect(again.drafts.value).toEqual([draft])
-    expect(again.storageFailed.value).toBe(true)
+    expect(again.storageFailed.value).toBe(false)
+    expect(again.unapplied.value).toMatchObject([{ what: { rest: ['{"text":5}'] } }])
   })
 
   const taken = text.replace('Mill', 'x')
@@ -592,14 +599,16 @@ describe('the stored changes', () => {
   test.each([
     '{',
     '{"version":1,"revision":1,"changes":[{"kind":"delete","row":7,"source":{"kind":"person"}}],"held":[]}'
-  ])('that are damaged or of rows the page lacks are dropped, and it is told: %s', async stored => {
+  ])('that are damaged or of rows the page lacks are kept and told: %s', async stored => {
     const storage = memory()
     storage.setItem(key, stored)
     const list = start(scripted(newest(1, text)), storage)
     await list.ready
     expect(list.status.value).toBe('ready')
     expect(list.changes.value).toEqual([])
-    expect(list.storageFailed.value).toBe(true)
+    expect(list.storageFailed.value).toBe(false)
+    expect(list.unapplied.value).toHaveLength(1)
+    expect(storage.getItem(key)).toBe(stored)
   })
 
   test('in a storage that throws are done without', async () => {

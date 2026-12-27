@@ -184,7 +184,8 @@ describe('a browser that cannot keep it', () => {
     localStorage.setItem(key, JSON.stringify({ ...record, drafts: [{ text: 5 }] }))
     const again = (await open(wiki)).editor
     expect(rows(again)).toHaveLength(2)
-    expect(again.text()).toContain('can’t keep')
+    expect(again.find<HTMLTextAreaElement>('.ml-unapplied textarea').element.value).toContain('{"text":5}')
+    expect(again.text()).not.toContain('can’t keep')
     await write(again, 'anew')
     expect(area(again).element.value).toContain('anew')
   })

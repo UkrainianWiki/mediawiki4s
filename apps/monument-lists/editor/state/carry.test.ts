@@ -32,7 +32,7 @@ test('the wiki stores a text composed, however it was typed', () => {
   expect(sameText('caf\u00e9', 'cafe\u0301\n')).toBe(true)
 })
 
-test('changes of the newest revision are read without a request, others that do not fit dropped', async () => {
+test('changes of the newest revision are read without a request, others that do not fit put apart', async () => {
   const wiki = scripted()
   const groups = [
     { revision: 2, changes: [{ kind: 'delete', row: 3, source } as const] },
@@ -41,8 +41,35 @@ test('changes of the newest revision are read without a request, others that do 
   ]
   const result = await readGroups(wiki, 'T', config, fresh, page, groups, text)
   wiki.done()
-  expect(result).toMatchObject({ arrived: true, dropped: true })
+  expect(result).toMatchObject({ arrived: true, apart: [groups[0]] })
   expect(result.read).toHaveLength(1)
+})
+
+test('of a group only the changes that name what is not there are put apart', async () => {
+  const other = { ...setName('b'), from: 'z' }
+  const groups = [{ revision: 2, changes: [setName('b'), other] }]
+  const result = await readGroups(scripted(), 'T', config, fresh, page, groups)
+  expect(result.apart).toEqual([{ revision: 2, changes: [other] }])
+  expect(result.read[0]!.changes).toEqual([setName('b')])
+})
+
+test('of two identical rows the one mended is not taken for the other', () => {
+  const same = '{{Row|name=a}}\n'
+  const old = readPage(same + same, config.templates)
+  const mend = { at: same.length, from: same.trimEnd(), to: '<!-- gone -->' }
+  const read = [{ revision: 1, old, mends: [mend], changes: [], between: [] }]
+  const on = (now: string) =>
+    reapplyGroups({ page: readPage(now, config.templates), first: 0 }, read, config, layoutOf(config), () => 9)
+  expect(on(`x\n${same}`)).toMatchObject({ mends: [], lost: [mend] })
+  // Saved already.
+  expect(on(`${same}<!-- gone -->\ny`)).toMatchObject({ mends: [], lost: [] })
+})
+
+test('a mend whose text stood elsewhere before is told as lost', () => {
+  const old = readPage('b\na\n', config.templates)
+  const read = [{ revision: 1, old, mends: [{ at: 2, from: 'a', to: 'b' }], changes: [], between: [] }]
+  const now = { page: readPage('b\nc\n', config.templates), first: 0 }
+  expect(reapplyGroups(now, read, config, layoutOf(config), () => 9).lost).toHaveLength(1)
 })
 
 test('of two sets of a field the one of the later group stays', () => {

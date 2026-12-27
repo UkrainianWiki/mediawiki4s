@@ -78,7 +78,7 @@ describe('a click in an edited cell', () => {
 })
 
 describe('stored changes that cannot be read', () => {
-  test('are told of with the unfinished texts that are kept', async () => {
+  test('are told of, and the unfinished texts beside them stay', async () => {
     const draft = { text: 'half', sign: 0, from: row('01-001', 'Mill').trimEnd(), alone: true }
     const change = { kind: 'delete', row: 0, source: { kind: 'person' } }
     localStorage.setItem(
@@ -87,7 +87,9 @@ describe('stored changes that cannot be read', () => {
     )
     const { editor } = await openEditor(page)
     await idle()
-    expect(editor.text()).toContain('Unfinished wikitexts are kept (1)')
+    expect(editor.text()).toContain('Row 1 removed')
+    const { list } = editor.vm as unknown as { list: { drafts: { value: unknown } } }
+    expect(list.drafts.value).toEqual([draft])
   })
 })
 

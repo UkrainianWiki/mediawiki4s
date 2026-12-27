@@ -355,3 +355,56 @@ describe('a late arrival with later wikitext of the person’s own', () => {
     expect(page).toContain('Chapel')
   })
 })
+
+describe('a late arrival of a save that could not be compared', () => {
+  const page = listOf(row('01-001', 'Mill'), row('01-002', 'Church'), row('', 'No id'))
+
+  test('still names a change that was taken off the list meanwhile', async () => {
+    const all = await opened(page)
+    // A removal without an id cannot be compared.
+    all.list.remove(all.list.rows.value[2]!.key)
+    await set(all.list, 0, 'Water mill')
+    await set(all.list, 1, 'Chapel')
+    await all.review()
+    const lost = lose(all.wiki, 'nothing')
+    await press('Save')
+    await readAgain(all.list)
+    all.list.undo()
+    await nextTick()
+    await lost.arrive()
+    await readAgain(all.list)
+    expect(shownText()).toContain('arrived as it was sent')
+    const note = document.querySelector('.ml-review .ml-arrival')!.textContent
+    expect(note).toContain('01-002: name = Chapel')
+    expect(note).not.toContain('Water mill')
+  })
+})
+
+describe('later wikitext of one of two identical rows', () => {
+  const same = row('01-005', 'Dam')
+  const two = listOf(row('01-001', 'Mill'), same, same)
+  const mended = same.replace('| name', '<!-- mine -->| name').trimEnd()
+
+  // The rows are found by what stands there, and only the other one still does.
+  test.each<[string, string]>([['late', 'Weir'], ['unknown', '[[Weir (dam)|]]']])(
+    'is not put on the other one when the save turns out %s',
+    async (verdict, name) => {
+      const all = await opened(two)
+      await set(all.list, 1, name)
+      await all.review()
+      const lost = lose(all.wiki, 'nothing')
+      await press('Save')
+      await readAgain(all.list)
+      all.list.rewrite(all.list.rows.value[1]!.key, mended)
+      if (verdict === 'unknown') {
+        all.wiki.change(title, () => String(lost.sent[0]!.text).replace('|]]', '|Weir]]'), {
+          user: 'ExampleUser',
+          comment: String(lost.sent[0]!.summary)
+        })
+      } else await lost.arrive()
+      await readAgain(all.list)
+      expect(all.list.lost.value).toEqual([expect.objectContaining({ to: mended })])
+      expect(all.list.diff()).not.toContain('<!-- mine -->')
+    }
+  )
+})

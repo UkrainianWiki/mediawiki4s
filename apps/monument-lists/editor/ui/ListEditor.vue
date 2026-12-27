@@ -39,7 +39,7 @@ import {
 } from '../state/useList.ts'
 import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
-import type { applyChanges, Change } from '../wikitext/change.ts'
+import type { applyChanges } from '../wikitext/change.ts'
 import type { Span } from '../wikitext/page.ts'
 import { asking } from './asking.ts'
 import type { Given } from './bulk.ts'
@@ -60,6 +60,7 @@ import SafeFixes from './SafeFixes.vue'
 import SetFieldDialog from './SetFieldDialog.vue'
 import ShortList from './ShortList.vue'
 import { useTicks } from './ticks.ts'
+import UnappliedNote from './UnappliedNote.vue'
 
 const props = defineProps<{
   apis: Apis
@@ -104,6 +105,7 @@ const {
   failure,
   uncertain,
   arrival,
+  unapplied,
   storageFailed,
   versionsUnused,
   canUndo
@@ -678,28 +680,6 @@ const found = computed(() => {
   const count = shownLive.value.length
   return count ? msg('found', count) : msg('no-rows-match')
 })
-
-/** A change kept in the browser that cannot be put on the page, in words. */
-function told(change: Change): string {
-  const label = (name: string): string => {
-    const field = props.config.fields.find(one => one.name === name)
-    return field ? labelIn(field.label, props.language, name) : name
-  }
-  if (change.kind === 'add') {
-    const filled = change.values.filter(([, value]) => value !== '')
-    return msg('stored-add', filled.map(([name, value]) => `${label(name)}: ${value}`).join('; '))
-  }
-  const number = change.row + 1
-  if (change.kind === 'set') {
-    return msg('stored-set', number, label(change.field), change.from, change.to)
-  }
-  return msg(`stored-${change.kind}`, number)
-}
-
-async function dropStored(): Promise<void> {
-  list.drop()
-  await list.reload()
-}
 </script>
 
 <template>
@@ -765,38 +745,19 @@ async function dropStored(): Promise<void> {
       </CdxButton>
     </header>
 
-    <CdxMessage v-if="failure?.stored" type="error">
-      <p>{{ msg('stored-unreadable') }}</p>
-      <p v-if="failure.kept">{{ msg('stored-kept', failure.kept) }}</p>
-      <ul>
-        <li v-for="(change, at) in failure.stored.changes" :key="at">{{ told(change) }}</li>
-        <li v-for="(mend, at) in failure.stored.mends" :key="`mend ${at}`">
-          {{ msg('stored-mend', mend.from, mend.to) }}
-        </li>
-      </ul>
-      <CdxButton action="destructive" @click="dropStored">{{ msg('stored-drop') }}</CdxButton>
-    </CdxMessage>
-    <CdxMessage v-else-if="failure" type="error">
+    <CdxMessage v-if="failure" type="error">
       <p>{{ msg('load-failed', failed) }}</p>
       <CdxButton @click="list.reload">{{ msg('try-again') }}</CdxButton>
     </CdxMessage>
-    <CdxMessage v-if="list.unapplied.value" type="error" class="ml-lost ml-unapplied">
-      <p>{{ msg('stored-unapplied') }}</p>
-      <textarea
-        readonly
-        :value="list.unapplied.value"
-        rows="6"
-        :aria-label="msg('stored-unapplied')"
-      />
-      <CdxButton @click="copy(list.unapplied.value)">{{ msg('copy') }}</CdxButton>
-      <CdxButton
-        action="destructive"
-        class="ml-unapplied__dismiss"
-        @click="list.dismissUnapplied"
-      >
-        {{ msg('stored-drop') }}
-      </CdxButton>
-    </CdxMessage>
+    <UnappliedNote
+      v-for="(one, at) in unapplied"
+      :key="`unapplied ${at}`"
+      :unapplied="one"
+      :config="config"
+      :language="language"
+      :disabled="status !== 'ready'"
+      @drop="list.dropUnapplied(one)"
+    />
     <ArrivalNote
       :arrival="arrival"
       :beyond="list.beyond.value"

@@ -25,7 +25,6 @@ import {
   madeOf,
   readGroups,
   reapplyGroups,
-  StoredUnreadable,
   without,
   type Carried,
   type Doubt,
@@ -46,17 +45,10 @@ import { pieces } from '../detect.ts'
 import { signsOf } from '../signs.ts'
 import { findingsOf, type ListFinding } from './findings.ts'
 import { mendsOf, remapped, type Edit } from './mending.ts'
-import { leftOf, type Item } from './left.ts'
+import { itemsOf, leftOf, type Item } from './left.ts'
 import { offersOf, type Offer } from './offers.ts'
 import { textToSave, type Written } from './text.ts'
-import {
-  readRecord,
-  recordText,
-  removeRecord,
-  writeRecord,
-  type Group,
-  type Kept
-} from './record.ts'
+import type { Apart, Group, Kept } from './record.ts'
 import {
   addRow,
   indexOf,
@@ -69,6 +61,7 @@ import {
   type Entry,
   type Sheet
 } from './rows.ts'
+import { storeOf } from './store.ts'
 import { editedRows, fullSummary, summaryOf } from './summary.ts'
 import { rowViews, valuesOf, type RowView } from './views.ts'
 
@@ -182,6 +175,13 @@ interface Base extends Sheet {
   read: Page
 }
 
+/** Earlier unsaved changes that could not be put on the page. */
+export interface Unapplied {
+  what: Apart
+  /** They are of a newer version of the editor, which may still use them. */
+  newer: boolean
+}
+
 /** What reading the page found: a save that had arrived, or a page that is not the one held. */
 type Read = 'arrived' | 'moved' | 'same'
 
@@ -220,7 +220,7 @@ export function useList(
   /** What makes the text of the changes; given to see that a mistake in it is refused. */
   textMaker?: typeof applyChanges
 ) {
-  const storageKey = `monument-lists:${config.wiki}:${title}`
+  const store = storeOf(storage, `monument-lists:${config.wiki}:${title}`)
   const written = layoutOf(config)
 
   const base = shallowRef<Base>()
@@ -236,7 +236,7 @@ export function useList(
   /** A reading has found that a save with no answer had arrived, until the person goes on. */
   const found = shallowRef(false)
   const outcome = shallowRef<SaveOutcome>()
-  const failure = shallowRef<{ code?: string; stored?: Group; kept?: number } | null>(null)
+  const failure = shallowRef<{ code?: string } | null>(null)
   const storageFailed = shallowRef(false)
   const versionsUnused = shallowRef(false)
   /** What has been looked up for the checks. */
@@ -253,28 +253,23 @@ export function useList(
    * as they were before the save.
    */
   const afterSave = shallowRef(false)
-  /** Where records that could not be put on the page are kept until the person lets them go. */
-  const unappliedKey = `${storageKey}:unapplied`
-  const unapplied = shallowRef(recordText(storage, unappliedKey) ?? undefined)
-  /** Set where such a record could not be copied there: it is then not written over. */
-  let frozen = false
+  /** What was kept and could not be put on the page, until the person drops it. */
+  const apart = shallowRef<Apart[]>([])
+  const newer = shallowRef<Apart>()
   /** Whether the storage has been taken in, so that it is not taken twice. */
   let restored = false
   /** The wikitexts not applied, kept beside the changes; undefined until the record is taken in. */
   const drafts = shallowRef<readonly Kept[]>()
   let storedDrafts: Kept[] = []
-  /** The record as this tab last read or wrote it. */
-  let seen: string | null = null
   const newKey = (): number => nextKey++
 
   function persist(sending: Sent | undefined = sent.value): void {
-    if (frozen) return
     const held = new Map<number, Change[]>()
     for (const { revision, conflict } of pending.value) {
       held.set(revision, [...(held.get(revision) ?? []), conflict.change])
     }
     const own = afterSave.value ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
-    const record = {
+    const kept = store.write({
       revision: base.value?.revision.id ?? 0,
       changes: own.entries.map(entry => entry.change),
       ...(own.mends.length > 0 && { mends: own.mends }),
@@ -286,11 +281,10 @@ export function useList(
       ...(sending && { sent: sending.text, about: aboutOf(sending) }),
       ...(doubt.value && { doubt: doubt.value }),
       ...(lost.value.length > 0 && { lost: lost.value }),
-      ...(drafts.value?.length && { drafts: [...drafts.value] })
-    }
-    // After a failed write the storage may hold another tab's record, which is not ours to remove.
-    if (writeRecord(storage, storageKey, record)) seen = recordText(storage, storageKey)
-    else storageFailed.value = true
+      ...(drafts.value?.length && { drafts: [...drafts.value] }),
+      ...(apart.value.length > 0 && { apart: apart.value })
+    })
+    storageFailed.value = !kept
   }
 
   const aboutOf = ({ text: _, ...about }: Sent): Omit<Sent, 'text'> => about
@@ -299,7 +293,13 @@ export function useList(
   let origins = new Map<number, { page: Page; mends: Mend[] }>()
 
   /** The changes to carry to a newer page: those in memory, or else those stored. */
-  function held(): { groups: Held[]; sent?: Sent; lost?: Mend[] } {
+  function held(): {
+    groups: Held[]
+    sent?: Sent
+    lost?: Mend[]
+    apart?: Apart[]
+    newer?: Apart
+  } {
     const current = base.value
     if (current) {
       const revisions = [...new Set(pending.value.map(p => p.revision))]
@@ -314,21 +314,32 @@ export function useList(
         mends: afterSave.value ? [] : mends.value,
         changes: afterSave.value ? [] : entries.value.map(entry => entry.change)
       }
-      return { groups: [...conflicted, own], sent: sent.value, lost: lost.value }
+      return {
+        groups: [...conflicted, own],
+        sent: sent.value,
+        lost: lost.value,
+        apart: apart.value,
+        newer: newer.value
+      }
     }
-    if (restored) return { groups: [] }
-    const { stored, failed } = readRecord(storage, storageKey)
-    if (failed) storageFailed.value = true
-    // What cannot be read is left as it is: it may be of a newer version of the editor.
-    seen = stored ? recordText(storage, storageKey) : null
+    if (restored) return { groups: [], apart: apart.value, newer: newer.value }
+    const kept = store.read()
+    if (!kept) storageFailed.value = true
+    const { stored, newer: theirs } = kept ?? {}
     storedDrafts = stored?.drafts ?? []
-    if (!stored) return { groups: [] }
-    doubt.value = stored.doubt
+    doubt.value = stored?.doubt ?? theirs?.doubt
+    if (!stored) return { groups: [], newer: theirs?.apart }
     const { sent: text, about, revision } = stored
     return {
-      groups: [...stored.held, stored],
+      groups: [...stored.held, stored].map(({ revision, changes, mends }) => ({
+        revision,
+        changes,
+        ...(mends && { mends })
+      })),
       sent: text === undefined ? undefined : { revision, ...about, text },
-      lost: stored.lost
+      lost: stored.lost,
+      apart: stored.apart,
+      newer: theirs?.apart
     }
   }
 
@@ -337,27 +348,18 @@ export function useList(
     if (outcome.value?.kind === 'unknown') outcome.value = undefined
   }
 
-  /** Keeps the stored record apart, as it is, and opens the page without its changes. */
-  function setAside(fresh: Revision, page: Page): void {
-    const record = recordText(storage, storageKey)
-    if (record !== null) {
-      const kept = [unapplied.value, record].filter(Boolean).join('\n')
-      try {
-        storage.setItem(unappliedKey, kept)
-      } catch {
-        storageFailed.value = true
-        frozen = true
-      }
-      unapplied.value = kept
-    }
-    doubt.value = undefined
-    take(fresh, page, [], [])
+  /** The person has seen to what could not be put on the page. */
+  function dropUnapplied({ what, newer: isNewer }: Unapplied): void {
+    if (status.value !== 'ready') return
+    let gone = true
+    if (isNewer) {
+      gone = store.dropNewer()
+      newer.value = undefined
+    } else apart.value = apart.value.filter(one => one !== what)
+    // With nothing left that a save may have held, whether it arrived matters no more.
+    if (!isListed.value && !doubt.value?.beyond) doubt.value = undefined
     persist()
-  }
-
-  function dismissUnapplied(): void {
-    if (!removeRecord(storage, unappliedKey, unapplied.value!)) storageFailed.value = true
-    unapplied.value = undefined
+    if (!gone) storageFailed.value = true
   }
 
   /** Reads the newest revision and carries the changes to it. `anew` takes it in any case. */
@@ -401,11 +403,19 @@ export function useList(
         post: params => apis.list.post(params),
         edit: params => apis.list.edit(params)
       }
+      const kept = held()
+      const { groups, sent: unanswered, lost: before = [] } = kept
+      // One that a reading has judged already is looked for again, since it may arrive late; not
+      // one of which nothing is known.
+      const { verdict, text: judged } = doubt.value ?? {}
+      const about: Sent | undefined =
+        unanswered ?? (verdict === 'late' || judged === '' ? undefined : doubt.value)
+      const setApart = (unfit: Group[]): void => {
+        const all = kept.apart ?? []
+        apart.value = unfit.length > 0 ? [...all, { groups: unfit, rest: [] }] : all
+        newer.value = kept.newer
+      }
       try {
-        const { groups, sent: unanswered, lost: before = [] } = held()
-        // One that a reading has judged already is looked for again, since it may arrive late.
-        const earlier = doubt.value?.verdict === 'late' ? undefined : doubt.value
-        const about: Sent | undefined = unanswered ?? earlier
         let arrival = about && (await arrivalOf(reading, title, config, about, fresh))
         const carried = await readGroups(
           reading,
@@ -417,19 +427,25 @@ export function useList(
           about?.text
         )
         if (run !== reads) return undefined
-        if (carried.dropped) storageFailed.value = true
         if (carried.arrived && arrival?.kind !== 'arrived') {
           arrival = { kind: 'arrived', revision: fresh.id }
         }
         const arrived = arrival?.kind === 'arrived'
         // What a save held is done with. A first reading finds nothing changed since it was sent.
-        const read = !arrived ? carried.read : unanswered ? [] : without(carried.read, about!)
-        const more = arrived && !unanswered ? beyond(carried.read, about!, config) : []
+        const still = <G extends Group>(all: G[]): G[] =>
+          !arrived ? all : unanswered ? [] : without(all, about!)
+        const read = still(carried.read)
+        // What cannot be put on the page cannot be named either, to tell it from what is gone.
+        const more =
+          arrived && !unanswered && carried.apart.length === 0
+            ? beyond(carried.read, about!, config)
+            : []
         const left = arrived && (read.length > 0 || more.length > 0)
         take(fresh, page, read, before, arrived ? about?.made : undefined)
         // What the screens are made of, so that a record that breaks them is found here.
         void rows.value
         void findings.value
+        setApart(still(carried.apart))
         if (arrival && about) {
           const late = { ...about, verdict: 'late' as const, ...(more.length > 0 && { beyond: more }) }
           if (arrived) doubt.value = left ? late : undefined
@@ -446,28 +462,29 @@ export function useList(
           pending.value.length === 0 &&
           lost.value.length === 0 &&
           !drafts.value?.length &&
-          seen !== null
+          apart.value.length === 0
         ) {
           // The page has every change already: kept longer, they would be asked about again.
-          if (!removeRecord(storage, storageKey, seen)) storageFailed.value = true
+          if (!store.remove()) storageFailed.value = true
         }
         return arrived && !left ? 'arrived' : 'moved'
       } catch (error) {
         if (run !== reads) return undefined
         if (error === refused || error instanceof WikiError) throw error
-        setAside(fresh, page)
+        // Whatever is wrong with the changes, the list opens, and they are told beside it.
+        take(fresh, page, [], before)
+        setApart(
+          groups
+            .map(({ page: _, ...group }) => group)
+            .filter(({ changes, mends = [] }) => changes.length + mends.length > 0)
+        )
+        if (about) doubt.value = { text: about.text, revision: about.revision, verdict: 'unknown' }
+        unsettle()
         return 'moved'
       }
     } catch (error) {
       if (run !== reads) return undefined
-      failure.value = {
-        code: codeOf(error),
-        ...(error instanceof StoredUnreadable && {
-          stored: error.stored,
-          // The texts not applied are kept when the changes are dropped, and the person told so.
-          kept: storedDrafts.length
-        })
-      }
+      failure.value = { code: codeOf(error) }
       // What was read before is still good to work on, unless it was to be replaced.
       if (anew) base.value = undefined
       if (afterSave.value) {
@@ -524,6 +541,13 @@ export function useList(
   /** The changes of the person still to be saved: those of rows and those of the text. */
   const count = computed(() => (afterSave.value ? 0 : entries.value.length + mends.value.length))
 
+  const unapplied = computed((): Unapplied[] => [
+    ...apart.value.map(what => ({ what, newer: false })),
+    ...(newer.value ? [{ what: newer.value, newer: true }] : [])
+  ])
+  /** Whether there are changes, on the page or beside it, that a save may have held. */
+  const isListed = computed(() => count.value + pending.value.length + unapplied.value.length > 0)
+
   const findings = computed(() =>
     base.value
       ? findingsOf(base.value, rows.value, entries.value, written, config, known.value)
@@ -534,8 +558,7 @@ export function useList(
     if (sent.value) return 'unread'
     if (found.value) return 'arrived'
     // With nothing to save, nothing can be saved twice.
-    const listed = count.value + pending.value.length > 0 || doubt.value?.beyond !== undefined
-    return listed ? doubt.value?.verdict : undefined
+    return isListed.value || doubt.value?.beyond ? doubt.value?.verdict : undefined
   })
   const more = computed((): Item[] | undefined =>
     arrival.value === 'late' ? doubt.value?.beyond : undefined
@@ -998,9 +1021,8 @@ export function useList(
     sent.value = undefined
     doubt.value = undefined
     found.value = false
-    // Where the changes are dropped for a version that cannot be read, the texts stay: each finds
-    // its row by its own text and needs no version.
-    drafts.value = failure.value?.stored ? storedDrafts : []
+    apart.value = []
+    drafts.value = []
     restored = true
     persist()
   }
@@ -1090,7 +1112,8 @@ export function useList(
       summary: full,
       account: shown?.account,
       made: madeOf(changes.value, mends.value),
-      left: leftOf(sheet.read, sheet, entries.value, mends.value, text, config)
+      left: leftOf(sheet.read, sheet, entries.value, mends.value, text, config),
+      items: itemsOf(sheet.page, changes.value, config)
     }
     // Kept before it is sent, so that a page closed meanwhile can still tell whether it arrived.
     persist(sending)
@@ -1155,21 +1178,17 @@ export function useList(
     revision,
     /** How the last save ended, or one that a later reading found to have arrived. */
     outcome,
-    /**
-     * Why the last reading of the page failed; `stored` when it is the revision of the stored
-     * changes that cannot be read, with all of them, to be shown before `drop`.
-     */
+    /** Why the last reading of the page failed. */
     failure,
     /** True from a save whose answer was lost until the page has been read again. */
     uncertain: computed(() => sent.value !== undefined),
     /** Of a save found late: what it held that the list had no more. */
     beyond: more,
-    /** Stored records that could not be put on the page, as they were stored. */
     unapplied,
-    dismissUnapplied,
+    dropUnapplied,
     /** What is known of a save with no answer; none where there was no such save. */
     arrival,
-    /** The storage threw or held what cannot be read; the editor goes on without it. */
+    /** The storage threw when it was last used; the editor goes on without it. */
     storageFailed,
     /** The versions saved in between were not used to follow the rows. */
     versionsUnused,

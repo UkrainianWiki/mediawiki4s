@@ -6,7 +6,7 @@ import { rowRules } from '../../config/lists.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
 import { readRevision, revisionsBetween, savesSince, type Revision } from '../wiki/pages.ts'
 import type { Change, Layout } from '../wikitext/change.ts'
-import { carried, mendedText, type Mend } from '../wikitext/mend.ts'
+import { carried, mendedText, occurrences, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page } from '../wikitext/page.ts'
 import { reapply, type Conflict } from '../wikitext/reapply.ts'
 import { withChange, type ListConflict, type Pending } from './conflicts.ts'
@@ -48,6 +48,8 @@ export interface Sent {
   made?: string[]
   /** What it was to leave on the page; nothing where that would not tell it. */
   left?: Left
+  /** Its changes of rows in words, to tell which of them the list has no more. */
+  items?: Item[]
 }
 
 /** A save that a reading did not find to have arrived: it had not, or that cannot be told. */
@@ -128,7 +130,7 @@ export function beyond(read: Carried[], sent: Sent, config: ListConfig): Item[] 
   const listed = read.flatMap(group =>
     itemsOf(mendedPage(group, config), group.changes, config)
   )
-  return unlisted(sent.left?.items ?? [], listed)
+  return unlisted(sent.items ?? [], listed)
 }
 
 /**
@@ -136,7 +138,7 @@ export function beyond(read: Carried[], sent: Sent, config: ListConfig): Item[] 
  * others, and all where it is not known what was sent, are left to the reapplying. Mends stay
  * where something else does: the changes beside them speak of the rows that the mends leave.
  */
-export function without(read: Carried[], { made, revision }: Sent): Carried[] {
+export function without<G extends Group>(read: G[], { made, revision }: Sent): G[] {
   if (!made) return read
   const held = [...made]
   const left = (one: Change | Mend): boolean => {
@@ -152,25 +154,13 @@ export function without(read: Carried[], { made, revision }: Sent): Carried[] {
   })
 }
 
-const unreadable = ['texthidden', 'nosuchrevid']
-
-/** The revision that stored changes were made on cannot be read, so they cannot be carried. */
-export class StoredUnreadable extends WikiError {
-  readonly stored: Group
-
-  constructor(code: string, stored: Group) {
-    super(code, `the revision ${stored.revision} of the stored changes cannot be read`)
-    this.name = 'StoredUnreadable'
-    this.stored = stored
-  }
-}
+/** What the wiki says of a revision that is gone or hidden, or is of no page. */
+const unreadable = ['texthidden', 'nosuchrevid', 'missingtitle', 'invalidtitle']
 
 /**
  * Reads what carrying these changes to `fresh` takes. `arrived` says that the text of an unanswered
- * save is that of `fresh` or of a version before it; `dropped`, that a group named rows that its
- * revision does not have.
- *
- * Throws StoredUnreadable with every change of the groups, since dropping them drops all.
+ * save is that of `fresh` or of a version before it; `apart` are the changes that cannot be
+ * carried: their revision cannot be read, or has not what they name.
  */
 export async function readGroups(
   api: WikiApi,
@@ -180,39 +170,46 @@ export async function readGroups(
   page: Page,
   groups: Held[],
   sent?: string
-): Promise<{ read: Carried[]; arrived: boolean; dropped: boolean }> {
+): Promise<{ read: Carried[]; arrived: boolean; apart: Group[] }> {
   const pageOf = (text: string): Page => readPage(text, config.templates)
   const read: Carried[] = []
+  const apart: Group[] = []
   let arrived = sent !== undefined && sameText(fresh.text, sent)
-  let dropped = false
-  const textOf = async (revision: number): Promise<string> => {
+  const pageAt = async (revision: number): Promise<Page | undefined> => {
+    if (revision === fresh.id) return page
+    if (revision === 0) return undefined
     try {
-      return (await readRevision(api, title, revision)).text
+      const found = await readRevision(api, title, revision)
+      return found.title === fresh.title ? pageOf(found.text) : undefined
     } catch (error) {
-      if (!(error instanceof WikiError) || !unreadable.includes(error.code)) throw error
-      const changes = groups.flatMap(group => group.changes)
-      const mends = groups.flatMap(group => group.mends ?? [])
-      throw new StoredUnreadable(error.code, { revision, changes, ...(mends.length > 0 && { mends }) })
+      if (error instanceof WikiError && unreadable.includes(error.code)) return undefined
+      throw error
     }
   }
-  for (const { revision, changes, mends = [], page: known } of groups) {
+  for (const { page: known, ...group } of groups) {
+    const { revision, changes, mends = [] } = group
     if (changes.length === 0 && mends.length === 0) continue
-    const same = revision === fresh.id
-    const old = known ?? (same ? page : pageOf(await textOf(revision)))
-    const text = mendedText(old.text, mends)
-    const mended = text === undefined ? undefined : mends.length ? pageOf(text) : old
-    if (!mended || !changes.every(change => fits(change, mended))) {
-      dropped = true
+    const old = known ?? (await pageAt(revision))
+    const text = old && mendedText(old.text, mends)
+    if (old === undefined || text === undefined) {
+      apart.push(group)
       continue
     }
+    const mended = mends.length ? pageOf(text) : old
+    const fitting = changes.filter(change => fits(change, mended))
+    if (fitting.length < changes.length) {
+      apart.push({ revision, changes: changes.filter(change => !fitting.includes(change)) })
+      if (fitting.length === 0 && mends.length === 0) continue
+    }
+    const same = revision === fresh.id
     const versions = same ? [] : await revisionsBetween(api, title, revision, fresh.id)
     if (sent !== undefined) {
       arrived ||= versions?.some(version => sameText(version.text, sent)) ?? false
     }
     const between = versions?.map(version => pageOf(version.text)) ?? null
-    read.push({ revision, old, mends, changes, between })
+    read.push({ revision, old, mends, changes: fitting, between })
   }
-  return { read, arrived, dropped }
+  return { read, arrived, apart }
 }
 
 /** A conflict with the values that its change was made over. */
@@ -241,22 +238,31 @@ function madeAlready(text: string, { from, to }: Mend, at: number): boolean {
   return within >= 0 && at >= within && text.startsWith(to, at - within)
 }
 
+/** Mends, each with the text that it was made in, `text` being that of the first. */
+function* steps(text: string, mends: Mend[]): Generator<{ mend: Mend; was: string }> {
+  let was = text
+  for (const mend of mends) {
+    yield { mend, was }
+    was = mendedText(was, [mend])!
+  }
+}
+
 /**
  * The mends made in the newer page as far as their places are there; those made there already are
  * neither made nor lost. `moved` says that the page is not the one they were made on, so that one
  * may be there, having been saved.
  */
-function mendsIn(page: Page, mends: Mend[], moved: boolean) {
+function mendsIn(page: Page, mends: Iterable<{ mend: Mend; was: string }>, moved: boolean) {
   let { text } = page
   const made: Mend[] = []
   const lost: Mend[] = []
-  for (const mend of mends) {
-    const found = carried(text, mend)
+  for (const { mend, was } of mends) {
+    const found = carried(text, mend, was)
     if (found && moved && madeAlready(text, mend, found.at)) continue
     if (found) {
       text = mendedText(text, [found])!
       made.push(found)
-    } else if (mend.to === '' || !text.includes(mend.to)) lost.push(mend)
+    } else if (occurrences(text, mend.to) <= occurrences(was, mend.to)) lost.push(mend)
   }
   return { text, made, lost }
 }
@@ -283,8 +289,8 @@ export function reapplyGroups(
     sheet.page,
     // One that is known to be saved is not looked for: its old stretch may stand elsewhere too.
     read
-      .flatMap(group => group.mends ?? [])
-      .filter(mend => !saved.includes(JSON.stringify(mend))),
+      .flatMap(({ old, mends = [] }) => [...steps(old.text, mends)])
+      .filter(({ mend }) => !saved.includes(JSON.stringify(mend))),
     read.some(group => group.old.text !== sheet.page.text)
   )
   // One after another, as they were made, so that each row keeps its key.
@@ -298,7 +304,7 @@ export function reapplyGroups(
   for (const { revision, old, mends = [], changes, between } of read) {
     const before = mends.length ? pageOf(mendedText(old.text, mends)!) : old
     const versions = (between ?? []).map(version =>
-      mends.length ? pageOf(mendsIn(version, mends, true).text) : version
+      mends.length ? pageOf(mendsIn(version, steps(old.text, mends), true).text) : version
     )
     const result = reapply(before, mended.page, changes, rules, versions)
     versionsUnused ||= between === null || result.versionsIgnored === true

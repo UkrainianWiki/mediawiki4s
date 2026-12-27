@@ -2,7 +2,7 @@
 // summary only name the revisions that may be the save: what stands in one decides.
 import type { ListConfig } from '../../config/lists.ts'
 import type { Change } from '../wikitext/change.ts'
-import { mendedText, type Mend } from '../wikitext/mend.ts'
+import { mendedText, occurrences, type Mend } from '../wikitext/mend.ts'
 import { readPage, valueOf, type Page, type Row } from '../wikitext/page.ts'
 import { keyOf, layout, type Entry, type Sheet, type Slot } from './rows.ts'
 
@@ -34,7 +34,6 @@ export interface Left {
   moved: { row: Mark; before?: Mark; after?: Mark; heading: string }[]
   /** Lines that the person's wikitext made, for what of it is in no value. */
   pieces: { text: string; count: number }[]
-  items: Item[]
 }
 
 /**
@@ -112,8 +111,6 @@ function find(page: Page, mark: Mark, ids: Ids): Row | undefined {
   const same = sameRows(page, mark.values, ids)
   return same.length === 1 ? same[0] : undefined
 }
-
-const occurrences = (text: string, piece: string): number => text.split(piece).length - 1
 
 const headingOf = (page: Page, row: number, ids: Ids): string => indexOf(page, ids).headings[row]!
 
@@ -258,7 +255,7 @@ export function leftOf(
     if (own.id === undefined) return undefined
     gone.push({ ...own, withId: withId(sent, own.id, ids).length })
   }
-  const left: Left = { rows, gone, moved, pieces, items: itemsOf(page, changes, ids) }
+  const left: Left = { rows, gone, moved, pieces }
   // Kept only where the sent page passes, each row found, and the page before the save does not.
   return stands(left, sent, ids) && !stands(left, read, ids) ? left : undefined
 }
