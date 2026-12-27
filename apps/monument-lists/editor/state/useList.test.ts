@@ -937,6 +937,16 @@ describe('conflicts', () => {
     expect(list.rows.value).toHaveLength(3)
   })
 
+  test('say what the row holds after the person has mended it', async () => {
+    const list = await conflicting(theirs, ({ list, keys }) => list.set(keys[0]!, 'name', 'x'))
+    const mended = row('1', 'Sawmill').trimEnd()
+    expect(list.rewrite(list.rows.value[0]!.key, mended)).toBe('done')
+    const [asked] = list.conflicts.value
+    expect(asked).toMatchObject({ reason: 'value', now: 'Sawmill', mine: { from: 'Sawmill' } })
+    expect(list.resolve(asked!, 'mine')).toEqual({ kind: 'done' })
+    expect(list.changes.value).toMatchObject([{ from: 'Sawmill', to: 'x' }])
+  })
+
   test('that are answered together are one step of undo', async () => {
     const both = text.replace('Mill', 'Windmill').replace('Church', 'Windmill')
     const list = await conflicting(both, ({ list, keys }) =>

@@ -10,7 +10,7 @@ import {
   type Place
 } from '../wikitext/change.ts'
 import { placeholders, unchangeable, type RowRules } from '../wikitext/follow.ts'
-import { valueOf } from '../wikitext/page.ts'
+import { valueOf, type Page } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
 import { isDeleted, keyOf, setValue, type Entry, type Sheet } from './rows.ts'
 
@@ -433,11 +433,12 @@ export function settle(
 }
 
 /**
- * The conflicts of a row that could not be changed as it was written, asked anew once it can be:
- * reapplying left them without a change to insist on. Nothing is made here, so that the person
+ * The conflicts of a row once the person has mended it, `before` the page as it was. Those of a row
+ * that could not be changed are asked anew: reapplying left them without a change to insist on. One
+ * over a value of the row tells what the row holds now. Nothing is made here, so that the person
  * still answers each; the rest are as they were.
  */
-export function mendedRow(sheet: Sheet, pending: Pending[], row: number): Pending[] {
+export function mendedRow(sheet: Sheet, pending: Pending[], row: number, before: Page): Pending[] {
   const { page } = sheet
   if (unchangeable(page).has(row)) return pending
   return pending.map(p => {
@@ -447,6 +448,13 @@ export function mendedRow(sheet: Sheet, pending: Pending[], row: number): Pendin
     if (reason === 'which-row' && candidates) {
       const { row: _, ...rest } = p.conflict
       return { ...p, conflict: { ...rest, candidates: [row, ...candidates] } }
+    }
+    // A value in the way that the row did not hold is another of the person's changes: it stays.
+    if (reason === 'value' && change.kind === 'set') {
+      if (p.conflict.now !== valueOf(before.rows[row]!, change.field)) return p
+      const now = valueOf(page.rows[row]!, change.field)
+      const made = mine?.kind === 'set' ? { mine: { ...mine, from: now } } : {}
+      return { ...p, conflict: { ...p.conflict, now, ...made } }
     }
     if (reason !== 'row-broken' || mine || because) return p
     const asked = (conflict: Omit<ListConflict, 'change' | 'row' | 'was'>): Pending => ({

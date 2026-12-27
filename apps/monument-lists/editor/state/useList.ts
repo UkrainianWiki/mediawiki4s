@@ -972,7 +972,7 @@ export function useList(
       base: next.base,
       entries: next.entries,
       mends: next.mends,
-      pending: mendedRow(next.base, pending.value, row!)
+      pending: mendedRow(next.base, pending.value, row!, sheet.page)
     })
     return 'done'
   }
