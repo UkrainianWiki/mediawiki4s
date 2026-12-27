@@ -20,6 +20,8 @@ export interface Texts {
   failed: string
   /** In a browser that the editor would not run in. */
   old: string
+  /** While the page is open in an editor of the wiki. */
+  editing: string
 }
 
 const templateNamespace = 10
@@ -148,6 +150,12 @@ async function editorOf(mw: Mw, own: string | undefined): Promise<Editor> {
 const capable = (): boolean =>
   ['toSorted', 'toSpliced', 'toReversed', 'with'].every(name => name in Array.prototype)
 
+/**
+ * Whether VisualEditor or its wikitext mode is open over the page, which it marks from the click
+ * that loads it on: laid over it, our editor would hide what is typed there.
+ */
+const editedHere = (): boolean => document.documentElement.classList.contains('ve-activated')
+
 const minerva = (mw: Mw): boolean => mw.config.get('skin') === 'minerva'
 
 interface Button {
@@ -235,6 +243,10 @@ export function start(
       if (busy) return
       if (!capable()) {
         mw.notify(text.old, { type: 'error', tag })
+        return
+      }
+      if (editedHere()) {
+        mw.notify(text.editing, { type: 'warn', tag })
         return
       }
       asked = now

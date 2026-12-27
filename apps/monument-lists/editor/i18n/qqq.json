@@ -443,5 +443,6 @@
 	"script-loading": "On that button and in a notice, while the editor is being loaded.",
 	"script-failed": "Notice on the wiki page. The button stays.",
 	"script-old": "Notice on the wiki page after a click on the button, in a browser that the editor does not run in. The numbers are the oldest versions that it runs in.",
+	"script-editing": "Notice on the wiki page after a click on the button, while the page is open in VisualEditor or its wikitext mode.",
 	"script-lacks": "Notice on the wiki page. $1 is a list of names of components and their properties."
 }

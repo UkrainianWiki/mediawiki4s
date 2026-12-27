@@ -21,7 +21,8 @@ const buttonTexts = (texts: typeof en) => ({
   edit: texts['script-edit'],
   loading: texts['script-loading'],
   failed: texts['script-failed'],
-  old: texts['script-old']
+  old: texts['script-old'],
+  editing: texts['script-editing']
 })
 
 /** Puts the names that the modules take of Vue, and what is asked of Codex, into the file. */

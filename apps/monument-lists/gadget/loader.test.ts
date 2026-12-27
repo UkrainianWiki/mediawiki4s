@@ -5,8 +5,8 @@ import { siblings, start, type Texts } from './loader.ts'
 import { lists, madeUpMw } from './testing.ts'
 
 const texts: Record<string, Texts> = {
-  en: { edit: 'Edit the list', loading: 'Loading…', failed: 'It did not load.', old: 'Too old.' },
-  uk: { edit: 'Редагувати список', loading: 'Завантаження…', failed: 'Не завантажилося.', old: 'Застарий.' }
+  en: { edit: 'Edit the list', loading: 'Loading…', failed: 'It did not load.', old: 'Too old.', editing: 'Finish first.' },
+  uk: { edit: 'Редагувати список', loading: 'Завантаження…', failed: 'Не завантажилося.', old: 'Застарий.', editing: 'Спершу завершіть.' }
 }
 const own =
   'https://uk.wikipedia.org/w/index.php?title=User:ExampleUser/monument-lists/loader.js&action=raw&ctype=text/javascript'
@@ -248,6 +248,21 @@ describe('a click', () => {
     }
     expect([made.told, loaded(), made.modules.length]).toEqual([['Too old.'], [], before])
     expect(button()!.textContent).toBe('Edit the list')
+  })
+
+  test('says to finish the wiki’s own editing first, and opens nothing over it', async () => {
+    const { made: opening, asked } = editor()
+    const made = await run(madeUpMw({}, { editor: opening }))
+    // What VisualEditor and its wikitext mode mark the page with, from the click to the end.
+    document.documentElement.classList.add('ve-activated')
+    button()!.click()
+    location.hash = '#monument-lists=1'
+    await settle()
+    document.documentElement.classList.remove('ve-activated')
+    expect([asked, made.told[0]]).toEqual([[], 'Finish first.'])
+    button()!.click()
+    await settle()
+    expect(asked).toHaveLength(1)
   })
 
   test('takes the address that the page gives rather than its own', async () => {
