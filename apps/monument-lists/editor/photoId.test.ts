@@ -233,6 +233,7 @@ describe('a long page made to hold up the reader', () => {
     ['of tags within a tag', many => `${'<ref '.repeat(many)}></ref>${call}`, true],
     ['of comments without an end in a call', many => `{{Monument|${from}|<nowiki>${'<!--'.repeat(many)}</nowiki>}}`, false],
     ['of blanks', many => `{{Monument|1${' '.repeat(5 * many)}x}}{{Monument|a${' '.repeat(5 * many)}b=1|${from}}}`, true],
+    ['of calls beside calls', many => call.repeat(many), true],
     ['of calls within calls', many => `{{Monument|${from}|`.repeat(many / 4) + '}}'.repeat(many / 4), false]
   ])('%s is read and looked at in time that grows with its length', (_, text, passes) => {
     const few = timed(text(4000), passes)

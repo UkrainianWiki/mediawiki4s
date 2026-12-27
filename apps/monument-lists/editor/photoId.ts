@@ -88,8 +88,10 @@ export function replaceId(
   const old = calls.filter(call => call.id === from)
   if (old.length === 0) return null
   if (calls.some(call => call.id === to)) return old.length === 1 ? withoutCall(text, old[0]!) : null
-  let made = text
-  for (const { value } of old.sort((a, b) => b.value!.start - a.value!.start)) {
+  // Put together at the end: a new text for each call would take a time that grows with its square.
+  const parts: string[] = []
+  let kept = 0
+  for (const { value } of old.sort((a, b) => a.value!.start - b.value!.start)) {
     // The comments are blotted out, so that the id is found where it counts.
     const seen = text
       .slice(value!.start, value!.end)
@@ -97,7 +99,8 @@ export function replaceId(
     const at = seen.indexOf(from)
     if (at < 0) return null
     const start = value!.start + at
-    made = made.slice(0, start) + to + made.slice(start + from.length)
+    parts.push(text.slice(kept, start), to)
+    kept = start + from.length
   }
-  return made
+  return parts.join('') + text.slice(kept)
 }
