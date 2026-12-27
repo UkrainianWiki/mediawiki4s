@@ -59,6 +59,21 @@ private[expand] object Notices:
     "pfunc_time_too_big" -> "Error: #time only supports years up to 9999.",
     "pfunc_time_too_small" -> "Error: #time only supports years from 0.",
     "pfunc_timef_bad_format" -> "Error: invalid format for #timef",
+    "scribunto-common-nofunction" -> "Script error: You must specify a function to call.",
+    "scribunto-common-nosuchmodule" -> "Script error: No such module \"$2\".",
+    "scribunto-common-nosuchfunction" -> "Script error: The function \"$2\" does not exist.",
+    "scribunto-common-notafunction" -> "Script error: \"$2\" is not a function.",
+    "scribunto-common-timeout" ->
+      "The time allocated for running scripts has expired.",
+    "scribunto-common-no-details" -> "No details about the code location available.",
+    "scribunto-lua-error" -> "Lua error: $2.",
+    "scribunto-lua-error-location" -> "Lua error $1: $2.",
+    "scribunto-lua-notarrayreturn" ->
+      ("Script error: The module returned a $2 value. " +
+        "It is supposed to return an export table."),
+    "scribunto-line" -> "at line $1",
+    "scribunto-module-line" -> "in $1 at line $2",
+    "scribunto-doc-page-name" -> "Module:$1/doc",
     "unstrip-depth-warning" -> "Unstrip depth limit exceeded ($1)",
     "unstrip-size-warning" -> "Unstrip size limit exceeded ($1)"
   )

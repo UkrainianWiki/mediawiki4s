@@ -98,6 +98,9 @@ private[expand] final class Templates(
           case Some(target)                               => follow(target, name, redirects - 1)
           case None => Reached(name, Some(cache.read(name, text)))
 
+  /** The text of the page `title`, called `name`, a redirect's own too. */
+  def source(title: Title, name: PageTitle): Option[String] = textOf(title, name)
+
   private def redirect(text: String): Option[Title] =
     Wikitext
       .redirect(text, site.syntax)

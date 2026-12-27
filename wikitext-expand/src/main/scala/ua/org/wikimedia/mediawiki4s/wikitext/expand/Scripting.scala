@@ -1,0 +1,164 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import java.time.Instant
+
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
+
+import Problem.Kind
+
+/** What runs the modules that pages call by `{{#invoke:…}}`: the module `mediawiki4s-wikitext-lua`
+  * has one. Only this library can make others.
+  */
+trait Scripting:
+
+  /** What runs the modules of `page`; asked at its first call of one. */
+  private[mediawiki4s] def begin(page: ScriptPage): Scripts
+
+  /** Runs `expand`, the expansion of a page, where there is room for calls in one another. */
+  private[mediawiki4s] def expanding[A](expand: => A): A
+
+object Scripting:
+
+  /** No modules: `{{#invoke:…}}` stays as it is written, with a [[Problem.Kind.NoFunction]]. */
+  val None: Scripting = new Scripting:
+    private[mediawiki4s] def begin(page: ScriptPage): Scripts =
+      throw Unsupported(Kind.NoFunction(Functions.Invoke))
+    private[mediawiki4s] def expanding[A](expand: => A): A = expand
+
+/** Runs the modules of one page. */
+private[mediawiki4s] trait Scripts:
+
+  /** The text that `{{#invoke:module|function|arguments}}` gives, the notice of an error too.
+    * `function` is expanded when it is asked for: a module that is not there comes first.
+    */
+  def invoke(
+      module: String,
+      function: => String,
+      arguments: Vector[Passed],
+      caller: ScriptFrame
+  ): String
+
+  /** The notice for `{{#invoke:module}}`. */
+  def withoutFunction: String
+
+/** An argument of a call: as it is written, or a text that is ready. */
+private[mediawiki4s] type Passed = Argument | Ready
+
+/** What the modules of a page may ask of it. */
+private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
+
+  def site: ExpansionSite = run.site
+  def titles: Titles = run.titles
+  def title: Title = run.page
+
+  /** The time of the expansion, on which the page depends from then on. */
+  def now: Instant = run.now
+
+  /** A frame of the page without arguments, which data is made in. */
+  def empty: ScriptFrame = ScriptFrame(Frame.root(run, ""), None)
+
+  /** The text of the page `title`, `None` when there is no such page. */
+  def source(title: Title): Option[String] =
+    val name = titles.pageTitle(title)
+    val text = run.pages.source(title, name)
+    if text.isEmpty then run.missing(name)
+    text
+
+  /** Counts a question that costs a wiki much, and tells whether it may be asked. */
+  def expensive(): Boolean = run.mayAsk()
+
+  /** The notice `key`, in which calls are expanded as in any message. */
+  def notice(key: String, values: String*): String =
+    val text = run.notice(key, values*)
+    if !text.contains("{{") then text
+    else
+      val document = Wikitext.parse(text, site.syntax)
+      Frame.root(run, text).expand(document.nodesWithoutLinks.iterator)
+
+  /** The wiki's own text of the message `key`, else MediaWiki's in English. */
+  def message(key: String): String = run.notice(key)
+
+  def note(kind: Kind): Unit = run.note(kind)
+
+  /** What `#expr` gives for `text`, `None` for what is no expression. */
+  def expression(text: String): Option[String] = Expression.value(text).toOption
+
+/** The arguments that a module or its caller was given, and what a module can have expanded with
+  * them. `parent` is the one of the page that called the module's.
+  */
+private[mediawiki4s] final class ScriptFrame private[expand] (
+    frame: Frame,
+    val parent: Option[ScriptFrame]
+):
+  import ScriptFrame.*
+
+  private val run = frame.run
+
+  /** The page of this frame. */
+  def title: PageTitle = frame.title
+
+  /** The argument called `name`, expanded when it is first asked for. */
+  def argument(name: String): Option[String] = frame.argument(name)
+
+  /** All arguments in MediaWiki's order: the numbered ones first. */
+  def arguments: Vector[(String, String)] =
+    frame.names.flatMap(name => argument(name).map(name -> _))
+
+  /** One with `arguments` of its own, for the page `title` or for this one. */
+  def child(title: Option[Title], arguments: Vector[Passed]): ScriptFrame =
+    val name = title.fold(frame.title)(run.titles.pageTitle)
+    ScriptFrame(frame.called("", name, arguments, startsLine = false), Some(this))
+
+  /** `text` expanded as if it stood in the text of this frame. */
+  def preprocess(text: String): String =
+    // What a page itself holds is not put into another
+    val read = if frame.depth == 0 then Wikitext.parse else Wikitext.parseTranscluded
+    val document = read(text, run.site.syntax)
+    frame.reading(document).expand(document.nodesWithoutLinks.iterator)
+
+  /** `{{title|arguments}}`. */
+  def template(title: Title, arguments: Vector[Ready]): Template =
+    if frame.depth >= run.limits.templateDepth then
+      run.note(Kind.OverLimit("templateDepth"))
+      Template.TooDeep
+    else
+      Substitution.refuseElsewhere(title)
+      val reached = run.pages.template(title, run.titles.pageTitle(title))
+      reached.page match
+        case None =>
+          run.missing(reached.name)
+          Template.Missing
+        case Some(_) if frame.isOpen(reached.name) => Template.Loop
+        case Some(document)                        =>
+          val opened = frame.called(document.source, reached.name, arguments, startsLine = false)
+          Template.Expanded(opened.expand(document.nodesWithoutLinks.iterator))
+
+  /** What the parser function `name` gives for `first` and `rest`, `None` when there is none. */
+  def function(name: String, first: String, rest: Vector[Ready]): Option[String] =
+    run.site.syntax
+      .functionId(name)
+      .flatMap: id =>
+        Functions.result(id, FunctionCall(first, rest, frame)) match
+          case Result.Text(text)     => Some(text)
+          case Result.Wikitext(text) => Some(expanded(Wikitext.parse(text, run.site.syntax), rest))
+          case Result.NotFound       => None
+
+  private def expanded(document: Document, arguments: Vector[Ready]): String =
+    frame
+      .called(document.source, frame.title, arguments, startsLine = false)
+      .expand(document.nodesWithoutLinks.iterator)
+
+private[mediawiki4s] object ScriptFrame:
+
+  /** What comes of a template that a module asks for. */
+  enum Template:
+    case Expanded(text: String)
+    case TooDeep
+    case Missing
+    case Loop
+
+/** An argument that is a text already, in which nothing is expanded. One without a name of its own
+  * has its number as `name`.
+  */
+private[mediawiki4s] final case class Ready(name: String, value: String, isNamed: Boolean)

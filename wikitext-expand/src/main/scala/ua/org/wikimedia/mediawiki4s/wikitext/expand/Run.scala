@@ -21,7 +21,8 @@ private[expand] final class Run(
     val titles: Titles,
     val pages: Templates,
     val limits: Limits,
-    at: Instant
+    at: Instant,
+    scripting: Scripting
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -45,6 +46,9 @@ private[expand] final class Run(
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)
+
+  /** What runs the modules that the page calls. */
+  lazy val scripts: Scripts = scripting.begin(ScriptPage(this))
 
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
@@ -98,8 +102,8 @@ private[expand] final class Run(
   /** Whether `title` is the page itself, which the wiki knows without a question. */
   private def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
 
-  /** Counts a question of `#ifexist`, and tells whether it may be asked. */
-  private def mayAsk(): Boolean =
+  /** Counts a question of `#ifexist` or of a module, and tells whether it may be asked. */
+  def mayAsk(): Boolean =
     expensive += 1
     val isWithin = expensive <= limits.expensive
     if !isWithin then note(Kind.OverLimit("expensive"))

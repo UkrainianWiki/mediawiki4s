@@ -50,7 +50,7 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
       tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
     held += lengthOf(whole)
     made += whole
-    f"$Prefix-${tag.name}-${made.size - 1}%08X$Suffix"
+    markOf(whole, made.size - 1)
 
   /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. Its
     * number goes on from those of the tags, as MediaWiki's: its length counts where the text is put
@@ -73,7 +73,7 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
         text,
         mark =>
           val written = tagOf(mark) match
-            case None                                    => OmittedNotice
+            case None => if isOmission(mark) then OmittedNotice else mark.matched
             case Some(_) if depth >= limits.unstripDepth =>
               passed("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
             // What is over the limit once stays so: no tag after that is put together.
@@ -88,9 +88,18 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
   private def tooLong: String =
     passed("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
-  /** The tag that `mark` stands for, `None` when it stands for [[Marks.OmittedNotice]]. */
+  /** The tag that `mark` stands for. A module can write a mark that stands for none. */
   private def tagOf(mark: Regex.Match): Option[Tag] =
-    Option(mark.group("index")).map(index => made(Integer.parseInt(index, Hexadecimal)))
+    Option(mark.group("index"))
+      .map(Integer.parseUnsignedInt(_, Hexadecimal))
+      .filter(made.indices.contains)
+      .filter(index => markOf(made(index), index) == mark.matched)
+      .map(made)
+
+  private def isOmission(mark: Regex.Match): Boolean =
+    leftOut > 0 && Option(mark.group("index")).isEmpty
+
+  private def markOf(tag: Tag, index: Int): String = f"$Prefix-${tag.name}-$index%08X$Suffix"
 
   /** `text` with what stands in each `<nowiki>` in place of its mark; `None` when that is too much.
     */

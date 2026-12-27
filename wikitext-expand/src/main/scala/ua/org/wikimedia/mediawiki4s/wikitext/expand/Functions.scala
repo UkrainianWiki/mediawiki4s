@@ -15,14 +15,20 @@ private[expand] enum Result:
   case NotFound
 
 /** An argument that is taken apart at its `=`; its value is expanded each time it is asked for. */
-private[expand] final class NamedValue(argument: Argument, frame: Frame):
+private[expand] final class NamedValue(argument: Passed, frame: Frame):
 
-  def isNamed: Boolean = argument.name.isDefined
+  def isNamed: Boolean = argument match
+    case written: Argument => written.name.isDefined
+    case ready: Ready      => ready.isNamed
 
   /** The name, `None` for an argument without a `=`. */
-  def name: Option[String] = argument.name.map(expanded)
+  def name: Option[String] = argument match
+    case written: Argument => written.name.map(expanded)
+    case ready: Ready      => Option.when(ready.isNamed)(Php.trimmed(ready.name))
 
-  def value: String = expanded(argument.value)
+  def value: String = argument match
+    case written: Argument => expanded(written.value)
+    case ready: Ready      => Php.trimmed(ready.value)
 
   private def expanded(part: Part): String = Php.trimmed(frame.expand(part))
 
@@ -32,7 +38,7 @@ private[expand] final class NamedValue(argument: Argument, frame: Frame):
   */
 private[expand] final class FunctionCall(
     val first: String,
-    arguments: Vector[Argument],
+    arguments: Vector[Passed],
     frame: Frame
 ):
   def run: Run = frame.run
@@ -56,6 +62,18 @@ private[expand] final class FunctionCall(
   /** Argument `n`, from 1. */
   def named(n: Int): NamedValue = NamedValue(arguments(n - 1), frame)
 
+  /** Runs the function of a module that this call names (`ScribuntoHooks::invokeHook`). */
+  def script: String =
+    val unnamed = Iterator.from(1)
+    val passed = arguments
+      .drop(1)
+      .map:
+        case ready: Ready if !ready.isNamed => ready.copy(name = unnamed.next().toString)
+        case other                          => other
+    val caller = ScriptFrame(frame, None)
+    if has(1) then run.scripts.invoke(first, apply(1), passed, caller)
+    else run.scripts.withoutFunction
+
 /** A call of a function that MediaWiki gives all its arguments ready, those too that it does not
   * use: `first` stands after the `:`, `rest` are the others.
   */
@@ -70,8 +88,12 @@ private[expand] final class PlainCall(val run: Run, val first: String, val rest:
 /** The parser functions by MediaWiki's ids. */
 private[expand] object Functions:
 
+  /** Runs a module. */
+  val Invoke = "invoke"
+
   private val ById: Map[String, FunctionCall => Result] =
-    Conditions.ById ++ TagFunction.ById ++ Times.ById ++
+    Map[String, FunctionCall => Result](Invoke -> (call => Result.Text(call.script))) ++
+      Conditions.ById ++ TagFunction.ById ++ Times.ById ++
       Vector(
         Conditions.Plain,
         Paths.ById,

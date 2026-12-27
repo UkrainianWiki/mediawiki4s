@@ -11,8 +11,21 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{Siblings, Wikitext}
   *
   * It keeps the templates that it has read apart, so use one for all pages of a wiki; `source` is
   * asked for their texts at every expansion. Several threads may use it at once.
+  *
+  * @param scripting
+  *   runs the modules that `{{#invoke:…}}` calls; with it `source` may be asked on another thread
+  *   than the caller's, which waits meanwhile
   */
-final class Expander(wiki: ExpansionSite, source: PageSource, limits: Limits):
+final class Expander(
+    wiki: ExpansionSite,
+    source: PageSource,
+    limits: Limits,
+    scripting: Scripting
+):
+
+  /** One without modules. */
+  def this(site: ExpansionSite, source: PageSource, limits: Limits) =
+    this(site, source, limits, Scripting.None)
 
   /** One with [[Limits.Default]]. */
   def this(site: ExpansionSite, source: PageSource) = this(site, source, Limits.Default)
@@ -30,5 +43,6 @@ final class Expander(wiki: ExpansionSite, source: PageSource, limits: Limits):
     val page = titles
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
-    val run = Run(site, page, titles, Templates(source, templates, site, titles), limits, at)
-    run.expansion(Wikitext.parse(Siblings.readFrom(text), site.syntax))
+    val pages = Templates(source, templates, site, titles)
+    val run = Run(site, page, titles, pages, limits, at, scripting)
+    scripting.expanding(run.expansion(Wikitext.parse(Siblings.readFrom(text), site.syntax)))

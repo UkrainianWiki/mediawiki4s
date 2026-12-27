@@ -29,6 +29,11 @@ private[expand] object Substitution:
 
   def of(call: Node.Template, frame: Frame): Replacement = Substitution(call, frame).replacement
 
+  /** Stops at a page that no [[PageSource]] has. */
+  def refuseElsewhere(title: Title): Unit =
+    title.interwiki.foreach(name => throw Unsupported(Kind.OtherWiki(name)))
+    if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
+
   private def asWritten(
       open: String,
       name: String,
@@ -122,8 +127,7 @@ private final class Substitution(call: Node.Template, frame: Frame):
       val limit = run.limits.templateDepth.toString
       Marks.errorSpan(run.notice("parser-template-recursion-depth-warning", limit))
     else
-      title.interwiki.foreach(name => throw Unsupported(Kind.OtherWiki(name)))
-      if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
+      Substitution.refuseElsewhere(title)
       val reached = run.pages.template(title, name)
       val page = reached.name
       if frame.isOpen(page) then

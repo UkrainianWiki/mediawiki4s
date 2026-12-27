@@ -66,13 +66,13 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         case _                    => ()
 
   /** Lets the memory count what only the host or a half done expression has. */
-  private[vm] def hold(what: AnyRef): Unit =
+  private[lua] def hold(what: AnyRef): Unit =
     if heldCount >= held.length then held = Array.copyOf(held, held.length << 1)
     held(heldCount) = what
     heldCount += 1
 
   /** Forgets the last that was held. */
-  private[vm] def release(): Unit =
+  private[lua] def release(): Unit =
     heldCount -= 1
     held(heldCount) = Nil
 
@@ -95,6 +95,8 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       restoring:
         // PHP calls Lua by a function of its own
         hostCalls += 1
+        // An error of this call is not the business of an `xpcall` around it
+        handler = None
         enter(Frame.Host)
         invoke(function, arguments)
     catch case _: StackOverflowError => throw Meter.Stopped(Meter.Limit.Depth)
@@ -136,7 +138,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   /** Calls `function`, by its `__call` if it is none, from a function of the host or for a
     * metamethod.
     */
-  private[vm] def invoke(function: Value, arguments: Array[Value]): Array[Value] =
+  private[lua] def invoke(function: Value, arguments: Array[Value]): Array[Value] =
     descend()
     val results = function match
       case ready: LuaFunction => ready.call(arguments)
@@ -184,7 +186,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   // Errors
 
   /** Throws `value` as it is. */
-  private[vm] def raise(value: Value): Nothing =
+  private[lua] def raise(value: Value): Nothing =
     throw LuaError(handler.fold(value)(function => first(invoke(function, Array(value)))))
 
   /** Throws what no program can catch, unless there is no room for one more call: that is an error
@@ -246,12 +248,12 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     meter.steps(1 + length / Meter.BytesOfStep)
 
   /** What a function has made. */
-  private[vm] def made(bytes: Array[Byte]): LuaString =
+  private[lua] def made(bytes: Array[Byte]): LuaString =
     count(bytes.length)
     if bytes.length == 0 then LuaString.Empty else LuaString(bytes)
 
   /** What a message is, with a character for each byte. */
-  private[vm] def madeOf(raw: String): LuaString =
+  private[lua] def madeOf(raw: String): LuaString =
     count(raw.length)
     LuaString.ofRaw(raw)
 

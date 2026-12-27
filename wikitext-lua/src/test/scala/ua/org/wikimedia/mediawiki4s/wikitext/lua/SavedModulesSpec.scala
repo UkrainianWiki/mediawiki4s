@@ -1,0 +1,49 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.lua
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, Compared}
+
+/** What `scripts/wikitext-truth.sh save-modules` saved. */
+object SavedModules:
+
+  lazy val answers: Answers = Answers.savedIn("/modules/mediawiki-1.47.jsonl")
+
+  private val lua = LuaModules()
+
+  /** What is not the same, `None` when all is. */
+  def difference(answer: Answer): Option[String] =
+    Compared.of(answer, answers, lua).copy(alike = withoutId).difference
+
+  /** MediaWiki makes the id of an error's notice from the calls that led to it. */
+  private def withoutId(text: String): String =
+    text.replaceAll("mw-scribunto-error-[0-9a-f]{8}", "mw-scribunto-error-")
+
+/** Compares what modules give with MediaWiki's own answers. */
+class SavedModulesSpec extends AnyFlatSpec with Matchers:
+
+  private def NotKnown = "asks for a message of the wiki that is not there, which is a problem"
+
+  /** Answers that we do not give, with the reason. */
+  private val Others = Map(
+    "environment-9" -> "string.uupper and string.ulower, which mw.ustring adds",
+    "line-4" -> NotKnown,
+    "line-8" -> NotKnown,
+    "line-12" -> NotKnown,
+    "line-16" -> NotKnown,
+    "mark-4" -> "MediaWiki numbers the marks of a page with modules from 1, seen in a cut mark only"
+  )
+
+  private val byGroup =
+    SavedModules.answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
+
+  for group <- byGroup.keySet.toVector.sorted do
+    s"The pages $group" should "be as MediaWiki has them" in {
+      val wrong =
+        byGroup(group).flatMap(answer => SavedModules.difference(answer).map(answer.page.id -> _))
+      val (known, others) = wrong.partition((id, _) => Others.contains(id))
+      withClue(others.map((_, text) => text).take(5).mkString("\n", "\n", "\n")):
+        others.map((id, _) => id) shouldBe empty
+      known.map((id, _) => id).toSet shouldBe Others.keySet.filter(_.startsWith(s"$group-"))
+    }
