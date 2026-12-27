@@ -1,12 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import scala.concurrent.duration.*
 
 import org.scalatest.compatible.Assertion
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.wikitext.Span
 
 import Expanding.*
 import Problem.Kind
@@ -70,6 +74,18 @@ class BoundsSpec extends AnyFlatSpec with Matchers:
     expansion.problems.map(_.kind) should contain(Kind.OverLimit("includeBytes"))
   }
 
+  it should "be as short as the limits say, also where it is written out" in {
+    val limits = Limits.Default.copy(includeBytes = 10)
+    val within = s"{{#if:${"a" * 196}|y|n}}"
+    expand(within, templates(), limits).text shouldBe "y"
+    for name <- Vector("a" * 201, "{{{x|" + "a" * 201 + "}}}", "[[" + "a" * 201 + "]]") do
+      val page = s"{{#if:$name|y|n}}"
+      val expansion = expand(page, templates(), limits)
+      expansion.text shouldBe page
+      expansion.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("includeBytes"))
+    expand("a" * 201, templates(), limits).text shouldBe "a" * 201
+  }
+
   "#switch" should "not expand a name that it skips" in {
     val source = templates("A" -> "{{#switch:a|a|{{formatnum:1}}=x|b=y}}")
     expand("{{A}}", source).text shouldBe "x"
@@ -81,6 +97,29 @@ class BoundsSpec extends AnyFlatSpec with Matchers:
     val page = "{{A}}<ref>a</ref><ref>b</ref>"
     val expansion = expand(page, templates("A" -> "a"), limits)
     expansion.problems.map(_.call.start).distinct shouldBe Vector(5, 17)
+  }
+
+  it should "name the page when it is passed there" in {
+    val expansion = expand("x", templates(), Limits.Default.copy(nodes = 0))
+    expansion.problems.map(_.call) shouldBe Vector(Span(0, 1))
+  }
+
+  "A page" should "be asked for once in an expansion" in {
+    val asked = AtomicInteger()
+    val changing = new PageSource:
+      def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+        titles
+          .map: title =>
+            if title == PageTitle("Шаблон:R") then
+              title -> PageAnswer.Found("#REDIRECT [[Шаблон:A]]", None)
+            else
+              val time = asked.incrementAndGet()
+              title -> PageAnswer.Found(s"$time", Some(RevisionId(time)))
+          .toMap
+      def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty
+    val expansion = expand("{{R}}{{A}}", changing)
+    expansion.text shouldBe "11"
+    expansion.used.pages(PageTitle("Шаблон:A")) shouldBe Some(RevisionId(1))
   }
 
   "What was used" should "name the pages that the source does not know" in {

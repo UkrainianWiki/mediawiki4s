@@ -21,6 +21,9 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
   /** How much has been written out. */
   private var bytes = 0L
 
+  /** How many characters the tags have. */
+  private var held = 0L
+
   /** How many templates were left out. */
   private var leftOut = 0
   // scalafix:on DisableSyntax.var
@@ -30,11 +33,23 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
   def size: Int = made.size
 
   /** Forgets the tags after the first `size`. */
-  def cutTo(size: Int): Unit = made.takeInPlace(size)
+  def cutTo(size: Int): Unit =
+    held -= made.iterator.drop(size).map(lengthOf).sum
+    made.takeInPlace(size)
+
+  /** Whether `length` characters more may be held in tags. */
+  def mayHold(length: Long): Boolean = held + length <= limits.mostText
+
+  private def lengthOf(tag: Tag): Long =
+    tag.attributeText.length.toLong + tag.content.fold(0)(_.length) +
+      tag.attributes.iterator.map((name, value) => name.length.toLong + value.length).sum
 
   /** Keeps `tag`, with those in its attributes written out, and gives its mark. */
   def add(tag: Tag): String =
-    made += tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
+    val whole =
+      tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
+    held += lengthOf(whole)
+    made += whole
     f"$Prefix-${tag.name}-${made.size - 1}%08X$Suffix"
 
   /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. Its
@@ -61,27 +76,35 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
             case None                                    => OmittedNotice
             case Some(_) if depth >= limits.unstripDepth =>
               passed("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
-            case Some(tag) =>
+            // What is over the limit once stays so: no tag after that is put together.
+            case Some(_) if bytes > limits.unstripBytes => tooLong
+            case Some(tag)                              =>
               val inside = source(tag)
               bytes += Escaping.bytes(inside)
-              if bytes > limits.unstripBytes then
-                passed("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
-              else writtenOut(inside, depth + 1)
+              if bytes > limits.unstripBytes then tooLong else writtenOut(inside, depth + 1)
           Matcher.quoteReplacement(written)
       )
+
+  private def tooLong: String =
+    passed("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
   /** The tag that `mark` stands for, `None` when it stands for [[Marks.OmittedNotice]]. */
   private def tagOf(mark: Regex.Match): Option[Tag] =
     Option(mark.group("index")).map(index => made(Integer.parseInt(index, Hexadecimal)))
 
-  /** `text` with what stands in each `<nowiki>` in place of its mark. */
-  def withoutNowiki(text: String): String =
-    Mark.replaceAllIn(
-      text,
-      mark =>
-        val tag = tagOf(mark).filter(_.name.equalsIgnoreCase("nowiki"))
-        Matcher.quoteReplacement(tag.fold(mark.matched)(_.content.getOrElse("")))
-    )
+  /** `text` with what stands in each `<nowiki>` in place of its mark; `None` when that is too much.
+    */
+  def withoutNowiki(text: String): Option[String] =
+    val length = Mark.findAllMatchIn(text).flatMap(nowiki).map(_.length.toLong).sum
+    Option.when(length <= limits.mostText):
+      Mark.replaceAllIn(
+        text,
+        mark => Matcher.quoteReplacement(nowiki(mark).getOrElse(mark.matched))
+      )
+
+  /** What stands in the `<nowiki>` of `mark`. */
+  private def nowiki(mark: Regex.Match): Option[String] =
+    tagOf(mark).filter(_.name.equalsIgnoreCase("nowiki")).map(_.content.getOrElse(""))
 
   private def source(tag: Tag): String =
     val attributes = tag.attributes.map(attribute(_, _))

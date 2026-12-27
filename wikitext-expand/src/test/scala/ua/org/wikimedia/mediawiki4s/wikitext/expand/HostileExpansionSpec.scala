@@ -112,6 +112,32 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     expansion.text should startWith("aExampleWiki:Зразок")
   }
 
+  "Large tags of a small page" should "not be held without a bound" in {
+    val large = "<ref>" + "a" * 1_000_000 + "</ref>"
+    val held = soon("{{A|x}}" * 20_000, "A" -> large)
+    limitsOf(held) should contain("includeBytes")
+    held.tags.size should be <= 41
+    limitsOf(soon("{{A}}" * 20_000, "A" -> large)) shouldBe Set("unstripBytes")
+  }
+
+  "Large texts in <nowiki>" should "not be put together without a bound" in {
+    val large = "<nowiki>" + "a" * 1_000_000 + "</nowiki>"
+    val page = "{{#tag:syntaxhighlight|{{B}}}}"
+    val expansion = soon(page, "A" -> large, "B" -> "{{A}}" * 10_000)
+    expansion.text shouldBe page
+    limitsOf(expansion) shouldBe Set("includeBytes")
+  }
+
+  "A template that is too long already" should "not be made longer" in {
+    val times = 250_000
+    val latin = soon(s"{{X|${"a" * 1_000_000}}}", "X" -> "{{{1}}}" * times)
+    limitsOf(latin) shouldBe Set("includeBytes")
+    val twoBytes = soon(s"{{X|${"я" * 1_100_000}}}", "X" -> "{{{1}}}" * times)
+    limitsOf(twoBytes) shouldBe Set("includeBytes")
+    val calls = soon("{{A}}" * 20_000, "A" -> "я" * 1_100_000)
+    limitsOf(calls) shouldBe Set("includeBytes")
+  }
+
   "What an expander keeps" should "be small" in {
     heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
   }

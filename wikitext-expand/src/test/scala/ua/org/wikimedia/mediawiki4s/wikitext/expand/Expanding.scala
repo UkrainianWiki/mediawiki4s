@@ -41,11 +41,15 @@ final case class Compared(answer: Answer, ours: Expansion):
     val around = answer.expanded.split(MarkOfTruth, -1).toVector.map(Pattern.quote)
     val tags = MarkOfTruth.r
       .findAllMatchIn(answer.expanded)
-      .map(mark => s"<${Pattern.quote(mark.group(1))}\\b.*?>")
+      .map(mark => tagCalled(Pattern.quote(mark.group(1))))
       .toVector
     val isOurs = tags.nonEmpty &&
       around.zipAll(tags, "", "").map(_ + _).mkString("(?s)", "", "").r.matches(ours.text)
     if isOurs then ours.text else answer.expanded
+
+  /** One tag called `name`, to its end when it has one. */
+  private def tagCalled(name: String): String =
+    s"<$name\\b(?:[^>]*/>|[^>]*+>(?:(?!</?$name\\b).)*+(?:</$name\\s*+>)?)"
 
   private def MarkOfTruth = "\u007f'\"`UNIQ--([^\u007f]*?)-[0-9A-F]{8}-QINU`\"'\u007f"
 

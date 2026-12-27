@@ -35,6 +35,8 @@ private[expand] final class Templates(
     site: ExpansionSite,
     titles: Titles
 ):
+  /** What the source told of each page: it is asked once, so all that is put in is of one time. */
+  private val answers = mutable.Map.empty[PageTitle, Option[PageAnswer]]
   private val reached = mutable.Map.empty[PageTitle, Reached]
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
@@ -105,7 +107,7 @@ private[expand] final class Templates(
   private def textOf(title: Title, name: PageTitle): Option[String] =
     if title.ns.value < Namespace.Main.value then None
     else
-      source.pages(Vector(name)).get(name) match
+      answers.getOrElseUpdate(name, source.pages(Vector(name)).get(name)) match
         case Some(PageAnswer.Found(text, revision)) =>
           pages(name) = revision
           Some(text)

@@ -18,7 +18,7 @@ private[expand] object Substitution:
     val written = frame.expand(parameter.name)
     frame.argument(Php.trimmed(written)) match
       case Some(value) if frame.run.takesArgument(value) => Replacement.Text(value)
-      case Some(value) => Replacement.Text(s"$value$ArgumentOmitted")
+      case Some(value) => Replacement.Items(Iterator(value, ArgumentOmitted))
       case None        =>
         parameter.defaults.headOption match
           case Some(default) => Replacement.Items(Frame.items(default))
@@ -141,11 +141,9 @@ private final class Substitution(call: Node.Template, frame: Frame):
 
   /** `text` as it is put in for the call of `page`, or of what is no page. */
   private def finished(text: String, isPlain: Boolean, page: Option[PageTitle]): Replacement =
-    val put =
-      if isPlain then run.escaped(text)
-      else if beginsLine(text) && !frame.isAtLineStart(call) then s"\n$text"
-      else text
-    if run.takesTemplate(put) then Replacement.Text(put)
+    val put = if isPlain then run.escaped(text) else text
+    val line = if !isPlain && beginsLine(text) && !frame.isAtLineStart(call) then "\n" else ""
+    if run.takesTemplate(line, put) then Replacement.Items(Iterator(line, put))
     else
       val name = page.fold(whole.stripPrefix(":"))(_.value)
       Replacement.Text(s"${link(name)}${run.marks.omitted()}")

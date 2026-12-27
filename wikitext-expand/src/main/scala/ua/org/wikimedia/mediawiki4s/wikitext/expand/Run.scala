@@ -47,9 +47,11 @@ private[expand] final class Run(
   private var argumentBytes = 0L
   private var expensive = 0
   private var readsTime = false
+  private var isInCall = false
   // scalafix:on DisableSyntax.var
 
   def expansion(document: Document): Expansion =
+    call = Span(0, document.source.length)
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
     val text = marks.writtenOut(marked)
@@ -114,6 +116,7 @@ private[expand] final class Run(
     val (tags, before) = (marks.size, facts)
     val known = problems.size
     call = node.span
+    isInCall = true
     val isWhole =
       try
         body
@@ -127,6 +130,7 @@ private[expand] final class Run(
           note(unsupported.kind)
           out ++= node.span.in(source)
           false
+      finally isInCall = false
     pieces += Piece(node.span, Span(from, out.length))
     isWhole
 
@@ -161,9 +165,15 @@ private[expand] final class Run(
       try expand
       finally depth -= 1
 
-  /** Whether calls may put in `text` too. */
-  def takesTemplate(text: String): Boolean =
-    val bytes = withText(templateBytes, text)
+  /** Tells that a tag of `length` characters is to be held. A page's own are held anyway; those
+    * that its calls make are not without a bound.
+    */
+  def hold(length: Long): Unit =
+    if isInCall && !marks.mayHold(length) then throw Unsupported.TooLong
+
+  /** Whether calls may put in `before`, which is ASCII, and `text` too. */
+  def takesTemplate(before: String, text: String): Boolean =
+    val bytes = withText(templateBytes + before.length, text)
     bytes.foreach(templateBytes = _)
     bytes.isDefined
 
@@ -178,12 +188,32 @@ private[expand] final class Run(
     // A text has a byte for each of its characters at least.
     val whole =
       Option
-        .when(bytes + text.length <= limits.includeBytes)(bytes + Escaping.bytes(text))
+        .when(bytes + text.length <= limits.includeBytes)(bytes + bytesOf(text))
         .filter(_ <= limits.includeBytes)
     if whole.isEmpty then note(Kind.OverLimit("includeBytes"))
     whole
 
+  /** The bytes of the last long texts that were counted: a template may be given one of them many
+    * times.
+    */
+  private val longTexts = mutable.Queue.empty[(String, Long)]
+
+  private def bytesOf(text: String): Long =
+    if text.length < Run.LongText then Escaping.bytes(text)
+    else
+      longTexts
+        .collectFirst { case (known, bytes) if known eq text => bytes }
+        .getOrElse:
+          val bytes = Escaping.bytes(text)
+          if longTexts.size == Run.LongKept then longTexts.dequeue(): Unit
+          longTexts += text -> bytes
+          bytes
+
 private[expand] object Run:
+
+  /** Texts from this length are worth keeping the number of their bytes, for so many of them. */
+  private val LongText = 10_000
+  private val LongKept = 8
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255

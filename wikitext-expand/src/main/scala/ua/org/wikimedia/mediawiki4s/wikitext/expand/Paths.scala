@@ -34,7 +34,7 @@ private[expand] object Paths:
     val from = if offset < 0 then math.max(0, parts.size + offset) else math.min(offset, parts.size)
     val rest = parts.drop(from.toInt)
     if length == 0 then rest
-    else if length < 0 then rest.dropRight(math.min(-length, rest.size).toInt)
+    else if length < 0 then rest.dropRight(-math.max(length, -rest.size.toLong).toInt)
     else rest.take(math.min(length, rest.size).toInt)
 
   /** The path that `first` is when it is read from the page of the second argument. */

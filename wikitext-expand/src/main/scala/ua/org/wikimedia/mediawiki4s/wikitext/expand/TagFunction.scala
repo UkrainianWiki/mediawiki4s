@@ -27,7 +27,10 @@ private[expand] object TagFunction:
     val run = call.run
     Text:
       if run.site.syntax.words.extensionTags(name) then
-        val text = if WithoutNowiki(name) then content.map(run.marks.withoutNowiki) else content
+        val text = if WithoutNowiki(name) then
+          content.map(run.marks.withoutNowiki(_).getOrElse(throw Unsupported.TooLong))
+        else content
+        run.hold(text.fold(0L)(_.length.toLong))
         run.marks.add(Tag(name, "", attributes.toVector, text, s"</$name>"))
       else
         val written = attributes.map: (attribute, value) =>

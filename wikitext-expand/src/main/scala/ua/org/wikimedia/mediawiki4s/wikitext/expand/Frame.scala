@@ -53,7 +53,7 @@ private[expand] final class Frame private (
     expand(
       nodes,
       (out, text) =>
-        if out.length + text.length > run.limits.mostText then throw TooLong
+        if out.length + text.length > run.limits.mostText then throw Unsupported.TooLong
         out ++= text
     )
 
@@ -81,7 +81,7 @@ private[expand] final class Frame private (
 
   private def walk(nodes: Iterator[Item], out: StringBuilder): Unit = walk(nodes, out, _ ++= _)
 
-  /** Puts the text of `nodes` in `out`, that of calls by `add`. */
+  /** Puts the text of `nodes` in `out` by `add`. */
   private def walk(
       nodes: Iterator[Item],
       out: StringBuilder,
@@ -95,14 +95,14 @@ private[expand] final class Frame private (
       if !waiting.top.hasNext then waiting.pop(): Unit
       else
         waiting.top.next() match
-          case text: String                     => out ++= text
-          case Node.Text(span)                  => out ++= span.in(source)
+          case text: String                     => add(out, text)
+          case Node.Text(span)                  => add(out, span.in(source))
           case _: (Node.Comment | Node.Ignored) => ()
           case call: Node.Template              => put(Substitution.of(call, this))
           case parameter: Node.Parameter        => put(Substitution.of(parameter, this))
-          case tag: Node.Extension              => out ++= mark(tag)
+          case tag: Node.Extension              => add(out, mark(tag))
           case Node.Heading(_, _, children)     => waiting.push(children.iterator)
-          case node: Node                       => out ++= node.span.in(source)
+          case node: Node                       => add(out, node.span.in(source))
 
   /** Whether `call` stands first in its line. */
   def isAtLineStart(call: Node): Boolean =
@@ -110,6 +110,7 @@ private[expand] final class Frame private (
 
   /** Keeps a tag (`Parser::extensionSubstitution`), whose pieces MediaWiki expands one by one. */
   private def mark(tag: Node.Extension): String =
+    run.hold((tag.span.end - tag.span.start).toLong)
     val opening = source.substring(tag.span.start + 1, tag.content.fold(tag.span.end)(_.start))
     val inside = opening.stripSuffix(">").stripSuffix(if tag.content.isEmpty then "/" else "")
     val name = tag.span.in(source).slice(1, 1 + tag.tag.length)
@@ -183,8 +184,6 @@ private[expand] object Frame:
 
   /** An argument as it is written; one with a name loses the blanks around its value. */
   private final case class Given(value: Part, isNamed: Boolean)
-
-  private def TooLong = Unsupported(Problem.Kind.OverLimit("includeBytes"))
 
   private val ErrorStart = "<span class=\"error\">"
 
