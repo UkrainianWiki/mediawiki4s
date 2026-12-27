@@ -2,6 +2,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import type { useList } from '../state/useList.ts'
 import { inputOf, openForm } from './inputs/testing.ts'
 import { opened, press } from './review.testing.ts'
 import {
@@ -90,6 +91,43 @@ describe('sent to another id while it is open', () => {
     await settle()
     await vi.waitFor(() => expect(lineOfFocus()).toContain('No id'))
     expect(changes(editor)).toBe('1 change')
+  })
+})
+
+describe('sent to the id of a row that the person has removed', () => {
+  const removed = async (editor: VueWrapper): Promise<void> => {
+    const { list } = editor.vm as unknown as { list: ReturnType<typeof useList> }
+    list.remove(list.rows.value[3]!.key)
+    await settle()
+  }
+
+  test('it goes to the row, which stands in the list as removed', async () => {
+    roomOf(1200)
+    const { editor } = await openEditor(wikitext)
+    await removed(editor)
+    void go(editor, 'S/N')
+    await vi.waitFor(() => expect(lineOfFocus()).toContain('No id'))
+    expect(editor.find('.ml-told').exists()).toBe(false)
+  })
+
+  test('the form of another row is left for it, as a removed row has none', async () => {
+    roomOf(1200)
+    const { editor } = await openEditor(wikitext)
+    await removed(editor)
+    await openForm(editor)
+    void go(editor, 'S/N')
+    await vi.waitFor(() => expect(lineOfFocus()).toContain('No id'))
+    expect(editor.find('.ml-form').exists()).toBe(false)
+  })
+
+  test('a row that stays goes before a removed one of the same id', async () => {
+    roomOf(1200)
+    const { editor } = await openEditor(wikitext)
+    const { list } = editor.vm as unknown as { list: ReturnType<typeof useList> }
+    list.remove(list.rows.value[1]!.key)
+    await settle()
+    void go(editor, '99-002')
+    await vi.waitFor(() => expect(lineOfFocus()).toContain('Two again'))
   })
 })
 

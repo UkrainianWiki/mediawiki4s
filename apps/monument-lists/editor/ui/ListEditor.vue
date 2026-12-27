@@ -473,10 +473,18 @@ async function closeWikidata(): Promise<void> {
     else keepFocus()
   })
 }
-/** `run` once a dialog that closes has given the focus back, which it does in its own time. */
+/** How often the person was taken to a row that they or an address named. */
+let taken = 0
+/**
+ * `run` once a dialog that closes has given the focus back, which it does in its own time; not
+ * where the person is taken to a row meanwhile, which keeps the focus.
+ */
 async function afterDialog(run: () => void): Promise<void> {
+  const before = taken
   await nextTick()
-  setTimeout(run)
+  setTimeout(() => {
+    if (taken === before) run()
+  })
 }
 /** The window that a button opened is closed: the focus goes back to it. */
 const backTo = (button: InstanceType<typeof CdxButton> | null): Promise<void> =>
@@ -592,9 +600,12 @@ function toReview(): void {
 
 /** From the window to a row, which is shown whatever the search asks for. */
 async function goTo(key: number): Promise<void> {
+  taken++
   settling.value = false
   reviewing.value = false
   reveal()
+  // A removed row has no form: the one of another row gives way to the list.
+  if (!rows.value.some(row => row.key === key)) opened.value = undefined
   await nextTick()
   await goOn(key, 'row')
 }
@@ -616,7 +627,8 @@ async function goToWanted(): Promise<void> {
   if (!id || !revision.value) return
   tell('')
   await nextTick()
-  const found = rows.value.find(row => idText(row) === id)
+  // One that will be saved before one that is removed.
+  const found = [...rows.value, ...listed.value].find(row => idText(row) === id)
   if (found) await goTo(found.key)
   else tell(msg('open-not-found', id))
 }
