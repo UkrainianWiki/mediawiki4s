@@ -258,7 +258,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     LuaString.ofRaw(raw)
 
   /** `bytes` from `from` until `until`. */
-  private[vm] def cut(bytes: Array[Byte], from: Int, until: Int): LuaString =
+  private[lua] def cut(bytes: Array[Byte], from: Int, until: Int): LuaString =
     count(until - from)
     if from == until then LuaString.Empty else LuaString(Arrays.copyOfRange(bytes, from, until))
 

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
-import java.nio.ByteBuffer
+import java.nio.{ByteBuffer, CharBuffer}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.charset.{CharacterCodingException, CodingErrorAction}
 import java.text.Normalizer
@@ -34,6 +34,19 @@ private[lua] object Utf8:
     (char < ' ' && char != '\n' && char != '\t' && char != '\r') ||
       char == '\ufffe' || char == '\uffff'
 
+  def isValid(text: LuaString): Boolean =
+    text.bytes.forall(_ >= 0) || valid(text).isDefined
+
+  /** What of `text` is UTF-8, up to the first byte that is not. */
+  def validPart(text: LuaString): String =
+    val in = ByteBuffer.wrap(text.bytes)
+    val out = CharBuffer.allocate(text.length)
+    val decoder = UTF_8.newDecoder
+      .onMalformedInput(CodingErrorAction.REPORT)
+      .onUnmappableCharacter(CodingErrorAction.REPORT)
+    decoder.decode(in, out, true): Unit
+    out.flip().toString
+
   /** `text` when it is UTF-8. */
   def valid(text: LuaString): Option[String] =
     val decoder = UTF_8.newDecoder
@@ -42,8 +55,20 @@ private[lua] object Utf8:
     try Some(decoder.decode(ByteBuffer.wrap(text.bytes)).toString)
     catch case _: CharacterCodingException => None
 
-  /** One U+FFFD for each sequence that is cut short or stands for no character, and for each byte
-    * that begins none.
+  /** `text` with `?` for what is not UTF-8 (`mb_strtoupper`). */
+  def questioned(text: LuaString): String =
+    // Java takes the three bytes of a surrogate as one wrong character, PHP as three
+    val apart = Surrogate.replaceAllIn(text.raw, "\u00ff")
+    UTF_8.newDecoder
+      .onMalformedInput(CodingErrorAction.REPLACE)
+      .replaceWith("?")
+      .decode(ByteBuffer.wrap(LuaString.ofRaw(apart).bytes))
+      .toString
+
+  private val Surrogate = "\u00ed(?=[\u00a0-\u00bf])".r
+
+  /** One U+FFFD for each sequence that is cut short or stands for no character, and for each
+    * byte that begins none.
     */
   private def replaced(bytes: Array[Byte]): String =
     val out = StringBuilder()

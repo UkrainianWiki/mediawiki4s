@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
-import java.nio.charset.StandardCharsets.UTF_8
 
 import scala.annotation.unused
 
@@ -19,6 +18,13 @@ private[lua] final class Host(
     pages: ModulePages,
     absent: Set[String]
 ):
+
+  private val exchange = Exchange(machine)
+  import exchange.{fail, field, library, set}
+  export exchange.text
+
+  private val ustring = Ustring(exchange)
+  private val texts = TextFunctions(page, exchange)
 
   /** The frames of the running module. */
   val frames: Frames = Frames(page, fail)
@@ -64,12 +70,23 @@ private[lua] final class Host(
       case other           => sys.error(other.kind)
     val options = LuaTable(machine.meter, 0, 0)
     machine.call(field(mw, "setupInterface"), Array(options)): Unit
+    setUpLibrary(LuaFiles.Ustring, ustring.functions, ustring.options)
+    addToString(mw)
+    setUpLibrary(LuaFiles.Text, texts.functions, texts.options)
     val extensions = LuaTable(machine.meter, 0, 0)
     set(extensions, "ParserFunctions", library("expr" -> expression))
     set(mw, "ext", extensions)
     watch(extensions, "mw.ext", _ => true)
     watch(mw, "mw", Elsewhere)
     field(mw, "executeModule")
+
+  /** `("ї"):uupper()`. */
+  private def addToString(mw: LuaTable): Unit =
+    (field(machine.globals, "string"), field(mw, "ustring")) match
+      case (string: LuaTable, ustring: LuaTable) =>
+        set(string, "uupper", field(ustring, "upper"))
+        set(string, "ulower", field(ustring, "lower"))
+      case _ => ()
 
   private def runFile(name: String): Value =
     val chunk = LuaFiles.required(name).getOrElse(sys.error(name))
@@ -97,10 +114,17 @@ private[lua] final class Host(
   private def offer(functions: (String, Arguments => Array[Value])*): Unit =
     set(machine.globals, "mw_interface", library(functions*))
 
-  private def library(functions: (String, Arguments => Array[Value])*): LuaTable =
-    val table = LuaTable(machine.meter, 0, functions.size)
-    functions.foreach((name, body) => set(table, name, LuaFunction.host(machine)(body)))
-    table
+  /** Runs the file `name`, which makes a library of these functions. */
+  private def setUpLibrary(
+      name: String,
+      functions: Seq[(String, Arguments => Array[Value])],
+      options: LuaTable
+  ): Unit =
+    offer(functions*)
+    runFile(name) match
+      case library: LuaTable =>
+        machine.call(field(library, "setupInterface"), Array(options)): Unit
+      case other => sys.error(other.kind)
 
   /** Stops the module that asks `table`, called `name`, for a library that is only on a wiki. */
   private def watch(table: LuaTable, name: String, isMissing: String => Boolean): Unit =
@@ -152,22 +176,9 @@ private[lua] final class Host(
     val written = pages
       .json(name)
       .getOrElse(fail(s"bad argument #1 to 'mw.loadJsonData' ('$name' is not a valid JSON page)"))
-    Json.read(written).fold(Nil)(valueOf)
-
-  private def valueOf(json: Json): Value = json match
-    case Json.Null          => Nil
-    case Json.Truth(value)  => Bool(value)
-    case Json.Number(value) => Num(value)
-    case Json.Text(value)   => text(value)
-    case Json.Entries(all)  =>
-      val isList = all.iterator.zipWithIndex.forall((entry, index) => entry(0) == index.toLong)
-      val table = LuaTable(machine.meter, 0, 0)
-      machine.hold(table)
-      all.iterator.zipWithIndex.foreach: (entry, index) =>
-        val (key, value) = entry
-        table.set(if isList then Num(index + 1) else PhpArray.valueOf(key), valueOf(value))
-      machine.release()
-      table
+    Json
+      .read(LuaString.of(written))
+      .fold(_ => Nil, value => exchange.toLua(TextFunctions.forLua(value)))
 
   private def expression(call: Arguments): Array[Value] = call(1) match
     case text: LuaString =>
@@ -180,20 +191,25 @@ private[lua] final class Host(
 
   // Values
 
-  def text(text: String): LuaString = machine.made(text.getBytes(UTF_8))
-
-  /** An error that a module may catch. */
-  private def fail(message: String): Nothing = machine.raise(text(message))
-
   private def none: Array[Value] = Array.empty
 
   private def string(call: Arguments, number: Int): String = Utf8.repaired(call.text(number))
 
+  /** The texts of a table. When one of them is not UTF-8, all are cleaned. */
   private def entries(call: Arguments, number: Int): Vector[(PhpArray.Key, String)] =
-    PhpArray.entries(
-      call.table(number),
-      key => fail(s"Collision for array key $key when passing data from Lua to PHP")
-    )
+    val all = exchange.toPhp(call.table(number)) match
+      case Php.Entries(all) => all
+      case _                => Vector.empty
+    val areValid = all.forall:
+      case (key, Php.Text(value)) =>
+        Utf8.isValid(value) && (key match
+          case name: LuaString => Utf8.isValid(name)
+          case _               => true)
+      case _ => true
+    val read = if areValid then Utf8.repaired else Utf8.cleaned
+    all.collect:
+      case (key: Long, Php.Text(value))      => key -> read(value)
+      case (key: LuaString, Php.Text(value)) => read(key) -> read(value)
 
   private def tableOf(entries: Vector[(PhpArray.Key, String)]): LuaTable =
     val table = LuaTable(machine.meter, 0, 0)
@@ -201,11 +217,6 @@ private[lua] final class Host(
     entries.foreach((key, value) => table.set(PhpArray.valueOf(key), text(value)))
     machine.release()
     table
-
-  private def field(table: LuaTable, name: String): Value = table.get(LuaString.of(name))
-
-  private def set(table: LuaTable, name: String, value: Value): Unit =
-    table.set(LuaString.of(name), value)
 
 private object Host:
 
@@ -219,11 +230,9 @@ private object Host:
     "smw",
     "site",
     "uri",
-    "ustring",
     "language",
     "message",
     "title",
-    "text",
     "html",
     "hash",
     "svg"

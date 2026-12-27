@@ -81,6 +81,13 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
 
   def note(kind: Kind): Unit = run.note(kind)
 
+  /** `text` without the marks of tags. */
+  def withoutTags(text: String): String = Marks.removed(text)
+
+  /** `text` with `change` made on each whole `<nowiki>`, which stands in place of its mark. */
+  def withNowiki(text: String)(change: String => String): String =
+    run.marks.withNowiki(text)(change)
+
   /** What `#expr` gives for `text`, `None` for what is no expression. */
   def expression(text: String): Option[String] = Expression.value(text).toOption
 

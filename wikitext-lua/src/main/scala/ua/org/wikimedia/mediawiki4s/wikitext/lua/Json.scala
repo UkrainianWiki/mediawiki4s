@@ -1,32 +1,136 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
-import java.util.Locale
-
 import scala.collection.mutable
 import scala.util.control.NoStackTrace
 import scala.util.matching.Regex
 
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.PhpArray.Key
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.PhpNumber
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Buffer, LuaString}
 
-/** A value of JSON as PHP has it: a list and an object are the same array. */
-private[lua] enum Json:
-  case Null
-  case Truth(value: Boolean)
-  case Number(value: Double)
-  case Text(value: String)
-  case Entries(all: Vector[(Key, Json)])
-
+/** JSON as PHP reads and writes it (`json_decode` and `json_encode`). */
 private[lua] object Json:
 
-  /** `text` read as `json_decode` does, `None` when it is no JSON. */
-  def read(text: String): Option[Json] =
-    try Some(JsonReader(text).whole)
-    catch case NoJson => None
+  /** What is wrong with a text, by the message of MediaWiki that tells it. */
+  enum Fault(val message: String) extends RuntimeException(message) with NoStackTrace:
+    case Depth extends Fault("json-error-depth")
+    case Mismatch extends Fault("json-error-state-mismatch")
+    case Control extends Fault("json-error-ctrl-char")
+    case Syntax extends Fault("json-error-syntax")
+    case Utf8 extends Fault("json-error-utf8")
+    case Utf16 extends Fault("json-error-utf16")
+
+  def read(text: LuaString): Either[Fault, Php] =
+    val valid = ua.org.wikimedia.mediawiki4s.wikitext.lua.Utf8.validPart(text)
+    val isWhole = LuaString.of(valid).length == text.length
+    try Right(JsonReader(valid, isWhole).whole)
+    catch case fault: Fault => Left(fault)
+
+  /** `text` read, and when its syntax is wrong once more without the commas that end a list
+    * (`FormatJson::parse` with `TRY_FIXING`).
+    */
+  def readFixing(text: LuaString): Either[Fault, Php] = read(text) match
+    case Left(Fault.Syntax) =>
+      // Only ASCII is looked for
+      val fixed = LastComma.replaceAllIn(text.raw, "$1")
+      read(LuaString.ofRaw(fixed)).left.map(_ => Fault.Syntax)
+    case other => other
+
+  private val LastComma =
+    "(?s),([ \\t]*[}\\]][^\"\\r\\n]*(?:[\\r\\n]|\\z)|[ \\t]*[\\r\\n][ \\t\\r\\n]*[}\\]])".r
+
+  private[lua] val MostDepth = 512
+
+  /** A list has the numbers from 0 on as its keys. */
+  def isList(all: Vector[(Php.Key, Php)]): Boolean =
+    all.iterator.zipWithIndex.forall:
+      case ((key: Long, _), index) => key == index
+      case _                       => false
+
+  /** Writes `value` to `out`, with a line for each entry when `isPretty`. `false` when it cannot be
+    * written.
+    */
+  def write(value: Php, isPretty: Boolean, out: Buffer): Boolean =
+    try
+      JsonWriter(isPretty, out).write(value, 0)
+      true
+    catch case NoJson => false
 
   private[lua] object NoJson extends RuntimeException with NoStackTrace
 
-/** Reads one text. */
-private final class JsonReader(text: String):
+private final class JsonWriter(isPretty: Boolean, out: Buffer):
+  import Json.*
+  import JsonWriter.*
+
+  def write(value: Php, depth: Int): Unit = value match
+    case Php.Null         => out.write("null")
+    case Php.Truth(value) => out.write(value.toString)
+    case Php.Whole(value) => out.write(value.toString)
+    case Php.Real(value)  =>
+      if value.isNaN || value.isInfinite then throw NoJson
+      out.write(PhpNumber.exact(value))
+    case Php.Text(value)  => quoted(value)
+    case Php.Entries(all) =>
+      if depth >= MostDepth then throw NoJson
+      if isList(all) then
+        within('[', ']', all, depth)((_, value) => write(value, depth + 1))
+      else
+        within('{', '}', all, depth): (key, value) =>
+          key match
+            case number: Long    => out.write(s"\"$number\"")
+            case name: LuaString => quoted(name)
+          out.write(if isPretty then ": " else ":")
+          write(value, depth + 1)
+    case Php.Callable => out.write("{}")
+
+  private def within(open: Char, close: Char, all: Vector[(Php.Key, Php)], depth: Int)(
+      entry: (Php.Key, Php) => Unit
+  ): Unit =
+    out.write(open)
+    all.iterator.zipWithIndex.foreach: (next, index) =>
+      if index > 0 then out.write(',')
+      newLine(depth + 1)
+      entry.tupled(next)
+    if all.nonEmpty then newLine(depth)
+    out.write(close)
+
+  private def newLine(depth: Int): Unit =
+    if isPretty then
+      out.write("\n")
+      (0 until depth).foreach(_ => out.write("    "))
+
+  private def quoted(text: LuaString): Unit =
+    if !Utf8.isValid(text) then throw NoJson
+    out.write('"')
+    // Only ASCII and two characters, by their bytes, are written otherwise
+    val written = Escaped.replaceAllIn(
+      text.raw,
+      found => Regex.quoteReplacement(Escapes.getOrElse(found.matched, unit(found.matched)))
+    )
+    out.write(written)
+    out.write('"')
+
+  private def unit(control: String): String = f"\\u${control.charAt(0).toInt}%04x"
+
+private object JsonWriter:
+  private val Escapes = Map(
+    "\"" -> "\\\"",
+    "\\" -> "\\\\",
+    "\b" -> "\\b",
+    "\f" -> "\\f",
+    "\n" -> "\\n",
+    "\r" -> "\\r",
+    "\t" -> "\\t",
+    "\u00e2\u0080\u00a8" -> "\\u2028",
+    "\u00e2\u0080\u00a9" -> "\\u2029"
+  )
+  private val Escaped = "[\"\\\\\u0000-\u001f]|\u00e2\u0080[\u00a8\u00a9]".r
+
+/** Reads one text.
+  *
+  * @param isWhole
+  *   whether the text ends where `text` does, and not at what is no UTF-8
+  */
+private final class JsonReader(text: String, isWhole: Boolean):
   import Json.*
 
   // scalafix:off DisableSyntax.var
@@ -34,33 +138,41 @@ private final class JsonReader(text: String):
   private var depth = 0
   // scalafix:on DisableSyntax.var
 
-  def whole: Json =
+  def whole: Php =
     val value = this.value()
     skipBlanks()
-    if at < text.length then throw NoJson
+    if at < text.length then throw faultOf(text.charAt(at))
+    if !isWhole then throw Fault.Utf8
     value
 
-  private def peek: Char = if at < text.length then text.charAt(at) else throw NoJson
+  /** The next character, for the end of the text the one that `ending` tells. */
+  private def next(ending: Fault): Char =
+    if at < text.length then text.charAt(at) else throw if isWhole then ending else Fault.Utf8
+
+  private def peek: Char = next(Fault.Syntax)
+
+  /** What is wrong at a character that cannot stand where it does. */
+  private def faultOf(char: Char): Fault = if char < ' ' then Fault.Control else Fault.Syntax
 
   private def skipBlanks(): Unit =
     while at < text.length && JsonReader.Blanks.indexOf(text.charAt(at)) >= 0 do at += 1
 
-  private def value(): Json =
+  private def value(): Php =
     skipBlanks()
     peek match
       case '{' => entries('}')(_ => entry())
       case '[' => entries(']')(index => index.toLong -> value())
-      case '"' => Text(quoted())
+      case '"' => Php.Text(LuaString.of(quoted()))
       case _   => word()
 
   /** What stands between a bracket and its `close`. */
-  private def entries(close: Char)(entry: Int => (Key, Json)): Json =
+  private def entries(close: Char)(entry: Int => (Php.Key, Php)): Php =
     depth += 1
-    if depth > JsonReader.MostDepth then throw NoJson
+    if depth >= MostDepth then throw Fault.Depth
     at += 1
-    val found = mutable.LinkedHashMap.empty[Key, Json]
+    val found = mutable.LinkedHashMap.empty[Php.Key, Php]
     skipBlanks()
-    if peek == close then at += 1
+    if isClosed(close) then at += 1
     else
       // scalafix:off DisableSyntax.var
       var goesOn = true
@@ -69,35 +181,37 @@ private final class JsonReader(text: String):
         found += entry(found.size)
         skipBlanks()
         goesOn = peek == ','
-        if !goesOn && peek != close then throw NoJson
+        if !goesOn && !isClosed(close) then throw faultOf(peek)
         at += 1
     depth -= 1
-    Entries(found.toVector)
+    Php.Entries(found.toVector)
 
-  private def entry(): (Key, Json) =
+  private def isClosed(close: Char): Boolean =
+    if peek == (if close == ']' then '}' else ']') then throw Fault.Mismatch
+    peek == close
+
+  private def entry(): (Php.Key, Php) =
     skipBlanks()
-    if peek != '"' then throw NoJson
-    val name = PhpArray.key(quoted())
+    if peek != '"' then throw faultOf(peek)
+    val name = Php.keyOf(LuaString.of(quoted()))
     skipBlanks()
-    if peek != ':' then throw NoJson
+    if peek != ':' then throw faultOf(peek)
     at += 1
     name -> value()
 
-  private def word(): Json =
-    val found = here(JsonReader.Word)
-    found match
-      case Some(word) =>
-        at += word.length
-        word.toLowerCase(Locale.ROOT) match
-          case "null" => Null
-          case other  => Truth(other == "true")
-      case None => number()
+  private def word(): Php = here(JsonReader.Word) match
+    case Some(word) =>
+      at += word.length
+      word match
+        case "null" => Php.Null
+        case other  => Php.Truth(other == "true")
+    case None => number()
 
-  private def number(): Json =
-    val written = here(JsonReader.Number).getOrElse(throw NoJson)
+  private def number(): Php =
+    val written = here(JsonReader.Number).getOrElse(throw faultOf(peek))
     at += written.length
     // PHP reads -0 as a whole number, of which there is only one
-    Number(if written == "-0" then 0 else written.toDouble)
+    written.toLongOption.fold(Php.Real(written.toDouble))(Php.Whole(_))
 
   /** What matches `pattern` from here on. */
   private def here(pattern: Regex): Option[String] =
@@ -107,10 +221,10 @@ private final class JsonReader(text: String):
   private def quoted(): String =
     val out = StringBuilder()
     at += 1
-    while peek != '"' do
-      val char = peek
+    while next(Fault.Control) != '"' do
+      val char = text.charAt(at)
       at += 1
-      if char < ' ' then throw NoJson
+      if char < ' ' then throw Fault.Control
       else if char == '\\' then escaped(out)
       else out += char
     at += 1
@@ -121,21 +235,21 @@ private final class JsonReader(text: String):
     at += 1
     if char == 'u' then
       val unit = hexadecimal()
-      if Character.isLowSurrogate(unit) then throw NoJson
+      if Character.isLowSurrogate(unit) then throw Fault.Utf16
       out += unit
       if Character.isHighSurrogate(unit) then
-        if !text.startsWith(JsonReader.Unit, at) then throw NoJson
+        if !text.startsWith(JsonReader.Unit, at) then throw Fault.Utf16
         at += JsonReader.Unit.length
         val low = hexadecimal()
-        if !Character.isLowSurrogate(low) then throw NoJson
+        if !Character.isLowSurrogate(low) then throw Fault.Utf16
         out += low
     else
       val index = JsonReader.Escapes.indexOf(char)
-      if index < 0 then throw NoJson
+      if index < 0 then throw Fault.Syntax
       out += JsonReader.Escaped.charAt(index)
 
   private def hexadecimal(): Char =
-    val digits = here(JsonReader.Digits).getOrElse(throw NoJson)
+    val digits = here(JsonReader.Digits).getOrElse(throw Fault.Syntax)
     at += digits.length
     Integer.parseInt(digits, JsonReader.Hexadecimal).toChar
 
@@ -143,12 +257,11 @@ private object JsonReader:
   private val Blanks = " \t\n\r"
   private val Escapes = "\"\\/bfnrt"
   private val Escaped = "\"\\/\b\f\n\r\t"
-  private val MostDepth = 512
   private val Hexadecimal = 16
 
   /** What begins a unit of UTF-16. */
   private val Unit = "\\u"
 
-  private val Word = "(?i)(?:null|true|false)".r
+  private val Word = "null|true|false".r
   private val Number = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?".r
   private val Digits = "[0-9A-Fa-f]{4}".r

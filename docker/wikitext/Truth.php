@@ -66,6 +66,9 @@ class Truth extends Maintenance {
         'scribunto-common-nofunction', 'scribunto-common-nosuchmodule',
         'scribunto-common-nosuchfunction', 'scribunto-common-notafunction',
         'scribunto-common-timeout', 'scribunto-common-no-details', 'scribunto-lua-error',
+        'comma-separator', 'and', 'word-separator', 'ellipsis', 'json-error-depth',
+        'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
+        'json-error-utf8', 'json-error-utf16',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
     ];

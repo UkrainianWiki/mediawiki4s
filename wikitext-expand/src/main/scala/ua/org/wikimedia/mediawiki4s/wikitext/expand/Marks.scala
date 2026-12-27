@@ -111,6 +111,20 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
         mark => Matcher.quoteReplacement(nowiki(mark).getOrElse(mark.matched))
       )
 
+  /** `text` with `change` made on each whole `<nowiki>`, which stands in place of its mark. */
+  def withNowiki(text: String)(change: String => String): String =
+    val made = Mark
+      .findAllMatchIn(text)
+      .flatMap(mark => nowiki(mark).flatMap(_ => tagOf(mark)).map(tag => source(tag).length.toLong))
+      .sum
+    if made > limits.mostText then throw Unsupported.TooLong
+    Mark.replaceAllIn(
+      text,
+      mark =>
+        val tag = nowiki(mark).flatMap(_ => tagOf(mark))
+        Matcher.quoteReplacement(tag.fold(mark.matched)(found => change(source(found))))
+    )
+
   /** What stands in the `<nowiki>` of `mark`. */
   private def nowiki(mark: Regex.Match): Option[String] =
     tagOf(mark).filter(_.name.equalsIgnoreCase("nowiki")).map(_.content.getOrElse(""))
