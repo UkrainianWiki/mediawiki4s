@@ -48,3 +48,8 @@ class ExplainedSpec extends AnyFlatSpec with Matchers with EitherValues with Inp
     Explained.having(Vector(Rounded, other), changed) shouldBe Vector(changed, other)
     Explained.having(Vector(Rounded, other), Rounded.copy(reason = " \n")) shouldBe Vector(other)
   }
+
+  it should "be taken back by one that would leave nothing in the file" in {
+    for reason <- Vector("\u0000", "\u0001\t\u0000", "\u001f") do
+      Explained.having(Vector(Rounded), Rounded.copy(reason = reason)) shouldBe Vector.empty
+  }

@@ -16,11 +16,12 @@ private[metrics] final case class PageCell(
     isRepeated: Boolean
 ):
 
-  /** The text as a name, a long one cut with `…`, and whether it says nothing. Each is read once,
-    * for all the rows in which a merged cell [[repeated]] stands.
+  /** The text as a name, a long one cut with `…`, that as the name of a column, and whether it says
+    * nothing. Each is read once, for all the rows in which a merged cell [[repeated]] stands.
     */
   private[published] lazy val name: String = PublishedText.shortLine(text)
   private[published] lazy val key: String = PublishedText.name(name)
+  private[published] lazy val heading: String = PublishedText.heading(name)
   private[published] lazy val isBlank: Boolean = PublishedText.isBlank(PublishedText.short(text))
 
   /** The cell as it stands in all rows but its first, the same one in each. */

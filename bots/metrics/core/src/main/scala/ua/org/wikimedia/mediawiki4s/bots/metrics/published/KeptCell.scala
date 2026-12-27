@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Decisions, InputFile}
 /** The texts of the tables that a person may edit in a spreadsheet program, which
   * [[InputFile.kept]] reads.
   */
-private[published] object KeptCell:
+private[metrics] object KeptCell:
 
   /** `text` as a cell gives it back: on one line, a tab or a line break in it a space. */
   def line(text: String): String = Decisions.onOneLine(text)

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import budgetOffered from './samples/budget-offered.json'
+import budgetProblems from './samples/budget-problems.json'
+import budgetReadNew from './samples/budget-read-new.json'
+import budgetReadRefused from './samples/budget-read-refused.json'
+import budgetRead from './samples/budget-read.json'
+import budget from './samples/budget.json'
 import checkNone from './samples/check-none.json'
 import checkNotUsed from './samples/check-not-used.json'
 import checkProblems from './samples/check-problems.json'
@@ -64,6 +70,16 @@ import {
   readAsks,
   readDocuments,
   readReasons,
+  budgetFills,
+  budgetSourceKinds,
+  budgetChecks,
+  pageNotCompared,
+  linkedFrom,
+  budgetProblemReasons,
+  type BudgetAnswer,
+  type BudgetLineView,
+  type BudgetOfferedAnswer,
+  type BudgetPreviewAnswer,
   type CheckView,
   type DecisionsView,
   type DocumentView,
@@ -131,6 +147,12 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof publishedNone, PublishedView>>,
   true satisfies NoneOf<Unknown<typeof publishedRead, ReadAnswer>>,
   true satisfies NoneOf<Unknown<typeof publishedReadFailed, ReadAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budget, BudgetAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetProblems, BudgetAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetRead, BudgetPreviewAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetReadNew, BudgetPreviewAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetReadRefused, BudgetPreviewAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetOffered, BudgetOfferedAnswer>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -298,6 +320,50 @@ describe('The samples of the API', () => {
     expect(failed).toMatchObject({ state: 'failed', read: null, problem: { reason: 'not-now' } })
   })
 
+  it('of a budget have sums of known sources, and the findings that are explained apart', () => {
+    const sample = budget satisfies Json<BudgetAnswer>
+    const ids = sample.sources.map((source) => source.id)
+    for (const source of sample.sources) {
+      expect(budgetSourceKinds).toContain(source.kind)
+      expect(budgetFills).toContain(source.fills)
+    }
+    const [fund] = sample.shown
+    const lines = fund!.lines satisfies Json<BudgetLineView>[]
+    for (const line of lines) {
+      expect(ids).toContain(line.nameFrom)
+      for (const id of line.granted.sources) expect(ids).toContain(id)
+    }
+    expect(lines[0]!.under[0]!.pays).toMatchObject({ programmes: ['photos'], inherited: true })
+    expect(fund!.findings.map((of) => of.check)).toContain('published-differs')
+    for (const of of fund!.findings) expect(budgetChecks).toContain(of.check)
+    expect(fund!.explained).toHaveLength(1)
+  })
+
+  it('of a budget that does not read say where, and show nothing', () => {
+    const sample = budgetProblems satisfies Json<BudgetAnswer>
+    expect(sample).toMatchObject({ canSave: false, shown: [] })
+    expect(sample.problems[0]).toMatchObject({ role: 'budget', file: 'lines.tsv' })
+  })
+
+  it('of a workbook have the id to keep it by, or say why there is none', () => {
+    const report = budgetRead satisfies Json<BudgetPreviewAnswer>
+    expect(report).toMatchObject({ newFund: false, leavesGranted: true, problem: null })
+    expect(report.grantedDiffers).toHaveLength(2)
+    const plan = budgetReadNew satisfies Json<BudgetPreviewAnswer>
+    expect(plan).toMatchObject({ newFund: true, fund: { id: null }, revenues: 1 })
+    const refused = budgetReadRefused satisfies Json<BudgetPreviewAnswer>
+    expect(refused.read).toBeNull()
+    expect(budgetProblemReasons).toContain(refused.problem.reason)
+  })
+
+  it('of the spreadsheets offered say from which page they are', () => {
+    const sample = budgetOffered satisfies Json<BudgetOfferedAnswer>
+    for (const sheet of sample.sheets) {
+      for (const page of sheet.from) expect(linkedFrom).toContain(page)
+    }
+    expect(notReadReasons).toContain(sample.sheets[1]!.problem!.reason)
+  })
+
   it('of its words are those of the types, none more and none less', () => {
     expect(words).toEqual({
       roles,
@@ -332,7 +398,13 @@ describe('The samples of the API', () => {
       readStates,
       readAsks,
       readDocuments,
-      readReasons
+      readReasons,
+      budgetFills,
+      budgetSourceKinds,
+      budgetChecks,
+      pageNotCompared,
+      linkedFrom,
+      budgetProblemReasons
     })
   })
 

@@ -17,6 +17,7 @@ import scala.util.{Try, Using}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.bots.{Messages, SafeError}
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** What a file of the project is for, by which the page names it, and the file's name. */
 enum Role(val id: String, val file: String):
@@ -85,10 +86,12 @@ private[ui] enum HeldFile:
     case Read(bytes) => Some(String(bytes, UTF_8))
     case _           => None
 
-/** The files of a project that lie in its folder itself, each by its name. */
+/** The files of a project that lie in its folder itself, each by its name, or in one of its own
+  * folders, as `budget/lines.tsv`, which is made when it is not there.
+  */
 private[ui] trait HeldFiles:
 
-  /** What the file is now. A link is not opened. */
+  /** What the file is now. A link is not opened, nor a file whose folder is one. */
   private[ui] def held(name: String): HeldFile
 
   /** Gives the file the content `bytes` when it is still of the `version`, empty for none, which is
@@ -201,8 +204,13 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
   private[ui] def publishedYears: Vector[Int] =
     entries.collect { case PublishedName(year) => year.toInt }.sorted
 
+  /** The [[workbooks]] that are no links. */
+  private[ui] def ownWorkbooks: Vector[String] =
+    workbooks.filterNot(name => Files.isSymbolicLink(root.resolve(name)))
+
   private[ui] def held(name: String): HeldFile =
-    if !isThere(inRoot(name)) then HeldFile.Missing
+    if !hasOwnFolder(name) then HeldFile.NotOpened
+    else if !isThere(inRoot(name)) then HeldFile.Missing
     else
       Some(inRoot(name))
         .filterNot(Files.isSymbolicLink(_))
@@ -214,8 +222,22 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
       version: String,
       bytes: Array[Byte]
   ): Either[NotSaved, Unit] =
-    saved(replaceIf(inRoot(name), bytes)(held(name).version.contains(version)))
-      .flatMap(Either.cond(_, (), NotSaved.OtherVersion))
+    def isStill = held(name).version.contains(version)
+    for
+      _ <- Either.cond(isStill, (), NotSaved.OtherVersion)
+      _ <- saved(folderOf(name).filterNot(isThere).foreach(Files.createDirectory(_)))
+      isReplaced <- saved(replaceIf(inRoot(name), bytes)(isStill))
+      _ <- Either.cond(isReplaced, (), NotSaved.OtherVersion)
+    yield ()
+
+  /** The folder of the project's folder that `name` puts a file in, `None` for the latter itself.
+    */
+  private def folderOf(name: String): Option[Path] =
+    Option(Path.of(name).getParent).map(root.resolve)
+
+  /** Whether that folder is one of the project's own, or is still to be made. */
+  private def hasOwnFolder(name: String): Boolean =
+    folderOf(name).forall(of => !isThere(of) || Files.isDirectory(of, NOFOLLOW_LINKS))
 
   private[ui] def removeHeld(name: String, version: String): Either[NotSaved, Unit] =
     for
@@ -226,6 +248,18 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
   /** The programmes and the directions, which must both be there, without the targets. */
   private[ui] def affiliate: Checked[Affiliate] =
     Affiliate.read(pathOf(Role.Programmes), pathOf(Role.Directions), None)
+
+  /** The activities, none without the register. */
+  private[ui] def register: Checked[Register] =
+    val file = pathOf(Role.Register)
+    if !has(Role.Register) then Right(Register(Vector.empty))
+    else
+      ofRegister(of => Some(Register.read(of)))
+        .getOrElse(Left(Vector(ReadError(file.toString, None, None, "the register is no file"))))
+
+  /** The day of `now` in the project's zone. */
+  private[ui] def today(now: Instant): LocalDate =
+    LocalDate.ofInstant(now, usable(settings).fold(_ => ZoneOffset.UTC, _.zone))
 
   /** The targets of a year, none without their file. */
   private[ui] def targets(year: Int): Checked[Vector[Target]] =
@@ -306,8 +340,7 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
     */
   def yearsOffered(now: Instant): Vector[Int] =
     if has(Role.Register) && ofRegister(Register.read(_).toOption).isEmpty then
-      val zone = usable(settings).fold(_ => ZoneOffset.UTC, _.zone)
-      (reports :+ LocalDate.ofInstant(now, zone).getYear).distinct.sorted
+      (reports :+ today(now).getYear).distinct.sorted
     else years
 
   /** The years that have a report, whole or not, ascending. */

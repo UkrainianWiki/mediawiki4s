@@ -46,7 +46,8 @@ final case class NamesView(file: String, text: String) derives ReadWriter
   * [[ProblemView$ ProblemView]]. `file` is the file's name without its folder, but for an accounts
   * file the name that the register gives it, which `api/names` takes as one encoded segment; only
   * one named by a whole path has its name alone. `folder` is where a file of a report lies in the
-  * project's folder, as `report-2025/local`; it is not told of any other file.
+  * project's folder, as `report-2025/local`, and that of one of the budget; it is not told of any
+  * other file.
   */
 final case class ProblemView(
     role: String,
@@ -67,6 +68,9 @@ object ProblemView:
 
   /** A table of the published reports. */
   val Published: String = "published"
+
+  /** A table of the budget. */
+  val Budget: String = "budget"
 
   val Other: String = "other"
 
@@ -488,7 +492,7 @@ object Api:
   def workbookAsked(body: Vector[Byte]): Option[Option[String]] =
     parsed(body)(json => unlessNull(json("file"))(_.str))
 
-  private def unlessNull[A](json: ujson.Value)(read: ujson.Value => A): Option[A] =
+  private[ui] def unlessNull[A](json: ujson.Value)(read: ujson.Value => A): Option[A] =
     Option.unless(json.isNull)(read(json))
 
   /** A number as the API gives it: one too large for JavaScript is a text. */
@@ -504,11 +508,11 @@ object Api:
   /** What `read` takes of the JSON in `body`, by hand, since a derived reader takes `null` for a
     * text.
     */
-  private def parsed[A](body: Vector[Byte])(read: ujson.Value => A): Option[A] =
+  private[ui] def parsed[A](body: Vector[Byte])(read: ujson.Value => A): Option[A] =
     try Some(read(ujson.read(body.toArray)))
     catch case NonFatal(_) => None
 
-  private def year(json: ujson.Value, key: String): Int =
+  private[ui] def year(json: ujson.Value, key: String): Int =
     val number = json(key).num
     if number != number.toInt.toDouble then
       throw IllegalArgumentException("a year is a whole number")

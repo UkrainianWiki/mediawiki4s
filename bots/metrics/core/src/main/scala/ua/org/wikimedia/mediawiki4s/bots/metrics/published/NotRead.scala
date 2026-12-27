@@ -37,6 +37,11 @@ enum Reason(val id: String, val text: String):
         "too-many-tabs",
         "the page links to $1 tabs; only the first $2 were asked for"
       )
+  case TooManySpreadsheets
+      extends Reason(
+        "too-many-spreadsheets",
+        "the pages link to $1 spreadsheets; only the first $2 were asked for"
+      )
 
   // Of the tabs of a year.
   case NoTab extends Reason("no-tab", "it has no tab of $1 in a form that the bot knows")
@@ -107,10 +112,14 @@ enum Reason(val id: String, val text: String):
       extends Reason("short-row", "the row has not as many cells as the table has columns")
   case Nameless extends Reason("nameless", "a row without a name")
   case SeveralRows extends Reason("several-rows", "several rows have this name")
+  case NoTotalRow extends Reason("no-total-row", "the table has no row of its total")
   case RowNotCounted extends Reason("row-not-counted", "the bot does not count this")
   case RowUnknown extends Reason("row-unknown", "a row that the bot does not know")
   case Merged extends Reason("merged", "the cell is merged with others")
   case NotWhole extends Reason("not-whole", "not a whole number")
+
+  /** Of a sum of money. */
+  case NotAmount extends Reason("not-amount", "it cannot be told what sum this is")
   case NoValue extends Reason("no-value", "a formula without its value")
 
   /** The figure is read all the same. */

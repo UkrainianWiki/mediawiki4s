@@ -71,28 +71,35 @@ private[cli] final class PublishedFetch(
 
   /** The export of the tab as `.xlsx`, which has its formulas, but not the comments of cells. */
   def sheet(address: SheetAddress): Either[FetchProblem, Vector[Sheet]] =
+    workbook(address).map(_.sheets)
+
+  /** The same, with the title in the name of the export. */
+  override def workbook(address: SheetAddress): Either[FetchProblem, PublishedWorkbook] =
     for
       first <- exported(address).toRight(FetchProblem.Gone)
-      bytes <- inTime(
+      answer <- inTime(
         try follow(first, 0)
         catch
           case e: (SttpClientException | IOException) if !Http.interrupted(e) =>
             Left(FetchProblem.NoAnswer)
       )
-      sheets <- Workbook.read(bytes).left.map {
+      sheets <- Workbook.read(answer.body).left.map {
         case WorkbookError.TooBig                              => FetchProblem.TooBig
         case WorkbookError.NotWorkbook | WorkbookError.Damaged => FetchProblem.NotWorkbook
       }
-    yield sheets
+    yield PublishedWorkbook(
+      answer.header(HeaderNames.ContentDisposition).flatMap(DocumentTitle.of),
+      sheets
+    )
 
   private def inTime[A](read: => Either[FetchProblem, A]): Either[FetchProblem, A] =
     timeoutEither(patience, FetchProblem.NoAnswer)(read)
 
-  /** The body at `address`, or where that sends on to: each address is looked at before it is
-    * asked.
+  /** The answer with a body at `address`, or where that sends on to: each address is looked at
+    * before it is asked.
     */
   @tailrec
-  private def follow(address: URI, redirects: Int): Either[FetchProblem, Array[Byte]] =
+  private def follow(address: URI, redirects: Int): Either[FetchProblem, Response[Array[Byte]]] =
     if isSignIn(address) then Left(FetchProblem.NotPublic)
     else if !isAsked(address) then Left(FetchProblem.OtherHost)
     else
@@ -101,7 +108,7 @@ private[cli] final class PublishedFetch(
         answer.header(HeaderNames.Location).flatMap(resolved(address, _)) match
           case Some(next) if redirects < MostRedirects => follow(next, redirects + 1)
           case _                                       => Left(FetchProblem.NoAnswer)
-      else body(answer)
+      else withBody(answer)
 
   /** One byte more than the most is read, by which a longer body is told. */
   private def ask(address: URI): Response[Array[Byte]] =
@@ -186,7 +193,10 @@ private[cli] object PublishedFetch:
   private def resolved(address: URI, location: String): Option[URI] =
     Try(address.resolve(location.trim)).toOption
 
-  private def body(answer: Response[Array[Byte]]): Either[FetchProblem, Array[Byte]] =
+  /** The `answer` when its body can be a workbook. */
+  private def withBody(
+      answer: Response[Array[Byte]]
+  ): Either[FetchProblem, Response[Array[Byte]]] =
     answer.code match
       case StatusCode.Unauthorized | StatusCode.Forbidden => Left(FetchProblem.NotPublic)
       case StatusCode.NotFound | StatusCode.Gone          => Left(FetchProblem.Gone)
@@ -194,7 +204,7 @@ private[cli] object PublishedFetch:
       case code if !code.isSuccess                        => Left(FetchProblem.NoAnswer)
       case _ if answer.body.length > MostBytes            => Left(FetchProblem.TooBig)
       case _ if isPage(answer)                            => Left(FetchProblem.NotPublic)
-      case _                                              => Right(answer.body)
+      case _                                              => Right(answer)
 
   private val PageStart = """(?is)\s*<(?:!doctype\s+html|html)\b.*""".r
 
