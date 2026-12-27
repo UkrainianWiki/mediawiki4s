@@ -666,6 +666,7 @@ final class BudgetFiles private[ui] (
         state.expenses.version,
         offered.getOrElse(Vector.empty),
         Option.when(offered.isEmpty)(ExpenseTablesView.RegisterNotRead),
+        project.tablesToSaveAgain,
         spent.tables.map(ExpenseTableView.of(_, placed)),
         state.expenses.tables.left.toOption
       ),

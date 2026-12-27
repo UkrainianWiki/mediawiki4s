@@ -1278,7 +1278,9 @@ export const expenseNotes = [
   'marks-in-fund',
   'aside',
   /** Rows on line 2.1 of a file that cannot tell whether 2.10 was typed, which is a line too. */
-  'maybe-lost-zero'
+  'maybe-lost-zero',
+  /** The file has its headings alone. */
+  'no-payments'
 ] as const
 export type ExpenseNote = (typeof expenseNotes)[number]
 
@@ -1564,6 +1566,8 @@ export interface ExpenseTablesView {
   /** The files of the folder that can be chosen, none where `filesProblem` tells why. */
   files: string[]
   filesProblem: ExpenseFilesProblem | null
+  /** Tables of older programs, `.xls` and `.dbf`, to be saved as `.xlsx` or `.csv` first. */
+  toSaveAgain: string[]
   chosen: ExpenseTableView[]
   /** Why the settings name none, in English. */
   problem: string | null

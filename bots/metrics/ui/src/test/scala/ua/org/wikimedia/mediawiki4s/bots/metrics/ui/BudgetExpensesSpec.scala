@@ -135,6 +135,7 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
       "version" -> "",
       "files" -> ujson.Arr(Table, "plan.xlsx"),
       "filesProblem" -> Null,
+      "toSaveAgain" -> ujson.Arr(),
       "chosen" -> ujson.Arr(),
       "problem" -> Null
     )
@@ -273,6 +274,14 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     val seen = view(of)
     seen("tables")("problem").str should include("project.json")
     line(seen, "example-prizes")("spent") shouldBe Null
+  }
+
+  "A table of an older program" should "be told by its name, since it is not read" in {
+    val of = planned()
+    for name <- Vector("Old.XLS", "old.dbf", "~$Old.xls", "old.txt") do of.write(name, "example")
+    val tables = view(of)("tables")
+    tables("toSaveAgain") shouldBe ujson.Arr("Old.XLS", "old.dbf")
+    tables("files") shouldBe ujson.Arr("plan.xlsx")
   }
 
   "A list of accounts" should "never be offered, whatever name the register gives it" in {

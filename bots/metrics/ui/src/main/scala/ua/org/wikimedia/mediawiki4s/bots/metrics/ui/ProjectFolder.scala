@@ -206,14 +206,21 @@ final class ProjectFolder(folder: Path, cache: Path) extends HeldFiles:
     * all, whatever link leads to it. `None` while the register does not read, since it may name any
     * of them.
     */
-  private[ui] def tables: Option[Vector[String]] = register.toOption.map { _ =>
-    val accounts = ofRegister(register => Some(Register.accountFiles(register)))
-    val others = (Role.values.map(pathOf) ++ accounts.getOrElse(Vector.empty)).map(placeOf).toSet
-    entries
-      .filterNot(name => PublishedFiles.isTable(name) || others(placeOf(root.resolve(name))))
-      .filter(name => ExpenseTable.isOffered(root.resolve(name)))
-      .filter(name => Files.isRegularFile(root.resolve(name)) && isInside(root.resolve(name)))
-      .sorted
+  private[ui] def tables: Option[Vector[String]] = tablesThat(ExpenseTable.isOffered)
+
+  /** Those that would be tables if they were saved in a form that is read. */
+  private[ui] def tablesToSaveAgain: Vector[String] =
+    tablesThat(ExpenseTable.isToSaveAgain).getOrElse(Vector.empty)
+
+  private def tablesThat(isOne: Path => Boolean): Option[Vector[String]] = register.toOption.map {
+    _ =>
+      val accounts = ofRegister(register => Some(Register.accountFiles(register)))
+      val others = (Role.values.map(pathOf) ++ accounts.getOrElse(Vector.empty)).map(placeOf).toSet
+      entries
+        .filterNot(name => PublishedFiles.isTable(name) || others(placeOf(root.resolve(name))))
+        .filter(name => isOne(root.resolve(name)))
+        .filter(name => Files.isRegularFile(root.resolve(name)) && isInside(root.resolve(name)))
+        .sorted
   }
 
   /** Whether one of these `tables` of the folder may be there twice. */

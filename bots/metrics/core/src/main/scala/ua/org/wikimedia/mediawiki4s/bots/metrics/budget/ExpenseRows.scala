@@ -59,7 +59,10 @@ private[budget] object ExpenseRows:
       aside = others.filterNot(line => places.money.exists(of => line.cell(of.at).isCovered))
       read <- ExpenseRows(lines, places, columns)
         .read(file, above.filterNot(line => head.row.contains(line.at)) ++ aside)
-    yield read.copy(notes = grid.notes ++ read.notes ++ amountsAbove(below, places))
+    yield read.copy(notes =
+      grid.notes ++ read.notes ++ amountsAbove(below, places) ++
+        Option.when(read.rows.isEmpty)(ExpenseNote.NoPayments)
+    )
 
   private def amountsAbove(
       lines: Vector[ExpenseLine],

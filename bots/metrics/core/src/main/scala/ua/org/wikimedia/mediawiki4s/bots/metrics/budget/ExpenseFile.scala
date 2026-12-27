@@ -16,11 +16,15 @@ private[budget] object ExpenseFormat:
   /** How the files begin that office programs keep beside an open one. */
   private val Locks = Vector("~$", ".~lock")
 
-  def of(name: String): Option[ExpenseFormat] =
-    val small = name.toLowerCase(Locale.ROOT)
-    values
-      .find(format => small.endsWith(format.ending))
-      .filterNot(_ => Locks.exists(name.startsWith))
+  /** Of tables that nothing here reads. */
+  private val Older = Vector(".xls", ".dbf")
+
+  def of(name: String): Option[ExpenseFormat] = values.find(format => ends(name, format.ending))
+
+  def isOlder(name: String): Boolean = Older.exists(ends(name, _))
+
+  private def ends(name: String, ending: String): Boolean =
+    name.toLowerCase(Locale.ROOT).endsWith(ending) && !Locks.exists(name.startsWith)
 
 /** The whole of a file, which did not change while it was read. `isFresh` is whether it had been
   * written just before.

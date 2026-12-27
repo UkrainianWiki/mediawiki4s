@@ -128,6 +128,9 @@ enum ExpenseNote:
     */
   case MaybeLostZero(heading: String, rows: Vector[Int])
 
+  /** The table has its headings and no payment yet. */
+  case NoPayments
+
 /** Why a table of expenses gives no rows. `text` names the file and the headings, never a cell. */
 enum ExpenseProblem(val text: String):
   case NoFile(file: String) extends ExpenseProblem(s"$file: the file cannot be read")

@@ -102,6 +102,12 @@ object ExpenseTable:
     */
   def isOffered(file: Path): Boolean = ExpenseFormat.of(file.getFileName.toString).isDefined
 
+  /** Whether a file is a table of an older program, which is not read: it has to be saved as
+    * `.xlsx` or `.csv` first.
+    */
+  def isToSaveAgain(file: Path): Boolean =
+    ExpenseFormat.isOlder(file.getFileName.toString)
+
   /** Whether a file of this `name` has nothing but texts, so that a number that a spreadsheet
     * changed looks as if somebody had typed it so.
     */

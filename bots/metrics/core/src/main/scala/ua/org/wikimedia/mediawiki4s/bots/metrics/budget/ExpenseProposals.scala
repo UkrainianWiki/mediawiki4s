@@ -12,11 +12,23 @@ private[budget] object ExpenseProposals:
 
   private final class Column(
       val of: NamedColumn,
-      val cells: Vector[ExpenseCell],
-      val look: Option[ExpenseLook]
+      val cells: Vector[ExpenseCell]
   ):
 
-    val word: Option[ExpenseColumn] = ExpenseWords.column(of.heading)
+    private val isPrivate: Boolean = ExpenseWords.isPrivate(of.heading)
+
+    /** What half of the cells look like; nothing is told of a private column. */
+    val look: Option[ExpenseLook] = if isPrivate then None else lookOf(cells)
+
+    val word: Option[ExpenseColumn] =
+      if isPrivate then None else ExpenseWords.column(of.heading)
+
+    val isBlank: Boolean = cells.forall(_.isBlank)
+
+    /** Whether its values may be shown where it is not proposed: by a word for money or a year. A
+      * day may be anybody's.
+      */
+    val isHarmless: Boolean = word.exists(of => of != Date && lookFor(of).isDefined)
 
   /** Where nobody told of a `head` and none is known, the columns by their letters. */
   def of(
@@ -41,10 +53,7 @@ private[budget] object ExpenseProposals:
 
   private def headings(grid: ExpenseGrid, head: ExpenseHead): Vector[ExpenseHeading] =
     val lines = grid.lines.filter(head.hasBelow)
-    val columns = head.columns.map { of =>
-      val cells = lines.map(_.cell(of.at))
-      Column(of, cells, lookOf(cells))
-    }
+    val columns = head.columns.map(of => Column(of, lines.map(_.cell(of.at))))
     val proposed = proposals(columns)
     // One column alone has the payments: where it is known, nothing is asked of another.
     val paid = proposed.collectFirst { case (at, Amount) => at }
@@ -55,7 +64,8 @@ private[budget] object ExpenseProposals:
         column.of.name,
         proposal,
         examples(column, proposal),
-        asked(column, mayBePaid(column.of.at))
+        if proposal.isDefined || column.isHarmless then asked(column, mayBePaid(column.of.at))
+        else Vector.empty
       )
     }
 
@@ -67,18 +77,20 @@ private[budget] object ExpenseProposals:
       same > 0 && same + same >= some.size
     }
 
-  /** By a column's place: the first that has the word and the values for it; a day or an amount
-    * without a word where one column alone looks like it. Of several with a word for amounts none
-    * is proposed: a bank tells one in the currency of the payment, and one in that of the account.
+  /** By a column's place: the first that has the word and the values for it, a kind of cost for the
+    * line only where nothing else is; a day or an amount without a word where one column alone
+    * looks like it. Of several with a word for amounts none is proposed: a bank tells one in the
+    * currency of the payment, and one in that of the account.
     */
   private def proposals(columns: Vector[Column]): Map[Int, ExpenseColumn] =
     def withWord(role: ExpenseColumn): Vector[Column] =
-      columns.filter(column =>
-        column.word.contains(role) && lookFor(role).forall(column.look.contains)
-      )
+      val named = columns.filter(_.word.contains(role))
+      val alike = named.filter(column => lookFor(role).forall(column.look.contains))
+      // Nothing may have been paid yet, or received.
+      if alike.isEmpty then named.filter(_.isBlank) else alike
     val byWord = ExpenseColumn.values.toVector
       .flatMap(role =>
-        withWord(role).headOption
+        firstOf(role, withWord(role))
           .filterNot(_ => role == Amount && withWord(role).sizeIs > 1)
           .map(_.of.at -> role)
       )
@@ -93,6 +105,11 @@ private[budget] object ExpenseProposals:
       )
     byWord ++ byLook
 
+  private def firstOf(role: ExpenseColumn, columns: Vector[Column]): Option[Column] =
+    columns
+      .find(column => role == Line && !ExpenseWords.isKindOfCost(column.of.heading))
+      .orElse(columns.headOption)
+
   private def lookFor(role: ExpenseColumn): Option[ExpenseLook] = role match
     case Date                       => Some(ExpenseLook.Date)
     case Amount | InFund | Received => Some(ExpenseLook.Amount)
@@ -100,12 +117,15 @@ private[budget] object ExpenseProposals:
     case Year                       => Some(ExpenseLook.Year)
     case Line | Fund                => None
 
-  /** Of a column that looks like something only the cells that do: another may hold a name. */
+  /** Only of a column that is proposed or harmless, and of one that looks like something only the
+    * cells that do: another may hold a name.
+    */
   private def examples(column: Column, proposal: Option[ExpenseColumn]): Vector[String] =
+    val mayShow = column.look.isDefined && (proposal.isDefined || column.isHarmless)
     val isShown = proposal.exists(lookFor(_).isEmpty)
     column.cells.iterator
       .filterNot(_.text.isEmpty)
-      .filter(cell => isShown || (column.look.isDefined && ExpenseLook.of(cell) == column.look))
+      .filter(cell => isShown || (mayShow && ExpenseLook.of(cell) == column.look))
       .map(_.shown)
       .distinct
       .take(MostExamples)

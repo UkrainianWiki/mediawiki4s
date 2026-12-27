@@ -394,7 +394,8 @@
     "unknown-sign",
     "marks-in-fund",
     "aside",
-    "maybe-lost-zero"
+    "maybe-lost-zero",
+    "no-payments"
   ],
   "expenseFilesProblems": [
     "register-not-read"

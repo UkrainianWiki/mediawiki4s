@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
+import java.lang.management.ManagementFactory
 import java.time.LocalDate
 
 import scala.concurrent.duration.DurationInt
@@ -641,12 +642,14 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
       of2026(s"line-$at", s"${at / 20 + 1}.${at % 20 + 1}", s"Example costs of the event $at")
     )
     val budget = Ours.copy(lines = lines)
+    // The time of this thread alone, since other suites run beside it.
+    val threads = ManagementFactory.getThreadMXBean
     def ways(of: Int): Vector[WrittenWay] =
       val rows = Vector.tabulate(10_000)(at => row(s"Costs number ${at % of} for examples", "12.1"))
       def once(): (Long, Vector[WrittenWay]) =
-        val began = System.nanoTime()
+        val began = threads.getCurrentThreadCpuTime
         val read = Expenses.placed(Vector(table(rows*)), budget, Vector.empty, AtRate, Today)
-        (System.nanoTime() - began, read.ways)
+        (threads.getCurrentThreadCpuTime - began, read.ways)
       val (nanos, read) = Vector.fill(3)(once()).minBy((nanos, _) => nanos)
       nanos should be < 1.second.toNanos
       read

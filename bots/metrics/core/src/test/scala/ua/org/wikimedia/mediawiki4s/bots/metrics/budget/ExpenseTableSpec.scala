@@ -890,7 +890,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       None,
       Some(Role.Line)
     )
-    offered.columns.map(_.examples.size) shouldBe Vector(3, 0, 0, 2, 3, 3, 3, 2)
+    offered.columns.map(_.examples.size) shouldBe Vector(3, 0, 0, 2, 3, 3, 0, 2)
     val columns = Chosen.copy(
       date = "Дата операції",
       amount = "Сума операції",
@@ -1122,6 +1122,53 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     headings(ukrainian).map(_.proposal) shouldBe headings(english).map(_.proposal)
   }
 
+  it should "tell the line of a grant before a kind of cost, wherever it stands" in {
+    def line(heading: String): Vector[String] =
+      headings(tsv(s"Date|Category|$heading|Sum", "2026-03-31|Post|Rent|5"))
+        .filter(_.proposal.contains(Role.Line))
+        .map(_.name)
+    for heading <- Vector(
+        "GrantItem",
+        "Grant item",
+        "Grant line",
+        "Стаття гранту",
+        "Рядок гранту",
+        "Budget line"
+      )
+    do line(heading) shouldBe Vector(heading)
+    line("Payee") shouldBe Vector("Category")
+    headings(tsv("Дата|Стаття витрат|Стаття бюджету", "31.03.2026|Post|Rent")).map(
+      _.proposal
+    ) shouldBe
+      Vector(Some(Role.Date), None, Some(Role.Line))
+  }
+
+  it should "tell what was paid and received by the words of a bank" in {
+    for (paid, received) <- Vector(
+        "Дебет" -> "Кредит",
+        "Сума дебету" -> "Сума кредиту",
+        "Сума за дебетом" -> "Сума за кредитом",
+        "Витрати" -> "Надходження"
+      )
+    do
+      headings(tsv(s"Дата|$received|$paid", "31.03.2026||5,50", "31.03.2026|6,50|"))
+        .map(_.proposal) shouldBe Vector(Some(Role.Date), Some(Role.Received), Some(Role.Amount))
+  }
+
+  it should "show nothing of an account, a project or a description, whatever stands there" in {
+    val found = headings(
+      tsv(
+        "Date|Project|Account|Description|Рахунок|Призначення платежу|Sum",
+        "2026-03-31|2026|1234567|2026-03-31|1.234|5|7",
+        "2026-03-31|2026|1234567|2026-03-31|1.234|5|7"
+      )
+    )
+    found.map(_.examples.size) shouldBe Vector(1, 0, 0, 0, 0, 0, 1)
+    found.flatMap(_.asked) shouldBe empty
+    found.map(_.proposal) shouldBe
+      Vector(Some(Role.Date), None, None, None, None, None, Some(Role.Amount))
+  }
+
   it should "be proposed by the values alone where no word is known, and by no word alone" in {
     headingsAt(tsv("When|How much|What", "2026-03-31|5,50|Rent"), Some(HeadRow.At(1))).columns
       .map(_.proposal) shouldBe Vector(Some(Role.Date), Some(Role.Amount), None)
@@ -1175,6 +1222,13 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
   it should "show a workbook's date as a day" in {
     val table = xlsx(row(text("Date"), text("Sum")), row(dated("46112"), number("5")))
     headings(table).flatMap(_.examples) shouldBe Vector("2026-03-31", "5")
+  }
+
+  it should "be known with Latin letters among the Cyrillic that look the same" in {
+    headings(tsv("Датa|Валютa|Cумa|Джерело фiнансування", "31.03.2026|UAH|5|Main")).map(
+      _.proposal
+    ) shouldBe
+      Vector(Some(Role.Date), Some(Role.Currency), Some(Role.Amount), Some(Role.Fund))
   }
 
   it should "say what will be asked" in {
@@ -1310,5 +1364,8 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     Vector("a.tsv", "a.csv", "A.XLSX").filterNot(offered) shouldBe empty
     Vector("~$a.xlsx", ".~lock.a.csv#", ".~lock.a.csv", "a.xls", "a.txt").filter(offered) shouldBe
       empty
+    def again(name: String) = ExpenseTable.isToSaveAgain(Path.of("expenses", name))
+    Vector("a.xls", "A.DBF").filterNot(again) shouldBe empty
+    Vector("a.xlsx", "a.csv", "~$a.xls", "xls", "a.txt").filter(again) shouldBe empty
     refused(file("~$a.xlsx", Array[Byte](1))) shouldBe NotTable("~$a.xlsx")
   }

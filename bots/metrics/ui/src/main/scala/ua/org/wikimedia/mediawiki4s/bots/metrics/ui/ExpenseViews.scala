@@ -111,12 +111,13 @@ object ExpenseNoteView:
     "unknown-sign",
     "marks-in-fund",
     "aside",
-    "maybe-lost-zero"
+    "maybe-lost-zero",
+    "no-payments"
   )
 
   private[ui] def of(note: ExpenseNote): ExpenseNoteView =
     val (heading, rows, marks) = note match
-      case ExpenseNote.Windows1251 | ExpenseNote.MarksAsWritten =>
+      case ExpenseNote.Windows1251 | ExpenseNote.MarksAsWritten | ExpenseNote.NoPayments =>
         (None, Vector.empty, Vector.empty)
       case ExpenseNote.OtherForms(heading)          => (Some(heading), Vector.empty, Vector.empty)
       case ExpenseNote.NotRead(heading, rows)       => (Some(heading), rows, Vector.empty)
@@ -211,12 +212,14 @@ object ExpenseTableView:
 /** The tables of a project: the `version` that a change of them gives back, the `files` of the
   * folder that can be chosen, and the `problem` for which `project.json` names none, in English.
   * `filesProblem` is one of [[ExpenseTablesView.FilesProblems]] where nobody can tell which files
-  * can be chosen: then none is offered.
+  * can be chosen: then none is offered. `toSaveAgain` are the files that may be tables but are not
+  * read, `.xls` and `.dbf`: a person has to save them as `.xlsx` or `.csv`.
   */
 final case class ExpenseTablesView(
     version: String,
     files: Vector[String],
     filesProblem: Option[String],
+    toSaveAgain: Vector[String],
     chosen: Vector[ExpenseTableView],
     problem: Option[String]
 ) derives ReadWriter
