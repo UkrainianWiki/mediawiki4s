@@ -79,7 +79,8 @@ export function sightsOf(
     const all = (kind: Kind): string[] => named(kind).map(value).filter(Boolean)
     const number = (name: string | undefined): number | undefined => {
       const written = value(name).replace(',', '.')
-      return /^-?\d+(?:\.\d+)?$/.test(written) ? Number(written) : undefined
+      const read = /^-?\d+(?:\.\d+)?$/.test(written) ? Number(written) : NaN
+      return Number.isFinite(read) ? read : undefined
     }
     const [y, x, hectares] = [number(lat), number(lon), number(config.areaField)]
     const known = /^Q[1-9]\d*$/.exec(value(item))?.[0]
@@ -89,7 +90,8 @@ export function sightsOf(
         photos: all('photo'),
         categories: all('commonscat'),
         ...(y !== undefined && x !== undefined && { point: [y, x] as const }),
-        ...(hectares !== undefined && { hectares }),
+        // An area of nothing or less is a mistake in the row: it is not known.
+        ...(hectares !== undefined && hectares > 0 && { hectares }),
         ...(known && { item: known })
       }
     ]

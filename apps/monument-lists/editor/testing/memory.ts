@@ -150,9 +150,10 @@ export function memoryWiki(
       .split('|')
       .map(title => {
         const name = title.replace(/^File:/, '')
+        if (held.has(title)) return { title, imagerepository: 'local' }
         // As a wiki says of a file of a shared repository: not here, but known.
         return name in files
-          ? { title, missing: true, known: true, imageinfo: imageinfo(name) }
+          ? { title, missing: true, known: true, imagerepository: 'shared', imageinfo: imageinfo(name) }
           : { title, missing: true }
       })
     return { query: { pages } }

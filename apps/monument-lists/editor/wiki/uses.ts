@@ -22,6 +22,8 @@ export interface Use {
   thumb?: string
   /** Where the photo was taken, or what it shows. */
   point?: Point
+  /** The list's wiki has a file of its own by this name, which is the one that the list shows. */
+  hidden?: true
 }
 
 /** What a row says of its monument. */
@@ -149,6 +151,26 @@ export function plainTitle(title: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
+const namesOf = (names: readonly string[]): Set<string> => new Set(names.map(name => plainTitle(`:${name}`)))
+
+/** Marks the files of Commons in whose place the list shows a file of its own wiki. Only names that a row has matter. */
+export async function markHidden(list: WikiApi, uses: readonly Use[], rows: readonly Sight[]): Promise<Use[]> {
+  const named = namesOf(rows.flatMap(({ photos }) => photos))
+  const told = (use: Use): boolean =>
+    use.wiki === 'commons' && !use.category && named.has(plainTitle(use.title))
+  const names = uses.filter(told).map(({ title }) => title)
+  const local = new Set<string>()
+  for (let at = 0; at < names.length; at += pagesAtOnce) {
+    const titles = names.slice(at, at + pagesAtOnce).join('|')
+    const answer: { query?: { pages?: (Page & { imagerepository?: string })[] } } =
+      await list.get({ action: 'query', titles, prop: 'imageinfo', iiprop: '' })
+    for (const { title, imagerepository } of answer.query?.pages ?? []) {
+      if (imagerepository === 'local') local.add(plainTitle(title))
+    }
+  }
+  return uses.map(use => (told(use) && local.has(plainTitle(use.title)) ? { ...use, hidden: true } : use))
+}
+
 /** How far a photo was taken from its sight: from the border, else from the point. */
 export function farFrom(use: Use, row: Sight, border: MultiPolygon | null): number | undefined {
   if (!use.point) return undefined
@@ -167,15 +189,15 @@ export function groupOf(use: Use, row: Sight, rows: readonly Sight[], border: Mu
   const title = plainTitle(use.title)
   // The rows name categories of Commons alone.
   const within = use.wiki === 'commons' ? [...(use.category ? [title] : []), ...use.categories.map(plainTitle)] : []
-  const same = (names: string[]): Set<string> => new Set(names.map(name => plainTitle(`:${name}`)))
-  const [photos, categories] = [same(row.photos), same(row.categories)]
+  const [photos, categories] = [namesOf(row.photos), namesOf(row.categories)]
   const theirs = {
-    photos: same(others.flatMap(one => one.photos)),
-    categories: same(others.flatMap(one => one.categories))
+    photos: namesOf(others.flatMap(one => one.photos)),
+    categories: namesOf(others.flatMap(one => one.categories))
   }
-  const isPhoto = !use.category && photos.has(title)
+  const shown = !use.category && !use.hidden
+  const isPhoto = shown && photos.has(title)
   const ofOther =
-    (!use.category && !isPhoto && theirs.photos.has(title)) ||
+    (shown && !isPhoto && theirs.photos.has(title)) ||
     within.some(name => theirs.categories.has(name) && !categories.has(name))
   const away = farFrom(use, row, border)
   const most = border ? outsideMost : awayMost + Math.sqrt(((row.hectares ?? 0) * 10000) / Math.PI)

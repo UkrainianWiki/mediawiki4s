@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { MultiPolygon } from '../geometry.ts'
 import { get, scripted } from '../testing/wiki.ts'
-import { borderOf, groupOf, usesOf, type Sight, type Use } from './uses.ts'
+import { borderOf, groupOf, markHidden, usesOf, type Sight, type Use } from './uses.ts'
 
 const from = '01-001-0001'
 const to = '01-001-0002'
@@ -101,6 +101,40 @@ describe('the pages that carry an id', () => {
   })
 })
 
+describe('a file of Commons whose name the lists’ wiki has too', () => {
+  const file = (title: string, wiki: Use['wiki'] = 'commons'): Use => ({
+    wiki, page: 1, title, text: '', ids: [from], categories: []
+  })
+  const row: Sight = { id: to, photos: ['a b.jpg', 'C.jpg', 'D.jpg'], categories: [] }
+
+  test('is marked as hidden, and only the names in the rows are asked about', async () => {
+    const list = scripted(
+      get(
+        { action: 'query', titles: 'File:A b.jpg|File:C.jpg|File:D.jpg', prop: 'imageinfo', iiprop: '' },
+        {
+          query: {
+            pages: [
+              { ns: 6, title: 'Файл:A b.jpg', pageid: 5, imagerepository: 'local' },
+              // A page about a file of Commons.
+              { ns: 6, title: 'Файл:C.jpg', pageid: 6, imagerepository: 'shared' },
+              { ns: 6, title: 'Файл:D.jpg', missing: true, known: true, imagerepository: 'shared' }
+            ]
+          }
+        }
+      )
+    )
+    const uses = ['A b', 'C', 'D', 'E'].map(name => file(`File:${name}.jpg`))
+    const all = await markHidden(list, [...uses, file('Файл:A b.jpg', 'list')], [row])
+    expect(all.map(one => one.hidden)).toEqual([true, undefined, undefined, undefined, undefined])
+    list.done()
+  })
+
+  test('is not asked about where no row names it', async () => {
+    const uses = [file('File:E.jpg'), { ...file('Category:C.jpg'), category: true as const }]
+    expect(await markHidden(scripted(), uses, [row])).toEqual(uses)
+  })
+})
+
 describe('the border of an item', () => {
   afterEach(() => void vi.unstubAllGlobals())
   const answers = (answer: () => unknown): ReturnType<typeof vi.fn> => {
@@ -156,6 +190,14 @@ describe('a photo of a changed id is', () => {
     expect(group(use())).toBe('likely')
     expect(group(use({ title: 'File:X.jpg', categories: ['Category:Mill'] }), [far])).toBe('likely')
     expect(group(use({ title: 'Category:Mill', category: true }), [far])).toBe('likely')
+  })
+
+  test('neither, by its name, where the list shows another file of that name', () => {
+    const hidden = { hidden: true as const }
+    expect(group(use(hidden))).toBe('unknown')
+    expect(group(use({ ...hidden, title: 'File:C.jpg' }))).toBe('unknown')
+    expect(group(use({ ...hidden, categories: ['Category:Mill'] }), [far])).toBe('likely')
+    expect(group(use({ wiki: 'list', title: 'Файл:A b.jpg' }))).toBe('likely')
   })
 
   test('unknown by a category or a photo that another row names too', () => {

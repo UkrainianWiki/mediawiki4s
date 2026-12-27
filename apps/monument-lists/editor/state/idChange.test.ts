@@ -81,4 +81,9 @@ test('a row tells its photos, categories, point and area', () => {
   expect(sightsOf([{ values: new Map([['ID', '1'], ['lat', '50'], ['item', 'x']]) }], kinds)).toEqual([
     { id: '1', photos: [], categories: [] }
   ])
+  for (const area of ['-5', '0', '9'.repeat(400)]) {
+    expect(sightsOf([{ values: new Map([['ID', '1'], ['area', area]]) }], kinds)).toEqual([
+      { id: '1', photos: [], categories: [] }
+    ])
+  }
 })
