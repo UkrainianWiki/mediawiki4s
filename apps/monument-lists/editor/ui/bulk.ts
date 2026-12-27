@@ -7,9 +7,9 @@ import { parseCoordinates } from '../coordinates.ts'
 import type { Msg } from '../i18n/messages.ts'
 import type { RowView, Write } from '../state/useList.ts'
 import { trimmed, valueProblem } from '../wikitext/change.ts'
-import { labelIn, monumentOf } from './columns.ts'
+import { labelIn, monumentOf } from '../fields.ts'
 import { settled } from './drafting.ts'
-import { plain } from './links.ts'
+import { plain } from '../links.ts'
 
 /** Why a row takes no value: rows are hidden in it, its markup is broken, or it is being written. */
 export type Out = 'locked' | 'broken' | 'text'

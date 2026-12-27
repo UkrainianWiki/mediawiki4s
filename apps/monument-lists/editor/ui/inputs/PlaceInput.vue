@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 
 import { places } from '../../wiki/lookups.ts'
 import { useEditor } from '../context.ts'
-import { plain } from '../links.ts'
+import { plain } from '../../links.ts'
 import { useUnhighlight } from '../menus.ts'
 
 const props = defineProps<{

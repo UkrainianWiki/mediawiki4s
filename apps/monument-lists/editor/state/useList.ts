@@ -5,7 +5,7 @@ import { computed, shallowRef } from 'vue'
 import { layoutOf, type ListConfig } from '../../config/lists.ts'
 import type { Known } from '../checks.ts'
 import { messagesIn } from '../i18n/messages.ts'
-import { labelIn } from '../ui/columns.ts'
+import { labelIn } from '../fields.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import {

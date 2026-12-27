@@ -6,7 +6,7 @@ import { shownText } from '../checks.ts'
 import type { MessageKey, Msg } from '../i18n/messages.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
 import { signText } from './broken.ts'
-import { labelIn, type Column } from './columns.ts'
+import { labelIn, type Column } from '../fields.ts'
 
 export interface Note {
   text: string

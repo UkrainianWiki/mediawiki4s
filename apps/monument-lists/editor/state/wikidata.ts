@@ -2,8 +2,8 @@
 // the row. Neither side is taken to be right.
 import type { ListConfig } from '../../config/lists.ts'
 import { parseCoordinates, written } from '../coordinates.ts'
-import { monumentOf } from '../ui/columns.ts'
-import { plain } from '../ui/links.ts'
+import { monumentOf } from '../fields.ts'
+import { plain } from '../links.ts'
 import type { Statement, WikidataItem, WikidataKey } from '../wiki/lookups.ts'
 
 export interface Offered extends Statement {

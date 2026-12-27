@@ -11,7 +11,7 @@ import { useMessages } from '../i18n/messages.ts'
 import { namesOf } from '../state/review.ts'
 import type { Choice, ListConflict, Resolution, useList } from '../state/useList.ts'
 import type { Change } from '../wikitext/change.ts'
-import { columnsOf, monumentOf } from './columns.ts'
+import { columnsOf, monumentOf } from '../fields.ts'
 import RowsCompare, { type ComparedRow } from './RowsCompare.vue'
 
 const props = defineProps<{

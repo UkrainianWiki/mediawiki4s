@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import type { Pair } from './bulk.ts'
-import { labelIn } from './columns.ts'
+import { labelIn } from '../fields.ts'
 
 const props = defineProps<{
   pairs: Pair[]

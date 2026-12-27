@@ -2,8 +2,8 @@
 // every stretch of the page written anew, in the order of the page.
 import type { ListConfig } from '../../config/lists.ts'
 import { unlinked } from '../parts.ts'
-import { columnsOf, monumentOf } from '../ui/columns.ts'
-import { plain } from '../ui/links.ts'
+import { columnsOf, monumentOf } from '../fields.ts'
+import { plain } from '../links.ts'
 import type { Change } from '../wikitext/change.ts'
 import type { Mend } from '../wikitext/mend.ts'
 import type { Page } from '../wikitext/page.ts'

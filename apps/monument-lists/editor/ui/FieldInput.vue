@@ -8,7 +8,7 @@ import { computed, nextTick, onMounted, shallowRef, useTemplateRef } from 'vue'
 
 import type { Field } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import { labelIn } from './columns.ts'
+import { labelIn } from '../fields.ts'
 import PhotoInput from './inputs/PhotoInput.vue'
 import PlaceInput from './inputs/PlaceInput.vue'
 import { useUnhighlight } from './menus.ts'

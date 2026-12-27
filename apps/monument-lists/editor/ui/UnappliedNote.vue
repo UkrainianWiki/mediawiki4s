@@ -7,7 +7,7 @@ import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
 import type { Unapplied } from '../state/useList.ts'
 import type { Change } from '../wikitext/change.ts'
-import { labelIn } from './columns.ts'
+import { labelIn } from '../fields.ts'
 
 const props = defineProps<{
   unapplied: Unapplied

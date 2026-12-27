@@ -1,17 +1,8 @@
-// The columns of the table: which fields have one, in what order and how wide.
-import { shownText } from '../checks.ts'
-import type { Field, Kind, ListConfig } from '../../config/lists.ts'
-import { plain } from './links.ts'
+// How wide the columns of the table are, and the choices that a value holds.
+import type { Kind, ListConfig } from '../../config/lists.ts'
+import { labelIn, type Column } from '../fields.ts'
+import { plain } from '../links.ts'
 import { smallSize, textWidth, valueSize } from './text.ts'
-
-export interface Column {
-  field: Field
-  label: string
-  /** Whether it stays in sight when the table is scrolled sideways. */
-  id: boolean
-  /** What the wiki calls its files. */
-  files?: readonly string[]
-}
 
 /** A column is no wider than what it holds needs, and no wider than this, in rem. */
 const most: Record<Kind, number> = {
@@ -50,46 +41,6 @@ const mark = 1.25
 const padding = 1.125
 /** What the small picture beside a photo's name takes. */
 export const thumb = 1.875
-
-/** A label of the configuration in a language, in English or in whatever there is. */
-export function labelIn(labels: Record<string, string>, language: string, other = ''): string {
-  return labels[language] ?? labels.en ?? Object.values(labels)[0] ?? other
-}
-
-/**
- * The fields to show, the id first; a hidden one has no column. At first those the list names as its
- * columns, else those of its order; `all` adds every other field.
- */
-export function columnsOf(config: ListConfig, language: string, all: boolean): Column[] {
-  const fields = new Map(config.fields.map(field => [field.name, field]))
-  const first = config.columns ?? config.order
-  const names = all
-    ? [...new Set([...first, ...config.order, ...fields.keys()])]
-    : first
-  const shown = names
-    .map(name => fields.get(name))
-    .filter((field): field is Field => field !== undefined && field.kind !== 'hidden')
-  const isId = (field: Field): boolean => config.idFields.includes(field.name)
-  return [...shown.filter(isId), ...shown.filter(field => !isId(field))].map(field => ({
-    field,
-    label: labelIn(field.label, language, field.name),
-    id: isId(field),
-    files: config.filePrefixes
-  }))
-}
-
-/**
- * The id of a row's monument, its parts joined; '' where it has none. Comments are not of it, as
- * the checks of the list read it: two rows that differ by one are of one id.
- */
-export const monumentOf = (
-  values: ReadonlyMap<string, string>,
-  { idFields }: Pick<ListConfig, 'idFields'>
-): string =>
-  idFields
-    .map(name => shownText(values.get(name) ?? ''))
-    .filter(part => part !== '')
-    .join('-')
 
 const quarter = (width: number): number => Math.ceil(width * 4) / 4
 

@@ -12,7 +12,7 @@ import { namesOf } from '../state/review.ts'
 import type { useList } from '../state/useList.ts'
 import { compared, type Line, type Offered } from '../state/wikidata.ts'
 import { wikidataItem, type WikidataItem } from '../wiki/lookups.ts'
-import { labelIn } from './columns.ts'
+import { labelIn } from '../fields.ts'
 import { useEditor } from './context.ts'
 import Thumb from './Thumb.vue'
 

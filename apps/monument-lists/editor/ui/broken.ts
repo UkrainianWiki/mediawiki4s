@@ -2,7 +2,7 @@
 // marked pieces told apart, and what a fix would make of them.
 import type { Msg } from '../i18n/messages.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
-import { labelIn, type Column } from './columns.ts'
+import { labelIn, type Column } from '../fields.ts'
 import { linesIn } from './text.ts'
 import type { Fix, Sign } from '../signs.ts'
 
