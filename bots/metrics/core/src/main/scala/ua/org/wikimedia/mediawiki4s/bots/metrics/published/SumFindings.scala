@@ -151,10 +151,7 @@ private[published] final class SumFindings(
       Option.when(rows.nonEmpty) {
         val names = rows.map(row => row.name -> row.figure)
         val made = Finding.of(kind, total, Some(other), names, remarks)
-        made.copy(
-          comments = (made.comments ++ rows.flatMap(_.comment)).distinct,
-          isSmall = Finding.isSmall(rows.map(_.figure).sum, other)
-        )
+        made.copy(comments = (made.comments ++ rows.flatMap(_.comment)).distinct)
       }
     val takenFor = SumFindings.takenFor(total, left ++ taken, line).toVector
     of.part match

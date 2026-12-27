@@ -765,10 +765,24 @@ describe('A finding', () => {
       expect.arrayContaining(['In the report itself', 'One: Files', 'The report and the bot’s count', 'Two: Files'])
     )
     expect(cards()).toEqual(['One: Files', 'Two: Files'])
-    await click(byRole('button', 'Small differences (1)'))
+    await click(byRole('button', 'Small differences, below 10% (1)'))
     expect(cards()).toEqual(['One: Files', 'Two: Files', 'Three: Files'])
     expect(card('Two: Files').querySelector('h4')).not.toBeNull()
     expect(card('Three: Files').querySelector('h5')).not.toBeNull()
+  })
+
+  it('that is small tells below what share, which is another in the report itself', async () => {
+    has({
+      findings: [
+        finding({ kind: 'page-and-sheet', name: 'One', small: true }),
+        finding({ name: 'Two', small: true })
+      ]
+    })
+    await opened()
+    await click(byRole('button', 'Small differences, below 1% (1)'))
+    expect(cards()).toEqual(['One: Files'])
+    await click(byRole('button', 'Small differences, below 10% (1)'))
+    expect(cards()).toEqual(['One: Files', 'Two: Files'])
   })
 
   it('that is a target the file lacks is a line in a folded list', async () => {
@@ -976,6 +990,31 @@ describe('Explaining', () => {
     expect(focused()).toContain('One: Files')
   })
 
+  it('of a card that went can be dismissed, which leaves the focus on the page', async () => {
+    bot.replies[explained] = () => [404, { why: 'no' }]
+    await opened()
+    await click(byRole('button', 'One: Files: explain'))
+    await type('mine')
+    has({ findings: [other], explained: [] })
+    await click(byRole('button', 'Save'))
+    await click(byRole('button', 'One: Files: Dismiss'))
+    expect(shown()).not.toContain('the numbers have changed')
+    expect(shown()).not.toContain('What you typed')
+    expect(focused()).toBe('Two: Files')
+  })
+
+  it('that could not be taken back can be dismissed on its card', async () => {
+    has({ findings: [other], explained: [{ finding: one, reason: 'mine' }] })
+    bot.replies[explained] = () => [422, { why: 'the disk is full' }]
+    await opened()
+    await click(byRole('button', 'Explained (1)'))
+    await click(byRole('button', 'One: Files: Take the explanation back'))
+    expect(text(card('One: Files'))).toContain('Not saved: the disk is full')
+    await click(byRole('button', 'One: Files: Dismiss'))
+    expect(text(card('One: Files'))).not.toContain('Not saved')
+    expect(document.activeElement).toBe(byRole('button', 'One: Files: Change the reason'))
+  })
+
   it('of a total that lacks rows in both ways is of all its findings', async () => {
     const both = [
       total('rows-left-out', 'files', 1400, 3440, { A: 1520 }),
@@ -1070,7 +1109,7 @@ describe('Explaining', () => {
   it('in a folded list lets the list be closed, and keeps what was typed', async () => {
     has({ findings: [{ ...one, small: true }], explained: [] })
     await opened()
-    const list = 'Small differences (1)'
+    const list = 'Small differences, below 10% (1)'
     await click(byRole('button', list))
     await click(byRole('button', 'One: Files: explain'))
     await type('mine')
