@@ -328,11 +328,12 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
   }
 
   it should "show nothing of people, accounts, documents and taxes, a day of birth least of all" in {
+    val InLocal = "Гривневе покриття"
     for headed <- Vector(Short, Long) do
       val file = statement(
         headed :+ ByHand,
-        payment("31.03.2026", "4000.00", "", "1.1"),
-        payment("01.04.2026", "", "80.00", "1.1")
+        payment("31.03.2026", "4000.00", "", "1.1") + (InLocal -> "4000.00"),
+        payment("01.04.2026", "", "80.00", "1.1") + (InLocal -> "80.00")
       )
       val shown = headings(file).columns.filter(of => of.examples.nonEmpty || of.asked.nonEmpty)
       shown.map(_.name).toSet shouldBe
@@ -341,7 +342,8 @@ class ExpenseFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
           Role.Purpose,
           Role.TaxNumber,
           Role.Document
-        )).values.toSet
+          // Nothing but short numbers stand in that of the local money.
+        )).values.toSet + InLocal
       headings(file).columns.flatMap(_.asked) shouldBe empty
       Secret.foreach(headings(file).toString should not include _)
   }

@@ -14,7 +14,7 @@ import BudgetTree from './BudgetTree.vue'
 import { fundSaidText } from './budgetTexts'
 import NotSavedText from './NotSavedText.vue'
 
-/** A fund in the year: what it is, what does not add up in it, and its lines. */
+/** A fund in the year: what it is, its lines, and what does not add up in it. */
 const props = defineProps<{
   view: BudgetAnswer
   fund: BudgetFundView
@@ -153,7 +153,6 @@ defineExpose({
     </form>
     <p v-if="!shown.lines.length">{{ msg('budget-no-lines', view.year) }}</p>
     <template v-else>
-      <budget-checks :view="view" :shown="shown" :tree="tree" />
       <budget-tree
         ref="lines"
         :view="view"
@@ -164,6 +163,7 @@ defineExpose({
         :tree="tree"
         @why="emit('why')"
       />
+      <budget-checks :view="view" :shown="shown" :tree="tree" />
     </template>
   </section>
 </template>

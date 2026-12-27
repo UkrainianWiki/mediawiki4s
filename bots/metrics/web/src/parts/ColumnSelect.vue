@@ -9,7 +9,7 @@ import { columnName } from './expenseTexts'
 
 /**
  * Which column of a table has something, with what stands in the one that is chosen. A code of an
- * account may look like a sum, so what a column of money has is shown always.
+ * account may look like a sum, so a column of money is never without the words on that.
  */
 const props = defineProps<{
   of: ExpenseColumn
@@ -47,7 +47,8 @@ const examples = computed(
     <template #help-text>
       <template v-if="examples.length">{{ msg('expense-example', listText(examples)) }}{{ ' ' }}</template>
       <template v-if="money && chosen">
-        {{ msg(examples.length ? 'expense-sums-mean' : 'expense-no-examples') }}
+        <template v-if="!examples.length">{{ msg('expense-no-examples') }}{{ ' ' }}</template>
+        {{ msg('expense-sums-mean') }}
       </template>
       <slot v-if="!chosen" />
     </template>

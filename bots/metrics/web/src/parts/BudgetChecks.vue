@@ -1,31 +1,47 @@
 <script setup lang="ts">
-import { CdxButton } from '@wikimedia/codex'
 import { computed, nextTick, useId, useTemplateRef } from 'vue'
 
 import type { BudgetAnswer, BudgetFindingView, FundInYearView } from '../api/types'
 import { numberText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { allFindingsId, allLines, explainedId, shownFindings } from '../state/useBudget'
+import {
+  allLines,
+  explainedId,
+  findingsId,
+  isOverBudget,
+  reasonId,
+  useBudget
+} from '../state/useBudget'
 import type { Tree } from '../state/useTree'
 import BudgetFinding from './BudgetFinding.vue'
 import { lineText } from './budgetTexts'
 import { notReadText } from './findingTexts'
 import GroupToggle from './GroupToggle.vue'
 
-/** What does not add up in a fund, or that all does, and what was not compared. */
+/**
+ * What does not add up in a fund, or that all does, and what was not compared. Lines over their
+ * budget are told at the lines.
+ */
 const props = defineProps<{ view: BudgetAnswer; shown: FundInYearView; tree: Tree }>()
 
 const id = useId()
 const heading = useTemplateRef('heading')
+const { reasons } = useBudget()
 const explainedKey = computed(() => explainedId(props.view.year, props.shown.fund))
 const explainedOpen = computed(() => props.tree.isOpen(explainedKey.value))
 
-const allKey = computed(() => allFindingsId(props.view.year, props.shown.fund))
-/** The first ones, until a person asks for all: the budget itself stands below them. */
-const findings = computed(() =>
-  props.tree.isOpen(allKey.value)
-    ? props.shown.findings
-    : props.shown.findings.slice(0, shownFindings)
+/** More than so many are closed until a person opens them. */
+const mostOpen = 3
+
+const openKey = computed(() => findingsId(props.view.year, props.shown.fund))
+const findings = computed(() => props.shown.findings.filter((one) => !isOverBudget(one)))
+const explained = computed(() => props.shown.explained.filter(({ finding }) => !isOverBudget(finding)))
+const isLong = computed(() => findings.value.length > mostOpen)
+/** Of a closed list those that a person began to explain. */
+const drawn = computed(() =>
+  isLong.value && !props.tree.isOpen(openKey.value)
+    ? findings.value.filter(({ key }) => reasons.has(reasonId(props.view.year, undefined, key)))
+    : findings.value
 )
 
 const lines = computed(() => allLines(props.shown.lines))
@@ -38,7 +54,7 @@ const isCompared = computed(
 )
 /** What is said when nothing is left to look at. */
 const allWell = computed(() => {
-  if (props.shown.explained.length) return msg('findings-all-explained')
+  if (explained.value.length) return msg('findings-all-explained')
   return msg(isCompared.value ? 'budget-adds-up-page' : 'budget-adds-up')
 })
 /** Why what was spent was not compared with the page; a plan that has none lacks nothing. */
@@ -63,28 +79,29 @@ function lineOf({ line }: BudgetFindingView): string {
   return found ? lineText(found) : (line ?? '')
 }
 
-/** The button is gone then, so the focus goes to the heading. */
-async function showAll(): Promise<void> {
-  props.tree.toggle(allKey.value)
-  await moved()
-}
-
 /** The card went to another place, and the focus with it, unless a person went elsewhere. */
 async function moved(): Promise<void> {
   await nextTick()
-  if (document.activeElement === document.body) heading.value?.focus()
+  if (document.activeElement !== document.body) return
+  ;(heading.value?.querySelector('button') ?? heading.value)?.focus()
 }
 </script>
 
 <template>
   <div class="checks">
-    <template v-if="shown.findings.length">
+    <template v-if="findings.length">
       <h4 :id="`${id}-open`" ref="heading" class="checks__heading" tabindex="-1">
-        {{ msg('budget-checks', numberText(shown.findings.length)) }}
+        <group-toggle
+          v-if="isLong"
+          :name="msg('budget-checks', numberText(findings.length))"
+          :open="tree.isOpen(openKey)"
+          @toggle="tree.toggle(openKey)"
+        />
+        <template v-else>{{ msg('budget-checks', numberText(findings.length)) }}</template>
       </h4>
-      <ul class="checks__list" :aria-labelledby="`${id}-open`">
+      <ul v-if="drawn.length" class="checks__list" :aria-labelledby="`${id}-open`">
         <budget-finding
-          v-for="finding in findings"
+          v-for="finding in drawn"
           :key="finding.key"
           :finding="finding"
           :year="view.year"
@@ -92,13 +109,6 @@ async function moved(): Promise<void> {
           :saved="moved"
         />
       </ul>
-      <cdx-button
-        v-if="findings.length < shown.findings.length"
-        weight="quiet"
-        @click="showAll"
-      >
-        {{ msg('budget-added-all', numberText(shown.findings.length)) }}
-      </cdx-button>
     </template>
     <p v-else ref="heading" tabindex="-1">{{ allWell }}</p>
     <p v-if="why !== undefined">{{ why }}</p>
@@ -109,17 +119,17 @@ async function moved(): Promise<void> {
         <li v-for="(one, at) in notRead" :key="at">{{ notReadText(one) }}</li>
       </ul>
     </template>
-    <template v-if="shown.explained.length">
+    <template v-if="explained.length">
       <h4 :id="`${id}-explained`" class="checks__heading">
         <group-toggle
-          :name="msg('findings-explained', numberText(shown.explained.length))"
+          :name="msg('findings-explained', numberText(explained.length))"
           :open="explainedOpen"
           @toggle="tree.toggle(explainedKey)"
         />
       </h4>
       <ul v-if="explainedOpen" class="checks__list" :aria-labelledby="`${id}-explained`">
         <budget-finding
-          v-for="{ finding, reason } in shown.explained"
+          v-for="{ finding, reason } in explained"
           :key="finding.key"
           :finding="finding"
           :year="view.year"

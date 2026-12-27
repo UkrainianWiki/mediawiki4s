@@ -146,5 +146,8 @@ Step 2, the screen, 2026-12-27:
 - **The columns of the sum and of money received always show examples**: a code of an account in their place would be counted as money.
 - **Any column can be chosen as the fund**, the proposed ones first, so that a table of several grants need not be counted on one.
 - **A table never takes another's place by itself**: the page offers it where payments are in both.
-- **Ten differences and ten names of lines** are shown first, with their whole number and a button for all: the budget stands below them.
+- **The table comes first.** Lines over their budget are marked in it, one sentence above it tells how many are not explained and opens it down to them, and each is explained in the line's details. A line that is over only because of the lines under it is marked so and not counted. What else does not add up stands below the table, closed when there are more than three.
+- **Ten names of lines** are shown first, with their whole number and a button for all.
+- **Examples of a column with an unknown heading** are given only where all its values are plain numbers of at most seven digits before the point: enough to see a code such as 311, too short for a tax number, a phone or an account. None is given under a heading that tells of a person.
+- **A table that is added already**, chosen again, opens as the change of its columns, with its settings.
 - **A year that is over** shows what was reported; what the payments make is shown by a switch.

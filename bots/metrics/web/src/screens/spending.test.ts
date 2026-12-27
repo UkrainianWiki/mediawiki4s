@@ -202,7 +202,7 @@ async function openLine(name: string): Promise<void> {
   await press(`${name}: Details`)
 }
 
-async function addTable(file = 'undated.csv'): Promise<void> {
+async function addTable(file = 'plan.xlsx'): Promise<void> {
   await press('Add a table of expenses')
   await select('File', file)
 }
@@ -220,7 +220,7 @@ describe('Tables of expenses', () => {
     has({ tables: { ...spent.tables, chosen: [], files: [], toSaveAgain: ['old.xls'] } })
     await opened()
     expect(shown()).toContain('to the project’s folder as .xlsx, .csv or .tsv')
-    expect(shown()).toContain('does not read the file old.xls')
+    expect(shown()).toContain('does not read the file old.xls. Open it in a spreadsheet program and save it as')
     expect(allByRole('button', 'Add a table of expenses')).toEqual([])
   })
 
@@ -280,7 +280,7 @@ describe('Tables of expenses', () => {
   })
 
   it('that have the same payments offer the likeliest exchange first, and make none', async () => {
-    const older = { ...table, name: 'older.tsv', asked: { ...table.asked, file: 'older.tsv' }, last: '2026-01-12' }
+    const older = { ...table, name: 'older.tsv', asked: { ...table.asked, file: 'older.tsv' }, last: '2026-01-12', rows: 40 }
     const newer = {
       ...table,
       overlaps: [
@@ -295,7 +295,8 @@ describe('Tables of expenses', () => {
     })
     bot.replies[choose] = () => [200, spent]
     await opened()
-    expect(shown()).toContain('5 payments are in “older.tsv” too and count twice')
+    expect(shown()).toContain('5 of the 40 payments of “older.tsv” are here too. 5 payments are counted twice.')
+    expect(shown()).toContain('35 other payments of “older.tsv” will not be counted any more then')
     const offers = allByRole('button', /takes the place of/).map(text)
     expect(offers).toEqual([
       'This statement takes the place of “older.tsv”',
@@ -311,12 +312,36 @@ describe('Tables of expenses', () => {
   })
 })
 
+describe('Tables that have the same payments', () => {
+  const older = { ...table, name: 'older.tsv', asked: { ...table.asked, file: 'older.tsv' }, last: '2026-01-12', rows: 5 }
+  const newer = { ...table, overlaps: [{ table: 'older.tsv', rows: 5 }] }
+  const chosen = [{ ...older, overlaps: [{ table: table.name, rows: 5 }] }, newer]
+  const same = { fund: 'main', table: 'older.tsv', other: table.name, rows: 5 }
+
+  it('say that those not counted yet stand twice in that number too', async () => {
+    has({ tables: { ...spent.tables, chosen }, repeated: [{ ...same, counted: false }] })
+    await opened()
+    expect(shown()).toContain('Every payment of “older.tsv” is here too: 5.')
+    expect(shown()).toContain('5 payments that are on no budget line stand twice in the numbers below too')
+    expect(shown()).not.toContain('counted twice')
+    expect(shown()).not.toContain('other payments of')
+  })
+
+  it('name, before one is taken away, those that count again then', async () => {
+    const replacing = { ...table, asked: { ...table.asked, replaces: ['older.tsv'] } }
+    has({ tables: { ...spent.tables, chosen: [{ ...older, replaced: true }, replacing] } })
+    await opened()
+    await press('expenses.tsv: Take away')
+    expect(text(byRole('dialog'))).toContain('“older.tsv” will be counted again')
+  })
+})
+
 describe('The columns of a table', () => {
   it('are asked for once a file is chosen, and shown as proposed with examples', async () => {
     await opened()
     await addTable()
     expect(bot.bodies(headings)).toEqual([
-      { file: 'undated.csv', sheet: null, head: null, separator: null }
+      { file: 'plan.xlsx', sheet: null, head: null, separator: null }
     ])
     expect(text(byRole('combobox', 'Day of the payment'))).toBe('Date')
     expect(text(byRole('combobox', 'Sum'))).toBe('Sum')
@@ -343,8 +368,197 @@ describe('The columns of a table', () => {
     }
     await select('Sum', 'Total')
     expect(shown()).toContain('For example: 1500.00')
-    await select('Sum', 'Words')
-    expect(shown()).toContain('sees no sums in this column')
+  })
+
+  it('for money warn of a code also under a heading that the bot does not know', async () => {
+    hasColumns([
+      column('Date', { proposal: 'date', examples: ['2026-01-10'] }),
+      column('Дт', { examples: ['311', '631'] }),
+      // As the bot has a column with other values than short numbers.
+      column('Оплачено')
+    ])
+    await opened()
+    await addTable()
+    await select('Sum', 'Дт')
+    const field = (): string => text(byRole('combobox', 'Sum').closest<HTMLElement>('.cdx-field')!)
+    expect(field()).toContain('For example: 311 and 631')
+    expect(field()).toContain('A code of an account, such as 311, is not one')
+    await select('Sum', 'Оплачено')
+    expect(field()).toContain('A code of an account, such as 311, is not one')
+    expect(field()).toContain('does not show what is in this column, since it may name people')
+    expect(field()).not.toContain('sees no sums')
+  })
+
+  it('show what is proposed as the sum in the fund’s currency and as the year', async () => {
+    hasColumns([
+      column('Date', { proposal: 'date', examples: ['2026-01-10'] }),
+      column('Sum', { proposal: 'amount', examples: ['10.00'] }),
+      column('In USD', { proposal: 'inFund', examples: ['311'] }),
+      column('Budget year', { proposal: 'year', examples: ['2026'] })
+    ])
+    await opened()
+    await addTable()
+    expect(byRole('button', 'More columns').getAttribute('aria-expanded')).toBe('false')
+    const inFund = byRole('combobox', 'Sum in the fund’s currency')
+    expect(text(inFund)).toBe('In USD')
+    expect(text(inFund.closest<HTMLElement>('.cdx-field')!)).toContain('A code of an account')
+    expect(text(byRole('combobox', 'Year of the budget'))).toBe('Budget year')
+    await press('More columns')
+    expect(allByRole('combobox', 'Sum in the fund’s currency')).toHaveLength(1)
+    expect(allByRole('combobox', 'Year of the budget')).toHaveLength(1)
+  })
+
+  it('show what was chosen under “More columns” also once these are closed', async () => {
+    hasColumns([
+      column('Date', { proposal: 'date' }),
+      column('Sum', { proposal: 'amount' }),
+      column('Other', { examples: ['7.00'] })
+    ])
+    await opened()
+    await addTable()
+    await press('More columns')
+    await select('Sum in the fund’s currency', 'Other')
+    expect(focused()).toBe('Sum in the fund’s currency')
+    await press('More columns')
+    expect(text(byRole('combobox', 'Sum in the fund’s currency'))).toBe('Other')
+  })
+
+  describe('that are exchanged for others', () => {
+    const dates = [{ question: 'day-or-month' as const, heading: 'Date', examples: ['01/02/2026'] }]
+    const turned = [
+      { question: 'turned-dates' as const, heading: 'Paid on', examples: ['2026-02-01', '25/02/2026'] }
+    ]
+    const points = (heading: string) => [
+      { question: 'thousands' as const, heading, examples: ['1.234'] },
+      { question: 'negative' as const, heading, examples: ['-5'] }
+    ]
+
+    async function saved(): Promise<ExpenseTableView['asked']['columns']> {
+      bot.replies[choose] = () => [200, spent]
+      await press('Count these payments')
+      return (bot.bodies(choose) as ExpenseTablesRequest[]).at(-1)!.tables.at(-1)!.columns
+    }
+
+    it('have the days asked about anew', async () => {
+      hasColumns([
+        column('Date', { proposal: 'date', questions: dates }),
+        column('Paid on', { questions: turned }),
+        column('Booked', { questions: [{ ...dates[0]!, heading: 'Booked' }] }),
+        column('Sum', { proposal: 'amount' })
+      ])
+      await opened()
+      await addTable()
+      await pick('radio', 'The day, then the month')
+      expect(isReady('Count these payments')).toBe(true)
+      await select('Day of the payment', 'Booked')
+      expect(isReady('Count these payments')).toBe(false)
+      await pick('radio', 'The month, then the day')
+      await select('Day of the payment', 'Paid on')
+      await pick('radio', /right/)
+      await select('Day of the payment', 'Date')
+      await pick('radio', 'The day, then the month')
+      expect(await saved()).toMatchObject({ date: 'Date', dates: 'day-first', trueDates: null })
+    })
+
+    it('have the sums asked about anew', async () => {
+      hasColumns([
+        column('Date', { proposal: 'date' }),
+        column('Sum', { proposal: 'amount', questions: points('Sum') }),
+        column('Total', { questions: points('Total') }),
+        column('Plain')
+      ])
+      await opened()
+      await addTable()
+      await pick('radio', 'A point, as in 1234.50')
+      await pick('radio', /^Payments have a minus/)
+      expect(isReady('Count these payments')).toBe(true)
+      await select('Sum', 'Total')
+      expect(isReady('Count these payments')).toBe(false)
+      expect(shown()).toContain('What stands before the cents in “Total”?')
+      await select('Sum', 'Plain')
+      expect(await saved()).toMatchObject({ amount: 'Plain', decimal: null, payments: null })
+    })
+
+    it('have the sums asked about anew for the fund’s currency and what was received', async () => {
+      hasColumns([
+        column('Date', { proposal: 'date' }),
+        column('Debit', { proposal: 'amount', questions: points('Debit').slice(0, 1) }),
+        column('Credit', { proposal: 'received' }),
+        column('In USD', { proposal: 'inFund' }),
+        column('Other')
+      ])
+      await opened()
+      await addTable()
+      const point = 'A point, as in 1234.50'
+      for (const name of ['Money received', 'Sum in the fund’s currency']) {
+        await pick('radio', point)
+        expect(isReady('Count these payments')).toBe(true)
+        await select(name, 'Other')
+        expect(isReady('Count these payments')).toBe(false)
+      }
+      await pick('radio', point)
+      expect(await saved()).toMatchObject({ received: 'Other', payments: 'own-column', decimal: 'point' })
+    })
+  })
+
+  it('of a file that is added already are changed, with what was chosen for it', async () => {
+    const [first] = spent.tables.chosen
+    const kept = { ...first!.asked, replaces: ['undated.csv'] }
+    hasTable({ asked: kept })
+    hasColumns([
+      column('Date', { proposal: 'date' }),
+      column('Sum', { proposal: 'amount' }),
+      column('Item'),
+      column('Other')
+    ])
+    bot.replies[choose] = () => [200, spent]
+    await opened()
+    await addTable('expenses.tsv')
+    expect(shown()).toContain('expenses.tsv: Change the columns')
+    expect(shown()).toContain('This table is added already')
+    expect(focused()).toBe('expenses.tsv: Change the columns')
+    expect(text(byRole('combobox', 'Budget line'))).toBe('Item')
+    await select('Budget line', 'Other')
+    await press('Count these payments')
+    const [body] = bot.bodies(choose) as ExpenseTablesRequest[]
+    const { head, separator } = asked
+    expect(body!.tables).toEqual([
+      { ...kept, columns: { ...kept.columns, head, separator, line: 'Other' } }
+    ])
+  })
+
+  it('of a sheet that is added already are changed too', async () => {
+    const problem = { problem: 'which-sheet', values: ['One', 'Two'], text: 'x', questions: [] }
+    hasTable({ name: 'plan.xlsx / Two', asked: { ...table.asked, file: 'plan.xlsx', sheet: 'Two' } })
+    bot.replies[headings] = () => [200, { problem, head: null, separator: null, columns: [], notes: [] }]
+    await opened()
+    await addTable('plan.xlsx')
+    bot.replies[headings] = () => [200, asked]
+    await select('Sheet', 'Two')
+    expect(focused()).toBe('plan.xlsx / Two: Change the columns')
+    expect(text(byRole('combobox', 'Budget line'))).toBe('Item')
+  })
+
+  it('that were added elsewhere meanwhile are not taken away by adding them', async () => {
+    hasColumns([column('Date', { proposal: 'date' }), column('Sum', { proposal: 'amount' })])
+    await opened()
+    await addTable('plan.xlsx')
+    const added = { ...table, name: 'plan.xlsx', asked: { ...table.asked, file: 'plan.xlsx', replaces: ['expenses.tsv'] } }
+    const chosen = [...spent.tables.chosen, added]
+    bot.replies[choose] = () => {
+      has({ tables: { ...spent.tables, chosen } })
+      return [412, { why: 'other version' }]
+    }
+    await press('Count these payments')
+    expect(shown()).toContain('Not saved')
+    bot.replies[choose] = () => [200, spent]
+    await press('Count these payments')
+    const body = (bot.bodies(choose) as ExpenseTablesRequest[]).at(-1)!
+    expect(body.tables.map(({ file, replaces }) => [file, replaces])).toEqual([
+      ['expenses.tsv', []],
+      ['undated.csv', []],
+      ['plan.xlsx', ['expenses.tsv']]
+    ])
   })
 
   it('ask what can be read in two ways beside the example, and are saved once told', async () => {
@@ -676,6 +890,38 @@ describe('Rates', () => {
   })
 })
 
+describe('Rates that are changed', () => {
+  const [kept] = spent.rates
+
+  it('stay open with what is typed when a person looks at another year meanwhile', async () => {
+    bot.replies['GET api/budget/2025'] = () => [200, { ...spent, year: 2025, shown: [], rates: [] }]
+    await opened()
+    await press('USD / XXX: Change the rates')
+    await type('All of 2026', '43')
+    await select('Year', '2025')
+    await select('Year', '2026')
+    expect((byRole('textbox', 'All of 2026') as HTMLInputElement).value).toBe('43')
+    expect(shown()).not.toContain('What you typed')
+  })
+
+  it('are saved whatever the order in which the bot has them', async () => {
+    const months = ['2026-02', '2026-01'].map((period) => ({ ...kept!, period, rate: '41' }))
+    has({ rates: [kept!, ...months] })
+    bot.replies[rates] = () => {
+      // Saved, but the answer is lost; the bot has the rates in an order of its own.
+      has({ rates: [...months.toReversed(), { ...kept!, rate: '43' }] })
+      throw new TypeError('no answer')
+    }
+    await opened()
+    await press('USD / XXX: Change the rates')
+    await type('All of 2026', '43')
+    await press('USD / XXX: Save')
+    expect(shown()).not.toContain('Not saved')
+    expect(shown()).not.toContain('did not answer')
+    expect(focused()).toBe('USD / XXX: Change the rates')
+  })
+})
+
 describe('The budget of a running year', () => {
   beforeEach(() => {
     hasFund({ spentNotCompared: 'year-not-over' })
@@ -708,10 +954,39 @@ describe('The budget of a running year', () => {
   it('says always up to which day, and once why it is at least that, with the way there', async () => {
     await opened()
     expect(shown()).toContain('The payments of this fund are known up to January 23, 2026.')
-    expect(shown()).toContain('3 payments are not counted yet')
+    expect(shown()).toContain('3 payments of this fund are not counted yet')
     expect(shown().match(/are not counted yet\./g)).toHaveLength(1)
     await press('See why')
     expect(focused()).toBe('Why payments are not counted')
+  })
+
+  it('counts there the payments and tables of this fund alone, and says which may be of any', async () => {
+    const [ofMain] = spent.unused
+    const paid = { ...ofMain!.paid, rows: 7 }
+    const ofOther = { ...undated, name: 'theirs.csv', asked: { ...undated.asked, fund: 'other' } }
+    const byColumn = {
+      ...undated,
+      name: 'both.csv',
+      asked: { ...undated.asked, fund: null, columns: { ...undated.asked.columns, fund: 'Grant' } }
+    }
+    hasFund({ spentNotCompared: 'year-not-over' })
+    has({
+      shown: [{ ...main, spentNotCompared: 'year-not-over' }],
+      tables: { ...spent.tables, chosen: [table, undated, ofOther, byColumn] },
+      unused: [
+        ofMain!,
+        { ...ofMain!, fund: 'other', paid: { ...paid, rows: 11 } },
+        { ...ofMain!, fund: null, reason: 'no-fund', paid }
+      ]
+    })
+    await opened()
+    const reach = text(byRole('list', /^What was spent is at least this/))
+    expect(reach).toContain('2 payments of this fund are not counted yet.')
+    expect(reach).toContain('7 payments that may be of any fund are not counted yet.')
+    expect(reach).not.toContain('11')
+    expect(reach).toContain('“undated.csv” could not be read.')
+    expect(reach).toContain('“both.csv” could not be read. It may have payments of any fund.')
+    expect(reach).not.toContain('theirs.csv')
   })
 
   it('says a day after the year with its year, and none that is not known', async () => {
@@ -757,6 +1032,80 @@ describe('The budget of a running year', () => {
     expect(text(tree().querySelector('[data-line="example-prizes"]')!)).not.toContain('over the budget')
   })
 
+  it('has the table first, and tells above it how many lines are over, with the way to them', async () => {
+    await opened()
+    expect(shown()).toContain('1 line is over its budget.')
+    expect(tree().querySelector('[data-line="example-postage"]')).toBeNull()
+    await press('Show it')
+    expect(tree().querySelector('[data-line="example-postage"]')).not.toBeNull()
+    expect(focused()).toBe('1.2 Example postage')
+    const checks = [...document.querySelectorAll<HTMLElement>('.checks')][0]!
+    expect(tree().compareDocumentPosition(checks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(text(checks)).not.toContain('Example postage')
+  })
+
+  it('has a line over its budget explained in its details, and says so in the table', async () => {
+    const [finding] = main.findings
+    await opened()
+    await press('Show it')
+    await openLine('Example postage')
+    expect(shown()).toContain('199.50 was granted with what was moved, and at least 462.50 was spent')
+    await press(/^“1.2 Example postage”.*: explain$/)
+    await type(/^Reason/, 'Dearer stamps')
+    bot.replies['PUT api/budget/explained'] = () => [
+      200,
+      hasFund({
+        spentNotCompared: 'year-not-over',
+        findings: [],
+        explained: [{ finding: finding!, reason: 'Dearer stamps' }]
+      })
+    ]
+    await press('Save')
+    expect(shown()).toContain('Your explanation: Dearer stamps')
+    expect(text(tree().querySelector('[data-line="example-postage"]')!)).toContain('over the budget, explained')
+    expect(shown()).not.toContain('1 line is over its budget.')
+    expect(shown()).toContain('Every line over its budget is explained.')
+    expect(shown()).not.toContain('Explained (1)')
+    expect(focused()).toMatch(/Change the reason$/)
+  })
+
+  it('keeps an explanation that is typed while its line is closed, and tells one that is refused', async () => {
+    bot.replies['PUT api/budget/explained'] = () => [422, { why: 'the reason' }]
+    await opened()
+    await press('Show it')
+    await openLine('Example postage')
+    await press(/^“1.2 Example postage”.*: explain$/)
+    await type(/^Reason/, 'Dearer stamps')
+    await openLine('Example postage')
+    expect(shown()).not.toContain('What you typed')
+    await openLine('Example postage')
+    expect((byRole('textbox', /^Reason/) as HTMLInputElement).value).toBe('Dearer stamps')
+    await press('Save')
+    await openLine('Example postage')
+    expect(shown()).toContain('What you typed: “Dearer stamps”')
+  })
+
+  it('says of a line that is over by those under it that it is', async () => {
+    const [contests, lessons] = main.lines as [BudgetLineView, BudgetLineView]
+    hasFund({ lines: [{ ...contests, over: true }, lessons] })
+    await opened()
+    // The line above is over by the same money, and counts for none.
+    expect(shown()).toContain('1 line is over its budget.')
+    expect(text(tree().querySelector('[data-line="example-contests"]')!)).toContain(
+      'over the budget because of lines under it'
+    )
+  })
+
+  it('tells of the whole fund at its total', async () => {
+    const [finding] = main.findings
+    hasFund({ findings: [finding!, { ...finding!, key: 'all', line: null }] })
+    await opened()
+    expect(shown()).toContain('The whole fund is over its budget.')
+    expect(text(tree().querySelector('[data-line=""], .budget-tree__row--total')!)).toContain('over the budget')
+    await press('Total: Details')
+    expect(shown()).toContain('The whole fund: 199.50 was granted, and at least 462.50 was spent.')
+  })
+
   it('ends with all that was spent of all funds', async () => {
     const others: TallyView = { rows: 2, sums: [{ currency: 'EUR', amount: '30' }], unsummed: 0 }
     has({ allSpent: { ...spent.allSpent!, others } })
@@ -773,12 +1122,44 @@ describe('The budget of a year that is over', () => {
     const [contests, lessons] = main.lines as [BudgetLineView, BudgetLineView]
     hasFund({ lines: [{ ...contests, reported }, lessons], spentNotCompared: 'unused' })
     await opened()
-    expect(columns().slice(1, 3)).toEqual(['Granted, USD', 'Spent (reported), USD'])
+    expect(columns().slice(1, 4)).toEqual(['Granted, USD', 'Moved, USD', 'Spent (reported), USD'])
     expect(columns().join()).not.toContain('Left')
     expect(shown()).toContain('The report was not compared with the payments: some of them are not counted yet')
     await pick('checkbox', 'Show what the payments make')
     expect(columns().join()).toContain('Spent, at least, USD')
     expect(columns().join()).toContain('Left, at most, USD')
+  })
+
+  it('has its moves, and takes others, without a table of payments', async () => {
+    const bare = (line: BudgetLineView): BudgetLineView => ({
+      ...line, reported, spent: null, left: null, months: [], over: false, under: line.under.map(bare)
+    })
+    const total = { ...main.total, reported, spent: null, left: null }
+    has({
+      tables: { ...spent.tables, chosen: [] },
+      shown: [{ ...main, lines: main.lines.map(bare), total, findings: [], spentNotCompared: null }]
+    })
+    bot.replies[move] = () => [422, { why: 'the reason' }]
+    await opened()
+    expect(columns().slice(1, 4)).toEqual(['Granted, USD', 'Moved, USD', 'Spent (reported), USD'])
+    expect(allByRole('checkbox', 'Show what the payments make')).toEqual([])
+    await openLine('Example lessons')
+    expect(shown()).toContain('January 31, 2026: 50.50 to “1.1 Example prizes”. More prizes')
+    await press('Example lessons: Move money from this line')
+    expect(allByRole('textbox', 'Why?')).toHaveLength(1)
+  })
+
+  it('has its moves beside a switch that hides the payments alone', async () => {
+    const [contests, lessons] = main.lines as [BudgetLineView, BudgetLineView]
+    hasFund({ lines: [{ ...contests, reported }, lessons], spentNotCompared: 'unused' })
+    await opened()
+    expect(columns().join()).toContain('Moved, USD')
+    await press('1 Example contests')
+    await openLine('Example prizes')
+    expect(shown()).toContain('More prizes')
+    expect(shown()).not.toContain('Spent by month')
+    await pick('checkbox', 'Show what the payments make')
+    expect(shown()).toContain('Spent by month')
   })
 
   it('has the payments at once when nothing was reported', async () => {
@@ -906,16 +1287,41 @@ describe('An open line', () => {
 })
 
 describe('What is long', () => {
-  it('shows ten differences, and the others once they are asked for', async () => {
-    const [fund] = spent.shown
-    const finding = fund!.findings[0]!
-    const findings = Array.from({ length: 31 }, (_, at) => ({ ...finding, key: `key-${at}` }))
-    has({ shown: [{ ...fund!, findings }] })
+  const differences = (count: number) =>
+    Array.from({ length: count }, (_, at) => ({
+      ...main.findings[0]!,
+      check: 'parts-differ' as const,
+      line: 'example-contests',
+      key: `key-${at}`
+    }))
+
+  it('has more than three differences closed, and all of them once it is opened', async () => {
+    hasFund({ findings: differences(31) })
     await opened()
-    expect(shown()).toContain('What does not add up (31)')
-    expect(allByRole('button', /: explain$/)).toHaveLength(10)
-    await press('Show all 31')
+    expect(allByRole('button', /: explain$/)).toEqual([])
+    await press('What does not add up (31)')
     expect(allByRole('button', /: explain$/)).toHaveLength(31)
+  })
+
+  it('has three differences open', async () => {
+    hasFund({ findings: differences(3) })
+    await opened()
+    expect(allByRole('button', /: explain$/)).toHaveLength(3)
+    expect(allByRole('button', 'What does not add up (3)')).toEqual([])
+  })
+
+  it('keeps a difference in sight that a person explains, also once the list is closed', async () => {
+    hasFund({ findings: differences(4) })
+    await opened()
+    await press('What does not add up (4)')
+    await click(allByRole('button', /: explain$/)[2]!)
+    await type(/^Reason/, 'Rounded')
+    await press('What does not add up (4)')
+    expect((byRole('textbox', /^Reason/) as HTMLInputElement).value).toBe('Rounded')
+    expect(shown()).not.toContain('What you typed')
+    await click(allByRole('button', 'Cancel').at(-1)!)
+    expect(allByRole('textbox', /^Reason/)).toEqual([])
+    expect(focused()).toBe('What does not add up (4)')
   })
 
   it('offers the lines as soon as a person comes to an empty field', async () => {
@@ -983,6 +1389,6 @@ describe('What is private', () => {
     await opened()
     expect(shown()).toContain('Що витрачено у 2026 році')
     expect(shown()).toContain('Платежі цього фонду відомі до 23 січня 2026')
-    expect(shown()).toContain('3 платежі ще не враховано')
+    expect(shown()).toContain('3 платежі цього фонду ще не враховано')
   })
 })

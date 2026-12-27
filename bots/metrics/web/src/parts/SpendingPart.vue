@@ -34,6 +34,16 @@ const unused = useTemplateRef('unused')
 const tables = computed(() => props.view.tables)
 /** The table that a person is asked about before it is taken away. */
 const removed = ref<string>()
+/** Those in whose place that table alone stands. */
+const countedAgain = computed(() => {
+  const { chosen } = tables.value
+  const own = chosen.find(({ name }) => name === removed.value)?.asked.replaces ?? []
+  return own.filter(
+    (other) =>
+      chosen.some(({ name }) => name === other) &&
+      !chosen.some(({ name, asked }) => name !== removed.value && asked.replaces.includes(other))
+  )
+})
 const isSaving = ref(false)
 const problem = ref<BudgetNotSaved>()
 
@@ -137,7 +147,14 @@ defineExpose({
     <p v-if="tables.toSaveAgain.length">
       {{ msg('spending-save-again', listText(tables.toSaveAgain), tables.toSaveAgain.length) }}
     </p>
-    <expense-columns v-if="form" :view="view" :form="form" @save="save" @close="close" />
+    <expense-columns
+      v-if="form"
+      :key="form.of ?? ''"
+      :view="view"
+      :form="form"
+      @save="save"
+      @close="close"
+    />
     <p v-else-if="tables.files.length">
       <cdx-button data-add :disabled="isSaving" @click="open()">{{ msg('expense-add') }}</cdx-button>
     </p>
@@ -162,6 +179,9 @@ defineExpose({
       @close="removed = undefined"
     >
       {{ msg('expense-remove-means') }}
+      <template v-if="countedAgain.length">
+        {{ msg('expense-remove-again', listText(countedAgain.map((name) => msg('quoted', name))), countedAgain.length) }}
+      </template>
     </confirm-dialog>
   </section>
 </template>

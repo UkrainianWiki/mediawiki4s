@@ -6,6 +6,7 @@ import { computed, nextTick, useId, useTemplateRef } from 'vue'
 import type {
   BudgetAnswer,
   BudgetFills,
+  BudgetFindingView,
   BudgetFundView,
   BudgetLineView,
   BudgetTotalView,
@@ -19,6 +20,7 @@ import {
   afterRefusal,
   allLines,
   detailsId,
+  isOverBudget,
   isSame,
   lineId,
   type LineSaid,
@@ -28,6 +30,7 @@ import {
   useBudget
 } from '../state/useBudget'
 import type { Tree } from '../state/useTree'
+import BudgetFinding from './BudgetFinding.vue'
 import BudgetLineForm from './BudgetLineForm.vue'
 import { resultsOf } from './budgetResults'
 import {
@@ -97,16 +100,75 @@ const isReported = computed(
   () => columns.value.includes('reported') && props.shown.spentNotCompared !== 'year-not-over'
 )
 const showsPayments = computed(() => !isReported.value || props.tree.isOpen(paymentsKey.value))
-/** Those that payments and moves make, each only where a line has something in it. */
+/** Those that payments and moves make, each only where a line has something in it. A person says what
+ * was moved, so that is there also where a report holds. */
 const payments = computed(() => paymentColumns(all.value))
 /** All in their places: what was reported stands last. */
 const shownColumns = computed(() => [
   ...columns.value.filter((column) => column !== 'reported').map(sumColumn),
-  ...(showsPayments.value ? payments.value.map(paymentColumn) : []),
+  ...payments.value.filter((one) => showsPayments.value || !isOfPayments(one)).map(paymentColumn),
   ...columns.value.filter((column) => column === 'reported').map(sumColumn)
 ])
 const hasTables = computed(() => props.view.tables.chosen.length > 0)
 const isAtLeast = computed(() => all.value.some(({ spent }) => spent?.atLeast))
+
+function isOfPayments({ key }: PaymentColumn): boolean {
+  return key !== 'moved'
+}
+
+/** What was said of lines over their budget, with the reason where a person explained it, by the key
+ * of the line. */
+const overs = computed(() => {
+  const { findings, explained } = props.shown
+  const all: { finding: BudgetFindingView; reason?: string }[] = [
+    ...findings.map((finding) => ({ finding })),
+    ...explained
+  ]
+  const own = all.filter(({ finding }) => isOverBudget(finding))
+  return new Map(own.map((one) => [one.finding.line ?? totalKey, one]))
+})
+/** The lines over their budget by themselves that nobody explained yet. */
+const open = computed(() =>
+  allLines(props.shown.lines).filter(({ key }) => {
+    const own = overs.value.get(key)
+    return own !== undefined && own.reason === undefined
+  })
+)
+const isAnyOver = computed(() => allLines(props.shown.lines).some(({ over }) => over))
+const isFundOver = computed(() => {
+  const own = overs.value.get(totalKey)
+  return own !== undefined && own.reason === undefined
+})
+
+/** One that is over by those under it alone is explained with them. */
+function isExplained(line: BudgetLineView): boolean {
+  const own = overs.value.get(line.key)
+  if (own) return own.reason !== undefined
+  const under = line.under.filter(({ over }) => over)
+  return under.length > 0 && under.every(isExplained)
+}
+
+function overText({ key, line }: Row): string | undefined {
+  const own = overs.value.get(key)
+  if (!(line ? line.over : own)) return undefined
+  const isSaid = line ? isExplained(line) : own?.reason !== undefined
+  if (isSaid) return msg('spent-over-explained')
+  return msg(own ? 'spent-over' : 'spent-over-under')
+}
+
+/** Opens the tree down to all lines over their budget. */
+async function showOver(): Promise<void> {
+  const above = open.value.flatMap(({ key }) => (pathTo(key, props.shown.lines) ?? []).slice(0, -1))
+  props.tree.open([], above.map(({ key }) => idOf(key)), false)
+  const [first] = open.value
+  if (first) await show(first.key)
+}
+
+/** The focus is lost where the form was, unless a person went elsewhere. */
+async function explained(row: Row): Promise<void> {
+  await nextTick()
+  if (document.activeElement === document.body) await focusIn(row, '[data-explain], [data-change]')
+}
 
 interface Column {
   key: string
@@ -329,7 +391,7 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
       <cdx-button weight="quiet" @click="closeAll">{{ msg('close-all') }}</cdx-button>
     </p>
     <cdx-checkbox
-      v-if="isReported && hasTables && payments.length"
+      v-if="isReported && payments.some(isOfPayments)"
       :model-value="showsPayments"
       class="budget-tree__switch"
       @update:model-value="tree.toggle(paymentsKey)"
@@ -343,6 +405,16 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
       :is-at-least="isAtLeast"
       @why="emit('why')"
     />
+    <p v-if="open.length || isFundOver" class="budget-tree__overs">
+      <template v-if="isFundOver">{{ msg('fund-over') }}{{ ' ' }}</template>
+      <template v-if="open.length">
+        {{ msg('lines-over', open.length) }}
+        <cdx-button weight="quiet" @click="showOver">
+          {{ msg('lines-over-show', open.length) }}
+        </cdx-button>
+      </template>
+    </p>
+    <p v-else-if="isAnyOver" class="budget-tree__overs">{{ msg('lines-over-explained') }}</p>
     <div class="budget-tree__room">
       <table-box class="budget-tree" :label="msg('budget-table', fund.name, fund.currency)">
         <thead role="rowgroup">
@@ -391,9 +463,9 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
                 <span v-else :class="{ 'budget-tree__alone': row.line }" tabindex="-1">{{
                   row.name
                 }}</span>
-                <span v-if="showsPayments && row.line?.over" class="budget-tree__exceeds">
+                <span v-if="overText(row) !== undefined" class="budget-tree__exceeds">
                   <cdx-icon :icon="cdxIconAlert" size="small" />
-                  {{ msg('spent-over') }}
+                  {{ overText(row) }}
                 </span>
                 <span v-if="noteOfNothing(row) !== undefined" class="budget-tree__note">
                   {{ noteOfNothing(row) }}
@@ -438,6 +510,19 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
             >
               <td role="cell" :colspan="width" class="budget-tree__over">
                 <div class="budget-tree__details">
+                  <ul
+                    v-if="overs.has(row.key)"
+                    class="budget-tree__findings"
+                    :aria-label="overText(row) ?? msg('spent-over')"
+                  >
+                    <budget-finding
+                      :finding="overs.get(row.key)!.finding"
+                      :year="view.year"
+                      :line="row.line ? row.name : ''"
+                      :reason="overs.get(row.key)!.reason"
+                      :saved="() => explained(row)"
+                    />
+                  </ul>
                   <template v-if="sourcesOf(row).length">
                     <p :id="`${id}-${block}-${at}-from`" class="budget-tree__heading">
                       {{ msg('budget-sources') }}
@@ -461,11 +546,12 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
                   </template>
                   <p v-if="row.note !== null">{{ msg('budget-gone-note', row.note) }}</p>
                   <line-spending
-                    v-if="row.line && showsPayments"
+                    v-if="row.line"
                     :view="view"
                     :fund="fund"
                     :shown="shown"
                     :line="row.line"
+                    :shows-payments="showsPayments"
                   />
                   <template v-if="paysForAny(row)">
                     <template v-if="results(row).length">
@@ -572,6 +658,16 @@ function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefi
 
 .budget-tree__exceeds :deep(.cdx-icon) {
   color: inherit;
+}
+
+.budget-tree__overs {
+  margin: 0.75rem 0 0;
+}
+
+.budget-tree__details .budget-tree__findings {
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
 }
 
 .budget-tree__below {

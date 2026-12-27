@@ -44,6 +44,13 @@ private[budget] object ExpenseWords:
     val whole = """acct?|dob|рах|нар|мфо|іпн|спп[0-9]*|фв|фо|[др]\. ?н"""
     s"$anywhere|(?<!\\p{L})(?:$atStart|(?:$whole)(?!\\p{L}))".r
 
+  /** Words of a number that is a person's however short it is. Money may be paid for some of these,
+    * so that a sum is still known under them.
+    */
+  private val OfPerson: Regex =
+    ("(?U)phone|mobile|tax (?:number|code|id|no)\\b|employee|passport|" +
+      "телефон|мобільн|податков\\w* (?:номер|код)|код платника|табельн|працівник|особов").r
+
   /** Tells which money a sum is in, not whose account or card it is. */
   private val OfCurrency = ("валют[аиуі] (?:рахунку|картки)|(?:account|card)(?:'s)? currency|" +
     "currency of (?:the )?(?:account|card)").r
@@ -130,6 +137,10 @@ private[budget] object ExpenseWords:
     Vector(plainName(heading), nameOf(heading)).exists(name =>
       Private.findFirstIn(OfCurrency.replaceAllIn(name, "")).isDefined
     )
+
+  /** Whether the heading of a column that is not known tells that its numbers are of persons. */
+  def isOfPerson(heading: String): Boolean =
+    Vector(plainName(heading), nameOf(heading)).exists(OfPerson.findFirstIn(_).isDefined)
 
   /** Whether a text tells what an account had, or what went through it. */
   def hasBalance(text: String): Boolean = Balance.findFirstIn(text).isDefined

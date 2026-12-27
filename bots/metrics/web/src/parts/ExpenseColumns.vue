@@ -22,7 +22,7 @@ import {
 } from '../api/types'
 import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { headingsOf, type TableForm } from '../state/spending'
+import { headingsOf, type TableForm, withColumn } from '../state/spending'
 import { useBudget } from '../state/useBudget'
 import ColumnSelect from './ColumnSelect.vue'
 import ExpensePayments from './ExpensePayments.vue'
@@ -41,6 +41,7 @@ const emit = defineEmits<{ save: []; close: [] }>()
 const { spending } = useBudget()
 const id = useId()
 const root = useTemplateRef('root')
+const heading = useTemplateRef('heading')
 
 const isMoreOpen = ref(false)
 /** Once it is asked it stays in its place. */
@@ -48,6 +49,7 @@ const isRowAsked = ref(false)
 const row = ref('')
 
 const oneCurrency = ''
+const others = ['inFund', 'year'] as const satisfies ExpenseColumn[]
 const people = ['payee', 'purpose', 'taxNumber', 'document'] as const satisfies ExpenseColumn[]
 
 const asked = computed(() => props.form.asked)
@@ -86,6 +88,17 @@ const isPaymentsAsked = computed(
     columns.value.some(({ proposal }) => proposal === 'received') ||
     props.form.basis?.columns.payments != null
 )
+
+/** Those of the others that nobody would see behind “More columns”, though they count. */
+const seenOthers = computed(() =>
+  others.filter(
+    (of) =>
+      columns.value.some(({ proposal }) => proposal === of) ||
+      props.form.basis?.columns[of] != null ||
+      (!isMoreOpen.value && said.value[of] !== null)
+  )
+)
+const hiddenOthers = computed(() => others.filter((of) => !seenOthers.value.includes(of)))
 
 const funds = computed(() => {
   const known = props.view.funds.map(({ id, name, currency }) => ({
@@ -155,7 +168,7 @@ function put(change: Partial<ExpenseTableAsked>): void {
 }
 
 function putColumn(of: ExpenseColumn, name: string | null): void {
-  said.value = { ...said.value, [of]: of === 'date' || of === 'amount' ? (name ?? '') : name }
+  said.value = withColumn(said.value, of, name)
 }
 
 function putFund(chosen: string): void {
@@ -192,7 +205,8 @@ watch(
 
 onMounted(async () => {
   await nextTick()
-  root.value?.querySelector<HTMLElement>('[role=combobox]:not([aria-disabled=true]), button')?.focus()
+  if (props.form.isKnown) heading.value?.focus()
+  else root.value?.querySelector<HTMLElement>('[role=combobox]:not([aria-disabled=true]), button')?.focus()
 })
 </script>
 
@@ -204,9 +218,10 @@ onMounted(async () => {
     @submit.prevent="submit"
     @keydown.esc="escape"
   >
-    <h4 class="columns__heading">
+    <h4 ref="heading" class="columns__heading" tabindex="-1">
       {{ form.of === undefined ? msg('expense-add') : msg('finding-act', form.of, msg('expense-change')) }}
     </h4>
+    <p v-if="form.isKnown">{{ msg('expense-already') }}</p>
     <cdx-field v-if="form.of === undefined" :disabled="isBusy">
       <template #label>{{ msg('budget-file') }}</template>
       <cdx-select
@@ -385,6 +400,17 @@ onMounted(async () => {
         {{ noteText(note) }}
       </cdx-message>
 
+      <column-select
+        v-for="of in seenOthers"
+        :key="of"
+        :of="of"
+        :columns="columns"
+        :model-value="said[of]"
+        :money="of === 'inFund'"
+        :disabled="isBusy"
+        @update:model-value="putColumn(of, $event)"
+      />
+
       <div class="columns__more">
         <group-toggle
           :name="msg('expense-more')"
@@ -395,19 +421,14 @@ onMounted(async () => {
         <div v-if="isMoreOpen" :id="`${id}-more`">
           <expense-payments v-if="!isPaymentsAsked" v-model="said" :columns="columns" :disabled="isBusy" />
           <column-select
-            of="inFund"
+            v-for="of in hiddenOthers"
+            :key="of"
+            :of="of"
             :columns="columns"
-            :model-value="said.inFund"
-            money
+            :model-value="said[of]"
+            :money="of === 'inFund'"
             :disabled="isBusy"
-            @update:model-value="putColumn('inFund', $event)"
-          />
-          <column-select
-            of="year"
-            :columns="columns"
-            :model-value="said.year"
-            :disabled="isBusy"
-            @update:model-value="putColumn('year', $event)"
+            @update:model-value="putColumn(of, $event)"
           />
           <p>{{ msg('expense-private') }}</p>
           <column-select

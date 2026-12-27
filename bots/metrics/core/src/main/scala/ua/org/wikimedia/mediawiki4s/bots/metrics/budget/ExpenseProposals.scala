@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
+
 /** What each column of a table may be, by the words of its heading and by its values. */
 private[budget] object ExpenseProposals:
 
@@ -33,6 +35,28 @@ private[budget] object ExpenseProposals:
       * day may be anybody's.
       */
     val isHarmless: Boolean = word.exists(of => of != Date && lookFor(of).isDefined)
+
+    /** Whether all its values are short numbers, which may be shown whatever its heading is: a
+      * person has to see that a column has the codes of accounts, such as 311, and not sums.
+      */
+    lazy val isPlain: Boolean =
+      !isPrivate && !ExpenseWords.isOfPerson(of.heading) && !isBlank && cells.forall(cell =>
+        cell.isBlank || isShortNumber(cell)
+      )
+
+  /** At most seven digits before the point, which are too few for the number of a person, a phone
+    * or an account, and none that begins with a zero.
+    */
+  private val ShortNumber =
+    """[-−+]?(?:0|[1-9][0-9]{0,6}|[1-9][0-9]{0,2} [0-9]{3}|[1-9] [0-9]{3} [0-9]{3})(?:[.,][0-9]{1,4})?""".r
+
+  private val AboveShort = BigDecimal(10_000_000)
+
+  private def isShortNumber(cell: ExpenseCell): Boolean =
+    !cell.isUnclear && cell.date.isEmpty &&
+      // What a workbook reckoned may have many digits after the point.
+      (cell.number.exists(_.abs < AboveShort) ||
+        ShortNumber.matches(PublishedText.shortLine(cell.text)))
 
   /** Where nobody told of a `head` and none is known, the columns by their letters. */
   def of(
@@ -97,7 +121,8 @@ private[budget] object ExpenseProposals:
         column.of.name,
         proposal,
         examples(column, proposal),
-        if proposal.isDefined || column.isHarmless then asked(column, mayBePaid(column.of.at))
+        if proposal.isDefined || column.isHarmless || column.isPlain then
+          asked(column, mayBePaid(column.of.at))
         else Vector.empty
       )
     }
@@ -199,13 +224,13 @@ private[budget] object ExpenseProposals:
     case Payee | Purpose | TaxNumber | Document => None
 
   /** Only of a column that is proposed or harmless, and of one that looks like something only the
-    * cells that do: another may hold a name.
+    * cells that do: another may hold a name. Of any other column only where all of it is plain.
     */
   private def examples(column: Column, proposal: Option[ExpenseColumn]): Vector[String] =
     val mayShow = column.look.isDefined && (proposal.isDefined || column.isHarmless)
-    val isShown = proposal.exists(of => of == Line || of == Fund)
+    val isShown = proposal.exists(of => of == Line || of == Fund) || (!mayShow && column.isPlain)
     column.cells.iterator
-      .filterNot(_.text.isEmpty)
+      .filterNot(cell => cell.text.isEmpty || (column.isPlain && cell.isBlank))
       .filter(cell => isShown || (mayShow && ExpenseLook.of(cell) == column.look))
       .map(_.shown)
       .distinct

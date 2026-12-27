@@ -225,12 +225,14 @@ export function explainedId(year: number, fund: string): string {
   return `explained ${JSON.stringify([year, fund])}`
 }
 
-/** How many differences of a fund are shown first. */
-export const shownFindings = 10
+/** Whether the differences of a fund are open, in the tree, where they are many. */
+export function findingsId(year: number, fund: string): string {
+  return `findings ${JSON.stringify([year, fund])}`
+}
 
-/** Whether all differences of a fund are shown, in the tree. */
-export function allFindingsId(year: number, fund: string): string {
-  return `all findings ${JSON.stringify([year, fund])}`
+/** Whether a finding is of a line over its budget, which is told and explained at the line. */
+export function isOverBudget({ check }: BudgetFindingView): boolean {
+  return check === 'over-budget'
 }
 
 /** Whether the details of a line are open, in the tree. */

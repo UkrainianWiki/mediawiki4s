@@ -7,7 +7,6 @@ import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import {
   allWaysId,
-  paymentsId,
   ratesId,
   shownWays,
   wayId,
@@ -19,6 +18,7 @@ import {
   type Change,
   detailsId,
   explainedId,
+  isOverBudget,
   isReasonTyped,
   isSame,
   lineId,
@@ -51,26 +51,6 @@ interface Lost {
   typed: string
   drop: () => void
 }
-
-/** Those for moves are in the details of the lines, where these show what payments make. */
-const moveForms = computed(() => {
-  const { open, closed } = forms.value
-  const { year, shown } = props.view
-  const hidden = shown
-    .filter(({ fund, lines, total, spentNotCompared }) => {
-      const isReported = [...allLines(lines), total].some(({ reported }) => reported !== null)
-      return (
-        isReported &&
-        spentNotCompared !== 'year-not-over' &&
-        !props.tree.isOpen(paymentsId(year, fund))
-      )
-    })
-    .flatMap(({ fund, lines }) => allLines(lines).map(({ key }) => lineId(year, fund, key)))
-  return {
-    open: new Set([...open].filter((key) => !hidden.includes(key))),
-    closed: new Set([...closed, ...hidden])
-  }
-})
 
 /** Those for what tables write in place of lines, of which the first are shown. */
 const wayForms = computed(() => {
@@ -114,10 +94,16 @@ const forms = computed(() => {
     // Without a line nothing but the fund's own form is drawn.
     const hasLines = lines.length > 0
     put(idOf(totalKey), hasLines && props.tree.isOpen(detailsId(idOf(totalKey))))
-    for (const { key } of findings) put(reasonId(year, undefined, key), hasLines)
+    const isAtLine = (line: string | null): boolean => open.has(idOf(line ?? totalKey))
+    // What a person began to explain is drawn also in a list that is closed.
+    for (const finding of findings) {
+      const isDrawn = isOverBudget(finding) ? isAtLine(finding.line) : hasLines
+      put(reasonId(year, undefined, finding.key), isDrawn)
+    }
     const isExplainedOpen = hasLines && props.tree.isOpen(explainedId(year, fund))
     for (const { finding, reason } of explained) {
-      put(reasonId(year, reason, finding.key), isExplainedOpen)
+      const isDrawn = isOverBudget(finding) ? isAtLine(finding.line) : isExplainedOpen
+      put(reasonId(year, reason, finding.key), isDrawn)
     }
     put(fund, true)
   }
@@ -132,8 +118,7 @@ const lost = computed(() => [
   ...lostOf(
     spending.moves,
     'line',
-    (said) => moveSaidText(said, nameOf(said.to ?? '')),
-    moveForms.value
+    (said) => moveSaidText(said, nameOf(said.to ?? ''))
   ),
   ...lostOf(spending.ways, 'line', (key) => nameOf(key ?? ''), wayForms.value),
   ...lostOf(spending.rates, 'line', () => '', rateForms.value).map((one) => ({

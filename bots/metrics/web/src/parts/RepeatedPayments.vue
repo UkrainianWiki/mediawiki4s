@@ -25,20 +25,47 @@ const older = computed(() => {
   })
 })
 
-function isTwice(other: string): boolean {
+/** How many payments stand in `other` too, those that are `counted` or the others. */
+function rowsIn(other: string, counted: boolean): number {
   const { name } = props.table
-  return props.view.repeated.some(
-    (one) =>
-      one.counted &&
-      ((one.table === name && one.other === other) || (one.table === other && one.other === name))
-  )
+  return props.view.repeated
+    .filter(
+      (one) =>
+        one.counted === counted &&
+        ((one.table === name && one.other === other) || (one.table === other && one.other === name))
+    )
+    .reduce((rows, one) => rows + one.rows, 0)
+}
+
+/** How many payments `other` has beside the `rows` that stand here too. */
+function restOf(other: string, rows: number): number {
+  const all = props.view.tables.chosen.find(({ name }) => name === other)?.rows ?? 0
+  return Math.max(all - rows, 0)
 }
 </script>
 
 <template>
   <p v-if="table.again">{{ msg('expense-again', table.again) }}</p>
   <div v-for="{ table: other, rows } in older" :key="other">
-    <p>{{ msg(isTwice(other) ? 'expense-overlaps-twice' : 'expense-overlaps', rows, other) }}</p>
+    <p>
+      {{
+        restOf(other, rows)
+          ? msg('expense-overlaps', rows, other, rows + restOf(other, rows))
+          : msg('expense-overlaps-all', rows, other)
+      }}
+      <template v-if="rowsIn(other, true)">
+        {{ msg('expense-overlaps-twice', rowsIn(other, true)) }}
+      </template>
+      <template v-if="rowsIn(other, false)">
+        {{ msg('expense-overlaps-told-twice', rowsIn(other, false)) }}
+      </template>
+    </p>
+    <p>
+      {{ msg('expense-newer') }}
+      <template v-if="restOf(other, rows)">
+        {{ msg('expense-newer-rest', restOf(other, rows), other) }}
+      </template>
+    </p>
     <cdx-button class="repeated__button" :disabled="disabled" @click="emit('replace', other, true)">
       {{ msg('expense-takes-place', other) }}
     </cdx-button>

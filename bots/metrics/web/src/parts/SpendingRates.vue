@@ -5,6 +5,7 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import type { BudgetAnswer } from '../api/types'
 import { msg } from '../i18n/messages'
 import { type RatePair, ratesId } from '../state/spending'
+import { useBudget } from '../state/useBudget'
 import { pairText, rateIsText } from './expenseTexts'
 import RateForm from './RateForm.vue'
 
@@ -14,6 +15,7 @@ const emit = defineEmits<{ done: [] }>()
 
 const id = useId()
 const root = useTemplateRef('root')
+const { rates } = useBudget().spending
 const changing = ref(new Set<string>())
 
 const known = computed(() =>
@@ -72,7 +74,7 @@ async function saved(): Promise<void> {
       </ul>
       <template v-for="{ key, currency, local } in pairs" :key="key">
         <rate-form
-          v-if="changing.has(key)"
+          v-if="changing.has(key) || rates.has(key)"
           :view="view"
           :of="{ currency, local }"
           closes

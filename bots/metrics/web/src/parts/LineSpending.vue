@@ -20,6 +20,8 @@ const props = defineProps<{
   fund: BudgetFundView
   shown: FundInYearView
   line: BudgetLineView
+  /** Whether what the payments make is shown; the moves are always. */
+  showsPayments: boolean
 }>()
 
 const { spending } = useBudget()
@@ -94,7 +96,7 @@ async function focus(what: string): Promise<void> {
 
 <template>
   <div ref="root" class="line">
-    <template v-if="line.months.length">
+    <template v-if="showsPayments && line.months.length">
       <p class="spending__heading">{{ msg('months-title') }}</p>
       <table-box low :label="msg('finding-act', lineText(line), msg('months-title'))" class="spending__months">
         <thead>

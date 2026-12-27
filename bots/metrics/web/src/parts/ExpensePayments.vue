@@ -4,6 +4,7 @@ import { useId } from 'vue'
 
 import { type ExpenseColumns, type ExpenseHeadingView, paymentKinds } from '../api/types'
 import { msg } from '../i18n/messages'
+import { withColumn } from '../state/spending'
 import ColumnSelect from './ColumnSelect.vue'
 
 /** How a table tells what was paid from what was received. */
@@ -14,7 +15,7 @@ const id = useId()
 
 function put(payments: ExpenseColumns['payments']): void {
   const received = payments === 'own-column' ? said.value.received : null
-  said.value = { ...said.value, payments, received }
+  said.value = { ...withColumn(said.value, 'received', received), payments }
 }
 </script>
 
@@ -40,6 +41,6 @@ function put(payments: ExpenseColumns['payments']): void {
     required
     money
     :disabled="disabled"
-    @update:model-value="said = { ...said, received: $event }"
+    @update:model-value="said = withColumn(said, 'received', $event)"
   />
 </template>

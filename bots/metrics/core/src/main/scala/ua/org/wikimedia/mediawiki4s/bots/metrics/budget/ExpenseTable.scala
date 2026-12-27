@@ -104,7 +104,9 @@ enum ExpenseColumn:
 /** A column to choose from. `name` is its heading, with its place among those of the same heading
   * (`Sum (2)`), or its letter where it has none. The `examples`, three at most, are only of a
   * column that looks like dates, amounts, currencies or years, or is proposed as the line or the
-  * fund: of any other nothing but the heading is given, since it may name people.
+  * fund, and of one that has nothing but numbers of at most seven digits before the point. Of any
+  * other nothing but the heading is given, since it may name people, and of one whose heading says
+  * that it does never.
   */
 final case class ExpenseHeading(
     name: String,

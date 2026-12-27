@@ -1160,7 +1160,7 @@ under it.
 
 ### What does not add up
 
-Above the table the page tells:
+Below the table the page tells, in a list that is closed when it is long:
 
 - a line whose sum is not what the lines under it make;
 - a total that is not what the lines make;
@@ -1180,7 +1180,8 @@ program will do: a bank's statement, or a report of the accounting program.
    `.xls` has to be opened in a spreadsheet program and saved as `.xlsx` first.
 2. Open *Budget*, choose the year and press *Add a table of expenses*. The bot proposes which column is
    which and shows examples from it. Look at them, above all at *Sum* and *Money received*: these must be sums,
-   and not the codes of accounts, such as 311.
+   and not the codes of accounts, such as 311. Of a column whose heading it does not know the bot shows only
+   short numbers: anything longer may name a person or an account.
 3. Press *Count these payments*. When you save a newer table over the file, the page
    reads it again as you come back to it.
 
@@ -1209,7 +1210,10 @@ day the payments are known. A line without payments has `0`; what the bot cannot
 
 **To move money between two lines**, open *Details* of the line and press *Move money from this line*. The page shows
 what both will have. A line may go below nothing: you are warned, and may save it. *Take back* undoes a move.
-A line over its budget is told above the table, and there you can explain it.
+
+**A line over its budget** is marked in the table. Above the table the page says how many such lines there are, and
+*Show them* opens the table down to them. In *Details* of the line you can explain it. A line that is over only
+because of the lines under it says so, and is not in that number.
 
 **What stays private.** The bot reads the table where it lies, changes nothing in it and sends it nowhere. Who
 was paid, for what, and tax numbers are written into no file. In `project.json` the bot keeps the name of the

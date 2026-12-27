@@ -915,7 +915,7 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       None,
       Some(Role.Line)
     )
-    offered.columns.map(_.examples.size) shouldBe Vector(3, 0, 0, 2, 3, 3, 0, 2)
+    offered.columns.map(_.examples.size) shouldBe Vector(3, 0, 0, 2, 3, 3, 3, 2)
     val columns = Chosen.copy(
       date = "Дата операції",
       amount = "Сума операції",
@@ -1382,6 +1382,65 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
       row(dated("46112"), "<c><f>B1</f></c>")
     )
     headings(table).map(_.examples) shouldBe Vector(Vector("2026-03-31"), Vector("Rent"))
+  }
+
+  it should "have examples under a heading that is not known where all are short plain numbers" in {
+    def examplesOf(values: String*): Vector[String] =
+      headings(tsv("Date|Sum|Дт" +: values.map(of => s"2026-03-31|5|$of")*)).last.examples
+    // The code of an account, which nobody should take for a sum.
+    examplesOf("311", "", "631", "-") shouldBe Vector("311", "631")
+    examplesOf("1500.00", "-20,5", "1 234 567,89") shouldBe
+      Vector("1500.00", "-20,5", "1 234 567,89")
+    examplesOf("1234567") shouldBe Vector("1234567")
+  }
+
+  it should "show nothing under such a heading where anything else stands there" in {
+    def examplesOf(values: String*): Vector[String] =
+      headings(tsv("Date|Sum|Дт" +: values.map(of => s"2026-03-31|5|$of")*)).last.examples
+    for value <- Vector(
+        "12345678",
+        "1234567890",
+        "0441234",
+        "044 123 456",
+        "12 34 56 7",
+        "12 345 678",
+        "UA12",
+        "ExampleUser",
+        "2026-03-31",
+        "1.2.3",
+        "12,3456789"
+      )
+    do
+      withClue(value) {
+        examplesOf(value) shouldBe Vector.empty
+        examplesOf("311", value, "631") shouldBe Vector.empty
+      }
+  }
+
+  it should "show no short number under a heading that may name people" in {
+    for heading <- Vector(
+        "Tax number",
+        "Payee",
+        "Phone",
+        "Mobile (2)",
+        "Рахунок",
+        "Телефон",
+        "Податковий номер",
+        "Табельний номер"
+      )
+    do
+      withClue(heading) {
+        headings(tsv(s"Date|Sum|$heading", "2026-03-31|5|123")).map(_.examples) shouldBe
+          Vector(Vector("2026-03-31"), Vector("5"), Vector.empty)
+      }
+  }
+
+  it should "be asked about under a heading that is not known where its numbers are shown" in {
+    headings(tsv("Date|Sum|Дт", "2026-03-31||1.234", "2026-03-31||x")).last.asked shouldBe
+      Vector.empty
+    headingsAt(tsv("When|Net|Gross", "2026-03-31|1.234|6,50"), Some(HeadRow.At(1))).columns
+      .map(_.asked.size) shouldBe
+      Vector(0, 1, 0)
   }
 
   it should "show a workbook's date as a day" in {

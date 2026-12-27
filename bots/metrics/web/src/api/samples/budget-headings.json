@@ -40,7 +40,10 @@
     {
       "name": "Item",
       "proposal": null,
-      "examples": [],
+      "examples": [
+        "1.1",
+        "1.2"
+      ],
       "questions": []
     }
   ],
