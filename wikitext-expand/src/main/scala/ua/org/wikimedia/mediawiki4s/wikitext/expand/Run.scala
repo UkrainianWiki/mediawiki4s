@@ -40,7 +40,8 @@ private[expand] final class Run(
     LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code)))
 
   /** The numbers of that language. */
-  lazy val numbers: Numbers = Numbers(language, notice("formatnum-nan"))
+  lazy val numbers: Numbers =
+    Numbers(language, notices.own("formatnum-nan"), notice("formatnum-nan"))
 
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
