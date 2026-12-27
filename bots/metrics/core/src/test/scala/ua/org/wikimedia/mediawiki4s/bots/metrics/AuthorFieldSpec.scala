@@ -47,6 +47,24 @@ class AuthorFieldSpec extends AnyFlatSpec with Matchers:
     of("|author={{User_at_project\n| ExampleUser\n| wikipedia | uk }}") shouldBe Example
   }
 
+  it should "read the characters that a name has as codes" in {
+    val two = Some("Example User")
+    for link <- Vector(
+        "User:Example%20User",
+        "User%3AExample_User",
+        "User&#58;Example User",
+        "User&colon;Example&#x20;User",
+        "User:Example%26%2332%3BUser",
+        ":uk:%D0%9A%D0%BE%D1%80%D0%B8%D1%81%D1%82%D1%83%D0%B2%D0%B0%D1%87:Example%20User/Photos"
+      )
+    do withClue(link)(of(s"|author=[[$link|E]]") shouldBe two)
+    of("|author={{U|Example&nbsp;User}}") shouldBe two
+    of("|author={{User|Example%20User}}") shouldBe two
+    of("|author={{User&#58;Example User/Credit}}") shouldBe two
+    of("|author=[[User:AT%26T]] {{U|OtherUser}}") shouldBe Some("AT&T")
+    of("|author=[[User:100%]]") shouldBe Some("100%")
+  }
+
   it should "give the account whose user page is transcluded as a credit" in {
     of("|author={{User:ExampleUser/author}}") shouldBe Example
     of("|author={{User:ExampleUser/Credit}}") shouldBe Example
