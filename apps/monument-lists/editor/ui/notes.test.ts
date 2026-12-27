@@ -17,6 +17,17 @@ test('a removal refused after all names the row, which is gone from sight', () =
   expect(findingText(msg, finding, () => 0)).toContain('Row 99-001 could not be removed')
 })
 
+test('an id changed or gone tells where else it is', () => {
+  const msg = messagesIn(() => 'en')
+  const use = { lists: ['Other list'], pages: 0, photos: 3, files: 1, items: [] }
+  const finding = { kind: 'id-changed', id: '01-001', use, stops: false } as const
+  const where = 'also used elsewhere: lists Other list; 3 files on Commons; 1 file on this wiki.'
+  expect(findingText(msg, finding, () => 0)).toBe(`The row had the ID 01-001, which is ${where}`)
+  expect(findingText(msg, { ...finding, gone: '01-001' }, () => 0)).toBe(
+    `The ID 01-001 goes with its row, and is ${where}`
+  )
+})
+
 test('the next id offered to a twin passes over one that has a comment by it', () => {
   const view = (key: number, id: string) => ({ key, values: new Map([['ID', id]]) }) as unknown as RowView
   const rows = [view(1, '01-001'), view(2, '01-001 <!-- old -->'), view(3, '01-002<!-- new -->')]

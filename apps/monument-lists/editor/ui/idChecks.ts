@@ -11,7 +11,7 @@ import { shownText } from '../checks.ts'
 import { nextId as following } from '../ids.ts'
 import type { ListFinding, RowView } from '../state/useList.ts'
 import { WikiError } from '../wiki/api.ts'
-import { idsOnLists, idTaken, nextId, type Apis } from '../wiki/lookups.ts'
+import { idsOnLists, idTaken, nextId, type Apis, type Use } from '../wiki/lookups.ts'
 
 /** The search for a free id of a series under a prefix. */
 interface Search {
@@ -23,8 +23,6 @@ interface Search {
   /** The one that was found free everywhere. */
   free?: string
 }
-
-type Use = Awaited<ReturnType<typeof idTaken>>
 
 /** The answers by which the wiki asks to be left alone. */
 const tooBusy = (error: unknown): boolean =>
@@ -94,7 +92,8 @@ export function useIdChecks(
   /** The ids that a check has found anywhere: none of them is offered. */
   const inUse = computed(() =>
     [...uses.value].flatMap(([id, use]) =>
-      typeof use === 'object' && use.pages + use.lists.length + use.photos + use.items.length > 0
+      typeof use === 'object' &&
+      use.pages + use.lists.length + use.photos + (use.files ?? 0) + use.items.length > 0
         ? [id]
         : []
     )
@@ -182,6 +181,21 @@ export function useIdChecks(
       : []
   )
 
+  /** The ids that rows had and the page will have no more, by those rows. */
+  const former = computed(() => {
+    if (!can || more.length > 0 || field === undefined) return []
+    const all = rows()
+    const still = new Set(all.filter(row => !row.removed).map(idIn))
+    return all.flatMap(row => {
+      if (!row.removed && !row.changed.has(field)) return []
+      const [id = ''] = read(row)
+      return id !== '' && !still.has(id) && (shape?.test(id) ?? true)
+        ? [{ id, ...(!row.removed && { row: row.key }) }]
+        : []
+    })
+  })
+  const asking = computed(() => [...touched.value, ...former.value])
+
   function check(id: string): void {
     tell(id, 'running')
     const skip = (): void => tell(id, 'failed')
@@ -203,7 +217,7 @@ export function useIdChecks(
       ({ proposal }) =>
         can && proposal !== undefined && searchOf(seriesOf(proposal).key).failed !== undefined
     )
-    return touched.value.filter(({ id }) => uses.value.get(id) === 'failed').length +
+    return asking.value.filter(({ id }) => uses.value.get(id) === 'failed').length +
       unsearched.length
   })
 
@@ -211,11 +225,11 @@ export function useIdChecks(
   function again(): void {
     busy.value = false
     for (const [key, search] of searches.value) if (search.failed) put(key, { used: search.used })
-    for (const { id } of touched.value) if (uses.value.get(id) === 'failed') check(id)
+    for (const { id } of asking.value) if (uses.value.get(id) === 'failed') check(id)
   }
 
   watch(
-    touched,
+    asking,
     all => {
       for (const { id } of all) if (!uses.value.has(id)) check(id)
     },
@@ -238,10 +252,23 @@ export function useIdChecks(
       // The page itself is found where it was read with the id.
       const own = asRead.value.has(id) ? 1 : 0
       const pages = Math.max(0, use.pages - use.lists.length - (use.lists.length ? 0 : own))
-      const used = lists.length + pages + use.photos + use.items.length
+      const used = lists.length + pages + use.photos + (use.files ?? 0) + use.items.length
       // Files and an item are what a right id has: only other lists and pages speak against it.
       const calm = lists.length + pages === 0 ? ({ calm: true } as const) : {}
       return used ? [{ ...at, ...calm, kind: 'id-used', id, use: { ...use, lists, pages } }] : []
+    })
+  )
+
+  const changed = computed((): ListFinding[] =>
+    former.value.flatMap(({ row, id }): ListFinding[] => {
+      const use = uses.value.get(id)
+      if (typeof use !== 'object') return []
+      const lists = use.lists.filter(name => spaced(name) !== spaced(title))
+      const { photos, files = 0, items } = use
+      if (lists.length + photos + files + items.length === 0) return []
+      // The page's own hit is among the pages; which others there are is not certain.
+      const at = row === undefined ? { gone: id } : { row, field: field! }
+      return [{ ...at, kind: 'id-changed', stops: false, id, use: { ...use, lists, pages: 0 } }]
     })
   )
 
@@ -261,7 +288,11 @@ export function useIdChecks(
   }
 
   return {
-    findings: computed((): ListFinding[] => [...findings().map(searched), ...elsewhere.value]),
+    findings: computed((): ListFinding[] => [
+      ...findings().map(searched),
+      ...elsewhere.value,
+      ...changed.value
+    ]),
     unchecked,
     again
   }

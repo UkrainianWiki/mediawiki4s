@@ -80,19 +80,21 @@ export function findingText(
     return msg(proposalWords[finding.search ?? 'none'], finding.proposal)
   }
   if (kind === 'id-unchecked') return msg('finding-id-unchecked', finding.id!)
-  if (kind === 'id-used') {
-    const { lists, pages, photos, items } = finding.use!
+  if (kind === 'id-used' || kind === 'id-changed') {
+    const { lists, pages, photos, files = 0, items } = finding.use!
     if (finding.calm) {
-      const where = photos ? (items.length ? 'both' : 'photos') : 'items'
+      const where = photos + files ? (items.length ? 'both' : 'photos') : 'items'
       return msg(`finding-id-known-${where}`)
     }
     const where = [
       lists.length ? msg('id-used-lists', lists.join(', ')) : '',
       pages ? msg('id-used-pages', pages) : '',
       photos ? msg('id-used-photos', photos) : '',
+      files ? msg('id-used-files', files) : '',
       items.length ? msg('id-used-items', items.join(', ')) : ''
     ]
-    return msg('finding-id-used', finding.id!, where.filter(Boolean).join('; '))
+    const key = finding.gone === undefined ? `finding-${kind}` as const : 'finding-id-removed'
+    return msg(key, finding.id!, where.filter(Boolean).join('; '))
   }
   if (kind === 'id-twice' || kind === 'number-twice') {
     return msg(`finding-${kind}`, named(value), msg('row-ref', numberOf(other!)))

@@ -1,0 +1,301 @@
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, expect, describe, test } from 'vitest'
+import { nextTick } from 'vue'
+
+import type { useList } from '../state/useList.ts'
+import { memoryWiki, type MemoryWiki } from '../testing/memory.ts'
+import { WikiError, type Params } from '../wiki/api.ts'
+import { reviewButton, settle } from './review.testing.ts'
+import { closeEditors, config, listOf, openEditor, row, shut, title } from './testing.ts'
+
+const from = '01-001'
+const to = '01-009'
+const settings = { ...config, photoTemplates: ['Monument'], wikidataPrefix: 'XX-' }
+const text = listOf(row(from, 'Mill'), row('01-002', 'Church'))
+const photo = (id: string): string => `A mill.\n{{Monument|${id}}}\n`
+
+let commons: MemoryWiki
+let list: MemoryWiki
+beforeEach(() => {
+  commons = memoryWiki(
+    { 'File:A.jpg': photo(from), 'File:B.jpg': photo(from), 'Category:Mill': photo(from) },
+    { about: { 'File:A.jpg': { categories: ['Mill', 'Mills'], thumb: 'data:,a' } } }
+  )
+  list = memoryWiki({ [title]: text })
+})
+afterEach(closeEditors)
+
+const apis = (signed: MemoryWiki | undefined = commons) => ({
+  list, commons, wikidata: list, ...(signed && { signed })
+})
+const open = async (given = {}) => {
+  const { editor } = await openEditor(text, {
+    wiki: list, settings, given: { apis: apis(), ...given }
+  })
+  return { editor, list: (editor.vm as unknown as { list: ReturnType<typeof useList> }).list }
+}
+const page = (): string => document.body.textContent!.replace(/\s+/g, ' ')
+const buttons = (): HTMLButtonElement[] => [...document.body.querySelectorAll('button')]
+const find = (label: string): HTMLButtonElement | undefined =>
+  buttons().find(one => one.textContent!.trim() === label)
+const press = async (label: string) => {
+  const button = find(label)
+  if (!button) throw new Error(`no button ${label}: ${buttons().map(b => b.textContent!.trim()).join(' | ')}`)
+  button.click()
+  await settle()
+}
+const boxes = (): HTMLInputElement[] => [...document.querySelectorAll<HTMLInputElement>('.ml-photos li input[type="checkbox"]')]
+const box = (name: string): HTMLInputElement =>
+  boxes().find(one => one.getAttribute('aria-label') === `Change the ID on ${name}`)!
+const click = async (input: HTMLInputElement) => {
+  input.click()
+  await settle()
+}
+const now = async (wiki: MemoryWiki, name: string): Promise<string> =>
+  (await wiki.get({ action: 'query', titles: name, prop: 'revisions', rvprop: 'content' })).query.pages[0].revisions[0].slots.main.content
+
+async function save(editor: VueWrapper): Promise<void> {
+  await reviewButton(editor).trigger('click')
+  await settle()
+  await press('Save')
+}
+/** The id is changed and saved, and the window of its photos opened. */
+async function changed(given = {}) {
+  const all = await open(given)
+  all.list.set(all.list.rows.value[0]!.key, 'ID', to)
+  await nextTick()
+  await save(all.editor)
+  await press('Close')
+  return all
+}
+async function looked(given = {}) {
+  const all = await changed(given)
+  await press(`Photos with ${from}…`)
+  return all
+}
+
+describe('the offer', () => {
+  test('comes once the list is saved, not before', async () => {
+    const { editor, list: state } = await open()
+    state.set(state.rows.value[0]!.key, 'ID', to)
+    await settle()
+    expect(find(`Photos with ${from}…`)).toBeUndefined()
+    await save(editor)
+    await press('Close')
+    expect(page()).toContain(`The ID ${from} is now ${to} in the list.`)
+    expect(find(`Photos with ${from}…`)).toBeDefined()
+  })
+
+  test('does not come after a refused save, nor of another value', async () => {
+    const { editor, list: state } = await open()
+    const { edit } = list
+    list.edit = () => Promise.reject(new WikiError('protectedpage', 'No'))
+    state.set(state.rows.value[0]!.key, 'ID', to)
+    await nextTick()
+    await save(editor)
+    expect(document.querySelector('.ml-photo-offers')).toBeNull()
+    list.edit = edit
+    await press('Cancel')
+    state.set(state.rows.value[0]!.key, 'ID', from)
+    state.set(state.rows.value[0]!.key, 'name', 'x')
+    await nextTick()
+    await save(editor)
+    expect(document.querySelector('.ml-photo-offers')).toBeNull()
+  })
+
+  test('stays after a reload, until it is dismissed', async () => {
+    const { editor } = await changed()
+    shut(editor)
+    const again = await open()
+    await settle()
+    expect(find(`Photos with ${from}…`)).toBeDefined()
+    again.editor.find('.ml-photo-offers__dismiss').element.dispatchEvent(new Event('click'))
+    await settle()
+    expect(find(`Photos with ${from}…`)).toBeUndefined()
+  })
+})
+
+describe('the window', () => {
+  test('says what it edits, where, how many pages and as whom, before its button', async () => {
+    list = memoryWiki({ [title]: text, 'File:Here.jpg': photo(from) })
+    await looked()
+    expect(page()).toContain('This edits other pages, not the list.')
+    await click(box('File:A.jpg'))
+    await click(box('File:Here.jpg'))
+    expect(page()).toContain(
+      '2 pages will be edited: 1 on Wikimedia Commons, 1 on en.wikipedia.org. Each is a separate edit by ExampleUser'
+    )
+    expect(find('Change on 2 pages')!.disabled).toBe(false)
+  })
+
+  test('shows each page with its picture and categories, as text', async () => {
+    commons = memoryWiki({ 'File:<b>A.jpg': photo(from) }, { about: { 'File:<b>A.jpg': { categories: ['<i>x</i>'], thumb: 'data:,a' } } })
+    await looked()
+    const item = document.querySelector('.ml-photos li')!
+    expect(item.textContent).toContain('File:<b>A.jpg')
+    expect(item.textContent).toContain('<i>x</i>')
+    expect(item.querySelector('img')!.getAttribute('src')).toBe('data:,a')
+  })
+
+  test('ticks a whole group at once', async () => {
+    await looked()
+    const group = document.querySelector<HTMLInputElement>('[data-group="unknown"] h3 input')!
+    await click(group)
+    expect(boxes().map(one => one.checked)).toEqual([true, true, true])
+    await click(group)
+    expect(boxes().some(one => one.checked)).toBe(false)
+  })
+
+  test('changes the pages ticked and no others', async () => {
+    await looked()
+    await click(box('File:B.jpg'))
+    await press('Change on 1 page')
+    expect(await now(commons, 'File:B.jpg')).toBe(photo(to))
+    expect(await now(commons, 'File:A.jpg')).toBe(photo(from))
+    expect(page()).toContain('Changed on 1 page.')
+    expect(document.activeElement!.className).toContain('ml-photos__outcomes')
+  })
+
+  test('gives a photo another id, and refuses what is none', async () => {
+    await looked()
+    document.querySelector<HTMLButtonElement>('[aria-label="Another ID for File:B.jpg"]')!.click()
+    await settle()
+    const field = document.activeElement as HTMLInputElement
+    expect(field.getAttribute('list')).toBe(document.querySelector('.ml-photos datalist')!.id)
+    const type = async (value: string) => {
+      field.value = value
+      field.dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+    for (const wrong of ['x', from]) {
+      await type(wrong)
+      expect(find('Change on 1 page')!.disabled, wrong).toBe(true)
+    }
+    await type('01-002')
+    await press('Change on 1 page')
+    expect(await now(commons, 'File:B.jpg')).toBe(photo('01-002'))
+  })
+
+  test('stops, keeps what is left through a reload, and goes on when asked', async () => {
+    const { editor } = await looked()
+    await click(document.querySelector<HTMLInputElement>('[data-group="unknown"] h3 input')!)
+    find('Change on 3 pages')!.click()
+    await settle()
+    expect(page()).toContain('1 of 3')
+    await press('Stop')
+    expect(page()).toContain('Stopped.')
+    expect(page()).toContain('Not changed yet: 2')
+    shut(editor)
+
+    const made = commons.asked.length
+    await open()
+    await settle()
+    expect(page()).toContain('The ID is still to be changed on 2 pages of photos.')
+    expect(commons.asked.length).toBe(made)
+    await press('Show what is left…')
+    expect(page()).toContain('2 pages will be edited: 2 on Wikimedia Commons.')
+    expect(find('Go on')!.disabled).toBe(false)
+    await press('Leave these as they are')
+    expect(page()).not.toContain('still to be changed')
+  })
+
+  test('lets nobody edit who is not logged in on Commons, and tells it first', async () => {
+    commons.account = undefined
+    await looked()
+    expect(page()).toContain('You are not logged in on Wikimedia Commons, so nothing can be changed there.')
+    await click(box('File:A.jpg'))
+    expect(find('Change on 1 page')!.disabled).toBe(true)
+    commons.account = 'ExampleUser'
+    await press('Check again')
+    expect(find('Change on 1 page')!.disabled).toBe(false)
+  })
+
+  test('nor under another name than the list was saved by', async () => {
+    commons.account = 'ExampleOther'
+    await looked()
+    await click(box('File:A.jpg'))
+    expect(page()).toContain('On Wikimedia Commons you are logged in as ExampleOther')
+    expect(find('Change on 1 page')!.disabled).toBe(true)
+  })
+
+  test('gives a list, and no edits, of over 200 pages', async () => {
+    commons = memoryWiki(
+      Object.fromEntries(Array.from({ length: 201 }, (_, at) => [`File:${at}.jpg`, photo(from)]))
+    )
+    await looked()
+    expect(page()).toContain('201 pages have this ID')
+    const { value } = document.querySelector<HTMLTextAreaElement>('.ml-photos textarea')!
+    expect(value.split('\n')).toHaveLength(201)
+    expect(value).toContain('[[:File:7.jpg]]')
+    expect([boxes().length, buttons().some(one => one.textContent!.includes('Change on'))]).toEqual([0, false])
+  })
+
+  test('only shows the pages of an id that went with its row', async () => {
+    const { editor, list: state } = await open()
+    state.remove(state.rows.value[0]!.key)
+    await nextTick()
+    await save(editor)
+    await press('Close')
+    await press(`Photos with ${from}…`)
+    expect(page()).toContain('nothing is changed here')
+    expect(document.querySelector<HTMLTextAreaElement>('.ml-photos textarea')!.value).toContain('[[:File:A.jpg]]')
+    expect(boxes()).toEqual([])
+  })
+
+  test('shows the item of Wikidata with its new value, and sends it nothing', async () => {
+    const sent: Params[] = []
+    const { get } = list
+    const wikidata: MemoryWiki = {
+      ...list,
+      get: async params =>
+        String(params.srsearch).startsWith('haswbstatement')
+          ? { query: { searchinfo: { totalhits: 1 }, search: [{ title: 'Q99999' }] } }
+          : get(params),
+      edit: async params => void sent.push(params)
+    }
+    await looked({ apis: { ...apis(), wikidata } })
+    expect(document.querySelector('.ml-photos__items')!.textContent!.replace(/\s+/g, ' ')).toContain(
+      'Q99999: XX-01-001 → XX-01-009'
+    )
+    expect(sent).toEqual([])
+  })
+
+  test('says that the photos could not be looked for, and looks again', async () => {
+    const { get } = commons
+    let fails = true
+    commons.get = async params => {
+      if (fails && params.generator === 'search') throw new WikiError('cirrussearch-too-busy-error', 'x')
+      return get(params)
+    }
+    await looked()
+    expect(page()).toContain('The photos could not be looked for: cirrussearch-too-busy-error.')
+    fails = false
+    await press('Try again')
+    expect(boxes()).toHaveLength(3)
+  })
+
+  test('is offered still while some of the pages were not chosen, and no more once all are done', async () => {
+    await looked()
+    await click(box('File:B.jpg'))
+    await press('Change on 1 page')
+    await press('Close')
+    expect(find(`Photos with ${from}…`)).toBeDefined()
+    commons.change('Category:Mill', () => 'x')
+    await press(`Photos with ${from}…`)
+    // The pause of the state holds from the last edit; without it here.
+    const waited = Object.keys(localStorage).find(one => one.startsWith('monument-lists-photos'))!
+    localStorage.setItem(waited, localStorage.getItem(waited)!.replace(/"last":\d+/, '"last":0'))
+    await click(box('File:A.jpg'))
+    await press('Change on 1 page')
+    await press('Close')
+    expect(document.querySelector('.ml-photo-offers')).toBeNull()
+  })
+
+  test('that finds nothing left is offered no more', async () => {
+    commons = memoryWiki({})
+    await looked()
+    expect(page()).toContain(`No page of a file or a category was found with ${from}.`)
+    await press('Close')
+    expect(document.querySelector('.ml-photo-offers')).toBeNull()
+  })
+})

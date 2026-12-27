@@ -37,6 +37,8 @@ import {
   type RowView,
   type Write
 } from '../state/useList.ts'
+import { sightsOf } from '../state/idChange.ts'
+import { useIdChange, type IdChange } from '../state/useIdChange.ts'
 import { unlinked } from '../parts.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import type { applyChanges } from '../wikitext/change.ts'
@@ -48,6 +50,8 @@ import { useDrafts, type Draft } from './drafts.ts'
 import { useIdChecks } from './idChecks.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
 import ArrivalNote from './ArrivalNote.vue'
+import IdChangeDialog from './IdChangeDialog.vue'
+import PhotoOffers from './PhotoOffers.vue'
 import ConflictDialog from './ConflictDialog.vue'
 import WikidataPanel from './WikidataPanel.vue'
 import ListTable from './ListTable.vue'
@@ -102,7 +106,8 @@ function browserStorage(): Storage {
 
 const list = useList(props.apis, props.config, props.title, browserStorage(), {
   page: props.page,
-  textMaker: props.textMaker
+  textMaker: props.textMaker,
+  onSaved: (ids, account) => photos.offer(ids, account)
 })
 const {
   rows,
@@ -142,6 +147,34 @@ const {
   }
 )
 const files = fileLookups(props.apis, list.known)
+
+/** The photos of the ids that a save has changed, on pages other than the list. */
+const photos = useIdChange({
+  apis: props.apis,
+  config: props.config,
+  title: props.title,
+  storage: browserStorage(),
+  page: () => revision.value?.page ?? props.page,
+  sights: () => sightsOf(rows.value, props.config)
+})
+const { changes: idChanges, left: photosLeft } = photos
+void list.ready.then(photos.refresh)
+onMounted(() => window.addEventListener('storage', photos.refresh))
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', photos.refresh)
+  // What is left is kept, and offered when the editor is opened again.
+  photos.stop()
+})
+const photosOpen = ref(false)
+const photosOf = shallowRef<IdChange>()
+function openPhotos(change?: IdChange): void {
+  photosOf.value = change
+  photosOpen.value = true
+}
+function closePhotos(): void {
+  photosOpen.value = false
+  void afterDialog(keepFocus)
+}
 provide(contextKey, {
   address: props.address,
   apis: props.apis,
@@ -645,6 +678,7 @@ const busy = computed(
     reviewing.value ||
     settling.value ||
     setting.value ||
+    photosOpen.value ||
     askingClose.value ||
     [pasting, moving, comparing, asked].some(one => one.value !== undefined)
 )
@@ -884,6 +918,19 @@ const found = computed(() => {
       @read="list.reload"
     />
     <PageNote :list="list" />
+    <PhotoOffers
+      :changes="idChanges"
+      :left="photosLeft.length"
+      @open="openPhotos"
+      @dismiss="photos.dismiss"
+    />
+    <IdChangeDialog
+      :open="photosOpen"
+      :photos="photos"
+      :change="photosOf"
+      :language="language"
+      @close="closePhotos"
+    />
     <CdxMessage v-if="news" class="ml-meanwhile">
       <SaversLine :meanwhile="news" />
       <p v-if="!conflicts.length">{{ msg('meanwhile-carried') }}</p>
@@ -939,7 +986,11 @@ const found = computed(() => {
     </CdxMessage>
     <CdxMessage v-if="versionsUnused" type="warning">{{ msg('versions-unused') }}</CdxMessage>
     <CdxMessage v-if="storageFailed" type="warning">{{ msg('storage-failed') }}</CdxMessage>
-    <CdxMessage v-for="(finding, at) in pageFindings" :key="at" type="error">
+    <CdxMessage
+      v-for="(finding, at) in pageFindings"
+      :key="at"
+      :type="finding.kind === 'id-changed' ? 'warning' : 'error'"
+    >
       {{ findingText(msg, finding, () => 0) }}
     </CdxMessage>
 

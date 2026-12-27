@@ -67,7 +67,8 @@ function wikiOf(wiki: Wiki) {
 function checking(
   wiki: Wiki,
   given: RowView[],
-  found: () => ListFinding[] = () => []
+  found: () => ListFinding[] = () => [],
+  read: (row: RowView) => string[] = () => []
 ) {
   const { api, asked } = wikiOf(wiki)
   const rows = shallowRef(given)
@@ -79,7 +80,7 @@ function checking(
       'This list',
       found,
       () => rows.value,
-      () => []
+      read
     )
   )!
   return { ...checks, rows, asked, scope }
@@ -124,6 +125,44 @@ describe('an id that the person typed', () => {
     await settle()
     expect(findings.value[0]).toMatchObject({ kind: 'id-used' })
     expect(findings.value[0]!.calm).toBeUndefined()
+  })
+})
+
+describe('an id that a row had', () => {
+  const before = (row: RowView): string[] => (row.key < 9 ? ['01-001'] : [])
+  const known = { photos: ['01-001'] }
+  const former = (all: ListFinding[]) => all.filter(one => one.kind === 'id-changed')
+
+  test('is told with its uses once it is changed, and no more once it is back', async () => {
+    const { findings, rows } = checking(known, [view(1, '01-004')], undefined, before)
+    await settle()
+    expect(former(findings.value)).toEqual([
+      expect.objectContaining({ row: 1, field: 'ID', id: '01-001', use: expect.objectContaining({ photos: 1 }) })
+    ])
+    rows.value = [{ ...view(1, '01-001'), changed: new Set() }]
+    await settle()
+    expect(findings.value).toEqual([])
+  })
+
+  test('is told of a removed row, by the id alone', async () => {
+    const removed = { ...view(1, '01-001'), changed: new Set<string>(), removed: true as const }
+    const { findings } = checking(known, [removed], undefined, before)
+    await settle()
+    expect(former(findings.value)).toMatchObject([{ id: '01-001', gone: '01-001' }])
+    expect(findings.value[0]!.row).toBeUndefined()
+  })
+
+  test('is not told while another row has it, or where nothing else does', async () => {
+    const other = checking(known, [view(1, '01-004'), view(10, '01-001')], undefined, before)
+    const unused = checking({}, [view(1, '01-004')], undefined, before)
+    await settle()
+    expect([...former(other.findings.value), ...former(unused.findings.value)]).toEqual([])
+  })
+
+  test('is asked about once, however many rows had it', async () => {
+    const { asked } = checking(known, [view(1, '01-004'), view(2, '01-005')], undefined, before)
+    await settle()
+    expect(asked.filter(query => query === 'insource:"01-001"')).toHaveLength(2)
   })
 })
 
