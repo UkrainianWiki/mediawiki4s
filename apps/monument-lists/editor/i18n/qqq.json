@@ -510,7 +510,7 @@
 	"photos-stopping": "After the button to stop was pressed, until the edit on its way is done.",
 	"photos-done": "$1 is a number of pages.",
 	"photos-already": "Beside a page that somebody else has changed.",
-	"photos-passed": "Above a list of pages. $1 is their number.",
+	"photos-passed": "Above a list of the pages passed over; the line beside each tells why. One at which the wiki failed may have been changed, so do not say that they stayed as they were. $1 is their number.",
 	"photos-why-gone": "Why a page was passed over.",
 	"photos-why-moved": "Why a page was passed over.",
 	"photos-why-changed": "Why a page was passed over.",

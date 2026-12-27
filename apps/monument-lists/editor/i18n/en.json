@@ -510,7 +510,7 @@
 	"photos-stopping": "Stopping…",
 	"photos-done": "Changed on $1 {{PLURAL:$1|page|pages}}.",
 	"photos-already": "had the new ID already",
-	"photos-passed": "Passed over, and left as they were: $1",
+	"photos-passed": "Passed over: $1",
 	"photos-why-gone": "the page was deleted",
 	"photos-why-moved": "the page has another title now",
 	"photos-why-changed": "the page was edited since it was shown here",
