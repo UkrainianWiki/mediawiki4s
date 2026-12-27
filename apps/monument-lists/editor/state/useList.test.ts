@@ -868,6 +868,47 @@ describe('conflicts', () => {
     expect(again.conflicts.value).toMatchObject([{ reason: 'value', now: 'Windmill' }])
   })
 
+  test('with only conflicts left, no summary is proposed', async () => {
+    const list = await conflicting(theirs, ({ list, keys }) => list.set(keys[0]!, 'name', 'x'))
+    expect(list.changes.value).toEqual([])
+    expect(list.summary()).toBe('')
+  })
+
+  /** The row of the Mill with a field written twice, which makes it unchangeable. */
+  const broken = text.replace(row('1', 'Mill'), row('1', 'Mill', '| town = Other\n'))
+
+  test('over a broken row is asked about once the row is mended, and not made by itself', async () => {
+    const list = await conflicting(broken, ({ list, keys }) => list.set(keys[0]!, 'name', 'x'))
+    const [conflict] = list.conflicts.value
+    expect(conflict).toMatchObject({ reason: 'row-broken', row: 0 })
+    const key = list.rows.value[0]!.key
+    expect(list.rewrite(key, '', true)).toBe('conflicts')
+    expect(list.rewrite(key, row('1', 'Mill').trimEnd())).toBe('done')
+    expect(list.changes.value).toEqual([])
+    const [asked] = list.conflicts.value
+    expect(asked).toMatchObject({ reason: 'value', now: 'Mill', row: 0 })
+    expect(list.resolve(asked!, 'mine')).toEqual({ kind: 'done' })
+    expect(list.changes.value).toMatchObject([{ kind: 'set', to: 'x' }])
+    list.undo()
+    list.undo()
+    expect(list.conflicts.value).toEqual([conflict])
+  })
+
+  test('that are answered together are one step of undo', async () => {
+    const both = text.replace('Mill', 'Windmill').replace('Church', 'Windmill')
+    const list = await conflicting(both, ({ list, keys }) =>
+      list.setValues(keys[0]!, [['name', 'x']]) ?? list.set(keys[1]!, 'name', 'x')
+    )
+    const all = list.conflicts.value
+    expect(all).toHaveLength(2)
+    expect(list.resolveAll(all, 'mine')).toEqual({ kind: 'done' })
+    expect(list.conflicts.value).toEqual([])
+    expect(list.changes.value).toHaveLength(2)
+    list.undo()
+    expect(list.conflicts.value).toEqual(all)
+    expect(list.changes.value).toEqual([])
+  })
+
   test('a row that may be one of several is asked for first', async () => {
     const list = await conflicting(twins, ({ list, keys }) => list.set(keys[0]!, 'name', 'x'))
     const [conflict] = list.conflicts.value

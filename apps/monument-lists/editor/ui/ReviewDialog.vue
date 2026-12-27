@@ -44,6 +44,8 @@ const emit = defineEmits<{
   close: []
   /** The person goes back to a row. */
   go: [key: number]
+  /** The person turns to the clashes, to settle them. */
+  settle: []
 }>()
 
 const msg = useMessages()
@@ -446,6 +448,9 @@ const secondary = computed(() => ({
       </CdxMessage>
       <CdxMessage v-if="conflicts.length" type="error" class="ml-review__conflicts">
         <p>{{ msg('review-conflicts', conflicts.length) }}</p>
+        <CdxButton class="ml-review__settle" :disabled="list.status.value !== 'ready'" @click="emit('settle')">
+          {{ msg('conflicts-open') }}
+        </CdxButton>
         <ul>
           <li v-for="(_, at) in conflicts" :key="at">
             {{ wasName(at) }}

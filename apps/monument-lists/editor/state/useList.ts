@@ -15,7 +15,7 @@ import {
   type Revision,
   type Saved
 } from '../wiki/pages.ts'
-import type { applyChanges, Change, Layout } from '../wikitext/change.ts'
+import { takesAt, type applyChanges, type Change, type Layout, type Place } from '../wikitext/change.ts'
 import { mendedText, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page, type Span } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
@@ -33,6 +33,7 @@ import {
 } from './carry.ts'
 import {
   refusalOf,
+  mendedRow,
   settle,
   type Choice,
   type ListConflict,
@@ -936,12 +937,12 @@ export function useList(
 
   /**
    * The person's own wikitext in the place of a row's. Nothing but that row may change; that it is
-   * to be gone, or become several, is made only once `agreed`.
+   * to be gone, or become several, is made only once `agreed`. While changes wait to be settled,
+   * which speak of rows by number, the row can only be mended into one row.
    */
   function rewrite(key: number, text: string, agreed = false): Rewritten {
     const sheet = editable()
     if (!sheet) return 'busy'
-    if (pending.value.length > 0) return 'conflicts'
     const row = indexOf(sheet, key)
     const span = row === undefined ? undefined : sheet.page.rows[row]!.span
     if (!span) return 'gone'
@@ -958,8 +959,15 @@ export function useList(
     const count = next.base.page.rows.filter(
       r => r.span.start >= span.start && r.span.start < span.start + text.length
     ).length
+    // A row mended into anything but one row would renumber those that the conflicts speak of.
+    if (pending.value.length > 0 && count !== 1) return 'conflicts'
     if (count !== 1 && !agreed) return { kind: 'splits', count }
-    act({ base: next.base, entries: next.entries, mends: next.mends })
+    act({
+      base: next.base,
+      entries: next.entries,
+      mends: next.mends,
+      pending: mendedRow(next.base, pending.value, row!)
+    })
     return 'done'
   }
 
@@ -1007,6 +1015,32 @@ export function useList(
     return resolution
   }
 
+  /** The same answer to several conflicts, as one step of `undo`. */
+  function resolveAll(all: Conflict[], side: 'mine' | 'theirs'): Resolution {
+    const sheet = editable()
+    if (!sheet) return { kind: 'busy' }
+    let state = { entries: entries.value, pending: pending.value }
+    const stayed: Change[] = []
+    // By their changes: an answer may ask another of them anew.
+    for (const { change } of all) {
+      const conflict = state.pending.find(p => p.conflict.change === change)?.conflict
+      if (!conflict) continue
+      const { resolution, next } = settle(sheet, state, conflict, side, undefined, written, newKey)
+      if (next) state = next
+      if (resolution.kind !== 'done' && resolution.kind !== 'removed') stayed.push(change)
+      else if (resolution.kind === 'done') stayed.push(...(resolution.stayed ?? []))
+    }
+    act(state)
+    return { kind: 'done', ...(stayed.length > 0 && { stayed }) }
+  }
+
+  /** Where in a table a change that is moved there goes: where it did, else an end that takes it. */
+  function placeIn(table: number, after: Place): Place {
+    if (after === 'start' || after === null) return after
+    const sheet = base.value
+    return sheet && takesAt(sheet.page, table, null) ? null : 'start'
+  }
+
   /**
    * Takes the wikitexts not applied, and writes them unless a save is on its way: the record then
    * tells what was sent, and is written again when the save ends.
@@ -1051,7 +1085,8 @@ export function useList(
   /** The proposed summary, without what a save adds to it. */
   function summary(): string {
     const sheet = base.value
-    if (!sheet) return ''
+    // With nothing but conflicts there is nothing done to tell of.
+    if (!sheet || entries.value.length + mends.value.length === 0) return ''
     const edited = editedRows(sheet, rows.value, entries.value, config.idFields)
     const label = (name: string): string => {
       const field = config.fields.find(one => one.name === name)
@@ -1203,6 +1238,8 @@ export function useList(
     undo,
     canUndo,
     resolve,
+    resolveAll,
+    placeIn,
     diff,
     original,
     wikitext,

@@ -50,6 +50,7 @@ import { useDrafts, type Draft } from './drafts.ts'
 import { useIdChecks } from './idChecks.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
 import ArrivalNote from './ArrivalNote.vue'
+import ConflictDialog from './ConflictDialog.vue'
 import ListTable from './ListTable.vue'
 import { findingText, rowNotes } from './notes.ts'
 import PasteDialog, { type Pasted } from './PasteDialog.vue'
@@ -555,8 +556,50 @@ async function closeReview(): Promise<void> {
   })
 }
 
+/** Whether the clashes are being settled. */
+const settling = ref(false)
+const settleButton = useTemplateRef<InstanceType<typeof CdxButton>>('settleButton')
+
+async function closeConflicts(): Promise<void> {
+  settling.value = false
+  await nextTick()
+  setTimeout(() => {
+    const opener = settleButton.value?.$el as HTMLButtonElement | undefined
+    if (opener) opener.focus()
+    else keepFocus()
+  })
+}
+
+/** The window of review opens over the list; from it the clashes are settled. */
+function toConflicts(): void {
+  reviewing.value = false
+  settling.value = true
+}
+
+/** To the wikitext of a row that is to be mended, opened as it stands. */
+async function toMend(key: number): Promise<void> {
+  const view = listed.value.find(row => row.key === key)
+  if (view?.row !== undefined && !drafts.value.has(key)) {
+    const text = list.wikitext(view.row)
+    setDraft(key, { text, from: text, sign: 0 })
+  }
+  // On a phone the form is where the text is written.
+  if (phone.value) opened.value = key
+  await goTo(key)
+  await nextTick()
+  const within = phone.value ? '.ml-main__form' : `[data-key="${key}"]`
+  editor.value?.querySelector<HTMLElement>(`${within} textarea`)?.focus()
+}
+
+/** With none left, the changes are looked over again. */
+function toReview(): void {
+  settling.value = false
+  reviewing.value = true
+}
+
 /** From the window to a row, which is shown whatever the search asks for. */
 async function goTo(key: number): Promise<void> {
+  settling.value = false
   reviewing.value = false
   reveal()
   await nextTick()
@@ -765,8 +808,11 @@ const found = computed(() => {
       :title="title"
       @read="list.reload"
     />
-    <CdxMessage v-if="conflicts.length" type="warning">
-      {{ msg('conflicts', conflicts.length) }}
+    <CdxMessage v-if="conflicts.length" type="warning" class="ml-clashing">
+      <p>{{ msg('conflicts', conflicts.length) }}</p>
+      <CdxButton ref="settleButton" class="ml-settle" :disabled="readonly" @click="settling = true">
+        {{ msg('conflicts-open') }}
+      </CdxButton>
     </CdxMessage>
     <CdxMessage v-if="refusal" type="warning">{{ refusal }}</CdxMessage>
     <CdxMessage v-for="(mend, at) in lost" :key="`lost ${at}`" class="ml-lost" type="warning">
@@ -957,6 +1003,18 @@ const found = computed(() => {
       :number-of="numberOf"
       @close="closeReview"
       @go="goTo"
+      @settle="toConflicts"
+    />
+    <ConflictDialog
+      :open="settling"
+      :list="list"
+      :config="config"
+      :language="language"
+      :number-of="numberOf"
+      @close="closeConflicts"
+      @done="toReview"
+      @go="goTo"
+      @mend="toMend"
     />
     <CdxDialog
       :open="askingClose"

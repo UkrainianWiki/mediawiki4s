@@ -118,6 +118,10 @@ const rowLost = ({ change, reason, row, because }: Conflict): boolean =>
       (change.kind === 'set' || change.kind === 'delete' ||
         (change.kind === 'move' && row === undefined))))
 
+/** The tables of the page that take a row at their start or their end. */
+const openTables = (page: Sheet['page']): number[] =>
+  page.tables.map((_, i) => i).filter(i => takesAt(page, i, 'start') || takesAt(page, i, null))
+
 /** The change of the chosen row, or the conflict that then asks for its place. */
 function onRow(sheet: Sheet, pending: Pending, at: number): Change | Resolution | Pending {
   const { change, was } = pending.conflict
@@ -128,9 +132,7 @@ function onRow(sheet: Sheet, pending: Pending, at: number): Change | Resolution 
   }
   if (change.kind === 'delete') return { ...change, row: at }
   // A moved row that was not known is chosen before its place.
-  const places = page.tables
-    .map((_, i) => i)
-    .filter(i => takesAt(page, i, 'start') || takesAt(page, i, null))
+  const places = openTables(page)
   if (places.length === 0) return { kind: 'impossible' }
   const next = { change, reason: 'which-section' as const, tables: places, row: at, was }
   return { ...pending, conflict: next }
@@ -405,4 +407,31 @@ export function settle(
       ? { kind: 'needs-place', tables: made.conflict.tables!, ...told }
       : { kind: 'done', ...told }
   return { resolution, next: { entries: after, pending: rest } }
+}
+
+/**
+ * The conflicts of a row that could not be changed as it was written, asked anew once it can be:
+ * reapplying left them without a change to insist on. Nothing is made here, so that the person
+ * still answers each; the rest are as they were.
+ */
+export function mendedRow(sheet: Sheet, pending: Pending[], row: number): Pending[] {
+  const { page } = sheet
+  if (unchangeable(page).has(row)) return pending
+  return pending.map(p => {
+    const { change, reason, mine, because, was } = p.conflict
+    if (p.conflict.row !== row || reason !== 'row-broken' || mine || because) return p
+    const asked = (conflict: Omit<ListConflict, 'change' | 'row' | 'was'>): Pending => ({
+      ...p,
+      conflict: { ...conflict, change, row, was }
+    })
+    if (change.kind === 'set') {
+      const now = valueOf(page.rows[row]!, change.field)
+      return asked({ reason: 'value', now, mine: { ...change, row, from: now } })
+    }
+    if (change.kind === 'delete') return asked({ reason: 'value', mine: { ...change, row } })
+    const tables = openTables(page)
+    return change.kind === 'move' && tables.length > 0
+      ? asked({ reason: 'which-section', tables })
+      : p
+  })
 }
