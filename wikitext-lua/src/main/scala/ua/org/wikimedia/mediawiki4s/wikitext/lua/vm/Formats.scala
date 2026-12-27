@@ -36,30 +36,38 @@ private[vm] object Formats:
   /** A text of so many bytes is not cut at a zero byte, and no width is asked for it. */
   private val LongText = 100
 
+  private val StepsOfDigit = 4
+
+  /** No number has more digits. */
+  private val MostWritten = 420
+
   // scalafix:off DisableSyntax.var
   def format(arguments: Arguments): Array[Value] =
     val pattern = arguments.text(1).raw
-    val result = StringBuilder()
+    val result = Buffer(arguments.machine)
     var at = 0
     var used = 1
     while at < pattern.length do
       val sign = pattern.indexOf('%', at)
       if sign < 0 then
-        result ++= pattern.substring(at)
+        result.write(pattern.substring(at))
         at = pattern.length
       else
-        result ++= pattern.substring(at, sign)
+        result.write(pattern.substring(at, sign))
         if letter(pattern, sign + 1) == '%' then
-          result += '%'
+          result.write('%')
           at = sign + 1 + 1
         else
           used += 1
           if !arguments.isGiven(used) then arguments.fail(used, "no value")
           val end = endOfForm(pattern, sign + 1, arguments)
           val form = formOf(pattern.substring(sign + 1, end))
-          result ++= written(form, letter(pattern, end), arguments, used)
+          val made = written(form, letter(pattern, end), arguments, used)
+          // A number with many digits takes much work
+          arguments.machine.meter.steps(made.length.min(MostWritten) * StepsOfDigit)
+          result.write(made)
           at = end + 1
-    Array(arguments.machine.made(Raw.bytes(result.toString)))
+    Array(result.text)
 
   private def letter(pattern: String, at: Int): Char =
     if at < pattern.length then pattern.charAt(at) else '\u0000'
@@ -116,7 +124,10 @@ private[vm] object Formats:
       case 'e' | 'f' | 'g' => decimal(form, letter, arguments.number(used))
       case 'E' | 'G'       =>
         decimal(form, letter.toLower, arguments.number(used)).toUpperCase
-      case 'q' => quoted(arguments.text(used).raw)
+      case 'q' =>
+        val text = arguments.text(used)
+        arguments.machine.meter.steps(text.length)
+        quoted(text.raw)
       case 's' =>
         val text = arguments.text(used).raw
         if form.precision.isEmpty && text.length >= LongText then text

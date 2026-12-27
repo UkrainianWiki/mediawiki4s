@@ -34,6 +34,52 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   private var handler: Option[Value] = None
   // scalafix:on DisableSyntax.var
 
+  /** What is not in a variable yet, or no more, while something else runs: values, arrays of them
+    * and [[Buffer]]s.
+    */
+  // scalafix:off DisableSyntax.var
+  private var held = new Array[AnyRef](FirstFrames)
+  private var heldCount = 0
+  // scalafix:on DisableSyntax.var
+
+  meter.inUse = addTo
+
+  private def addTo(live: Live): Unit =
+    live.add(globals)
+    texts.foreach(live.add)
+    handler.foreach(live.add)
+    frames.iterator
+      .take(depth)
+      .foreach: frame =>
+        if !frame.isHost then live.add(frame.running)
+        live.add(frame.slots)
+        live.add(frame.more)
+        live.add(frame.arguments)
+    held.iterator
+      .take(heldCount)
+      .foreach:
+        case value: Value         => live.add(value)
+        case values: Array[Value] => live.add(values)
+        case buffer: Buffer       => live.add(buffer.length)
+        case _                    => ()
+
+  /** Lets the memory count what only the host or a half done expression has. */
+  private[vm] def hold(what: AnyRef): Unit =
+    if heldCount >= held.length then held = Array.copyOf(held, held.length << 1)
+    held(heldCount) = what
+    heldCount += 1
+
+  /** Forgets the last that was held. */
+  private[vm] def release(): Unit =
+    heldCount -= 1
+    held(heldCount) = Nil
+
+  /** How much is held. */
+  private[vm] def holding: Int = heldCount
+
+  /** Forgets what was held after there was `count`. */
+  private[vm] def release(count: Int): Unit = while heldCount > count do release()
+
   /** The function that a chunk is. */
   def load(chunk: Chunk, environment: LuaTable): LuaFunction =
     Closure(chunk.code, Array.empty, this, environment)
@@ -42,6 +88,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     * [[Meter.Stopped]].
     */
   def call(function: Value, arguments: Array[Value]): Array[Value] =
+    meter.check()
     try
       restoring:
         // PHP calls Lua by a function of its own
@@ -63,7 +110,9 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     frames(depth) = frame
     depth += 1
 
-  private[vm] def leave(): Unit = depth -= 1
+  private[vm] def leave(): Unit =
+    depth -= 1
+    frames(depth) = Frame.Host
 
   /** Puts `frame` in the place of the last call. */
   private[vm] def replace(frame: Frame): Unit =
@@ -103,10 +152,11 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   /** Runs `run`; after an error the calls that were inside of it are gone. */
   private def restoring[A](run: => A): A =
-    val (frameCount, hostCount, outer) = (depth, hostCalls, handler)
+    val (frameCount, hostCount, heldBefore, outer) = (depth, hostCalls, heldCount, handler)
     try run
     finally
-      depth = frameCount
+      while depth > frameCount do leave()
+      release(heldBefore)
       hostCalls = hostCount
       handler = outer
       if depth < MostFrames then mostFrames = MostFrames
@@ -118,9 +168,14 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       run: => Array[Value]
   ): Either[Value, Array[Value]] =
     restoring:
+      meter.steps(Meter.StepsOfGuard)
       handler = caught
+      val before = depth
       try Right(run)
-      catch case error: LuaError => Left(error.value)
+      catch
+        case error: LuaError =>
+          meter.steps((depth - before + 1L) * Meter.StepsOfError)
+          Left(error.value)
 
   // Errors
 
@@ -261,11 +316,11 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       left: Term,
       right: Term
   ): Value =
-    val number = Arithmetic.number(one)
+    val number = this.number(one)
     val result =
       for
         first <- number
-        second <- Arithmetic.number(other)
+        second <- this.number(other)
       yield Num(operator(first, second))
     result.getOrElse:
       metafield(one, other, operator.event) match
@@ -274,7 +329,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
           else failOf("perform arithmetic on", other, right)
         case function => first(invoke(function, Array(one, other)))
 
-  private[vm] def negate(value: Value, term: Term): Value = Arithmetic.number(value) match
+  private[vm] def negate(value: Value, term: Term): Value = number(value) match
     case Some(number) => Num(NumberText.negated(number))
     case None         =>
       metafield(value, Events.Negative) match
@@ -311,8 +366,28 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   /** `value` as `..` and the libraries take it. To write a number is much work. */
   private[vm] def text(value: Value): Option[LuaString] =
-    if value.isInstanceOf[Num] then meter.steps(Meter.StepsOfNumber)
+    if value.isInstanceOf[Num] then
+      meter.steps(Meter.StepsOfNumber)
+      meter.take(Live.TextBytes)
     Arithmetic.text(value)
+
+  /** `value` as a calculation takes it. */
+  private[vm] def number(value: Value): Option[Double] =
+    value match
+      case text: LuaString => meter.steps(Meter.StepsOfReading + text.length / Meter.BytesEach)
+      case _               => ()
+    Arithmetic.number(value)
+
+  /** Whether they are equal without a metamethod. */
+  private[vm] def isSame(one: Value, other: Value): Boolean =
+    one match
+      case text: LuaString => meter.steps(text.length / Meter.BytesOfStep)
+      case _               => ()
+    Arithmetic.isSame(one, other)
+
+  private def compared(one: LuaString, other: LuaString): Int =
+    meter.steps(one.length.min(other.length) / Meter.BytesOfStep)
+    Arithmetic.compare(one, other)
 
   private[vm] def isEqual(one: Value, other: Value): Boolean =
     Arithmetic.isSame(one, other) || ((one, other) match
@@ -324,12 +399,12 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   private[vm] def isLess(one: Value, other: Value): Boolean = (one, other) match
     case (left: Num, right: Num)             => left.value < right.value
-    case (left: LuaString, right: LuaString) => Arithmetic.compare(left, right) < 0
+    case (left: LuaString, right: LuaString) => compared(left, right) < 0
     case _ => ordered(one, other, Events.Less).getOrElse(failOrder(one, other))
 
   private[vm] def isAtMost(one: Value, other: Value): Boolean = (one, other) match
     case (left: Num, right: Num)             => left.value <= right.value
-    case (left: LuaString, right: LuaString) => Arithmetic.compare(left, right) <= 0
+    case (left: LuaString, right: LuaString) => compared(left, right) <= 0
     case _                                   =>
       ordered(one, other, Events.AtMost)
         .orElse(ordered(other, one, Events.Less).map(!_))

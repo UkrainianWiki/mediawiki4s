@@ -14,13 +14,18 @@ private[lua] abstract class Expression extends Site:
   /** All its values. */
   def values(frame: Frame): Array[Value] = Array(value(frame))
 
+  /** Whether no function can run while its value is found. */
+  def isStill: Boolean = false
+
   /** Its value as a condition, for which no [[Bool]] need be found. */
   def isTrue(frame: Frame): Boolean = value(frame).isTrue
 
 private[vm] final class Constant(constant: Value) extends Expression:
+  override def isStill: Boolean = true
   def value(frame: Frame): Value = constant
 
 private[vm] object More extends Expression:
+  override def isStill: Boolean = true
   def value(frame: Frame): Value = if frame.more.length == 0 then Nil else frame.more(0)
   override def values(frame: Frame): Array[Value] = frame.more
 
@@ -31,15 +36,18 @@ private[vm] final class First(several: Expression) extends Expression:
 // Variables
 
 private[vm] final class Slot(slot: Int) extends Expression:
+  override def isStill: Boolean = true
   def value(frame: Frame): Value = frame.slots(slot)
 
 private[vm] final class CellSlot(slot: Int) extends Expression:
+  override def isStill: Boolean = true
   def value(frame: Frame): Value = CellSlot.of(frame, slot).value
 
 private[vm] object CellSlot:
   def of(frame: Frame, slot: Int): Cell = frame.slots(slot).asInstanceOf[Cell]
 
 private[vm] final class OuterCell(index: Int) extends Expression:
+  override def isStill: Boolean = true
   def value(frame: Frame): Value = OuterCell.of(frame, index).value
 
 private[vm] object OuterCell:
@@ -63,6 +71,16 @@ private[vm] abstract class Pair extends Expression:
   def right: Expression
   def of(frame: Frame, one: Value, other: Value): Value
 
+  /** The right side, while `one` is held: each case first looks whether it need be, so that its own
+    * call of the right side learns its kinds.
+    */
+  protected final def rightHolding(frame: Frame, one: Value): Value =
+    val machine = frame.running.machine
+    machine.hold(one)
+    val other = right.value(frame)
+    machine.release()
+    other
+
 /** A pair whose left side is a variable that the right side may change: Lua reads a variable only
   * when it needs it, after both sides.
   */
@@ -78,9 +96,11 @@ private[vm] final class IndexOf(
     term: Term,
     override val line: Int
 ) extends Pair:
+  private val isQuick = right.isStill
+
   def value(frame: Frame): Value =
     val table = left.value(frame)
-    of(frame, table, right.value(frame))
+    of(frame, table, if isQuick then right.value(frame) else rightHolding(frame, table))
 
   def of(frame: Frame, one: Value, other: Value): Value = one match
     case table: LuaTable =>
@@ -117,7 +137,10 @@ private[vm] abstract class Calculation(operator: Operator, terms: Calculation.Te
 
   def value(frame: Frame): Value =
     val one = left.value(frame)
-    of(frame, one, right.value(frame))
+    val other =
+      if one.isInstanceOf[Num] || right.isStill then right.value(frame)
+      else rightHolding(frame, one)
+    of(frame, one, other)
 
   def of(frame: Frame, one: Value, other: Value): Value = one match
     case first: Num =>
@@ -149,9 +172,11 @@ private[vm] object Calculation:
 
   private final class Sum(val left: Expression, val right: Expression, terms: Terms)
       extends Calculation(Operator.Add, terms):
+    private val isQuick = right.isStill
     override def value(frame: Frame): Value =
       val one = left.value(frame)
-      val other = right.value(frame)
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
       if one.isInstanceOf[Num] && other.isInstanceOf[Num] then
         val (first, second) = (one.asInstanceOf[Num].value, other.asInstanceOf[Num].value)
         Num(Arithmetic.checked(first + second, first, second))
@@ -159,9 +184,11 @@ private[vm] object Calculation:
 
   private final class Difference(val left: Expression, val right: Expression, terms: Terms)
       extends Calculation(Operator.Subtract, terms):
+    private val isQuick = right.isStill
     override def value(frame: Frame): Value =
       val one = left.value(frame)
-      val other = right.value(frame)
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
       if one.isInstanceOf[Num] && other.isInstanceOf[Num] then
         val (first, second) = (one.asInstanceOf[Num].value, other.asInstanceOf[Num].value)
         Num(Arithmetic.checked(first - second, first, second))
@@ -169,9 +196,11 @@ private[vm] object Calculation:
 
   private final class Product(val left: Expression, val right: Expression, terms: Terms)
       extends Calculation(Operator.Multiply, terms):
+    private val isQuick = right.isStill
     override def value(frame: Frame): Value =
       val one = left.value(frame)
-      val other = right.value(frame)
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
       if one.isInstanceOf[Num] && other.isInstanceOf[Num] then
         val (first, second) = (one.asInstanceOf[Num].value, other.asInstanceOf[Num].value)
         Num(Arithmetic.checked(first * second, first, second))
@@ -200,9 +229,12 @@ private[vm] object Comparison:
       isWanted: Boolean,
       at: Int
   ) extends Comparison(at):
+    private val isQuick = right.isStill
     override def isTrue(frame: Frame): Boolean =
       val one = left.value(frame)
-      holds(frame, one, right.value(frame))
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
+      holds(frame, one, other)
 
     def holds(frame: Frame, one: Value, other: Value): Boolean =
       val isEqual =
@@ -212,14 +244,18 @@ private[vm] object Comparison:
             case _: LuaTable =>
               frame.at = this
               frame.running.machine.isEqual(one, other)
-            case _ => Arithmetic.isSame(one, other)
+            case _: LuaString => frame.running.machine.isSame(one, other)
+            case _            => Arithmetic.isSame(one, other)
       isEqual == isWanted
 
   private final class Less(val left: Expression, val right: Expression, at: Int)
       extends Comparison(at):
+    private val isQuick = right.isStill
     override def isTrue(frame: Frame): Boolean =
       val one = left.value(frame)
-      holds(frame, one, right.value(frame))
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
+      holds(frame, one, other)
 
     def holds(frame: Frame, one: Value, other: Value): Boolean =
       frame.at = this
@@ -227,9 +263,12 @@ private[vm] object Comparison:
 
   private final class AtMost(val left: Expression, val right: Expression, at: Int)
       extends Comparison(at):
+    private val isQuick = right.isStill
     override def isTrue(frame: Frame): Boolean =
       val one = left.value(frame)
-      holds(frame, one, right.value(frame))
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
+      holds(frame, one, other)
 
     def holds(frame: Frame, one: Value, other: Value): Boolean =
       frame.at = this
@@ -238,9 +277,12 @@ private[vm] object Comparison:
   /** Lua has no such comparison: it turns the sides round. */
   private final class Greater(val left: Expression, val right: Expression, at: Int)
       extends Comparison(at):
+    private val isQuick = right.isStill
     override def isTrue(frame: Frame): Boolean =
       val one = left.value(frame)
-      holds(frame, one, right.value(frame))
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
+      holds(frame, one, other)
 
     def holds(frame: Frame, one: Value, other: Value): Boolean =
       frame.at = this
@@ -248,9 +290,12 @@ private[vm] object Comparison:
 
   private final class AtLeast(val left: Expression, val right: Expression, at: Int)
       extends Comparison(at):
+    private val isQuick = right.isStill
     override def isTrue(frame: Frame): Boolean =
       val one = left.value(frame)
-      holds(frame, one, right.value(frame))
+      val other =
+        if one.isInstanceOf[Num] || isQuick then right.value(frame) else rightHolding(frame, one)
+      holds(frame, one, other)
 
     def holds(frame: Frame, one: Value, other: Value): Boolean =
       frame.at = this
@@ -260,13 +305,17 @@ private[vm] final class Joined(parts: Array[Expression], terms: Array[Term], ove
     extends Expression:
   // scalafix:off DisableSyntax.var
   def value(frame: Frame): Value =
+    val machine = frame.running.machine
     val values = new Array[Value](parts.length)
+    machine.hold(values)
     var index = 0
     while index < parts.length do
       values(index) = parts(index).value(frame)
       index += 1
     frame.at = this
-    frame.running.machine.concat(values, terms)
+    val joined = machine.concat(values, terms)
+    machine.release()
+    joined
   // scalafix:on DisableSyntax.var
 
 // Logic
@@ -312,6 +361,9 @@ private[vm] final class LengthOf(of: Expression, term: Term, override val line: 
 private[vm] abstract class ArgumentList:
   def of(frame: Frame): Array[Value]
 
+  /** Whether no function can run while they are found. */
+  def isStill: Boolean
+
 private[vm] object ArgumentList:
   def apply(all: Array[Expression], isLastMultiple: Boolean): ArgumentList = all match
     case Array()                       => None
@@ -322,36 +374,56 @@ private[vm] object ArgumentList:
     case _                             => Many(all)
 
   private object None extends ArgumentList:
+    val isStill: Boolean = true
     def of(frame: Frame): Array[Value] = Frame.NoValues
 
   private final class One(only: Expression) extends ArgumentList:
+    val isStill: Boolean = only.isStill
     def of(frame: Frame): Array[Value] =
       Array(only.value(frame))
 
   private final class Two(first: Expression, second: Expression) extends ArgumentList:
+    private val isQuick = second.isStill
+    val isStill: Boolean = first.isStill && isQuick
+
     def of(frame: Frame): Array[Value] =
       val one = first.value(frame)
-      Array(one, second.value(frame))
+      if isQuick || one.isInstanceOf[Num] then Array(one, second.value(frame))
+      else
+        val machine = frame.running.machine
+        machine.hold(one)
+        val other = second.value(frame)
+        machine.release()
+        Array(one, other)
 
   private final class Several(only: Expression) extends ArgumentList:
+    val isStill: Boolean = only.isStill
     def of(frame: Frame): Array[Value] = only.values(frame)
 
   // scalafix:off DisableSyntax.var
   private final class Many(all: Array[Expression]) extends ArgumentList:
+    val isStill: Boolean = all.forall(_.isStill)
+
     def of(frame: Frame): Array[Value] =
       val values = new Array[Value](all.length)
+      if !isStill then frame.running.machine.hold(values)
       var index = 0
       while index < all.length do
         values(index) = all(index).value(frame)
         index += 1
+      if !isStill then frame.running.machine.release()
       values
 
   /** The last gives all its values. */
   private final class Open(before: Array[Expression], last: Expression) extends ArgumentList:
     private val known = Many(before)
+    val isStill: Boolean = known.isStill && last.isStill
+
     def of(frame: Frame): Array[Value] =
       val values = known.of(frame)
+      if !last.isStill then frame.running.machine.hold(values)
       val rest = last.values(frame)
+      if !last.isStill then frame.running.machine.release()
       val all = Arrays.copyOf(values, values.length + rest.length)
       System.arraycopy(rest, 0, all, values.length, rest.length)
       all
@@ -364,6 +436,14 @@ private[vm] abstract class Calling(term: Term) extends Expression:
   def value(frame: Frame): Value =
     val all = values(frame)
     if all.length == 0 then Nil else all(0)
+
+  /** The arguments, while `held` waits for them. */
+  protected final def allOf(frame: Frame, held: Value, arguments: ArgumentList): Array[Value] =
+    val machine = frame.running.machine
+    machine.hold(held)
+    val values = arguments.of(frame)
+    machine.release()
+    values
 
   /** As the last thing of its function: a function of Lua is left to [[Closure.call]]. */
   def replacing(frame: Frame): Array[Value]
@@ -393,13 +473,15 @@ private[vm] final class CallOf(
     term: Term.Call,
     override val line: Int
 ) extends Calling(term):
+  private val isQuick = arguments.isStill
+
   override def values(frame: Frame): Array[Value] =
     val called = callee.value(frame)
-    make(frame, called, arguments.of(frame))
+    make(frame, called, if isQuick then arguments.of(frame) else allOf(frame, called, arguments))
 
   def replacing(frame: Frame): Array[Value] =
     val called = callee.value(frame)
-    leave(frame, called, arguments.of(frame))
+    leave(frame, called, if isQuick then arguments.of(frame) else allOf(frame, called, arguments))
 
 /** `subject:name(…)`. */
 private[vm] final class MethodCall(
@@ -408,17 +490,28 @@ private[vm] final class MethodCall(
     term: Term.Method,
     override val line: Int
 ) extends Calling(term):
+  private val isQuick = arguments.isStill
+
+  private def rest(frame: Frame, self: Value, called: Value): Array[Value] =
+    if isQuick then arguments.of(frame)
+    else
+      val machine = frame.running.machine
+      machine.hold(self)
+      val values = allOf(frame, called, arguments)
+      machine.release()
+      values
+
   private val method = FieldOf(Slot(0), term.name, term.subject, term.nameLine)
 
   override def values(frame: Frame): Array[Value] =
     val self = subject.value(frame)
     val called = method.of(frame, self)
-    make(frame, called, self +: arguments.of(frame))
+    make(frame, called, self +: rest(frame, self, called))
 
   def replacing(frame: Frame): Array[Value] =
     val self = subject.value(frame)
     val called = method.of(frame, self)
-    leave(frame, called, self +: arguments.of(frame))
+    leave(frame, called, self +: rest(frame, self, called))
 
 // Functions and tables
 
@@ -453,12 +546,17 @@ private[vm] final class TableOf(fields: Array[FieldValue], isLastMultiple: Boole
   private val items = fields.count(_.key.isEmpty)
   private val listed = rounded(if isLastMultiple then items - 1 else items)
   private val named = rounded(fields.length - items)
+  private val isQuick = fields.forall(field => field.key.forall(_.isStill) && field.value.isStill)
 
   // scalafix:off DisableSyntax.var
   def value(frame: Frame): Value =
     val machine = frame.running.machine
     val table = LuaTable(machine.meter, listed, named)
     val waiting = new Array[Value](items.min(Together))
+    val before = machine.holding
+    if !isQuick then
+      machine.hold(table)
+      machine.hold(waiting)
     var count = 0
     var stored = 0
     var index = 0
@@ -472,7 +570,9 @@ private[vm] final class TableOf(fields: Array[FieldValue], isLastMultiple: Boole
       field.key match
         case Some(key) =>
           val early = if field.isKeyLate then Nil else key.value(frame)
+          if !isQuick then machine.hold(early)
           val value = field.value.value(frame)
+          if !isQuick then machine.release()
           frame.at = field
           machine.put(table, if field.isKeyLate then key.value(frame) else early, value)
         case None if isLastMultiple && index == fields.length =>
@@ -483,6 +583,7 @@ private[vm] final class TableOf(fields: Array[FieldValue], isLastMultiple: Boole
           waiting(count) = field.value.value(frame)
           count += 1
     store(table, waiting, count, stored)
+    if !isQuick then machine.release(before)
     table
 
   /** From the last to the first, as C does. */

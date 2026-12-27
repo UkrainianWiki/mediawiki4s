@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 /** Makes of a function as it is written one that runs. */
 private[lua] final class Compiler(chunk: ChunkName):
+  import Compiler.*
 
   def compiled(body: Body): Code = Code(
     chunk,
@@ -19,11 +20,41 @@ private[lua] final class Compiler(chunk: ChunkName):
     block(body.clauses)
   )
 
-  private def block(clauses: Vector[Clause]): Array[Statement] = clauses.map(statement).toArray
+  private def block(clauses: Vector[Clause]): Array[Statement] =
+    val (made, size) = measured(clauses.map(statement).toArray)
+    counting(size + clauses.length, made)
+
+  /** The body of a loop that finds something of `size` before each pass. */
+  private def loop(clauses: Vector[Clause], size: Int): Array[Statement] =
+    counting(size, block(clauses))
+
+  /** `made`, whose work counts by its size each time, beside the one step of the pass or call. A
+    * short one needs no more.
+    */
+  private def counting(size: Int, made: Array[Statement]): Array[Statement] =
+    if size <= Short then made else Work(size / TermsOfStep) +: made
+
+  // scalafix:off DisableSyntax.var
+  /** How many terms were compiled, those of inner blocks and functions left out. */
+  private var terms = 0
+
+  /** What `make` compiles, and the number of its terms. */
+  private def measured[A](make: => A): (A, Int) =
+    val around = terms
+    terms = 0
+    val made = make
+    val size = terms
+    terms = around
+    (made, size)
+  // scalafix:on DisableSyntax.var
 
   // Expressions
 
-  private def expression(term: Term): Expression = term match
+  private def expression(term: Term): Expression =
+    terms += 1
+    made(term)
+
+  private def made(term: Term): Expression = term match
     case Term.Constant(value) => Constant(value)
     case Term.Dots            => More
     case Term.Local(variable) =>
@@ -104,8 +135,12 @@ private[lua] final class Compiler(chunk: ChunkName):
       )
     case Clause.Perform(called)        => Perform(expression(called))
     case Clause.Block(clauses)         => Block(block(clauses))
-    case Clause.While(condition, body) => While(expression(condition), block(body))
-    case Clause.Repeat(body, until)    => Repeat(block(body), expression(until))
+    case Clause.While(condition, body) =>
+      val (made, size) = measured(expression(condition))
+      While(made, loop(body, size))
+    case Clause.Repeat(body, until) =>
+      val (made, size) = measured(expression(until))
+      Repeat(loop(body, size), made)
     case Clause.If(Vector(Clause.Branch(condition, body)), otherwise) =>
       IfElse(expression(condition), block(body), block(otherwise))
     case Clause.If(branches, otherwise) =>
@@ -152,3 +187,8 @@ private[lua] final class Compiler(chunk: ChunkName):
       )
       SetAll.Index(expression(table), expression(key), late, table, line)
     case other => SetAll.Plain(variable(other))
+
+private object Compiler:
+  /** So many terms are the work of a step. */
+  private val TermsOfStep = 2
+  private val Short = 8

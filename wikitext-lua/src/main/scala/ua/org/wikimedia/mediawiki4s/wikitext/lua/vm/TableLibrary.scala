@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
-import java.io.ByteArrayOutputStream
-
 /** `ltablib.c`. */
 private[vm] object TableLibrary:
   // The numbers of arguments
@@ -20,29 +18,31 @@ private[vm] object TableLibrary:
       "sort" -> sort
     ): Unit
 
+  // scalafix:off DisableSyntax.var
   private def concat(arguments: Arguments): Array[Value] =
     val separator = if arguments.isNilOrNone(2) then LuaString.Empty else arguments.text(2)
     val table = arguments.table(1)
     val from = arguments.int(3, 1)
     val to = if arguments.isNilOrNone(4) then table.length else arguments.int(4)
-    val joined = ByteArrayOutputStream()
-    Iterator
-      .iterate(from.toLong)(_ + 1)
-      .takeWhile(_ <= to)
-      .map(_.toInt)
-      .foreach: index =>
-        val value = table.get(index)
-        val text = Arithmetic
-          .text(value)
-          .getOrElse(
-            arguments.fail(
-              s"invalid value (${value.kind}) at index $index in table for 'concat'"
-            )
-          )
-        arguments.machine.meter.step()
-        joined.write(text.bytes, 0, text.length)
-        if index != to then joined.write(separator.bytes, 0, separator.length)
-    Array(arguments.machine.made(joined.toByteArray))
+    val joined = Buffer(arguments.machine)
+    // The last may be the largest number there is
+    var index = from.toLong
+    while index <= to do
+      joined.write(item(arguments, table, index.toInt))
+      if index != to then joined.write(separator)
+      index += 1
+    Array(joined.text)
+  // scalafix:on DisableSyntax.var
+
+  private def item(arguments: Arguments, table: LuaTable, index: Int): LuaString =
+    val machine = arguments.machine
+    machine.meter.step()
+    val value = table.get(index)
+    machine
+      .text(value)
+      .getOrElse(
+        arguments.fail(s"invalid value (${value.kind}) at index $index in table for 'concat'")
+      )
 
   private def function(arguments: Arguments): LuaFunction = arguments(2) match
     case function: LuaFunction => function

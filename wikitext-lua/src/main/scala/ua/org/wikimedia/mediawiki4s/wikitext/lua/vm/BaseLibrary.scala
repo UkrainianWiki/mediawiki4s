@@ -109,7 +109,7 @@ private[lua] object BaseLibrary:
 
   private def rawEqual(arguments: Arguments): Array[Value] =
     val one = arguments.any(1)
-    Array(Bool(Arithmetic.isSame(one, arguments.any(2))))
+    Array(Bool(arguments.machine.isSame(one, arguments.any(2))))
 
   private def rawGet(arguments: Arguments): Array[Value] =
     val table = arguments.table(1)
@@ -176,10 +176,11 @@ private[lua] object BaseLibrary:
   private def toNumber(arguments: Arguments): Array[Value] =
     val base = arguments.int(2, Decimal)
     val number =
-      if base == Decimal then Arithmetic.number(arguments.any(1))
+      if base == Decimal then arguments.machine.number(arguments.any(1))
       else
         val text = arguments.text(1)
         if base < 2 || base > Character.MAX_RADIX then arguments.fail(2, "base out of range")
+        arguments.machine.meter.steps(text.length)
         NumberText.readWhole(text, base)
     Array(number.fold(Nil)(Num(_)))
 

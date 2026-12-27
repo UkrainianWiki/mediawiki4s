@@ -14,7 +14,7 @@ import LuaTable.*
   *
   * It begins with a place for `inArray` values and for at least `inHash` other keys.
   */
-private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: Int) extends Value:
+private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: Int) extends Sized:
 
   // scalafix:off DisableSyntax.var
   var metatable: Option[LuaTable] = None
@@ -28,10 +28,18 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   private var free = 0
   // scalafix:on DisableSyntax.var
 
+  private[vm] def addTo(live: Live): Unit =
+    live.add(bytes)
+    metatable.foreach(live.add)
+    array.foreach(live.add)
+    keys.foreach(live.add)
+    values.foreach(live.add)
+
   /** Tells when it was made. */
   val id: Int = meter.newId()
 
   meter.take(TableBytes)
+  meter.steps(Meter.StepsOfTable)
   if inArray > 0 then growArray(inArray)
   if inHash > 0 then newNodes(inHash)
 
@@ -54,7 +62,9 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   // scalafix:off DisableSyntax.var
   def get(name: LuaString): Value =
     var node = if keys.length == 0 then NoNode else name.hash & (keys.length - 1)
-    while node != NoNode && !((keys(node) eq name) || keys(node) == name) do node = nexts(node)
+    while node != NoNode && !((keys(node) eq name) || isText(keys(node), name)) do
+      meter.step()
+      node = nexts(node)
     valueOf(node)
   // scalafix:on DisableSyntax.var
 
@@ -69,9 +79,27 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   // scalafix:off DisableSyntax.var
   private def find(key: Value): Int =
     var node = if keys.length == 0 then NoNode else mainNode(key)
-    while node != NoNode && !isSame(keys(node), key) do node = nexts(node)
+    while node != NoNode && !isSame(keys(node), key) do
+      meter.step()
+      node = nexts(node)
     node
   // scalafix:on DisableSyntax.var
+
+  /** Whether they are the same key, by `rawequal`. */
+  private def isSame(one: Value, other: Value): Boolean =
+    (one eq other) || (one match
+      case number: Num =>
+        other match
+          case same: Num => same.value == number.value
+          case _         => false
+      case name: LuaString => isText(other, name)
+      case _               => false)
+
+  private def isText(key: Value, name: LuaString): Boolean = key match
+    case text: LuaString if text.hash == name.hash && text.length == name.length =>
+      if name.length > Meter.BytesOfStep then meter.steps(name.length / Meter.BytesOfStep)
+      text == name
+    case _ => false
 
   /** The node where `key` belongs, if it is not taken. */
   private def mainNode(key: Value): Int = key match
@@ -161,17 +189,22 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   // scalafix:off DisableSyntax.var
   private def rehash(extra: Value): Unit =
     // How many whole keys are above 2^(n-1), up to 2^n
+    meter.steps((array.length + keys.length) >> 1)
     val slices = new Array[Int](MaxBits + 1)
     var listed = 0
     var all = 1
+    var end = 1
+    var from = 0
+    var bits = 0
+    while from < array.length do
+      val inSlice = countIn(from, end.min(array.length))
+      slices(bits) = inSlice
+      listed += inSlice
+      from = end
+      end <<= 1
+      bits += 1
+    all += listed
     var at = 0
-    while at < array.length do
-      if array(at) ne Nil then
-        slices(ceilingLog2(at + 1)) += 1
-        listed += 1
-        all += 1
-      at += 1
-    at = 0
     while at < keys.length do
       if values(at) ne Nil then
         listed += counted(keys(at), slices)
@@ -189,6 +222,16 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
         inSize = below
       slice += 1
     resize(size, all - inSize)
+
+  /** How many places of the array between them have a value. */
+  private def countIn(from: Int, until: Int): Int =
+    val values = array
+    var count = 0
+    var at = from
+    while at < until do
+      if values(at) ne Nil then count += 1
+      at += 1
+    count
 
   /** 1 when `key` could be in the array, and then it is counted in its slice. */
   private def counted(key: Value, slices: Array[Int]): Int = key match
@@ -223,6 +266,7 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   private def growArray(size: Int): Unit =
     val had = array.length
     meter.take(ValueBytes * (size - had))
+    meter.steps((size - had) / Meter.BytesEach)
     array = Arrays.copyOf(array, size)
     Arrays.fill(array.asInstanceOf[Array[AnyRef]], had, size, Nil)
 
@@ -235,6 +279,7 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
     else
       val size = 1 << ceilingLog2(atLeast)
       meter.take(NodeBytes * size)
+      meter.steps(size.toLong * Meter.StepsOfTable)
       keys = nils(size)
       values = nils(size)
       nexts = new Array[Int](size)
@@ -293,11 +338,21 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   // scalafix:off DisableSyntax.var
   /** The next place after `place` that has a value, or -1. */
   def after(place: Int): Int =
-    var at = place + 1
-    while at < array.length && (array(at) eq Nil) do at += 1
-    if at >= array.length then
-      while at - array.length < keys.length && (values(at - array.length) eq Nil) do at += 1
-      if at - array.length >= keys.length then at = -1
+    val listed = array.length
+    val inArray = notNil(array, place + 1)
+    val at =
+      if inArray < listed then inArray
+      else
+        val node = notNil(values, (place + 1 - listed).max(0))
+        if node < values.length then listed + node else -1
+    val passed = (if at < 0 then listed + values.length else at) - place
+    if passed > Meter.BytesEach then meter.steps(passed / Meter.BytesEach)
+    at
+
+  /** The first place from `from` on in `all` that has a value, else where it ends. */
+  private def notNil(all: Array[Value], from: Int): Int =
+    var at = from
+    while at < all.length && (all(at) eq Nil) do at += 1
     at
   // scalafix:on DisableSyntax.var
 
@@ -333,13 +388,3 @@ private[mediawiki4s] object LuaTable:
 
   private def ceilingLog2(number: Int): Int =
     if number <= 1 then 0 else Integer.SIZE - Integer.numberOfLeadingZeros(number - 1)
-
-  /** Whether they are the same key, by `rawequal`. */
-  private def isSame(one: Value, other: Value): Boolean =
-    (one eq other) || (one match
-      case number: Num =>
-        other match
-          case same: Num => same.value == number.value
-          case _         => false
-      case name: LuaString => name == other
-      case _               => false)

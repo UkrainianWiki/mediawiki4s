@@ -6,6 +6,8 @@ import java.time.Instant
 import java.util.HexFormat
 import java.util.concurrent.atomic.AtomicReference
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
+
 /** Runs a chunk as `docker/wikitext/lua.php` does, with the same `show.lua` around it. */
 private[vm] object RunLua:
   import SavedChunk.Answer
@@ -15,8 +17,9 @@ private[vm] object RunLua:
   /** Lua's 16,000 calls in calls need more stack than a thread has of itself. */
   private val StackBytes = 1L << 30
 
-  /** What takes LuaSandbox some seconds. */
-  private val MostWork = 1_000_000_000L
+  val WorkStopped: Answer =
+    Answer.Stopped("The maximum execution time for this script was exceeded")
+  val MemoryStopped: Answer = Answer.Stopped("not enough memory")
 
   def onDeepStack[A](run: => A): A =
     val answer = AtomicReference[Option[Either[Throwable, A]]](None)
@@ -34,13 +37,15 @@ private[vm] object RunLua:
 
   def apply(lua: String): Answer = apply(LuaString.of(lua))
 
-  def apply(lua: LuaString): Answer =
+  def apply(lua: LuaString): Answer = apply(lua, LuaLimits.Default)
+
+  def apply(lua: LuaString, limits: LuaLimits): Answer =
     SyntaxReader.read(lua, "=case") match
       case Left(error) => Answer.Error(text(shown(error.value)))
-      case Right(read) => run(read)
+      case Right(read) => run(read, limits)
 
-  private def run(chunk: Chunk): Answer =
-    val machine = Machine(Meter(MostWork))
+  private def run(chunk: Chunk, limits: LuaLimits): Answer =
+    val machine = Machine(Meter(limits))
     Libraries.open(machine, () => Instant.now())
     val show = SyntaxReader.read(LuaString.of(Show), "=show").fold(throw _, identity)
     try
@@ -55,12 +60,13 @@ private[vm] object RunLua:
           else Answer.Error(values(1))
         case other => sys.error(other.kind)
     catch
-      case stopped: Meter.Stopped     => Answer.Stopped(told(stopped.limit))
+      case stopped: Meter.Stopped     => told(stopped.limit)
       case failed: LuaError.InHandler => Answer.Stopped(failed.getMessage)
 
-  private def told(limit: Meter.Limit): String = limit match
-    case Meter.Limit.Work => "The maximum execution time for this script was exceeded"
-    case other            => other.toString
+  private def told(limit: Meter.Limit): Answer = limit match
+    case Meter.Limit.Work   => WorkStopped
+    case Meter.Limit.Memory => MemoryStopped
+    case other              => Answer.Stopped(other.toString)
 
   private def shown(value: Value): Value = value match
     case name: LuaString => LuaString("string:".getBytes(UTF_8) ++ name.bytes)

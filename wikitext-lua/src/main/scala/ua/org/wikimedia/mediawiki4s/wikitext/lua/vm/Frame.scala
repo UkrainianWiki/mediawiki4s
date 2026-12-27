@@ -16,6 +16,8 @@ private[lua] final class Frame(
     closure: Option[Closure],
     val slots: Array[Value],
     val more: Array[Value],
+    /** What it was given. Java may hold it until the call ends, so it counts until then. */
+    val arguments: Array[Value],
     /** How many calls before it have ended with it, `return f()`, and are gone. */
     val replaced: Int
 ):
@@ -41,10 +43,10 @@ private[lua] object Frame:
   val NoValues: Array[Value] = Array.empty[Value]
 
   /** A function of the host. */
-  val Host: Frame = Frame(None, NoValues, NoValues, 0)
+  val Host: Frame = Frame(None, NoValues, NoValues, NoValues, 0)
 
 /** A variable that functions share. */
-private[lua] final class Cell(first: Value) extends Value:
+private[lua] final class Cell(first: Value) extends Sized:
   // scalafix:off DisableSyntax.var
   var value: Value = first
   // scalafix:on DisableSyntax.var
@@ -85,16 +87,23 @@ private[lua] final class Code(
       index += 1
     val more =
       if takesMore && arguments.length > parameters.length then
-        arguments.slice(parameters.length, arguments.length)
+        val rest = arguments.slice(parameters.length, arguments.length)
+        if rest.length > Code.Many then
+          closure.machine.meter.take(Live.ValueBytes * rest.length)
+          closure.machine.meter.steps(rest.length / Meter.BytesEach)
+        rest
       else Frame.NoValues
     oldArguments.foreach: variable =>
       val old = if usesMore then Nil else Code.tableOf(closure.machine, more)
       values(variable.slot) = if variable.isCaptured then Cell(old) else old
-    Frame(closure.itself, values, more, replaced)
+    Frame(closure.itself, values, more, arguments, replaced)
   // scalafix:on DisableSyntax.var
 
 private object Code:
   private val Count = LuaString.of("n")
+
+  /** So many values more than the parameters are taken note of. */
+  private val Many = 64
 
   /** The variable `arg` of old programs. */
   private def tableOf(machine: Machine, values: Array[Value]): LuaTable =
@@ -114,6 +123,11 @@ private[lua] final class Closure(
   machine.meter.take(Closure.Bytes + Closure.CellBytes * cells.length)
 
   val itself: Option[Closure] = Some(this)
+
+  private[vm] def addTo(live: Live): Unit =
+    live.add(Closure.Bytes + Closure.CellBytes * cells.length)
+    cells.foreach(live.add)
+    live.add(environment)
 
   // scalafix:off DisableSyntax.var
   /** The table of its global variables. */

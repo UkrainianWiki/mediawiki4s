@@ -11,13 +11,10 @@ class SavedChunksSpec extends AnyFlatSpec with Matchers:
     case Answer.Error(value) => value.stripPrefix("string:")
     case other               => fail(other.toString)
 
-  // Until the meter has a limit for it
-  private val StoppedByMemory = Answer.Stopped("not enough memory")
-
   private def different(group: String): Vector[String] = RunLua.onDeepStack:
     for
       chunk <- SavedChunks.all
-      if chunk.id.startsWith(group) && chunk.answer != StoppedByMemory
+      if chunk.id.startsWith(group)
       ours = RunLua(chunk.lua)
       if ours != chunk.answer
     yield s"${chunk.id}: ${chunk.lua.take(300)}\n  ours: $ours\n  Lua's: ${chunk.answer}"

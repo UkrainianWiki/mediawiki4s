@@ -34,6 +34,12 @@ private[lua] object Statement:
   private[vm] def afterLoop(result: Array[Value]): Array[Value] =
     if result eq Break then Done else result
 
+/** Counts the work of what follows in its block. */
+private[vm] final class Work(steps: Int) extends Statement:
+  def run(frame: Frame): Array[Value] =
+    frame.running.machine.meter.steps(steps)
+    Statement.Done
+
 // Variables
 
 /** Where a value goes. */
@@ -74,10 +80,18 @@ private[vm] final class SetIndex(
     term: Term,
     override val line: Int
 ) extends Statement:
+  private val isQuick = key.isStill && value.isStill
+
   def run(frame: Frame): Array[Value] =
+    val machine = frame.running.machine
     val earlyTable = if late.table then Nil else table.value(frame)
+    if !isQuick then machine.hold(earlyTable)
     val earlyKey = if late.key then Nil else key.value(frame)
+    if !isQuick then machine.hold(earlyKey)
     val stored = value.value(frame)
+    if !isQuick then
+      machine.release()
+      machine.release()
     set(
       frame,
       if late.table then table.value(frame) else earlyTable,
@@ -113,6 +127,9 @@ private[vm] final class SetAll(targets: Array[SetAll.To], values: ArgumentList) 
   def run(frame: Frame): Array[Value] =
     val tables = new Array[Value](targets.length)
     val keys = new Array[Value](targets.length)
+    val machine = frame.running.machine
+    machine.hold(tables)
+    machine.hold(keys)
     var index = 0
     while index < targets.length do
       targets(index) match
@@ -122,6 +139,7 @@ private[vm] final class SetAll(targets: Array[SetAll.To], values: ArgumentList) 
         case _ => ()
       index += 1
     val all = values.of(frame)
+    machine.hold(all)
     while index > 0 do
       index -= 1
       val value = if index < all.length then all(index) else Nil
@@ -131,7 +149,10 @@ private[vm] final class SetAll(targets: Array[SetAll.To], values: ArgumentList) 
           val base = if to.late.table then to.table.value(frame) else tables(index)
           val key = if to.late.key then to.key.value(frame) else keys(index)
           frame.at = to
-          frame.running.machine.setIndex(base, key, value, to.term)
+          machine.setIndex(base, key, value, to.term)
+    machine.release()
+    machine.release()
+    machine.release()
     Statement.Done
   // scalafix:on DisableSyntax.var
 
@@ -219,13 +240,18 @@ private[vm] final class Count(
 ) extends Statement:
   // scalafix:off DisableSyntax.var
   def run(frame: Frame): Array[Value] =
+    val machine = frame.running.machine
     val first = bounds.from.value(frame)
+    machine.hold(first)
     val last = bounds.to.value(frame)
+    machine.hold(last)
     val each = bounds.by.value(frame)
+    machine.release()
+    machine.release()
     val from = number(frame, first, "initial value")
     val to = number(frame, last, "limit")
     val by = number(frame, each, "step")
-    val meter = frame.running.machine.meter
+    val meter = machine.meter
     // As C counts, whose rounding shows with a step such as 0.1
     var at = from - by + by
     var result = Statement.Done
@@ -263,10 +289,12 @@ private[vm] final class Each(
     val state = if all.length > 1 then all(1) else Nil
     val from = if all.length > Each.From then all(Each.From) else Nil
     val machine = frame.running.machine
+    machine.hold(all)
     val result = (machine.first(all), state) match
       case (function: LuaFunction, table: LuaTable) if machine.walks(function) =>
         walk(frame, machine, table, from)
       case (function, _) => step(frame, machine, function, state, from)
+    machine.release()
     Statement.afterLoop(result)
 
   // scalafix:off DisableSyntax.var
@@ -298,6 +326,7 @@ private[vm] final class Each(
       from: Value
   ): Array[Value] =
     var control = from
+    machine.hold(control)
     var result = Statement.Done
     var isMore = true
     while isMore do
@@ -305,6 +334,8 @@ private[vm] final class Each(
       frame.at = this
       val found = machine.invoke(function, Array(state, control))
       control = machine.first(found)
+      machine.release()
+      machine.hold(control)
       isMore = control ne Nil
       if isMore then
         var index = 0
@@ -313,6 +344,7 @@ private[vm] final class Each(
           index += 1
         result = Statement.run(body, frame)
         isMore = result eq Statement.Done
+    machine.release()
     result
   // scalafix:on DisableSyntax.var
 

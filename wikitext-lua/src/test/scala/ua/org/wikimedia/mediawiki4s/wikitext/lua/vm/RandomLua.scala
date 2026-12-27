@@ -121,7 +121,7 @@ private[vm] object RandomLua:
     built
 
   private def empty(inArray: Int, inHash: Int): LuaTable =
-    LuaTable(Meter(Long.MaxValue), inArray, inHash)
+    LuaTable(Meter(Long.MaxValue, Long.MaxValue), inArray, inHash)
 
   private val Starts = Vector(
     Start("{}", () => empty(0, 0)),

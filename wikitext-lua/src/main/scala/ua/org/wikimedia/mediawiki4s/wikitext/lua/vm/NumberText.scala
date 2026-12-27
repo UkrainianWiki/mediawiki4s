@@ -105,7 +105,8 @@ private[mediawiki4s] object NumberText:
     case _ => None
 
   private def unsigned(sign: String, digits: String, base: Int): Double =
-    val value = BigInt(digits, base)
+    // Any more digits are too large, and take long
+    val value = BigInt(digits.dropWhile(_ == '0').take(JLong.SIZE + 1).prependedAll("0"), base)
     val kept =
       if value > MostUnsigned then MostUnsigned
       else if sign == "-" then (MostUnsigned + 1 - value) & MostUnsigned

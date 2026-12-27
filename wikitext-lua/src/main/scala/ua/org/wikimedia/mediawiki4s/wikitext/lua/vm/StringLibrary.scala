@@ -18,7 +18,7 @@ private[vm] object StringLibrary:
       "lower" -> (changed(_, letter => if isIn(letter, 'A', 'Z') then letter + Case else letter)),
       "match" -> (Patterns.matched(_)),
       "rep" -> repeated,
-      "reverse" -> (arguments => made(arguments, arguments.text(1).bytes.reverse)),
+      "reverse" -> reversed,
       "sub" -> part,
       "upper" -> (changed(_, letter => if isIn(letter, 'a', 'z') then letter - Case else letter))
     )
@@ -37,7 +37,22 @@ private[vm] object StringLibrary:
     Array(arguments.machine.made(bytes))
 
   private def changed(arguments: Arguments, change: Int => Int): Array[Value] =
-    made(arguments, arguments.text(1).bytes.map(byte => change(byte).toByte))
+    each(arguments, (bytes, index) => change(bytes(index)))
+
+  private def reversed(arguments: Arguments): Array[Value] =
+    each(arguments, (bytes, index) => bytes(bytes.length - 1 - index))
+
+  // scalafix:off DisableSyntax.var
+  /** A text as long as the first argument. */
+  private def each(arguments: Arguments, byte: (Array[Byte], Int) => Int): Array[Value] =
+    val bytes = arguments.text(1).bytes
+    arguments.machine.meter.steps(bytes.length / Meter.BytesEach)
+    val result = new Array[Byte](bytes.length)
+    var index = 0
+    while index < bytes.length do
+      result(index) = byte(bytes, index).toByte
+      index += 1
+    made(arguments, result)
 
   /** A place in a text, which from the end is negative. */
   private[vm] def place(asked: Long, length: Int): Long =
@@ -59,12 +74,15 @@ private[vm] object StringLibrary:
       val meter = arguments.machine.meter
       val length = text.length.toLong * times
       meter.take(length)
-      meter.steps(length / Meter.BytesOfStep)
+      meter.steps(times / Meter.BytesEach + length / Meter.BytesOfStep)
       val bytes = new Array[Byte](Math.toIntExact(length))
-      Iterator
-        .range(0, bytes.length, text.length)
-        .foreach(at => text.bytes.copyToArray(bytes, at))
+      System.arraycopy(text.bytes, 0, bytes, 0, text.length)
+      var done = text.length
+      while done < bytes.length do
+        System.arraycopy(bytes, 0, bytes, done, done.min(bytes.length - done))
+        done += done.min(bytes.length - done)
       Array(LuaString(bytes))
+  // scalafix:on DisableSyntax.var
 
   private def byte(arguments: Arguments): Array[Value] =
     val text = arguments.text(1)

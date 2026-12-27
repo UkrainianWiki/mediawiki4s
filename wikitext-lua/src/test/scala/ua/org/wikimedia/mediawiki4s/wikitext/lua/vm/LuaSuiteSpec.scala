@@ -8,6 +8,7 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 import ua.org.wikimedia.mediawiki4s.wikitext.suites.SuiteFiles
 
 /** Runs the tests of Lua 5.1 itself. The lines that need what LuaSandbox does not have are left
@@ -54,9 +55,6 @@ object LuaSuiteSpec:
     "vararg"
   )
 
-  /** More than any of the files needs. A loop that waits for a weak table ends by it. */
-  private val MostWork = 200_000_000L
-
   /** Lines that are not run, with the first and the last. */
   private final case class LeftLines(file: String, from: Int, to: Int, reason: String)
 
@@ -77,7 +75,7 @@ object LuaSuiteSpec:
       .zipWithIndex
       .map: (line, index) =>
         if left.exists(one => index + 1 >= one.from && index + 1 <= one.to) then "" else line
-    val machine = Machine(Meter(MostWork))
+    val machine = Machine(Meter(LuaLimits.Default))
     Libraries.open(machine, () => Instant.now())
     addMissing(machine)
     try

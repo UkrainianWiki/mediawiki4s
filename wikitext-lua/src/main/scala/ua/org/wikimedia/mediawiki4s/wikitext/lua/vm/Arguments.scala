@@ -22,7 +22,7 @@ private[mediawiki4s] final class Arguments(val machine: Machine, val values: Arr
     case _               => failType(number, "table")
 
   def number(number: Int): Double =
-    Arithmetic.number(apply(number)).getOrElse(failType(number, "number"))
+    machine.number(apply(number)).getOrElse(failType(number, "number"))
 
   def number(number: Int, otherwise: Double): Double =
     if isNilOrNone(number) then otherwise else this.number(number)
@@ -59,10 +59,25 @@ private[mediawiki4s] final class Arguments(val machine: Machine, val values: Arr
 /** A function of the host. */
 private[mediawiki4s] final class HostFunction private[vm] (
     machine: Machine,
+    held: Array[Value],
     body: Arguments => Array[Value]
 ) extends LuaFunction(machine.meter.newId()):
+  machine.meter.take(HostFunction.Bytes)
+
+  private[vm] def addTo(live: Live): Unit =
+    live.add(HostFunction.Bytes)
+    live.add(held)
+
   def call(arguments: Array[Value]): Array[Value] =
     machine.enter(Frame.Host)
+    machine.meter.steps(Meter.StepsOfHost + arguments.length / Meter.BytesEach)
+    val before = machine.holding
+    machine.hold(arguments)
     val results = body(Arguments(machine, arguments))
+    machine.meter.steps(results.length)
+    machine.release(before)
     machine.leave()
     results
+
+private object HostFunction:
+  private val Bytes = 40L

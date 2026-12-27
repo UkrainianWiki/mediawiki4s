@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
-import java.io.ByteArrayOutputStream
-
 /** The characters of a text or a pattern: bytes for `string`. */
 private[lua] abstract class Characters:
   def length: Int
@@ -94,7 +92,7 @@ private[lua] object Patterns:
     val last = text.length - wanted.length
     var at = from
     while at <= last && !startsWith(text, wanted, at) do at += 1
-    meter.steps((at - from) / Meter.BytesOfStep)
+    meter.steps((at - from) / Meter.BytesSearched)
     if at > last then Array(Nil) else Array(Num(at + 1), Num(at + wanted.length))
 
   private def startsWith(text: Array[Byte], wanted: Array[Byte], at: Int): Boolean =
@@ -107,7 +105,7 @@ private[lua] object Patterns:
     val text = arguments.text(1)
     val pattern = ByteCharacters(patternOf(arguments.text(2)))
     var from = 0
-    Array(LuaFunction.host(arguments.machine): asked =>
+    Array(LuaFunction.holding(arguments.machine, Array(text, arguments(2))): asked =>
       val matcher = Matcher(ByteCharacters(text.bytes), pattern, asked, mayAnchor = false)
       matcher.search(from) match
         case None               => Libraries.None
@@ -122,15 +120,13 @@ private[lua] object Patterns:
     val most = arguments.int(4, text.length + 1)
     val matcher = Matcher(ByteCharacters(text.bytes), ByteCharacters(pattern), arguments)
     val replacement = replacementOf(arguments, matcher)
-    val result = ByteArrayOutputStream(text.length)
+    val result = Buffer(arguments.machine)
     var (at, count, isDone) = (0, 0, false)
     while count < most && !isDone do
       val end = matcher.matchAt(at)
       if end >= 0 then
         count += 1
-        val made = replacement(at, end)
-        arguments.machine.meter.take(made.length)
-        result.write(made.bytes, 0, made.length)
+        result.write(replacement(at, end))
       if end > at then at = end
       else if at < text.length then
         result.write(text.bytes(at))
@@ -138,7 +134,7 @@ private[lua] object Patterns:
       else isDone = true
       if matcher.isAnchored then isDone = true
     result.write(text.bytes, at, text.length - at)
-    Array(arguments.machine.made(result.toByteArray), Num(count))
+    Array(result.text, Num(count))
   // scalafix:on DisableSyntax.var
 
   /** What stands in the place of the match from its first number until its second. */
@@ -154,7 +150,7 @@ private[lua] object Patterns:
       case _: (LuaString | Num) =>
         val template = arguments.text(3).bytes
         if !template.contains('%'.toByte) then (_, _) => LuaString(template)
-        else (start, end) => filled(template, start, end, matcher)
+        else (start, end) => filled(template, start, end, matcher, machine)
       case function: LuaFunction =>
         (start, end) =>
           val values = machine.invoke(function, matcher.capturesOr(start, end))
@@ -165,8 +161,14 @@ private[lua] object Patterns:
 
   // scalafix:off DisableSyntax.var
   /** `template` with the captures in the places of `%1`, and the match in that of `%0`. */
-  private def filled(template: Array[Byte], start: Int, end: Int, matcher: Matcher): LuaString =
-    val result = ByteArrayOutputStream()
+  private def filled(
+      template: Array[Byte],
+      start: Int,
+      end: Int,
+      matcher: Matcher,
+      machine: Machine
+  ): LuaString =
+    val result = Buffer(machine)
     var index = 0
     while index < template.length do
       if template(index) != '%' then result.write(template(index))
@@ -178,9 +180,10 @@ private[lua] object Patterns:
           val value =
             if letter == '0' then matcher.part(start, end)
             else matcher.capture(letter - '1', start, end)
-          Arithmetic.text(value).foreach(text => result.write(text.bytes, 0, text.length))
+          Arithmetic.text(value).foreach(result.write)
       index += 1
-    LuaString(result.toByteArray)
+    machine.release()
+    result.text
   // scalafix:on DisableSyntax.var
 
 /** `match` of `lstrlib.c`: `pattern` in `text`. A failure is told of the function that `arguments`

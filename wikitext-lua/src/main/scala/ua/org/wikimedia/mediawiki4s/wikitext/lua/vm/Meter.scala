@@ -1,14 +1,27 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
-/** What one page's Lua has made and used. More than `mostWork` steps end it, and each later module
-  * of the page at once.
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
+
+import Meter.*
+
+/** What one page's Lua has made and used. More than `mostWork` steps end it, or more than
+  * `mostBytes` that are still in use, and then each later module of the page at once.
   */
-private[mediawiki4s] final class Meter(mostWork: Long):
+private[mediawiki4s] final class Meter(mostWork: Long, mostBytes: Long):
+
+  def this(limits: LuaLimits) = this(limits.work, limits.bytes)
+
+  /** What is in use is measured each time that so much more was taken. */
+  private val pause = mostBytes >> PauseShift
 
   // scalafix:off DisableSyntax.var
   private var ids = 0
   private var taken = 0L
   private var done = 0L
+  private var stopped: Option[Limit] = None
+
+  /** Finds everything that is in use. */
+  private[vm] var inUse: Live => Unit = _ => ()
   // scalafix:on DisableSyntax.var
 
   /** A number for a new table or function. */
@@ -17,10 +30,19 @@ private[mediawiki4s] final class Meter(mostWork: Long):
     ids
 
   /** `bytes` are about to be used. */
-  def take(bytes: Long): Unit = taken += bytes
+  def take(bytes: Long): Unit =
+    taken += bytes
+    if taken > pause then measure(bytes)
 
-  /** All bytes that were taken so far, those of what is gone too. */
-  def bytes: Long = taken
+  private def measure(bytes: Long): Unit =
+    if bytes > mostBytes then stop(Limit.Memory)
+    taken = 0
+    val live = Live()
+    inUse(live)
+    val found = live.measured()
+    if found.bytes + bytes > mostBytes then stop(Limit.Memory)
+    // Else a program could have much measured again and again
+    steps(found.values)
 
   /** A call or a pass of a loop. */
   def step(): Unit = steps(1)
@@ -28,27 +50,60 @@ private[mediawiki4s] final class Meter(mostWork: Long):
   /** The work of `count` steps. */
   def steps(count: Long): Unit =
     done += count
-    if done > mostWork then throw Meter.Stopped(Meter.Limit.Work)
+    if done > mostWork then stop(Limit.Work)
 
-  /** All steps so far. */
-  def work: Long = done
+  private def stop(limit: Limit): Nothing =
+    stopped = Some(limit)
+    throw Stopped(limit)
+
+  /** Throws when a limit was passed before. */
+  def check(): Unit = stopped.foreach(stop)
 
   /** The work in seconds of LuaSandbox. */
-  def seconds: Double = done.toDouble / Meter.StepsOfSecond
+  def seconds: Double = done.toDouble / StepsOfSecond
 
 private[mediawiki4s] object Meter:
 
-  /** So many bytes of a text that is copied or searched are the work of a step. */
+  /** A step is what LuaSandbox does in about 10 ns. What takes Java much longer than that counts
+    * for more here, so that every program ends in time. So many bytes of a text that is copied are
+    * one.
+    */
   val BytesOfStep: Int = 64
 
-  /** To write a number is the work of so many steps. */
+  /** So many bytes or values that are looked at one by one. */
+  val BytesEach: Int = 4
+
+  /** So many bytes that are searched for a text. */
+  val BytesSearched: Int = 32
+
+  /** To write a number. */
   val StepsOfNumber: Int = 50
 
-  /** So many steps LuaSandbox does in a second. */
-  private val StepsOfSecond = 50_000_000
+  /** To read a number, beside its length. */
+  val StepsOfReading: Int = 15
+
+  /** To call a function of the host, beside what it does. */
+  val StepsOfHost: Int = 8
+
+  /** To run what may fail. */
+  val StepsOfGuard: Int = 12
+
+  /** To make a table, or a place in one for a key. */
+  val StepsOfTable: Int = 8
+
+  /** For each call that an error ends. */
+  val StepsOfError: Int = 25
+
+  /** 75 to 100 million passes of a loop that adds one, and 45 million calls, were measured of
+    * LuaSandbox 4.1.4 in the image of MediaWiki 1.47, in December 2026.
+    */
+  private val StepsOfSecond = 100_000_000
+
+  private val PauseShift = 2
 
   enum Limit:
     case Work
+    case Memory
 
     /** The stack of the computer's thread, not a limit of Lua. */
     case Depth

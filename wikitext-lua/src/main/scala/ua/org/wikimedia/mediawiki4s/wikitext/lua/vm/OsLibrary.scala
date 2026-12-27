@@ -33,7 +33,10 @@ private[vm] object OsLibrary:
     val result = CTime.of(time) match
       case None                          => Nil
       case Some(parts) if wanted == "*t" => table(arguments.machine, parts)
-      case Some(parts)                   => LuaString.ofRaw(DateFormat.written(wanted, parts, zone))
+      case Some(parts)                   =>
+        val written = Buffer(arguments.machine)
+        DateFormat.write(wanted, parts, zone, written)
+        written.text
     Array(result)
 
   private def table(machine: Machine, time: CTime): LuaTable =
@@ -145,13 +148,19 @@ private object CTime:
 /** `strftime` of the GNU C library, a letter at a time, in English. */
 private object DateFormat:
 
-  def written(format: String, time: CTime, zone: String): String =
-    val result = StringBuilder()
+  def write(format: String, time: CTime, zone: String, result: Buffer): Unit =
+    parts(format, time, zone).foreach: part =>
+      result.step(part.length)
+      result.write(part)
+
+  private def written(format: String, time: CTime, zone: String): String =
+    parts(format, time, zone).mkString
+
+  private def parts(format: String, time: CTime, zone: String): Iterator[String] =
     val characters = format.iterator
-    characters.foreach:
-      case '%' if characters.hasNext => result ++= part(characters.next(), time, zone)
-      case other                     => result += other
-    result.toString
+    characters.map:
+      case '%' if characters.hasNext => part(characters.next(), time, zone)
+      case other                     => other.toString
 
   private val DayNames =
     Vector("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")

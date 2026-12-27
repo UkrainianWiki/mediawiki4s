@@ -6,7 +6,7 @@ import java.util.Arrays
 import LuaString.*
 
 /** A text of Lua, which is bytes. `bytes` must not be changed. */
-private[mediawiki4s] final class LuaString(val bytes: Array[Byte]) extends Value:
+private[mediawiki4s] final class LuaString(val bytes: Array[Byte]) extends Sized:
 
   // scalafix:off DisableSyntax.var
   private var made = 0
