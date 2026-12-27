@@ -61,6 +61,9 @@ program on this computer: stop it when you are done.
   told in `src/parts/decisionTexts.ts`: a sentence for each rule, and for a new editor what each of the values says. What
   the bot found comes as data (`found`), so a new rule, value or kind of finding needs its text there.
   An account's name goes only into the page and into the link to its contributions.
+- The budget is one state too, `src/state/useBudget.ts`, held in memory alone. It is asked for only while the tab
+  "Budget" or "Results" is open, and nothing of it but the numbers and keys of lines stands outside its own screen:
+  the results are shown to others. Its sums are texts of digits (`moneyText`), never numbers of JavaScript.
 - The published report is one state too, `src/state/usePublished.ts`: a reading goes on while another tab or year
   is shown, what was typed or chosen and not saved outlives both, and each save has the version of the last answer.
   When no answer came, the state is read anew before the page says whether something was saved. `PublishedTab.vue`

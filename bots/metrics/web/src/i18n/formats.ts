@@ -41,6 +41,22 @@ function plain(value: string): string {
   return digits.slice(0, at).padEnd(at, '0') + (rest && `.${rest}`)
 }
 
+/** The digits of a sum after the point. */
+const cents = 2
+
+/**
+ * A sum of money as the API writes it, such as `-1234.5`, with two digits after the point, rounded
+ * half up. It is never a number of JavaScript, which would not be exact.
+ */
+export function moneyText(amount: string): string {
+  const [, sign, whole = '0', fraction = ''] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount) ?? []
+  const digits = fraction.padEnd(cents + 1, '0')
+  const all = BigInt(whole + digits.slice(0, cents)) + (digits[cents]! >= '5' ? 1n : 0n)
+  const text = all.toString().padStart(cents + 1, '0')
+  const shown = decimalText(`${text.slice(0, -cents)}.${text.slice(-cents)}`)
+  return sign && all ? `-${shown}` : shown
+}
+
 /** Two days as `2025-01-31`, or one when they are the same. */
 export function daysText(start: string, end: string): string {
   const format = new Intl.DateTimeFormat(language.value, { dateStyle: 'long', timeZone: 'UTC' })

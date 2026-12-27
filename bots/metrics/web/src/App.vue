@@ -6,11 +6,13 @@ import { numberText, percentText } from './i18n/formats'
 import { language, msg } from './i18n/messages'
 import PageChoices from './parts/PageChoices.vue'
 import WithReason from './parts/WithReason.vue'
+import BudgetScreen from './screens/BudgetScreen.vue'
 import CheckScreen from './screens/CheckScreen.vue'
 import DecisionsScreen from './screens/DecisionsScreen.vue'
 import ResultsScreen from './screens/ResultsScreen.vue'
 import { useAddress } from './state/address'
 import { botKey, newBot } from './state/bot'
+import { budgetKey, newBudget } from './state/useBudget'
 import { checkKey, newCheck } from './state/useCheck'
 import { decisionsKey, newDecisions } from './state/useDecisions'
 import { newProject, projectKey } from './state/useProject'
@@ -19,7 +21,7 @@ import { isGoing, newRun, runKey } from './state/useRun'
 import { focusTab, useTabFocus } from './state/useTabFocus'
 import { useShownTab, useTabPanels } from './state/useTabPanels'
 
-const tabs = ['check', 'results', 'decisions'] as const
+const tabs = ['check', 'results', 'budget', 'decisions'] as const
 type Tab = (typeof tabs)[number]
 
 const bot = newBot()
@@ -36,6 +38,16 @@ provide(projectKey, projectState)
 provide(runKey, runState)
 provide(checkKey, newCheck(bot, projectState.year))
 provide(publishedKey, newPublished(bot, projectState.reportYear))
+provide(
+  budgetKey,
+  newBudget(bot, {
+    year: projectState.reportYear,
+    run: runState.run,
+    refresh: runState.refresh,
+    // The results link to its lines.
+    isOpen: computed(() => tab.value === 'budget' || tab.value === 'results')
+  })
+)
 const decisions = newDecisions(bot, {
   year: projectState.reportYear,
   run: runState.run,
@@ -135,6 +147,12 @@ onMounted(() => {
         </cdx-tab>
         <cdx-tab name="results" :label="msg('tab-results')">
           <results-screen v-if="project && tab === 'results'" :project="project" />
+        </cdx-tab>
+        <cdx-tab name="budget" :label="msg('tab-budget')">
+          <!-- It keeps what a person chose, opened and typed in it. -->
+          <keep-alive>
+            <budget-screen v-if="project && tab === 'budget'" :project="project" />
+          </keep-alive>
         </cdx-tab>
         <cdx-tab name="decisions" :label="decisionsLabel">
           <!-- It keeps what a person chose, opened and typed in it. -->

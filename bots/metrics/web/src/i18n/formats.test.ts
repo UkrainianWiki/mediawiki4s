@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { decimalText } from './formats'
+import { decimalText, moneyText } from './formats'
 import { setLanguage } from './messages'
 
 afterEach(() => setLanguage('en'))
@@ -23,5 +23,28 @@ describe('A decimal', () => {
     expect(decimalText(value)).toBe(en)
     setLanguage('uk')
     expect(decimalText(value).replace(/\s/g, ' ')).toBe(uk)
+  })
+})
+
+describe('A sum of money', () => {
+  it.each([
+    ['0', '0.00', '0,00'],
+    ['1234.5', '1,234.50', '1 234,50'],
+    ['1234.565', '1,234.57', '1 234,57'],
+    ['1.005', '1.01', '1,01'],
+    ['0.999', '1.00', '1,00'],
+    ['0.004', '0.00', '0,00'],
+    ['12345678901234567890.125', '12,345,678,901,234,567,890.13', '12 345 678 901 234 567 890,13']
+  ])('of %s has two digits after the point, rounded half up', (amount, en, uk) => {
+    setLanguage('en')
+    expect(moneyText(amount)).toBe(en)
+    setLanguage('uk')
+    expect(moneyText(amount).replace(/\s/g, ' ')).toBe(uk)
+  })
+
+  it('below 0 has its sign, but for one that is rounded to 0', () => {
+    expect(moneyText('-0.5')).toBe('-0.50')
+    expect(moneyText('-1234.565')).toBe('-1,234.57')
+    expect(moneyText('-0.004')).toBe('0.00')
   })
 })

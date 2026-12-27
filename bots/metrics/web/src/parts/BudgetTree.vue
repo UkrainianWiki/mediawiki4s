@@ -1,0 +1,543 @@
+<script setup lang="ts">
+import { CdxButton } from '@wikimedia/codex'
+import { computed, nextTick, useId, useTemplateRef } from 'vue'
+
+import type {
+  BudgetAnswer,
+  BudgetFills,
+  BudgetFundView,
+  BudgetLineView,
+  BudgetSumView,
+  FundInYearView,
+  ReportView
+} from '../api/types'
+import { msg } from '../i18n/messages'
+import { allLines, lineId, type LineSaid, totalKey, useBudget } from '../state/useBudget'
+import type { Tree } from '../state/useTree'
+import BudgetLineForm from './BudgetLineForm.vue'
+import { resultsOf } from './budgetResults'
+import {
+  activityText,
+  allColumns,
+  allPaysText,
+  columnText,
+  lineText,
+  paysTexts,
+  sourceText,
+  sumText
+} from './budgetTexts'
+import GroupToggle from './GroupToggle.vue'
+import { isAddress } from './links'
+import TableBox from './TableBox.vue'
+
+/**
+ * The lines of a fund with their sums, in its currency. A line opens to those under it, and by a
+ * button of its own to where its sums are from, what it pays for and what came of that.
+ */
+const props = defineProps<{
+  view: BudgetAnswer
+  fund: BudgetFundView
+  shown: FundInYearView
+  /** The report of the year, when there is one. */
+  report?: ReportView
+  /** Whether it is known that there is none. */
+  noReport: boolean
+  /** What is open in it, by `lineId`; the details of a line by that with a word before. */
+  tree: Tree
+}>()
+
+/** A line in its place, or the total, which has no `line`. */
+interface Row {
+  key: string
+  id: string
+  name: string
+  depth: number
+  sums: Partial<Record<BudgetFills, BudgetSumView | null>>
+  note: string | null
+  line?: BudgetLineView
+  /** The line above that says what this one pays for. */
+  from?: BudgetLineView
+  /** What the lines above pay for, in words. */
+  above?: string
+}
+
+const { lines: changes, setLine } = useBudget()
+const id = useId()
+const root = useTemplateRef('root')
+
+const columns = computed(() => {
+  const all = [...allLines(props.shown.lines), props.shown.total]
+  return allColumns.filter((column) => all.some((one) => one[column] !== null))
+})
+/** What stands in the table beside the sums: the name, what it pays for and the button. */
+const width = computed(() => columns.value.length + 3)
+
+/** Each top line with those of its own that are open, then the total. */
+const blocks = computed(() => [
+  ...props.shown.lines.map((line) => ({ key: line.key, rows: rowsOf(line, []) })),
+  { key: totalKey, rows: [totalRow()] }
+])
+
+function rowsOf(line: BudgetLineView, above: BudgetLineView[]): Row[] {
+  const { key, note } = line
+  const says = above.findLast(({ pays }) => pays !== null && !pays.inherited)
+  const row: Row = {
+    key,
+    id: idOf(key),
+    name: lineText(line),
+    depth: above.length,
+    sums: line,
+    note,
+    line,
+    from: line.pays?.inherited ? says : undefined,
+    above: says && allPaysText({ pays: says.pays, activity: null }, props.view)
+  }
+  const isOpen = line.under.length > 0 && props.tree.isOpen(row.id)
+  return [row, ...(isOpen ? line.under.flatMap((one) => rowsOf(one, [...above, line])) : [])]
+}
+
+function totalRow(): Row {
+  const { total } = props.shown
+  const name = msg(total.own ? 'budget-total' : 'budget-total-made')
+  return { key: totalKey, id: idOf(totalKey), name, depth: 0, sums: total, note: total.note }
+}
+
+function idOf(key: string): string {
+  return lineId(props.view.year, props.shown.fund, key)
+}
+
+function detailsKey(row: Row): string {
+  return `details ${row.id}`
+}
+
+/** A note tells why nothing was given; that of another sum is among the details. */
+function noteOfNothing({ sums, note }: Row): string | undefined {
+  const isNothing = columns.value.some((column) => /^-?0+(\.0+)?$/.test(sums[column]?.amount ?? ''))
+  return isNothing && note !== null ? note : undefined
+}
+
+/** Where each sum of a line is from. */
+function sourcesOf({ sums }: Row) {
+  return columns.value.flatMap((column) => {
+    const sum = sums[column]
+    if (!sum) return []
+    const sources = props.view.sources.filter((one) => sum.sources.includes(one.id))
+    const name = msg('budget-sum-is', columnText(column), sumText(sum))
+    return sources.length ? [{ column, name, sources }] : []
+  })
+}
+
+function results({ line }: Row) {
+  if (!props.report || !line) return []
+  return resultsOf(props.report, line.pays, line.activity)
+}
+
+/** Whether there is something whose results may be told. */
+function paysForAny({ line }: Row): boolean {
+  return line !== undefined && (line.pays !== null || line.activity !== null)
+}
+
+function changeText({ line, note }: Row): string {
+  if (!line) return msg(note === null ? 'budget-note-write' : 'budget-note-change')
+  const isSaid = (line.pays !== null && !line.pays.inherited) || line.activity !== null
+  return msg(isSaid ? 'budget-pair-change' : 'budget-pair')
+}
+
+function nameOf({ line, name }: Row): string {
+  return line?.name ?? name
+}
+
+function saidOf({ line, note }: Row): LineSaid {
+  const pays = line?.pays?.inherited ? null : line?.pays
+  const isOf = pays?.programmes.length ? 'programmes' : 'nothing'
+  return {
+    of: pays && pays.direction !== null ? 'direction' : isOf,
+    programmes: pays?.programmes ?? [],
+    direction: pays?.direction ?? null,
+    activity: line?.activity ?? null,
+    note: note ?? ''
+  }
+}
+
+function change(row: Row): void {
+  changes.set(row.id, { said: saidOf(row), isSaving: false })
+}
+
+async function close(row: Row): Promise<void> {
+  if (changes.get(row.id)?.isSaving) return
+  changes.delete(row.id)
+  await focusIn(row, '[data-change]')
+}
+
+async function save(row: Row): Promise<void> {
+  const now = changes.get(row.id)
+  if (!now || now.isSaving) return
+  changes.set(row.id, { said: now.said, isSaving: true })
+  const problem = await setLine(props.shown.fund, row.key, now.said)
+  if (problem === undefined) changes.delete(row.id)
+  else changes.set(row.id, { said: now.said, isSaving: false, problem })
+  await nextTick()
+  // The focus is lost with the fields that could not be used, unless a person went elsewhere.
+  if (document.activeElement !== document.body) return
+  await focusIn(row, problem === undefined ? '[data-change]' : '[type=submit]')
+}
+
+async function focusIn(row: Row, what: string): Promise<void> {
+  await nextTick()
+  const rows = [...(root.value?.querySelectorAll<HTMLElement>('[data-details]') ?? [])]
+  rows
+    .find((one) => one.dataset.details === row.key)
+    ?.querySelector<HTMLElement>(what)
+    ?.focus()
+}
+
+/** Opens all lines but not their details, of which 120 would be too much to look at. */
+function openAll(): void {
+  const all = allLines(props.shown.lines).filter(({ under }) => under.length)
+  props.tree.open([], all.map(({ key }) => idOf(key)), false)
+}
+
+/** Closes what is open in this fund. */
+function closeAll(): void {
+  for (const key of [totalKey, ...allLines(props.shown.lines).map((line) => line.key)]) {
+    for (const one of [idOf(key), `details ${idOf(key)}`]) {
+      if (props.tree.isOpen(one)) props.tree.toggle(one)
+    }
+  }
+}
+
+/** Brings the line `key` in sight, with the lines above it open. Tells whether it is there. */
+async function show(key: string): Promise<boolean> {
+  const path = pathTo(key, props.shown.lines)
+  if (!path) return false
+  props.tree.open([], path.slice(0, -1).map((line) => idOf(line.key)), false)
+  await nextTick()
+  const rows = [...(root.value?.querySelectorAll<HTMLElement>('[data-line]') ?? [])]
+  const row = rows.find((one) => one.dataset.line === key)
+  row?.scrollIntoView({ block: 'center' })
+  row?.querySelector<HTMLElement>('th button, th [tabindex]')?.focus({ preventScroll: true })
+  return true
+}
+defineExpose({ show })
+
+function pathTo(key: string, lines: BudgetLineView[]): BudgetLineView[] | undefined {
+  for (const line of lines) {
+    if (line.key === key) return [line]
+    const under = pathTo(key, line.under)
+    if (under) return [line, ...under]
+  }
+  return undefined
+}
+</script>
+
+<template>
+  <div ref="root">
+    <p v-if="shown.lines.some(({ under }) => under.length)" class="budget-tree__choices">
+      <cdx-button weight="quiet" @click="openAll">{{ msg('open-all') }}</cdx-button>
+      <cdx-button weight="quiet" @click="closeAll">{{ msg('close-all') }}</cdx-button>
+    </p>
+    <div class="budget-tree__room">
+      <table-box class="budget-tree" :label="msg('budget-table', fund.name, fund.currency)">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">{{ msg('budget-line') }}</th>
+            <th
+              v-for="column in columns"
+              :key="column"
+              role="columnheader"
+              scope="col"
+              class="budget-tree__sum"
+            >
+              {{ msg('budget-in-currency', columnText(column), fund.currency) }}
+            </th>
+            <th role="columnheader" scope="col">{{ msg('budget-pays') }}</th>
+            <th role="columnheader" scope="col">
+              <span class="page__unseen">{{ msg('budget-details') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody v-for="({ key, rows }, block) in blocks" :key="key" role="rowgroup">
+          <template v-for="(row, at) in rows" :key="row.key">
+            <tr
+              :id="`${id}-${block}-${at}`"
+              role="row"
+              :data-line="row.key"
+              :class="{
+                'budget-tree__row--top': row.line && row.depth === 0,
+                'budget-tree__row--total': !row.line
+              }"
+            >
+              <th
+                role="rowheader"
+                scope="row"
+                class="budget-tree__name"
+                :style="{ paddingInlineStart: `${0.75 + 1.25 * row.depth}rem` }"
+              >
+                <group-toggle
+                  v-if="row.line?.under.length"
+                  :name="row.name"
+                  :open="tree.isOpen(row.id)"
+                  :controls="`${id}-${block}-${at + 1}`"
+                  @toggle="tree.toggle(row.id)"
+                />
+                <span v-else :class="{ 'budget-tree__alone': row.line }" tabindex="-1">{{
+                  row.name
+                }}</span>
+                <span v-if="noteOfNothing(row) !== undefined" class="budget-tree__note">
+                  {{ noteOfNothing(row) }}
+                </span>
+              </th>
+              <td
+                v-for="column in columns"
+                :key="column"
+                role="cell"
+                class="budget-tree__sum"
+                :class="{ 'budget-tree__far': !row.sums[column] }"
+                :data-column="columnText(column)"
+              >
+                {{ sumText(row.sums[column] ?? null) }}
+              </td>
+              <td role="cell" class="budget-tree__pays" :data-column="msg('budget-pays')">
+                <template v-if="row.line">
+                  <span v-for="text in paysTexts(row.line.pays, view)" :key="text">{{ text }}{{ ' ' }}</span>
+                  <span v-if="row.line.activity !== null">{{ activityText(row.line.activity, view) }}</span>
+                  <span v-if="row.from" class="budget-tree__far">{{
+                    msg('budget-from-above', lineText(row.from))
+                  }}</span>
+                </template>
+              </td>
+              <td role="cell" class="budget-tree__button">
+                <cdx-button
+                  weight="quiet"
+                  :aria-label="msg('finding-act', nameOf(row), msg('budget-details'))"
+                  :aria-expanded="tree.isOpen(detailsKey(row))"
+                  :aria-controls="tree.isOpen(detailsKey(row)) ? `${id}-${block}-${at}-details` : undefined"
+                  @click="tree.toggle(detailsKey(row))"
+                >
+                  {{ msg('budget-details') }}
+                </cdx-button>
+              </td>
+            </tr>
+            <tr
+              v-if="tree.isOpen(detailsKey(row))"
+              :id="`${id}-${block}-${at}-details`"
+              role="row"
+              :data-details="row.key"
+            >
+              <td role="cell" :colspan="width" class="budget-tree__over">
+                <div class="budget-tree__details">
+                  <template v-if="sourcesOf(row).length">
+                    <p :id="`${id}-${block}-${at}-from`" class="budget-tree__heading">
+                      {{ msg('budget-sources') }}
+                    </p>
+                    <ul :aria-labelledby="`${id}-${block}-${at}-from`">
+                      <li v-for="{ column, name, sources } in sourcesOf(row)" :key="column">
+                        {{ name }}
+                        <template v-for="source in sources" :key="source.id">
+                          {{ sourceText(source) }}{{ ' ' }}
+                          <a
+                            v-if="source.kind === 'address' && isAddress(source.where ?? '')"
+                            class="page__link"
+                            :href="source.where!"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            >{{ msg('budget-open-sheet') }}</a
+                          >{{ ' ' }}
+                        </template>
+                      </li>
+                    </ul>
+                  </template>
+                  <p v-if="row.note !== null">{{ msg('budget-gone-note', row.note) }}</p>
+                  <template v-if="paysForAny(row)">
+                    <template v-if="results(row).length">
+                      <p :id="`${id}-${block}-${at}-came`" class="budget-tree__heading">
+                        {{ msg('results-of', view.year) }}
+                      </p>
+                      <ul :aria-labelledby="`${id}-${block}-${at}-came`">
+                        <li v-for="one in results(row)" :key="one.key">
+                          {{ one.name }}
+                          <ul :aria-label="one.name">
+                            <li v-for="{ metric, text } in one.figures" :key="metric">{{ text }}</li>
+                          </ul>
+                        </li>
+                      </ul>
+                    </template>
+                    <p v-else-if="noReport">{{ msg('budget-results-none', view.year) }}</p>
+                    <p v-else-if="report">{{ msg('budget-results-of-none', view.year) }}</p>
+                  </template>
+                  <budget-line-form
+                    v-if="changes.get(row.id)"
+                    :model-value="changes.get(row.id)!.said"
+                    :view="view"
+                    :name="row.line?.name"
+                    :above="row.above"
+                    :is-saving="changes.get(row.id)!.isSaving"
+                    :problem="changes.get(row.id)!.problem"
+                    @update:model-value="changes.get(row.id)!.said = $event"
+                    @save="save(row)"
+                    @close="close(row)"
+                  />
+                  <p v-else>
+                    <cdx-button
+                      data-change
+                      :aria-label="msg('finding-act', nameOf(row), changeText(row))"
+                      @click="change(row)"
+                    >
+                      {{ changeText(row) }}
+                    </cdx-button>
+                  </p>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table-box>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* Whether the rows are a table or cards goes by the width that is there for them. */
+.budget-tree__room {
+  container: budget / inline-size;
+}
+
+.budget-tree__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0.75rem 0 0;
+}
+
+.budget-tree.table-box .budget-tree__sum {
+  text-align: end;
+}
+
+.budget-tree.table-box td.budget-tree__sum {
+  white-space: nowrap;
+}
+
+.budget-tree.table-box .budget-tree__row--top > th,
+.budget-tree.table-box .budget-tree__row--total > * {
+  font-weight: var(--font-weight-bold);
+}
+
+.budget-tree__row--total > * {
+  background-color: var(--background-color-neutral-subtle);
+}
+
+/* As far as the name of what has the sign to open it. */
+.budget-tree__alone {
+  display: block;
+  padding-inline-start: 1.125rem;
+}
+
+.budget-tree__note {
+  display: block;
+  padding-inline-start: 1.125rem;
+  color: var(--color-subtle);
+  font-weight: var(--font-weight-normal);
+}
+
+/* On the line of the name; the button is higher than a line. */
+.budget-tree__button > button {
+  margin-block: -0.3125rem;
+}
+
+.budget-tree__pays > span {
+  display: block;
+}
+
+.budget-tree__far {
+  color: var(--color-subtle);
+}
+
+.budget-tree.table-box .budget-tree__over {
+  max-width: none;
+}
+
+/* It stays in sight while the table is scrolled; 0.75rem is the padding of a cell. */
+.budget-tree__details {
+  position: sticky;
+  left: 0.75rem;
+  box-sizing: border-box;
+  width: calc(100cqi - 1.5rem);
+  padding-inline-start: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.budget-tree__details p {
+  margin: 0.25rem 0;
+}
+
+.budget-tree__details ul {
+  margin: 0.25rem 0;
+  padding-inline-start: 1.25rem;
+}
+
+.budget-tree__details .budget-tree__heading {
+  font-weight: var(--font-weight-bold);
+}
+
+@container budget (width > 32rem) {
+  .budget-tree.table-box tbody + tbody > tr:first-child > * {
+    border-top: 1px solid var(--border-color-subtle);
+  }
+}
+
+/*
+ * In a narrow window the cells are under each other in their row, each with its column's name. A
+ * table's parts shown as blocks lose their roles in some browsers, so the template writes them out.
+ */
+@container budget (width <= 32rem) {
+  .budget-tree thead {
+    display: none;
+  }
+
+  .budget-tree tbody,
+  .budget-tree tr,
+  .budget-tree th,
+  .budget-tree td {
+    display: block;
+  }
+
+  .budget-tree.table-box th,
+  .budget-tree.table-box td {
+    max-width: none;
+    border-width: 0;
+  }
+
+  .budget-tree tr {
+    padding-block: 0.25rem;
+    border-bottom: 1px solid var(--border-color-subtle);
+  }
+
+  .budget-tree.table-box td {
+    padding: 0.125rem 0.75rem 0.125rem 1.875rem;
+  }
+
+  .budget-tree.table-box td[data-column] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 0.5rem;
+  }
+
+  .budget-tree td[data-column]::before {
+    content: attr(data-column);
+    margin-inline-end: auto;
+    color: var(--color-subtle);
+    font-weight: var(--font-weight-normal);
+  }
+
+  .budget-tree.table-box td.budget-tree__pays:not(:has(span)) {
+    display: none;
+  }
+
+  .budget-tree__details {
+    position: static;
+    width: auto;
+    padding-inline-start: 0;
+  }
+}
+</style>
