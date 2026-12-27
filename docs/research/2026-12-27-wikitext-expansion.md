@@ -23,14 +23,14 @@ What the module lacks was cut out of a page first; then both sides expanded the 
 | | pages with nothing cut out | outermost calls cut out, of 416,871 | pages that differ |
 | --- | ---: | ---: | ---: |
 | as they are | 17,604 | 129,357 | 1 |
-| with a stand-in for `plural`, `formatnum`, `#time` and four more | 23,437 | 141 | 2 |
+| with a stand-in for `plural`, `formatnum`, `#time` and four more | 23,437 | 141 | 1 |
 
 The stand-in is an ordinary template that shows its parameters, put in place of the function on both sides, so that what stands around and inside such calls is
 compared too.
 
-- The one page has the control character U+007F, which the module writes as `?` (a decision).
-- The other page passed the limit of 2 MiB for templates, and one template more was put in than MediaWiki puts in. Its marks for left-out templates have a running
-  number, ours had always `0`, and their length counts. Mended.
+- It is the same page both times, with the control character U+007F, which the module writes as `?` (a decision).
+- In the first comparison a second page differed with the stand-ins. It passed the limit of 2 MiB for templates, and one template more was put in than MediaWiki puts in. Its marks for left-out templates have a running
+  number, ours had always `0`, and their length counts. Mended; the table is of the comparison after that.
 
 MediaWiki's own counters were compared after that, on 3,151 of the pages: the bytes of templates and of parameters, the nodes and the questions of `#ifexist`.
 This found one fault more, that a page's question about itself was counted. With both mended all four are the same on every page. MediaWiki does not set the running
@@ -56,7 +56,7 @@ Pages of the 23,563 with at least one call that the module cannot expand, Lua an
 
 ## Time
 
-Core i7-8700K, Java 21, one thread, a computer with much else to do. The 23,563 pages with the stand-ins take 91 s of our work and 2,367 s of MediaWiki's (its
+Core i7-8700K, Java 21, one thread, a computer with much else to do. The 23,563 pages with the stand-ins take 91 to 183 s of our work, by how busy the computer is, and about 2,400 s of MediaWiki's (its
 process has no opcode cache).
 The longest list has 282,000 characters. Without its calls of `plural` and Lua it has 554 outermost calls, for which a new `Expander` takes 300 to 490 ms, and
 one that has its templates 240 to 410 ms (medians of 15, five runs). This is the number that the next step starts from.
