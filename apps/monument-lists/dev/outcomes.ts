@@ -18,6 +18,7 @@ export const outcomes = [
   'no answer, page unreadable',
   'edited meanwhile, unreadable',
   'captcha',
+  'too busy',
   'account never told',
   'tag refused',
   'guard refuses',
@@ -51,6 +52,7 @@ export function answering(wiki: MemoryWiki, outcome: Outcome, title: string): Wi
     if (outcome === 'tag refused' && params.tags !== undefined) {
       throw new WikiError('badtags', 'The tag cannot be applied.')
     }
+    if (outcome === 'too busy') throw new WikiError('ratelimited', '')
     if (outcome === 'captcha') return { edit: { result: 'Failure', captcha: { type: 'simple' } } }
     if (outcome === 'no answer, not saved') throw new Error('timeout')
     if (outcome === 'no answer, in doubt') {

@@ -10,6 +10,7 @@ import { carried, mendedText, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page } from '../wikitext/page.ts'
 import { reapply, type Conflict } from '../wikitext/reapply.ts'
 import { withChange, type ListConflict, type Pending } from './conflicts.ts'
+import { itemsOf, stands, unlisted, type Item, type Left } from './left.ts'
 import { fits, type Group } from './record.ts'
 import { remapped } from './mending.ts'
 import type { Entry, Sheet } from './rows.ts'
@@ -43,14 +44,18 @@ export interface Sent {
   /** As sent, and the account that was shown; without them it is not known by who made it. */
   summary?: string
   account?: string
-  /** The changes that it held, while the changes held still speak of that revision. */
+  /** The changes that it held, as they spoke of that revision. */
   made?: string[]
+  /** What it was to leave on the page; nothing where that would not tell it. */
+  left?: Left
 }
 
 /** A save that a reading did not find to have arrived: it had not, or that cannot be told. */
 export interface Doubt extends Sent {
   /** 'late': it arrived after all, beside changes that it did not hold as they are now. */
   verdict: 'not-arrived' | 'unknown' | 'late'
+  /** Of 'late': what it held that the list had no more. */
+  beyond?: Item[]
 }
 
 export type Arrival =
@@ -62,12 +67,14 @@ const plainSummary = (summary: string): string => summary.normalize('NFC').trim(
 
 /**
  * Whether a save is on the page that was read anew. The wiki writes out signatures and the like,
- * and merges, so beside its text a save is known by who made it and its summary. That it had not
- * arrived is said only where nobody can have made it.
+ * and merges, so a save need not be its text: a revision by the account with its summary is it
+ * where what it was to leave stands there. That it had not arrived is said only where nobody can
+ * have made it.
  */
 export async function arrivalOf(
   api: WikiApi,
   title: string,
+  config: ListConfig,
   sent: Sent,
   fresh: Revision
 ): Promise<Arrival> {
@@ -84,15 +91,26 @@ export async function arrivalOf(
     throw error
   }
   // An empty summary tells no save from another.
-  const own = summary
-    ? since.revisions.find(
+  const named = summary
+    ? since.revisions.filter(
         one =>
           one.user === account &&
           one.comment !== undefined &&
           plainSummary(one.comment) === plainSummary(summary)
       )
-    : undefined
-  if (own) return { kind: 'arrived', revision: own.id }
+    : []
+  for (const { id } of sent.left ? named : []) {
+    let text
+    try {
+      text = (await readRevision(api, title, id)).text
+    } catch (error) {
+      if (error instanceof WikiError) continue
+      throw error
+    }
+    if (stands(sent.left!, readPage(text, config.templates), config)) {
+      return { kind: 'arrived', revision: id }
+    }
+  }
   const others = since.revisions.every(one => one.user !== undefined && one.user !== account)
   return { kind: since.all && others ? 'not-arrived' : 'unknown' }
 }
@@ -101,8 +119,23 @@ export async function arrivalOf(
 export const madeOf = (changes: readonly Change[], mends: readonly Mend[]): string[] =>
   [...changes, ...mends].map(one => JSON.stringify(one))
 
-/** The groups without what a save held; all of them where that is not known. */
-export function without(read: Carried[], made: readonly string[] | undefined): Carried[] {
+/** The page that the changes of a group speak of. */
+const mendedPage = ({ old, mends = [] }: Carried, config: ListConfig): Page =>
+  mends.length ? readPage(mendedText(old.text, mends)!, config.templates) : old
+
+/** What a save held that is in none of the groups. */
+export function beyond(read: Carried[], sent: Sent, config: ListConfig): Item[] {
+  const listed = read.flatMap(group =>
+    itemsOf(mendedPage(group, config), group.changes, config)
+  )
+  return unlisted(sent.left?.items ?? [], listed)
+}
+
+/**
+ * The groups without what a save held, of those that speak of its revision; the others, and all
+ * where it is not known what was sent, are left to the reapplying.
+ */
+export function without(read: Carried[], { made, revision }: Sent): Carried[] {
   if (!made) return read
   const held = [...made]
   const left = (one: Change | Mend): boolean => {
@@ -111,6 +144,7 @@ export function without(read: Carried[], made: readonly string[] | undefined): C
     return at < 0
   }
   return read.flatMap(group => {
+    if (group.revision !== revision) return [group]
     const changes = group.changes.filter(left)
     const mends = group.mends?.filter(left) ?? []
     return changes.length + mends.length > 0 ? [{ ...group, changes, mends }] : []

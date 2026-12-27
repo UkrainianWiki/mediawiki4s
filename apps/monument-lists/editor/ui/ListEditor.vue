@@ -782,6 +782,7 @@ async function dropStored(): Promise<void> {
     </CdxMessage>
     <ArrivalNote
       :arrival="arrival"
+      :beyond="list.beyond.value"
       :wiki="config.wiki"
       :title="title"
       @read="list.reload"

@@ -5,6 +5,7 @@ import { get, scripted } from '../testing/wiki.ts'
 import { WikiError } from '../wiki/api.ts'
 import { readPage } from '../wikitext/page.ts'
 import { arrivalOf, readGroups, reapplyGroups, sameText, without } from './carry.ts'
+import { leftOf } from './left.ts'
 
 const config = listConfig({
   country: 'xx',
@@ -62,7 +63,24 @@ test('of two sets of a field the one of the later group stays', () => {
   expect(entries.map(entry => entry.change)).toEqual([setName('c')])
 })
 
-const sent = { text: 'mine', revision: 1, account: 'ExampleUser', summary: 'Name: 1' }
+const mine = '{{Row|ID=1|name=mine}}\n'
+const sent = {
+  text: mine,
+  revision: 1,
+  account: 'ExampleUser',
+  summary: 'Name: 1',
+  left: leftOf(page, { page, first: 0 }, [{ change: setName('mine') }], [], mine, config)
+}
+/** A candidate is read, whose text decides. */
+const holding = (content: string) =>
+  get(
+    { action: 'query', revids: 2, prop: 'revisions', rvprop: 'ids|content', rvslots: 'main' },
+    {
+      query: {
+        pages: [{ title: 'T', revisions: [{ revid: 2, slots: { main: { content } } }] }]
+      }
+    }
+  )
 const since = {
   action: 'query',
   prop: 'revisions',
@@ -77,30 +95,41 @@ const listed = (...revisions: object[]) =>
   get(since, { query: { pages: [{ title: 'T', revisions }] } })
 
 test.each([
-  ['its summary, composed by the wiki', 'ExampleUser', ' Name: 1 ', 'arrived'],
+  ['its summary, composed by the wiki, that holds what was sent', ' Name: 1 ', mine, 'arrived'],
+  ['its summary that does not', 'Name: 1', text, 'unknown']
+])('a newer revision of the account with %s', async (_, comment, content, kind) => {
+  const revision = { revid: 2, user: 'ExampleUser', comment }
+  const wiki = scripted(listed({ revid: 1 }, revision), holding(content))
+  expect((await arrivalOf(wiki, 'T', config, sent, fresh)).kind).toBe(kind)
+  wiki.done()
+})
+
+test.each([
   ['its summary hidden', 'ExampleUser', undefined, 'unknown'],
   ['its summary under another name', 'ExampleOther', 'Name: 1', 'not-arrived']
 ])('a newer revision with %s', async (_, user, comment, kind) => {
   const wiki = scripted(listed({ revid: 1 }, { revid: 2, user, comment }))
-  expect((await arrivalOf(wiki, 'T', sent, fresh)).kind).toBe(kind)
+  expect((await arrivalOf(wiki, 'T', config, sent, fresh)).kind).toBe(kind)
   wiki.done()
 })
 
 test('an empty summary tells no save from another', async () => {
   const wiki = scripted(listed({ revid: 2, user: 'ExampleUser', comment: '' }))
-  expect((await arrivalOf(wiki, 'T', { ...sent, summary: '' }, fresh)).kind).toBe('unknown')
+  expect((await arrivalOf(wiki, 'T', config, { ...sent, summary: '' }, fresh)).kind).toBe('unknown')
 })
 
 test('where the revision that was saved over is gone, nothing is told', async () => {
   const gone = { ...listed(), error: new WikiError('nosuchrevid', 'gone') }
-  expect((await arrivalOf(scripted(gone), 'T', sent, fresh)).kind).toBe('unknown')
+  expect((await arrivalOf(scripted(gone), 'T', config, sent, fresh)).kind).toBe('unknown')
 })
 
-test('what a save held is taken off once each', () => {
+test('what a save held is taken off once each, from the revision it was made on', () => {
   const change = setName('b')
   const group = { revision: 1, old: page, changes: [change, change], between: [] }
   const made = [JSON.stringify(change)]
-  expect(without([group], made)[0]!.changes).toEqual([change])
-  expect(without([group], [...made, ...made])).toEqual([])
-  expect(without([group], undefined)).toEqual([group])
+  const save = { text: '', revision: 1, made }
+  expect(without([group], save)[0]!.changes).toEqual([change])
+  expect(without([group], { ...save, made: [...made, ...made] })).toEqual([])
+  expect(without([group], { ...save, revision: 2 })).toEqual([group])
+  expect(without([group], { ...save, made: undefined })).toEqual([group])
 })

@@ -155,15 +155,50 @@ function isGroup(value: unknown): boolean {
   )
 }
 
+const isValues = (value: unknown): boolean => isList(value, isPair)
+
+const isMark = (value: unknown): value is Fields =>
+  isObject(value) &&
+  (value.id === undefined || isText(value.id)) &&
+  isValues(value.values) &&
+  isList(value.skip, isText) &&
+  isIndex(value.count)
+
+const isItem = (value: unknown): boolean =>
+  isObject(value) &&
+  ['value', 'added', 'removed', 'moved'].includes(value.kind as string) &&
+  isText(value.row) &&
+  [value.field, value.value].every(one => one === undefined || isText(one))
+
+const isLeft = (value: unknown): boolean =>
+  isObject(value) &&
+  isList(value.rows, one => isMark(one) && isValues(one.given)) &&
+  isList(value.gone, one => isMark(one) && isIndex(one.withId)) &&
+  isList(
+    value.moved,
+    one =>
+      isObject(one) &&
+      isText(one.heading) &&
+      isMark(one.row) &&
+      [one.before, one.after].every(beside => beside === undefined || isMark(beside))
+  ) &&
+  isList(value.pieces, one => isObject(one) && isText(one.text) && isIndex(one.count)) &&
+  isIndex(value.size) &&
+  isList(value.items, isItem)
+
 const isAbout = (value: unknown): boolean =>
   isObject(value) &&
   isIndex(value.revision) &&
   [value.summary, value.account].every(one => one === undefined || isText(one)) &&
-  (value.made === undefined || isList(value.made, isText))
+  (value.made === undefined || isList(value.made, isText)) &&
+  (value.left === undefined || isLeft(value.left))
 
 const verdicts: unknown[] = ['not-arrived', 'unknown', 'late']
 const isDoubt = (value: unknown): boolean =>
-  isAbout(value) && isText((value as Fields).text) && verdicts.includes((value as Fields).verdict)
+  isAbout(value) &&
+  isText((value as Fields).text) &&
+  verdicts.includes((value as Fields).verdict) &&
+  ((value as Fields).beyond === undefined || isList((value as Fields).beyond, isItem))
 
 function isStored(value: Fields): value is Fields & Stored {
   const { held, sent, about, doubt, lost } = value

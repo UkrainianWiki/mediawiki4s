@@ -133,7 +133,9 @@ const arrival = computed(() => props.list.arrival.value)
 const sentAway = ref(false)
 /** Whether the person has said that they looked at the page, where that is asked. */
 const looked = ref(false)
-const mustLook = computed(() => arrival.value === 'unknown' || arrival.value === 'late')
+const mustLook = computed(
+  () => (arrival.value === 'unknown' || arrival.value === 'late') && props.list.count.value > 0
+)
 /** Whether what is shown is not what was shown before. */
 const anew = ref(false)
 /** What the person has on the screen; only this is sent. */
@@ -278,6 +280,7 @@ const refusal = computed(() => {
   const made = result.value
   if (made?.kind !== 'refused') return ''
   if (made.code === 'captcha') return msg('review-captcha')
+  if (made.code === 'ratelimited') return msg('review-busy')
   // Some refusals come without words: the code is what there is to tell.
   const words = made.message || made.code
   if (loggedOut.has(made.code)) return msg('review-logged-out', words)
@@ -411,6 +414,7 @@ const secondary = computed(() => ({
         v-if="result?.kind !== 'saved'"
         class="ml-review__outcome"
         :arrival="arrival"
+        :beyond="list.beyond.value"
         :wiki="config.wiki"
         :title="title"
         @read="list.reload"

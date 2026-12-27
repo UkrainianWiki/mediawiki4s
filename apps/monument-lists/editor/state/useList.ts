@@ -21,6 +21,7 @@ import { readPage, type Page, type Span } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
 import {
   arrivalOf,
+  beyond,
   madeOf,
   readGroups,
   reapplyGroups,
@@ -45,6 +46,7 @@ import { pieces } from '../detect.ts'
 import { signsOf } from '../signs.ts'
 import { findingsOf, type ListFinding } from './findings.ts'
 import { mendsOf, remapped, type Edit } from './mending.ts'
+import { leftOf, type Item } from './left.ts'
 import { offersOf, type Offer } from './offers.ts'
 import { textToSave, type Written } from './text.ts'
 import {
@@ -339,7 +341,7 @@ export function useList(
       const current = base.value
       if (!anew && current && current.revision.id === fresh.id) {
         const unanswered = sent.value
-        const arrival = unanswered && (await arrivalOf(apis.list, title, unanswered, fresh))
+        const arrival = unanswered && (await arrivalOf(apis.list, title, config, unanswered, fresh))
         if (run !== reads) return undefined
         if (arrival?.kind === 'arrived') {
           entries.value = []
@@ -363,7 +365,7 @@ export function useList(
       // One that a reading has judged already is looked for again, since it may arrive late.
       const earlier = doubt.value?.verdict === 'late' ? undefined : doubt.value
       const about: Sent | undefined = unanswered ?? earlier
-      let arrival = about && (await arrivalOf(apis.list, title, about, fresh))
+      let arrival = about && (await arrivalOf(apis.list, title, config, about, fresh))
       const carried = await readGroups(
         apis.list,
         title,
@@ -380,14 +382,14 @@ export function useList(
       }
       const arrived = arrival?.kind === 'arrived'
       // What a save held is done with. A first reading finds nothing changed since it was sent.
-      const read = !arrived ? carried.read : unanswered ? [] : without(carried.read, about!.made)
-      const left = arrived && read.length > 0
+      const read = !arrived ? carried.read : unanswered ? [] : without(carried.read, about!)
+      const more = arrived && !unanswered ? beyond(carried.read, about!, config) : []
+      const left = arrived && (read.length > 0 || more.length > 0)
       take(fresh, page, read, before)
       if (arrival && about) {
-        // What is held now speaks of this revision, and not as when it was sent.
-        const rest = { ...about, made: undefined }
-        if (arrived) doubt.value = left ? { ...rest, verdict: 'late' } : undefined
-        else doubt.value = { ...rest, verdict: arrival.kind as Doubt['verdict'] }
+        const late = { ...about, verdict: 'late' as const, ...(more.length > 0 && { beyond: more }) }
+        if (arrived) doubt.value = left ? late : undefined
+        else doubt.value = { ...about, verdict: arrival.kind as Doubt['verdict'] }
       }
       if (arrived && !left) arrivedAs((arrival as { revision: number }).revision)
       if (about !== undefined) {
@@ -475,8 +477,12 @@ export function useList(
     if (sent.value) return 'unread'
     if (found.value) return 'arrived'
     // With nothing to save, nothing can be saved twice.
-    return count.value + pending.value.length > 0 ? doubt.value?.verdict : undefined
+    const listed = count.value + pending.value.length > 0 || doubt.value?.beyond !== undefined
+    return listed ? doubt.value?.verdict : undefined
   })
+  const more = computed((): Item[] | undefined =>
+    arrival.value === 'late' ? doubt.value?.beyond : undefined
+  )
 
   const editable = (): Base | undefined =>
     status.value === 'ready' && sent.value === undefined ? base.value : undefined
@@ -1026,7 +1032,8 @@ export function useList(
       revision: sheet.revision.id,
       summary: full,
       account: shown?.account,
-      made: madeOf(changes.value, mends.value)
+      made: madeOf(changes.value, mends.value),
+      left: leftOf(sheet.read, sheet, entries.value, mends.value, text, config)
     }
     // Kept before it is sent, so that a page closed meanwhile can still tell whether it arrived.
     persist(sending)
@@ -1098,6 +1105,8 @@ export function useList(
     failure,
     /** True from a save whose answer was lost until the page has been read again. */
     uncertain: computed(() => sent.value !== undefined),
+    /** Of a save found late: what it held that the list had no more. */
+    beyond: more,
     /** What is known of a save with no answer; none where there was no such save. */
     arrival,
     /** The storage threw or held what cannot be read; the editor goes on without it. */
