@@ -57,7 +57,8 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    row: correct it in your spreadsheet or text editor, save, come back to the page and press *Check again*.
 2. Under *Settings* choose the time zone of the register's days and the language of the report. There you can
    also give the address of your grant request and that of the report you published for each year: the page
-   then links to them. They are kept [in the file `project.json`](#the-settings-in-projectjson) in your folder.
+   then links to them, and can [compare the published report](#comparing-with-the-report-you-published) with the
+   count. They are kept [in the file `project.json`](#the-settings-in-projectjson) in your folder.
 3. When there are no problems, press *Count*. The first count of a year downloads
    [some hundreds of megabytes](#where-the-edits-come-from) for a large wiki and takes minutes, and a contest
    with tens of thousands of photos longer still. Where the dumps are [in a folder](#on-toolforge) it downloads
@@ -102,6 +103,8 @@ runs: whoever uses your computer with it can open your files' tables and lists o
    rules* shows where another rule would give another number. *How it is counted* has the year's people in three
    ways, the coefficients, the rules used, the activities of other years and those whose editors could not be
    followed. *Files* has the report's files and *Copy the wikitext*, which gives you the report for a wiki page.
+   *Compared with the report* sets the report that you published
+   [beside the count](#comparing-with-the-report-you-published).
    Activities that were not counted are told above the tabs, with a link to their places.
 
    The *i* beside the name of a measure opens what it counts, whether the bot finds it or you enter it in the
@@ -171,12 +174,15 @@ The page writes this file, and you can also edit it yourself:
   "links": {
     "grant": "https://example.org/grant",
     "reports": { "2025": "https://example.org/report-2025" }
-  }
+  },
+  "workbooks": { "2025": "example.xlsx" }
 }
 ```
 
 `links` and everything in it may be left out. An address begins with `https://`: the page saves no other, and
-makes no link of another that it finds in the file. No figure depends on the links. What else the file holds
+makes no link of another that it finds in the file. No figure of a count depends on the links. `workbooks`
+has, by year, the file of your folder from which the page takes
+[the spreadsheet of the published report](#reading-the-report), and may be left out. What else the file holds
 stays when the page writes it.
 
 ## Running it
@@ -860,15 +866,114 @@ of the part's own programme is compared with has the number, unless the part is 
 same programme that lacks it: the report says that too. What you type in is matched to no account or page.
 For the objects of a photo contest see [above](#the-objects-of-a-photo-contest).
 
-## The figures you published
+## Comparing with the report you published
 
-**Nothing uses this yet: no command and no screen reads a published report or shows what was found in one.**
-The bot's code can read a report and compare it, and the files below have their final form; the part of the
-page that works with them is still to come.
+The page can set the report that you published for a year beside the bot's count of that year. It tells what
+does not add up inside the report, what differs from the count, and what only one of the two has. The bot
+changes neither your report nor its count, and a count never reads the published report. Only the page does
+this: the command line has no option for it.
 
-The aim is to set a year's published figures beside the count and to tell what does not add up inside the
-report, what differs from the count, and what only one of the two has. The bot changes neither. What it cannot
-read for certain it tells as not read, and it never guesses a figure.
+### Reading the report
+
+1. Give the address of the year's report under *Settings*, in the field *Address of the report of* the year.
+   It must be a page of a Wikimedia wiki, such as Meta.
+2. Open *Results*, choose the year and open the tab *Compared with the report*. It is there also for a year
+   that the bot has not counted: it then shows only what the report tells by itself.
+3. Press *Read the report*. The bot reads the page and then the Google sheets that the page links to. This may
+   take a few minutes, and you can open other tabs meanwhile. Nothing is read before you press.
+
+The bot can read two forms: the yearly report of a Community Fund grant on Meta, which has the year's totals,
+and a spreadsheet with a row for each programme under its directions, with the totals named "Preliminary
+total", "Total" and "Grand total". For any other report [fill in the table
+yourself](#the-table-of-published-figures).
+
+**What the sites are told.** The wiki is asked as in a count, with the contact that you set, if any. Google is
+sent the address of the sheet and the bot's name with this project's page as the contact: never your own
+contact, and nothing of your files. The bot does not sign in, so it reads only what is public.
+
+**A sheet with its comments.** Google's public link leaves out the comments of cells, which often explain a
+number. To have them, open the spreadsheet in Google Sheets, choose *File*, *Download*, *Microsoft Excel
+(.xlsx)*, and put the file into your folder. Then choose it in the tab under *Where to take the spreadsheet*
+and read the report again. From then on the file is read in place of the sheets that the page links to, and
+Google is not asked. The page of the report is still read from the wiki. A tab of the file is read only when
+its name has the year. Download the file again when the spreadsheet has changed. The bot keeps a comment
+without who wrote it, and puts `…` in place of the full names of people whom the file lists; a first name
+alone may stay. A column "Comment" of the sheet is read either way.
+
+**Reading again.** *Read again* tells which figures are not as before. It asks first when you changed the
+table by hand, since a new reading replaces your corrections; when figures by programme were there and none
+came; and when the file of matched names would have to be changed too, but has a mistake or columns of your
+own. Until you say *Keep what was read*, nothing in your folder changes. When there is nothing to ask, what
+was read is saved at once.
+
+### What the page shows
+
+- **Not read, or good to know:** what the bot could not read in the report or left out, each with its place
+  and why. It never guesses a number. Where something was not read, it does not look for differences that
+  depend on it.
+- **Names in the report that are not among yours:** see [below](#matching-names).
+- **In the report itself:** a total that is not what its rows make, with the rows it leaves out or takes away
+  where that can be told; another coefficient than in your `directions.tsv`; the page and the spreadsheet with
+  two numbers for one thing; people whose parts do not make the whole.
+- **The report and the bot's count:** two different numbers, or a programme or a number that only one of the
+  two has. People are compared by [your organisation's method](#programmes-directions-and-targets), pages and
+  files for the year and for each programme. The published targets are compared with `targets.tsv` here too;
+  those that the file lacks have a list of their own.
+- **Small differences**, under 10 or under 1 %, are folded, not left out.
+- **The report beside the count:** all results in one table. *No number found in the report* does not say that
+  the report has none: the bot may not have been able to read it, or it stands under a name that you have not
+  matched.
+
+**A difference does not say who is right.** The count may lack an activity that is missing in the register,
+and the report may have been made by another rule. Look at both before you correct either. When the page finds
+no difference, that holds only for what it could compare.
+
+The comparison goes by the saved report of the year. Without `programmes.tsv` and `directions.tsv` only the
+report itself is checked.
+
+**Explaining a difference.** Press *Explain…* and write why the numbers differ. The difference then stands
+under *Explained* with your reason. It comes back when one of its two numbers changes, in the report or in the
+count. *Take the explanation back* brings it back too.
+
+### Matching names
+
+The report may call a programme otherwise than your `programmes.tsv`. Equal names are matched by themselves;
+for each of the others the page asks which of your programmes or directions it is, or whether it is none of
+yours. Until you say so, its figures are compared with nothing. *Matched names* has what you said, to change
+it or take it back.
+
+A match holds for the reports of all years, and the page tells which other years a change concerns. Directions
+that a sheet gives no name are called by their order, "direction 1", and that of one year is not that of
+another, so you match them once for each year. When a new reading finds other rows under such a direction, its
+match is dropped, with those of the programmes in it that nothing else tells apart, and the page names them.
+
+### The files
+
+All are in your folder:
+
+| file | what it has | may you change it? |
+|---|---|---|
+| `published-{year}.tsv` | the published figures | yes, [see below](#the-table-of-published-figures) |
+| `published-{year}.json` | when and where they were read, what was not read, and the table as the bot wrote it | no. Without it the bot does not know what was not read, and finds nothing in the figures of a spreadsheet until you read the report again |
+| `published-names.tsv` | the matched names of all years | yes, [see below](#the-table-of-matched-names) |
+| `published-explained.tsv` | the explained differences of all years, with their numbers and your reasons | the reasons, yes; the rest is how the bot knows a difference again |
+
+The file that you chose for the spreadsheet is kept [in `project.json`](#the-settings-in-projectjson). The
+page saves no match or explanation into a file that has columns of your own, since they would be lost, or into
+one with a mistake; it tells you so. None of these files may be a link.
+
+Do not delete `published-{year}.tsv` to read the report anew: press *Read again*. Without the table the bot
+cannot tell whether the rows are the same, so it drops the matches of directions without a name in that year,
+and of programmes in them, and you match them anew.
+
+If the bot is killed while it saves a reading, each file is still whole, but they may not fit together:
+
+- the matches of directions without a name, and of programmes in them, may be gone. These names then wait
+  again among those that are not yours, and you match them anew;
+- the page may say that the table was changed by hand though you did not touch it. Read the report again;
+- a hidden file whose name ends in `.part` may stay. You can delete it when the bot does not run.
+
+### The table of published figures
 
 `published-{year}.tsv` has a row for each published figure. It comes from reading the report, and you may
 correct it, or fill it in yourself for a report that the bot cannot read. This one is made up:
@@ -896,11 +1001,26 @@ target	year			pages:wikipedia	900	2025 Plan!D2
 | `sums` | for a total, the rows that it adds, with `;` between them and `-` before one that it takes away; for a direction it may be the row "Preliminary total" alone, as in the sheet; empty when not known. In a name, put `\` before a `;`, a `\` or a `-` that begins it |
 | `times` | the coefficient of that total and what it is rounded to, `0.9 to 10`, or one of the two |
 
-You may change any cell, but the header needs every column. A row that does not read, and a figure given twice,
-is told with its line.
+You may change any cell, but the header needs every column. A row that does not read, and a figure given
+twice, is told with its line.
 
-`published-names.tsv` says which published name is which of yours. Equal names need no row; capital letters,
-spaces and quotation marks make no difference.
+**When you correct a figure** that the bot read:
+
+- of a spreadsheet: the differences that used this figure go, and all others stay. What the corrected figure
+  makes instead is not looked for, since the bot knows what was not read only of the table as it read it;
+- of the report's page: it is compared at once as you corrected it.
+
+New differences in the spreadsheet are found only by a new reading, which replaces your corrections. So
+correct the published spreadsheet itself, if it is yours, and read it again.
+
+**When you fill in the table yourself**, leave `place` empty or write a place in your own words, such as
+`page 4`. A cell such as `2025 Results!B5` tells the bot that the figure was read from a spreadsheet, and
+without a reading it finds nothing there.
+
+### The table of matched names
+
+The page writes this file for you. `published-names.tsv` says which published name is which of yours. Equal
+names need no row; capital letters, spaces and quotation marks make no difference.
 
 ```tsv published-names.tsv
 name	direction	programme
@@ -911,30 +1031,29 @@ Example articles	Example contests	marathons
 Example grants		-
 ```
 
-`programme` is the id of a programme in `programmes.tsv`, or `-` for none of yours. For the name of a direction it
-is `direction:` and the id from `directions.tsv`, or `direction:-` for none of yours. A name that covers several of
-your programmes has a row for each: their pages and files are added, their people are not compared.
-`direction` is the published direction that the programme's name stands in, for a name that stands in two; empty,
-the row holds for any. The column itself must be there. Directions that a sheet gives no heading are called
-`direction 1`, `direction 2` and so on, in their order, and need a row each. A name that nothing tells apart is
-paired with nothing and told.
+`programme` is the id of a programme in `programmes.tsv`, or `-` for none of yours. For the name of a
+direction it is `direction:` and the id from `directions.tsv`, or `direction:-` for none of yours. A name that
+covers several of your programmes has a row for each: their pages and files are added, their people are not
+compared. `direction` is the published direction that the programme's name stands in, for a name that stands
+in two; empty, the row holds for any. The column itself must be there. A name that nothing tells apart is
+matched with nothing and told.
 
-What the bot can read, and what it cannot:
+Directions that a sheet gives no heading are called `direction 1`, `direction 2` and so on, in their order,
+and need a row each. The page writes them with their year, `direction 1 (2025)`. A plain `direction 1` that
+you type yourself holds for every year, and is dropped for every year when a new reading of one finds other
+rows under it.
 
-- **Two forms:** the yearly report of a Community Fund grant on Meta, which has the year's totals, and a
-  spreadsheet with a row for each programme under its directions, with the totals named "Preliminary total",
-  "Total" and "Grand total". For any other report fill in the file.
-- **Only what is public:** a page of a Wikimedia wiki, and the Google sheets that it links to, had without
-  signing in. A sheet that is not public is told and left out. Google is sent the address of the sheet and the
-  bot's name with the project's page as the contact, never your own contact or anything of your files.
-- **No comments of cells:** Google's public link leaves them out. A column "Comment" of the sheet is read.
-- **One tab for the results and one for the targets.** When several tabs could be the year's, the one that the page
-  links to is read, else none, and that is told. When a linked tab could not be had, no tab of another document
-  is read in its place.
+### What the bot cannot read
+
+- **What is not public.** A sheet that asks to sign in is told and left out.
+- **One tab for the results and one for the targets.** When several tabs could be the year's, the one that the
+  page links to is read, else none, and that is told. When a linked tab could not be had, no tab of another
+  document is read in its place.
 - **One year:** a page whose title names another year than the one asked for is refused, and so is one that an
   address leads on to.
-- **Limits:** a sheet of at most 10 MB and 50,000 cells, for a workbook unpacked 50 MB a part and 100 MB together, 30 seconds for the page and for each sheet, 20 linked
-  tabs, and about three minutes for all. What is over a limit is told as not read.
+- **Limits:** a sheet or file of at most 10 MB, unpacked 50 MB a part and 100 MB together, a tab of at most
+  50,000 cells, 30 seconds for the page and for each sheet, 20 linked tabs, and about three minutes for all.
+  What is over a limit is told as not read.
 
 ## Who counts: rules, compared values and decisions
 

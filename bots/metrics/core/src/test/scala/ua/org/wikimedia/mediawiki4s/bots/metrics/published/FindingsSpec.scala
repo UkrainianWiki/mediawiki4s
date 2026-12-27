@@ -1164,6 +1164,25 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       Vector((Some("files"), Some(100L), Some(120L)))
   }
 
+  it should "have the figures that its number was added up of" in {
+    val pairs = Pairs(
+      Map(
+        ProgrammeName("One", None) -> Vector("photos"),
+        ProgrammeName("Two", None) -> Vector("photos")
+      ),
+      Map.empty
+    )
+    val parts = Vector(row("Two", Wikipedia, 10, "H5"), row("Two", Improved, 5, "I5")).map(aimed)
+    // That of the one name is not used, since the other's was not read.
+    val figures = aimed(row("One", "pages:wikipedia", 100, "G4")) +: parts
+    val told = Vector(NotRead(s"$Tab!G5", Reason.NoValue))
+    val ours = Vector(target(OfPages, Some("photos"), 20))
+    Findings
+      .of(2025, figures, Some(told), pairs, Ours, None, ours)
+      .map(of => (of.metric, of.published, of.other, of.figures)) shouldBe
+      Vector((Some("pages:wikipedia"), Some(15L), Some(20L), parts))
+  }
+
   it should "be told once for all programmes that have none in the file" in {
     val figures = Vector(
       row(Photos, "files", 50, "K4"),
@@ -1478,4 +1497,62 @@ class FindingsSpec extends AnyFlatSpec with Matchers:
       ofYear(Wikipedia, 20),
       ofYear("organisers", 1000)
     ).map(_.metric) shouldBe Vector(Some(Wikipedia), Some("files"), Some("organisers"))
+  }
+
+  "A finding" should "tell what its names are, and the figures that it is of" in {
+    val total = rowsTotal(Wikipedia, 300, "G7", sum(Photos, Articles))
+    val rows = Three :+ total
+    val left = found(rows*).filter(_.kind == FindingKind.RowsLeftOut)
+    left.map(_.kind.namesAre) shouldBe Vector(NamesAre.Published)
+    left.flatMap(_.figures) shouldBe Vector(total)
+    // The page's and the sheet's figure of a year.
+    val both = Vector(
+      ofYear(Wikipedia, 500),
+      cell(Level.Year, "", Wikipedia, 600, "G9", None),
+      cell(Level.Year, "", "files", 600, "H9", None)
+    )
+    val differs = found(both*).filter(_.kind == FindingKind.PageAndSheet)
+    differs.flatMap(_.figures) shouldBe both.take(2)
+    FindingKind.PeopleParts.namesAre shouldBe NamesAre.Metrics
+    FindingKind.Counted.namesAre shouldBe NamesAre.Ours
+  }
+
+  it should "be of the figures of every name that was added up" in {
+    val rows = Vector(row(Photos, "files", 10, "F4"), row("Photo; walks", "files", 20, "F5"))
+    val both = Pairs(
+      Map(ProgrammeName("Photo; walks", None) -> Vector("photos")),
+      Map.empty
+    )
+    val others = Vector(row(Articles, "files", 1, "F6"), row(Photos, Wikipedia, 3, "G4"))
+    val year = NoYear.copy(programmes = Vector(ofProgramme("photos", known("files", 5))))
+    ofKind(compared(year, both)(rows ++ others*), FindingKind.Counted)
+      .filter(_.metric.contains("files"))
+      .map(_.figures) shouldBe Vector(rows)
+    // Pages created and improved, which the report has apart, are held against one target.
+    val pages = Vector(row(Photos, Wikipedia, 10, "G4"), row(Photos, Improved, 5, "H4")).map(aimed)
+    val aims = target(OfPages, Some("photos"), 20)
+    against(aims)(pages ++ rows.map(aimed)*)
+      .filter(_.other.contains(20))
+      .map(_.figures) shouldBe Vector(pages)
+  }
+
+  "People on a page" should "not be held against each other when the directions are not known" in {
+    val figures = Vector(ofYear("editors", 100), ofYear("new_editors", 900))
+    def told(of: Affiliate) =
+      Findings.of(2025, figures, Some(Vector.empty), NoPairs, of, None, Vector.empty).map(_.kind)
+    told(Ours) shouldBe Vector(FindingKind.PeopleParts)
+    told(Affiliate(Vector.empty, Vector.empty, Vector.empty)) shouldBe empty
+  }
+
+  "The findings of a large report" should "take as much more work as it has more figures" in {
+    def work(rows: Int) =
+      val figures = LargeTable.figures(rows)
+      val affiliate = LargeTable.affiliate(rows)
+      def all =
+        Findings.of(2025, figures, Some(Vector.empty), NoPairs, affiliate, None, Vector.empty)
+      LargeTable.allocated(all)
+    // The first time has the classes loaded too.
+    val _ = work(24)
+    // 1,000 and 4,000 figures.
+    work(99) should be < work(24) * 6
   }

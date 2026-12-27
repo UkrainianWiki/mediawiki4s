@@ -1,0 +1,70 @@
+{
+  "year": 2025,
+  "address": null,
+  "cannotRead": "no-address",
+  "workbook": null,
+  "workbooks": [],
+  "reading": null,
+  "edited": true,
+  "notRead": null,
+  "figures": [],
+  "figuresVersion": "b53b0f9c8def2d9397064a15d90c24a590db9b97988534b7ace39c43e8c793b8",
+  "compared": false,
+  "findings": [],
+  "explained": [],
+  "explainedVersion": "",
+  "names": {
+    "version": "",
+    "canSave": true,
+    "unpaired": {
+      "programmes": [],
+      "directions": []
+    },
+    "paired": {
+      "programmes": [],
+      "directions": []
+    },
+    "gone": {
+      "programmes": [],
+      "directions": []
+    },
+    "ours": {
+      "programmes": [
+        {
+          "id": "photos",
+          "name": "Example photos",
+          "direction": "contests"
+        },
+        {
+          "id": "talks",
+          "name": "Example talks",
+          "direction": "contests"
+        }
+      ],
+      "directions": [
+        {
+          "id": "contests",
+          "name": "Example contests"
+        }
+      ]
+    }
+  },
+  "problems": [
+    {
+      "role": "published",
+      "file": "published-2025.tsv",
+      "folder": null,
+      "line": 2,
+      "column": "metric",
+      "message": "metric is not a metric's id, as in files, pages_created:wikipedia or pages:wikipedia"
+    },
+    {
+      "role": "published",
+      "file": "published-2025.tsv",
+      "folder": null,
+      "line": 2,
+      "column": "figure",
+      "message": "figure is a whole number, as in 1200"
+    }
+  ]
+}

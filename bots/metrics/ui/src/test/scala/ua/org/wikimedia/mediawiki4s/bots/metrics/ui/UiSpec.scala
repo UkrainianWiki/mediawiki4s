@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
+import java.io.IOException
 import java.net.URI
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
@@ -7,7 +8,7 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.Instant
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -25,6 +26,7 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
   override implicit val patienceConfig: PatienceConfig =
     PatienceConfig(timeout = Span(30, Seconds))
 
+  private val LongerThanTheTest = 60_000L
   private val Later = Instant.parse("2027-01-01T00:00:00Z")
 
   /** The engine over wikis that have nothing. */
@@ -39,7 +41,9 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
       options
     )
 
-  private final class Fixture:
+  private final class Fixture(readPublished: ReadPublished):
+    def this() = this((_, _, _) => fail("no published report is read"))
+
     val dir: Path = Files.createDirectory(folder().resolve("example-project"))
     val lines: ConcurrentLinkedQueue[String] = ConcurrentLinkedQueue()
     val opened: ConcurrentLinkedQueue[URI] = ConcurrentLinkedQueue()
@@ -52,13 +56,17 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
         engine(dir.resolveSibling("history")),
         None,
         false,
+        readPublished,
         lines.add(_): Unit,
         opened.add(_): Unit
       )
-      try Using.resource(HttpClient.newHttpClient())(client => use(Page(client, server.address)))
+      try
+        Using.resource(HttpClient.newHttpClient())(client =>
+          use(Page(client, server.address, () => server.stop()))
+        )
       finally server.stop()
 
-  private final class Page(client: HttpClient, val address: URI):
+  private final class Page(client: HttpClient, val address: URI, val stop: () => Unit):
     def get(path: String): HttpResponse[String] =
       client.send(
         HttpRequest.newBuilder(address.resolve(path)).build(),
@@ -110,6 +118,35 @@ class UiSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:
       }
       Files.exists(dir.resolve("report-2025").resolve("report.json")) shouldBe true
     }
+  }
+
+  it should "end the reading of a published report with the server, with nothing to tell" in {
+    val asked = CountDownLatch(1)
+    val fixture = Fixture { (_, _, _) =>
+      asked.countDown()
+      Thread.sleep(LongerThanTheTest)
+      fail("it was not ended")
+    }
+    import fixture.*
+    write(
+      dir.resolve("project.json"),
+      Vector(
+        """{"zone": "UTC", "language": "en",
+          |"links": {"reports": {"2025": "https://meta.wikimedia.org/wiki/Report_2025"}}}""".stripMargin
+      )
+    )
+    serving(dir) { page =>
+      Thread.ofVirtual().start { () =>
+        try page.post("api/reports/2025/published/read", "{}"): Unit
+        // The server may end before it has answered.
+        catch case _: IOException => ()
+      }: Unit
+      asked.await(LongerThanTheTest, TimeUnit.MILLISECONDS) shouldBe true
+      // The client waits for its request to end.
+      page.stop()
+    }
+    lines.asScala.toVector should have size 1
+    Files.exists(dir.resolve("published-2025.tsv")) shouldBe false
   }
 
   it should "refuse a folder that is not there, and a file, as a wrong use" in {

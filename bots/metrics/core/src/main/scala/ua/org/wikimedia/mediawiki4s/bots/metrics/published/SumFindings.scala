@@ -9,8 +9,6 @@ private[published] final class SumFindings(
     of: PublishedPart,
     counted: PublishedFigure => Option[Remark]
 ):
-  import KeptCell.key
-
   def all: Vector[Finding] = of.directions.flatMap(inDirection) ++ ofYear
 
   /** The rows that a total should have: `parts` those with a figure of its metric, `known` the
@@ -44,7 +42,7 @@ private[published] final class SumFindings(
   ): Vector[Finding] =
     val rows = of.rowsOf(direction)
     val made =
-      Made(rows.filter(_.metric == total.metric), rows.map(row => key(row.name)).toSet, line)
+      Made(rows.filter(_.metric == total.metric), rows.map(_.key).toSet, line)
     if of.isUnsure(direction, total.metric) || isInherited(total, line, direction) then Vector.empty
     else check(total, made)
 
@@ -69,7 +67,7 @@ private[published] final class SumFindings(
     of.ofYear.flatMap { year =>
       val made = Made(
         totals.filter(_.metric == year.metric),
-        totals.map(total => key(total.name)).toSet,
+        totals.map(_.key).toSet,
         of.ofYear
       )
       if of.isUnsure(year.metric) || lacksTotal(year.metric) then Vector.empty
@@ -104,9 +102,9 @@ private[published] final class SumFindings(
   private def byFormula(total: PublishedFigure, sum: PublishedSum, made: Made): Vector[Finding] =
     val other = SumFindings.scaled(sum, made.whole)
     val filled = made.parts.filter(_.figure != 0)
-    def isIn(names: Vector[String])(part: PublishedFigure) = names.exists(key(_) == key(part.name))
-    val taken = filled.filter(isIn(sum.without))
-    val left = filled.filterNot(isIn(sum.rows ++ sum.without))
+    def isIn(names: Vector[String])(part: PublishedFigure) = names.contains(part.key)
+    val taken = filled.filter(isIn(sum.withoutKeys))
+    val left = filled.filterNot(isIn(sum.rowKeys ++ sum.withoutKeys))
     if SumFindings.isMade(total, sum, made.whole) then Vector.empty
     else if !SumFindings.isMade(
         total,
@@ -203,13 +201,13 @@ private[published] object SumFindings:
 
   /** Whether the formula names nothing but `rows`, names as compared. */
   def takesOnly(sum: PublishedSum, rows: Set[String]): Boolean =
-    (sum.rows ++ sum.without).forall(name => rows(KeptCell.key(name)))
+    (sum.rowKeys ++ sum.withoutKeys).forall(rows)
 
   /** What the formula takes of the figures of its rows, before its coefficient. */
   def taken(sum: PublishedSum, rows: Vector[PublishedFigure]): Long =
     def times(names: Vector[String], row: PublishedFigure) =
-      names.count(KeptCell.key(_) == KeptCell.key(row.name))
-    rows.map(row => row.figure * (times(sum.rows, row) - times(sum.without, row))).sum
+      names.count(_ == row.key)
+    rows.map(row => row.figure * (times(sum.rowKeys, row) - times(sum.withoutKeys, row))).sum
 
   /** What the formula makes of a sum, rounded as [[Year]] does it. */
   def scaled(sum: PublishedSum, n: Long): Long =
@@ -233,8 +231,8 @@ private[published] object SumFindings:
       rows: Vector[PublishedFigure],
       line: Vector[PublishedFigure]
   ): Option[Remark] =
-    val names = rows.map(row => KeptCell.key(row.name)).toSet
+    val names = rows.map(_.key).toSet
     def takes(sum: PublishedSum) =
-      names.subsetOf(sum.rows.map(KeptCell.key).toSet -- sum.without.map(KeptCell.key))
+      names.subsetOf(sum.rowKeys.toSet -- sum.withoutKeys)
     val others = line.filter(of => of.metric != total.metric && of.sum.exists(takes)).map(_.metric)
     Option.when(others.nonEmpty)(Remark.TakenFor(others))

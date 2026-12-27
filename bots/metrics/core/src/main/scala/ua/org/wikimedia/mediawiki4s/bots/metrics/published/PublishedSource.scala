@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import java.net.URLDecoder
+import java.net.{URLDecoder, URLEncoder}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Locale
 
@@ -40,7 +40,12 @@ enum FetchProblem(val reason: Reason):
   def text: String = reason.text
 
 /** A page of a Wikimedia wiki: the wiki's id, as `Site.wikimediaWiki` takes it, and the title. */
-final case class PageAddress(wiki: String, title: PageTitle)
+final case class PageAddress(wiki: String, title: PageTitle):
+
+  /** The address that a browser shows the page at. */
+  def url: String =
+    val encoded = URLEncoder.encode(title.value.replace(' ', '_'), UTF_8)
+    s"https://$wiki.org/wiki/${encoded.replace("%2F", "/").replace("%3A", ":")}"
 
 object PageAddress:
 

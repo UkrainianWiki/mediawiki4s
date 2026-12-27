@@ -1,13 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import org.scalatest.concurrent.TimeLimits
+import java.time.Duration
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The page of a fund's report in its real form, with made-up figures. */
-class FundReportSpec extends AnyFlatSpec with Matchers with TimeLimits:
+class FundReportSpec extends AnyFlatSpec with Matchers:
 
   private val Results = "https://docs.google.com/spreadsheets/d/Example_Sheet-1"
 
@@ -365,7 +365,19 @@ class FundReportSpec extends AnyFlatSpec with Matchers with TimeLimits:
       table(s"|-\n| rowspan=9999 | ${many("Year 2 ")} || 1 || c\n${many("|-\n| 1 || c\n")}"),
       table(s"|-\n| a || rowspan=9999 | ${many("&nbsp;")} || c\n${many("|-\n| b || c\n")}")
     )
-    for (text, at) <- texts.zipWithIndex do withClue(at)(failAfter(Span(5, Seconds))(read(text)))
+    // Of the thread's own work: each takes less than one, however busy the machine is.
+    val most = Duration.ofSeconds(5).toNanos
+    for (text, at) <- texts.zipWithIndex do
+      withClue(at)(LargeTable.worked(read(text)) should be < most)
+  }
+
+  it should "read a cell once that stands in many rows" in {
+    def rows(name: String) =
+      s"{|\n! Wikimedia Metrics !! Results !! Comments\n|-\n| rowspan=9999 | $name || 1 || c\n" +
+        "|-\n| 1 || c\n" * 7_000 + "|}"
+    val short = LargeTable.allocated(read(rows("a")))
+    // The long name is read once more than the short one, not once more for each row.
+    LargeTable.allocated(read(rows("Year 2 " * 28))) should be < short + short / 10
   }
 
   it should "tell a figure of a cell that several rows share" in {

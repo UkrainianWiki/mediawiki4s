@@ -13,6 +13,10 @@ import names from './samples/names.json'
 import people from './samples/people.json'
 import projectEmpty from './samples/project-empty.json'
 import project from './samples/project.json'
+import publishedNone from './samples/published-none.json'
+import publishedReadFailed from './samples/published-read-failed.json'
+import publishedRead from './samples/published-read.json'
+import published from './samples/published.json'
 import refusal from './samples/refusal.json'
 import reportActivitiesOnly from './samples/report-activities-only.json'
 import reportGaps from './samples/report-gaps.json'
@@ -48,6 +52,18 @@ import {
   runStates,
   stepKinds,
   verdicts,
+  publishedParts,
+  publishedLevels,
+  publishedSourceKinds,
+  cannotReadPublished,
+  findingKinds,
+  findingNames,
+  remarkKinds,
+  notReadReasons,
+  readStates,
+  readAsks,
+  readDocuments,
+  readReasons,
   type CheckView,
   type DecisionsView,
   type DocumentView,
@@ -56,6 +72,8 @@ import {
   type NamesView,
   type PeopleView,
   type ProjectView,
+  type PublishedView,
+  type ReadAnswer,
   type Refusal,
   type ReportView,
   type RunView,
@@ -109,6 +127,10 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof decisionsTagged, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof decisionsProblems, DecisionsView>>,
   true satisfies NoneOf<Unknown<typeof undecided, UndecidedView>>,
+  true satisfies NoneOf<Unknown<typeof published, PublishedView>>,
+  true satisfies NoneOf<Unknown<typeof publishedNone, PublishedView>>,
+  true satisfies NoneOf<Unknown<typeof publishedRead, ReadAnswer>>,
+  true satisfies NoneOf<Unknown<typeof publishedReadFailed, ReadAnswer>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -242,6 +264,40 @@ describe('The samples of the API', () => {
     expect((decisionsProblems satisfies Json<DecisionsView>).problems).toHaveLength(1)
   })
 
+  it('of a published report have each figure once, by which the findings name them', () => {
+    const sample = published satisfies Json<PublishedView>
+    const ids = sample.figures.map((figure) => figure.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const findings = [...sample.findings, ...sample.explained.map((of) => of.finding)]
+    expect(sample.explained).toHaveLength(1)
+    for (const finding of findings) {
+      expect(findingKinds).toContain(finding.kind)
+      for (const id of finding.figures) expect(ids).toContain(id)
+      for (const remark of finding.remarks) expect(remarkKinds).toContain(remark.kind)
+    }
+    for (const one of sample.notRead) expect(notReadReasons).toContain(one.reason)
+  })
+
+  it('of a project with nothing published say why, and what is wrong with a file', () => {
+    const sample = publishedNone satisfies Json<PublishedView>
+    expect(cannotReadPublished).toContain(sample.cannotRead)
+    expect(sample.notRead).toBeNull()
+    expect(sample.problems[0]).toMatchObject({ role: 'published', file: 'published-2025.tsv' })
+  })
+
+  it('of a reading ask what is to be kept, or say why there is none', () => {
+    const asks = publishedRead satisfies Json<ReadAnswer>
+    expect(asks.state).toBe('asks')
+    expect(asks.read).not.toBeNull()
+    expect(asks.changes.map(({ before, now }) => [before, now])).toEqual([
+      [222, 200],
+      [null, 5]
+    ])
+    expect(asks.dropped.directions).toHaveLength(1)
+    const failed = publishedReadFailed satisfies Json<ReadAnswer>
+    expect(failed).toMatchObject({ state: 'failed', read: null, problem: { reason: 'not-now' } })
+  })
+
   it('of its words are those of the types, none more and none less', () => {
     expect(words).toEqual({
       roles,
@@ -264,7 +320,19 @@ describe('The samples of the API', () => {
       decisionRules,
       verdicts,
       foundKinds,
-      listSources
+      listSources,
+      publishedParts,
+      publishedLevels,
+      publishedSourceKinds,
+      cannotReadPublished,
+      findingKinds,
+      findingNames,
+      remarkKinds,
+      notReadReasons,
+      readStates,
+      readAsks,
+      readDocuments,
+      readReasons
     })
   })
 

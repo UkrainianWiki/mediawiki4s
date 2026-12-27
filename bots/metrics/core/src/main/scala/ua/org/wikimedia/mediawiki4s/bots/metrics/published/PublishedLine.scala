@@ -17,10 +17,9 @@ private[published] object PublishedLine:
     val isProgramme = figure.level == Level.Programme
     PublishedLine(
       figure.level,
-      if isProgramme then PublishedText.name(figure.name) else KeptCell.key(figure.name),
-      figure.direction.map(KeptCell.key).filter(_ => isProgramme),
-      PublishedTable
-        .cellOf(figure)
+      if isProgramme then PublishedText.name(figure.name) else figure.key,
+      figure.directionKey.filter(_ => isProgramme),
+      figure.cell
         .map(_.at.row)
         .filter(_ => isProgramme && figure.direction.isEmpty)
     )

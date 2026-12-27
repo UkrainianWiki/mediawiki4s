@@ -16,6 +16,7 @@
     "not-people",
     "report",
     "names",
+    "published",
     "other"
   ],
   "runStates": [
@@ -152,5 +153,138 @@
     "people-category",
     "people-page",
     "accounts"
+  ],
+  "publishedParts": [
+    "result",
+    "target"
+  ],
+  "publishedLevels": [
+    "year",
+    "direction",
+    "programme",
+    "rows"
+  ],
+  "publishedSourceKinds": [
+    "page",
+    "tab"
+  ],
+  "cannotReadPublished": [
+    "no-address",
+    "not-wikimedia",
+    "no-contact"
+  ],
+  "findingKinds": [
+    "rows-left-out",
+    "rows-taken-away",
+    "sum-differs",
+    "coefficient",
+    "page-and-sheet",
+    "people-parts",
+    "counted",
+    "only-published",
+    "only-counted",
+    "target-differs",
+    "target-sum"
+  ],
+  "findingNames": [
+    "published",
+    "metrics",
+    "ours"
+  ],
+  "remarkKinds": [
+    "several",
+    "takes-away",
+    "taken-for",
+    "nowhere-else",
+    "coefficients",
+    "rounding",
+    "under-others",
+    "once-in-year",
+    "bounded",
+    "see-notes",
+    "in-other-years",
+    "target-alone",
+    "not-compared"
+  ],
+  "notReadReasons": [
+    "no-answer",
+    "not-now",
+    "gone",
+    "not-public",
+    "too-big",
+    "not-workbook",
+    "other-host",
+    "too-late",
+    "too-many-tabs",
+    "no-tab",
+    "no-year-in-name",
+    "several-results",
+    "several-targets",
+    "other-results",
+    "other-targets",
+    "empty-results",
+    "empty-targets",
+    "tab-not-had",
+    "no-programmes",
+    "no-results",
+    "no-targets",
+    "other-years",
+    "no-table",
+    "several-tables",
+    "wide-table",
+    "loose-text",
+    "no-column",
+    "large-sheet",
+    "like-results",
+    "like-plan",
+    "many-formulas",
+    "many-comments",
+    "several-names",
+    "second-table",
+    "same-meaning",
+    "wide-heading",
+    "column-not-counted",
+    "column-unknown",
+    "short-row",
+    "nameless",
+    "several-rows",
+    "row-not-counted",
+    "row-unknown",
+    "merged",
+    "not-whole",
+    "no-value",
+    "own-formula",
+    "by-order",
+    "several-in-direction",
+    "like-total",
+    "total-of-other-year",
+    "no-grand-total",
+    "several-grand-totals",
+    "no-total",
+    "which-direction",
+    "no-rows",
+    "no-beginning",
+    "other-totals",
+    "formulas-unread",
+    "others-rows"
+  ],
+  "readStates": [
+    "saved",
+    "asks",
+    "failed"
+  ],
+  "readAsks": [
+    "edited",
+    "fewer",
+    "names"
+  ],
+  "readDocuments": [
+    "page",
+    "workbook"
+  ],
+  "readReasons": [
+    "other-year",
+    "unknown-form",
+    "several-forms"
   ]
 }

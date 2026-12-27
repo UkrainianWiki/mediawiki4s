@@ -21,7 +21,8 @@ import Api.given
   * `GET api/runs/current/people/{activity}` and the three requests of
   * `api/reports/{year}/decisions` (`GET`, `PUT` and `POST …/restore`) name accounts, and a refusal
   * of theirs names none; how many decisions wait is told without them by
-  * `GET api/reports/{year}/undecided`.
+  * `GET api/reports/{year}/undecided`. The requests of `api/reports/{year}/published`, of any year
+  * of four digits, name programmes and never an account.
   *
   * @param cannotCount
   *   why no count can be started, when none can
@@ -29,6 +30,8 @@ import Api.given
   *   whether the counts read the edit history files from a folder of dumps
   * @param now
   *   the time, for the current year
+  * @param published
+  *   the published reports
   */
 final class Handlers(
     project: ProjectFolder,
@@ -36,7 +39,8 @@ final class Handlers(
     cannotCount: Option[String],
     fromFolder: Boolean,
     now: () => Instant,
-    assets: Assets
+    assets: Assets,
+    published: PublishedFiles
 ) extends Routes:
   import Handlers.*
 
@@ -68,6 +72,11 @@ final class Handlers(
     val (role, name) = project
       .roleOf(file)
       .map(role => role.id -> bare)
+      .orElse(
+        Option.when(file == project.inRoot(bare) && PublishedFiles.isTable(bare))(
+          ProblemView.Published -> bare
+        )
+      )
       .orElse(project.accountsName(file).map(ProblemView.Names -> _))
       .getOrElse(inFolder -> bare)
     val message = error.message match
@@ -121,7 +130,51 @@ final class Handlers(
         Vector(Route(Method.Get, _ => decisions(year)), Route(Method.Put, decide(year)))
       case Vector("api", "reports", year, "decisions", "restore") =>
         Vector(Route(Method.Post, restore(year)))
+      case Vector("api", "reports", FourDigits(year), "published", rest*) =>
+        publishedRoute(year.toInt, rest.toVector).toVector
       case _ => route(path).toVector
+
+  /** The route of an address under that of what was published in a year. */
+  private def publishedRoute(year: Int, path: Vector[String]): Option[Route] =
+    /** A request by which something changes, answered with what there is then. */
+    def saving[A](method: Method, read: Vector[Byte] => Option[A])(
+        act: A => Either[PublishedRefusal, Unit]
+    ): Option[Route] = Some(
+      Route(
+        method,
+        changing(_)(read)(asked => act(asked).fold(notDone, _ => answered(Ok, publishedView(year))))
+      )
+    )
+    path match
+      case Vector()       => Some(Route(Method.Get, _ => answered(Ok, publishedView(year))))
+      case Vector("read") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(Api.nothingAsked)(_ => published.read(year).fold(notDone, answered(Ok, _)))
+          )
+        )
+      case Vector("keep") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(Api.readAsked)(read =>
+              published
+                .keep(year, read)
+                .fold(notDone, dropped => answered(Ok, KeptView(dropped, publishedView(year))))
+            )
+          )
+        )
+      case Vector("names")      => saving(Method.Put, Api.pairRequest)(published.pair(year, _))
+      case Vector("directions") =>
+        saving(Method.Put, Api.directionPairRequest)(published.pairDirection(year, _))
+      case Vector("explained") =>
+        saving(Method.Put, Api.explainRequest)(published.explain(year, _))
+      case Vector("workbook") => saving(Method.Put, Api.workbookAsked)(published.choose(year, _))
+      case _                  => None
+
+  private def publishedView(year: Int): PublishedView =
+    published.view(year, problem(_, project.out(year)))
 
   private def view: ProjectView =
     ProjectView(
@@ -393,6 +446,49 @@ object Handlers:
     case NotSaved.NoneKept => refused(NotFound, "no table of an earlier count was kept aside")
     case NotSaved.NotWritten(error) =>
       refused(Unprocessable, s"the table of differences cannot be written: $error")
+
+  private val FourDigits = "([1-9][0-9]{3})".r
+
+  /** Why nothing of the published report was read or saved. */
+  private def notDone(why: PublishedRefusal): Response = refused(statusOf(why), told(why))
+
+  private def statusOf(why: PublishedRefusal): Int = why match
+    case PublishedRefusal.Busy | PublishedRefusal.Ending => Conflict
+    case PublishedRefusal.OtherVersion(_)                => PreconditionFailed
+    case PublishedRefusal.NoReading | PublishedRefusal.NoName | PublishedRefusal.NoFinding |
+        PublishedRefusal.NoWorkbook =>
+      NotFound
+    // `PairsGone` too, whatever came first: its text has the names to be paired again.
+    case _ => Unprocessable
+
+  private def told(why: PublishedRefusal): String = why match
+    case PublishedRefusal.Busy            => "the published report is being read already"
+    case PublishedRefusal.Ending          => "the page's server ends"
+    case PublishedRefusal.CannotRead(why) =>
+      s"the published report cannot be read: ${cannotRead(why)}"
+    case PublishedRefusal.NoReading          => "no such reading waits to be kept"
+    case PublishedRefusal.OtherVersion(file) =>
+      s"$file was changed since it was read, or is gone: nothing was saved"
+    case PublishedRefusal.Unread(file) =>
+      s"$file cannot be read, so nothing was saved: correct it first"
+    case PublishedRefusal.WouldLose(file) =>
+      s"$file has columns of its own, which would be lost: nothing was saved"
+    case PublishedRefusal.NoName    => "the published report has no such name"
+    case PublishedRefusal.NotOurs   => "the project has no such programme or direction"
+    case PublishedRefusal.NoFinding =>
+      "nothing is found any more of this with these figures"
+    case PublishedRefusal.NoWorkbook              => "the project's folder has no such .xlsx file"
+    case PublishedRefusal.NotWritten(why)         => why
+    case PublishedRefusal.PairsGone(first, names) =>
+      val gone = names.directions ++ names.programmes.map(_.name)
+      s"the reading was not kept (${told(first)}), but these pairs were taken from " +
+        s"${PublishedFiles.NamesFile} before and could not be put back, so pair them again: " +
+        gone.mkString(", ")
+
+  private def cannotRead(why: String): String = why match
+    case PublishedView.NoAddress    => "the project's links have no address of it"
+    case PublishedView.NotWikimedia => "its address is no page of a Wikimedia wiki"
+    case _                          => "no operator contact is set, without which no wiki is asked"
 
   /** Whether the media type of a `Content-Type`, its parameters left out, is JSON's. */
   private def isJson(contentType: Option[String]): Boolean =

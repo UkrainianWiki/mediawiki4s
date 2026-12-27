@@ -1,0 +1,38 @@
+{
+  "state": "asks",
+  "read": "00000000-0000-0000-0000-000000000001",
+  "asks": [
+    "edited"
+  ],
+  "changes": [
+    {
+      "id": "result|programme|example walks|direction 1|files|2025 Results",
+      "part": "result",
+      "level": "programme",
+      "name": "Example walks",
+      "direction": "direction 1",
+      "metric": "files",
+      "before": 222,
+      "now": 200
+    },
+    {
+      "id": "result|programme|example fair|direction 1|files|2025 Results",
+      "part": "result",
+      "level": "programme",
+      "name": "Example fair",
+      "direction": "direction 1",
+      "metric": "files",
+      "before": null,
+      "now": 5
+    }
+  ],
+  "others": 0,
+  "dropped": {
+    "programmes": [],
+    "directions": [
+      "direction 1"
+    ],
+    "otherYears": []
+  },
+  "problem": null
+}

@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, Year}
 
 /** People against their parts, on each line of a published part. `beside` are the documents of the
   * same part, which may tell how a year's directions were rounded where `of` does not, and
-  * `directions` how many the affiliate has.
+  * `directions` how many the affiliate has, 0 where that is not known.
   */
 private[published] final class PeopleFindings(
     of: PublishedPart,
@@ -16,10 +16,15 @@ private[published] final class PeopleFindings(
   def all: Vector[Finding] =
     val each = for
       line <- of.lines
+      if !line.exists(_.level == Level.Year) || isYearKnown
       (whole, parts) <- PartsOf.toVector
       one <- mismatch(line, whole, parts)
     yield one
     each.filterNot(one => isInherited(one, each) || isOfOwnFormula(one)).map(_.finding)
+
+  /** Whether anything tells how many directions a year adds up, each of them rounded by itself. */
+  private val isYearKnown: Boolean =
+    directions > 0 || (of +: beside).exists(_.directions.nonEmpty)
 
   /** Whether a figure of a programme's row may rightly be another than its parts make. The totals
     * that inherit it are not told of either.
@@ -98,8 +103,7 @@ private[published] final class PeopleFindings(
     def below(level: Level) = all.filter(other =>
       other.whole.level == level && other.whole.metric == one.whole.metric &&
         (one.whole.level == Level.Year ||
-          other.whole.direction.map(KeptCell.key) ==
-          one.whole.direction.map(KeptCell.key))
+          other.whole.directionKey == one.whole.directionKey)
     )
     one.whole.level match
       case Level.Programme => false
