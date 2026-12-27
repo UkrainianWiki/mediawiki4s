@@ -2,7 +2,8 @@
 
 The evidence for [the monument lists editor](../superpowers/specs/2026-12-26-monument-lists-editor-design.md), to be shown to the
 people who keep the lists before they are asked to try it. Wikipedia's editors have seen an editor save pages with their
-markup damaged, so "it is safe" is no answer: each claim here has a number, the way it was measured and a command that measures it again.
+markup damaged, so "it is safe" is no answer: each claim here has a number and the way it was measured. Only the breaks of the
+lists and the reading and writing back of pages also have a command that measures them again (section 5).
 
 Measured on 2026-12-26 on the Ukrainian Wikipedia: its lists of Wiki Loves Monuments and Wiki Loves Earth, the archived and the special ones
 included. No account names were kept.
@@ -63,4 +64,5 @@ changing a value in a list, so the numbers do not compare the two; they show wha
 ## 5. Measured again
 
 - The lists' breaks: `npm run broken` in `apps/monument-lists` (its README).
-- Reading and writing back, and random changes: `tools/corpus.ts` there.
+- Reading and writing back: `tools/corpus.ts` there.
+- The other trials of section 2 were run by scripts that are not in the repository, so their numbers can't be repeated from it yet.
