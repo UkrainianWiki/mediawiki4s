@@ -93,6 +93,12 @@ const saved = shallowRef<ReviewItem[]>()
 const listed = computed(() => saved.value ?? items.value)
 
 const stopping = computed(() => props.findings.filter(finding => finding.stops))
+/** A finding in words, with the value it speaks of, as at its cell. */
+function stopText(finding: ListFinding): string {
+  const row = props.list.rows.value.find(one => one.key === finding.row)
+  const value = finding.field === undefined ? undefined : row?.values.get(finding.field)
+  return findingText(msg, finding, props.numberOf, value)
+}
 const warnings = computed(
   () => props.findings.filter(finding => !finding.stops && !finding.calm).length
 )
@@ -391,7 +397,7 @@ const secondary = computed(() => ({
         <p>{{ msg('review-stops', stopping.length) }}</p>
         <ul>
           <li v-for="(finding, at) in stopping" :key="at">
-            {{ findingText(msg, finding, numberOf) }}
+            {{ stopText(finding) }}
             <CdxButton
               v-if="finding.row !== undefined"
               weight="quiet"

@@ -264,6 +264,8 @@ describe('the window of the changes', () => {
     await review()
     expect(button('Save').disabled).toBe(true)
     expect(shownText()).toContain('Saving is off')
+    // The message names the value it is about, as at the cell.
+    expect(dialog()!.querySelector('.ml-review__stops')!.textContent).toContain('a|b')
     await press('Go to the row')
     expect(dialog()).toBeNull()
     expect(rows(editor)[1]!.element.contains(document.activeElement)).toBe(true)
