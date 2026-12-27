@@ -130,7 +130,7 @@ private[expand] final class Run(
     */
   def outermost(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
     val from = out.length
-    val (tags, before) = (marks.size, facts)
+    val (made, before) = (marks.size, facts)
     val known = problems.size
     call = node.span
     isInCall = true
@@ -141,7 +141,7 @@ private[expand] final class Run(
       catch
         case unsupported: Unsupported =>
           out.setLength(from)
-          marks.cutTo(tags)
+          marks.cutTo(made)
           facts = before
           problems.takeInPlace(known)
           note(unsupported.kind)

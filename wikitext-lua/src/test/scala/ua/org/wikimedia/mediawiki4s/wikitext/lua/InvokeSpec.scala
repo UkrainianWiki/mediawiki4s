@@ -65,6 +65,25 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
       "x{{#invoke:M|f|1}}x"
   }
 
+  "An image that a module makes" should "stay itself after a call that was given up" in {
+    val module = f("""
+      local function image(title)
+        return mw.svg.new():setImgAttribute('title', title):toImage()
+      end
+      if frame.args[1] == 'x' then
+        return frame:preprocess('<nowiki>a</nowiki>') .. image('x') .. tostring(mw.wikibase)
+      end
+      return image(frame.args[1]) .. image(frame.args[2])""")
+    val text = expand("{{#invoke:M|f|x}}{{#invoke:M|f|a|b}}", module).text
+    "title=\"(.)\"".r.findAllMatchIn(text).map(_.group(1)).toVector shouldBe Vector("a", "b")
+  }
+
+  it should "not have a style that takes long to look at" in {
+    val module = f("""
+      return mw.svg.new():setImgAttribute('style', ('attr('):rep(100000)):toImage()""")
+    kinds(expand("{{#invoke:M|f}}", module)) shouldBe Vector(Kind.NoLuaFunction("mw.svg"))
+  }
+
   "A module that calls itself through the page" should "end" in {
     val loop = f("return frame:preprocess('{{#invoke:M|f}}')")
     expand("{{#invoke:M|f}}", loop).text should include("error")

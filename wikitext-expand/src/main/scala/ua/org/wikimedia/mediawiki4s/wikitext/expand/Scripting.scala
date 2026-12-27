@@ -88,8 +88,31 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   def withNowiki(text: String)(change: String => String): String =
     run.marks.withNowiki(text)(change)
 
+  /** A mark that stands for `html`, which no function changes. */
+  def html(html: String): String =
+    if !run.marks.mayHold(html.length.toLong) then throw Unsupported.TooLong
+    run.marks.item(html)
+
+  /** What `{{function:name|query}}` gives for one of `localurl`, `fullurl` and `canonicalurl`,
+    * `None` when `name` is no title.
+    */
+  def address(function: String, name: String, query: String): Option[String] =
+    Urls.of(function, name, query, run)
+
+  /** The full address of the page. */
+  def ownAddress: String = Urls.ofPage(run)
+
+  /** `{{anchorencode:text}}`. */
+  def anchor(text: String): String = Anchors.inAttribute(text, run)
+
   /** What `#expr` gives for `text`, `None` for what is no expression. */
   def expression(text: String): Option[String] = Expression.value(text).toOption
+
+private[mediawiki4s] object ScriptPage:
+
+  /** What stands before and after the name and the number of a mark. */
+  val MarkStart: String = Marks.Prefix
+  val MarkEnd: String = Marks.Suffix
 
 /** The arguments that a module or its caller was given, and what a module can have expanded with
   * them. `parent` is the one of the page that called the module's.

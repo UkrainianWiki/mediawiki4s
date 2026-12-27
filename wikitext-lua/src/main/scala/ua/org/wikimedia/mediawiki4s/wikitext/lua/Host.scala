@@ -24,6 +24,9 @@ private[lua] final class Host(
 
   private val ustring = Ustring(exchange)
   private val texts = TextFunctions(page, exchange)
+  private val uri = Uri(page, exchange)
+  private val hash = Hash(exchange)
+  private val svg = Svg(page, exchange)
 
   /** The frames of the running module. */
   val frames: Frames = Frames(page, fail)
@@ -72,6 +75,17 @@ private[lua] final class Host(
     setUpLibrary(LuaFiles.Ustring, ustring.functions, ustring.options)
     addToString(mw)
     setUpLibrary(LuaFiles.Text, texts.functions, texts.options)
+    setUpLibrary(LuaFiles.Uri, uri.functions, uri.options)
+    setUpLibrary(
+      LuaFiles.Html,
+      Vector.empty,
+      exchange.table(
+        "uniqPrefix" -> LuaString.of(ScriptPage.MarkStart),
+        "uniqSuffix" -> LuaString.of(ScriptPage.MarkEnd)
+      )
+    )
+    setUpLibrary(LuaFiles.Hash, hash.functions, exchange.table())
+    setUpLibrary(LuaFiles.Svg, svg.functions, svg.options)
     val extensions = LuaTable(machine.meter, 0, 0)
     set(extensions, "ParserFunctions", library("expr" -> expression))
     set(mw, "ext", extensions)
@@ -233,11 +247,7 @@ private object Host:
     "wikibase",
     "smw",
     "site",
-    "uri",
     "language",
     "message",
-    "title",
-    "html",
-    "hash",
-    "svg"
+    "title"
   )

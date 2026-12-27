@@ -33,7 +33,16 @@ class ScribuntoSuiteSpec extends AnyFlatSpec with Matchers:
 
 object ScribuntoSuiteSpec:
 
-  private val Suites = Vector("Common", "LibraryUtil", "TextLibrary", "UstringLibrary")
+  private val Suites = Vector(
+    "Common",
+    "HashLibrary",
+    "HtmlLibrary",
+    "LibraryUtil",
+    "SvgLibrary",
+    "TextLibrary",
+    "UriLibrary",
+    "UstringLibrary"
+  )
 
   /** A test that does not pass. */
   private final case class KnownTest(suite: String, test: String, reason: String)
@@ -57,6 +66,7 @@ object ScribuntoSuiteSpec:
     function p.count(frame) return require('Module:' .. frame.args[1]).count end
     function p.run(frame)
       mw.text.stripTest = { nowiki = frame.args[3], general = frame.args[4], ppnowiki = frame.args[5] }
+      if mw.html then mw.html.stripMarkers = { nowiki = frame.args[3] } end
       local tests, n = require('Module:' .. frame.args[1]), tonumber(frame.args[2])
       local _, name, expected = tests.provide(n)
       local got = tests.run(n)
@@ -70,6 +80,16 @@ object ScribuntoSuiteSpec:
     "<nowiki>NoWiki</nowiki>|<ref>General</ref>|<nowiki>PP-NoWiki</nowiki>"
 
   private val saved = Answers.savedInEnglish
+
+  /** The addresses of the wiki that the tests are about. */
+  private val site =
+    val general = saved.site.general.copy(
+      server = "//wiki.local",
+      base = "http://wiki.local/wiki/Main_Page",
+      scriptpath = "/w",
+      articlepath = "/wiki/$1"
+    )
+    saved.site.copy(general = general)
 
   private lazy val pages: PageSource = PageSource.of(
     files
@@ -90,7 +110,7 @@ object ScribuntoSuiteSpec:
   private def expanded(text: String): String =
     val limits = Limits.Default.copy(expensive = MostExpensive)
     val done =
-      Expander(saved.site, pages, limits, LuaModules()).expand(Expanding.Page, text, saved.at)
+      Expander(site, pages, limits, LuaModules()).expand(Expanding.Page, text, saved.at)
     done.problems.headOption.fold(done.text)(problem => s"${problem.kind}: ${done.text}")
 
   /** The names of the tests of `suite` that fail, each with what it gave. */

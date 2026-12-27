@@ -86,6 +86,15 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - Scribunto's own tests of these libraries run in `ScribuntoSuiteSpec`; those that need what LuaSandbox 4.1.4 does not have are listed with the reason in
   `src/test/resources/suites/scribunto.tsv`.
 
+## `mw.uri`, `mw.html`, `mw.hash` and `mw.svg`
+
+- `mw.uri` writes an address and a place in a page as the parser functions `fullurl` and `anchorencode` do, so on a wiki whose `$wgFragmentMode` begins
+  with `html5`. A title of another wiki leaves the call as it is written, with the problem `OtherWiki`.
+- `mw.hash` has what Java has: `md2`, `md5`, `sha1`, `sha224` to `sha512`, `sha512/224`, `sha512/256`, `sha3-…`, `adler32`, `crc32b` and `crc32c`. Another
+  algorithm of PHP's is the problem `NoLuaFunction`, and only a name that PHP does not know either is Lua's error. `listAlgorithms` gives PHP 8.3's list.
+- `mw.svg` puts an image in the page as a mark (`…-item-…`), which stands in `Expansion.marked` and for which `Expansion.tags` has nothing;
+  `Expansion.text` has the image. A `style` of over 10,000 characters is the problem `NoLuaFunction`: MediaWiki's check of it would take too long.
+
 ## Not there yet
 
-- `mw.site`, `mw.uri`, `mw.language`, `mw.message`, `mw.title`, `mw.html`, `mw.hash` and `mw.svg`.
+- `mw.site`, `mw.language`, `mw.message` and `mw.title`.

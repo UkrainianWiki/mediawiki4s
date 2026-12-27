@@ -12,9 +12,13 @@ private[lua] object LuaFiles:
   val Mw: String = "mw"
   val Ustring: String = "mw.ustring"
   val Text: String = "mw.text"
+  val Uri: String = "mw.uri"
+  val Html: String = "mw.html"
+  val Hash: String = "mw.hash"
+  val Svg: String = "mw.svg"
 
   /** The files that `require` finds by these names. */
-  private val ByName = Map(
+  private val ByName: Map[String, String] = Map(
     "package" -> "package",
     "libraryUtil" -> "libraryUtil",
     "strict" -> "strict",
@@ -22,19 +26,18 @@ private[lua] object LuaFiles:
     "bit" -> "luabit/bit",
     "hex" -> "luabit/hex",
     "luabit.bit" -> "luabit/bit",
-    "luabit.hex" -> "luabit/hex",
-    Init -> Init,
-    Mw -> Mw,
-    Ustring -> Ustring,
-    Text -> Text
+    "luabit.hex" -> "luabit/hex"
   )
+
+  /** Those that are named in errors as they are, and not as a path. */
+  private val Libraries = Vector(Init, Mw, Ustring, Text, Uri, Html, Hash, Svg)
 
   private val OurUstring = "ustring"
 
   private lazy val chunks: Map[String, Chunk] =
     ByName.map((name, file) =>
       name -> read(s"scribunto/$file", s"@${name.replace('.', '/')}.lua")
-    ) +
+    ) ++ Libraries.map(name => name -> read(s"scribunto/$name", s"@$name.lua")) +
       (OurUstring -> read(OurUstring, s"@$OurUstring.lua"))
 
   /** The file that `require(name)` runs. */
