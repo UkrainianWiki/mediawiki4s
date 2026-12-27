@@ -18,7 +18,7 @@ const config = listConfig({
 const source = { kind: 'person' } as const
 const text = '{{Row|ID=1|name=a}}\n'
 const page = readPage(text, config.templates)
-const fresh = { title: 'T', id: 2, text }
+const fresh = { title: 'T', page: 101, id: 2, text }
 const setName = (to: string) =>
   ({ kind: 'set', row: 0, field: 'name', from: 'a', to, source }) as const
 

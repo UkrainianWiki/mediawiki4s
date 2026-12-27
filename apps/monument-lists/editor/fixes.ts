@@ -68,6 +68,13 @@ function beforeBlanks(text: string, at: number): number {
   return from
 }
 
+/** Where the blanks after a place end, on its line. */
+function afterBlanks(text: string, at: number): number {
+  let to = at
+  while (text[to] === ' ' || text[to] === '\t') to += 1
+  return to
+}
+
 /** A parameter with its bar and the blanks before that. */
 function removal(text: string, { nameSpan, valueSpan }: Param): Edit {
   const bar = text.lastIndexOf('|', nameSpan.start)
@@ -169,11 +176,11 @@ function closing(text: string, from: number, piece: string): number {
 /** The closing of a link: the one bracket that is missing where the other is there. */
 function linkClosing(text: string, start: number, end: number): Fix[] {
   const close = closing(text, end, '[[')
-  // A single `]` that closes no link of its own.
+  // A single `]` that closes no link of its own. No lookbehind: Safari has it only since 16.4.
   const outer = text.slice(end, close).replace(/\[[^[\]]*\]/g, found => ' '.repeat(found.length))
-  const half = /(?<![\]])\](?!\])/.exec(outer)
+  const half = /(?:^|[^\]])\](?!\])/.exec(outer)
   if (half) {
-    const at = end + half.index + 1
+    const at = end + half.index + half[0].length
     return [fix('close', [edit(at, at, ']')], { values: { text: ']' } })]
   }
   // A third bracket is no closing.
@@ -238,11 +245,17 @@ function loose(text: string, span: Span, close?: number): Fix[] {
 function unclosed(text: string, row: Row, { at }: Found): Fix[] {
   const [spot] = at
   if (spot!.start === row.span.start) {
-    const own = text.slice(row.span.start, row.span.end)
+    const held = text.slice(row.span.start, row.span.end)
     // The table's next row or its end: the row's end is missing before it.
-    const table = /\n[ \t]*\|(?:-|\}(?!\}))/.exec(own)
-    const end = beforeBlanks(text, table ? row.span.start + table.index : row.span.end)
-    const to = row.layout === 'lines' ? '\n}}' : '}}'
+    const table = /\n[ \t]*\|(?:-|\}(?!\}))/.exec(held)
+    const last = beforeBlanks(text, table ? row.span.start + table.index : row.span.end)
+    const blanks = afterBlanks(text, last)
+    // Where the end alone was taken out, its line is there still, empty.
+    const line = text[blanks] === '\n' ? afterBlanks(text, blanks + 1) : blanks
+    const empty = line > blanks && (line === text.length || text[line] === '\n')
+    const own = row.layout === 'lines'
+    const end = own && empty ? line : blanks
+    const to = own && !empty ? '\n}}' : '}}'
     return [fix('close', [edit(end, end, to)], { values: { text: '}}' } })]
   }
   return loose(text, spot!)

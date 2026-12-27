@@ -125,6 +125,11 @@ describe('a source with more', () => {
     expect(() => listConfig(source, { complexField: 'nte' })).toThrow('nte')
   })
 
+  test('takes the field of a monument’s name, and names one it does not know', () => {
+    expect(listConfig(source, { nameField: 'note' }).nameField).toBe('note')
+    expect(() => listConfig(source, { nameField: 'nte' })).toThrow('nte')
+  })
+
   test('names a choice given twice', () => {
     const choice = (value: string) => ({ value, label: { en: value } })
     const more = { fields: { note: { choices: [choice('a'), choice('b'), choice('a')] } } }

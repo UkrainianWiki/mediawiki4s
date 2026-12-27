@@ -146,6 +146,22 @@ describe('what does not pair', () => {
     expect(found.fixes).toEqual([['close', false, row('|назва = a')]])
   })
 
+  // The row as it was before its `}}` was lost: what is put back leaves no blank behind it.
+  test.each([
+    ['lines', '{{ВЛП-рядок\n|ID = 99-999-0001\n|назва = a\n'],
+    ['lines with blanks after the value', '{{ВЛП-рядок\n|ID = 99-999-0001\n|назва = a  \n'],
+    ['lines with an indented end', '{{ВЛП-рядок\n|ID = 99-999-0001\n|назва = a\n  '],
+    ['one line', '{{ВЛП-рядок |ID = 99-999-0001 |назва = a ']
+  ])('a row whose end alone was taken out: %s', (_, own) => {
+    const whole = `${header}${own}}}\n${row('|назва = last', '0009')}\n|}`
+    const text = `${header}${own}\n${row('|назва = last', '0009')}\n|}`
+    const sign = signs(text).find(one => one.kind === 'unclosed')!
+    const [fix] = fixesOf(read(text), sign, wlm)
+    expect(apply(text, fix!)).toBe(whole)
+    const { changed, fewer, outside } = damage(read(text), read(whole), wlm, { rows: [0] })
+    expect([changed, fewer, outside]).toEqual([[], false, false])
+  })
+
   test('brackets that close nothing', () => {
     const found = told(row('|назва = a]] b'), 'unbalanced')
     expect(found.pieces).toEqual([']]'])

@@ -17,16 +17,24 @@ import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { ListConfig } from '../../config/lists.ts'
 import { useMessages } from '../i18n/messages.ts'
-import { namesOf, reviewOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
+import { inLine, reviewOf, titleOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
 import { longest, summaryToSend } from '../state/summary.ts'
 import type { ListFinding } from '../state/findings.ts'
-import type { SaveOutcome, useList } from '../state/useList.ts'
+import type { ListConflict, Meanwhile, SaveOutcome, useList } from '../state/useList.ts'
 import { account, compare, type Apis, type DiffLine } from '../wiki/lookups.ts'
+import { saversBetween } from '../wiki/pages.ts'
 import type { Unmeant } from '../damage.ts'
 import ArrivalNote from './ArrivalNote.vue'
-import { choicesIn, labelIn } from './columns.ts'
+import AsText from './AsText.vue'
+import { choicesIn } from './columns.ts'
+import { useEditor } from './context.ts'
+import { labelOf } from '../fields.ts'
 import type { Draft } from './drafts.ts'
 import { findingText } from './notes.ts'
+import { pageNote } from './pageNote.ts'
+import PageNote from './PageNote.vue'
+import { saversText } from './savers.ts'
+import SaversLine from './SaversLine.vue'
 
 const props = defineProps<{
   open: boolean
@@ -49,6 +57,7 @@ const emit = defineEmits<{
 }>()
 
 const msg = useMessages()
+const { address } = useEditor()
 
 const switchKey = 'monument-lists:show-diff'
 function remembered(): boolean {
@@ -129,6 +138,9 @@ const revision = computed(() => props.list.revision.value?.id)
 const text = computed(() => (props.open ? props.list.diff() : ''))
 
 const result = shallowRef<SaveOutcome>()
+/** Those whose edits the wiki merged with the one saved. */
+const merged = shallowRef<Meanwhile>()
+const moved = computed(() => props.list.away.value?.kind === 'moved')
 const saving = ref(false)
 const arrival = computed(() => props.list.arrival.value)
 /** Whether an edit was sent to the wiki since the window was opened. */
@@ -140,6 +152,8 @@ const mustLook = computed(
 )
 /** Whether what is shown is not what was shown before. */
 const anew = ref(false)
+/** How often the window was opened: what is answered late is not of a later opening. */
+let openings = 0
 /** What the person has on the screen; only this is sent. */
 let shown: { revision: number; text: string } | undefined
 
@@ -158,7 +172,8 @@ watch(
   () => props.open,
   open => {
     if (!open) return
-    result.value = saved.value = undefined
+    openings++
+    result.value = saved.value = merged.value = undefined
     anew.value = sentAway.value = looked.value = false
     shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
     void askAccount()
@@ -211,6 +226,7 @@ const off = computed(
     saving.value ||
     props.list.status.value !== 'ready' ||
     props.list.uncertain.value ||
+    moved.value ||
     stopping.value.length > 0 ||
     conflicts.value.length > 0 ||
     props.list.count.value === 0 ||
@@ -240,13 +256,29 @@ async function save(): Promise<void> {
   if (outcome.kind === 'changed') anew.value = true
   // What the next save would send is what is on the screen now.
   shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
+  if (outcome.kind === 'saved' && outcome.over !== undefined) {
+    const opening = openings
+    // Without an answer it is told without names.
+    const found = await saversBetween(
+      props.apis.list,
+      props.title,
+      sent.revision,
+      outcome.over
+    ).catch(() => undefined)
+    if (opening === openings) merged.value = found
+  }
 }
 
 /** Not where the one who saved meanwhile was the person, which the note of the arrival tells. */
 const stale = computed(() => result.value?.kind === 'stale' && arrival.value !== 'late')
-const staleWords = computed(() =>
-  msg(props.list.failure.value ? 'review-stale-unread' : 'review-stale')
+/** Told by names where the page was read anew, and the wiki said who saved it. */
+const others = computed(() =>
+  stale.value && !props.list.failure.value ? props.list.meanwhile.value : undefined
 )
+const staleWords = computed(() => {
+  if (props.list.failure.value) return msg('review-stale-unread')
+  return msg(others.value ? 'review-stale-read' : 'review-stale')
+})
 
 /** What is said aloud of the save; an error says itself. */
 const announced = computed(() => {
@@ -255,7 +287,9 @@ const announced = computed(() => {
   const kind = result.value?.kind
   if (kind === 'saved') return msg('review-saved')
   if (kind === 'unchanged') return msg('review-unchanged')
-  return stale.value ? staleWords.value : ''
+  if (kind === 'away') return pageNote(msg, props.list).join(' ')
+  if (!stale.value) return ''
+  return others.value ? `${saversText(msg, others.value)} ${staleWords.value}` : staleWords.value
 })
 
 // The button that was pressed may go with its outcome, and the focus would be nowhere.
@@ -282,7 +316,8 @@ const refusal = computed(() => {
   const made = result.value
   if (made?.kind !== 'refused') return ''
   if (made.code === 'captcha') return msg('review-captcha')
-  if (made.code === 'ratelimited') return msg('review-busy')
+  // A limit of the account's own comes with the wiki's words, a wiki that is busy with none.
+  if (made.code === 'ratelimited') return msg(made.message ? 'review-too-often' : 'review-busy')
   // Some refusals come without words: the code is what there is to tell.
   const words = made.message || made.code
   if (loggedOut.has(made.code)) return msg('review-logged-out', words)
@@ -290,15 +325,11 @@ const refusal = computed(() => {
   return msg('review-refused', words)
 })
 
-const host = computed(() => `https://${props.config.wiki}`)
 const diffLink = computed(() =>
-  result.value?.kind === 'saved' ? `${host.value}/wiki/Special:Diff/${result.value.revision}` : ''
+  result.value?.kind === 'saved' ? address(`Special:Diff/${result.value.revision}`) : ''
 )
 
-function fieldLabel(name: string): string {
-  const field = props.config.fields.find(one => one.name === name)
-  return field ? labelIn(field.label, props.language, name) : name
-}
+const fieldLabel = (name: string): string => labelOf(props.config, name, props.language)
 /** A value as it is told; a choice by its label, with the code that the wikitext gets. */
 function value(text: string, field: string): string {
   if (text === '') return msg('review-empty')
@@ -309,15 +340,67 @@ function value(text: string, field: string): string {
     ? choices.map(({ code, label }) => `${label} (${code})`).join(known?.several ?? '')
     : text
 }
-const rowName = (row: Named): string =>
-  [row.id, row.name].filter(Boolean).join(' · ') || msg('review-unnamed')
+const rowName = (row: Named): string => inLine(row) || msg('review-unnamed')
 const changedLine = ({ field, from, to }: FieldChange): string =>
   `${value(from, field)} → ${value(to, field)}`
+
+/** Whether the changes cannot be saved as things are, and trying again soon would not help. */
+const stuck = computed(() => {
+  const made = result.value
+  if (props.list.locked.value || props.list.away.value) return true
+  return made?.kind === 'refused' && made.code !== 'ratelimited' && !loggedOut.has(made.code)
+})
+/** A change that waits for an answer, by the values that its row had. */
+function clashLines({ change, was }: ListConflict): string[] {
+  const row = titleOf(was, props.config) || msg('review-unnamed')
+  if (change.kind === 'set') return [row, `${fieldLabel(change.field)}: ${changedLine(change)}`]
+  if (change.kind !== 'add') {
+    return [`${row} (${msg(change.kind === 'delete' ? 'review-removed' : 'review-moved')})`]
+  }
+  const values = change.values.filter(([, text]) => text !== '')
+  return [
+    `${row} (${msg('review-new')})`,
+    ...values.map(([field, text]) => `${fieldLabel(field)}: ${value(text, field)}`)
+  ]
+}
+/** All that is not saved as plain text: the list below, what waits and what is not applied. */
+const asText = computed(() => {
+  if (!stuck.value) return ''
+  const lines = (item: ReviewItem): string[] => {
+    if (item.kind === 'mend') {
+      return [msg('review-mend'), msg('review-before'), item.from, msg('review-after-text'), item.to]
+    }
+    if (item.kind === 'group') {
+      const to = value(item.to, item.field)
+      return [
+        msg('review-group', fieldLabel(item.field), to, item.rows.length),
+        ...item.rows.map(row => `${rowName(row)}: ${value(row.from, item.field)} → ${to}`)
+      ]
+    }
+    const { row, how, fields, from, to, after } = item
+    const place = after ? msg('review-after', rowName(after)) : msg('review-first')
+    return [
+      rowName(row) + (how === 'changed' ? '' : ` (${msg(`review-${how}`)})`),
+      ...(how === 'moved' ? [`${msg('review-from-to', from!, to!)} ${place}`] : []),
+      ...fields.map(
+        one =>
+          `${fieldLabel(one.field)}: ${how === 'new' ? value(one.to, one.field) : changedLine(one)}`
+      )
+    ]
+  }
+  return [
+    ...listed.value.map(lines),
+    ...conflicts.value.map(clashLines),
+    ...unfinished.value.map(([key, draft]) => [unfinishedName(key), draft.text]),
+    ...props.orphans.filter(draft => draft.text !== draft.from).map(draft => [draft.text])
+  ]
+    .map(part => part.join('\n'))
+    .join('\n\n')
+})
 /** A row whose text is not applied, as the others are told, else by its number. */
 function unfinishedName(key: number): string {
   const row = props.list.listed.value.find(one => one.key === key)
-  const { id, name } = row ? namesOf(row.values, props.config) : { id: '', name: '' }
-  return [id, name].filter(Boolean).join(' · ') || msg('row-ref', props.numberOf(key))
+  return (row && titleOf(row.values, props.config)) || msg('row-ref', props.numberOf(key))
 }
 function place(one: Unmeant): string {
   const number = (one.row ?? 0) + 1
@@ -343,10 +426,8 @@ function conflictRow(at: number): Named | undefined {
   const view = props.list.listed.value.find(one => one.row === row && row !== undefined)
   return view && { key: view.key, id: '', name: '' }
 }
-const wasName = (at: number): string => {
-  const { id, name } = namesOf(conflicts.value[at]!.was, props.config)
-  return [id, name].filter(Boolean).join(' · ') || msg('review-unnamed')
-}
+const wasName = (at: number): string =>
+  titleOf(conflicts.value[at]!.was, props.config) || msg('review-unnamed')
 
 const primary = computed(() => {
   if (result.value?.kind === 'saved' || props.list.uncertain.value) return undefined
@@ -388,7 +469,10 @@ const secondary = computed(() => ({
     <div ref="outcomes" class="ml-review__outcomes" tabindex="-1">
       <CdxMessage v-if="result?.kind === 'saved'" type="success" class="ml-review__outcome">
         <p>{{ msg('review-saved') }}</p>
-        <p v-if="result.over !== undefined">{{ msg('review-merged') }}</p>
+        <template v-if="result.over !== undefined">
+          <SaversLine v-if="merged" :meanwhile="merged" />
+          <p>{{ msg(merged ? 'review-merged-by' : 'review-merged') }}</p>
+        </template>
         <p v-if="result.untagged">{{ msg('review-untagged') }}</p>
         <p>
           <a :href="diffLink" target="_blank" rel="noopener">{{ msg('review-saved-link') }}</a>
@@ -404,7 +488,8 @@ const secondary = computed(() => ({
         </ul>
       </CdxMessage>
       <CdxMessage v-if="stale" type="warning" class="ml-review__outcome">
-        {{ staleWords }}
+        <SaversLine v-if="others" :meanwhile="others" />
+        <p>{{ staleWords }}</p>
       </CdxMessage>
       <CdxMessage v-if="refusal" type="error" class="ml-review__outcome">
         <p>{{ refusal }}</p>
@@ -412,12 +497,13 @@ const secondary = computed(() => ({
           {{ msg('review-check-again') }}
         </CdxButton>
       </CdxMessage>
+      <PageNote :list="list" class="ml-review__outcome" />
+      <AsText v-if="asText" :text="asText" :lang="config.lang" />
       <ArrivalNote
         v-if="result?.kind !== 'saved'"
         class="ml-review__outcome"
         :arrival="arrival"
         :beyond="list.beyond.value"
-        :wiki="config.wiki"
         :title="title"
         @read="list.reload"
       />
@@ -543,40 +629,43 @@ const secondary = computed(() => ({
     </ul>
 
     <template v-if="result?.kind !== 'saved'">
-      <CdxToggleSwitch v-model="showDiff" class="ml-review__switch">
-        {{ msg('review-show-diff') }}
-      </CdxToggleSwitch>
-      <div v-if="showDiff && stopping.length === 0" class="ml-review__diff">
-        <template v-if="difference === 'waiting'">
-          <CdxProgressBar :aria-label="msg('review-diff-waiting')" />
-          <p>{{ msg('review-diff-waiting') }}</p>
-        </template>
-        <CdxMessage v-else-if="difference === 'failed'" type="warning">
-          {{ msg('review-diff-failed') }}
-        </CdxMessage>
-        <p v-else-if="difference.length === 0">{{ msg('review-diff-none') }}</p>
-        <div v-else class="ml-review__lines" :lang="config.lang">
-          <template v-for="(line, at) in difference" :key="at">
-            <p v-if="line.kind === 'place'" class="ml-review__place" :lang="language">
-              {{ line.text }}
-            </p>
-            <div v-else class="ml-review__line" :class="`ml-review__line--${line.kind}`">
-              <span class="ml-review__sign" aria-hidden="true">{{
-                line.kind === 'removed' ? '−' : line.kind === 'added' ? '+' : ''
-              }}</span>
-              <span v-if="line.kind !== 'context'" class="ml-hidden">{{
-                msg(`review-line-${line.kind}`)
-              }}</span>
-              <span class="ml-review__text"
-                ><template v-for="(part, n) in line.parts" :key="n"
-                  ><mark v-if="part.changed">{{ part.text }}</mark
-                  ><template v-else>{{ part.text }}</template></template
-                ></span
-              >
-            </div>
+      <!-- With a page that was deleted the wiki compares nothing. -->
+      <template v-if="list.away.value?.kind !== 'deleted'">
+        <CdxToggleSwitch v-model="showDiff" class="ml-review__switch">
+          {{ msg('review-show-diff') }}
+        </CdxToggleSwitch>
+        <div v-if="showDiff && stopping.length === 0" class="ml-review__diff">
+          <template v-if="difference === 'waiting'">
+            <CdxProgressBar :aria-label="msg('review-diff-waiting')" />
+            <p>{{ msg('review-diff-waiting') }}</p>
           </template>
+          <CdxMessage v-else-if="difference === 'failed'" type="warning">
+            {{ msg('review-diff-failed') }}
+          </CdxMessage>
+          <p v-else-if="difference.length === 0">{{ msg('review-diff-none') }}</p>
+          <div v-else class="ml-review__lines" :lang="config.lang">
+            <template v-for="(line, at) in difference" :key="at">
+              <p v-if="line.kind === 'place'" class="ml-review__place" :lang="language">
+                {{ line.text }}
+              </p>
+              <div v-else class="ml-review__line" :class="`ml-review__line--${line.kind}`">
+                <span class="ml-review__sign" aria-hidden="true">{{
+                  line.kind === 'removed' ? '−' : line.kind === 'added' ? '+' : ''
+                }}</span>
+                <span v-if="line.kind !== 'context'" class="ml-hidden">{{
+                  msg(`review-line-${line.kind}`)
+                }}</span>
+                <span class="ml-review__text"
+                  ><template v-for="(part, n) in line.parts" :key="n"
+                    ><mark v-if="part.changed">{{ part.text }}</mark
+                    ><template v-else>{{ part.text }}</template></template
+                  ></span
+                >
+              </div>
+            </template>
+          </div>
         </div>
-      </div>
+      </template>
 
       <label class="ml-review__summary">
         <span>{{ msg('review-summary') }}</span>

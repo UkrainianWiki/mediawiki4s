@@ -5,11 +5,11 @@ import type { Field, ListConfig } from '../../config/lists.ts'
 import { shownText } from '../checks.ts'
 import { parseCoordinates } from '../coordinates.ts'
 import type { Msg } from '../i18n/messages.ts'
+import { namesOf } from '../state/review.ts'
 import type { RowView, Write } from '../state/useList.ts'
 import { trimmed, valueProblem } from '../wikitext/change.ts'
-import { labelIn, monumentOf } from './columns.ts'
+import { isLocked, labelOf, monumentOf } from '../fields.ts'
 import { settled } from './drafting.ts'
-import { plain } from './links.ts'
 
 /** Why a row takes no value: rows are hidden in it, its markup is broken, or it is being written. */
 export type Out = 'locked' | 'broken' | 'text'
@@ -89,9 +89,6 @@ interface Cleaned {
 const fieldOf = (config: ListConfig, name: string): Field =>
   config.fields.find(field => field.name === name)!
 
-const labelOf = ({ config, language = 'en' }: Given, name: string): string =>
-  labelIn(fieldOf(config, name).label, language, name)
-
 /**
  * A value as the input of its field would take it. A pair of coordinates fills both fields, as it
  * does where they are typed.
@@ -116,7 +113,7 @@ function cleaned(given: Given, name: string, raw: string): Cleaned {
   for (const [to, value] of made.values) {
     const problem = valueProblem(value, config.templates)
     if (!problem) continue
-    const label = labelOf(given, to)
+    const label = labelOf(config, to, given.language ?? 'en')
     const text =
       problem === 'pipe'
         ? msg('finding-value-pipe', '{{!}}', label)
@@ -130,21 +127,17 @@ function cleaned(given: Given, name: string, raw: string): Cleaned {
 function outOf(row: RowView, fields: string[], asText: ReadonlySet<number>): Out | undefined {
   if (row.problem) return 'broken'
   if (asText.has(row.key)) return 'text'
-  const { locked } = row
-  if (locked && fields.some(field => locked.fields?.has(field) ?? true)) return 'locked'
+  if (fields.some(field => isLocked(row, field))) return 'locked'
   return undefined
 }
 
 const none = (): Record<Out, number[]> => ({ locked: [], broken: [], text: [] })
 
 function pairOf(given: Given, row: RowView, field: string, from: string, to: string): Pair {
-  const { config } = given
-  const name = config.fields.find(one => one.kind === 'text' && !config.idFields.includes(one.name))
   return {
     key: row.key,
     number: given.numberOf(row.key),
-    id: monumentOf(row.values, config),
-    name: plain(row.values.get(name?.name ?? '') ?? '', config.filePrefixes).split('\n')[0]!,
+    ...namesOf(row.values, given.config),
     field,
     from,
     to

@@ -12,7 +12,7 @@ import { useMessages } from '../i18n/messages.ts'
 import type { Fix } from '../signs.ts'
 import type { Action } from './actions.ts'
 import { whenIdle } from './idle.ts'
-import { markFirst } from './menus.ts'
+import { markFirst, useOpening, useOpenMark } from './menus.ts'
 
 const props = withDefaults(
   defineProps<{
@@ -36,10 +36,24 @@ const msg = useMessages()
 const slots = useSlots()
 const line = 'line'
 
+interface Offered {
+  actions: Action[]
+  manual?: () => void
+}
+
 const actions = shallowRef<Action[]>()
+/**
+ * What the menu was opened with, until it is closed: an entry may not move from under the finger,
+ * nor do another thing than it says, when a lookup answers meanwhile.
+ */
+const held = shallowRef<Offered>()
+/** Something else is to be mended since the menu was opened. */
+let due = false
 
 let cancel: (() => void) | undefined
 function later(): void {
+  due = held.value !== undefined
+  if (due) return
   cancel?.()
   actions.value = undefined
   // Only a row in view has its button, so it is asked before what is out of view.
@@ -50,39 +64,53 @@ onMounted(later)
 onBeforeUnmount(() => cancel?.())
 
 const alone = computed((): Action | undefined => {
-  if (!props.eager || !actions.value) return undefined
+  if (!props.eager || !actions.value || held.value) return undefined
   const [first, second] = actions.value
   if (!first && props.manual) return { label: msg('fix-manual'), safe: true, run: props.manual }
   return first && !second && first.safe ? first : undefined
 })
 
-const items = computed((): MenuButtonItemData[] => [
-  ...(slots.line ? [{ value: line, label: '', disabled: true }] : []),
-  ...(actions.value ?? []).map(({ label, description }, at) => ({ value: at, label, description })),
-  ...(props.manual ? [{ value: 'manual', label: msg('fix-manual') }] : []),
-  // A menu that found nothing says so rather than opening empty.
-  ...(actions.value?.length === 0 && !props.manual
-    ? [{ value: 'none', label: msg('fix-none'), disabled: true }]
-    : [])
-])
+const items = computed((): MenuButtonItemData[] => {
+  const { actions: offered, manual } = held.value ?? { actions: actions.value, manual: props.manual }
+  return [
+    ...(slots.line ? [{ value: line, label: '', disabled: true }] : []),
+    ...(offered ?? []).map(({ label, description }, at) => ({ value: at, label, description })),
+    ...(manual ? [{ value: 'manual', label: msg('fix-manual') }] : []),
+    // A menu that found nothing says so rather than opening empty.
+    ...(offered?.length === 0 && !manual
+      ? [{ value: 'none', label: msg('fix-none'), disabled: true }]
+      : [])
+  ]
+})
 
 const selected = ref<string | number | null>(null)
+/** The library tells of a choice before it closes the menu. */
 function choose(value: unknown): void {
   selected.value = null
-  if (value === null || value === line) return
+  if (value === null || value === line || !held.value) return
+  const { actions: offered, manual } = held.value
   emit('preview')
-  if (value === 'manual') props.manual!()
-  else actions.value![value as number]!.run()
+  if (value === 'manual') manual!()
+  else offered[value as number]!.run()
 }
 
-function expanded(open: boolean): void {
-  if (!open) look(undefined)
-  // At each opening: the page may be another than the last time.
-  else actions.value = props.ask()
-}
+const root = useTemplateRef<HTMLElement>('root')
+const mark = useOpenMark(root, 'fix', '.ml-cell, .ml-below, .ml-short__entry')
+
+const pressed = useOpening(root, open => {
+  mark(open)
+  if (open) {
+    // At each opening: the page may be another than the last time.
+    actions.value = props.ask()
+    held.value = { actions: actions.value, manual: props.manual }
+    return
+  }
+  look(undefined)
+  held.value = undefined
+  if (due) later()
+})
 
 // The menu tells what is chosen but not what is looked at: its highlighted entry is read off it.
-const root = useTemplateRef<HTMLElement>('root')
 let looked: Fix | undefined
 function look(fix: Fix | undefined): void {
   if (fix === looked) return
@@ -92,7 +120,7 @@ function look(fix: Fix | undefined): void {
 function read(): void {
   const entries = [...(root.value?.querySelectorAll('.cdx-menu-item') ?? [])]
   const at = entries.findIndex(one => one.classList.contains('cdx-menu-item--highlighted'))
-  look(actions.value?.[at - (slots.line ? 1 : 0)]?.preview)
+  look(held.value?.actions[at - (slots.line ? 1 : 0)]?.preview)
 }
 
 let observer: MutationObserver | undefined
@@ -110,6 +138,8 @@ onBeforeUnmount(() => observer?.disconnect())
     class="ml-quickfix"
     :class="{ 'ml-quickfix--icon': icon }"
     @click.stop
+    @click.capture="pressed"
+    @keydown.capture="pressed"
     @keydown.down.capture="markFirst"
   >
     <CdxButton
@@ -133,7 +163,6 @@ onBeforeUnmount(() => observer?.disconnect())
       :title="icon ? msg('fix') : undefined"
       :tabindex="tabbable ? 0 : -1"
       @update:selected="choose"
-      @update:expanded="expanded"
     >
       <CdxIcon v-if="icon" :icon="icon" size="x-small" />
       <template v-else>{{ msg('fix') }}</template>

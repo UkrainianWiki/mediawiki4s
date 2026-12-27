@@ -8,6 +8,10 @@ export const outcomes = [
   'slow',
   'nothing',
   'edited meanwhile',
+  'moved',
+  'deleted',
+  'protected',
+  'saved too often',
   'refused',
   'blocked',
   'logged out',
@@ -52,6 +56,9 @@ export function answering(wiki: MemoryWiki, outcome: Outcome, title: string): Wi
     if (outcome === 'tag refused' && params.tags !== undefined) {
       throw new WikiError('badtags', 'The tag cannot be applied.')
     }
+    if (outcome === 'saved too often') {
+      throw new WikiError('ratelimited', 'Ви перевищили обмеження на кількість дій.')
+    }
     if (outcome === 'too busy') throw new WikiError('ratelimited', '')
     if (outcome === 'captcha') return { edit: { result: 'Failure', captcha: { type: 'simple' } } }
     if (outcome === 'no answer, not saved') throw new Error('timeout')
@@ -71,18 +78,24 @@ export function answering(wiki: MemoryWiki, outcome: Outcome, title: string): Wi
   }
   return {
     async get(params) {
-      if (unreadable && params.prop === 'revisions') throw new Error('offline')
+      if (unreadable && String(params.prop).includes('revisions')) throw new Error('offline')
       if (outcome === 'account never told' && params.meta === 'userinfo') {
         return new Promise(() => {})
       }
       // What was not there at the first reading after the lost answer is there at the next save.
-      if (late && params.rvprop === 'ids') {
+      if (late && params.prop === 'info') {
         const arrive = late
         late = undefined
         await arrive()
       }
+      if (params.prop === 'info' && !edited && ['moved', 'deleted', 'protected'].includes(outcome)) {
+        edited = true
+        if (outcome === 'moved') wiki.move(title, `${title} (нова назва)`)
+        else if (outcome === 'deleted') wiki.remove(title)
+        else wiki.allow(title, false)
+      }
       // Somebody else saves between the reading and the save.
-      if (outcome.startsWith('edited meanwhile') && params.rvprop === 'ids' && !edited) {
+      if (outcome.startsWith('edited meanwhile') && params.prop === 'info' && !edited) {
         edited = true
         wiki.change(title, text => text.replace('Соборна площа, 3', 'Соборна площа, 5'))
         const found = await wiki.get(params)

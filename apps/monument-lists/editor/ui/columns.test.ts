@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
-import { columnsOf, sizeColumns } from './columns.ts'
+import { sizeColumns } from './columns.ts'
+import { columnsOf } from '../fields.ts'
 import { config } from './testing.ts'
 
 const columns = columnsOf(config, 'en', false)

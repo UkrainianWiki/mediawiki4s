@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { messagesIn } from '../i18n/messages.ts'
 import { fullSummary, summaryOf, type Edited } from './summary.ts'
@@ -78,4 +78,21 @@ test('the cut never falls inside a character as it is read', () => {
   const long = fullSummary(family.repeat(200), '#tag')
   expect([...long].length).toBeLessThanOrEqual(500)
   expect(long.endsWith(`${family}… #tag`)).toBe(true)
+})
+
+// Firefox has no Intl.Segmenter before 125.
+test('where the browser cannot tell the characters, the cut still parts none in two halves', async () => {
+  vi.stubGlobal('Intl', {})
+  vi.resetModules()
+  try {
+    const { fullSummary } = await import('./summary.ts')
+    const long = fullSummary(`${'ї'.repeat(494)}👨\u200d👩\u200d👧`, '#tag')
+    expect(long).toBe(`${'ї'.repeat(494)}… #tag`)
+    expect(fullSummary('𐐀'.repeat(600))).toBe(`${'𐐀'.repeat(499)}…`)
+    // A letter goes with the accents set on it.
+    expect(fullSummary('e\u0301\u0323'.repeat(200))).toBe(`${'e\u0301\u0323'.repeat(166)}…`)
+    expect(fullSummary('ab'.repeat(249) + 'e\u0301\u0323xyz')).toBe(`${'ab'.repeat(249)}…`)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

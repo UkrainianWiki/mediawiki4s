@@ -248,3 +248,14 @@ describe('an id written with a comment', () => {
     expect(writes(plan)).toEqual([])
   })
 })
+
+test('a row is told by its name as the review tells it, without its footnote', () => {
+  const noted = [view(1, { ID: '01-001', name: '[[Mill]]<ref>Of 1900</ref>', photo: 'B.jpg' })]
+  const plan = planSet(given({ rows: noted }), {
+    targets: noted,
+    field: 'photo',
+    value: 'A.jpg',
+    onlyEmpty: false
+  })
+  expect(plan.replaced.map(pair => pair.name)).toEqual(['Mill'])
+})

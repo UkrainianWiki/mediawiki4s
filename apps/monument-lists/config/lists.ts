@@ -63,6 +63,8 @@ export interface ListConfig {
   order: string[]
   /** The fields a screen shows at first, in its order; `order` where a country names none. */
   columns?: string[]
+  /** The field of the monument's name, by which a row is told; the first column of text where a country names none. */
+  nameField?: string
   idFields: string[]
   idPattern?: string
   /** The length of the part before the running number. */
@@ -130,6 +132,7 @@ export interface MoreConfig
     | 'references'
     | 'complexField'
     | 'addressField'
+    | 'nameField'
   > {
   /** The local names of the template namespace. */
   prefixes?: string[]
@@ -185,7 +188,7 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   const { columns = [] } = rest
   refuse(id, 'unknown columns', columns.filter(name => !names.includes(name)))
   refuse(id, 'columns given twice', columns.filter((name, i) => columns.indexOf(name) !== i))
-  const { complexField, addressField, summaryTag, changeTag } = more
+  const { complexField, addressField, nameField, summaryTag, changeTag } = more
   if (summaryTag !== undefined && !/^#[^\s#]+$/.test(summaryTag)) {
     throw new Error(`${id}: summaryTag is no hashtag: ${summaryTag}`)
   }
@@ -197,6 +200,9 @@ export function listConfig(source: ErfgoedSource, more: MoreConfig = {}): ListCo
   }
   if (addressField !== undefined && !names.includes(addressField)) {
     refuse(id, 'unknown address field', [addressField])
+  }
+  if (nameField !== undefined && !names.includes(nameField)) {
+    refuse(id, 'unknown name field', [nameField])
   }
   for (const { name, kind, choices = [] } of fields) {
     if (!kinds.includes(kind)) throw new Error(`${id}: ${name} is of an unknown kind, ${kind}`)
@@ -230,7 +236,7 @@ function refuse(id: string, what: string, named: string[]): void {
 
 // A JSON file's kinds and bounds are typed as any text and any numbers, hence through unknown;
 // listConfig checks the kinds.
-const countries = [
+export const countries = [
   listConfig(sourceWlm, moreWlm as unknown as MoreConfig),
   listConfig(sourceWle, moreWle as unknown as MoreConfig),
   listConfig(sourceNl, moreNl as unknown as MoreConfig)

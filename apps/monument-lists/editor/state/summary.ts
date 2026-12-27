@@ -1,5 +1,6 @@
 // The proposed summary of a save, in the wiki's language: what was done, in short. And what is
 // added to the person's summary at the save, within the wiki's limit.
+import { shownText } from '../checks.ts'
 import type { Msg } from '../i18n/messages.ts'
 import { keyOf, type Entry, type Sheet } from './rows.ts'
 import { valuesOf, type RowView } from './views.ts'
@@ -20,8 +21,6 @@ const rowsNamed = 3
  */
 export const longest = 500
 
-const comment = /<!--[\s\S]*?(?:-->|$)/g
-
 /** The changed rows in the order of the changes, each with what was done to it. */
 export function editedRows(
   sheet: Sheet,
@@ -30,7 +29,7 @@ export function editedRows(
   idFields: string[]
 ): Edited[] {
   const idOf = (values: ReadonlyMap<string, string>): string => {
-    const parts = idFields.map(f => (values.get(f) ?? '').replace(comment, '').trim())
+    const parts = idFields.map(f => shownText(values.get(f) ?? ''))
     return parts.some(part => part !== '') ? parts.join('-') : ''
   }
   const views = new Map(rows.map(view => [view.key, view]))
@@ -61,7 +60,7 @@ export function editedRows(
 }
 
 /**
- * «Фото: 3, адреса: 1; новий рядок 99-999-0010»: for each field the number of rows that it was
+ * «Photo: 3, Address: 1; new row 99-999-0010»: for each field the number of rows that it was
  * changed in, then the rows added, removed and moved.
  */
 export function summaryOf(
@@ -101,16 +100,24 @@ export function summaryOf(
 const tagged = (tag: string): RegExp =>
   new RegExp(`${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu')
 
-const graphemes = new Intl.Segmenter()
+/**
+ * A text's characters as they are read. Firefox tells them only since 125: before it they are a
+ * code point each with the marks set on it, so that a joined emoji may be parted, though never a
+ * letter from its accent.
+ */
+const charactersOf = (text: string): string[] =>
+  'Segmenter' in Intl
+    ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+    : (text.match(/[^]\p{M}*/gu) ?? [])
 
 /** As much of the beginning as `room` code points take, no character of it parted. */
 function cut(text: string, room: number): string {
   let kept = ''
   let size = 0
-  for (const { segment } of graphemes.segment(text)) {
-    size += [...segment].length
+  for (const character of charactersOf(text)) {
+    size += [...character].length
     if (size > room) break
-    kept += segment
+    kept += character
   }
   return kept
 }
