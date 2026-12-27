@@ -32,6 +32,7 @@ import type {
   FundInYearView,
   RunView
 } from '../api/types'
+import { askBeforeLeaving } from './askBeforeLeaving'
 import { inTurn, provided, type Asked, type Bot } from './bot'
 import type { NotDone, NotSaved, Saving } from './usePublished'
 import { isGoing } from './useRun'
@@ -68,7 +69,10 @@ export interface BudgetReading {
   asked: BudgetReadRequest
   /** What it came to, which waits for `keep` or `drop`. */
   answer?: BudgetPreviewAnswer
-  /** The new fund as a person gives it, first as the workbook tells it. */
+  /**
+   * The new fund as a person gives it, first as the workbook tells it. Of what was not kept, and is
+   * to be read again, only when the person changed it.
+   */
   fund?: FundSaid
   isKeeping?: boolean
   /** Why it was not kept. With `changed` and `unknown` it is not there to be kept any more. */
@@ -194,6 +198,12 @@ export function findingBasis({ sum, other }: BudgetFindingView, reason: string |
   return JSON.stringify([sum, other, reason ?? null])
 }
 
+/** Whether a person typed another reason than the one that the `basis` has. */
+export function isReasonTyped(said: string, basis: string): boolean {
+  const [, , reason] = JSON.parse(basis) as [string, string | null, string | null]
+  return said !== takenBack && said !== (reason ?? '')
+}
+
 /** A finding by its key, apart when it is explained and when it is not. */
 export function reasonId(year: number, reason: string | undefined, key: string): string {
   return JSON.stringify([year, reason === undefined, key])
@@ -306,6 +316,8 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
     if (!now || now.isKeeping || asking.value?.isOn || typeof id !== 'string') return
     const { asked, answer: preview, fund } = now
     const waits = { asked, answer: preview, fund }
+    const isProposed = fund && preview?.fund && isSame(fund, fundSaid(preview.fund))
+    const left = { asked, fund: isProposed ? undefined : fund }
     reading.value = { ...waits, isKeeping: true }
     await next(async () => {
       const before = view.value?.version
@@ -320,10 +332,10 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
         const isSame = found !== undefined && found.version === before
         reading.value = isSame
           ? { ...waits, notKept: 'no-answer' }
-          : { asked, fund, notKept: 'unknown' }
+          : { ...left, notKept: 'unknown' }
       } else if (came.status === otherVersion) {
         await load(asked.year)
-        reading.value = { asked, fund, notKept: 'changed' }
+        reading.value = { ...left, notKept: 'changed' }
       } else if (came.status === busy) {
         const why = await whyBusy(came)
         reading.value = { ...waits, notKept: why === 'counting' ? why : 'gone' }
@@ -449,6 +461,15 @@ export function newBudget(bot: Bot, { year, isOpen, run, refresh }: Around): Bud
         )
     )
   }
+
+  const isTyped = computed(
+    () =>
+      [...lines.values(), ...funds.values()].some(({ said, basis }) => !isSame(said, basis)) ||
+      [...reasons.values()].some(({ said, basis }) => isReasonTyped(said, basis))
+  )
+  /** The new fund as it was typed, of what was read and could not be kept. */
+  const hasFundLeft = computed(() => !reading.value?.answer && reading.value?.fund !== undefined)
+  askBeforeLeaving(computed(() => isWaiting.value || isTyped.value || hasFundLeft.value))
 
   watch(
     [year, isOpen],

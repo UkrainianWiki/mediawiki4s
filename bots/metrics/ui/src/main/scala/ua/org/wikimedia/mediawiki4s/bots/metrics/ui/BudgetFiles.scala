@@ -93,14 +93,16 @@ final class BudgetFiles private[ui] (
   import one.{changing, locked, reading}
   export one.end
 
-  /** The reading that a person is shown, the last one alone. */
+  /** The last reading that can be kept. Another takes its place only once it can be kept too. */
   private val waiting = AtomicReference(Option.empty[BudgetReading])
 
   /** The budget in `year`, `problem` telling a file's problem to the page. It writes nothing. */
   def view(year: Int, problem: ReadError => ProblemView): BudgetAnswer =
     locked(viewOf(state(), year, problem))
 
-  /** Reads a workbook and tells what it would change. It is kept in memory until the next one. */
+  /** Reads a workbook and tells what it would change. It is kept in memory until the next one that
+    * can be kept.
+    */
   def read(asked: BudgetReadRequest): Either[BudgetRefusal, BudgetPreviewAnswer] =
     for
       // Nothing is asked for that could not be kept.
@@ -118,7 +120,7 @@ final class BudgetFiles private[ui] (
       .map((from, address) => PageAddress.of(address).map(from -> _).toRight(from))
     for
       _ <- Either.cond(pages.nonEmpty, (), Unfit(NoLinks))
-      _ <- cannotAsk.map(_ => Unfit(NoContact)).toLeft(())
+      _ <- cannotAsk.map(_ => Unfit(PublishedView.NoContactText)).toLeft(())
       offered <- reading(ask(OfferedSheets.of(_, pages.flatMap(_.toOption))))
     yield
       val elsewhere = pages.flatMap(_.left.toOption).map(of => NotRead(of.id, Reason.OtherHost))
@@ -270,7 +272,6 @@ final class BudgetFiles private[ui] (
       source: SourceOf,
       sheets: Either[BudgetProblemView, Vector[Sheet]]
   ): Either[BudgetRefusal, BudgetPreviewAnswer] =
-    waiting.set(None)
     val state = this.state()
     for
       budget <- state.readable
@@ -280,7 +281,7 @@ final class BudgetFiles private[ui] (
         all <- sheets
         read <- BudgetReading.read(all, asked.sheet, asked.year)
         funds = BudgetReading.Funds.of(read)
-        chosen <- funds.choose(asked.fundInSheet, fund)
+        chosen <- funds.choose(asked.fundInSheet, fund, asked.year)
       yield (read, funds.names, chosen)
       had match
         case Left(problem)                        => BudgetPreviewAnswer.bare(Some(problem))
@@ -493,7 +494,6 @@ private[ui] object BudgetFiles:
     "the file's name begins or ends with a space, or has a tab or another character that the " +
       "budget's files do not keep: rename it"
   private val OfTotal = "the total takes a note alone: say what the lines pay for"
-  private val NoContact = "no operator contact is set, without which no wiki is asked"
   private val NoSpreadsheet =
     "the address is not that of a Google spreadsheet; save the workbook in the project's folder"
 

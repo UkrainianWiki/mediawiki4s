@@ -584,7 +584,7 @@ object Handlers:
   private def cannotRead(why: String): String = why match
     case PublishedView.NoAddress    => "the project's links have no address of it"
     case PublishedView.NotWikimedia => "its address is no page of a Wikimedia wiki"
-    case _                          => "no operator contact is set, without which no wiki is asked"
+    case _                          => PublishedView.NoContactText
 
   /** Whether the media type of a `Content-Type`, its parameters left out, is JSON's. */
   private def isJson(contentType: Option[String]): Boolean =

@@ -173,7 +173,11 @@ class PublishedFilesSpec extends AnyFlatSpec with Matchers with Eventually with 
     val other = fixture()
     other.settings("https://example.org/wiki/Report_2025")
     told(other, "not-wikimedia")
-    told(fixture(Some("set the contact first")), "no-contact")
+    val silent = fixture(Some("set the contact first"))
+    told(silent, "no-contact")
+    answer(silent.post("read", Nothing), 422)("why").str should include(
+      "MEDIAWIKI4S_USER_AGENT is set without an operator contact"
+    )
   }
 
   it should "take only a year, and only the methods of each address" in {

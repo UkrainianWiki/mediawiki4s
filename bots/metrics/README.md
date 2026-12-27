@@ -1209,8 +1209,8 @@ names is taken out of your files, the page tells the line; correct it there.
 - A line's sum in the local currency is compared only while a spreadsheet is read, and not kept.
 - A fund cannot be removed on the page. Without its lines it can be taken out of `funds.tsv`.
 - What stands under *Good to know* is in English, also when the page is in Ukrainian.
-- What you typed and did not save, and a spreadsheet that you read and did not keep, are lost when you close
-  or reload the page in the browser.
+- What you typed and did not save, and a spreadsheet that you read and did not keep, are not in your files.
+  The browser asks before you close or reload the page, and they are lost when you go on.
 
 ## Who counts: rules, compared values and decisions
 

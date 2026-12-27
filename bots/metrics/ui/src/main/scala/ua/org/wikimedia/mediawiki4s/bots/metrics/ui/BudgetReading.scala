@@ -56,6 +56,8 @@ private[ui] object BudgetReading:
   /** The year or the years at the beginning of a sheet's title. */
   private val YearBefore = """^20\d\d(?:\s*[-–—/]\s*(?:20)?\d\d)?(?![\p{L}\p{N}])[\s:.,–—-]*""".r
 
+  private val Digits = """\d+""".r
+
   /** The currency at its end, as in `(in USD)`, `(USD)` and `, USD`. */
   private val CurrencyAfter = """\s*(?:\((?:(?:in|у|в)\s+)?[A-Z]{3}\)|,\s*[A-Z]{3})\s*$""".r
 
@@ -95,25 +97,39 @@ private[ui] object BudgetReading:
   /** The funds of a sheet by the names that tell them apart. */
   final case class Funds(named: Vector[(String, ReadFund)]):
 
-    /** The one `asked` for by its name. Else the one for the project's `fund`: of its name, also
-      * when the year and the currency are left out, or the only one in its currency; and else the
-      * first.
+    /** The one `asked` for by its name. Else the one for the project's `fund`: of its name, or of
+      * its name without the year and the currency; or the only one in its currency; and else the
+      * first. Of several that are alike without the year it is the only one with this `year`, and
+      * none when that does not tell them apart.
       */
     def choose(
         asked: Option[String],
-        fund: Option[Fund]
+        fund: Option[Fund],
+        year: Int
     ): Either[BudgetProblemView, (String, ReadFund)] =
       def key(name: String) = PublishedText.name(name)
-      def called(of: Fund, by: String => String) =
-        named.find((name, _) => key(by(name)) == key(of.name))
-      val ofName = fund.flatMap(of => called(of, identity).orElse(called(of, nameBy)))
+      val ofName = fund.flatMap(of => named.find((name, _) => key(name) == key(of.name)))
+      val alike = fund.toVector.flatMap(of =>
+        named.filter((_, read) => key(nameBy(read.name)) == key(of.name))
+      )
       val ofCurrency = fund
         .map(of => named.filter((_, read) => read.currency.contains(of.currency)))
         .collect { case Vector(one) => one }
-      val found = asked.fold(ofName.orElse(ofCurrency).orElse(named.headOption))(name =>
-        named.find((other, _) => other == name)
-      )
+      val byItself = ofName.orElse(alike match
+        case Vector()    => ofCurrency.orElse(named.headOption)
+        case Vector(one) => Some(one)
+        case several     => onlyOf(several, year))
+      val found = asked.fold(byItself)(name => named.find((other, _) => other == name))
       found.toRight(BudgetProblemView.noSuchFund(names))
+
+    /** The only one of `several` whose name has the `year`. */
+    private def onlyOf(
+        several: Vector[(String, ReadFund)],
+        year: Int
+    ): Option[(String, ReadFund)] =
+      several.filter((_, read) => Digits.findAllIn(read.name).contains(year.toString)) match
+        case Vector(one) => Some(one)
+        case _           => None
 
     def names: Vector[String] = named.map((name, _) => name)
 

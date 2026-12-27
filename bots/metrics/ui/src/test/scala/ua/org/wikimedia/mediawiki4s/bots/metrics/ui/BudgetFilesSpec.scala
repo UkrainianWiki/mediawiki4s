@@ -420,6 +420,55 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
     preview("fundInSheet").str shouldBe "2026 Main (in USD)"
   }
 
+  it should "take a fund by its bare name only when one alone has it, or has it of the year" in {
+    val of = planned()
+    def preview(titles: String*): ujson.Value =
+      val rows = titles.toVector.flatMap(title =>
+        Vector(
+          row(title),
+          row("Item", "Budgeted (USD)", "Spent (USD)"),
+          row("Example prizes", "60", "40"),
+          row("Total", "60", "40"),
+          row()
+        )
+      )
+      of.book("report.xlsx", sheet("Report 2026", rows*))
+      ok(of.post("read", asking("report.xlsx", "main", "reported")))
+    preview("2025 Main (in USD)", "2026 Main (in USD)")("fundInSheet").str shouldBe
+      "2026 Main (in USD)"
+    preview("2025 Main (in USD)", "Main")("fundInSheet").str shouldBe "Main"
+    for titles <- Vector(
+        Vector("2024 Main (in USD)", "2025 Main (in USD)"),
+        Vector("2026 Main (in USD)", "2026 Main, USD")
+      )
+    do
+      withClue(titles) {
+        val several = preview(titles*)
+        several("read") shouldBe Null
+        several("problem")("reason").str shouldBe "no-such-fund"
+        strings(several("problem")("values")) shouldBe titles
+      }
+  }
+
+  it should "keep what waits until another reading takes its place" in {
+    val of = planned()
+    of.book("report.xlsx", Report)
+    val waits = ok(of.post("read", asking("report.xlsx", "main", "reported")))
+    val kept = Vector(Funds, Lines).map(file => file -> of.text(file))
+    of.source.set(giving {
+      kept.foreach((file, text) =>
+        of.write(file, text.linesIterator.take(1).mkString("", "\n", "\n"))
+      )
+      Vector(Plan)
+    })
+    refused(of, of.post("read", askingAddress("main")), 409): Unit
+    kept.foreach((file, text) => of.write(file, text))
+    val elsewhere = asking("report.xlsx", "main", "reported")
+    elsewhere("sheet") = "Nowhere"
+    ok(of.post("read", elsewhere))("read") shouldBe Null
+    keep(of, waits, Null): Unit
+  }
+
   it should "find no workbook outside the folder or behind a link" in {
     val of = fixture()
     of.book("plan.xlsx", Plan)
@@ -590,7 +639,9 @@ class BudgetFilesSpec extends AnyFlatSpec with Matchers with InputFiles:
       Vector(("report", "other-host"))
     val silent = fixture(Some("no contact"))
     silent.write("project.json", of.text("project.json"))
-    refused(silent, silent.post("offered", asked), 422) should include("contact")
+    refused(silent, silent.post("offered", asked), 422) should startWith(
+      "MEDIAWIKI4S_USER_AGENT is set without an operator contact"
+    )
   }
 
   "POST api/budget/keep" should "write the fund, the lines and their source, once" in {

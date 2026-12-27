@@ -1097,6 +1097,73 @@ describe('A reading that waits', () => {
   })
 })
 
+describe('Before the page is closed or loaded anew', () => {
+  function asks(): boolean {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it('the browser asks while a note is typed and not saved, and only then', async () => {
+    await opened()
+    await press('Example lessons: Details')
+    await press(/^Example lessons: Say what it pays for/)
+    expect(asks()).toBe(false)
+    await type('Note', 'By hand')
+    expect(asks()).toBe(true)
+    await type('Note', '')
+    expect(asks()).toBe(false)
+    await type('Note', 'By hand')
+    await chooseYear(2025)
+    await toTab('Results')
+    expect(asks()).toBe(true)
+    await toTab('Budget')
+    await chooseYear(2026)
+    bot.replies[setLine] = () => [200, budget]
+    await press('Save')
+    expect(asks()).toBe(false)
+  })
+
+  it('it asks while a reason or a fund is typed', async () => {
+    await opened()
+    await click(allByRole('button', /: explain$/)[0]!)
+    expect(asks()).toBe(false)
+    await type(/^Reason/, 'By hand')
+    expect(asks()).toBe(true)
+    await click(allByRole('button', 'Cancel').at(-1)!)
+    expect(asks()).toBe(false)
+    await press(/Change the fund$/)
+    expect(asks()).toBe(false)
+    await type('Name of the fund', 'Typed by hand')
+    expect(asks()).toBe(true)
+    await click(allByRole('button', 'Cancel').at(-1)!)
+    expect(asks()).toBe(false)
+  })
+
+  it('it asks while a reading waits, until it is kept or dropped', async () => {
+    await readPlan(preview)
+    expect(asks()).toBe(true)
+    await press('Do not keep')
+    expect(asks()).toBe(false)
+  })
+
+  it('it does not ask for a reading that has nothing to keep', async () => {
+    await readPlan({ ...preview, changed: [], leavesGranted: false, grantedDiffers: [] })
+    expect(asks()).toBe(false)
+  })
+
+  it('it asks for the fund that was typed when the reading was not kept', async () => {
+    bot.replies[keep] = () => [412, { why: 'changed' }]
+    await readPlan(previewNew)
+    await press('Keep')
+    expect(asks()).toBe(false)
+    await press('Read it again')
+    await type('Name of the fund', 'Typed by hand')
+    await press('Keep')
+    expect(asks()).toBe(true)
+  })
+})
+
 describe('An answer that comes late', () => {
   async function begun(): Promise<(view: object, status?: number) => Promise<void>> {
     const { reply, answer } = held()

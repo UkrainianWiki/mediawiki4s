@@ -9,6 +9,7 @@ import {
   type Change,
   detailsId,
   explainedId,
+  isReasonTyped,
   isSame,
   lineId,
   reasonId,
@@ -93,11 +94,8 @@ function lostOf<Said>(
   })
 }
 
-/** Whether nothing was typed; the basis of a reason has the first one within it. */
 function isUntouched<Said>(said: Said, basis: Said): boolean {
-  if (typeof said !== 'string') return isSame(said, basis)
-  const [, , reason] = JSON.parse(String(basis)) as [string, string, string | null]
-  return said === (reason ?? '')
+  return typeof said === 'string' ? !isReasonTyped(said, String(basis)) : isSame(said, basis)
 }
 
 /** A fund is of all years; the keys of the others begin with theirs. */

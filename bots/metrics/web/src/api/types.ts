@@ -746,7 +746,7 @@ export const publishedSourceKinds = [
 export type PublishedSourceKind = (typeof publishedSourceKinds)[number]
 
 /** Why a published report cannot be read: the project's links have no address of it, or one that is
- * no page of a Wikimedia wiki, or no operator contact is set. */
+ * no page of a Wikimedia wiki, or the User-Agent is set without an operator contact. */
 export const cannotReadPublished = [
   'no-address',
   'not-wikimedia',
