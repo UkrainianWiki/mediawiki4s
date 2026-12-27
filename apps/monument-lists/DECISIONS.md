@@ -72,7 +72,6 @@ What it does not do:
 
 - The three files' versions are not compared: old and new ones may meet for the five minutes that browsers keep them.
 - `monument-lists.js` is 478 KB (144 KB packed), nearly all of it the editor's own code and texts; both languages are always loaded.
-- Codex's few own words (`mw.msg`) are in the wiki's language only as far as its module brings them.
 - An address with an id finds the first of several rows with it.
 
 ## Not tried
