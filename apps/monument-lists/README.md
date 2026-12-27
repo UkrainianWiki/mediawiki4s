@@ -18,7 +18,7 @@ Commons and on the list's wiki. The person ticks the pages, and each is an edit 
 | File | What it is | Size (gzip) |
 | --- | --- | --- |
 | `loader.js` | runs on every page view of whoever has it: the button "Edit the list" on a page with a list | 7 KB (4 KB) |
-| `monument-lists.js` | the editor, loaded by a click | 537 KB (158 KB) |
+| `monument-lists.js` | the editor, loaded by a click | 538 KB (158 KB) |
 | `monument-lists.css` | its styles | 32 KB (6 KB) |
 
 The button is there for a signed-in reader (not a temporary account) who views the current text of

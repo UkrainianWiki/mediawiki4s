@@ -95,6 +95,10 @@ These are the only edits beyond the list, so what is not certain is left alone a
 - **At least five seconds** lie between two edits, those of other tabs and lists and those refused or left without an answer included: the time of the last is kept by itself
   in the browser, for one wiki whose pages are open, as its storage is. One tab at a time edits, by a lock of the browser (Web Locks, which all
   browsers of the floor have on https); where there is none, no photo is edited, which the window says.
+- **The editor dismisses no offer by itself**, only the person does. The search is behind the wiki: on 2026-12-27 none of 50 pages of
+  [Commons](https://commons.wikimedia.org/wiki/Special:RecentChanges) edited 1 to 3 minutes before was found by its new text, and all but one of 50 edited 20 minutes before were. So photos just given an id
+  that is then changed again are not found at once, and finding none, or changing all that were found, does not tell that none is left. The window says so.
+- **A row that loses its id** (emptied, removed, or given one that does not fit the pattern) while another row keeps the same one changes no offer and takes no waiting page out.
 - **An approval is for one page and one new id.** Once a save of the list, in this tab or another, changes that id, the pages still to get it are taken out and not edited: neither
   with the id that was chosen nor, unasked, with the one that came in its place, which may be that of another row with the same id. This is looked at anew right before each edit. The window tells how many were taken out;
   their photos stay offered, by the old id or, where the edit was on its way already, by the one it has given. Pages chosen for an id that the list has no more by then are not begun with.

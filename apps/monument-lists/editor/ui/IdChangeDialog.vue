@@ -296,15 +296,6 @@ function forget(): void {
 /** Closing ends the edits too: what is left is kept, and offered in the editor. */
 function close(): void {
   if (running.value) stop()
-  // Nothing more is to be offered of an id that no page has.
-  const { change } = props
-  if (change && found.value && left.value.length === 0) {
-    const { uses, items, unasked } = found.value
-    const isDone = ({ use }: Found['uses'][number]): boolean =>
-      done.value.some(({ task }) => task.from === change.from && keyOf(task) === keyOf(use))
-    const over = uses.length > 0 ? uses.every(isDone) : items.length === 0 && !unasked.includes('items')
-    if (over) props.photos.dismiss(change)
-  }
   props.photos.told()
   emit('close')
 }
@@ -410,6 +401,10 @@ const copy = (text: string): void => void navigator.clipboard?.writeText(text).c
         <CdxButton @click="ask">{{ msg('review-check-again') }}</CdxButton>
       </CdxMessage>
     </template>
+
+    <p v-if="change && !running && (working ? done.length > 0 && left.length === 0 : found)" class="ml-photos__note">
+      {{ msg('photos-recent') }}
+    </p>
 
     <template v-if="!working && found">
       <p v-if="found.uses.length === 0">{{ msg('photos-none', oldId) }}</p>

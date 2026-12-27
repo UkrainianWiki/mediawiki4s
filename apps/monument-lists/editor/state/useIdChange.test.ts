@@ -107,6 +107,16 @@ describe('what is offered', () => {
     expect(tab.withdrawn.value).toBe(0)
   })
 
+  test('counts a page once that is taken out with two ids', () => {
+    const tab = open()
+    const task = { wiki: 'commons' as const, page: 101, title: 'File:1.jpg', to, hash: 'x' }
+    storage.setItem('monument-lists-photos:uk.wikipedia.org#7', JSON.stringify({
+      version: 1, changes: [], left: [{ ...task, from }, { ...task, from: '01-002' }]
+    }))
+    tab.offer([{ from: to, to: '01-010' }])
+    expect([tab.left.value, tab.withdrawn.value]).toEqual([[], 1])
+  })
+
   test('comes back for a page that is taken out after its offer was dismissed', async () => {
     const tab = open()
     tab.offer([change])
@@ -542,6 +552,7 @@ describe('two tabs', () => {
     onceAsked(asked, () => b.offer([onward]))
     await through(a.run(all))
     expect(made.map(one => String(one.text))).toEqual([textOf(to)])
+    expect(a.withdrawn.value).toBe(3)
     expect([titles(a.done.value), a.left.value, a.passed.value]).toEqual([['File:1.jpg'], [], []])
   })
 
@@ -564,6 +575,8 @@ describe('two tabs', () => {
     await through(a.run(all, change))
     await through(a.run())
     expect(await textsNow()).toEqual([to, to, from].map(id => textOf(id)))
+    // The third and the one of the list's wiki: the second was changed, or may have been.
+    expect(a.withdrawn.value).toBe(2)
     expect([a.left.value, a.passed.value]).toEqual([[], []])
     expect(a.changes.value).toEqual([{ from, to: next }, onward])
   })
@@ -587,10 +600,26 @@ describe('two tabs', () => {
     a.offer([onward])
     await through(b.run(all, change))
     expect([b.halt.value, made, b.left.value]).toEqual(['outdated', [], []])
+    await b.look(b.changes.value[0]!)
     await through(b.run(all.map(one => ({ ...one, to: next })), b.changes.value[0]))
     expect(b.halt.value).toBeUndefined()
     expect(made).toHaveLength(3)
   })
+})
+
+test('an id typed for one photo is not begun with once a later save has changed it', async () => {
+  const made = edits(commons)
+  const [a, b] = [open(), open()]
+  a.offer([change, { from: '01-004', to: '01-005' }])
+  b.refresh()
+  const typed = async (id: string): Promise<Task[]> =>
+    tasks(await b.look(change)).slice(0, 1).map(one => ({ ...one, to: id }))
+  const chosen = await typed('01-002')
+  a.offer([{ from: '01-002', to: '01-003' }])
+  await through(b.run(chosen, change))
+  expect([b.halt.value, made, b.left.value]).toEqual(['outdated', [], []])
+  await through(b.run(await typed('01-004'), change))
+  expect([b.halt.value, made.length]).toEqual([undefined, 1])
 })
 
 test('whatever is saved meanwhile, each page gets only an id approved for it, and all come to be right', async () => {
@@ -678,6 +707,7 @@ test('whatever is saved meanwhile, each page gets only an id approved for it, an
       const tab = next(2) ? a : b
       tab.refresh()
       truly(tab)
+      await tab.look(change)
       const chosen = await choose(tab)
       saves = turn < 4 ? 2 : -1
       // Pages left are gone on with as they were approved; new ones are approved now.

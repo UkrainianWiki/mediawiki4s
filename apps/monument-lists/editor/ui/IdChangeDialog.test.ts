@@ -369,35 +369,6 @@ describe('the window', () => {
     expect(boxes()).toHaveLength(3)
   })
 
-  test('does not take an offer for done whose pages were not looked at', async () => {
-    const all = await open()
-    const [one, two] = all.list.rows.value
-    all.list.set(one!.key, 'ID', to)
-    all.list.set(two!.key, 'ID', '01-008')
-    await nextTick()
-    await save(all.editor)
-    await press('Close')
-    await press(`Photos with ${from}…`)
-    for (const input of boxes()) if (!input.checked) await click(input)
-    const { edit } = commons
-    commons.edit = () => Promise.reject(new WikiError('blocked', ''))
-    await press('Change on 3 pages')
-    commons.edit = edit
-    await press('Close')
-    await press('Photos with 01-002…')
-    vi.useFakeTimers()
-    try {
-      find('Go on')!.click()
-      await vi.runAllTimersAsync()
-    } finally {
-      vi.useRealTimers()
-    }
-    await settle()
-    expect(page()).toContain('Changed on 3 pages.')
-    await press('Close')
-    expect(find('Photos with 01-002…')).toBeDefined()
-  })
-
   /** Another tab saves the list with `record` as what it keeps of the photos then. */
   async function meanwhile(record: (now: { changes: object[]; left: object[] }) => object) {
     const key = Object.keys(localStorage).find(one => one.startsWith('monument-lists-photos:'))!
@@ -434,7 +405,7 @@ describe('the window', () => {
     expect(page()).not.toContain('Looking for the photos')
   })
 
-  test('counts pages, and dismisses an offer only once its own pages are done', async () => {
+  test('counts a page once that has two ids to be changed', async () => {
     commons = memoryWiki({ 'File:A.jpg': photo(from), 'File:X.jpg': `${photo('01-005')}${photo('01-006')}` })
     await looked()
     const { pageid } = (await commons.get({ action: 'query', titles: 'File:X.jpg', prop: 'info' })).query.pages[0]
@@ -452,8 +423,6 @@ describe('the window', () => {
     }
     await settle()
     expect(page()).toContain('Changed on 1 page.')
-    await press('Close')
-    expect(find(`Photos with ${from}…`)).toBeDefined()
   })
 
   test('changes nothing in a browser without locks, and says so', async () => {
@@ -548,27 +517,37 @@ describe('the window', () => {
     expect(boxes()).toHaveLength(3)
   })
 
-  test('is offered still while some of the pages were not chosen, and no more once all are done', async () => {
+  test('leaves the offer after all found are done, as the search may know only some', async () => {
+    const { get } = commons
+    let behind = true
+    commons.get = async params => {
+      const answer = await get(params)
+      if (!behind || params.generator !== 'search') return answer
+      const pages = answer.query.pages.filter((one: { title: string }) => one.title === 'File:B.jpg')
+      return { ...answer, query: { ...answer.query, pages } }
+    }
     await looked()
+    expect(boxes()).toHaveLength(1)
+    expect(page()).toContain('Pages edited in the last half hour may not be found yet')
     await click(box('File:B.jpg'))
     await press('Change on 1 page')
+    expect(page()).toContain('Changed on 1 page.')
+    expect(page()).toContain('Pages edited in the last half hour may not be found yet')
     await press('Close')
-    expect(find(`Photos with ${from}…`)).toBeDefined()
-    commons.change('Category:Mill', () => 'x')
+    behind = false
     await press(`Photos with ${from}…`)
-    // The pause of the state holds from the last edit; without it here.
-    localStorage.removeItem('monument-lists-photos-last')
-    await click(box('File:A.jpg'))
-    await press('Change on 1 page')
-    await press('Close')
-    expect(document.querySelector('.ml-photo-offers')).toBeNull()
+    expect(boxes().map(one => one.getAttribute('aria-label'))).toContain('Change the ID on File:A.jpg')
   })
 
-  test('that finds nothing left is offered no more', async () => {
+  test('leaves the offer where the search finds nothing yet, until the person dismisses it', async () => {
     commons = memoryWiki({})
-    await looked()
+    const { editor } = await looked()
     expect(page()).toContain(`No page of a file or a category was found with ${from}.`)
+    expect(page()).toContain('Pages edited in the last half hour may not be found yet')
     await press('Close')
+    expect(find(`Photos with ${from}…`)).toBeDefined()
+    editor.find('.ml-photo-offers__dismiss').element.dispatchEvent(new Event('click'))
+    await settle()
     expect(document.querySelector('.ml-photo-offers')).toBeNull()
   })
 })

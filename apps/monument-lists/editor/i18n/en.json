@@ -465,6 +465,7 @@
 	"photos-title-left": "Photos with a changed ID",
 	"photos-looking": "Looking for the photos…",
 	"photos-none": "No page of a file or a category was found with $1.",
+	"photos-recent": "Pages edited in the last half hour may not be found yet. The offer stays until you dismiss it, so you can look again later.",
 	"photos-failed": "The photos could not be looked for: $1.",
 	"photos-about": "This edits other pages, not the list. On each page you tick, the ID $1 becomes $2, and nothing else changes.",
 	"photos-untold-shared": "Nothing is ticked: more than one row has or had one of these IDs, so check whose each photo is.",

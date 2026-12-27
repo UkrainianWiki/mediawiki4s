@@ -465,6 +465,7 @@
 	"photos-title-left": "Title of the window when it shows what is left.",
 	"photos-looking": "While the wikis are asked for the pages with the old id.",
 	"photos-none": "$1 is the old id.",
+	"photos-recent": "Beside the photos that were found, or that none was, and after all chosen pages were changed. The offer is the line with the button that opens this window; a button beside it dismisses it.",
 	"photos-failed": "$1 is the code of the wiki's error, or no-answer.",
 	"photos-about": "At the top of the window. $1 is the old id, $2 the new one.",
 	"photos-untold-shared": "Why no photo is ticked beforehand.",

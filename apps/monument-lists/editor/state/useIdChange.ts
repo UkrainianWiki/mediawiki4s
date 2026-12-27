@@ -90,6 +90,7 @@ export interface Found {
 
 type Locks = Pick<LockManager, 'request'>
 
+const keyOf = ({ from, to, row }: IdChange): string => JSON.stringify([from, to, row])
 const spaced = (name: string): string => name.replaceAll('_', ' ')
 type OfPage = Pick<Task, 'wiki' | 'page'>
 const isOnPage = (a: OfPage) => (b: OfPage): boolean => a.wiki === b.wiki && a.page === b.page
@@ -139,6 +140,8 @@ export function useIdChange({
   const passed = shallowRef<Passed[]>([])
   const halt = shallowRef<Halt>()
   const storageFailed = shallowRef(false)
+  /** The changes that there were when the photos were last looked for. */
+  let seen = new Set<string>()
   /** The account that saved the list, where this tab has seen it. */
   let saver: string | undefined
 
@@ -176,7 +179,8 @@ export function useIdChange({
       return {
         changes: offersAfter([...all.changes, ...again], changes),
         left: all.left.filter(task => !isTouched(task)),
-        withdrawn: (all.withdrawn ?? 0) + touched.length
+        // One whose edit is on its way is none that was left as it is.
+        withdrawn: (all.withdrawn ?? 0) + pagesIn(touched.filter(({ sent }) => !sent))
       }
     })
   }
@@ -212,6 +216,8 @@ export function useIdChange({
 
   /** The pages that carry the old id of a change, and whose each may be. */
   async function look({ from, to, shared }: IdChange): Promise<Found> {
+    refresh()
+    seen = new Set(record.value.changes.map(keyOf))
     // Without these two the photos can still be shown, with what is not known.
     const unasked: Found['unasked'] = []
     const asking = (what: Found['unasked'][number], answer: Promise<string[]>): Promise<string[]> =>
@@ -333,14 +339,18 @@ export function useIdChange({
     if (made === null || !onlyIdChanged(text, made, own, from, to)) return void pass(task, 'unsure')
     if (stopping) return 'stopped'
 
-    // Kept before it is sent, so that a page closed meanwhile can tell that it may have arrived.
-    mark(task, one => ({ ...one, sent: true }))
+    /** Kept right before it is sent, so that a page closed meanwhile can tell that it may have arrived. */
+    const still = (): boolean => {
+      if (!stands(task)) return false
+      mark(task, one => ({ ...one, sent: true }))
+      return true
+    }
     const settled = (): void => mark(task, ({ sent: _, ...one }) => one)
     let result: Saved
     last.now()
     try {
       const tag = task.wiki === 'list' ? config.changeTag : undefined
-      result = await save(api, revision, made, summaryOf(task, ids.includes(to)), { account: as, tag, still: () => stands(task) })
+      result = await save(api, revision, made, summaryOf(task, ids.includes(to)), { account: as, tag, still })
     } catch (error) {
       if (error instanceof UnknownOutcome) {
         // It may have been made just now.
@@ -380,6 +390,9 @@ export function useIdChange({
     refresh()
     const offered = ({ from, to }: IdChange): boolean => from === change?.from && to === change.to
     if (change && !record.value.changes.some(offered)) return 'outdated'
+    // An id typed for one photo may have been changed since it was typed.
+    const later = record.value.changes.filter(one => !seen.has(keyOf(one)))
+    if (later.some(({ from }) => chosen.some(({ to }) => to === from))) return 'outdated'
     update(all => ({
       ...all,
       left: [...all.left, ...chosen.filter(one => !all.left.some(other => sameTask(one, other)))]
